@@ -32,7 +32,7 @@ See [INSTALL.md](INSTALL.md). With Docker, in short:
 3. Create your Navidrome account at `http://localhost:4533`, then save its login for Sonomill:
    `docker compose exec -it scheduler python set-nd-login.py`.
 4. Put your playlist link in `sonomill-home/users.secrets.json` and your Navidrome user id in `sonomill-home/users.json`.
-   The playlist syncs every 30 minutes; `docker compose exec scheduler python scheduler.py now library-sync` starts one now.
+   The playlist syncs every 8 minutes; `docker compose exec scheduler python scheduler.py now library-sync` starts one now.
 
 Without Docker: `pipx install git+https://github.com/1maginated/sonomill`, then `sonomill setup` and `sonomill run`
 (`sonomill service install` starts it at logon).
@@ -47,7 +47,7 @@ YouTube playlists ──yt-dlp──> music library (MP3 + tags + lyrics) ──
                                         dashboard (http://localhost:4540)
 ```
 
-Sonomill's own scheduler (`scheduler.py`, times in `schedule.default.json`) runs the jobs: the playlist sync every 30 minutes,
+Sonomill's own scheduler (`scheduler.py`, times in `schedule.default.json`) runs the jobs: the playlist sync every 8 minutes,
 the nightly digest, brain and playlists at 3:30, weekly discovery on Monday, a morning check, and the long-running listen
 receiver, now-playing poll and dashboard.
 

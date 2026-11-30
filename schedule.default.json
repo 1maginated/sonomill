@@ -6,7 +6,7 @@
       "name": "library-sync",
       "title": "Playlist sync and tagging",
       "replaces": "YT Playlist Sync (task-wrapper.ps1)",
-      "every": "30m",
+      "every": "8m",
       "steps": [
         {"name": "sync", "run": "sync.py", "timeout": 600},
         {"name": "sources", "run": "sources.py", "args": ["sync"], "timeout": 180, "when": "multiuser"},

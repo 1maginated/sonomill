@@ -1,7 +1,7 @@
 r"""sync.py (30 Nov 2026, packaging): the owner's playlist sync in Python, so it runs in Docker and on Linux as well as Windows.
 
 A line-by-line port of sync.ps1 plus playlist.ps1 (both kept for the original Windows server until it switches over).
-The scheduler (scheduler.py, job "library-sync") runs it every 30 minutes. What one run does:
+The scheduler (scheduler.py, job "library-sync") runs it every 8 minutes, like the old YT Playlist Sync task. What one run does:
 
   1. reads the owner's main playlist and the Gym playlist (ids and titles only; links come from users.secrets.json,
      sources "main" and "gym"); a failed main read stops the run (exit 1) and changes nothing
@@ -166,7 +166,7 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
     yt = yt or sources.PLATFORMS["youtube"]
     main_url, gym_url = users.source_url(owner, "main"), users.source_url(owner, "gym")
     if not main_url:
-        # A new install before its first playlist: nothing to do, not a failure (the dashboard would turn red every 30 min).
+        # A new install before its first playlist: nothing to do, not a failure (the dashboard would turn red every 8 min).
         print("No playlist link for %s/main in users.secrets.json yet; add one to start syncing." % owner)
         return 0
     order, ids, note = yt(main_url, cookies=cookies).read()

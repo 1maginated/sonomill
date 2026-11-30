@@ -178,7 +178,7 @@ def first_run_files(home, log=print):
             d.parent.mkdir(parents=True, exist_ok=True)
             text = (home / src).read_text(encoding="utf-8")
             if dst == "users.secrets.json":
-                # no placeholder links: a sync with a fake playlist would fail every 30 minutes
+                # no placeholder links: a sync with a fake playlist would fail every 8 minutes
                 text = json.dumps({"_note": json.loads(text).get("_note", ""), "u1": {"sources": {}}}, indent=2) + "\n"
             if dst == "dashboard/config.json":
                 cfg = json.loads(text)
