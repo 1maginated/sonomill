@@ -1,0 +1,113 @@
+# Nightly listening-profile digest (Task Scheduler task "Library Digest", daily 3:30 AM; registered by Register-DigestTask.ps1).
+# Runs digest.py, which is READ-ONLY for the library (it reads a copy of navidrome.db and the caches and writes only C:\navidrome\digest\).
+# Each run adds one snapshot to digest\history so drift can be seen later. One retry after 5 minutes if the first attempt fails
+# (for example the database copy was locked). Log (UTF-8): C:\navidrome\digest\digest-run.log
+# release prep 30 Nov 2026: folders and Python come from where this script lives and from PATH (no personal paths).
+$Nav = $PSScriptRoot
+$PyCmd = Get-Command python -ErrorAction SilentlyContinue
+$PyDir = if ($PyCmd) { Split-Path -Parent $PyCmd.Source } else { Write-Warning 'python.exe was not found on PATH'; '' }
+$py = Join-Path $PyDir 'python.exe'
+$log  = ($Nav + '\digest\digest-run.log')
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+$env:PYTHONIOENCODING = 'utf-8'   # 25 Nov 2026: every step's output is read back as UTF-8 (see Invoke-Extra)
+function Log([string]$m) { try { [System.IO.File]::AppendAllText($log, ("[{0}] {1}`r`n" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m), $utf8) } catch { } }
+New-Item -ItemType Directory -Force ($Nav + '\digest') | Out-Null
+# Added 23 Oct: copy Navidrome's "Now Playing" log lines (one per track start, skipped tracks included) into digest\nowplaying.jsonl
+# BEFORE digest.py runs, because digest.py compares those starts with the scrobbles to count skips. A failure is logged and never stops the digest.
+try {
+  $npOut = & $py ($Nav + '\nowplaying-capture.py') 2>&1 | Out-String
+  $npLine = (($npOut -split "`r?`n") | Where-Object { $_.Trim() } | Select-Object -Last 2) -join ' | '
+  Log ("nowplaying-capture: exit {0}: {1}" -f $LASTEXITCODE, $npLine)
+} catch { Log ("nowplaying-capture: failed: " + $_.Exception.Message) }
+if ((Test-Path $log) -and (Get-Item $log).Length -gt 200KB) { Move-Item $log ($Nav + '\digest\digest-run.old.log') -Force }
+$code = 1
+for ($try = 1; $try -le 2; $try++) {
+  $sw = [System.Diagnostics.Stopwatch]::StartNew()
+  try { $out = & $py ($Nav + '\digest.py') 2>&1 | Out-String; $code = $LASTEXITCODE } catch { $out = $_.Exception.Message; $code = 1 }
+  $line = (($out -split "`r?`n") | Where-Object { $_.Trim() } | Select-Object -Last 3) -join ' | '
+  Log ("try {0}: exit {1} in {2:n0}s: {3}" -f $try, $code, $sw.Elapsed.TotalSeconds, $line)
+  if ($code -eq 0) { break }
+  if ($try -eq 1) { Start-Sleep -Seconds 300 }
+}
+try { & $py ($Nav + '\runlog.py') record --name 'nightly digest' --exit $code --msg ($line.Substring(0, [Math]::Min(300, $line.Length))) 2>$null | Out-Null } catch { }
+
+# --- Extra read-only digests (added 22 Oct): run after digest.py, each with its own time limit; a failure is logged and does not stop the others.
+# Immich life-context digest (reads timeline metadata through docker exec psql), then the MyAnimeList list import, then the AnimeThemes
+# opening/ending songs matched against the library (only needs the import's anime.json; its own cache keeps nightly runs short).
+# Nothing here writes to the music library, Immich or MyAnimeList; outputs go to C:\navidrome\digest\ and digest\anime\.
+function Invoke-Extra([string]$name, [string]$script, [int]$limitSec, [string]$extraArgs = '') {
+  # 22 Nov 2026 (multi-user readiness): a listener step is named like "digest[u2]", and PowerShell reads [ ] in a path as a
+  # wildcard, so Start-Process could not open the redirect file and every listener step failed in 0 s with no output
+  # (digest-run.log, 22 Nov 03:34). The file name keeps only safe characters; the logged name is unchanged.
+  $tmp = Join-Path $env:TEMP ("digest-extra-{0}.txt" -f ($name -replace '[^A-Za-z0-9._-]', '_'))
+  $sw = [System.Diagnostics.Stopwatch]::StartNew()
+  $c = 1
+  $startErr = $null
+  try {
+    $pr = Start-Process -FilePath $py -ArgumentList ('"{0}" {1}' -f $script, $extraArgs) -WindowStyle Hidden -PassThru -RedirectStandardOutput $tmp -RedirectStandardError ($tmp + '.err')
+    $null = $pr.Handle
+    if ($pr.WaitForExit($limitSec * 1000)) { $c = $pr.ExitCode }
+    else { & taskkill.exe /PID $pr.Id /T /F | Out-Null; $c = 124 }
+  } catch { $c = 1; $startErr = $_.Exception.Message }
+  $o = ''
+  # 25 Nov 2026: Python writes UTF-8 here (PYTHONIOENCODING below); reading it as the ANSI code page turned song titles into mojibake.
+  foreach ($f in @($tmp, ($tmp + '.err'))) { if (Test-Path -LiteralPath $f) { $o += (Get-Content -LiteralPath $f -Raw -Encoding UTF8 -ErrorAction SilentlyContinue) } }
+  $l = (($o -split "`r?`n") | Where-Object { $_.Trim() } | Select-Object -Last 2) -join ' | '
+  if ($c -eq 124) { $l = "stopped after $limitSec s (time limit). $l" }
+  # 24 Nov 2026 (top-20 item 17): a step that could not start logged "exit 1 in 0s:" with nothing after it (22 Nov, u2), because the
+  # error went to a file that could not be written either. The start error is now logged directly, and an empty output says so.
+  if ($startErr) { $l = "could not start: $startErr $l" }
+  elseif ($c -ne 0 -and -not $l.Trim()) { $l = '(no output)' }
+  Log ("{0}: exit {1} in {2:n0}s: {3}" -f $name, $c, $sw.Elapsed.TotalSeconds, $l)
+  # 24 Nov 2026 (top-20 item 16): one runlog row per nightly step, so digest\runs.jsonl and `python runlog.py last` show them.
+  try { & $py ($Nav + '\runlog.py') record --name ("nightly " + $name) --exit $c --msg ($l.Substring(0, [Math]::Min(300, $l.Length))) 2>$null | Out-Null } catch { }
+  return $c
+}
+$extraFail = 0
+& {
+  $c1 = Invoke-Extra 'immich' ($Nav + '\immich-digest.py') 180
+  $c2 = Invoke-Extra 'anime-import' ($Nav + '\anime-import.py') 300
+  # Added 15 Nov: manga list import (read-only, writes digest\manga\). Its result is NOT part of the digest's exit code.
+  $null = Invoke-Extra 'manga-import' ($Nav + '\manga-import.py') 120
+  # Added 15 Nov: listening gap notice (read-only; writes digest\gap-notice.json and .md). Its result is NOT part of the digest's exit code.
+  $null = Invoke-Extra 'gap-notice' ($Nav + '\gap-notice.py') 60
+  if ($c2 -eq 0) { $c3 = Invoke-Extra 'anime-themes' ($Nav + '\anime-themes.py') 600 }
+  else { Log 'anime-themes: skipped (the import failed)'; $c3 = 1 }
+  # Added 24 Oct: ReplayGain for songs that arrived since the last run (writes REPLAYGAIN tags into new mp3 files), plus the repair pass
+  # for silent or unreadable songs (repair-bad-audio.py: fresh download, up to 3 tries on different nights; the old file is kept in
+  # D:\Music\bad-audio-quarantine). A song that stays bad is marked gave_up in replaygain-bad.json and logged.
+  $c4 = Invoke-Extra 'replaygain' ($Nav + '\replaygain-scan.py') 600 '--nightly'
+  # Added 31 Oct: the library brain scores every song (brain.py --build) so the 4 AM Daily mixes can lean to what fits you now.
+  $c5 = Invoke-Extra 'brain' ($Nav + '\brain.py') 300 '--build'
+  # Added 20 Nov (PL-02): re-detect long video mixes and loops and rebuild digest\mix-exclude.json, which keeps them out of the brain's
+  # lists, Radio and the 4 AM Daily mixes (mixlist.py). Read-only on the library; a failure leaves the previous list in place.
+  $c5b = Invoke-Extra 'mix-detect' ($Nav + '\mix-detect.py') 120
+  if ($c5b -eq 0) { $c5c = Invoke-Extra 'mixlist' ($Nav + '\mixlist.py') 120 '--build' } else { $c5c = 0 }
+  # Added 20 Nov (lyrics-source): second lyrics source for songs LRCLIB did not find (lyrics.ovh, plain .txt sidecars only, never
+  # an MP3). Time-boxed to 4 minutes a night; misses are retried after 30 days. Its exit code is not counted as a digest failure.
+  $null = Invoke-Extra 'lyrics-second' ($Nav + '\lyrics-second.py') 300 '--budget 240'
+  # Added 31 Oct (brain stage 3, phase 0): the shadow slate of playlists the brain would make today. READ-ONLY: writes only digest\brain-slate.* and digest\brain-slate-history\.
+  $c6 = Invoke-Extra 'curator' ($Nav + '\curator.py') 300
+# Added 31 Oct (brain stage 3, phase 4): turns the slate into real Navidrome playlists. Exits quietly (nothing written) until set-nd-login.ps1 has been run; since 20 Nov it uses every brain slot the cap leaves.
+$c7 = Invoke-Extra 'curator-apply' ($Nav + '\curator_apply.py') 300 '--apply --if-login'
+  foreach ($x in @($c1, $c2, $c3, $c4, $c5, $c5b, $c5c, $c6, $c7)) { if ($x -ne 0 -and $extraFail -eq 0) { $extraFail = $x } }
+}
+if ($code -eq 0 -and $extraFail -ne 0) { $code = $extraFail }
+
+# --- Other listeners (21 Nov 2026, multi-user slice 6, docs\MULTI_USER_PLAN.md 5.6): the per-user steps once per enabled user,
+# after the owner's, with SONO_UID set, so each reads only that user's plays and writes only digest\users\<uid>\. Owner-only steps
+# (Immich, anime, manga, gap notice) and song-level steps (ReplayGain, mix detection, lyrics) are not repeated. The lists are empty
+# while users.json has "multiuser": false. Their results are logged but do not change the owner's exit code.
+foreach ($uid in @(& $py ($Nav + '\users.py') others digest 2>$null | Where-Object { $_ -match '^[a-z][a-z0-9]{0,15}$' })) {
+  $env:SONO_UID = $uid
+  try { $null = Invoke-Extra "digest[$uid]" ($Nav + '\digest.py') 300 } finally { Remove-Item Env:SONO_UID -ErrorAction SilentlyContinue }
+}
+foreach ($uid in @(& $py ($Nav + '\users.py') others brain 2>$null | Where-Object { $_ -match '^[a-z][a-z0-9]{0,15}$' })) {
+  $env:SONO_UID = $uid
+  try {
+    $null = Invoke-Extra "brain[$uid]" ($Nav + '\brain.py') 300 '--build'
+    $null = Invoke-Extra "curator[$uid]" ($Nav + '\curator.py') 300
+    $null = Invoke-Extra "curator-apply[$uid]" ($Nav + '\curator_apply.py') 300 '--apply --if-login'
+  } finally { Remove-Item Env:SONO_UID -ErrorAction SilentlyContinue }
+}
+exit $code

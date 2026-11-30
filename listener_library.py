@@ -1,0 +1,358 @@
+r"""listener_library.py (21 Nov 2026): give every listener except the owner a Navidrome library of their own, so nothing of
+one person's music shows up for another: songs, artists, albums, genres, years, folders, playlists and play data.
+
+Why: Navidrome 0.64 shows a user everything in the libraries they are granted, and before this every listener shared the
+owner's one library (/music = D:\Music\library). Navidrome cannot hide folders inside a library, and libraries cannot nest,
+so each listener gets D:\Music\listeners\<uid>\ (mounted read-only at /listeners in docker-compose.yml) as library
+"<uid>", and only that library is granted to them. Tested on a throwaway Navidrome 0.64.2 the same day.
+
+The download pipeline is unchanged: a listener's songs still download into library\_store (or sit in FULL PLAYLIST V2 when
+the owner has them too) and their lists are still written to library\_playlists\<uid>\. This script mirrors that into their
+library:
+  - every song a list names is HARD-LINKED (same file, no extra space, no copy, nothing written to the audio) into
+    listeners\<uid>\songs\, with its lyrics sidecars;
+  - every list is copied to listeners\<uid>\_playlists\<uid>\ with its paths pointing at those links, so nd_admin.py claim
+    still hands it to the user (it matches _playlists/<uid>/ in the path).
+library\.ndignore lists _store, _trials and _playlists, so the owner's library never indexes a listener's songs, trials
+or lists (verified on 0.64.2: a root .ndignore with folder names skips those folders).
+A link that no longer points at the library file (a tag writer replaced the file) is re-linked. Songs no list names any
+more are only counted, never deleted.
+
+Every script that reads Navidrome's song table names the user's own library (ndread.lib_sql), checked by lint-userid.py,
+so the brain, curator, Discovery, radio and song identity of one person never see another person's songs or plays.
+
+    python listener_library.py sync [--apply] [--uid u2]      mirror lists and songs (dry run by default)
+    python listener_library.py setup <uid> [--apply]          create library <uid> in Navidrome and grant the user only it
+    python listener_library.py check                          isolation audit (read-only); exit 1 when something leaks
+    python listener_library.py status                         what each listener's library holds
+"""
+import argparse, json, os, sys
+from pathlib import Path
+import sonopaths
+import users
+
+LISTENERS = sonopaths.MUSIC / "listeners"     # host side of the /listeners mount
+CONTAINER_ROOT = "/listeners"
+SIDECARS = (".lrc", ".elrc", ".txt", ".ttml", ".yaml", ".yml", ".srt")   # ND_LYRICSPRIORITY in docker-compose.yml
+LISTS = (".m3u8", ".m3u", ".nsp")
+IGNORED = ("_store", "_trials", "_playlists")  # library folders that hold only listeners' things: never in the owner's library
+NDIGNORE = sonopaths.LIB / ".ndignore"
+
+
+def others():
+    return [u for u in users.all() if u.get("uid") != users.OWNER_UID and u.get("enabled", True)]
+
+
+def registered():
+    """Every listener in users.json, enabled or not and whatever the multi-user switch says (22 Nov 2026, multi-user
+    readiness). A paused or disabled listener keeps their Navidrome account and can still sign in, so check() audits them
+    too; sync() still serves only others()."""
+    return [u for u in users._records() if u.get("uid") != users.OWNER_UID]
+
+
+def _same(a, b):
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
+def plan_user(uid):
+    """What the listener's library should hold: {link path: source path}, {list path: text}, skipped entries."""
+    src_dir = sonopaths.LIB / "_playlists" / uid
+    root = LISTENERS / uid
+    songs, lists, missing = {}, {}, 0
+    if not src_dir.is_dir():
+        return songs, lists, missing
+    for f in sorted(src_dir.iterdir()):
+        if f.suffix.lower() not in LISTS or not f.is_file():
+            continue
+        if f.suffix.lower() == ".nsp":                  # smart lists hold rules, not paths: copy as they are
+            lists[root / "_playlists" / uid / f.name] = f.read_text(encoding="utf-8-sig")
+            continue
+        out = []
+        for line in f.read_text(encoding="utf-8-sig").splitlines():
+            s = line.strip()
+            if not s or s.startswith("#"):
+                out.append(line)
+                continue
+            src = (src_dir / s.replace("\\", "/")).resolve()
+            try:
+                src.relative_to(sonopaths.LIB.resolve())
+            except ValueError:
+                missing += 1                            # never link anything from outside the library
+                continue
+            if not src.is_file():
+                missing += 1
+                continue
+            name = src.name
+            prev = songs.get(root / "songs" / name)
+            if prev and prev != src:                    # two different files with one name: keep the first
+                missing += 1
+                continue
+            songs[root / "songs" / name] = src
+            for ext in SIDECARS:
+                side = src.with_suffix(ext)
+                if side.is_file():
+                    songs[root / "songs" / side.name] = side
+            out.append("../../songs/" + name)
+        lists[root / "_playlists" / uid / f.name] = "\n".join(out) + "\n"
+    return songs, lists, missing
+
+
+def ensure_ndignore(apply, log):
+    have = set(NDIGNORE.read_text(encoding="utf-8").split()) if NDIGNORE.exists() else set()
+    want = [x for x in IGNORED if x not in have]
+    if not want:
+        return
+    log(("add " if apply else "would add ") + ", ".join(want) + " to " + str(NDIGNORE))
+    if apply:
+        lines = (NDIGNORE.read_text(encoding="utf-8").splitlines() if NDIGNORE.exists() else []) + want
+        NDIGNORE.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def sync(apply=False, only=None, log=print):
+    total = {"linked": 0, "relinked": 0, "lists": 0, "stale": 0, "missing": 0}
+    ensure_ndignore(apply, log)
+    for u in others():
+        uid = u["uid"]
+        if only and uid != only:
+            continue
+        songs, lists, missing = plan_user(uid)
+        total["missing"] += missing
+        root = LISTENERS / uid
+        for dst, src in songs.items():
+            if dst.exists():
+                if _same(dst, src):
+                    continue
+                total["relinked"] += 1
+                if apply:
+                    dst.unlink()                        # only ever a link inside listeners\<uid>\songs\
+                    os.link(src, dst)
+                continue
+            total["linked"] += 1
+            if apply:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                os.link(src, dst)
+        for dst, text in lists.items():
+            cur = dst.read_text(encoding="utf-8") if dst.exists() else None
+            if cur == text:
+                continue
+            total["lists"] += 1
+            if apply:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                tmp = dst.with_name(dst.name + ".tmp")
+                tmp.write_text(text, encoding="utf-8", newline="\n")
+                os.replace(tmp, dst)
+        sd = root / "songs"
+        if sd.is_dir():
+            total["stale"] += sum(1 for p in sd.iterdir() if p not in songs)
+    log("listener_library sync%s: %d new links, %d re-linked, %d lists written, %d unreferenced (kept), %d entries skipped"
+        % ("" if apply else " (dry run)", total["linked"], total["relinked"], total["lists"], total["stale"], total["missing"]))
+    return total
+
+
+def setup(uid, apply=False, log=print):
+    import nd_admin
+    try:
+        rec = users.get(uid)
+    except KeyError:   # 22 Nov 2026 (DX review): was a raw traceback
+        raise SystemExit("setup: no listener %r in users.json (NO_SUCH_LISTENER); add them first with "
+                         "python users-admin.py add --uid %s ... --apply, or check the uid with python users.py" % (uid, uid))
+    nd = rec.get("nd_user_id")
+    if uid == users.OWNER_UID or not nd:
+        raise SystemExit("setup is for a registered listener with a Navidrome account, not the owner")
+    path = "%s/%s" % (CONTAINER_ROOT, uid)
+    if apply:
+        (LISTENERS / uid / "songs").mkdir(parents=True, exist_ok=True)
+    api = nd_admin.connect()
+    lib = next((l for l in api._raw("GET", "/api/library") if l.get("path") == path), None)
+    log("library %s: %s" % (path, "exists (id %s)" % lib["id"] if lib else ("would create" if not apply else "creating")))
+    if not lib and apply:
+        made = api._raw("POST", "/api/library", {"name": uid, "path": path})
+        lib = {"id": int(made["id"])}
+    cur = api._raw("GET", "/api/user/%s" % nd)
+    have = sorted(int(l["id"]) for l in (cur.get("libraries") or []))
+    want = [int(lib["id"])] if lib else ["<new>"]
+    log("user %s libraries: %s -> %s" % (uid, have, want))
+    if apply and lib and have != want:
+        api._raw("PUT", "/api/user/%s/library" % nd, {"libraryIds": want})
+        log("granted only library %s" % lib["id"])
+    # the owner (a normal user since MU-02) keeps only the owner's library, whatever Navidrome granted with the new one
+    import ndread
+    me = users.nd_user_id(users.OWNER_UID)
+    acc = next((x for x in api.users() if x["id"] == me), {})
+    own = next((l["id"] for l in api._raw("GET", "/api/library") if l.get("path") == ndread.OWNER_LIBRARY_PATH), None)
+    if acc and not acc.get("isAdmin") and own is not None:
+        mine = sorted(int(l["id"]) for l in (api._raw("GET", "/api/user/%s" % me).get("libraries") or []))
+        if mine != [int(own)]:
+            log("owner libraries: %s -> [%s]%s" % (mine, own, "" if apply else " (dry run)"))
+            if apply:
+                api._raw("PUT", "/api/user/%s/library" % me, {"libraryIds": [int(own)]})
+
+
+class Row(tuple):
+    """One audit row. Unpacks as (level, text) like before; `.code` is a stable id for --json (22 Nov 2026, DX review)."""
+    def __new__(cls, level, text, code):
+        r = tuple.__new__(cls, (level, text))
+        r.code = code
+        return r
+
+
+def check(api=None, con=None):
+    """Isolation audit: [Row(level, text, code)], level ok | warn | bad. Read-only (Navidrome's native API and a DB snapshot).
+    Codes: LOGIN_FAILED, LISTENER_NO_ACCOUNT, LISTENER_IS_ADMIN, LISTENER_NO_LIBRARY, LISTENER_EXTRA_GRANTS,
+    LISTENER_OWN_LIBRARY, UNREGISTERED_ACCOUNTS, ORPHAN_LIBRARIES, OWNER_LIBRARY_LEAK, PUBLIC_PLAYLISTS,
+    CROSS_LIBRARY_TRACKS, DEFAULT_NEW_USERS, OWNER_IS_ADMIN, OWNER_GRANTS."""
+    import ndread
+    rows = []
+    con = con or ndread.connect(max_age=0, row_factory=None)
+    nd_of = {}
+    try:
+        import nd_admin
+        api = api or nd_admin.connect()
+        accounts = {u["id"]: u for u in api.users()}
+        # library ids from the API like the grants below: a library made seconds ago can still sit in the container's WAL,
+        # which the snapshot misses (review fix, 22 Nov 2026). Song and playlist counts still come from the snapshot.
+        api_libs = api._raw("GET", "/api/library")
+        libs = {l.get("path"): int(l["id"]) for l in api_libs}
+    except Exception as e:
+        return [Row("warn", "isolation check could not log in to Navidrome (%s): check navidrome-service.key "
+                            "(set-nd-login.ps1 -Service) and that Navidrome answers" % type(e).__name__, "LOGIN_FAILED")]
+    owner_lib = libs.get(ndread.OWNER_LIBRARY_PATH)
+    # 1. each listener: own library exists, holds songs, and is the ONLY library they are granted (every registered
+    #    listener, also while paused: their account still works)
+    for u in registered():
+        uid, nd = u["uid"], u.get("nd_user_id")
+        nd_of[uid] = nd
+        lid = libs.get("%s/%s" % (CONTAINER_ROOT, uid))
+        acc = accounts.get(nd)
+        if not acc:
+            rows.append(Row("warn", "%s: no Navidrome account found" % uid, "LISTENER_NO_ACCOUNT")); continue
+        if acc.get("isAdmin"):
+            rows.append(Row("bad", "%s is a Navidrome admin and sees every library" % uid, "LISTENER_IS_ADMIN")); continue
+        granted = sorted(int(l["id"]) for l in (api._raw("GET", "/api/user/%s" % nd).get("libraries") or []))
+        if lid is None:
+            rows.append(Row("bad", "%s has no own library (run listener_library.py setup %s)" % (uid, uid), "LISTENER_NO_LIBRARY"))
+        elif granted != [lid]:
+            rows.append(Row("bad", "%s is granted libraries %s, should be only %s (run listener_library.py setup %s --apply)"
+                            % (uid, granted, lid, uid), "LISTENER_EXTRA_GRANTS"))
+        else:
+            n = con.execute("select count(*) from media_file where missing = 0 and library_id = ?", (lid,)).fetchone()[0]
+            rows.append(Row("ok", "%s sees only their own library (%d songs)" % (uid, n), "LISTENER_OWN_LIBRARY"))
+    # 1b. (22 Nov 2026, multi-user readiness) a Navidrome account nobody registered, or a /listeners/<uid> library left
+    #     after users-admin.py remove, is outside every per-listener check above: name them by count/uid, never a login
+    try:
+        known = {u.get("nd_user_id") for u in users._records()} | {users.nd_user_id(users.OWNER_UID, con)}
+        loose = 0
+        for nd_id, acc in accounts.items():
+            if nd_id in known or acc.get("isAdmin"):
+                continue
+            if api._raw("GET", "/api/user/%s" % nd_id).get("libraries"):
+                loose += 1
+        rows.append(Row("warn" if loose else "ok", "%d Navidrome account(s) outside users.json can see a library%s" % (
+            loose, " (register them with users-admin.py add, or remove their library grants in Navidrome)" if loose else ""),
+            "UNREGISTERED_ACCOUNTS"))
+        uids = {u["uid"] for u in users._records()}
+        orphan = sorted(p.rsplit("/", 1)[-1] for p in libs if p and p.startswith(CONTAINER_ROOT + "/")
+                        and p.rsplit("/", 1)[-1] not in uids)
+        rows.append(Row("warn" if orphan else "ok", "%d listener librar%s with no registered listener%s" % (
+            len(orphan), "y" if len(orphan) == 1 else "ies", (": " + ", ".join(orphan)) if orphan else ""), "ORPHAN_LIBRARIES"))
+    except Exception as e:
+        rows.append(Row("warn", "could not check for unregistered accounts (%s)" % type(e).__name__, "UNREGISTERED_ACCOUNTS"))
+    # 2. the owner's library holds none of the listeners' folders
+    if owner_lib is not None:
+        leak = con.execute("select count(*) from media_file where missing = 0 and library_id = ? and (" +
+                           " or ".join("path like ?" for _ in IGNORED) + ")",
+                           [owner_lib] + [x + "/%" for x in IGNORED]).fetchone()[0]
+        rows.append(Row("bad" if leak else "ok", "owner library: %d listener song(s) indexed" % leak, "OWNER_LIBRARY_LEAK"))
+    # 3. playlists: no public list another person could see; every list's tracks sit in its owner's library
+    lib_of_owner = {nd: libs.get("%s/%s" % (CONTAINER_ROOT, uid)) for uid, nd in nd_of.items()}
+    lib_of_owner[users.nd_user_id(users.OWNER_UID, con)] = owner_lib
+    pub = [r[0] for r in con.execute("select name from playlist where public = 1")]
+    rows.append(Row("bad" if pub else "ok", "%d public playlist(s)%s" % (len(pub), " (visible to every listener)" if pub else ""),
+                    "PUBLIC_PLAYLISTS"))
+    cross = 0
+    for nd, lid in lib_of_owner.items():
+        if lid is None or nd is None:
+            continue
+        cross += con.execute("select count(*) from playlist_tracks t join playlist p on p.id = t.playlist_id "
+                             "join media_file m on m.id = t.media_file_id where p.owner_id = ? and m.library_id != ?",
+                             (nd, lid)).fetchone()[0]
+    rows.append(Row("bad" if cross else "ok", "%d playlist track(s) from another person's library" % cross, "CROSS_LIBRARY_TRACKS"))
+    # 3b. Navidrome hands a library marked "default for new users" to every new account: every library here belongs to one
+    #     person (the owner's or a listener's), so none may be (review fix, 21 Nov 2026: a listener's was not flagged)
+    try:
+        dflt = sorted(str(l.get("path") or l.get("name") or l.get("id")) for l in api_libs if l.get("defaultNewUsers"))
+        rows.append(Row("bad" if dflt else "ok",
+                        "new Navidrome accounts get %s" % (("%s (turn 'default for new users' off on each)" % ", ".join(dflt))
+                                                          if dflt else "no library until setup"), "DEFAULT_NEW_USERS"))
+    except Exception as e:
+        rows.append(Row("warn", "could not read the library defaults (%s)" % type(e).__name__, "DEFAULT_NEW_USERS"))
+    # 4. the owner's own account: an admin sees every library in a player app (MU-02 makes it a normal user), and a normal
+    #    user must be granted only the owner's library (Navidrome grants a new library to admins, and the grant stays)
+    me_id = users.nd_user_id(users.OWNER_UID, con)
+    me = accounts.get(me_id) or {}
+    if me.get("isAdmin") and others():
+        rows.append(Row("warn", "owner account is admin, so the owner's app also lists listeners' libraries (MU-02)", "OWNER_IS_ADMIN"))
+    elif me:
+        granted = sorted(int(l["id"]) for l in (api._raw("GET", "/api/user/%s" % me_id).get("libraries") or []))
+        rows.append(Row("bad" if granted != [owner_lib] else "ok",
+                        "owner is granted libraries %s%s" % (granted, "" if granted == [owner_lib] else ", should be only %s" % owner_lib),
+                        "OWNER_GRANTS"))
+    return rows
+
+
+def status(log=print):
+    for u in others():
+        root = LISTENERS / u["uid"]
+        n = sum(1 for _ in (root / "songs").glob("*.mp3")) if (root / "songs").is_dir() else 0
+        m = sum(1 for _ in (root / "_playlists" / u["uid"]).glob("*")) if (root / "_playlists" / u["uid"]).is_dir() else 0
+        log("%s: %d songs, %d lists in %s" % (u["uid"], n, m, root))
+
+
+def health_row():
+    """One feedhealth.py row for the isolation audit."""
+    rows = check()
+    bad = [t for lvl, t in rows if lvl == "bad"]
+    warn = [t for lvl, t in rows if lvl == "warn"]
+    level = "bad" if bad else "warn" if warn else "ok"
+    text = "; ".join(bad or warn) if (bad or warn) else "no song, list or play shared between listeners (%d checks)" % len(rows)
+    return {"key": "users:isolation", "name": "listener isolation", "level": level, "text": text[:300]}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd")
+    s = sub.add_parser("sync"); s.add_argument("--apply", action="store_true"); s.add_argument("--uid")
+    t = sub.add_parser("setup"); t.add_argument("uid"); t.add_argument("--apply", action="store_true")
+    c = sub.add_parser("check"); c.add_argument("--json", action="store_true", help="rows as JSON with a stable 'code' each")
+    sub.add_parser("status")
+    # 22 Nov 2026 (DX review): name an unknown flag instead of argparse's "the following arguments are required: cmd"
+    a, extra = ap.parse_known_args(argv)
+    if extra:
+        ap.error("unrecognized arguments: %s" % " ".join(extra))
+    if not a.cmd:
+        ap.error("choose a command: sync, setup, check or status")
+    if a.cmd == "sync":
+        if not users.multiuser():
+            print("multiuser is off: nothing to do"); return 0
+        sync(a.apply, a.uid)
+    elif a.cmd == "setup":
+        setup(a.uid, a.apply)
+    elif a.cmd == "check":
+        rows = check()
+        if a.json:
+            print(json.dumps([{"level": lvl, "code": getattr(r, "code", None), "text": text}
+                              for r in rows for lvl, text in [r]], ensure_ascii=False, indent=1))
+        else:
+            for lvl, text in rows:
+                print("%-4s %s" % (lvl, text))
+        return 1 if any(lvl == "bad" for lvl, _ in rows) else 0
+    else:
+        status()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

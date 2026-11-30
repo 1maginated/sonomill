@@ -1,0 +1,32 @@
+{
+  "_note": "Copy to users.json. Who listens and what they get. No secrets or links here: playlist links go in users.secrets.json. multiuser false = only u1 (the owner).",
+  "version": 1,
+  "multiuser": false,
+  "min_free_gb": 50,
+  "owner_pool_rule": true,
+  "owner_device_ips": [],
+  "users": [
+    {
+      "uid": "u1",
+      "display": "Owner",
+      "role": "owner",
+      "enabled": true,
+      "nd_user_id": "PASTE-YOUR-NAVIDROME-USER-ID",
+      "sources": [
+        {"platform": "youtube", "id": "main", "role": "main", "name": "My playlist"}
+      ]
+    },
+    {
+      "uid": "u2",
+      "display": "Friend",
+      "role": "user",
+      "enabled": false,
+      "nd_user_id": "PASTE-THEIR-NAVIDROME-USER-ID",
+      "delivery": "files",
+      "sources": [
+        {"platform": "youtube", "id": "main", "role": "main", "name": "Their playlist", "cookies": false}
+      ],
+      "budgets": {"playlist_cap": 30, "trial_per_week": 10, "trial_days": 14, "gym_per_run": 0, "downloads_per_run": 10, "max_songs": 3000}
+    }
+  ]
+}

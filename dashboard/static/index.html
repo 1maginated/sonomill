@@ -1,0 +1,972 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonomill</title>
+<style>
+:root{
+  --bg:#090a0f;
+  --card:#12151c;
+  --line:#222734;
+  --text:#f2ebd9;
+  --dim:#8d92a0;
+  --ok:#2ee899;
+  --warn:#f2b63d;
+  --bad:#ff4757;
+  --info:#00e5ff;
+  --bar:#1b202c;
+  --hover:#1a1e2b;
+  --radius:4px;
+  --radius-sm:2px;
+  --radius-xs:2px;
+  --shadow:0 1px 0 rgba(0,0,0,.8),0 12px 32px rgba(0,0,0,.6);
+  --shadow-soft:0 1px 0 rgba(0,0,0,.4);
+  --ring:0 0 0 2px var(--info);
+  --font:"Bahnschrift","Arial Narrow","Roboto Condensed","Helvetica Neue",Impact,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;
+  --t-11:10px;--t-12:11px;--t-13:12px;--t-14:13px;--t-15:14px;--t-16:16px;--t-18:20px;--t-20:24px;--t-22:32px;
+  --dur:150ms;
+}
+@media (prefers-color-scheme:light){
+  :root{
+    --bg:#f5f4f0;
+    --card:#ffffff;
+    --line:#111111;
+    --text:#111111;
+    --dim:#555555;
+    --ok:#008040;
+    --warn:#b36b00;
+    --bad:#d90429;
+    --info:#0066cc;
+    --bar:#e6e4dc;
+    --hover:#eae6dc;
+    --shadow:0 1px 0 rgba(0,0,0,.2),0 8px 24px rgba(0,0,0,.1);
+    --shadow-soft:0 1px 0 rgba(0,0,0,.1);
+    --ring:0 0 0 2px var(--info);
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background-color:var(--bg);
+  background-image:
+    linear-gradient(rgba(255,255,255,0.015) 50%, rgba(0,0,0,0.03) 50%),
+    radial-gradient(circle at 50% 50%, rgba(0,229,255,0.02) 0%, transparent 100%);
+  background-size:100% 4px, 100% 100%;
+  color:var(--text);
+  font-family:var(--font);font-stretch:condensed;font-weight:600;
+  font-size:var(--t-14);line-height:1.4;
+  font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  overflow-x:hidden;
+}
+h1,h2,h3,h4{font-family:var(--font);font-stretch:condensed;font-weight:700;letter-spacing:-.01em;line-height:1.1;text-transform:uppercase}
+b,strong{font-weight:700}
+::selection{background:var(--bad);color:var(--bg)}
+
+:focus-visible{outline:none;box-shadow:var(--ring);border-radius:var(--radius-xs)}
+.btn:focus-visible,.chip:focus-visible,.row:focus-visible,.job:focus-visible{box-shadow:var(--ring)}
+
+header{
+  position:sticky;top:0;z-index:40;
+  display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-4);
+  padding:var(--sp-3) var(--sp-4);
+  background:color-mix(in srgb, var(--bg) 92%, transparent);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  border-bottom:2px solid var(--line);
+}
+h1{
+  margin:0;font-size:var(--t-20);font-weight:800;letter-spacing:.02em;
+  text-shadow: 1px 0 0 var(--bad), -1px 0 0 var(--info);
+}
+#clock{color:var(--dim);font-family:var(--mono);font-size:var(--t-12);font-variant-numeric:tabular-nums;margin-left:auto;border-left:1px solid var(--line);padding-left:var(--sp-3)}
+
+.btn,.chip{
+  font-family:var(--mono);font-size:var(--t-11);font-weight:600;color:var(--text);
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius-xs);
+  padding:6px 12px;cursor:pointer;line-height:1.2;text-transform:uppercase;letter-spacing:.05em;
+  transition:background var(--dur),border-color var(--dur),color var(--dur);
+}
+.btn:hover,.chip:hover{background:var(--bad);color:var(--bg);border-color:var(--bad)}
+.btn:active,.chip:active{transform:translateY(1px)}
+.btn:disabled{opacity:.3;cursor:default;transform:none}
+.chips{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:var(--sp-2) 0 0}
+#quick{padding:var(--sp-2) var(--sp-4) 0}
+.chip{border-radius:var(--radius-xs);padding:4px 10px}
+.chip.dim{opacity:.4}
+
+#attn{
+  margin:var(--sp-3) var(--sp-4) 0;display:none;
+  border:1px solid var(--bad);border-left:4px solid var(--bad);
+  background:color-mix(in srgb,var(--bad) 8%,var(--card));
+  border-radius:var(--radius-xs);padding:var(--sp-3) var(--sp-4);
+}
+#attn h3{margin:0 0 var(--sp-2);font-size:var(--t-11);color:var(--bad);font-weight:800;text-transform:uppercase;letter-spacing:.1em}
+#attn ul{margin:0;padding-left:16px;font-family:var(--mono);font-size:var(--t-12)}
+#attn li{margin:3px 0;cursor:pointer;transition:color var(--dur)}
+#attn li:hover{text-decoration:underline;text-underline-offset:2px}
+#attn li.bad{color:var(--bad)}#attn li.warn{color:var(--warn)}
+
+#grid,#detailgrid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));
+  gap:var(--sp-4);align-items:start;
+  grid-auto-flow:dense;grid-auto-rows:8px;
+}
+#grid{padding:var(--sp-4)}
+#details{margin:0 var(--sp-4) var(--sp-4);border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
+#details>summary{cursor:pointer;padding:var(--sp-3) var(--sp-4);font-family:var(--mono);font-size:var(--t-12);font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--dim)}
+#details[open]>summary{border-bottom:1px solid var(--line);color:var(--text)}
+#detailgrid{padding:var(--sp-4)}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:var(--sp-4);min-width:0;position:relative;
+  box-shadow:var(--shadow-soft);
+  transition:border-color var(--dur),box-shadow var(--dur);
+}
+.card::before{
+  content:"// 0" attr(data-index);
+  position:absolute;top:4px;right:8px;font-family:var(--mono);font-size:9px;color:var(--dim);letter-spacing:.1em;pointer-events:none;opacity:.5;
+}
+.card:hover{border-color:var(--info);box-shadow:var(--shadow)}
+.card.flash{animation:fl 1.4s}
+@keyframes fl{0%,60%{box-shadow:0 0 0 2px var(--bad)}100%{box-shadow:0 0 0 0 transparent}}
+.card h2{margin:0;font-size:var(--t-15);font-weight:700;display:flex;align-items:center;gap:var(--sp-2);cursor:pointer;user-select:none;border-bottom:1px solid var(--line);padding-bottom:var(--sp-2)}
+.card h2 .chev{margin-left:auto;color:var(--dim);font-size:var(--t-11);transition:transform var(--dur)}
+.card.collapsed h2 .chev{transform:rotate(-90deg)}
+.card.collapsed .body,.card.collapsed .chips,.card.collapsed .foot{display:none}
+.card.off{opacity:.4}
+.card.wide{grid-column:span 2}
+@media (max-width:760px){
+  #grid,#detailgrid{grid-auto-flow:row;grid-auto-rows:auto}
+  .card.wide{grid-column:auto}
+  .card{grid-row-end:auto!important}
+}
+
+.dot{width:7px;height:7px;border-radius:0;background:var(--dim);flex:none;box-shadow:none;transform:rotate(45deg)}
+.dot.ok{background:var(--ok)}
+.dot.warn{background:var(--warn)}
+.dot.bad{background:var(--bad)}
+.dot.info{background:var(--info)}
+
+.sum{color:var(--dim);font-family:var(--mono);font-size:var(--t-11);margin:var(--sp-2) 0 var(--sp-3);text-transform:uppercase;letter-spacing:.05em}
+.blk{margin-top:var(--sp-3)}
+.bt{font-family:var(--mono);font-size:var(--t-11);color:var(--dim);text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin-bottom:6px}
+.click{cursor:pointer}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:var(--sp-2)}
+.stat{
+  background:var(--bg);
+  border-radius:var(--radius-xs);padding:var(--sp-2) var(--sp-3);border:1px solid var(--line);
+  transition:background var(--dur),border-color var(--dur);
+}
+.stat.ok{border-color:color-mix(in srgb, var(--ok) 40%, var(--line))}
+.stat.warn{border-color:color-mix(in srgb, var(--warn) 40%, var(--line))}
+.stat.bad{border-color:color-mix(in srgb, var(--bad) 40%, var(--line))}
+.stat.click:hover,.bar.click:hover,tr.click:hover td,.kv .click:hover,.txt.click:hover,.lst .click:hover{background:var(--hover);border-color:var(--info)}
+.stat b{display:block;font-family:var(--font);font-stretch:condensed;font-size:var(--t-22);font-weight:800;letter-spacing:.02em;font-variant-numeric:tabular-nums;line-height:1}
+.stat span{font-family:var(--mono);font-size:var(--t-11);color:var(--dim);font-weight:600;text-transform:uppercase}
+.stat i{display:block;font-family:var(--mono);font-style:normal;font-size:var(--t-11);color:var(--dim);margin-top:2px}
+.stat.ok b{color:var(--ok)}.stat.warn b{color:var(--warn)}.stat.bad b{color:var(--bad)}
+
+.bar{
+  display:grid;grid-template-columns:minmax(70px,35%) 1fr auto;gap:var(--sp-2);align-items:center;
+  margin:6px 0;font-size:var(--t-12);border:1px solid transparent;border-radius:var(--radius-xs);padding:2px 4px;
+  transition:background var(--dur),border-color var(--dur);
+}
+.bar .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-size:var(--t-11)}
+.bar .t{height:4px;background:var(--bar);border-radius:0;overflow:hidden;border:1px solid var(--line)}
+.bar .f{height:100%;background:var(--info);border-radius:0;transition:width var(--dur)}
+.bar .v{color:var(--text);font-family:var(--mono);font-size:var(--t-11);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+table{width:100%;border-collapse:collapse;font-size:var(--t-12)}
+.tw{overflow-x:auto}
+th{
+  text-align:left;color:var(--dim);font-weight:700;font-family:var(--mono);font-size:var(--t-11);
+  text-transform:uppercase;letter-spacing:.08em;
+  padding:6px 8px 6px 0;white-space:nowrap;border-bottom:1px solid var(--line);
+}
+td{padding:6px 8px 6px 0;border-top:1px solid var(--line);vertical-align:middle;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:var(--t-11)}
+td.ok{color:var(--ok)}td.warn{color:var(--warn)}td.bad{color:var(--bad)}td.info{color:var(--info)}
+tr.click{transition:background var(--dur)}
+
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:var(--t-12);font-family:var(--mono)}
+.kv span:nth-child(odd){color:var(--dim);text-transform:uppercase;font-size:var(--t-11)}
+.kv span:nth-child(even){font-variant-numeric:tabular-nums;color:var(--text)}
+
+.txt{font-family:var(--mono);font-size:var(--t-11);white-space:pre-wrap;word-break:break-word;border:1px solid var(--line);background:var(--bg);border-radius:var(--radius-xs);padding:var(--sp-2)}
+.txt.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 30%,var(--line))}
+.txt.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 30%,var(--line))}
+.txt.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 30%,var(--line))}
+.txt.info{color:var(--info);border-color:color-mix(in srgb,var(--info) 30%,var(--line))}
+
+ul.lst{margin:0;padding-left:16px;font-size:var(--t-12);font-family:var(--mono)}
+ul.lst li{margin:4px 0}
+
+svg.sp{width:100%;height:48px;display:block;color:var(--info);background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-xs);padding:2px}
+.axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:var(--t-11);color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums}
+
+.foot{margin-top:var(--sp-3);font-family:var(--mono);font-size:var(--t-11);color:var(--dim);border-top:1px dashed var(--line);padding-top:var(--sp-2)}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:var(--sp-2)}
+.tile{
+  background:var(--bg);
+  border:1px solid var(--line);border-left:2px solid var(--dim);
+  border-radius:var(--radius-xs);padding:var(--sp-2) var(--sp-3);min-width:0;
+  transition:background var(--dur),border-color var(--dur);
+}
+.tile.ok{border-left-color:var(--ok)}
+.tile.warn{border-left-color:var(--warn)}
+.tile.bad{border-left-color:var(--bad)}
+.tile.info{border-left-color:var(--info)}
+.tile.click:hover{background:var(--hover);border-color:var(--info)}
+.tile b{display:block;font-family:var(--mono);font-size:var(--t-11);color:var(--dim);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.tile span{display:block;font-family:var(--font);font-stretch:condensed;font-size:var(--t-18);font-weight:800;line-height:1.1;margin-top:2px;overflow:hidden;white-space:normal;overflow-wrap:anywhere;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.tile i{display:block;font-family:var(--mono);font-style:normal;font-size:var(--t-11);color:var(--dim)}
+.tile .pb{height:3px;background:var(--bar);border-radius:0;margin-top:6px;overflow:hidden;border:1px solid var(--line)}
+.tile .pb u{display:block;height:100%;background:var(--info);text-decoration:none;border-radius:0;transition:width var(--dur)}
+.tile.ok .pb u{background:var(--ok)}.tile.warn .pb u{background:var(--warn)}.tile.bad .pb u{background:var(--bad)}
+
+ul.tl{margin:0;padding:0 0 0 12px;list-style:none;border-left:1px solid var(--line);font-family:var(--mono);font-size:var(--t-11)}
+ul.tl li{position:relative;margin:0 0 8px;padding-left:8px}
+ul.tl li:before{content:"";position:absolute;left:-16px;top:4px;width:6px;height:6px;background:var(--info);transform:rotate(45deg)}
+ul.tl li.ok:before{background:var(--ok)}
+ul.tl li.warn:before{background:var(--warn)}
+ul.tl li.bad:before{background:var(--bad)}
+ul.tl time{display:block;color:var(--dim);font-size:var(--t-11);font-variant-numeric:tabular-nums}
+
+.lapsw{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
+.lapsw .btn.swoff{border-color:var(--warn);color:var(--warn)}
+.lapsw .swn{font-family:var(--mono);font-size:var(--t-11);color:var(--dim)}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:50;display:flex;align-items:center;justify-content:center;padding:var(--sp-3);
+  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.mc{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  width:min(1000px,100%);height:min(86vh,100%);
+  display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow);
+}
+.mh,.mt{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);padding:var(--sp-3);border-bottom:1px solid var(--line);background:var(--bg)}
+.mt{font-size:var(--t-11);color:var(--dim);font-family:var(--mono)}
+.mt input[type=text],.mt select{
+  font-family:var(--mono);font-size:var(--t-11);color:var(--text);background:var(--card);
+  border:1px solid var(--line);border-radius:var(--radius-xs);padding:6px 8px;
+  transition:border-color var(--dur);
+}
+.mt input[type=text]:focus,.mt select:focus{border-color:var(--info);box-shadow:var(--ring)}
+.mt input[type=text]{flex:1;min-width:110px}
+.mt label{display:inline-flex;align-items:center;gap:6px;font-size:var(--t-11);color:var(--dim);cursor:pointer;text-transform:uppercase}
+.mt input[type=checkbox]{accent-color:var(--bad);width:12px;height:12px}
+#mpath{flex:1 1 220px;min-width:0;font:var(--t-11)/1.4 var(--mono);word-break:break-all;color:var(--dim)}
+#mbody{flex:1;overflow:auto;padding:var(--sp-2);-webkit-overflow-scrolling:touch}
+
+.row{
+  display:grid;grid-template-columns:16px 1fr auto auto;gap:var(--sp-2);align-items:center;
+  padding:6px 8px;border-radius:var(--radius-xs);cursor:pointer;font-family:var(--mono);font-size:var(--t-11);
+  transition:background var(--dur);border-bottom:1px solid color-mix(in srgb, var(--line) 40%, transparent);
+}
+.row:hover{background:var(--hover);color:var(--info)}
+.row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .sz,.row .dt{color:var(--dim);font-size:var(--t-11);white-space:nowrap;min-width:64px;text-align:right;font-variant-numeric:tabular-nums}
+.row.dir .nm{color:var(--info);font-weight:700}
+.row.other{opacity:.6;cursor:default}
+.ic{color:var(--dim);text-align:center}
+
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:var(--sp-2);margin:var(--sp-2) 0}
+.tgrid figure{margin:0;cursor:pointer;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-xs);overflow:hidden;transition:border-color var(--dur)}
+.tgrid figure:hover{border-color:var(--bad)}
+.tgrid img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:var(--bar)}
+.tgrid figcaption{font-family:var(--mono);font-size:var(--t-11);color:var(--dim);padding:4px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin:var(--sp-1) 0 var(--sp-2);font-family:var(--mono);font-size:var(--t-11);color:var(--dim)}
+img.big{max-width:100%;max-height:calc(86vh - 190px);display:block;margin:0 auto;border-radius:var(--radius-xs);background:var(--bar);border:1px solid var(--line)}
+pre.logv{margin:0;font:var(--t-11)/1.4 var(--mono);white-space:pre-wrap;word-break:break-all}
+
+#toast{
+  position:fixed;left:50%;bottom:24px;transform:translateX(-50%);
+  background:var(--bad);color:var(--bg);padding:8px 16px;border-radius:var(--radius-xs);
+  font-family:var(--mono);font-size:var(--t-11);font-weight:700;z-index:99;max-width:90vw;box-shadow:var(--shadow);text-transform:uppercase;letter-spacing:.05em;
+}
+
+.cvr{display:flex;flex-direction:column;gap:var(--sp-2);font-size:var(--t-12)}
+.cvr .row{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center;cursor:auto;border:none}
+.cvr .row:hover{background:transparent}
+.cvr .dim{color:var(--dim);font-family:var(--mono);font-size:var(--t-11)}
+.cvr .btn.on{border-color:var(--info);color:var(--info)}
+.cvr .btn.go{border-color:var(--ok);color:var(--ok)}
+.cvr .btn.go:hover{background:var(--ok);color:var(--bg)}
+.cvr .err{color:var(--bad)}
+.cvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:var(--sp-2);max-height:72vh;overflow:auto;padding-right:2px}
+.cvc{border:1px solid var(--line);padding:var(--sp-2);background:var(--bg);min-width:0}
+.cvc.approve{border-color:var(--ok)}.cvc.skip{border-color:var(--bad);opacity:.6}
+.cvp{display:grid;grid-template-columns:1fr 1fr;gap:4px;cursor:zoom-in}
+.cvp img{width:100%;aspect-ratio:1/1;object-fit:cover;background:#000;display:block}
+.cvm{margin:4px 0;font-family:var(--mono);font-size:var(--t-11);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cvm b{color:var(--text)}
+.cvb{display:flex;gap:4px}.cvb .btn{flex:1;padding:6px 4px}
+.cvb .btn.on.a{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.cvb .btn.on.s{background:var(--bad);border-color:var(--bad);color:var(--bg)}
+#cvlb{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.93);display:none;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-3);padding:var(--sp-3)}
+#cvlb.show{display:flex}
+#cvlb .big{display:flex;gap:var(--sp-3);max-width:100%}
+#cvlb img{max-width:46vw;max-height:70vh;object-fit:contain;background:#000}
+#cvlb .cap{color:var(--dim);font-family:var(--mono);font-size:var(--t-12)}
+#cvlb .cvb{width:min(520px,92vw)}
+@media (max-width:700px){#cvlb .big{flex-direction:column;align-items:center}#cvlb img{max-width:90vw;max-height:34vh}}
+.cam{display:flex;flex-direction:column;gap:var(--sp-2);font-size:var(--t-12)}
+.cam .row{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center;cursor:auto;border:none}
+.cam .row:hover{background:transparent}
+.cam .dim{color:var(--dim);font-family:var(--mono);font-size:var(--t-11)}
+.cam .btn.armed{border-color:var(--bad);background:var(--bad);color:var(--bg);font-weight:700}
+.cam .live{display:block;max-width:100%;width:640px;border-radius:var(--radius-xs);border:1px solid var(--line);background:#000}
+.cam .ev{display:flex;gap:var(--sp-2);align-items:center;padding:var(--sp-1) 0;border-top:1px solid var(--line)}
+.cam .ev img{width:80px;height:60px;object-fit:cover;border-radius:2px;background:var(--bg);border:1px solid var(--line)}
+.cam video{max-width:100%;width:640px;border-radius:var(--radius-xs)}
+
+.agent{display:flex;flex-direction:column;gap:var(--sp-2);font-size:var(--t-12)}
+.agent input,.agent select,.agent textarea{
+  background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:var(--radius-xs);
+  padding:8px 10px;font-family:var(--mono);font-size:var(--t-11);max-width:100%;
+  transition:border-color var(--dur);
+}
+.agent input:focus,.agent select:focus,.agent textarea:focus{border-color:var(--info);box-shadow:var(--ring)}
+.agent textarea{width:100%;min-height:60px;resize:vertical;box-sizing:border-box;line-height:1.4}
+.agent .row{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center;cursor:auto;border:none}
+.agent .row:hover{background:transparent}
+.agent .dim{color:var(--dim);font-family:var(--mono);font-size:var(--t-11)}
+.agent .job{
+  display:flex;gap:var(--sp-2);align-items:baseline;padding:6px 8px;
+  border:1px solid var(--line);border-radius:var(--radius-xs);cursor:pointer;
+  transition:border-color var(--dur),background var(--dur);
+  font-family:var(--mono);font-size:var(--t-11);
+}
+.agent .job:hover{background:var(--hover)}
+.agent .job.sel{border-color:var(--info);background:color-mix(in srgb,var(--info) 10%,var(--card))}
+.agent .job .st{font-size:var(--t-11);text-transform:uppercase;letter-spacing:.05em;font-weight:700;min-width:60px}
+.agent .st.waiting{color:var(--warn)}.agent .st.error{color:var(--bad)}.agent .st.done{color:var(--ok)}.agent .st.running{color:var(--info)}
+.agent pre{margin:var(--sp-1) 0;padding:var(--sp-2);background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-xs);overflow:auto;max-height:240px;white-space:pre-wrap;word-break:break-word;font-size:var(--t-11);font-family:var(--mono);line-height:1.4}
+.agent .ad{color:var(--ok)}.agent .rm{color:var(--bad)}.agent .hk{color:var(--info)}
+.agent .prop{border:1px solid var(--line);border-radius:var(--radius-xs);padding:var(--sp-2);background:var(--bg)}
+.agent .prop.pending{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 6%,var(--card))}
+.agent .code{color:var(--warn);font-size:var(--t-11);border:1px solid var(--warn);border-radius:2px;padding:0 4px;font-family:var(--mono)}
+.agent details summary{cursor:pointer;color:var(--dim);font-family:var(--mono);font-size:var(--t-11);text-transform:uppercase}
+.agent .chatbar select{flex:1 1 220px;min-width:0}
+.agent .thread{display:flex;flex-direction:column;gap:var(--sp-2);max-height:60vh;min-height:80px;overflow:auto;padding:var(--sp-2);background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-xs)}
+.agent .msg{max-width:96%;padding:8px;border-radius:var(--radius-xs);border:1px solid var(--line);font-family:var(--mono);font-size:var(--t-11)}
+.agent .msg.user{align-self:flex-end;background:color-mix(in srgb,var(--info) 10%,var(--card));border-color:color-mix(in srgb,var(--info) 30%,var(--line))}
+.agent .msg.ai{align-self:flex-start;background:var(--card);display:flex;flex-direction:column;gap:var(--sp-1)}
+.agent .msg pre{margin:0}
+.agent .livel{min-height:1.3em;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+.agent .thumbs:empty{display:none}
+.agent .thumb{position:relative;display:inline-block}
+.agent .thumb img{height:64px;display:block;border:1px solid var(--line);border-radius:var(--radius-xs)}
+.agent .thumb button{position:absolute;top:-8px;right:-8px;min-height:0;padding:0 6px;line-height:1.4}
+.agent .msg img{max-height:140px;max-width:100%;align-self:flex-start;border:1px solid var(--line);border-radius:var(--radius-xs);margin-top:var(--sp-1)}
+.agpv{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:var(--sp-3)}
+.agpv-box{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:var(--radius-xs);box-shadow:var(--shadow);width:min(1100px,100%);max-height:100%;display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-3);font-family:var(--mono);font-size:var(--t-11);box-sizing:border-box}
+.agpv-head,.agpv-tabs,.agpv-opts,.agpv-foot{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+.agpv-head b{flex:1 1 200px;word-break:break-all}
+.agpv .dim{color:var(--dim)}
+.agpv-tabs .on{border-color:var(--info);color:var(--info)}
+.agpv-body{flex:1 1 auto;min-height:160px;overflow:auto}
+.agpv pre{margin:0;padding:var(--sp-2);background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-xs);white-space:pre-wrap;word-break:break-word;line-height:1.4}
+.agpv .ad{color:var(--ok)}.agpv .rm{color:var(--bad)}.agpv .hk{color:var(--info)}
+.agpv-frame{display:block;height:62vh;max-width:100%;border:1px solid var(--line);background:#fff;margin:0 auto}
+
+@media (max-width:640px){
+  header{padding:var(--sp-2) var(--sp-3)}
+  #quick,#attn,#grid{padding-left:var(--sp-3);padding-right:var(--sp-3)}
+  #grid{grid-template-columns:minmax(0,1fr);gap:var(--sp-3);padding-bottom:24px}
+  .card{padding:var(--sp-3)}
+  .btn,.chip{min-height:40px;padding:8px 12px}
+  .agent input,.agent select,.agent textarea{font-size:16px;min-height:40px}
+  .mt input[type=text],.mt select{font-size:16px;min-height:40px}
+  .modal{padding:var(--sp-2)}
+  .mc{height:min(92vh,100%);border-radius:var(--radius)}
+  .row{grid-template-columns:16px 1fr auto;row-gap:2px}
+  .row .dt{display:none}
+  .stats{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+  .tiles{grid-template-columns:1fr 1fr}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .card.flash{animation:none}
+}
+.card,#grid>*{min-width:0}
+.btn.sm{padding:2px 8px;margin:1px;font-size:.82em}.kept{color:#2e9e5b;font-weight:600}.bb{white-space:nowrap}
+</style>
+</head>
+<body>
+<header><h1>Sonomill</h1><span id="clock"></span><button class="btn" id="colall">Collapse all</button></header>
+<div id="quick" class="chips"></div>
+<div id="attn"><h3>Needs attention</h3><ul id="attnl" style="margin:0;padding-left:18px"></ul></div>
+<div id="grid"></div>
+<details id="details">
+ <summary>Tools &amp; detailed monitors</summary>
+ <div id="detailgrid"></div>
+</details>
+
+<div id="m" class="modal" hidden>
+ <div class="mc" role="dialog" aria-label="Folder browser">
+  <div class="mh">
+   <button class="btn" id="mup">&#8593; Up</button>
+   <div id="mpath"></div>
+   <button class="btn" id="mcopy">Copy path</button>
+   <button class="btn" id="mopen" hidden>Open on this PC</button>
+   <button class="btn" id="mx" aria-label="Close">&#10005;</button>
+  </div>
+  <div class="mt">
+   <input type="text" id="mfilter" placeholder="Filter by name">
+   <select id="msort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="name">Name</option><option value="size">Size</option></select>
+   <label><input type="checkbox" id="mthumbs"> Thumbnails</label>
+   <label><input type="checkbox" id="mlive"> Live (8 s)</label>
+   <button class="btn" id="mref">Refresh</button>
+   <span id="mcount"></span>
+  </div>
+  <div id="mbody"></div>
+ </div>
+</div>
+<div id="toast" hidden></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const pa=p=>p?` data-path="${esc(p)}" title="Click to browse ${esc(p)}"`:'';
+const cl=p=>p?' click':'';
+const alertsBy={};
+let INFO={local:false,global:[]};
+const collapsed=store.get('navdash.collapsed',{});
+const DETAIL_PANELS=new Set([
+  // These are useful when investigating, but duplicate the top-level status or describe a past/specialist run.
+  'system','history','agent','laptop_power','camera','covers','covers_redo',
+  'design_lab','inset_rest','model_bench','server_power'
+]);
+let masonryFrame=0;
+const masonryObserver=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>scheduleMasonry());
+function scheduleMasonry(){
+  cancelAnimationFrame(masonryFrame);
+  masonryFrame=requestAnimationFrame(layoutMasonry);
+}
+function layoutMasonry(){
+  const compact=window.matchMedia('(max-width: 760px)').matches;
+  ['grid','detailgrid'].forEach(id=>{
+    const grid=$(id);if(!grid)return;
+    const style=getComputedStyle(grid),row=parseFloat(style.gridAutoRows)||8,gap=parseFloat(style.rowGap)||16;
+    grid.querySelectorAll(':scope > .card').forEach(card=>{
+      if(compact){card.style.removeProperty('grid-row-end');return}
+      const span=Math.max(1,Math.ceil((card.getBoundingClientRect().height+gap)/(row+gap)));
+      card.style.gridRowEnd='span '+span;
+    });
+  });
+}
+window.addEventListener('resize',scheduleMasonry);
+
+const R={
+ stats:b=>`<div class="stats">${b.items.map(i=>`<div class="stat ${i.tone||''}${cl(i.path)}"${pa(i.path)}><b>${esc(i.value)}</b><span>${esc(i.label)}</span>${i.sub?`<i>${esc(i.sub)}</i>`:''}</div>`).join('')}</div>`,
+ bars:b=>b.items.map(i=>{const p=Math.max(0,Math.min(100,(i.value/(i.max||1))*100));
+   return `<div class="bar${cl(i.path)}"${pa(i.path)}><span class="l" title="${esc(i.label)}">${esc(i.label)}</span><span class="t"><span class="f" style="display:block;width:${p}%"></span></span><span class="v">${esc(i.text!=null?i.text:i.value)}</span></div>`}).join(''),
+ table:b=>`<div class="tw"><table><tr>${b.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${b.rows.map((r,ri)=>{const rp=b.paths&&b.paths[ri];
+   return `<tr class="${rp?'click':''}"${pa(rp)}>${r.map(c=>{const o=(c&&typeof c==='object')?c:{v:c};const p=o.path;
+   return `<td class="${o.tone||''}${cl(p)}"${pa(p)}>${esc(o.v)}</td>`}).join('')}</tr>`}).join('')}</table></div>`,
+ kv:b=>`<div class="kv">${b.items.map(([k,v,p])=>`<span>${esc(k)}</span><span class="${cl(p)}"${pa(p)}>${esc(v)}</span>`).join('')}</div>`,
+ text:b=>`<div class="txt ${b.tone||''}${cl(b.path)}"${pa(b.path)}>${esc(b.text)}</div>`,
+ list:b=>`<ul class="lst">${b.items.map(i=>{const o=(i&&typeof i==='object')?i:{text:i};return `<li class="${cl(o.path)}"${pa(o.path)}>${esc(o.text)}</li>`}).join('')}</ul>`,
+ spark:b=>{const v=b.values.map(Number),m=Math.max(1,...v),n=v.length,w=300,h=56,g=2,bw=Math.max(1,(w-g*(n-1))/n);
+   const rects=v.map((x,i)=>{const bh=Math.max(x>0?1.5:0,(x/m)*(h-4));return `<rect x="${(i*(bw+g)).toFixed(1)}" y="${(h-bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="1" fill="currentColor"><title>${esc(b.labels[i])}: ${x}</title></rect>`}).join('');
+   return `<svg class="sp" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${rects}</svg><div class="axis"><span>${esc(b.labels[0])}</span><span>max ${m}</span><span>${esc(b.labels[n-1])}</span></div>`},
+ tiles:b=>`<div class="tiles">${b.items.map(i=>`<div class="tile ${i.tone||''}${cl(i.path)}"${pa(i.path)}><b>${esc(i.label)}</b><span title="${esc(i.value)}">${esc(i.value)}</span>${i.sub?`<i>${esc(i.sub)}</i>`:''}${i.pct!=null?`<div class="pb"><u style="width:${Math.max(0,Math.min(100,Number(i.pct)||0))}%"></u></div>`:''}</div>`).join('')}</div>`,
+ timeline:b=>`<ul class="tl">${b.items.map(i=>`<li class="${i.tone||''}${cl(i.path)}"${pa(i.path)}><time>${esc(i.when)}</time>${esc(i.text)}</li>`).join('')}</ul>`,
+ gitbtns:b=>`<div class="lapsw"><button class="btn" data-gitact="commit">Commit now (server)</button><button class="btn" data-gitact="pull">Pull now (laptop)</button></div>`,
+  brainlists:b=>{const bt=(a,k,t,n,v)=>`<button class="btn sm" data-brain="${a}" data-key="${esc(k||'')}" data-name="${esc(n||'')}"${v!=null?` data-value="${v}"`:''}>${t}</button>`;
+    const row=l=>`<tr><td>${esc(l.rank||'')}</td><td><b>${esc(l.name)}</b>${l.pinned?' <span class="kept">kept</span>':''}${l.locked?' <i>(your name)</i>':''}<br><small>${esc(l.kind)} - ${esc(l.songs)} songs</small></td><td>${esc(l.why)}<br><small>${esc(l.outcome||'')}</small><br><small>${esc(l.sample||'')}</small></td><td class="bb">${l.pinned?bt('unkeep',l.key,'Unkeep'):bt('keep',l.key,'Keep')}${bt('drop',l.key,'Drop')}${bt('rename',l.key,'Rename',l.name)}</td></tr>`;
+    let h=`<div class="lapsw">${b.frozen?bt('freeze','','Brain is FROZEN - click to unfreeze','',0):bt('freeze','','Freeze brain','',1)}${bt('rebuild','','Rebuild slate now')}</div>`;
+    h+=`<div class="tw"><table><tr><th>#</th><th>Playlist</th><th>Why / how it did / first songs</th><th>Buttons</th></tr>${(b.lists||[]).map(row).join('')}</table></div>`;
+    if((b.kept_absent||[]).length)h+=`<div class="txt warn">Kept, but not on today's slate: ${b.kept_absent.map(x=>esc(x.name)+' '+bt('unkeep',x.key,'Unkeep')).join(' ; ')}</div>`;
+    if((b.dropped||[]).length)h+=`<div class="txt">Dropped (not proposed until the date shown): ${b.dropped.map(x=>esc(x.name)+' until '+esc(x.until)+' '+bt('undrop',x.key,'Undrop')).join(' ; ')}</div>`;
+    return h},
+ agent:b=>'<div data-agent></div>',
+ camera:b=>'<div data-camera></div>',
+ covreview:b=>'<div data-covreview></div>',
+ switch:b=>`<div class="lapsw"><button class="btn ${b.enabled?'':'swoff'}" data-lapsw="${b.enabled?'off':'on'}">${b.enabled?'Laptop is ON - click to switch OFF':'Laptop is OFF - click to switch ON'}</button><span class="swn">${b.enabled?'The server PC may use the laptop (the gate still decides when).':'Nothing on the server PC calls the laptop (cover jobs run on this PC only).'}${b.changed?' Changed '+esc(String(b.changed).replace('T',' '))+(b.by?' by '+esc(b.by):''):''}</span></div>`
+};
+const chipsHtml=list=>(list||[]).map(f=>`<button class="chip${f.exists===false?' dim':''}"${pa(f.path)}>&#128193; ${esc(f.label)}</button>`).join('');
+
+function render(card,d){
+  card.classList.remove('off');card.classList.toggle('wide',!!d.wide);
+  card.querySelector('.dot').className='dot '+(d.status||'');
+  card.querySelector('.sum').textContent=d.summary||'';
+  card.querySelector('.chips').innerHTML=chipsHtml(d.folders);
+  if(card.querySelector('[data-agent]')&&(d.blocks||[]).some(b=>b.type==='agent')){card.querySelector('.foot').textContent=`updated ${new Date(d.updated*1000).toLocaleTimeString()}`;alertsBy[d.id]=d.alerts||[];drawAlerts();return}
+  if(card.querySelector('[data-camera]')&&(d.blocks||[]).some(b=>b.type==='camera')){card.querySelector('.foot').textContent=`updated ${new Date(d.updated*1000).toLocaleTimeString()}`;alertsBy[d.id]=d.alerts||[];drawAlerts();return}
+  if(card.querySelector('[data-covreview]')&&(d.blocks||[]).some(b=>b.type==='covreview')){card.querySelector('.foot').textContent=`updated ${new Date(d.updated*1000).toLocaleTimeString()}`;alertsBy[d.id]=d.alerts||[];drawAlerts();return}
+  const bodyHtml=(d.blocks||[]).map(b=>{const f=R[b.type];
+    return `<div class="blk">${b.title?`<div class="bt">${esc(b.title)}</div>`:''}${f?f(b):''}</div>`}).join('');
+  const bodyEl=card.querySelector('.body');
+  card.querySelector('.foot').textContent=`updated ${new Date(d.updated*1000).toLocaleTimeString()} - ${d.ms} ms`;
+  if(bodyEl.__h!==bodyHtml){bodyEl.innerHTML=bodyHtml;bodyEl.__h=bodyHtml;mountAgents(card);mountCamera(card);mountCovReview(card);addPair(card)}
+  alertsBy[d.id]=d.alerts||[];drawAlerts();
+}
+function drawAlerts(){
+  const all=Object.entries(alertsBy).flatMap(([k,a])=>a.map(x=>Object.assign({k},x)));
+  all.sort((a,b)=>(a.level==='bad'?0:1)-(b.level==='bad'?0:1));
+  const box=$('attn');box.style.display=all.length?'block':'none';
+  box.style.borderLeftColor=all.some(a=>a.level==='bad')?'var(--bad)':'var(--warn)';
+  $('attnl').innerHTML=all.map(a=>`<li class="${a.level}" data-panel="${esc(a.k)}" title="Click to jump to this panel">${esc(a.text)}</li>`).join('');
+}
+async function poll(p,card){
+  if(!document.hidden){
+    try{const r=await fetch('/api/panel/'+p.id,{cache:'no-store'});if(!r.ok)throw 0;render(card,await r.json());scheduleMasonry();}
+    catch(e){card.classList.add('off');card.querySelector('.sum').textContent='cannot reach the dashboard server';scheduleMasonry();}
+  }
+  setTimeout(()=>poll(p,card),Math.max(10,p.ttl)*1000);
+}
+function setCollapsed(card,id,on){card.classList.toggle('collapsed',on);if(on)collapsed[id]=1;else delete collapsed[id];store.set('navdash.collapsed',collapsed);scheduleMasonry()}
+document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-lapsw]');if(!b)return;b.disabled=true;try{const r=await fetch('/api/laptop',{method:'POST',headers:{'X-Dash':'1','Content-Type':'application/json'},body:JSON.stringify({enabled:b.dataset.lapsw==='on'})});const d=await r.json();if(!r.ok)throw new Error(d.error||('HTTP '+r.status));toast(d.enabled?'Laptop switched ON':'Laptop switched OFF');const card=b.closest('.card');if(card){const pr=await fetch('/api/panel/'+card.id.slice(5),{cache:'no-store'});if(pr.ok)render(card,await pr.json());}}catch(e){toast('Laptop switch failed: '+(e.message||e));b.disabled=false}});
+
+document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-gitact]');if(!b)return;const act=b.dataset.gitact,lab=b.textContent;b.disabled=true;b.textContent=act==='commit'?'Committing...':'Pulling...';
+  try{const r=await fetch('/api/git/'+act,{method:'POST',headers:{'X-Dash':'1','Content-Type':'application/json'},body:'{}'});let d={};try{d=await r.json()}catch(e){}toast(d.message||d.error||('HTTP '+r.status));
+    const card=b.closest('.card');if(card){const pr=await fetch('/api/panel/'+card.id.slice(5),{cache:'no-store'});if(pr.ok)render(card,await pr.json())}}
+  catch(e){toast('Git action failed: '+(e.message||e))}finally{b.disabled=false;b.textContent=lab}});
+
+document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-brain]');if(!b)return;const act=b.dataset.brain;const body={key:b.dataset.key||''};
+  if(act==='rename'){const n=prompt('Name for this playlist (3 to 34 characters; leave empty to let the brain name it again):',b.dataset.name||'');if(n===null)return;body.name=n}
+  if(act==='freeze')body.value=b.dataset.value==='1';
+  if(act==='drop'&&!confirm('Drop this playlist idea? The brain will not propose it again for 14 days.'))return;
+  b.disabled=true;
+  try{const r=await fetch('/api/brain/'+act,{method:'POST',headers:{'X-Dash':'1','Content-Type':'application/json'},body:JSON.stringify(body)});let d={};try{d=await r.json()}catch(e){}toast(d.message||d.error||('HTTP '+r.status));
+    const card=b.closest('.card');if(card){const pr=await fetch('/api/panel/'+card.id.slice(5),{cache:'no-store'});if(pr.ok)render(card,await pr.json())}}
+  catch(e){toast('Brain action failed: '+(e.message||e))}finally{b.disabled=false}});
+
+(function(){const m=/agtok=([^&]+)/.exec(location.hash);if(m){try{store.set('navdash.agtok',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}catch(e){}}})();   // phone link: #agtok=... saves the token once and is removed from the address
+const AG={tok:store.get('navdash.agtok',''),sel:null,models:null,busy:false,bad:false,imgs:[],imgc:{},imgbad:{}};   // bad: the saved token was refused, stop polling until a new one is saved
+async function agApi(path,body){const h={'X-Dash':'1','X-Agent-Token':AG.tok};const o={headers:h,cache:'no-store'};
+  if(body!==undefined){h['Content-Type']='application/json';o.method='POST';o.body=JSON.stringify(body)}
+  const r=await fetch(path,o);let d={};try{d=await r.json()}catch(e){}if(!r.ok){const e=new Error(d.error||('HTTP '+r.status));e.code=r.status;throw e}return d}
+const CAM={pv:false,timer:null,bad:false,tokSeen:null,th:{},n:0};
+async function camBlob(path){const r=await fetch(path,{headers:{'X-Dash':'1','X-Agent-Token':AG.tok},cache:'no-store'});
+  if(!r.ok){let d={};try{d=await r.json()}catch(e){}const e=new Error(d.error||('HTTP '+r.status));e.code=r.status;throw e}return URL.createObjectURL(await r.blob())}
+function mountCamera(card){
+  const el=card.querySelector('[data-camera]');if(!el||el.dataset.m)return;el.dataset.m='1';el.className='cam';
+  el.innerHTML=`<div class="row"><button class="btn" data-camarm disabled>Camera</button><span data-camstat class="dim">Loading...</span></div>
+<div class="row"><button class="btn" data-campv>Show live preview</button><button class="btn" data-camtest>Send test alert to phone</button><span class="dim" data-cammsg></span></div>
+<div data-camwrap hidden><img class="live" data-camimg alt="live camera picture"></div>
+<div class="dim" data-camnote></div>
+<div data-camvid></div>
+<div data-camev></div>`;
+  const q=s=>el.querySelector(s);const msg=t=>{q('[data-cammsg]').textContent=t||''};
+  function draw(s){
+    const b=q('[data-camarm]');b.disabled=false;b.classList.toggle('armed',s.armed);
+    b.textContent=s.armed?'ARMED (not present). Click when you are back to switch it off':'I am here. Click to ARM: I am NOT present';
+    const ph={off:'Camera is OFF (light off). Nothing is watching.',preview:'Live preview only. Not watching for movement.',
+      grace:`Armed. Leave the room: watching starts in ${s.grace_left} s.`,watching:`Armed and watching (motion in picture now ${s.motion_pct}%, ${s.fps} pictures/s).`,
+      recording:'MOVEMENT: recording a clip.',error:'ARMED BUT NO PICTURE: '+(s.error||'unknown')}[s.phase]||s.phase;
+    q('[data-camstat]').textContent=ph+(s.changed?'  (switched '+s.changed.replace('T',' ')+(s.by?' from '+s.by:'')+')':'');
+    q('[data-camnote]').textContent=`Phone alerts: install the ntfy app and subscribe to topic ${s.ntfy_topic} on ${s.ntfy_server}. Text only, no picture leaves this PC. Clips are kept ${s.retention_days} days, next alert at least ${s.cooldown_sec} s after the last.`;
+  }
+  async function status(){
+    if(AG.tok!==CAM.tokSeen){CAM.tokSeen=AG.tok;CAM.bad=false}
+    if(document.hidden||CAM.bad)return;
+    try{draw(await agApi('/api/camera/status'));if(q('[data-camstat]').textContent&&!CAM.pv)msg('')}
+    catch(e){if(e.code===401){CAM.bad=true;msg('Token refused. Save the right token in the prompt box.')}else msg(e.message)}
+  }
+  async function events(){
+    if(document.hidden||CAM.bad)return;
+    try{const ev=await agApi('/api/camera/events');const box=q('[data-camev]');
+      box.innerHTML=ev.length?ev.map(e=>`<div class="ev"><img data-th="${e.id}" alt=""><div><b>${esc(e.time.replace('T',' '))}</b> <span class="dim">${e.peak_pct}% changed, ${e.seconds} s${e.codec==='mp4v'?', plain codec':''}</span><br>${e.clip?`<button class="btn" data-play="${e.id}">Play clip</button>`:'<span class="dim">no clip</span>'}</div></div>`).join(''):'<div class="dim">No movement events yet.</div>';
+      for(const e of ev.slice(0,8)){const img=box.querySelector(`[data-th="${e.id}"]`);if(!img)continue;
+        if(CAM.th[e.id]){img.src=CAM.th[e.id];continue}
+        try{CAM.th[e.id]=await camBlob('/api/camera/thumb?id='+e.id);img.src=CAM.th[e.id]}catch(x){}}
+    }catch(e){}
+  }
+  function setPv(on){CAM.pv=on;q('[data-camwrap]').hidden=!on;q('[data-campv]').textContent=on?'Hide live preview':'Show live preview';clearTimeout(CAM.timer);
+    if(!on){const img=q('[data-camimg]');if(img.src&&img.src.startsWith('blob:'))URL.revokeObjectURL(img.src);img.removeAttribute('src');return}
+    pvLoop()}
+  async function pvLoop(){
+    if(!CAM.pv)return;
+    if(!document.hidden){try{const u=await camBlob('/api/camera/snapshot');const img=q('[data-camimg]');const old=img.src;img.src=u;if(old&&old.startsWith('blob:'))URL.revokeObjectURL(old);msg('')}
+      catch(e){msg(e.message);if(e.code===401){setPv(false);return}}}
+    CAM.timer=setTimeout(pvLoop,1000)}
+  q('[data-camarm]').onclick=async()=>{const b=q('[data-camarm]');b.disabled=true;
+    try{const s=await agApi('/api/camera/arm',{armed:!b.classList.contains('armed')});draw(s);toast(s.armed?'Camera ARMED: leave the room':'Camera switched off')}catch(e){msg(e.message)}b.disabled=false};
+  q('[data-campv]').onclick=()=>setPv(!CAM.pv);
+  q('[data-camtest]').onclick=async()=>{msg('Sending...');try{const r=await agApi('/api/camera/test',{});msg(r.sent?'Test alert sent. Check your phone.':'Could not send: '+(r.error||'unknown'))}catch(e){msg(e.message)}};
+  el.addEventListener('click',async ev=>{const b=ev.target.closest('[data-play]');if(!b)return;b.disabled=true;
+    try{const u=await camBlob('/api/camera/clip?id='+b.dataset.play);q('[data-camvid]').innerHTML=`<video controls autoplay playsinline src="${u}"></video><div class="dim">If the picture stays black the clip uses a plain codec: <a href="${u}" download="${b.dataset.play}.mp4">download it</a> and open it in VLC.</div>`}
+    catch(e){msg(e.message)}b.disabled=false});
+  status();events();setInterval(()=>{CAM.n++;status();if(CAM.n%3===0)events()},3000);
+}
+const CVR={items:[],f:'u',lim:24,ap:null,wasRun:false,lb:-1,t:null};
+async function cvApi(path,body){const o={headers:{'X-Dash':'1'},cache:'no-store'};
+  if(body!==undefined){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
+  const r=await fetch(path,o);let d={};try{d=await r.json()}catch(e){}
+  if(!r.ok||d.error||d.ok===false)throw new Error(d.error||('HTTP '+r.status));return d}
+function mountCovReview(card){
+  const el=card.querySelector('[data-covreview]');if(!el||el.dataset.m)return;el.dataset.m='1';el.className='cvr';
+  el.innerHTML=`<div class="row" data-cvtabs><button class="btn" data-f="u">Undecided</button><button class="btn" data-f="approve">Approved</button><button class="btn" data-f="skip">Skipped</button><button class="btn" data-f="all">All</button><span class="dim" data-cvcnt></span></div>
+<div class="row"><button class="btn go" data-cvapply disabled>Apply approved</button><button class="btn" data-cvundo hidden>Undo last apply</button><button class="btn" data-cvbulk title="Approve every undecided cover that is shown">Approve all undecided shown</button><a class="btn" href="/review" target="_blank" rel="noopener">Big page</a><span class="dim" data-cvst></span></div>
+<div class="dim err" data-cvmsg></div>
+<div class="cvg" data-cvgrid></div>
+<div class="row"><button class="btn" data-cvmore hidden>Show 24 more</button></div>`;
+  const q=s=>el.querySelector(s);const msg=t=>{q('[data-cvmsg]').textContent=t||''};
+  let lb=document.getElementById('cvlb');
+  if(!lb){lb=document.createElement('div');lb.id='cvlb';
+    lb.innerHTML=`<div class="big"><img data-lc alt="current"><img data-ln alt="new"></div><div class="cap" data-lt></div><div class="cvb"><button class="btn s" data-ls>Skip (S)</button><button class="btn" data-lu>Clear (C)</button><button class="btn a" data-la>Approve (A)</button></div><div class="cap">Left = picture in the mp3 now, right = new cover. Arrows move, A approve, S skip, C clear, Esc closes.</div>`;
+    document.body.appendChild(lb)}
+  const shown=()=>CVR.items.filter(i=>CVR.f==='all'||(CVR.f==='u'?!i.d:i.d===CVR.f));
+  const cnt=()=>{let a=0,s=0;CVR.items.forEach(i=>{if(i.d==='approve')a++;else if(i.d==='skip')s++});
+    q('[data-cvcnt]').textContent=`approved ${a} | skipped ${s} | undecided ${CVR.items.length-a-s} | shown ${shown().length}`};
+  const imgu=(id,w)=>`/api/review/img?id=${encodeURIComponent(id)}&w=${w}`;
+  function draw(){
+    el.querySelectorAll('[data-cvtabs] [data-f]').forEach(b=>b.classList.toggle('on',b.dataset.f===CVR.f));
+    const list=shown(),g=q('[data-cvgrid]');cnt();
+    g.innerHTML=list.slice(0,CVR.lim).map(it=>`<div class="cvc ${it.d}" data-id="${esc(it.id)}"><div class="cvp"><img loading="lazy" alt="" src="${imgu(it.id,'cur')}"><img loading="lazy" alt="" src="${imgu(it.id,'new')}"></div><div class="cvm" title="${esc(it.title||it.id)}"><b>${it.n}.</b> ${esc(it.title||it.id)}${it.artist?' - '+esc(it.artist):''}${it.applied?' (applied)':''}</div><div class="cvb"><button class="btn s ${it.d==='skip'?'on':''}" data-set="skip">Skip</button><button class="btn a ${it.d==='approve'?'on':''}" data-set="approve">Approve</button></div></div>`).join('')||'<div class="dim">Nothing in this view.</div>';
+    const more=q('[data-cvmore]');more.hidden=list.length<=CVR.lim;if(list.length>CVR.lim)more.textContent='Show '+Math.min(24,list.length-CVR.lim)+' more ('+(list.length-CVR.lim)+' left)';
+  }
+  async function load(){try{CVR.items=(await cvApi('/api/review/list')).items;msg('');
+      if(!CVR.init){CVR.init=1;if(!CVR.items.some(i=>!i.d))CVR.f='approve'}   // nothing left to review: open on the approved covers
+      draw()}catch(e){msg('Could not load the list: '+e.message)}}
+  async function setD(id,d){const it=CVR.items.find(i=>i.id===id);if(!it)return;const old=it.d;it.d=d;cnt();
+    try{await cvApi('/api/review/set',{id,d});msg('');setTimeout(apStatus,500)}catch(e){it.d=old;cnt();msg('Not saved: '+e.message)}
+    if(!lb.classList.contains('show'))draw();else lbFill()}
+  function lbFill(){const l=shown(),it=CVR.items[CVR.lb];if(!it)return;
+    lb.querySelector('[data-lc]').src=imgu(it.id,'cur');lb.querySelector('[data-ln]').src=imgu(it.id,'new');
+    lb.querySelector('[data-lt]').textContent=`${it.n} / ${CVR.items.length}  ${it.title||it.id}${it.artist?' - '+it.artist:''}  [${it.d||'undecided'}]`}
+  function lbStep(k){const n=CVR.items.length;if(!n)return;CVR.lb=(CVR.lb+k+n)%n;lbFill()}
+  function lbClose(){lb.classList.remove('show');draw()}
+  lb.querySelector('[data-la]').onclick=()=>{setD(CVR.items[CVR.lb].id,'approve');lbStep(1)};
+  lb.querySelector('[data-ls]').onclick=()=>{setD(CVR.items[CVR.lb].id,'skip');lbStep(1)};
+  lb.querySelector('[data-lu]').onclick=()=>setD(CVR.items[CVR.lb].id,'');
+  lb.onclick=e=>{if(e.target===lb)lbClose()};
+  document.addEventListener('keydown',e=>{if(!lb.classList.contains('show'))return;const k=e.key.toLowerCase();
+    if(k==='escape')lbClose();else if(k==='arrowright')lbStep(1);else if(k==='arrowleft')lbStep(-1);
+    else if(k==='a')lb.querySelector('[data-la]').click();else if(k==='s')lb.querySelector('[data-ls]').click();else if(k==='c')lb.querySelector('[data-lu]').click()});
+  el.addEventListener('click',e=>{
+    const tab=e.target.closest('[data-cvtabs] [data-f]');if(tab){CVR.f=tab.dataset.f;CVR.lim=24;draw();return}
+    const sb=e.target.closest('[data-set]');if(sb){const c=sb.closest('.cvc'),it=CVR.items.find(i=>i.id===c.dataset.id);setD(c.dataset.id,it&&it.d===sb.dataset.set?'':sb.dataset.set);return}
+    const pr=e.target.closest('.cvp');if(pr){CVR.lb=CVR.items.findIndex(i=>i.id===pr.closest('.cvc').dataset.id);lb.classList.add('show');lbFill();return}
+    if(e.target.closest('[data-cvmore]')){CVR.lim+=24;draw();return}
+  });
+  q('[data-cvbulk]').onclick=async()=>{const t=shown().filter(i=>!i.d);if(!t.length)return;if(!confirm('Approve '+t.length+' undecided covers that are shown?'))return;
+    for(const i of t)await setD(i.id,'approve');toast('Approved '+t.length)};
+  function apPaint(){const A=CVR.ap;if(!A)return;const l=A.last||{},b=q('[data-cvapply]'),u=q('[data-cvundo]'),s=q('[data-cvst]');
+    b.textContent=A.running?'Working...':'Apply '+A.pending+' approved';b.disabled=A.running||A.pending<1;
+    u.hidden=!(l.kind==='apply'&&l.run&&(l.written||0)>0&&!A.running);
+    s.textContent=A.running?(l.kind==='undo'?'Putting old pictures back...':'Writing '+(l.count||'')+' covers into the mp3 files...'):(l.result||'');
+    clearTimeout(CVR.t);
+    if(A.running){CVR.wasRun=true;CVR.t=setTimeout(apStatus,3000)}else if(CVR.wasRun){CVR.wasRun=false;load()}}
+  async function apStatus(){if(document.hidden)return;try{CVR.ap=await cvApi('/api/review/apply-status');apPaint()}catch(e){}}
+  async function apPost(path){try{await cvApi(path,{});msg('')}catch(e){msg(e.message)}apStatus()}
+  q('[data-cvapply]').onclick=()=>{const A=CVR.ap;if(!A||A.pending<1)return;
+    if(confirm('Write '+A.pending+' approved covers into your music files now?\n\nEach song\'s old picture is saved first, and "Undo last apply" puts them back.'))apPost('/api/review/apply')};
+  q('[data-cvundo]').onclick=()=>{if(confirm('Put the old pictures back for the last apply?'))apPost('/api/review/undo')};
+  load();apStatus();
+  setInterval(()=>{if(!document.hidden&&!card.classList.contains('collapsed')&&!lb.classList.contains('show'))apStatus()},15000);
+}
+function addPair(card){
+  const row=card.querySelector('[data-tokrow]');if(!row||row.dataset.p)return;row.dataset.p='1';
+  fetch('/api/info',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(!d.local)return;
+    const b=document.createElement('button');b.className='btn';b.textContent='Phone link';b.title='Shows a link that saves the token on your phone with one tap';row.appendChild(b);
+    const out=document.createElement('input');out.readOnly=true;out.hidden=true;out.style.cssText='flex:1 1 100%;min-width:200px';row.appendChild(out);
+    b.onclick=async()=>{try{const r=await fetch('/api/pair',{headers:{'X-Dash':'1'},cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+      out.value=j.url;out.hidden=false;out.select();let c=false;try{await navigator.clipboard.writeText(j.url);c=true}catch(e){}
+      toast(c?'Link copied. Open it once on your phone (Tailscale on) and the token is saved there.':'Select the link, copy it, open it once on your phone.')}catch(e){toast('Phone link failed: '+(e.message||e))}};
+  }).catch(()=>{});
+}
+function agDiff(t){return esc(t).split('\n').map(l=>l.startsWith('+')&&!l.startsWith('+++')?`<span class="ad">${l}</span>`:l.startsWith('-')&&!l.startsWith('---')?`<span class="rm">${l}</span>`:l.startsWith('@@')?`<span class="hk">${l}</span>`:l).join('\n')}
+async function openPreview(jid,pid,done){      // Preview window for one proposed change; nothing is run, the page preview sits in a sandboxed frame
+  let d;try{d=await agApi('/api/agent/preview?job='+encodeURIComponent(jid)+'&id='+encodeURIComponent(pid))}catch(e){toast(e.message);return}
+  const old=document.getElementById('agpv');if(old)old.remove();
+  const o=document.createElement('div');o.id='agpv';o.className='agpv';
+  const tabs=(d.render?[['page','Rendered page']]:[]).concat([['diff','Changes'],['after','Whole new file'],['before','Current file']]);
+  o.innerHTML=`<div class="agpv-box"><div class="agpv-head"><b>${esc(d.path)}</b><span class="dim">+${d.added} -${d.removed} \u00b7 ${esc(d.status)}${d.check?' \u00b7 '+esc(d.check):''}</span><button class="btn" data-x>Close</button></div>
+    <div class="agpv-tabs">${tabs.map(t=>`<button class="btn" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>
+    <div class="agpv-opts" hidden><button class="btn" data-w="390">Phone width</button><button class="btn" data-w="100%">Full width</button><label><input type="checkbox" data-js> run the page's scripts</label><span class="dim">Layout preview only: the page cannot reach the dashboard, so anything it fetches will not load. Scripts are off unless ticked.</span></div>
+    <div class="agpv-body"></div><div class="agpv-foot"></div></div>`;
+  document.body.appendChild(o);
+  const body=o.querySelector('.agpv-body'),opts=o.querySelector('.agpv-opts'),foot=o.querySelector('.agpv-foot');
+  let tab=d.render?'page':'diff',w='100%',js=false;
+  const show=()=>{opts.hidden=tab!=='page';
+    if(tab==='page'){body.innerHTML='<iframe class="agpv-frame" title="Rendered preview"></iframe>';const f=body.firstChild;f.setAttribute('sandbox',js?'allow-scripts':'');f.style.width=w==='100%'?'100%':w+'px';f.srcdoc=d.after}
+    else if(tab==='diff')body.innerHTML='<pre>'+agDiff(d.diff)+'</pre>';
+    else body.innerHTML='<pre>'+esc(tab==='after'?d.after:(d.before||'(there is no current file: this would create it)'))+'</pre>';
+    o.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===tab))};
+  const act=async a=>{try{await agApi('/api/agent/'+a,{job:jid,id:pid});toast({approve:'Applied',deny:'Rejected',revert:'Reverted'}[a])}catch(e){toast(e.message);return}o.remove();if(done)done()};
+  foot.innerHTML=d.status==='pending'?'<button class="btn" data-a="approve">Approve and write (old file is backed up)</button><button class="btn" data-a="deny">Reject</button>':d.can_revert?'<button class="btn" data-a="revert">Revert (restore the backup)</button>':'<span class="dim">'+esc(d.note||d.status)+'</span>';
+  o.addEventListener('click',ev=>{const t=ev.target;if(t===o||t.closest('[data-x]')){o.remove();return}
+    const tb=t.closest('[data-t]');if(tb){tab=tb.dataset.t;show();return}
+    const wb=t.closest('[data-w]');if(wb){w=wb.dataset.w;show();return}
+    const ab=t.closest('[data-a]');if(ab)act(ab.dataset.a)});
+  o.querySelector('[data-js]').onchange=ev=>{js=ev.target.checked;show()};
+  const esc_=ev=>{if(ev.key==='Escape'){o.remove()}if(!o.isConnected)document.removeEventListener('keydown',esc_)};document.addEventListener('keydown',esc_);
+  show()}
+function mountAgents(card){
+  const el=card.querySelector('[data-agent]');if(!el||el.dataset.m)return;el.dataset.m='1';
+  el.className='agent';
+  el.innerHTML=`<div class="row" data-tokrow><input type="password" placeholder="Prompt box token (dashboard\\agent.token on the server PC)" data-tok style="flex:1;min-width:200px"><button class="btn" data-savetok>Save token</button></div>
+  <div class="row"><select data-task></select></div><div class="dim" data-why></div>
+  <div class="row"><select data-backend><option value="freellm">FreeLLMAPI</option><option value="lmstudio">LM Studio</option><option value="laptop">Laptop (only when free)</option></select><select data-model></select><span class="dim" data-msg></span></div>
+  <div class="row" data-lap hidden><span class="dim" data-lapmsg></span><button class="btn" data-lapchk>Check laptop now</button></div>
+  <div class="row chatbar"><select data-chats title="Your chats. They are saved on the server, so you can continue one from any device."></select><button class="btn" data-newchat>New chat</button><button class="btn" data-delchat>Delete chat</button></div>
+  <div class="thread" data-thread></div><div class="dim livel" data-live></div>
+  <textarea data-prompt placeholder="Message the assistant (Enter sends, Shift+Enter adds a line). It remembers this chat. It can read files under C:\\navidrome and D:\\Music; any change it wants to make is shown to you as a diff and only happens when you press Approve (here, also from your phone). It cannot run programs. Paste or drop a screenshot, or use Attach picture, to show it something."></textarea>
+  <div class="row thumbs" data-thumbs></div>
+  <div class="row"><button class="btn" data-run>Send</button><button class="btn" data-stop hidden>Stop</button><button class="btn" data-attach title="Attach up to 3 pictures (screenshots). You can also paste or drop them into the box.">Attach picture</button><input type="file" accept="image/*" multiple hidden data-file><span class="dim" data-attmsg></span></div>
+  <div data-avoid></div>`;
+  const q=s=>el.querySelector(s);
+  const msg=t=>{q('[data-msg]').textContent=t||''};
+  const nt=(b,m)=>((AG.models&&AG.models.notes)||{})[b+'|'+m];
+  const optTxt=(b,m)=>{const n=nt(b,m);return n?m+'  -  '+n.short:m+'  -  not benchmarked'};
+  const benchTxt=(b,m)=>{const n=nt(b,m);return n?'Bench: '+n.text+'.':'Not benchmarked: judge it by your own use.'};
+  const whyModel=()=>{const b=q('[data-backend]').value,m=q('[data-model]').value;q('[data-why]').textContent=m?(stat(m).trim()+' '+benchTxt(b,m)):''};
+  const RN={overall:'Best overall',coding:'Coding',tagging:'Tagging and strict JSON',reasoning:'Reasoning',vision:'Reads pictures',fast:'Fast and still good'};
+  const showRecs=()=>{const b=q('[data-backend]').value,r=((AG.models&&AG.models.recs)||{})[b]||{},av=(AG.models&&AG.models.avoid)||[];
+    const rows=Object.keys(RN).filter(k=>(r[k]||[]).length).map(k=>`<div><b>${RN[k]}</b>: ${r[k].map(x=>esc(x.model)+' ('+x.score.toFixed(2)+', '+x.secs+' s)').join(', ')}</div>`).join('');
+    q('[data-avoid]').innerHTML=(rows?`<details><summary>Bench picks for ${b==='lmstudio'?'this PC':esc(b)}</summary><div class="dim">${rows}<div>From the 29 Oct model bench (adjusted scores; unproven models are left out). Judge by your own use too.</div></div></details>`:'')+(av.length?`<details><summary>Models I would skip</summary><div class="dim">${av.map(a=>`<div><b>${esc(a.model)}</b>: ${esc(a.why)}</div>`).join('')}</div></details>`:'')};
+  const fillModels=()=>{const b=q('[data-backend]').value;let l=(AG.models&&AG.models[b])||[];if(b==='laptop'&&!l.length){const lp=((AG.models&&AG.models.presets)||[]).find(x=>x.backend==='laptop');l=(lp&&lp.models)||[]}q('[data-model]').innerHTML=l.length?l.map(m=>`<option value="${esc(m)}">${esc(optTxt(b,m))}</option>`).join(''):'<option value="">(no models found)</option>';showRecs()};
+  const stat=m=>{const s=(AG.models&&AG.models.stats||{})[m];return s?` Your use of ${m}: ${s.jobs} job(s), ${s.errors} error(s), ${s.applied} applied, ${s.rejected} rejected.`:` No use of ${m} recorded yet.`};
+  const fillTasks=()=>{const ps=(AG.models&&AG.models.presets)||[];
+    q('[data-task]').innerHTML='<option value="">Custom: pick a model below</option>'+ps.map(p=>`<option value="${esc(p.id)}"${p.use?'':' disabled'}>${esc(p.label)}${p.evidence==='untested'?' (untested)':''}${p.use?'':' - '+esc(p.note||'no model up')}</option>`).join('');
+    const first=ps.find(p=>p.use&&p.id==='quick')||ps.find(p=>p.use);if(first){q('[data-task]').value=first.id;applyTask()}
+    showRecs()};
+  const applyTask=()=>{const p=((AG.models&&AG.models.presets)||[]).find(x=>x.id===q('[data-task]').value);
+    if(p&&p.use){q('[data-backend]').value=p.backend;fillModels();q('[data-model]').value=p.use;if(q('[data-model]').value!==p.use){q('[data-model]').insertAdjacentHTML('afterbegin','<option>'+esc(p.use)+'</option>');q('[data-model]').value=p.use}
+      q('[data-why]').innerHTML=`<b>${esc(p.use)}</b> (${esc(p.evidence)}): ${esc(p.why)}${p.models.length>1?` Falls back to: ${esc(p.models.filter(m=>m!==p.use).join(', '))}.`:''}${esc(stat(p.use))}<br>${esc(benchTxt(p.backend,p.use))}${p.bench&&p.bench.length?'<br>'+esc('Bench picks for this kind of task: '+p.bench.map(x=>x.model+' ('+x.score.toFixed(2)+', '+x.secs+' s)').join(', ')):''}`}
+    else whyModel();
+    showLap()};
+  const showLap=()=>{const on=q('[data-backend]').value==='laptop';q('[data-lap]').hidden=!on;if(!on)return;const s=AG.models&&AG.models.laptop_state;let m;
+    if(!s)m='Laptop gate not available.';else if(!s.switch)m='The laptop switch is OFF (Server panel). The prompt box will not touch the laptop.';
+    else if(s.free===null)m='Not checked yet. A job checks it first and will not start unless the laptop is free.';
+    else if(s.free)m='Laptop was free '+s.age+' s ago. A job starts LM Studio there and stops it when done.';
+    else m='Not free: '+(s.reasons||[]).join('; ');
+    q('[data-lapmsg]').textContent=m};
+  async function loadModels(){try{AG.models=await agApi('/api/agent/models');AG.bad=false;fillModels();fillTasks();msg('')}catch(e){msg(e.message);if(e.code===401){AG.bad=true;q('[data-tokrow]').hidden=false}}}
+  q('[data-prompt]').value=store.get('navdash.draft','');q('[data-prompt]').oninput=ev=>store.set('navdash.draft',ev.target.value);
+  q('[data-prompt]').onkeydown=ev=>{if(ev.key==='Enter'&&!ev.shiftKey&&!ev.isComposing&&matchMedia('(pointer:fine)').matches){ev.preventDefault();q('[data-run]').click()}};
+  AG.conv=store.get('navdash.conv','')||null;AG.fresh=false;
+  q('[data-chats]').onchange=ev=>{AG.conv=ev.target.value||null;AG.fresh=!AG.conv;const t=q('[data-thread]');t.__h='';t.__first=false;refresh()};
+  q('[data-newchat]').onclick=()=>{AG.conv=null;AG.fresh=true;const t=q('[data-thread]');t.__h='';t.__first=false;q('[data-prompt]').focus();refresh()};
+  q('[data-delchat]').onclick=async()=>{if(!AG.conv)return;if(!confirm('Delete this whole chat from the history? Edits it proposed but you did not approve are dropped; nothing is written.'))return;
+    try{await agApi('/api/agent/delete',{conv:AG.conv});AG.conv=null;AG.fresh=true;toast('Chat deleted')}catch(e){toast(e.message)}refresh()};   // a page reload (switching apps on a phone) must not lose a half-typed prompt
+  // ---- pictures: shrunk in the browser (longest side 1600 px, JPEG, under about 1 MB each), kept on the server as files, up to 3 per message
+  const attMsg=t=>{q('[data-attmsg]').textContent=t||''};
+  const visBase=()=>((AG.models&&AG.models.vision_models)||[]).map(x=>String(x).toLowerCase().split('/').pop());
+  const drawThumbs=()=>{q('[data-thumbs]').innerHTML=AG.imgs.map((s,i)=>`<span class="thumb"><img src="${s}" alt="attached picture ${i+1}"><button class="btn" data-rmimg="${i}" title="Remove this picture">x</button></span>`).join('');
+    if(!AG.imgs.length){attMsg('');return}
+    const canSee=visBase().includes((q('[data-model]').value||'').toLowerCase().split('/').pop());
+    attMsg(AG.imgs.length+' picture'+(AG.imgs.length>1?'s':'')+' attached. '+(canSee?'':'The chosen model cannot read pictures, so the Vision task will be used. ')+'Pictures go to the model: on FreeLLMAPI that is a free cloud provider, so do not attach anything private.')};
+  async function shrink(file){const url=URL.createObjectURL(file);try{
+      const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('could not read that picture'));i.src=url});
+      const k=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.max(1,Math.round(img.naturalWidth*k)),h=Math.max(1,Math.round(img.naturalHeight*k)),c=document.createElement('canvas');
+      for(const sc of [1,.75,.55,.4]){c.width=Math.max(1,Math.round(w*sc));c.height=Math.max(1,Math.round(h*sc));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+        for(const ql of [.88,.75,.6]){const d=c.toDataURL('image/jpeg',ql);if(d.length<=1400000)return d}}
+      throw new Error('that picture is too big even after shrinking')}finally{URL.revokeObjectURL(url)}}
+  async function addFiles(files){for(const f of [...files].filter(f=>f.type.startsWith('image/'))){if(AG.imgs.length>=3){attMsg('At most 3 pictures per message.');return}
+      try{AG.imgs.push(await shrink(f))}catch(e){attMsg(e.message);return}}drawThumbs()}
+  q('[data-attach]').onclick=()=>q('[data-file]').click();
+  q('[data-file]').onchange=async ev=>{await addFiles(ev.target.files);ev.target.value=''};
+  q('[data-prompt]').addEventListener('paste',ev=>{const fs=[...((ev.clipboardData&&ev.clipboardData.files)||[])].filter(f=>f.type.startsWith('image/'));if(fs.length){ev.preventDefault();addFiles(fs)}});
+  q('[data-prompt]').addEventListener('dragover',ev=>{if(ev.dataTransfer&&[...ev.dataTransfer.types].includes('Files'))ev.preventDefault()});
+  q('[data-prompt]').addEventListener('drop',ev=>{if(ev.dataTransfer&&ev.dataTransfer.files.length){ev.preventDefault();addFiles(ev.dataTransfer.files)}});
+  q('[data-thumbs]').onclick=ev=>{const b=ev.target.closest('[data-rmimg]');if(b){AG.imgs.splice(+b.dataset.rmimg,1);drawThumbs()}};
+  el.addEventListener('change',ev=>{if(ev.target.matches('[data-task],[data-backend],[data-model]'))drawThumbs()});
+  function fillImgs(root){root.querySelectorAll('img[data-imgname]:not([src])').forEach(async im=>{const n=im.dataset.imgname;if(AG.imgbad[n])return;
+      try{if(!AG.imgc[n])AG.imgc[n]=await camBlob('/api/agent/image?name='+encodeURIComponent(n));im.src=AG.imgc[n]}catch(e){AG.imgbad[n]=1}})}
+  q('[data-tokrow]').hidden=!!AG.tok;
+  q('[data-savetok]').onclick=()=>{AG.tok=q('[data-tok]').value.trim();AG.bad=false;store.set('navdash.agtok',AG.tok);q('[data-tok]').value='';q('[data-tokrow]').hidden=!!AG.tok;loadModels();refresh()};
+  q('[data-task]').onchange=applyTask;q('[data-backend]').onchange=()=>{fillModels();q('[data-task]').value='';applyTask()};
+  q('[data-lapchk]').onclick=async()=>{const b=q('[data-lapchk]');b.disabled=true;q('[data-lapmsg]').textContent='Checking the laptop...';try{AG.models.laptop_state=await agApi('/api/agent/laptop?refresh=1')}catch(e){q('[data-lapmsg]').textContent=e.message;b.disabled=false;return}b.disabled=false;showLap()};q('[data-model]').onchange=()=>{q('[data-task]').value='';applyTask()};
+  q('[data-run]').onclick=async()=>{if(AG.busy)return;const prompt=q('[data-prompt]').value.trim(),model=q('[data-model]').value;if((!prompt&&!AG.imgs.length)||!model){msg('Write a prompt and pick a model');return}
+    const tk=q('[data-task]').value;AG.busy=true;q('[data-run]').disabled=true;
+    try{const body=tk?{prompt,task:tk}:{prompt,backend:q('[data-backend]').value,model};if(AG.conv)body.conv=AG.conv;if(AG.imgs.length)body.images=AG.imgs.slice();
+      const j=await agApi('/api/agent/job',body);q('[data-prompt]').value='';store.set('navdash.draft','');AG.imgs=[];drawThumbs();AG.conv=j.conv;AG.fresh=false;AG.sel=j.id;q('[data-thread]').__first=false;msg('');refresh()}
+    catch(e){msg(e.message);if(e.code===401){AG.bad=true;q('[data-tokrow]').hidden=false}}
+    finally{AG.busy=false;q('[data-run]').disabled=false}};
+  q('[data-stop]').onclick=async()=>{if(AG.sel){await agApi('/api/agent/cancel',{job:AG.sel}).catch(()=>{});refresh()}};
+  el.addEventListener('click',async ev=>{
+    const pv=ev.target.closest('[data-prev]');if(pv){openPreview(pv.dataset.jid,pv.dataset.id,refresh);return}
+    const b=ev.target.closest('[data-act]');if(!b)return;b.disabled=true;
+    const ids=b.dataset.ids?b.dataset.ids.split(','):[b.dataset.id],say={approve:'Applied',deny:'Rejected',revert:'Reverted'}[b.dataset.act]||'Done';let ok=0,bad='';
+    for(const id of ids){try{await agApi('/api/agent/'+b.dataset.act,{job:b.dataset.jid,id});ok++}catch(e){bad=e.message;break}}      // "all" stops at the first change that is refused, so a set of edits is never half applied silently
+    toast(bad?(ok?ok+' done, then stopped: ':'')+bad:say+(ids.length>1?' ('+ids.length+')':''));refresh()});
+  const setHtml=(el,h)=>{if(el.__h===h)return;const first=!el.__first,near=el.scrollHeight-el.scrollTop-el.clientHeight<60,top=el.scrollTop;
+    const dets=[...el.querySelectorAll('details')].map(x=>x.open),sc=[...el.querySelectorAll('pre')].map(x=>[x.scrollTop,x.scrollLeft]);
+    el.innerHTML=h;el.__h=h;el.querySelectorAll('details').forEach((x,i)=>{if(dets[i])x.open=true});el.querySelectorAll('pre').forEach((x,i)=>{if(sc[i]){x.scrollTop=sc[i][0];x.scrollLeft=sc[i][1]}});
+    el.scrollTop=(first||near)?el.scrollHeight:top;el.__first=true};   // follow new text only when you were already at the bottom; otherwise your reading position stays put
+  const fmtN=n=>(n||0).toLocaleString();
+  const liveTxt=j=>{const l=j.live||{},s=j.stats||{},p=[];
+    if(j.status==='running'){const age=l.since?Math.max(0,Math.round(Date.now()/1000-l.since)):0;
+      p.push((l.phase==='loading model'?'loading model':l.phase==='generating'?'generating':l.phase==='thinking'?'running tools':'waiting for the model')+' '+age+'s')}
+    if(l.state)p.push('model '+l.state);
+    if(l.tok_s)p.push(l.tok_s+' tok/s'+(l.tok_s_approx?' (approx)':''));
+    if(l.ttft_s!=null)p.push('first token '+l.ttft_s+'s');
+    if(l.load_s)p.push('loaded in '+l.load_s+'s');
+    if(s.calls)p.push(s.calls+' call'+(s.calls>1?'s':'')+(s.completion_tokens?', '+fmtN(s.completion_tokens)+' tokens out / '+fmtN(s.prompt_tokens)+' in':''));
+    if(s.avg_tok_s)p.push('avg '+s.avg_tok_s+' tok/s');
+    return p.join(' \u00b7 ')};
+  const jobHtml=j=>{const steps=(j.steps||[]).filter(s=>s.kind==='tool'||s.kind==='result'||s.kind==='note').map(s=>(s.kind==='tool'?'> ':s.kind==='note'?'! ':'  ')+s.text.split('\n')[0].slice(0,160)).join('\n');
+    const lt=j.status==='running'?'':liveTxt(j);const pend=(j.proposals||[]).filter(p=>p.status==='pending');
+    return `<div class="msg user"><pre>${esc(j.prompt)}</pre>${(j.images||[]).map(n=>`<img data-imgname="${esc(n)}" alt="attached picture"${AG.imgc[n]?` src="${AG.imgc[n]}"`:''}>`).join('')}</div><div class="msg ai"><div class="dim">${esc(j.backend)} \u00b7 ${esc(j.model)}${j.status==='running'?' \u00b7 working...':''}</div>`+
+      `${j.error?`<div class="rm">${esc(j.error)}</div>`:''}${j.answer?`<pre>${esc(j.answer)}</pre>`:(j.status==='running'?'<div class="dim">working...</div>':'')}`+
+      (j.proposals||[]).map(p=>`<div class="prop ${esc(p.status)}"><div class="row"><b>${esc(p.path)}</b><span class="dim">+${p.added} -${p.removed}${p.existed?'':' (new file)'}</span>${p.code?'<span class="code">CODE: it will run if the dashboard or a task uses it</span>':''}<span class="dim">${esc(p.status)} ${esc(p.note||'')}</span>${p.check?`<span class="dim">${esc(p.check)}</span>`:''}</div>
+      <pre>${agDiff(p.diff)}</pre><div class="row">${p.status==='pending'?`<button class="btn" data-act="approve" data-jid="${esc(j.id)}" data-id="${esc(p.id)}">Approve and write (old file is backed up)</button><button class="btn" data-act="deny" data-jid="${esc(j.id)}" data-id="${esc(p.id)}">Reject</button>`:''}${p.can_revert?`<button class="btn" data-act="revert" data-jid="${esc(j.id)}" data-id="${esc(p.id)}">Revert (restore the backup)</button>`:''}<button class="btn" data-prev data-jid="${esc(j.id)}" data-id="${esc(p.id)}">Preview</button></div></div>`).join('')+
+      (pend.length>1?`<div class="row"><button class="btn" data-act="approve" data-jid="${esc(j.id)}" data-ids="${pend.map(p=>esc(p.id)).join(',')}">Approve all ${pend.length}</button><button class="btn" data-act="deny" data-jid="${esc(j.id)}" data-ids="${pend.map(p=>esc(p.id)).join(',')}">Reject all</button></div>`:'')+
+      (steps?`<details><summary>What it looked at (${(j.steps||[]).filter(s=>s.kind==='tool').length} tool calls)</summary><pre>${esc(steps)}</pre></details>`:'')+
+      (lt?`<div class="dim">${esc(lt)}</div>`:'')+`</div>`};
+  async function refresh(){
+    if(!AG.tok){setHtml(q('[data-thread]'),'');return}
+    if(AG.bad)return;
+    try{const convs=await agApi('/api/agent/convs');
+      const cs=q('[data-chats]'),opts='<option value="">New chat</option>'+convs.map(c=>`<option value="${esc(c.id)}">${esc((c.status==='running'?'\u25cf ':c.pending?'! ':'')+c.title+(c.count>1?' ('+c.count+')':''))}</option>`).join('');
+      if(cs.__h!==opts){cs.innerHTML=opts;cs.__h=opts}
+      if(!AG.conv&&!AG.fresh&&convs[0])AG.conv=convs[0].id;          // on a new device or after a reload: continue the latest chat
+      if(AG.conv&&!convs.some(c=>c.id===AG.conv))AG.conv=null;
+      cs.value=AG.conv||'';store.set('navdash.conv',AG.conv||'');
+      const jobs=AG.conv?await agApi('/api/agent/conv?id='+encodeURIComponent(AG.conv)):[];
+      const last=jobs[jobs.length-1];AG.sel=last?last.id:null;
+      q('[data-stop]').hidden=!(last&&last.status==='running');
+      setHtml(q('[data-thread]'),jobs.length?jobs.map(jobHtml).join(''):'<div class="dim">No messages yet. Type below to start a chat. It is saved on the server, so you can pick it up after a reload or from another device.</div>');
+      fillImgs(q('[data-thread]'));
+      q('[data-live]').textContent=last&&last.status==='running'?liveTxt(last):'';
+    }catch(e){if(e.code===401){AG.bad=true;q('[data-tokrow]').hidden=false;msg(e.message)}}}
+  loadModels();refresh();
+  setInterval(()=>{if(!document.hidden&&!card.classList.contains('collapsed'))refresh()},3000);
+}
+async function init(){
+  try{INFO=await (await fetch('/api/info')).json()}catch(e){}
+  $('mopen').hidden=!INFO.local;
+  $('quick').innerHTML=chipsHtml(INFO.global);
+  const panels=await (await fetch('/api/panels')).json();
+  const grid=$('grid'),detailGrid=$('detailgrid');
+  panels.forEach(p=>{const c=document.createElement('section');c.className='card';c.id='card-'+p.id;
+    c.innerHTML=`<h2 title="Click to collapse or expand"><span class="dot"></span>${esc(p.title)}<span class="chev">&#9660;</span></h2><div class="sum">loading...</div><div class="chips"></div><div class="body"></div><div class="foot"></div>`;
+    if(collapsed[p.id])c.classList.add('collapsed');
+    c.querySelector('h2').addEventListener('click',()=>setCollapsed(c,p.id,!c.classList.contains('collapsed')));
+    (DETAIL_PANELS.has(p.id)?detailGrid:grid).appendChild(c);if(masonryObserver)masonryObserver.observe(c);poll(p,c);});
+  $('colall').onclick=()=>{const cards=[...document.querySelectorAll('.card')];const any=cards.some(c=>!c.classList.contains('collapsed'));
+    cards.forEach(c=>setCollapsed(c,c.id.slice(5),any));$('colall').textContent=any?'Expand all':'Collapse all'};
+  $('details').addEventListener('toggle',scheduleMasonry);
+  scheduleMasonry();
+  /* no forced reload when the tab comes back: it threw away scroll position. Panels refresh themselves on their own timers. */
+}
+
+/* ---------- folder browser ---------- */
+const M={path:null,parent:null,entries:[],shown:[],view:'dir',cur:null,thumbN:80,sort:store.get('navdash.sort','new'),thumbs:store.get('navdash.thumbs',false),filter:'',total:0,capped:false,err:null};
+const fmtSize=n=>n==null?'':n<1024?n+' B':n<1048576?(n/1024).toFixed(0)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
+const agoS=t=>{const s=Date.now()/1000-t;return s<90?Math.max(0,Math.round(s))+'s ago':s<5400?Math.round(s/60)+' min ago':s<172800?Math.round(s/3600)+' h ago':Math.round(s/86400)+' d ago'};
+const join=(a,b)=>a.replace(/[\\\/]+$/,'')+'\\'+b;
+const imgUrl=e=>'/api/img?path='+encodeURIComponent(join(M.path,e.name))+'&v='+Math.floor(e.mtime);
+function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{el.hidden=true},2600)}
+const curPath=()=>(M.view!=='dir'&&M.cur)?join(M.path,M.cur.name):M.path;
+
+async function openPath(p,keep){
+  let d;
+  try{const r=await fetch('/api/browse?path='+encodeURIComponent(p),{cache:'no-store'});d=await r.json();if(!r.ok)throw new Error(d.error||('HTTP '+r.status))}
+  catch(e){if($('m').hidden){toast('Cannot open: '+(e.message||e))}else{M.err=String(e.message||e);if(M.view==='dir')drawDir(true)}return}
+  Object.assign(M,{path:d.path,parent:d.parent,entries:d.entries,total:d.total,capped:d.capped,err:d.error||null,missing:d.missing||null});
+  $('m').hidden=false;document.body.style.overflow='hidden';
+  if(!keep||M.view!=='dir'){M.view='dir';M.thumbN=80}
+  drawDir(keep);
+  if(d.focus&&!keep){const e=M.entries.find(x=>x.name===d.focus);if(e)openEntry(e)}
+}
+function sortedEntries(){
+  const f=M.filter.toLowerCase();
+  const cmp={new:(x,y)=>y.mtime-x.mtime,old:(x,y)=>x.mtime-y.mtime,name:(x,y)=>x.name.localeCompare(y.name,undefined,{numeric:true}),size:(x,y)=>(y.size||0)-(x.size||0)}[M.sort]||((x,y)=>0);
+  return M.entries.filter(e=>!f||e.name.toLowerCase().includes(f)).sort((x,y)=>(Number(y.dir)-Number(x.dir))||cmp(x,y));
+}
+function drawDir(keep){
+  const body=$('mbody'),top=keep?body.scrollTop:0;
+  $('mpath').textContent=M.path;$('mup').disabled=!M.parent;
+  const list=sortedEntries();M.shown=list;
+  const imgs=list.filter(e=>e.kind==='image');
+  const newest=M.entries.reduce((m,e)=>Math.max(m,e.mtime),0);
+  $('mcount').textContent=`${M.total} item${M.total===1?'':'s'}${M.capped?` (first ${M.entries.length} shown)`:''}${newest?` - newest ${agoS(newest)}`:''}`;
+  let h='';
+  if(M.err)h+=`<div class="txt bad" style="padding:6px">${esc(M.err)}</div>`;
+  if(M.missing)h+=`<div class="txt warn" style="padding:8px;margin:4px 0 8px;border-color:var(--warn)">${esc(M.missing)} does not exist yet (the step that makes it has not started or has not written anything). Showing the nearest folder that exists.</div>`;
+  if(M.thumbs&&imgs.length){
+    h+=`<div class="tgrid">${imgs.slice(0,M.thumbN).map(e=>`<figure data-name="${esc(e.name)}" title="${esc(e.name)} - ${agoS(e.mtime)}"><img loading="lazy" src="${imgUrl(e)}" alt=""><figcaption>${esc(e.name)}</figcaption></figure>`).join('')}</div>`;
+    if(imgs.length>M.thumbN)h+=`<button class="btn" data-act="more">Show more (${imgs.length-M.thumbN} left)</button>`;
+  }
+  const rest=M.thumbs?list.filter(e=>e.kind!=='image'):list;
+  h+=rest.map(e=>`<div class="row ${e.kind}" data-name="${esc(e.name)}"><span class="ic">${e.dir?'&#9656;':e.kind==='image'?'&#9635;':e.kind==='text'?'&#9776;':'&middot;'}</span><span class="nm">${esc(e.name)}</span><span class="sz">${e.dir?'':fmtSize(e.size)}</span><span class="dt">${agoS(e.mtime)}</span></div>`).join('');
+  if(!list.length&&!M.err)h+=`<div class="txt" style="padding:8px">${M.filter?'Nothing matches the filter.':'This folder is empty.'}</div>`;
+  body.innerHTML=h;body.scrollTop=top;
+}
+function openEntry(e){
+  if(e.dir)return openPath(join(M.path,e.name));
+  if(e.kind==='image')return viewImg(e);
+  if(e.kind==='text')return viewText(e,false);
+  toast('This file type cannot be previewed here'+(INFO.local?' - use "Open on this PC"':''));
+}
+function viewImg(e){
+  M.view='img';M.cur=e;
+  const imgs=M.shown.filter(x=>x.kind==='image'),i=imgs.findIndex(x=>x.name===e.name);
+  $('mbody').innerHTML=`<div class="vbar"><button class="btn" data-act="back">&#8249; Back</button><button class="btn" data-act="prev"${i<=0?' disabled':''}>&#8592; Prev</button><button class="btn" data-act="next"${i>=imgs.length-1?' disabled':''}>Next &#8594;</button><span>${esc(e.name)} - ${fmtSize(e.size)} - ${agoS(e.mtime)} - ${i+1}/${imgs.length}</span></div><img class="big" src="${imgUrl(e)}" alt="${esc(e.name)}">`;
+  $('mbody').scrollTop=0;
+}
+function stepImg(d){
+  const imgs=M.shown.filter(x=>x.kind==='image'),i=imgs.findIndex(x=>M.cur&&x.name===M.cur.name),n=imgs[i+d];if(n)viewImg(n);
+}
+async function viewText(e,live){
+  const body=$('mbody');const atEnd=live&&(body.scrollHeight-body.scrollTop-body.clientHeight<40);
+  let d;
+  try{const r=await fetch('/api/text?path='+encodeURIComponent(join(M.path,e.name)),{cache:'no-store'});d=await r.json();if(!r.ok)throw new Error(d.error||('HTTP '+r.status))}
+  catch(err){toast('Cannot read: '+(err.message||err));return}
+  M.view='text';M.cur=e;
+  const top=body.scrollTop;
+  body.innerHTML=`<div class="vbar"><button class="btn" data-act="back">&#8249; Back</button><button class="btn" data-act="end">Jump to end</button><span>${esc(d.name)} - ${fmtSize(d.size)} - changed ${agoS(d.mtime)}${d.truncated?' - showing the last 200 KB':''}</span></div><pre class="logv">${esc(d.text)||'(empty)'}</pre>`;
+  if(!live||atEnd)body.scrollTop=body.scrollHeight;else body.scrollTop=top;
+}
+function backToDir(){M.view='dir';drawDir();openPath(M.path,true)}
+function refresh(){if(M.view==='dir')openPath(M.path,true);else if(M.view==='text'&&M.cur)viewText(M.cur,true)}
+function closeM(){$('m').hidden=true;document.body.style.overflow=''}
+
+$('mbody').addEventListener('click',ev=>{
+  const a=ev.target.closest('[data-act]');
+  if(a){const k=a.dataset.act;
+    if(k==='back')backToDir();else if(k==='prev')stepImg(-1);else if(k==='next')stepImg(1);
+    else if(k==='end'){$('mbody').scrollTop=$('mbody').scrollHeight}
+    else if(k==='more'){M.thumbN+=120;drawDir(true)}
+    return}
+  const r=ev.target.closest('[data-name]');if(!r)return;
+  const e=M.entries.find(x=>x.name===r.dataset.name);if(e)openEntry(e);
+});
+$('mup').onclick=()=>{if(M.parent)openPath(M.parent)};
+$('mx').onclick=closeM;
+$('m').addEventListener('click',ev=>{if(ev.target===$('m'))closeM()});
+$('mref').onclick=()=>{refresh();toast('Refreshed')};
+$('mfilter').oninput=ev=>{M.filter=ev.target.value;if(M.view==='dir')drawDir()};
+$('msort').value=M.sort;$('msort').onchange=ev=>{M.sort=ev.target.value;store.set('navdash.sort',M.sort);if(M.view==='dir')drawDir()};
+$('mthumbs').checked=!!M.thumbs;$('mthumbs').onchange=ev=>{M.thumbs=ev.target.checked;store.set('navdash.thumbs',M.thumbs);if(M.view==='dir')drawDir()};
+$('mcopy').onclick=async()=>{const t=curPath();
+  try{await navigator.clipboard.writeText(t);toast('Path copied')}
+  catch(e){try{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();toast('Path copied')}catch(_){toast(t)}}};
+$('mopen').onclick=async()=>{
+  try{const r=await fetch('/api/open',{method:'POST',headers:{'X-Dash':'1','Content-Type':'application/json'},body:JSON.stringify({path:curPath()})});
+    const d=await r.json();toast(r.ok?'Opened in Explorer on this PC':(d.error||'Could not open'))}
+  catch(e){toast('Could not reach the dashboard server')}};
+setInterval(()=>{if(!$('m').hidden&&$('mlive').checked&&!document.hidden)refresh()},8000);
+document.addEventListener('keydown',ev=>{
+  if($('m').hidden)return;
+  if(ev.target.tagName==='INPUT'||ev.target.tagName==='SELECT')return;
+  if(ev.key==='Escape'){M.view==='dir'?closeM():backToDir()}
+  else if(M.view==='img'&&ev.key==='ArrowLeft')stepImg(-1);
+  else if(M.view==='img'&&ev.key==='ArrowRight')stepImg(1);
+});
+
+/* clicks anywhere on the page: folder links and alert jumps */
+document.addEventListener('click',ev=>{
+  if(ev.target.closest('#m'))return;
+  const p=ev.target.closest('[data-path]');
+  if(p){ev.preventDefault();$('mfilter').value='';M.filter='';openPath(p.dataset.path);return}
+  const a=ev.target.closest('#attnl li[data-panel]');
+  if(a){const c=$('card-'+a.dataset.panel);if(c){setCollapsed(c,a.dataset.panel,false);c.scrollIntoView({behavior:'smooth',block:'center'});c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash')}}
+});
+setInterval(()=>{$('clock').textContent=new Date().toLocaleString()},1000);
+init();
+</script>
+</body>
+</html>

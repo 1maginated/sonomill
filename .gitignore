@@ -1,0 +1,57 @@
+# Proposed .gitignore for the public Sonomill repository (draft, 26 Nov 2026; docs/public/RELEASE_PLAN.md).
+# Rule of thumb: code and examples are tracked; anything about a real person, a real machine or a real library is not.
+
+# --- your setup (copy the *.example.* files instead) ---
+users.json
+dashboard/config.json
+*.secrets.json
+*.key
+*-key.txt
+*.token
+*cookies*.txt
+*.cookies
+receiver-token.txt
+welcome.txt
+camera-config.json*
+
+# --- databases and their copies ---
+*.db
+*.db-shm
+*.db-wal
+
+# --- generated state, logs and caches (rewritten every run, often personal) ---
+digest/
+*.log
+*.jsonl
+*.lock
+*.err
+*-state.json
+*-cache.json
+*.npz
+__pycache__/
+*.pyc
+
+# --- backups made before edits ---
+*.bak
+*.bak-*
+*.bak[0-9]*
+agent-backups/
+task-backups/
+
+# --- dashboard dev output and browser profiles ---
+dashboard/_dev/out/
+dashboard/_dev/nightly/
+dashboard/_dev/design-lab/
+dashboard/_edge_profile*/
+dashboard/shot*.png
+
+# --- music never goes in git ---
+*.mp3
+*.m4a
+*.opus
+*.webm
+*.m3u8
+*.nsp
+
+# Docker Compose values for your own install
+.env

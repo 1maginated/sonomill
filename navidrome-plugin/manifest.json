@@ -1,0 +1,88 @@
+{
+  "name": "Sonomill Bridge",
+  "author": "Sonomill contributors",
+  "version": "0.1.0",
+  "description": "Sends every player's plays, pauses, positions and skips to Sonomill, and can answer similar-songs requests (Instant Mix, AutoPlay, Song Path) from Sonomill's recommendations.",
+  "website": "https://github.com/",
+  "permissions": {
+    "users": {
+      "reason": "Receive play, now-playing and playback-report events for the users you assign to this plugin"
+    },
+    "http": {
+      "reason": "Send play events to your Sonomill server and ask it for similar songs. Only local and private-network addresses are allowed.",
+      "requiredHosts": [
+        "localhost",
+        "127.0.0.1",
+        "::1",
+        "sonomill",
+        "host.docker.internal",
+        "*.local",
+        "*.lan",
+        "*.ts.net",
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.x.y/16",
+        "100.64.0.0/10",
+        "fc00::/7"
+      ]
+    },
+    "cache": {
+      "reason": "Remember each player's current track for a few hours so skip points can be worked out"
+    }
+  },
+  "config": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "event_url": {
+          "type": "string",
+          "title": "Sonomill event URL",
+          "description": "Where play events are sent, for example http://127.0.0.1:8766/listen",
+          "default": "http://127.0.0.1:8766/listen"
+        },
+        "auth_token": {
+          "type": "string",
+          "title": "Shared token (optional)",
+          "description": "Sent as 'Authorization: Token ...'. Leave empty if your Sonomill receiver has no token."
+        },
+        "send_now_playing": { "type": "boolean", "title": "Send now-playing events", "default": true },
+        "send_scrobbles": { "type": "boolean", "title": "Send completed plays (scrobbles)", "default": true },
+        "send_playback_reports": { "type": "boolean", "title": "Send play/pause/position/stop reports", "default": true },
+        "skip_threshold_percent": {
+          "type": "integer",
+          "title": "Skip threshold (%)",
+          "description": "Leaving a track before this share of it counts as a skip",
+          "default": 50,
+          "minimum": 1,
+          "maximum": 100
+        },
+        "similar_url": {
+          "type": "string",
+          "title": "Sonomill similar-songs URL (optional)",
+          "description": "If set, Instant Mix, AutoPlay and Song Path ask Sonomill, for example http://127.0.0.1:8766/similar. Leave empty to keep Navidrome's normal behaviour."
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "title": "Request timeout (ms)",
+          "default": 3000,
+          "minimum": 200,
+          "maximum": 10000
+        }
+      },
+      "required": ["event_url"]
+    },
+    "uiSchema": {
+      "type": "VerticalLayout",
+      "elements": [
+        { "type": "Control", "scope": "#/properties/event_url" },
+        { "type": "Control", "scope": "#/properties/auth_token", "options": { "format": "password" } },
+        { "type": "Control", "scope": "#/properties/send_now_playing" },
+        { "type": "Control", "scope": "#/properties/send_scrobbles" },
+        { "type": "Control", "scope": "#/properties/send_playback_reports" },
+        { "type": "Control", "scope": "#/properties/skip_threshold_percent" },
+        { "type": "Control", "scope": "#/properties/similar_url" },
+        { "type": "Control", "scope": "#/properties/timeout_ms" }
+      ]
+    }
+  }
+}

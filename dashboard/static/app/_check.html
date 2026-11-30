@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>phase 2 self-check (dev only)</title></head>
+<body><pre id="out">running...</pre>
+<div id="x" hidden></div><div id="frames" style="position:absolute;left:-9999px;top:0"></div>
+<script type="module">
+import { renderBlocks } from '/app/js/blocks/index.js';
+const out = []; const ok = (n, v, d = '') => out.push((v ? 'PASS ' : 'FAIL ') + n + (d ? ' - ' + d : ''));
+const evil = '<img src=x onerror="window.__pwned=1"><script>window.__pwned=1<\/script>';
+const blocks = [
+  { type: 'stats', title: evil, items: [{ label: evil, value: evil, sub: evil, path: evil }] },
+  { type: 'bars', items: [{ label: evil, value: 5, max: 10, text: evil }] },
+  { type: 'table', cols: [evil], rows: [[evil, { v: evil, path: evil }]] },
+  { type: 'kv', items: [[evil, evil, evil]] },
+  { type: 'text', text: evil, tone: evil }, { type: 'list', items: [evil, { text: evil }] },
+  { type: 'spark', labels: [evil, evil], values: [1, 2] }, { type: 'tiles', items: [{ label: evil, value: evil, sub: evil }] },
+  { type: 'timeline', items: [{ when: evil, text: evil }] }, { type: evil }, { type: 'switch', enabled: true, changed: evil, by: evil },
+  { type: 'brainlists', lists: [{ name: evil, kind: evil, songs: evil, why: evil }] },
+];
+const x = document.getElementById('x'); x.innerHTML = renderBlocks(blocks);
+await new Promise(r => setTimeout(r, 300));
+ok('X12 no injected <img> or <script>', !x.querySelector('img, script, iframe'));
+ok('X12 no inline handlers', !x.querySelector('[onerror], [onclick], [onload]'));
+ok('X12 script did not run', !window.__pwned);
+ok('X12 hostile text shown as text', x.textContent.includes('<img src=x'));
+// RS1: no sideways scroll on every route at every width
+const routes = ['#/', '#/tasks', '#/events', '#/navidrome', '#/immich', '#/server', '#/project', '#/settings/modules', '#/settings/access', '#/settings/config'];
+const widths = [[390, 844], [768, 1024], [1024, 768], [1280, 800], [1440, 900], [1920, 1080]];
+const bad = [];
+for (const [w, h] of widths) {
+  const f = document.createElement('iframe'); f.style.cssText = `width:${w}px;height:${h}px;border:0`; f.src = '/next'; document.getElementById('frames').appendChild(f);
+  await new Promise(r => f.onload = r); await new Promise(r => setTimeout(r, 1500));
+  for (const rt of routes) {
+    f.contentWindow.location.hash = rt; await new Promise(r => setTimeout(r, 900));
+    const d = f.contentDocument.documentElement;
+    if (d.scrollWidth > f.contentWindow.innerWidth) bad.push(`${w}px ${rt} (${d.scrollWidth})`);
+  }
+  f.remove();
+}
+ok('RS1 no horizontal page scroll', bad.length === 0, bad.slice(0, 6).join('; '));
+document.getElementById('out').textContent = out.join('\n') + '\nDONE';
+</script></body></html>

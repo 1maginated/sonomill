@@ -1,0 +1,1354 @@
+"""
+Discovery Engine for Navidrome.
+Reads: navidrome.db (copy), yt-discovery-candidates.tsv, nowplaying.jsonl, lastfm.key.
+Writes: state.json, discovery-report.md, trial-mix.m3u, trial-mix.tsv, plan-<cohort>.tsv.
+Rules: 20 tracks/week, 14-day trial, Thompson sampling mix, judging by scrobbles/skips.
+"""
+
+import os
+import sys
+import json
+import re
+import time
+import sqlite3
+import hashlib
+import random
+import argparse
+import shutil
+import datetime
+import collections
+import urllib.request
+import urllib.parse
+from pathlib import Path
+from typing import Dict, List, Any, Optional, Tuple
+
+# Configuration
+import sonopaths as _sp   # 27 Nov 2026 (REL-01): every location from sonopaths (same values on this server)
+BASE_DIR = _sp.NAV
+import users as _users   # multi-user slice 3: per-user state and trial folder; the owner's paths are unchanged
+DIGEST_DIR = _users.state_dir() / "discovery"
+SHARED_DIR = BASE_DIR / "digest" / "discovery"   # shared by every user: the Last.fm cache and the STOP switch
+STATE_FILE = DIGEST_DIR / "state.json"
+REPORT_FILE = DIGEST_DIR / "discovery-report.md"
+DB_PATH = _sp.NDB
+DB_COPY = BASE_DIR / "navidrome_read.db"
+CANDIDATES_TSV = _users.state_dir() / "yt-discovery-candidates.tsv"
+TAKEOUT_TSV = _users.state_dir() / "yt-takeout-candidates.tsv"  # from takeout_candidates.py (Google Takeout watch history)
+NOWPLAYING_JSONL = BASE_DIR / "digest" / "nowplaying.jsonl"
+STREAMS_JSONL = BASE_DIR / "digest" / "streams.jsonl"
+LASTFM_KEY_FILE = BASE_DIR / "lastfm.key"
+LIBRARY_DIR = _sp.LIB
+TRIAL_DIR = _users.trial_dir()
+KEEP_DIR = _users.store_dir()   # owner: library\FULL PLAYLIST V2 (unchanged); another user's keeps go to library\_store
+ID_LOCK_DIR = LIBRARY_DIR / ".id-download-locks"
+REMOVED_DIR = _sp.MUSIC / "trial-removed"
+if _users.current() != _users.OWNER_UID:            # 23 Nov 2026 (DSC-02): each listener's removed songs apart; the owner's folder is unchanged
+    REMOVED_DIR = REMOVED_DIR / _users.current()
+PLAYS_QUIET_DAYS = 14   # DSC-02: streams but no scrobble from this listener for this long = their app does not report plays
+STOP_FILE = SHARED_DIR / "STOP"
+ID_LOCK_TTL = 2 * 60 * 60
+STATE_LOCK_FILE = DIGEST_DIR / "state-write.lock"
+
+TZ_OFFSET = datetime.timezone(datetime.timedelta(hours=-4))
+# Trial songs per week: the owner's 20 (decision 15 Nov 2026); another user's budget from users.json (default 10).
+WEEKLY_CAP = int(_users.get(_users.current())["budgets"].get("trial_per_week") or 20)
+# 24 Nov 2026 (DSC-03 b): the judge read a hardcoded 14 days and ignored the Listeners card's "Trial length (days)".
+TRIAL_DAYS = int(_users.get(_users.current())["budgets"].get("trial_days") or 14)
+
+def get_now() -> datetime.datetime:
+    return datetime.datetime.now(TZ_OFFSET)
+
+def normalize_string(s: str) -> str:
+    s = s.lower()
+    s = re.sub(r'\(.*?\)|\[.*?\]', '', s)
+    garbage = ['official', 'video', 'lyrics', 'audio', 'slowed', 'sped up', 'remastered', 'feat.', 'ft.']
+    for word in garbage:
+        s = s.replace(word, '')
+    import unicodedata
+    s = unicodedata.normalize("NFKC", s).casefold()
+    # keep letters/digits of any script (Japanese, Korean, etc.), drop punctuation/spaces
+    return re.sub(r'[\W_]+', '', s, flags=re.UNICODE)
+
+def get_cohort(dt: datetime.datetime) -> str:
+    return dt.strftime("%G-%V")
+
+def atomic_write_json(path: Path, data: Any):
+    temp = path.with_suffix(".tmp")
+    bak = path.with_suffix(".bak")
+    if path.exists():
+        shutil.copy2(path, bak)
+    with open(temp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=4)
+    os.replace(temp, path)
+
+def save_discovery_state(data: Dict) -> Dict:
+    """Serialize state writes and preserve playlist promotions made by a concurrent sync process."""
+    DIGEST_DIR.mkdir(parents=True, exist_ok=True)
+    deadline = time.time() + 30
+    acquired = False
+    while not acquired:
+        try:
+            fd = os.open(str(STATE_LOCK_FILE), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            try:
+                os.write(fd, str(os.getpid()).encode("ascii"))
+            finally:
+                os.close(fd)
+            acquired = True
+        except FileExistsError:
+            try:
+                if time.time() - STATE_LOCK_FILE.stat().st_mtime > ID_LOCK_TTL:
+                    STATE_LOCK_FILE.unlink()
+                    continue
+            except (FileNotFoundError, OSError):
+                continue
+            if time.time() >= deadline:
+                raise TimeoutError("timed out waiting for Discovery state lock")
+            time.sleep(0.05)
+        except OSError:
+            try:
+                STATE_LOCK_FILE.unlink()
+            except OSError:
+                pass
+            if time.time() >= deadline:
+                raise
+            time.sleep(0.05)
+    try:
+        existing = {"tracks": {}, "cooldown": [], "weeks": {}}
+        if STATE_FILE.exists():
+            try:
+                existing.update(json.loads(STATE_FILE.read_text(encoding="utf-8")))
+            except (OSError, ValueError):
+                pass
+        merged = dict(existing)
+        merged.update(data)
+        current_tracks = existing.get("tracks") or {}
+        incoming_tracks = data.get("tracks") or {}
+        combined_tracks = dict(current_tracks)
+        combined_tracks.update(incoming_tracks)
+        for vid, current in current_tracks.items():
+            incoming = incoming_tracks.get(vid)
+            if current.get("owner_playlist") and incoming and incoming.get("status") != "kept":
+                combined_tracks[vid] = current
+        merged["tracks"] = combined_tracks
+        current_weeks = existing.get("weeks") or {}
+        incoming_weeks = data.get("weeks") or {}
+        merged["weeks"] = {key: max(int(current_weeks.get(key, 0)), int(incoming_weeks.get(key, 0)))
+                            for key in set(current_weeks) | set(incoming_weeks)}
+        cooldown = list(existing.get("cooldown") or [])
+        known = {(c.get("video_id"), c.get("until")) for c in cooldown}
+        for row in data.get("cooldown") or []:
+            key = (row.get("video_id"), row.get("until"))
+            if key not in known:
+                known.add(key)
+                cooldown.append(row)
+        merged["cooldown"] = cooldown
+        atomic_write_json(STATE_FILE, merged)
+        return merged
+    finally:
+        try:
+            STATE_LOCK_FILE.unlink()
+        except FileNotFoundError:
+            pass
+
+def refresh_db_copy() -> bool:
+    """Fresh read-only copy of the Navidrome DB including its -wal/-shm files (WAL mode: the newest scrobbles and
+    stars live in the -wal file, so copying only navidrome.db silently misses them)."""
+    if not DB_PATH.exists():
+        return False
+    for suf in ("", "-wal", "-shm"):
+        dst = Path(str(DB_COPY) + suf)
+        if dst.exists():
+            dst.unlink()
+    import dbsnap   # audit: consistent snapshot via the SQLite backup API
+    dbsnap.snapshot(DB_PATH, DB_COPY)
+    return True
+
+def run_ytdlp(args: List[str]) -> Tuple[int, str]:
+    import subprocess
+    # 21 Nov 2026: writing to a pipe, yt-dlp silently drops characters outside the Windows code page, so
+    # "TK from 凛として時雨 『unravel』" arrived as "TK from  unravel" and the songid checks saw a mangled title.
+    # --encoding utf-8 makes yt-dlp write UTF-8; decode it as such (errors replaced, never a crash).
+    cmd = ["yt-dlp", "--encoding", "utf-8"] + args
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
+        return 0, res.stdout
+    except subprocess.CalledProcessError as e:
+        return e.returncode, e.stderr
+
+def tag_trial_file(path: Path, artist: str, title: str, video_id: str) -> bool:
+    """yt-dlp -x leaves no tags, so Navidrome would list the song as [Unknown Artist] / <video id>.
+    Write clean artist/title (from the Last.fm candidate), album 'Discovery Trial' and the video id as a comment."""
+    try:
+        from mutagen.id3 import ID3, ID3NoHeaderError, TIT2, TPE1, TALB, COMM
+        try:
+            tags = ID3(str(path))
+        except ID3NoHeaderError:
+            tags = ID3()
+        tags.setall("TIT2", [TIT2(encoding=3, text=title)])
+        tags.setall("TPE1", [TPE1(encoding=3, text=artist)])
+        tags.setall("TALB", [TALB(encoding=3, text="Discovery Trial")])
+        tags.setall("COMM", [COMM(encoding=3, lang="eng", desc="discovery", text=f"youtube:{video_id}")])
+        cover = fetch_square_cover(video_id)
+        if cover:
+            from mutagen.id3 import APIC
+            tags.delall("APIC")
+            tags.add(APIC(encoding=3, mime="image/jpeg", type=3, desc="Cover", data=cover))
+        tags.save(str(path), v2_version=3)
+        return True
+    except Exception as e:
+        print(f"Tagging failed for {path.name}: {e}")
+        return False
+
+def fetch_square_cover(video_id: str):
+    """YouTube thumbnail for the video, centre-cropped to a square JPEG (bytes), or None.
+    maxresdefault is a clean 16:9 frame; hqdefault is the fallback (4:3 with black bars, which are trimmed)."""
+    import io, urllib.request
+    from PIL import Image
+    for name, trim in (("maxresdefault", 0), ("hqdefault", 45)):
+        try:
+            req = urllib.request.Request(f"https://i.ytimg.com/vi/{video_id}/{name}.jpg", headers={"User-Agent": "Mozilla/5.0"})
+            raw = urllib.request.urlopen(req, timeout=20).read()
+            im = Image.open(io.BytesIO(raw)).convert("RGB")
+            if trim:
+                im = im.crop((0, trim, im.width, im.height - trim))
+            side = min(im.size)
+            l, t = (im.width - side) // 2, (im.height - side) // 2
+            im = im.crop((l, t, l + side, t + side)).resize((600, 600), Image.LANCZOS)
+            out = io.BytesIO()
+            im.save(out, "JPEG", quality=90)
+            return out.getvalue()
+        except Exception:
+            continue
+    return None
+
+def _held_elsewhere(video_id: str) -> bool:
+    """Multi-user slice 7: for a listener other than the owner, True when the song already exists anywhere in the shared
+    library (either store or someone's trial folder), so Discovery never makes a second copy. Always False for the owner,
+    whose fetch behaves exactly as before."""
+    if _users.current() == _users.OWNER_UID:
+        return False
+    try:
+        import sources
+        return sources._on_disk(video_id)
+    except Exception:
+        return True                 # cannot tell: do not download a possible duplicate
+
+
+def move_file(src: Path, dst: Path, apply: bool) -> bool:
+    """True when the file was moved. 23 Nov 2026 (DSC-02): returns False (and moves nothing) when the source is missing or
+    the destination exists, so the judge does not record a decision that did not happen."""
+    print(f"Moving {src} -> {dst}")
+    if apply:
+        if not src.exists():
+            print(f"Warning: {src} is missing. Skipping.")
+            return False
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if dst.exists():
+            print(f"Warning: Destination {dst} already exists. Skipping.")
+            return False
+        shutil.move(str(src), str(dst))
+        return True
+    return False
+
+
+def day_age(now: datetime.datetime, added: datetime.datetime) -> int:
+    """23 Nov 2026 (DSC-02): whole calendar days between two times. The 16 Nov cohort is stamped 03:05:01.949 and the Monday
+    judge starts about 03:05:01, so (now - added).days gave 13 and the cohort slipped a week."""
+    if added.tzinfo is None:
+        added = added.replace(tzinfo=TZ_OFFSET)
+    return (now.astimezone(TZ_OFFSET).date() - added.astimezone(TZ_OFFSET).date()).days
+
+def acquire_id_lock(video_id: str) -> Optional[Path]:
+    """Coordinate a single YouTube id between the weekly fetch and the playlist sync."""
+    ID_LOCK_DIR.mkdir(parents=True, exist_ok=True)
+    lock = ID_LOCK_DIR / f"{video_id}.lock"
+    try:
+        fd = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        try:
+            if time.time() - lock.stat().st_mtime > ID_LOCK_TTL:
+                lock.unlink()
+                fd = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            else:
+                return None
+        except (FileNotFoundError, FileExistsError, OSError):
+            return None
+    os.write(fd, str(os.getpid()).encode("ascii"))
+    os.close(fd)
+    return lock
+
+def promote_to_main_playlist(video_id: str, now: datetime.datetime) -> int:
+    """Mark a manually playlisted Discovery item kept without changing its Navidrome file path."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id or ""):
+        print("Invalid YouTube video id.")
+        return 2
+    state = {"tracks": {}, "cooldown": [], "weeks": {}}
+    if STATE_FILE.exists():
+        try:
+            state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            print("Could not read Discovery state; left files unchanged.")
+            return 1
+    tracks = state.setdefault("tracks", {})
+    track = tracks.get(video_id)
+    trial = TRIAL_DIR / f"{video_id}.mp3"
+    target = KEEP_DIR / f"{video_id}.mp3"
+    if not track and not trial.exists():
+        return 0
+
+    if trial.exists():
+        if target.exists():
+            print(f"Both paths already exist for {video_id}; kept both in place to preserve Navidrome history.")
+        else:
+            print(f"Using the existing Discovery path for {video_id}; no second file was created.")
+
+    if track is None:
+        track = {"video_id": video_id, "artist": "", "title": "", "cohort": get_cohort(now),
+                 "added": now.isoformat(), "slot": "core", "source": "owner-playlist", "status": "kept"}
+        tracks[video_id] = track
+    track["status"] = "kept"
+    track["decided"] = now.isoformat()
+    track["reason"] = "Added to the owner's YouTube playlist"
+    track["owner_playlist"] = True
+    save_discovery_state(state)
+    return 0
+
+class LfmClient:
+    def __init__(self, key: str, cache_path: Path):
+        self.key = key
+        self.cache_path = cache_path
+        self.cache = {}
+        if cache_path.exists():
+            with open(cache_path, "r", encoding="utf-8") as f:
+                self.cache = json.load(f)
+            # audit: drop error answers cached by the old code (they would otherwise be served for 7 days)
+            self.cache = {u: e for u, e in self.cache.items() if not (isinstance(e, dict) and isinstance(e.get("data"), dict) and "error" in e["data"])}
+        self.last_req = 0
+
+    def _save_cache(self):
+        atomic_write_json(self.cache_path, self.cache)
+
+    def http_json(self, params: Dict[str, str]) -> Optional[Dict]:
+        params["api_key"] = self.key
+        params["format"] = "json"
+        url = "https://ws.audioscrobbler.com/2.0/?" + urllib.parse.urlencode(params)
+        
+        now = time.time()
+        if url in self.cache:
+            entry = self.cache[url]
+            if now - entry["t"] < 7 * 86400:
+                return entry["data"]
+
+        for i in range(3):
+            wait = max(0, self.last_req + 1.1 - time.time())
+            time.sleep(wait)
+            try:
+                self.last_req = time.time()
+                req = urllib.request.Request(url, headers={"User-Agent": "NavidromeLibraryBrain/1.0"})
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    data = json.load(resp)
+                    if isinstance(data, dict) and "error" in data:   # audit: Last.fm answers errors with HTTP 200; never cache them
+                        print(f"LFM API error {data.get('error')}: {str(data.get('message'))[:80]}")
+                        if data.get("error") in (8, 11, 16, 29):     # temporary or rate limit: wait and retry
+                            time.sleep(2 ** i)
+                            continue
+                        return None
+                    self.cache[url] = {"t": now, "data": data}
+                    self._save_cache()
+                    return data
+            except Exception as e:
+                print(f"LFM Error: {e}")
+                time.sleep(2 ** i)
+        return None
+
+class DiscoveryEngine:
+    def __init__(self, now: datetime.datetime, uid: Optional[str] = None):
+        self.now = now
+        self.uid = uid            # users.py uid; None = the owner. Plays, stars and skips are this user's only (multi-user slice 2)
+        self._nd_uid = None
+        refresh_db_copy()
+        self.state = self._load_state()
+        self.lfm = None
+        if LASTFM_KEY_FILE.exists():
+            key = LASTFM_KEY_FILE.read_text().strip()
+            self.lfm = LfmClient(key, SHARED_DIR / "lfm-cache.json")
+
+    def _load_state(self) -> Dict:
+        if STATE_FILE.exists():
+            with open(STATE_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        return {"tracks": {}, "cooldown": [], "weeks": {}}
+
+    def save(self):
+        self.state = save_discovery_state(self.state)
+
+    def get_library_tracks(self) -> List[Tuple[str, str, str]]:
+        if not Path(DB_COPY).exists(): return []   # audit: was checking DB_PATH, then opened DB_COPY (would create an empty DB)
+        conn = sqlite3.connect(DB_COPY)  # copy already refreshed in __init__
+        cursor = conn.cursor()
+        
+        cols = [c[1] for c in cursor.execute("PRAGMA table_info(media_file)").fetchall()]
+        genre_col = "genre" if "genre" in cols else "NULL"
+        
+        import ndread   # 21 Nov 2026: only this user's own library (listener isolation)
+        lib, lib_args = ndread.lib_sql("", self.uid, conn)
+        res = cursor.execute(f"SELECT artist, title, {genre_col}, path FROM media_file WHERE missing = 0 AND" + lib, lib_args).fetchall()
+        conn.close()
+        return res
+
+    def nd_user(self, conn) -> str:
+        if self._nd_uid is None:
+            import ndread
+            self._nd_uid = ndread.user_id(self.uid, conn)
+        return self._nd_uid
+
+    def mine(self):
+        import users
+        return users.feed_filter(self.uid)
+
+    def plays_unreported(self) -> bool:
+        """23 Nov 2026 (DSC-02): True when this listener streamed in the last PLAYS_QUIET_DAYS but Navidrome has no scrobble from
+        them in that time: their player app does not report plays, so a stream without a scrobble says nothing about a skip.
+        Cached per run. False when it cannot be read (the old behaviour)."""
+        if getattr(self, "_unreported", None) is None:
+            self._unreported = False
+            try:
+                since = time.time() - PLAYS_QUIET_DAYS * 86400
+                mine = self.mine()
+                streamed = False
+                if STREAMS_JSONL.exists():
+                    with open(STREAMS_JSONL, "r", encoding="utf-8") as f:
+                        for line in f:
+                            try:
+                                r = json.loads(line)
+                            except ValueError:
+                                continue
+                            if r.get("t", 0) >= since and mine(r):
+                                streamed = True
+                                break
+                if streamed and DB_COPY.exists():
+                    conn = sqlite3.connect(DB_COPY)
+                    try:
+                        hit = conn.execute("SELECT 1 FROM scrobbles WHERE user_id = ? AND submission_time >= ? LIMIT 1",
+                                           (self.nd_user(conn), since)).fetchone()
+                    finally:
+                        conn.close()
+                    self._unreported = hit is None
+            except Exception:
+                self._unreported = False
+        return self._unreported
+
+    def get_signals(self, video_id: str) -> Dict:
+        signals = {"scrobbles": 0, "days": set(), "starred": False, "skips": 0}
+        if not DB_COPY.exists(): return signals
+        
+        conn = sqlite3.connect(DB_COPY)
+        cursor = conn.cursor()
+        me = self.nd_user(conn)
+        
+        # Scrobbles
+        path_like = f"%{video_id}.mp3"
+        mf_ids = [r[0] for r in cursor.execute("SELECT id FROM media_file WHERE path LIKE ?", (path_like,)).fetchall()]
+        if mf_ids:
+            placeholders = ",".join("?" * len(mf_ids))
+            scrob_rows = cursor.execute(f"SELECT submission_time FROM scrobbles WHERE media_file_id IN ({placeholders}) AND user_id = ?", (*mf_ids, me)).fetchall()
+            signals["scrobbles"] = len(scrob_rows)
+            for (ts,) in scrob_rows:
+                dt = datetime.datetime.fromtimestamp(ts, TZ_OFFSET)
+                signals["days"].add(dt.date().isoformat())
+            
+            # Starred
+            star = cursor.execute(f"SELECT starred FROM annotation WHERE item_id IN ({placeholders}) AND item_type='media_file' AND starred=1 AND user_id = ?", (*mf_ids, me)).fetchone()
+            signals["starred"] = bool(star)
+        conn.close()
+
+        # Skips from nowplaying.jsonl
+        # 15 Nov 2026: the current AmpSonic sends no Now Playing pings, so skips come from the stream log instead:
+        # a stream of this song with no scrobble within 15 minutes of it starting counts as a skip.
+        if mf_ids and STREAMS_JSONL.exists():
+            conn = sqlite3.connect(DB_COPY)
+            tags = {(normalize_string(a or ""), normalize_string(t or "")) for a, t in
+                    conn.execute(f"SELECT artist, title FROM media_file WHERE id IN ({placeholders})", mf_ids)}
+            scrob_ts = sorted(r[0] for r in conn.execute(
+                f"SELECT submission_time FROM scrobbles WHERE media_file_id IN ({placeholders}) AND user_id = ?", (*mf_ids, me)))
+            conn.close()
+            last_t = -1e18
+            streams = []
+            mine = self.mine()
+            with open(STREAMS_JSONL, "r", encoding="utf-8") as f:
+                for line in f:
+                    try:
+                        r = json.loads(line)
+                        if mine(r):
+                            streams.append(r)
+                    except Exception:
+                        continue
+            for s in sorted(streams, key=lambda x: x["t"]):
+                if (normalize_string(s.get("artist", "")), normalize_string(s.get("title", ""))) not in tags:
+                    continue
+                if s["t"] - last_t < 120:  # re-buffer/seek of the same play, not a new start
+                    last_t = s["t"]
+                    continue
+                last_t = s["t"]
+                if not any(s["t"] <= ts <= s["t"] + 900 for ts in scrob_ts):
+                    signals["skips"] += 1
+            return signals
+
+        if NOWPLAYING_JSONL.exists():
+            starts = []
+            mine = self.mine()
+            with open(NOWPLAYING_JSONL, "r", encoding="utf-8") as f:
+                for line in f:
+                    try:
+                        d = json.loads(line)
+                        if mine(d):
+                            starts.append(d)
+                    except Exception: continue
+            
+            track_starts = []
+            all_starts = sorted(starts, key=lambda x: x['t'])
+            prev_t = 0
+            for i, s in enumerate(all_starts):
+                # Filter session starts
+                is_session_start = (s['t'] - prev_t > 1800)
+                prev_t = s['t']
+                
+                # Check if this is our track
+                # Note: nowplaying doesn't have video_id, we'd need to match by title/artist
+                # But the prompt says "match by video id", implying nowplaying might have it or we infer it.
+                # Since nowplaying has artist/title, we match against state.
+                t_info = self.state["tracks"].get(video_id)
+                if t_info and normalize_string(s['artist']) == normalize_string(t_info['artist']) and normalize_string(s['title']) == normalize_string(t_info['title']):
+                    if not is_session_start:
+                        # Check for scrobble within 10 mins
+                        scrobbled = False
+                        if mf_ids:
+                            conn = sqlite3.connect(DB_COPY)
+                            res = conn.execute(f"SELECT 1 FROM scrobbles WHERE media_file_id IN ({placeholders}) AND submission_time >= ? AND submission_time <= ? AND user_id = ?", (*mf_ids, s['t'], s['t'] + 600, me)).fetchone()
+                            scrobbled = bool(res)
+                            conn.close()
+                        if not scrobbled:
+                            signals["skips"] += 1
+        return signals
+
+    def judge(self, video_id: str) -> Tuple[str, str]:
+        t = self.state["tracks"][video_id]
+        if t["status"] != "trial": return t["status"], "Already decided"
+        
+        signals = self.get_signals(video_id)
+        if signals["starred"]: return "kept", "Starred by user"
+        
+        added_dt = datetime.datetime.fromisoformat(t["added"])
+        age_days = day_age(self.now, added_dt)
+        if self.plays_unreported():
+            # DSC-02: without reported plays every trial would read as never played and be removed; wait instead
+            return "trial", "This listener's app reports no plays; trial waits (not judged)"
+        
+        # Global activity check for rollover
+        if not Path(DB_COPY).exists(): return t["status"], "No database copy yet"   # audit: connect() would create an empty DB
+        conn = sqlite3.connect(DB_COPY)
+        total_scrobs = conn.execute("SELECT COUNT(*) FROM scrobbles WHERE submission_time >= ? AND user_id = ?", (added_dt.timestamp(), self.nd_user(conn))).fetchone()[0]
+        conn.close()
+        
+        limit = TRIAL_DAYS
+        if t.get("rollover"): limit = TRIAL_DAYS + 7
+        
+        if age_days >= limit:
+            if total_scrobs < 6 and not t.get("rollover"):
+                t["rollover"] = True
+                return "trial", "Low activity rollover (+7 days)"
+            
+            scrobs = signals["scrobbles"]
+            days = len(signals["days"])
+            skips = signals["skips"]
+            ratio = scrobs / (scrobs + skips) if (scrobs + skips) > 0 else 0
+            
+            if scrobs >= 3 and days >= 2 and ratio >= 0.6:
+                return "kept", f"Score: {scrobs} plays, {days} days, {ratio:.2f} ratio"
+            else:
+                return "removed", f"Failed: {scrobs} plays, {days} days, {ratio:.2f} ratio"
+                
+        return "trial", "Trial ongoing"
+
+    def mix(self, count: int, seed: Optional[int]):
+        random.seed(seed if seed is not None else int(self.now.strftime("%Y%m%d")))
+        trial_tracks = [vid for vid, info in self.state["tracks"].items() if info["status"] == "trial"]
+        
+        scored = []
+        for vid in trial_tracks:
+            info = self.state["tracks"][vid]
+            added_dt = datetime.datetime.fromisoformat(info["added"])
+            signals = self.get_signals(vid)
+            
+            is_week1 = (self.now - added_dt).days < 7 or signals["scrobbles"] < 3
+            
+            if is_week1:
+                # 12 hour rule
+                conn = sqlite3.connect(DB_COPY)
+                mf_ids = [r[0] for r in conn.execute("SELECT id FROM media_file WHERE path LIKE ?", (f"%{vid}.mp3",)).fetchall()]
+                last_t = 0
+                if mf_ids:
+                    p = ",".join("?"*len(mf_ids))
+                    res = conn.execute(f"SELECT MAX(submission_time) FROM scrobbles WHERE media_file_id IN ({p}) AND user_id = ?", (*mf_ids, self.nd_user(conn))).fetchone()[0]
+                    last_t = res or 0
+                conn.close()
+                
+                if (self.now.timestamp() - last_t) < 12 * 3600:
+                    continue
+                score = -signals["scrobbles"] # Least exposed first
+            else:
+                a = 1.5 + signals["scrobbles"]
+                b = 1.5 + 0.5 * signals["skips"]
+                score = random.betavariate(a, b)
+            
+            # 23 Nov 2026: with no trial song ever played every score tied at 0 and the stable sort kept state order, so
+            # "Daily - Discovery" showed the same 14 oldest songs from 16 Nov on and no new pick ever reached it. Ties now go
+            # to the newest batch, then a daily shuffle (the seed above) so a batch larger than the list rotates.
+            scored.append((score, added_dt.timestamp(), random.random(), vid))
+
+        scored.sort(key=lambda x: x[:3], reverse=True)
+        selection = [x[3] for x in scored[:count]]
+        
+        m3u = ["#EXTM3U"]
+        tsv = ["video_id\tartist\ttitle\tscore"]
+        for vid in selection:
+            info = self.state["tracks"][vid]
+            m3u.append(f"#EXTINF:-1,{info['artist']} - {info['title']}")
+            m3u.append(f"Discovery Trial/{vid}.mp3")
+            # Find score
+            s = next(x[0] for x in scored if x[3] == vid)
+            tsv.append(f"{vid}\t{info['artist']}\t{info['title']}\t{s}")
+            
+        with open(DIGEST_DIR / "trial-mix.m3u", "w", encoding="utf-8") as f:
+            f.write("\n".join(m3u))
+        with open(DIGEST_DIR / "trial-mix.tsv", "w", encoding="utf-8") as f:
+            f.write("\n".join(tsv))
+        print(f"Mix generated with {len(selection)} tracks.")
+
+# ------------------------------------------------------------------------------------------------ Discovery v2 (23 Nov 2026)
+# docs/designs/discovery-v2.md (approved, eng-reviewed). Candidates come from the YouTube Mix radio of each listener's own seed
+# songs: their plays of the last 14 days (radio.py weights), then their stars, then the newest songs added to their YouTube
+# playlists. Browser listens are a bonus (repeated ones go first; matched ones already count as plays), never required, so a
+# listener whose app sends no plays still gets seeds. Each Mix row is checked (duration, AMV, owned, held, same song) and, when the
+# model Python and memory allow, heard: a 45 s preview is fingerprinted like the library and scored against the seeds. Slots are
+# filled by role (matches, fresh channels, other versions of songs you have) with at most 3 picks per seed. Takeout (played in
+# the last 90 days) and Last.fm similar artists only fill what is left. The old Last.fm "frontier" tag picks are gone.
+# Plain `plan` previews and writes nothing; `plan --apply` writes state, plan-<cohort>.tsv and plan-<cohort>-skipped.tsv.
+MIX_SEEDS = 12                 # seed songs per listener (radio.N_SEEDS)
+MIX_DEPTH = 25                 # first entries read from each seed's YouTube Mix
+PER_SEED_CAP = 3               # eng review R2: one seed's Mix supplies at most 3 picks
+FRESH_SHARE = 0.2              # a fifth of the weekly cap for channels the listener has no song from (4 at 20, 2 at 10)
+VERSION_SHARE = 0.1            # a tenth for other versions (slowed, sped up ...) of songs the listener has (2 at 20)
+TAKEOUT_MAX_AGE_DAYS = 90
+SEARCH_BAD_WORDS = ["1 hour", "mix", "playlist", "full album", "mashup", "nightcore", "8d", "reaction"]  # ytsearch results only (R4)
+YT_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+AI_PY = _sp.AI / "venv" / "Scripts" / "python.exe"      # torch and transformers live here (embed-songs.py)
+EMBED_SONGS = BASE_DIR / "embed-songs.py"
+PREVIEW_DIR = _sp.AI / "tmp" / "discovery-previews"  # 45 s clips, deleted after scoring
+TRIAL_VEC_DIR = _sp.AI / "embed-cache"           # discovery-<model>.npz: trial songs' vectors, kept apart from the
+                                                               # library's so Radio and the mixes never pick a trial path by mistake
+# Measured 23 Nov 2026 (T15): previews 2.0 s each, 4 at a time; 10 fingerprints (CLAP + MERT) 111 s including model loads.
+# 24 previews keep a listener's sound check near 4 min, so three listeners stay inside the task's 1 h limit.
+LISTEN_TOP = 24                # candidates previewed per listener
+LISTEN_BUDGET_S = 300          # seconds for previews + fingerprints per listener; past it the Mix ranking stands
+PREVIEW_SECONDS = 45           # the middle 45 s, the same part embed-songs.py fingerprints for library songs
+LISTEN_FREE_GB = 6.0           # free RAM to make (lmroom.py) before fingerprints: embed-songs.py --clips needs 5 GiB to start
+
+
+def ytdlp_reason(err: str) -> str:
+    """The most useful line of a yt-dlp error output (its last ERROR line, else its last line)."""
+    lines = [l.strip() for l in (err or "").splitlines() if l.strip()]
+    why = next((l for l in reversed(lines) if "ERROR" in l or "error:" in l), lines[-1] if lines else "")
+    return why[:200] or "no error text"
+
+
+def _read_tsv(path: Path) -> List[Dict[str, str]]:
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    if not lines:
+        return []
+    head = lines[0].split("\t")
+    return [dict(zip(head, l.split("\t"))) for l in lines[1:] if l.strip()]
+
+
+def _starred_ids() -> List[str]:
+    """This run's listener's starred songs (file stems = video ids), newest star first, from their own library only."""
+    import ndread
+    con = ndread.connect(row_factory=None)
+    try:
+        lib, args = ndread.lib_sql("m", None, con)
+        rows = con.execute("select m.path from annotation a join media_file m on m.id = a.item_id where a.item_type = 'media_file' "
+                           "and a.starred = 1 and a.user_id = ? and m.missing = 0 and" + lib + " order by a.starred_at desc",
+                           [ndread.user_id(None, con)] + args).fetchall()
+    finally:
+        con.close()
+    return [Path(str(p).replace("\\", "/")).stem for (p,) in rows]
+
+
+def _playlist_adds() -> List[str]:
+    """Video ids from this run's listener's own YouTube playlists, newest add first (sources.py keeps playlist order and new
+    adds come last), taken in turn from each playlist."""
+    import sources
+    uid = _users.current()
+    recs = [s for s in (_users.get(uid).get("sources") or []) if isinstance(s, dict) and s.get("id")]
+    lists = [sources.membership(uid, s["id"]) for s in recs]
+    out = []
+    for k in range(max((len(l) for l in lists), default=0)):
+        for l in lists:
+            if k < len(l):
+                out.append(l[-1 - k])
+    return out
+
+
+def seed_ladder(now_ts: float, n: int = MIX_SEEDS) -> List[Tuple[str, float, str]]:
+    """[(video id, weight, rung)] for this run's listener (users.current()), at most n, heaviest first within each rung.
+    Rungs: plays (14 days, recency-weighted: radio.read_plays + radio.pick_seeds), then stars, then newest playlist adds.
+    A rung that cannot be read is skipped and named; ids that are not YouTube ids are skipped."""
+    out, seen = [], set()
+
+    def add(vid, w, rung):
+        if len(out) < n and vid and YT_ID.fullmatch(vid) and vid not in seen:
+            seen.add(vid)
+            out.append((vid, float(w), rung))
+
+    try:
+        import radio
+        top, _recent, _distinct = radio.pick_seeds(radio.read_plays(uid=None), now_ts)
+        for vid, w in top:
+            add(vid, w, "plays")
+    except Exception as e:
+        print(f"Seed ladder: plays unreadable ({e!r}); using the next rungs")
+    if len(out) < n:
+        try:
+            for vid in _starred_ids():
+                add(vid, 1.0, "stars")
+        except Exception as e:
+            print(f"Seed ladder: stars unreadable ({e!r})")
+    if len(out) < n:
+        try:
+            for i, vid in enumerate(_playlist_adds()):
+                add(vid, max(0.3, 1.0 - 0.05 * i), "playlist")
+        except Exception as e:
+            print(f"Seed ladder: playlists unreadable ({e!r})")
+    return out
+
+
+def mix_rows(seed: str):
+    """([(video id, duration s or None, channel, title)], "") from the first MIX_DEPTH entries of the seed's YouTube Mix, or
+    (None, reason) when the read fails. Read without cookies for every listener."""
+    code, out = run_ytdlp(["--flat-playlist", "--playlist-end", str(MIX_DEPTH), "--print",
+                           "%(id)s|%(duration)s|%(channel)s|%(title)s",
+                           f"https://www.youtube.com/watch?v={seed}&list=RD{seed}"])
+    if code != 0:
+        return None, ytdlp_reason(out)
+    rows = []
+    for line in out.splitlines():
+        parts = line.split("|", 3)                      # the title is last, so a "|" inside it is kept
+        if len(parts) < 4 or not YT_ID.fullmatch(parts[0]) or parts[0] == seed:
+            continue
+        try:
+            dur = float(parts[1])
+        except ValueError:
+            dur = None
+        rows.append((parts[0], dur, "" if parts[2] == "NA" else parts[2], parts[3]))
+    return rows, ""
+
+
+def mix_candidates(seeds):
+    """({video id: {score, best_rank, by_seed {seed: weight}, dur, channel, title}}, [(seed, reason) whose read failed]).
+    A song's Mix score is the sum of the weights of the seeds whose Mix holds it."""
+    cands, failed = {}, []
+    for seed, w, _rung in seeds:
+        rows, why = mix_rows(seed)
+        if rows is None:
+            failed.append((seed, why))
+            continue
+        for rank, (vid, dur, ch, title) in enumerate(rows):
+            c = cands.setdefault(vid, {"score": 0.0, "best_rank": rank, "by_seed": {}, "dur": dur, "channel": ch, "title": title})
+            if seed not in c["by_seed"]:
+                c["by_seed"][seed] = w
+                c["score"] += w
+            c["best_rank"] = min(c["best_rank"], rank)
+    return cands, failed
+
+
+def download_previews(cands, work: Path, deadline: float) -> Dict[str, Path]:
+    """{video id: mp3} of the middle PREVIEW_SECONDS of each candidate (4 at a time, no cookies); stops at the deadline."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(e):
+        if time.time() > deadline:
+            return None
+        mid = (e["dur"] or 120.0) / 2
+        a, b = max(0.0, mid - PREVIEW_SECONDS / 2), mid + PREVIEW_SECONDS / 2
+        code, _ = run_ytdlp(["-x", "--audio-format", "mp3", "--audio-quality", "5", "--download-sections", f"*{a:.0f}-{b:.0f}",
+                             "-o", str(work / "%(id)s.%(ext)s"), "--", e["vid"]])
+        p = work / f"{e['vid']}.mp3"
+        return (e["vid"], p) if code == 0 and p.exists() else None
+
+    with ThreadPoolExecutor(4) as ex:
+        return dict(r for r in ex.map(one, cands) if r)
+
+
+def listen_scores(cands, seeds):
+    """Step 2: ({video id: sound score}, note, {model: {video id: raw vector}}). Each candidate's preview is fingerprinted with
+    the library's models and settings (embed-songs.py --clips, model Python) and compared with the listener's seed songs the way
+    radio.py compares library songs (CLAP/MERT blend, centred on the library mean, seed-weighted cosine). Any missing piece, a
+    failed memory check or the time budget gives ({}, reason, {}): the Mix ranking stands and the run goes on."""
+    t0 = time.time()
+    if os.environ.get("DISCOVERY_LISTEN", "1") == "0":
+        return {}, "sound check off (DISCOVERY_LISTEN=0)", {}
+    if not AI_PY.exists() or not EMBED_SONGS.exists():
+        return {}, "sound check off: model Python or embed-songs.py not found", {}
+    try:
+        import numpy as np
+        import similar
+        weights, _ = similar.pick_models("auto", 0.5)
+        raw = {m: similar.load_vecs(m) for m in weights}
+    except Exception as e:
+        return {}, f"sound check off: library vectors unreadable ({e!r})", {}
+    seed_w = [(s, w) for s, w, _ in seeds if all(s in raw[m] for m in weights)]
+    if not seed_w or not cands:
+        return {}, "sound check off: no seed song has a vector yet", {}
+    work = PREVIEW_DIR / _users.current()
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True, exist_ok=True)
+    try:
+        clips = download_previews(cands, work, t0 + LISTEN_BUDGET_S * 0.6)
+        if len(clips) < max(3, len(cands) // 2):
+            return {}, f"sound check off: only {len(clips)} of {len(cands)} previews downloaded", {}
+        listf, vecf = work / "clips.json", work / "vectors.npz"
+        listf.write_text(json.dumps([str(p) for p in clips.values()]), encoding="utf-8")
+        # 23 Nov 2026: LM Studio's 17 GB model sat in RAM (free 1.0 GiB < 5), so the check skipped every time. Unload idle
+        # server models first (lmroom.py records how they were loaded); put them back below, or at the end of run-discovery.ps1.
+        try:
+            import lmroom
+            room = lmroom.make_room(LISTEN_FREE_GB, by="discovery " + _users.current())
+        except Exception as e:
+            room = f"room check failed ({e!r})"
+        room = f" ({room})" if room else ""
+        left = int(t0 + LISTEN_BUDGET_S - time.time())
+        if left < 30:
+            return {}, f"sound check off: previews used the {LISTEN_BUDGET_S} s budget{room}", {}
+        import subprocess
+        try:
+            r = subprocess.run([str(AI_PY), str(EMBED_SONGS), "--clips", str(listf), "--out", str(vecf), "--models", ",".join(weights)],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=left)
+        except subprocess.TimeoutExpired:
+            return {}, f"sound check off: fingerprints ran past the {LISTEN_BUDGET_S} s budget{room}", {}
+        if r.returncode != 0 or not vecf.exists():
+            return {}, "sound check off: " + ytdlp_reason((r.stdout or "") + "\n" + (r.stderr or "")) + room, {}
+        z = np.load(vecf, allow_pickle=False)
+        ids = [str(i) for i in z["ids"].tolist()]
+        new = {m: {i: v for i, v in zip(ids, z[m]) if not np.isnan(v).any()} for m in weights if m in z.files}
+        lib_ids = sorted(set.intersection(*[set(raw[m]) for m in weights]))
+        W = np.array([w for _, w in seed_w], dtype=np.float64)
+        W = W / W.sum()
+        score = {}
+        for m, wm in weights.items():
+            mu = np.array([raw[m][i] for i in lib_ids], dtype=np.float32).mean(0)
+
+            def unit(v):
+                v = np.asarray(v, dtype=np.float32) - mu
+                return v / (np.linalg.norm(v) + 1e-9)
+
+            S = np.array([unit(raw[m][s]) for s, _ in seed_w])
+            for vid, v in new.get(m, {}).items():
+                score[vid] = score.get(vid, 0.0) + wm * float(W @ (S @ unit(v)))
+        full = [v for v in score if all(v in new.get(m, {}) for m in weights)]
+        score = {v: score[v] for v in full}
+        return score, f"sound check on: {len(score)} of {len(cands)} candidates heard in {int(time.time() - t0)} s{room}", new
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+        if os.environ.get("DISCOVERY_KEEP_ROOM") != "1":      # run-discovery.ps1 sets it and restores once, after every listener
+            try:
+                import lmroom
+                lmroom.restore()
+            except Exception:
+                pass
+
+
+def save_trial_vectors(new, keep) -> None:
+    """Add the planned songs' preview vectors to discovery-<model>.npz (daily-mixes.py places trial songs with them)."""
+    import numpy as np
+    for m, d in new.items():
+        f = TRIAL_VEC_DIR / f"discovery-{m}.npz"
+        old = {}
+        if f.exists():
+            z = np.load(f, allow_pickle=False)
+            old = dict(zip([str(i) for i in z["ids"].tolist()], list(z["vecs"])))
+        old.update({k: v for k, v in d.items() if k in keep})
+        if not old:
+            continue
+        keys = sorted(old)
+        tmp = TRIAL_VEC_DIR / f"discovery-{m}.tmp.npz"
+        np.savez(tmp, ids=np.array(keys), vecs=np.array([old[k] for k in keys], dtype=np.float32))
+        os.replace(tmp, f)
+
+
+def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, listen: bool = True) -> int:
+    """Choose this week's trial songs for this run's listener. Preview unless apply (eng review R3)."""
+    if engine.state["weeks"].get(cohort, 0) >= WEEKLY_CAP:
+        print("Cap reached for this week.")
+        return 0
+
+    lib = engine.get_library_tracks()
+    if not lib: raise SystemExit("Library list came back empty (database copy missing?). Not planning, so songs you already own are not picked.")   # audit
+    lib_norm = { (normalize_string(r[0]), normalize_string(r[1])) for r in lib }
+    library_ids = {Path(str(r[3]).replace("\\", "/")).stem for r in lib if r[3]}
+    try:
+        library_ids.update(p.stem for p in LIBRARY_DIR.rglob("*.mp3") if p.is_file())
+    except OSError:
+        pass
+    trial_norm = { (normalize_string(t["artist"]), normalize_string(t["title"])) for t in engine.state["tracks"].values() }
+    cd_norm = { (normalize_string(c["artist"]), normalize_string(c["title"])) for c in engine.state["cooldown"] if datetime.datetime.fromisoformat(c["until"]) > now }
+    exact_known = lib_norm | trial_norm | cd_norm
+    # 20 Nov 2026 (docs/BACKLOG.md LST-04): song identity from songid.py (versions kept apart). If songid.py cannot load, the
+    # old exact checks above still apply and every title is used as it comes.
+    ident = None
+    try:
+        import songid
+        _held = [(v, t.get("title", ""), t.get("artist", ""), v, 0, i) for i, (v, t) in enumerate(engine.state["tracks"].items())]
+        _held += [(c.get("video_id") or "cd%d" % i, c.get("title", ""), c.get("artist", ""), c.get("video_id") or "cd%d" % i, 0, 10_000 + i)
+                  for i, c in enumerate(engine.state["cooldown"]) if datetime.datetime.fromisoformat(c["until"]) > now]
+        ident = (songid, songid.Library(songid.load_library()), songid.Library(_held))
+    except Exception as _ex:
+        print(f"songid unavailable ({_ex}); using the exact-title library check only")
+
+    def known_song(artist, title):
+        """'library' / 'held' (trial or cooldown) when songid calls it the same song, else ''."""
+        if not ident:
+            return "library" if (normalize_string(artist), normalize_string(title)) in exact_known else ""
+        for name, idx in (("library", ident[1]), ("held", ident[2])):
+            if idx.match(title, artist)["how"] in ("same", "ambiguous", "id"):
+                return name
+        return ""
+
+    def split(title, channel):
+        if ident:
+            return ident[0].split_title(title, channel)
+        return channel, title
+
+    in_cohort = [t for t in engine.state["tracks"].values() if t.get("cohort") == cohort]
+    cap_left = max(0, WEEKLY_CAP - len(in_cohort))
+    planned, planned_ids, skipped = [], set(), []
+    seen_artists = {normalize_string(t.get("artist") or "") for t in in_cohort if t.get("artist")}
+    seen_channels = {normalize_string(t.get("channel") or "") for t in in_cohort if t.get("channel")}
+
+    def skip(vid, art, tit, src, reason):
+        skipped.append((vid or "", art or "", tit or "", src, reason))
+
+    def held(vid):
+        return (not YT_ID.fullmatch(vid or "") or vid in library_ids or vid in engine.state["tracks"] or vid in planned_ids)
+
+    def take(vid, art, tit, src, slot, extra=None):
+        p = {"video_id": vid, "artist": art, "title": tit, "cohort": cohort, "added": now.isoformat(),
+             "slot": slot, "source": src, "status": "planned"}
+        p.update(extra or {})
+        planned.append(p)
+        planned_ids.add(vid)
+        if art:
+            seen_artists.add(normalize_string(art))
+        if p.get("channel"):
+            seen_channels.add(normalize_string(p["channel"]))
+
+    def resolve(art, tit, url, src):
+        """A row from a TSV or Last.fm -> (video id, artist, title, channel) or None (reason recorded)."""
+        if known_song(art, tit):
+            skip("", art, tit, src, "same song as one you have, on trial or cooling down"); return None
+        if art and normalize_string(art) in seen_artists:
+            skip("", art, tit, src, "artist already picked this week"); return None
+        query = url if url else f"ytsearch5:{art} {tit} audio"
+        code, out = run_ytdlp(["--flat-playlist", "--print", "%(id)s|%(duration)s|%(channel)s|%(title)s", "--", query])
+        if code != 0:
+            skip("", art, tit, src, "lookup failed: " + ytdlp_reason(out)); return None
+        last = "no usable result"
+        for line in out.splitlines():
+            parts = line.split("|", 3)
+            if len(parts) < 4:
+                continue
+            vid, vdur, ch, vtit = parts[0], parts[1], ("" if parts[2] == "NA" else parts[2]), parts[3]
+            try:
+                dur = float(vdur)
+            except ValueError:
+                last = "unknown duration (live or premiere)"; continue
+            if dur < 90 or dur > 600:
+                last = f"duration {int(dur)} s (90 to 600 s only)"; continue
+            if not url and any(b in vtit.lower() for b in SEARCH_BAD_WORDS):
+                last = "search result looks like a mix, reaction or the like"; continue   # an exact video you replayed is trusted
+            if ident and ident[0].is_amv_edit(vtit):
+                last = "AMV edit (owner rule: not music)"; continue
+            if held(vid):
+                last = "video already in your library, on trial or planned"; continue
+            if known_song("", vtit):
+                last = "same song as one you have (another upload)"; continue
+            a, t = art, tit
+            if not a or not (ident and ident[0].brackets_balanced(a) and ident[0].brackets_balanced(t)):
+                a, t = split(vtit, ch)                    # 23 Nov 2026 (R1/R5): names from the real video title and channel
+            return vid, (a or ch), t, ch
+        skip("", art, tit, src, last)
+        return None
+
+    # 1. Songs you replayed in the browser lately go first (unchanged; the only source the owner liked on 23 Nov).
+    for d in _read_tsv(CANDIDATES_TSV):
+        if len(planned) >= cap_left:
+            break
+        if d.get("title"):
+            r = resolve(d.get("artist", ""), d["title"], d.get("url"), "youtube-live")
+            if r:
+                take(r[0], r[1], r[2], "youtube-live", "listen", {"channel": r[3]})
+
+    # 2. YouTube Mix radios of your own seed songs.
+    seeds = seed_ladder(now.timestamp()) if len(planned) < cap_left else []
+    cands, failed = mix_candidates(seeds) if seeds else ({}, [])
+    for seed, why in failed:
+        skip(seed, "", "", "mix", "Mix read failed for this seed: " + why)
+    def names(credit):                                    # each credited name, normalised ("A • B" -> {"a", "b"})
+        credit = re.sub(r"\s*-\s*Topic$|VEVO$", "", (credit or "").strip(), flags=re.I)
+        parts = ident[0].artist_names(credit) if ident else [credit]
+        return {normalize_string(p) for p in parts} | {normalize_string(credit or "")}
+
+    lib_channels = set()
+    for r in lib:
+        lib_channels |= names(r[0])
+    try:
+        import similar
+        meta = similar.read_jsonl(similar.META)
+        for i, m in meta.items():
+            if i in library_ids:
+                lib_channels |= names(m.get("channel"))
+    except Exception:
+        pass
+    lib_channels.discard("")
+    eligible = []
+    for vid, c in sorted(cands.items(), key=lambda kv: (-kv[1]["score"], kv[1]["best_rank"])):
+        art, tit = split(c["title"], c["channel"])
+        art = art or c["channel"]
+        if c["dur"] is None:
+            reason = "unknown duration (live or premiere)"
+        elif c["dur"] < 90 or c["dur"] > 600:
+            reason = f"duration {int(c['dur'])} s (90 to 600 s only)"
+        elif ident and ident[0].is_amv_edit(c["title"]):
+            reason = "AMV edit (owner rule: not music)"
+        elif held(vid):
+            reason = "video already in your library, on trial or planned"
+        elif known_song(art, tit) or known_song("", c["title"]):
+            reason = "same song as one you have, on trial or cooling down"
+        else:
+            reason = ""
+        if reason:                                            # R4: no title word list for Mix rows
+            skip(vid, art, tit, "mix", reason)
+            continue
+        version = bool(ident and ident[1].match(tit, art)["how"] == "version")
+        fresh = not ((names(c["channel"]) | names(art)) - {""}) & lib_channels   # no credited name is in your library
+        eligible.append({"vid": vid, "artist": art, "title": tit, "channel": c["channel"], "score": c["score"],
+                         "by_seed": c["by_seed"], "version": version, "fresh": fresh, "dur": c["dur"]})
+
+    # 2b. Step 2: hear the best candidates and rank by sound when possible.
+    sound_note, new_vecs = "sound check off (--no-listen)", {}
+    if listen and eligible and len(planned) < cap_left:
+        sound, sound_note, new_vecs = listen_scores(eligible[:LISTEN_TOP], seeds)
+        if sound:
+            for e in eligible:
+                e["sound"] = sound.get(e["vid"])
+            eligible.sort(key=lambda e: (e.get("sound") is None, -(e.get("sound") or 0.0), -e["score"]))
+
+    # 2c. Slots by role: other versions of songs you have, fresh channels, then the best matches; at most 3 per seed.
+    quota = {"version": round(WEEKLY_CAP * VERSION_SHARE), "fresh": round(WEEKLY_CAP * FRESH_SHARE)}
+    room = cap_left - len(planned)
+    quota["match"] = max(0, room - quota["version"] - quota["fresh"])
+    per_seed = collections.Counter()
+
+    def main_seed(e):
+        return max(e["by_seed"], key=e["by_seed"].get)
+
+    def blocked(e):
+        if per_seed[main_seed(e)] >= PER_SEED_CAP:
+            return f"its seed already gave {PER_SEED_CAP} picks this week"
+        if e["channel"] and normalize_string(e["channel"]) in seen_channels:
+            return "channel already picked this week"
+        if e["artist"] and normalize_string(e["artist"]) in seen_artists:
+            return "artist already picked this week"
+        return ""
+
+    def put(e, role):
+        per_seed[main_seed(e)] += 1
+        extra = {"channel": e["channel"], "seed": main_seed(e), "mix_score": round(e["score"], 3)}
+        if e.get("sound") is not None:
+            extra["sound"] = round(e["sound"], 4)
+        take(e["vid"], e["artist"], e["title"], "mix", role, extra)
+
+    later = []
+    for e in eligible:
+        if len(planned) >= cap_left:
+            later.append(e)
+            continue
+        why = blocked(e)
+        if why:
+            skip(e["vid"], e["artist"], e["title"], "mix", why)
+            continue
+        role = next((r for r, ok in (("version", e["version"]), ("fresh", e["fresh"]), ("match", True)) if ok and quota[r] > 0), None)
+        if role is None:
+            later.append(e)
+            continue
+        quota[role] -= 1
+        put(e, role)
+    for e in later:                                   # role quotas left slots open: fill them in rank order
+        if len(planned) >= cap_left:
+            skip(e["vid"], e["artist"], e["title"], "mix", "ranked below this week's picks")
+            continue
+        why = blocked(e)
+        if why:
+            skip(e["vid"], e["artist"], e["title"], "mix", why)
+            continue
+        put(e, "match")
+
+    # 3. Only if the week is still short: Takeout songs played in the last 90 days, then Last.fm similar artists.
+    if len(planned) < cap_left:
+        cut = (now - datetime.timedelta(days=TAKEOUT_MAX_AGE_DAYS)).date().isoformat()
+        for d in _read_tsv(TAKEOUT_TSV):
+            if len(planned) >= cap_left:
+                break
+            if not d.get("title"):
+                continue
+            if (d.get("last") or "") < cut:
+                skip("", d.get("artist"), d.get("title"), "takeout", f"last played before {cut}")
+                continue
+            r = resolve(d.get("artist", ""), d["title"], d.get("url"), "takeout")
+            if r:
+                take(r[0], r[1], r[2], "takeout", "fallback", {"channel": r[3]})
+    if len(planned) < cap_left and engine.lfm:
+        artist_counts = collections.Counter(r[0] for r in lib)
+        for artist, _n in artist_counts.most_common(10):
+            if len(planned) >= cap_left:
+                break
+            sim = engine.lfm.http_json({"method": "artist.getSimilar", "artist": artist, "limit": "10"})
+            for a in ((sim or {}).get("similarartists") or {}).get("artist", []):
+                if len(planned) >= cap_left:
+                    break
+                top = engine.lfm.http_json({"method": "artist.getTopTracks", "artist": a["name"], "limit": "5"})
+                for t in ((top or {}).get("toptracks") or {}).get("track", []):
+                    if len(planned) >= cap_left:
+                        break
+                    r = resolve(a["name"], t["name"], None, "lfm-sim")
+                    if r:
+                        take(r[0], r[1], r[2], "lfm-sim", "fallback", {"channel": r[3]})
+                        break
+
+    # Report: what was used, what was picked, why the rest was not.
+    rungs = collections.Counter(r for _, _, r in seeds)
+    print(f"Seeds: {len(seeds)} ({', '.join(f'{k} {v}' for k, v in rungs.items()) or 'none'}); "
+          f"Mix reads failed: {len(failed)}; Mix songs seen: {len(cands)}, usable: {len(eligible)}; {sound_note}")
+    print("Picks per seed: " + (", ".join(f"{s} {n}" for s, n in per_seed.most_common()) or "none"))
+    for p in planned:
+        print(f"  {p['slot']:8} {p['source']:12} {p['video_id']}  {p['artist']} - {p['title']}")
+    reasons = collections.Counter(r[4].split(":")[0] for r in skipped)
+    print(f"Skipped {len(skipped)}: " + ("; ".join(f"{k} {v}" for k, v in reasons.most_common(8)) or "none"))
+    if not apply:
+        for s in skipped[:15]:
+            print(f"  skipped {s[3]:12} {s[0] or '-':11}  {s[1]} - {s[2]}: {s[4]}")
+        print(f"Preview only: {len(planned)} tracks would be planned for {cohort}; nothing written (add --apply to write).")
+        return 0
+
+    clean = lambda s: str(s or "").replace("\t", " ").replace("\n", " ")
+    with open(DIGEST_DIR / f"plan-{cohort}.tsv", "w", encoding="utf-8") as f:
+        f.write("video_id\tartist\ttitle\tslot\tsource\tseed\tsound\n")
+        for p in planned:
+            f.write("\t".join(clean(x) for x in (p["video_id"], p["artist"], p["title"], p["slot"], p["source"],
+                                                  p.get("seed", ""), p.get("sound", ""))) + "\n")
+            engine.state["tracks"][p["video_id"]] = p
+    with open(DIGEST_DIR / f"plan-{cohort}-skipped.tsv", "w", encoding="utf-8") as f:
+        f.write("video_id\tartist\ttitle\tsource\treason\n")
+        for s in skipped:
+            f.write("\t".join(clean(x) for x in s) + "\n")
+    if new_vecs:
+        try:
+            save_trial_vectors(new_vecs, planned_ids)
+        except Exception as e:
+            print(f"Trial vectors not saved ({e!r}); the mixes place these songs the old way")
+    engine.save()
+    print(f"Planned {len(planned)} tracks for {cohort}")
+    return 0
+
+
+
+def main():
+    if os.environ.get("DISCOVERY") == "0":
+        print("disabled")
+        return 0
+        
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", choices=["status", "plan", "fetch", "judge", "mix", "report", "promote"])
+    parser.add_argument("video_id", nargs="?", help="YouTube id for the promote command")
+    parser.add_argument("--apply", action="store_true",
+                        help="write the result (plan, fetch, judge); without it each command only shows what it would do")
+    parser.add_argument("--no-listen", action="store_true",
+                        help="plan: skip the sound check (45 s previews) and rank by the YouTube Mix alone")
+    parser.add_argument("--limit", type=int, default=20)
+    parser.add_argument("--seed", type=int)
+    parser.add_argument("--now")
+    parser.add_argument("--count", type=int, default=12)
+    args = parser.parse_args()
+
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    now = datetime.datetime.fromisoformat(args.now) if args.now else get_now()
+    if now.tzinfo is None: now = now.replace(tzinfo=TZ_OFFSET)
+    
+    DIGEST_DIR.mkdir(parents=True, exist_ok=True)
+    if args.command == "promote":
+        if not args.video_id:
+            parser.error("promote requires a YouTube video id")
+        return promote_to_main_playlist(args.video_id, now)
+    engine = DiscoveryEngine(now)
+    cohort = get_cohort(now)
+
+    if args.command == "status":
+        stats = collections.Counter(t["status"] for t in engine.state["tracks"].values())
+        used = engine.state["weeks"].get(cohort, 0)
+        print(f"Cohort: {cohort}")
+        print(f"Cap used this week: {used}/{WEEKLY_CAP}")
+        for s, c in stats.items():
+            print(f"{s.capitalize()}: {c}")
+
+    elif args.command == "plan":
+        # 23 Nov 2026 (Discovery v2): plain `plan` previews and writes nothing; `plan --apply` writes (eng review R3).
+        return plan_week(engine, now, cohort, apply=args.apply, listen=not args.no_listen)
+
+    elif args.command == "fetch":
+        planned = [vid for vid, t in engine.state["tracks"].items() if t["status"] == "planned"]
+        used = engine.state["weeks"].get(cohort, 0)
+        failed = []   # 23 Nov 2026 (DX review): a failed download makes fetch exit 1, so run.log no longer shows "exit 0"
+
+        for vid in planned:
+            if used >= WEEKLY_CAP: break
+            if STOP_FILE.exists():
+                print("STOP file detected. Aborting.")
+                break
+                
+            t = engine.state["tracks"][vid]
+            print(f"Downloading {t['artist']} - {t['title']} ({vid})")
+            if args.apply:
+                keep_path = KEEP_DIR / f"{vid}.mp3"
+                trial_path = TRIAL_DIR / f"{vid}.mp3"
+                if keep_path.exists() or _held_elsewhere(vid):
+                    t["status"] = "kept"
+                    t["decided"] = now.isoformat()
+                    t["reason"] = "Already present in the main library before Discovery fetch"
+                    if _users.current() == _users.OWNER_UID:
+                        t["owner_playlist"] = True
+                    engine.save()
+                    print(f"Already in the main library; marked kept: {vid}")
+                    continue
+                if trial_path.exists():
+                    if t.get("status") == "planned":
+                        used += 1
+                    t["status"] = "trial"
+                    engine.state["weeks"][cohort] = used
+                    engine.save()
+                    print(f"Trial file already exists; skipped duplicate download: {vid}")
+                    continue
+
+                lock = acquire_id_lock(vid)
+                if lock is None:
+                    print(f"Another sync owns {vid}; deferred this download.")
+                    continue
+                try:
+                    # Recheck after taking the shared id lock: the playlist sync may have won the race.
+                    if keep_path.exists():
+                        t["status"] = "kept"
+                        t["decided"] = now.isoformat()
+                        t["reason"] = "Added to the owner's main YouTube playlist during Discovery fetch"
+                        engine.save()
+                        print(f"Now in the main library; marked kept: {vid}")
+                        continue
+                    if trial_path.exists():
+                        if t.get("status") == "planned":
+                            used += 1
+                        t["status"] = "trial"
+                        engine.state["weeks"][cohort] = used
+                        engine.save()
+                        print(f"Trial file appeared during fetch; skipped duplicate download: {vid}")
+                        continue
+                    # 23 Nov 2026 (DX review): "--" ends the options, so an id that starts with "-" is not read as flags.
+                    # "-Fp0aTedjwI" (Gorillaz, Feel Good Inc.) failed on 16 and 23 Nov with "account username missing".
+                    cmd = ["--cookies-from-browser", "firefox", "-x", "--audio-format", "mp3",
+                           "--audio-quality", "0", "-o", f"{TRIAL_DIR}\\%(id)s.%(ext)s", "--", vid]
+                    if _users.current() != _users.OWNER_UID:
+                        cmd = cmd[2:]          # never the owner's Firefox cookies for another listener (plan 7 q2)
+                        TRIAL_DIR.mkdir(parents=True, exist_ok=True)
+                    code, err = run_ytdlp(cmd)
+                    if code == 0 and trial_path.exists():
+                        tag_trial_file(trial_path, t["artist"], t["title"], vid)
+                        t["status"] = "trial"
+                        used += 1
+                        engine.state["weeks"][cohort] = used   # persist per song so a crash cannot lose the weekly cap
+                        engine.save()
+                        time.sleep(5)
+                    else:
+                        why = ytdlp_reason(err) if code else "yt-dlp exited 0 but no file appeared at %s" % trial_path
+                        print(f"Failed to download {vid} (yt-dlp exit {code}): {why}")
+                        failed.append(vid)
+                finally:
+                    try:
+                        lock.unlink()
+                    except FileNotFoundError:
+                        pass
+            else:
+                if (KEEP_DIR / f"{vid}.mp3").exists():
+                    print("[DRY RUN] Already in the main library; would mark kept")
+                elif (TRIAL_DIR / f"{vid}.mp3").exists():
+                    print("[DRY RUN] Trial file already exists; would skip duplicate download")
+                else:
+                    print("[DRY RUN] Would download")
+                
+        engine.state["weeks"][cohort] = used
+        engine.save()
+        if failed:
+            print(f"{len(failed)} download(s) failed: {', '.join(failed)}. They stay planned and are retried next run.")
+            return 1
+
+    elif args.command == "judge":
+        trial_tracks = [vid for vid, t in engine.state["tracks"].items() if t["status"] == "trial"]
+        for vid in trial_tracks:
+            new_status, reason = engine.judge(vid)
+            t = engine.state["tracks"][vid]
+            if new_status != "trial":
+                print(f"Result for {t['artist']} - {t['title']}: {new_status} ({reason})")
+                if args.apply:
+                    src = TRIAL_DIR / f"{vid}.mp3"
+                    dst = (KEEP_DIR if new_status == "kept" else REMOVED_DIR) / f"{vid}.mp3"
+                    if not move_file(src, dst, True):
+                        # DSC-02: the file did not move, so the decision is not recorded; the next judge tries again
+                        print(f"Not recorded: {vid} stays a trial because its file was not moved")
+                        continue
+                    if new_status != "kept":
+                        engine.state["cooldown"].append({
+                            "artist": t["artist"], "title": t["title"], "video_id": vid,
+                            "until": (now + datetime.timedelta(days=365)).isoformat()
+                        })
+                    t["status"] = new_status
+                    t["decided"] = now.isoformat()
+                    t["reason"] = reason
+                    engine.save()   # audit: the file is already moved, so record the decision now, not at the end
+                else:
+                    print(f"[DRY RUN] Would set to {new_status}")
+        if args.apply:          # 23 Nov 2026 (DSC-02): a dry run writes no state (judge() may set a rollover in memory)
+            engine.save()
+
+    elif args.command == "mix":
+        engine.mix(args.count, args.seed)
+
+    elif args.command == "report":
+        stats = collections.Counter(t["status"] for t in engine.state["tracks"].values())
+        lines = [f"# Discovery Report - {now.date()}", f"Total Tracks: {len(engine.state['tracks'])}"]
+        for s, c in stats.items(): lines.append(f"- {s.capitalize()}: {c}")
+        with open(REPORT_FILE, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines))
+        print("Report written.")
+
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

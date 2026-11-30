@@ -1,0 +1,149 @@
+r"""durable.py - small helpers so the artist scripts survive power cuts, restarts, crashes and a model that unloads mid-run (19 Oct).
+  atomic_write_text / atomic_write_json : write to NAME.tmp, fsync, then os.replace - the old file is whole or the new one is, never half
+  replace_retry                         : os.replace that waits out a short "file in use" (Windows, Navidrome or an antivirus scan has it open)
+  append_line                           : append one line to a .jsonl file, fsync it, and first repair a last line that a power cut left without its newline
+  take_lock / lock_live                 : PID lock that also compares the process start time, so a reused PID after a restart is not mistaken for a live run
+  Heartbeat                             : background thread that touches a flag file every minute while the process lives (the pipeline gate reads its age)
+  wait_until                            : poll a check (network up, LM Studio up) for at most N seconds
+"""
+import os, io, csv, json, time, atexit, threading, subprocess, urllib.request, socket
+
+try:
+    import psutil
+except Exception:
+    psutil = None
+
+
+def replace_retry(src, dst, tries=8):
+    for i in range(tries):
+        try:
+            os.replace(src, dst); return
+        except PermissionError:
+            if i == tries - 1: raise
+            time.sleep(0.5 * (i + 1))
+
+
+def atomic_write_text(path, text, encoding="utf-8"):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding=encoding, newline="") as f:
+        f.write(text); f.flush(); os.fsync(f.fileno())
+    replace_retry(tmp, path)
+
+
+def atomic_write_json(path, obj, ensure_ascii=True):
+    atomic_write_text(path, json.dumps(obj, ensure_ascii=ensure_ascii))
+
+
+def append_line(path, line):
+    """Appends one line and forces it to disk. A torn last line (no newline) from an earlier crash gets its newline first, so the next record is not glued onto it."""
+    need_nl = False
+    try:
+        if os.path.getsize(path) > 0:
+            with open(path, "rb") as f:
+                f.seek(-1, 2); need_nl = f.read(1) != b"\n"
+    except OSError:
+        pass
+    with open(path, "ab") as f:
+        f.write((("\n" if need_nl else "") + line.rstrip("\r\n") + "\n").encode("utf-8"))
+        f.flush(); os.fsync(f.fileno())
+
+
+# ---------------------------------------------------------------- locks
+def _start_time(pid):
+    try: return psutil.Process(pid).create_time() if psutil else None
+    except Exception: return None
+
+
+def proc_alive(pid, name_contains=None, started=None):
+    """True if PID is a live process (of that kind, started when the lock says). If it cannot be told, answers True (the safe side) - the lock's age limit still frees a truly dead lock."""
+    if psutil:
+        try:
+            p = psutil.Process(pid)
+            if not p.is_running() or p.status() == psutil.STATUS_ZOMBIE: return False
+            if name_contains and name_contains.lower() not in (p.name() or "").lower(): return False
+            if started is not None and abs(p.create_time() - started) > 3: return False      # same PID, different process: the PC restarted
+            return True
+        except psutil.NoSuchProcess:
+            return False
+        except Exception:
+            return True
+    try:
+        out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=20).stdout
+        for row in csv.reader(io.StringIO(out)):
+            if len(row) >= 2 and row[1].strip() == str(pid):
+                return (not name_contains) or name_contains.lower() in row[0].lower()
+        return False
+    except Exception:
+        return True
+
+
+def lock_live(path, name_contains="python", max_age_h=8):
+    """True if the lock file belongs to a live process of that kind (lock text: 'PID' or 'PID|start time') and is younger than max_age_h."""
+    try:
+        parts = open(path, encoding="utf-8").read().strip().split("|")
+        pid = int(parts[0]); started = float(parts[1]) if len(parts) > 1 else None
+    except Exception:
+        return False
+    try:
+        if time.time() - os.path.getmtime(path) > max_age_h * 3600: return False
+    except OSError:
+        return False
+    return proc_alive(pid, name_contains, started)
+
+
+def take_lock(path, name_contains="python", max_age_h=8):
+    """Returns the PID of a live holder (and takes nothing), or 0 after taking the lock. The lock is removed again when this process exits normally; after a crash or a restart it is simply found stale."""
+    if os.path.exists(path) and lock_live(path, name_contains, max_age_h):
+        try: return int(open(path, encoding="utf-8").read().strip().split("|")[0])
+        except Exception: return -1
+    me = os.getpid(); st = _start_time(me)
+    atomic_write_text(path, "%d|%s" % (me, st) if st else str(me))
+    def _drop():
+        try:
+            if int(open(path, encoding="utf-8").read().strip().split("|")[0]) == me: os.remove(path)
+        except Exception: pass
+    atexit.register(_drop)
+    return 0
+
+
+# ---------------------------------------------------------------- heartbeat and waiting
+class Heartbeat(threading.Thread):
+    """Writes the flag file now and every `every` seconds until the process ends. If the process dies or the PC restarts the file simply gets old."""
+    def __init__(self, path, every=60):
+        super().__init__(daemon=True); self.path, self.every = path, every; self._stop_evt = threading.Event()
+
+    def beat(self):
+        try: atomic_write_text(self.path, json.dumps({"pid": os.getpid(), "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}))
+        except Exception: pass
+
+    def run(self):
+        self.beat()
+        while not self._stop_evt.wait(self.every): self.beat()
+
+    def stop(self): self._stop_evt.set()
+
+
+def wait_until(check, max_wait_s, every_s=30, say=None):
+    """Polls check() until it is true; False if max_wait_s passes first."""
+    t0 = time.time()
+    while True:
+        try:
+            if check(): return True
+        except Exception: pass
+        if time.time() - t0 >= max_wait_s: return False
+        if say: say(int(time.time() - t0))
+        time.sleep(every_s)
+
+
+def url_up(url, timeout=8):
+    try:
+        urllib.request.urlopen(url, timeout=timeout).read(64); return True
+    except Exception:
+        return False
+
+
+def host_up(host="api.tavily.com", port=443, timeout=6):
+    try:
+        socket.create_connection((host, port), timeout=timeout).close(); return True
+    except Exception:
+        return False

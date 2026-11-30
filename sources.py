@@ -1,0 +1,650 @@
+r"""sources.py (21 Nov 2026, multi-user slice 5, docs/MULTI_USER_PLAN.md 5.3): where each listener's songs come from.
+
+One file per video id for everyone (archive.txt), many sources per user. The owner's songs are in library\FULL PLAYLIST V2
+(as before); songs only other listeners hold are in library\_store, and move into FULL PLAYLIST V2 when the owner adds them
+(sync.ps1; Navidrome keeps their id and history across a move, verified on 0.64.2).
+This module owns the per-user side:
+  * a pluggable source interface; YouTube playlists are the only platform today (PLATFORMS)
+  * membership: the last ACCEPTED read of each source, D:\Music\sources\<uid>\<source id>.ids (order kept, placeholders kept)
+  * the read guard: a read under 95% of the last accepted one is held back until the same short count repeats
+  * refs(): which users still reference each video id (memberships + Discovery trials and keeps), for prune-removed.py
+  * sync for users other than the owner (the owner's sync stays D:\Music\sync.ps1, unchanged), plus, since 25 Nov 2026,
+    the owner's EXTRA playlists added on the dashboard (role "extra"). The owner's main and Gym (OWNER_SYNC_PS1_ROLES) are
+    still read only by sync.ps1 and prune-removed.py; extras are read here with the owner's cookies, download into
+    FULL PLAYLIST V2, and become a list file in the library root ("YouTube - <name>.m3u8"), which nd_admin.py claim gives
+    to the owner. refs(include_owner_sources=False) keeps extras in, so prune-removed.py keeps their songs.
+
+    python sources.py status                         per-user sources, last accepted read, counts (no links printed)
+    python sources.py refresh --uid u2 [--dry-run]   read and (unless --dry-run) accept that user's sources
+    python sources.py sync [--dry-run]               task-wrapper step: one user per run (round robin; the owner
+                                                     only while they have extra playlists),
+                                                     refresh, then download up to the user's budget; exits at once
+                                                     while multi-user is off or no other user exists; holds downloads
+                                                     back below users.json "min_free_gb" (off when absent)
+    python sources.py refs                           reference counts summary (read-only)
+
+Rules: yt-dlp always gets --encoding utf-8. Other users' playlists are read and downloaded WITHOUT the owner's Firefox
+cookies (plan 7 q2) unless that source says "cookies": true and belongs to the owner. Nothing here deletes a file.
+"""
+import argparse, json, os, re, subprocess, sys, time
+from pathlib import Path
+
+import sonopaths
+import users
+
+SOURCES_DIR = Path(os.environ.get("SONO_SOURCES_DIR") or sonopaths.MUSIC / "sources")
+STORE = sonopaths.LIB / "FULL PLAYLIST V2"         # the owner's songs (and songs the owner shares with others)
+OTHER_STORE = sonopaths.LIB / "_store"              # songs only other listeners hold (users.store_dir)
+STORES = (STORE, OTHER_STORE)
+ARCHIVE = sonopaths.MUSIC / "archive.txt"
+ID_LOCK_DIR = sonopaths.LIB / ".id-download-locks"
+ID_LOCK_TTL = 2 * 3600
+ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+PLACEHOLDER = re.compile(r"\|\[(Private|Deleted) video\]$")
+ACCEPT_RATIO = 0.95
+STALE_HOURS = 24                    # prune refuses to run while an enabled source has no accepted read this recent
+SYNC_BUDGET_S = 170                 # task-wrapper gives this step 180 s
+# 21 Nov 2026 (handoff item 4): optional first-days ramp. users.json "new_listener_ramp": true (or {"days": 3,
+# "downloads_per_run": 3}) caps a new listener's downloads per run for their first days, so their first big playlist
+# does not crowd the night jobs (ReplayGain, embeddings, genres, artist lookups) in one go. Off when absent or false.
+RAMP_DEFAULT = {"days": 3, "downloads_per_run": 3}
+# 23 Nov 2026 (readiness item 14 groundwork): optional free-space floor. users.json top-level "min_free_gb": <number> holds
+# listener downloads back while the library drive has less free space than that. OFF when the setting is absent (no check,
+# no status file: nothing changes until the owner sets a number). Each sync run with the floor on writes SPACE_STATUS, which
+# feedhealth.py shows as a row (warn when downloads were held back).
+SPACE_STATUS = SOURCES_DIR / "space-status.json"
+GIVE_UP_AFTER = 3                   # failed downloads of one id before sync stops trying it
+# 25 Nov 2026: the owner's sources that D:\Music\sync.ps1 reads (hard-coded there). Every other owner source is an extra
+# added on the dashboard and is read by this module. OWNER_EXTRA_PER_RUN matches sync.ps1's $GymCap.
+OWNER_SYNC_PS1_ROLES = ("main", "gym")
+OWNER_EXTRA_PER_RUN = 6
+
+
+def managed(uid, src):
+    """True when this module reads the source: everyone's, except the owner's main and Gym (sync.ps1's)."""
+    return not (uid == users.OWNER_UID and src.get("role") in OWNER_SYNC_PS1_ROLES)
+
+
+def own_sources(uid):
+    """The sources of one user that this module reads (see managed())."""
+    return [s for s in users.get(uid).get("sources", []) if managed(uid, s)]
+
+
+def space_floor_gb():
+    """The free-space floor in GB (GiB, as Windows shows it), or None when off: absent, not a number, or not above 0."""
+    v = users.setting("min_free_gb")
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
+        return None
+    return float(v)
+
+
+def free_gb(path=None):
+    """Free space on the drive holding `path` (default: the library), in GB (GiB)."""
+    import shutil
+    return shutil.disk_usage(str(path or sonopaths.LIB)).free / float(1024 ** 3)
+
+
+def start_time(uid):
+    """When this listener started: users.json "added" (YYYY-MM-DD), else their first accepted source read, else None."""
+    rec = users.get(uid)
+    try:
+        if rec.get("added"):
+            return time.mktime(time.strptime(str(rec["added"])[:10], "%Y-%m-%d"))
+    except ValueError:
+        pass
+    firsts = [meta(uid, s["id"]).get("first_accepted") or meta(uid, s["id"]).get("accepted") for s in rec.get("sources", [])]
+    firsts = [f for f in firsts if f]
+    return min(firsts) if firsts else None
+
+
+def ramp_cap(uid, cap, now=None):
+    """-> (downloads this run, note or None). The ramp only ever lowers the cap; a listener with no start yet is new."""
+    r = users.setting("new_listener_ramp")
+    if not r:
+        return cap, None
+    r = dict(RAMP_DEFAULT, **(r if isinstance(r, dict) else {}))
+    start = start_time(uid)
+    now = now or time.time()
+    day = 0 if start is None else int((now - start) // 86400)
+    if day >= int(r["days"]):
+        return cap, None
+    per = min(cap, int(r["downloads_per_run"]))
+    return per, "first-days ramp: day %d of %d, %d per run" % (day + 1, int(r["days"]), per)
+YTDLP = os.environ.get("SONO_YTDLP", "yt-dlp")   # a .py path here runs that stub instead (sandbox checks)
+
+
+def _cmd(args):
+    return ([sys.executable, YTDLP] if YTDLP.endswith(".py") else [YTDLP]) + args
+
+
+# ---------------------------------------------------------------------------------------------------- platforms
+class YouTubePlaylist:
+    platform = "youtube"
+
+    def __init__(self, url, cookies=False):
+        self.url, self.cookies = url, cookies
+
+    def read(self, timeout=240):
+        """-> (all ids in order incl. private/deleted placeholders, playable ids, note). ([], [], why) on failure."""
+        args = ["--encoding", "utf-8", "--flat-playlist", "--print", "%(id)s|%(title)s", self.url]
+        if self.cookies:
+            args[0:0] = ["--cookies-from-browser", "firefox"]
+        cmd = _cmd(args)
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return [], [], "read failed: %s" % type(e).__name__
+        all_ids, playable = [], []
+        for line in r.stdout.splitlines():
+            i = line.split("|", 1)[0].strip()
+            if ID_RE.match(i):
+                all_ids.append(i)
+                if not PLACEHOLDER.search(line):
+                    playable.append(i)
+        return all_ids, playable, ("ok" if all_ids else "no ids (exit %s)" % r.returncode)
+
+    def download(self, vid, dest_dir, timeout=300):
+        """Same audio and cover settings as sync.ps1. -> (ok, error text)."""
+        args = ["--encoding", "utf-8", "-x", "--audio-format", "mp3", "--audio-quality", "0",
+               "--embed-metadata", "--embed-thumbnail", "--convert-thumbnails", "jpg",
+               "--ppa", "ThumbnailsConvertor+FFmpeg_o:-c:v mjpeg -vf crop=ih:ih", "--sleep-requests", "1.5",
+               "--download-archive", str(ARCHIVE),
+               "--parse-metadata", "title:%(album)s", "--parse-metadata", "uploader:%(artist)s",
+               "-o", str(Path(dest_dir) / "%(id)s.%(ext)s"), "https://www.youtube.com/watch?v=" + vid]
+        if self.cookies:
+            args[0:0] = ["--cookies-from-browser", "firefox"]
+        cmd = _cmd(args)
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return False, type(e).__name__
+        if (Path(dest_dir) / (vid + ".mp3")).exists():
+            return True, ""
+        m = re.search(r"ERROR:[^\r\n]*", r.stdout + r.stderr)
+        return False, m.group(0) if m else "no file (exit %s)" % r.returncode
+
+
+PLATFORMS = {"youtube": YouTubePlaylist}     # a new platform adds a class with read() and download()
+
+
+def source_obj(uid, src):
+    """The platform object for one source record, or None when its link is missing or the platform is unknown."""
+    cls = PLATFORMS.get(src.get("platform"))
+    url = users.source_url(uid, src.get("id"))
+    if not cls or not url:
+        return None
+    cookies = bool(src.get("cookies")) and uid == users.OWNER_UID      # never the owner's cookies for someone else
+    return cls(url, cookies=cookies)
+
+
+# --------------------------------------------------------------------------------------------------- membership
+def _paths(uid, sid):
+    d = SOURCES_DIR / users.dir(uid).name
+    return d / (sid + ".ids"), d / (sid + ".meta.json")
+
+
+def membership(uid, sid):
+    """Last accepted ids of one source ([] if never accepted)."""
+    ids, _m = _paths(uid, sid)
+    try:
+        return [l.strip() for l in ids.read_text(encoding="ascii").splitlines() if ID_RE.match(l.strip())]
+    except OSError:
+        return []
+
+
+def meta(uid, sid):
+    _i, m = _paths(uid, sid)
+    try:
+        return json.loads(m.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def accept(uid, sid, ids, dry=False):
+    """Apply the read guard. -> (accepted, note). A read under ACCEPT_RATIO of the last accepted count is held back
+    until a later read returns the same short count again (the Gym rule of sync.ps1, per source)."""
+    if not ids:
+        return False, "empty read; membership kept"
+    old = membership(uid, sid)
+    m = meta(uid, sid)
+    if old and len(ids) < int(ACCEPT_RATIO * len(old)):
+        if m.get("short_count") != len(ids):
+            m["short_count"] = len(ids)
+            if not dry:
+                _write(uid, sid, None, m)
+            return False, "read of %d is under %d%% of the accepted %d; held back until it repeats" % (len(ids), ACCEPT_RATIO * 100, len(old))
+        note = "short read of %d repeated; accepted" % len(ids)
+    else:
+        note = "accepted %d ids (was %d)" % (len(ids), len(old))
+    m.pop("short_count", None)
+    m.update(accepted=int(time.time()), count=len(ids))
+    m.setdefault("first_accepted", m["accepted"])      # 21 Nov 2026: the listener's start, for the first-days ramp
+    if not dry:
+        _write(uid, sid, ids, m)
+    return True, note
+
+
+def _write(uid, sid, ids, m):
+    p_ids, p_meta = _paths(uid, sid)
+    p_ids.parent.mkdir(parents=True, exist_ok=True)
+    if ids is not None:
+        tmp = p_ids.with_suffix(".ids.tmp")
+        tmp.write_text("\n".join(ids) + "\n", encoding="ascii")
+        tmp.replace(p_ids)
+    tmp = p_meta.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(m), encoding="utf-8")
+    tmp.replace(p_meta)
+
+
+def refresh(uid, dry=False, log=print):
+    """Read and accept every source of one user that this module reads (own_sources: for the owner, only the extras).
+    -> {source id: (accepted, playable ids, note)}."""
+    out = {}
+    for src in own_sources(uid):
+        sid = src.get("id")
+        obj = source_obj(uid, src)
+        if obj is None:
+            out[sid] = (False, [], "no link or unknown platform"); log("  %s/%s: no link or unknown platform" % (uid, sid)); continue
+        all_ids, playable, why = obj.read()
+        ok, note = accept(uid, sid, all_ids, dry=dry) if all_ids else (False, why)
+        out[sid] = (ok, playable, note)
+        log("  %s/%s: %s" % (uid, sid, note))
+    return out
+
+
+# ------------------------------------------------------------------------------------------------- references
+def _discovery_refs(uid):
+    """Video ids a user's Discovery still holds: planned, on trial, or kept (judged keeps live in the shared store
+    without being in any playlist, so they must count, or a prune would remove them)."""
+    p = users.state_dir(uid) / "discovery" / "state.json"
+    try:
+        tracks = json.loads(p.read_text(encoding="utf-8")).get("tracks") or {}
+    except (OSError, ValueError):
+        return set()
+    return {v for v, t in tracks.items() if (t or {}).get("status") in ("planned", "trial", "kept")}
+
+
+def refs(include_owner_sources=True):
+    """{video id: set of (uid, reason)} over EVERY registered user, enabled or not and whatever the multi-user switch
+    says: accepted memberships plus Discovery holds. Turning multi-user off or disabling someone must never make their
+    songs look removed; their last membership stays frozen until the owner deletes the user from users.json.
+    With include_owner_sources=False the owner's main and Gym memberships are left out (prune-removed.py reads those live);
+    the owner's extras stay in (25 Nov 2026), so their songs count as the owner's and are never prune candidates."""
+    out = {}
+    for u in users._records():
+        uid = u["uid"]
+        for src in u.get("sources", []):
+            if not include_owner_sources and not managed(uid, src):
+                continue
+            for v in membership(uid, src["id"]):
+                out.setdefault(v, set()).add((uid, src["id"]))
+        for v in _discovery_refs(uid):
+            out.setdefault(v, set()).add((uid, "discovery"))
+    return out
+
+
+def stale_sources(skip_owner=True):
+    """[(uid, source id, hours since accepted or None)] for enabled sources whose membership is not fresh enough to
+    trust for a prune. The owner's main and Gym are skipped by default because prune-removed.py reads them live; the
+    owner's extras are checked like anyone's (25 Nov 2026)."""
+    bad = []
+    for u in users.all():
+        for src in u.get("sources", []):
+            if skip_owner and not managed(u["uid"], src):
+                continue
+            t = meta(u["uid"], src["id"]).get("accepted")
+            age = (time.time() - t) / 3600 if t else None
+            if age is None or age > STALE_HOURS:
+                bad.append((u["uid"], src["id"], age))
+    return bad
+
+
+# ------------------------------------------------------------------------------------------ talk sources (PL-03)
+# 25 Nov 2026 (docs/designs/talk-vs-music.md, "Source signal", eng review Section 1 #2): a source marked "kind": "talk" in
+# users.json holds podcasts or essay videos. A file it holds is talk only when no other user holds it. This is the one copy
+# of that rule: mixlist.stems() (the live set) and the nightly classifier both call talk_held(). Read-only; numpy-free.
+OWNER_MAIN_IDS = sonopaths.MUSIC / "playlist-ids.txt"       # prune-removed.py's last accepted read of the owner's main list
+OWNER_GYM_IDS = sonopaths.MUSIC / "gym-playlist-ids.txt"    # sync.ps1's last accepted read of the owner's Gym list
+# 26 Nov 2026: OWNER_MAIN_IDS only exists after a prune-removed.py run, so the owner's own folder counts too: every song the
+# owner holds (main, Gym, extras) is <id>.mp3 in FULL PLAYLIST V2; songs only listeners hold are in _store.
+OWNER_LIBRARY = STORE
+
+
+def is_talk(src):
+    return isinstance(src, dict) and src.get("kind") == "talk"
+
+
+def talk_sources():
+    """[(uid, source)] of every registered user's sources marked "kind": "talk" (enabled or not, like refs())."""
+    return [(u["uid"], s) for u in users._records() for s in u.get("sources", []) if is_talk(s)]
+
+
+def _id_file(path):
+    try:
+        text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return []
+    return [l.strip() for l in text.splitlines() if ID_RE.match(l.strip())]
+
+
+def _mp3_ids(folder):
+    try:
+        with os.scandir(folder) as it:
+            return [e.name[:-4] for e in it if e.name.endswith(".mp3") and ID_RE.match(e.name[:-4])]
+    except OSError:
+        return []
+
+
+def holdings():
+    """{video id: set of uids holding it}: refs() (accepted memberships and Discovery holds) plus the owner's main and Gym
+    lists, which sync.ps1 and prune-removed.py read instead of this module (design "Holdings"), plus every song in the
+    owner's own folder (OWNER_LIBRARY)."""
+    out = {}
+    for v, rs in refs().items():
+        out.setdefault(v, set()).update(uid for uid, _why in rs)
+    for v in _id_file(OWNER_MAIN_IDS) + _id_file(OWNER_GYM_IDS) + _mp3_ids(OWNER_LIBRARY):
+        out.setdefault(v, set()).add(users.OWNER_UID)
+    return out
+
+
+def talk_held(uid=None):
+    """Video ids (= file stems) in a user's marked talk sources that no other user holds: {uid: set} for everyone, or the
+    set for one uid. Empty when no source is marked."""
+    marked = talk_sources()
+    if not marked:
+        return {} if uid is None else set()
+    hold = holdings()
+    out = {}
+    for u, src in marked:
+        for v in membership(u, src["id"]):
+            if hold.get(v, set()) <= {u}:
+                out.setdefault(u, set()).add(v)
+    return out if uid is None else out.get(uid, set())
+
+
+def talk_inputs():
+    """The files talk_held() reads, for callers that cache on file signatures (mixlist.stems()). [] when nothing is marked."""
+    if not talk_sources():
+        return []
+    paths = [OWNER_MAIN_IDS, OWNER_GYM_IDS, OWNER_LIBRARY]      # a folder's mtime changes when a file is added or removed
+    for u in users._records():
+        for src in u.get("sources", []):
+            paths.append(_paths(u["uid"], src["id"])[0])
+        paths.append(users.state_dir(u["uid"]) / "discovery" / "state.json")
+    return paths
+
+
+# -------------------------------------------------------------------------------------------- non-owner sync
+def _have():
+    have = set()
+    try:
+        for line in ARCHIVE.read_text(encoding="ascii", errors="replace").splitlines():
+            p = line.split(" ")
+            if len(p) >= 2:
+                have.add(p[1].strip())
+    except OSError:
+        pass
+    return have
+
+
+def _on_disk(vid):
+    """True when the song already exists in either store or in any user's trial folder (never a second copy)."""
+    if any((d / (vid + ".mp3")).exists() for d in STORES):
+        return True
+    for u in users.all():
+        if (users.trial_dir(u["uid"]) / (vid + ".mp3")).exists():
+            return True
+    return False
+
+
+def _lock(vid):
+    ID_LOCK_DIR.mkdir(parents=True, exist_ok=True)
+    p = ID_LOCK_DIR / (vid + ".lock")
+    try:
+        if p.exists() and time.time() - p.stat().st_mtime > ID_LOCK_TTL:
+            p.unlink()
+        fd = os.open(str(p), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except OSError:
+        return None
+    os.write(fd, str(os.getpid()).encode("ascii")); os.close(fd)
+    return p
+
+
+def _next_user(state_file):
+    """Round robin over the enabled non-owner users, one per wrapper run (plan 5.6). The owner joins the rotation only
+    while they have extra playlists (25 Nov 2026); with none, the rotation is exactly as before."""
+    others = [u["uid"] for u in users.all() if u["uid"] != users.OWNER_UID or own_sources(u["uid"])]
+    if not others:
+        return None
+    try:
+        last = json.loads(state_file.read_text(encoding="utf-8")).get("last")
+    except (OSError, ValueError):
+        last = None
+    i = (others.index(last) + 1) % len(others) if last in others else 0
+    return others[i]
+
+
+def sync(dry=False, log=print, budget_s=SYNC_BUDGET_S):
+    if not users.multiuser():
+        return 0                                    # dormant until multi-user is switched on
+    rr = SOURCES_DIR / "round-robin.json"
+    uid = _next_user(rr)
+    if uid is None:
+        return 0
+    t0 = time.time()
+    log("sources sync: %s%s" % (uid, " (dry run)" if dry else ""))
+    # 22 Nov 2026 (multi-user readiness): move the cursor BEFORE reading. It was written after refresh(), so a listener whose
+    # reads outlast the wrapper's 180 s limit (the step is killed) was picked again on every run, and nobody after them in
+    # the rotation was ever read again.
+    if not dry:
+        rr.parent.mkdir(parents=True, exist_ok=True)
+        rr.write_text(json.dumps({"last": uid, "t": int(time.time())}), encoding="utf-8")
+    res = refresh(uid, dry=dry, log=log)
+    owner = uid == users.OWNER_UID
+    cap = users.get(uid)["budgets"].get("downloads_per_run") or (OWNER_EXTRA_PER_RUN if owner else 0)
+    ramp_note = None
+    if not owner:                                   # the first-days ramp is for new listeners
+        cap, ramp_note = ramp_cap(uid, cap)
+    if ramp_note:
+        log("  " + ramp_note)
+    max_songs = users.get(uid)["budgets"].get("max_songs")
+    have = _have()
+    wanted = []
+    for sid, (ok, playable, _n) in res.items():
+        ids = playable if ok else []
+        wanted += [v for v in ids if v not in wanted]
+    mine = {v for sid in res for v in membership(uid, sid)}
+    if max_songs and len(mine) > max_songs:
+        log("  %s holds %d songs, over the budget of %d; no new downloads" % (uid, len(mine), max_songs)); return 0
+    fails_p = SOURCES_DIR / users.dir(uid).name / "fails.json"
+    try:
+        fails = json.loads(fails_p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        fails = {}
+    if owner:
+        _promote(wanted, dry=dry, log=log)
+    # 23 Nov 2026: ids given up after GIVE_UP_AFTER failures leave BEFORE the cap. They used to be skipped inside the loop,
+    # after taking a slot, so 3 "Video unavailable" ids cost u2 3 of their 6 downloads on every run (task-out.txt, 21 to
+    # 22 Nov: "3 new to fetch ... downloaded 0 of 3"); enough of them at the top of a list would have stopped it for good.
+    missing = [v for v in wanted if v not in have and not _on_disk(v)]
+    given_up = sum(1 for v in missing if fails.get(v, 0) >= GIVE_UP_AFTER)
+    todo = [v for v in missing if fails.get(v, 0) < GIVE_UP_AFTER][:cap]
+    log("  %d wanted, %d new to fetch this run (cap %d)%s" % (len(wanted), len(todo), cap,
+        "; %d given up after %d failed tries" % (given_up, GIVE_UP_AFTER) if given_up else ""))
+    floor = space_floor_gb()               # None (off) unless users.json sets "min_free_gb"
+
+    def _space_left():
+        try:
+            return free_gb()
+        except OSError:
+            return None                    # drive not readable: treated as below the floor (fail closed)
+
+    held = 0
+    if floor is not None and dry and todo:
+        f = _space_left()
+        if f is None or f < floor:
+            log("  would hold back %d download(s): %s free, floor %g GB (users.json min_free_gb)" % (
+                len(todo), "unknown" if f is None else "%.1f GB" % f, floor))
+    got = 0
+    for i, v in enumerate(todo):
+        if dry or time.time() - t0 > budget_s:
+            continue
+        if floor is not None:
+            f = _space_left()
+            if f is None or f < floor:
+                held = len(todo) - i
+                log("  held back %d download(s): the library drive has %s free, under the floor of %g GB "
+                    "(users.json min_free_gb)" % (held, "unknown space" if f is None else "%.1f GB" % f, floor))
+                break
+        lk = _lock(v)
+        if lk is None:
+            log("  %s: another task holds it; next run" % v); continue
+        try:
+            obj = YouTubePlaylist("", cookies=owner)    # downloads by id; the owner's cookies only for the owner's extras
+            dest = users.store_dir(uid)                  # library\_store for anyone but the owner (FULL PLAYLIST V2)
+            dest.mkdir(parents=True, exist_ok=True)
+            ok, err = obj.download(v, dest, timeout=max(30, int(budget_s - (time.time() - t0))))
+            if ok:
+                got += 1; fails.pop(v, None)
+            else:
+                fails[v] = fails.get(v, 0) + 1; log("  %s failed: %s" % (v, err[:120]))
+        finally:
+            try:
+                lk.unlink()
+            except OSError:
+                pass
+    if not dry:
+        fails_p.parent.mkdir(parents=True, exist_ok=True)
+        fails_p.write_text(json.dumps(fails), encoding="utf-8")
+    if floor is not None and not dry:      # only while the floor is on; feedhealth.py reads it (row "users:space")
+        f = _space_left()
+        try:
+            SPACE_STATUS.parent.mkdir(parents=True, exist_ok=True)
+            SPACE_STATUS.write_text(json.dumps({"t": int(time.time()), "uid": uid, "floor_gb": floor,
+                                                "free_gb": None if f is None else round(f, 1), "held": held}),
+                                    encoding="utf-8")
+        except OSError:
+            pass
+    log("  downloaded %d of %d" % (got, len(todo)))
+    if (owner or users.get(uid).get("delivery") == "files") and not dry:
+        for src in own_sources(uid):
+            write_mirror(uid, src, membership(uid, src["id"]), log=log)
+    return 0
+
+
+def _promote(ids, dry=False, log=print):
+    """The owner's extras, like sync.ps1 for the main playlist: a song another listener downloaded first sits in
+    library\\_store; once the owner holds it, it moves (with its sidecars) into FULL PLAYLIST V2. Navidrome keeps its id,
+    plays and stars across a move (verified on 0.64.2). Moves only, never deletes; skips an id another task has locked."""
+    for v in ids:
+        if not (OTHER_STORE / (v + ".mp3")).exists() or (STORE / (v + ".mp3")).exists():
+            continue
+        if dry:
+            log("  would move %s from the shared store into FULL PLAYLIST V2" % v); continue
+        lk = _lock(v)
+        if lk is None:
+            continue
+        try:
+            for f in list(OTHER_STORE.glob(v + ".*")):
+                if not (STORE / f.name).exists():      # never overwrite a file already in the owner's folder
+                    f.replace(STORE / f.name)
+            log("  moved %s from the shared store into FULL PLAYLIST V2 (now in the owner's playlist)" % v)
+        except OSError as e:
+            log("  could not move %s from the shared store: %s" % (v, e))
+        finally:
+            try:
+                lk.unlink()
+            except OSError:
+                pass
+
+
+def _rel_on_disk(vid):
+    """Library-relative path of a song (the stores first, then any trial folder), or None when it is not downloaded."""
+    for d in STORES:
+        if (d / (vid + ".mp3")).exists():
+            return "%s/%s.mp3" % (d.name, vid)
+    for u in users._records():
+        p = users.trial_dir(u["uid"]) / (vid + ".mp3")
+        if p.exists():
+            return p.relative_to(sonopaths.LIB).as_posix()
+    return None
+
+
+def mirror_name(uid, name):
+    """The list file's name (no extension) for a source name. 25 Nov 2026: the owner's extras are list files in the library
+    root, next to FULL PLAYLIST V2.m3u8 and the Daily mixes (the owner's library ignores _playlists); the "YouTube - "
+    prefix keeps them apart from the files other scripts write there."""
+    name = re.sub(r'[\\/:*?"<>|]', "_", name)
+    if uid == users.OWNER_UID and not name.lower().startswith("youtube - "):
+        name = "YouTube - " + name
+    return name
+
+
+def write_mirror(uid, src, ids, log=print):
+    """The user's source as their own playlist: library\\_playlists\\<uid>\\<name>.m3u8 in the source's order (plan 5.4; the
+    owner's equivalent is playlist.ps1's FULL PLAYLIST V2.m3u8). Same guards as playlist.ps1, in this function: nothing is
+    written for an empty list, or when it would shrink by 20% and more than 25 tracks. nd_admin.py claim gives it to them.
+    The owner's extras go to library\\YouTube - <name>.m3u8 instead, listing only songs in the owner's folders."""
+    name = mirror_name(uid, src.get("name") or ("YouTube - %s" % src["id"]))
+    owner = uid == users.OWNER_UID
+    if owner:
+        prefix, target = "", sonopaths.LIB / (name + ".m3u8")
+    else:
+        prefix, target = "../../", sonopaths.LIB / "_playlists" / users.dir(uid).name / (name + ".m3u8")
+    lines = []
+    for v in ids:
+        rel = _rel_on_disk(v)
+        if owner and rel and not rel.startswith(users.OWNER_FOLDERS):
+            rel = None                     # _store and listener trials are outside the owner's library
+        if rel and (prefix + rel) not in lines:
+            lines.append(prefix + rel)
+    if not lines:
+        log("  mirror %s/%s: STOP, no downloaded songs; left unchanged" % (uid, src["id"])); return False
+    old = []
+    if target.exists():
+        old = [l for l in target.read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
+    if old and len(lines) < int(len(old) * 0.8) and len(old) - len(lines) > 25:
+        log("  mirror %s/%s: STOP, %d tracks would replace %d; left unchanged" % (uid, src["id"], len(lines), len(old))); return False
+    text = "#EXTM3U\n#PLAYLIST:" + name + "\n" + "\n".join(lines) + "\n"
+    if target.exists() and target.read_text(encoding="utf-8") == text:
+        return False
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(target.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8", newline="\n")
+    tmp.replace(target)
+    log("  mirror %s/%s: %d tracks" % (uid, src["id"], len(lines)))
+    return True
+
+
+# ------------------------------------------------------------------------------------------------------ main
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["status", "refresh", "sync", "refs"])
+    ap.add_argument("--uid")
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(argv)
+    if a.cmd == "sync":
+        return sync(dry=a.dry_run)
+    if a.cmd == "refresh":
+        if not a.uid:
+            print("--uid is required"); return 2
+        refresh(a.uid, dry=a.dry_run); return 0
+    if a.cmd == "refs":
+        r = refs()
+        multi = sum(1 for v in r.values() if len({u for u, _ in v}) > 1)
+        print("%d referenced video ids; %d referenced by more than one user; stale non-owner sources: %s" % (
+            len(r), multi, stale_sources() or "none"))
+        return 0
+    print("multi-user: %s | sources dir %s" % ("on" if users.multiuser() else "off", SOURCES_DIR))
+    for u in users.all():
+        for src in u.get("sources", []):
+            m = meta(u["uid"], src["id"])
+            when = time.strftime("%Y-%m-%d %H:%M", time.localtime(m["accepted"])) if m.get("accepted") else "never"
+            print("  %-4s %-8s %-8s link %-3s cookies %-3s accepted %s (%s ids)" % (
+                u["uid"], src.get("platform"), src["id"], "yes" if users.source_url(u["uid"], src["id"]) else "NO",
+                "yes" if (src.get("cookies") and u["uid"] == users.OWNER_UID) else "no", when, m.get("count", 0)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

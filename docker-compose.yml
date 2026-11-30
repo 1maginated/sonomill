@@ -1,0 +1,37 @@
+services:
+  navidrome:
+    image: deluan/navidrome:0.64.2
+    container_name: navidrome
+    restart: unless-stopped
+    ports:
+      # 20 Nov 2026 (docs/BACKLOG.md NET-01): this PC and the tailnet only. 0.0.0.0 let the home LAN in, because the
+      # firewall allows Docker Desktop inbound. If Tailscale is not up when Docker starts the container, the bind fails;
+      # boot-check.ps1 runs 'docker start navidrome' two minutes after logon when 4533 is down.
+      # 21 Nov 2026: Tailscale Funnel (public https://your-pc.your-tailnet.ts.net) proxies to this 127.0.0.1 bind; keep it.
+      - "127.0.0.1:4533:4533"
+      - "${SONO_BIND_IP:-127.0.0.1}:4533:4533"   # 30 Nov 2026: set SONO_BIND_IP in .env (e.g. your tailnet IP)
+    # 27 Nov 2026 (NET-04 step 4, owner OK): ND_PASSWORDENCRYPTIONKEY comes from this owner-only, gitignored file (*.key).
+    # Navidrome re-encrypted the stored passwords with it on the first start. NEVER change or lose this key: passwords
+    # encrypted with it cannot be read with another one (listeners would have to get new passwords). Backed up by restic.
+    env_file:
+      - navidrome-secrets.key
+    environment:
+      # 21 Nov 2026: back to info. Debug (20 Nov, LST-07) wrote the Subsonic token and salt in plain text into Docker's log,
+      # and LST-07 is pinned at low priority. Set "debug" again only while running autoplay-endpoints.py, then revert.
+      ND_LOGLEVEL: "info"
+      ND_SCANNER_SCHEDULE: "@every 2m"
+      ND_LYRICSPRIORITY: ".ttml,.yaml,.yml,.elrc,.lrc,.srt,.txt,embedded,nd-lyrics"
+      ND_BACKUP_PATH: "/data/backup"
+      ND_BACKUP_SCHEDULE: "0 6 * * *"
+      ND_BACKUP_COUNT: "7"
+      # 25 Oct 2026: the transcode cache lived on the D:\ bind mount (9p), where reading a file that is still being written fails with
+      # "no data available" and the stream dies. 0 turns the transcode cache off: ffmpeg output goes straight to the player.
+      ND_TRANSCODINGCACHESIZE: "0"
+      # 21 Nov 2026 (docs/MULTI_USER_PLAN.md q10, owner-approved): no public share links once other listeners have accounts.
+      ND_ENABLESHARING: "false"
+    volumes:
+      - "${SONO_ND_DATA:?set SONO_ND_DATA in .env (see .env.example)}:/data"
+      - "${SONO_LIBRARY:?set SONO_LIBRARY in .env (see .env.example)}:/music:ro"
+      # 21 Nov 2026: each listener's own library (/listeners/<uid>, hard links built by listener_library.py), so they see
+      # only their songs. Libraries cannot nest inside /music.
+      - "${SONO_LISTENERS:?set SONO_LISTENERS in .env (see .env.example)}:/listeners:ro"

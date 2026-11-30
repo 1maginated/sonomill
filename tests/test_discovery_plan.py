@@ -1,0 +1,380 @@
+r"""Discovery v2 plan tests (23 Nov 2026, docs/designs/discovery-v2.md, eng review T9-T13). Temporary folders and a mocked
+yt-dlp only: no state file, music file, database, YouTube or model is touched.
+    python -m unittest tests.test_discovery_plan -v
+"""
+import datetime as dt, json, os, shutil, sys, tempfile, unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import discovery as d  # noqa: E402
+import songid  # noqa: E402
+import similar  # noqa: E402
+
+NOW = dt.datetime(2026, 11, 30, 3, 5, tzinfo=d.TZ_OFFSET)
+COHORT = d.get_cohort(NOW)
+
+
+def vid(n):
+    """An 11-character YouTube-like id."""
+    return ("v%010d" % n)[:11]
+
+
+class FakeYtdlp:
+    """Records every yt-dlp argv; answers Mix reads from `mixes` {seed: [(id, dur, channel, title)]} and url/search lookups
+    from `lookups` {query: [(id, dur, channel, title)]}. A seed listed in `fail` fails its Mix read."""
+
+    def __init__(self, mixes=None, lookups=None, fail=()):
+        self.calls, self.mixes, self.lookups, self.fail = [], mixes or {}, lookups or {}, set(fail)
+
+    def __call__(self, args):
+        self.calls.append(list(args))
+        target = args[-1]
+        if "list=RD" in target:
+            seed = target.split("list=RD", 1)[1]
+            if seed in self.fail:
+                return 1, "ERROR: [youtube:tab] RD%s: This playlist does not exist" % seed
+            rows = self.mixes.get(seed, [])
+        else:
+            rows = self.lookups.get(target, [])
+        return 0, "\n".join("%s|%s|%s|%s" % r for r in rows)
+
+
+class FakeEngine:
+    def __init__(self, tracks=None, lib=None):
+        self.state = {"tracks": dict(tracks or {}), "cooldown": [], "weeks": {}}
+        self._lib = lib if lib is not None else [("Library Artist", "Library Song", None, "FULL PLAYLIST V2/%s.mp3" % vid(999))]
+        self.lfm = None
+        self.saved = 0
+
+    def get_library_tracks(self):
+        return self._lib
+
+    def save(self):
+        self.saved += 1
+
+
+class PlanCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="disc-plan-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        (self.tmp / "lib").mkdir()
+        for name, value in (("DIGEST_DIR", self.tmp / "digest"), ("CANDIDATES_TSV", self.tmp / "live.tsv"),
+                            ("TAKEOUT_TSV", self.tmp / "takeout.tsv"), ("LIBRARY_DIR", self.tmp / "lib"), ("WEEKLY_CAP", 20)):
+            p = mock.patch.object(d, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        (self.tmp / "digest").mkdir()
+        for target, kw in ((songid, {"load_library": mock.DEFAULT}), (similar, {"META": self.tmp / "no-meta.jsonl"})):
+            p = mock.patch.multiple(target, **kw)
+            m = p.start()
+            self.addCleanup(p.stop)
+            if "load_library" in kw:
+                m["load_library"].return_value = []
+        p = mock.patch.object(songid, "load_tiers", return_value={}); p.start(); self.addCleanup(p.stop)
+        p = mock.patch.object(songid, "load_measured", return_value={}); p.start(); self.addCleanup(p.stop)
+
+    def run_plan(self, yt, seeds, engine=None, apply=False):
+        engine = engine or FakeEngine()
+        with mock.patch.object(d, "run_ytdlp", yt), mock.patch.object(d, "seed_ladder", return_value=seeds), \
+             mock.patch("builtins.print"):
+            rc = d.plan_week(engine, NOW, COHORT, apply=apply, listen=False)
+        return rc, engine
+
+
+class SeedLadder(PlanCase):
+    def test_rungs_in_order_and_at_most_n(self):
+        import radio
+        with mock.patch.object(radio, "read_plays", return_value=[]), \
+             mock.patch.object(radio, "pick_seeds", return_value=([(vid(1), 5.0), ("not-a-youtube-id", 4.0)], set(), 2)), \
+             mock.patch.object(d, "_starred_ids", return_value=[vid(2), vid(1)]), \
+             mock.patch.object(d, "_playlist_adds", return_value=[vid(3), vid(4), vid(5)]):
+            seeds = d.seed_ladder(NOW.timestamp(), n=4)
+        self.assertEqual([(s, r) for s, _w, r in seeds], [(vid(1), "plays"), (vid(2), "stars"), (vid(3), "playlist"), (vid(4), "playlist")])
+
+    def test_listener_with_no_plays_seeds_from_playlist_adds(self):
+        import radio
+        with mock.patch.object(radio, "read_plays", side_effect=RuntimeError("no scrobbles")), \
+             mock.patch.object(d, "_starred_ids", return_value=[]), \
+             mock.patch.object(d, "_playlist_adds", return_value=[vid(7), vid(8)]), mock.patch("builtins.print"):
+            seeds = d.seed_ladder(NOW.timestamp())
+        self.assertEqual([s for s, _w, _r in seeds], [vid(7), vid(8)])
+        self.assertTrue(all(r == "playlist" for _s, _w, r in seeds))
+
+    def test_empty_ladder_plans_from_fallbacks_without_crashing(self):
+        (self.tmp / "takeout.tsv").write_text("artist\ttitle\tplays\tdays\tfirst\tlast\turl\nTake Artist\tTake Song\t5\t3\t2026-10-01\t2026-11-20\thttps://youtu.be/%s\n" % vid(40), encoding="utf-8")
+        yt = FakeYtdlp(lookups={"https://youtu.be/%s" % vid(40): [(vid(40), 200, "Take Artist - Topic", "Take Song")]})
+        rc, _eng = self.run_plan(yt, seeds=[])
+        self.assertEqual(rc, 0)
+
+
+class MixRows(unittest.TestCase):
+    def test_parsing_keeps_pipes_in_titles_and_skips_the_seed(self):
+        seed = vid(1)
+        out = "\n".join([f"{seed}|200|Ch|seed itself", "-Fp0aTedjwI|223|Gorillaz - Topic|Feel Good Inc.",
+                         f"{vid(2)}|NA|Ch|A | B title", "short|100|Ch|bad id"])
+        with mock.patch.object(d, "run_ytdlp", return_value=(0, out)):
+            rows, why = d.mix_rows(seed)
+        self.assertEqual(why, "")
+        self.assertEqual(rows, [("-Fp0aTedjwI", 223.0, "Gorillaz - Topic", "Feel Good Inc."), (vid(2), None, "Ch", "A | B title")])
+
+    def test_failed_read_gives_none_and_a_reason(self):
+        with mock.patch.object(d, "run_ytdlp", return_value=(1, "WARNING: x\nERROR: video unavailable")):
+            rows, why = d.mix_rows(vid(1))
+        self.assertIsNone(rows)
+        self.assertIn("video unavailable", why)
+
+
+class Plan(PlanCase):
+    def mix(self, seed, n0, count, channel=None, title="Song %d (Slowed)", dur=180):
+        return [(vid(n), dur, channel or "Chan%d" % n, title % n) for n in range(n0, n0 + count)]
+
+    def test_preview_writes_nothing_and_apply_writes(self):
+        seeds = [(vid(1), 3.0, "plays")]
+        yt = FakeYtdlp(mixes={vid(1): self.mix(vid(1), 100, 3)})
+        rc, eng = self.run_plan(yt, seeds, apply=False)
+        self.assertEqual((rc, eng.saved, eng.state["tracks"]), (0, 0, {}))
+        self.assertEqual(list((self.tmp / "digest").iterdir()), [])
+        rc, eng = self.run_plan(yt, seeds, apply=True)
+        self.assertEqual(eng.saved, 1)
+        self.assertEqual(len(eng.state["tracks"]), 3)
+        self.assertTrue((self.tmp / "digest" / f"plan-{COHORT}.tsv").exists())
+        self.assertTrue((self.tmp / "digest" / f"plan-{COHORT}-skipped.tsv").exists())
+
+    def test_at_most_three_picks_per_seed(self):
+        seeds = [(vid(1), 5.0, "plays"), (vid(2), 1.0, "plays")]
+        yt = FakeYtdlp(mixes={vid(1): self.mix(vid(1), 100, 10), vid(2): self.mix(vid(2), 200, 10)})
+        _rc, eng = self.run_plan(yt, seeds, apply=True)
+        per = {}
+        for t in eng.state["tracks"].values():
+            per[t["seed"]] = per.get(t["seed"], 0) + 1
+        self.assertEqual(per, {vid(1): 3, vid(2): 3})
+
+    def test_one_pick_per_channel(self):
+        seeds = [(vid(1), 5.0, "plays"), (vid(2), 4.0, "plays")]
+        yt = FakeYtdlp(mixes={vid(1): self.mix(vid(1), 100, 3, channel="Same Channel"), vid(2): self.mix(vid(2), 200, 3)})
+        _rc, eng = self.run_plan(yt, seeds, apply=True)
+        self.assertEqual(sum(1 for t in eng.state["tracks"].values() if t.get("channel") == "Same Channel"), 1)
+
+    def test_word_list_skipped_for_mix_rows_but_kept_for_searches(self):
+        seeds = [(vid(1), 2.0, "plays")]
+        (self.tmp / "live.tsv").write_text("artist\ttitle\tplays\tdays\tfirst\tlast\turl\nSome Artist\tSome Song\t3\t2\t2026-11-20\t2026-11-22\t\n", encoding="utf-8")
+        yt = FakeYtdlp(mixes={vid(1): [(vid(50), 200, "Fixupboy - Topic", "tesla (slowed electro mix)")]},
+                       lookups={"ytsearch5:Some Artist Some Song audio": [(vid(60), 200, "X", "Some Song (1 hour mix)")]})
+        _rc, eng = self.run_plan(yt, seeds, apply=True)
+        self.assertIn(vid(50), eng.state["tracks"])
+        self.assertNotIn(vid(60), eng.state["tracks"])
+        skipped = (self.tmp / "digest" / f"plan-{COHORT}-skipped.tsv").read_text(encoding="utf-8")
+        self.assertIn("search result looks like a mix", skipped)
+
+    def test_failed_mix_read_is_recorded_and_others_continue(self):
+        seeds = [(vid(1), 5.0, "plays"), (vid(2), 1.0, "plays")]
+        yt = FakeYtdlp(mixes={vid(2): self.mix(vid(2), 200, 2)}, fail=[vid(1)])
+        _rc, eng = self.run_plan(yt, seeds, apply=True)
+        self.assertEqual(len(eng.state["tracks"]), 2)
+        skipped = (self.tmp / "digest" / f"plan-{COHORT}-skipped.tsv").read_text(encoding="utf-8")
+        self.assertIn("Mix read failed for this seed", skipped)
+
+    def test_filters_duration_amv_owned_and_held(self):
+        held = vid(103)
+        eng = FakeEngine(tracks={held: {"status": "trial", "artist": "A", "title": "Held", "cohort": "2026-47"}})
+        (self.tmp / "lib" / ("%s.mp3" % vid(104))).write_bytes(b"x")
+        rows = [(vid(100), 60, "C0", "Too Short"), (vid(101), 1200, "C1", "Too Long"), (vid(102), 200, "C2", "Naruto AMV edit"),
+                (held, 200, "C3", "Held Song"), (vid(104), 200, "C4", "Owned Song"), (vid(105), None, "C5", "Live Now"),
+                (vid(106), 200, "C6", "Good Song")]
+        yt = FakeYtdlp(mixes={vid(1): rows})
+        _rc, eng = self.run_plan(yt, [(vid(1), 2.0, "plays")], engine=eng, apply=True)
+        new = [v for v, t in eng.state["tracks"].items() if t.get("cohort") == COHORT]
+        self.assertEqual(new, [vid(106)])
+
+    def test_browser_repeats_go_first_then_mix_and_no_frontier_slots(self):
+        (self.tmp / "live.tsv").write_text("artist\ttitle\tplays\tdays\tfirst\tlast\turl\nLive Artist\tLive Song\t9\t3\t2026-11-20\t2026-11-22\thttps://youtu.be/%s\n" % vid(30), encoding="utf-8")
+        yt = FakeYtdlp(mixes={vid(1): self.mix(vid(1), 100, 3)},
+                       lookups={"https://youtu.be/%s" % vid(30): [(vid(30), 200, "Live Artist", "Live Artist - Live Song")]})
+        _rc, eng = self.run_plan(yt, [(vid(1), 2.0, "plays")], apply=True)
+        order = [t["video_id"] for t in eng.state["tracks"].values()]
+        self.assertEqual(order[0], vid(30))
+        self.assertEqual(eng.state["tracks"][vid(30)]["slot"], "listen")
+        self.assertTrue({t["slot"] for t in eng.state["tracks"].values()} <= {"listen", "match", "fresh", "version", "fallback"})
+
+    def test_bad_browser_split_is_named_from_the_real_title(self):
+        (self.tmp / "live.tsv").write_text(
+            "artist\ttitle\tplays\tdays\tfirst\tlast\turl\nMONTAGEM X (Blue Lock manga\tanime edit)\t5\t4\t2026-11-18\t2026-11-23\thttps://youtu.be/%s\n" % vid(31),
+            encoding="utf-8")
+        yt = FakeYtdlp(lookups={"https://youtu.be/%s" % vid(31): [(vid(31), 160, "Edit Channel", "MONTAGEM X (Blue Lock manga - anime edit)")]})
+        _rc, eng = self.run_plan(yt, [], apply=True)
+        t = eng.state["tracks"][vid(31)]
+        self.assertEqual((t["artist"], t["title"]), ("Edit Channel", "MONTAGEM X (Blue Lock manga - anime edit)"))
+
+    def test_mix_reads_and_previews_never_send_cookies(self):
+        yt = FakeYtdlp(mixes={vid(1): self.mix(vid(1), 100, 2)})
+        self.run_plan(yt, [(vid(1), 2.0, "plays")])
+        self.assertTrue(yt.calls)
+        self.assertFalse(any("--cookies-from-browser" in c for c in yt.calls))
+        work = self.tmp / "previews"
+        work.mkdir()
+        with mock.patch.object(d, "run_ytdlp", yt):
+            d.download_previews([{"vid": "-Fp0aTedjwI", "dur": 223.0}], work, deadline=1e18)
+        last = yt.calls[-1]
+        self.assertNotIn("--cookies-from-browser", last)
+        self.assertEqual(last[-2:], ["--", "-Fp0aTedjwI"])          # a dash-led id is not read as flags
+        self.assertIn("*89-134", last)                               # the middle 45 s, like the library fingerprints
+
+
+class Fetch(PlanCase):
+    def test_dash_id_and_failed_download_exit_code(self):
+        trial = self.tmp / "trial"
+        trial.mkdir()
+        eng = FakeEngine(tracks={"-Fp0aTedjwI": {"video_id": "-Fp0aTedjwI", "artist": "Gorillaz", "title": "Feel Good Inc.",
+                                                  "status": "planned", "cohort": COHORT}})
+        yt = FakeYtdlp()
+        yt_fail = lambda args: (yt.calls.append(list(args)), (2, "yt-dlp: error: account username missing"))[1]
+        with mock.patch.object(d, "DiscoveryEngine", return_value=eng), mock.patch.object(d, "run_ytdlp", yt_fail), \
+             mock.patch.object(d, "TRIAL_DIR", trial), mock.patch.object(d, "KEEP_DIR", self.tmp / "keep"), \
+             mock.patch.object(d, "ID_LOCK_DIR", self.tmp / "locks"), mock.patch.object(d, "STOP_FILE", self.tmp / "STOP"), \
+             mock.patch.object(sys, "argv", ["discovery.py", "fetch", "--apply", "--now", NOW.isoformat()]), \
+             mock.patch.object(sys.stdout, "reconfigure", create=True), mock.patch("builtins.print") as pr:
+            rc = d.main()
+        self.assertEqual(rc, 1)
+        argv = yt.calls[-1]
+        self.assertEqual(argv[-2:], ["--", "-Fp0aTedjwI"])
+        said = " ".join(str(c.args[0]) for c in pr.call_args_list if c.args)
+        self.assertIn("account username missing", said)
+
+
+class RunScript(unittest.TestCase):
+    def test_monday_script_plans_with_apply(self):
+        text = (ROOT / "run-discovery.ps1").read_text(encoding="utf-8")
+        self.assertEqual(text.count("@('plan', '--apply')"), 2)
+        self.assertNotIn("@('plan')", text)
+
+
+class Placement(unittest.TestCase):
+    """flow.place_trials: trial songs go right after the mix song they sound most like (synthetic unit vectors)."""
+
+    def setUp(self):
+        import numpy as np
+        import flow
+        self.flow, self.np = flow, np
+        saved = dict(flow._cache)
+        self.addCleanup(lambda: (flow._cache.clear(), flow._cache.update(saved)))
+        mats = {"clap_general": np.eye(3, dtype=np.float32)}
+        flow._cache["d"] = {"weights": {"clap_general": 1.0}, "mats": mats, "index": {"a": 0, "b": 1, "c": 2}}
+        flow._cache["t"] = {"t1": {"clap_general": np.array([0, 1, 0], np.float32)},
+                            "t2": {"clap_general": np.array([0, 0, 1], np.float32)}}
+
+    def test_inserted_after_nearest_neighbour(self):
+        tracks = ["FULL PLAYLIST V2/a.mp3", "FULL PLAYLIST V2/b.mp3", "FULL PLAYLIST V2/c.mp3"]
+        out, chosen = self.flow.place_trials(tracks, ["Discovery Trial/t1.mp3", "Discovery Trial/t2.mp3"], 2)
+        self.assertEqual(out, ["FULL PLAYLIST V2/a.mp3", "FULL PLAYLIST V2/b.mp3", "Discovery Trial/t1.mp3",
+                               "FULL PLAYLIST V2/c.mp3", "Discovery Trial/t2.mp3"])
+        self.assertEqual(sorted(chosen), ["Discovery Trial/t1.mp3", "Discovery Trial/t2.mp3"])
+
+    def test_no_vector_means_caller_falls_back(self):
+        tracks = ["FULL PLAYLIST V2/a.mp3"]
+        self.assertEqual(self.flow.place_trials(tracks, ["Discovery Trial/zz.mp3"], 2), (tracks, []))
+
+    def test_unused_trial_song_preferred(self):
+        tracks = ["FULL PLAYLIST V2/b.mp3", "FULL PLAYLIST V2/c.mp3"]
+        _out, chosen = self.flow.place_trials(tracks, ["Discovery Trial/t1.mp3", "Discovery Trial/t2.mp3"], 1,
+                                              avoid={"Discovery Trial/t1.mp3"})
+        self.assertEqual(chosen, ["Discovery Trial/t2.mp3"])
+
+    def test_two_trials_with_the_same_nearest_song_are_never_back_to_back(self):
+        np = self.np
+        ids = "abcdef"
+        self.flow._cache["d"] = {"weights": {"clap_general": 1.0}, "mats": {"clap_general": np.eye(6, dtype=np.float32)},
+                                 "index": {k: i for i, k in enumerate(ids)}}
+        near_b = lambda extra: np.array([0, 1, 0, 0, 0, extra], np.float32) / np.sqrt(1 + extra * extra)
+        self.flow._cache["t"] = {"t1": {"clap_general": near_b(0.1)}, "t2": {"clap_general": near_b(0.3)}}
+        tracks = ["FULL PLAYLIST V2/%s.mp3" % k for k in ids]
+        out, chosen = self.flow.place_trials(tracks, ["Discovery Trial/t1.mp3", "Discovery Trial/t2.mp3"], 2)
+        self.assertEqual(len(chosen), 2)
+        trial_pos = [i for i, t in enumerate(out) if t.startswith("Discovery Trial/")]
+        self.assertTrue(all(b - a > 1 for a, b in zip(trial_pos, trial_pos[1:])), out)
+        self.assertEqual(out[out.index("Discovery Trial/t1.mp3") - 1], "FULL PLAYLIST V2/b.mp3")   # the closer one keeps b
+        self.assertEqual([t for t in out if not t.startswith("Discovery Trial/")], tracks)
+
+
+class FreshArtist(PlanCase):
+    """Found 23 Nov 2026 in a live preview: 'Mr.Kitty - After Dark' was a 'fresh' pick although the library has
+    'Mr. Kitty • The Neighbourhood'. A credited name inside a collab credit counts as known."""
+
+    def plan_slot(self, channel, title):
+        eng = FakeEngine(lib=[("Mr. Kitty • The Neighbourhood", "Other Song", None, "FULL PLAYLIST V2/%s.mp3" % vid(998))])
+        yt = FakeYtdlp(mixes={vid(1): [(vid(70), 200, channel, title)]})
+        _rc, eng = self.run_plan(yt, [(vid(1), 2.0, "plays")], engine=eng, apply=True)
+        return eng.state["tracks"][vid(70)]["slot"]
+
+    def test_artist_known_only_from_a_collab_is_not_fresh(self):
+        self.assertEqual(self.plan_slot("Mr.Kitty", "After Dark"), "match")
+        self.assertEqual(self.plan_slot("Mr.Kitty - Topic", "Habits"), "match")
+
+    def test_unknown_artist_is_fresh(self):
+        self.assertEqual(self.plan_slot("Somebody New", "Brand New Song"), "fresh")
+
+    def test_artist_names_splits_credits(self):
+        cases = {"Mr. Kitty • The Neighbourhood": ["Mr. Kitty", "The Neighbourhood"],
+                 "Mareux • Mr.Kitty • The Neighborhood": ["Mareux", "Mr.Kitty", "The Neighborhood"],
+                 "A, B & C": ["A", "B", "C"], "DJ MH x LAVINHO": ["DJ MH", "LAVINHO"], "Drake feat. Rihanna": ["Drake", "Rihanna"],
+                 "Simon and Garfunkel": ["Simon and Garfunkel"], "AC/DC": ["AC/DC"], "Pastel Ghost (Official)": ["Pastel Ghost"],
+                 "": []}
+        for credit, want in cases.items():
+            self.assertEqual(songid.artist_names(credit), want, credit)
+
+
+class TrialList(unittest.TestCase):
+    """discovery.py mix (the "Daily - Discovery" list). Found 23 Nov 2026: with no trial song played, every score tied and the
+    list kept the same 14 oldest songs from 16 Nov on; the 23 Nov batch never reached it."""
+
+    def make(self, now):
+        tmp = Path(tempfile.mkdtemp(prefix="disc-mix-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        eng = object.__new__(d.DiscoveryEngine)
+        old = (NOW - dt.timedelta(days=14)).isoformat()
+        new = (NOW - dt.timedelta(days=1)).isoformat()
+        eng.state = {"tracks": {**{vid(n): {"status": "trial", "added": old, "artist": "Old", "title": "o%d" % n} for n in range(20)},
+                                **{vid(100 + n): {"status": "trial", "added": new, "artist": "New", "title": "n%d" % n} for n in range(20)}}}
+        eng.now = now
+        eng.get_signals = lambda v: {"scrobbles": 0, "skips": 0}
+        eng.nd_user = lambda conn: "u"
+        conn = mock.MagicMock()
+        conn.execute.return_value.fetchall.return_value = []
+        patches = [mock.patch.object(d, "DIGEST_DIR", tmp), mock.patch.object(d.sqlite3, "connect", return_value=conn),
+                   mock.patch("builtins.print")]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        return eng, tmp
+
+    def listed(self, tmp):
+        return [l.split("\t")[0] for l in (tmp / "trial-mix.tsv").read_text(encoding="utf-8").splitlines()[1:]]
+
+    def test_newest_batch_first_and_rotates_daily(self):
+        eng, tmp = self.make(NOW)
+        eng.mix(14, None)
+        day1 = self.listed(tmp)
+        self.assertEqual(len(day1), 14)
+        self.assertTrue(all(v.startswith("v00000001") for v in day1), day1)          # all 14 from the newest batch (vid 100+)
+        eng.now = NOW + dt.timedelta(days=1)
+        eng.mix(14, None)
+        self.assertNotEqual(set(self.listed(tmp)), set(day1))                       # 20 new songs, 14 slots: the set changes
+
+
+class Listen(unittest.TestCase):
+    def test_missing_model_python_keeps_the_mix_ranking(self):
+        with mock.patch.object(d, "AI_PY", Path(tempfile.gettempdir()) / "no-such-python.exe"):
+            score, note, new = d.listen_scores([{"vid": vid(1), "dur": 200}], [(vid(9), 1.0, "plays")])
+        self.assertEqual((score, new), ({}, {}))
+        self.assertIn("sound check off", note)
+
+    def test_switch_off(self):
+        with mock.patch.dict(os.environ, {"DISCOVERY_LISTEN": "0"}):
+            score, note, _new = d.listen_scores([{"vid": vid(1), "dur": 200}], [(vid(9), 1.0, "plays")])
+        self.assertEqual(score, {})
+        self.assertIn("DISCOVERY_LISTEN=0", note)
+
+
+if __name__ == "__main__":
+    unittest.main()

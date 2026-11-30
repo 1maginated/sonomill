@@ -1,0 +1,224 @@
+r"""ndread.py (21 Nov 2026, review item 4): read Navidrome's database safely, without each script copying the whole file.
+
+    import ndread
+    con = ndread.connect()                 # read-only connection to a consistent snapshot no older than 5 minutes
+    con = ndread.connect(max_age=0)        # force a fresh snapshot (e.g. right after a write you want to see)
+    path = ndread.snapshot_path()          # the snapshot file itself, for code that wants its own sqlite3.connect(..., mode=ro)
+
+How: dbsnap.snapshot() (SQLite backup API, fails closed) writes a private temp file, which then atomically replaces the shared
+snapshot in %LOCALAPPDATA%\sonomill\nd-snapshot.db. Concurrent scripts therefore never see a half-written copy. If the shared file
+cannot be replaced because another process still has it open (Windows), this process keeps its private copy instead (correct, just
+not shared). Connections are opened read-only (mode=ro), so a bug can never write to the snapshot, let alone to the live DB.
+
+22 Nov 2026 (NEXT10 item 1, OPS-09): those private copies were never deleted. With a long-running reader holding the shared file
+(the dashboard checks every 60 s with max_age=0), 1,079 copies (27.7 GB) piled up on C: from 21 Nov 04:27. Now each process
+deletes its own earlier private copies before making a new one and at exit, and sweep() removes any process's leftover copy
+older than SWEEP_AGE that nobody has open (Windows refuses to delete an open file, so a copy in use is never touched).
+  python ndread.py sweep            dry run: how many leaked copies, how many MB
+  python ndread.py sweep --apply    delete them (never nd-snapshot.db)
+"""
+import atexit, os, re, sqlite3, sys, tempfile, time
+from pathlib import Path
+
+import dbsnap
+import sonopaths
+
+CACHE_DIR = Path(os.environ.get("LOCALAPPDATA", tempfile.gettempdir())) / "sonomill"
+SHARED = CACHE_DIR / "nd-snapshot.db"
+DEFAULT_MAX_AGE = 300
+SWEEP_AGE = 600          # a private copy older than this that no process has open is garbage
+SWEEP_EVERY = 300        # a long-running process sweeps at most this often
+_COPY_RE = re.compile(r"nd-[a-z0-9_]{8}\.db(-wal|-shm|-journal)?")     # tempfile.mkstemp(prefix="nd-", suffix=".db") names
+_PRIVATE = []            # this process's own private copies (shared replace failed), deleted once closed
+_LAST_SWEEP = [0.0]
+
+
+def _age(p):
+    try:
+        return time.time() - p.stat().st_mtime
+    except OSError:
+        return None
+
+
+def _remove_copy(p):
+    """Delete one private copy and its SQLite sidecars. False while some process still has it open (Windows)."""
+    try:
+        os.remove(p)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return False
+    for ext in ("-wal", "-shm", "-journal"):
+        try:
+            os.remove(str(p) + ext)
+        except OSError:
+            pass
+    return True
+
+
+def sweep(max_age=SWEEP_AGE, dry_run=False, folder=None):
+    """Delete leaked private copies (nd-XXXXXXXX.db plus sidecars, never nd-snapshot.db) older than max_age seconds.
+    Returns counts: found, removed, in_use (still open, kept), freed_mb."""
+    folder = Path(folder or CACHE_DIR)
+    out = {"found": 0, "removed": 0, "in_use": 0, "freed_mb": 0.0, "dry_run": dry_run}
+    try:
+        entries = list(os.scandir(folder))
+    except OSError:
+        return out
+    names = {e.name for e in entries}
+    now, freed = time.time(), 0
+    for e in entries:
+        m = _COPY_RE.fullmatch(e.name)
+        base = e.name[:-len(m.group(1))] if m and m.group(1) else e.name
+        if not m or base == SHARED.name or not e.is_file():
+            continue
+        if m.group(1) and base in names:
+            continue                                # a sidecar goes with its database file
+        try:
+            st = e.stat()
+        except OSError:
+            continue
+        if now - st.st_mtime < max_age:
+            continue
+        if m.group(1):                              # orphan sidecar (its database is already gone)
+            if not dry_run:
+                try:
+                    os.remove(e.path)
+                except OSError:
+                    pass
+            continue
+        out["found"] += 1
+        if dry_run:
+            freed += st.st_size
+        elif _remove_copy(e.path):
+            out["removed"] += 1
+            freed += st.st_size
+        else:
+            out["in_use"] += 1
+    out["freed_mb"] = round(freed / 1e6, 1)
+    return out
+
+
+def _housekeep():
+    """Before a new private copy: drop this process's earlier ones (closed ones go at once) and now and then sweep everyone's."""
+    for p in list(_PRIVATE):
+        if _remove_copy(p):
+            _PRIVATE.remove(p)
+    if time.time() - _LAST_SWEEP[0] >= SWEEP_EVERY:
+        _LAST_SWEEP[0] = time.time()
+        try:
+            sweep()
+        except Exception:
+            pass                                    # housekeeping must never stop a read
+
+
+@atexit.register
+def _drop_own_copies():
+    for p in list(_PRIVATE):
+        _remove_copy(p)                             # a copy still open here is left for the next sweep
+
+
+def snapshot_path(max_age=DEFAULT_MAX_AGE, src=None):
+    """Path of a consistent snapshot of the live navidrome.db no older than max_age seconds."""
+    src = Path(src or sonopaths.NDB)
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    age = _age(SHARED)
+    if age is not None and age <= max_age and src == sonopaths.NDB:
+        return SHARED
+    if src == sonopaths.NDB:
+        _housekeep()                                # a test or one-off source never sweeps the real cache folder
+    fd, tmp = tempfile.mkstemp(prefix="nd-", suffix=".db", dir=str(CACHE_DIR))
+    os.close(fd)
+    dbsnap.snapshot(src, tmp)                       # raises on failure: never fall back to a raw file copy
+    if src != sonopaths.NDB:                        # a test or one-off source: do not overwrite the shared snapshot
+        return Path(tmp)
+    for i in range(6):
+        try:
+            os.replace(tmp, SHARED)
+            return SHARED
+        except PermissionError:                     # a reader has the old snapshot open
+            time.sleep(0.5 * (i + 1))
+    _PRIVATE.append(tmp)                            # deleted by the next snapshot_path() or at exit, once closed
+    return Path(tmp)
+
+
+def connect(max_age=DEFAULT_MAX_AGE, src=None, row_factory=sqlite3.Row):
+    """Read-only sqlite3 connection to a recent snapshot."""
+    p = snapshot_path(max_age, src)
+    con = sqlite3.connect(p.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)
+    if row_factory is not None:
+        con.row_factory = row_factory
+    return con
+
+
+# ------------------------------------------------------------------- per-user scoping (21 Nov 2026, multi-user slice 2)
+# Every read of `scrobbles` or `annotation` names one user (docs/MULTI_USER_PLAN.md 5.5); tools/lint-userid.py checks it.
+# uid is a Sonomill user id from users.py; None means this process's user (users.current(): env SONO_UID, else the owner).
+def user_id(uid=None, con=None):
+    """Navidrome user id for a Sonomill uid (None = the owner)."""
+    import users
+    return users.nd_user_id(uid or users.current(), con)
+
+
+def user_name(uid=None, con=None):
+    """Navidrome login name for a Sonomill uid (None = the owner). Do not print it in shared output."""
+    import users
+    return users.nd_user_name(uid or users.current(), con)
+
+
+def plays(con, uid=None, since=None):
+    """[(submission_time, media_file_id)] of one user, oldest first; `since` is epoch seconds."""
+    sql, args = "select submission_time, media_file_id from scrobbles where user_id = ?", [user_id(uid, con)]
+    if since is not None:
+        sql += " and submission_time >= ?"; args.append(since)
+    return [tuple(r) for r in con.execute(sql + " order by submission_time", args)]
+
+
+def annotations(con, uid=None):
+    """[(item_id, play_count, starred, rating)] media_file annotations of one user."""
+    return [tuple(r) for r in con.execute("select item_id, play_count, starred, rating from annotation "
+                                          "where item_type = 'media_file' and user_id = ?", (user_id(uid, con),))]
+
+
+# ------------------------------------------------------------------- per-user libraries (21 Nov 2026, listener isolation)
+# The owner's songs are Navidrome library "/music"; every other listener has their own library "/listeners/<uid>" (hard
+# links built by listener_library.py). A read of `media_file` that feeds one user's lists, scores or stats names that user's
+# library, so no song of one user can reach another's pipeline. lint-userid.py checks it.
+OWNER_LIBRARY_PATH = "/music"
+LISTENER_LIBRARY_ROOT = "/listeners"
+
+
+def library_path(uid=None):
+    """Container path of a Sonomill user's own Navidrome library (None = this process's user)."""
+    import users
+    uid = uid or users.current()
+    return OWNER_LIBRARY_PATH if uid == users.OWNER_UID else "%s/%s" % (LISTENER_LIBRARY_ROOT, uid)
+
+
+def library_ids(uid=None, con=None):
+    """[Navidrome library id] of the user's own library; [-1] (matches nothing: fail closed) when it does not exist yet."""
+    own = con is None
+    con = con or connect(row_factory=None)
+    try:
+        ids = [r[0] for r in con.execute("select id from library where path = ?", (library_path(uid),))]
+    finally:
+        if own:
+            con.close()
+    return ids or [-1]
+
+
+def lib_sql(alias="", uid=None, con=None):
+    """(sql, params) restricting media_file rows to the user's own library: ' m.library_id in (?) ', [1]."""
+    ids = library_ids(uid, con)
+    col = (alias + "." if alias else "") + "library_id"
+    return " %s in (%s) " % (col, ",".join("?" * len(ids))), list(ids)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["sweep"]:
+        print(sweep(dry_run="--apply" not in sys.argv[2:]))
+        sys.exit(0)
+    t = time.time(); c = connect(max_age=0)
+    # all-libraries: snapshot self-test count
+    n = c.execute("select count(*) from media_file").fetchone()[0]
+    print("snapshot %s: %d songs, %.1f s" % (snapshot_path(), n, time.time() - t))

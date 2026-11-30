@@ -1,0 +1,101 @@
+/* tokens.css - the ONLY file with raw colours, radii and shadows (plan sections 4.2 to 4.5). Everything else uses var(--...). */
+:root {
+  /* backdrop and glass. --backdrop-image is the slot for a photo later (Q4); Settings > Configuration can fill it. */
+  --backdrop: radial-gradient(1200px 800px at 12% 8%, #f3f3f3 0%, #d9d9d9 55%, #c4c4c4 100%);
+  --backdrop-image: none;
+  --body-size: 14px;
+  --body-leading: 20px;
+  --shell: rgba(255, 255, 255, .52);
+  --shell-solid: #efefef;
+  --shell-edge: rgba(255, 255, 255, .70);
+  --shell-hi: rgba(255, 255, 255, .8);
+  /* surfaces */
+  --surface: #ffffff;
+  --side: #fdfdfd;
+  --surface-2: #f6f6f6;
+  --surface-3: #ececec;
+  --line: rgba(0, 0, 0, .07);
+  --line-strong: rgba(0, 0, 0, .14);
+  --card-edge: rgba(0, 0, 0, .04);
+  --scrim: rgba(20, 20, 20, .38);
+  /* ink */
+  --ink: #0a0a0a;
+  --ink-raised: #262626;
+  --ink-glow: rgba(255, 255, 255, .06);
+  --text: #151515;
+  --text-2: #6b6b6b;
+  --text-3: #a8a8a8;
+  --on-ink: #ffffff;
+  --on-ink-2: #a6a6a6;
+  --white: #ffffff;
+  /* data visuals */
+  --chart-1: #0a0a0a;
+  --chart-2: #9a9a9a;
+  --chart-3: #cfcfcf;
+  /* status hues: used only on a dot and the left edge of an alert row, when <html data-signal="hue"> (Q1: owner said yes) */
+  --sig-ok: #1f9d63;
+  --sig-warn: #c98400;
+  --sig-bad: #d92d3a;
+  /* shape */
+  --r-shell: 36px;
+  --r-side: 28px;
+  --r-card: 24px;
+  --r-tile: 18px;
+  --r-row: 14px;
+  --r-pill: 999px;
+  --r-frame: 14px;
+  /* spacing */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s7: 32px;
+  --pad: 20px;
+  --pad-hero: 24px;
+  --gap: 20px;
+  --shell-margin: 20px;
+  --side-w: 232px;
+  /* elevation */
+  --shadow-shell: 0 30px 80px rgba(0, 0, 0, .12), inset 0 1px 0 rgba(255, 255, 255, .8);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px rgba(0, 0, 0, .05);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, .28);
+  --blur: blur(28px) saturate(1.1);
+  /* type */
+  --font: "Manrope", "Segoe UI Variable Display", "Segoe UI", system-ui, Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  /* motion */
+  --ease: 150ms ease;
+  /* hit targets */
+  --hit: 40px;
+}
+
+:root[data-theme="dark"] {
+  --backdrop: radial-gradient(1200px 800px at 12% 8%, #26282b 0%, #191b1e 55%, #111214 100%);
+  --shell: rgba(24, 26, 29, .78); --shell-solid: #1b1d20; --shell-edge: rgba(255, 255, 255, .12); --shell-hi: rgba(255, 255, 255, .08);
+  --surface: #222428; --side: #1c1e21; --surface-2: #2a2c30; --surface-3: #33363b;
+  --line: rgba(255, 255, 255, .09); --line-strong: rgba(255, 255, 255, .18); --card-edge: rgba(255, 255, 255, .08); --scrim: rgba(0, 0, 0, .56);
+  --ink: #f4f4f4; --ink-raised: #dedede; --ink-glow: rgba(255, 255, 255, .08);
+  --text: #f1f1f1; --text-2: #c0c0c0; --text-3: #999da3; --on-ink: #121212; --on-ink-2: #555; --white: #fff;
+  --chart-1: #f1f1f1; --chart-2: #aaa; --chart-3: #555;
+  --shadow-shell: 0 30px 80px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .1);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .18), 0 8px 24px rgba(0, 0, 0, .2);
+}
+:root[data-density="compact"] { --pad: 14px; --pad-hero: 18px; --gap: 14px; --shell-margin: 14px; }
+:root[data-text-size="large"] { --body-size: 16px; --body-leading: 23px; }
+
+/* breakpoint overrides that are token values (layout rules live in shell.css) */
+@media (min-width: 1920px) { :root { --shell-margin: 24px; } }
+@media (max-width: 1439px) { :root { --gap: 16px; --shell-margin: 16px; } }
+@media (max-width: 1279px) { :root { --side-w: 76px; --shell-margin: 12px; } }
+@media (max-width: 1023px) { :root { --shell-margin: 8px; --side-w: 264px; } }
+@media (max-width: 767px)  { :root { --shell-margin: 0px; --r-card: 20px; --r-tile: 16px; --r-shell: 12px; --hit: 44px; --pad: 16px; --pad-hero: 20px; } }
+@media (pointer: coarse)   { :root { --hit: 44px; } }
+
+@media (prefers-contrast: more) {
+  :root { --line: var(--ink); --line-strong: var(--ink); --card-edge: var(--ink); --text-2: var(--text); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --shell: var(--shell-solid); }
+}

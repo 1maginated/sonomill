@@ -1,0 +1,22 @@
+{
+  "nav": "C:\\sonomill",
+  "music": "D:\\Music",
+  "nd_data": "D:\\NavidromeData",
+  "ai": "D:\\sonomill-ai",
+  "tailscale_ip": "",
+  "laptop_ip": "",
+  "players": {
+    "_note": "On/off switches for player-specific features. A new install with mixed players: keep plugin_events on and the AmpSonic-only rows off.",
+    "ampsonic_features": false,
+    "queue_refill": false,
+    "nowplaying_poll": true,
+    "gap_recovery": false,
+    "plugin_events": true,
+    "onboarding_player": "other",
+    "player_label": "phone app",
+    "autoplay_client": "ampsonic",
+    "stream_start_users": [
+      "alice"
+    ]
+  }
+}

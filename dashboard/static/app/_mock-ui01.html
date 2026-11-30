@@ -1,0 +1,213 @@
+<!doctype html>
+<!-- _mock-ui01.html (20 Nov 2026): STATIC MOCKUP for docs/UI-01_DESIGN_BRIEF.md. Not wired to any API; every number and track name
+     is invented (the repo keeps real listening data out of git). Uses the real stylesheets, icons and shell markup of the new app,
+     so it shows how the two proposed pages would look in the existing design. Open /app/_mock-ui01.html (#listening or #workbench). -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>UI-01 mockup · Sonomill</title>
+<link rel="stylesheet" href="/app/css/tokens.css">
+<link rel="stylesheet" href="/app/css/base.css">
+<link rel="stylesheet" href="/app/css/shell.css">
+<link rel="stylesheet" href="/app/css/components.css">
+<link rel="stylesheet" href="/app/css/blocks.css">
+<link rel="stylesheet" href="/app/css/widgets.css">
+<style>
+  /* mockup-only helpers; colours come from tokens.css only (DEVELOPMENT.md rule) */
+  .mock-banner { margin: 0 0 var(--s4); }
+  .np { display: grid; grid-template-columns: 96px 1fr; gap: var(--s5); align-items: center; }
+  .np .art { width: 96px; height: 96px; border-radius: var(--r-tile); background: var(--ink-raised); display: grid; place-items: center; }
+  .np .art svg.i { width: 40px; height: 40px; color: var(--on-ink-2); }
+  .np h2 { margin: 0; font-size: 26px; line-height: 32px; }
+  .np .who { color: var(--on-ink-2); margin-top: 2px; }
+  .np .prog { height: 6px; border-radius: var(--r-pill); background: var(--ink-raised); margin-top: var(--s4); overflow: hidden; }
+  .np .prog i { display: block; height: 100%; width: 38%; background: var(--on-ink); border-radius: var(--r-pill); }
+  .np .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--on-ink-2); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .mini { display: flex; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s4); }
+  .daybars { display: flex; align-items: flex-end; gap: 6px; height: 120px; margin-top: var(--s3); }
+  .daybars .d { flex: 1; height: 100%; display: flex; flex-direction: column-reverse; gap: 2px; min-width: 0; }
+  .daybars .d i { display: block; flex: none; }
+  .card.dark .tag { color: var(--on-ink-2); border-color: var(--on-ink-2); }
+  .card.dark .src { color: var(--on-ink-2); }
+  .daybars .p { background: var(--ink); border-radius: 6px 6px 2px 2px; }
+  .daybars .s { background: var(--chart-2); border-radius: 6px 6px 2px 2px; }
+  html[data-theme="dark"] .daybars .p { background: var(--on-ink); }
+  .daylabels { display: flex; gap: 6px; font-size: 12px; color: var(--text-2); margin-top: 6px; }
+  .daylabels span { flex: 1; text-align: center; }
+  .legend { display: flex; gap: var(--s4); font-size: 12px; color: var(--text-2); margin-top: var(--s2); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .rowlist { display: flex; flex-direction: column; }
+  .rowlist .r { display: grid; grid-template-columns: 58px 1fr auto; gap: var(--s3); align-items: center; min-height: 44px; border-top: 1px solid var(--line); }
+  .rowlist .r:first-child { border-top: 0; }
+  .rowlist .t { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .rowlist .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rowlist .n small { color: var(--text-2); margin-left: 6px; }
+  .tag { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: var(--r-pill); border: 1.5px solid var(--line-strong); color: var(--text-2); white-space: nowrap; }
+  .tag.ink { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  html[data-theme="dark"] .tag.ink { background: var(--on-ink); color: var(--ink); border-color: var(--on-ink); }
+  .src { font-size: 12px; color: var(--text-3); margin-top: var(--s3); }
+  .wbintro { display: flex; gap: var(--s4); align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .wbmeta { display: flex; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s3); }
+  .view { display: none; }
+  .view.on { display: block; }
+</style>
+</head>
+<body>
+<div class="app">
+<div class="shell">
+  <aside class="side" id="side" aria-label="Sidebar">
+    <a class="brand" href="#listening" aria-label="Sonomill"><span class="logo"><svg class="i lg" aria-hidden="true"><use href="/app/icons.svg#disc-3"></use></svg></span><b>Sonomill</b></a>
+    <div id="nav">
+      <div class="grp">Main</div>
+      <nav class="nav" aria-label="Main">
+        <a href="#listening" title="Overview"><svg class="i lg" aria-hidden="true"><use href="/app/icons.svg#layout-dashboard"></use></svg><span class="nl">Overview</span><span class="end"></span></a>
+        <a href="#listening" id="nav-listening" title="Listening"><svg class="i lg" aria-hidden="true"><use href="/app/icons.svg#headphones"></use></svg><span class="nl">Listening</span><span class="end"><span class="dot" data-s="ok" role="img" aria-label="playing"></span></span></a>
+        <a href="#listening" title="Tasks"><svg class="i lg" aria-hidden="true"><use href="/app/icons.svg#list-checks"></use></svg><span class="nl">Tasks</span><span class="end"><span class="badge">1</span></span></a>
+        <a href="#listening" title="Events"><svg class="i lg" aria-hidden="true"><use href="/app/icons.svg#bell"></use></svg><span class="nl">Events</span><span class="end"><span class="badge out">2</span></span></a>
+      </nav>
+      <div class="grp">Applications</div>
+      <nav class="nav" aria-label="Applications">
+        <a href="#listening" title="Navidrome"><svg class="i lg" aria-hidden="true"><use href="/app/icons.svg#music"></use></svg><span class="nl">Navidrome</span><span class="end"><span class="dot" data-s="ok" role="img" aria-label="ok"></span></span></a>
+        <a href="#listening" title="Immich"><svg class="i lg" aria-hidden="true"><use href="/app/icons.svg#image"></use></svg><span class="nl">Immich</span><span class="end"><span class="dot" data-s="ok" role="img" aria-label="ok"></span></span></a>
+      </nav>
+      <div class="grp">System</div>
+      <nav class="nav" aria-label="System">
+        <a href="#listening" title="Server"><svg class="i lg" aria-hidden="true"><use href="/app/icons.svg#server"></use></svg><span class="nl">Server</span><span class="end"><span class="dot" data-s="warn" role="img" aria-label="warn"></span></span></a>
+        <a href="#listening" title="Project"><svg class="i lg" aria-hidden="true"><use href="/app/icons.svg#layers"></use></svg><span class="nl">Project</span><span class="end"></span></a>
+        <a href="#workbench" id="nav-workbench" title="Workbench"><svg class="i lg" aria-hidden="true"><use href="/app/icons.svg#flask-conical"></use></svg><span class="nl">Workbench</span><span class="end"><span class="badge">6</span></span></a>
+      </nav>
+    </div>
+    <div class="spacer"></div>
+    <nav class="nav" aria-label="Settings"><a href="#listening"><svg class="i lg" aria-hidden="true"><use href="/app/icons.svg#settings"></use></svg><span class="nl">Settings</span></a></nav>
+  </aside>
+
+  <div class="main">
+    <header class="head">
+      <div class="ttl"><h1 id="ptitle">Listening</h1><span id="phealth"><span class="pill"><svg class="i" aria-hidden="true"><use href="/app/icons.svg#play"></use></svg>AmpSonic is playing</span></span></div>
+      <div class="tools"><span class="pill warn">Mockup, invented data</span></div>
+    </header>
+
+    <!-- ===================== LISTENING (proposed permanent page) ===================== -->
+    <main class="page view" id="v-listening" aria-labelledby="ptitle">
+      <div class="grid">
+        <section class="card dark wide hero" aria-label="Now playing">
+          <div class="chead"><span class="ico"><svg class="i" aria-hidden="true"><use href="/app/icons.svg#headphones"></use></svg></span>
+            <div class="ct"><h3>Now playing</h3><div class="sum">AmpSonic on the phone, seen 6 s ago</div></div><span class="dot" data-s="ok" role="img" aria-label="playing"></span></div>
+          <div class="np">
+            <div class="art"><svg class="i" aria-hidden="true"><use href="/app/icons.svg#music"></use></svg></div>
+            <div><h2>Example Song (slowed)</h2><div class="who">Example Artist · Example Album · 0.80× of the original</div>
+              <div class="prog"><i></i></div><div class="times"><span>1:24</span><span>3:41</span></div></div>
+          </div>
+          <div class="mini"><span class="tag">2nd play today</span><span class="tag">last skipped 3 days ago</span><span class="tag">in Brain · Late night</span></div>
+          <div class="src">Source: nowplaying_poll.py (getNowPlaying every 10 s) through the listening panel's feed.</div>
+        </section>
+
+        <section class="card" aria-label="Today">
+          <div class="chead"><span class="ico"><svg class="i" aria-hidden="true"><use href="/app/icons.svg#activity"></use></svg></span><div class="ct"><h3>Today</h3><div class="sum">since midnight</div></div></div>
+          <div class="stats"><div class="stat"><b>42</b><span>Plays</span></div><div class="stat"><b>31%</b><span>Skip rate</span><i>19 of 61 starts</i></div>
+            <div class="stat"><b>2 h 10 m</b><span>Listened</span></div><div class="stat"><b>5</b><span>First listens</span></div></div>
+          <div class="src">One owner per metric: skipdata.py counts, this card only shows them.</div>
+        </section>
+
+        <section class="card wide" aria-label="Last 14 days">
+          <div class="chead"><span class="ico"><svg class="i" aria-hidden="true"><use href="/app/icons.svg#calendar"></use></svg></span><div class="ct"><h3>Last 14 days</h3><div class="sum">plays and skips per day; a gap means the server was off</div></div></div>
+          <div class="daybars" aria-hidden="true">
+            <div class="d"><i class="p" style="height:38%"></i><i class="s" style="height:12%"></i></div><div class="d"><i class="p" style="height:52%"></i><i class="s" style="height:18%"></i></div>
+            <div class="d"><i class="p" style="height:44%"></i><i class="s" style="height:15%"></i></div><div class="d"><i class="p" style="height:61%"></i><i class="s" style="height:20%"></i></div>
+            <div class="d"><i class="p" style="height:30%"></i><i class="s" style="height:9%"></i></div><div class="d"><i class="p" style="height:72%"></i><i class="s" style="height:22%"></i></div>
+            <div class="d"><i class="p" style="height:55%"></i><i class="s" style="height:17%"></i></div><div class="d"></div>
+            <div class="d"><i class="p" style="height:48%"></i><i class="s" style="height:14%"></i></div><div class="d"><i class="p" style="height:66%"></i><i class="s" style="height:21%"></i></div>
+            <div class="d"><i class="p" style="height:40%"></i><i class="s" style="height:10%"></i></div><div class="d"><i class="p" style="height:58%"></i><i class="s" style="height:19%"></i></div>
+            <div class="d"><i class="p" style="height:63%"></i><i class="s" style="height:16%"></i></div><div class="d"><i class="p" style="height:35%"></i><i class="s" style="height:11%"></i></div>
+          </div>
+          <div class="daylabels"><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span></div>
+          <div class="legend"><span><i style="background:var(--chart-1)"></i>Played</span><span><i style="background:var(--chart-2)"></i>Skipped</span><span>Day 14 empty: server offline</span></div>
+        </section>
+
+        <section class="card" aria-label="Skipped a lot">
+          <div class="chead"><span class="ico"><svg class="i" aria-hidden="true"><use href="/app/icons.svg#triangle-alert"></use></svg></span><div class="ct"><h3>Skipped a lot</h3><div class="sum">3 or more skips in 14 days, never finished</div></div></div>
+          <div class="rowlist">
+            <div class="r"><span class="t">5 skips</span><span class="n">Example Track One<small>Artist B</small></span><span class="tag">in 2 lists</span></div>
+            <div class="r"><span class="t">4 skips</span><span class="n">Example Track Two<small>Artist C</small></span><span class="tag">Daily mix</span></div>
+            <div class="r"><span class="t">3 skips</span><span class="n">Example Track Three (sped up)<small>Artist D</small></span><span class="tag">Radio</span></div>
+          </div>
+          <div class="src">Read-only: what to do about a skipped song stays the owner's call.</div>
+        </section>
+
+        <section class="card wide" aria-label="Recent starts">
+          <div class="chead"><span class="ico"><svg class="i" aria-hidden="true"><use href="/app/icons.svg#clock"></use></svg></span><div class="ct"><h3>Recent starts</h3><div class="sum">phone (AmpSonic) and desktop (Feishin), newest first</div></div></div>
+          <div class="rowlist">
+            <div class="r"><span class="t">12:41</span><span class="n">Example Song (slowed)<small>Example Artist</small></span><span class="tag ink">playing</span></div>
+            <div class="r"><span class="t">12:37</span><span class="n">Another Example<small>Artist E</small></span><span class="tag">played</span></div>
+            <div class="r"><span class="t">12:36</span><span class="n">Example Track One<small>Artist B</small></span><span class="tag">skipped at 0:09</span></div>
+            <div class="r"><span class="t">12:33</span><span class="n">Example Remix<small>Artist F</small></span><span class="tag">played</span></div>
+            <div class="r"><span class="t">12:29</span><span class="n">Example Nightcore Edit<small>Artist G</small></span><span class="tag">played · Feishin</span></div>
+          </div>
+        </section>
+
+        <section class="card" aria-label="Brain lists">
+          <div class="chead"><span class="ico"><svg class="i" aria-hidden="true"><use href="/app/icons.svg#shuffle"></use></svg></span><div class="ct"><h3>Brain lists</h3><div class="sum">4 live, next change tonight 3:05</div></div></div>
+          <div class="tiles"><div class="tile"><b>Live lists</b><span>4 of 30 slots</span></div><div class="tile"><b>Last change</b><span>yesterday</span></div></div>
+          <div class="chips" style="margin-top:var(--s3)"><a class="btn sm" href="#listening">Open in Navidrome</a></div>
+          <div class="src">Short values only in tiles: the full date that breaks today's Brain card moves into the row text.</div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ===================== WORKBENCH (agents' scratch area) ===================== -->
+    <main class="page view" id="v-workbench" aria-labelledby="ptitle">
+      <section class="card full mock-banner" aria-label="About the workbench">
+        <div class="wbintro"><div><b>Panels on trial.</b> Anything an agent builds lands here first (<code>PAGE = "workbench"</code>). Nothing here is a permanent page.</div>
+          <div class="seg" role="tablist" aria-label="Filter"><a role="tab" aria-selected="true" href="#workbench">All 6</a><a role="tab" aria-selected="false" href="#workbench">Covers 4</a><a role="tab" aria-selected="false" href="#workbench">Models 1</a><a role="tab" aria-selected="false" href="#workbench">Design 1</a></div></div>
+      </section>
+      <div class="grid">
+        <section class="card" aria-label="Rect outpaints">
+          <div class="chead"><span class="ico"><svg class="i" aria-hidden="true"><use href="/app/icons.svg#image"></use></svg></span><div class="ct"><h3>Rect outpaints</h3><div class="sum">reviewed boxes, nothing applied</div></div><span class="dot" data-s="info" role="img" aria-label="info"></span></div>
+          <div class="wbmeta"><span class="tag">pilot</span><span class="tag">changed 3 days ago</span><span class="tag">covers_rect.py</span></div>
+          <div class="stats" style="margin-top:var(--s3)"><div class="stat"><b>176</b><span>Boxes</span></div><div class="stat"><b>69</b><span>Agreed</span></div></div>
+        </section>
+        <section class="card" aria-label="Covers v7 pilot">
+          <div class="chead"><span class="ico"><svg class="i" aria-hidden="true"><use href="/app/icons.svg#image"></use></svg></span><div class="ct"><h3>Covers v7 pilot</h3><div class="sum">Qwen-Image-Edit, nothing applied</div></div><span class="dot" data-s="info" role="img" aria-label="info"></span></div>
+          <div class="wbmeta"><span class="tag">pilot</span><span class="tag">changed 2 days ago</span><span class="tag">covers_v7.py</span></div>
+        </section>
+        <section class="card" aria-label="Inset pass">
+          <div class="chead"><span class="ico"><svg class="i" aria-hidden="true"><use href="/app/icons.svg#image"></use></svg></span><div class="ct"><h3>Inset pass, other 1,698</h3><div class="sum">server, laptop and cloud lanes</div></div><span class="dot" data-s="ok" role="img" aria-label="ok"></span></div>
+          <div class="wbmeta"><span class="tag">finished</span><span class="tag">changed 6 days ago</span><span class="tag ink">promote or retire?</span></div>
+        </section>
+        <section class="card" aria-label="Covers redo">
+          <div class="chead"><span class="ico"><svg class="i" aria-hidden="true"><use href="/app/icons.svg#image"></use></svg></span><div class="ct"><h3>Covers redo (v5)</h3><div class="sum">vision prompts and feathered paste</div></div><span class="dot" data-s="off" role="img" aria-label="off"></span></div>
+          <div class="wbmeta"><span class="tag">stale</span><span class="tag">changed 25 days ago</span><span class="tag ink">retire?</span></div>
+        </section>
+        <section class="card" aria-label="Model bench">
+          <div class="chead"><span class="ico"><svg class="i" aria-hidden="true"><use href="/app/icons.svg#cpu"></use></svg></span><div class="ct"><h3>Model bench</h3><div class="sum">one fixed suite, every reachable model</div></div><span class="dot" data-s="off" role="img" aria-label="off"></span></div>
+          <div class="wbmeta"><span class="tag">tool</span><span class="tag">changed 21 days ago</span></div>
+        </section>
+        <section class="card" aria-label="Design lab">
+          <div class="chead"><span class="ico"><svg class="i" aria-hidden="true"><use href="/app/icons.svg#flask-conical"></use></svg></span><div class="ct"><h3>Design lab</h3><div class="sum">shelved by the owner on 16 Nov</div></div><span class="dot" data-s="off" role="img" aria-label="off"></span></div>
+          <div class="wbmeta"><span class="tag">shelved</span><span class="tag">changed 23 days ago</span><span class="tag ink">retire?</span></div>
+        </section>
+      </div>
+      <div class="src">Promote = an agent sets the panel's PAGE and TAB to a permanent page (one-line edit, owner approves). Retire = the panel file moves to panels\_retired\ (server.py loads only panels\*.py, never subfolders).</div>
+    </main>
+  </div>
+</div>
+</div>
+<script>
+  // mockup navigation only: #listening or #workbench
+  function show() {
+    const wb = location.hash === '#workbench';
+    document.getElementById('v-listening').classList.toggle('on', !wb);
+    document.getElementById('v-workbench').classList.toggle('on', wb);
+    document.getElementById('ptitle').textContent = wb ? 'Workbench' : 'Listening';
+    document.getElementById('phealth').style.visibility = wb ? 'hidden' : 'visible';
+    document.getElementById('nav-listening').toggleAttribute('aria-current', !wb);
+    document.getElementById('nav-workbench').toggleAttribute('aria-current', wb);
+    if (!wb) document.getElementById('nav-listening').setAttribute('aria-current', 'page');
+    if (wb) document.getElementById('nav-workbench').setAttribute('aria-current', 'page');
+  }
+  window.addEventListener('hashchange', show); show();
+</script>
+</body>
+</html>

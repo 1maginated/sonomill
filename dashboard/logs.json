@@ -1,0 +1,23 @@
+{
+  "scopes": ["Navidrome", "Immich", "Server", "Project"],
+  "empty_scopes": {"Immich": "Immich writes no log file this dashboard can read. Its containers are in the Docker table on Server, Services and storage."},
+  "logs": [
+    {"id": "lyrics-sync", "label": "Lyrics sync", "scope": "Navidrome", "path": "C:\\navidrome\\lyrics-sync.log"},
+    {"id": "genre-tagger", "label": "Genre tagger", "scope": "Navidrome", "path": "C:\\navidrome\\genre-tagger.log"},
+    {"id": "artist-maint", "label": "Artist maintenance", "scope": "Navidrome", "path": "C:\\navidrome\\artist-maint.log"},
+    {"id": "repair-bad-audio", "label": "Repair bad audio", "scope": "Navidrome", "path": "C:\\navidrome\\repair-bad-audio.log"},
+    {"id": "covers-checker", "label": "Covers checker", "scope": "Navidrome", "path": "C:\\navidrome\\covers_checker.log"},
+    {"id": "covers-run-log", "label": "Cover runner events", "scope": "Navidrome", "path": "D:\\Music\\covers\\run-log.jsonl"},
+    {"id": "inset-vlm-run", "label": "Inset picture checks", "scope": "Navidrome", "path": "C:\\navidrome\\inset-vlm-run.log"},
+    {"id": "inset-detect-rest", "label": "Inset detection (rest)", "scope": "Navidrome", "path": "C:\\navidrome\\digest\\inset-detect-rest.log"},
+    {"id": "replaygain-scan", "label": "ReplayGain scan", "scope": "Navidrome", "path": "C:\\navidrome\\replaygain-scan.log"},
+    {"id": "nowplaying-run", "label": "Now playing capture", "scope": "Navidrome", "path": "C:\\navidrome\\digest\\nowplaying-run.log"},
+    {"id": "curator-apply", "label": "Curator apply", "scope": "Navidrome", "path": "C:\\navidrome\\digest\\curator-apply.log"},
+    {"id": "digest-run", "label": "Library digest run", "scope": "Navidrome", "path": "C:\\navidrome\\digest\\digest-run.log"},
+    {"id": "dashboard", "label": "Dashboard", "scope": "Server", "path": "C:\\navidrome\\dashboard\\dashboard.log"},
+    {"id": "boot-check", "label": "Boot check", "scope": "Server", "path": "C:\\navidrome\\digest\\boot-check.log"},
+    {"id": "laptop-agent", "label": "Laptop status agent", "scope": "Server", "path": "C:\\navidrome\\laptop-helper\\laptop-agent.log"},
+    {"id": "git-autosync", "label": "Git sync", "scope": "Project", "path": "C:\\navidrome\\git-autosync.log"},
+    {"id": "project-watch", "label": "Project watcher", "scope": "Project", "path": "C:\\navidrome\\digest\\project-watch.log"}
+  ]
+}

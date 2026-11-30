@@ -1,0 +1,140 @@
+r"""sources.py sync for listeners (23 Nov 2026): the free-space floor (readiness item 14 groundwork) and given-up ids.
+
+Everything runs against a fake users module and temporary folders: no yt-dlp, no network, no library, no users.json.
+Covered: the floor is off when "min_free_gb" is absent (downloads as before, no status file); a floor above the free space
+holds every download back and records it; a floor below it lets downloads through; bad floor values count as off; ids given
+up after 3 failures no longer take slots inside the per-run cap; feedhealth.py's "users:space" row (warn, ok, stale, off).
+"""
+import json, os, shutil, sys, tempfile, time, types, unittest
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _fixtures import load_script  # noqa: E402
+
+IDS = ["vid%08d" % i for i in range(10)]          # 11-character ids, like YouTube's
+
+
+def fake_users(tmp, settings, cap=3):
+    owner = {"uid": "u1", "enabled": True, "budgets": {"downloads_per_run": None, "max_songs": None}, "sources": []}
+    other = {"uid": "u9", "enabled": True, "budgets": {"downloads_per_run": cap, "max_songs": 3000},
+             "sources": [{"id": "s1", "platform": "youtube"}]}
+    recs = {"u1": owner, "u9": other}
+    return types.SimpleNamespace(
+        OWNER_UID="u1", multiuser=lambda: True, all=lambda feature=None: [owner, other], _records=lambda: [owner, other],
+        get=lambda uid: json.loads(json.dumps(recs[uid])), setting=lambda name, default=None: settings.get(name, default),
+        dir=lambda uid: tmp / "users" / uid, store_dir=lambda uid=None: tmp / "_store",
+        trial_dir=lambda uid=None: tmp / "_trials" / (uid or "u1"))
+
+
+class SyncTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="sono-sources-"))
+        self.s = load_script("sources.py", "sources_under_test")
+        self.s.SOURCES_DIR = self.tmp / "sources"
+        self.s.SPACE_STATUS = self.s.SOURCES_DIR / "space-status.json"
+        self.s.ID_LOCK_DIR = self.tmp / "locks"
+        self.s.STORES = (self.tmp / "store-owner", self.tmp / "_store")
+        self.s.ARCHIVE = self.tmp / "archive.txt"
+        self.s.refresh = lambda uid, dry=False, log=print: {"s1": (True, list(IDS), "ok")}
+        self.s.membership = lambda uid, sid: list(IDS)
+        self.got = []
+
+        def download(obj, vid, dest, timeout=300):
+            self.got.append(vid)
+            return True, ""
+        self.s.YouTubePlaylist.download = download
+        self.free = 100.0
+        self.s.free_gb = lambda path=None: self.free
+        self.lines = []
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_sync(self, settings, cap=3, dry=False):
+        self.s.users = fake_users(self.tmp, settings, cap)
+        return self.s.sync(dry=dry, log=self.lines.append)
+
+    def test_floor_off_when_absent(self):
+        self.run_sync({})
+        self.assertEqual(self.got, IDS[:3])
+        self.assertFalse(self.s.SPACE_STATUS.exists(), "no status file while the floor is off")
+        self.assertFalse(any("held back" in l for l in self.lines))
+
+    def test_floor_above_free_space_holds_every_download(self):
+        self.free = 12.5
+        self.run_sync({"min_free_gb": 20})
+        self.assertEqual(self.got, [])
+        st = json.loads(self.s.SPACE_STATUS.read_text(encoding="utf-8"))
+        self.assertEqual((st["uid"], st["held"], st["floor_gb"], st["free_gb"]), ("u9", 3, 20.0, 12.5))
+        self.assertTrue(any("held back 3 download(s)" in l for l in self.lines), self.lines)
+
+    def test_floor_below_free_space_lets_downloads_through(self):
+        self.run_sync({"min_free_gb": 20})
+        self.assertEqual(self.got, IDS[:3])
+        self.assertEqual(json.loads(self.s.SPACE_STATUS.read_text(encoding="utf-8"))["held"], 0)
+
+    def test_unreadable_drive_holds_downloads(self):
+        def boom(path=None):
+            raise OSError("drive gone")
+        self.s.free_gb = boom
+        self.run_sync({"min_free_gb": 20})
+        self.assertEqual(self.got, [])
+        self.assertIsNone(json.loads(self.s.SPACE_STATUS.read_text(encoding="utf-8"))["free_gb"])
+
+    def test_dry_run_writes_nothing(self):
+        self.free = 1.0
+        self.run_sync({"min_free_gb": 20}, dry=True)
+        self.assertEqual(self.got, [])
+        self.assertFalse(self.s.SPACE_STATUS.exists())
+        self.assertTrue(any("would hold back" in l for l in self.lines), self.lines)
+
+    def test_bad_floor_values_count_as_off(self):
+        for v in (None, True, "20", 0, -5, [20]):
+            self.s.users = fake_users(self.tmp, {"min_free_gb": v})
+            self.assertIsNone(self.s.space_floor_gb(), v)
+        self.s.users = fake_users(self.tmp, {"min_free_gb": 7.5})
+        self.assertEqual(self.s.space_floor_gb(), 7.5)
+
+    def test_given_up_ids_do_not_take_slots(self):
+        fails = self.s.SOURCES_DIR / "u9" / "fails.json"
+        fails.parent.mkdir(parents=True)
+        fails.write_text(json.dumps({IDS[0]: 3, IDS[1]: 3, IDS[2]: 3, IDS[3]: 1}), encoding="utf-8")
+        self.run_sync({})
+        self.assertEqual(self.got, [IDS[3], IDS[4], IDS[5]], "the cap of 3 goes to ids still worth trying")
+        self.assertTrue(any("3 given up after 3 failed tries" in l for l in self.lines), self.lines)
+
+
+class SpaceRowTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="sono-space-row-"))
+        self.fh = load_script("feedhealth.py", "feedhealth_under_test")
+        self.status = self.tmp / "space-status.json"
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def rows(self, floor, status):
+        if status is not None:
+            self.status.write_text(json.dumps(status), encoding="utf-8")
+        src = types.SimpleNamespace(space_floor_gb=lambda: floor, SPACE_STATUS=self.status)
+        return self.fh._space_rows(src)
+
+    def test_held_is_a_warning_by_uid(self):
+        r = self.rows(20.0, {"t": time.time(), "uid": "u9", "floor_gb": 20.0, "free_gb": 12.5, "held": 4})
+        self.assertEqual((r[0]["key"], r[0]["level"]), ("users:space", "warn"))
+        self.assertIn("12.5 GB free", r[0]["text"]); self.assertIn("u9 had 4", r[0]["text"])
+
+    def test_not_held_is_ok(self):
+        r = self.rows(20.0, {"t": time.time(), "uid": "u9", "floor_gb": 20.0, "free_gb": 300.0, "held": 0})
+        self.assertEqual(r[0]["level"], "ok")
+
+    def test_no_row_when_off_stale_or_missing(self):
+        self.assertEqual(self.rows(None, {"t": time.time(), "held": 2}), [])
+        self.assertEqual(self.rows(20.0, {"t": time.time() - 2 * 86400, "held": 2}), [])
+        self.status.unlink()
+        self.assertEqual(self.rows(20.0, None), [])
+        self.assertEqual(self.fh._space_rows(None), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

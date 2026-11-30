@@ -1,0 +1,489 @@
+#!/usr/bin/env python3
+r"""feedhealth.py - is every data feed the project depends on still alive? (21 Nov 2026; read-only)
+
+Why: on 20 Nov three things failed with no warning anywhere. The YouTube Listen Receiver was down for a day after a
+boot race, Navidrome skipped its nightly DB backup, and a playlist rebuild could have emptied FULL PLAYLIST V2. Each
+check below has an expected freshness. A service that is down is "bad". A missing backup is "warn". Data that is only
+quiet (no listening) is "info", because silence alone does not prove a fault.
+
+Used by dashboard/panels/serverhealth.py (feed alerts on the Server health card) and morning-check.py.
+Writes nothing. Never reads or prints the receiver token or any Subsonic login.
+  python feedhealth.py         print every check
+  python feedhealth.py --json  the same rows as JSON: [{"key", "name", "level", "text"}]; `key` is a stable code
+                               (feed:tasks, users:u2, users:isolation ...). Exit 1 when any row is "bad".
+"""
+import json
+import os
+import re
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import sonopaths   # 27 Nov 2026 (REL-01)
+ROOT = sonopaths.NAV
+DIGEST = ROOT / "digest"
+from sonopaths import TAILSCALE_IP as TS_IP   # 21 Nov 2026: was a literal (review item 3)
+ND_BACKUPS = sonopaths.ND_BACKUPS
+BACKUP_MAX_H = 26          # Navidrome writes one at 06:00 UTC (ND_BACKUP_SCHEDULE); 2 h of slack
+QUIET_INFO_H = 72          # no browser listen or AmpSonic start for 3 days: shown as info, never an alert
+SYS_FREE_WARN_GB = 20      # 23 Nov 2026 (OPS-09): C: holds Docker, the DB snapshots, git and every nightly job; warn under this
+SYS_FREE_BAD_GB = 8        # ... and alert under this (on 22 Nov leaked snapshot copies took C: from 62 to 35 GB in a day)
+SNAP_COPIES_WARN = 10      # more private ndread copies than this in the cache folder means the leak is back
+
+
+def _age_h(path):
+    try:
+        return (time.time() - Path(path).stat().st_mtime) / 3600
+    except OSError:
+        return None
+
+
+def _last_t(path, key):
+    """Time of the last row in a JSONL file (reads only the tail)."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 8192))
+            tail = f.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    for line in reversed(tail):
+        try:
+            v = json.loads(line).get(key)
+            if isinstance(v, (int, float)):
+                return float(v)
+        except ValueError:
+            continue
+    return None
+
+
+def _fmt_h(h):
+    if h is None:
+        return "never"
+    return "%.0f min" % (h * 60) if h < 1 else ("%.0f h" % h if h < 48 else "%.1f days" % (h / 24))
+
+
+def _http_ok(url, timeout=2.0):
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def _proc_running(fragment):
+    try:
+        import psutil
+    except ImportError:
+        return None
+    for p in psutil.process_iter(["cmdline"]):
+        try:
+            if any(fragment in (a or "") for a in (p.info["cmdline"] or [])):
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def check():
+    """List of {key, name, level (ok/info/warn/bad), text}."""
+    out = []
+
+    # 1. YouTube Listen Receiver (browser listens; Discovery and LST-03 read them)
+    up = _http_ok("http://%s:8766/health" % TS_IP)
+    last = _last_t(DIGEST / "youtube-listens.jsonl", "received")
+    age = (time.time() - last) / 3600 if last else None
+    st = {}
+    try:
+        st = json.loads((DIGEST / "listen-receiver-status.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    if up:
+        lvl = "info" if age is None or age > QUIET_INFO_H else "ok"
+        out.append({"key": "feed:receiver", "name": "browser listens", "level": lvl,
+                    "text": "Listen receiver up; last browser listen %s ago" % _fmt_h(age)})
+    else:
+        why = " (waiting for the Tailscale address)" if st.get("state") == "waiting_for_address" else ""
+        out.append({"key": "feed:receiver", "name": "browser listens", "level": "bad",
+                    "text": "YouTube Listen Receiver does not answer on %s:8766%s; browser listens are being lost" % (TS_IP, why)})
+
+    # 2. Now Playing poll (AmpSonic starts; every skip statistic reads them)
+    # 30 Nov 2026 (section C): the poll can be switched off ("nowplaying_poll" player switch) once the Navidrome plugin feeds
+    # starts; then it is reported as off, never as broken.
+    sw = sonopaths.players()
+    label = sw.get("player_label") or "AmpSonic"
+    pname = "AmpSonic starts" if label == "AmpSonic" else "%s starts" % label
+    run = _proc_running("nowplaying_poll.py")
+    last = _last_t(DIGEST / "nowplaying-api.jsonl", "t")
+    age = (time.time() - last) / 3600 if last else None
+    if not sw.get("nowplaying_poll", True):
+        out.append({"key": "feed:poller", "name": pname, "level": "info",
+                    "text": "Now Playing poll switched off (players.nowplaying_poll in dashboard config.json)"})
+    elif run is False:
+        out.append({"key": "feed:poller", "name": pname, "level": "bad",
+                    "text": "Now Playing poll is not running; %s starts are not recorded" % label})
+    else:
+        lvl = "info" if age is None or age > QUIET_INFO_H else "ok"
+        out.append({"key": "feed:poller", "name": pname, "level": lvl,
+                    # 23 Nov 2026 (UI-05): "last song start seen", not "last start", which read as the poll's own start
+                    "text": "Now Playing poll %s; last song start seen %s ago" % ("running" if run else "state unknown", _fmt_h(age))})
+
+    # 2b. Navidrome plugin (Sonomill Bridge): exact starts and skips from every player, via listen_receiver.py /plugin
+    if sw.get("plugin_events", True):
+        plast = _last_t(DIGEST / "nowplaying-plugin.jsonl", "t")
+        page = (time.time() - plast) / 3600 if plast else None
+        out.append({"key": "feed:plugin", "name": "plugin starts", "level": "ok" if page is not None and page <= QUIET_INFO_H else "info",
+                    "text": ("Navidrome plugin: last song start %s ago" % _fmt_h(page)) if plast else
+                            "Navidrome plugin: no song start received yet (is Sonomill Bridge installed and enabled?)"})
+
+    # 3. Navidrome's own nightly DB backup
+    files = sorted(ND_BACKUPS.glob("navidrome_backup_*.db"), key=lambda p: p.stat().st_mtime) if ND_BACKUPS.exists() else []
+    age = _age_h(files[-1]) if files else None
+    if age is None or age > BACKUP_MAX_H:
+        out.append({"key": "feed:nd-backup", "name": "Navidrome DB backup", "level": "warn",
+                    "text": "Newest Navidrome DB backup is %s old (expected under %d h)" % (_fmt_h(age), BACKUP_MAX_H)})
+    else:
+        out.append({"key": "feed:nd-backup", "name": "Navidrome DB backup", "level": "ok",
+                    "text": "Newest Navidrome DB backup %s old (%s)" % (_fmt_h(age), files[-1].name)})
+
+    # 4-6 (21 Nov 2026, review item 6): scheduled-task results, the Google Drive backup, and the dependency check
+    out += _task_checks()
+    cb = DIGEST / "cloud-backup-status.json"
+    try:
+        st = json.loads(cb.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        st = None
+    age = _age_h(cb)
+    if not st:
+        out.append({"key": "feed:cloud-backup", "name": "Google Drive backup", "level": "warn", "text": "No cloud backup has run yet"})
+    elif not st.get("ok") or age is None or age > CLOUD_MAX_H:
+        out.append({"key": "feed:cloud-backup", "name": "Google Drive backup", "level": "warn",
+                    "text": "Cloud backup %s, %s ago: %s" % ("FAILED" if not st.get("ok") else "is stale", _fmt_h(age), str(st.get("message"))[:160])})
+    else:
+        out.append({"key": "feed:cloud-backup", "name": "Google Drive backup", "level": "ok",
+                    "text": "Cloud backup %s ago: %s" % (_fmt_h(age), re.sub(r"^snapshot [0-9a-f]{12,}:\s*", "", str(st.get("message")))[:120])})   # 21 Nov 2026: the 64-character id filled the line
+    # 21 Nov 2026: the repo sits in the Drive for Desktop folder, so "backup ok" only means written locally; check the upload side too.
+    try:
+        import drivefs_status
+        ds = drivefs_status.status()
+        if not ds["running"]:
+            out.append({"key": "feed:drive-upload", "name": "Google Drive uploads", "level": "warn",
+                        "text": "Google Drive for Desktop is not running: backups are not reaching the cloud"})
+        elif (ds["pending_ops"] or 0) > 0 and st and age is not None and age > 12:
+            out.append({"key": "feed:drive-upload", "name": "Google Drive uploads", "level": "warn",
+                        "text": "%d Drive changes still waiting to upload %s after the last backup" % (ds["pending_ops"], _fmt_h(age))})
+    except Exception:
+        pass
+    try:
+        dc = json.loads((DIGEST / "deps-check.json").read_text(encoding="utf-8"))
+        if dc.get("problems"):
+            badn = [r["name"] for r in dc.get("rows", []) if not r.get("ok")]
+            out.append({"key": "feed:deps", "name": "dependencies", "level": "warn",
+                        "text": "deps-check.py: %s missing or not at the pinned version" % ", ".join(badn)[:160]})
+    except (OSError, ValueError):
+        pass
+    out.append(_system_disk_row())
+    out += _user_checks()
+    try:                                     # 21 Nov 2026: listeners' own libraries; nothing shared between people
+        import users as _u
+        if _u.multiuser() and len(_u.all()) > 1:
+            import listener_library
+            out.append(listener_library.health_row())
+    except Exception as e:
+        out.append({"key": "users:isolation", "name": "listener isolation", "level": "warn", "text": "check failed: %s" % type(e).__name__})
+    try:                                     # 21 Nov 2026 (handoff item 2): the public Navidrome link (Tailscale Funnel)
+        import funnelstat
+        out.append(funnelstat.health_row())
+    except Exception as e:
+        out.append({"key": "feed:public", "name": "public link", "level": "info", "text": "check failed: %s" % type(e).__name__})
+    try:                                     # 24 Nov 2026 (MU-08): the direct listener path (PCP mapping + DuckDNS + Caddy)
+        import publicpath
+        r = publicpath.health_row()
+        if r:
+            out.append(r)
+    except Exception as e:
+        out.append({"key": "feed:direct", "name": "direct link", "level": "warn", "text": "check failed: %s" % type(e).__name__})
+    try:
+        out.append(_discovery_row())
+    except Exception as e:
+        out.append({"key": "feed:discovery", "name": "Discovery", "level": "info", "text": "check failed: %s" % type(e).__name__})
+    return out
+
+
+def _discovery_row():
+    """24 Nov 2026 (DSC-03 e): the weekly Discovery run (Sunday 03:05, run-discovery.ps1) had no health row. Reads each run.log:
+    bad when a step of the latest run exited non-zero, warn when the newest run is over 8 days old."""
+    import datetime
+    import users as _u
+    logs = {_u.OWNER_UID: DIGEST / "discovery" / "run.log"}
+    for uid in (x["uid"] for x in _u.all() if x.get("enabled", True)):
+        if uid != _u.OWNER_UID:
+            logs[uid] = DIGEST / "users" / uid / "discovery" / "run.log"
+    step = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] (.+?) exit (-?\d+):", re.M)
+    newest, failed = None, []
+    for uid, p in logs.items():
+        try:
+            steps = step.findall(p.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        if not steps:
+            continue
+        last = datetime.datetime.strptime(steps[-1][0], "%Y-%m-%d %H:%M:%S")
+        newest = max(newest, last) if newest else last
+        run = [s for s in steps if (last - datetime.datetime.strptime(s[0], "%Y-%m-%d %H:%M:%S")).total_seconds() < 3 * 3600]
+        failed += ["%s %s" % (uid, name) for _, name, code in run if code != "0"]
+    row = {"key": "feed:discovery", "name": "Discovery"}
+    if newest is None:
+        return dict(row, level="info", text="no Discovery run logged yet")
+    age_d = (datetime.datetime.now() - newest).total_seconds() / 86400
+    if failed:
+        return dict(row, level="bad", text="last run %s: failed step(s) %s (digest\\discovery\\run.log)" % (newest.strftime("%d %b"), ", ".join(failed[:4])))
+    if age_d > 8:
+        return dict(row, level="warn", text="no Discovery run for %.0f days (weekly task)" % age_d)
+    return dict(row, level="ok", text="last run %s, every step exit 0" % newest.strftime("%d %b %H:%M"))
+
+
+def _system_disk_row():
+    """23 Nov 2026 (OPS-09 leftover): free space on the system drive, plus a count of leftover ndread snapshot copies so a
+    returning leak shows before the space does. Fix for many copies: `python ndread.py sweep` (dry run), then `--apply`."""
+    import shutil
+    try:
+        free = shutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\").free / 1e9
+    except OSError as e:
+        return {"key": "feed:system-disk", "name": "system drive", "level": "info", "text": "could not read free space: %s" % type(e).__name__}
+    copies, copy_gb = 0, 0.0
+    try:
+        import ndread
+        for p in ndread.CACHE_DIR.glob("nd-*.db"):
+            if p.name != "nd-snapshot.db":
+                copies += 1
+                copy_gb += p.stat().st_size / 1e9
+    except Exception:
+        pass
+    level = "bad" if free < SYS_FREE_BAD_GB else "warn" if free < SYS_FREE_WARN_GB or copies > SNAP_COPIES_WARN else "ok"
+    text = "C: %.1f GB free (warn under %d, alert under %d)" % (free, SYS_FREE_WARN_GB, SYS_FREE_BAD_GB)
+    if copies:
+        text += "; %d leftover DB snapshot copies (%.1f GB)%s" % (copies, copy_gb, ": run `python ndread.py sweep`" if copies > SNAP_COPIES_WARN else "")
+    return {"key": "feed:system-disk", "name": "system drive", "level": level, "text": text}
+
+
+USER_QUIET_DAYS = 14             # another listener's receiver or Navidrome silent this long: worth a look
+
+
+def _user_checks():
+    """Multi-user slice 8 (docs/MULTI_USER_PLAN.md 5.10): per-listener health by uid only, never a name and never what
+    anyone played. Nothing while multi-user is off, so the owner's report is unchanged until then."""
+    try:
+        import users
+        if not users.multiuser():
+            return []
+        others = [u for u in users.all() if u["uid"] != users.OWNER_UID]
+    except Exception as e:
+        return [{"key": "users:registry", "name": "listeners", "level": "warn", "text": "users.py could not be read: %s" % type(e).__name__}]
+    out = []
+    try:
+        import json as _j
+        raw = _j.loads((users.CONFIG).read_text(encoding="utf-8-sig"))
+        if not raw.get("owner_device_ips"):
+            out.append({"key": "users:dashboard", "name": "dashboard access", "level": "warn",
+                        "text": "Multi-user is on but users.json has no owner_device_ips: the dashboard and camera still trust every tailnet device"})
+    except Exception:
+        pass
+    try:
+        rx = json.loads((DIGEST / "listen-receiver-status.json").read_text(encoding="utf-8")).get("by_user") or {}
+    except (OSError, ValueError):
+        rx = {}
+    try:
+        import ndread, sources
+        con = ndread.connect(row_factory=None)
+    except Exception:
+        con, sources = None, None
+    for u in others:
+        # uid only: health-notify.py sends warn lines to the owner's phone through a push service, so no names leave this PC
+        uid = who = u["uid"]
+        notes, lvl = [], "ok"
+        if u["features"].get("receiver"):
+            last = (rx.get(uid) or {}).get("last")
+            if not last or (time.time() - last) / 86400 > USER_QUIET_DAYS:
+                notes.append("no browser listens%s" % ("" if not last else " for %d days" % ((time.time() - last) // 86400)))
+        if con is not None:
+            try:
+                nd = users.nd_user_id(uid, con)
+                if not con.execute("select 1 from user where id = ?", (nd,)).fetchone():
+                    raise LookupError(uid)
+                t = con.execute("select max(submission_time) from scrobbles where user_id = ?", (nd,)).fetchone()[0]
+                if not t or (time.time() - t) / 86400 > USER_QUIET_DAYS:
+                    notes.append("no Navidrome plays%s" % ("" if not t else " for %d days" % ((time.time() - t) // 86400)))
+                # 22 Nov 2026 (DX review): streaming with no plays is a phone setting, not silence. Their app fetched songs
+                # (digest\streams.jsonl, from Navidrome's "Streaming file" lines) but sent no scrobble since, so nothing
+                # they hear reaches their brain, Discovery or digest. Streams are never counted as plays (AmpSonic
+                # prefetches, skipdata.py), so the fix is on their phone.
+                ns, first = _recent_streams(users, uid, con)
+                if ns and (not t or t < first):
+                    notes.append("their app streamed %d song(s) in 48 h but sent no plays: turn on scrobbling in their "
+                                 "player app (%s settings) on their phone" % (ns, sonopaths.player_switch("player_label")))
+                    lvl = "warn"
+            except Exception:
+                notes.append("Navidrome account not found"); lvl = "warn"
+        if sources is not None:
+            stale = [s for (x, s, _a) in sources.stale_sources() if x == uid]
+            if stale:
+                notes.append("source read not accepted in 24 h: %s" % ", ".join(stale)); lvl = "warn"
+            cap = u["budgets"].get("max_songs")
+            n = len({v for src in u.get("sources", []) for v in sources.membership(uid, src["id"])})
+            if cap and n > 0.8 * cap:
+                notes.append("%d of %d songs in the budget" % (n, cap)); lvl = "warn"
+        # 22 Nov 2026 (multi-user readiness): run-digest.ps1 logs a listener's nightly steps but leaves them out of the task's
+        # exit code, so "all last results fine" hid every listener step failing on 22 Nov. Say it on their own line.
+        fails = _nightly_fails(uid)
+        if fails:
+            notes.append("last nightly run failed: %s (digest\\digest-run.log)" % ", ".join(fails)); lvl = "warn"
+        if notes and lvl == "ok":
+            lvl = "info"
+        out.append({"key": "users:%s" % uid, "name": "listener %s" % uid, "level": lvl,
+                    "text": "%s: %s" % (who, "; ".join(notes) if notes else "sources, receiver and plays fine")})
+    out += _space_rows(sources)
+    return out
+
+
+def _space_rows(sources):
+    """23 Nov 2026 (readiness item 14): listener downloads held back by sources.py's free-space floor (users.json
+    "min_free_gb"). No row while the floor is off or no sync run wrote a status in 24 h. uid only, never a name."""
+    try:
+        floor = sources.space_floor_gb() if sources is not None else None
+        st = json.loads(sources.SPACE_STATUS.read_text(encoding="utf-8")) if floor is not None else None
+    except (OSError, ValueError, AttributeError):
+        return []
+    if not isinstance(st, dict) or time.time() - (st.get("t") or 0) > 86400:
+        return []
+    free = st.get("free_gb")
+    free_s = "unknown" if free is None else "%.1f GB" % free
+    if st.get("held"):
+        return [{"key": "users:space", "name": "listener downloads", "level": "warn",
+                 "text": "held back for space: the library drive has %s free, under the floor of %g GB (users.json "
+                         "min_free_gb); %s had %d download(s) waiting" % (free_s, floor, st.get("uid"), st["held"])}]
+    return [{"key": "users:space", "name": "listener downloads", "level": "ok",
+             "text": "free-space floor %g GB; %s free at the last listener download run" % (floor, free_s)}]
+
+
+_NIGHT_RE = re.compile(r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] ([A-Za-z-]+)\[([a-z][a-z0-9]{0,15})\]: exit (-?\d+)")
+
+
+def _nightly_fails(uid, hours=36, max_bytes=200_000):
+    """["digest (exit 1)", ...]: this listener's steps whose LATEST result in digest\\digest-run.log (written by
+    run-digest.ps1 as "name[uid]: exit N") within `hours` was not 0. [] when the log is missing or all passed."""
+    try:
+        with open(DIGEST / "digest-run.log", "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - max_bytes))
+            text = f.read().decode("utf-8", errors="replace")
+    except OSError:
+        return []
+    cut = time.time() - hours * 3600
+    last = {}
+    for line in text.splitlines():
+        m = _NIGHT_RE.match(line)
+        if not m or m.group(3) != uid:
+            continue
+        try:
+            t = time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S"))
+        except ValueError:
+            continue
+        if t >= cut:
+            last[m.group(2)] = int(m.group(4))
+    return ["%s (exit %d)" % (k, v) for k, v in last.items() if v != 0]
+
+
+def _recent_streams(users, uid, con, hours=48):
+    """(count, earliest epoch) of this listener's stream requests in the last `hours` (digest\\streams.jsonl, written by
+    nowplaying-capture.py). (0, None) when the file is missing or unreadable."""
+    try:
+        keep = users.feed_filter(uid, con=con)
+        cut = time.time() - hours * 3600
+        ts = []
+        for line in (DIGEST / "streams.jsonl").read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                r = json.loads(line)
+                if r.get("t", 0) >= cut and r.get("user") and keep(r):
+                    ts.append(r["t"])
+        return (len(ts), min(ts)) if ts else (0, None)
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0, None
+
+
+CLOUD_MAX_H = 30
+_TASK_OK = {0, 0x41301, 0x41303, 0x41325, 0x41306}   # success, running, not yet run, queued, terminated by a newer run
+# 24 Nov 2026 (top-20 item 4): long-running logon tasks keep 0x40010004 ("process was ended") from a restart or a manual stop
+# until the next logon, even while the process runs again. Their own rows (feed:poller, feed:receiver) check that the process is
+# alive, so here that one result is fine for them. It flapped feed:tasks bad 20 times in 3 days.
+_TASK_KILLED = 0x40010004
+_TASK_LIVE_CHECKED = {"Navidrome Now Playing Poll", "YouTube Listen Receiver"}
+_task_cache = {"t": 0, "rows": None}
+# 24 Nov 2026 (DX check-back): where to look when one of these fails (shown in the row, so the phone alert says it)
+_TASK_HINT = {
+    "Git Auto Sync": "see git-autosync.log (ABORTED = a big or secret file: git-ignore it, or delete a stray file)",
+    "DuckDNS Update": r"no DuckDNS success for 40 min, see C:\caddy\logs\duckdns-status.json",
+    "Direct Flag Sync": r"see C:\caddy\logs\direct-flag.log",
+}
+
+
+def _task_checks():
+    """Every enabled scheduled task whose action points into C:/navidrome or D:/Music, with a failing last result. Cached 5 min."""
+    if _task_cache["rows"] is not None and time.time() - _task_cache["t"] < 300:
+        return _task_cache["rows"]
+    rows = []
+    try:
+        import subprocess
+        ps = ("Get-ScheduledTask | Where-Object { $_.State -ne 'Disabled' -and (($_.Actions | ForEach-Object { $_.Execute + ' ' + $_.Arguments }) -match 'navidrome|D:.Music') } | "
+              "ForEach-Object { $i = $_ | Get-ScheduledTaskInfo; [pscustomobject]@{n=$_.TaskName; r=$i.LastTaskResult; t=$i.LastRunTime.ToString('s')} } | ConvertTo-Json -Compress")
+        res = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=60,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
+        data = json.loads(res) if res else []
+        data = data if isinstance(data, list) else [data]
+        def _task_fine(d):
+            r = int(d.get("r") or 0) & 0xFFFFFFFF
+            return r in _TASK_OK or (r == _TASK_KILLED and d.get("n") in _TASK_LIVE_CHECKED)
+        badt = [d for d in data if not _task_fine(d)]
+        if badt:
+            # 24 Nov 2026 (DX check-back): say where to look, and give health-notify a "sig" (the failing task names) so a second
+            # task failing while the row is already bad still sends an alert.
+            rows.append({"key": "feed:tasks", "name": "scheduled tasks", "level": "bad",
+                         "sig": ",".join(sorted(d["n"] for d in badt)),
+                         "text": "; ".join("%s last result 0x%X (%s)%s" % (d["n"], int(d["r"]) & 0xFFFFFFFF, d["t"],
+                                                                          (": " + _TASK_HINT[d["n"]]) if d["n"] in _TASK_HINT else "")
+                                           for d in badt)[:400]})
+        else:
+            rows.append({"key": "feed:tasks", "name": "scheduled tasks", "level": "ok", "text": "%d project tasks, all last results fine" % len(data)})
+    except Exception as e:
+        rows.append({"key": "feed:tasks", "name": "scheduled tasks", "level": "info", "text": "could not read Task Scheduler: %s" % str(e)[:100]})
+    _task_cache.update(t=time.time(), rows=rows)
+    return rows
+
+
+def alerts():
+    """Only the checks worth a card alert (warn or bad)."""
+    return [dict(a, link="#/server") for a in check() if a["level"] in ("warn", "bad")]
+
+
+def main(argv=None):
+    """22 Nov 2026 (DX review): real --help and --json; before, any argument just ran every check."""
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--json", action="store_true", help="print the rows as JSON (each has a stable 'key')")
+    a = ap.parse_args(argv)
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    rows = check()
+    if a.json:
+        print(json.dumps(rows, ensure_ascii=False, indent=1))
+    else:
+        for r in rows:
+            print("%-5s %-20s %s" % (r["level"], r["name"], r["text"]))
+    return 1 if any(r["level"] == "bad" for r in rows) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

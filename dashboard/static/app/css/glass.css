@@ -1,0 +1,141 @@
+/* glass.css - "liquid glass" look, loaded LAST (14 Nov 2026). Switched on by <html data-glass> with --lg (0 to 1) set by prefs.js
+   from the Settings > Configuration slider (browser storage key navdash.ui.glass). Slider at 0 removes data-glass, so every rule
+   below is inactive and the old frosted look is exactly as before.
+   How it works: the big frosted shell stops blurring (a blurred shell hid the backdrop picture, and a backdrop-filter on a parent also
+   stops child filters from seeing the picture), the surface tokens become translucent, and each card, the sidebar and the modals get
+   their own light blur, extra colour saturation and a restrained specular rim. More --lg = clearer glass, thinner blur, brighter rim. */
+
+/* the slider row in Settings (always styled, with or without glass) */
+.glassctl { display: flex; align-items: center; gap: var(--s3); min-width: 220px; flex: 1; max-width: 360px; }
+.glassctl input[type="range"] { flex: 1; min-width: 120px; height: var(--hit); accent-color: var(--ink); cursor: pointer; background: none; }
+.glassctl output { min-width: 3ch; text-align: right; font-weight: 700; }
+
+html[data-glass] {
+  /* tuning knobs, all driven by --lg */
+  --gl-blur: calc(2px + (1 - var(--lg)) * 22px);
+  --gl-sat: calc(1.1 + var(--lg) * .7);
+  --gl-bright: calc(1 + var(--lg) * .05);
+
+  /* Light glass surfaces become translucent as the slider rises. */
+  --surface: rgb(255 255 255 / calc(1 - var(--lg) * .70));
+  --side: rgb(255 255 255 / calc(.99 - var(--lg) * .68));
+  --surface-2: rgb(255 255 255 / calc(.96 - var(--lg) * .58));
+  --surface-3: rgb(255 255 255 / calc(.92 - var(--lg) * .40));
+  --glass-sheen: rgb(255 255 255 / calc(var(--lg) * var(--lg-reflect, .58) * var(--glass-hover, 1) * .22));
+  --glass-sheen-soft: rgb(255 255 255 / calc(var(--lg) * var(--lg-reflect, .58) * .045));
+  --glass-sheen-tail: rgb(255 255 255 / calc(var(--lg) * var(--lg-reflect, .58) * .07));
+  --glass-modal: rgb(255 255 255 / calc(.97 - var(--lg) * .12));
+
+  /* the outer shell becomes a clear frame (no tint, no blur) */
+  --shell: rgb(255 255 255 / calc((1 - var(--lg)) * .52));
+  --shell-edge: rgb(255 255 255 / calc(.70 - var(--lg) * .30));
+  --shadow-shell: 0 30px 80px rgb(0 0 0 / calc(.12 - var(--lg) * .06)), inset 0 1px 0 rgb(255 255 255 / calc(.8 - var(--lg) * .3));
+
+  /* the rim: bright top and left edges, faint bottom edge, a soft inner glow and a gentle drop shadow */
+  --card-edge: rgb(255 255 255 / calc(.04 + var(--lg) * var(--lg-reflect, .58) * .50));
+  --shadow-card:
+    inset 0 1px 0 rgb(255 255 255 / calc(.22 + var(--lg) * var(--lg-reflect, .58) * .42)),
+    inset 1px 0 0 rgb(255 255 255 / calc(var(--lg) * var(--lg-reflect, .58) * .26)),
+    inset 0 -1px 0 rgb(255 255 255 / calc(var(--lg) * var(--lg-reflect, .58) * .14)),
+    inset 0 0 20px rgb(255 255 255 / calc(var(--lg) * var(--lg-reflect, .58) * .12)),
+    0 1px 2px rgb(0 0 0 / .05),
+    0 12px 32px rgb(0 0 0 / calc(.05 + var(--lg) * .07));
+}
+
+/* Dark glass stays smoke-tinted while revealing more of the backdrop at higher settings. */
+html[data-theme="dark"][data-glass] {
+  --surface: rgb(28 30 34 / calc(1 - var(--lg) * .42));
+  --side: rgb(24 26 30 / calc(.99 - var(--lg) * .40));
+  --surface-2: rgb(34 36 40 / calc(.96 - var(--lg) * .34));
+  --surface-3: rgb(44 46 51 / calc(.92 - var(--lg) * .26));
+  --shell: rgb(16 18 21 / calc(.78 - var(--lg) * .24));
+  --shell-edge: rgb(255 255 255 / calc(.12 + var(--lg) * .12));
+  --shadow-shell: 0 30px 80px rgb(0 0 0 / .42), inset 0 1px 0 rgb(255 255 255 / calc(.08 + var(--lg) * .10));
+  --card-edge: rgb(255 255 255 / calc(.06 + var(--lg) * var(--lg-reflect, .58) * .24));
+  --shadow-card:
+    inset 0 1px 0 rgb(255 255 255 / calc(.10 + var(--lg) * var(--lg-reflect, .58) * .28)),
+    inset 1px 0 0 rgb(255 255 255 / calc(var(--lg) * var(--lg-reflect, .58) * .10)),
+    inset 0 -1px 0 rgb(255 255 255 / calc(var(--lg) * var(--lg-reflect, .58) * .08)),
+    inset 0 0 18px rgb(255 255 255 / calc(var(--lg) * var(--lg-reflect, .58) * .04)),
+    0 1px 2px rgb(0 0 0 / .20),
+    0 12px 32px rgb(0 0 0 / .24);
+  --glass-sheen: rgb(255 255 255 / calc(var(--lg) * var(--lg-reflect, .58) * var(--glass-hover, 1) * .12));
+  --glass-sheen-soft: rgb(255 255 255 / calc(var(--lg) * .025));
+  --glass-sheen-tail: rgb(255 255 255 / calc(var(--lg) * .035));
+  --glass-modal: rgb(30 32 36 / calc(.97 - var(--lg) * .10));
+}
+
+html[data-wallpaper-palette][data-glass] {
+  --glass-sheen: color-mix(in srgb, var(--wallpaper-accent) calc(var(--lg) * var(--lg-reflect, .58) * var(--glass-hover, 1) * 22%), transparent);
+  --glass-sheen-soft: color-mix(in srgb, var(--wallpaper-accent) calc(var(--lg) * var(--lg-reflect, .58) * 6%), transparent);
+  --glass-sheen-tail: color-mix(in srgb, var(--wallpaper-secondary, var(--wallpaper-accent)) calc(var(--lg) * var(--lg-reflect, .58) * 12%), transparent);
+}
+
+/* the shell must not be a backdrop root, or the cards inside cannot see the picture */
+html[data-glass] .shell { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* glass panels: light blur, boosted colour, specular sheen from the top left */
+html[data-glass] :is(.card, .side) {
+  --glass-hover: 1;
+  -webkit-backdrop-filter: blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-bright));
+  backdrop-filter: blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-bright));
+  background-image:
+    radial-gradient(120% 90% at 0% 0%, var(--glass-sheen), transparent 55%),
+    linear-gradient(135deg,
+    var(--glass-sheen-soft) 0%,
+    transparent 46%,
+    var(--glass-sheen-tail) 100%);
+}
+
+/* UI-02 (20 Nov 2026): reflect.js marks a panel data-sheen once it has read the wallpaper behind it. The highlight then sits at the
+   brightest part of that patch (--sheen-x/--sheen-y) in its lifted colour (--sheen-rgb), stronger over bright picture (--sheen-i).
+   Defined on the panel itself, so the hover boost (--glass-hover) now reaches the sheen too. Unmarked panels keep the corner sheen above. */
+html[data-glass] { --sheen-k: .22; }
+html[data-theme="dark"][data-glass] { --sheen-k: .12; }
+html[data-glass] :is(.card, .side)[data-sheen] {
+  --glass-sheen: rgb(var(--sheen-rgb) / calc(var(--lg) * var(--lg-reflect, .58) * var(--glass-hover, 1) * var(--sheen-i, 1) * var(--sheen-k)));
+  background-image:
+    radial-gradient(120% 90% at var(--sheen-x, 0%) var(--sheen-y, 0%), var(--glass-sheen), transparent 55%),
+    linear-gradient(135deg,
+    var(--glass-sheen-soft) 0%,
+    transparent 46%,
+    var(--glass-sheen-tail) 100%);
+}
+
+/* edge refraction (refract.js sets data-refract and a per-panel --lg-refract filter; Chromium only). The picture behind the panel bends
+   near its rounded edge. The fallback blur(0px) keeps the rule valid for a panel that has no filter yet. */
+html[data-refract] :is(.card, .side) {
+  -webkit-backdrop-filter: var(--lg-refract, blur(0px)) blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-bright));
+  backdrop-filter: var(--lg-refract, blur(0px)) blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-bright));
+}
+
+/* dark hero cards keep their ink colour; only a softer sheen */
+html[data-glass] .card[class*="hero"], html[data-glass] .hero { background-image: linear-gradient(135deg, rgb(255 255 255 / calc(var(--lg) * .14)) 0%, rgb(255 255 255 / 0) 45%); }
+
+/* modals sit over a dark scrim: keep them readable (never clearer than about .85), with more blur */
+html[data-glass] :is(.modal, .wb-modal, .agpv-box) {
+  background-color: var(--glass-modal);
+  -webkit-backdrop-filter: blur(26px) saturate(1.5);
+  backdrop-filter: blur(26px) saturate(1.5);
+}
+
+/* Gentle hover feedback; no movement for touch users or reduced-motion preferences. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.btn, .ctl, .ib, .nav a, .navrow, .chip, .htile, .erow, .seg a, .seg button) {
+    transition: color 170ms ease, background-color 170ms ease, border-color 170ms ease, box-shadow 190ms ease, transform 170ms cubic-bezier(.2,.75,.25,1);
+  }
+  :is(.btn, .ctl, .ib, .chip, .htile, .erow):hover { transform: translateY(-1px); }
+  :is(.btn, .ctl, .ib, .chip):active { transform: translateY(0) scale(.98); }
+  .nav a:hover, .navrow:hover { transform: translateX(2px); }
+  .card { transition: box-shadow 220ms ease, border-color 180ms ease, transform 220ms ease; }
+  .card:hover { transform: translateY(-1px); }
+  html[data-glass] :is(.card, .side):hover { --glass-hover: 1.18; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-glass] .shell { background: var(--shell-solid); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-glass] { --surface: #fff; --side: #fdfdfd; --surface-2: #f6f6f6; --surface-3: #ececec; }
+  html[data-theme="dark"][data-glass] { --surface: #222428; --side: #1c1e21; --surface-2: #2a2c30; --surface-3: #33363b; }
+}

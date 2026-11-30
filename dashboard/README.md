@@ -1,0 +1,30 @@
+# Sonomill dashboard
+
+The dashboard is the project's status and control surface. It runs from dashboard/server.py on port 4540, using Python's standard library.
+
+- Main interface: http://127.0.0.1:4540/ on this PC or http://100.x.y.z:4540/ over the tailnet. The old /next path remains an alias.
+- Classic interface: /legacy. The standalone cover-review route /review remains available.
+- Seven fixed pages (redesign of 21 Nov 2026): **Today**, **To do**, **Listening**, **Library** (Tagging, Covers, Navidrome, Talk), **Photos**, **System** (Health, Jobs, Machines, Backups, Logs, Camera) and **Project** (Prompt box, Git, Lab, Map), plus Settings. Since 21 Nov 2026 also **Listeners** (People, Add someone, Access): multi-user control, see DEVELOPMENT.md. Old addresses such as #/events, #/server or #/navidrome redirect to their new place.
+- Panels in dashboard\panels are data sources. They no longer create pages, tabs or cards. The one exception is Project › Lab, which shows trial panels as raw cards until the owner promotes one.
+- Alerts carry a tier: data at risk, not answering, worth a look, or dashboard and Lab. Dashboard and Lab notices never count in the headline, the bell or the sidebar dots.
+- Settings include theme, density, text size, start page and Today sections; wallpaper image or looping muted MP4/WebM; optional wallpaper-colour matching; liquid-glass strength; edge refraction; and reduced-motion-aware animation.
+- Preferences are per browser. Uploaded wallpaper media is stored by the dashboard server and can be selected on another device by its /app/ path.
+
+## Safety and operation
+
+The dashboard contains both read-only views and state-changing controls. Exact permissions belong to each route in server.py and panel action handler. Most writes require a local or tailnet request plus X-Dash; the prompt box also requires its separate agent token. Cover-review Apply/Undo can write cover art into music files, so use it only after the owner has approved the reviewed set. The To do page is read-only.
+
+Panel modules reload when edited. Changes to server.py, feedlib.py, agentcore.py, common.py or anything they import (for example C:\navidrome\feedhealth.py) require restarting the Navidrome Dashboard task. Do not stop unrelated Python processes.
+
+## Where to work
+
+- Backend and HTTP routes: server.py. The panel cache serves the last result at once and refreshes it in the background (stale-while-revalidate); `?fresh=1` forces a wait.
+- The merged feed (alerts with tiers, services, tasks, metrics): feedlib.py.
+- Panel data and actions: panels/.
+- Pages: static/app/js/pages/ (overview.js is Today), the registry and redirects in js/pages.js, shared section helpers in js/ui/sections.js, styles in css/redesign.css.
+- Classic interface: static/index.html.
+- Prompt box: agentcore.py and panels/agent.py.
+- User-visible behavior and historical feature notes: DEVELOPMENT.md. Read only the relevant section; start with "Fixed pages".
+- Project-level safety, backups and task-specific references: ../AGENTS.md and ../AGENT_CONTEXT.md.
+
+For panel contracts, widget lifecycles, style rules, offline previews, and implementation history, see DEVELOPMENT.md. Do not treat old phase-status statements there as current deployment status.

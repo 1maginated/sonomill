@@ -1,0 +1,57 @@
+{
+  "_global": [
+    {"label": "Project (C:\\navidrome)", "path": "C:\\navidrome"},
+    {"label": "Covers", "path": "D:\\Music\\covers"},
+    {"label": "Library", "path": "D:\\Music\\library"},
+    {"label": "Digest", "path": "C:\\navidrome\\digest"}
+  ],
+  "next": [
+    {"label": "Backlog (project-todo.json)", "path": "C:\\navidrome\\project-todo.json"},
+    {"label": "Auto status doc", "path": "C:\\navidrome\\digest\\PROJECT_AUTO.md"},
+    {"label": "Watcher log", "path": "C:\\navidrome\\digest\\project-watch.log"},
+    {"label": "Project report", "path": "C:\\navidrome\\Navidrome_Music_Server_Project_Report.md"}
+  ],
+  "overview": [
+    {"label": "Digest folder", "path": "C:\\navidrome\\digest"},
+    {"label": "Auto status doc", "path": "C:\\navidrome\\digest\\PROJECT_AUTO.md"},
+    {"label": "Project folder", "path": "C:\\navidrome"}
+  ],
+  "covers": [
+    {"label": "Generated covers (out)", "path": "D:\\Music\\covers\\out"},
+    {"label": "Raw outputs", "path": "D:\\Music\\covers\\raw"},
+    {"label": "Originals", "path": "D:\\Music\\covers\\orig"},
+    {"label": "Contact sheets", "path": "D:\\Music\\covers\\sheets"},
+    {"label": "Triage", "path": "D:\\Music\\covers\\triage"},
+    {"label": "Backups of replaced art", "path": "D:\\Music\\covers\\backup"},
+    {"label": "Run log", "path": "D:\\Music\\covers\\run-log.jsonl"}
+  ],
+  "covers_redo": [
+    {"label": "Sharp covers (out-v5)", "path": "D:\\Music\\covers\\out-v5"},
+    {"label": "Raw (raw-v5)", "path": "D:\\Music\\covers\\raw-v5"},
+    {"label": "v5 run log", "path": "D:\\Music\\covers\\run-log-v5.jsonl"},
+    {"label": "Contact sheets", "path": "D:\\Music\\covers\\sheets"},
+    {"label": "New covers (out-v4)", "path": "D:\\Music\\covers\\out-v4"},
+    {"label": "Raw (raw-v4)", "path": "D:\\Music\\covers\\raw-v4"},
+    {"label": "Vision prompts", "path": "D:\\Music\\covers\\redo\\prompts"},
+    {"label": "prompts.log", "path": "D:\\Music\\covers\\redo\\prompts.log"},
+    {"label": "Pick-10 sheet", "path": "D:\\Music\\covers\\pick10"},
+    {"label": "Redo folder", "path": "D:\\Music\\covers\\redo"}
+  ],
+  "pipeline": [
+    {"label": "Digest folder", "path": "C:\\navidrome\\digest"},
+    {"label": "Artist evidence", "path": "C:\\navidrome\\artist-evidence-v1"},
+    {"label": "Library", "path": "D:\\Music\\library"}
+  ],
+  "listening": [
+    {"label": "Digest folder", "path": "C:\\navidrome\\digest"}
+  ],
+  "tasks": [
+    {"label": "Project scripts", "path": "C:\\navidrome"},
+    {"label": "Dashboard log", "path": "C:\\navidrome\\dashboard\\dashboard.log"},
+    {"label": "Now-playing log", "path": "C:\\navidrome\\digest\\nowplaying-run.log"}
+  ],
+  "system": [
+    {"label": "Music root", "path": "D:\\Music"},
+    {"label": "Quarantined lyrics", "path": "D:\\Music\\lyrics-quarantine"}
+  ]
+}

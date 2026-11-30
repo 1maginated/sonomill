@@ -1,0 +1,19 @@
+# requirements.txt (21 Nov 2026, review item 5): what this server's Python 3.13.4 has installed and the scripts import.
+# Pinned to the versions that were working on 21 Nov 2026. Rebuild after a re-install:
+#     py -3.13 -m pip install -r C:\navidrome\requirements.txt
+# Check the running environment against it:   python deps-check.py
+# Most scripts and the whole dashboard are standard library only; these serve the tagging, cover and recommendation scripts.
+librosa==1.0.0
+mutagen==1.48.1
+numpy==2.5.4
+opencv-python-headless==5.0.0.93
+pillow==13.0.0
+psutil==7.0.0
+requests==2.32.4
+scikit-learn==1.9.1
+scipy==1.18.1
+# yt-dlp (discovery.py, the YouTube scripts) is NOT a pip package here: it is installed with winget (yt-dlp.yt-dlp), version
+# 2026.08.19 on 21 Nov 2026. YouTube breaks old versions; upgrade on purpose with  winget upgrade yt-dlp.yt-dlp  and update this line.
+# deps-check.py reports the installed version.
+# Not installed on this server: torch and transformers are imported only by the laptop-side / ComfyUI vision scripts
+# (covers_vision*.py, embed-*.py) and live in those environments.

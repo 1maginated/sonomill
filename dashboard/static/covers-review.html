@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cover review</title>
+<style>
+:root{--bg:#14141a;--card:#1d1d26;--line:#33333f;--tx:#e8e8ee;--mut:#9a9aa8;--ok:#3fb76b;--no:#d9534f}
+@media (prefers-color-scheme:light){:root{--bg:#f3f3f6;--card:#fff;--line:#d5d5de;--tx:#1b1b22;--mut:#666674}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+header b{font-size:16px}.mut{color:var(--mut)}
+button,select{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
+button.on-ok{background:var(--ok);border-color:var(--ok);color:#fff}button.on-no{background:var(--no);border-color:var(--no);color:#fff}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:12px;padding:16px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+.c.approve{border-color:var(--ok)}.c.skip{border-color:var(--no);opacity:.6}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pair div{aspect-ratio:1;background:var(--bg);border-radius:4px;overflow:hidden;position:relative}
+.pair img{width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in}
+.pair span{position:absolute;left:4px;top:4px;font-size:11px;background:#000a;color:#fff;padding:1px 5px;border-radius:3px}
+.row{display:flex;gap:8px;align-items:center;margin-top:8px}.row .id{flex:1;font-size:12px;color:var(--mut)}
+#big{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:9}#big img{max-width:96vw;max-height:96vh}
+</style></head><body>
+<header><b>Cover review</b><span id="cnt" class="mut"></span>
+<select id="flt"><option value="all">All</option><option value="open">Undecided</option><option value="approve">Approved</option><option value="skip">Skipped</option></select>
+<button id="bulk">Approve all undecided</button><span id="msg" class="mut"></span></header>
+<main id="grid"></main><div id="big"><img alt=""></div>
+<script>
+const H={'X-Dash':'1'};let D={items:[]};const URLS={};
+const api=async(u,b)=>{const r=await fetch(u,b?{method:'POST',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify(b)}:{headers:H,cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j};
+const blob=async u=>{if(URLS[u])return URLS[u];const r=await fetch(u,{headers:H});if(!r.ok)throw 0;return URLS[u]=URL.createObjectURL(await r.blob())};
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;io.unobserve(e.target);const im=e.target;blob(im.dataset.u).then(u=>im.src=u).catch(()=>im.alt='no picture')}),{rootMargin:'600px'});
+function counts(){const c={approve:0,skip:0,open:0};D.items.forEach(i=>c[i.v||'open']++);document.getElementById('cnt').textContent=`${D.items.length} covers: ${c.approve} approved, ${c.skip} skipped, ${c.open} undecided`}
+function card(i,n){const d=document.createElement('div');d.className='c '+(i.v||'');d.dataset.id=i.id;
+d.innerHTML=`<div class="pair"><div><span>now</span><img data-u="/api/cover/img?id=${i.id}&kind=cur"></div><div><span>new</span><img data-u="/api/cover/img?id=${i.id}&kind=new"></div></div>
+<div class="row"><span class="id">${n}. ${i.id} ${i.backend}</span><button data-v="approve">Approve</button><button data-v="skip">Skip</button></div>`;
+d.querySelectorAll('img').forEach(im=>{io.observe(im);im.onclick=()=>{if(im.src){const b=document.getElementById('big');b.firstElementChild.src=im.src;b.style.display='flex'}}});
+paint(d,i);return d}
+function paint(d,i){d.className='c '+(i.v||'');d.querySelectorAll('button[data-v]').forEach(b=>{b.className=i.v===b.dataset.v?(b.dataset.v==='approve'?'on-ok':'on-no'):''})}
+async function set(i,v){const nv=i.v===v?null:v;try{await api('/api/cover/decide',{id:i.id,v:nv});i.v=nv;counts();const d=document.querySelector(`[data-id="${i.id}"]`);if(d)paint(d,i);if(document.getElementById('flt').value!=='all')draw()}catch(e){msg(e.message)}}
+function msg(t){document.getElementById('msg').textContent=t}
+function draw(){const f=document.getElementById('flt').value,g=document.getElementById('grid');g.innerHTML='';
+D.items.forEach((i,k)=>{if(f!=='all'&&(i.v||'open')!==f)return;const d=card(i,k+1);d.onclick=e=>{const b=e.target.closest('button[data-v]');if(b)set(i,b.dataset.v)};g.appendChild(d)});counts()}
+document.getElementById('flt').onchange=draw;
+document.getElementById('big').onclick=e=>e.currentTarget.style.display='none';
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('big').style.display='none'});
+document.getElementById('bulk').onclick=async()=>{const o=D.items.filter(i=>!i.v);if(!o.length||!confirm(`Approve the ${o.length} undecided covers?`))return;for(const i of o){await api('/api/cover/decide',{id:i.id,v:'approve'});i.v='approve'}draw()};
+api('/api/cover/list').then(d=>{D=d;draw();if(!D.items.length)msg('No covers listed (new-ids.txt missing)')}).catch(e=>msg(e.message));
+</script></body></html>

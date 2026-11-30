@@ -1,0 +1,152 @@
+r"""sonopaths.py (21 Nov 2026, review item 3): the one place that knows where things live on this server.
+
+Import it instead of typing a path or an IP:   from sonopaths import NDB, LIB, LAPTOP_IP
+
+Order of precedence for every value:
+  1. an environment variable  SONO_<NAME>   (e.g. SONO_NDB=D:\copy\navidrome.db for a test, SONO_LAPTOP_IP=... after a re-install)
+  2. dashboard\config.json    (the file the dashboard Settings page already writes; keys: nav, music, covers, library,
+                               nd_data, tailscale_ip, laptop_ip)
+  3. the defaults below       (this server as of 21 Nov 2026)
+Standard library only, no side effects on import. tests\_fixtures.py can point everything at a temp folder through the env vars.
+"""
+import json, os
+from pathlib import Path
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+# 30 Nov 2026 (release prep): no personal paths or addresses here any more. This server's own values live in
+# dashboard\config.json (never exported); a fresh install gets folders next to the project and localhost addresses.
+_DEFAULTS = {
+    "nav": _HERE,
+    "music": os.path.join(_HERE, "music"),
+    "nd_data": os.path.join(_HERE, "navidrome-data"),
+    "ai": os.path.join(_HERE, "ai"),          # the AI venv, embed cache and scratch folder
+    "tailscale_ip": "127.0.0.1",              # the address Navidrome and the receiver listen on (a tailnet IP for remote use)
+    "laptop_ip": "127.0.0.1",                 # the GPU machine: LM Studio :1234, ComfyUI :8188, laptop agent :8189
+}
+
+
+def _load():
+    d = dict(_DEFAULTS)
+    try:
+        with open(Path(__file__).resolve().parent / "dashboard" / "config.json", encoding="utf-8") as f:
+            u = json.load(f)
+        for k, v in u.items():
+            if isinstance(v, str) and v.strip():
+                d[k] = v.strip()
+    except Exception:
+        pass
+    for k in list(d) + ["covers", "library", "ndb"]:
+        v = os.environ.get("SONO_" + k.upper())
+        if v:
+            d[k] = v
+    d.setdefault("covers", os.path.join(d["music"], "covers"))
+    d.setdefault("library", os.path.join(d["music"], "library"))
+    d.setdefault("ndb", os.path.join(d["nd_data"], "navidrome.db"))
+    return d
+
+
+CFG = _load()
+NAV = Path(CFG["nav"])                     # this project
+MUSIC = Path(CFG["music"])                 # D:\Music (scripts repo + library + covers)
+LIB = Path(CFG["library"])                 # the audio files Navidrome scans (read-only mount in Docker)
+COVERS = Path(CFG["covers"])
+ND_DATA = Path(CFG["nd_data"])             # Navidrome's /data
+NDB = Path(CFG["ndb"])                     # the LIVE navidrome.db: never open it directly, use ndread.snapshot()
+ND_BACKUPS = ND_DATA / "backup"
+AI = Path(CFG["ai"])                       # the AI folder: venv, embed-cache, tmp, hf
+DIGEST = NAV / "digest"
+TAILSCALE_IP = CFG["tailscale_ip"]
+LAPTOP_IP = CFG["laptop_ip"]
+LAPTOP_LMS = "http://%s:1234" % LAPTOP_IP  # laptop LM Studio (OpenAI-style API under /v1)
+LAPTOP_COMFY = "http://%s:8188" % LAPTOP_IP
+NAVIDROME_URL = "http://127.0.0.1:4533"
+
+
+# 30 Nov 2026 (section C, player switches): on/off switches for the code that only makes sense with AmpSonic, plus the
+# Navidrome plugin feed. They live in the "players" block of dashboard\config.json (example: docs/public/config.example.json).
+# An env var SONO_PLAYERS_<NAME> wins (1/0, true/false, on/off; a comma list for list switches). The defaults keep this
+# server's behaviour as it was before the switches existed. "ampsonic_features": false turns every AmpSonic-only switch off
+# at once (a public install whose listeners use other players). player_switch() re-reads the file at most every 30 s, so a
+# long-running task (refill, poll, receiver) notices a change without a restart.
+PLAYER_DEFAULTS = {
+    "ampsonic_features": True,        # master switch for the AmpSonic-only rows below
+    "queue_refill": True,             # brain_radio_refill.py tops up AmpSonic's server-synced queue (AmpSonic only)
+    "nowplaying_poll": True,          # nowplaying_poll.py + its health check (getNowPlaying poll; the plugin replaces it)
+    "gap_recovery": True,             # gapplays.py / gap-notice.py: missed days recovered from AmpSonic stats screenshots
+    "plugin_events": True,            # listen_receiver.py accepts Navidrome plugin (Sonomill Bridge) events on /plugin
+    "onboarding_player": "ampsonic",  # welcome text settings table: ampsonic, feishin, symfonium or other
+    "player_label": "AmpSonic",       # how dashboard and digest text name the phone app
+    "autoplay_client": "ampsonic",    # autoplay-endpoints.py: client name prefix to report on
+    "stream_start_users": [],         # Navidrome usernames whose stream log lines count as track starts (browser/Feishin
+                                      # listeners whose app streams every play; AmpSonic plays from its cache, so not them)
+}
+AMPSONIC_ONLY = ("queue_refill", "gap_recovery")
+_players_cache = {"t": -1e9, "v": None}
+PLAYERS_CONFIG = Path(__file__).resolve().parent / "dashboard" / "config.json"   # tests point this at a temp file
+
+
+def _as_bool(v, default):
+    if isinstance(v, bool):
+        return v
+    s = str(v).strip().lower()
+    if s in ("1", "true", "on", "yes"):
+        return True
+    if s in ("0", "false", "off", "no"):
+        return False
+    return default
+
+
+def players(refresh=False):
+    """The player switches: PLAYER_DEFAULTS, then config.json's "players" block, then SONO_PLAYERS_<NAME> env vars."""
+    import time
+    now = time.monotonic()
+    if not refresh and _players_cache["v"] is not None and now - _players_cache["t"] < 30:
+        return dict(_players_cache["v"])
+    d = dict(PLAYER_DEFAULTS)
+    d["stream_start_users"] = list(d["stream_start_users"])
+    try:
+        with open(PLAYERS_CONFIG, encoding="utf-8") as f:
+            blk = json.load(f).get("players") or {}
+        if not isinstance(blk, dict):
+            blk = {}
+    except Exception:
+        blk = {}
+    src = dict(blk)
+    for k in PLAYER_DEFAULTS:
+        e = os.environ.get("SONO_PLAYERS_" + k.upper())
+        if e is not None and e.strip() != "":
+            src[k] = e
+    for k, v in src.items():
+        if k not in PLAYER_DEFAULTS or k.startswith("_"):
+            continue
+        dv = PLAYER_DEFAULTS[k]
+        if isinstance(dv, bool):
+            d[k] = _as_bool(v, dv)
+        elif isinstance(dv, list):
+            items = v if isinstance(v, list) else str(v).split(",")
+            d[k] = [str(x).strip() for x in items if str(x).strip()]
+        elif isinstance(v, str) and v.strip():
+            d[k] = v.strip()
+    if not d["ampsonic_features"]:
+        for k in AMPSONIC_ONLY:
+            d[k] = False
+        if d["onboarding_player"].lower() == "ampsonic":
+            d["onboarding_player"] = "other"
+        if d["player_label"] == "AmpSonic":
+            d["player_label"] = "phone app"
+    _players_cache.update(t=now, v=dict(d))
+    return d
+
+
+def player_switch(name):
+    """One switch's value (bool for on/off switches). Unknown names raise KeyError so a typo shows up in tests."""
+    if name not in PLAYER_DEFAULTS:
+        raise KeyError(name)
+    return players()[name]
+
+
+if __name__ == "__main__":
+    for k in ("NAV", "MUSIC", "LIB", "COVERS", "ND_DATA", "NDB", "DIGEST", "TAILSCALE_IP", "LAPTOP_IP"):
+        print("%-13s %s" % (k, globals()[k]))
+    for k, v in players(refresh=True).items():
+        print("players.%-18s %s" % (k, v))

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>check6</title>
+<link rel="stylesheet" href="/app/css/tokens.css"><link rel="stylesheet" href="/app/css/base.css"><link rel="stylesheet" href="/app/css/components.css"><link rel="stylesheet" href="/app/css/blocks.css"><link rel="stylesheet" href="/app/css/shell.css">
+</head><body><div id="app"><main><div id="page"></div></main></div><pre id="out"></pre>
+<script type="module">
+// Phase 6 interaction harness (run by _dev\ui_phase6_check.py in headless Edge). Prints PASS/FAIL lines into <pre id="out">, ends with DONE.
+import { mount } from '/app/js/pages/events.js';
+import { store } from '/app/js/store.js';
+const out = document.getElementById('out'), page = document.getElementById('page');
+const L = s => { out.textContent += s + '\n'; };
+const ok = (n, c, d) => L((c ? 'PASS ' : 'FAIL ') + n + (d ? ' - ' + d : ''));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function until(fn, ms = 20000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(100); } return false; }
+const $$ = (s, r = page) => Array.from(r.querySelectorAll(s));
+const part = new URLSearchParams(location.search).get('part') || 'all';
+const realFetch = window.fetch.bind(window);
+let dispose = () => {};
+async function remount(tab) { dispose(); page.innerHTML = ''; dispose = mount(page, { tab }) || (() => {}); }
+
+(async () => {
+  try {
+    // ---- Live: hostile text is text, never markup ----
+    window.__xss = 0;
+    store.set('feed', { events: [{ key: 'k1', level: 'bad', text: '<img src=x onerror="window.__xss=1"> Navidrome down', source: '<b>x</b>', t: Date.now() / 1000 - 300 }] });
+    await remount('live');
+    ok('Live: one row for one condition', $$('.erow').length === 1, $$('.erow').length + ' rows');
+    ok('Live: hostile text is shown as text, not markup', !$$('.erow img').length && window.__xss === 0 && $$('.erow')[0].textContent.includes('<img'));
+    ok('Live: failures come with a word, not just a colour', /problem/i.test($$('.erow .pill')[0].textContent));
+    ok('Live: the since time comes from the event', /5 min ago/.test($$('.erow')[0].textContent), $$('.erow')[0].textContent.replace(/\s+/g, ' ').slice(-40));
+    store.set('feed', { events: [] });
+    ok('Live: empty state says nothing needs attention', await until(() => /nothing needs attention/i.test(page.textContent), 3000));
+    store.set('feed', { events: [{ key: 'w1', level: 'warn', text: 'CPU load high: 91%', source: 'serverhealth', t: Date.now() / 1000 - 60 }, { key: 'b1', level: 'bad', text: 'Disk gone', source: 'serverhealth' }] });
+    ok('Live: problems come before attention', await until(() => $$('.sechead h2').length === 2) && /problems/i.test($$('.sechead h2')[0].textContent) && /needs attention/i.test($$('.sechead h2')[1].textContent), $$('.sechead h2').map(h => h.textContent).join(' | '));
+
+    // ---- History: filters, hostile rows, adapter failure note ----
+    const now = Math.floor(Date.now() / 1000);
+    const rows = [
+      { t: now - 100, key: 'a', level: 'bad', text: '<img src=x onerror="window.__xss=2"> Navidrome stopped', source: 'sampler', state: 'open' },
+      { t: now - 50, key: 'a', level: 'bad', text: 'Navidrome stopped', source: 'sampler', state: 'clear' },
+      { t: now - 400, key: 'c', level: 'info', text: 'Camera motion clip, 20 s, peak 58%', source: 'camera', state: 'event' }];
+    const asked = [];
+    window.fetch = (u, o) => {
+      const url = String(u);
+      if (url.startsWith('/api/events')) { asked.push(url); return Promise.resolve(new Response(JSON.stringify({ rows, total: rows.length, open: {}, adapters: { covers: null, camera: 1 }, sources: ['camera', 'sampler'] }), { status: 200, headers: { 'Content-Type': 'application/json' } })); }
+      return realFetch(u, o);
+    };
+    await remount('history');
+    ok('History: rows load', await until(() => $$('.hrow').length === 3), $$('.hrow').length + ' rows');
+    ok('History: hostile text is shown as text', !$$('.hrow img').length && window.__xss === 0);
+    ok('History: a clear row says Cleared', $$('.hrow[data-state="clear"] .pill')[0] && /cleared/i.test($$('.hrow[data-state="clear"] .pill')[0].textContent));
+    ok('History: an unreadable adapter is named, the rest is shown', /could not read/i.test(page.textContent) && /covers/i.test(page.textContent));
+    ok('History: source list is built from the answer', $$('#eh-src option').map(o => o.value).join() === 'all,camera,sampler', $$('#eh-src option').map(o => o.value).join());
+    asked.length = 0;
+    $$('[data-lvl="bad"]')[0].click();
+    ok('History: severity filter asks the server for that level', await until(() => asked.some(u => u.includes('level=bad'))), asked.join(' '));
+    $$('[data-rng="7d"]')[0].click();
+    ok('History: range filter asks for a longer window', await until(() => asked.some(u => { const m = /since=(\d+)/.exec(u); return m && now - Number(m[1]) > 6 * 86400; })));
+    const sel = page.querySelector('#eh-src'); sel.value = 'camera'; sel.dispatchEvent(new Event('change'));
+    ok('History: source filter asks the server for that source', await until(() => asked.some(u => u.includes('source=camera'))));
+    window.fetch = realFetch;
+
+    // ---- Logs: registry, scopes, viewer ----
+    await remount('logs');
+    ok('Logs: the registry loads', await until(() => $$('.lrow').length >= 10), $$('.lrow').length + ' rows');
+    ok('Logs: scope filters exist', ['All', 'Navidrome', 'Immich', 'Server', 'Project'].every(s => $$('[data-scope]').some(b => b.textContent.trim() === s)), $$('[data-scope]').map(b => b.textContent.trim()).join());
+    $$('[data-scope="Immich"]')[0].click();
+    ok('Logs: Immich scope is empty and says why', await until(() => /no log file/i.test(page.textContent), 3000) && !$$('.lrow').length);
+    $$('[data-scope="Navidrome"]')[0].click();
+    ok('Logs: Navidrome scope lists only Navidrome logs', await until(() => $$('.lrow').length > 0) && $$('.lrow .chip').every(c => c.textContent.trim() === 'Navidrome'));
+    $$('[data-scope="all"]')[0].click(); await sleep(200);
+    const btn = $$('.lrow').find(b => !b.disabled);
+    btn.click();
+    const pre = () => document.querySelector('.modal-wrap .logview');
+    ok('Viewer: opens with the log text', await until(() => pre() && pre().textContent.length > 20), pre() ? pre().textContent.length + ' chars' : 'no viewer');
+    ok('Viewer: dialog is modal and the app behind it is inert', document.getElementById('app').inert === true && !!document.querySelector('.modal[role="dialog"][aria-modal="true"]'));
+    ok('Viewer: shows line count and file size', /lines/.test(document.querySelector('#lv-meta').textContent), document.querySelector('#lv-meta').textContent.slice(0, 80));
+    const q = document.querySelector('#lv-q'), before = pre().textContent;
+    const word = (before.match(/[A-Za-z]{5,}/) || ['the'])[0];
+    q.value = word; q.dispatchEvent(new Event('input'));
+    const shown = pre().textContent.split('\n');
+    ok('Viewer: search keeps only matching lines', shown.length > 0 && shown.every(l => l.toLowerCase().includes(word.toLowerCase())), word + ': ' + shown.length + ' lines');
+    q.value = 'zzqq-no-such-text-1234'; q.dispatchEvent(new Event('input'));
+    ok('Viewer: search with no match says so', /no line matches/i.test(pre().textContent));
+    const lv = document.querySelector('#lv-live'), was = lv.getAttribute('aria-pressed');
+    lv.click();
+    ok('Viewer: Live 8 s toggles', lv.getAttribute('aria-pressed') !== was);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    ok('Viewer: Esc closes it and gives the page back', await until(() => !pre(), 2000) && document.getElementById('app').inert === false);
+    dispose();
+  } catch (e) { L('FAIL harness crashed - ' + (e && e.message)); }
+  L('DONE');
+})();
+</script></body></html>
