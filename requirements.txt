@@ -12,6 +12,7 @@ psutil==7.0.0
 requests==2.32.4
 scikit-learn==1.9.1
 scipy==1.18.1
+apscheduler==3.11.0   # 30 Nov 2026 (packaging): scheduler.py, the built-in replacement for the Windows scheduled tasks
 # yt-dlp (discovery.py, the YouTube scripts) is NOT a pip package here: it is installed with winget (yt-dlp.yt-dlp), version
 # 2026.08.19 on 21 Nov 2026. YouTube breaks old versions; upgrade on purpose with  winget upgrade yt-dlp.yt-dlp  and update this line.
 # deps-check.py reports the installed version.

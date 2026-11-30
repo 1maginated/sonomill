@@ -397,7 +397,7 @@ def main():
     ap.add_argument("--limit", type=int, help="how many brain playlists at most (trial default 3)")
     ap.add_argument("--restore", metavar="SNAPSHOT|latest")
     ap.add_argument("--release", action="store_true")
-    ap.add_argument("--nd-url", default="http://127.0.0.1:4533")
+    ap.add_argument("--nd-url", default=__import__("sonopaths").NAVIDROME_URL)
     a = ap.parse_args()
     me = _users.current()
     if me != _users.OWNER_UID and _users.get(me).get("delivery") is None:

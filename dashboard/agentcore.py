@@ -32,9 +32,10 @@ TEXT_EXT = {".py", ".md", ".txt", ".json", ".jsonl", ".tsv", ".csv", ".ps1", ".h
 WRITE_EXT = TEXT_EXT - {".log", ".err", ".jsonl"}
 CODE_EXT = {".py", ".ps1", ".js", ".html", ".vbs"}
 DENY_NAME = re.compile(r"secret|token|passw|credential|\.env|api[-_ ]?key|apikey|cookie|-key\.txt$|\.pem$|\.key$|\.toml$|\.ini$|\.db(-shm|-wal)?$|\.bak", re.I)
-DENY_DIR = re.compile(r"\\\.git(\\|$)|_edge_profile|agent-backups|__pycache__", re.I)
+DENY_DIR = re.compile(r"[\\/]\.git([\\/]|$)|_edge_profile|agent-backups|__pycache__", re.I)
 PROTECTED = {os.path.normcase(os.path.realpath(str(x))) for x in (HERE / "server.py", HERE / "agentcore.py", TOKEN_FILE, Path(_NAV) / ".gitignore", LOG, JOBS_FILE)}
-BACKENDS = {"lmstudio": ("http://127.0.0.1:1234/v1", None), "freellm": ("http://127.0.0.1:31415/v1", Path(_NAV) / "freellm.key")}
+BACKENDS = {"lmstudio": (_sp.LLM_BASE or "http://127.0.0.1:1234/v1", None),   # 30 Nov 2026: config "ai_backend" (LM Studio, Ollama, any OpenAI-style server)
+            "freellm": ("http://127.0.0.1:31415/v1", Path(_NAV) / "freellm.key")}
 # The laptop's own LM Studio. Never used directly: every request goes through laptop_llm.py (switch ON, AC power, laptop idle, no game/ComfyUI job, fast link).
 BACKENDS["laptop"] = ("http://%s:1234/v1" % _sp.LAPTOP_IP, None)   # 21 Nov 2026 (review item 3)
 try:
@@ -165,8 +166,8 @@ def log(kind, **kw):
 
 # ---- paths ----------------------------------------------------------------------------------------
 def _under(p, root):
-    n, r = os.path.normcase(p), os.path.normcase(os.path.realpath(root)).rstrip("\\")
-    return n == r or n.startswith(r + "\\")
+    n, r = os.path.normcase(p), os.path.normcase(os.path.realpath(root)).rstrip("\\/")
+    return n == r or n.startswith(r + os.sep)   # 30 Nov 2026 (packaging): os.sep, so it works off Windows too
 
 
 def resolve(raw):

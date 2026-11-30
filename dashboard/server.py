@@ -42,8 +42,8 @@ def _owner_device_ips():
 
 
 def _under(p, root):
-    n, r = os.path.normcase(p), os.path.normcase(os.path.realpath(root)).rstrip("\\")
-    return n == r or n.startswith(r + "\\")
+    n, r = os.path.normcase(p), os.path.normcase(os.path.realpath(root)).rstrip("\\/")
+    return n == r or n.startswith(r + os.sep)   # 30 Nov 2026 (packaging): os.sep, so it works off Windows too
 
 
 def safe_path(raw):
@@ -120,8 +120,13 @@ def read_text(p, cap=200_000):
 
 def folders_for(pid):
     cfg = common.read_json(HERE / "folders.json", {}) or {}
-    return [{"label": f.get("label", f.get("path", "")), "path": f.get("path", ""), "exists": os.path.exists(f.get("path", ""))}
-            for f in cfg.get(pid, []) if f.get("path")]
+    import sonopaths   # 30 Nov 2026: paths written for the original server map onto this install
+    out = []
+    for f in cfg.get(pid, []):
+        if f.get("path"):
+            p = sonopaths.local_path(f["path"])
+            out.append({"label": f.get("label", p), "path": p, "exists": os.path.exists(p)})
+    return out
 
 
 def log(msg):
@@ -141,7 +146,7 @@ def tailscale_names():
     the IP addresses keep working then."""
     try:
         out = subprocess.run(["tailscale", "status", "--json", "--peers=false"], capture_output=True, text=True, timeout=5,
-                             creationflags=0x08000000).stdout
+                             creationflags=(0x08000000 if os.name == "nt" else 0)).stdout
         full = str((json.loads(out).get("Self") or {}).get("DNSName") or "").rstrip(".").lower()
         return frozenset({full, full.split(".")[0]}) if full else frozenset()
     except Exception:
@@ -160,18 +165,41 @@ def host_allowed(header):
     h = h.rstrip(".")
     if not h:
         return False
-    return h in ("127.0.0.1", "localhost") or h == STATE.get("tailscale") or h in STATE["bound"] or h in STATE["names"]
+    return (h in ("127.0.0.1", "localhost") or h == STATE.get("tailscale") or h in STATE["bound"] or h in STATE["names"]
+            or h in EXTRA_HOSTS)
+
+
+# 30 Nov 2026 (packaging, Docker): inside a container the dashboard binds DASH_HOST (0.0.0.0) and the published port decides who
+# can reach it. DASH_ALLOWED_HOSTS adds Host names/addresses people type (the address in SONO_BIND_IP). Requests arrive from the
+# Docker gateway, not 127.0.0.1, so actions stay refused unless DASH_TRUSTED_NETS lists that network (opt-in; it trusts every
+# program that can reach the port). Navidrome logins for the dashboard are the planned replacement (section E).
+EXTRA_HOSTS = frozenset(h.strip().lower() for h in os.environ.get("DASH_ALLOWED_HOSTS", "").split(",") if h.strip())
+
+
+def _trusted_nets():
+    import ipaddress
+    out = []
+    for n in os.environ.get("DASH_TRUSTED_NETS", "").split(","):
+        try:
+            if n.strip():
+                out.append(ipaddress.ip_network(n.strip(), strict=False))
+        except ValueError:
+            pass
+    return tuple(out)
+
+
+TRUSTED_NETS = _trusted_nets()
 
 
 def tailscale_ip():
     try:
-        out = subprocess.run(["tailscale", "ip", "-4"], capture_output=True, text=True, timeout=5, creationflags=0x08000000).stdout.split()
+        out = subprocess.run(["tailscale", "ip", "-4"], capture_output=True, text=True, timeout=5, creationflags=(0x08000000 if os.name == "nt" else 0)).stdout.split()
         if out:
             return out[0]
     except Exception:
         pass
     try:
-        out = subprocess.run(["ipconfig"], capture_output=True, text=True, timeout=5, creationflags=0x08000000).stdout
+        out = subprocess.run(["ipconfig"], capture_output=True, text=True, timeout=5, creationflags=(0x08000000 if os.name == "nt" else 0)).stdout
         m = re.findall(r"\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+\b", out)
         return m[0] if m else None
     except Exception:
@@ -398,6 +426,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def _is_local(self):
         host = (self.headers.get("Host") or "").rsplit(":", 1)[0].lower()
+        if TRUSTED_NETS and host_allowed(self.headers.get("Host")):
+            import ipaddress
+            try:
+                if any(ipaddress.ip_address(self.client_address[0]) in n for n in TRUSTED_NETS):
+                    return True
+            except ValueError:
+                pass
         return self.client_address[0] == "127.0.0.1" and host in ("127.0.0.1", "localhost")
 
     def _is_tailnet(self):
@@ -877,11 +912,13 @@ if __name__ == "__main__":
             log("camera watcher started (the camera itself stays off until armed or previewed)")
         except Exception:
             log("camera watcher failed: " + traceback.format_exc().splitlines()[-1])
-    threading.Thread(target=tailscale_watcher, daemon=True).start()
+    bind = os.environ.get("DASH_HOST", "127.0.0.1")       # 30 Nov 2026: Docker sets 0.0.0.0 (the published port limits access)
+    if bind == "127.0.0.1":
+        threading.Thread(target=tailscale_watcher, daemon=True).start()
     feedlib.prewarm()                                       # 21 Nov 2026: the first visit after a restart gets a ready view, not a 13 s wait
     try:
-        serve("127.0.0.1")
+        serve(bind)
     except OSError as e:
-        log(f"cannot bind 127.0.0.1:{PORT}: {e}")
+        log(f"cannot bind {bind}:{PORT}: {e}")
         print(f"Port {PORT} is busy: {e}")
         sys.exit(1)

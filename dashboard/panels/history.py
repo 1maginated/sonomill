@@ -16,7 +16,7 @@ TTL = 60
 # UI placement (UI redesign phase 3): where the new app at /next shows this panel
 PAGE, TAB, SLOT, ICON = "server", "performance", "main", "activity"
 
-PATH = str(_sp.NAV / r"digest\metrics-history.jsonl")
+PATH = str(_sp.NAV / "digest/metrics-history.jsonl")
 HOURS = 24
 BUCKETS = 48          # 30-minute buckets
 _cache = {"ts": 0.0, "rows": []}

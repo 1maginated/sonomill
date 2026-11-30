@@ -2,7 +2,7 @@
 
 **Turn your YouTube playlists into your own music server.** Sonomill downloads the songs from your YouTube playlists, tags them, and serves them with [Navidrome](https://www.navidrome.org/), so you can stream them on your phone in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer and others), offline included. It also gives you a small dashboard to see what's going on.
 
-> Draft for the first public release. Windows only for now.
+> Draft for the first public release. Runs on Windows, Linux and a NAS: with Docker, or with pipx where Docker is not wanted.
 
 ## What it does
 
@@ -15,21 +15,27 @@
 
 ## Requirements
 
-- Windows 10 or 11
-- Docker Desktop
-- Python 3.13
-- yt-dlp and ffmpeg (both from winget)
+- **Docker** (recommended): Docker Engine with Compose on Linux or a NAS, or Docker Desktop on Windows/macOS. Nothing else:
+  Python, yt-dlp and ffmpeg are in the image.
+- **Or pipx**, for Windows users who will not install Docker: Python 3.11 or newer, ffmpeg (`winget install Gyan.FFmpeg`),
+  and Navidrome running however you like.
+- Optional: a local model server for tagging and playlist names (LM Studio, Ollama, or the bundled Ollama container, CPU or
+  NVIDIA GPU). Everything else runs on the CPU.
 - To listen away from home: Tailscale, or your own reverse proxy
 
 ## Quick start
 
-See [INSTALL.md](INSTALL.md). In short:
+See [INSTALL.md](INSTALL.md). With Docker, in short:
 
-1. Clone this repository and install the Python packages: `py -3.13 -m pip install -r requirements.txt`.
-2. Copy `config.example.json` to `dashboard\config.json` and set your music and data folders.
-3. Copy `users.example.json` to `users.json` and add your YouTube playlist.
-4. Run `docker compose up -d` to start Navidrome, then create your account at `http://localhost:4533`.
-5. Run the first sync, then register the scheduled tasks with the `Register-*.ps1` scripts.
+1. Clone this repository, copy `.env.example` to `.env` and set your folders in it.
+2. `docker compose up -d` starts Navidrome, the Sonomill scheduler, the dashboard (`http://localhost:4540`) and the listen receiver.
+3. Create your Navidrome account at `http://localhost:4533`, then save its login for Sonomill:
+   `docker compose exec -it scheduler python set-nd-login.py`.
+4. Put your playlist link in `sonomill-home/users.secrets.json` and your Navidrome user id in `sonomill-home/users.json`.
+   The playlist syncs every 30 minutes; `docker compose exec scheduler python scheduler.py now library-sync` starts one now.
+
+Without Docker: `pipx install git+https://github.com/1maginated/sonomill`, then `sonomill setup` and `sonomill run`
+(`sonomill service install` starts it at logon).
 
 ## How it fits together
 
@@ -40,6 +46,10 @@ YouTube playlists ──yt-dlp──> music library (MP3 + tags + lyrics) ──
                                                      │
                                         dashboard (http://localhost:4540)
 ```
+
+Sonomill's own scheduler (`scheduler.py`, times in `schedule.default.json`) runs the jobs: the playlist sync every 30 minutes,
+the nightly digest, brain and playlists at 3:30, weekly discovery on Monday, a morning check, and the long-running listen
+receiver, now-playing poll and dashboard.
 
 ## Safety
 

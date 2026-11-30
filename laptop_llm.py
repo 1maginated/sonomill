@@ -20,7 +20,7 @@ import laptop_switch as LS
 import laptop_ctl as LC
 
 GATE_CFG = str(_sp.NAV / r"covers-gate.json")
-PRESETS = str(_sp.NAV / r"dashboard\agent-presets.json")
+PRESETS = str(_sp.NAV / "dashboard/agent-presets.json")
 STATE = str(_sp.NAV / r"laptop-llm-state.json")
 LMS = os.path.expanduser(r"~\.lmstudio\bin\lms.exe")
 DEFAULT_LLM = {"min_idle_sec": 0,    # 0 = no inactivity rule (owner decision 29 Oct 2026: document work is light; the CPU/GPU/RAM/VRAM limits below still decide)

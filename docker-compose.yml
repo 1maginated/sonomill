@@ -1,3 +1,39 @@
+# Sonomill stack. Copy .env.example to .env, set your folders in it, then:   docker compose up -d
+# docker-compose.yml itself needs no edits. What runs is chosen by COMPOSE_PROFILES in .env:
+#   (none)            Navidrome only (how the original Windows server runs it; its jobs are Windows scheduled tasks)
+#   sonomill          + the Sonomill scheduler, dashboard (:4540) and listen receiver (:8766)      <- .env.example's default
+#   sonomill,ollama   + a local Ollama model server on the CPU (set SONO_AI_BACKEND=ollama, SONO_AI_HOST=ollama)
+#   sonomill,gpu      + the same Ollama on an NVIDIA GPU (needs the NVIDIA Container Toolkit; Docker Desktop: WSL2 + driver)
+# Models are downloaded only for the extras you switch on (config.json "extras", models.py).
+name: sonomill
+
+x-sonomill: &sonomill
+  image: ${SONO_IMAGE:-sonomill:local}
+  build: .
+  profiles: ["sonomill"]
+  restart: unless-stopped
+  init: true
+  user: "${PUID:-0}:${PGID:-0}"
+  env_file:
+    - path: .env
+      required: false
+  environment: &sono-env
+    TZ: ${TZ:-UTC}
+    SONO_HOME: /sonomill
+    SONO_MUSIC: /music
+    SONO_ND_DATA: /navidrome-data
+    SONO_NAVIDROME_URL: http://navidrome:4533
+    SONO_RECEIVER_URL: http://receiver:8766
+    SONO_SCHEDULER: builtin
+    SONO_AI_BACKEND: ${SONO_AI_BACKEND:-lmstudio}
+    SONO_AI_HOST: ${SONO_AI_HOST:-host.docker.internal}
+  extra_hosts:
+    - "host.docker.internal:host-gateway"      # LM Studio or Ollama running on the computer itself
+  volumes:
+    - "${SONO_HOME_DIR:-./sonomill-home}:/sonomill"        # app files + settings + state (users.json, digest/, tokens)
+    - "${SONO_MUSIC_DIR:-./music}:/music"
+    - "${SONO_ND_DATA:?set SONO_ND_DATA in .env (see .env.example)}:/navidrome-data:ro"
+
 services:
   navidrome:
     image: deluan/navidrome:0.64.2
@@ -9,12 +45,14 @@ services:
       # boot-check.ps1 runs 'docker start navidrome' two minutes after logon when 4533 is down.
       # 21 Nov 2026: Tailscale Funnel (public https://your-pc.your-tailnet.ts.net) proxies to this 127.0.0.1 bind; keep it.
       - "127.0.0.1:4533:4533"
-      - "${SONO_BIND_IP:-127.0.0.1}:4533:4533"   # 30 Nov 2026: set SONO_BIND_IP in .env (e.g. your tailnet IP)
+      - "${SONO_BIND_IP:-127.0.0.1}:4533:4533"   # 30 Nov 2026: set SONO_BIND_IP in .env (e.g. your tailnet IP); same as above = one bind
     # 27 Nov 2026 (NET-04 step 4, owner OK): ND_PASSWORDENCRYPTIONKEY comes from this owner-only, gitignored file (*.key).
     # Navidrome re-encrypted the stored passwords with it on the first start. NEVER change or lose this key: passwords
     # encrypted with it cannot be read with another one (listeners would have to get new passwords). Backed up by restic.
+    # 30 Nov 2026 (packaging): optional, so a new install starts without it (Navidrome then uses its built-in key).
     env_file:
-      - navidrome-secrets.key
+      - path: navidrome-secrets.key
+        required: false
     environment:
       # 21 Nov 2026: back to info. Debug (20 Nov, LST-07) wrote the Subsonic token and salt in plain text into Docker's log,
       # and LST-07 is pinned at low priority. Set "debug" again only while running autoplay-endpoints.py, then revert.
@@ -29,9 +67,84 @@ services:
       ND_TRANSCODINGCACHESIZE: "0"
       # 21 Nov 2026 (docs/MULTI_USER_PLAN.md q10, owner-approved): no public share links once other listeners have accounts.
       ND_ENABLESHARING: "false"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:4533/ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     volumes:
       - "${SONO_ND_DATA:?set SONO_ND_DATA in .env (see .env.example)}:/data"
       - "${SONO_LIBRARY:?set SONO_LIBRARY in .env (see .env.example)}:/music:ro"
       # 21 Nov 2026: each listener's own library (/listeners/<uid>, hard links built by listener_library.py), so they see
       # only their songs. Libraries cannot nest inside /music.
       - "${SONO_LISTENERS:?set SONO_LISTENERS in .env (see .env.example)}:/listeners:ro"
+
+  scheduler:
+    <<: *sonomill
+    command: ["scheduler"]
+    depends_on:
+      navidrome:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "/sonomill/scheduler.py", "health"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+
+  dashboard:
+    <<: *sonomill
+    command: ["dashboard"]
+    environment:
+      <<: *sono-env
+      DASH_HOST: 0.0.0.0
+      DASH_NO_CAMERA: "1"
+      DASH_ALLOWED_HOSTS: ${SONO_BIND_IP:-127.0.0.1}
+    ports:
+      - "${SONO_BIND_IP:-127.0.0.1}:4540:4540"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4540/healthz', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  receiver:
+    <<: *sonomill
+    command: ["receiver"]
+    ports:
+      - "${SONO_BIND_IP:-127.0.0.1}:8766:8766"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8766/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  ollama:
+    image: ollama/ollama:0.13.0
+    profiles: ["ollama"]
+    restart: unless-stopped
+    volumes:
+      - "${SONO_MODELS_DIR:-./sonomill-models}:/root/.ollama"
+    networks:
+      default:
+        aliases: ["ollama"]
+
+  ollama-gpu:
+    image: ollama/ollama:0.13.0
+    profiles: ["gpu"]
+    restart: unless-stopped
+    volumes:
+      - "${SONO_MODELS_DIR:-./sonomill-models}:/root/.ollama"
+    networks:
+      default:
+        aliases: ["ollama"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

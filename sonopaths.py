@@ -25,17 +25,21 @@ _DEFAULTS = {
 }
 
 
+# 30 Nov 2026 (packaging): SONO_CONFIG points at another config.json (Docker mounts it from /config); default as before.
+CONFIG_FILE = Path(os.environ.get("SONO_CONFIG") or (Path(__file__).resolve().parent / "dashboard" / "config.json"))
+
+
 def _load():
     d = dict(_DEFAULTS)
     try:
-        with open(Path(__file__).resolve().parent / "dashboard" / "config.json", encoding="utf-8") as f:
+        with open(CONFIG_FILE, encoding="utf-8") as f:
             u = json.load(f)
         for k, v in u.items():
             if isinstance(v, str) and v.strip():
                 d[k] = v.strip()
     except Exception:
         pass
-    for k in list(d) + ["covers", "library", "ndb"]:
+    for k in list(d) + ["covers", "library", "ndb", "navidrome_url", "ytdlp_cookies", "ai_backend", "ai_host", "ai_url", "ai_model", "scheduler"]:
         v = os.environ.get("SONO_" + k.upper())
         if v:
             d[k] = v
@@ -59,7 +63,68 @@ TAILSCALE_IP = CFG["tailscale_ip"]
 LAPTOP_IP = CFG["laptop_ip"]
 LAPTOP_LMS = "http://%s:1234" % LAPTOP_IP  # laptop LM Studio (OpenAI-style API under /v1)
 LAPTOP_COMFY = "http://%s:8188" % LAPTOP_IP
-NAVIDROME_URL = "http://127.0.0.1:4533"
+NAVIDROME_URL = os.environ.get("SONO_NAVIDROME_URL") or CFG.get("navidrome_url") or "http://127.0.0.1:4533"   # Docker: http://navidrome:4533
+
+
+def local_path(p):
+    """30 Nov 2026 (packaging): a path written for the original server (C:\\navidrome, D:\\Music, D:\\NavidromeData) or with
+    {nav} / {music} / {nd_data} placeholders, mapped onto this install's folders. Other paths come back unchanged."""
+    s = str(p or "")
+    for ph, root in (("{nav}", NAV), ("{music}", MUSIC), ("{nd_data}", ND_DATA)):
+        if s.startswith(ph):
+            return str(root) + s[len(ph):].replace("\\", os.sep).replace("/", os.sep)
+    for old, root in (("C:\\navidrome", NAV), ("D:\\NavidromeData", ND_DATA), ("D:\\Music", MUSIC)):
+        if s.lower() == old.lower() or s.lower().startswith(old.lower() + "\\"):
+            return str(root) + s[len(old):].replace("\\", os.sep)
+    return s
+
+
+# 30 Nov 2026 (packaging, section D): settings that used to be fixed to this Windows server.
+# yt-dlp cookies. "firefox" (or "chrome", "edge" ...) reads that browser's cookies like before; a path to a cookies.txt file
+# uses that file (the Docker way: there is no browser in a container); "" or "none" uses no cookies.
+YTDLP_COOKIES = CFG.get("ytdlp_cookies") or ("firefox" if os.name == "nt" else "")
+
+
+def ytdlp_cookie_args(value=None):
+    """yt-dlp arguments for the cookie setting above: [] (none), ["--cookies", file] or ["--cookies-from-browser", name]."""
+    v = (YTDLP_COOKIES if value is None else value or "").strip()
+    if not v or v.lower() == "none":
+        return []
+    if v.lower().endswith(".txt") or os.sep in v or "/" in v:
+        return ["--cookies", v]
+    return ["--cookies-from-browser", v]
+
+
+# The language model. Every backend speaks the OpenAI-style API under /v1, so callers only need LLM_BASE (and LLM_MODEL when
+# they do not pick their own). config.json keys (or SONO_<KEY>):
+#   ai_backend  lmstudio (default) | ollama | laptop (LM Studio on laptop_ip) | openai (any compatible server at ai_url) | off
+#   ai_host     the machine running LM Studio or Ollama (default 127.0.0.1; Docker sets host.docker.internal or "ollama")
+#   ai_url      full /v1 base URL; wins over the backend's default address
+#   ai_model    default model id for scripts that do not choose one
+AI_PORTS = {"lmstudio": 1234, "ollama": 11434}
+
+
+def llm_base(backend=None):
+    """OpenAI-compatible base URL ending in /v1, or None when the backend is "off"."""
+    b = (backend or CFG.get("ai_backend") or "lmstudio").strip().lower()
+    if b == "off":
+        return None
+    url = (CFG.get("ai_url") or "").strip().rstrip("/")
+    if url:
+        return url if url.endswith("/v1") else url + "/v1"
+    if b == "laptop":
+        return LAPTOP_LMS + "/v1"
+    host = (CFG.get("ai_host") or "127.0.0.1").strip()
+    return "http://%s:%d/v1" % (host, AI_PORTS.get(b, 1234))
+
+
+# Which scheduler runs the jobs: "builtin" (scheduler.py; the default everywhere except an existing Windows install) or
+# "windows" (the Register-*Task.ps1 tasks, as the original server still does until it switches over).
+SCHEDULER = (CFG.get("scheduler") or ("windows" if os.name == "nt" else "builtin")).strip().lower()
+
+AI_BACKEND = (CFG.get("ai_backend") or "lmstudio").strip().lower()
+LLM_BASE = llm_base()                      # None when ai_backend is "off"
+LLM_MODEL = (CFG.get("ai_model") or "").strip()
 
 
 # 30 Nov 2026 (section C, player switches): on/off switches for the code that only makes sense with AmpSonic, plus the
@@ -82,7 +147,7 @@ PLAYER_DEFAULTS = {
 }
 AMPSONIC_ONLY = ("queue_refill", "gap_recovery")
 _players_cache = {"t": -1e9, "v": None}
-PLAYERS_CONFIG = Path(__file__).resolve().parent / "dashboard" / "config.json"   # tests point this at a temp file
+PLAYERS_CONFIG = CONFIG_FILE   # tests point this at a temp file
 
 
 def _as_bool(v, default):
@@ -146,7 +211,8 @@ def player_switch(name):
 
 
 if __name__ == "__main__":
-    for k in ("NAV", "MUSIC", "LIB", "COVERS", "ND_DATA", "NDB", "DIGEST", "TAILSCALE_IP", "LAPTOP_IP"):
+    for k in ("NAV", "MUSIC", "LIB", "COVERS", "ND_DATA", "NDB", "DIGEST", "TAILSCALE_IP", "LAPTOP_IP", "NAVIDROME_URL",
+              "YTDLP_COOKIES", "AI_BACKEND", "LLM_BASE", "LLM_MODEL"):
         print("%-13s %s" % (k, globals()[k]))
     for k, v in players(refresh=True).items():
         print("players.%-18s %s" % (k, v))

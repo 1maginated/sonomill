@@ -15,6 +15,7 @@ Examples:
 """
 import argparse
 import json
+import os
 import sys
 import time
 import unicodedata
@@ -78,7 +79,7 @@ def server_login():
     lines = [line.strip() for line in KEYFILE.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
     if len(lines) < 2:
         raise RuntimeError("Navidrome login file is incomplete")
-    return ND("http://%s:4533" % __import__("sonopaths").TAILSCALE_IP, lines[0], lines[1])
+    return ND(os.environ.get("SONO_NAVIDROME_URL") or "http://%s:4533" % __import__("sonopaths").TAILSCALE_IP, lines[0], lines[1])
 
 
 def read_saved_queue(nd):

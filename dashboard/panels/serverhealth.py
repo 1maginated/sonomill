@@ -1,4 +1,5 @@
 import shutil
+import os
 import subprocess
 import time
 from datetime import datetime, timezone
@@ -188,7 +189,7 @@ def _probe_services():
 
 def _docker_list():
     try:
-        r = subprocess.run(["docker", "ps", "-a", "--format", "{{.Names}}|{{.Status}}"], capture_output=True, text=True, timeout=15, creationflags=0x08000000)
+        r = subprocess.run(["docker", "ps", "-a", "--format", "{{.Names}}|{{.Status}}"], capture_output=True, text=True, timeout=15, creationflags=(0x08000000 if os.name == "nt" else 0))
         return {"ok": r.returncode == 0, "rows": [l.strip().split("|", 1) for l in r.stdout.splitlines() if "|" in l]}
     except Exception:
         return {"ok": False, "rows": []}

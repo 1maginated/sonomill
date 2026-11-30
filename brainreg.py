@@ -34,7 +34,7 @@ PATH = _users.state_dir() / "brain-playlists.json"
 CURATOR = HERE / "curator.py"
 REBUILD_LOG = _users.state_dir() / "curator-rebuild.log"
 PY = r"C:\Users\<you>\AppData\Local\Programs\Python\Python313\python.exe"
-NOWIN, DETACHED = 0x08000000, 0x00000008
+NOWIN, DETACHED = (0x08000000, 0x00000008) if os.name == "nt" else (0, 0)
 DAY = 86400.0
 DROP_DAYS = 14                  # a dropped concept is not proposed again for this long
 REST_DAYS = 4                   # an experiment that has been on the slate EXPERIMENT_DAYS days rests this long

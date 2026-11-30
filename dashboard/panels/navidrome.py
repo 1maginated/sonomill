@@ -56,7 +56,7 @@ def _ping():
     """Ping Navidrome; return (ok, ms)."""
     try:
         start = time.time()
-        with urllib.request.urlopen("http://127.0.0.1:4533/ping", timeout=4) as r:
+        with urllib.request.urlopen(_sp.NAVIDROME_URL + "/ping", timeout=4) as r:
             elapsed_ms = (time.time() - start) * 1000
             return r.status == 200, elapsed_ms
     except Exception:
@@ -68,7 +68,7 @@ def _container_uptime():
     try:
         r = subprocess.run(
             ["docker", "ps", "--filter", "name=navidrome", "--format", "{{.Status}}"],
-            capture_output=True, text=True, timeout=15, creationflags=0x08000000
+            capture_output=True, text=True, timeout=15, creationflags=(0x08000000 if os.name == "nt" else 0)
         )
         out = r.stdout.strip()
         return out if out else None

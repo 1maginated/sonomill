@@ -57,6 +57,11 @@ RATING_RULES = os.environ.get("REC_RATING_RULES", "1") != "0"  # 1 star = never 
 LAST_ROWS = []   # every scored song from the latest analyse(); brain.py reads it (31 Oct 2026)
 
 
+
+class NoHistoryYet(RuntimeError):
+    """30 Nov 2026 (packaging): a new install has no plays yet. brain.py and curator.py exit 3 on it ("not ready"), which the
+    built-in scheduler accepts for those steps, so a new install's nightly job is not red until the first songs are played."""
+
 def clamp(v, lo=0.0, hi=1.0):
     return max(lo, min(hi, v))
 
@@ -286,7 +291,7 @@ def analyse(now, count, keep_all=False, uid=None):
         pass
     taste_plays = server_plays + youtube_plays
     if not taste_plays:
-        raise RuntimeError("no matched Navidrome or YouTube listening history exists yet")
+        raise NoHistoryYet("no matched Navidrome or YouTube listening history exists yet")
     annotations = {nd2vid[mid]: {"plays": int(pc or 0), "starred": bool(st), "rating": int(rate or 0)}
                    for mid, pc, st, rate in db["ann"] if mid in nd2vid}
     cluster_of, cluster_info = cluster_data(taste_plays, songs, now)

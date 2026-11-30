@@ -1,0 +1,146 @@
+r"""The `sonomill` command (pipx install) and the Docker entrypoint.
+
+    sonomill setup [--home DIR]        install or upgrade the app into the home folder, create settings files from the
+                                       examples, check the tools (Python packages, ffmpeg, yt-dlp)
+    sonomill run                       start the scheduler with every service (dashboard, listen receiver, ...) in this console
+    sonomill service install|remove    start `sonomill run` at logon: one Windows scheduled task, or a systemd user service
+    sonomill doctor                    the tool check again
+    sonomill jobs | now <job>          the scheduler's job list / run one job now
+    sonomill script <file.py> [args]   run any Sonomill script from the home folder (e.g. sonomill script users.py)
+    sonomill home                      print the home folder
+
+Docker entrypoint words (docker/entrypoint.sh): scheduler, dashboard, receiver, test.
+The home folder is SONO_HOME, else %USERPROFILE%\Sonomill (Windows) or ~/sonomill. Code and state live there together.
+"""
+import argparse, os, shutil, subprocess, sys
+from pathlib import Path
+
+from sonomill import __version__, home as H
+
+
+def _home(a):
+    return Path(a.home).expanduser() if getattr(a, "home", None) else H.default_home()
+
+
+def _py(home, script, args, replace=False):
+    argv = [sys.executable, str(Path(home) / script)] + list(args)
+    env = dict(os.environ, SONO_HOME=str(home))
+    # pipx keeps yt-dlp's command next to this Python, not on PATH: the scripts call "yt-dlp", so put that folder first.
+    env["PATH"] = os.path.dirname(sys.executable) + os.pathsep + env.get("PATH", "")
+    if replace and os.name != "nt":
+        os.chdir(home)
+        os.execve(sys.executable, argv, env)
+    return subprocess.call(argv, cwd=str(home), env=env)
+
+
+def doctor(home):
+    ok = True
+    print("Sonomill %s, home %s" % (__version__, home))
+    path = os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")
+    for tool in ("ffmpeg", "ffprobe", "yt-dlp"):
+        p = shutil.which(tool, path=path)
+        if not p and tool == "yt-dlp":
+            try:
+                import yt_dlp  # noqa: F401
+                p = "python module yt_dlp"
+            except ImportError:
+                pass
+        print("  %-8s %s" % (tool, p or "MISSING"))
+        ok = ok and bool(p)
+    for mod in ("apscheduler", "mutagen", "numpy", "requests", "PIL"):
+        try:
+            __import__(mod)
+            print("  %-8s ok" % mod)
+        except ImportError:
+            print("  %-8s MISSING (pipx reinstall sonomill)" % mod)
+            ok = False
+    if not ok:
+        print("Install what is missing. Windows: winget install Gyan.FFmpeg  (yt-dlp comes with Sonomill)")
+    return 0 if ok else 1
+
+
+def setup(home, quiet=False):
+    log = (lambda *a: None) if quiet else print
+    st = H.install(home, log=print)
+    log("Sonomill %s in %s: %d added, %d updated, %d removed, %d unchanged" % (
+        __version__, home, st["added"], st["updated"], st["removed"], st["unchanged"]))
+    H.first_run_files(home, log=print)
+    for d in ("digest", "music/library"):
+        (Path(home) / d).mkdir(parents=True, exist_ok=True)
+    return st
+
+
+def service(home, action):
+    exe = shutil.which("sonomill") or (sys.executable + " -m sonomill.cli")
+    if os.name == "nt":
+        if action == "install":
+            cmd = ["schtasks", "/Create", "/F", "/SC", "ONLOGON", "/RL", "LIMITED", "/TN", "Sonomill",
+                   "/TR", '"%s" run --home "%s"' % (exe, home), "/DELAY", "0001:00"]
+        else:
+            cmd = ["schtasks", "/Delete", "/F", "/TN", "Sonomill"]
+        print(" ".join(cmd))
+        return subprocess.call(cmd)
+    unit = Path.home() / ".config" / "systemd" / "user" / "sonomill.service"
+    if action == "install":
+        unit.parent.mkdir(parents=True, exist_ok=True)
+        unit.write_text("[Unit]\nDescription=Sonomill\nAfter=network-online.target\n\n[Service]\nExecStart=%s run --home %s\n"
+                        "Restart=on-failure\nRestartSec=30\n\n[Install]\nWantedBy=default.target\n" % (exe, home), encoding="utf-8")
+        print("wrote %s" % unit)
+        return subprocess.call(["systemctl", "--user", "enable", "--now", "sonomill.service"])
+    subprocess.call(["systemctl", "--user", "disable", "--now", "sonomill.service"])
+    if unit.exists():
+        unit.unlink()
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="sonomill", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--version", action="version", version="sonomill " + __version__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("setup", "run", "doctor", "jobs", "home", "upgrade"):
+        p = sub.add_parser(name)
+        p.add_argument("--home")
+        if name == "setup":
+            p.add_argument("--quiet", action="store_true")
+    p = sub.add_parser("service"); p.add_argument("action", choices=["install", "remove"]); p.add_argument("--home")
+    p = sub.add_parser("now"); p.add_argument("job"); p.add_argument("--dry-run", action="store_true"); p.add_argument("--home")
+    p = sub.add_parser("script"); p.add_argument("file"); p.add_argument("args", nargs=argparse.REMAINDER); p.add_argument("--home")
+    # Docker entrypoint words
+    for name in ("scheduler", "dashboard", "receiver"):
+        p = sub.add_parser(name); p.add_argument("--home")
+    a = ap.parse_args(argv)
+    home = _home(a)
+    os.environ["SONO_HOME"] = str(home)
+
+    if a.cmd in ("setup", "upgrade"):
+        setup(home, quiet=getattr(a, "quiet", False))
+        return 0 if a.cmd == "upgrade" or getattr(a, "quiet", False) else doctor(home)
+    if a.cmd == "home":
+        print(home)
+        return 0
+    if a.cmd == "doctor":
+        return doctor(home)
+    if not (home / "scheduler.py").exists():
+        print("Sonomill is not set up in %s yet: run  sonomill setup" % home)
+        return 2
+    if a.cmd == "run":
+        return _py(home, "scheduler.py", ["run"], replace=True)
+    if a.cmd == "scheduler":
+        return _py(home, "scheduler.py", ["run", "--skip-services", "dashboard,listen-receiver"], replace=True)
+    if a.cmd == "dashboard":
+        return _py(home, "dashboard/server.py", [], replace=True)
+    if a.cmd == "receiver":
+        return _py(home, "listen_receiver.py", ["--bind", os.environ.get("SONO_LISTEN_BIND", "127.0.0.1")], replace=True)
+    if a.cmd == "jobs":
+        return _py(home, "scheduler.py", ["list"])
+    if a.cmd == "now":
+        return _py(home, "scheduler.py", ["now", a.job] + (["--dry-run"] if a.dry_run else []))
+    if a.cmd == "script":
+        return _py(home, a.file, a.args)
+    if a.cmd == "service":
+        return service(home, a.action)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

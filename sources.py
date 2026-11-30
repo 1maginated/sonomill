@@ -128,7 +128,7 @@ class YouTubePlaylist:
         """-> (all ids in order incl. private/deleted placeholders, playable ids, note). ([], [], why) on failure."""
         args = ["--encoding", "utf-8", "--flat-playlist", "--print", "%(id)s|%(title)s", self.url]
         if self.cookies:
-            args[0:0] = ["--cookies-from-browser", "firefox"]
+            args[0:0] = sonopaths.ytdlp_cookie_args()   # 30 Nov 2026: config "ytdlp_cookies" (Firefox, a cookies.txt, or none)
         cmd = _cmd(args)
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
@@ -152,7 +152,7 @@ class YouTubePlaylist:
                "--parse-metadata", "title:%(album)s", "--parse-metadata", "uploader:%(artist)s",
                "-o", str(Path(dest_dir) / "%(id)s.%(ext)s"), "https://www.youtube.com/watch?v=" + vid]
         if self.cookies:
-            args[0:0] = ["--cookies-from-browser", "firefox"]
+            args[0:0] = sonopaths.ytdlp_cookie_args()   # 30 Nov 2026: config "ytdlp_cookies" (Firefox, a cookies.txt, or none)
         cmd = _cmd(args)
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)

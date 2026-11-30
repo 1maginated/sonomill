@@ -225,7 +225,7 @@ class Watcher:
         if not name and ff:
             try:
                 p = subprocess.run([ff, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"], capture_output=True, timeout=20,
-                                   creationflags=0x08000000)
+                                   creationflags=(0x08000000 if os.name == "nt" else 0))
                 out = (p.stderr or b"").decode("utf-8", "replace") + (p.stdout or b"").decode("utf-8", "replace")
                 auds = re.findall(r'"([^"]+)"\s+\(audio\)', out)
                 name = next((a for a in auds if "camera" in a.lower()), None)
@@ -246,7 +246,7 @@ class Watcher:
             r["audio_t0"] = time.time()
             r["audio_proc"] = subprocess.Popen([ff, "-y", "-loglevel", "error", "-f", "dshow", "-i", "audio=" + dev, "-c:a", "aac",
                                                 "-b:a", str(self.cfg.get("audio_bitrate", "64k")), "-f", "matroska", r["audio_path"]],
-                                               stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08000000)
+                                               stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=(0x08000000 if os.name == "nt" else 0))
         except Exception as e:
             r["audio_proc"] = None
             self.err = "audio: %s" % type(e).__name__
@@ -307,7 +307,7 @@ class Watcher:
                             if use_audio:
                                 cmd += ["-c:a", "aac", "-b:a", str(self.cfg.get("audio_bitrate", "64k")), "-map", "0:v:0", "-map", "1:a:0", "-t", "%.2f" % span]
                             cmd += ["-movflags", "+faststart", final]
-                            p = subprocess.run(cmd, capture_output=True, timeout=300, creationflags=0x08000000)
+                            p = subprocess.run(cmd, capture_output=True, timeout=300, creationflags=(0x08000000 if os.name == "nt" else 0))
                             done = p.returncode == 0 and os.path.isfile(final) and os.path.getsize(final) > 1000
                         except Exception:
                             done = False

@@ -126,7 +126,7 @@ def ps(cmd, timeout=25):
         full = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + cmd
         r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", full],
                            capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=timeout, creationflags=0x08000000)
+                           timeout=timeout, creationflags=(0x08000000 if os.name == "nt" else 0))
         return r.stdout
     except Exception:
         return ""

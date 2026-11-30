@@ -10,7 +10,7 @@ import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import json, time
 from pathlib import Path
 
-PATH = Path(str(_sp.NAV / r"digest\metrics-history.jsonl"))
+PATH = Path(str(_sp.NAV / "digest/metrics-history.jsonl"))
 RANGES = {"24h": 86400, "7d": 7 * 86400, "14d": 14 * 86400}
 NAMES = ("cpu", "ram_pct", "c_free_gb", "d_free_gb", "nav_ms", "immich_ms", "immich_jobs", "laptop", "laptop_ms")
 MAX_POINTS = 300
