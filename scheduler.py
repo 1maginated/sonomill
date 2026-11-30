@@ -444,7 +444,10 @@ class Scheduler:
         self.stop = threading.Event()
         self.sched = None
         self.jobs = {}
-        self.service_threads = {}
+        self.service_threads = {}       # name -> (thread, its stop event, the job's fingerprint)
+        self.svc_running = set()        # services whose process is up right now
+        self.timed_defs = {}            # name -> fingerprint of the job APScheduler holds
+        self.at_start_done = set()      # one-time at_start jobs that have run in this process
         self.mtimes = None
 
     def _mt(self):
@@ -454,6 +457,9 @@ class Scheduler:
         if self.stop.is_set():
             return
         name = job["name"]
+        if job.get("at_start"):
+            self.at_start_done.add(name)
+            self.timed_defs.pop(name, None)
         if not conditions(job.get("when")):
             set_status(name, state="off (condition)", last_check=_now())
             return
@@ -472,72 +478,113 @@ class Scheduler:
             pass
         set_status(name, state="idle", last_end=_now(), last_exit=code, steps=results, next_run=nxt)
 
-    def _service(self, job):
-        """Keeps a long-running step alive while its conditions hold."""
-        name, step = job["name"], job["steps"][0]
+    def _service(self, name, halt):
+        """Keeps a long-running step alive while its job is on and its conditions hold. `halt` is this service's own stop
+        event: apply() sets it when the job is switched off, removed, changed or its conditions stop holding."""
         fails = 0
         log = JobLog(name)
-        while not self.stop.is_set():
-            if not (job.get("enabled", True) and conditions(job.get("when")) and conditions(step.get("when"))):
+        while not (self.stop.is_set() or halt.is_set()):
+            job = self.jobs.get(name)
+            if not job or not job.get("enabled", True):
+                break
+            step = job["steps"][0]
+            if not (conditions(job.get("when")) and conditions(step.get("when"))):
                 set_status(name, state="off (condition)", last_check=_now())
-                self.stop.wait(30)
-                job = self.jobs.get(name, job)
+                halt.wait(30)
                 continue
             argv = command(step)
             if argv is None or not _script(step).exists():
                 set_status(name, state="not installed" if argv else "windows only")
-                self.stop.wait(300)
+                halt.wait(300)
                 continue
             set_status(name, state="running", last_start=_now(), restarts=fails)
             log("=== %s start" % name)
             t0 = time.time()
-            c, tail = run_process(argv, None, {k: str(v) for k, v in (step.get("env") or {}).items()},
-                                  lambda l: log("  " + l), self.stop)
+            self.svc_running.add(name)
+            try:
+                c, tail = run_process(argv, None, {k: str(v) for k, v in (step.get("env") or {}).items()},
+                                      lambda l: log("  " + l), halt)
+            finally:
+                self.svc_running.discard(name)
             log("=== %s exited %s%s" % (name, c, (": " + tail) if tail else ""))
-            if self.stop.is_set():
+            if self.stop.is_set() or halt.is_set():
                 break
             fails = 0 if time.time() - t0 > 600 else fails + 1     # ran 10 min: a fresh start, not a crash loop
             wait = SERVICE_BACKOFF[min(fails, len(SERVICE_BACKOFF) - 1)]
             set_status(name, state="restarting", last_end=_now(), last_exit=c, restarts=fails, next_run="in %d s" % wait)
-            self.stop.wait(wait)
+            halt.wait(wait)
         set_status(name, state="stopped", last_end=_now())
 
+    @staticmethod
+    def _fingerprint(job):
+        return json.dumps(job, sort_keys=True, default=str)
+
+    def _sync_services(self):
+        """Starts, stops and restarts service threads so they match self.jobs. Also called every minute, so a service
+        whose condition stops holding (a player switch turned off) is stopped without waiting for a file change."""
+        want = {}
+        for name, j in self.jobs.items():
+            if j.get("service") and j.get("enabled", True) and self.services and name not in self.skip:
+                want[name] = j
+        for name, (t, halt, fp) in list(self.service_threads.items()):
+            j = want.get(name)
+            gone = j is None or fp != self._fingerprint(j) or not t.is_alive()
+            cond_off = j is not None and name in self.svc_running and not (
+                conditions(j.get("when")) and conditions(j["steps"][0].get("when")))
+            if gone or cond_off:
+                halt.set()
+                t.join(20)
+                del self.service_threads[name]
+                if j is None:
+                    jj = self.jobs.get(name)
+                    set_status(name, state="removed" if jj is None else "disabled" if not jj.get("enabled", True)
+                               else "runs elsewhere")
+        for name, j in want.items():
+            if name not in self.service_threads:
+                halt = threading.Event()
+                t = threading.Thread(target=self._service, args=(name, halt), name="svc-" + name, daemon=True)
+                self.service_threads[name] = (t, halt, self._fingerprint(j))
+                t.start()
+
     def apply(self):
-        """(Re)loads the job files and brings APScheduler and the service threads in line with them."""
+        """(Re)loads the job files and brings APScheduler and the service threads in line with them. Timed jobs whose
+        definition did not change keep their place (an interval is not restarted), and a one-time at_start job that has
+        not run yet stays pending."""
         jobs = {j["name"]: j for j in load_jobs()}
         self.jobs = jobs
         self.mtimes = self._mt()
-        for jid in [j.id for j in self.sched.get_jobs() if j.id != "_reload"]:
-            self.sched.remove_job(jid)
+        want = {}
         for name, j in jobs.items():
             base = dict(title=j.get("title", name), trigger=trigger_text(j), enabled=j.get("enabled", True))
             if not j.get("enabled", True):
                 set_status(name, state="disabled", **base)
-                continue
-            if j.get("service"):
-                if not self.services or name in self.skip:
-                    set_status(name, state="runs elsewhere", **base)
-                    continue
-                if name not in self.service_threads:
-                    t = threading.Thread(target=self._service, args=(j,), name="svc-" + name, daemon=True)
-                    self.service_threads[name] = t
-                    t.start()
+            elif j.get("service"):
+                set_status(name, **(base if self.services and name not in self.skip else dict(base, state="runs elsewhere")))
+            elif self.timed and not (j.get("at_start") and name in self.at_start_done):
+                want[name] = j
+            elif self.timed:
                 set_status(name, **base)
+        for aj in self.sched.get_jobs():
+            if aj.id == "_reload":
                 continue
-            if not self.timed:
-                continue
-            if j.get("at_start"):
-                run_at = _dt.datetime.now() + _dt.timedelta(seconds=parse_duration(j["at_start"]))
-                if getattr(self, "_started_once", False):
-                    continue
-                self.sched.add_job(self._timed, "date", run_date=run_at, args=[j], id=name, name=name)
-            else:
-                self.sched.add_job(self._timed, make_trigger(j), args=[j], id=name, name=name, max_instances=1,
-                                   coalesce=True, misfire_grace_time=int(j.get("misfire_grace", MISFIRE_GRACE)))
+            j = want.get(aj.id)
+            if j is None or self.timed_defs.get(aj.id) != self._fingerprint(j):
+                self.sched.remove_job(aj.id)
+                self.timed_defs.pop(aj.id, None)
+        for name, j in want.items():
+            if self.sched.get_job(name) is None:
+                if j.get("at_start"):
+                    run_at = _dt.datetime.now() + _dt.timedelta(seconds=parse_duration(j["at_start"]))
+                    self.sched.add_job(self._timed, "date", run_date=run_at, args=[j], id=name, name=name)
+                else:
+                    self.sched.add_job(self._timed, make_trigger(j), args=[j], id=name, name=name, max_instances=1,
+                                       coalesce=True, misfire_grace_time=int(j.get("misfire_grace", MISFIRE_GRACE)))
+                self.timed_defs[name] = self._fingerprint(j)
             jj = self.sched.get_job(name)
             nxt = jj.next_run_time.replace(microsecond=0).isoformat() if jj and jj.next_run_time else None
-            set_status(name, next_run=nxt, state=_status["jobs"].get(name, {}).get("state", "idle"), **base)
-        self._started_once = True
+            set_status(name, next_run=nxt, state=_status["jobs"].get(name, {}).get("state", "idle"),
+                       title=j.get("title", name), trigger=trigger_text(j), enabled=True)
+        self._sync_services()
 
     def _reload(self):
         set_status("_scheduler", state="running", heartbeat=_now())     # the health check reads this
@@ -548,6 +595,11 @@ class Scheduler:
             except Exception as e:
                 print("scheduler: kept the old jobs, the new files have a problem: %s" % e, flush=True)
                 self.mtimes = self._mt()
+        else:
+            try:
+                self._sync_services()
+            except Exception as e:
+                print("scheduler: service check failed: %s" % e, flush=True)
 
     def run(self):
         from apscheduler.schedulers.background import BackgroundScheduler
@@ -568,7 +620,9 @@ class Scheduler:
             self.stop.wait(1)
         print("scheduler: stopping", flush=True)
         self.sched.shutdown(wait=False)
-        for t in self.service_threads.values():
+        for t, halt, _ in self.service_threads.values():
+            halt.set()
+        for t, halt, _ in self.service_threads.values():
             t.join(15)
         return 0
 

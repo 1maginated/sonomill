@@ -124,6 +124,16 @@ class RepoFilesTest(unittest.TestCase):
         self.assertNotIn("0.0.0.0:", text, "no port is published on every interface")
 
 
+class ServiceCommandTest(unittest.TestCase):
+    def test_service_command_quoting(self):
+        from sonomill import cli
+        argv = cli.service_argv("/home/a b/Sono mill")
+        self.assertEqual(argv[-3:], ["run", "--home", "/home/a b/Sono mill"])
+        self.assertEqual(cli._systemd_quote("/home/a b"), '"/home/a b"')
+        self.assertEqual(cli._systemd_quote("/plain"), "/plain")
+        self.assertEqual(cli._systemd_quote("50%"), "50%%")
+
+
 class SettingsTest(unittest.TestCase):
     def test_llm_base_and_cookies(self):
         import sonopaths as s

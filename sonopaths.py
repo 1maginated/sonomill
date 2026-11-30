@@ -106,10 +106,12 @@ AI_PORTS = {"lmstudio": 1234, "ollama": 11434}
 
 def llm_base(backend=None):
     """OpenAI-compatible base URL ending in /v1, or None when the backend is "off"."""
-    b = (backend or CFG.get("ai_backend") or "lmstudio").strip().lower()
+    conf = (CFG.get("ai_backend") or "lmstudio").strip().lower()
+    b = (backend or conf).strip().lower()
     if b == "off":
         return None
-    url = (CFG.get("ai_url") or "").strip().rstrip("/")
+    # ai_url belongs to the configured backend (or "openai"); asking for another backend by name ignores it
+    url = (CFG.get("ai_url") or "").strip().rstrip("/") if b in (conf, "openai") else ""
     if url:
         return url if url.endswith("/v1") else url + "/v1"
     if b == "laptop":

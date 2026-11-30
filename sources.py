@@ -160,8 +160,8 @@ class YouTubePlaylist:
             return False, type(e).__name__
         if (Path(dest_dir) / (vid + ".mp3")).exists():
             return True, ""
-        m = re.search(r"ERROR:[^\r\n]*", r.stdout + r.stderr)
-        return False, m.group(0) if m else "no file (exit %s)" % r.returncode
+        errs = re.findall(r"ERROR:[^\r\n]*", r.stdout + r.stderr)   # 30 Nov 2026: every ERROR line, so sync.py's "dead" check sees all
+        return False, " | ".join(errs) if errs else "no file (exit %s)" % r.returncode
 
 
 PLATFORMS = {"youtube": YouTubePlaylist}     # a new platform adds a class with read() and download()

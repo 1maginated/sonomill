@@ -4,7 +4,8 @@ Everything runs in a temporary folder with tiny Python scripts standing in for t
 schedule.default.json loads and every job validates; user overrides (trigger swap, enabled, per-step args); bad jobs are
 refused with a clear message; triggers (every, daily, weekly, cron); conditions (players switches, file, negation, unknown
 words are off); a missing script is skipped, not failed; needs; soft steps; retries; the time limit stops the whole process
-tree with exit 124 and clears locks; per-user steps get SONO_UID; args_if; placeholders; the status file.
+tree with exit 124 and clears locks; per-user steps get SONO_UID; args_if; placeholders; the status file; a reload keeps
+unchanged and pending jobs and stops a switched-off service.
 """
 import json, os, shutil, sys, tempfile, textwrap, time, unittest
 from pathlib import Path
@@ -44,6 +45,46 @@ class SchedulerTest(unittest.TestCase):
         j.update(kw)
         self.s.validate(j)
         return j
+
+    # ---------------------------------------------------------------- reloads
+    def test_reload_keeps_pending_jobs_and_stops_switched_off_services(self):
+        from apscheduler.schedulers.background import BackgroundScheduler
+        s = self.s
+        self.script("svc.py", "import time\nwhile True: time.sleep(0.2)\n")
+        d, u = self.tmp / "d.json", self.tmp / "u.json"
+        s.DEFAULT_FILE, s.USER_FILE = d, u
+        d.write_text(json.dumps({"jobs": [
+            {"name": "tick", "every": "30m", "steps": [{"name": "x", "run": "x.py"}]},
+            {"name": "once", "at_start": "1h", "steps": [{"name": "x", "run": "x.py"}]},
+            {"name": "svc", "service": True, "steps": [{"name": "svc", "run": "svc.py"}]}]}))
+        sc = s.Scheduler()
+        sc.sched = BackgroundScheduler()
+        sc.sched.start()
+        try:
+            sc.apply()
+            tick_next, once_next = sc.sched.get_job("tick").next_run_time, sc.sched.get_job("once").next_run_time
+            for _ in range(50):
+                if "svc" in sc.svc_running:
+                    break
+                time.sleep(0.1)
+            self.assertIn("svc", sc.svc_running)
+            t = sc.service_threads["svc"][0]
+            u.write_text(json.dumps({"jobs": {"svc": {"enabled": False}}}))
+            sc.apply()
+            self.assertEqual(sc.sched.get_job("tick").next_run_time, tick_next, "an unchanged interval is not restarted")
+            self.assertEqual(sc.sched.get_job("once").next_run_time, once_next, "a pending at_start job is kept")
+            self.assertNotIn("svc", sc.service_threads)
+            self.assertFalse(t.is_alive(), "a switched-off service stops without a scheduler restart")
+            u.write_text(json.dumps({"jobs": {"tick": {"every": "15m"}}}))
+            sc.apply()
+            self.assertIn("svc", sc.service_threads, "switched back on")
+            self.assertNotEqual(sc.sched.get_job("tick").next_run_time, tick_next, "a changed trigger is rescheduled")
+        finally:
+            sc.stop.set()
+            for th, halt, _ in sc.service_threads.values():
+                halt.set()
+                th.join(10)
+            sc.sched.shutdown(wait=False)
 
     # ---------------------------------------------------------------- files
     def test_shipped_schedule_loads(self):

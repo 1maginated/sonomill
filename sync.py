@@ -90,7 +90,7 @@ def discovery_promote(vid, have):
     """discovery.py promote <id>; True when the song now sits in the playlist folder or the trial folder."""
     try:
         r = subprocess.run([sys.executable, str(sonopaths.NAV / "discovery.py"), "promote", vid], capture_output=True,
-                           text=True, encoding="utf-8", errors="replace", timeout=300)
+                           text=True, encoding="utf-8", errors="replace", timeout=120)   # a local move; keeps a run inside 600 s
         code, out = r.returncode, (r.stdout + r.stderr).strip()
     except (OSError, subprocess.TimeoutExpired) as e:
         code, out = 1, type(e).__name__
@@ -233,7 +233,8 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
 
     ok = 0
     for i in todo:
-        if time.time() - t0 > budget_s:
+        left = budget_s - (time.time() - t0)
+        if left < 60:                    # a download needs room; the scheduler stops the whole run at 600 s
             log("Time budget of %d s used; the rest waits for the next run." % budget_s)
             break
         lk = sources._lock(i)
@@ -252,7 +253,7 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
                 _archive_add(i, have)
                 discovery_promote(i, have)
                 continue
-            good, err = yt(None, cookies=cookies).download(i, FOLDER)
+            good, err = yt(None, cookies=cookies).download(i, FOLDER, timeout=int(min(300, left - 30)))
             if good:
                 ok += 1
                 fails.pop(i, None)

@@ -12,7 +12,7 @@ r"""The `sonomill` command (pipx install) and the Docker entrypoint.
 Docker entrypoint words (docker/entrypoint.sh): scheduler, dashboard, receiver, test.
 The home folder is SONO_HOME, else %USERPROFILE%\Sonomill (Windows) or ~/sonomill. Code and state live there together.
 """
-import argparse, os, shutil, subprocess, sys
+import argparse, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 from sonomill import __version__, home as H
@@ -70,21 +70,34 @@ def setup(home, quiet=False):
     return st
 
 
+def service_argv(home):
+    """The command a logon task or systemd unit runs, as a list (paths with spaces are quoted per OS by the callers)."""
+    exe = shutil.which("sonomill")
+    base = [exe] if exe else [sys.executable, "-m", "sonomill"]
+    return base + ["run", "--home", str(home)]
+
+
+def _systemd_quote(a):
+    # systemd splits ExecStart like a shell: double quotes keep a path with spaces in one piece; % must be doubled
+    a = a.replace("%", "%%")
+    return '"%s"' % a.replace("\\", "\\\\").replace('"', '\\"') if re.search(r'[\s"\\]', a) else a
+
+
 def service(home, action):
-    exe = shutil.which("sonomill") or (sys.executable + " -m sonomill.cli")
+    argv = service_argv(home)
     if os.name == "nt":
         if action == "install":
             cmd = ["schtasks", "/Create", "/F", "/SC", "ONLOGON", "/RL", "LIMITED", "/TN", "Sonomill",
-                   "/TR", '"%s" run --home "%s"' % (exe, home), "/DELAY", "0001:00"]
+                   "/TR", subprocess.list2cmdline(argv), "/DELAY", "0001:00"]
         else:
             cmd = ["schtasks", "/Delete", "/F", "/TN", "Sonomill"]
-        print(" ".join(cmd))
+        print(subprocess.list2cmdline(cmd))
         return subprocess.call(cmd)
     unit = Path.home() / ".config" / "systemd" / "user" / "sonomill.service"
     if action == "install":
         unit.parent.mkdir(parents=True, exist_ok=True)
-        unit.write_text("[Unit]\nDescription=Sonomill\nAfter=network-online.target\n\n[Service]\nExecStart=%s run --home %s\n"
-                        "Restart=on-failure\nRestartSec=30\n\n[Install]\nWantedBy=default.target\n" % (exe, home), encoding="utf-8")
+        unit.write_text("[Unit]\nDescription=Sonomill\nAfter=network-online.target\n\n[Service]\nExecStart=%s\n"
+                        "Restart=on-failure\nRestartSec=30\n\n[Install]\nWantedBy=default.target\n" % " ".join(_systemd_quote(a) for a in argv), encoding="utf-8")
         print("wrote %s" % unit)
         return subprocess.call(["systemctl", "--user", "enable", "--now", "sonomill.service"])
     subprocess.call(["systemctl", "--user", "disable", "--now", "sonomill.service"])
