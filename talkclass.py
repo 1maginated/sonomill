@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-r"""talkclass.py - talk-vs-music classifier, dry-run half (docs/designs/talk-vs-music.md T4, backlog PL-03). 26 Nov 2026.
+r"""talkclass.py - talk-vs-music classifier (docs/designs/talk-vs-music.md T4, backlog PL-03). 26 Nov 2026; --build 1 Dec 2026.
 
 Decides, for every file in the owner's and listeners' libraries (FULL PLAYLIST V2 and _store), whether it is talk (a podcast,
-an essay video) or a song, from signals that already exist. It never writes a tag or a music file, never writes digest\talk.json,
-a .m3u8 or a .nsp. The only thing this version writes is digest\talk-preview.md.
+an essay video) or a song, from signals that already exist. It never writes a tag, a music file, a .m3u8 or a .nsp, and it
+never writes to Navidrome. It writes only digest\talk-preview.md (--dry-run) and digest\talk.json (--build).
 
   talkclass.py --prompts   run with D:\navidrome-ai\venv\Scripts\python.exe. Loads CLAP once (text side only), writes the fixed
                            prompt embeddings to D:\navidrome-ai\embed-cache\talk-prompts.npz. Exits quietly (code 3) while a
@@ -11,6 +11,13 @@ a .m3u8 or a .nsp. The only thing this version writes is digest\talk-preview.md.
   talkclass.py --dry-run   system Python, numpy only, loads no model. Reads full-clap_general.npz, talk-prompts.npz, the user
                            libraries (read-only snapshot), genre-meta.jsonl, mix-candidates.tsv, users.json sources and
                            talk-overrides.json; writes digest\talk-preview.md.
+  talkclass.py --build     the nightly step (run-digest.ps1, after mixlist). Same inputs and verdicts as --dry-run, but writes
+                           digest\talk.json, the record the Library > Talk tab and mixlist.stems() read. Atomic (temp file, then
+                           rename) under a lock file, so there is one writer. The record holds the classifier's own verdicts:
+                           the owner's corrections stay in talk-overrides.json and are applied by the readers, so an Undo in the
+                           tab never waits for the next night. With digest\talk-off.flag present it writes "enabled": false and
+                           no items. If the library, the vectors or the prompts file cannot be read, it keeps the last good
+                           talk.json and exits 1.
 
 Speech score: the file's clap_general vector (middle 45 s of the file) against the prompt vectors. Both sides are normalised, the
 cosine similarities are scaled by LOGIT_SCALE and put through a softmax over all prompts; the score is the share of that softmax
@@ -41,6 +48,9 @@ PREVIEW = HERE / "digest" / "talk-preview.md"
 META = HERE / "genre-meta.jsonl"
 MIX_CANDIDATES = HERE / "digest" / "mix-candidates.tsv"
 OVERRIDES = HERE / "digest" / "talk-overrides.json"
+TALK_JSON = HERE / "digest" / "talk.json"
+OFF_FLAG = HERE / "digest" / "talk-off.flag"
+LOCK_STALE_S = 900             # a lock file older than this is left over from a killed run (the nightly step stops at 300 s)
 
 TALK_PROMPTS = ("a person talking", "a podcast conversation", "a lecture")
 MUSIC_PROMPTS = ("music", "a song with vocals", "instrumental music", "slowed reverb song")
@@ -302,7 +312,8 @@ def classify_all(thr, files=None, vecs=None, prompts=None, meta=None, mix=None, 
         mv, mby, mwhy = decide(score, f["minutes"], **flags)          # the same file with the source signal masked
         label = ("marked sole " + sole[stem]) if stem in sole else ("marked shared " + shared[stem]) if stem in shared \
             else ("hint " + hints[stem]) if stem in hints else ""
-        rows.append({"stem": stem, "title": title or "(no title)", "minutes": f["minutes"], "score": score,
+        rows.append({"stem": stem, "title": title or "(no title)", "channel": m.get("channel") or f["artist"] or "",
+                     "minutes": f["minutes"], "score": score,
                      "margin": margin, "verdict": v, "by": by, "reasons": why, "source": label, "masked": mv, "masked_by": mby,
                      "holders": sorted(hold.get(stem, set()) | f["uids"]), "mix": mc or "", "guard": flags["guard"]})
     return rows
@@ -425,6 +436,136 @@ def dry_run(args):
     return 0
 
 
+# ------------------------------------------------------------------------------------------------ --build (talk.json)
+def read_record(path=TALK_JSON):
+    """The previous talk.json as a dict, or None when it is missing or unreadable."""
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return raw if isinstance(raw, dict) and isinstance(raw.get("items") or {}, dict) else None
+
+
+def build_record(rows, thr, prev=None, now=None, enabled=True):
+    """talk.json as a dict (design "Record and off switch"). Only talk and unsure items are listed (the Talk tab shows those two
+    lists and mixlist reads only "talk"); songs are a count. "added" is when an item first got its current verdict, kept from
+    the previous record, so the tab can list the newest talk first. "changes" compares with the previous record; it is all
+    zeros on the first run, so the first night does not report every item as a change."""
+    now = time.time() if now is None else float(now)
+    old = (prev or {}).get("items") or {}
+    old = {str(k): v for k, v in old.items() if isinstance(v, dict)} if isinstance(old, dict) else {}
+    items, counts = {}, {"talk": 0, "unsure": 0, "song": 0, "no_score": 0}
+    for r in rows if enabled else ():
+        counts[r["verdict"]] = counts.get(r["verdict"], 0) + 1
+        if r["score"] is None:
+            counts["no_score"] += 1
+        if r["verdict"] not in ("talk", "unsure"):
+            continue
+        was = old.get(r["stem"]) or {}
+        added = was.get("added") if was.get("verdict") == r["verdict"] and isinstance(was.get("added"), (int, float)) else now
+        items[r["stem"]] = {
+            "verdict": r["verdict"], "decided_by": r["by"], "reasons": list(r["reasons"]),
+            "score": None if r["score"] is None else round(float(r["score"]), 4),
+            "title": r["title"], "channel": r.get("channel") or "",
+            "minutes": None if r["minutes"] is None else round(float(r["minutes"]), 2),
+            "holders": list(r["holders"]), "added": added}
+    changes = {"to_talk": 0, "to_song": 0, "unsure": 0}
+    if prev is not None and enabled and prev.get("enabled", True) is not False:
+        for stem, it in items.items():
+            before = (old.get(stem) or {}).get("verdict")
+            if it["verdict"] == "talk" and before != "talk":
+                changes["to_talk"] += 1
+            elif it["verdict"] == "unsure" and before != "unsure":
+                changes["unsure"] += 1
+        changes["to_song"] = sum(1 for s, it in old.items() if it.get("verdict") == "talk" and s not in items)
+    return {"version": 1, "built": now, "enabled": bool(enabled), "thresholds": dict(thr), "counts": counts,
+            "changes": changes, "items": items}
+
+
+class _Locked(Exception):
+    pass
+
+
+def _lock(path):
+    """An exclusive lock file next to talk.json; one left by a killed run is taken over after LOCK_STALE_S."""
+    lock = Path(str(path) + ".lock")
+    for _ in range(2):
+        try:
+            fd = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode())
+            os.close(fd)
+            return lock
+        except FileExistsError:
+            try:
+                if time.time() - lock.stat().st_mtime > LOCK_STALE_S:
+                    lock.unlink()
+                    continue
+            except OSError:
+                continue
+            raise _Locked("another talkclass --build is running (%s)" % lock)
+    raise _Locked("could not take %s" % lock)
+
+
+def write_record(rec, path=TALK_JSON):
+    """Replace talk.json atomically. Windows refuses os.replace while a reader has the file open, so retry briefly."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(json.dumps(rec, ensure_ascii=False, indent=1, sort_keys=True).encode("utf-8"))
+    for i in range(20):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if i == 19:
+                raise
+            time.sleep(0.1)
+
+
+def build(args, path=None, off_flag=None, classify=None):
+    """The nightly step. classify(thr) -> (rows, have_prompts, have_vectors) can be passed in (tests)."""
+    path = Path(path or args.out or TALK_JSON)
+    off_flag = Path(off_flag or OFF_FLAG)
+    thr = {"talk": args.talk, "lean": args.lean, "strong": args.strong}
+    try:
+        lock = _lock(path)
+    except _Locked as e:
+        print("talkclass build: skipped, %s" % e)
+        return 1
+    try:
+        prev = read_record(path)
+        if off_flag.exists():
+            write_record(build_record([], thr, prev, enabled=False), path)
+            print("talkclass build: talk sorting is off (%s), wrote enabled=false to %s" % (off_flag.name, path))
+            return 0
+        if classify is None:
+            def classify(t):
+                vecs = load_vectors()
+                pv, pt = load_prompts()
+                # over={}: talk.json keeps the classifier's verdicts; readers apply talk-overrides.json on top (module docstring)
+                return classify_all(t, vecs=vecs, prompts=(pv, pt), over={}), pv is not None, bool(vecs)
+        try:
+            rows, have_prompts, have_vectors = classify(thr)
+        except Exception as e:                                # database copy locked, users.json broken, ...
+            print("talkclass build: could not read the library (%s: %s); kept the last talk.json" % (type(e).__name__, e))
+            return 1
+        missing = [n for n, ok in (("talk-prompts.npz", have_prompts), ("audio vectors", have_vectors), ("library files", bool(rows))) if not ok]
+        if missing:
+            print("talkclass build: missing %s; kept the last talk.json" % ", ".join(missing))
+            return 1
+        rec = build_record(rows, thr, prev)
+        write_record(rec, path)
+        c, ch = rec["counts"], rec["changes"]
+        print("talkclass build: %d files: %d talk, %d unsure, %d song (%d without a score); changes: +%d talk, -%d talk, +%d unsure"
+              % (len(rows), c["talk"], c["unsure"], c["song"], c["no_score"], ch["to_talk"], ch["to_song"], ch["unsure"]))
+        return 0
+    finally:
+        try:
+            lock.unlink()
+        except OSError:
+            pass
+
+
 # ------------------------------------------------------------------------------------------------ --prompts
 def prompts_main(args):
     """Venv Python only. Same guards as embed-songs.py: no model while a pipeline run or embed-songs.py is active or memory is tight."""
@@ -469,6 +610,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--prompts", action="store_true", help="write the CLAP prompt embeddings (venv Python)")
     ap.add_argument("--dry-run", action="store_true", help="classify every file and write digest\\talk-preview.md only")
+    ap.add_argument("--build", action="store_true", help="classify every file and write digest\\talk.json (the nightly step)")
+    ap.add_argument("--out", default=None, help="--build: write here instead of digest\\talk.json (testing)")
     ap.add_argument("--talk", type=float, default=DEFAULTS["talk"], help="PROVISIONAL talk threshold")
     ap.add_argument("--lean", type=float, default=DEFAULTS["lean"], help="PROVISIONAL lean threshold")
     ap.add_argument("--strong", type=float, default=DEFAULTS["strong"], help="PROVISIONAL threshold for items under 3 min")
@@ -480,6 +623,8 @@ def main(argv=None):
         return prompts_main(a)
     if a.dry_run:
         return dry_run(a)
+    if a.build:
+        return build(a)
     ap.print_help()
     return 2
 

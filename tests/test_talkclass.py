@@ -3,6 +3,7 @@ here reads the live database, vectors, users.json or music, and nothing is writt
     python -m unittest tests.test_talkclass -v
 """
 import sys, tempfile, unittest
+from types import SimpleNamespace
 from pathlib import Path
 
 import numpy as np
@@ -132,6 +133,89 @@ class Scoring(unittest.TestCase):
         self.assertEqual(tc.load_overrides(p), {"abc": "talk"})
         p.write_text("{not json", encoding="utf-8")
         self.assertEqual(tc.load_overrides(p), {})
+
+
+def row(stem, verdict, score=0.9, by="auto"):
+    return {"stem": stem, "title": stem.upper(), "channel": "ch", "minutes": 12.0, "score": score, "verdict": verdict,
+            "by": by, "reasons": ["clap %.3f" % score] if score is not None else ["no CLAP score"], "holders": ["u1"]}
+
+
+class Build(unittest.TestCase):
+    """talkclass.py --build: the talk.json record (1 Dec 2026). Temp folder only."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.out = self.dir / "talk.json"
+        self.off = self.dir / "talk-off.flag"
+        self.args = SimpleNamespace(out=None, **THR)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def run_build(self, rows, prompts=True, vectors=True):
+        return tc.build(self.args, path=self.out, off_flag=self.off, classify=lambda t: (rows, prompts, vectors))
+
+    def test_lists_only_talk_and_unsure_and_counts_songs(self):
+        self.assertEqual(self.run_build([row("a", "talk"), row("b", "unsure", 0.6), row("c", "song", 0.0), row("d", "song", None)]), 0)
+        rec = tc.read_record(self.out)
+        self.assertEqual(sorted(rec["items"]), ["a", "b"])
+        self.assertEqual(rec["counts"], {"talk": 1, "unsure": 1, "song": 2, "no_score": 1})
+        self.assertTrue(rec["enabled"])
+        self.assertEqual(rec["items"]["a"]["holders"], ["u1"])
+        self.assertEqual(rec["changes"], {"to_talk": 0, "to_song": 0, "unsure": 0})      # first run reports no changes
+        self.assertFalse(Path(str(self.out) + ".lock").exists())
+
+    def test_changes_and_added_follow_the_previous_record(self):
+        prev = tc.build_record([row("a", "talk"), row("b", "talk")], THR, None, now=100)
+        rec = tc.build_record([row("a", "talk"), row("c", "talk"), row("d", "unsure", 0.6)], THR, prev, now=200)
+        self.assertEqual(rec["changes"], {"to_talk": 1, "to_song": 1, "unsure": 1})
+        self.assertEqual(rec["items"]["a"]["added"], 100)        # kept: same verdict as before
+        self.assertEqual(rec["items"]["c"]["added"], 200)
+
+    def test_off_flag_writes_disabled_and_no_items(self):
+        self.run_build([row("a", "talk")])
+        self.off.write_text("", encoding="utf-8")
+        self.assertEqual(self.run_build([row("a", "talk")]), 0)
+        rec = tc.read_record(self.out)
+        self.assertFalse(rec["enabled"])
+        self.assertEqual(rec["items"], {})
+
+    def test_missing_inputs_keep_the_last_good_record(self):
+        self.run_build([row("a", "talk")])
+        good = self.out.read_bytes()
+        for kw in ({"prompts": False}, {"vectors": False}):
+            with self.subTest(**kw):
+                self.assertEqual(self.run_build([row("b", "talk")], **kw), 1)
+                self.assertEqual(self.out.read_bytes(), good)
+        self.assertEqual(self.run_build([]), 1)
+        self.assertEqual(self.out.read_bytes(), good)
+
+    def test_a_read_error_keeps_the_last_good_record(self):
+        self.run_build([row("a", "talk")])
+        good = self.out.read_bytes()
+
+        def boom(t):
+            raise OSError("database copy locked")
+        self.assertEqual(tc.build(self.args, path=self.out, off_flag=self.off, classify=boom), 1)
+        self.assertEqual(self.out.read_bytes(), good)
+
+    def test_a_live_lock_skips_and_a_stale_one_is_taken_over(self):
+        lock = Path(str(self.out) + ".lock")
+        lock.write_text("1", encoding="utf-8")
+        self.assertEqual(self.run_build([row("a", "talk")]), 1)
+        self.assertFalse(self.out.exists())
+        old = tc.time.time() - tc.LOCK_STALE_S - 5
+        tc.os.utime(lock, (old, old))
+        self.assertEqual(self.run_build([row("a", "talk")]), 0)
+        self.assertTrue(self.out.exists())
+
+    def test_readers_agree_with_the_record(self):
+        """mixlist and the dashboard panel read talk verdicts the same way this record writes them."""
+        rec = tc.build_record([row("a", "talk"), row("b", "unsure", 0.6)], THR)
+        talk = {s for s, it in rec["items"].items() if it.get("verdict") == "talk"}
+        self.assertEqual(talk, {"a"})
+        self.assertIsInstance(rec["built"], float)
 
 
 if __name__ == "__main__":
