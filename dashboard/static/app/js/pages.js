@@ -9,7 +9,7 @@ export const PAGES = {
   listening: { title: 'Listening', icon: 'headphones', load: () => import('./pages/listening.js') },
   library: {
     title: 'Library', icon: 'disc-3', load: () => import('./pages/library.js'),
-    tabs: [{ id: 'tagging', title: 'Tagging' }, { id: 'covers', title: 'Covers' }, { id: 'navidrome', title: 'Navidrome' }, { id: 'talk', title: 'Talk' }],
+    tabs: [{ id: 'tagging', title: 'Tagging' }, { id: 'covers', title: 'Covers' }, { id: 'navidrome', title: 'Navidrome' }, { id: 'talk', title: 'Talk' }, { id: 'playlist', title: 'Playlist box' }],
   },
   photos: { title: 'Photos', icon: 'image', load: () => import('./pages/photos.js') },
   system: {
@@ -23,7 +23,7 @@ export const PAGES = {
   },
   listeners: {
     title: 'Listeners', icon: 'users', load: () => import('./pages/listeners.js'),
-    tabs: [{ id: 'people', title: 'People' }, { id: 'add', title: 'Add someone' }, { id: 'access', title: 'Access' }],
+    tabs: [{ id: 'people', title: 'People' }, { id: 'requests', title: 'Requests' }, { id: 'add', title: 'Add someone' }, { id: 'access', title: 'Access' }],
   },
   settings: {
     title: 'Settings', icon: 'settings', load: () => import('./pages/settings.js'),
@@ -63,7 +63,14 @@ export function resolve(page, tab) {
 
 export const titleize = s => String(s || '').replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 export const pageDef = id => (PAGES[id] ? { id, ...PAGES[id] } : null);
-export const navGroups = () => GROUPS;
+// 30 Nov 2026 (admin split): opened through the listener page (/sonomill/admin/), the page sets globalThis.SONO_ADMIN and the
+// owner-only pages and tabs are left out (the server refuses their data anyway).
+const SA = globalThis.SONO_ADMIN;
+if (SA) {
+  for (const p of SA.hidePages || []) delete PAGES[p];
+  for (const [p, t] of Object.entries(SA.hideTabs || {})) if (PAGES[p] && PAGES[p].tabs) PAGES[p].tabs = PAGES[p].tabs.filter(x => !t.includes(x.id));
+}
+export const navGroups = () => GROUPS.map(g => ({ ...g, pages: g.pages.filter(p => PAGES[p]) })).filter(g => g.pages.length);
 export const tabsFor = id => ((PAGES[id] && PAGES[id].tabs) || []).slice();
 
 // Lab panels: trial panels (PAGE "workbench" or "lab") and any panel that names no page this app knows

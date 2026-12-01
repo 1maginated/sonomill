@@ -65,6 +65,14 @@ def managed(uid, src):
     return not (uid == users.OWNER_UID and src.get("role") in OWNER_SYNC_PS1_ROLES)
 
 
+def owner_sync_roles():
+    """30 Nov 2026: which of the owner's sync.ps1 playlists (main, Gym) are still listed in users.json. Removing one on My music
+    or the admin Listeners page drops it here, and sync.ps1, playlist.ps1 and prune-removed.py stop reading it from their next
+    run (python sources.py owner-roles prints "roles: main gym"). If users.json cannot be read, users.py falls back to the
+    built-in owner record, which has both, so a broken file never stops the owner's sync."""
+    return [r for r in OWNER_SYNC_PS1_ROLES if any(s.get("role") == r for s in users.owner().get("sources", []))]
+
+
 def own_sources(uid):
     """The sources of one user that this module reads (see managed())."""
     return [s for s in users.get(uid).get("sources", []) if managed(uid, s)]
@@ -619,10 +627,13 @@ def write_mirror(uid, src, ids, log=print):
 # ------------------------------------------------------------------------------------------------------ main
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["status", "refresh", "sync", "refs"])
+    ap.add_argument("cmd", choices=["status", "refresh", "sync", "refs", "owner-roles"])
     ap.add_argument("--uid")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
+    if a.cmd == "owner-roles":            # read by sync.ps1, playlist.ps1 and prune-removed.py (D:\\Music)
+        print("roles: " + " ".join(owner_sync_roles()))
+        return 0
     if a.cmd == "sync":
         return sync(dry=a.dry_run)
     if a.cmd == "refresh":

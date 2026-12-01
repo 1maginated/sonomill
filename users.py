@@ -229,7 +229,8 @@ def setting(name, default=None):
     return raw.get(name, default)
 
 
-OWNER_FOLDERS = ("FULL PLAYLIST V2/", "Discovery Trial/")    # library folders that hold only the owner's songs
+OWNER_FOLDERS = ("FULL PLAYLIST V2/", "Discovery Trial/", "Sources/")    # library folders that hold only the owner's songs
+# 30 Nov 2026: "Sources/" holds the owner's SoundCloud and Bandcamp songs (extsources.py promote), so they count as the owner's.
 
 
 def store_dir(uid=None):

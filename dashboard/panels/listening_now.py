@@ -54,7 +54,46 @@ def _day(ts):
     return datetime.fromtimestamp(ts).date()
 
 
-def build(now=None):
+BROWSER_DUP_S = 600          # a browser listen this close to a player start of the same title is that start (Web Scrobbler on Navidrome's web player)
+
+
+def browser_plays(since, now, rows=(), listens=None):
+    """1 Dec 2026: the owner's browser plays (Web Scrobbler -> listen_receiver.py -> digest/youtube-listens.jsonl) since `since`.
+    They never reach a Navidrome player, so before this the Today card, the 14-day bars and Recent starts showed 0 on days
+    the owner only listened on YouTube. Web Scrobbler sends a listen once half the song (or 4 min) has played, so each one is
+    a play; there is no skip to judge. A listen of the same title as a captured player start within BROWSER_DUP_S is dropped.
+    listens: rows to use instead of the file (tests). -> [{t, title, artist, duration, player}] oldest first."""
+    try:
+        import ytlistens
+        norm = ytlistens.norm
+        if listens is None:
+            if not ytlistens.ENABLED:
+                return []
+            import users
+            listens = ytlistens.read_listens(uid=users.current())
+    except Exception:
+        return []
+    starts = defaultdict(list)
+    for r in rows:
+        starts[norm(r.get("title", ""))].append(float(r["t"]))
+    out = []
+    for r in listens:
+        try:
+            t = float(r["listened_at"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not since <= t <= now + 60:
+            continue
+        if any(abs(t - x) <= BROWSER_DUP_S for x in starts.get(norm(r.get("title", "")), ())):
+            continue
+        out.append({"t": t, "title": r.get("title", ""), "artist": r.get("artist", ""),
+                    "duration": float(r.get("duration_ms") or 0) / 1000.0,
+                    "player": "%s in the browser" % (r.get("music_service") or "YouTube")})
+    out.sort(key=lambda b: b["t"])
+    return out
+
+
+def build(now=None, listens=None):
     now = now or time.time()
     rows = S.read_starts()
     try:   # the dashboard is the owner's: only the owner's starts (multi-user slice 2; no-op with one account)
@@ -62,10 +101,14 @@ def build(now=None):
         rows = [r for r in rows if users.feed_filter()(r)]
     except Exception:
         pass
-    if not rows:
+    browser = browser_plays(now - DAYS * 86400, now, rows, listens)
+    if not rows and not browser:
         return None
-    cand, dur, by_v, info = _library()
-    events, _cnt = S.classify(rows, cand, dur, by_v, now)
+    if rows:
+        cand, dur, by_v, info = _library()
+        events, _cnt = S.classify(rows, cand, dur, by_v, now)
+    else:
+        info, events = {}, []
     by_t = {round(float(r["t"]), 1): r for r in rows}
     today = _day(now)
     since = now - DAYS * 86400
@@ -77,8 +120,8 @@ def build(now=None):
                 "outcome": e["outcome"], "listened": e.get("listened"), "duration": d, "id": e["id"]}
 
     # now playing: the newest start, still within its song's length (+ 60 s), from any player
-    last = rows[-1]
-    lt = float(last["t"])
+    last = rows[-1] if rows else {}
+    lt = float(last["t"]) if rows else 0.0
     ev_last = next((e for e in reversed(events) if abs(e["t"] - lt) < 1), None)
     d_last = info.get(ev_last["id"], ("", "", 0.0))[2] if ev_last else 0.0
     playing = ev_last is not None and ev_last["outcome"] == "open" and now - lt < (d_last or 300) + 60
@@ -87,19 +130,27 @@ def build(now=None):
         first_seen.setdefault(e["id"], e["t"])
     np = {"title": last.get("title", ""), "artist": last.get("artist", ""), "player": last.get("player", ""), "started": lt,
           "elapsed": round(now - lt), "duration": round(d_last), "state": "playing" if playing else "idle", "src": last.get("src", "log")}
+    if browser and browser[-1]["t"] > lt and not playing:   # 1 Dec 2026: a newer browser play is the last thing played
+        b = browser[-1]
+        on = now - b["t"] < (b["duration"] or 300) + 60
+        np = {"title": b["title"], "artist": b["artist"], "player": b["player"], "started": b["t"], "elapsed": round(now - b["t"]),
+              "duration": round(b["duration"]), "state": "playing" if on else "idle", "src": "browser",
+              "plays_today": sum(1 for x in browser if x["title"] == b["title"] and _day(x["t"]) == today)}
+        ev_last = None
     if ev_last:
         sid = ev_last["id"]
         np["plays_today"] = sum(1 for e in events if e["id"] == sid and _day(e["t"]) == today and e["outcome"] in ("completed", "open"))
         sk = [e["t"] for e in events if e["id"] == sid and e["outcome"] == "skipped"]
         np["last_skip_days"] = int((now - max(sk)) // 86400) if sk else None
 
-    # today
+    # today (player starts judged by skipdata, plus browser plays, which are always plays)
     td = [e for e in events if _day(e["t"]) == today]
+    bt = [b for b in browser if _day(b["t"]) == today]
     done = sum(1 for e in td if e["outcome"] == "completed")
     skipped = sum(1 for e in td if e["outcome"] == "skipped")
     judged = done + skipped
     listened = sum(info.get(e["id"], ("", "", 0.0))[2] for e in td if e["outcome"] == "completed") + \
-        sum(e["listened"] or 0 for e in td if e["outcome"] == "skipped")
+        sum(e["listened"] or 0 for e in td if e["outcome"] == "skipped") + sum(b["duration"] for b in bt)
     firsts = sum(1 for sid, t in first_seen.items() if _day(t) == today)
 
     # last DAYS days
@@ -107,11 +158,14 @@ def build(now=None):
     for e in events:
         if e["t"] >= since:
             per[_day(e["t"]).isoformat()][e["outcome"]] += 1
+    for b in browser:
+        per[_day(b["t"]).isoformat()]["browser"] += 1
     days = []
     for i in range(DAYS - 1, -1, -1):
         k = (today - timedelta(days=i)).isoformat()
         p = per.get(k, Counter())
-        days.append({"day": k, "played": p["completed"], "skipped": p["skipped"], "starts": sum(p.values())})
+        days.append({"day": k, "played": p["completed"] + p["browser"], "skipped": p["skipped"], "starts": sum(p.values()),
+                     "browser": p["browser"]})
 
     # skipped a lot: LOT+ skips in the window and never finished in it
     sk, fin = Counter(), Counter()
@@ -122,13 +176,17 @@ def build(now=None):
     lot = [{"title": info.get(s, ("?",))[0], "artist": info.get(s, ("", ""))[1], "skips": n}
            for s, n in sk.most_common() if n >= LOT and not fin[s]][:6]
 
-    recent = [row_of(e) for e in events[-8:]][::-1]
+    recent = [row_of(e) for e in events[-8:]] + [
+        {"t": b["t"], "title": b["title"], "artist": b["artist"], "player": b["player"], "outcome": "completed", "listened": None,
+         "duration": b["duration"], "id": ""} for b in browser[-8:]]
+    recent = sorted(recent, key=lambda r: r["t"])[-8:][::-1]
     api_rows = sum(1 for r in rows if r.get("src") == "api")
     return {"now": np,
-            "today": {"plays": done, "skipped": skipped, "skip_rate": round(skipped / judged, 3) if judged else None,
-                      "starts": len(td), "listened_s": round(listened), "first_listens": firsts},
+            "today": {"plays": done + len(bt), "skipped": skipped, "skip_rate": round(skipped / judged, 3) if judged else None,
+                      "judged": judged, "starts": len(td), "browser": len(bt), "listened_s": round(listened), "first_listens": firsts},
             "days": days, "skipped_lot": lot, "recent": recent,
-            "capture": {"starts": len(rows), "from_poll": api_rows, "first": rows[0]["t"], "judged_at": _cache["t"]}}
+            "capture": {"starts": len(rows), "from_poll": api_rows, "browser": len(browser),
+                        "first": rows[0]["t"] if rows else browser[0]["t"], "judged_at": _cache["t"]}}
 
 
 def get():
@@ -151,7 +209,7 @@ def get():
     rate = "n/a" if t["skip_rate"] is None else "%d%%" % round(100 * t["skip_rate"])
     summary = ("%s - %s on %s" % (n["artist"], n["title"], n["player"]) if n["state"] == "playing" else "nothing playing") + \
         " · today %d plays, %s skipped" % (t["plays"], rate)
-    blocks = [{"type": "stats", "items": [c.stat("Plays today", t["plays"]), c.stat("Skip rate today", rate, "%d of %d judged starts" % (t["skipped"], t["plays"] + t["skipped"])),
+    blocks = [{"type": "stats", "items": [c.stat("Plays today", t["plays"]), c.stat("Skip rate today", rate, "%d of %d judged starts" % (t["skipped"], t["judged"])),
                                           c.stat("First listens", t["first_listens"])]},
               {"type": "table", "title": "Recent starts", "cols": ["When", "Artist", "Title", "Outcome"],
                "rows": [[datetime.fromtimestamp(r["t"]).strftime("%a %H:%M"), r["artist"][:30], r["title"][:50], r["outcome"]] for r in data["recent"]]}]

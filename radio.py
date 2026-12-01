@@ -28,6 +28,7 @@ import argparse
 import json
 import math
 import random
+import re
 import shutil
 import sqlite3
 import sys
@@ -44,8 +45,10 @@ import similar  # noqa: E402  (vectors, blend, tempo filter)
 NDB = Path(str(_sp.NDB))
 TMP = Path(str(_sp.AI / r"tmp"))
 PREFIX = "FULL PLAYLIST V2/"
+_YT_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 TRIAL_PREFIX = "Discovery Trial/"
 STORE_PREFIX = "_store/"                              # songs only other listeners hold (multi-user, sources.py)
+SOURCES_PREFIX = "Sources/"                           # the owner's SoundCloud / Bandcamp songs (extsources.py, 30 Nov 2026)
 LISTENER_PREFIX = "songs/"                            # a listener's own library (/listeners/<uid>/songs, listener_library.py)
 LIBROOT_STORE = Path(str(_sp.LIB / r"_store"))
 import users as _users   # multi-user slice 3: this run's user's Discovery state; the owner's path is unchanged
@@ -84,7 +87,7 @@ def read_plays(detail=None, uid=None):
     out = []
     owner_kept = _owner_kept_trial_ids()
     # multi-user: a listener's plays are on the copies in their own library (songs/, listener_library.py); older ones on _store
-    stores = (PREFIX,) if _users.current() == _users.OWNER_UID else (LISTENER_PREFIX, STORE_PREFIX)
+    stores = (PREFIX, SOURCES_PREFIX) if _users.current() == _users.OWNER_UID else (LISTENER_PREFIX, STORE_PREFIX)
     for t, p in rows:
         p = str(p).replace("\\", "/")
         if p.startswith(stores) and p.endswith(".mp3"):
@@ -145,9 +148,9 @@ def _ids(tracks):
     out = set()
     for t in tracks or ():
         t = str(t)
-        if t.startswith(PREFIX):
-            t = t[len(PREFIX):]
-        out.add(t[:-4] if t.endswith(".mp3") else t)
+        if t.endswith(".mp3") or "/" in t:              # any library path (FULL PLAYLIST V2/, Sources/<platform>/ ...)
+            t = Path(t).stem if t.endswith(".mp3") else t.rsplit("/", 1)[-1]
+        out.add(t)
     return out
 
 
@@ -300,6 +303,14 @@ def _track_path(sid):
     the song may live in library\\_store (multi-user), where daily-mixes.py looks for it."""
     if _users.current() != _users.OWNER_UID and (LIBROOT_STORE / (sid + ".mp3")).exists():
         return STORE_PREFIX + sid + ".mp3"
+    if not _YT_ID.fullmatch(sid):                     # 30 Nov 2026: a SoundCloud / Bandcamp song lives under Sources/
+        try:
+            import extsources
+            rel = extsources.library_rel(sid)
+            if rel:
+                return rel
+        except Exception:
+            pass
     return PREFIX + sid + ".mp3"
 
 

@@ -354,7 +354,33 @@ def heartbeat():
 
 
 def video_id(path):
-    return path.stem          # your files are named <youtube id>.mp3
+    return path.stem          # your files are named <youtube id>.mp3 (SoundCloud / Bandcamp songs: sc-/bc-<id>)
+
+
+def _source_meta(vid):
+    """30 Nov 2026: metadata for a SoundCloud / Bandcamp song (extsources.py) from its own sidecar, in fetch_yt_meta's
+    shape, so no YouTube lookup is made by a name that is not a YouTube id. None for a YouTube id or without a sidecar."""
+    try:
+        import extsources
+    except Exception:
+        return None
+    if not extsources.is_source_key(vid):
+        return None
+    r = extsources.source_record(vid)
+    if not r:
+        return None
+    return {"id": vid, "title": r.get("original_title") or r.get("title"), "channel": r.get("artist"),
+            "artist": r.get("artist"), "track": r.get("title"), "album": r.get("album"),
+            "tags": [g for g in [r.get("genre")] if g], "categories": [r.get("platform") or ""], "description": "",
+            "source": r.get("platform")}
+
+
+def _platform_genre_only(vid, genres):
+    """True when the file's only genre is the one its SoundCloud / Bandcamp page gave (extsources.py wrote it): that is a
+    hint, not someone else's choice, so the tagger may still classify the song."""
+    meta = _source_meta(vid)
+    page = str((meta or {}).get("tags", [""])[0] if meta and meta.get("tags") else "").strip().lower()
+    return bool(meta) and all(g.strip().lower() == page for g in genres)
 
 
 # --------------------------------------------------------------------------- file tags
@@ -748,7 +774,7 @@ def run(args):
             continue
         existing = read_tags(p)["genre"]
         real = [g for g in existing if g.strip().lower() not in JUNK_GENRES]
-        if real and vid not in results and not args.overwrite:
+        if real and vid not in results and not args.overwrite and not _platform_genre_only(vid, real):
             key = ", ".join(real)
             skipped[key] = skipped.get(key, 0) + 1
             continue                       # someone else's genre tag: leave it alone
@@ -795,11 +821,22 @@ def run(args):
         if n % 10 == 0 or n == len(need_audio):
             log("Audio: %d/%d analysed." % (n, len(need_audio)))
 
+    for vid in todo:                              # SoundCloud / Bandcamp songs: their own page's data, even with --no-youtube
+        if vid not in meta_c:
+            rec = _source_meta(vid)
+            if rec is not None:
+                meta_c[vid] = rec
+                append_jsonl(meta_f, rec)
     if not args.no_youtube:
         for vid in todo:
             if vid in meta_c and not meta_c[vid].get("temporary"):
                 continue
             heartbeat()
+            rec = _source_meta(vid)
+            if rec is not None:                    # SoundCloud / Bandcamp: no YouTube lookup, no wait
+                meta_c[vid] = rec
+                append_jsonl(meta_f, rec)
+                continue
             rec = fetch_yt_meta(vid, args)
             meta_c[vid] = rec
             append_jsonl(meta_f, rec)

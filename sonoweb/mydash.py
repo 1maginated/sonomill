@@ -1,0 +1,455 @@
+r"""sonoweb/mydash.py (30 Nov 2026, roadmap #17): the listener's own dashboard on the listener page ("Home" tab).
+
+A per-user version of the owner's dashboard: listening stats (Navidrome plays plus matched browser plays), plays per day and
+per hour, top genres and artists, the taste profile (what is rising, "New in your rotation"), their mixes and Discovery
+picks, their source playlists (YouTube, SoundCloud, Bandcamp) with sync status, their preferences and their requests.
+
+Isolation rule: every function here takes the uid (and the Navidrome user) from the signed-in session, never from the
+request, and reads only that user's files: users.state_dir(uid) for the digest, taste profile and Discovery, the
+membership files of their own sources, and their own Navidrome playlists (getPlaylists returns other people's public
+playlists too, so the list is filtered on owner). Playlist links are never sent back to the browser; the listener sees
+only the platform, the name and whether a link is saved. 30 Nov 2026: every source can be added and removed here, the
+owner's main and Gym too (sync.ps1 reads users.json through sources.py owner-roles and stops reading a removed one), and
+every add or remove is asked first (dry=True returns the question without writing).
+
+Same files the owner's dashboard reads (panels/listening.py, panels/listeners.py), shaped the same way, so both stay in
+step. Every section is built on its own: a broken file shows "unavailable" for that card, not a blank page.
+"""
+import json
+import re
+import time
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from sonoweb import settings as S
+
+PLATFORMS = {
+    "youtube": ("YouTube", re.compile(r"^https://(www\.|m\.|music\.)?youtube\.com/playlist\?list=[A-Za-z0-9_-]{10,64}(&[A-Za-z0-9_=&-]*)?$"),
+                "a YouTube playlist link like https://www.youtube.com/playlist?list=..."),
+    "soundcloud": ("SoundCloud", re.compile(r"^https://(www\.|m\.)?soundcloud\.com/[A-Za-z0-9_-]{1,80}/(sets/[A-Za-z0-9_-]{1,120}|likes)/?$"),
+                   "a SoundCloud playlist link like https://soundcloud.com/artist/sets/name"),
+    "bandcamp": ("Bandcamp", re.compile(r"^https://[a-z0-9-]{1,63}\.bandcamp\.com/(album|track)/[A-Za-z0-9_-]{1,120}/?$"),
+                 "a Bandcamp album link like https://artist.bandcamp.com/album/name"),
+}
+POOLS = ("default", "shared", "own")
+PREFS_FILE = "listener-prefs.json"
+
+
+def _users():
+    import users
+    return users
+
+
+def _read_json(p, default=None):
+    try:
+        return json.loads(Path(p).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return default
+
+
+def _state(uid):
+    return Path(str(_users().state_dir(uid)))
+
+
+def _age(p):
+    try:
+        return max(0, int(time.time() - Path(p).stat().st_mtime))
+    except OSError:
+        return None
+
+
+# ------------------------------------------------------------------------------------------------------------ stats
+def stats(uid, today=None):
+    """Listening stats from the user's own nightly digest (digest.json in their state folder)."""
+    f = _state(uid) / "digest.json"
+    d = _read_json(f)
+    if not isinstance(d, dict):
+        return {"ready": False, "note": "Your first listening summary is made overnight, after you've played a few songs."}
+    h, lib, sk = d.get("history") or {}, d.get("library") or {}, d.get("skips") or {}
+    byday = {str(k): int(v or 0) for k, v in (h.get("plays_by_day") or {}).items()}
+    today = today or date.today()
+    days = [(today - timedelta(days=i)).isoformat() for i in range(29, -1, -1)]
+    plays, browser = int(h.get("plays") or 0), int(h.get("plays_browser") or 0)
+    gl = sorted((d.get("genres") or {}).get("genres") or [], key=lambda g: -(g.get("plays") or 0))[:8]
+    arts = ((d.get("artists") or {}).get("top") or [])[:8]
+    by_hour = [int(x or 0) for x in (h.get("by_hour") or [])][:24]
+    return {
+        "ready": plays > 0,
+        "age_s": _age(f),
+        "plays": plays, "plays_browser": browser, "plays_navidrome": int(h.get("plays_navidrome", plays - browser) or 0),
+        "first": h.get("first"), "last": h.get("last"),
+        "distinct": h.get("distinct_songs"), "active_days": h.get("active_days"),
+        "last7": sum(byday.get((today - timedelta(days=i)).isoformat(), 0) for i in range(7)),
+        "per_active_day": h.get("plays_per_active_day"),
+        "skip_rate": sk.get("skip_rate"), "skipped": sk.get("skipped"), "starts": sk.get("starts"),
+        "library_songs": lib.get("songs"), "never_played": lib.get("never_played"),
+        "days": [[k, byday.get(k, 0)] for k in days],
+        "by_hour": by_hour + [0] * (24 - len(by_hour)) if by_hour else [],
+        "genres": [{"genre": g.get("genre"), "plays": g.get("plays") or 0, "lift": g.get("lift")} for g in gl if g.get("genre")],
+        "artists": [{"artist": a.get("artist"), "plays": a.get("plays") or 0, "songs": a.get("songs_played") or 0}
+                    for a in arts if a.get("artist")],
+    }
+
+
+def numbers(uid):
+    """30 Nov 2026: the headline numbers, from the same helper the admin Listeners page uses (C:\\navidrome\\listenstats.py),
+    so both pages agree: Navidrome plays for 7 days, 14 days and all time, library songs, and source songs on disk."""
+    import listenstats
+    return listenstats.numbers(uid, srcmod=_srcmod())
+
+
+# ------------------------------------------------------------------------------------------------------------ taste
+def taste(uid):
+    """The taste layer's view of this listener: genre weights and sound groups, with what is rising now."""
+    f = _state(uid) / "taste-profile.json"
+    t = _read_json(f)
+    if not isinstance(t, dict) or not t.get("clusters"):
+        return {"ready": False, "note": "Your taste profile appears after a few days of listening."}
+    tw = sorted((t.get("tag_weights") or {}).items(), key=lambda kv: -float(kv[1] or 0))[:8]
+    cl = sorted(t.get("clusters") or [], key=lambda c: -float(c.get("blended") or 0))
+    groups = []
+    for c in cl[:6]:
+        short, long_ = float(c.get("short_share") or 0), float(c.get("long_share") or 0)
+        groups.append({"label": c.get("label") or c.get("cluster_id"), "share": round(float(c.get("blended") or 0), 4),
+                       "now": round(short, 4), "usual": round(long_, 4),
+                       "trend": "rising" if short - long_ > 0.05 else ("cooling" if long_ - short > 0.05 else "steady"),
+                       "songs": c.get("n_tracks")})
+    rotation = [c.get("label") or c.get("cluster_id") for c in cl if c.get("is_burst") or c.get("rotation_slot")]
+    src = t.get("sources") or {}
+    return {"ready": True, "age_s": _age(f),
+            "genres": [{"genre": k, "weight": round(float(v or 0), 4)} for k, v in tw],
+            "groups": groups, "rotation": rotation[:3],
+            "evidence": {"plays": src.get("scrobbles"), "browser": src.get("browser_added"), "likes": src.get("likes"),
+                         "skips": (src.get("plugin_skips") or 0) + (src.get("judged_skips") or 0)},
+            "mixes": [{"name": m.get("name"), "songs": len(m.get("tracks") or []),
+                       "new": sum(1 for x in (m.get("tracks") or []) if isinstance(x, list) and len(x) > 1 and not x[1])}
+                      for m in (t.get("mixes") or [])][:8]}
+
+
+# ------------------------------------------------------------------------------------------------------------ discovery
+def discovery(uid):
+    """This week's Discovery picks (the trial mix) and how past weeks went."""
+    u = _users()
+    try:
+        rec = u.get(uid)
+    except KeyError:
+        rec = {}
+    on = bool((rec.get("features") or {}).get("discovery"))
+    per_week = (rec.get("budgets") or {}).get("trial_per_week")
+    d = _state(uid) / "discovery"
+    picks = []
+    try:
+        lines = (d / "trial-mix.tsv").read_text(encoding="utf-8").splitlines()
+        head = lines[0].split("\t") if lines else []
+        for ln in lines[1:]:
+            row = dict(zip(head, ln.split("\t")))
+            if row.get("title"):
+                picks.append({"artist": row.get("artist") or "", "title": row["title"]})
+    except OSError:
+        pass
+    st = _read_json(d / "state.json", {}) or {}
+    counts = {}
+    for t in (st.get("tracks") or {}).values():
+        s = str(t.get("status") or "?")
+        counts[s] = counts.get(s, 0) + 1
+    return {"on": on, "per_week": per_week, "picks": picks[:40], "total_picks": len(picks), "age_s": _age(d / "trial-mix.tsv"),
+            "outcomes": {k: v for k, v in counts.items() if k != "replaced"}}
+
+
+# ------------------------------------------------------------------------------------------------------------ mixes
+ROTATION_RE = re.compile(r"^New in your rotation", re.I)
+
+
+def _kind(name):
+    n = name.lower()
+    if ROTATION_RE.match(name):
+        return "rotation"
+    if n.startswith("daily mix"):
+        return "daily"
+    if "discovery" in n or "trial" in n:
+        return "discovery"
+    if n.startswith("[box]"):
+        return "box"
+    if n.startswith("sonomill - ") or n in ("starter mix", "new for you", "requested"):
+        return "sonomill"
+    return "other"
+
+
+def mixes(user, sub):
+    """The listener's own Navidrome playlists, through their own login. Other people's public lists are dropped."""
+    res = sub.call("getPlaylists.view")
+    out = []
+    for p in ((res.get("playlists") or {}).get("playlist") or []):
+        if str(p.get("owner") or "") != user["username"]:
+            continue
+        name = str(p.get("name") or "")
+        out.append({"name": name, "songs": int(p.get("songCount") or 0), "kind": _kind(name),
+                    "changed": str(p.get("changed") or "")[:10], "cover": p.get("coverArt") or None})
+    order = {"rotation": 0, "daily": 1, "discovery": 2, "sonomill": 3, "box": 4, "other": 5}
+    out.sort(key=lambda p: (order[p["kind"]], p["name"].lower()))
+    return out
+
+
+# ------------------------------------------------------------------------------------------------------------ sources
+def _srcmod():
+    try:
+        import sources
+        return sources
+    except Exception:
+        return None
+
+
+def sources(uid):
+    """The listener's source playlists with sync status. No links: only whether one is saved."""
+    u = _users()
+    try:
+        rec = u.get(uid)
+    except KeyError:
+        return []
+    sm = _srcmod()
+    out = []
+    for s in rec.get("sources") or []:
+        sid, plat = s.get("id"), s.get("platform") or "youtube"
+        m = sm.meta(uid, sid) if sm else {}
+        ids = sm.membership(uid, sid) if sm else []
+        locked = uid == u.OWNER_UID and s.get("role") in ("main", "gym")      # read by sync.ps1, removable since 30 Nov 2026
+        supported = bool(sm and plat in getattr(sm, "PLATFORMS", {}))
+        if locked:                                   # the owner's main and Gym: sync.ps1 reads them, not sources.py
+            state, text = "ok", "Read by the main sync (sync.ps1) every 8 minutes."
+        elif not u.source_url(uid, sid):
+            state, text = "bad", "No link saved. Remove it and add it again."
+        elif not supported:
+            state, text = "waiting", "Saved. %s playlists for listeners are read once the server's %s sync is switched on." % (
+                PLATFORMS.get(plat, (plat,))[0], PLATFORMS.get(plat, (plat,))[0])
+        elif m.get("accepted"):
+            ago = int(time.time() - float(m["accepted"]))
+            state = "ok" if ago < 36 * 3600 else "warn"
+            text = "Last read %s, %d songs." % (_ago(ago), int(m.get("count") or len(ids)))
+        else:
+            state, text = "waiting", "Waiting for the first read (every few minutes)."
+        on_disk = None
+        if sm and ids and supported and hasattr(sm, "_on_disk"):
+            try:
+                on_disk = sum(1 for v in ids if sm._on_disk(v))
+            except Exception:
+                on_disk = None
+        out.append({"id": sid, "platform": plat, "platform_name": PLATFORMS.get(plat, (plat,))[0],
+                    "name": s.get("name") or ("Main playlist" if s.get("role") == "main" else sid),
+                    "role": s.get("role"), "songs": len(ids) or int(m.get("count") or 0), "downloaded": on_disk,
+                    "state": state, "text": text, "removable": True, "main_sync": locked})
+    return out
+
+
+def _ago(s):
+    if s < 120:
+        return "just now"
+    if s < 7200:
+        return "%d min ago" % (s // 60)
+    if s < 172800:
+        return "%d h ago" % (s // 3600)
+    return "%d days ago" % (s // 86400)
+
+
+def _fresh():
+    """Forget users.py's cached copies after a write (its cache keys on file times, which can tie within one tick)."""
+    u = _users()
+    for c in ("_cache", "_scache"):
+        if isinstance(getattr(u, c, None), dict):
+            getattr(u, c)["key"] = None
+
+
+def _admin():
+    import importlib.util
+    f = Path(_users().__file__).resolve().parent / "users-admin.py"
+    spec = importlib.util.spec_from_file_location("users_admin_sonoweb", f)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def _list_id(link):
+    m = re.search(r"[?&]list=([A-Za-z0-9_-]+)", link)
+    return ("yt:" + m.group(1)) if m else link.rstrip("/").lower()
+
+
+def add_source(uid, platform, link, name, dry=False):
+    """Add a source playlist for this listener. -> message (dry=True: every check, then the question to confirm, nothing
+    written). ValueError with a plain message when refused."""
+    cfg = S.dash()
+    if not cfg["self_sources"]:
+        raise ValueError("Adding playlists yourself is switched off on this server. Ask the admin.")
+    if platform not in PLATFORMS:
+        raise ValueError("Pick YouTube, SoundCloud or Bandcamp.")
+    label, rx, hint = PLATFORMS[platform]
+    link = str(link or "").strip()
+    if not rx.match(link):
+        raise ValueError("Use %s." % hint)
+    u = _users()
+    raw = _read_json(u.CONFIG, {}) or {}
+    rec = next((r for r in raw.get("users") or [] if isinstance(r, dict) and r.get("uid") == uid), None)
+    if rec is None:
+        raise ValueError("Your login isn't set up as a Sonomill listener yet.")
+    owner_yt = uid == u.OWNER_UID and platform == "youtube"   # 30 Nov 2026: read with the owner's cookies, like the dashboard's add
+    srcs = rec.setdefault("sources", [])
+    if len(srcs) >= cfg["max_sources"]:
+        raise ValueError("You already have %d playlists, the most this server allows." % len(srcs))
+    A = _admin()
+    sec = A._load(u.SECRETS)
+    links = ((sec.get(uid) or {}).get("sources") or {})
+    if _list_id(link) in {_list_id(str(v)) for v in links.values()}:
+        raise ValueError("You've already added this playlist.")
+    name = re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|]', " ", str(name or ""))).strip()[:60] or "%s %d" % (label, len(srcs) + 1)
+    if name.lower() in {str(s.get("name") or "").lower() for s in srcs}:
+        raise ValueError("You already have a playlist called %s. Pick another name." % name)
+    sm = _srcmod()
+    shown = name
+    if owner_yt and sm and hasattr(sm, "mirror_name"):
+        shown = sm.mirror_name(uid, name)
+        import sonopaths
+        if any(f.stem.lower() == shown.lower() for f in Path(str(sonopaths.LIB)).glob("*.m3u8")):
+            raise ValueError("A list called %s already exists in your library. Pick another name." % shown)
+    if dry:
+        if owner_yt:
+            return ("Add '%s'? From the next 8-minute syncs it is read with your YouTube cookies (a few songs per run), its "
+                    "songs download into FULL PLAYLIST V2, and it shows in your app as '%s'." % (name, shown))
+        if platform == "youtube":
+            return ("Add '%s'? Sonomill reads it every few minutes and downloads a few new songs each time into your library. "
+                    "It must be public or unlisted." % name)
+        return "Save '%s'? %s playlists are read once the server's %s sync is on for listeners." % (name, label, label)
+    used = {s.get("id") for s in srcs}
+    n = 2
+    while "p%d" % n in used:
+        n += 1
+    sid = "p%d" % n
+    sec.setdefault(uid, {}).setdefault("sources", {})[sid] = link      # the link first, so a source never exists without one
+    A._save(u.SECRETS, sec, True, "source %s for %s (listener page)" % (sid, uid))
+    srcs.append({"platform": platform, "id": sid, "role": "extra", "cookies": owner_yt, "name": name})
+    A._save(u.CONFIG, raw, True, "add source %s for %s (listener page)" % (sid, uid))
+    _fresh()
+    if platform == "youtube":
+        return "Added %s. It's read within a few minutes, then its songs arrive a few at a time." % name
+    return "Saved %s. %s playlists are read once the server's %s sync is on for listeners." % (name, label, label)
+
+
+def remove_question(uid, src):
+    """The confirmation sentence for removing one source (also used by the admin Listeners page's wording)."""
+    name = src.get("name") or {"main": "main", "gym": "Gym"}.get(src.get("role"), src.get("id"))
+    if uid == _users().OWNER_UID and src.get("role") in ("main", "gym"):
+        return ("Remove your %s playlist? The main sync (sync.ps1) stops reading it from its next run; a run already going "
+                "finishes first. %s Nothing is deleted: songs that only this playlist held become prune candidates, moved "
+                "only if you later approve a prune dry run. To undo, add the playlist link again here." % (
+                    "main" if src.get("role") == "main" else "Gym",
+                    "FULL PLAYLIST V2 stays in your app exactly as it is now." if src.get("role") == "main"
+                    else "Gym-only songs already downloaded stay."))
+    return ("Stop reading '%s'? Its list stays in your app as it is now and nothing is deleted. Songs that only this "
+            "playlist held may be tidied up later, only after an admin check." % name)
+
+
+def remove_source(uid, sid, dry=False):
+    u = _users()
+    raw = _read_json(u.CONFIG, {}) or {}
+    rec = next((r for r in raw.get("users") or [] if isinstance(r, dict) and r.get("uid") == uid), None)
+    src = next((s for s in (rec or {}).get("sources") or [] if s.get("id") == sid), None)
+    if not src:
+        raise ValueError("That playlist isn't in your list.")
+    if dry:
+        return remove_question(uid, src)
+    rec["sources"] = [s for s in rec["sources"] if s.get("id") != sid]
+    A = _admin()
+    A._save(u.CONFIG, raw, True, "remove source %s for %s (listener page)" % (sid, uid))
+    sec = A._load(u.SECRETS)
+    if ((sec.get(uid) or {}).get("sources") or {}).pop(sid, None) is not None:
+        A._save(u.SECRETS, sec, True, "drop source %s for %s (listener page)" % (sid, uid))
+    _fresh()
+    if uid == u.OWNER_UID and src.get("role") in ("main", "gym"):
+        return "Removed your %s playlist. The main sync stops reading it from its next run." % (
+            "main" if src.get("role") == "main" else "Gym")
+    return "Stopped reading %s. Its songs stay in your app." % (src.get("name") or sid)
+
+
+# ------------------------------------------------------------------------------------------------------------ prefs
+def _prefs_file(uid):
+    return _state(uid) / PREFS_FILE
+
+
+def user_pool(uid):
+    """The listener's own onboarding pool choice, or None for the server default (onboarding.pool reads this)."""
+    p = (_read_json(_prefs_file(uid), {}) or {}).get("onboarding_pool")
+    return p if p in ("shared", "own") else None
+
+
+def prefs(uid):
+    u = _users()
+    try:
+        rec = u.get(uid)
+    except KeyError:
+        rec = {}
+    owner = uid == u.OWNER_UID
+    return {"discovery": bool((rec.get("features") or {}).get("discovery")),
+            "discovery_per_week": int((rec.get("budgets") or {}).get("trial_per_week") or 0),
+            "discovery_max": S.dash()["discovery_max_per_week"],
+            "discovery_locked": owner,
+            "onboarding_pool": user_pool(uid) or "default", "pool_default": S.onboarding()["pool"],
+            "notifications": None}
+
+
+def save_prefs(uid, changes):
+    """Discovery on/off and songs a week (users.json, read by Discovery each Monday) and the onboarding pool (own file)."""
+    u = _users()
+    msgs = []
+    if "onboarding_pool" in changes:
+        pool = str(changes["onboarding_pool"])
+        if pool not in POOLS:
+            raise ValueError("Unknown choice.")
+        f = _prefs_file(uid)
+        cur = _read_json(f, {}) or {}
+        cur["onboarding_pool"] = pool
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_name(f.name + ".tmp")
+        tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+        tmp.replace(f)
+        msgs.append("starting picks")
+    if "discovery" in changes or "discovery_per_week" in changes:
+        if uid == u.OWNER_UID:
+            raise ValueError("Your own Discovery settings stay in users.py.")
+        raw = _read_json(u.CONFIG, {}) or {}
+        rec = next((r for r in raw.get("users") or [] if isinstance(r, dict) and r.get("uid") == uid), None)
+        if rec is None:
+            raise ValueError("Your login isn't set up as a Sonomill listener yet.")
+        if "discovery" in changes:
+            feats = dict(u.NEW_USER_FEATURES, **(rec.get("features") or {}))
+            feats["discovery"] = bool(changes["discovery"])
+            rec["features"] = feats
+        if "discovery_per_week" in changes:
+            try:
+                n = int(changes["discovery_per_week"])
+            except (TypeError, ValueError):
+                raise ValueError("Songs a week must be a number.")
+            mx = S.dash()["discovery_max_per_week"]
+            if not 0 <= n <= mx:
+                raise ValueError("Pick between 0 and %d songs a week." % mx)
+            rec["budgets"] = dict(u.NEW_USER_BUDGETS, **(rec.get("budgets") or {}))
+            rec["budgets"]["trial_per_week"] = n
+        _admin()._save(u.CONFIG, raw, True, "discovery prefs for %s (listener page)" % uid)
+        _fresh()
+        msgs.append("Discovery")
+    return "Saved (%s). Discovery changes count from next Monday." % ", ".join(msgs) if "Discovery" in msgs else "Saved."
+
+
+# ------------------------------------------------------------------------------------------------------------ all
+def overview(user, sub=None):
+    """Everything the Home tab shows, each part on its own so one broken file never blanks the page."""
+    uid = user["uid"]
+    out = {"name": user.get("name") or user["username"]}
+    parts = [("numbers", lambda: numbers(uid)), ("stats", lambda: stats(uid)), ("taste", lambda: taste(uid)), ("discovery", lambda: discovery(uid)),
+             ("sources", lambda: sources(uid)), ("prefs", lambda: prefs(uid))]
+    if sub is not None:
+        parts.append(("mixes", lambda: mixes(user, sub)))
+    for key, fn in parts:
+        try:
+            out[key] = fn()
+        except Exception as e:                       # noqa: BLE001  shown as "unavailable" on that card only
+            out[key] = {"error": "Couldn't read this right now (%s)." % type(e).__name__}
+    out["platforms"] = [{"id": k, "name": v[0]} for k, v in PLATFORMS.items()]
+    out["self_sources"] = S.dash()["self_sources"]
+    return out

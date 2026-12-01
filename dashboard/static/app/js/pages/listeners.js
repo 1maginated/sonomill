@@ -44,7 +44,7 @@ function personCard(p, d) {
     a.found === false ? '<span class="tag solid">No Navidrome account</span>' : '', !p.owner && a.admin ? '<span class="tag solid">Admin: make them a normal user</span>' : ''].join(' ');
   const kpis = `<div class="kpis">
     <div class="kpi"><b>${p.owner ? 'all' : p.songs_on_disk != null ? num(p.songs_on_disk) : num(p.songs)}</b><span>${p.owner || p.songs_on_disk == null ? 'songs held' : 'songs on disk'}</span><i>${p.owner ? 'your folders' : (p.songs_on_disk != null && p.songs > p.songs_on_disk ? num(p.songs - p.songs_on_disk) + ' waiting · ' : '') + (cap ? 'cap ' + num(cap) : 'no cap')}</i></div>
-    <div class="kpi"><b>${num(a.plays14)}</b><span>plays, 14 days</span><i>last ${esc(when(a.last_play))}</i></div>
+    <div class="kpi"><b>${num(a.plays14)}</b><span>plays, 14 days</span><i>${a.plays_all != null ? num(a.plays_all) + ' all time · ' : ''}last ${esc(when(a.last_play))}</i></div>
     <div class="kpi"><b>${num(a.playlists)}</b><span>playlists</span><i>${p.owner ? 'brain cap ' + num(b.playlist_cap) : 'given to them'}</i></div>
     <div class="kpi"><b>${p.sources.filter(s => s.has_link).length}/${p.sources.length}</b><span>sources linked</span><i>${p.owner ? 'read with your cookies' : 'no cookies'}</i></div></div>`;
   const health = p.health ? `<p class="calm-line lx-gap">${icon(p.health.level === 'warn' ? 'triangle-alert' : 'info')}${esc(p.health.text)}</p>` : '';
@@ -55,7 +55,7 @@ function personCard(p, d) {
       <button type="button" class="btn sm" data-do="srcremove" data-sid="${esc(s.id)}">Stop reading</button></td>`;
   const srcs = `<h4 class="lx-h">${p.owner ? 'Sources' : 'YouTube playlists'}</h4><div class="tw lx-gap"><table><thead><tr><th>${p.owner ? 'Source' : 'Playlist'}</th><th>Link</th><th>Last accepted read</th><th>Songs</th><th></th></tr></thead><tbody>${p.sources.map(s =>
     `<tr><td data-h="Source"><b>${esc(s.name || s.id)}</b> <span class="faint">${esc(s.platform)} · ${esc(s.role || s.id)}</span></td><td data-h="Link">${s.has_link ? 'set' : '<b>missing</b>'}</td>` +
-    (s.managed ? `<td data-h="Last accepted read" colspan="3"><span class="faint">read by sync.ps1, as before</span></td></tr>`
+    (s.managed ? `<td data-h="Last accepted read" colspan="2"><span class="faint">read by sync.ps1, as before</span></td><td data-h=""><button type="button" class="btn sm" data-do="srcremove" data-sid="${esc(s.id)}">Stop reading</button></td></tr>`
       : `<td data-h="Last accepted read">${s.accepted ? esc(when(s.accepted)) : '<span class="faint">waiting for the first read</span>'}</td><td data-h="Songs">${num(s.count)}</td>${srcBtns(s)}</tr>`)).join('') || `<tr><td colspan="5">No playlists yet: they only get Discovery songs.</td></tr>`}</tbody></table></div>` +
     `<div class="lx-form lx-gap lx-addsrc">
       <label class="lx-num"><span><b>Add a YouTube playlist</b><small>${p.owner ? 'Read with your cookies, so private ones work too. Songs you add to it later on YouTube arrive by themselves.' : 'Public or unlisted, with at least one song. Songs they add to it later on YouTube arrive by themselves.'}</small></span><input class="inp plain" data-newyt type="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/playlist?list=..." aria-label="YouTube playlist link"></label>
@@ -256,6 +256,8 @@ function accessTab(d) {
 // ---------------------------------------------------------------- page
 export function mount(root, ctx) {
   const tab = ctx.tab || 'people';
+  // 30 Nov 2026 (admin split): song request approvals and limits live in their own module (pages/requests.js, panels\song_requests.py)
+  if (tab === 'requests') { let d = null, dead = false; import('./requests.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   root.innerHTML = `<div class="sys-grid lx" id="lx">${section({ id: 'load', ic: 'users', title: 'Listeners', cls: 'full', body: waiting('Reading users.json') })}</div>`;
   const grid = root.querySelector('#lx');
   const stopW = tickWaits(root);

@@ -1,0 +1,365 @@
+// Sonomill listener page (30 Nov 2026). Plain JavaScript, no build step, no outside requests.
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const STATUS = { waiting: "Waiting for an admin", queued: "In the queue", downloading: "Downloading", ready: "Ready",
+                 failed: "Couldn't get it", denied: "Not approved" };
+let ME = null;
+// Works at / and behind a path prefix such as /sonomill/ (Tailscale Funnel or Caddy): every address is relative to the page.
+const BASE = location.pathname.replace(/[^/]*$/, "");
+const U = (p) => BASE + p.replace(/^\//, "");
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Sonomill": "1" },
+                                          body: JSON.stringify(body) };
+  const r = await fetch(U(path), Object.assign({ credentials: "same-origin" }, opt));
+  let d = {};
+  try { d = await r.json(); } catch (e) { /* empty body */ }
+  if (r.status === 401 && path !== "/api/login") { show("login"); throw new Error(d.error || "Please sign in."); }
+  if (!r.ok) throw new Error(d.error || "Something went wrong. Try again.");
+  return d;
+}
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 3500); }
+function fmtTime(s) { s = Math.round(+s || 0); return s ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : ""; }
+
+function show(view) {
+  for (const id of ["login", "onb", "home", "search", "onway", "admin", "me"]) $("#" + id).hidden = id !== view;
+  $("#app").classList.toggle("wide", view === "home");
+  if (view === "home" && window.loadHome) window.loadHome();
+  $("#nav").hidden = !ME || view === "login" || view === "onb";
+  $$(".tab").forEach((b) => b.classList.toggle("on", b.dataset.view === view));
+  if (view === "onway") loadOnway();
+  if (view === "admin") loadAdmin();
+  if (view === "me") loadMe();
+  if (view === "search") { loadQuota(); setTimeout(() => $("#q").focus(), 0); }
+}
+
+// ------------------------------------------------------------------------------------------- sign in
+$("#loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target; $("#loginErr").textContent = "";
+  f.querySelector("button").disabled = true;
+  try { ME = await api("/api/login", { username: f.username.value, password: f.password.value }); f.password.value = ""; start(); }
+  catch (err) { $("#loginErr").textContent = err.message; }
+  finally { f.querySelector("button").disabled = false; }
+});
+$$("button.tab").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
+
+function start() {
+  // 30 Nov 2026 (admin split): admins get the Admin tab, which is the server dashboard (approvals live there under Listeners >
+  // Requests). The old Requests view stays only when that dashboard is switched off for this page (admin_web.enabled).
+  $("#adminLink").hidden = !ME.admin_dashboard;
+  $("#adminTab").hidden = !ME.user.is_admin || !!ME.admin_dashboard;
+  $("#homeTab").hidden = !ME.user.listener;        // 30 Nov 2026 (#17): the listener's own dashboard is the first page
+  if (ME.user.listener && ME.onboarding.enabled && !ME.onboarding.done) return onbStart();
+  show(ME.user.listener ? "home" : (ME.user.is_admin ? "admin" : "me"));
+}
+
+// ------------------------------------------------------------------------------------------- onboarding
+const ONB = { step: 0, genres: [], artists: [], online: [], kept: [], skipped: [], wish: "", mode: "server", previews: [], i: 0 };
+function steps(n) { $$("#onbSteps li").forEach((li, i) => li.classList.toggle("on", i === n)); }
+function navButtons(btns) {
+  const nav = $("#onbNav"); nav.innerHTML = "";
+  for (const [label, fn, primary] of btns) { const b = document.createElement("button"); b.textContent = label; if (primary) b.className = "primary"; b.onclick = fn; nav.append(b); }
+}
+function toggleIn(arr, v) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); }
+
+async function onbStart() {
+  show("onb"); steps(0);
+  Object.assign(ONB, { genres: [], artists: [], online: [], kept: [], skipped: [], wish: "" });
+  $("#onbBody").innerHTML = "<p class='muted'>Loading genres...</p>";
+  const d = await api("/api/onboarding/genres"); ONB.mode = d.mode;
+  $("#onbBody").innerHTML = `<h1>What do you like?</h1>
+    <p class="muted">Pick 3 or more. ${d.mode === "server" ? "These are the genres this server has." : "This server is still small, so these come from a general list."}</p>
+    <div class="grid" id="gGrid">${d.genres.map((g) => `<button class="tile" data-g="${esc(g.genre)}" aria-pressed="false">${esc(g.genre)}${g.count ? `<small>${g.count} songs</small>` : ""}</button>`).join("")}</div>
+    <label>Anything you like that isn't here? <textarea id="wish" maxlength="300" placeholder="For example: Afro house, 90s R&B"></textarea></label>`;
+  $$("#gGrid .tile").forEach((b) => b.onclick = () => { toggleIn(ONB.genres, b.dataset.g); b.classList.toggle("on"); b.setAttribute("aria-pressed", b.classList.contains("on")); });
+  navButtons([["Skip setup", onbSkip], ["Next", onbArtists, true]]);
+}
+
+async function onbArtists() {
+  ONB.wish = ($("#wish") || {}).value || ONB.wish;
+  steps(1); $("#onbBody").innerHTML = "<p class='muted'>Finding artists...</p>";
+  const d = await api("/api/onboarding/artists", { genres: ONB.genres });
+  $("#onbBody").innerHTML = `<h1>Pick some artists</h1>
+    <p class="muted">Pick 3 or more. Search for anyone who's missing and we'll get a few of their songs.</p>
+    <div class="row"><input id="aq" type="search" placeholder="Search artists" aria-label="Search artists"></div>
+    <div class="grid" id="aExtra"></div>
+    <div class="grid" id="aGrid">${d.artists.map((a) => artistTile(a)).join("") || "<p class='muted'>No artists to suggest yet. Search above.</p>"}</div>`;
+  bindArtistTiles($("#aGrid"));
+  let t; $("#aq").oninput = (e) => { clearTimeout(t); t = setTimeout(() => artistSearch(e.target.value), 400); };
+  navButtons([["Back", onbStart], ["Next", onbPreviews, true]]);
+}
+function artistTile(a) {
+  const on = a.online ? ONB.online.includes(a.artist) : ONB.artists.includes(a.artist);
+  return `<button class="tile${on ? " on" : ""}" data-a="${esc(a.artist)}" data-online="${a.online ? 1 : ""}" aria-pressed="${on}">${esc(a.artist)}<small>${a.online ? "Not here yet: we'll get a few songs" : a.count + " songs"}</small></button>`;
+}
+function bindArtistTiles(el) {
+  $$(".tile", el).forEach((b) => b.onclick = () => { toggleIn(b.dataset.online ? ONB.online : ONB.artists, b.dataset.a); b.classList.toggle("on"); b.setAttribute("aria-pressed", b.classList.contains("on")); });
+}
+async function artistSearch(q) {
+  if (!q.trim()) { $("#aExtra").innerHTML = ""; return; }
+  try {
+    const d = await api("/api/onboarding/artist_search?q=" + encodeURIComponent(q));
+    $("#aExtra").innerHTML = d.server.concat(d.online).map((a) => artistTile(a)).join("") || "<p class='muted'>No artists found.</p>";
+    bindArtistTiles($("#aExtra"));
+  } catch (e) { toast(e.message); }
+}
+
+async function onbPreviews() {
+  steps(2);
+  if (ONB.mode !== "server") return onbFinish();
+  $("#onbBody").innerHTML = "<p class='muted'>Picking songs for you...</p>";
+  const d = await api("/api/onboarding/previews", { genres: ONB.genres, artists: ONB.artists });
+  ONB.previews = d.previews; ONB.i = 0; ONB.sec = d.seconds || 30;
+  if (!ONB.previews.length) return onbFinish();
+  drawPreview();
+}
+function drawPreview() {
+  const p = ONB.previews[ONB.i], pl = $("#player");
+  if (!p) { pl.pause(); return onbFinish(); }
+  $("#onbBody").innerHTML = `<h1>Keep or skip</h1><p class="muted">Song ${ONB.i + 1} of ${ONB.previews.length}. Each plays for ${ONB.sec} seconds.</p>
+    <div class="preview"><div class="now"><b>${esc(p.title)}</b><br><span class="muted">${esc(p.artist)}</span></div>
+    <div class="bar"><i id="pbar"></i></div>
+    <div class="row"><button id="skipBtn">Skip</button><button id="keepBtn" class="primary">Keep</button><button id="pauseBtn">Pause</button></div></div>`;
+  pl.src = U("/api/preview/") + encodeURIComponent(p.preview);
+  const startAt = p.duration > ONB.sec * 2 ? Math.min(p.duration * 0.3, p.duration - ONB.sec) : 0;
+  pl.onloadedmetadata = () => { try { pl.currentTime = startAt; } catch (e) { /* not seekable */ } };
+  pl.ontimeupdate = () => { const el = $("#pbar"); const t = pl.currentTime - startAt; if (el) el.style.width = Math.min(100, 100 * t / ONB.sec) + "%"; if (t >= ONB.sec) pl.pause(); };
+  pl.play().catch(() => {});
+  const next = (kept) => { (kept ? ONB.kept : ONB.skipped).push(p.sid); ONB.i++; drawPreview(); };
+  $("#keepBtn").onclick = () => next(true);
+  $("#skipBtn").onclick = () => next(false);
+  $("#pauseBtn").onclick = (e) => { if (pl.paused) { pl.play(); e.target.textContent = "Pause"; } else { pl.pause(); e.target.textContent = "Play"; } };
+  navButtons([["Back", onbArtists], ["Finish now", onbFinish]]);
+}
+
+// 30 Nov 2026 fix: Skip writes nothing (no Starter Mix, no picks in the taste profile) and goes straight to Home
+async function onbSkip() {
+  $("#player").pause();
+  try { await api("/api/onboarding/finish", { skip: true }); ME.onboarding.done = true; toast("Setup skipped. Nothing was added."); show("home"); }
+  catch (e) { toast(e.message); }
+}
+
+async function onbFinish() {
+  $("#player").pause(); steps(3);
+  ONB.wish = ($("#wish") || {}).value || ONB.wish;
+  $("#onbBody").innerHTML = "<p class='muted'>Making your Starter Mix...</p>"; navButtons([]);
+  try {
+    const d = await api("/api/onboarding/finish", { genres: ONB.genres, artists: ONB.artists, online_artists: ONB.online,
+                                                    kept: ONB.kept, skipped: ONB.skipped, wish: ONB.wish });
+    ME.onboarding.done = true;
+    $("#onbBody").innerHTML = `<h1>You're all set</h1><p>${esc(d.message)}</p>
+      <p class="muted">Look for <b>Starter Mix</b> in your music app. New songs arrive overnight, and anything you ask for shows up in <b>Requested</b>.</p>`;
+    navButtons([["Search for songs", () => show("search"), true]]);
+  } catch (e) { $("#onbBody").innerHTML = `<p class="err">${esc(e.message)}</p>`; navButtons([["Try again", onbFinish, true]]); }
+}
+
+// ------------------------------------------------------------------------------------------- search
+let searchSeq = 0, onlineTimer = null;
+$("#searchForm").addEventListener("submit", (e) => { e.preventDefault(); clearTimeout(runSearch._t); runSearch($("#q").value, true); });
+$("#q").addEventListener("input", (e) => { clearTimeout(runSearch._t); runSearch._t = setTimeout(() => runSearch(e.target.value, false), 250); });
+
+async function runSearch(q, now) {
+  q = q.trim();
+  if (q === runSearch._last && !now) return;            // same words: keep the results (and any Request taps)
+  runSearch._last = q; const seq = ++searchSeq; clearTimeout(onlineTimer);
+  if (!q) { $("#results").innerHTML = ""; return; }
+  $("#results").innerHTML = `<h3 class="section-title">On this server</h3><ul class="list" id="rServer"><li class="muted">Searching...</li></ul>
+    ${ME.requests.enabled && ME.user.listener ? `<h3 class="section-title">Get it</h3>
+    <div class="row">${ME.requests.youtube_music ? '<button class="chip on" data-src="ytm">YouTube Music</button>' : ""}${ME.requests.soundcloud ? '<button class="chip" data-src="sc">SoundCloud</button>' : ""}<button class="chip" id="topBtn">Artist's top 10</button></div>
+    <ul class="list" id="rOnline"><li class="muted">Searching online...</li></ul>` : ""}`;
+  try {
+    const d = await api("/api/search?q=" + encodeURIComponent(q));
+    if (seq !== searchSeq) return;
+    $("#rServer").innerHTML = d.server.map(serverRow).join("") || "<li class='muted'>Nothing on this server yet.</li>";
+  } catch (e) { if ($("#rServer")) $("#rServer").innerHTML = `<li class="err">${esc(e.message)}</li>`; }
+  if (!$("#rOnline")) return;
+  let src = ME.requests.youtube_music ? "ytm" : "sc";
+  $$("[data-src]").forEach((b) => b.onclick = () => { src = b.dataset.src; $$("[data-src]").forEach((x) => x.classList.toggle("on", x === b)); online(q, src, seq); });
+  $("#topBtn").onclick = () => artistTop(q, seq);
+  onlineTimer = setTimeout(() => online(q, src, seq), now ? 0 : 400);
+}
+function serverRow(s) {
+  return `<li>${s.cover ? `<img class="cover" alt="" src="${U("/api/cover/")}${encodeURIComponent(s.cover)}">` : '<span class="cover"></span>'}
+    <div class="what"><b>${esc(s.title)}</b><span>${esc(s.artist)}${s.album ? " · " + esc(s.album) : ""}</span></div><span class="muted small">${fmtTime(s.duration)}</span></li>`;
+}
+function onlineRow(r) {
+  const long = r.duration > ME.requests.max_minutes * 60;
+  return `<li><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)}${r.album ? " · " + esc(r.album) : ""}</span></div>
+    <span class="muted small">${fmtTime(r.duration)}</span>
+    <button class="primary" data-tok="${esc(r.token)}" data-long="${long ? 1 : ""}">${long ? "Request long mix" : "Request"}</button></li>`;
+}
+async function online(q, src, seq) {
+  const el = $("#rOnline"); if (!el) return;
+  el.innerHTML = "<li class='muted'>Searching online...</li>";
+  try {
+    const d = await api(`/api/search/online?src=${src}&q=` + encodeURIComponent(q));
+    if (seq !== searchSeq) return;
+    if (d.here.length) $("#rServer").insertAdjacentHTML("beforeend", d.here.map((r) => `<li><span class="cover"></span><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)} · already in your library</span></div></li>`).join(""));
+    el.innerHTML = d.get.map(onlineRow).join("") || "<li class='muted'>Nothing new found online.</li>";
+    bindRequest(el);
+  } catch (e) { el.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
+}
+async function artistTop(q, seq) {
+  const el = $("#rOnline"); el.innerHTML = "<li class='muted'>Finding their top songs...</li>";
+  try {
+    const d = await api("/api/search/artist?q=" + encodeURIComponent(q));
+    if (seq !== searchSeq) return;
+    if (!d.songs.length) { el.innerHTML = "<li class='muted'>No artist found, or you already have their top songs.</li>"; return; }
+    el.innerHTML = `<li><div class="what"><b>${esc(d.artist)}: top ${d.songs.length}</b><span>Counts as your one album or top 10 request today</span></div>
+      <button class="primary" id="bulkBtn">Request all ${d.songs.length}</button></li>` + d.songs.map(onlineRow).join("");
+    $("#bulkBtn").onclick = async (e) => {
+      e.target.disabled = true;
+      try { const r = await api("/api/request/bulk", { tokens: d.songs.map((s) => s.token) }); toast(r.message); loadQuota(); }
+      catch (err) { toast(err.message); e.target.disabled = false; }
+    };
+    bindRequest(el);
+  } catch (e) { el.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
+}
+function bindRequest(el) {
+  $$("button[data-tok]", el).forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    try {
+      const r = await api("/api/request", { token: b.dataset.tok, long: !!b.dataset.long });
+      toast(r.message); b.textContent = r.ok ? STATUS[r.state] || "Requested" : "Request";
+      if (!r.ok) b.disabled = false; loadQuota();
+    } catch (e) { toast(e.message); b.disabled = false; }
+  });
+}
+async function loadQuota() {
+  try {
+    const d = await api("/api/requests");
+    const q = d.quota; $("#quota").textContent = q.day === null ? "" : `${q.day} requests left today.`;
+  } catch (e) { /* not fatal */ }
+}
+
+// ------------------------------------------------------------------------------------------- genres (30 Nov 2026)
+let genresLoaded = false, genreSeq = 0;
+$("#genreBox").addEventListener("toggle", () => { if ($("#genreBox").open && !genresLoaded) loadGenres(); });
+async function loadGenres() {
+  const el = $("#genreChips");
+  try {
+    const d = await api("/api/genres"); genresLoaded = true;
+    el.innerHTML = d.genres.map((g) => `<button class="chip" data-genre="${esc(g.genre)}">${esc(g.genre)} <small>${g.songs}</small></button>`).join("")
+      || "<span class='muted small'>Your library has no genre tags yet.</span>";
+    $$("[data-genre]", el).forEach((b) => b.onclick = () => { $$("[data-genre]", el).forEach((x) => x.classList.toggle("on", x === b)); genreList(b.dataset.genre, 0); });
+  } catch (e) { el.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+}
+async function genreList(g, offset) {
+  const seq = ++genreSeq; ++searchSeq; runSearch._last = null; $("#q").value = "";
+  if (!offset) $("#results").innerHTML = `<h3 class="section-title">${esc(g)} in your library</h3><ul class="list" id="rGenre"><li class="muted">Loading...</li></ul>`;
+  const ul = $("#rGenre"); if (!ul) return;
+  $("#genreMore") && $("#genreMore").remove();
+  try {
+    const d = await api(`/api/search/genre?g=${encodeURIComponent(g)}&offset=${offset}`);
+    if (seq !== genreSeq) return;
+    if (!offset) ul.innerHTML = "";
+    ul.insertAdjacentHTML("beforeend", d.songs.map(serverRow).join("") || (offset ? "" : "<li class='muted'>No songs in this genre.</li>"));
+    if (d.songs.length >= 50) {
+      ul.insertAdjacentHTML("afterend", '<div class="row" id="genreMore"><button>Show more</button></div>');
+      $("#genreMore button").onclick = () => genreList(g, offset + d.songs.length);
+    }
+  } catch (e) { ul.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
+}
+
+// ------------------------------------------------------------------------------------------- on the way
+async function loadOnway() {
+  const el = $("#onwayList"); el.innerHTML = "<li class='muted'>Loading...</li>";
+  try {
+    const d = await api("/api/requests");
+    el.innerHTML = d.mine.map((r) => `<li><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)}${r.reason ? " · " + esc(r.reason) : ""}${r.kind === "grow" ? " · picked for you" : ""}</span></div>
+      <span class="status ${r.state}">${STATUS[r.state] || r.state}</span></li>`).join("")
+      || "<li class='muted'>Nothing on the way. Search for a song and tap Request.</li>";
+  } catch (e) { el.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
+}
+
+// ------------------------------------------------------------------------------------------- admin
+let ASTATE = "waiting";
+$$("[data-astate]").forEach((b) => b.addEventListener("click", () => { ASTATE = b.dataset.astate; $$("[data-astate]").forEach((x) => x.classList.toggle("on", x === b)); loadAdmin(); }));
+async function loadAdmin() {
+  const el = $("#adminBody"); el.innerHTML = "<p class='muted'>Loading...</p>";
+  try {
+    if (ASTATE === "log") {
+      const d = await api("/api/admin/log");
+      el.innerHTML = `<table><tr><th>When</th><th>Who</th><th>What</th><th>Details</th></tr>${d.log.map((r) => `<tr><td>${new Date(r.t * 1000).toLocaleString()}</td><td>${esc(r.username || "server")}</td><td>${esc(r.action)}</td><td>${esc(r.detail)}</td></tr>`).join("")}</table>`;
+      return;
+    }
+    if (ASTATE === "limits") return loadLimits(el);
+    const d = await api("/api/admin/requests?state=" + ASTATE);
+    const s = d.status;
+    $("#adminStatus").textContent = `${s.counts.waiting} waiting, ${s.counts.queued} queued, ${s.counts.downloading} downloading. ` +
+      `${s.last_hour} of ${s.per_hour_server} downloads used this hour. Requested music: ${(s.storage_bytes / 1e9).toFixed(1)} of ${(s.storage_cap_bytes / 1e9).toFixed(0)} GB.`;
+    el.innerHTML = `<ul class="list">${d.requests.map((r) => `<li><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)} · ${esc(r.who || "")} · ${esc(r.source)}${r.reason ? " · " + esc(r.reason) : ""}</span></div>
+      ${r.state === "waiting" ? `<button data-deny="${r.id}">Deny</button><button class="primary" data-ok="${r.id}">Approve</button>` : `<span class="status ${r.state}">${STATUS[r.state]}</span>`}</li>`).join("") || "<li class='muted'>Nothing here.</li>"}</ul>`;
+    $$("[data-ok],[data-deny]", el).forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try { const r = await api("/api/admin/decide", { id: +(b.dataset.ok || b.dataset.deny), approve: !!b.dataset.ok }); toast(r.message); loadAdmin(); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    });
+  } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+const LIMIT_LABELS = { enabled: "Requests on", who: "Who can request", per_day: "Songs a day per person", per_week: "Songs a week per person",
+  bulk_per_day: "Album or top 10 requests a day", per_hour_server: "Downloads an hour (whole server)", storage_cap_gb: "Storage cap for requests (GB)",
+  max_minutes: "Longest song (minutes)", youtube_music: "YouTube Music results", soundcloud: "SoundCloud results", grow_enabled: "Nightly new songs",
+  grow_per_night: "Nightly new songs per person", trusted: "Trusted users (skip approval)", banned: "Blocked users", blocked_terms: "Blocked words",
+  pool: "Starter Mix songs from", previews: "Keep-or-skip songs", starter_size: "Starter Mix size", popular_row: "Popular on this server" };
+async function loadLimits(el) {
+  const d = await api("/api/admin/settings");
+  const field = (block, k, v) => {
+    const id = `${block}-${k}`;
+    if (typeof v === "boolean") return `<label for="${id}">${LIMIT_LABELS[k] || k}<input id="${id}" type="checkbox" data-b="${block}" data-k="${k}" ${v ? "checked" : ""} class="check"></label>`;
+    if (k === "who") return `<label for="${id}">${LIMIT_LABELS[k]}<select id="${id}" data-b="${block}" data-k="${k}">${[["off", "Admins only"], ["approval", "Everyone, admin approves"], ["trusted", "Trusted skip approval"]].map(([o, t]) => `<option value="${o}" ${o === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
+    if (k === "pool") return `<label for="${id}">${LIMIT_LABELS[k]}<select id="${id}" data-b="${block}" data-k="${k}"><option value="shared" ${v === "shared" ? "selected" : ""}>Whole server</option><option value="own" ${v === "own" ? "selected" : ""}>Their own library</option></select></label>`;
+    return `<label for="${id}">${LIMIT_LABELS[k] || k}<input id="${id}" data-b="${block}" data-k="${k}" value="${esc(Array.isArray(v) ? v.join(", ") : v)}"></label>`;
+  };
+  el.innerHTML = `<div class="kv"><h3 class="section-title">Requests</h3>${Object.entries(d.requests).map(([k, v]) => field("requests", k, v)).join("")}
+    <h3 class="section-title">New listeners</h3>${Object.entries(d.onboarding).map(([k, v]) => field("onboarding", k, v)).join("")}</div>
+    <div class="row end"><button class="primary" id="saveLimits">Save limits</button></div>`;
+  $("#saveLimits").onclick = async () => {
+    try {
+      for (const block of ["requests", "onboarding"]) {
+        const changes = {};
+        $$(`[data-b="${block}"]`, el).forEach((i) => changes[i.dataset.k] = i.type === "checkbox" ? i.checked : i.value);
+        await api("/api/admin/settings", { block, changes });
+      }
+      toast("Limits saved.");
+    } catch (e) { toast(e.message); }
+  };
+}
+
+// ------------------------------------------------------------------------------------------- me
+function loadMe() {
+  $("#meName").textContent = ME.user.name;
+  $("#meRole").textContent = { admin: "Admin", trusted: "Trusted listener", user: "Listener" }[ME.user.role] +
+    (ME.user.listener ? "" : ". Your login isn't set up as a Sonomill listener yet, so search and requests are off.");
+  $("#redo").hidden = $("#reset").hidden = !ME.user.listener;
+}
+$("#redo").onclick = () => onbStart();
+$("#reset").onclick = async () => { try { const r = await api("/api/onboarding/reset", {}); $("#meMsg").textContent = r.message; } catch (e) { $("#meMsg").textContent = e.message; } };
+$("#logout").onclick = async () => { await api("/api/logout", {}).catch(() => {}); ME = null; show("login"); };
+
+// ------------------------------------------------------------------------------------------- boot
+// 30 Nov 2026: on the Funnel address, move to the direct path the songs use when it is up and answers from this device
+// within 2 s (it skips the Funnel relay). Funnel stays the fallback: everyone keeps opening the same link, and a direct path
+// that is down simply fails the probe. Add ?funnel to the address to stay on Funnel for this tab.
+async function goDirect() {
+  if (!location.hostname.endsWith(".ts.net") || /[?&]funnel\b/.test(location.search)) return false;
+  try { if (sessionStorage.getItem("sono.funnel")) return false; } catch (e) { /* storage blocked */ }
+  try {
+    const r = await (await fetch(U("/api/route"), { cache: "no-store" })).json();
+    if (!r.direct) return false;
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 2000);
+    const p = await fetch(r.direct + "api/ping", { mode: "cors", cache: "no-store", signal: ctl.signal });
+    clearTimeout(t);
+    if (!p.ok || !(await p.json()).sonomill) return false;
+    location.replace(r.direct + location.hash);
+    return true;
+  } catch (e) { return false; }
+}
+(async () => {
+  if (/[?&]funnel\b/.test(location.search)) { try { sessionStorage.setItem("sono.funnel", "1"); } catch (e) { /* ignore */ } }
+  if (await goDirect()) return;
+  try { ME = await api("/api/me"); start(); } catch (e) { show("login"); }
+})();

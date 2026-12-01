@@ -18,5 +18,72 @@
     "stream_start_users": [
       "alice"
     ]
+  },
+  "taste": {
+    "_note": "Taste layer (taste.py): short + long fading memories per user, skips count against a song, and a 'New in your rotation' list the morning after a new taste shows up. enabled is the switch; any number from taste_layer/config.py can be set here by name.",
+    "enabled": false,
+    "recommend_weight": 0.5,
+    "radio_weight": 0.4,
+    "rotation_playlist": true,
+    "short_half_life_days": 2.0,
+    "long_half_life_days": 90.0,
+    "short_weight": 0.3,
+    "cluster_similarity": 0.35,
+    "new_track_similarity": 0.3
+  },
+  "sources": {
+    "_note": "Music sources besides YouTube (extsources.py). New songs wait in the quarantine folder until promoted (by hand, or nightly when auto_promote is 'matched' or 'all'). Stream copies are on, like YouTube; a public install can turn them off (SoundCloud's terms favour the uploader's own downloads).",
+    "soundcloud": true,
+    "bandcamp": true,
+    "bandcamp_purchases": false,
+    "soundcloud_allow_streams": true,
+    "bandcamp_allow_streams": true,
+    "youtube_fallback": true,
+    "musicbrainz_match": true,
+    "audio_format": "mp3",
+    "quarantine": "",
+    "promote_to": "",
+    "auto_promote": "off",
+    "auto_promote_hours": 24,
+    "soundcloud_cookies": "",
+    "bandcampsync": "",
+    "bandcamp_cookies": "",
+    "bandcamp_format": "flac",
+    "musicbrainz_contact": "no-contact",
+    "soundcloud_discovery": true,
+    "bandcamp_discovery": true,
+    "discovery_youtube_mix": true
+  },
+  "listener_web": {
+    "_note": "Sonomill listener page (sonoweb, 30 Nov 2026): sign in with the Navidrome login; onboarding, search and song requests. Private by default; publish behind HTTPS or Tailscale.",
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 4541
+  },
+  "onboarding": {
+    "_note": "First-login onboarding (sonoweb/onboarding.py). pool 'shared' = genres, artists and Starter Mix songs from every library on the server (owner's choice 30 Nov 2026); 'own' = the listener's own library only.",
+    "enabled": true,
+    "pool": "shared",
+    "previews": 12,
+    "starter_size": 50,
+    "half_life_days": 14.0
+  },
+  "requests": {
+    "_note": "Song requests (sonoweb/reqqueue.py). who: off | approval | trusted. Admins = Navidrome admins and the owner, no quota.",
+    "enabled": true,
+    "who": "approval",
+    "per_day": 25,
+    "per_week": 150,
+    "bulk_per_day": 1,
+    "per_hour_server": 60,
+    "storage_cap_gb": 50.0,
+    "max_minutes": 15,
+    "youtube_music": true,
+    "soundcloud": true,
+    "grow_enabled": true,
+    "grow_per_night": 5,
+    "trusted": [],
+    "banned": [],
+    "blocked_terms": []
   }
 }

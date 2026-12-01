@@ -1,0 +1,88 @@
+# AudioMuse-AI (AGPL-3.0, https://github.com/NeptuneHub/AudioMuse-AI) run as a SEPARATE service next to Navidrome.
+# Sonomill only talks to it over HTTP (audiomuse_client.py); no AudioMuse code is copied or imported, so Sonomill stays MIT.
+# Based on upstream deployment/docker-compose.yaml (30 Nov 2026) with these Sonomill changes:
+#   * joins Navidrome's Docker network (navidrome_default) so it reaches http://navidrome:4533 without a public port
+#   * web UI/API bound to 127.0.0.1:8010 only (8000 left free); PostgreSQL not published to the host at all
+#   * settings come from .env (written by audiomuse_setup.py, git-ignored); legacy env vars are imported on first start,
+#     so no browser Setup Wizard is needed
+#   * CPU-friendly defaults: lyrics/ASR, Chromaprint and neural fingerprint are OFF; CLAP (text-to-sound search) stays ON
+#   * NOT installed: AudioMuse's own Navidrome plugin. It would clash with the Sonomill Bridge plugin. Sonomill calls
+#     AudioMuse itself instead.
+# Start:  docker compose -f audiomuse\docker-compose.yaml --env-file audiomuse\.env up -d
+# Stop:   docker compose -f audiomuse\docker-compose.yaml --env-file audiomuse\.env down      (data stays in the volumes)
+x-audiomuse-env: &amenv
+  TZ: "${TZ:-UTC}"
+  POSTGRES_USER: "${POSTGRES_USER:-audiomuse}"
+  POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run audiomuse_setup.py first}"
+  POSTGRES_DB: "audiomusedb"
+  POSTGRES_HOST: "postgres"
+  POSTGRES_PORT: "5432"
+  TEMP_DIR: "/app/temp_audio"
+  MEDIASERVER_TYPE: "navidrome"
+  NAVIDROME_URL: "${NAVIDROME_URL:-http://navidrome:4533}"
+  NAVIDROME_USER: "${NAVIDROME_USER:?}"
+  NAVIDROME_PASSWORD: "${NAVIDROME_PASSWORD:?}"
+  AUTH_ENABLED: "true"
+  AUDIOMUSE_USER: "${AUDIOMUSE_USER:-sonomill}"
+  AUDIOMUSE_PASSWORD: "${AUDIOMUSE_PASSWORD:?}"
+  API_TOKEN: "${API_TOKEN:?}"
+  JWT_SECRET: "${JWT_SECRET:?}"
+  CLAP_ENABLED: "true"
+  LYRICS_ENABLED: "${LYRICS_ENABLED:-false}"
+  CHROMAPRINT_COLLECTION_ENABLED: "${CHROMAPRINT_COLLECTION_ENABLED:-false}"
+  NEURAL_FINGERPRINT_ENABLED: "${NEURAL_FINGERPRINT_ENABLED:-false}"
+  AI_MODEL_PROVIDER: "NONE"
+  PLUGINS_ENABLED: "false"
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: audiomuse-postgres
+    environment:
+      TZ: "${TZ:-UTC}"
+      POSTGRES_USER: "${POSTGRES_USER:-audiomuse}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run audiomuse_setup.py first}"
+      POSTGRES_DB: "audiomusedb"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [audiomuse]
+    restart: unless-stopped
+
+  audiomuse-ai-flask:
+    image: "${AUDIOMUSE_IMAGE:-ghcr.io/neptunehub/audiomuse-ai:latest}"
+    container_name: audiomuse-ai-flask-app
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8010}:8000"
+    environment:
+      <<: *amenv
+      SERVICE_TYPE: "flask"
+    volumes:
+      - temp-audio-flask:/app/temp_audio
+    depends_on: [postgres]
+    networks: [audiomuse, navidrome]
+    restart: unless-stopped
+
+  audiomuse-ai-worker:
+    image: "${AUDIOMUSE_IMAGE:-ghcr.io/neptunehub/audiomuse-ai:latest}"
+    container_name: audiomuse-ai-worker-instance
+    environment:
+      <<: *amenv
+      SERVICE_TYPE: "worker"
+    volumes:
+      - temp-audio-worker:/app/temp_audio
+    depends_on: [postgres]
+    networks: [audiomuse, navidrome]
+    # keep the first scan from starving Navidrome and the dashboard on this 6-core CPU
+    cpus: "${AUDIOMUSE_WORKER_CPUS:-6}"
+    restart: unless-stopped
+
+networks:
+  audiomuse: {}
+  navidrome:
+    external: true
+    name: "${NAVIDROME_NETWORK:-navidrome_default}"
+
+volumes:
+  postgres-data:
+  temp-audio-flask:
+  temp-audio-worker:

@@ -1,0 +1,746 @@
+r"""The listener page server (30 Nov 2026). Standard library only.
+
+    python -m sonoweb.server [--host 127.0.0.1] [--port 4541] [--no-worker]
+
+Listeners sign in with their Navidrome login (Navidrome checks the password; nothing here stores it). Navidrome admins
+(and the owner) are Sonomill admins and get the Requests tab: approvals, limits and the request log. Everyone else sees
+only their own onboarding, search, requests and quota.
+
+Safety: binds to 127.0.0.1 by default (settings listener_web.host); to reach it from phones, put it behind HTTPS (Caddy)
+or Tailscale. Session cookie is HttpOnly + SameSite=Strict (+ Secure behind HTTPS); every POST must carry the header
+X-Sonomill: 1 (a browser on another site cannot add it without a CORS preflight, which this server never allows). A
+request can only name a result this server returned to the same session (a token), never a raw URL. Preview audio is
+served only for songs offered to that session. Failed sign-ins are limited per client address on top of Navidrome's own
+limiter. Nothing secret is logged.
+"""
+import argparse, hashlib, http.cookies, json, mimetypes, os, re, secrets, sys, threading, time, traceback, urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from sonoweb import catalog, ndclient, onboarding, reqqueue, settings as S, songsearch   # noqa: E402
+
+STATIC = Path(__file__).resolve().parent / "static"
+COOKIE = "sonomill_sid"
+PREFIX = "/sonomill"            # the page can also be published under this path (Tailscale Funnel / Caddy route)
+SESSIONS = {}
+_SLOCK = threading.Lock()
+FAILS = {}
+LOG_FILE = None
+
+
+def log(msg):
+    line = "%s %s" % (time.strftime("%Y-%m-%d %H:%M:%S"), msg)
+    try:
+        if LOG_FILE:
+            with open(LOG_FILE, "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+    except OSError:
+        pass
+
+
+def uid_for(nd_id):
+    """Sonomill uid for a Navidrome user id, or None (not a registered, enabled listener)."""
+    try:
+        import users
+        uid = users.by_nd_id(nd_id)
+        if not uid:
+            return None
+        if uid != users.OWNER_UID and not users.multiuser():
+            return None
+        return uid if users.get(uid).get("enabled", True) else None
+    except Exception:
+        return None
+
+
+def new_session(nd_user):
+    sid = secrets.token_urlsafe(32)
+    user = dict(nd_user, uid=uid_for(nd_user["id"]))
+    with _SLOCK:
+        SESSIONS[sid] = {"user": user, "t": time.time(), "offers": {}, "previews": {}}
+    return sid
+
+
+def get_session(sid):
+    hours = S.web()["session_hours"]
+    with _SLOCK:
+        s = SESSIONS.get(sid or "")
+        if not s:
+            return None
+        if time.time() - s["t"] > hours * 3600:
+            SESSIONS.pop(sid, None)
+            return None
+        return s
+
+
+def offer(sess, item):
+    """Remember an online result for this session and return its token (requests name tokens, never URLs)."""
+    tok = secrets.token_urlsafe(9)
+    with _SLOCK:
+        if len(sess["offers"]) > 2000:
+            sess["offers"].clear()
+        sess["offers"][tok] = dict(item)
+    return dict(item, token=tok, url=None)
+
+
+def fail_ok(ip):
+    lim = S.web()["login_fails_per_10min"]
+    now = time.time()
+    with _SLOCK:
+        FAILS[ip] = [t for t in FAILS.get(ip, []) if t > now - 600]
+        return len(FAILS[ip]) < lim
+
+
+def fail_add(ip):
+    with _SLOCK:
+        FAILS.setdefault(ip, []).append(time.time())
+
+
+def public_user(u):
+    role = reqqueue.role(u)
+    return {"username": u["username"], "name": u.get("name") or u["username"], "is_admin": role == "admin",
+            "role": role, "listener": bool(u.get("uid"))}
+
+
+class ApiError(Exception):
+    def __init__(self, code, msg):
+        super().__init__(msg)
+        self.code, self.msg = code, msg
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "Sonomill"
+    sys_version = ""
+
+    def log_message(self, *a):
+        pass
+
+    # ---------------------------------------------------------------------------------- plumbing
+    def _ip(self):
+        return self.client_address[0]
+
+    def _sid(self):
+        c = http.cookies.SimpleCookie(self.headers.get("Cookie") or "")
+        return c[COOKIE].value if COOKIE in c else None
+
+    def _secure(self):
+        host = (self.headers.get("Host") or "").split(":")[0].lower()
+        return (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" or host.endswith(".ts.net")
+
+    def _path(self):
+        """The request path without the optional publishing prefix. None = send a redirect to PREFIX + "/"."""
+        path = urllib.parse.urlsplit(self.path).path
+        self.prefix_used = ""
+        if path == PREFIX:
+            return None
+        if path.startswith(PREFIX + "/"):
+            path = path[len(PREFIX):]
+            self.prefix_used = PREFIX
+        elif (self.headers.get("Host") or "").split(":")[0].lower().endswith(".ts.net"):
+            # 30 Nov 2026 (Admin tab stuck): Tailscale Serve/Funnel mounts this page at /sonomill but STRIPS that prefix before
+            # proxying (it sends /admin/..., no X-Forwarded-Prefix). The browser still sees /sonomill/..., so absolute addresses
+            # this server writes (the admin proxy's rewrite, redirects) must carry it, or they land on Navidrome at "/".
+            self.prefix_used = PREFIX
+        return path
+
+    def _send_raw(self, code, body, ctype, extra, stream=None):
+        """The admin dashboard's answers (sonoweb/adminproxy.py): its own content type, no page CSP (the dashboard uses inline
+        styles), but still no framing, no sniffing and no referrer. stream: copy an http.client response in chunks."""
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        if stream is None:
+            body = b"" if code in (204, 304) or body is None else body
+            self.send_header("Content-Length", str(len(body)))
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        if not any(k.lower() == "cache-control" for k in (extra or {})):   # adminproxy sets its own for /app/ files
+            self.send_header("Cache-Control", "no-store" if not ctype.startswith(("image/", "font/", "video/")) else "private, max-age=3600")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        if stream is None:
+            if body:
+                self.wfile.write(body)
+            return
+        while True:
+            chunk = stream.read(65536)
+            if not chunk:
+                break
+            try:
+                self.wfile.write(chunk)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                return
+
+    def _admin_proxy(self, method, path, body=None):
+        """/admin/...: the owner's dashboard for Navidrome admins (sonoweb/adminproxy.py)."""
+        from sonoweb import adminproxy
+        if not S.admin()["enabled"]:
+            raise ApiError(404, "Not found.")
+        sub = path[len(adminproxy.MOUNT):]
+        if sub == "":
+            self.send_response(308); self.send_header("Location", self.prefix_used + adminproxy.MOUNT + "/")
+            self.send_header("Content-Length", "0"); self.end_headers(); return
+        page = method == "GET" and sub in ("/", "/index.html")
+        s = get_session(self._sid())
+        if not s:
+            if page:
+                self.send_response(303); self.send_header("Location", self.prefix_used + "/")
+                self.send_header("Content-Length", "0"); self.end_headers(); return
+            raise ApiError(401, "Please sign in.")
+        if reqqueue.role(s["user"]) != "admin":
+            raise ApiError(403, "Only admins can open the admin dashboard.")
+        if method == "POST":
+            if self.headers.get("X-Dash") != "1":
+                raise ApiError(403, "Missing header.")
+            log("admin %s: POST %s" % (s["user"]["username"], sub[:120]))
+        return adminproxy.forward(self, method, sub, s["user"], body=body)
+
+    def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        elif isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        if not any(k.lower() == "cache-control" for k in (extra or {})):     # 30 Nov 2026: covers sent two of these
+            self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; media-src 'self'; "
+                                                    "style-src 'self'; script-src 'self'; frame-ancestors 'none'")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 65536:
+            raise ApiError(413, "Too much data.")
+        try:
+            return json.loads(self.rfile.read(n) or b"{}") if n else {}
+        except ValueError:
+            raise ApiError(400, "Bad request.")
+
+    def _session(self, admin=False, listener=False):
+        s = get_session(self._sid())
+        if not s:
+            raise ApiError(401, "Please sign in.")
+        u = s["user"]
+        if admin and reqqueue.role(u) != "admin":
+            raise ApiError(403, "Only admins can do that.")
+        if listener and not u.get("uid"):
+            raise ApiError(403, "Your login isn't set up as a Sonomill listener yet. Ask the admin to add you.")
+        return s
+
+    def _q(self):
+        return urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+
+    # ---------------------------------------------------------------------------------- verbs
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        path = self._path()
+        if path is None:
+            self.send_response(308); self.send_header("Location", PREFIX + "/"); self.send_header("Content-Length", "0")
+            self.end_headers(); return
+        try:
+            if path == "/admin" or path.startswith("/admin/"):           # 30 Nov 2026 (admin split)
+                return self._admin_proxy("GET", path)
+            if not path.startswith("/api/"):
+                return self._static(path)
+            return self._send(200, self.route_get(path))
+        except ApiError as e:
+            if path and path.startswith("/admin"):          # 30 Nov 2026: why the Admin tab stays on "Loading the dashboard"
+                log("admin %s %d %s (%s)" % (self.command, e.code, path[:100], e.msg))
+            return self._send(e.code, {"error": e.msg})
+        except _Streamed:
+            return
+        except _Ping:
+            origin = self.headers.get("Origin") or ""
+            ok = re.fullmatch(r"https://[a-z0-9-]+\.[a-z0-9-]+\.ts\.net", origin)
+            return self._send(200, {"sonomill": True}, extra={"Access-Control-Allow-Origin": origin, "Vary": "Origin"} if ok else {"Vary": "Origin"})
+        except Exception as e:
+            log("GET %s: %s\n%s" % (path, e, traceback.format_exc()))
+            return self._send(500, {"error": "Something went wrong on the server."})
+
+    def do_POST(self):
+        path = self._path() or ""
+        try:
+            if path.startswith("/admin/"):                                # the dashboard's own POSTs (X-Dash checked there)
+                n = int(self.headers.get("Content-Length") or 0)
+                if n > 8_000_000:
+                    raise ApiError(413, "Too much data.")
+                return self._admin_proxy("POST", path, self.rfile.read(n) if n else b"")
+            if self.headers.get("X-Sonomill") != "1":
+                raise ApiError(403, "Missing header.")
+            body = self._body()
+            if path == "/api/login":
+                return self._login(body)
+            if path == "/api/logout":
+                with _SLOCK:
+                    SESSIONS.pop(self._sid() or "", None)
+                return self._send(200, {"ok": True}, extra={"Set-Cookie": "%s=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict" % COOKIE})
+            return self._send(200, self.route_post(path, body))
+        except ApiError as e:
+            if path and path.startswith("/admin"):          # 30 Nov 2026: why the Admin tab stays on "Loading the dashboard"
+                log("admin %s %d %s (%s)" % (self.command, e.code, path[:100], e.msg))
+            return self._send(e.code, {"error": e.msg})
+        except Exception as e:
+            log("POST %s: %s\n%s" % (path, e, traceback.format_exc()))
+            return self._send(500, {"error": "Something went wrong on the server."})
+
+    def _static(self, path):
+        rel = "index.html" if path in ("/", "/index.html") else path.lstrip("/")
+        if rel.startswith("static/"):
+            rel = rel[len("static/"):]
+        p = (STATIC / rel).resolve()
+        if not str(p).startswith(str(STATIC.resolve())) or not p.is_file():
+            return self._send(404, {"error": "Not found."})
+        ctype = mimetypes.guess_type(str(p))[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype.endswith("javascript"):
+            ctype += "; charset=utf-8"
+        # 30 Nov 2026: was no-store, so every visit fetched every file again over Funnel. Now the browser keeps them and
+        # asks "changed?" each time (no-cache + ETag): an unchanged file costs one tiny 304, an edit still shows at once.
+        data = p.read_bytes()
+        etag = '"%s"' % hashlib.sha1(data).hexdigest()[:20]
+        cache = {"Cache-Control": "private, no-cache", "ETag": etag}
+        if etag in (self.headers.get("If-None-Match") or ""):
+            return self._not_modified(cache)
+        return self._send(200, data, ctype, extra=cache)
+
+    def _not_modified(self, headers):
+        self.send_response(304)
+        for k, v in headers.items():
+            self.send_header(k, v)
+        self.end_headers()
+
+    def _login(self, body):
+        ip = self._ip()
+        if not fail_ok(ip):
+            raise ApiError(429, "Too many tries. Wait a few minutes and try again.")
+        name, pw = str(body.get("username") or "").strip(), str(body.get("password") or "")
+        if not name or not pw:
+            raise ApiError(400, "Enter your username and password.")
+        try:
+            u = ndclient.login(name, pw)
+        except ndclient.NDError as e:
+            if e.code in (401, 403):
+                fail_add(ip)
+                log("sign-in refused from %s" % ip)
+                raise ApiError(401, "That username or password didn't work. It's the same login as your music app.")
+            raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+        sid = new_session(u)
+        log("sign-in %s from %s" % (u["username"], ip))
+        cookie = "%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Strict%s" % (
+            COOKIE, sid, S.web()["session_hours"] * 3600, "; Secure" if self._secure() else "")
+        sess = get_session(sid)
+        return self._send(200, self._me(sess), extra={"Set-Cookie": cookie})
+
+    def _me(self, s):
+        u = s["user"]
+        st = onboarding.state(u) if u.get("uid") else {"done": True, "picks": {}}
+        # 30 Nov 2026 fix: listeners who already have plays, sources or songs never get the setup on their own;
+        # they can still open it from Me > Redo my starting picks
+        done = st["done"] or (not st.get("started") and onboarding.has_history(u))
+        req = S.requests()
+        return {"user": public_user(u), "admin_dashboard": bool(S.admin()["enabled"] and reqqueue.role(u) == "admin"), "onboarding": {"enabled": S.onboarding()["enabled"], "done": done},
+                "requests": {"enabled": req["enabled"] and (req["who"] != "off" or reqqueue.role(u) == "admin"),
+                             "youtube_music": req["youtube_music"], "soundcloud": req["soundcloud"],
+                             "max_minutes": req["max_minutes"]}}
+
+    # ---------------------------------------------------------------------------------- GET routes
+    def route_get(self, path):
+        if path == "/api/box" or path.startswith("/api/box/"):       # describe-a-playlist box (sonoweb/boxweb.py)
+            from sonoweb import boxweb
+            return boxweb.route_get(self, path, ApiError)
+        q = self._q()
+        one = lambda k, d="": (q.get(k) or [d])[0]
+        if path == "/api/route":                                      # 30 Nov 2026: direct page route, no sign-in needed
+            return direct_route(self.headers.get("Host") or "")
+        if path == "/api/ping":                                       # the probe from the Funnel page (CORS for that page only)
+            raise _Ping()
+        if path == "/api/home":                                       # 30 Nov 2026 (#17): the listener's own dashboard
+            s = self._session(listener=True)
+            if not S.dash()["enabled"]:
+                return {"enabled": False}
+            from sonoweb import mydash
+            return dict(mydash.overview(s["user"], ndclient.Subsonic(s["user"])), enabled=True)
+        if path == "/api/me":
+            return self._me(self._session())
+        if path == "/api/onboarding/genres":
+            s = self._session(listener=True)
+            return onboarding.genres(s["user"])
+        if path == "/api/onboarding/artist_search":
+            s = self._session(listener=True)
+            term = one("q").strip()[:80]
+            songs, online = onboarding.pool(s["user"])
+            local = [a for a in catalog.artists_for(songs, [], limit=2000, min_songs=1)
+                     if catalog._fold(term) in catalog._fold(a["artist"])][:8] if term and not online else []
+            ext = []
+            if term and songsearch.allowed(s["user"]["id"]):
+                try:
+                    hits = songsearch._ytmusic().search(term, filter="artists", limit=6)
+                    ext = [{"artist": h.get("artist") or h.get("title"), "online": True,
+                            "thumb": songsearch._thumb(h.get("thumbnails"))} for h in hits[:6] if h.get("artist") or h.get("title")]
+                except Exception:
+                    ext = []
+            names = {catalog._fold(a["artist"]) for a in local}
+            return {"server": local, "online": [a for a in ext if catalog._fold(a["artist"]) not in names]}
+        if path.startswith("/api/preview/"):
+            s = self._session(listener=True)
+            f = s["previews"].get(path.rsplit("/", 1)[1])
+            if not f or not os.path.isfile(f):
+                raise ApiError(404, "Not found.")
+            self._stream_file(f)
+            raise _Streamed()
+        if path.startswith("/api/cover/"):
+            s = self._session()
+            cid = path.rsplit("/", 1)[1]
+            if not re.match(r"^[A-Za-z0-9_-]{1,80}$", cid):
+                raise ApiError(400, "Bad id.")
+            self._proxy_cover(s, cid)
+            raise _Streamed()
+        if path == "/api/search":
+            s = self._session()
+            term = one("q").strip()[:120]
+            if not term:
+                return {"server": []}
+            try:
+                return {"server": songsearch.server_songs(ndclient.Subsonic(s["user"]), term)}
+            except ndclient.NDError:
+                raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+        if path == "/api/genres":                                     # 30 Nov 2026: browse your library by genre
+            s = self._session()
+            try:
+                return {"genres": songsearch.server_genres(ndclient.Subsonic(s["user"]))}
+            except ndclient.NDError:
+                raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+        if path == "/api/search/genre":
+            s = self._session()
+            g = one("g").strip()[:80]
+            try:
+                off = max(0, min(int(one("offset", "0") or 0), 100000))
+            except ValueError:
+                off = 0
+            if not g:
+                return {"songs": []}
+            try:
+                return {"genre": g, "offset": off, "songs": songsearch.genre_songs(ndclient.Subsonic(s["user"]), g, off)}
+            except ndclient.NDError:
+                raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+        if path == "/api/search/online":
+            s = self._session(listener=True)
+            term, src = one("q").strip()[:120], one("src", "ytm")
+            if not term:
+                return {"get": [], "here": []}
+            if not songsearch.allowed(s["user"]["id"]):
+                raise ApiError(429, "That's a lot of searches. Wait a minute and try again.")
+            res = songsearch.online(term, src)
+            local = catalog.load(s["user"]["uid"], "own")
+            get, here = songsearch.fold(res, local)
+            return {"get": [offer(s, r) for r in get], "here": [dict(r, url=None) for r in here]}
+        if path == "/api/search/artist":
+            s = self._session(listener=True)
+            term = one("q").strip()[:80]
+            if not term or not songsearch.allowed(s["user"]["id"]):
+                return {"artist": "", "songs": []}
+            name, songs = songsearch.artist_top(term)
+            get, _here = songsearch.fold(songs, catalog.load(s["user"]["uid"], "own"))
+            return {"artist": name, "songs": [offer(s, r) for r in get]}
+        if path == "/api/requests":
+            s = self._session()
+            u = s["user"]
+            self._star_ready(u)
+            con = reqqueue.connect()
+            try:
+                return {"mine": reqqueue.mine(u, con) if u.get("uid") else [],
+                        "quota": reqqueue.quota_left(con, u), "role": reqqueue.role(u)}
+            finally:
+                con.close()
+        if path == "/api/admin/requests":
+            self._session(admin=True)
+            states = [x for x in one("state").split(",") if x in reqqueue.STATES]
+            con = reqqueue.connect()
+            try:
+                return {"requests": reqqueue.all_requests(con, states or None), "status": reqqueue.status(con)}
+            finally:
+                con.close()
+        if path == "/api/admin/log":
+            self._session(admin=True)
+            return {"log": reqqueue.log_rows(limit=200)}
+        if path == "/api/admin/settings":
+            self._session(admin=True)
+            return {"requests": {k: S.requests()[k] for k in S.EDITABLE["requests"]},
+                    "onboarding": {k: S.onboarding()[k] for k in S.EDITABLE["onboarding"]}}
+        raise ApiError(404, "Not found.")
+
+    # ---------------------------------------------------------------------------------- POST routes
+    def route_post(self, path, body):
+        if path.startswith("/api/box/"):                              # describe-a-playlist box (sonoweb/boxweb.py)
+            from sonoweb import boxweb
+            return boxweb.route_post(self, path, body, ApiError)
+        if path.startswith("/api/home/"):                            # 30 Nov 2026 (#17): always the session's own uid
+            s = self._session(listener=True)
+            if not S.dash()["enabled"]:
+                raise ApiError(403, "The Home tab is switched off on this server.")
+            from sonoweb import mydash
+            uid = s["user"]["uid"]
+            try:
+                if path == "/api/home/prefs":
+                    changes = {k: body[k] for k in ("discovery", "discovery_per_week", "onboarding_pool") if k in body}
+                    msg = mydash.save_prefs(uid, changes)
+                    log("home prefs by %s: %s" % (s["user"]["username"], ", ".join(sorted(changes))))
+                    return {"ok": True, "message": msg, "prefs": mydash.prefs(uid)}
+                # 30 Nov 2026: adds and removes are asked first; the page sends the same call again with confirmed: true
+                if path == "/api/home/source/add":
+                    args = (uid, str(body.get("platform") or ""), str(body.get("link") or "")[:400], str(body.get("name") or "")[:80])
+                    if body.get("confirmed") is not True:
+                        return {"ok": False, "confirm": mydash.add_source(*args, dry=True)}
+                    msg = mydash.add_source(*args)
+                    log("home source added by %s (%s)" % (s["user"]["username"], body.get("platform")))
+                    return {"ok": True, "message": msg, "sources": mydash.sources(uid)}
+                if path == "/api/home/source/remove":
+                    if body.get("confirmed") is not True:
+                        return {"ok": False, "confirm": mydash.remove_source(uid, str(body.get("id") or "")[:20], dry=True)}
+                    msg = mydash.remove_source(uid, str(body.get("id") or "")[:20])
+                    log("home source removed by %s" % s["user"]["username"])
+                    return {"ok": True, "message": msg, "sources": mydash.sources(uid)}
+            except ValueError as e:
+                raise ApiError(400, str(e))
+            raise ApiError(404, "Not found.")
+        if path == "/api/onboarding/artists":
+            s = self._session(listener=True)
+            return onboarding.artists(s["user"], [str(g) for g in (body.get("genres") or [])][:30])
+        if path == "/api/onboarding/previews":
+            s = self._session(listener=True)
+            items = onboarding.previews(s["user"], [str(g) for g in (body.get("genres") or [])][:30],
+                                        [str(a) for a in (body.get("artists") or [])][:60])
+            out = []
+            with _SLOCK:
+                for it in items:
+                    key = secrets.token_urlsafe(9)
+                    s["previews"][key] = it.pop("file")
+                    out.append(dict(it, preview=key))
+            return {"previews": out, "seconds": S.onboarding()["preview_seconds"]}
+        if path == "/api/onboarding/finish":
+            s = self._session(listener=True)
+            u = s["user"]
+            picks = {k: body.get(k) for k in ("genres", "artists", "online_artists", "kept", "skipped", "wish")}
+            if body.get("skip") or not any(picks.get(k) for k in ("genres", "artists", "online_artists", "kept")):
+                log("onboarding skipped by %s" % u["username"])          # nothing picked: write nothing (no mix, no taste)
+                return onboarding.skip(u)
+            starter = []
+            per = S.onboarding()["starter_requests_per_artist"]
+            for name in (picks.get("online_artists") or [])[:10]:
+                _n, songs = songsearch.artist_top(str(name)[:80], n=per)
+                get, _h = songsearch.fold(songs, catalog.load(u["uid"], "own"))
+                starter += get[:per]
+            res = onboarding.finish(u, picks, starter_requests=starter)
+            log("onboarding finished by %s: %d in mix, %d requests" % (u["username"], res["mix"], res["requests"]))
+            return res
+        if path == "/api/onboarding/reset":
+            s = self._session(listener=True)
+            onboarding.reset(s["user"])
+            return {"ok": True, "message": "Your starting picks are cleared. Your real listening stays."}
+        if path == "/api/request":
+            s = self._session(listener=True)
+            item = s["offers"].get(str(body.get("token") or ""))
+            if not item:
+                raise ApiError(400, "That result has expired. Search again.")
+            item = dict(item, long=bool(body.get("long")))
+            ok, res = reqqueue.submit(s["user"], item)
+            return dict(res, ok=ok)
+        if path == "/api/request/bulk":
+            s = self._session(listener=True)
+            u = s["user"]
+            toks = [str(t) for t in (body.get("tokens") or [])][:10]
+            items = [s["offers"][t] for t in toks if t in s["offers"]]
+            if not items:
+                raise ApiError(400, "Those results have expired. Search again.")
+            con = reqqueue.connect()
+            try:
+                q = reqqueue.quota_left(con, u)
+                if q["bulk"] is not None and q["bulk"] <= 0:
+                    return {"ok": False, "message": "You've used today's album or top 10 request. Try again tomorrow."}
+                if q["day"] is not None and q["day"] < len(items):
+                    return {"ok": False, "message": "That's %d songs and you have %d requests left today."
+                            % (len(items), q["day"])}
+                reqqueue._log(con, u["username"], "bulk", "%d songs" % len(items))
+                con.commit()
+                n = sum(1 for it in items if reqqueue.submit(u, it, kind="bulk", con=con)[0])
+            finally:
+                con.close()
+            return {"ok": n > 0, "message": "Requested %d songs." % n}
+        if path == "/api/admin/decide":
+            s = self._session(admin=True)
+            ok, msg = reqqueue.decide(s["user"], int(body.get("id") or 0), bool(body.get("approve")),
+                                      str(body.get("reason") or "")[:200])
+            return {"ok": ok, "message": msg}
+        if path == "/api/admin/settings":
+            s = self._session(admin=True)
+            block = str(body.get("block") or "")
+            if block not in S.EDITABLE:
+                raise ApiError(400, "Unknown settings block.")
+            new = S.save_block(block, body.get("changes") or {})
+            reqqueue._log_simple(s["user"]["username"], "settings", "%s: %s" % (block, ", ".join(sorted((body.get("changes") or {}).keys()))))
+            return {"ok": True, "message": "Saved.", block: {k: new[k] for k in S.EDITABLE[block]}}
+        raise ApiError(404, "Not found.")
+
+    # ---------------------------------------------------------------------------------- helpers
+    def _stream_file(self, f):
+        size = os.path.getsize(f)
+        start, end = 0, size - 1
+        rng = self.headers.get("Range") or ""
+        m = re.match(r"bytes=(\d*)-(\d*)$", rng.strip())
+        code = 200
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                start = int(m.group(1))
+                end = int(m.group(2)) if m.group(2) else size - 1
+            else:
+                start = max(0, size - int(m.group(2)))
+            end = min(end, size - 1)
+            if start > end:
+                self.send_response(416); self.send_header("Content-Range", "bytes */%d" % size); self.end_headers(); return
+            code = 206
+        self.send_response(code)
+        self.send_header("Content-Type", mimetypes.guess_type(f)[0] or "audio/mpeg")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.send_header("Cache-Control", "private, max-age=600")
+        if code == 206:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        with open(f, "rb") as fh:
+            fh.seek(start)
+            left = end - start + 1
+            while left > 0:
+                chunk = fh.read(min(65536, left))
+                if not chunk:
+                    break
+                try:
+                    self.wfile.write(chunk)
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    return
+                left -= len(chunk)
+
+    def _proxy_cover(self, s, cid):
+        import urllib.request
+        sub = ndclient.Subsonic(s["user"])
+        try:
+            with ndclient._open(urllib.request.Request(sub.url("getCoverArt.view", id=cid, size=300)), 15) as r:
+                data, ctype = r.read(), r.headers.get("Content-Type") or "image/jpeg"
+        except Exception:
+            raise ApiError(404, "No cover.")
+        if not ctype.startswith("image/"):
+            raise ApiError(404, "No cover.")
+        self._send(200, data, ctype, extra={"Cache-Control": "private, max-age=86400"})
+
+    def _star_ready(self, u):
+        """Star requested songs that are now in the person's library (starring needs their own login)."""
+        if not u.get("uid"):
+            return
+        try:
+            pend = reqqueue.to_star(u)
+            if not pend:
+                return
+            import ndread
+            con = ndread.connect(row_factory=None)
+            try:
+                lib, args = ndread.lib_sql("", u["uid"], con)
+                ids, done = [], []
+                for rid, f in pend:
+                    name = Path(f).name
+                    row = con.execute("select id from media_file where missing = 0 and path like ? and" + lib,
+                                      ["%" + name] + args).fetchone()
+                    if row:
+                        ids.append(row[0]); done.append(rid)
+            finally:
+                con.close()
+            if ids:
+                ndclient.Subsonic(u).star(ids)
+                reqqueue.mark_starred(u, done)
+        except Exception as e:
+            log("star for %s: %s" % (u.get("username"), e))
+
+
+class _Streamed(Exception):
+    pass
+
+
+class _Ping(Exception):
+    pass
+
+
+def direct_route(host):
+    """30 Nov 2026: where the page can go instead of Funnel. The same direct path the songs use (publicpath.py, MU-08):
+    only while direct-on.flag exists (Direct Flag Sync checks it every minute) and the port file holds a number. The
+    browser still probes it before moving, so a path that is up for this PC but not for the phone is never used."""
+    out = {"direct": None}
+    if not S.web().get("direct_page", True) or not host.split(":")[0].endswith(".ts.net"):
+        return out
+    try:
+        import publicpath
+        name, port = publicpath._host(), publicpath.PORT_FILE.read_text(encoding="utf-8").strip()
+        if name and re.fullmatch(r"[0-9]{2,5}", port) and publicpath.FLAG.exists():
+            out["direct"] = "https://%s:%s%s/" % (name, port, PREFIX)
+    except Exception:
+        pass
+    return out
+
+
+class Server(ThreadingHTTPServer):
+    """30 Nov 2026 (Admin tab stuck on "Loading the dashboard"): Tailscale Funnel/Serve opens one backend connection per
+    request the phone multiplexes over HTTP/2, so the dashboard's ~60 modules arrive at once. The socketserver default
+    listen backlog of 5 refused the overflow, Tailscale answered those with an empty 502, and one failed module import
+    stopped the whole page. A deep backlog lets the burst queue instead (measured: 36 of 80 refused before, 0 after)."""
+    request_queue_size = 256
+    daemon_threads = True
+
+
+def serve(host=None, port=None, worker=True):
+    global LOG_FILE
+    cfg = S.web()
+    host, port = host or cfg["host"], int(port or cfg["port"])
+    try:
+        import sonopaths
+        LOG_FILE = sonopaths.DIGEST / "sonoweb.log"
+    except Exception:
+        LOG_FILE = None
+    if worker:
+        stop = threading.Event()
+        threading.Thread(target=reqqueue.worker_loop, kwargs={"stop": stop, "log": log}, daemon=True).start()
+    httpd = Server((host, port), Handler)
+    log("listening on %s:%d" % (host, port))
+    print("Sonomill listener page on http://%s:%d/" % (host, port))
+    httpd.serve_forever()
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="python -m sonoweb.server")
+    ap.add_argument("--host")
+    ap.add_argument("--port", type=int)
+    ap.add_argument("--no-worker", action="store_true", help="do not run the download worker in this process")
+    a = ap.parse_args(argv)
+    if not S.web()["enabled"]:
+        print("the listener page is switched off (listener_web.enabled in dashboard\\config.json)")
+        return 3
+    serve(a.host, a.port, worker=not a.no_worker)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -702,13 +702,19 @@ def _playlist_adds() -> List[str]:
     return out
 
 
-def seed_ladder(now_ts: float, n: int = MIX_SEEDS) -> List[Tuple[str, float, str]]:
+def seed_ladder(now_ts: float, n: int = MIX_SEEDS, sources_out: Optional[list] = None) -> List[Tuple[str, float, str]]:
     """[(video id, weight, rung)] for this run's listener (users.current()), at most n, heaviest first within each rung.
     Rungs: plays (14 days, recency-weighted: radio.read_plays + radio.pick_seeds), then stars, then newest playlist adds.
-    A rung that cannot be read is skipped and named; ids that are not YouTube ids are skipped."""
+    A rung that cannot be read is skipped and named; ids that are not YouTube ids are skipped. 30 Nov 2026: SoundCloud /
+    Bandcamp songs (sc-/bc- keys, extsources.py) go to sources_out instead (at most n), for plan_week's step 2a."""
     out, seen = [], set()
 
     def add(vid, w, rung):
+        if (sources_out is not None and vid and not YT_ID.fullmatch(vid) and vid not in seen and len(sources_out) < n
+                and _is_source_key(vid)):
+            seen.add(vid)
+            sources_out.append((vid, float(w), rung))
+            return
         if len(out) < n and vid and YT_ID.fullmatch(vid) and vid not in seen:
             seen.add(vid)
             out.append((vid, float(w), rung))
@@ -733,6 +739,33 @@ def seed_ladder(now_ts: float, n: int = MIX_SEEDS) -> List[Tuple[str, float, str
         except Exception as e:
             print(f"Seed ladder: playlists unreadable ({e!r})")
     return out
+
+
+def _extsources():
+    """extsources.py (SoundCloud / Bandcamp), or None when it cannot load (Discovery then works as before)."""
+    try:
+        import extsources
+        return extsources
+    except Exception:
+        return None
+
+
+def _same_song(artist: str, title: str):
+    """A check for resolve(): the YouTube title holds the platform song's title, and its title or channel holds the artist
+    (or the channel name sits inside a URL-style artist such as 'alexproductionsmusic'). Platform picks only."""
+    want_t, want_a = normalize_string(title), normalize_string(artist)
+
+    def ok(vtit: str, ch: str) -> bool:
+        nt, nc = normalize_string(vtit), normalize_string(re.sub(r"\s*-\s*Topic$", "", ch or "", flags=re.I))
+        if not want_t or want_t not in nt:
+            return False
+        return (not want_a) or want_a in nt + nc or (len(nc) >= 4 and nc in want_a)
+    return ok
+
+
+def _is_source_key(vid) -> bool:
+    ext = _extsources()
+    return bool(ext and ext.is_source_key(vid))
 
 
 def mix_rows(seed: str):
@@ -954,8 +987,9 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
         if p.get("channel"):
             seen_channels.add(normalize_string(p["channel"]))
 
-    def resolve(art, tit, url, src):
-        """A row from a TSV or Last.fm -> (video id, artist, title, channel) or None (reason recorded)."""
+    def resolve(art, tit, url, src, strict=None):
+        """A row from a TSV or Last.fm -> (video id, artist, title, channel) or None (reason recorded).
+        strict(video title, channel) -> bool, when given, must accept the result (platform picks: the same song only)."""
         if known_song(art, tit):
             skip("", art, tit, src, "same song as one you have, on trial or cooling down"); return None
         if art and normalize_string(art) in seen_artists:
@@ -984,6 +1018,8 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
                 last = "video already in your library, on trial or planned"; continue
             if known_song("", vtit):
                 last = "same song as one you have (another upload)"; continue
+            if strict and not strict(vtit, ch):
+                last = "no YouTube upload of this exact song"; continue
             a, t = art, tit
             if not a or not (ident and ident[0].brackets_balanced(a) and ident[0].brackets_balanced(t)):
                 a, t = split(vtit, ch)                    # 23 Nov 2026 (R1/R5): names from the real video title and channel
@@ -1001,7 +1037,44 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
                 take(r[0], r[1], r[2], "youtube-live", "listen", {"channel": r[3]})
 
     # 2. YouTube Mix radios of your own seed songs.
-    seeds = seed_ladder(now.timestamp()) if len(planned) < cap_left else []
+    src_seeds: list = []
+    seeds = seed_ladder(now.timestamp(), sources_out=src_seeds) if len(planned) < cap_left else []
+
+    # 2a. (30 Nov 2026) SoundCloud / Bandcamp seed songs: the platform's own related songs first, each resolved to the same
+    # song's YouTube upload (trials are YouTube downloads) and labelled with its platform; at most PER_SEED_CAP per seed.
+    # A seed whose platform gives nothing usable seeds the YouTube Mix through its YouTube match instead (picks labelled
+    # <platform>-mix). Switches: extsources "soundcloud_discovery" / "bandcamp_discovery" / "discovery_youtube_mix".
+    via = {}                                              # YouTube match id -> the SoundCloud / Bandcamp seed it stands for
+    ext = _extsources() if src_seeds else None
+    for key, w, rung in src_seeds:
+        if not ext or len(planned) >= cap_left:
+            break
+        rec = ext.source_record(key)
+        got = 0
+        try:
+            rel = ext.related(key)
+        except Exception as e:
+            rel = []
+            skip(key, "", "", "platform", f"related songs unreadable ({type(e).__name__})")
+        for c in rel:
+            if got >= PER_SEED_CAP or len(planned) >= cap_left:
+                break
+            r = resolve(c["artist"], c["title"], None, c["label"], strict=_same_song(c["artist"], c["title"]))
+            if r:
+                take(r[0], r[1], r[2], c["label"], "platform", {"channel": r[3], "seed": key, "platform_url": c["url"]})
+                got += 1
+        if got:
+            continue
+        try:
+            m = ext.discovery_match(key)
+        except Exception:
+            m = None
+        if m and YT_ID.fullmatch(m["id"]) and m["id"] not in {s for s, _w, _r in seeds}:
+            via[m["id"]] = (key, rec.get("platform") or "platform")
+            seeds.append((m["id"], w, f"{rung}+{rec.get('platform') or 'platform'}"))
+        else:
+            skip(key, rec.get("artist", ""), rec.get("title", ""), "platform",
+                 "no related songs on its platform and no YouTube match for the Mix")
     cands, failed = mix_candidates(seeds) if seeds else ({}, [])
     for seed, why in failed:
         skip(seed, "", "", "mix", "Mix read failed for this seed: " + why)
@@ -1049,7 +1122,8 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
     # 2b. Step 2: hear the best candidates and rank by sound when possible.
     sound_note, new_vecs = "sound check off (--no-listen)", {}
     if listen and eligible and len(planned) < cap_left:
-        sound, sound_note, new_vecs = listen_scores(eligible[:LISTEN_TOP], seeds)
+        # a YouTube-match seed is heard as the SoundCloud / Bandcamp song itself (that one has library vectors)
+        sound, sound_note, new_vecs = listen_scores(eligible[:LISTEN_TOP], [(via[s][0] if s in via else s, w, r) for s, w, r in seeds])
         if sound:
             for e in eligible:
                 e["sound"] = sound.get(e["vid"])
@@ -1078,7 +1152,11 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
         extra = {"channel": e["channel"], "seed": main_seed(e), "mix_score": round(e["score"], 3)}
         if e.get("sound") is not None:
             extra["sound"] = round(e["sound"], 4)
-        take(e["vid"], e["artist"], e["title"], "mix", role, extra)
+        src = "mix"
+        if main_seed(e) in via:                            # 2a's fallback: the Mix of a SoundCloud / Bandcamp seed's match
+            extra["seed"], src = via[main_seed(e)][0], via[main_seed(e)][1] + "-mix"
+            extra["seed_match"] = main_seed(e)
+        take(e["vid"], e["artist"], e["title"], src, role, extra)
 
     later = []
     for e in eligible:

@@ -22,6 +22,13 @@ $TrialFolder = "$Music\library\Discovery Trial"
 $IdLockDir = "$Music\library\.id-download-locks"
 
 function Log($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $m" | Add-Content $Log }
+
+# 30 Nov 2026: the owner can remove the main or Gym playlist on My music or the admin Listeners page (it drops it from users.json).
+# sources.py owner-roles prints "roles: main gym" for the ones still listed; anything else (python missing, an error) keeps both,
+# so a broken read never stops the sync. A removed playlist is simply not read; its list file and songs stay as they are.
+$RolesOut = @(& (Join-Path $PyDir 'python.exe') (Join-Path $Nav 'sources.py') owner-roles 2>$null) | Where-Object { $_ -like 'roles:*' } | Select-Object -Last 1
+$OwnerRoles = if ($RolesOut) { @(($RolesOut -replace '^roles:\s*', '') -split '\s+' | Where-Object { $_ }) } else { @('main', 'gym') }
+
 if ((Test-Path $Log) -and (Get-Item $Log).Length -gt 1MB) { Move-Item $Log "$Music\sync.old.log" -Force }
 
 function Test-IdLock($id) {
@@ -66,12 +73,16 @@ function Invoke-DiscoveryPromote($id) {
 }
 
 # 1. Read the playlist (IDs + titles only, no downloading)
-$lines = & yt-dlp --cookies-from-browser firefox --flat-playlist --print '%(id)s|%(title)s' $Playlist 2>$null
-if (-not $lines) { Log 'Could not read playlist (network or Firefox cookies?). Skipping.'; exit 1 }
-$ids = $lines | Where-Object { $_ -notmatch '\|\[(Private|Deleted) video\]$' } | ForEach-Object { ($_ -split '\|')[0] }
+$ids = @()
+if ($OwnerRoles -contains 'main') {
+  $lines = & yt-dlp --cookies-from-browser firefox --flat-playlist --print '%(id)s|%(title)s' $Playlist 2>$null
+  if (-not $lines) { Log 'Could not read playlist (network or Firefox cookies?). Skipping.'; exit 1 }
+  $ids = @($lines | Where-Object { $_ -notmatch '\|\[(Private|Deleted) video\]$' } | ForEach-Object { ($_ -split '\|')[0] })
+}
+if ($OwnerRoles -notcontains 'main' -and $OwnerRoles -notcontains 'gym') { exit 0 }   # both removed in Sonomill: nothing to read
 
 # 1b. Songs that are only in the Gym playlist also go into the library (a few per run, so a run stays short)
-$gymLines = & yt-dlp --cookies-from-browser firefox --flat-playlist --print '%(id)s|%(title)s' $GymPlaylist 2>$null
+$gymLines = if ($OwnerRoles -contains 'gym') { & yt-dlp --cookies-from-browser firefox --flat-playlist --print '%(id)s|%(title)s' $GymPlaylist 2>$null } else { $null }
 $gymIds = @()
 if ($gymLines) { $gymIds = @($gymLines | Where-Object { $_ -notmatch '\|\[(Private|Deleted) video\]$' } | ForEach-Object { ($_ -split '\|')[0] }) }
 if ($gymIds.Count -ge 50) {   # genre-tagger.py and gym-classify.py read this list
