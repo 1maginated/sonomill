@@ -437,7 +437,7 @@ def choose_slate(concepts):
 
 
 # ----------------------------------------------------------------------------------------------- phase 1: model names, doubts, flow order
-LLM_CHAIN = [("local", "qwen3.6-35b-a3b"), ("freellm", "gpt-oss-20b"), ("freellm", "qwen3.8-27b"), ("freellm", "auto")]
+LLM_CHAIN = [("local", "qwen3.6-35b-a3b-mtp"),("freellm", "gpt-oss-20b"), ("freellm", "qwen3.8-27b"), ("freellm", "auto")]
 NAME_BUDGET = 150            # seconds for all model calls of one run together (the nightly step is stopped at 300 s in run-digest.ps1)
 LOCAL_TIMEOUT = 100
 CLOUD_TIMEOUT = 45

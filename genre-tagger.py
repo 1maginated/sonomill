@@ -529,11 +529,25 @@ def http_json(url, body=None, headers=None, timeout=300):
 
 
 def pick_model(base):
+    """--model auto. 1 Dec 2026: /v1/models lists every model LM Studio can load (laptop ones too, through LM Link), not
+    only loaded ones, so the old "first id" picked the slow 27B or a laptop model. Now: the tagger model named in
+    localmodels.py (the 4B), else a model that is already loaded on this server."""
     models = http_json(base.rstrip("/") + "/models", timeout=15).get("data", [])
     ids = [m["id"] for m in models if not re.search(r"embed|rerank", m["id"], re.I)]
-    if not ids:
-        raise RuntimeError("LM Studio is running but no model is loaded")
-    return ids[0]
+    try:
+        import localmodels
+        if localmodels.TAGGER in ids:
+            return localmodels.TAGGER
+    except ImportError:
+        pass
+    try:
+        loaded = http_json(base.rstrip("/").rsplit("/v1", 1)[0] + "/api/v0/models", timeout=15).get("data", [])
+        loaded = [m["id"] for m in loaded if m.get("state") == "loaded" and m.get("type") in ("llm", "vlm")]
+    except Exception:
+        loaded = []
+    if loaded:
+        return loaded[0]
+    raise RuntimeError("no tagger model: the 4B named in localmodels.py is not in LM Studio and nothing is loaded; pass --model")
 
 
 def llm_classify(base, model, prompt):

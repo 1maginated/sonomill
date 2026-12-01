@@ -85,5 +85,6 @@
     "trusted": [],
     "banned": [],
     "blocked_terms": []
-  }
+  },
+  "prompt_box": {"_note": "The dashboard prompt box: a local model reads Sonomill's files and proposes edits that are only written after you press Approve. Off by default.", "enabled": false}
 }
