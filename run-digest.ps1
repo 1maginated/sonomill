@@ -98,6 +98,10 @@ $extraFail = 0
   # lists, Radio and the 4 AM Daily mixes (mixlist.py). Read-only on the library; a failure leaves the previous list in place.
   $c5b = Invoke-Extra 'mix-detect' ($Nav + '\mix-detect.py') 120
   if ($c5b -eq 0) { $c5c = Invoke-Extra 'mixlist' ($Nav + '\mixlist.py') 120 '--build' } else { $c5c = 0 }
+  # Added 1 Dec 2026 (PL-03, docs/designs/talk-vs-music.md T4/T10): sort talk (podcasts, essay videos) from songs and write
+  # digest\talk.json, which keeps talk out of the lists mixlist.stems() serves and fills the dashboard's Library > Talk tab.
+  # numpy only, no model; writes nothing but talk.json and keeps the last good one on any read failure. Not counted as a digest failure.
+  $null = Invoke-Extra 'talk' ($Nav + '\talkclass.py') 300 '--build'
   # Added 20 Nov (lyrics-source): second lyrics source for songs LRCLIB did not find (lyrics.ovh, plain .txt sidecars only, never
   # an MP3). Time-boxed to 4 minutes a night; misses are retried after 30 days. Its exit code is not counted as a digest failure.
   $null = Invoke-Extra 'lyrics-second' ($Nav + '\lyrics-second.py') 300 '--budget 240'

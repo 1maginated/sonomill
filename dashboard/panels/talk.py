@@ -142,7 +142,8 @@ def _owner_held(items):
 # ------------------------------------------------------------------------------------------------------------- get()
 def _row(stem, it, ov, mix, built):
     """One visible row. `it` is the talk.json item ({} when the stem is only in the overrides file)."""
-    reasons = [str(r) for r in (it.get("reasons") or []) if str(r).strip()][:2]
+    # 1 Dec 2026: the row already shows the score as "speech 0.99", so the classifier's "clap 0.993" reason is dropped here
+    reasons = [str(r) for r in (it.get("reasons") or []) if str(r).strip() and not str(r).startswith("clap ")][:2]
     score = it.get("score")
     raw = it.get("verdict") if it.get("verdict") in ("talk", "song", "unsure") else None
     when = _epoch(ov.get("when")) if ov else None

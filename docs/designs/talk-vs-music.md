@@ -769,7 +769,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: Section 2 — Q3 (D4)
   - Files: songid.py, tests/test_core_logic.py
   - Verify: the table hits talk words and misses gameplay, trailer, reaction and AMV edit titles
-- [ ] **T4 (P1, human: ~2 days / CC: ~1.5h)** — talkclass — Prompts, dry run, verdict table, atomic talk.json
+- [x] **T4 (P1, human: ~2 days / CC: ~1.5h)** — talkclass — Prompts, dry run, verdict table, atomic talk.json (done 1 Dec 2026: `--build`)
   - Surfaced by: design Recommended Approach; Section 3 verdict rows
   - Files: talkclass.py, tests/test_talkclass.py
   - Verify: `talkclass.py --dry-run` writes only digest\talk-preview.md; the verdict table tests pass
@@ -793,7 +793,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: design Recurring safety check; D1 tripwire
   - Files: talkclass.py, feedhealth.py, tests/test_talkclass.py
   - Verify: a planted talk stem in a list gives a fail row; so does a planted listener .nsp
-- [ ] **T10 (P2, human: ~1h / CC: ~10min)** — schedule — run-digest steps: talkclass (300 s), then nsp-pool --talk --apply
+- [ ] **T10 (P2, human: ~1h / CC: ~10min)** — schedule — run-digest steps: talkclass (300 s), then nsp-pool --talk --apply (1 Dec 2026: the talkclass step is in; nsp-pool waits for T7)
   - Surfaced by: design Schedule; D2
   - Files: run-digest.ps1 (backup first)
   - Verify: one nightly run logs both steps with runlog
