@@ -514,6 +514,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _agent(self, method, route, q):
         """Prompt box API (agentcore.py): this PC or the tailnet only, X-Dash header, and the token inside agentcore."""
+        if not common.prompt_box_enabled():                     # 1 Dec 2026: off unless config.json "prompt_box" "enabled"
+            return self._send(404, {"error": "The prompt box is switched off (dashboard config.json \"prompt_box\": {\"enabled\": true}).",
+                                    "code": "PROMPT_BOX_OFF"})
         if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
             return self._send(403, {"error": "The prompt box only works from this PC or your Tailscale devices."})
         body = {}

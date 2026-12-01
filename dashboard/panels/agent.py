@@ -15,6 +15,10 @@ if _dash not in sys.path:
 
 
 def get():
+    import common
+    if not common.prompt_box_enabled():                          # 1 Dec 2026: off by default (security audit)
+        return {"status": "ok", "summary": "switched off", "blocks": [{"type": "text", "text":
+                "The prompt box is off. To use it, set \"prompt_box\": {\"enabled\": true} in dashboard/config.json."}]}
     try:
         import agentcore
         n = agentcore.pending_count()

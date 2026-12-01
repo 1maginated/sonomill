@@ -45,6 +45,20 @@ except Exception:
 _cache = {}
 
 
+def prompt_box_enabled():
+    """1 Dec 2026 (security audit): the prompt box (agentcore.py: a local model reads files and proposes edits you approve) is
+    OFF unless dashboard\\config.json says "prompt_box": {"enabled": true}. SONO_PROMPT_BOX=1/0 wins. Read fresh every call."""
+    e = os.environ.get("SONO_PROMPT_BOX")
+    if e is not None and e.strip():
+        return _sp._as_bool(e, False)
+    try:
+        with open(Path(__file__).resolve().parent / "config.json", encoding="utf-8-sig") as f:
+            blk = json.load(f).get("prompt_box") or {}
+        return _sp._as_bool(blk.get("enabled", False), False) if isinstance(blk, dict) else False
+    except Exception:
+        return False
+
+
 def _stat(p):
     try:
         s = os.stat(p)
