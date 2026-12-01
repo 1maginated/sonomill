@@ -4,6 +4,7 @@ if str(_P(__file__).resolve().parents[2]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[2]))
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import re
+import os
 import subprocess
 import time
 import urllib.request
@@ -42,7 +43,7 @@ def _ping():
         r = subprocess.run(
             ["ping", "-n", "3", "-w", "1500", LAPTOP],
             capture_output=True, text=True, timeout=12,
-            creationflags=0x08000000
+            creationflags=(0x08000000 if os.name == "nt" else 0)
         )
         out = r.stdout
         if not out:

@@ -1351,10 +1351,12 @@ def main():
                         continue
                     # 23 Nov 2026 (DX review): "--" ends the options, so an id that starts with "-" is not read as flags.
                     # "-Fp0aTedjwI" (Gorillaz, Feel Good Inc.) failed on 16 and 23 Nov with "account username missing".
-                    cmd = ["--cookies-from-browser", "firefox", "-x", "--audio-format", "mp3",
-                           "--audio-quality", "0", "-o", f"{TRIAL_DIR}\\%(id)s.%(ext)s", "--", vid]
+                    # 30 Nov 2026 (packaging): cookies from config "ytdlp_cookies"; the output path is built portably (it was "\\").
+                    ck = _sp.ytdlp_cookie_args()
+                    cmd = ck + ["-x", "--audio-format", "mp3",
+                           "--audio-quality", "0", "-o", str(TRIAL_DIR / "%(id)s.%(ext)s"), "--", vid]
                     if _users.current() != _users.OWNER_UID:
-                        cmd = cmd[2:]          # never the owner's Firefox cookies for another listener (plan 7 q2)
+                        cmd = cmd[len(ck):]    # never the owner's cookies for another listener (plan 7 q2)
                         TRIAL_DIR.mkdir(parents=True, exist_ok=True)
                     code, err = run_ytdlp(cmd)
                     if code == 0 and trial_path.exists():

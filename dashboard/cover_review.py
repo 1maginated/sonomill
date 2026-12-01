@@ -147,7 +147,7 @@ def _kick_scorer(ids, sc):
     try:
         lg = open(str(_sp.NAV / r"covers_checker.log"), "a", encoding="utf-8")
         subprocess.Popen([sys.executable, str(_sp.NAV / r"covers_checker_score.py")], stdout=lg, stderr=subprocess.STDOUT,
-                         creationflags=0x08000000, cwd=str(_sp.NAV))
+                         creationflags=(0x08000000 if os.name == "nt" else 0), cwd=str(_sp.NAV))
     except Exception:
         pass
 
@@ -306,7 +306,7 @@ def _watch(p, out, kind, ids, run, started):
 
 def _launch(cmd, kind, ids, run=""):
     out = open(ALOG, "w", encoding="utf-8")
-    p = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, creationflags=0x08000000, cwd=str(_sp.NAV))
+    p = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, creationflags=(0x08000000 if os.name == "nt" else 0), cwd=str(_sp.NAV))
     _RUN["p"] = p; started = _now()
     _put({"state": "running", "kind": kind, "started": started, "count": len(ids), "run": run})
     threading.Thread(target=_watch, args=(p, out, kind, ids, run, started), daemon=True).start()

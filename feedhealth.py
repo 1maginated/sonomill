@@ -91,7 +91,8 @@ def check():
     out = []
 
     # 1. YouTube Listen Receiver (browser listens; Discovery and LST-03 read them)
-    up = _http_ok("http://%s:8766/health" % TS_IP)
+    rx = os.environ.get("SONO_RECEIVER_URL") or "http://%s:8766" % TS_IP     # 30 Nov 2026: Docker sets http://receiver:8766
+    up = _http_ok(rx + "/health")
     last = _last_t(DIGEST / "youtube-listens.jsonl", "received")
     age = (time.time() - last) / 3600 if last else None
     st = {}
@@ -106,7 +107,7 @@ def check():
     else:
         why = " (waiting for the Tailscale address)" if st.get("state") == "waiting_for_address" else ""
         out.append({"key": "feed:receiver", "name": "browser listens", "level": "bad",
-                    "text": "YouTube Listen Receiver does not answer on %s:8766%s; browser listens are being lost" % (TS_IP, why)})
+                    "text": "YouTube Listen Receiver does not answer on %s%s; browser listens are being lost" % (rx.split("//", 1)[-1], why)})
 
     # 2. Now Playing poll (AmpSonic starts; every skip statistic reads them)
     # 30 Nov 2026 (section C): the poll can be switched off ("nowplaying_poll" player switch) once the Navidrome plugin feeds
@@ -155,7 +156,12 @@ def check():
     except (OSError, ValueError):
         st = None
     age = _age_h(cb)
-    if not st:
+    # 30 Nov 2026 (packaging): the Google Drive backup is the original server's own setup; other installs see these rows only
+    # once they write cloud-backup-status.json themselves.
+    personal = getattr(sonopaths, "SCHEDULER", "windows") == "windows" or st is not None
+    if not personal:
+        pass
+    elif not st:
         out.append({"key": "feed:cloud-backup", "name": "Google Drive backup", "level": "warn", "text": "No cloud backup has run yet"})
     elif not st.get("ok") or age is None or age > CLOUD_MAX_H:
         out.append({"key": "feed:cloud-backup", "name": "Google Drive backup", "level": "warn",
@@ -165,6 +171,8 @@ def check():
                     "text": "Cloud backup %s ago: %s" % (_fmt_h(age), re.sub(r"^snapshot [0-9a-f]{12,}:\s*", "", str(st.get("message")))[:120])})   # 21 Nov 2026: the 64-character id filled the line
     # 21 Nov 2026: the repo sits in the Drive for Desktop folder, so "backup ok" only means written locally; check the upload side too.
     try:
+        if not personal:
+            raise RuntimeError("no Drive backup on this install")
         import drivefs_status
         ds = drivefs_status.status()
         if not ds["running"]:
@@ -249,7 +257,7 @@ def _system_disk_row():
     returning leak shows before the space does. Fix for many copies: `python ndread.py sweep` (dry run), then `--apply`."""
     import shutil
     try:
-        free = shutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\").free / 1e9
+        free = shutil.disk_usage((os.environ.get("SystemDrive", "C:") + "\\") if os.name == "nt" else "/").free / 1e9
     except OSError as e:
         return {"key": "feed:system-disk", "name": "system drive", "level": "info", "text": "could not read free space: %s" % type(e).__name__}
     copies, copy_gb = 0, 0.0
@@ -433,6 +441,22 @@ def _task_checks():
     if _task_cache["rows"] is not None and time.time() - _task_cache["t"] < 300:
         return _task_cache["rows"]
     rows = []
+    if getattr(sonopaths, "SCHEDULER", "windows") == "builtin":       # 30 Nov 2026 (packaging): scheduler.py's status file
+        try:
+            import scheduler
+            st = scheduler.read_status() or {}
+            bad = [(n, j) for n, j in (st.get("jobs") or {}).items() if not n.startswith("_") and j.get("last_exit") not in (0, None)]
+            if not st:
+                rows.append({"key": "feed:tasks", "name": "scheduled tasks", "level": "bad", "text": "the Sonomill scheduler has no status file (not running?)"})
+            elif bad:
+                rows.append({"key": "feed:tasks", "name": "scheduled tasks", "level": "bad", "sig": ",".join(sorted(n for n, _ in bad)),
+                             "text": "; ".join("%s exit %s (%s)" % (n, j.get("last_exit"), j.get("last_end")) for n, j in bad)[:400]})
+            else:
+                rows.append({"key": "feed:tasks", "name": "scheduled tasks", "level": "ok", "text": "%d scheduler jobs, all last results fine" % len([n for n in (st.get("jobs") or {}) if not n.startswith("_")])})
+        except Exception as e:
+            rows.append({"key": "feed:tasks", "name": "scheduled tasks", "level": "info", "text": "could not read the scheduler status: %s" % str(e)[:100]})
+        _task_cache.update(t=time.time(), rows=rows)
+        return rows
     try:
         import subprocess
         ps = ("Get-ScheduledTask | Where-Object { $_.State -ne 'Disabled' -and (($_.Actions | ForEach-Object { $_.Execute + ' ' + $_.Arguments }) -match 'navidrome|D:.Music') } | "

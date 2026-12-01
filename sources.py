@@ -136,7 +136,7 @@ class YouTubePlaylist:
         """-> (all ids in order incl. private/deleted placeholders, playable ids, note). ([], [], why) on failure."""
         args = ["--encoding", "utf-8", "--flat-playlist", "--print", "%(id)s|%(title)s", self.url]
         if self.cookies:
-            args[0:0] = ["--cookies-from-browser", "firefox"]
+            args[0:0] = sonopaths.ytdlp_cookie_args()   # 30 Nov 2026: config "ytdlp_cookies" (Firefox, a cookies.txt, or none)
         cmd = _cmd(args)
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
@@ -160,7 +160,7 @@ class YouTubePlaylist:
                "--parse-metadata", "title:%(album)s", "--parse-metadata", "uploader:%(artist)s",
                "-o", str(Path(dest_dir) / "%(id)s.%(ext)s"), "https://www.youtube.com/watch?v=" + vid]
         if self.cookies:
-            args[0:0] = ["--cookies-from-browser", "firefox"]
+            args[0:0] = sonopaths.ytdlp_cookie_args()   # 30 Nov 2026: config "ytdlp_cookies" (Firefox, a cookies.txt, or none)
         cmd = _cmd(args)
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
@@ -168,8 +168,8 @@ class YouTubePlaylist:
             return False, type(e).__name__
         if (Path(dest_dir) / (vid + ".mp3")).exists():
             return True, ""
-        m = re.search(r"ERROR:[^\r\n]*", r.stdout + r.stderr)
-        return False, m.group(0) if m else "no file (exit %s)" % r.returncode
+        errs = re.findall(r"ERROR:[^\r\n]*", r.stdout + r.stderr)   # 30 Nov 2026: every ERROR line, so sync.py's "dead" check sees all
+        return False, " | ".join(errs) if errs else "no file (exit %s)" % r.returncode
 
 
 PLATFORMS = {"youtube": YouTubePlaylist}     # a new platform adds a class with read() and download()

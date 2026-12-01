@@ -1,0 +1,42 @@
+# Sonomill as a Python package (30 Nov 2026, packaging). Two uses:
+#   pipx install git+https://github.com/1maginated/sonomill     then   sonomill setup   and   sonomill run
+#   the Docker image (Dockerfile) installs the same package.
+# The wheel carries the app files as sonomill/_app (see setup.py); `sonomill setup` copies them into the home folder.
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sonomill"
+dynamic = ["version"]
+description = "Turns your playlists into a clean, tagged Navidrome library, with daily mixes and recommendations"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+# The same versions as requirements.txt (kept in step by tests/test_packaging.py), plus the scheduler and yt-dlp.
+dependencies = [
+  "apscheduler==3.11.0",
+  "librosa==1.0.0",
+  "mutagen==1.48.1",
+  "numpy==2.5.4",
+  "opencv-python-headless==5.0.0.93",
+  "pillow==13.0.0",
+  "psutil==7.0.0",
+  "requests==2.32.4",
+  "scikit-learn==1.9.1",
+  "scipy==1.18.1",
+  # Not pinned: YouTube breaks old yt-dlp versions. Upgrade with  pipx upgrade sonomill  (or  pipx runpip sonomill install -U yt-dlp).
+  "yt-dlp>=2026.8.19",
+]
+
+[project.scripts]
+sonomill = "sonomill.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/1maginated/sonomill"
+
+[tool.setuptools]
+packages = ["sonomill"]
+
+[tool.setuptools.dynamic]
+version = {attr = "sonomill.__version__"}

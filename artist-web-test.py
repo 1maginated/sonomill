@@ -16,7 +16,7 @@ except Exception: pass
 
 ROOT = str(_sp.NAV)
 OUT = os.path.join(ROOT, "artist-web-test")
-BASE = "http://localhost:1234/v1"
+BASE = _sp.LLM_BASE or "http://localhost:1234/v1"   # 30 Nov 2026 (packaging): config "ai_backend" / "ai_url"
 SHEETS = [os.path.join(ROOT, "artist-evidence-sample UPDATED.tsv"), os.path.join(ROOT, "artist-evidence-sample2 UPDATED.tsv")]
 HARD = {"likely1", "weak", "conflict", "unknown"}
 UA_MB = "navidrome-artist-evidence/0.1 ( personal home-server test )"

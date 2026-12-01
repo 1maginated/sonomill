@@ -1,5 +1,90 @@
 # Installing Sonomill (draft)
 
+There are three ways to run Sonomill. Pick one.
+
+| | Docker (recommended) | pipx (no Docker) | Windows scheduled tasks |
+|---|---|---|---|
+| For | Linux, a NAS, Windows or macOS with Docker | Windows (or Linux) without Docker; the laptop helper | the original server, until it switches over |
+| Runs the jobs | the scheduler container | `sonomill run` | about 19 Task Scheduler tasks |
+| Updates | `git pull && docker compose up -d --build` | `pipx upgrade sonomill && sonomill upgrade` | by hand |
+
+## A. Docker
+
+1. Get Sonomill and set your folders:
+
+   ```sh
+   git clone https://github.com/1maginated/sonomill && cd sonomill
+   cp .env.example .env          # then edit .env: SONO_MUSIC_DIR, SONO_ND_DATA, TZ, SONO_BIND_IP
+   docker compose up -d
+   ```
+
+   This starts four containers: `navidrome` (:4533), `scheduler`, `dashboard` (:4540) and `receiver` (:8766), each with a
+   health check (`docker compose ps` shows them healthy within a minute or two). Everything listens on `SONO_BIND_IP`, which
+   is 127.0.0.1 (this computer only) until you change it, for example to your Tailscale address.
+2. Open `http://localhost:4533` and create the first account (the admin). Then save a login for Sonomill's scripts:
+
+   ```sh
+   docker compose exec -it scheduler python set-nd-login.py            # your listening account
+   docker compose exec -it scheduler python set-nd-login.py --service  # optional: a separate admin only the scripts use
+   ```
+3. Your settings live in `sonomill-home/` (the `SONO_HOME_DIR` folder): put your Navidrome user id in `users.json` and your
+   playlist link in `users.secrets.json` (`{"u1": {"sources": {"main": "https://www.youtube.com/playlist?list=..."}}}`).
+   For age-restricted or private playlists, export a `cookies.txt` into `sonomill-home/` and set
+   `SONO_YTDLP_COOKIES=/sonomill/cookies.txt` in `.env`.
+4. Check the jobs and run one now:
+
+   ```sh
+   docker compose exec scheduler python scheduler.py list
+   docker compose exec scheduler python scheduler.py now library-sync
+   ```
+
+**Local AI (optional).** Sonomill talks to any OpenAI-style model server. LM Studio on the same computer works as is
+(`SONO_AI_BACKEND=lmstudio`, reached through `host.docker.internal`). For a bundled Ollama, set `COMPOSE_PROFILES=sonomill,ollama`
+(CPU) or `sonomill,gpu` (NVIDIA; needs the NVIDIA Container Toolkit, or Docker Desktop with WSL2 on Windows), plus
+`SONO_AI_BACKEND=ollama` and `SONO_AI_HOST=ollama`. Models download only for the extras you switch on in
+`sonomill-home/dashboard/config.json` (`"extras": {"tagger": true}`); see `python models.py list`.
+
+**The Navidrome plugin** (Sonomill Bridge, `navidrome-plugin/dist/sonomill.ndp`): copy it into `<SONO_ND_DATA>/plugins`, and in
+Navidrome set its event URL to `http://receiver:8766/plugin` (the containers share a network) and its auth token to the
+contents of `sonomill-home/listen-receiver-plugin.token`.
+
+**Upgrading** rebuilds the image; on start the containers copy the new app files into `sonomill-home/`. Your settings, data
+and logs are never touched, and a file you edited yourself is kept, with the new version next to it as `<name>.new`.
+
+## B. pipx (no Docker)
+
+```powershell
+winget install Python.Python.3.13
+winget install Gyan.FFmpeg
+py -3.13 -m pip install --user pipx
+pipx install git+https://github.com/1maginated/sonomill
+sonomill setup            # copies the app into %USERPROFILE%\Sonomill (or SONO_HOME) and checks the tools
+sonomill run              # the scheduler with the dashboard, listen receiver and now-playing poll
+sonomill service install  # optional: start it at logon (one scheduled task instead of 19; systemd --user on Linux)
+```
+
+Navidrome runs however you like (its own installer, or `docker compose up -d navidrome`). Settings are the same files as in
+Docker, in the home folder: `dashboard\config.json`, `users.json`, `users.secrets.json`, `schedule.json`. The scripts run
+from the home folder exactly as on the original server: `sonomill script users.py`, `sonomill now nightly-digest`.
+
+## Changing job times
+
+`schedule.default.json` lists every job; do not edit it (an upgrade replaces it). Put changes in `schedule.json` next to it:
+
+```json
+{"jobs": {"library-sync": {"every": "15m"},
+          "discovery-weekly": {"enabled": false},
+          "nightly-digest": {"daily": "02:45", "steps": {"digest": {"timeout": 900}}}}}
+```
+
+The scheduler picks the change up within a minute. Triggers: `every` ("30m"), `daily` ("03:30"), `weekly` ("mon 03:05"),
+`cron` ("*/30 * * * *"). Times are local (`TZ` in Docker).
+
+---
+
+# C. Windows scheduled tasks (the original setup)
+
+
 > Draft. Some steps assume the path clean-up in the release plan is done (every path read from `config.json`). Until then the scripts expect `C:\navidrome` and `D:\Music`.
 
 ## 1. Install the tools

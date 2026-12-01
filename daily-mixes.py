@@ -73,9 +73,9 @@ HISTORY_DAYS = 30
 TRIAL_PREFIX = "Discovery Trial/"
 TRIAL_PER_MIX = 2
 TRIAL_LIST_COUNT = 14
-TRIAL_TSV = str(_sp.NAV / r"digest\discovery\trial-mix.tsv")
+TRIAL_TSV = str(_sp.NAV / "digest/discovery/trial-mix.tsv")
 DISCOVERY_PY = str(_sp.NAV / r"discovery.py")
-DISCOVERY_STATE = str(_sp.NAV / r"digest\discovery\state.json")
+DISCOVERY_STATE = str(_sp.NAV / "digest/discovery/state.json")
 
 # Multi-user slice 3 (21 Nov 2026, C:\navidrome\docs\MULTI_USER_PLAN.md): per-user state through users.py. For the owner
 # (no SONO_UID) these resolve to exactly the paths above; another user's run uses C:\navidrome\digest\users\<uid>\.

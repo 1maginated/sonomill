@@ -10,9 +10,9 @@ from pathlib import Path as _P
 if str(_P(__file__).resolve().parents[0]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[0]))
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
-import json, re, subprocess, urllib.request, urllib.error, sys
+import json, os, re, subprocess, urllib.request, urllib.error, sys
 
-BASE = "http://localhost:1234"
+BASE = "http://%s:1234" % (_sp.CFG.get("ai_host") or "localhost")   # LM Studio only (lms CLI); 30 Nov 2026: host from config "ai_host"
 DEVICE_NAME = "pizza"          # the laptop's LM Link name (two entries can exist; the connected one is used)
 sys.path.insert(0, str(_sp.NAV))
 
@@ -105,7 +105,7 @@ def parse_ls(text):
 def ls_map(exe="lms", timeout=15):
     """Which machine holds each model: {key: {'Local'} | {'pizza'} | both} from one `lms ls` (about 0.6 s). Raises when the call fails;
     the prompt box (dashboard\\agentcore.py) treats that as 'unknown' and filters nothing. Runs without a console window."""
-    p = subprocess.run([exe, "ls"], capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace", creationflags=0x08000000)
+    p = subprocess.run([exe, "ls"], capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace", creationflags=(0x08000000 if os.name == "nt" else 0))
     return parse_ls(p.stdout)
 
 

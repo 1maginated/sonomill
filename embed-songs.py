@@ -53,6 +53,12 @@ def log(*a):
 
 
 def lower_priority():
+    if os.name != "nt":   # 30 Nov 2026 (packaging): nice on Linux/Docker
+        try:
+            os.nice(10)
+        except Exception:
+            pass
+        return
     try:
         ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
     except Exception:
@@ -69,6 +75,11 @@ class _MS(ctypes.Structure):
 
 def mem_gib():
     """(free physical RAM, free commit headroom) in GiB."""
+    if os.name != "nt":   # 30 Nov 2026 (packaging): no page-file figure on Linux, so free RAM stands in for both
+        import sysstat
+        mm = sysstat.mem()
+        free = mm[1] / GIB if mm else 0.0
+        return free, free
     m = _MS()
     m.dwLength = ctypes.sizeof(_MS)
     ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))

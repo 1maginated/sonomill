@@ -57,7 +57,7 @@ GYM = 'https://www.youtube.com/playlist?list=PLAYLIST_ID'
 
 
 def read_playlist(url):
-    r = subprocess.run(['yt-dlp', '--cookies-from-browser', 'firefox', '--flat-playlist',
+    r = subprocess.run(['yt-dlp', *_sp.ytdlp_cookie_args(), '--flat-playlist',
                         '--print', '%(id)s|%(title)s', url],
                        capture_output=True, text=True, encoding='utf-8', errors='replace')
     ids = []

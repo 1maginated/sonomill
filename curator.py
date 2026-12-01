@@ -36,6 +36,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import brainreg
+import sonopaths as _sp   # 30 Nov 2026 (packaging): LLM_BASE
 import digest
 import recommend
 
@@ -520,7 +521,7 @@ def ask_model(prompt, local_only, notes, accept=None):
                     notes.append("%s (local) skipped: %s" % (model, "not loaded, and this job never loads a model" if state == "not loaded" else (why or state)))
                     continue
                 body["chat_template_kwargs"] = {"enable_thinking": False}
-                url, timeout = "http://127.0.0.1:1234/v1/chat/completions", min(LOCAL_TIMEOUT, left)
+                url, timeout = (_sp.LLM_BASE or "http://127.0.0.1:1234/v1") + "/chat/completions", min(LOCAL_TIMEOUT, left)   # 30 Nov 2026: config "ai_backend"
             else:
                 url, timeout = "http://127.0.0.1:31415/v1/chat/completions", min(CLOUD_TIMEOUT, left)
                 headers["Authorization"] = "Bearer " + (HERE / "freellm.key").read_text(encoding="utf-8").strip()
@@ -857,5 +858,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except recommend.NoHistoryYet as e:      # 30 Nov 2026 (packaging): a new install, nothing to learn from yet
+        print("nothing to do yet: %s" % e)
+        sys.exit(3)          # "not ready": schedule.default.json lists 3 in this step's ok_exits; any other runner still sees it
 

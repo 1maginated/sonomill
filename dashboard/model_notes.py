@@ -15,8 +15,8 @@ if str(_P(__file__).resolve().parents[1]) not in _sys.path:
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import json, os
 
-BENCH = str(_sp.NAV / r"model-bench\leaderboard-adjusted.json")
-BENCH_RAW = str(_sp.NAV / r"model-bench\leaderboard.json")
+BENCH = str(_sp.NAV / "model-bench/leaderboard-adjusted.json")
+BENCH_RAW = str(_sp.NAV / "model-bench/leaderboard.json")
 SRC = {"freellm": "freellm", "lmstudio": "server", "laptop": "laptop"}      # prompt-box backend -> bench source
 TASK_METRIC = {"code": "coding", "quick": "fast", "fast": "fast", "plan": "reasoning", "docs": "overall", "vision": "vision",
                "laptop": "overall", "private": "overall"}

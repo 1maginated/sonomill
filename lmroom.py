@@ -18,10 +18,10 @@ import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import datetime, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
-STATE = Path(str(_sp.NAV / r"digest\lm-room.json"))
-LOG = Path(str(_sp.NAV / r"digest\lm-room.log"))
+STATE = Path(str(_sp.NAV / "digest/lm-room.json"))
+LOG = Path(str(_sp.NAV / "digest/lm-room.log"))
 LAST_USE_MIN = 10            # a model used in the last 10 minutes may be mid-batch (covers-new at 02:13 asks it up to 10 times)
-NO_WINDOW = 0x08000000
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 
 def _lms_exe():
@@ -41,6 +41,10 @@ def free_gb():
         _fields_ = [("l", ctypes.c_ulong), ("load", ctypes.c_ulong), ("tp", ctypes.c_ulonglong), ("ap", ctypes.c_ulonglong),
                     ("tpf", ctypes.c_ulonglong), ("apf", ctypes.c_ulonglong), ("tv", ctypes.c_ulonglong), ("av", ctypes.c_ulonglong),
                     ("ex", ctypes.c_ulonglong)]
+    if os.name != "nt":   # 30 Nov 2026 (packaging): Linux/Docker
+        import sysstat
+        mm = sysstat.mem()
+        return mm[1] / 2 ** 30 if mm else 0.0
     m = MS(); m.l = ctypes.sizeof(MS); ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
     return m.ap / 2 ** 30
 

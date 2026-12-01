@@ -166,4 +166,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except __import__("recommend").NoHistoryYet as e:      # 30 Nov 2026 (packaging): a new install, nothing to learn from yet
+        print("nothing to do yet: %s" % e)
+        sys.exit(3)          # "not ready": schedule.default.json lists 3 in this step's ok_exits; any other runner still sees it

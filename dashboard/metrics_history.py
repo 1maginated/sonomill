@@ -9,10 +9,11 @@ from pathlib import Path as _P
 if str(_P(__file__).resolve().parents[1]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[1]))
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
+import sysstat
 import ctypes, json, os, shutil, socket, sys, threading, time, urllib.request
 from ctypes import wintypes as wt
 
-PATH = str(_sp.NAV / r"digest\metrics-history.jsonl")
+PATH = str(_sp.NAV / "digest/metrics-history.jsonl")
 KEEP_LINES = 14 * 24 * 60
 INTERVAL = 60
 try:
@@ -33,10 +34,7 @@ class _MEM(ctypes.Structure):
 
 
 def _times():
-    i, k, u = _FT(), _FT(), _FT()
-    ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(i), ctypes.byref(k), ctypes.byref(u))
-    v = lambda x: (x.hi << 32) | x.lo
-    return v(i), v(k) + v(u)
+    return sysstat.cpu_times()   # 30 Nov 2026 (packaging): Windows kernel32 or Linux /proc
 
 
 def cpu_pct():
@@ -49,9 +47,8 @@ def cpu_pct():
 
 
 def ram_pct():
-    m = _MEM(); m.len = ctypes.sizeof(_MEM)
-    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
-    return round(100.0 * (1 - m.aphys / m.tphys), 1) if m.tphys else None
+    mm = sysstat.mem()
+    return round(100.0 * (1 - mm[1] / mm[0]), 1) if mm else None
 
 
 def _free(drv):
@@ -115,7 +112,7 @@ def sample():
             row[k] = fn()
         except Exception:
             pass
-    row["nav_ms"] = _http_ms("http://127.0.0.1:4533/ping")[0]
+    row["nav_ms"] = _http_ms(_sp.NAVIDROME_URL + "/ping")[0]
     row["immich_ms"] = _http_ms("http://127.0.0.1:2283/api/server/ping")[0]
     row["immich_jobs"] = _immich_jobs()
     if _laptop_on():          # switched off: not one connection to the laptop

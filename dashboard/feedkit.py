@@ -5,7 +5,9 @@ Why it exists: feedlib calls feed() every 15 s while a browser is watching and g
 (docker, PowerShell, HTTP to Immich or the laptop). Those run in a background thread through bg(), and feed() returns the last
 finished answer at once (stale-while-revalidate), so a slow source can never make the whole feed late.
 """
-import ctypes, hashlib, re, shutil, threading, time
+import ctypes, hashlib, os, re, shutil, sys, threading, time
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sysstat
 from ctypes import wintypes as wt
 
 _lock = threading.Lock()
@@ -155,10 +157,7 @@ class _MEM(ctypes.Structure):
 
 
 def _times():
-    i, k, u = _FT(), _FT(), _FT()
-    ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(i), ctypes.byref(k), ctypes.byref(u))
-    v = lambda x: (x.hi << 32) | x.lo
-    return v(i), v(k) + v(u)
+    return sysstat.cpu_times()   # 30 Nov 2026 (packaging): Windows kernel32 or Linux /proc, see sysstat.py
 
 
 _cpu = {"prev": None, "t": 0.0}
@@ -180,25 +179,22 @@ def cpu_pct():
 
 def ram():
     """(used percent, used GB, total GB) or None."""
-    m = _MEM()
-    m.len = ctypes.sizeof(_MEM)
-    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
-    if not m.tphys:
+    mm = sysstat.mem()
+    if not mm:
         return None
-    used = m.tphys - m.aphys
-    return round(100.0 * used / m.tphys, 1), round(used / 2 ** 30, 2), round(m.tphys / 2 ** 30, 2)
+    total, avail = mm
+    used = total - avail
+    return round(100.0 * used / total, 1), round(used / 2 ** 30, 2), round(total / 2 ** 30, 2)
 
 
 def uptime_s():
-    k = ctypes.windll.kernel32
-    k.GetTickCount64.restype = ctypes.c_ulonglong
-    return int(k.GetTickCount64() // 1000)
+    return sysstat.uptime_s()
 
 
 def disk(letter):
     """{free_gb, total_gb, used_pct} of a drive letter, or None."""
     try:
-        u = shutil.disk_usage(letter + ":\\")
+        u = shutil.disk_usage(letter + ":\\" if len(letter) == 1 and letter.isalpha() else letter)   # a drive letter on Windows, a path elsewhere
         return {"free_gb": round(u.free / 1e9, 1), "total_gb": round(u.total / 1e9, 1), "used_pct": round(100.0 * u.used / u.total, 1) if u.total else None}
     except OSError:
         return None

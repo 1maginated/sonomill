@@ -71,14 +71,16 @@ def main(argv=None):
         res.append(("no mixes or AMV edits in Daily mixes", not bad, "; ".join(bad[:5]) or "%d excluded tracks checked" % len(ex)))
     finally:
         con.close()
-    # 4 boot check
-    bl = (HERE / "digest" / "boot-check.log").read_text(encoding="utf-8", errors="replace").splitlines()
-    last = bl[-1] if bl else ""
-    try:
-        st = json.loads((HERE / "digest" / "boot-check.json").read_text(encoding="utf-8-sig")).get("stability")
-    except Exception:
-        st = None
-    res.append(("last Boot Check ok", "ok=True" in last, last[:160] + ("  stability %s" % st if st else "")))
+    # 4 boot check (Windows task; 30 Nov 2026: an install on the built-in scheduler has none, containers restart themselves)
+    bc = HERE / "digest" / "boot-check.log"
+    if bc.exists():
+        bl = bc.read_text(encoding="utf-8", errors="replace").splitlines()
+        last = bl[-1] if bl else ""
+        try:
+            st = json.loads((HERE / "digest" / "boot-check.json").read_text(encoding="utf-8-sig")).get("stability")
+        except Exception:
+            st = None
+        res.append(("last Boot Check ok", "ok=True" in last, last[:160] + ("  stability %s" % st if st else "")))
     # 5 lyrics
     lt = HERE / "lyrics-second.tsv"
     n_new = 0
@@ -98,7 +100,8 @@ def main(argv=None):
     res.append(("Now Playing poll recorded starts", n_np > 0, "%d starts in 24 h (0 is fine if nothing was played)" % n_np))
     # 7 Doc Maintenance (first run 21 Nov 5:40 AM): today's report in digest\doc-maint\
     dm = sorted((HERE / "digest" / "doc-maint").glob("%s-*.md" % today.replace("-", ""))) if (HERE / "digest" / "doc-maint").exists() else []
-    res.append(("Doc Maintenance wrote today's report", bool(dm), dm[-1].name if dm else "no digest\\doc-maint\\%s-*.md" % today.replace("-", "")))
+    if (HERE / "digest" / "doc-maint").exists() or _sp.SCHEDULER == "windows":   # 30 Nov 2026: an owner-only task
+        res.append(("Doc Maintenance wrote today's report", bool(dm), dm[-1].name if dm else "no digest\\doc-maint\\%s-*.md" % today.replace("-", "")))
     # 8 feeds (21 Nov 2026): listen receiver, Now Playing poll, Navidrome DB backup; same rules as the Server health card
     try:
         import feedhealth

@@ -85,7 +85,7 @@ GYM_PLAYLIST_IDS = Path(str(_sp.MUSIC / r"gym-playlist-ids.txt"))    # written b
 GYM_OLD_IDS = Path(str(_sp.NAV / r"gym-old-ids.txt"))
 GYM_CLF_JSON = Path(str(_sp.NAV / r"gym-clf.json"))
 GYM_CLF_PY = Path(str(_sp.NAV / r"gym-classify.py"))
-GYM_VENV_PY = str(_sp.AI / r"venv\Scripts\python.exe")
+GYM_VENV_PY = str(_sp.AI / "venv/Scripts/python.exe")
 GYM_CLF_THRESHOLD = 0.50   # 0.70 until 16 Oct 2026; by-ear check of 48 songs: no Not-gym song at p >= 0.50 (first at 0.47)
 # The model sometimes echoes the instruction as the artist ("recognise_song", "recognised=False", "None"...).
 # Such an artist/title means the song was NOT recognised, whatever the 'recognised' flag says.
@@ -657,9 +657,9 @@ def main():
     ap.add_argument("--no-llm", action="store_true")
     ap.add_argument("--no-youtube", action="store_true")
     ap.add_argument("--threshold", type=float, default=GYM_THRESHOLD)
-    ap.add_argument("--lm-url", default="http://localhost:1234/v1")
+    ap.add_argument("--lm-url", default=_sp.LLM_BASE or "http://localhost:1234/v1")   # 30 Nov 2026: config "ai_backend"
     ap.add_argument("--model", default="auto")
-    ap.add_argument("--nd-url", default="http://localhost:4533")
+    ap.add_argument("--nd-url", default=_sp.NAVIDROME_URL)
     ap.add_argument("--nd-user", default=None)
     ap.add_argument("--nd-pass", default=None)
     ap.add_argument("--seed-playlist", default="Gym Seed")
@@ -708,8 +708,8 @@ def refresh_gym_sources():
         old = set()
         if GYM_OLD_IDS.exists():
             old = {l.strip() for l in GYM_OLD_IDS.read_text(encoding="utf-8-sig").splitlines() if l.strip()}
-        inputs = [GYM_PLAYLIST_IDS, GYM_OLD_IDS, Path(str(_sp.AI / r"embed-cache\full-clap_general.npz")),
-                  Path(str(_sp.AI / r"embed-cache\full-mert95m.npz"))]
+        inputs = [GYM_PLAYLIST_IDS, GYM_OLD_IDS, Path(str(_sp.AI / "embed-cache/full-clap_general.npz")),
+                  Path(str(_sp.AI / "embed-cache/full-mert95m.npz"))]
         stale = (not GYM_CLF_JSON.exists()) or any(p.exists() and p.stat().st_mtime > GYM_CLF_JSON.stat().st_mtime for p in inputs)
         if stale and GYM_CLF_PY.exists() and Path(GYM_VENV_PY).exists():
             r = subprocess.run([GYM_VENV_PY, str(GYM_CLF_PY)], capture_output=True, text=True, timeout=180)

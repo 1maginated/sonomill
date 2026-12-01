@@ -41,17 +41,17 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 ENABLED = os.environ.get("MIX_SKIPS", "1") != "0"
-NOWPLAYING = Path(os.environ.get("SKIPDATA_STARTS", str(_sp.NAV / r"digest\nowplaying.jsonl")))
+NOWPLAYING = Path(os.environ.get("SKIPDATA_STARTS", str(_sp.NAV / "digest/nowplaying.jsonl")))
 # 20 Nov 2026: AmpSonic no longer produces Now Playing log lines (last one 30 Oct), so its starts come from
 # nowplaying_poll.py, which polls getNowPlaying. Both files are merged; a start seen in both is kept once.
 # The stream log (streams.jsonl) is NOT used as starts: AmpSonic prefetches and plays from its offline cache, so a
 # stream line is neither a start nor a sign of one (19 Nov check: 98 of 250 streams came under 10 s apart).
-API_STARTS = Path(os.environ.get("SKIPDATA_API_STARTS", str(_sp.NAV / r"digest\nowplaying-api.jsonl")))
+API_STARTS = Path(os.environ.get("SKIPDATA_API_STARTS", str(_sp.NAV / "digest/nowplaying-api.jsonl")))
 # 30 Nov 2026 (section C): the Navidrome plugin's exact starts (listen_receiver.py /plugin) come first; the poll then only fills
 # in what the plugin missed (plugin off, Navidrome restarting). Stream log lines count as starts only for the Navidrome users
 # named in the "stream_start_users" player switch (players that stream every play: browser, Feishin), never by default.
-PLUGIN_STARTS = Path(os.environ.get("SKIPDATA_PLUGIN_STARTS", str(_sp.NAV / r"digest\nowplaying-plugin.jsonl")))
-STREAMS = Path(os.environ.get("SKIPDATA_STREAMS", str(_sp.NAV / r"digest\streams.jsonl")))
+PLUGIN_STARTS = Path(os.environ.get("SKIPDATA_PLUGIN_STARTS", str(_sp.NAV / "digest/nowplaying-plugin.jsonl")))
+STREAMS = Path(os.environ.get("SKIPDATA_STREAMS", str(_sp.NAV / "digest/streams.jsonl")))
 SAME_START_SEC = 90               # a log row and an API row for the same song within this window are one start
 NDB = Path(str(_sp.NDB))
 TMP = Path(str(_sp.AI / r"tmp"))
