@@ -18,7 +18,8 @@ There are three ways to run Sonomill. Pick one.
    docker compose up -d
    ```
 
-   This starts four containers: `navidrome` (:4533), `scheduler`, `dashboard` (:4540) and `receiver` (:8766), each with a
+   This starts four containers: `navidrome` (:4533), `scheduler`, `dashboard` (:4540, plus the listener page on :4541) and
+   `receiver` (:8766), each with a
    health check (`docker compose ps` shows them healthy within a minute or two). Everything listens on `SONO_BIND_IP`, which
    is 127.0.0.1 (this computer only) until you change it, for example to your Tailscale address.
 2. Open `http://localhost:4533` and create the first account (the admin). Then save a login for Sonomill's scripts:
@@ -66,6 +67,25 @@ sonomill service install  # optional: start it at logon (one scheduled task inst
 Navidrome runs however you like (its own installer, or `docker compose up -d navidrome`). Settings are the same files as in
 Docker, in the home folder: `dashboard\config.json`, `users.json`, `users.secrets.json`, `schedule.json`. The scripts run
 from the home folder exactly as on the original server: `sonomill script users.py`, `sonomill now nightly-digest`.
+
+## Extras
+
+**Listener page** (`http://localhost:4541`). Every listener signs in with their Navidrome login. Switch it off with
+`"listener_web": {"enabled": false}` in `dashboard/config.json`. The Admin tab (the dashboard for Navidrome admins) is off
+until you set `"admin_web": {"enabled": true}`.
+
+**SoundCloud and Bandcamp.** `sonomill script extsources.py fetch <link>` (Docker: `docker compose exec scheduler python
+extsources.py fetch <link>`) puts new songs in the quarantine folder (`<music>/incoming`). `extsources.py list` shows them,
+`promote <key|all> --apply` moves them into the library and `reject <key>` sets one aside for good. To let the nightly run
+promote them, set `"sources": {"auto_promote": "matched"}` (only confident MusicBrainz matches) or `"all"`, and
+`"auto_promote_hours"` for how long a song waits first (24 by default).
+
+**Taste layer.** `"taste": {"enabled": true}` turns on the short- and long-term taste profile and the "New in your rotation"
+mix. It runs in the nightly job; nothing to download.
+
+**Playlist box.** Needs AudioMuse-AI (AGPL-3.0), which runs as its own Docker stack: `python audiomuse_setup.py --write`
+writes `audiomuse/.env` with fresh secrets, then `docker compose -f audiomuse/docker-compose.yaml up -d`. Its first scan
+of a large library takes hours. Then switch on `"playlist_box": {"enabled": true}`.
 
 ## Changing job times
 
