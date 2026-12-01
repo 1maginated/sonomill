@@ -13,7 +13,7 @@ def _load_config():
     Missing file, bad JSON or missing keys fall back to the defaults below."""
     d = {"nav": str(_sp.NAV), "music": str(_sp.MUSIC)}
     try:
-        with open(Path(__file__).resolve().parent / "config.json", encoding="utf-8") as f:
+        with open(Path(__file__).resolve().parent / "config.json", encoding="utf-8-sig") as f:
             u = json.load(f)
         for k in ("nav", "music", "covers", "library"):
             if isinstance(u.get(k), str) and u[k].strip():
@@ -43,6 +43,20 @@ except Exception:
     LAPTOP_IP, TAILSCALE_IP = "127.0.0.1", "127.0.0.1"
 
 _cache = {}
+
+
+def prompt_box_enabled():
+    """1 Dec 2026 (security audit): the prompt box (agentcore.py: a local model reads files and proposes edits you approve) is
+    OFF unless dashboard\\config.json says "prompt_box": {"enabled": true}. SONO_PROMPT_BOX=1/0 wins. Read fresh every call."""
+    e = os.environ.get("SONO_PROMPT_BOX")
+    if e is not None and e.strip():
+        return _sp._as_bool(e, False)
+    try:
+        with open(Path(__file__).resolve().parent / "config.json", encoding="utf-8-sig") as f:
+            blk = json.load(f).get("prompt_box") or {}
+        return _sp._as_bool(blk.get("enabled", False), False) if isinstance(blk, dict) else False
+    except Exception:
+        return False
 
 
 def _stat(p):
@@ -126,7 +140,7 @@ def ps(cmd, timeout=25):
         full = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + cmd
         r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", full],
                            capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=timeout, creationflags=0x08000000)
+                           timeout=timeout, creationflags=(0x08000000 if os.name == "nt" else 0))
         return r.stdout
     except Exception:
         return ""

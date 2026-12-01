@@ -43,7 +43,7 @@ TASKS = ["YT Playlist Sync", "Artist Lookup", "Artist Recover", "Library Digest"
          "YouTube Listen Receiver", "Doc Maintenance"]   # 21 Nov 2026: the receiver was down a day unseen
 CURRENT_VERDICT = 3          # keep in step with dashboard/panels/pipeline.py
 from sonopaths import LAPTOP_IP as LAPTOP   # 21 Nov 2026: was a literal (review item 3)
-NOWINDOW = 0x08000000
+NOWINDOW = 0x08000000 if os.name == "nt" else 0
 ORDER = ["ready", "waiting-you", "waiting-time", "blocked", "backlog", "done"]
 LABEL = {"ready": "Ready for Claude", "waiting-you": "Waiting for you", "waiting-time": "Waiting on time",
          "blocked": "Blocked", "backlog": "Backlog", "done": "Done"}

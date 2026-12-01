@@ -42,8 +42,8 @@ def _owner_device_ips():
 
 
 def _under(p, root):
-    n, r = os.path.normcase(p), os.path.normcase(os.path.realpath(root)).rstrip("\\")
-    return n == r or n.startswith(r + "\\")
+    n, r = os.path.normcase(p), os.path.normcase(os.path.realpath(root)).rstrip("\\/")
+    return n == r or n.startswith(r + os.sep)   # 30 Nov 2026 (packaging): os.sep, so it works off Windows too
 
 
 def safe_path(raw):
@@ -120,8 +120,13 @@ def read_text(p, cap=200_000):
 
 def folders_for(pid):
     cfg = common.read_json(HERE / "folders.json", {}) or {}
-    return [{"label": f.get("label", f.get("path", "")), "path": f.get("path", ""), "exists": os.path.exists(f.get("path", ""))}
-            for f in cfg.get(pid, []) if f.get("path")]
+    import sonopaths   # 30 Nov 2026: paths written for the original server map onto this install
+    out = []
+    for f in cfg.get(pid, []):
+        if f.get("path"):
+            p = sonopaths.local_path(f["path"])
+            out.append({"label": f.get("label", p), "path": p, "exists": os.path.exists(p)})
+    return out
 
 
 def log(msg):
@@ -141,7 +146,7 @@ def tailscale_names():
     the IP addresses keep working then."""
     try:
         out = subprocess.run(["tailscale", "status", "--json", "--peers=false"], capture_output=True, text=True, timeout=5,
-                             creationflags=0x08000000).stdout
+                             creationflags=(0x08000000 if os.name == "nt" else 0)).stdout
         full = str((json.loads(out).get("Self") or {}).get("DNSName") or "").rstrip(".").lower()
         return frozenset({full, full.split(".")[0]}) if full else frozenset()
     except Exception:
@@ -160,18 +165,41 @@ def host_allowed(header):
     h = h.rstrip(".")
     if not h:
         return False
-    return h in ("127.0.0.1", "localhost") or h == STATE.get("tailscale") or h in STATE["bound"] or h in STATE["names"]
+    return (h in ("127.0.0.1", "localhost") or h == STATE.get("tailscale") or h in STATE["bound"] or h in STATE["names"]
+            or h in EXTRA_HOSTS)
+
+
+# 30 Nov 2026 (packaging, Docker): inside a container the dashboard binds DASH_HOST (0.0.0.0) and the published port decides who
+# can reach it. DASH_ALLOWED_HOSTS adds Host names/addresses people type (the address in SONO_BIND_IP). Requests arrive from the
+# Docker gateway, not 127.0.0.1, so actions stay refused unless DASH_TRUSTED_NETS lists that network (opt-in; it trusts every
+# program that can reach the port). Navidrome logins for the dashboard are the planned replacement (section E).
+EXTRA_HOSTS = frozenset(h.strip().lower() for h in os.environ.get("DASH_ALLOWED_HOSTS", "").split(",") if h.strip())
+
+
+def _trusted_nets():
+    import ipaddress
+    out = []
+    for n in os.environ.get("DASH_TRUSTED_NETS", "").split(","):
+        try:
+            if n.strip():
+                out.append(ipaddress.ip_network(n.strip(), strict=False))
+        except ValueError:
+            pass
+    return tuple(out)
+
+
+TRUSTED_NETS = _trusted_nets()
 
 
 def tailscale_ip():
     try:
-        out = subprocess.run(["tailscale", "ip", "-4"], capture_output=True, text=True, timeout=5, creationflags=0x08000000).stdout.split()
+        out = subprocess.run(["tailscale", "ip", "-4"], capture_output=True, text=True, timeout=5, creationflags=(0x08000000 if os.name == "nt" else 0)).stdout.split()
         if out:
             return out[0]
     except Exception:
         pass
     try:
-        out = subprocess.run(["ipconfig"], capture_output=True, text=True, timeout=5, creationflags=0x08000000).stdout
+        out = subprocess.run(["ipconfig"], capture_output=True, text=True, timeout=5, creationflags=(0x08000000 if os.name == "nt" else 0)).stdout
         m = re.findall(r"\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+\b", out)
         return m[0] if m else None
     except Exception:
@@ -318,6 +346,74 @@ def static_file(rel):
     return p, STATIC_MIME[ext]
 
 
+# ---- 30 Nov 2026 (admin split): Navidrome admins reach this dashboard through the listener page ------------------------------
+# sonoweb (the /sonomill page) checks the Navidrome login and the admin flag, then forwards the request here from 127.0.0.1 with
+# X-Sonomill-Proxy: <the secret in dashboard/proxy.token>. Such a request is never "this PC": require_local() actions fail, the
+# owner-only areas below are refused, and the hidden panels never appear in /api/panels, /api/feed or /api/panel/<id>.
+PROXY_TOKEN = HERE / "proxy.token"
+PROXY_DENY = ("/api/camera/", "/api/agent/", "/api/pair", "/api/browse", "/api/img", "/api/text", "/api/open", "/legacy",
+              "/api/laptop", "/api/backdrop", "/review", "/api/review/")
+PROXY_HIDDEN = {"review", "agent", "camera", "immich", "laptop", "laptop_power", "git_sync", "overview", "next", "design_lab",
+                "model_bench", "covers_rect", "covers_redo", "covers_v7", "inset_rest"}
+_ptok = {"mt": None, "v": None}
+
+
+def proxy_token():
+    try:
+        mt = PROXY_TOKEN.stat().st_mtime
+    except OSError:
+        return None
+    if _ptok["mt"] != mt:
+        _ptok.update(mt=mt, v=PROXY_TOKEN.read_text(encoding="ascii").strip() or None)
+    return _ptok["v"]
+
+
+def proxy_ok(client, header):
+    import hmac
+    tok = proxy_token()
+    return bool(tok and header and client == "127.0.0.1" and hmac.compare_digest(str(header), tok))
+
+
+# 1 Dec 2026 (owner ask): owner-only services are never named to a proxied admin. Immich (the owner's photo server) showed in
+# System > Logs (a scope), the Docker table, service rows, alerts and history series. Every JSON answer to a proxied request
+# goes through scrub_owner_only(): list entries (rows, alerts, scopes, table rows) that name one are dropped, and so are dict
+# keys that name one (immich_ms, badges.immich, empty_scopes.Immich). The local dashboard on this PC is unchanged.
+PROXY_SCRUB = ("immich",)
+
+
+def _names_owner_only(x):
+    if isinstance(x, str):
+        low = x.lower()
+        return any(w in low for w in PROXY_SCRUB)
+    if isinstance(x, dict):
+        return any(isinstance(v, str) and _names_owner_only(v) for v in x.values())
+    if isinstance(x, (list, tuple)):
+        return any(isinstance(v, str) and _names_owner_only(v) for v in x)
+    return False
+
+
+def scrub_owner_only(obj):
+    if isinstance(obj, list):
+        return [scrub_owner_only(x) for x in obj if not _names_owner_only(x)]
+    if isinstance(obj, dict):
+        return {k: scrub_owner_only(v) for k, v in obj.items() if not (isinstance(k, str) and _names_owner_only(k))}
+    return obj
+
+
+def strip_hidden(obj):
+    """Drop every feed or panel entry that comes from a hidden panel (dicts with source/id in PROXY_HIDDEN)."""
+    def hidden(x):
+        if not isinstance(x, dict):
+            return False
+        tags = (x.get("source"), x.get("id"), x.get("owner"), x.get("panel"), str(x.get("name") or "").lower())
+        return any(t in PROXY_HIDDEN for t in tags if isinstance(t, str))
+    if isinstance(obj, list):
+        return [strip_hidden(x) for x in obj if not hidden(x)]
+    if isinstance(obj, dict):
+        return {k: strip_hidden(v) for k, v in obj.items() if k not in PROXY_HIDDEN and not hidden(v)}
+    return obj
+
+
 class _Confirm(Exception):
     pass
 
@@ -332,6 +428,9 @@ class ActionCtx:
     """Handed to a panel's act(): who is asking, plus the helpers that make the server enforce the rules."""
     def __init__(self, handler):
         self.is_local, self.is_tailnet, self.client = handler._is_local(), handler._is_tailnet(), handler.client_address[0]
+        # 30 Nov 2026 (admin split): who is acting. A proxied admin's Navidrome login (checked by the listener page); else the owner.
+        self.proxied = bool(getattr(handler, "_proxied", False))
+        self.user = (handler.headers.get("X-Sonomill-User") or "admin") if self.proxied else "owner"
 
     def require_local(self):
         if not self.is_local:
@@ -342,7 +441,7 @@ class ActionCtx:
             raise _Confirm(sentence)
 
     def log(self, msg):
-        log("action from %s: %s" % (self.client, msg))
+        log("action from %s%s: %s" % (self.client, " (admin %s via listener page)" % self.user if self.proxied else "", msg))
 
 
 _test_mod = {}
@@ -377,6 +476,18 @@ class Handler(BaseHTTPRequestHandler):
         """22 Nov 2026 (NET-03): refuse a foreign Host header before any route runs (GET, POST and every other method)."""
         if not super().parse_request():
             return False
+        self._proxied = False
+        if self.headers.get("X-Sonomill-Proxy") is not None:          # 30 Nov 2026 (admin split)
+            path = self.path.split("?")[0]
+            pid = path.split("/")[3] if path.startswith(("/api/panel/", "/api/action/")) and path.count("/") >= 3 else ""
+            if not proxy_ok(self.client_address[0], self.headers.get("X-Sonomill-Proxy")):
+                self.close_connection = True
+                self._send(403, {"error": "bad proxy token"})
+                return False
+            if path.startswith(PROXY_DENY) or pid in PROXY_HIDDEN:
+                self._send(403, {"error": "This part of the dashboard only opens on the server PC itself."})
+                return False
+            self._proxied = True
         if not host_allowed(self.headers.get("Host")):
             self.close_connection = True
             self._send(421, {"error": "Unknown host name. Open the dashboard by this PC's address or its Tailscale name.",
@@ -385,6 +496,8 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def _send(self, code, body, ctype="application/json; charset=utf-8"):
+        if isinstance(body, (dict, list)) and getattr(self, "_proxied", False):
+            body = scrub_owner_only(body)
         if isinstance(body, (dict, list)):
             body = json.dumps(body, ensure_ascii=False, default=str)
         if isinstance(body, str):
@@ -397,7 +510,16 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _is_local(self):
+        if getattr(self, "_proxied", False):          # an admin signed in on the listener page: never "this PC"
+            return False
         host = (self.headers.get("Host") or "").rsplit(":", 1)[0].lower()
+        if TRUSTED_NETS and host_allowed(self.headers.get("Host")):
+            import ipaddress
+            try:
+                if any(ipaddress.ip_address(self.client_address[0]) in n for n in TRUSTED_NETS):
+                    return True
+            except ValueError:
+                pass
         return self.client_address[0] == "127.0.0.1" and host in ("127.0.0.1", "localhost")
 
     def _is_tailnet(self):
@@ -405,6 +527,8 @@ class Handler(BaseHTTPRequestHandler):
         listeners can reach this PC, only the owner's own devices may use the dashboard and camera. users.json
         "owner_device_ips": [...] lists them; while that list is empty or missing, any 100.64.0.0/10 address is trusted,
         exactly as before (feedhealth.py warns about that while multi-user is on)."""
+        if getattr(self, "_proxied", False):          # the listener page checked the Navidrome admin login
+            return True
         import ipaddress
         try:
             if ipaddress.ip_address(self.client_address[0]) not in ipaddress.ip_network("100.64.0.0/10"):
@@ -425,6 +549,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _agent(self, method, route, q):
         """Prompt box API (agentcore.py): this PC or the tailnet only, X-Dash header, and the token inside agentcore."""
+        if not common.prompt_box_enabled():                     # 1 Dec 2026: off unless config.json "prompt_box" "enabled"
+            return self._send(404, {"error": "The prompt box is switched off (dashboard config.json \"prompt_box\": {\"enabled\": true}).",
+                                    "code": "PROMPT_BOX_OFF"})
         if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
             return self._send(403, {"error": "The prompt box only works from this PC or your Tailscale devices."})
         body = {}
@@ -763,7 +890,8 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/action/"):
                 return self._send(405, {"error": "POST only"})
             if path == "/api/feed":
-                return self._send(200, feedlib.snapshot())
+                snap = feedlib.snapshot()
+                return self._send(200, strip_hidden(snap) if self._proxied else snap)
             if path == "/api/history":
                 import histutil
                 names = [n for n in (q.get("series") or ["cpu"])[0].split(",") if n]
@@ -814,7 +942,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/healthz":
                 return self._send(200, {"ok": True, "uptime": int(time.time() - START), "bound": STATE["bound"]})
             if path == "/api/panels":
-                return self._send(200, [{k: p[k] for k in ("id", "title", "order", "ttl") + PANEL_META} for p in load_panels()])
+                return self._send(200, [{k: p[k] for k in ("id", "title", "order", "ttl") + PANEL_META} for p in load_panels()
+                                        if not (self._proxied and p["id"] in PROXY_HIDDEN)])
             if path.startswith("/api/panel/"):
                 res = run_panel(path[len("/api/panel/"):], fresh=(q.get("fresh") or ["0"])[0] == "1")
                 return self._send(200 if res else 404, res or {"error": "no such panel"})
@@ -830,11 +959,25 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(host):
-    srv = ThreadingHTTPServer((host, PORT), Handler)
+    # 30 Nov 2026: the Sonomill admin proxy (sonoweb/adminproxy.py) passes a phone's burst of ~60 module requests on at
+    # once; the default listen backlog of 5 refused the overflow (502 in the browser). Windows ignores a second listen()
+    # on a listening socket, so the deeper backlog is set on the class before the server starts listening.
+    srv = type("DashServer", (ThreadingHTTPServer,), {"request_queue_size": 256})((host, PORT), Handler)
     srv.daemon_threads = True
     STATE["bound"].append(host)
     log(f"listening on {host}:{PORT}")
     srv.serve_forever()
+
+
+def _tailnet_opt_in():
+    env = os.environ.get("DASH_TAILNET", "").strip().lower()
+    if env:
+        return env in ("1", "true", "yes", "on")
+    try:
+        with open(Path(__file__).resolve().parent / "config.json", encoding="utf-8-sig") as f:
+            return json.load(f).get("dashboard_tailnet") is True
+    except Exception:
+        return False
 
 
 def tailscale_watcher():
@@ -877,11 +1020,16 @@ if __name__ == "__main__":
             log("camera watcher started (the camera itself stays off until armed or previewed)")
         except Exception:
             log("camera watcher failed: " + traceback.format_exc().splitlines()[-1])
-    threading.Thread(target=tailscale_watcher, daemon=True).start()
+    bind = os.environ.get("DASH_HOST", "127.0.0.1")       # 30 Nov 2026: Docker sets 0.0.0.0 (the published port limits access)
+    # 1 Dec 2026 (owner: no raw dashboard in public installs): the dashboard has no login of its own, so it no longer binds the
+    # Tailscale address by itself. Admins use the listener page's Admin tab. The original server opts back in with
+    # "dashboard_tailnet": true in dashboard\config.json (or DASH_TAILNET=1).
+    if bind == "127.0.0.1" and _tailnet_opt_in():
+        threading.Thread(target=tailscale_watcher, daemon=True).start()
     feedlib.prewarm()                                       # 21 Nov 2026: the first visit after a restart gets a ready view, not a 13 s wait
     try:
-        serve("127.0.0.1")
+        serve(bind)
     except OSError as e:
-        log(f"cannot bind 127.0.0.1:{PORT}: {e}")
+        log(f"cannot bind {bind}:{PORT}: {e}")
         print(f"Port {PORT} is busy: {e}")
         sys.exit(1)

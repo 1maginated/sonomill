@@ -77,6 +77,21 @@ $extraFail = 0
   # for silent or unreadable songs (repair-bad-audio.py: fresh download, up to 3 tries on different nights; the old file is kept in
   # D:\Music\bad-audio-quarantine). A song that stays bad is marked gave_up in replaygain-bad.json and logged.
   $c4 = Invoke-Extra 'replaygain' ($Nav + '\replaygain-scan.py') 600 '--nightly'
+  # Added 30 Nov (section B): the per-user taste layer (taste.py; short + long fading memories, New in your rotation). It runs
+  # before the brain, which reads its profile. Does nothing while dashboard\config.json "taste" "enabled" is false; not part of the exit code.
+  $null = Invoke-Extra 'taste' ($Nav + '\taste.py') 180
+  # Added 30 Nov (listener page): nightly "growing your library": a few new songs per listener who finished onboarding, from their
+  # top artists, as requests into their "New for you" playlist (sonoweb\grow.py). Quiet while requests.grow_enabled is false; not part of the exit code.
+  $null = Invoke-Extra 'grow' ($Nav + '\sonoweb\grow.py') 300
+  # Added 30 Nov (section A): the owner's SoundCloud / Bandcamp lists and every user's "All my music" list across platforms
+  # (extsources.py playlists; writes list files only, never a song). Not part of the digest's exit code.
+  # 1 Dec 2026: the nightly promote step for SoundCloud / Bandcamp songs (extsources.py promote auto). Moves nothing while
+  # "sources" "auto_promote" is "off" (the default); "matched" or "all" after auto_promote_hours. Before merged-lists so new songs show up.
+  $null = Invoke-Extra 'source-promote' ($Nav + '\extsources.py') 180 'promote auto --apply'
+  $null = Invoke-Extra 'merged-lists' ($Nav + '\extsources.py') 120 'playlists'
+  # 30 Nov 2026 (section A tuning): second look for SoundCloud / Bandcamp songs with a small, avatar or missing cover
+  # (Cover Art Archive after a fresh MusicBrainz lookup; square art is never cropped). Quiet when every cover is fine.
+  $null = Invoke-Extra 'source-covers' ($Nav + '\extsources.py') 180 'covers all --apply'
   # Added 31 Oct: the library brain scores every song (brain.py --build) so the 4 AM Daily mixes can lean to what fits you now.
   $c5 = Invoke-Extra 'brain' ($Nav + '\brain.py') 300 '--build'
   # Added 20 Nov (PL-02): re-detect long video mixes and loops and rebuild digest\mix-exclude.json, which keeps them out of the brain's
@@ -105,6 +120,7 @@ foreach ($uid in @(& $py ($Nav + '\users.py') others digest 2>$null | Where-Obje
 foreach ($uid in @(& $py ($Nav + '\users.py') others brain 2>$null | Where-Object { $_ -match '^[a-z][a-z0-9]{0,15}$' })) {
   $env:SONO_UID = $uid
   try {
+    $null = Invoke-Extra "taste[$uid]" ($Nav + '\taste.py') 180
     $null = Invoke-Extra "brain[$uid]" ($Nav + '\brain.py') 300 '--build'
     $null = Invoke-Extra "curator[$uid]" ($Nav + '\curator.py') 300
     $null = Invoke-Extra "curator-apply[$uid]" ($Nav + '\curator_apply.py') 300 '--apply --if-login'

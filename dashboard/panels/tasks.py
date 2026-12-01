@@ -30,7 +30,59 @@ SCRIPT = (
 )
 
 
+def _builtin():
+    """30 Nov 2026 (packaging): the jobs of scheduler.py, from digest/scheduler-status.json (Docker, Linux, pipx installs)."""
+    import sonopaths, scheduler
+    st = scheduler.read_status()
+    if not st:
+        return {"status": "warn", "summary": "scheduler not running",
+                "blocks": [{"type": "text", "tone": "warn", "text": "No scheduler status yet (%s). Start it: python scheduler.py run, "
+                            "or the scheduler container." % scheduler.STATUS_FILE}],
+                "alerts": [{"level": "warn", "text": "The Sonomill scheduler has not written its status file"}]}
+    rows, alerts, status, now = [], [], "ok", datetime.now()
+    try:
+        age = (now - datetime.fromisoformat(st.get("updated"))).total_seconds()
+    except Exception:
+        age = None
+    for name, j in sorted((st.get("jobs") or {}).items()):
+        if name.startswith("_"):
+            continue
+        state, ex = j.get("state", ""), j.get("last_exit")
+        last = j.get("last_end") or j.get("last_start")
+        when = "never"
+        if last:
+            try:
+                when = c.ago((now - datetime.fromisoformat(last)).total_seconds())
+            except Exception:
+                when = last
+        if ex in (0, None):
+            tone, res_txt = ("info", "running") if state == "running" else (("ok", "ok") if ex == 0 else ("", "not run yet"))
+        else:
+            tone, res_txt = "bad", "exit %s" % ex
+            failed = [s.get("step") for s in j.get("steps") or [] if s.get("state") == "failed"]
+            alerts.append({"level": "bad", "text": "Task '%s' last result exit %s%s" % (j.get("title") or name, ex,
+                                                                                         (" (" + ", ".join(failed) + ")") if failed else "")})
+        if state in ("disabled", "off (condition)", "runs elsewhere", "not installed", "windows only"):
+            tone = "" if tone != "bad" else tone
+        if tone == "bad":
+            status = "bad"
+        nxt = str(j.get("next_run") or "-")[5:16].replace("T", " ") if j.get("next_run") and "T" in str(j.get("next_run")) else (j.get("next_run") or "-")
+        rows.append([{"v": j.get("title") or name}, {"v": state, "tone": "muted" if state == "disabled" else ""},
+                     {"v": res_txt, "tone": tone}, when, nxt])
+    ok = sum(1 for r in rows if r[2]["tone"] == "ok")
+    summary = "%d of %d last runs ok" % (ok, len(rows))
+    if age is not None and age > 900:
+        status = "bad"
+        alerts.append({"level": "bad", "text": "The Sonomill scheduler has not updated its status for %d min" % (age // 60)})
+    return {"status": status, "summary": summary,
+            "blocks": [{"type": "table", "cols": ["Task", "State", "Last result", "Last run", "Next"], "rows": rows}],
+            "alerts": alerts}
+
+
 def get():
+    import sonopaths
+    if sonopaths.SCHEDULER == "builtin":
+        return _builtin()
     raw = c.ps(SCRIPT)
     try:
         data = json.loads(raw)

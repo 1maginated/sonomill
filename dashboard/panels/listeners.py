@@ -331,10 +331,10 @@ def _nd():
     con = ndread.connect(row_factory=None)
     try:
         acc = {r[0]: {"login": r[1], "name": r[2], "admin": bool(r[3])} for r in con.execute("select id, user_name, name, is_admin from user")}
-        since = time.time() - 14 * 86400
-        for uid_, n14, last in con.execute("select user_id, sum(submission_time > ?), max(submission_time) from scrobbles group by user_id", (since,)):
+        import listenstats        # 30 Nov 2026: the same counts My music shows (C:\navidrome\listenstats.py)
+        for uid_, n in listenstats.nd_counts(con).items():
             if uid_ in acc:
-                acc[uid_].update(plays14=int(n14 or 0), last_play=last)
+                acc[uid_].update(plays14=n["plays_14d"], plays7=n["plays_7d"], plays_all=n["plays_all"], last_play=n["last_play"])
         for uid_, n in con.execute("select owner_id, count(*) from playlist group by owner_id"):
             if uid_ in acc:
                 acc[uid_]["playlists"] = n
@@ -418,7 +418,7 @@ def get():
             "songs": None if owner else len(held),
             # 23 Nov 2026 (UI-05): "held" counts playlist entries; this is how many of them are already downloaded
             "songs_on_disk": None if owner or not S else sum(1 for v in held if S._on_disk(v)),
-            "account": {"found": bool(a), "login": a.get("login"), "admin": a.get("admin"), "plays14": a.get("plays14", 0),
+            "account": {"found": bool(a), "login": a.get("login"), "admin": a.get("admin"), "plays14": a.get("plays14", 0), "plays7": a.get("plays7", 0), "plays_all": a.get("plays_all", 0),
                         "last_play": a.get("last_play"), "playlists": a.get("playlists", 0)},
             "token": None if owner else bool(U.secret(uid, "receiver_token")),
             "token_file": bool(tokfile and tokfile.exists()),
@@ -844,11 +844,14 @@ def _act(action, body, ctx):
         src = next((s for s in rec.get("sources", []) if s.get("id") == sid), None)
         if not src:
             raise _Bad("no playlist %r for %s" % (sid, uid))
-        if uid == U.OWNER_UID and src.get("role") != "extra":
-            raise _Bad("your main and Gym playlists are read by sync.ps1")   # 25 Nov 2026: owner extras can be removed here
-        ctx.need_confirm(body, "Stop reading '%s' for %s? Its list stays in their app as it is now. Songs that only this playlist "
-                               "held become prune candidates, removed only if you later approve a prune dry run."
-                         % (src.get("name") or sid, rec.get("display") or uid))
+        if uid == U.OWNER_UID and src.get("role") in ("main", "gym"):
+            # 30 Nov 2026: removable too. sync.ps1 asks sources.py owner-roles each run and stops reading a removed one.
+            from sonoweb import mydash
+            ctx.need_confirm(body, mydash.remove_question(uid, src))
+        else:
+            ctx.need_confirm(body, "Stop reading '%s' for %s? Its list stays in their app as it is now. Songs that only this "
+                                   "playlist held become prune candidates, removed only if you later approve a prune dry run."
+                             % (src.get("name") or sid, rec.get("display") or uid))
         rec["sources"] = [s for s in rec["sources"] if s.get("id") != sid]
         _save_cfg(cfg, "remove source %s for %s (dashboard)" % (sid, uid))
         A = _adm()

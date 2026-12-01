@@ -27,7 +27,7 @@ def _owner_only(path):
         icacls = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "icacls.exe")
         me = "%s\\%s" % (os.environ.get("USERDOMAIN", ""), os.environ.get("USERNAME", ""))
         subprocess.run([icacls, path, "/inheritance:r", "/grant:r", me + ":F", "*S-1-5-18:F", "*S-1-5-32-544:F"],
-                       capture_output=True, timeout=30, creationflags=0x08000000)
+                       capture_output=True, timeout=30, creationflags=(0x08000000 if os.name == "nt" else 0))
     except Exception:
         pass
 

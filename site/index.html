@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sonomill</title>
+<meta name="description" content="Sonomill is a free, open-source add-on for Navidrome that turns your playlists into a clean, tagged music library with daily mixes and recommendations.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,600;112,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion (a project's home page), calm and exact
+   IDEA a record pressing plant: raw uploads go in one end, labelled records come out the other
+   PICTURE the mill itself, a conveyor through six stations from playlist to phone, drawn at full width
+   COLOUR white ground, near-black ink, label red as the lead field, black as support, pale pink for quiet panels
+   TYPE Archivo expanded (record-label lettering) + Inter
+   LAYOUT laptop: title and actions across the top, the mill full width beneath; phone: title, mill turned vertical, actions */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111112);--ink:light-dark(#121212,#f1efed);--mute:light-dark(#55524f,#a9a5a1);--red:light-dark(#e3311b,#ff5a3f);--redink:#fff;--black:light-dark(#151515,#1d1d1f);--pink:light-dark(#fff0ec,#26191a);--line:light-dark(#e6e1de,#333131);--code:light-dark(#f6f4f2,#1a1a1b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;font-stretch:112%;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(38px,5.4vw,64px);font-weight:800;max-width:22ch;grid-column:1/-1}
+h2{font-size:clamp(28px,3.4vw,40px);font-weight:800;max-width:22ch}
+h3{font-size:20px;font-weight:600}
+p{margin:0}
+.lede{font-size:18px;color:var(--mute);max-width:56ch}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:18px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font:800 20px Archivo,sans-serif;font-stretch:112%;text-decoration:none;margin-right:auto}
+.brand svg{width:28px;height:28px}
+nav .links{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:15px}
+nav .links a{text-decoration:none;color:var(--mute)}
+nav .links a:hover{color:var(--ink)}
+.top{display:grid;gap:28px;align-items:end}
+@media(min-width:900px){.top{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;font-weight:600;text-decoration:none;border:1.5px solid var(--ink)}
+.btn.main{background:var(--red);border-color:var(--red);color:var(--redink)}
+.btn:hover{filter:brightness(1.06)}
+.btn:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-top:1px solid var(--line);padding-top:16px}
+.facts b{display:block;font:800 26px Archivo,sans-serif;font-stretch:112%;white-space:nowrap}
+.facts span{font-size:14px;color:var(--mute)}
+.mill{background:var(--red);color:var(--redink)}
+.fig{position:relative;height:clamp(260px,24vw,300px)}
+header.band{padding-block:clamp(28px,3.5vw,48px)}
+.mill.band{padding-block:clamp(20px,2.5vw,36px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:500 14px Inter,sans-serif;fill:#fff}
+.fig .t{font:600 15px Archivo,sans-serif;font-stretch:112%}
+.caption{max-width:1240px;margin:0 auto;font-size:15px;opacity:.92}
+.grid2{display:grid;gap:clamp(24px,4vw,56px)}
+@media(min-width:820px){.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.feat{display:grid;gap:22px;margin-top:28px}
+@media(min-width:720px){.feat{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1080px){.feat{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.feat div{border-top:2px solid var(--ink);padding-top:14px}
+.feat p{color:var(--mute);margin-top:6px}
+.dark{background:var(--black);color:#f1efed}
+.dark .lede,.dark p{color:#c9c4bf}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 14px}
+.tabs button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #6b6763;background:transparent;color:#f1efed;cursor:pointer}
+.tabs button[aria-selected=true]{background:#f1efed;color:#151515;border-color:#f1efed}
+.tabs button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:18px;border-radius:10px;background:#0b0b0c;color:#ece8e4;font:14px/1.6 "JetBrains Mono",ui-monospace,monospace}
+pre .c{color:#9a948e}
+.panelnote{margin-top:12px;font-size:15px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+.on{white-space:nowrap;font-weight:600}
+.on.y{color:var(--red)}
+.quiet{background:var(--pink)}
+.legal p+p{margin-top:12px}
+code{font:14px "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line);font-size:15px;color:var(--mute)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);font-weight:600}.facts b{font-size:21px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav aria-label="Main">
+  <a class="brand" href="#"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="var(--ink)"/><circle cx="16" cy="16" r="6" fill="var(--red)"/><circle cx="16" cy="16" r="1.6" fill="var(--bg)"/></svg>Sonomill</a>
+  <div class="links"><a href="#what">What it does</a><a href="#install">Install</a><a href="#switches">Switches</a><a href="#legal">Legal</a><a href="#contribute">Contribute</a><a href="https://github.com/1maginated/sonomill">GitHub</a></div>
+</nav>
+
+<header class="band">
+  <div class="wrap top">
+    <h1>Your playlists, pressed into a real music library</h1>
+    <div>
+      <p class="lede">Sonomill is a free add-on for Navidrome. It downloads the songs in the playlists you choose, tags them properly, gives them clean covers, and builds daily mixes from what you actually play. You listen in any Subsonic app, offline included.</p>
+      <div class="actions"><a class="btn main" href="#install">Install Sonomill</a><a class="btn" href="https://github.com/1maginated/sonomill">Read the code</a></div>
+    </div>
+    <div class="facts">
+      <div><b>MIT</b><span>free and open source</span></div>
+      <div><b>CPU only</b><span>a GPU or a second PC is optional</span></div>
+      <div><b>3 ways</b><span>Docker, pipx, or Windows tasks</span></div>
+    </div>
+  </div>
+</header>
+
+<section class="mill band" aria-label="How a song travels through Sonomill">
+  <div class="wrap"><div class="fig" id="mill" role="img" aria-label="A playlist enters on the left, passes download, a quarantine check, tagging and covers, and comes out as a library in Navidrome and on your phone."></div></div>
+  <p class="caption">Every song takes the same route. New songs from SoundCloud and Bandcamp wait in a quarantine folder until you promote them, by hand or with the nightly auto-promote switch.</p>
+</section>
+
+<section class="band" id="what">
+  <div class="wrap">
+    <h2>A library that keeps itself in order</h2>
+    <div class="feat">
+      <div><h3>Playlist sync</h3><p>Add a playlist link and new songs arrive on a schedule (every 8 minutes by default). Songs you remove from the playlist leave the library too. Works with YouTube, SoundCloud and public Bandcamp pages.</p></div>
+      <div><h3>Proper tags and covers</h3><p>Titles and artists are cleaned up, MusicBrainz IDs are added when a match is certain, genres can come from a small local model, and video thumbnails become square covers.</p></div>
+      <div><h3>Mixes that learn by tomorrow</h3><p>Daily mixes come from your real plays and skips. The taste layer (one switch) weighs what you played this week against what you have loved for months, so a one-day binge gets its own mix without taking over.</p></div>
+      <div><h3>A page for every listener</h3><p>Each person signs in with their Navidrome login and gets a Home tab with their stats, mixes, Discovery picks and song requests. Admins in Navidrome are admins in Sonomill and approve requests.</p></div>
+      <div><h3>Playlist box</h3><p>Describe a playlist in words and get one built from your own library, using AudioMuse-AI's sound analysis running as its own service.</p></div>
+      <div><h3>A dashboard you can trust</h3><p>Every scheduled job shows its last run and its health. Nothing writes to your music files without a dry run first, and every tag writer keeps a backup.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band dark" id="install">
+  <div class="wrap grid2">
+    <div>
+      <h2>Install in about ten minutes</h2>
+      <p class="lede" style="margin-top:16px">Docker is the easiest path on Linux, a NAS, or Windows and macOS with Docker Desktop. pipx suits a Windows PC without Docker. Everything listens on 127.0.0.1 until you choose otherwise, so a new server is private by default.</p>
+      <p class="panelnote">The full guide, with Tailscale, local AI and the Navidrome plugin, is in <a href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">INSTALL.md</a>. To reach it from your phone (home network only, Tailscale, or your own domain), see <a href="https://github.com/1maginated/sonomill/blob/main/docs/EXPOSURE.md">EXPOSURE.md</a>.</p>
+    </div>
+    <div>
+      <div class="tabs" role="tablist" aria-label="Install method">
+        <button role="tab" id="t-docker" aria-selected="true" aria-controls="p-docker">Docker</button>
+        <button role="tab" id="t-pipx" aria-selected="false" aria-controls="p-pipx">pipx</button>
+      </div>
+      <div role="tabpanel" id="p-docker" aria-labelledby="t-docker"><pre>git clone https://github.com/1maginated/sonomill
+cd sonomill
+cp .env.example .env      <span class="c"># set your music folder, TZ</span>
+docker compose up -d      <span class="c"># Navidrome :4533, listener page :4541</span>
+                          <span class="c"># (admins: its Admin tab)</span>
+docker compose exec -it scheduler python set-nd-login.py</pre></div>
+      <div role="tabpanel" id="p-pipx" aria-labelledby="t-pipx" hidden><pre>winget install Python.Python.3.13 Gyan.FFmpeg
+py -3.13 -m pip install --user pipx
+pipx install git+https://github.com/1maginated/sonomill
+sonomill setup            <span class="c"># copies the app into your home folder</span>
+sonomill run              <span class="c"># scheduler, dashboard, listener page</span>
+sonomill service install  <span class="c"># optional: start at logon</span></pre></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="switches">
+  <div class="wrap">
+    <h2>Core features are on. Heavy extras wait for you.</h2>
+    <p class="lede" style="margin-top:14px">Switches live in the dashboard and in <code>dashboard/config.json</code>. A model is only downloaded when the extra that needs it is switched on.</p>
+    <div class="scroll" style="margin-top:24px">
+      <table class="stack">
+        <thead><tr><th>Feature</th><th>Out of the box</th><th>Needs</th></tr></thead>
+        <tbody id="sw"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band quiet" id="players">
+  <div class="wrap grid2">
+    <div><h2>Listen in the app you already like</h2></div>
+    <div><p>Navidrome speaks the Subsonic API, so Sonomill works with AmpSonic and Symfonium on phones, Feishin on desktops, and many others. A few extras use AmpSonic-only features; each has its own switch so servers with other players can turn them off. An optional Navidrome plugin reports exact plays and skips to Sonomill.</p></div>
+  </div>
+</section>
+
+<section class="band" id="legal">
+  <div class="wrap grid2 legal">
+    <div><h2>Legal notice</h2></div>
+    <div>
+      <p>Sonomill is a library manager. It runs yt-dlp and other tools as separate programs on your own computer, and it does not host, share or sell music. You are responsible for following the terms of the services you use and the copyright law where you live. Only download what you have the right to keep, and keep your server private.</p>
+      <p>A new install has no public sign-up, admin-created accounts only, and share links off. Sonomill warns you before you add a second listener. Sonomill is not affiliated with, endorsed by or sponsored by YouTube, Google, SoundCloud, Bandcamp, Spotify or Navidrome. This is not legal advice.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band dark" id="contribute">
+  <div class="wrap grid2">
+    <div><h2>Help make it better</h2></div>
+    <div>
+      <p>Bug reports, fixes and ideas are welcome. Open an issue first for anything large. The project's author reviews and merges every change for now; if Sonomill grows, maintenance may open up to community maintainers later.</p>
+      <div class="actions"><a class="btn main" href="https://github.com/1maginated/sonomill/blob/main/CONTRIBUTING.md">Contributing guide</a><a class="btn" style="border-color:#f1efed" href="https://github.com/1maginated/sonomill/issues">Open an issue</a></div>
+    </div>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap"><span>Sonomill, MIT license. GPL tools run as separate programs.</span><span>Not affiliated with any music service. Not legal advice.</span><a href="https://github.com/1maginated/sonomill/blob/main/SECURITY.md">Report a security issue</a></div></footer>
+
+<script>
+{
+const rows=[
+ ["Playlist sync, tags, covers, daily mixes","On","Nothing extra"],
+ ["Taste layer (short and long term)","Off","A switch; nothing to download"],
+ ["Listener page and song requests","On","Navidrome logins"],
+ ["SoundCloud and Bandcamp sources","On","yt-dlp"],
+ ["Auto-promote out of quarantine","Off","A switch: matched or all"],
+ ["Genre tagging and playlist names","Off","A local model (LM Studio, Ollama, or a second PC)"],
+ ["Playlist box","Off","AudioMuse-AI in Docker"],
+ ["Weekly Discovery","On","yt-dlp"],
+ ["Exact plays and skips","Off","The Navidrome plugin"]];
+document.getElementById("sw").innerHTML=rows.map(r=>`<tr><td data-l="Feature">${r[0]}</td><td data-l="Out of the box" class="on ${r[1]==="On"?"y":""}">${r[1]}</td><td data-l="Needs">${r[2]}</td></tr>`).join("");
+
+const tabs=[...document.querySelectorAll('[role=tab]')];
+function pick(t){tabs.forEach(b=>{const on=b===t;b.setAttribute("aria-selected",on);document.getElementById(b.getAttribute("aria-controls")).hidden=!on})}
+tabs.forEach((b,i)=>{b.addEventListener("click",()=>pick(b));b.addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){const n=tabs[(i+(e.key==="ArrowRight"?1:tabs.length-1))%tabs.length];n.focus();pick(n)}})});
+
+const S=[["Playlists","YouTube, SoundCloud, Bandcamp"],["Download","yt-dlp, best audio"],["Check","quarantine, length guard"],["Tag","MusicBrainz, genres"],["Covers","square, from the thumbnail"],["Library","Navidrome, your phone"]];
+const box=document.getElementById("mill");
+const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function draw(){
+  const vert=box.clientWidth<900,want=vert?"440px":"";
+  if(box.style.height!==want){box.style.height=want;return}
+  const W=box.clientWidth,H=box.clientHeight,n=S.length;
+  let o="";
+  if(!vert){
+    const m=24,y=H*.42,step=(W-2*m)/n,bw=Math.min(step-18,170),bh=Math.min(H*.42,150);
+    o+=`<rect x="${m}" y="${y-4}" width="${W-2*m}" height="8" rx="4" fill="#151515" opacity=".35"/>`+tokens(m+step*.5,y,m+step*(n-.5),y);
+    S.forEach((s,i)=>{const cx=m+step*(i+.5),x=cx-bw/2,top=y-bh/2;
+      o+=`<rect x="${x}" y="${top}" width="${bw}" height="${bh}" rx="10" fill="${i===n-1?"#151515":"#eb5039"}" stroke="#fff" stroke-opacity=".7"/>`;
+      o+=icon(i,cx,top+bh*.38,Math.min(bh*.2,26));
+      o+=`<text class="t" x="${cx}" y="${top+bh*.74}" text-anchor="middle">${s[0]}</text>`;
+      o+=`<text x="${cx}" y="${top+bh+26}" text-anchor="middle" opacity=".9">${s[1]}</text>`;});
+  }else{
+    const x0=28,gap=(H-20)/n;
+    o+=`<rect x="${x0-3}" y="${gap*.5}" width="6" height="${gap*(n-1)}" rx="3" fill="#151515" opacity=".35"/>`+tokens(x0,gap*.5+6,x0,gap*(n-.5)+6);
+    S.forEach((s,i)=>{const cy=gap*(i+.5)+6;
+      o+=`<circle cx="${x0}" cy="${cy}" r="18" fill="${i===n-1?"#151515":"#eb5039"}" stroke="#fff" stroke-opacity=".7"/>`;
+      o+=icon(i,x0,cy,10);
+      o+=`<text class="t" x="${x0+32}" y="${cy-2}">${s[0]}</text><text x="${x0+32}" y="${cy+17}" opacity=".9">${s[1]}</text>`;});
+  }
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${o}</svg>`;
+}
+function icon(i,cx,cy,r){
+  const w="#fff";
+  if(i===0)return [0,1,2].map(k=>`<rect x="${cx-r+k*r*.28}" y="${cy-r*.75+k*r*.22}" width="${r*1.4}" height="${r*.9}" rx="3" fill="#151515" stroke="${w}" stroke-width="1.5"/>`).join("")+`<path d="M${cx+r*.05} ${cy+r*.05} l${r*.36} ${r*.22} l${-r*.36} ${r*.22}z" fill="${w}"/>`;
+  if(i===1)return `<path d="M${cx} ${cy-r} v${r*1.5} M${cx-r*.6} ${cy} l${r*.6} ${r*.6} l${r*.6} ${-r*.6}" stroke="${w}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M${cx-r} ${cy+r*.9} h${r*2}" stroke="${w}" stroke-width="3" stroke-linecap="round"/>`;
+  if(i===2)return `<circle cx="${cx}" cy="${cy}" r="${r*.9}" fill="none" stroke="${w}" stroke-width="3"/><path d="M${cx-r*.4} ${cy} l${r*.3} ${r*.3} l${r*.55} ${-r*.6}" stroke="${w}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  if(i===3)return `<path d="M${cx-r} ${cy-r*.7} h${r*1.1} l${r*.9} ${r*.8} l${-r*.9} ${r*.8} h${-r*1.1}z" fill="none" stroke="${w}" stroke-width="3" stroke-linejoin="round"/><circle cx="${cx-r*.55}" cy="${cy+.1}" r="${r*.16}" fill="${w}"/>`;
+  if(i===4)return `<rect x="${cx-r}" y="${cy-r}" width="${r*2}" height="${r*2}" fill="none" stroke="${w}" stroke-width="3" stroke-dasharray="${r*.5} ${r*.3}"/><rect x="${cx-r*.55}" y="${cy-r*.55}" width="${r*1.1}" height="${r*1.1}" fill="${w}"/>`;
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#0b0b0c" stroke="${w}" stroke-width="1.5"/><circle cx="${cx}" cy="${cy}" r="${r*.62}" fill="none" stroke="#333" /><circle cx="${cx}" cy="${cy}" r="${r*.34}" fill="#e3311b"/><circle cx="${cx}" cy="${cy}" r="${r*.07}" fill="#fff"/>`;
+}
+function tokens(x1,y1,x2,y2){
+  if(calm)return "";
+  return [0,1,2].map(k=>`<circle r="5" fill="#fff"><animateMotion dur="9s" begin="${-k*3}s" repeatCount="indefinite" path="M${x1} ${y1} L${x2} ${y2}"/></circle>`).join("");
+}
+const ro=new ResizeObserver(draw);ro.observe(box);
+}
+</script>
+</body>
+</html>

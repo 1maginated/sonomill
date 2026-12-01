@@ -374,7 +374,8 @@ def bind_with_wait(host, port):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--port", type=int, default=8766)
+    import os
+    ap.add_argument("--port", type=int, default=int(os.environ.get("SONO_RECEIVER_PORT") or 8766))   # 1 Dec 2026: configurable
     ap.add_argument("--bind", default="127.0.0.1", help="address to listen on; default is this PC only")
     ap.add_argument("--data", default=str(DATA))
     ap.add_argument("--token-file", default=str(TOKEN_FILE))

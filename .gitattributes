@@ -1,0 +1,5 @@
+# 1 Dec 2026 (fresh-install test): Git for Windows turns LF into CRLF on checkout by default, and a shell script with CRLF
+# fails inside the Linux container ("exec /opt/sonomill/docker/entrypoint.sh failed: No such file or directory").
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf

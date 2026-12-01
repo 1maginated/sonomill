@@ -1,0 +1,45 @@
+# Sonomill taste layer tuning. Every value is a starting proposal.
+# Delete a line to use the built-in default. Try changes with:
+#   python simulate.py --tuning tuning.toml
+# Table names are only for reading; only the key names matter.
+
+[event_weights]
+w_full = 1.0              # played to the end
+w_partial = 0.3           # stopped after skip_seconds but before the end
+w_skip = -0.5             # stopped before skip_seconds
+w_like = 3.0
+w_ban = -5.0
+skip_seconds = 30.0
+full_play_fraction = 0.8  # 80% of the track counts as a full play
+
+[memories]
+short_half_life_days = 2.0   # how fast "this week" fades
+long_half_life_days = 90.0   # how fast "who you are" fades
+short_weight = 0.30          # blend: 30% short-term, 70% long-term
+
+[clusters]
+cluster_similarity = 0.80    # how alike tracks must sound to share a cluster
+new_sound_split_similarity = 0.70  # a new sound (songs first played in the burst window) gets its own cluster below this
+new_track_similarity = 0.75  # how alike an unplayed track must be to be suggested
+
+[burst]  # "New in your rotation"
+burst_ratio = 4.0            # short share at least 4x long share
+burst_min_short_share = 0.15
+burst_window_hours = 72.0
+burst_min_tracks = 6
+burst_min_full_plays = 12
+burst_max_skip_rate = 0.40
+burst_slot_days = 5.0        # slot ends this many days after it stops being in rotation
+rotation_keep_short_share = 0.10  # set to 1.0 to disable the keep-alive rule
+rotation_keep_ratio = 2.0
+permanent_long_share = 0.05  # becomes a normal Daily Mix at 5% of long-term taste
+max_rotation_slots = 1
+
+[mixes]
+max_mixes = 6
+mix_length = 30
+mix_familiar_fraction = 0.75       # normal mix: 75% played, 25% new
+rotation_familiar_fraction = 0.60  # rotation mix: 60% played, 40% new
+max_per_artist = 3
+mmr_lambda = 0.7                   # lower = more variety inside a mix
+min_cluster_tracks_for_mix = 3

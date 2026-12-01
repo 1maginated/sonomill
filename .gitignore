@@ -55,3 +55,15 @@ dashboard/shot*.png
 
 # Docker Compose values for your own install
 .env
+
+# --- packaging (30 Nov 2026): build output, your schedule changes, Docker folders from .env.example ---
+build/
+dist/
+*.egg-info/
+schedule.json
+sonomill-home/
+sonomill-models/
+music/
+navidrome-data/
+.sonomill-manifest.json
+*.new

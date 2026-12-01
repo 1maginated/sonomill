@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Sonomill</title>
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+<header class="top">
+  <span class="brand">Sonomill</span>
+  <nav id="nav" hidden>
+    <button class="tab" data-view="home" id="homeTab" hidden>My music</button>
+    <button class="tab" data-view="search">Search</button>
+    <button class="tab" data-view="onway">On the way</button>
+    <button class="tab" data-view="admin" id="adminTab" hidden>Requests</button>
+    <button class="tab" data-view="me">Me</button>
+    <a class="tab" id="adminLink" href="admin/" hidden>Admin</a>
+  </nav>
+</header>
+
+<main id="app">
+  <section id="login" class="card narrow" hidden>
+    <h1>Sign in</h1>
+    <p class="muted">Use the same username and password as your music app.</p>
+    <form id="loginForm">
+      <label>Username <input name="username" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary" type="submit">Sign in</button>
+      <p class="err" id="loginErr" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="onb" class="card" hidden>
+    <ol class="steps" id="onbSteps"><li>Genres</li><li>Artists</li><li>Keep or skip</li><li>Done</li></ol>
+    <div id="onbBody"></div>
+    <div class="row end" id="onbNav"></div>
+  </section>
+
+  <section id="home" class="view" hidden>
+    <h2 id="homeHello">Home</h2>
+    <div id="homeBody"></div>
+  </section>
+
+  <section id="search" class="view" hidden>
+    <form id="searchForm" class="searchbar" role="search">
+      <input id="q" type="search" placeholder="Search songs or artists" aria-label="Search songs or artists" autocomplete="off">
+    </form>
+    <p class="muted small" id="quota"></p>
+    <details id="genreBox" class="genrebox"><summary>Browse your library by genre</summary><div class="row wrap" id="genreChips"><span class="muted small">Loading genres...</span></div></details>
+    <div id="results"></div>
+  </section>
+
+  <section id="onway" class="view" hidden>
+    <h2>On the way</h2>
+    <p class="muted">Songs you asked for. Ready songs land in your <b>Requested</b> playlist and get a heart.</p>
+    <ul class="list" id="onwayList"></ul>
+  </section>
+
+  <section id="admin" class="view" hidden>
+    <h2>Requests</h2>
+    <p class="muted small" id="adminStatus"></p>
+    <div class="row"><button class="chip on" data-astate="waiting">Waiting</button><button class="chip" data-astate="queued,downloading">In progress</button><button class="chip" data-astate="ready">Ready</button><button class="chip" data-astate="failed,denied">Failed or not approved</button><button class="chip" data-astate="log">Log</button><button class="chip" data-astate="limits">Limits</button></div>
+    <div id="adminBody"></div>
+  </section>
+
+  <section id="me" class="view" hidden>
+    <h2 id="meName"></h2>
+    <p class="muted" id="meRole"></p>
+    <div class="row"><button id="redo">Redo my starting picks</button><button id="reset">Reset my starting taste</button><button id="logout">Sign out</button></div>
+    <p class="muted small">Resetting removes only the picks you made when you joined. Your real listening stays.</p>
+    <p class="msg" id="meMsg" role="status"></p>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<audio id="player" preload="none"></audio>
+<script src="static/app.js"></script>
+<script src="static/box.js"></script>
+<script src="static/home.js"></script>
+</body>
+</html>

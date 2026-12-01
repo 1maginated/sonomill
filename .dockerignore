@@ -1,0 +1,23 @@
+# Never in the image: your settings, data, music, secrets and build leftovers.
+.git
+.env
+*.key
+*.token
+*cookies*
+users.json
+users.secrets.json
+schedule.json
+dashboard/config.json
+digest/
+music/
+navidrome-data/
+ai/
+build/
+dist/
+*.egg-info
+**/__pycache__
+**/*.pyc
+**/*.log
+**/*.jsonl
+**/*.db
+navidrome-plugin/testing/

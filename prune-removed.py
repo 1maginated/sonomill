@@ -57,7 +57,7 @@ GYM = 'https://www.youtube.com/playlist?list=PLAYLIST_ID'
 
 
 def read_playlist(url):
-    r = subprocess.run(['yt-dlp', '--cookies-from-browser', 'firefox', '--flat-playlist',
+    r = subprocess.run(['yt-dlp', *_sp.ytdlp_cookie_args(), '--flat-playlist',
                         '--print', '%(id)s|%(title)s', url],
                        capture_output=True, text=True, encoding='utf-8', errors='replace')
     ids = []
@@ -77,24 +77,42 @@ def tag_title(path):
         return ''
 
 
+def owner_roles():
+    """Which of main and Gym are still listed for the owner (sources.py owner_sync_roles); both when it cannot be read."""
+    try:
+        if NAV not in sys.path:
+            sys.path.insert(0, NAV)
+        import sources
+        return list(sources.owner_sync_roles())
+    except Exception as e:
+        print(f'note: could not read the owner playlists from users.json ({type(e).__name__}); reading main and Gym as before.')
+        return ['main', 'gym']
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--apply', action='store_true')
     ap.add_argument('--max', type=int, default=0)
     a = ap.parse_args()
 
-    main_ids = read_playlist(MAIN)
-    gym_ids = read_playlist(GYM)
-    if len(main_ids) < 50:
+    # 30 Nov 2026: a main or Gym playlist removed in Sonomill (sources.py owner-roles) is not read and protects nothing, so the
+    # songs only it held become candidates here. Nothing moves without --apply, and the cap below still stops a big run.
+    roles = owner_roles()
+    for r in ('main', 'gym'):
+        if r not in roles:
+            print(f'note: the {r} playlist was removed in Sonomill; it is not read and keeps no songs.')
+    main_ids = read_playlist(MAIN) if 'main' in roles else []
+    gym_ids = read_playlist(GYM) if 'gym' in roles else []
+    if 'main' in roles and len(main_ids) < 50:
         print(f'STOP: main playlist read gave {len(main_ids)} ids (network or Firefox cookies?). Nothing done.')
         return 2
     old = 0
     if os.path.exists(SNAP):
         old = len([l for l in open(SNAP, encoding='ascii') if l.strip()])
-    if old and len(main_ids) < int(0.95 * old):
+    if 'main' in roles and old and len(main_ids) < int(0.95 * old):
         print(f'STOP: main read {len(main_ids)} is under 95% of the last accepted read ({old}). Nothing done.')
         return 2
-    if len(gym_ids) < 50:
+    if 'gym' in roles and len(gym_ids) < 50:
         print(f'STOP: Gym playlist read gave {len(gym_ids)} ids; it protects Gym-only songs, so I will not guess. Nothing done.')
         return 2
 
@@ -159,7 +177,8 @@ def main():
         print('dry run only; add --apply to move them.')
         return 0
     if not moves:
-        open(SNAP, 'w', encoding='ascii').write('\n'.join(main_ids) + '\n')
+        if 'main' in roles:
+            open(SNAP, 'w', encoding='ascii').write('\n'.join(main_ids) + '\n')
         return 0
 
     run = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
@@ -193,7 +212,8 @@ def main():
     with open(os.path.join(REMOVED, 'removed.jsonl'), 'a', encoding='utf-8') as f:
         for r in rows:
             f.write(json.dumps({'run': run, 'id': r[0], 'title': r[1], 'files': r[2].split(' ')}) + '\n')
-    open(SNAP, 'w', encoding='ascii').write('\n'.join(main_ids) + '\n')
+    if 'main' in roles:
+        open(SNAP, 'w', encoding='ascii').write('\n'.join(main_ids) + '\n')
     pl = os.path.join(MUSIC, 'playlist.ps1')
     if os.path.exists(pl):
         subprocess.run(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pl],

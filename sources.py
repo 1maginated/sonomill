@@ -65,6 +65,14 @@ def managed(uid, src):
     return not (uid == users.OWNER_UID and src.get("role") in OWNER_SYNC_PS1_ROLES)
 
 
+def owner_sync_roles():
+    """30 Nov 2026: which of the owner's sync.ps1 playlists (main, Gym) are still listed in users.json. Removing one on My music
+    or the admin Listeners page drops it here, and sync.ps1, playlist.ps1 and prune-removed.py stop reading it from their next
+    run (python sources.py owner-roles prints "roles: main gym"). If users.json cannot be read, users.py falls back to the
+    built-in owner record, which has both, so a broken file never stops the owner's sync."""
+    return [r for r in OWNER_SYNC_PS1_ROLES if any(s.get("role") == r for s in users.owner().get("sources", []))]
+
+
 def own_sources(uid):
     """The sources of one user that this module reads (see managed())."""
     return [s for s in users.get(uid).get("sources", []) if managed(uid, s)]
@@ -128,7 +136,7 @@ class YouTubePlaylist:
         """-> (all ids in order incl. private/deleted placeholders, playable ids, note). ([], [], why) on failure."""
         args = ["--encoding", "utf-8", "--flat-playlist", "--print", "%(id)s|%(title)s", self.url]
         if self.cookies:
-            args[0:0] = ["--cookies-from-browser", "firefox"]
+            args[0:0] = sonopaths.ytdlp_cookie_args()   # 30 Nov 2026: config "ytdlp_cookies" (Firefox, a cookies.txt, or none)
         cmd = _cmd(args)
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
@@ -152,7 +160,7 @@ class YouTubePlaylist:
                "--parse-metadata", "title:%(album)s", "--parse-metadata", "uploader:%(artist)s",
                "-o", str(Path(dest_dir) / "%(id)s.%(ext)s"), "https://www.youtube.com/watch?v=" + vid]
         if self.cookies:
-            args[0:0] = ["--cookies-from-browser", "firefox"]
+            args[0:0] = sonopaths.ytdlp_cookie_args()   # 30 Nov 2026: config "ytdlp_cookies" (Firefox, a cookies.txt, or none)
         cmd = _cmd(args)
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
@@ -160,8 +168,8 @@ class YouTubePlaylist:
             return False, type(e).__name__
         if (Path(dest_dir) / (vid + ".mp3")).exists():
             return True, ""
-        m = re.search(r"ERROR:[^\r\n]*", r.stdout + r.stderr)
-        return False, m.group(0) if m else "no file (exit %s)" % r.returncode
+        errs = re.findall(r"ERROR:[^\r\n]*", r.stdout + r.stderr)   # 30 Nov 2026: every ERROR line, so sync.py's "dead" check sees all
+        return False, " | ".join(errs) if errs else "no file (exit %s)" % r.returncode
 
 
 PLATFORMS = {"youtube": YouTubePlaylist}     # a new platform adds a class with read() and download()
@@ -619,10 +627,13 @@ def write_mirror(uid, src, ids, log=print):
 # ------------------------------------------------------------------------------------------------------ main
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["status", "refresh", "sync", "refs"])
+    ap.add_argument("cmd", choices=["status", "refresh", "sync", "refs", "owner-roles"])
     ap.add_argument("--uid")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
+    if a.cmd == "owner-roles":            # read by sync.ps1, playlist.ps1 and prune-removed.py (D:\\Music)
+        print("roles: " + " ".join(owner_sync_roles()))
+        return 0
     if a.cmd == "sync":
         return sync(dry=a.dry_run)
     if a.cmd == "refresh":

@@ -72,7 +72,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--apply", action="store_true", help="really write to Navidrome (default is a dry run)")
     ap.add_argument("--remove", action="store_true", help="delete the [Brain] playlists")
-    ap.add_argument("--nd-url", default="http://127.0.0.1:4533"); ap.add_argument("--nd-user"); ap.add_argument("--nd-pass")
+    ap.add_argument("--nd-url", default=__import__("sonopaths").NAVIDROME_URL); ap.add_argument("--nd-user"); ap.add_argument("--nd-pass")
     ap.add_argument("--max-age-hours", type=float, default=36)
     ap.add_argument("--if-login", action="store_true", help="nightly mode: exit quietly (code 0) when no login is available")
     a = ap.parse_args()

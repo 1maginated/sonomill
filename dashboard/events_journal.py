@@ -14,8 +14,8 @@ if str(_P(__file__).resolve().parents[1]) not in _sys.path:
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import json, os, re, threading, time, traceback
 
-PATH = os.environ.get("DASH_EVENTS_PATH", str(_sp.NAV / r"digest\events.jsonl"))
-HISTORY = os.environ.get("DASH_HISTORY_PATH", str(_sp.NAV / r"digest\metrics-history.jsonl"))
+PATH = os.environ.get("DASH_EVENTS_PATH", str(_sp.NAV / "digest/events.jsonl"))
+HISTORY = os.environ.get("DASH_HISTORY_PATH", str(_sp.NAV / "digest/metrics-history.jsonl"))
 LOGS_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs.json")
 KEEP_S = 90 * 86400
 MAX_BYTES = 6_000_000           # hard ceiling (plan X9, raised from 2 MB by the owner's Q12 answer); a write that would pass it trims first
@@ -270,7 +270,7 @@ def _tail_text(path, nbytes=200_000):
 
 def _adapt_boot(since):
     out = []
-    for ln in _tail_text(str(_sp.NAV / r"digest\boot-check.log")):
+    for ln in _tail_text(str(_sp.NAV / "digest/boot-check.log")):
         m = re.match(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) done: (.*)$", ln)
         t = _ts(m.group(1)) if m else None
         if not m or t is None or t < since:
@@ -354,6 +354,9 @@ def logs(readable):
     out = []
     for e in cfg.get("logs", []) if isinstance(cfg, dict) else []:
         p = e.get("path")
+        if p:
+            import sonopaths   # 30 Nov 2026: C:\\navidrome-style paths map onto this install
+            p = sonopaths.local_path(p)
         if not p or not e.get("id"):
             continue
         try:

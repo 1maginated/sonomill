@@ -54,8 +54,22 @@ except Exception:
 LISTEN_TARGETS = {"http://127.0.0.1:8766", "http://%s:8766" % _TS}
 
 
+PAGE_PATH = "/sonomill"
+
+
+def _page_target(tgt):
+    """True when a Funnel target is the listener page (sonoweb) on this PC, at its configured port."""
+    try:
+        from sonoweb import settings as _S
+        port = int(_S.web()["port"])
+    except Exception:
+        port = 4541
+    t = str(tgt).rstrip("/")
+    return any(t in ("http://%s:%d" % (h, port), "http://%s:%d%s" % (h, port, PAGE_PATH)) for h in ("127.0.0.1", "localhost", _TS))
+
+
 def status():
-    v = {"on": False, "url": None, "target": None, "extra": [], "error": None, "listen": None}
+    v = {"on": False, "url": None, "target": None, "extra": [], "error": None, "listen": None, "page": None}
     try:
         p = subprocess.run([TAILSCALE, "funnel", "status", "--json"], capture_output=True, text=True,
                            timeout=15, creationflags=NO_WIN)
@@ -73,6 +87,8 @@ def status():
             tgt = h.get("Proxy") or h.get("Path") or h.get("Text") or "?"
             if path == "/" and tgt.rstrip("/") in (ND_TARGET, FRONT_TARGET):
                 v.update(on=True, target=tgt, url=base + "/")
+            elif path.rstrip("/") == PAGE_PATH and _page_target(tgt):
+                v["page"] = base + PAGE_PATH + "/"         # 30 Nov 2026: the listener page (sonoweb), published on purpose
             elif path.rstrip("/") == LISTEN_PATH and tgt.rstrip("/") in LISTEN_TARGETS:
                 v["listen"] = base + LISTEN_PATH + "/"     # the optional public listen receiver (docs/PUBLIC_LISTENS_PROPOSAL.md)
             else:

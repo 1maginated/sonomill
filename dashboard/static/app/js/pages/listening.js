@@ -44,8 +44,11 @@ function nowHtml(n) {
 
 function todayHtml(t) {
   const rate = t.skip_rate == null ? 'n/a' : Math.round(100 * t.skip_rate) + '%';
-  return `<div class="stats"><div class="stat"><b>${t.plays}</b><span>Plays</span><i>${t.starts} starts</i></div>
-    <div class="stat"><b>${rate}</b><span>Skip rate</span><i>${t.skipped} of ${t.plays + t.skipped} judged</i></div>
+  // 1 Dec 2026: plays include browser plays (YouTube via Web Scrobbler); the skip rate is judged on player starts only.
+  const judged = t.judged == null ? t.plays + t.skipped : t.judged;
+  const sub = `${t.starts} start${t.starts === 1 ? '' : 's'}${t.browser ? ` · ${t.browser} in the browser` : ''}`;
+  return `<div class="stats"><div class="stat"><b>${t.plays}</b><span>Plays</span><i>${esc(sub)}</i></div>
+    <div class="stat"><b>${rate}</b><span>Skip rate</span><i>${t.skipped} of ${judged} judged</i></div>
     <div class="stat"><b>${esc(hm(t.listened_s))}</b><span>Listened</span></div><div class="stat"><b>${t.first_listens}</b><span>First listens</span></div></div>`;
 }
 
@@ -137,7 +140,7 @@ export function mount(root) {
       put($('ls-lot'), lotHtml(d.skipped_lot || []));
       put($('ls-recent'), recentHtml(d.recent || []));
       const cap = d.capture || {};
-      text($('ls-foot'), `Source: listening_now panel (skipdata.py judges each start against the scrobbles). ${cap.starts || 0} starts captured since ${cap.first ? new Date(cap.first * 1000).toLocaleDateString() : '?'}, ${cap.from_poll || 0} of them from the getNowPlaying poll. Updated ${clock(Date.now() / 1000)}.`);
+      text($('ls-foot'), `Source: listening_now panel (skipdata.py judges each start against the scrobbles). ${cap.starts || 0} starts captured since ${cap.first ? new Date(cap.first * 1000).toLocaleDateString() : '?'}, ${cap.from_poll || 0} of them from the getNowPlaying poll${cap.browser ? `, plus ${cap.browser} browser plays (Web Scrobbler) in 14 days` : ''}. Updated ${clock(Date.now() / 1000)}.`);
     } catch (e) {
       ['ls-now', 'ls-today', 'ls-days', 'ls-lot', 'ls-recent'].forEach(id => put($(id), unavailable('The listening panel did not answer (' + (e.message || 'error') + ').')));
     }

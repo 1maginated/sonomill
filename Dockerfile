@@ -1,0 +1,33 @@
+# Sonomill image (30 Nov 2026, packaging). One image for every Sonomill container: the scheduler, the dashboard and the listen
+# receiver (docker-compose.yml). CPU only; the GPU work happens in the optional Ollama container (profile "gpu").
+#   docker compose build        (or pull ghcr.io/1maginated/sonomill once images are published)
+# ffmpeg and ffprobe as static binaries (yt-dlp's audio extraction, cover crops). A separate program, never linked (GPL).
+FROM mwader/static-ffmpeg:8.0 AS ffmpeg
+
+FROM python:3.13-slim-bookworm
+COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# Dependencies first, so a code change does not reinstall them.
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install -r /tmp/requirements.txt "yt-dlp>=2026.8.19"
+
+# The app as shipped (the payload). The entrypoint copies it into the home volume (/sonomill) on every start: an upgrade
+# replaces the app's own files and never touches settings, data or logs (sonomill/home.py).
+COPY . /opt/sonomill
+# sed: a copy checked out with Windows line endings would otherwise fail to start (.gitattributes prevents it for git clones)
+RUN pip install --no-deps /opt/sonomill \
+ && sed -i 's/\r$//' /opt/sonomill/docker/entrypoint.sh \
+ && chmod +x /opt/sonomill/docker/entrypoint.sh
+
+ENV SONO_HOME=/sonomill \
+    SONO_PAYLOAD=/opt/sonomill \
+    SONO_SCHEDULER=builtin
+VOLUME ["/sonomill"]
+WORKDIR /sonomill
+ENTRYPOINT ["/opt/sonomill/docker/entrypoint.sh"]
+CMD ["scheduler"]

@@ -252,6 +252,8 @@ function talk(root) {
 
 export function mount(root, ctx) {
   if (ctx.tab === 'talk') return talk(root);
+  // 30 Nov 2026 (section B #18): the describe-a-playlist box lives in its own module (pages/playlistbox.js, panels\\playlistbox.py)
+  if (ctx.tab === 'playlist') { let d = null, dead = false; import('./playlistbox.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   if (ctx.tab === 'covers') { let d = null, dead = false; import('./covers.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   if (ctx.tab === 'navidrome') return navidrome(root);
   return tagging(root);

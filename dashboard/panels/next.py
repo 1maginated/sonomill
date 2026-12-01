@@ -113,7 +113,7 @@ def get():
             "closed": [{"at": h.get("at", ""), "title": h.get("title", ""), "note": h.get("note") or "done"} for h in hist],
             "suggested": [{"title": x.get("title", ""), "detail": x.get("detail", "")} for x in sugg[:6]],
             "prompt": ps.next_prompt(items), "watcher_age_s": wage,
-            "files": {"backlog": str(_sp.NAV / r"docs\BACKLOG.md"), "todo": str(_sp.NAV / r"project-todo.json"),
+            "files": {"backlog": str(_sp.NAV / "docs/BACKLOG.md"), "todo": str(_sp.NAV / r"project-todo.json"),
                       "auto": ps.AUTO_DOC.as_posix().replace("/", "\\")}}
     status = "bad" if alerts else ("warn" if n["ready"] or n["waiting-you"] else "ok")
     return {"status": status, "wide": True,

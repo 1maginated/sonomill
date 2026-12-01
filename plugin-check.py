@@ -5,7 +5,7 @@ r"""plugin-check.py - checks the Sonomill Bridge Navidrome plugin end to end (30
                                     no scrobble), and confirm the receiver wrote the start and the exact stop/skip
 Prints no password or token. The test play is the service admin's, never a listener's, so no one's taste or skips change.
 """
-import json, subprocess, sys, time
+import json, os, subprocess, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -23,7 +23,7 @@ def tail(path, n=5):
 
 def main():
     ok = True
-    url = "http://%s:4533" % sonopaths.TAILSCALE_IP
+    url = os.environ.get("SONO_NAVIDROME_URL") or "http://%s:4533" % sonopaths.TAILSCALE_IP
     import brain_radio
     for name, fn in (("owner login", lambda: brain_radio.server_login()),
                      ("service login", lambda: ND(url, *nd_admin.service_login()))):

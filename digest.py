@@ -797,6 +797,8 @@ def main():
             annot[nd2vid[item]] = {"plays": pc, "starred": bool(starred), "rating": rating}
     lyric_ids = {f.stem for d in (LIBDIR, LIBDIR.parent / "_store") if d.exists()   # _store: other listeners' songs (multi-user)
                  for ext in ("*.lrc", "*.txt") for f in d.glob(ext)}
+    if (LIBDIR.parent / "Sources").is_dir():   # 30 Nov 2026: the owner's SoundCloud / Bandcamp songs (library\Sources\<platform>)
+        lyric_ids |= {f.stem for ext in ("*.lrc", "*.txt") for f in (LIBDIR.parent / "Sources").rglob(ext)}
     for v in S:
         S[v]["lyrics"] = v in lyric_ids
     cp = cap_plays(plays, Z_CAP)

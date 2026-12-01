@@ -19,7 +19,7 @@ SYNC_LOG = str(_sp.NAV / r"git-autosync.log")
 GIT = r"C:\Program Files\Git\cmd\git.exe"
 if not os.path.exists(GIT):
     GIT = "git"
-NOWIN = 0x08000000
+NOWIN = 0x08000000 if os.name == "nt" else 0
 _lock = threading.Lock()
 LAST = {"commit": None, "pull": None}          # {"ok": bool, "message": str, "at": epoch}
 _st = [0.0, None]                              # cached status (15 s)

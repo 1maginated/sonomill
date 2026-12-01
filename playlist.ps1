@@ -10,6 +10,13 @@ $PyCmd = Get-Command python -ErrorAction SilentlyContinue
 $PyDir = if ($PyCmd) { Split-Path -Parent $PyCmd.Source } else { Write-Warning 'python.exe was not found on PATH'; '' }
 $Music = @(& (Join-Path $PyDir 'python.exe') -c "import sys; sys.path.insert(0, sys.argv[1]); import sonopaths; print(sonopaths.MUSIC)" $Nav 2>$null) | Select-Object -Last 1
 if (-not $Music) { $Music = $PSScriptRoot }
+
+# 30 Nov 2026: the owner can remove the main or Gym playlist on My music or the admin Listeners page (it drops it from users.json).
+# sources.py owner-roles prints "roles: main gym" for the ones still listed; anything else (python missing, an error) keeps both,
+# so a broken read never stops the sync.
+$RolesOut = @(& (Join-Path $PyDir 'python.exe') (Join-Path $Nav 'sources.py') owner-roles 2>$null) | Where-Object { $_ -like 'roles:*' } | Select-Object -Last 1
+$OwnerRoles = if ($RolesOut) { @(($RolesOut -replace '^roles:\s*', '') -split '\s+' | Where-Object { $_ }) } else { @('main', 'gym') }
+if ($OwnerRoles -notcontains 'main') { Write-Host "The main playlist was removed in Sonomill; FULL PLAYLIST V2.m3u8 left as it is."; exit 0 }
 $url = "https://youtube.com/playlist?list=PLAYLIST_ID"
 $name = "FULL PLAYLIST V2"
 $lib = "$Music\library"

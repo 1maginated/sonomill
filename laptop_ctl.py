@@ -12,7 +12,7 @@ if str(_P(__file__).resolve().parents[0]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[0]))
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import json, os, sys, time, urllib.request, urllib.error
-TOKEN_FILE = str(_sp.NAV / r"laptop-helper\laptop-agent.token")
+TOKEN_FILE = str(_sp.NAV / "laptop-helper/laptop-agent.token")
 HOST = os.environ.get("LAPTOP_AGENT_HOST", __import__("sonopaths").LAPTOP_IP)
 PORT = int(os.environ.get("LAPTOP_AGENT_PORT", "8189"))
 

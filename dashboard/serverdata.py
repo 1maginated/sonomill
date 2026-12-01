@@ -2,6 +2,7 @@ r"""serverdata.py (UI redesign Phase 5): the one place that gathers the server P
 Moved here unchanged from panels\serverhealth.py so that two panels (serverhealth on Server > Performance, server_storage on Server > Services and storage)
 read one 15 s cache instead of running PowerShell and `docker stats` twice. Read-only. Standard library plus common.py."""
 import shutil
+import os
 import subprocess
 import time
 from datetime import datetime, timezone
@@ -84,7 +85,7 @@ def gather():
     try:
         r = subprocess.run(
             ["docker", "stats", "--no-stream", "--format", "{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}"],
-            capture_output=True, text=True, timeout=20, creationflags=0x08000000
+            capture_output=True, text=True, timeout=20, creationflags=(0x08000000 if os.name == "nt" else 0)
         )
         stats_lines = [l.strip() for l in r.stdout.splitlines() if l.strip()]
     except Exception:
@@ -94,7 +95,7 @@ def gather():
     try:
         r = subprocess.run(
             ["docker", "ps", "-a", "--format", "{{.Names}}|{{.Status}}"],
-            capture_output=True, text=True, timeout=20, creationflags=0x08000000
+            capture_output=True, text=True, timeout=20, creationflags=(0x08000000 if os.name == "nt" else 0)
         )
         ps_lines = [l.strip() for l in r.stdout.splitlines() if l.strip()]
     except Exception:

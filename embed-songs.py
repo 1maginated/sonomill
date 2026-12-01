@@ -53,6 +53,12 @@ def log(*a):
 
 
 def lower_priority():
+    if os.name != "nt":   # 30 Nov 2026 (packaging): nice on Linux/Docker
+        try:
+            os.nice(10)
+        except Exception:
+            pass
+        return
     try:
         ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
     except Exception:
@@ -69,6 +75,11 @@ class _MS(ctypes.Structure):
 
 def mem_gib():
     """(free physical RAM, free commit headroom) in GiB."""
+    if os.name != "nt":   # 30 Nov 2026 (packaging): no page-file figure on Linux, so free RAM stands in for both
+        import sysstat
+        mm = sysstat.mem()
+        free = mm[1] / GIB if mm else 0.0
+        return free, free
     m = _MS()
     m.dwLength = ctypes.sizeof(_MS)
     ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
@@ -272,6 +283,10 @@ def main():
     # 21 Nov 2026 (multi-user): songs only other listeners hold live in library\_store; vectors are song-level and shared.
     # While _store does not exist this is exactly the old FULL PLAYLIST V2 list.
     where = {p.stem: p for d in (LIB.parent / "_store", LIB) if d.is_dir() for p in d.glob("*.mp3")}
+    # 30 Nov 2026 (section A): the owner's SoundCloud and Bandcamp songs (extsources.py, library\Sources\<platform>\sc-/bc-<id>.mp3)
+    src = LIB.parent / "Sources"
+    if src.is_dir():
+        where.update({p.stem: p for p in src.rglob("*.mp3")})
     ids = sorted(where)
     fails = {} if args.retry_failed else load_fails()
     caches = {m: load_cache(m) for m in args.models.split(",")}

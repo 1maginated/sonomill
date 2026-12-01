@@ -27,6 +27,7 @@ Pause it: set "nowplaying_poll": false in dashboard\config.json "players" (30 No
 """
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -105,7 +106,7 @@ def main():
         svc = nd_admin.service_login()      # 22 Nov 2026 (review fix): the service key itself, never ND_USER/ND_PASS
         if svc:
             from recommend_apply import ND
-            return ND("http://%s:4533" % __import__("sonopaths").TAILSCALE_IP, *svc)
+            return ND(os.environ.get("SONO_NAVIDROME_URL") or "http://%s:4533" % __import__("sonopaths").TAILSCALE_IP, *svc)
         return radio.server_login()
 
     poll = max(5, min(120, a.seconds))

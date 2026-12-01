@@ -2,34 +2,52 @@
 
 **Turn your YouTube playlists into your own music server.** Sonomill downloads the songs from your YouTube playlists, tags them, and serves them with [Navidrome](https://www.navidrome.org/), so you can stream them on your phone in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer and others), offline included. It also gives you a small dashboard to see what's going on.
 
-> Draft for the first public release. Windows only for now.
+> Runs on Windows, Linux and a NAS: with Docker, or with pipx where Docker is not wanted. CPU only is fine; a GPU or a second
+> computer for the AI extras is optional. Website: https://1maginated.github.io/sonomill/
 
 ## What it does
 
 - **Playlist sync.** Add a YouTube playlist, and new songs in it are downloaded as MP3s (with yt-dlp) on a schedule. Songs you remove from the playlist leave your library.
+- **SoundCloud and Bandcamp.** Links from both work too. New songs wait in a quarantine folder until you promote them
+  (`python extsources.py promote <key|all> --apply`), or the nightly run promotes them for you when `sources.auto_promote`
+  is `"matched"` (a confident MusicBrainz match) or `"all"`.
 - **Navidrome in Docker.** It serves the library to any Subsonic app, with lyrics, covers and play counts.
 - **Several listeners.** Each person gets their own Navidrome account, their own library and their own playlists. Nobody sees anyone else's songs or plays.
 - **Daily mixes.** Playlists built every day from what you actually play, which leave out long mixes, loops and podcasts.
+- **Taste layer** (switch `taste.enabled`). Weighs this week's listening against months of it, so a one-day binge gets its
+  own "New in your rotation" mix the next morning without taking over your Daily Mixes.
+- **Listener page** (`:4541`). Everyone signs in with their Navidrome login: onboarding, song search and requests (admins
+  approve them), and a Home tab with their own stats, mixes and Discovery. Navidrome admins also get the dashboard there.
+- **Playlist box** (off by default). Describe a playlist in words and get one from your own library, using AudioMuse-AI's
+  sound analysis as its own Docker service (`audiomuse/`).
 - **A dashboard.** It shows today's plays, the health of every scheduled job, backups, and the listeners. It works on a phone too.
 - **Optional extras:** weekly Discovery picks from YouTube Mix radios, a talk-vs-music classifier that keeps podcasts out of mixes, a second lyrics source, and cover cropping.
 
 ## Requirements
 
-- Windows 10 or 11
-- Docker Desktop
-- Python 3.13
-- yt-dlp and ffmpeg (both from winget)
-- To listen away from home: Tailscale, or your own reverse proxy
+- **Docker** (recommended): Docker Engine with Compose on Linux or a NAS, or Docker Desktop on Windows/macOS. Nothing else:
+  Python, yt-dlp and ffmpeg are in the image.
+- **Or pipx**, for Windows users who will not install Docker: Python 3.11 or newer, ffmpeg (`winget install Gyan.FFmpeg`),
+  and Navidrome running however you like.
+- Optional: a local model server for tagging and playlist names (LM Studio, Ollama, or the bundled Ollama container, CPU or
+  NVIDIA GPU). Everything else runs on the CPU.
+- To listen away from home: Tailscale, or your own domain with Caddy or nginx; or keep it on your home network.
+  [docs/EXPOSURE.md](docs/EXPOSURE.md) has a recipe for each
 
 ## Quick start
 
-See [INSTALL.md](INSTALL.md). In short:
+See [INSTALL.md](INSTALL.md). With Docker, in short:
 
-1. Clone this repository and install the Python packages: `py -3.13 -m pip install -r requirements.txt`.
-2. Copy `config.example.json` to `dashboard\config.json` and set your music and data folders.
-3. Copy `users.example.json` to `users.json` and add your YouTube playlist.
-4. Run `docker compose up -d` to start Navidrome, then create your account at `http://localhost:4533`.
-5. Run the first sync, then register the scheduled tasks with the `Register-*.ps1` scripts.
+1. Clone this repository, copy `.env.example` to `.env` and set your folders in it.
+2. `docker compose up -d` starts Navidrome, the Sonomill scheduler, the listener page (`http://localhost:4541/sonomill/`) and
+   the listen receiver. Navidrome admins find the dashboard in the listener page's Admin tab.
+3. Create your Navidrome account at `http://localhost:4533`, then save its login for Sonomill:
+   `docker compose exec -it scheduler python set-nd-login.py`.
+4. Put your playlist link in `sonomill-home/users.secrets.json` and your Navidrome user id in `sonomill-home/users.json`.
+   The playlist syncs every 8 minutes; `docker compose exec scheduler python scheduler.py now library-sync` starts one now.
+
+Without Docker: `pipx install git+https://github.com/1maginated/sonomill`, then `sonomill setup` and `sonomill run`
+(`sonomill service install` starts it at logon).
 
 ## How it fits together
 
@@ -38,8 +56,12 @@ YouTube playlists ──yt-dlp──> music library (MP3 + tags + lyrics) ──
                                       │                                      │
                                       └── daily mixes, Discovery, talk ──────┘
                                                      │
-                                        dashboard (http://localhost:4540)
+                       listener page + Admin tab (http://localhost:4541/sonomill/)
 ```
+
+Sonomill's own scheduler (`scheduler.py`, times in `schedule.default.json`) runs the jobs: the playlist sync every 8 minutes,
+the nightly digest, brain and playlists at 3:30, weekly discovery on Monday, a morning check, and the long-running listen
+receiver, now-playing poll and dashboard.
 
 ## Safety
 
@@ -47,10 +69,23 @@ YouTube playlists ──yt-dlp──> music library (MP3 + tags + lyrics) ──
 - Navidrome's database is only ever read from a snapshot.
 - Secrets (passwords, keys, tokens) live in files that `.gitignore` keeps out of git.
 
-## Status
+## Legal notice
 
-Sonomill is a personal project that grew into something shareable. Expect rough edges, and please open an issue when something breaks.
+Sonomill is a library manager. It runs yt-dlp and other tools as separate programs on your own computer; it does not host,
+share or sell music. You are responsible for following the terms of the services you use and the copyright law where you
+live: only download what you have the right to keep, and keep your server private. New installs have admin-created
+accounts only, no public sign-up and share links off, and Sonomill warns before you add a second listener.
+
+Sonomill is not affiliated with, endorsed by or sponsored by YouTube, Google, SoundCloud, Bandcamp, Spotify or Navidrome.
+This is not legal advice.
+
+## Status and contributing
+
+Sonomill is a personal project that grew into something shareable. Expect rough edges, and please open an issue when
+something breaks. Its author reviews and merges every change for now; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Security problems: [SECURITY.md](SECURITY.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). GPL and AGPL tools (for example AudioMuse-AI) run as separate programs that Sonomill talks to; none of their code is
+bundled into Sonomill.
