@@ -18,7 +18,8 @@ There are three ways to run Sonomill. Pick one.
    docker compose up -d
    ```
 
-   This starts four containers: `navidrome` (:4533), `scheduler`, `dashboard` (:4540, plus the listener page on :4541) and
+   This starts four containers: `navidrome` (:4533), `scheduler`, `dashboard` (the listener page on :4541; the dashboard itself
+   stays inside the container and opens from the listener page's Admin tab) and
    `receiver` (:8766), each with a
    health check (`docker compose ps` shows them healthy within a minute or two). Everything listens on `SONO_BIND_IP`, which
    is 127.0.0.1 (this computer only) until you change it, for example to your Tailscale address.
@@ -89,11 +90,10 @@ of a large library takes hours. Then switch on `"playlist_box": {"enabled": true
 
 ## Keeping it private
 
-- **The dashboard (:4540) has no login of its own yet.** Anyone who can reach the port can read it (plays, listeners, job
-  logs). Its buttons only work from the server itself, or from your own Tailscale devices. Keep `SONO_BIND_IP` at 127.0.0.1,
-  or set it to your Tailscale address, and never forward 4540 on your router. When other listeners share your tailnet, list
-  your own devices in `users.json` `"owner_device_ips"` so only they count as yours. Navidrome admins can reach it safely
-  through the listener page's Admin tab instead (`admin_web`).
+- **The admin dashboard is the listener page's Admin tab** (`/sonomill/admin`), open only to Navidrome admins. The dashboard
+  program behind it (port 4540) has no login of its own, so it only listens on this computer: inside the container with
+  Docker (the port is not published), on 127.0.0.1 with pipx. Don't publish or forward 4540. Opening it on the server
+  itself (`http://localhost:4540`, pipx) shows the owner-only parts too.
 - **The listener page (:4541)** uses Navidrome logins. To reach it from phones, put it behind HTTPS (Tailscale Serve or
   Funnel, or Caddy); the session cookie is then marked Secure. Sessions last `listener_web.session_hours` (72 by default);
   a user you take admin rights from keeps them until their session ends or the page restarts.
@@ -214,7 +214,8 @@ powershell -ExecutionPolicy Bypass -File Register-BootCheckTask.ps1
 powershell -ExecutionPolicy Bypass -File Register-DigestTask.ps1
 ```
 
-Then open the dashboard at `http://localhost:4540`.
+Then open the listener page at `http://localhost:4541/sonomill/` and sign in with a Navidrome admin login; the dashboard
+is its Admin tab (on the server itself it also opens at `http://localhost:4540`).
 
 ## 8. Your phone
 

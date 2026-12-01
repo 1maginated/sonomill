@@ -1,7 +1,7 @@
 # Sonomill stack. Copy .env.example to .env, set your folders in it, then:   docker compose up -d
 # docker-compose.yml itself needs no edits. What runs is chosen by COMPOSE_PROFILES in .env:
 #   (none)            Navidrome only (how the original Windows server runs it; its jobs are Windows scheduled tasks)
-#   sonomill          + the Sonomill scheduler, dashboard (:4540) and listen receiver (:8766)      <- .env.example's default
+#   sonomill          + the Sonomill scheduler, listener page with the admin dashboard (:4541) and listen receiver (:8766)
 #   sonomill,ollama   + a local Ollama model server on the CPU (set SONO_AI_BACKEND=ollama, SONO_AI_HOST=ollama)
 #   sonomill,gpu      + the same Ollama on an NVIDIA GPU (needs the NVIDIA Container Toolkit; Docker Desktop: WSL2 + driver)
 # Models are downloaded only for the extras you switch on (config.json "extras", models.py).
@@ -100,12 +100,12 @@ services:
     command: ["dashboard"]
     environment:
       <<: *sono-env
-      DASH_HOST: 0.0.0.0
+      # 1 Dec 2026: the dashboard listens on 127.0.0.1 INSIDE this container and its port is not published. Admins reach it
+      # only through the listener page's Admin tab (/sonomill/admin, Navidrome admin login), which runs in this container.
+      DASH_HOST: 127.0.0.1
       DASH_NO_CAMERA: "1"
-      DASH_ALLOWED_HOSTS: ${SONO_BIND_IP:-127.0.0.1}
     ports:
-      - "${SONO_BIND_IP:-127.0.0.1}:4540:4540"
-      - "${SONO_BIND_IP:-127.0.0.1}:4541:4541"   # the listener page (sonoweb): sign-in, search, requests, Home tab
+      - "${SONO_BIND_IP:-127.0.0.1}:4541:4541"   # the listener page (sonoweb): sign-in, search, requests, Home tab, Admin tab
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4540/healthz', timeout=5)"]
       interval: 30s

@@ -1,8 +1,8 @@
 #!/bin/sh
 # Sonomill container entrypoint (30 Nov 2026, packaging).
 #   scheduler   timed jobs (playlist sync, nightly digest, weekly discovery ...); the services run as their own containers
-#   dashboard   the dashboard on :4540, plus the listener page on :4541 in the same container (its Admin tab forwards to
-#               the dashboard over 127.0.0.1, so the two share one network namespace)
+#   dashboard   the listener page on :4541 and, on 127.0.0.1 inside the container only, the dashboard (:4540) that its
+#               Admin tab forwards to (so the dashboard is never reachable without a Navidrome admin login)
 #   receiver    the listen receiver on :8766 (Web Scrobbler, Navidrome plugin events)
 #   test        the test suite against the shipped files
 #   anything else runs as a command inside the home folder (e.g. "python users.py")

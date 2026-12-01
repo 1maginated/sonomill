@@ -140,8 +140,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
       <div role="tabpanel" id="p-docker" aria-labelledby="t-docker"><pre>git clone https://github.com/1maginated/sonomill
 cd sonomill
 cp .env.example .env      <span class="c"># set your music folder, TZ</span>
-docker compose up -d      <span class="c"># Navidrome :4533, dashboard :4540,</span>
-                          <span class="c"># listener page :4541</span>
+docker compose up -d      <span class="c"># Navidrome :4533, listener page :4541</span>
+                          <span class="c"># (admins: its Admin tab)</span>
 docker compose exec -it scheduler python set-nd-login.py</pre></div>
       <div role="tabpanel" id="p-pipx" aria-labelledby="t-pipx" hidden><pre>winget install Python.Python.3.13 Gyan.FFmpeg
 py -3.13 -m pip install --user pipx

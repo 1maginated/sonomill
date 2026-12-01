@@ -48,7 +48,8 @@ DASH_DEFAULTS = {                 # 30 Nov 2026 (#17): the listener's own Home t
 }
 
 ADMIN_DEFAULTS = {                # 30 Nov 2026 (admin split): the owner's dashboard behind this page's login, admins only
-    "enabled": False,             # off by default (it widens what the public address serves); the owner turns it on
+    "enabled": True,              # 1 Dec 2026 (owner): the ONLY admin dashboard of a public install (Navidrome admin login);
+                                  # the raw dashboard on :4540 stays on 127.0.0.1 / inside the container
     "dashboard_port": 4540,       # where dashboard\\server.py listens on this PC
 }
 

@@ -86,5 +86,6 @@
     "banned": [],
     "blocked_terms": []
   },
+  "admin_web": {"_note": "The admin dashboard: Navidrome admins open it from the listener page (/sonomill/admin). The dashboard itself (port 4540) only listens on this computer.", "enabled": true, "dashboard_port": 4540},
   "prompt_box": {"_note": "The dashboard prompt box: a local model reads Sonomill's files and proposes edits that are only written after you press Approve. Off by default.", "enabled": false}
 }
