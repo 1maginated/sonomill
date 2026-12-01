@@ -9,7 +9,7 @@ numpy==2.5.4
 opencv-python-headless==5.0.0.93
 pillow==13.0.0
 psutil==7.0.0
-requests==2.32.4
+requests==2.33.1
 scikit-learn==1.9.1
 scipy==1.18.1
 apscheduler==3.11.0   # 30 Nov 2026 (packaging): scheduler.py, the built-in replacement for the Windows scheduled tasks

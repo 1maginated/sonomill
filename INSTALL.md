@@ -87,6 +87,21 @@ mix. It runs in the nightly job; nothing to download.
 writes `audiomuse/.env` with fresh secrets, then `docker compose -f audiomuse/docker-compose.yaml up -d`. Its first scan
 of a large library takes hours. Then switch on `"playlist_box": {"enabled": true}`.
 
+## Keeping it private
+
+- **The dashboard (:4540) has no login of its own yet.** Anyone who can reach the port can read it (plays, listeners, job
+  logs). Its buttons only work from the server itself, or from your own Tailscale devices. Keep `SONO_BIND_IP` at 127.0.0.1,
+  or set it to your Tailscale address, and never forward 4540 on your router. When other listeners share your tailnet, list
+  your own devices in `users.json` `"owner_device_ips"` so only they count as yours. Navidrome admins can reach it safely
+  through the listener page's Admin tab instead (`admin_web`).
+- **The listener page (:4541)** uses Navidrome logins. To reach it from phones, put it behind HTTPS (Tailscale Serve or
+  Funnel, or Caddy); the session cookie is then marked Secure. Sessions last `listener_web.session_hours` (72 by default);
+  a user you take admin rights from keeps them until their session ends or the page restarts.
+- **The listen receiver (:8766)** needs its token on every request.
+- **Docker** runs Sonomill's containers as root unless you set `PUID`/`PGID` in `.env`; set them on a shared machine.
+  AudioMuse-AI's compose file uses its `latest` image; pin a version with `AUDIOMUSE_IMAGE` if you want repeatable updates.
+- Keep `.env`, `users.secrets.json`, `*.token`, `*.key` and `cookies.txt` private; `.gitignore` already keeps them out of git.
+
 ## Changing job times
 
 `schedule.default.json` lists every job; do not edit it (an upgrade replaces it). Put changes in `schedule.json` next to it:
