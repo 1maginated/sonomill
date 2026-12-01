@@ -25,7 +25,7 @@ from sonoweb import catalog, ndclient, onboarding, reqqueue, settings as S, song
 
 STATIC = Path(__file__).resolve().parent / "static"
 COOKIE = "sonomill_sid"
-PREFIX = "/sonomill"            # the page can also be published under this path (Tailscale Funnel / Caddy route)
+PREFIX = S.WEB_DEFAULTS["base_path"]   # the default publishing path; the live one is listener_web.base_path (base())
 SESSIONS = {}
 _SLOCK = threading.Lock()
 FAILS = {}
@@ -99,6 +99,67 @@ def fail_add(ip):
         FAILS.setdefault(ip, []).append(time.time())
 
 
+def base():
+    """The publishing path (listener_web.base_path, SONO_WEB_BASE_PATH): "/sonomill" by default, "" = the root."""
+    return S.web()["base_path"]
+
+
+# 1 Dec 2026 (exposure): which peers may tell us the real client address, scheme and path prefix.
+_WORDS = {"loopback": ("127.0.0.0/8", "::1/128"),
+          "private": ("127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")}
+_NETS = {"key": None, "nets": ()}
+
+
+def trusted_nets():
+    import ipaddress
+    items = tuple(S.web()["trusted_proxies"])
+    if _NETS["key"] != items:
+        nets = []
+        for it in items:
+            for x in _WORDS.get(it.lower(), (it,)):
+                try:
+                    nets.append(ipaddress.ip_network(x, strict=False))
+                except ValueError:
+                    log("listener_web.trusted_proxies: ignored %r (not an address or range)" % x[:60])
+        _NETS.update(key=items, nets=tuple(nets))
+    return _NETS["nets"]
+
+
+def _addr(s):
+    """An ip_address from "1.2.3.4", "1.2.3.4:5678", "[::1]:80" or "::ffff:1.2.3.4"; None when it is not one."""
+    import ipaddress
+    s = (s or "").strip()
+    if s.startswith("["):
+        s = s[1:].split("]", 1)[0]
+    elif s.count(":") == 1:
+        s = s.split(":", 1)[0]
+    try:
+        a = ipaddress.ip_address(s.split("%", 1)[0])
+    except ValueError:
+        return None
+    return a.ipv4_mapped or a if a.version == 6 else a
+
+
+def is_trusted(ip):
+    a = _addr(ip)
+    return bool(a) and any(a.version == n.version and a in n for n in trusted_nets())
+
+
+def client_ip(peer, xff):
+    """The address the login limiter counts. Behind a trusted proxy: the rightmost X-Forwarded-For entry that is not itself
+    a trusted proxy (entries to its left are whatever the client sent, so they are never believed). Otherwise the peer."""
+    if not xff or not is_trusted(peer):
+        return peer
+    hops = [h.strip() for h in xff.split(",") if h.strip()]
+    for h in reversed(hops):
+        a = _addr(h)
+        if a is None:
+            return peer               # a malformed hop: count the proxy itself rather than a string the client chose
+        if not is_trusted(str(a)):
+            return str(a)
+    return str(_addr(hops[0])) if hops else peer
+
+
 def public_user(u):
     role = reqqueue.role(u)
     return {"username": u["username"], "name": u.get("name") or u["username"], "is_admin": role == "admin",
@@ -120,7 +181,10 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------------------------------------------------------------------------------- plumbing
     def _ip(self):
-        return self.client_address[0]
+        return client_ip(self.client_address[0], self.headers.get("X-Forwarded-For"))
+
+    def _via_proxy(self):
+        return is_trusted(self.client_address[0])
 
     def _sid(self):
         c = http.cookies.SimpleCookie(self.headers.get("Cookie") or "")
@@ -128,22 +192,35 @@ class Handler(BaseHTTPRequestHandler):
 
     def _secure(self):
         host = (self.headers.get("Host") or "").split(":")[0].lower()
-        return (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" or host.endswith(".ts.net")
+        proto = (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
+        return (self._via_proxy() and proto == "https") or host.endswith(".ts.net")
+
+    def _fwd_prefix(self):
+        """X-Forwarded-Prefix from a trusted proxy that strips the path before passing the request on (nginx, Traefik)."""
+        if not self._via_proxy():
+            return ""
+        raw = (self.headers.get("X-Forwarded-Prefix") or "").split(",")[0].strip()
+        p = S.base_path(raw) if raw else ""
+        return p if raw.strip("/") and p == "/" + raw.strip().strip("/") else ""
 
     def _path(self):
-        """The request path without the optional publishing prefix. None = send a redirect to PREFIX + "/"."""
+        """The request path without the publishing prefix (listener_web.base_path). None = redirect to base() + "/"."""
         path = urllib.parse.urlsplit(self.path).path
+        pre = base()
         self.prefix_used = ""
-        if path == PREFIX:
+        if pre and path == pre:
             return None
-        if path.startswith(PREFIX + "/"):
-            path = path[len(PREFIX):]
-            self.prefix_used = PREFIX
-        elif (self.headers.get("Host") or "").split(":")[0].lower().endswith(".ts.net"):
+        if pre and path.startswith(pre + "/"):
+            self.prefix_used = pre
+            return path[len(pre):]
+        fwd = self._fwd_prefix()
+        if fwd:
+            self.prefix_used = fwd
+        elif pre and (self.headers.get("Host") or "").split(":")[0].lower().endswith(".ts.net"):
             # 30 Nov 2026 (Admin tab stuck): Tailscale Serve/Funnel mounts this page at /sonomill but STRIPS that prefix before
             # proxying (it sends /admin/..., no X-Forwarded-Prefix). The browser still sees /sonomill/..., so absolute addresses
             # this server writes (the admin proxy's rewrite, redirects) must carry it, or they land on Navidrome at "/".
-            self.prefix_used = PREFIX
+            self.prefix_used = pre
         return path
 
     def _send_raw(self, code, body, ctype, extra, stream=None):
@@ -252,7 +329,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self._path()
         if path is None:
-            self.send_response(308); self.send_header("Location", PREFIX + "/"); self.send_header("Content-Length", "0")
+            self.send_response(308); self.send_header("Location", base() + "/"); self.send_header("Content-Length", "0")
             self.end_headers(); return
         try:
             if path == "/admin" or path.startswith("/admin/"):           # 30 Nov 2026 (admin split)
@@ -696,7 +773,7 @@ def direct_route(host):
         import publicpath
         name, port = publicpath._host(), publicpath.PORT_FILE.read_text(encoding="utf-8").strip()
         if name and re.fullmatch(r"[0-9]{2,5}", port) and publicpath.FLAG.exists():
-            out["direct"] = "https://%s:%s%s/" % (name, port, PREFIX)
+            out["direct"] = "https://%s:%s%s/" % (name, port, base())
     except Exception:
         pass
     return out

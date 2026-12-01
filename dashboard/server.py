@@ -969,6 +969,17 @@ def serve(host):
     srv.serve_forever()
 
 
+def _tailnet_opt_in():
+    env = os.environ.get("DASH_TAILNET", "").strip().lower()
+    if env:
+        return env in ("1", "true", "yes", "on")
+    try:
+        with open(Path(__file__).resolve().parent / "config.json", encoding="utf-8-sig") as f:
+            return json.load(f).get("dashboard_tailnet") is True
+    except Exception:
+        return False
+
+
 def tailscale_watcher():
     """Bind the Tailscale address as soon as it exists (it may be missing right after logon)."""
     while True:
@@ -1010,7 +1021,10 @@ if __name__ == "__main__":
         except Exception:
             log("camera watcher failed: " + traceback.format_exc().splitlines()[-1])
     bind = os.environ.get("DASH_HOST", "127.0.0.1")       # 30 Nov 2026: Docker sets 0.0.0.0 (the published port limits access)
-    if bind == "127.0.0.1":
+    # 1 Dec 2026 (owner: no raw dashboard in public installs): the dashboard has no login of its own, so it no longer binds the
+    # Tailscale address by itself. Admins use the listener page's Admin tab. The original server opts back in with
+    # "dashboard_tailnet": true in dashboard\config.json (or DASH_TAILNET=1).
+    if bind == "127.0.0.1" and _tailnet_opt_in():
         threading.Thread(target=tailscale_watcher, daemon=True).start()
     feedlib.prewarm()                                       # 21 Nov 2026: the first visit after a restart gets a ready view, not a 13 s wait
     try:

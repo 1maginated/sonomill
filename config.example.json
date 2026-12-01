@@ -58,7 +58,11 @@
     "_note": "Sonomill listener page (sonoweb, 30 Nov 2026): sign in with the Navidrome login; onboarding, search and song requests. Private by default; publish behind HTTPS or Tailscale.",
     "enabled": true,
     "host": "127.0.0.1",
-    "port": 4541
+    "port": 4541,
+    "_exposure": "How it is reached from other devices: docs/EXPOSURE.md. base_path is the path it is published under ('/' = its own host name); trusted_proxies are the reverse proxies whose X-Forwarded-For is believed; public_url is the address listeners are told.",
+    "base_path": "/sonomill",
+    "trusted_proxies": ["loopback"],
+    "public_url": ""
   },
   "onboarding": {
     "_note": "First-login onboarding (sonoweb/onboarding.py). pool 'shared' = genres, artists and Starter Mix songs from every library on the server (owner's choice 30 Nov 2026); 'own' = the listener's own library only.",

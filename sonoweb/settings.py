@@ -16,6 +16,13 @@ WEB_DEFAULTS = {
     "host": "127.0.0.1",          # private by default; put it behind HTTPS (Caddy) or Tailscale to reach it from phones
     "port": 4541,
     "public_url": "",             # how listeners reach it (shown in welcome texts); empty = not published
+    # 1 Dec 2026 (exposure): the path the page is published under. "/sonomill" fits a reverse proxy or Tailscale route that
+    # shares a host name with Navidrome; "/" serves it at the root (its own subdomain). The page also answers at "/" either way.
+    "base_path": "/sonomill",
+    # Proxies whose X-Forwarded-For / -Proto / -Prefix headers are believed (the login limiter needs the real client address,
+    # or everyone behind one proxy shares a single limit). IPs or CIDR ranges, plus the words "loopback" and "private"
+    # (10/8, 172.16/12, 192.168/16, fc00::/7: Docker's own networks). Headers from anyone else are ignored.
+    "trusted_proxies": ["loopback"],
     "session_hours": 72,
     "login_fails_per_10min": 8,   # per client address, on top of Navidrome's own limiter
     "direct_page": True,          # 30 Nov 2026: move a visitor from the Funnel address to the direct path (publicpath.py) when
@@ -132,7 +139,21 @@ def _block(name, defaults, env_prefix, refresh=False):
 
 
 def web(refresh=False):
-    return _block("listener_web", WEB_DEFAULTS, "SONO_WEB_", refresh)
+    d = _block("listener_web", WEB_DEFAULTS, "SONO_WEB_", refresh)
+    d["base_path"] = base_path(d["base_path"])
+    return d
+
+
+def base_path(v):
+    """"/sonomill", "sonomill/", " /a/b/ " -> "/sonomill", "/a/b"; "", "/" -> "" (the root). Anything that is not a plain
+    path (a full URL, "..", odd characters) falls back to the default, so a typo cannot turn into an open redirect."""
+    s = str(v or "").strip().strip("/")
+    if not s:
+        return ""
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*", s) or any(p in (".", "..") for p in s.split("/")):
+        return WEB_DEFAULTS["base_path"]
+    return "/" + s
 
 
 def onboarding(refresh=False):

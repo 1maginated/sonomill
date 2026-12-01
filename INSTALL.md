@@ -22,7 +22,8 @@ There are three ways to run Sonomill. Pick one.
    stays inside the container and opens from the listener page's Admin tab) and
    `receiver` (:8766), each with a
    health check (`docker compose ps` shows them healthy within a minute or two). Everything listens on `SONO_BIND_IP`, which
-   is 127.0.0.1 (this computer only) until you change it, for example to your Tailscale address.
+   is 127.0.0.1 (this computer only) until you change it. To reach it from your phone, follow one recipe in
+   [docs/EXPOSURE.md](docs/EXPOSURE.md): home network only, Tailscale, or your own domain with Caddy or nginx.
 2. Open `http://localhost:4533` and create the first account (the admin). Then save a login for Sonomill's scripts:
 
    ```sh
@@ -71,9 +72,10 @@ from the home folder exactly as on the original server: `sonomill script users.p
 
 ## Extras
 
-**Listener page** (`http://localhost:4541`). Every listener signs in with their Navidrome login. Switch it off with
-`"listener_web": {"enabled": false}` in `dashboard/config.json`. The Admin tab (the dashboard for Navidrome admins) is off
-until you set `"admin_web": {"enabled": true}`.
+**Listener page** (`http://localhost:4541/sonomill/`). Every listener signs in with their Navidrome login. Switch it off
+with `"listener_web": {"enabled": false}` in `dashboard/config.json`. Navidrome admins get the Admin tab (the dashboard);
+switch that off with `"admin_web": {"enabled": false}`. Its address, path and proxies are in
+[docs/EXPOSURE.md](docs/EXPOSURE.md).
 
 **SoundCloud and Bandcamp.** `sonomill script extsources.py fetch <link>` (Docker: `docker compose exec scheduler python
 extsources.py fetch <link>`) puts new songs in the quarantine folder (`<music>/incoming`). `extsources.py list` shows them,
@@ -95,7 +97,8 @@ of a large library takes hours. Then switch on `"playlist_box": {"enabled": true
   Docker (the port is not published), on 127.0.0.1 with pipx. Don't publish or forward 4540. Opening it on the server
   itself (`http://localhost:4540`, pipx) shows the owner-only parts too.
 - **The listener page (:4541)** uses Navidrome logins. To reach it from phones, put it behind HTTPS (Tailscale Serve or
-  Funnel, or Caddy); the session cookie is then marked Secure. Sessions last `listener_web.session_hours` (72 by default);
+  Funnel, or Caddy/nginx; see [docs/EXPOSURE.md](docs/EXPOSURE.md)); the session cookie is then marked Secure. Never
+  forward 4533, 4541 or 8766 on your router directly: forward only 80 and 443 to a reverse proxy. Sessions last `listener_web.session_hours` (72 by default);
   a user you take admin rights from keeps them until their session ends or the page restarts.
 - **The listen receiver (:8766)** needs its token on every request.
 - **Docker** runs Sonomill's containers as root unless you set `PUID`/`PGID` in `.env`; set them on a shared machine.
