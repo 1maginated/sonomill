@@ -32,7 +32,7 @@ CONFIG_FILE = Path(os.environ.get("SONO_CONFIG") or (Path(__file__).resolve().pa
 def _load():
     d = dict(_DEFAULTS)
     try:
-        with open(CONFIG_FILE, encoding="utf-8") as f:
+        with open(CONFIG_FILE, encoding="utf-8-sig") as f:
             u = json.load(f)
         for k, v in u.items():
             if isinstance(v, str) and v.strip():

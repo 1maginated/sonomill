@@ -57,7 +57,9 @@ SONO_BIND_IP=0.0.0.0          # or this computer's LAN address, e.g. 192.168.1.2
 SONO_PUBLIC_URL=http://192.168.1.20:4541/sonomill/
 ```
 
-then `docker compose up -d`. On phones: Navidrome is `http://192.168.1.20:4533` and the listener page is
+With no proxy in front you can also add `SONO_TRUSTED_PROXIES=none`: Docker Desktop (Windows, macOS) hands every LAN
+connection to the container from its own network, so a device could otherwise claim another address and step around the
+failed-sign-in limit. Then `docker compose up -d`. On phones: Navidrome is `http://192.168.1.20:4533` and the listener page is
 `http://192.168.1.20:4541/sonomill/`. Give the computer a fixed address in your router (a DHCP reservation) so the links
 keep working.
 

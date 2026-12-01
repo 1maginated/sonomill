@@ -13,7 +13,7 @@ def _load_config():
     Missing file, bad JSON or missing keys fall back to the defaults below."""
     d = {"nav": str(_sp.NAV), "music": str(_sp.MUSIC)}
     try:
-        with open(Path(__file__).resolve().parent / "config.json", encoding="utf-8") as f:
+        with open(Path(__file__).resolve().parent / "config.json", encoding="utf-8-sig") as f:
             u = json.load(f)
         for k in ("nav", "music", "covers", "library"):
             if isinstance(u.get(k), str) and u[k].strip():

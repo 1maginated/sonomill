@@ -30,7 +30,9 @@ There are three ways to run Sonomill. Pick one.
    docker compose exec -it scheduler python set-nd-login.py            # your listening account
    docker compose exec -it scheduler python set-nd-login.py --service  # optional: a separate admin only the scripts use
    ```
-3. Your settings live in `sonomill-home/` (the `SONO_HOME_DIR` folder): put your Navidrome user id in `users.json` and your
+   The first command also puts your Navidrome user id into `users.json`. If a container named `navidrome` already runs on
+   this computer, set `SONO_ND_CONTAINER` in `.env` to another name.
+3. Your settings live in `sonomill-home/` (the `SONO_HOME_DIR` folder): check `users.json` and put your
    playlist link in `users.secrets.json` (`{"u1": {"sources": {"main": "https://www.youtube.com/playlist?list=..."}}}`).
    For age-restricted or private playlists, export a `cookies.txt` into `sonomill-home/` and set
    `SONO_YTDLP_COOKIES=/sonomill/cookies.txt` in `.env`.
@@ -60,6 +62,7 @@ and logs are never touched, and a file you edited yourself is kept, with the new
 winget install Python.Python.3.13
 winget install Gyan.FFmpeg
 py -3.13 -m pip install --user pipx
+py -3.13 -m pipx ensurepath  # then close PowerShell and open a new one, so the pipx and sonomill commands are found
 pipx install git+https://github.com/1maginated/sonomill
 sonomill setup            # copies the app into %USERPROFILE%\Sonomill (or SONO_HOME) and checks the tools
 sonomill run              # the scheduler with the dashboard, listen receiver and now-playing poll
@@ -69,6 +72,9 @@ sonomill service install  # optional: start it at logon (one scheduled task inst
 Navidrome runs however you like (its own installer, or `docker compose up -d navidrome`). Settings are the same files as in
 Docker, in the home folder: `dashboard\config.json`, `users.json`, `users.secrets.json`, `schedule.json`. The scripts run
 from the home folder exactly as on the original server: `sonomill script users.py`, `sonomill now nightly-digest`.
+Save the scripts' Navidrome login with `sonomill script set-nd-login.py`; it also fills your Navidrome user id into
+`users.json`. The listener page is `http://localhost:4541/sonomill/`; to reach it from your phone see
+[docs/EXPOSURE.md](docs/EXPOSURE.md).
 
 ## Extras
 

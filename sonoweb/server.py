@@ -105,7 +105,7 @@ def base():
 
 
 # 1 Dec 2026 (exposure): which peers may tell us the real client address, scheme and path prefix.
-_WORDS = {"loopback": ("127.0.0.0/8", "::1/128"),
+_WORDS = {"none": (), "loopback": ("127.0.0.0/8", "::1/128"),
           "private": ("127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")}
 _NETS = {"key": None, "nets": ()}
 

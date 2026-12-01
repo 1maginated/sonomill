@@ -74,7 +74,7 @@ def settings(refresh=False):
     if not refresh and _cache["v"] is not None and now - _cache["t"] < 30:
         return dict(_cache["v"])
     try:
-        with open(CONFIG_FILE, encoding="utf-8") as f:
+        with open(CONFIG_FILE, encoding="utf-8-sig") as f:
             blk = json.load(f).get("playlist_box") or {}
         blk = blk if isinstance(blk, dict) else {}
     except Exception:
