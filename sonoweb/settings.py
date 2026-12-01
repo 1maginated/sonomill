@@ -20,8 +20,9 @@ WEB_DEFAULTS = {
     # shares a host name with Navidrome; "/" serves it at the root (its own subdomain). The page also answers at "/" either way.
     "base_path": "/sonomill",
     # Proxies whose X-Forwarded-For / -Proto / -Prefix headers are believed (the login limiter needs the real client address,
-    # or everyone behind one proxy shares a single limit). IPs or CIDR ranges, plus the words "loopback" and "private"
-    # (10/8, 172.16/12, 192.168/16, fc00::/7: Docker's own networks). Headers from anyone else are ignored.
+    # or everyone behind one proxy shares a single limit). IPs or CIDR ranges, plus the words "loopback", "local" (loopback
+    # and the networks this machine is directly on: Docker's own network inside a container; Linux only) and "private"
+    # (10/8, 172.16/12, 192.168/16, fc00::/7). Headers from anyone else are ignored.
     "trusted_proxies": ["loopback"],
     "session_hours": 72,
     "login_fails_per_10min": 8,   # per client address, on top of Navidrome's own limiter

@@ -47,6 +47,20 @@ class TrustTest(Temp):
             self.assertTrue(self.s.is_trusted(ip), ip)
         self.assertFalse(self.s.is_trusted("100.70.1.1"))
 
+    def test_local_word_reads_the_route_table(self):
+        import tempfile
+        f = Path(tempfile.mkdtemp(prefix="route-")) / "route"
+        f.write_text("Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n"
+                     "eth0\t00000000\t010015AC\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
+                     "eth0\t000015AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n", encoding="ascii")
+        self.assertEqual(self.s._local_subnets(str(f)), ("172.21.0.0/16",))
+        self.assertEqual(self.s._local_subnets(str(f) + "-missing"), ())
+        with mock.patch.object(self.s, "_local_subnets", return_value=("172.21.0.0/16",)):
+            self.trust("local")
+            self.assertTrue(self.s.is_trusted("172.21.0.1"))
+            self.assertTrue(self.s.is_trusted("127.0.0.1"))
+            self.assertFalse(self.s.is_trusted("192.168.1.5"))     # the home LAN is not a proxy
+
     def test_client_ip(self):
         ip = self.s.client_ip
         self.assertEqual(ip("127.0.0.1", None), "127.0.0.1")
@@ -109,6 +123,19 @@ class ServedTest(Temp):
         self.set_cfg(listener_web={"base_path": "/"})
         self.assertEqual(self.call("GET", "/")[0], 200)
         self.assertEqual(self.call("GET", "/sonomill")[0], 404)      # the old path is just a missing file now
+
+    def page(self, path, headers=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request("GET", path, headers=headers or {})
+        r = c.getresponse()
+        return r.read().decode("utf-8")
+
+    def test_base_tag(self):
+        self.assertIn('<base href="/sonomill/">', self.page("/sonomill/"))
+        self.assertIn('<base href="/">', self.page("/"))
+        # Tailscale: /sonomill without a slash arrives as "/", and the page still points at /sonomill/
+        self.assertIn('<base href="/sonomill/">', self.page("/", {"Host": "pc.tail1234.ts.net"}))
+        self.assertIn('<base href="/apps/sono/">', self.page("/", {"X-Forwarded-Prefix": "/apps/sono"}))
 
     def test_env_wins(self):
         with mock.patch.dict(os.environ, {"SONO_WEB_BASE_PATH": "/x"}):

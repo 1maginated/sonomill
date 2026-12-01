@@ -27,7 +27,7 @@ What there is to reach:
 | `SONO_ND_PORT`, `SONO_PAGE_PORT`, `SONO_RECEIVER_PORT` | `listener_web.port`; env `SONO_RECEIVER_PORT` | 4533, 4541, 8766 | the ports on this computer |
 | `SONO_BASE_PATH` | `listener_web.base_path` | `/sonomill` | the path the listener page is published under; `/` when it has its own host name |
 | `SONO_PUBLIC_URL` | `listener_web.public_url` | empty | the address listeners are told in welcome texts |
-| `SONO_TRUSTED_PROXIES` | `listener_web.trusted_proxies` | Docker `private`, pipx `["loopback"]` | the proxies whose `X-Forwarded-For` is believed (see below) |
+| `SONO_TRUSTED_PROXIES` | `listener_web.trusted_proxies` | Docker `local`, pipx `["loopback"]` | the proxies whose `X-Forwarded-For` is believed (see below) |
 | `SONO_ND_BASEURL` | Navidrome's own `ND_BASEURL` (and `navidrome_url` in config.json) | empty | Navidrome under a path, e.g. `/navidrome` |
 
 Docker reads `.env` when the containers start: run `docker compose up -d` after a change. With pipx, restart
@@ -35,9 +35,12 @@ Docker reads `.env` when the containers start: run `docker compose up -d` after 
 
 **Trusted proxies.** Failed sign-ins are limited per client address. Behind a reverse proxy every request comes from the
 proxy, so Sonomill takes the real address from `X-Forwarded-For`, but only when the request comes from an address in
-`trusted_proxies`; from anyone else the header is ignored, so it cannot be faked. The words `loopback` (127.0.0.0/8, ::1)
-and `private` (loopback plus 10/8, 172.16/12, 192.168/16 and fc00::/7, which covers Docker's own networks) are allowed next
-to plain addresses and ranges. If your proxy runs on another machine, add its address. `X-Forwarded-Proto: https` from a
+`trusted_proxies`; from anyone else the header is ignored. The words `loopback` (127.0.0.0/8, ::1), `local` (loopback plus
+the networks the machine is directly on; inside the container that is Docker's own network, which is what the host's ports
+and a proxy container connect from) and `private` (loopback plus 10/8, 172.16/12, 192.168/16 and fc00::/7) are allowed next
+to plain addresses and ranges. If your proxy runs on another machine, add its address. Set your proxy to **replace**
+`X-Forwarded-For` rather than add to it (Caddy and Tailscale do; for nginx see below), so a client cannot slip in a made-up
+address. `X-Forwarded-Proto: https` from a
 trusted proxy marks the session cookie Secure, and `X-Forwarded-Prefix` tells Sonomill the path when a proxy strips it.
 
 ---
@@ -86,7 +89,7 @@ music app, the server is `https://your-pc.your-tailnet.ts.net`.
 
 Tailscale passes requests on without the `/sonomill` part of the path; Sonomill notices `*.ts.net` names and still writes
 its links with `/sonomill`, so nothing else is needed. With Docker, Tailscale's requests arrive through Docker's network,
-which the default `SONO_TRUSTED_PROXIES=private` covers.
+which the default `SONO_TRUSTED_PROXIES=local` covers.
 
 ## 3. Your own domain with a reverse proxy
 
@@ -136,13 +139,13 @@ server {
     client_max_body_size 10m;
 
     proxy_set_header Host              $host;
-    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-For   $remote_addr;   # replace, don't append: a client can't slip in an address of its own
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_buffering off;                       # audio streams start at once
 
-    location = /sonomill { return 308 /sonomill/; }
-    location /sonomill/ { proxy_pass http://127.0.0.1:4541; }   # no path after the port: /sonomill stays in the request
-    location /          { proxy_pass http://127.0.0.1:4533; }   # Navidrome
+    location = /sonomill { proxy_pass http://127.0.0.1:4541; }  # Sonomill adds the slash itself
+    location /sonomill/  { proxy_pass http://127.0.0.1:4541; }  # no path after the port: /sonomill stays in the request
+    location /           { proxy_pass http://127.0.0.1:4533; }  # Navidrome
 }
 ```
 
@@ -156,9 +159,9 @@ Get the certificate with `sudo certbot --nginx -d music.example.com`.
   `/navidrome/*` to `127.0.0.1:4533` without stripping it. Sonomill's own calls to Navidrome follow the setting.
 - **A proxy that strips the path** (Traefik `StripPrefix`, nginx `proxy_pass http://127.0.0.1:4541/;`): send
   `X-Forwarded-Prefix: /sonomill` so the Admin tab's links still work.
-- **The proxy on another machine or in Docker**: add its address to `SONO_TRUSTED_PROXIES` (Docker's own ranges are already
-  in `private`), and set `SONO_BIND_IP` to the address it connects to (a proxy container reaches the host through
-  `host.docker.internal`).
+- **The proxy in Docker**: put it on Sonomill's network (`sonomill_default`) and point it at `dashboard:4541` and
+  `navidrome:4533`; `local` already trusts it. **On another machine**: add its address to `SONO_TRUSTED_PROXIES` and set
+  `SONO_BIND_IP` to the address it connects to.
 
 Then set `SONO_PUBLIC_URL=https://music.example.com/sonomill/`. Phones use `https://music.example.com` as the server.
 

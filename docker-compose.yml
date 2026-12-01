@@ -108,8 +108,9 @@ services:
       # sonomill-home/dashboard/config.json decides (base_path "/sonomill" unless changed there).
       SONO_WEB_BASE_PATH: ${SONO_BASE_PATH:-}
       SONO_WEB_PUBLIC_URL: ${SONO_PUBLIC_URL:-}
-      # Requests reach this container from Docker's own network, so its private ranges are the proxies to believe.
-      SONO_WEB_TRUSTED_PROXIES: ${SONO_TRUSTED_PROXIES:-private}
+      # Requests reach this container from Docker's own network ("local": the container's own subnet), so that is the proxy
+      # to believe. A proxy elsewhere: add its address.
+      SONO_WEB_TRUSTED_PROXIES: ${SONO_TRUSTED_PROXIES:-local}
     ports:
       - "${SONO_BIND_IP:-127.0.0.1}:${SONO_PAGE_PORT:-4541}:4541"   # the listener page: sign-in, search, requests, Home, Admin tab
     healthcheck:

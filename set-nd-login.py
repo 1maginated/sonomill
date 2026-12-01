@@ -47,7 +47,37 @@ def main(argv=None):
         f.write(user + "\n" + password + "\n")
     os.replace(tmp, target)
     print("Saved the login for %s in %s." % (user, target.name))
+    if not a.service:
+        fill_owner_id(a.url, user, password)
     return 0
+
+
+def fill_owner_id(url, user, password):
+    """1 Dec 2026 (fresh-install test): users.json wants the owner's Navidrome user id, which Navidrome's pages never show.
+    Navidrome's own sign-in returns it: print it, and put it into users.json when u1 still has the example's placeholder."""
+    try:
+        req = urllib.request.Request(url.rstrip("/") + "/auth/login", method="POST",
+                                     data=json.dumps({"username": user, "password": password}).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            nd_id = json.loads(r.read().decode("utf-8")).get("id") or ""
+    except Exception:
+        return
+    if not nd_id:
+        return
+    print("Your Navidrome user id is %s." % nd_id)
+    f = sonopaths.NAV / "users.json"
+    try:
+        raw = json.loads(f.read_text(encoding="utf-8-sig"))
+        u1 = next(u for u in raw.get("users", []) if u.get("uid") == "u1")
+    except Exception:
+        return
+    if str(u1.get("nd_user_id") or "").startswith("PASTE-"):
+        u1["nd_user_id"] = nd_id
+        tmp = f.with_name(f.name + ".tmp")
+        tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, f)
+        print("Put it into users.json as the owner's (u1) nd_user_id.")
 
 
 if __name__ == "__main__":

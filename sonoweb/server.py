@@ -110,13 +110,33 @@ _WORDS = {"loopback": ("127.0.0.0/8", "::1/128"),
 _NETS = {"key": None, "nets": ()}
 
 
+def _local_subnets(route_file="/proc/net/route"):
+    """The networks this machine sits on directly (Linux). In a container that is Docker's own network, where the host's
+    published ports and proxy containers connect from, and not the home LAN (fresh-install test: "private" also believed a
+    LAN client's made-up X-Forwarded-For)."""
+    import ipaddress, socket, struct
+    out = []
+    try:
+        with open(route_file, encoding="ascii") as f:
+            next(f)
+            for line in f:
+                c = line.split()
+                if len(c) > 7 and c[2] == "00000000" and c[1] != "00000000":
+                    dest, mask = (socket.inet_ntoa(struct.pack("<L", int(x, 16))) for x in (c[1], c[7]))
+                    out.append(str(ipaddress.ip_network("%s/%s" % (dest, mask), strict=False)))
+    except (OSError, ValueError, StopIteration):
+        pass
+    return tuple(out)
+
+
 def trusted_nets():
     import ipaddress
     items = tuple(S.web()["trusted_proxies"])
     if _NETS["key"] != items:
         nets = []
         for it in items:
-            for x in _WORDS.get(it.lower(), (it,)):
+            word = it.lower()
+            for x in (_WORDS["loopback"] + _local_subnets()) if word == "local" else _WORDS.get(word, (it,)):
                 try:
                     nets.append(ipaddress.ip_network(x, strict=False))
                 except ValueError:
@@ -390,6 +410,11 @@ class Handler(BaseHTTPRequestHandler):
         # 30 Nov 2026: was no-store, so every visit fetched every file again over Funnel. Now the browser keeps them and
         # asks "changed?" each time (no-cache + ETag): an unchanged file costs one tiny 304, an edit still shows at once.
         data = p.read_bytes()
+        if rel == "index.html":
+            # 1 Dec 2026 (fresh-install test): Tailscale answers https://pc.ts.net/sonomill (no slash) with this page, and the
+            # browser then resolved "static/app.js" to /static/app.js on Navidrome. A <base> naming the publishing path makes
+            # every relative address right whatever the browser shows (prefix_used is a checked path, never a URL).
+            data = data.replace(b"<head>", b'<head>\n<base href="%s/">' % self.prefix_used.encode("ascii"), 1)
         etag = '"%s"' % hashlib.sha1(data).hexdigest()[:20]
         cache = {"Cache-Control": "private, no-cache", "ETag": etag}
         if etag in (self.headers.get("If-None-Match") or ""):

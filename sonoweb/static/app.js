@@ -7,7 +7,8 @@ const STATUS = { waiting: "Waiting for an admin", queued: "In the queue", downlo
                  failed: "Couldn't get it", denied: "Not approved" };
 let ME = null;
 // Works at / and behind a path prefix such as /sonomill/ (Tailscale Funnel or Caddy): every address is relative to the page.
-const BASE = location.pathname.replace(/[^/]*$/, "");
+// The server writes <base href="/sonomill/"> into the page (1 Dec 2026), so this is right even at /sonomill without a slash.
+const BASE = new URL(".", document.baseURI).pathname;
 const U = (p) => BASE + p.replace(/^\//, "");
 
 async function api(path, body) {
