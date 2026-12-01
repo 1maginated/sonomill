@@ -39,7 +39,7 @@ x-sonomill: &sonomill
 services:
   navidrome:
     image: deluan/navidrome:0.64.2
-    container_name: navidrome
+    container_name: ${SONO_ND_CONTAINER:-navidrome}   # another name if a container called navidrome already runs here
     restart: unless-stopped
     ports:
       # 1 Dec 2026 (exposure, docs/EXPOSURE.md): one address for every published port, SONO_BIND_IP in .env. 127.0.0.1 (the
