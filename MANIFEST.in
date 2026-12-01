@@ -1,7 +1,10 @@
 # Everything the wheel's build hook needs when building from an sdist (pipx install from a git URL builds one).
 graft dashboard
+graft sonoweb
+graft taste_layer
+graft audiomuse
 graft docs
 graft navidrome-plugin
 graft tests
-include *.py *.ps1 *.json *.md *.txt *.yml LICENSE .env.example
-global-exclude __pycache__ *.pyc *.log *.jsonl *.db
+include *.py *.ps1 *.json *.md *.txt *.yml *.toml LICENSE .env.example
+global-exclude __pycache__ *.pyc *.log *.jsonl *.db .env

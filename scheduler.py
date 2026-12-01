@@ -18,7 +18,7 @@ Timing comes from APScheduler (MIT): one run of a job at a time, a run missed wh
              logged but does not fail the job), "per_user": "<feature>" (once for each other listener with that feature,
              SONO_UID set; users.py others <feature>), "args_if": {"<condition>": [extra args]}, "locks": [files removed after
              a timeout], "env": {...}, "ok_exits": [0, 3] (other exit codes that mean "not ready yet", not a failure)}
-  when      a condition or a list of them (all must hold): "multiuser", "players.<switch>", "ai" (ai_backend is not off),
+  when      a condition or a list of them (all must hold): "multiuser", "players.<switch>", "ai" (ai_backend is not off), "listener-web",
             "extras.<name>" (a heavy extra switched on in config.json "extras"), "navidrome-db" (Navidrome's database
             exists), "file:<path>", "windows", "posix";
             a leading "!" negates
@@ -183,6 +183,12 @@ def condition(c):
         return sonopaths.llm_base() is not None
     if c == "navidrome-db":                      # Navidrome has created its database (a new install has none yet)
         return Path(sonopaths.NDB).exists()
+    if c == "listener-web":                      # the listener page's own switch (dashboard/config.json listener_web.enabled)
+        try:
+            from sonoweb import settings as _web
+            return bool(_web.web(refresh=True)["enabled"])
+        except Exception:
+            return False
     if c.startswith("players."):
         try:
             return bool(sonopaths.player_switch(c[len("players."):]))

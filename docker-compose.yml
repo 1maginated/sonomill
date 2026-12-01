@@ -105,6 +105,7 @@ services:
       DASH_ALLOWED_HOSTS: ${SONO_BIND_IP:-127.0.0.1}
     ports:
       - "${SONO_BIND_IP:-127.0.0.1}:4540:4540"
+      - "${SONO_BIND_IP:-127.0.0.1}:4541:4541"   # the listener page (sonoweb): sign-in, search, requests, Home tab
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4540/healthz', timeout=5)"]
       interval: 30s

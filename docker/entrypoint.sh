@@ -1,7 +1,8 @@
 #!/bin/sh
 # Sonomill container entrypoint (30 Nov 2026, packaging).
 #   scheduler   timed jobs (playlist sync, nightly digest, weekly discovery ...); the services run as their own containers
-#   dashboard   the dashboard on :4540
+#   dashboard   the dashboard on :4540, plus the listener page on :4541 in the same container (its Admin tab forwards to
+#               the dashboard over 127.0.0.1, so the two share one network namespace)
 #   receiver    the listen receiver on :8766 (Web Scrobbler, Navidrome plugin events)
 #   test        the test suite against the shipped files
 #   anything else runs as a command inside the home folder (e.g. "python users.py")
@@ -37,8 +38,17 @@ fi
 
 cd "$HOME_DIR"
 case "$1" in
-  scheduler) exec python scheduler.py run --skip-services dashboard,listen-receiver ;;
-  dashboard) exec python dashboard/server.py ;;
+  scheduler) exec python scheduler.py run --skip-services dashboard,listen-receiver,listener-page ;;
+  dashboard)
+    # The listener page in the background, restarted after a crash; exit 3 = switched off (listener_web.enabled), so stop.
+    (
+      while true; do
+        SONO_WEB_HOST="${SONO_WEB_HOST:-0.0.0.0}" python sonoweb/server.py && break
+        [ $? -eq 3 ] && break
+        sleep 10
+      done
+    ) &
+    exec python dashboard/server.py ;;
   receiver)  exec python listen_receiver.py --bind 0.0.0.0 ;;
   *)         exec "$@" ;;
 esac

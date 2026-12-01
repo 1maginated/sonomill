@@ -17,8 +17,9 @@ if str(ROOT / "dashboard") not in sys.path:
 import listenstats  # noqa: E402
 import users  # noqa: E402
 from sonoweb import adminproxy, boxweb, mydash, ndclient, songsearch  # noqa: E402
-from tests.test_mydash import HomeServerTest, HomeTemp, YT  # noqa: E402
-from tests.test_sonoweb import USER  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # one copy of the shared test modules under unittest and pytest
+from test_mydash import HomeServerTest, HomeTemp, YT  # noqa: E402
+from test_sonoweb import USER  # noqa: E402
 
 
 class FakeDash(BaseHTTPRequestHandler):
