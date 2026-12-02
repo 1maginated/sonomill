@@ -44,4 +44,4 @@ How the three Sonomill surfaces compared before this design system, and what cha
 - New "Screens" section: the real dashboard and listener page rendered with invented demo data (`design-system/scripts/site-screens/`), so no one's listening or server details are published. Third-party players are named in the text, not pictured.
 - Dashboard: the sidebar used a generic disc icon and "Sonomill" in title case; it now shows the Sonomill mark and the lowercase wordmark, and has the brand favicon (it had none).
 - Listener page: the active tab lost its pill while hovered, which on phones (where a tapped tab stays hovered) left dark text on a dark ground. Fixed.
-- Sona stands in the hero (`site/img/sona.webp`), a third column on laptops and under the actions on phones.
+- Chibi Sona waves in the hero (`site/img/sona-wave.webp`, a third column on laptops, under the actions on phones), holds a wrench by the install steps and gives a thumbs up by contributing. The full-size art read as too AI-looking on the site (owner, 2 Dec), so the site uses the chibi form only.

@@ -46,7 +46,7 @@ The current card is `social/sonomill-social-preview.png`, rendered from `social/
 
 Status: **final design approved by the maintainer (2 Dec 2026)**, replacing the earlier mage concept. The art is in `brand/mascot/`. Her description, colours and the way new poses are made are in [MASCOT.md](MASCOT.md).
 
-Use her for: the website hero (`site/img/sona.webp`), README and social images, onboarding and first-run screens, empty states on the listener page ("No requests yet"), release notes and stickers.
+Use her for: the website (chibi sprites `site/img/sona-wave.webp`, `sona-wrench.webp`, `sona-thumbs.webp`), README and social images, onboarding and first-run screens, empty states on the listener page ("No requests yet"), release notes and stickers.
 
 Don't use her for: dashboard chrome, error or warning states (she should never look like she is blaming anyone), anything where she would cover data, or in place of the logo. She is an accent, not the brand mark.
 
