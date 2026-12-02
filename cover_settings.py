@@ -58,8 +58,9 @@ PRESETS = {
     "light": {"wide": "smart_crop", "wide_title": "auto", "inset_rect": "panel_blur", "text_card": "blur_fill"},
     # like light, but "auto" fills illustrated title cards with AI when AI is on (live action keeps the CPU fill)
     "balanced": {"wide": "smart_crop", "wide_title": "auto", "inset_rect": "panel_blur", "text_card": "mirror_fill"},
-    # AI wherever a crop would lose something
-    "best": {"wide": "smart_crop_or_ai", "wide_title": "ai_outpaint", "inset_rect": "smart_outpaint", "text_card": "ai_outpaint"},
+    # AI wherever a crop would lose something. Text cards keep the blur fill: in tests (2 Dec) AI drew flat bands with
+    # visible seams around plain lettering, so AI on text cards is a Custom choice only.
+    "best": {"wide": "smart_crop_or_ai", "wide_title": "ai_outpaint", "inset_rect": "smart_outpaint", "text_card": "blur_fill"},
 }
 PRESET_LABEL = {"light": "Light", "balanced": "Balanced", "best": "Best", "custom": "Custom"}
 
