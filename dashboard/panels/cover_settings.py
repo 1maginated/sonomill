@@ -1,0 +1,139 @@
+"""Cover settings (2 Dec 2026): Settings > Covers. How new and redone covers are made, chosen by an admin.
+
+Data and rules live in cover_settings.py (the "cover_processing" block of config.json); cover_router.py makes the covers.
+Shown on the Admin tab too (Navidrome admins), so nothing here is owner-only. Saving asks for confirmation first.
+Actions: save {changes}; redo {apply}: rebuild covers from the kept original thumbnails in the background
+(dry run counts only; apply writes, keeping each old cover in <covers>\\backup first).
+"""
+import sys as _sys
+from pathlib import Path as _P
+if str(_P(__file__).resolve().parents[2]) not in _sys.path:
+    _sys.path.append(str(_P(__file__).resolve().parents[2]))
+import json, os, subprocess, sys, time
+
+ID = "cover_settings"
+TITLE = "Cover settings"
+ORDER = 12
+TTL = 20
+PAGE, TAB, SLOT, ICON = "settings", "covers", "main", "image"
+ROOT = _P(__file__).resolve().parents[2]
+
+
+def _covers():
+    try:
+        import sonopaths
+        return _P(sonopaths.COVERS)
+    except Exception:
+        return None
+
+
+def _count(folder, exts=(".jpg", ".jpeg", ".png", ".webp")):
+    try:
+        return sum(1 for f in os.listdir(folder) if f.lower().endswith(exts))
+    except OSError:
+        return 0
+
+
+def _lines(p):
+    try:
+        with open(p, encoding="utf-8") as f:
+            return sum(1 for _ in f)
+    except OSError:
+        return 0
+
+
+def _redo_state(cov):
+    if cov is None:
+        return None
+    res = cov / "redo-result.json"
+    run = cov / "redo-running.json"
+    out = {}
+    try:
+        out["last"] = json.loads(res.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        out["last"] = None
+    try:
+        r = json.loads(run.read_text(encoding="utf-8"))
+        if time.time() - r.get("t", 0) < 6 * 3600 and not (out["last"] and out["last"].get("started", 0) >= r.get("t", 0) - 2):
+            out["running"] = r
+    except (OSError, ValueError):
+        pass
+    return out
+
+
+def get():
+    import cover_settings as S
+    cfg = S.load(True)
+    cov = _covers()
+    summ = S.summary(cfg)
+    data = {
+        "settings": cfg,
+        "summary": summ,
+        "labels": {"shape": S.SHAPE_LABEL, "method": S.METHOD_LABEL, "preset": S.PRESET_LABEL},
+        "methods": {k: list(v) for k, v in S.METHODS.items()},
+        "presets": S.PRESETS,
+        "choices": {k: list(v) for k, v in S.CHOICES.items()},
+        "originals": _count(cov / "orig") if cov else 0,
+        "ai_queue": _lines(cov / "ai-queue.jsonl") if cov else 0,
+        "comfyui_url": S.comfyui_url(),
+        "redo": _redo_state(cov),
+    }
+    warn = summ["needs_ai"] and not summ["ai_on"]
+    alerts = []
+    if cfg["ai_where"] == "remote" and not data["comfyui_url"]:
+        alerts.append({"level": "warn", "text": "AI outpaint is set to another computer, but no ComfyUI address is set (config.json \"comfyui_url\")"})
+    return {"data": data, "status": "warn" if alerts else "ok",
+            "summary": "%s preset%s; official art %s" % (S.PRESET_LABEL[cfg["preset"]],
+                                                       ", AI off so CPU fills stand in" if warn else "",
+                                                       "off" if cfg["official_art"] == "off" else "on"),
+            "alerts": alerts, "blocks": []}
+
+
+def _spawn(apply, cov):
+    args = [sys.executable, str(ROOT / "cover_router.py"), "redo", "--result", str(cov / "redo-result.json")]
+    if apply:
+        args.append("--apply")
+    cov.mkdir(parents=True, exist_ok=True)
+    (cov / "redo-running.json").write_text(json.dumps({"t": int(time.time()), "apply": bool(apply)}), encoding="utf-8")
+    kw = {"cwd": str(ROOT), "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    if os.name == "nt":
+        kw["creationflags"] = 0x00000008 | 0x00000200          # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    else:
+        kw["start_new_session"] = True
+    subprocess.Popen(args, **kw)
+
+
+def act(action, body, ctx):
+    import cover_settings as S
+    if action == "save":
+        changes = body.get("changes") or {}
+        if not isinstance(changes, dict):
+            return 400, {"error": "bad changes"}
+        cur = S.load(True)
+        probe = S.clean(dict(cur, **{k: v for k, v in changes.items() if k in S.EDITABLE and k != "shapes"},
+                             shapes=dict(cur["shapes"], **(changes.get("shapes") or {}))))
+        if probe.get("preset") in S.PRESETS and probe["preset"] != cur["preset"]:
+            probe["shapes"] = dict(S.PRESETS[probe["preset"]])
+        diff = sorted(k for k in S.EDITABLE if probe[k] != cur[k])
+        if not diff:
+            return 200, {"ok": True, "message": "Nothing changed."}
+        ctx.need_confirm(body, "Save the cover settings (%s)? New songs use them from now on; covers already made stay as they "
+                               "are until you press Redo." % ", ".join(d.replace("_", " ") for d in diff))
+        _, diff = S.save(changes)
+        ctx.log("cover settings: %s" % ", ".join(diff))
+        return 200, {"ok": True, "message": "Saved."}
+    if action == "redo":
+        cov = _covers()
+        if cov is None:
+            return 400, {"error": "the covers folder isn't set"}
+        st = _redo_state(cov) or {}
+        if st.get("running"):
+            return 409, {"error": "a redo is already running"}
+        apply = bool(body.get("apply"))
+        if apply:
+            ctx.need_confirm(body, "Redo every cover from its original thumbnail with these settings? Each song's current cover "
+                                   "is kept in the covers backup folder first. This runs in the background and can take a while.")
+        _spawn(apply, cov)
+        ctx.log("cover redo started (%s)" % ("apply" if apply else "preview"))
+        return 200, {"ok": True, "message": "Started. Results show here when it finishes."}
+    return 404, {"error": "unknown action"}

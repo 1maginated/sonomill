@@ -89,6 +89,12 @@ extsources.py fetch <link>`) puts new songs in the quarantine folder (`<music>/i
 promote them, set `"sources": {"auto_promote": "matched"}` (only confident MusicBrainz matches) or `"all"`, and
 `"auto_promote_hours"` for how long a song waits first (24 by default).
 
+**Covers.** Admin tab > Settings > Covers picks how a YouTube thumbnail becomes a square cover: a preset (Light: CPU
+only, no downloads, the default; Balanced; Best) or a method per shape (Custom), official album art from Cover Art Archive
+(off by default), and where AI outpaint runs (off, this computer, or ComfyUI on another computer at `"comfyui_url"`).
+Every original thumbnail is kept in `<covers>/orig`, so **Redo covers** can rebuild them all when the settings change
+(`python cover_router.py redo` previews, `--apply` writes and keeps each old cover in `<covers>/backup`).
+
 **Taste layer.** `"taste": {"enabled": true}` turns on the short- and long-term taste profile and the "New in your rotation"
 mix. It runs in the nightly job; nothing to download.
 
