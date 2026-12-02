@@ -52,6 +52,11 @@ function shapeRows(d, draft) {
 function formHtml(d, draft) {
   const ai = draft.ai_where !== 'off';
   return `
+    <div class="cs-block">
+      <label class="cs-check"><input type="checkbox" id="cs-enabled" ${draft.enabled ? 'checked' : ''}> <span><b>Process covers for new songs</b><small>${draft.enabled
+        ? 'New songs get the cover these settings describe. Their original thumbnails are kept.'
+        : 'Off: new songs keep the cover the downloader gives them, and AI outpaint never runs. You can still redo covers below.'}</small></span></label>
+    </div>
     <div class="cs-block"><h4 id="cs-preset-l">Style</h4>
       ${seg('Cover style', Object.entries(d.labels.preset), draft.preset, 'preset')}
       <p class="muted cs-gap">${esc(PRESET_SUB[draft.preset] || '')}</p>
@@ -106,7 +111,9 @@ export function mount(root) {
   const draw = () => {
     const b = bodyOf(root, 'cs-style');
     b.innerHTML = formHtml(d, draft);
-    subOf(root, 'cs-style').textContent = `${d.labels.preset[d.settings.preset]} preset · official art ${d.settings.official_art === 'off' ? 'off' : 'on'} · AI ${d.summary.ai_on ? 'on' : 'off'}`;
+    subOf(root, 'cs-style').textContent = d.settings.enabled === false
+      ? 'Off · new songs keep the downloader\'s cover'
+      : `${d.labels.preset[d.settings.preset]} preset · official art ${d.settings.official_art === 'off' ? 'off' : 'on'} · AI ${d.summary.ai_on ? 'on' : 'off'}`;
     const p = b.querySelector('[aria-label="Cover style"]');
     if (p) wireSeg(p, 'preset', v => { draft.preset = v; if (d.presets[v]) draft.shapes = Object.assign({}, d.presets[v]); draw(); });
     const w = b.querySelector('[aria-label="Where AI outpaint runs"]');
@@ -132,7 +139,8 @@ export function mount(root) {
   const change = e => {
     if (!draft) return;
     const t = e.target;
-    if (t.dataset.shape) draft.shapes[t.dataset.shape] = t.value;
+    if (t.id === 'cs-enabled') draft.enabled = t.checked;
+    else if (t.dataset.shape) draft.shapes[t.dataset.shape] = t.value;
     else if (t.id === 'cs-fill') draft.fill = t.value;
     else if (t.id === 'cs-official') draft.official_art = t.value;
     else if (t.id === 'cs-model') draft.ai_model = t.value;
