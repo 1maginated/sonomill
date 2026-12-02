@@ -38,7 +38,7 @@ STATUS = Path(str(_sp.AI / r"embed-opening-status.json"))
 FAILS = CACHE / "open15-failures.json"
 MODELS = {"clap_general": "laion/clap-htsat-unfused", "mert95m": "m-a-p/MERT-v1-95M"}
 GIB = 1024 ** 3
-FFMPEG_FALLBACK = (r"C:\Users\<you>\AppData\Local\Microsoft\WinGet\Packages\yt-dlp.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe"
+FFMPEG_FALLBACK = (os.environ.get("LOCALAPPDATA", "") + r"\Microsoft\WinGet\Packages\yt-dlp.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe"
                    r"\ffmpeg-N-126374-g089a48eb36-win64-gpl\bin\ffmpeg.exe")
 
 
