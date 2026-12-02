@@ -33,7 +33,7 @@ Sona is the Sonomill mascot: the mechanic who keeps the mill running. This page 
 
 | Folder | Contents |
 |---|---|
-| `full/` | `sona-hero.png` (wrench on shoulder), plus `front`, `threequarter`, `side`, `back`, all transparent PNG |
+| `full/` | `sona-hero.png` (thumbs up, hand on hip), plus `front`, `threequarter`, `side`, `back`, all transparent PNG |
 | `heads/` | 512 px expression heads: `neutral`, `happy`, `grin`, `laugh`, `surprised`, `thinking` |
 | `chibi/` | 512 px chibi poses: `front`, `wave`, `wrench`, `listen`, `sleep`, `search`, `confused`, `thumbs`; avatars at 256, 128 and 64 px |
 | `sheets/` | reference sheets: `sona-turnaround.jpg`, `sona-expressions.jpg`, `sona-chibi.jpg` |
@@ -47,7 +47,9 @@ The art was generated on a local ComfyUI with **FLUX.2 [klein] 4B** (Apache-2.0 
 1. **Anchor description.** Paste the block below word for word into every prompt, and change only the pose or expression in front of it.
 2. **Reference image.** Feed a canonical image through `ReferenceLatent`: `full/sona-front.png` for full-size art, `chibi/sona-chibi-front.png` for chibi art.
 3. **One image per view or expression,** then stitch them into sheets. Asking for a whole sheet in one image drifts.
-4. **Re-run anything with artifacts** (extra hands, two wrenches, stray text). Pick by eye.
+4. **Re-run anything with artifacts** (extra arms or hands, stray text). Render 3 to 4 seeds per view and pick by eye. Klein tends to draw a held wrench twice on full-size art, so the hero uses a thumbs up instead.
+   - **Expressions:** drop "small confident grin" from the anchor and repeat the expression at the end of the prompt, or every face comes out smiling.
+   - **Side and back views:** spell out "strict 90-degree side profile, only one eye visible" and "seen from directly behind, her face is not visible".
 5. **Cut-out:** a flood fill of the white background from the edges, then a slight feather. This works because the art has a closed black outline.
 
 Anchor description:
