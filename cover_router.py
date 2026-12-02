@@ -114,6 +114,22 @@ def centre_crop(im, box):
     return im.crop(_square_box(box))
 
 
+def face_cut(im, box):
+    """True when the best square smart crop of a wide picture still cuts a face (so "Smart crop, AI outpaint if a face
+    would be cut" should outpaint). None when faces cannot be found (sonomill_cover or its YuNet model missing)."""
+    try:
+        from sonomill_cover import make_square_cover
+        r = make_square_cover(np.asarray(im.crop(box)), mode="smart")
+    except Exception:
+        return None
+    x, y, w, h = r.box
+    for f in r.faces or []:
+        fx, fy, fw, fh = f
+        if fx < x or fy < y or fx + fw > x + w or fy + fh > y + h:
+            return True
+    return False
+
+
 def smart_crop(im, box):
     """sonomill_cover's smart crop when installed; else slide the square to the strongest edge energy."""
     try:
@@ -240,6 +256,8 @@ def render(vid, cfg=None, covers=None, size=1000, **hints):
         return {"method": "none", "ai": False, "why": "no original kept for this song"}, None
     im = _rgb(p)
     shape, info = classify(im, has_title=hints.get("has_title"), text_only=hints.get("text_only"))
+    if hints.get("face_cut") is None and shape == "wide":
+        hints["face_cut"] = face_cut(im, info["content"])
     plan = cover_settings.decide(shape, cfg, content=hints.get("content") or "unknown", title_fits=hints.get("title_fits"),
                                  face_cut=hints.get("face_cut"), official_art=bool(hints.get("official_art")),
                                  official_upload=bool(hints.get("official_upload")))

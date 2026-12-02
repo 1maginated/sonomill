@@ -165,6 +165,8 @@ def ai_on(cfg):
 def resolve(method, cfg, content="unknown"):
     """A chosen method -> the one that really runs, given AI availability and content ("art" | "live" | "unknown")."""
     fill = cfg["fill"] + "_fill"
+    if content == "unknown" and cfg["hold_ai_for_review"]:
+        content = "art"        # nothing tells art from live action yet; an admin sees every AI cover before it is used
     ai_ok = ai_on(cfg) and (content == "art" or cfg["ai_live_action"])
     if method in AI_METHODS and not ai_ok:
         fb = FALLBACK[method]

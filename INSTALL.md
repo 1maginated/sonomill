@@ -102,7 +102,10 @@ AI outpaint (Balanced, Best or Custom, with "Where it runs" set) needs ComfyUI. 
 waiting covers in the quiet hours, up to the nightly limit; with "Hold AI covers for review" on they wait under **Review AI
 covers** until an admin picks Use it or Skip. The default graph (`cover_ai_workflow.json`) uses core nodes and an
 SDXL-style inpainting checkpoint (`"comfyui_checkpoint"`); point `"comfyui_workflow"` at your own API-format graph for
-FLUX.2 klein or anything else. `python cover_ai.py status | run --dry-run | approve all`.
+FLUX.2 klein or anything else, and use `"comfyui_workflow_by_shape"` (for example `{"inset_rect": "flux.json", "wide_title":
+"qwen.json"}`) to give each cover shape its own graph. While "Hold AI covers for review" is on, pictures Sonomill cannot
+tell apart (art or live action) are treated as art, because an admin sees every AI cover first. Text-only lyric cards are
+only recognised from hints for now. `python cover_ai.py status | run --dry-run | approve all`.
 
 **Taste layer.** `"taste": {"enabled": true}` turns on the short- and long-term taste profile and the "New in your rotation"
 mix. It runs in the nightly job; nothing to download.
