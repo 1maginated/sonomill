@@ -49,7 +49,8 @@
     "bandcampsync": "",
     "bandcamp_cookies": "",
     "bandcamp_format": "flac",
-    "musicbrainz_contact": "no-contact",
+    "_keys": "Your MusicBrainz contact, Last.fm key and hosted-AI key go in the dashboard: Settings > Services & keys (or SONO_* env vars). docs/KEYS.md lists every service.",
+    "musicbrainz_contact": "",
     "soundcloud_discovery": true,
     "bandcamp_discovery": true,
     "discovery_youtube_mix": true

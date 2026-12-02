@@ -1,0 +1,44 @@
+# Keys, contacts and logins
+
+Sonomill talks to a few outside services. Every install brings its own keys and contact: nothing is preset, and nothing
+falls back to the project author's accounts. A feature whose key is missing says so in its log and skips that step.
+
+## Where to put them
+
+**The easy way:** open the listener page, sign in as a Navidrome admin, then **Admin > Settings > Services & keys**. Paste a
+key and press Save. A saved key is never shown again in full (you see "Saved" and its last 4 characters), and it is stored
+only on your server in `dashboard/keys.secrets.json` inside the Sonomill home folder (git-ignored, left out of Docker
+images and upgrades, readable only by its owner on Linux and macOS).
+
+**Or with environment variables** (Docker: in `.env`, see `.env.example`). An environment variable wins over a key saved in
+the dashboard, and the dashboard then shows "Set by an environment variable".
+
+Installs from before December 2026 keep working: an older key file next to Sonomill (`lastfm.key`, `freellm.key`,
+`immich.key`, `tavily-key.txt`) is still read, and Settings shows it as "From an older key file".
+
+## Services
+
+| Service | What you need | Free? | Where it goes | Without it |
+|---|---|---|---|---|
+| MusicBrainz, Cover Art Archive, LRCLIB, Wikipedia | Your e-mail or web address (no account). These services ask every app to put a contact in its User-Agent so they can reach you instead of blocking it. | yes | Settings > Services & keys, or `SONO_MUSICBRAINZ_CONTACT` | Requests carry the project page as contact. It works, but if anyone misuses it, every install could be blocked together. |
+| Last.fm | API key ([create one](https://www.last.fm/api/account/create); paste the API key, not the shared secret) | yes | Settings, or `SONO_LASTFM_API_KEY` | Weekly discovery uses your own plays only, no similar-artist lookups. |
+| Hosted AI (any OpenAI-style service: OpenRouter, Google AI Studio's OpenAI endpoint, OpenAI ...) | API key, plus `SONO_AI_BACKEND=openai` and `SONO_AI_URL` | depends | Settings, or `SONO_AI_API_KEY` | Only needed for a hosted service. LM Studio and Ollama on your own machines need no key. The key is sent only to `SONO_AI_URL`. |
+| YouTube | Nothing. Optional cookies for age-restricted or members-only videos. | yes | `SONO_YTDLP_COOKIES` / config `ytdlp_cookies` (a browser name or a cookies.txt path); owner can set it in Settings | Public playlists work without cookies. |
+| SoundCloud | Nothing. Optional cookies.txt. | yes | config `sources.soundcloud_cookies`, or Settings (owner) | Public tracks work. |
+| Bandcamp purchases | bandcampsync and its cookies.txt | yes | config `sources.bandcampsync` and `sources.bandcamp_cookies`, or Settings (owner) | Bought-album downloads stay off. Public Bandcamp tracks still work. |
+| Navidrome | A Navidrome login for the scripts | yes | `python set-nd-login.py` (INSTALL.md) | Required. |
+| Spotify | Not built yet. A playlist import is planned; it will get a row here. | | | |
+
+Made for you, per install (nothing to enter): the listen-receiver tokens for Web Scrobbler and the Navidrome plugin, the
+admin proxy token, AudioMuse-AI's passwords (`audiomuse_setup.py`), and the camera alert topic.
+
+Owner-only rows (shown and changed only from the server PC or its tailnet, never by admins through the listener page):
+FreeLLMAPI key (a local cloud-model gateway), Immich API key (photos), Tavily key (one experiment script), and the cookie
+files above, because cookies are full logins to your accounts.
+
+## Keeping them safe
+
+- Never commit `keys.secrets.json`, `users.secrets.json`, `.env`, cookies or `*.key` files. `.gitignore` and `.dockerignore`
+  already leave them out.
+- To rotate a key, paste the new one over the old (Save), then revoke the old one at the service.
+- Remove clears only the key saved in the dashboard. An environment variable or an older key file still applies; the page says so.

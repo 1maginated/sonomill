@@ -24,8 +24,8 @@ TIMEOUT = 10
 
 def _get_key():
     try:
-        with open(KEY_FILE, "r", encoding="utf-8") as f:
-            return f.read().strip()
+        import sonokeys                                  # 2 Dec 2026: Settings > Services and keys, or the older immich.key
+        return sonokeys.get("immich_api_key") or None
     except Exception:
         return None
 

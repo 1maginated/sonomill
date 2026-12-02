@@ -24,7 +24,11 @@ HERE = Path(__file__).resolve().parent
 IN_TSV = HERE / "digest" / "singles-multi-candidates.tsv"
 OUT_TSV = HERE / "digest" / "singles-mb-check.tsv"
 API = "https://musicbrainz.org/ws/2/recording/"
-UA = "home-music-server-singles-check/1.0 ( no-contact )"
+try:
+    import sonokeys                                          # 2 Dec 2026: this install's own contact (Settings > Services and keys)
+    UA = sonokeys.user_agent("singles-check")
+except Exception:
+    UA = "Sonomill-singles-check/0.1 ( https://github.com/1maginated/sonomill )"
 NOISE = re.compile(r"\((?:official|lyric|lyrics|audio|visuali[sz]er|music video|video|hd|hq|4k)[^)]*\)|\[(?:official|lyric|lyrics|audio|visuali[sz]er|music video|video|hd|hq|4k)[^\]]*\]", re.I)
 _last = [0.0]
 

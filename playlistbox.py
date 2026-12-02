@@ -240,11 +240,21 @@ def candidate_names(text):
     return res[:3]
 
 
+def _llm_headers(full_url):
+    import sonokeys          # 2 Dec 2026: the installer's hosted-AI key, sent only to the configured ai_url
+    return dict(sonokeys.llm_headers(full_url), **{"Content-Type": "application/json"})
+
+
+def _ua():
+    import sonokeys          # 2 Dec 2026: Wikipedia asks for a contact in the User-Agent; this install's own, never a built-in one
+    return sonokeys.user_agent("playlist-box")
+
+
 def wikipedia_context(names, timeout=8, fetch=None):
     """{name: one-paragraph summary} from English Wikipedia (opensearch, then the page summary). Only the names are sent.
     fetch(url) -> dict is injectable for tests. Missing pages and network errors are skipped."""
     fetch = fetch or (lambda u: json.load(urllib.request.urlopen(urllib.request.Request(
-        u, headers={"User-Agent": "Sonomill-playlist-box/1.0 (self-hosted music server)"}), timeout=timeout)))
+        u, headers={"User-Agent": _ua()}), timeout=timeout)))
     out = {}
     for n in names[:2]:
         try:
@@ -313,7 +323,7 @@ def chat_json(url, model, system, user, schema=INTENT_SCHEMA, timeout=180, max_t
             body.pop("chat_template_kwargs", None)
             body.pop("reasoning_effort", None)
         req = urllib.request.Request(url.rstrip("/") + "/chat/completions", data=json.dumps(body).encode("utf-8"),
-                                     headers={"Content-Type": "application/json"})
+                                     headers=_llm_headers(url.rstrip("/") + "/chat/completions"))
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 j = json.load(r)

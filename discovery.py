@@ -1,6 +1,6 @@
 """
 Discovery Engine for Navidrome.
-Reads: navidrome.db (copy), yt-discovery-candidates.tsv, nowplaying.jsonl, lastfm.key.
+Reads: navidrome.db (copy), yt-discovery-candidates.tsv, nowplaying.jsonl, the Last.fm key (sonokeys: Settings > Services and keys).
 Writes: state.json, discovery-report.md, trial-mix.m3u, trial-mix.tsv, plan-<cohort>.tsv.
 Rules: 20 tracks/week, 14-day trial, Thompson sampling mix, judging by scrobbles/skips.
 """
@@ -36,7 +36,12 @@ CANDIDATES_TSV = _users.state_dir() / "yt-discovery-candidates.tsv"
 TAKEOUT_TSV = _users.state_dir() / "yt-takeout-candidates.tsv"  # from takeout_candidates.py (Google Takeout watch history)
 NOWPLAYING_JSONL = BASE_DIR / "digest" / "nowplaying.jsonl"
 STREAMS_JSONL = BASE_DIR / "digest" / "streams.jsonl"
-LASTFM_KEY_FILE = BASE_DIR / "lastfm.key"
+LASTFM_KEY_FILE = BASE_DIR / "lastfm.key"          # older place for the key; sonokeys still reads it
+
+
+def _lfm_ua():
+    import sonokeys
+    return sonokeys.user_agent("discovery")
 LIBRARY_DIR = _sp.LIB
 TRIAL_DIR = _users.trial_dir()
 KEEP_DIR = _users.store_dir()   # owner: library\FULL PLAYLIST V2 (unchanged); another user's keeps go to library\_store
@@ -344,7 +349,7 @@ class LfmClient:
             time.sleep(wait)
             try:
                 self.last_req = time.time()
-                req = urllib.request.Request(url, headers={"User-Agent": "NavidromeLibraryBrain/1.0"})
+                req = urllib.request.Request(url, headers={"User-Agent": _lfm_ua()})
                 with urllib.request.urlopen(req, timeout=10) as resp:
                     data = json.load(resp)
                     if isinstance(data, dict) and "error" in data:   # audit: Last.fm answers errors with HTTP 200; never cache them
@@ -369,8 +374,9 @@ class DiscoveryEngine:
         refresh_db_copy()
         self.state = self._load_state()
         self.lfm = None
-        if LASTFM_KEY_FILE.exists():
-            key = LASTFM_KEY_FILE.read_text().strip()
+        import sonokeys                     # 2 Dec 2026: Settings > Services and keys, SONO_LASTFM_API_KEY, or the older lastfm.key
+        key = sonokeys.get("lastfm_api_key")
+        if key:
             self.lfm = LfmClient(key, SHARED_DIR / "lfm-cache.json")
 
     def _load_state(self) -> Dict:

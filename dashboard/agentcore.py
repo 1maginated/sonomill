@@ -35,7 +35,7 @@ DENY_NAME = re.compile(r"secret|token|passw|credential|\.env|api[-_ ]?key|apikey
 DENY_DIR = re.compile(r"[\\/]\.git([\\/]|$)|_edge_profile|agent-backups|__pycache__", re.I)
 PROTECTED = {os.path.normcase(os.path.realpath(str(x))) for x in (HERE / "server.py", HERE / "agentcore.py", TOKEN_FILE, Path(_NAV) / ".gitignore", LOG, JOBS_FILE)}
 BACKENDS = {"lmstudio": (_sp.LLM_BASE or "http://127.0.0.1:1234/v1", None),   # 30 Nov 2026: config "ai_backend" (LM Studio, Ollama, any OpenAI-style server)
-            "freellm": ("http://127.0.0.1:31415/v1", Path(_NAV) / "freellm.key")}
+            "freellm": ("http://127.0.0.1:31415/v1", "freellm_key")}   # 2 Dec 2026: key from sonokeys (Settings > Services and keys)
 # The laptop's own LM Studio. Never used directly: every request goes through laptop_llm.py (switch ON, AC power, laptop idle, no game/ComfyUI job, fast link).
 BACKENDS["laptop"] = ("http://%s:1234/v1" % _sp.LAPTOP_IP, None)   # 21 Nov 2026 (review item 3)
 try:
@@ -576,8 +576,7 @@ def _llm(backend, model, messages):
             return "", "LAPTOP: " + "; ".join(bad)
     base, keyfile = BACKENDS[backend]
     hdr = {"Content-Type": "application/json"}
-    if keyfile:
-        hdr["Authorization"] = "Bearer " + keyfile.read_text().strip()
+    hdr.update(_auth(base, keyfile))
     first_s, next_s = IDLE.get(backend, (240, 120))
     body = json.dumps({"model": model, "messages": messages, "max_tokens": 6000, "temperature": 0.2,
                        "stream": True, "stream_options": {"include_usage": True}}).encode()
@@ -1035,13 +1034,23 @@ def _models_view():
                 vision_models=cfg.get("vision_models", []), notes=notes, recs=recs)
 
 
+def _auth(base, keyname):
+    """2 Dec 2026: the Authorization header for one backend, from sonokeys (never printed). A named key (FreeLLMAPI), or the
+    installer's hosted-AI key when this backend is the configured ai_url."""
+    import sonokeys
+    if keyname:
+        k = sonokeys.get(keyname)
+        return {"Authorization": "Bearer " + k} if k else {}
+    return sonokeys.llm_headers(base + "/chat/completions")
+
+
 def _models():
     out = {}
     for name, (base, keyfile) in BACKENDS.items():
         if name == "laptop":
             continue
         try:
-            hdr = {"Authorization": "Bearer " + keyfile.read_text().strip()} if keyfile else {}
+            hdr = _auth(base, keyfile)
             with urllib.request.urlopen(urllib.request.Request(base + "/models", headers=hdr), timeout=4) as r:
                 data = json.load(r)["data"]
             out[name] = [m["id"] for m in data if m.get("available", True) and not NOT_CHAT.search(m["id"])]

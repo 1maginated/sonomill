@@ -6,6 +6,8 @@
 *cookies*
 users.json
 users.secrets.json
+*.secrets.json
+*-key.txt
 schedule.json
 dashboard/config.json
 digest/
