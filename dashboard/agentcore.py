@@ -576,7 +576,7 @@ def _llm(backend, model, messages):
             return "", "LAPTOP: " + "; ".join(bad)
     base, keyfile = BACKENDS[backend]
     hdr = {"Content-Type": "application/json"}
-    hdr.update(_auth(base, keyfile))
+    hdr.update(_backend_auth(base, keyfile))
     first_s, next_s = IDLE.get(backend, (240, 120))
     body = json.dumps({"model": model, "messages": messages, "max_tokens": 6000, "temperature": 0.2,
                        "stream": True, "stream_options": {"include_usage": True}}).encode()
@@ -1034,7 +1034,7 @@ def _models_view():
                 vision_models=cfg.get("vision_models", []), notes=notes, recs=recs)
 
 
-def _auth(base, keyname):
+def _backend_auth(base, keyname):
     """2 Dec 2026: the Authorization header for one backend, from sonokeys (never printed). A named key (FreeLLMAPI), or the
     installer's hosted-AI key when this backend is the configured ai_url."""
     import sonokeys
@@ -1050,7 +1050,7 @@ def _models():
         if name == "laptop":
             continue
         try:
-            hdr = _auth(base, keyfile)
+            hdr = _backend_auth(base, keyfile)
             with urllib.request.urlopen(urllib.request.Request(base + "/models", headers=hdr), timeout=4) as r:
                 data = json.load(r)["data"]
             out[name] = [m["id"] for m in data if m.get("available", True) and not NOT_CHAT.search(m["id"])]

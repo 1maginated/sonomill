@@ -2,6 +2,7 @@
 graft dashboard
 graft sonoweb
 graft taste_layer
+graft sonomill_cover
 graft audiomuse
 graft docs
 graft navidrome-plugin

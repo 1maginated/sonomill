@@ -105,3 +105,8 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 @media (max-width: 767px) { .cs .switchrow > select.inp { width: 100%; } }
 .cs-grid > label.cs-check { display: flex; }
 .cs-check input { margin-top: 3px; flex: none; }
+.cs-gal { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--s4); }
+.cs-gal li { display: grid; gap: var(--s2); }
+.cs-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); align-items: center; }
+.cs-pair img { width: 100%; height: auto; border-radius: var(--r-frame); background: var(--surface-2); }
+.cs-gal + .cs-actions { margin-top: var(--s4); }

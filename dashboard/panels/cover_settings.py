@@ -61,6 +61,48 @@ def _redo_state(cov):
     return out
 
 
+def _ai_status(cov):
+    if cov is None:
+        return {}
+    try:
+        import cover_ai
+        return cover_ai.status(cov)
+    except Exception:
+        return {}
+
+
+def _thumb(p, side=240):
+    import base64, io
+    from PIL import Image
+    im = Image.open(p).convert("RGB")
+    im.thumbnail((side, side))
+    b = io.BytesIO()
+    im.save(b, "JPEG", quality=80)
+    return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
+
+
+def _previews(cov, limit=24):
+    """AI covers waiting for review: the original thumbnail and the painted cover, small, as data URLs."""
+    if cov is None:
+        return []
+    import cover_ai, cover_router
+    out = []
+    for vid, s in cover_ai.load_state(cov).items():
+        if s.get("status") != "review":
+            continue
+        after = cov / "ai-out" / (vid + ".png")
+        before = cover_router.original_path(vid, cov)
+        if not after.exists():
+            continue
+        try:
+            out.append({"id": vid, "after": _thumb(after), "before": _thumb(before) if before else ""})
+        except Exception:
+            continue
+        if len(out) >= limit:
+            break
+    return out
+
+
 def get():
     import cover_settings as S
     cfg = S.load(True)
@@ -77,6 +119,7 @@ def get():
         "ai_queue": _lines(cov / "ai-queue.jsonl") if cov else 0,
         "comfyui_url": S.comfyui_url(),
         "redo": _redo_state(cov),
+        "ai": _ai_status(cov),
     }
     warn = summ["needs_ai"] and not summ["ai_on"]
     alerts = []
@@ -136,4 +179,31 @@ def act(action, body, ctx):
         _spawn(apply, cov)
         ctx.log("cover redo started (%s)" % ("apply" if apply else "preview"))
         return 200, {"ok": True, "message": "Started. Results show here when it finishes."}
+    if action == "ai_previews":
+        return 200, {"ok": True, "items": _previews(_covers())}
+    if action in ("approve_ai", "reject_ai") and body.get("id"):
+        import cover_ai
+        cov, vid = _covers(), str(body["id"])
+        st = cover_ai.load_state(cov)
+        if (st.get(vid) or {}).get("status") != "review":
+            return 400, {"error": "that cover isn't waiting for review"}
+        if action == "reject_ai":
+            st[vid] = dict(st[vid], status="rejected", t=int(time.time()))
+            cover_ai.save_state(cov, st)
+            ctx.log("AI cover %s rejected" % vid)
+            return 200, {"ok": True, "message": "Skipped. The song keeps its current cover."}
+        n = cover_ai.approve(vid, cov, log=lambda *_: None)
+        ctx.log("AI cover %s approved" % vid)
+        return 200, {"ok": True, "message": "Written." if n else "The song wasn't found in the library."}
+    if action == "approve_ai":
+        cov = _covers()
+        n = (_ai_status(cov) or {}).get("review", 0)
+        if not n:
+            return 200, {"ok": True, "message": "No AI covers are waiting for review."}
+        ctx.need_confirm(body, "Write the %d AI covers waiting for review into their songs? Each song's current cover is kept "
+                               "in the covers backup folder first." % n)
+        import cover_ai
+        done = cover_ai.approve("all", cov, log=lambda *_: None)
+        ctx.log("approved %d AI covers" % done)
+        return 200, {"ok": True, "message": "%d AI covers written." % done}
     return 404, {"error": "unknown action"}

@@ -49,6 +49,15 @@
       ]
     },
     {
+      "name": "cover-ai",
+      "title": "AI covers (outpaint queue)",
+      "replaces": "",
+      "daily": "01:30",
+      "steps": [
+        {"name": "outpaint", "run": "cover_ai.py", "args": ["run"], "timeout": 21600, "soft": true}
+      ]
+    },
+    {
       "name": "discovery-weekly",
       "title": "Weekly discovery",
       "replaces": "Discovery Weekly (run-discovery.ps1)",
