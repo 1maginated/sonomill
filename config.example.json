@@ -62,7 +62,9 @@
     "port": 4541,
     "_exposure": "How it is reached from other devices: docs/EXPOSURE.md. base_path is the path it is published under ('/' = its own host name); trusted_proxies are the reverse proxies whose X-Forwarded-For is believed; public_url is the address listeners are told.",
     "base_path": "/sonomill",
-    "trusted_proxies": ["loopback"],
+    "trusted_proxies": [
+      "loopback"
+    ],
     "public_url": ""
   },
   "onboarding": {
@@ -91,6 +93,27 @@
     "banned": [],
     "blocked_terms": []
   },
-  "admin_web": {"_note": "The admin dashboard: Navidrome admins open it from the listener page (/sonomill/admin). The dashboard itself (port 4540) only listens on this computer.", "enabled": true, "dashboard_port": 4540},
-  "prompt_box": {"_note": "The dashboard prompt box: a local model reads Sonomill's files and proposes edits that are only written after you press Approve. Off by default.", "enabled": false}
+  "admin_web": {
+    "_note": "The admin dashboard: Navidrome admins open it from the listener page (/sonomill/admin). The dashboard itself (port 4540) only listens on this computer.",
+    "enabled": true,
+    "dashboard_port": 4540
+  },
+  "prompt_box": {
+    "_note": "The dashboard prompt box: a local model reads Sonomill's files and proposes edits that are only written after you press Approve. Off by default.",
+    "enabled": false
+  },
+  "cover_processing": {
+    "_note": "How a thumbnail becomes a square cover (cover_settings.py; Admin tab > Settings > Covers). preset: light (CPU only, no downloads) | balanced | best | custom (uses shapes). official_art: off | official_uploads | all_matches. ai_where: off | local | remote (remote uses comfyui_url, else the laptop's ComfyUI). Original thumbnails are always kept in <covers>/orig so covers can be redone.",
+    "enabled": true,
+    "preset": "light",
+    "official_art": "off",
+    "fill": "blur",
+    "ai_where": "off",
+    "ai_model": "flux2_klein_4b",
+    "ai_live_action": false,
+    "ai_quiet_hours_only": true,
+    "ai_per_night": 50,
+    "hold_ai_for_review": true
+  },
+  "comfyui_url": ""
 }

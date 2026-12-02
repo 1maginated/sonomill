@@ -1,4 +1,4 @@
-// settings.js - Settings: Appearance, Services & keys (pages/keys.js), Access & devices, Data sources.
+// settings.js - Settings: Appearance, Covers, Services & keys (pages/keys.js), Access & devices, Data sources.
 // Redesign (21 Nov 2026): panels are data sources now. Data sources lists each one, where the app shows it and how fresh it is;
 // it no longer draws unplaced panels as live cards (those are in Project, Lab).
 import { esc, age } from '../util.js';
@@ -9,6 +9,7 @@ import { shownAt, isLab } from '../pages.js';
 import { applyPrefs } from '../prefs.js';
 import { refractSupported } from '../refract.js';
 import { toast } from '../ui/toast.js';
+import { mount as coverSettings } from './coversettings.js';
 
 function modules(root) {
   const panels = store.get('panels') || [];
@@ -151,6 +152,7 @@ function config(root) {
 
 export function mount(root, ctx) {
   const t = ctx.tab || 'config';
+  if (t === 'covers') return coverSettings(root);       // 2 Dec 2026: Settings > Covers (pages/coversettings.js)
   if (t === 'keys') {                       // 2 Dec 2026: Services and keys (pages/keys.js, loaded only when opened)
     let dispose = null, gone = false;
     import('./keys.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
