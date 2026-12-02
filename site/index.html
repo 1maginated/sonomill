@@ -107,8 +107,8 @@ figcaption b{color:var(--ink);font-weight:700}
 .sona[hidden]{display:none}
 .sona{margin:0;justify-self:center;width:min(220px,60vw)}
 .sona img{display:block;width:100%;height:auto}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .sona img{filter:drop-shadow(0 0 1.5px rgba(255,255,255,.45))}}
-:root[data-theme=dark] .sona img{filter:drop-shadow(0 0 1.5px rgba(255,255,255,.45))}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .sona img{filter:drop-shadow(0 0 1px rgba(255,255,255,.28))}}
+:root[data-theme=dark] .sona img{filter:drop-shadow(0 0 1px rgba(255,255,255,.28))}
 @media(min-width:900px){.top:has(.sona:not([hidden])){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) clamp(180px,17vw,250px)}.top:has(.sona:not([hidden])) h1{grid-column:1}.top:has(.sona:not([hidden])) .facts{grid-column:1/3}.sona{grid-column:3;grid-row:1/3;width:100%;align-self:end}}
 .legal p+p{margin-top:12px}
 code{font:14px var(--mono);overflow-wrap:anywhere}
