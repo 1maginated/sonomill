@@ -11,6 +11,8 @@ import { openMenu } from './ui/menu.js';
 import { openModal, trapTab } from './ui/modal.js';
 import { confirmDialog } from './ui/confirm.js';
 import { toast } from './ui/toast.js';
+// the Sonomill mark (design-system/brand/mark-mono.svg): the ink disc is the .logo circle, grooves and label in its text colour
+const MARK = '<svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true"><circle cx="24" cy="24" r="18.4" fill="none" stroke="currentColor" stroke-opacity=".16"/><circle cx="24" cy="24" r="14.3" fill="none" stroke="currentColor" stroke-opacity=".16"/><circle cx="24" cy="24" r="9.2" fill="currentColor"/><circle cx="24" cy="24" r="2.3" fill="var(--ink)"/></svg>';
 import { applyPrefs } from './prefs.js';
 
 // Redesign (21 Nov 2026, review item 9): a number badge only where something waits for the owner (To do), and a dot only when a
@@ -29,7 +31,7 @@ function buildShell() {
   host.innerHTML = `<div class="app"><button type="button" class="skip" id="skip">Skip to content</button>
     <div class="shell" id="shell">
       <aside class="side" id="side" aria-label="Sidebar">
-        <a class="brand" href="#/" aria-label="Sonomill, Overview"><span class="logo">${icon('disc-3', 'lg')}</span><b>Sonomill</b></a>
+        <a class="brand" href="#/" aria-label="Sonomill, Overview"><span class="logo">${MARK}</span><b>sonomill</b></a>
         <div id="nav"></div><div class="spacer"></div>
         <nav class="nav" aria-label="Settings"><a href="#/settings" id="setlink">${icon('settings', 'lg')}<span class="nl">Settings</span></a></nav>
         <button type="button" class="ident" data-act="ident" aria-haspopup="menu" aria-expanded="false"><span class="av">${icon('server', 'lg')}</span>

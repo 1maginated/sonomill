@@ -17,18 +17,19 @@
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="Sonomill logo and the headline Your playlists, pressed into a real music library, beside a black record on a red band">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/Manrope-var.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:Manrope;src:url(fonts/Manrope-var.woff2) format("woff2");font-weight:200 800;font-display:swap}
 /* VOICE occasion (a project's home page), calm and exact
    IDEA a record pressing plant: raw uploads go in one end, labelled records come out the other
    PICTURE the mill itself, a conveyor through six stations from playlist to phone, drawn at full width
    COLOUR white ground, near-black ink, label red as the lead field, black as support, pale pink for quiet panels
    TYPE Manrope throughout, 800 with tight tracking for headings
    SYSTEM colours, type and radii follow design-system/ (tokens/tokens.css, docs/BRAND.md); this page inlines the values it uses
+   SCREENS the real apps rendered with demo data (no one's listening), in plain frames (radius --r-frame, --shadow-card), dark app shots on a quiet grey ground
+   SONA the mascot slot (.sona) is reserved in the hero; it stays hidden until her final art is in site/img/
    LAYOUT laptop: title and actions across the top, the mill full width beneath; phone: title, mill turned vertical, actions */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#191b1e);--ink:light-dark(#0a0a0a,#f4f4f4);--mute:light-dark(#5e5e5e,#c0c0c0);--red:light-dark(#e3311b,#ff5a3f);--redink:#fff;--black:light-dark(#0a0a0a,#222428);--pink:light-dark(#fff0ec,#2a1b1a);--line:light-dark(#ececec,#33363b);--code:light-dark(#f6f6f6,#2a2c30);--onblack:#f4f4f4;--onblack-2:#c0c0c0;--font:Manrope,"Segoe UI",system-ui,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#191b1e);--ink:light-dark(#0a0a0a,#f4f4f4);--mute:light-dark(#5e5e5e,#c0c0c0);--red:light-dark(#e3311b,#ff5a3f);--redink:#fff;--black:light-dark(#0a0a0a,#222428);--pink:light-dark(#fff0ec,#2a1b1a);--line:light-dark(#ececec,#33363b);--code:light-dark(#f6f6f6,#2a2c30);--ground:light-dark(#ececec,#111214);--frame-edge:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.08));--shadow-card:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.08);--onblack:#f4f4f4;--onblack-2:#c0c0c0;--font:Manrope,"Segoe UI",system-ui,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -54,6 +55,7 @@ nav .links a:hover{color:var(--ink)}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
 .btn{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;font-weight:600;text-decoration:none;border:1.5px solid var(--ink)}
 .btn.main{background:var(--red);border-color:var(--red);color:var(--redink)}
+.btn.inv{background:var(--onblack);border-color:var(--onblack);color:#0a0a0a}
 .btn:hover{filter:brightness(1.06)}
 .btn:focus-visible{outline:3px solid var(--red);outline-offset:3px}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-top:1px solid var(--line);padding-top:16px}
@@ -88,8 +90,21 @@ table{border-collapse:collapse;width:100%;font-size:15px}
 th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-weight:600}
 .on{white-space:nowrap;font-weight:600}
-.on.y{color:var(--red)}
+.on.y{color:var(--ink);font-weight:700}
+.on:not(.y){color:var(--mute);font-weight:500}
 .quiet{background:var(--pink)}
+.screens{background:var(--ground)}
+.shots{display:grid;gap:clamp(16px,2.4vw,28px);margin-top:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.shots{grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) minmax(0,1fr);align-items:start}}
+@media(min-width:900px){.shots .desk{grid-column:1/2;grid-row:1/2}}
+.phones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,2vw,24px)}
+@media(min-width:900px){.phones{display:contents}}
+figure{margin:0}
+.shot img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--frame-edge);box-shadow:var(--shadow-card);background:#111214}
+.shot.phone img{border-radius:22px}
+figcaption{margin-top:10px;font-size:14px;color:var(--mute)}
+figcaption b{color:var(--ink);font-weight:700}
+.sona[hidden]{display:none}
 .legal p+p{margin-top:12px}
 code{font:14px var(--mono);overflow-wrap:anywhere}
 footer{border-top:1px solid var(--line);font-size:15px;color:var(--mute)}
@@ -101,7 +116,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
 <body>
 <nav aria-label="Main">
   <a class="brand" href="#"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="var(--ink)"/><circle cx="24" cy="24" r="18.4" fill="none" stroke="var(--bg)" stroke-opacity=".16"/><circle cx="24" cy="24" r="14.3" fill="none" stroke="var(--bg)" stroke-opacity=".16"/><circle cx="24" cy="24" r="9.2" fill="var(--red)"/><circle cx="24" cy="24" r="2.3" fill="var(--bg)"/></svg>sonomill</a>
-  <div class="links"><a href="#what">What it does</a><a href="#install">Install</a><a href="#switches">Switches</a><a href="#legal">Legal</a><a href="#contribute">Contribute</a><a href="https://github.com/1maginated/sonomill">GitHub</a></div>
+  <div class="links"><a href="#what">What it does</a><a href="#screens">Screens</a><a href="#install">Install</a><a href="#switches">Switches</a><a href="#legal">Legal</a><a href="#contribute">Contribute</a><a href="https://github.com/1maginated/sonomill">GitHub</a></div>
 </nav>
 
 <header class="band">
@@ -111,6 +126,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
       <p class="lede">Sonomill is a free add-on for Navidrome. It downloads the songs in the playlists you choose, tags them properly, gives them clean covers, and builds daily mixes from what you actually play. You listen in any Subsonic app, offline included.</p>
       <div class="actions"><a class="btn main" href="#install">Install Sonomill</a><a class="btn" href="https://github.com/1maginated/sonomill">Read the code</a></div>
     </div>
+    <!-- Sona, the mascot, stands here once her final art exists: add site/img/sona.webp and remove "hidden". See design-system/docs/BRAND.md. -->
+    <figure class="sona" hidden><img src="img/sona.webp" alt="Sona, the Sonomill mascot, a mill mechanic with record headphones" width="480" height="640"></figure>
     <div class="facts">
       <div><b>MIT</b><span>free and open source</span></div>
       <div><b>CPU only</b><span>a GPU or a second PC is optional</span></div>
@@ -122,6 +139,20 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
 <section class="mill band" aria-label="How a song travels through Sonomill">
   <div class="wrap"><div class="fig" id="mill" role="img" aria-label="A playlist enters on the left, passes download, a quarantine check, tagging and covers, and comes out as a library in Navidrome and on your phone."></div></div>
   <p class="caption">Every song takes the same route. New songs from SoundCloud and Bandcamp wait in a quarantine folder until you promote them, by hand or with the nightly auto-promote switch.</p>
+</section>
+
+<section class="band screens" id="screens">
+  <div class="wrap">
+    <h2>What it looks like</h2>
+    <p class="lede" style="margin-top:14px">The admin dashboard and the listener page, shown with demo data. Every listener signs in with their Navidrome login; admins also get the dashboard.</p>
+    <div class="shots">
+      <figure class="shot desk"><img src="img/dashboard-today.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="The Sonomill admin dashboard Today page: music is up and everything is safe, a Needs you card with no alerts, a Safety card with six passing checks, and listening numbers with a bar chart of plays per day"><figcaption><b>Admin dashboard.</b> Today shows what needs you first, then backups, disks and listening.</figcaption></figure>
+      <div class="phones">
+        <figure class="shot phone"><img src="img/listener-home.webp" width="660" height="1320" loading="lazy" decoding="async" alt="The Sonomill listener page on a phone in dark mode: a Your listening card with plays in the last 7 and 14 days, all-time plays, songs in the library and skip rate"><figcaption><b>My music.</b> Each listener sees their own plays, taste and mixes.</figcaption></figure>
+        <figure class="shot phone"><img src="img/listener-search.webp" width="660" height="1320" loading="lazy" decoding="async" alt="The Sonomill listener page on a phone searching the server for a song, with results showing square covers, artist, album and length"><figcaption><b>Search and request.</b> Find a song on the server, or ask for it.</figcaption></figure>
+      </div>
+    </div>
+  </div>
 </section>
 
 <section class="band" id="what">
@@ -201,7 +232,7 @@ sonomill service install  <span class="c"># optional: start at logon</span></pre
     <div><h2>Help make it better</h2></div>
     <div>
       <p>Bug reports, fixes and ideas are welcome. Open an issue first for anything large. The project's author reviews and merges every change for now; if Sonomill grows, maintenance may open up to community maintainers later.</p>
-      <div class="actions"><a class="btn main" href="https://github.com/1maginated/sonomill/blob/main/CONTRIBUTING.md">Contributing guide</a><a class="btn" style="border-color:var(--onblack)" href="https://github.com/1maginated/sonomill/issues">Open an issue</a></div>
+      <div class="actions"><a class="btn inv" href="https://github.com/1maginated/sonomill/blob/main/CONTRIBUTING.md">Contributing guide</a><a class="btn" style="border-color:var(--onblack)" href="https://github.com/1maginated/sonomill/issues">Open an issue</a></div>
     </div>
   </div>
 </section>
@@ -238,7 +269,7 @@ function draw(){
     const m=24,y=H*.42,step=(W-2*m)/n,bw=Math.min(step-18,170),bh=Math.min(H*.42,150);
     o+=`<rect x="${m}" y="${y-4}" width="${W-2*m}" height="8" rx="4" fill="#0a0a0a" opacity=".35"/>`+tokens(m+step*.5,y,m+step*(n-.5),y);
     S.forEach((s,i)=>{const cx=m+step*(i+.5),x=cx-bw/2,top=y-bh/2;
-      o+=`<rect x="${x}" y="${top}" width="${bw}" height="${bh}" rx="10" fill="${i===n-1?"#0a0a0a":"#eb5039"}" stroke="#fff" stroke-opacity=".7"/>`;
+      o+=`<rect x="${x}" y="${top}" width="${bw}" height="${bh}" rx="10" fill="#0a0a0a" fill-opacity="${i===n-1?1:.18}" stroke="#fff" stroke-opacity=".7"/>`;
       o+=icon(i,cx,top+bh*.38,Math.min(bh*.2,26));
       o+=`<text class="t" x="${cx}" y="${top+bh*.74}" text-anchor="middle">${s[0]}</text>`;
       o+=`<text x="${cx}" y="${top+bh+26}" text-anchor="middle" opacity=".9">${s[1]}</text>`;});
@@ -246,7 +277,7 @@ function draw(){
     const x0=28,gap=(H-20)/n;
     o+=`<rect x="${x0-3}" y="${gap*.5}" width="6" height="${gap*(n-1)}" rx="3" fill="#0a0a0a" opacity=".35"/>`+tokens(x0,gap*.5+6,x0,gap*(n-.5)+6);
     S.forEach((s,i)=>{const cy=gap*(i+.5)+6;
-      o+=`<circle cx="${x0}" cy="${cy}" r="18" fill="${i===n-1?"#0a0a0a":"#eb5039"}" stroke="#fff" stroke-opacity=".7"/>`;
+      o+=`<circle cx="${x0}" cy="${cy}" r="18" fill="#0a0a0a" fill-opacity="${i===n-1?1:.18}" stroke="#fff" stroke-opacity=".7"/>`;
       o+=icon(i,x0,cy,10);
       o+=`<text class="t" x="${x0+32}" y="${cy-2}">${s[0]}</text><text x="${x0+32}" y="${cy+17}" opacity=".9">${s[1]}</text>`;});
   }

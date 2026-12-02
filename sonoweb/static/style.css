@@ -34,6 +34,7 @@ button.primary { background: var(--accent); color: var(--accent-text); border-co
 button:disabled { opacity: .55; cursor: default; }
 .tab { border-color: transparent; background: transparent; color: var(--text-2); }
 .tab.on { background: var(--accent); color: var(--accent-text); }
+.tab.on:hover:not(:disabled) { background: var(--accent); }   /* 2 Dec 2026: a tapped tab keeps :hover on phones; keep it readable */
 .muted { color: var(--muted); } .small { font-size: 14px; }
 .err { color: var(--bad); min-height: 1.2em; } .msg { min-height: 1.2em; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; } .end { justify-content: flex-end; }
