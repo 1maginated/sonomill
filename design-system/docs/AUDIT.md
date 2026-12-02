@@ -34,7 +34,7 @@ How the three Sonomill surfaces compared before this design system, and what cha
 
 1. Replace the colour literals in the dashboard's `glass.css` and `prefs.js` with tokens.
 2. When Claude Design has the system, build the GitHub social preview (1280 by 640) and a README banner from it.
-3. Commission or redraw the final mascot art once the concept is approved (see BRAND.md).
+3. Mascot art done (2 Dec 2026, see MASCOT.md). Optional later: have an illustrator redraw the final sheet so the art is fully human-made.
 
 ## Website follow-up (2 Dec 2026)
 
@@ -44,4 +44,4 @@ How the three Sonomill surfaces compared before this design system, and what cha
 - New "Screens" section: the real dashboard and listener page rendered with invented demo data (`design-system/scripts/site-screens/`), so no one's listening or server details are published. Third-party players are named in the text, not pictured.
 - Dashboard: the sidebar used a generic disc icon and "Sonomill" in title case; it now shows the Sonomill mark and the lowercase wordmark, and has the brand favicon (it had none).
 - Listener page: the active tab lost its pill while hovered, which on phones (where a tapped tab stays hovered) left dark text on a dark ground. Fixed.
-- A hidden `.sona` slot in the hero is ready for the mascot's final art (`site/img/sona.webp`).
+- Sona stands in the hero (`site/img/sona.webp`), a third column on laptops and under the actions on phones.

@@ -27,7 +27,7 @@
    TYPE Manrope throughout, 800 with tight tracking for headings
    SYSTEM colours, type and radii follow design-system/ (tokens/tokens.css, docs/BRAND.md); this page inlines the values it uses
    SCREENS the real apps rendered with demo data (no one's listening), in plain frames (radius --r-frame, --shadow-card), dark app shots on a quiet grey ground
-   SONA the mascot slot (.sona) is reserved in the hero; it stays hidden until her final art is in site/img/
+   SONA the mascot (.sona) stands in the hero: a third column on laptops, under the actions on phones
    LAYOUT laptop: title and actions across the top, the mill full width beneath; phone: title, mill turned vertical, actions */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#191b1e);--ink:light-dark(#0a0a0a,#f4f4f4);--mute:light-dark(#5e5e5e,#c0c0c0);--red:light-dark(#e3311b,#ff5a3f);--redink:#fff;--black:light-dark(#0a0a0a,#222428);--pink:light-dark(#fff0ec,#2a1b1a);--line:light-dark(#ececec,#33363b);--code:light-dark(#f6f6f6,#2a2c30);--ground:light-dark(#ececec,#111214);--frame-edge:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.08));--shadow-card:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.08);--onblack:#f4f4f4;--onblack-2:#c0c0c0;--font:Manrope,"Segoe UI",system-ui,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}
@@ -105,6 +105,11 @@ figure{margin:0}
 figcaption{margin-top:10px;font-size:14px;color:var(--mute)}
 figcaption b{color:var(--ink);font-weight:700}
 .sona[hidden]{display:none}
+.sona{margin:0;justify-self:center;width:min(220px,60vw)}
+.sona img{display:block;width:100%;height:auto}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .sona img{filter:drop-shadow(0 0 1.5px rgba(255,255,255,.45))}}
+:root[data-theme=dark] .sona img{filter:drop-shadow(0 0 1.5px rgba(255,255,255,.45))}
+@media(min-width:900px){.top:has(.sona:not([hidden])){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) clamp(180px,17vw,250px)}.top:has(.sona:not([hidden])) h1{grid-column:1}.top:has(.sona:not([hidden])) .facts{grid-column:1/3}.sona{grid-column:3;grid-row:1/3;width:100%;align-self:end}}
 .legal p+p{margin-top:12px}
 code{font:14px var(--mono);overflow-wrap:anywhere}
 footer{border-top:1px solid var(--line);font-size:15px;color:var(--mute)}
@@ -126,8 +131,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
       <p class="lede">Sonomill is a free add-on for Navidrome. It downloads the songs in the playlists you choose, tags them properly, gives them clean covers, and builds daily mixes from what you actually play. You listen in any Subsonic app, offline included.</p>
       <div class="actions"><a class="btn main" href="#install">Install Sonomill</a><a class="btn" href="https://github.com/1maginated/sonomill">Read the code</a></div>
     </div>
-    <!-- Sona, the mascot, stands here once her final art exists: add site/img/sona.webp and remove "hidden". See design-system/docs/BRAND.md. -->
-    <figure class="sona" hidden><img src="img/sona.webp" alt="Sona, the Sonomill mascot, a mill mechanic with record headphones" width="480" height="640"></figure>
+    <!-- Sona, the mascot (design-system/brand/mascot). Hero art: site/img/sona.webp, 480x640 transparent. -->
+    <figure class="sona"><img src="img/sona.webp" alt="Sona, the Sonomill mascot: a mill mechanic with silver hair, a red streak and record headphones, giving a thumbs up" width="480" height="640"></figure>
     <div class="facts">
       <div><b>MIT</b><span>free and open source</span></div>
       <div><b>CPU only</b><span>a GPU or a second PC is optional</span></div>

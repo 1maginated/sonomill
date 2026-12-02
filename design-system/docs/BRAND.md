@@ -40,14 +40,14 @@ White or `--surface-3` ground, the lockup top left, one ink headline in Manrope 
 
 The current card is `social/sonomill-social-preview.png`, rendered from `social/card.html` (open it in Chromium at 1280 by 640 and screenshot, or see `social/PHILOSOPHY.md`). The website uses the same image as `site/social-preview.png` for its `og:image`. The left edge of the red band is kept free so Sona can stand in front of the record once her final art exists.
 
-## Mascot (concept)
+## Mascot
 
-**Sona**, a small "sound mage" who works the mill: silver bob with one label-red streak, record headphones whose ear cups are the logo mark, a black mage cape with a red-lined high collar, a record brooch, and a tonearm for a wand. She is an original character and must stay clearly her own: no pointed witch hat, no patterned hat band, no eyepatch, no choker, no brown hair, no red dress.
+**Sona** is the mill mechanic who keeps Sonomill running. She is a young woman with a silver-white high ponytail and one label-red streak in her bangs. She wears a white crop tee with a small record logo, a black work jumpsuit tied at the waist, a red tool belt, fingerless gloves and black work boots. Record headphones rest around her neck, with ear cups shaped like the logo mark. She has two forms: a full-size character for the website, README and social images, and a chibi for empty states, avatars and stickers. She is an original character and must stay clearly her own.
 
-Status: **direction approved by the maintainer (2 Dec 2026)**. The art in `brand/mascot/sona-concept.svg` is a rough vector concept; final art is still to be drawn.
+Status: **final design approved by the maintainer (2 Dec 2026)**, replacing the earlier mage concept. The art is in `brand/mascot/`. Her description, colours and the way new poses are made are in [MASCOT.md](MASCOT.md).
 
-Use her for: the website (hero or about section), README and social images, onboarding and first-run screens, empty states on the listener page ("No requests yet"), release notes and stickers.
+Use her for: the website hero (`site/img/sona.webp`), README and social images, onboarding and first-run screens, empty states on the listener page ("No requests yet"), release notes and stickers.
 
 Don't use her for: dashboard chrome, error or warning states (she should never look like she is blaming anyone), anything where she would cover data, or in place of the logo. She is an accent, not the brand mark.
 
-Colours: only ink, whites, greys and label red. At small sizes (under 64 px tall) use the head only.
+Colours: only ink, whites, greys and label red. At small sizes (under 64 px tall) use the chibi avatar (`chibi/sona-avatar-*.png`), not the full body.
