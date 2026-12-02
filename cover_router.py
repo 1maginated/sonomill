@@ -114,6 +114,19 @@ def centre_crop(im, box):
     return im.crop(_square_box(box))
 
 
+def text_check(im, box, hints=None):
+    """Hints from cover_text (PP-OCR text detector): has_title, text_only, title_fits. {} when it cannot run."""
+    try:
+        import cover_text
+    except Exception:
+        return {}
+    r = cover_text.text_hints(im.crop(box))
+    out = {k: r[k] for k in ("has_title", "text_only") if k in r}
+    if r.get("title_fits") is not None and (hints or {}).get("title_fits") is None:
+        out["title_fits"] = r["title_fits"]
+    return out
+
+
 def face_cut(im, box):
     """True when the best square smart crop of a wide picture still cuts a face (so "Smart crop, AI outpaint if a face
     would be cut" should outpaint). None when faces cannot be found (sonomill_cover or its YuNet model missing)."""
@@ -256,6 +269,9 @@ def render(vid, cfg=None, covers=None, size=1000, **hints):
         return {"method": "none", "ai": False, "why": "no original kept for this song"}, None
     im = _rgb(p)
     shape, info = classify(im, has_title=hints.get("has_title"), text_only=hints.get("text_only"))
+    if hints.get("has_title") is None and hints.get("text_only") is None and shape in ("wide", "square"):
+        hints.update(text_check(im, info["content"], hints))
+        shape, info = classify(im, has_title=hints.get("has_title"), text_only=hints.get("text_only"))
     if hints.get("face_cut") is None and shape == "wide":
         hints["face_cut"] = face_cut(im, info["content"])
     plan = cover_settings.decide(shape, cfg, content=hints.get("content") or "unknown", title_fits=hints.get("title_fits"),

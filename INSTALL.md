@@ -94,7 +94,7 @@ promote them, set `"sources": {"auto_promote": "matched"}` (only confident Music
 `"auto_promote_hours"` for how long a song waits first (24 by default).
 
 **Covers.** Admin tab > Settings > Covers picks how a YouTube thumbnail becomes a square cover: a preset (Light: CPU
-only, no downloads, the default; Balanced; Best) or a method per shape (Custom), official album art from Cover Art Archive
+only, never AI, the default; Balanced; Best) or a method per shape (Custom), official album art from Cover Art Archive
 (off by default), and where AI outpaint runs (off, this computer, or ComfyUI on another computer at `"comfyui_url"`).
 Every original thumbnail is kept in `<covers>/orig`, so **Redo covers** can rebuild them all when the settings change
 (`python cover_router.py redo` previews, `--apply` writes and keeps each old cover in `<covers>/backup`).
@@ -102,10 +102,13 @@ AI outpaint (Balanced, Best or Custom, with "Where it runs" set) needs ComfyUI. 
 waiting covers in the quiet hours, up to the nightly limit; with "Hold AI covers for review" on they wait under **Review AI
 covers** until an admin picks Use it or Skip. The default graph (`cover_ai_workflow.json`) uses core nodes and an
 SDXL-style inpainting checkpoint (`"comfyui_checkpoint"`); point `"comfyui_workflow"` at your own API-format graph for
-FLUX.2 klein or anything else, and use `"comfyui_workflow_by_shape"` (for example `{"inset_rect": "flux.json", "wide_title":
-"qwen.json"}`) to give each cover shape its own graph. While "Hold AI covers for review" is on, pictures Sonomill cannot
-tell apart (art or live action) are treated as art, because an admin sees every AI cover first. Text-only lyric cards are
-only recognised from hints for now. `python cover_ai.py status | run --dry-run | approve all`.
+FLUX.2 klein (Apache-2.0) or anything else, and use `"comfyui_workflow_by_shape"` (for example
+`{"inset_rect": "flux2-klein.json", "wide_title": "my-other-graph.json"}`) to give each cover shape its own graph. Check the
+licence of any model you plug in: Qwen-Image 2.1, for one, is under a research-only licence, so Sonomill never uses it by
+default. While "Hold AI covers for review" is on, pictures Sonomill cannot tell apart (art or live action) are treated as
+art, because an admin sees every AI cover first. Text-only lyric cards and big titles are found by a small text detector
+(PP-OCRv3, Apache-2.0, 2.4 MB, fetched once with the face model; `SONOMILL_TEXTDET_MODEL` points at a local copy for offline
+installs). Without it those covers are treated as plain pictures. `python cover_ai.py status | run --dry-run | approve all`.
 
 **Taste layer.** `"taste": {"enabled": true}` turns on the short- and long-term taste profile and the "New in your rotation"
 mix. It runs in the nightly job; nothing to download.

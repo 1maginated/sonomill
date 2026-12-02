@@ -103,7 +103,7 @@
     "enabled": false
   },
   "cover_processing": {
-    "_note": "How a thumbnail becomes a square cover (cover_settings.py; Admin tab > Settings > Covers). preset: light (CPU only, no downloads) | balanced | best | custom (uses shapes). official_art: off | official_uploads | all_matches. ai_where: off | local | remote (remote uses comfyui_url, else the laptop's ComfyUI). Original thumbnails are always kept in <covers>/orig so covers can be redone.",
+    "_note": "How a thumbnail becomes a square cover (cover_settings.py; Admin tab > Settings > Covers). preset: light (CPU only, no AI) | balanced | best | custom (uses shapes). official_art: off | official_uploads | all_matches. ai_where: off | local | remote (remote uses comfyui_url, else the laptop's ComfyUI). Original thumbnails are always kept in <covers>/orig so covers can be redone.",
     "enabled": true,
     "preset": "light",
     "official_art": "off",

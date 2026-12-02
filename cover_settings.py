@@ -54,7 +54,7 @@ AI_METHODS = {"ai_outpaint", "smart_outpaint", "smart_crop_or_ai"}
 FALLBACK = {"ai_outpaint": "fill", "smart_outpaint": "panel_fill", "smart_crop_or_ai": "smart_crop"}   # when AI is off
 
 PRESETS = {
-    # CPU only, no downloads, ~30 ms a cover
+    # CPU only, never AI; two tiny detectors (faces, text; <3 MB) download once; ~0.1 s a cover
     "light": {"wide": "smart_crop", "wide_title": "auto", "inset_rect": "panel_blur", "text_card": "blur_fill"},
     # like light, but "auto" fills illustrated title cards with AI when AI is on (live action keeps the CPU fill)
     "balanced": {"wide": "smart_crop", "wide_title": "auto", "inset_rect": "panel_blur", "text_card": "mirror_fill"},
@@ -158,7 +158,7 @@ def shape_methods(cfg):
 
 
 def ai_on(cfg):
-    """AI outpaint runs only when a place to run it is set, and never on the Light preset (CPU only, no downloads)."""
+    """AI outpaint runs only when a place to run it is set, and never on the Light preset (CPU only)."""
     return cfg["enabled"] and cfg["ai_where"] != "off" and cfg["preset"] != "light"
 
 

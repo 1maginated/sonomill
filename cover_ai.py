@@ -243,7 +243,7 @@ def _raw_config():
 
 def workflow_graph(image_name, mask_name, seed, raw=None, prompt=None, shape=None):
     """The ComfyUI graph for one cover. config "comfyui_workflow_by_shape" ({shape: path}) picks a graph per shape (in
-    tests FLUX.2 klein grew manga panels best and Qwen-Image grew wide title art best); else "comfyui_workflow"; else
+    tests FLUX.2 klein grew manga panels best and Qwen-Image grew wide title art best; Qwen-Image 2.1 is research-only, so never a default); else "comfyui_workflow"; else
     the bundled SDXL graph."""
     raw = _raw_config() if raw is None else raw
     by_shape = raw.get("comfyui_workflow_by_shape") or {}

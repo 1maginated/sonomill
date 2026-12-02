@@ -10,7 +10,7 @@ import { confirmDialog } from '../ui/confirm.js';
 import { section, bodyOf, subOf, seg, wireSeg, waiting, tickWaits, unavailable } from '../ui/sections.js';
 
 const PRESET_SUB = {
-  light: 'CPU only. No model downloads, about 30 ms a cover.',
+  light: 'CPU only, never AI. Two tiny detectors (faces and text, under 3 MB) download once; about 0.1 s a cover.',
   balanced: 'Like Light, but illustrated title cards get AI outpaint when AI is on.',
   best: 'AI outpaint wherever a crop would lose something. Needs a GPU here or on another computer.',
   custom: 'Pick the method for each shape yourself.',

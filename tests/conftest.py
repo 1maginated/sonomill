@@ -1,0 +1,14 @@
+"""Shared test setup: the cover text detector never downloads its model during tests (CI may be offline).
+Set SONOMILL_TEXTDET_MODEL to a local copy of the model to run the real-model test."""
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+if not os.environ.get("SONOMILL_TEXTDET_MODEL"):
+    try:
+        import cover_text
+        cover_text._tried = True          # behave as if the model were missing: no hints, no network
+    except Exception:
+        pass
