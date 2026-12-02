@@ -38,6 +38,8 @@ Calm and exact. Short sentences, plain words, no exclamation marks. Say what hap
 
 White or `--surface-3` ground, the lockup top left, one ink headline in Manrope 800, and at most one band of label red. Size 1280 by 640 for the GitHub social preview.
 
+The current card is `social/sonomill-social-preview.png`, rendered from `social/card.html` (open it in Chromium at 1280 by 640 and screenshot, or see `social/PHILOSOPHY.md`). The website uses the same image as `site/social-preview.png` for its `og:image`. The left edge of the red band is kept free so Sona can stand in front of the record once her final art exists.
+
 ## Mascot (concept)
 
 **Sona**, a small "sound mage" who works the mill: silver bob with one label-red streak, record headphones whose ear cups are the logo mark, a black mage cape with a red-lined high collar, a record brooch, and a tonearm for a wand. She is an original character and must stay clearly her own: no pointed witch hat, no patterned hat band, no eyepatch, no choker, no brown hair, no red dress.
