@@ -26,6 +26,9 @@
 - **Playlist box** (off by default). Describe a playlist in words and get one from your own library, using AudioMuse-AI's
   sound analysis as its own Docker service (`audiomuse/`).
 - **A dashboard.** It shows today's plays, the health of every scheduled job, backups, and the listeners. It works on a phone too.
+- **Backups and alerts.** A nightly encrypted backup (restic) of your settings, play history, Navidrome's database and covers, to
+  another disk or a cloud drive ([docs/BACKUPS.md](docs/BACKUPS.md)), and phone alerts plus an outside check-in when something
+  breaks ([docs/HEALTH.md](docs/HEALTH.md)).
 - **Optional extras:** weekly Discovery picks from YouTube Mix radios, a talk-vs-music classifier that keeps podcasts out of mixes, a second lyrics source, and cover cropping.
 
 ## Requirements

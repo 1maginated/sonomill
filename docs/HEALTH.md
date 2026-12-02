@@ -1,0 +1,66 @@
+# Health checks and alerts
+
+Sonomill watches three layers: the **machine**, **Docker and Sonomill's own programs**, and **Navidrome and your data**.
+Everything shows on the listener page's **Admin > System** tab. With alerts set up, problems also reach your phone.
+
+## What is checked
+
+| Layer | Check | Where you see it |
+|---|---|---|
+| Machine | CPU and RAM (alert after 5 minutes over 90%), free disk space, unexpected restarts | System > Health and Machines |
+| Docker | Every container has a health check (`docker compose ps` shows "healthy"). `restart: unless-stopped` restarts a container that crashes, and the dashboard flags any that is unhealthy or stopped. | System > Machines, `docker compose ps` |
+| Sonomill | The scheduler writes a heartbeat; every job's last result is checked; the listen receiver and Now Playing poll must be alive | System > Jobs, System > Backups (Safety checks) |
+| Navidrome and data | Navidrome answers; its nightly database backup is under 26 hours old; Sonomill's own backup ran and passed ([BACKUPS.md](BACKUPS.md)) | System > Backups |
+
+Run the same checks by hand at any time; nothing is changed:
+
+```sh
+docker compose exec scheduler python feedhealth.py      # pipx: sonomill script feedhealth.py
+docker compose ps                                       # each container healthy?
+```
+
+## Getting alerts on your phone
+
+The `health-alerts` job runs every 10 minutes. It sends one message when a check turns bad, a reminder after 24 hours if it
+is still bad, and a "Fixed" message when it recovers. Set any of these under **Admin > Settings > Services & keys** (or in
+`.env`):
+
+**ntfy (recommended, free, no account).** Install the ntfy app ([Android](https://play.google.com/store/apps/details?id=io.heckel.ntfy),
+[iPhone](https://apps.apple.com/app/ntfy/id1625396347)), subscribe to a topic with a long random name, and paste
+`https://ntfy.sh/<that name>` as **Phone alerts (ntfy)**. Anyone who knows the topic name can read the alerts, so make it
+hard to guess, or run your own ntfy server.
+
+**Discord, Slack or anything else:** paste an incoming webhook address as **Alert webhook**.
+
+Test it:
+
+```sh
+docker compose exec scheduler python health_alerts.py --test
+```
+
+Fine-tune in `dashboard/config.json`: `{"alerts": {"min_level": "bad", "repeat_hours": 12, "quiet": ["feed:deps"]}}`
+(`min_level` "warn" also sends warnings; `quiet` lists check keys never sent; `"enabled": false` turns alerts off).
+
+## When the whole machine is down
+
+Nothing on a machine that is off, frozen or offline can send an alert. That needs a service somewhere else that expects to
+hear from Sonomill and tells you when it doesn't:
+
+- **[healthchecks.io](https://healthchecks.io)** (free for up to 20 checks): create a check with period 10 minutes and grace
+  20 minutes, connect it to e-mail or the ntfy/Discord integration, and paste its ping URL as **Check-in address**.
+- **[Uptime Kuma](https://github.com/louislam/uptime-kuma)** on another computer: add a "Push" monitor and paste its URL.
+  Uptime Kuma can also watch Navidrome's address from outside.
+
+The check-in is sent every 10 minutes, before any other work, so it keeps working even when other alert settings are empty.
+
+## Keeping Docker itself running
+
+- Let Docker start with the computer: Docker Desktop **Settings > General > Start Docker Desktop when you sign in**; on
+  Linux, `sudo systemctl enable docker`.
+- On Windows, start or restart Docker Desktop from the Start menu, the tray icon or a scheduled task. **Don't** start it from
+  inside another app's terminal (an AI assistant or an IDE): Docker then runs as that app's child and stops whenever the
+  app updates or closes.
+- Optional watchdog (Windows): a scheduled task every 5 minutes that runs `docker info` and starts Docker Desktop if it
+  doesn't answer turns a long outage into a few minutes.
+- Docker's memory: on Windows, `%USERPROFILE%\.wslconfig` caps the WSL VM (for example `memory=10GB`). Leave a few GB for
+  Windows itself, and more if you run local AI models outside Docker.
