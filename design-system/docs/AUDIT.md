@@ -35,3 +35,11 @@ How the three Sonomill surfaces compared before this design system, and what cha
 1. Replace the colour literals in the dashboard's `glass.css` and `prefs.js` with tokens.
 2. When Claude Design has the system, build the GitHub social preview (1280 by 640) and a README banner from it.
 3. Commission or redraw the final mascot art once the concept is approved (see BRAND.md).
+
+## Website follow-up (2 Dec 2026)
+
+- Manrope is now served from `site/fonts/` (the design system's variable file) instead of Google Fonts, so the page makes no third-party requests.
+- Label red was still used for "On" in the switches table (status text) and for a second call to action ("Contributing guide"). Both are now ink; the page keeps one red call to action ("Install Sonomill") plus the mill band.
+- The mill drawing no longer hard-codes a lighter red (#eb5039); its stations are ink at 18% over the band, so dark mode follows `--brand` too.
+- New "Screens" section with real screenshots (dashboard, listener page, AmpSonic, Feishin) in plain frames. Browser bars and host names are cropped out.
+- A hidden `.sona` slot in the hero is ready for the mascot's final art (`site/img/sona.webp`).
