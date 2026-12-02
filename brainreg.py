@@ -33,7 +33,7 @@ import users as _users   # multi-user slice 3: per-user registry; the owner's pa
 PATH = _users.state_dir() / "brain-playlists.json"
 CURATOR = HERE / "curator.py"
 REBUILD_LOG = _users.state_dir() / "curator-rebuild.log"
-PY = r"C:\Users\<you>\AppData\Local\Programs\Python\Python313\python.exe"
+PY = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Python", "Python313", "python.exe")   # falls back to sys.executable
 NOWIN, DETACHED = (0x08000000, 0x00000008) if os.name == "nt" else (0, 0)
 DAY = 86400.0
 DROP_DAYS = 14                  # a dropped concept is not proposed again for this long
