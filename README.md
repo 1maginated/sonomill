@@ -45,6 +45,8 @@ See [INSTALL.md](INSTALL.md). With Docker, in short:
    `docker compose exec -it scheduler python set-nd-login.py`.
 4. Put your playlist link in `sonomill-home/users.secrets.json` and your Navidrome user id in `sonomill-home/users.json`.
    The playlist syncs every 8 minutes; `docker compose exec scheduler python scheduler.py now library-sync` starts one now.
+5. Add your own MusicBrainz contact and (optional) Last.fm key under Admin > Settings > Services & keys. Nothing is preset;
+   [docs/KEYS.md](docs/KEYS.md) lists every service.
 
 Without Docker: `pipx install git+https://github.com/1maginated/sonomill`, then `sonomill setup` and `sonomill run`
 (`sonomill service install` starts it at logon).
@@ -67,7 +69,8 @@ receiver, now-playing poll and dashboard.
 
 - Nothing writes to your music files without a dry run first. Every tag writer has a backup and a rollback.
 - Navidrome's database is only ever read from a snapshot.
-- Secrets (passwords, keys, tokens) live in files that `.gitignore` keeps out of git.
+- Secrets (passwords, keys, tokens) live in files that `.gitignore` keeps out of git. Each install uses its own keys
+  ([docs/KEYS.md](docs/KEYS.md)); the dashboard never shows a saved key in full.
 
 ## Legal notice
 

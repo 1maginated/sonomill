@@ -38,8 +38,9 @@ reads, under Picard's tag names; a doubtful one goes to <quarantine>\review.json
 link's token is kept out of the tags (only the local sidecar holds the full link).
 
 MusicBrainz. 1 request per second per server IP, so every call goes through one limiter shared by every process on this
-machine (a row in an SQLite file, which also caches answers for 30 days). User-Agent "Sonomill/<ver> ( <contact> )";
-set "musicbrainz_contact" to the project's public URL once it is published.
+machine (a row in an SQLite file, which also caches answers for 30 days). User-Agent "Sonomill/<ver> ( <contact> )" with
+this install's own contact (sonokeys: Settings > Services & keys, SONO_MUSICBRAINZ_CONTACT, or sources.musicbrainz_contact);
+without one, the project page.
 
 Rest of Sonomill. Songs are keyed sc-/bc-/bcp-<id> instead of a YouTube id; is_source_key(), library_rel() and
 source_record() let radio.py, digest.py, genre-tagger.py, the cover scripts and discovery.py handle them (no YouTube
@@ -84,7 +85,7 @@ SOURCE_DEFAULTS = {
     "bandcampsync": "",                 # the command that runs bandcampsync, e.g. C:\bcsync\Scripts\bandcampsync.exe
     "bandcamp_cookies": "",             # bandcampsync's cookies.txt (keep it private: it is a full login)
     "bandcamp_format": "flac",          # bandcampsync --format
-    "musicbrainz_contact": "no-contact",  # goes in the User-Agent MusicBrainz asks for
+    "musicbrainz_contact": "",          # goes in the User-Agent MusicBrainz asks for; better set in Settings > Services and keys
     # Discovery for SoundCloud / Bandcamp seeds (discovery.py, 30 Nov 2026): the platform's own related tracks first,
     # then the same song on YouTube and its Mix radio. Each also needs its platform switch above.
     "soundcloud_discovery": True,       # SoundCloud's "related tracks" (the /recommended page) of a seed song
@@ -510,8 +511,18 @@ def youtube_match(fields, seconds, cfg, n=8, timeout=120):
 SMALL_COVER = 300                                   # px; under this (or a default avatar) a better cover is looked for
 
 
+def _user_agent(cfg):
+    """2 Dec 2026: "Sonomill/0.1 ( <this install's contact> )". Settings > Services and keys (sonokeys) first, then the
+    sources.musicbrainz_contact setting, else the project page; never anyone else's address."""
+    import sonokeys
+    own = (cfg.get("musicbrainz_contact") or "").strip()
+    if own and own.lower() != "no-contact" and not sonokeys.get("musicbrainz_contact"):
+        return "Sonomill/%s ( %s )" % (VERSION, sonokeys._CTRL.sub("", own).replace("(", "").replace(")", "")[:200])
+    return sonokeys.user_agent()
+
+
 def _http_bytes(url, timeout=30):                   # replaced in tests
-    req = urllib.request.Request(url, headers={"User-Agent": "Sonomill/%s" % VERSION})
+    req = urllib.request.Request(url, headers={"User-Agent": _user_agent({})})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 
@@ -764,7 +775,7 @@ def mb_get(path, params, cfg, retries=3):
         row = con.execute("SELECT t, body FROM cache WHERE url=?", (url,)).fetchone()
         if row and _clock() - row[0] < MB_CACHE_DAYS * 86400:
             return json.loads(row[1])
-        ua = "Sonomill/%s ( %s )" % (VERSION, cfg.get("musicbrainz_contact") or "no-contact")
+        ua = _user_agent(cfg)
         for attempt in range(retries):
             con.execute("BEGIN IMMEDIATE")            # one waiter at a time across processes
             try:

@@ -1,4 +1,4 @@
-// settings.js - Settings: Appearance, Access & devices, Data sources.
+// settings.js - Settings: Appearance, Services & keys (pages/keys.js), Access & devices, Data sources.
 // Redesign (21 Nov 2026): panels are data sources now. Data sources lists each one, where the app shows it and how fresh it is;
 // it no longer draws unplaced panels as live cards (those are in Project, Lab).
 import { esc, age } from '../util.js';
@@ -151,5 +151,10 @@ function config(root) {
 
 export function mount(root, ctx) {
   const t = ctx.tab || 'config';
+  if (t === 'keys') {                       // 2 Dec 2026: Services and keys (pages/keys.js, loaded only when opened)
+    let dispose = null, gone = false;
+    import('./keys.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
+    return () => { gone = true; if (dispose) dispose(); };
+  }
   return (t === 'access' ? access : t === 'config' ? config : modules)(root);
 }

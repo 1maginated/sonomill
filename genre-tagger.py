@@ -522,6 +522,11 @@ def rule_hits(text):
 def http_json(url, body=None, headers=None, timeout=300):
     data = json.dumps(body).encode("utf-8") if body is not None else None
     h = {"Content-Type": "application/json"}
+    try:
+        import sonokeys                     # 2 Dec 2026: the installer's hosted-AI key, sent only to the configured ai_url
+        h.update(sonokeys.llm_headers(url))
+    except ImportError:
+        pass
     h.update(headers or {})
     req = urllib.request.Request(url, data=data, headers=h)
     with urllib.request.urlopen(req, timeout=timeout) as resp:

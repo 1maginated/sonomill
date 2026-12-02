@@ -23,7 +23,7 @@ SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "_dev", "node_modules", ".v
 SKIP_TOP = {".github", "tests", "sonomill", "build", "dist", "digest", "music", "navidrome-data", "ai", "docker"}   # top level
 SKIP_SUFFIX = (".pyc", ".log", ".jsonl", ".db", ".db-shm", ".db-wal", ".key", ".token", ".bak", ".lock", ".tmp", ".new",
                ".egg-info")
-SKIP_NAMES = {"users.json", "users.secrets.json", "schedule.json", "config.json", ".env", MANIFEST, "pyproject.toml",
+SKIP_NAMES = {"users.json", "users.secrets.json", "keys.secrets.json", "tavily-key.txt", "schedule.json", "config.json", ".env", MANIFEST, "pyproject.toml",
               "setup.py", "MANIFEST.in", "Dockerfile", "compose.yaml", ".dockerignore", ".gitignore", ".gitleaks.toml"}
 
 

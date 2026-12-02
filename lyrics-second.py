@@ -35,6 +35,13 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sonopaths   # 27 Nov 2026 (REL-01)
+import sonokeys    # 2 Dec 2026: LRCLIB and lyrics.ovh get this install's own contact in the User-Agent
+
+
+def _ua():
+    return sonokeys.user_agent("lyrics")
+
+
 HERE = sonopaths.NAV
 STATE = HERE / "lyrics-second.tsv"
 LIB = str(sonopaths.LIB)
@@ -97,7 +104,7 @@ def lookup(artist, title, clock):
     clock["last"] = time.time()
     url = "https://api.lyrics.ovh/v1/%s/%s" % (urllib.parse.quote(artist, safe=""), urllib.parse.quote(title, safe=""))
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (library tool)"}), timeout=20) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": _ua()}), timeout=20) as r:
             d = json.load(r)
     except urllib.error.HTTPError as e:
         return None if e.code == 404 else "error"
@@ -124,7 +131,7 @@ def lrclib_search(artist, title, clock):
     clock["last"] = time.time()
     url = "https://lrclib.net/api/search?" + urllib.parse.urlencode({"track_name": title, "artist_name": artist})
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Sonomill lyrics-second (personal library)"}),
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": _ua()}),
                                     timeout=20) as r:
             rows = json.load(r)
     except urllib.error.HTTPError as e:

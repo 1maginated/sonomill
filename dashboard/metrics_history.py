@@ -90,8 +90,10 @@ def _laptop_on():
 
 def _immich_jobs():
     try:
-        with open(str(_sp.NAV / r"immich.key"), encoding="utf-8") as f:
-            key = f.read().strip()
+        import sonokeys                                  # 2 Dec 2026: Settings > Services and keys, or the older immich.key
+        key = sonokeys.get("immich_api_key")
+        if not key:
+            return None
         ms, body = _http_ms("http://127.0.0.1:2283/api/jobs", {"x-api-key": key}, 6)
         if body is None:
             return None

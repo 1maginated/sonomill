@@ -19,7 +19,8 @@ OUT = os.path.join(ROOT, "artist-web-test")
 BASE = _sp.LLM_BASE or "http://localhost:1234/v1"   # 30 Nov 2026 (packaging): config "ai_backend" / "ai_url"
 SHEETS = [os.path.join(ROOT, "artist-evidence-sample UPDATED.tsv"), os.path.join(ROOT, "artist-evidence-sample2 UPDATED.tsv")]
 HARD = {"likely1", "weak", "conflict", "unknown"}
-UA_MB = "navidrome-artist-evidence/0.1 ( personal home-server test )"
+import sonokeys                                    # 2 Dec 2026: contact and Tavily key from Settings > Services and keys
+UA_MB = sonokeys.user_agent("artist-evidence")
 UA_WEB = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
 WEB_TIERS = ("verified", "likely2", "likely1")
 
@@ -158,15 +159,15 @@ def web_search(q):
 
 
 
-TAVILY_KEY_FILE = os.path.join(ROOT, "tavily-key.txt")
 
 
 def tavily_search(q):
-    """Tavily search API (free plan: 1,000 credits a month, no card). Key is read from tavily-key.txt; results are cached."""
+    """Tavily search API (free plan: 1,000 credits a month, no card). Key: sonokeys "tavily_api_key" (or tavily-key.txt); results are cached."""
     key = "tavily|" + q
     if key in CACHE.setdefault("tav", {}): return CACHE["tav"][key]
     try:
-        k = open(TAVILY_KEY_FILE, encoding="utf-8").read().strip()
+        k = sonokeys.get("tavily_api_key")
+        if not k: raise RuntimeError("no Tavily key (Settings > Services and keys, or SONO_TAVILY_API_KEY)")
         throttle("web", 1.0)
         body = json.dumps({"query": q, "max_results": 5, "search_depth": "basic", "include_answer": False}).encode()
         req = urllib.request.Request("https://api.tavily.com/search", data=body, headers={
@@ -305,7 +306,7 @@ def evidence_text(row, ev):
 
 
 def http_json(url, body, timeout=600):
-    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=dict(sonokeys.llm_headers(url), **{"Content-Type": "application/json"}))
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8", "replace"))
 
@@ -433,7 +434,7 @@ def main():
     ap.add_argument("--first", type=int, default=0)
     ap.add_argument("--no-web", action="store_true")
     ap.add_argument("--ddg", action="store_true", help="also try DuckDuckGo HTML (currently answers 202 bot-challenge)")
-    ap.add_argument("--tavily", action="store_true", help="web evidence from the Tavily search API (key in tavily-key.txt)")
+    ap.add_argument("--tavily", action="store_true", help="web evidence from the Tavily search API (key: Settings > Services and keys)")
     ap.add_argument("--no-think", action="store_true")
     ap.add_argument("--redo", action="store_true")
     ap.add_argument("--prompt-only", action="store_true")

@@ -268,3 +268,19 @@ details.parked > summary { cursor: pointer; font-size: 13px; color: var(--text-2
   .tk-act .btn, .tk-undo { width: 100%; min-height: 44px; }
 }
 @media (pointer: coarse) { .tk-act .btn, .tk-undo { min-height: 44px; } }
+
+/* 2 Dec 2026: Settings > Services & keys (js/pages/keys.js). Rows split by hairlines like the Listeners rows; 44 px targets on phones. */
+.kx { display: flex; flex-direction: column; gap: var(--gap); }
+.kx-list { list-style: none; margin: var(--s3) 0 0; padding: 0; }
+.kx-row { padding: var(--s4) 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--s2); }
+.kx-row:first-child { border-top: 0; }
+.kx-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+.kx-own { font-size: 12px; }
+.kx-what, .kx-shown { margin: 0; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.kx-lab { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: var(--s1); }
+.kx-inrow { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.kx-inrow .inp { flex: 1 1 220px; min-width: 0; }
+.kx-inrow .btn { flex: none; }
+.kx a svg.i { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; margin-left: 2px; }
+.kx-inrow .inp { border: 1px solid var(--line); }
+@media (pointer: coarse), (max-width: 767px) { .kx-inrow .btn, .kx-inrow .inp { min-height: 44px; } }

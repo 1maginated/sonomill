@@ -37,6 +37,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import brainreg
 import sonopaths as _sp   # 30 Nov 2026 (packaging): LLM_BASE
+import sonokeys            # 2 Dec 2026: keys come from Settings > Services and keys
 import digest
 import recommend
 
@@ -522,9 +523,14 @@ def ask_model(prompt, local_only, notes, accept=None):
                     continue
                 body["chat_template_kwargs"] = {"enable_thinking": False}
                 url, timeout = (_sp.LLM_BASE or "http://127.0.0.1:1234/v1") + "/chat/completions", min(LOCAL_TIMEOUT, left)   # 30 Nov 2026: config "ai_backend"
+                headers.update(sonokeys.llm_headers(url))           # 2 Dec 2026: the installer's hosted-AI key, if any
             else:
                 url, timeout = "http://127.0.0.1:31415/v1/chat/completions", min(CLOUD_TIMEOUT, left)
-                headers["Authorization"] = "Bearer " + (HERE / "freellm.key").read_text(encoding="utf-8").strip()
+                fk = sonokeys.get("freellm_key")
+                if not fk:
+                    notes.append("%s (freellm) skipped: no FreeLLMAPI key (Settings > Services and keys)" % model)
+                    continue
+                headers["Authorization"] = "Bearer " + fk
             t0 = time.time()
             text = _post(url, headers, body, timeout)
             if text.strip():

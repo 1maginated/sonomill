@@ -36,7 +36,10 @@ There are three ways to run Sonomill. Pick one.
    playlist link in `users.secrets.json` (`{"u1": {"sources": {"main": "https://www.youtube.com/playlist?list=..."}}}`).
    For age-restricted or private playlists, export a `cookies.txt` into `sonomill-home/` and set
    `SONO_YTDLP_COOKIES=/sonomill/cookies.txt` in `.env`.
-4. Check the jobs and run one now:
+4. Add your own keys and contact: listener page > Admin > **Settings > Services & keys** (or the `SONO_*` lines in `.env`).
+   At least set your e-mail as the MusicBrainz contact; a Last.fm key is free and improves discovery. Nothing is preset.
+   [docs/KEYS.md](docs/KEYS.md) lists every service, what it needs and what happens without it.
+5. Check the jobs and run one now:
 
    ```sh
    docker compose exec scheduler python scheduler.py list
@@ -74,7 +77,8 @@ Docker, in the home folder: `dashboard\config.json`, `users.json`, `users.secret
 from the home folder exactly as on the original server: `sonomill script users.py`, `sonomill now nightly-digest`.
 Save the scripts' Navidrome login with `sonomill script set-nd-login.py`; it also fills your Navidrome user id into
 `users.json`. The listener page is `http://localhost:4541/sonomill/`; to reach it from your phone see
-[docs/EXPOSURE.md](docs/EXPOSURE.md).
+[docs/EXPOSURE.md](docs/EXPOSURE.md). Then add your own keys and contact under Admin > Settings > Services & keys
+([docs/KEYS.md](docs/KEYS.md)).
 
 ## Extras
 
