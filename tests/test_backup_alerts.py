@@ -46,7 +46,7 @@ class BackupTest(unittest.TestCase):
         self.nd = self.tmp / "nd"; (self.nd / "backup").mkdir(parents=True)
         (self.nd / "backup" / "navidrome_backup_2026.db").write_bytes(b"db")
         self.covers = self.tmp / "music" / "covers"; self.covers.mkdir(parents=True)
-        fake = self.tmp / "restic"; fake.write_text(FAKE_RESTIC.replace("#!/usr/bin/env python3", "#!" + sys.executable))
+        fake = self.tmp / "restic.py"; fake.write_text(FAKE_RESTIC.replace("#!/usr/bin/env python3", "#!" + sys.executable))
         fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
         self.log = self.tmp / "restic.log"
         env = {"SONO_KEYS_FILE": str(self.tmp / "keys.secrets.json"), "SONO_BACKUP_DIR": str(self.tmp / "repo"),

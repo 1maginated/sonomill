@@ -124,7 +124,8 @@ def restic(args, timeout=3600, check=False):
     exe = restic_bin()
     if not exe:
         raise FileNotFoundError("restic is not installed (Windows: winget install restic.restic; Debian/Ubuntu: apt install restic)")
-    r = subprocess.run([exe] + list(args), env=_env(), capture_output=True, text=True, timeout=timeout,
+    cmd = [sys.executable, exe] if exe.endswith(".py") else [exe]     # a .py stand-in (tests) runs on Windows too
+    r = subprocess.run(cmd + list(args), env=_env(), capture_output=True, text=True, timeout=timeout,
                        creationflags=(0x08000000 if os.name == "nt" else 0))
     if check and r.returncode != 0:
         raise RuntimeError(_short(r.stderr or r.stdout) or "restic exit %d" % r.returncode)
