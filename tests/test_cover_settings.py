@@ -95,6 +95,13 @@ class SettingsTest(Base):
         S.save({"ai_live_action": True})
         self.assertEqual(S.decide("wide_title", S.load(True), content="live")["method"], "ai_outpaint")
 
+    def test_unknown_content_counts_as_art_only_while_ai_is_reviewed(self):
+        S.save({"preset": "best", "ai_where": "remote"})
+        self.assertEqual(S.decide("wide_title", S.load(True))["method"], "ai_outpaint")
+        self.assertEqual(S.decide("inset_rect", S.load(True))["method"], "smart_outpaint")
+        S.save({"hold_ai_for_review": False})
+        self.assertEqual(S.decide("wide_title", S.load(True))["method"], "blur_fill")
+
     def test_balanced_auto(self):
         S.save({"preset": "balanced", "ai_where": "local"})
         c = S.load(True)

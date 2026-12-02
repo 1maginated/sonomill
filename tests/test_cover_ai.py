@@ -133,6 +133,23 @@ class QueueTest(Base):
         plain = Image.fromarray(a[60:840, 50:550].copy())
         self.assertEqual(A.trim_gutter(plain).size, plain.size)
 
+    def test_workflow_by_shape_and_bom(self):
+        a, b = Path(self.tmp.name) / "a.json", Path(self.tmp.name) / "b.json"
+        a.write_bytes(b"\xef\xbb\xbf" + json.dumps({"1": {"class_type": "A", "inputs": {"i": "%IMAGE%"}}}).encode())
+        b.write_text(json.dumps({"1": {"class_type": "B", "inputs": {"i": "%IMAGE%"}}}))
+        raw = {"comfyui_workflow": str(a), "comfyui_workflow_by_shape": {"inset_rect": str(b)}}
+        self.assertEqual(A.workflow_graph("i.png", "m.png", 1, raw=raw, shape="inset_rect")["1"]["class_type"], "B")
+        self.assertEqual(A.workflow_graph("i.png", "m.png", 1, raw=raw, shape="wide_title")["1"]["class_type"], "A")
+        self.assertEqual(A.workflow_graph("i.png", "m.png", 1, raw=raw)["1"]["inputs"]["i"], "i.png")
+
+    def test_whole_pictures_keep_the_blur_prefill(self):
+        a = np.zeros((360, 640, 3), np.uint8)
+        a[:, :, 2] = np.linspace(0, 255, 640).astype(np.uint8)[None, :]
+        a[:4] = 255                                              # a bright top row edge_prefill would smear upward
+        im = Image.fromarray(a)
+        base, _ = A.canvas(im, "ai_outpaint", {"content": (0, 0, 640, 360), "inset": None})
+        self.assertLess(np.asarray(base)[:100, :, 0].mean(), 150)  # not a white streak band
+
     def test_shape_prompts(self):
         wf = Path(self.tmp.name) / "wf.json"
         wf.write_text(json.dumps({"1": {"class_type": "X", "inputs": {"p": "%PROMPT%"}}}))
