@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="design-system/brand/logo-color-dark.svg">
+  <img src="design-system/brand/logo-color.svg" alt="Sonomill" width="220">
+</picture>
+
 # Sonomill
 
 **Turn your YouTube playlists into your own music server.** Sonomill downloads the songs from your YouTube playlists, tags them, and serves them with [Navidrome](https://www.navidrome.org/), so you can stream them on your phone in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer and others), offline included. It also gives you a small dashboard to see what's going on.
@@ -85,7 +90,7 @@ This is not legal advice.
 ## Status and contributing
 
 Sonomill is a personal project that grew into something shareable. Expect rough edges, and please open an issue when
-something breaks. Its author reviews and merges every change for now; see [CONTRIBUTING.md](CONTRIBUTING.md).
+something breaks. Its author reviews and merges every change for now; see [CONTRIBUTING.md](CONTRIBUTING.md). Design rules, the logo and brand assets live in [design-system/](design-system/README.md).
 Security problems: [SECURITY.md](SECURITY.md).
 
 ## License

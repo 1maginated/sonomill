@@ -2,6 +2,8 @@
 
 What the dashboard looks like today and the rules that keep it consistent. It describes the code as of 26 Nov 2026 (the 21 Nov redesign plus later pages). When this file and the code disagree, the code wins; fix this file. Backlog UI-06.
 
+**Sonomill-wide design system:** [design-system/](../design-system/README.md) holds the shared tokens, React components, logo and brand rules for the dashboard, listener page and website. This dashboard is its reference implementation, and `tests/test_design_tokens.py` fails if `static/app/css/tokens.css` drifts from `design-system/tokens/tokens.css`.
+
 Related: [README.md](README.md) (what the dashboard is), [DEVELOPMENT.md](DEVELOPMENT.md) (panel contract, adding pages, checks), [docs/designs/sonomill-themes.md](../docs/designs/sonomill-themes.md) (planned drop-in themes; not built yet).
 
 ## Principles

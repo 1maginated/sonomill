@@ -67,3 +67,7 @@ music/
 navidrome-data/
 .sonomill-manifest.json
 *.new
+
+# --- design system build output ---
+design-system/node_modules/
+design-system/scripts/.preview-bundle.mjs

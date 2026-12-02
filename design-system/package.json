@@ -1,0 +1,25 @@
+{
+  "name": "@sonomill/design-system",
+  "version": "1.0.0",
+  "description": "Sonomill design system: tokens, styles, React components and brand assets, derived from the Sonomill dashboard.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./tokens.css": "./tokens/tokens.css",
+    "./tokens.json": "./tokens/tokens.json",
+    "./styles.css": "./src/sonomill.css",
+    "./brand/*": "./brand/*"
+  },
+  "files": ["src", "tokens", "brand", "fonts", "docs", "README.md"],
+  "sideEffects": ["*.css"],
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18"
+  },
+  "scripts": {
+    "preview": "node scripts/preview.mjs"
+  }
+}
