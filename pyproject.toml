@@ -25,6 +25,7 @@ dependencies = [
   "requests==2.33.1",
   "scikit-learn==1.9.1",
   "scipy==1.18.1",
+  "smartcrop==0.6.0",
   "ytmusicapi==1.12.4",
   # Not pinned: YouTube breaks old yt-dlp versions. Upgrade with  pipx upgrade sonomill  (or  pipx runpip sonomill install -U yt-dlp).
   "yt-dlp>=2026.8.19",

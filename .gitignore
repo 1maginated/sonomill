@@ -67,3 +67,5 @@ music/
 navidrome-data/
 .sonomill-manifest.json
 *.new
+# sonomill_cover test photos (tests/sonomill_cover/fetch_samples.py downloads them)
+tests/sonomill_cover/data/
