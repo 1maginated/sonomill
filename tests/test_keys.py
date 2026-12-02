@@ -165,6 +165,18 @@ class Panel(_Tmp):
         self.assertEqual(self.P.act("cookie", {"id": "soundcloud_cookies", "value": "a\nb"}, _Ctx(False))[0], 400)
 
 
+class AgentcoreNames(unittest.TestCase):
+    """The backend key helper must not replace agentcore's token check _auth(headers) (found on the live server, 2 Dec 2026)."""
+
+    def test_token_check_and_backend_auth_are_separate(self):
+        import ast
+        tree = ast.parse((ROOT / "dashboard" / "agentcore.py").read_text(encoding="utf-8"))
+        defs = [n.name for n in tree.body if isinstance(n, ast.FunctionDef)]
+        self.assertEqual(len(defs), len(set(defs)), "a top-level function is defined twice")
+        auth = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_auth")
+        self.assertEqual([a.arg for a in auth.args.args], ["headers"])
+
+
 class NoBuiltInContact(unittest.TestCase):
     """The shipped files carry no personal contact, key or default that points at someone's account."""
 
