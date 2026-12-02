@@ -175,7 +175,11 @@ def canvas(img, method, info, side=SIDE):
     pw, ph = max(1, round(w * k)), max(1, round(h * k))
     pic = pic.resize((pw, ph), Image.LANCZOS)
     x, y = (side - pw) // 2, (side - ph) // 2
-    base = edge_prefill(pic, side, x, y)
+    if method == "smart_outpaint":      # panels: start from the panel's own edge colours, not its paper margin
+        base = edge_prefill(pic, side, x, y)
+    else:                               # whole pictures: a blurred copy gives the model a real scene to grow
+        base = R._fill(pic, (0, 0, pw, ph), "blur").resize((side, side), Image.LANCZOS)
+        base.paste(pic, (x, y))
     mask = Image.new("L", (side, side), 255)
     keep = Image.new("L", (max(1, pw - 2 * FEATHER), max(1, ph - 2 * FEATHER)), 0)
     mask.paste(keep, (x + FEATHER if pw > 2 * FEATHER else x, y + FEATHER if ph > 2 * FEATHER else y))
@@ -237,10 +241,15 @@ def _raw_config():
     return S._raw()
 
 
-def workflow_graph(image_name, mask_name, seed, raw=None, prompt=None):
+def workflow_graph(image_name, mask_name, seed, raw=None, prompt=None, shape=None):
+    """The ComfyUI graph for one cover. config "comfyui_workflow_by_shape" ({shape: path}) picks a graph per shape (in
+    tests FLUX.2 klein grew manga panels best and Qwen-Image grew wide title art best; Qwen-Image 2.1 is research-only, so never a default); else "comfyui_workflow"; else
+    the bundled SDXL graph."""
     raw = _raw_config() if raw is None else raw
-    path = Path(raw.get("comfyui_workflow") or WORKFLOW)
-    text = path.read_text(encoding="utf-8")
+    by_shape = raw.get("comfyui_workflow_by_shape") or {}
+    path = Path((by_shape.get(shape) if shape and isinstance(by_shape, dict) else None) or raw.get("comfyui_workflow")
+                or WORKFLOW)
+    text = path.read_text(encoding="utf-8-sig")     # Notepad and PowerShell 5 save JSON with a BOM
     fill = {"%IMAGE%": image_name, "%MASK%": mask_name, "%PROMPT%": prompt or PROMPT, "%NEGATIVE%": NEGATIVE,
             "%CHECKPOINT%": str(raw.get("comfyui_checkpoint") or "sd_xl_base_1.0_inpainting_0.1.safetensors")}
     g = json.loads(text)
@@ -275,7 +284,7 @@ def paint(vid, row, cfg, comfy, covers):
     base, mask = canvas(im, row.get("method") or "ai_outpaint", info)
     img_name = comfy.upload(base, "sonomill_%s.png" % vid)
     mask_name = comfy.upload(mask, "sonomill_%s_mask.png" % vid)
-    out = comfy.run(workflow_graph(img_name, mask_name, random.randint(1, 2 ** 31), prompt=PROMPTS.get(shape)))
+    out = comfy.run(workflow_graph(img_name, mask_name, random.randint(1, 2 ** 31), prompt=PROMPTS.get(shape), shape=shape))
     if out.size != base.size:
         out = out.resize(base.size, Image.LANCZOS)
     # keep the real picture pixel-for-pixel where the mask says "keep"
