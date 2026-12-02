@@ -24,6 +24,7 @@ import argparse, io, json, os, random, sys, time, urllib.parse, urllib.request, 
 from datetime import datetime
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageFilter
 
 HERE = Path(__file__).resolve().parent
@@ -36,6 +37,13 @@ SIDE = 1024                      # canvas the model paints (FLUX.2 klein and SDX
 FEATHER = 24                     # px the mask reaches into the picture, so the seam is repainted softly
 PROMPT = "album cover art, seamless continuation of the picture, same style, same lighting, no text, no border"
 NEGATIVE = "text, letters, watermark, logo, frame, border, blurry, extra faces, deformed"
+# per shape: panels must grow their own scene outward (not a paper margin); text cards only need more plain background
+PROMPTS = {
+    "inset_rect": "album cover art, the scene extended outward on every side, full bleed, edge to edge, same style, "
+                  "same colours, same lighting, no white margin, no paper, no frame, no border, no text",
+    "text_card": "plain background continued smoothly, same colour and texture, no new text, no letters, no border",
+}
+GUTTER_MAX = 0.12                # trim at most this share of a panel's width/height per side as a blank gutter
 
 
 # ---------------------------------------------------------------------------------------------------------- the queue
@@ -111,19 +119,63 @@ def in_window(window, now=None):
 
 
 # --------------------------------------------------------------------------------------------------- the canvas
+def trim_gutter(pic, tol=10):
+    """Cut blank bands (white paper, black bars) off a panel's edges, so the model grows the picture and not its margin.
+    A band is a row/column that is almost one flat colour and very light or very dark. Trims at most GUTTER_MAX a side."""
+    a = np.asarray(pic.convert("L"), dtype=np.float32)
+    h, w = a.shape
+
+    def blank(line):
+        m = line.mean()
+        return line.std() < tol and (m > 215 or m < 35)
+
+    lim_x, lim_y = int(w * GUTTER_MAX), int(h * GUTTER_MAX)
+    t = 0
+    while t < lim_y and blank(a[t]):
+        t += 1
+    b = h
+    while h - b < lim_y and blank(a[b - 1]):
+        b -= 1
+    l = 0
+    while l < lim_x and blank(a[t:b, l]):
+        l += 1
+    r = w
+    while w - r < lim_x and blank(a[t:b, r - 1]):
+        r -= 1
+    if (l, t, r, b) == (0, 0, w, h):
+        return pic
+    # step 2 px further in: anti-aliased panel lines would otherwise leave a thin light seam
+    l, t = min(l + 2, w // 4) if l else 0, min(t + 2, h // 4) if t else 0
+    r, b = max(r - 2, w * 3 // 4) if r < w else w, max(b - 2, h * 3 // 4) if b < h else h
+    return pic.crop((l, t, r, b))
+
+
+def edge_prefill(pic, side, x, y):
+    """The square canvas with the picture at (x, y) and the empty area pre-filled by stretching the picture's own edge
+    colours outward and blurring them. The model then starts from the panel's colours instead of a blurred copy of the
+    whole picture (which is mostly the light margin on manga and comic panels)."""
+    pw, ph = pic.size
+    a = np.asarray(pic)
+    a = np.pad(a, ((y, side - ph - y), (x, side - pw - x), (0, 0)), mode="edge")
+    base = Image.fromarray(a).filter(ImageFilter.GaussianBlur(max(6, side // 40)))
+    base.paste(pic, (x, y))
+    return base
+
+
 def canvas(img, method, info, side=SIDE):
     """(canvas RGB, mask L) for one picture: the picture or panel scaled to fit, centred, the rest pre-filled with a blur
     fill and white in the mask (white = paint here)."""
     im = R._rgb(img)
     box = info.get("inset") if method == "smart_outpaint" and info.get("inset") else info["content"]
     pic = im.crop(box)
+    if method == "smart_outpaint":
+        pic = trim_gutter(pic)
     w, h = pic.size
     k = side / max(w, h)
     pw, ph = max(1, round(w * k)), max(1, round(h * k))
     pic = pic.resize((pw, ph), Image.LANCZOS)
     x, y = (side - pw) // 2, (side - ph) // 2
-    base = R._fill(pic, (0, 0, pw, ph), "blur").resize((side, side), Image.LANCZOS)
-    base.paste(pic, (x, y))
+    base = edge_prefill(pic, side, x, y)
     mask = Image.new("L", (side, side), 255)
     keep = Image.new("L", (max(1, pw - 2 * FEATHER), max(1, ph - 2 * FEATHER)), 0)
     mask.paste(keep, (x + FEATHER if pw > 2 * FEATHER else x, y + FEATHER if ph > 2 * FEATHER else y))
@@ -185,11 +237,11 @@ def _raw_config():
     return S._raw()
 
 
-def workflow_graph(image_name, mask_name, seed, raw=None):
+def workflow_graph(image_name, mask_name, seed, raw=None, prompt=None):
     raw = _raw_config() if raw is None else raw
     path = Path(raw.get("comfyui_workflow") or WORKFLOW)
     text = path.read_text(encoding="utf-8")
-    fill = {"%IMAGE%": image_name, "%MASK%": mask_name, "%PROMPT%": PROMPT, "%NEGATIVE%": NEGATIVE,
+    fill = {"%IMAGE%": image_name, "%MASK%": mask_name, "%PROMPT%": prompt or PROMPT, "%NEGATIVE%": NEGATIVE,
             "%CHECKPOINT%": str(raw.get("comfyui_checkpoint") or "sd_xl_base_1.0_inpainting_0.1.safetensors")}
     g = json.loads(text)
 
@@ -223,7 +275,7 @@ def paint(vid, row, cfg, comfy, covers):
     base, mask = canvas(im, row.get("method") or "ai_outpaint", info)
     img_name = comfy.upload(base, "sonomill_%s.png" % vid)
     mask_name = comfy.upload(mask, "sonomill_%s_mask.png" % vid)
-    out = comfy.run(workflow_graph(img_name, mask_name, random.randint(1, 2 ** 31)))
+    out = comfy.run(workflow_graph(img_name, mask_name, random.randint(1, 2 ** 31), prompt=PROMPTS.get(shape)))
     if out.size != base.size:
         out = out.resize(base.size, Image.LANCZOS)
     # keep the real picture pixel-for-pixel where the mask says "keep"

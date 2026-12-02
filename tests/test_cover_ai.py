@@ -114,6 +114,32 @@ class QueueTest(Base):
         sq = Image.open(io.BytesIO(jpeg(800, 800)))
         self.assertEqual(np.asarray(A.canvas(sq, "ai_outpaint", R.classify(sq)[1])[1]).max(), 0)
 
+    def test_panel_gutter_is_trimmed_and_prefill_uses_panel_colours(self):
+        # a red panel inside a white paper margin, like a manga page: the margin must not reach the canvas
+        a = np.full((900, 600, 3), 250, np.uint8)
+        a[60:840, 50:550] = (200, 30, 30)
+        a[60:840, 50:550] += np.random.RandomState(1).randint(0, 20, (780, 500, 3)).astype(np.uint8)
+        pic = Image.fromarray(a)
+        t = A.trim_gutter(pic)
+        self.assertLess(t.size[0], 600)
+        self.assertLess(t.size[1], 900)
+        self.assertLess(np.asarray(t)[..., 1].mean(), 80)        # no white left at the edges
+        info = {"content": (0, 0, 600, 900), "inset": None}
+        base, mask = A.canvas(pic, "smart_outpaint", info)
+        corner = np.asarray(base)[:40, :40]
+        self.assertGreater(corner[..., 0].mean(), 150)          # pre-filled red, not paper white
+        self.assertLess(corner[..., 1].mean(), 90)
+        # a picture with no margin is left alone
+        plain = Image.fromarray(a[60:840, 50:550].copy())
+        self.assertEqual(A.trim_gutter(plain).size, plain.size)
+
+    def test_shape_prompts(self):
+        wf = Path(self.tmp.name) / "wf.json"
+        wf.write_text(json.dumps({"1": {"class_type": "X", "inputs": {"p": "%PROMPT%"}}}))
+        g = A.workflow_graph("i.png", "m.png", 1, raw={"comfyui_workflow": str(wf)}, prompt=A.PROMPTS["inset_rect"])
+        self.assertIn("no white margin", g["1"]["inputs"]["p"])
+        self.assertEqual(A.workflow_graph("i.png", "m.png", 1, raw={"comfyui_workflow": str(wf)})["1"]["inputs"]["p"], A.PROMPT)
+
     def test_custom_workflow_and_checkpoint(self):
         wf = Path(self.tmp.name) / "wf.json"
         wf.write_text(json.dumps({"1": {"class_type": "X", "inputs": {"a": "%CHECKPOINT%", "b": "%MASK%", "s": "%SEED%"}}}))

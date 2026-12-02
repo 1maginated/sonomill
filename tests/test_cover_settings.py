@@ -87,6 +87,7 @@ class SettingsTest(Base):
         S.save({"preset": "best", "ai_where": "remote"})
         c = S.load(True)
         self.assertEqual(S.decide("inset_rect", c, content="art")["method"], "smart_outpaint")
+        self.assertEqual(S.decide("text_card", c)["method"], "blur_fill")       # AI on text cards: Custom only
         self.assertEqual(S.decide("wide", c, content="art", face_cut=True)["method"], "ai_outpaint")
         self.assertEqual(S.decide("wide", c, content="art", face_cut=False)["method"], "smart_crop")
         # live action keeps the CPU fill unless ai_live_action is on
