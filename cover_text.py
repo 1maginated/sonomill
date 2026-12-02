@@ -36,9 +36,12 @@ MODEL_URLS = (
 )
 ENV_MODEL = "SONOMILL_TEXTDET_MODEL"    # explicit path to the .onnx
 
-BIG_LINE_H, BIG_LINE_W = 0.075, 0.20    # a "title" line: letters at least this tall and wide (share of the picture)
-CARD_TEXT_AREA = 0.05                   # text_only: lettering covers at least this share ...
-CARD_PLAIN_EDGES = 0.03                 # ... and the rest of the picture has fewer edge pixels than this
+# Tuned 2 Dec 2026 on the owner's library (2313 wide/square thumbnails; scored against 437 model labels and 72 hand labels
+# from the thumbnail taxonomy): the detector also boxes faces and graphic shapes, so stricter values cut false text cards
+# and titles by a third to a half with recall nearly flat. Hand labels: text_only P 1.00 R 0.46, has_title P 0.82 R 0.92.
+BIG_LINE_H, BIG_LINE_W = 0.06, 0.25     # a "title" line: letters at least this tall and wide (share of the picture)
+CARD_TEXT_AREA = 0.08                   # text_only: lettering covers at least this share ...
+CARD_PLAIN_EDGES = 0.015                # ... and the rest of the picture has fewer edge pixels than this
 CARD_MIN_LINES = 2
 
 _model = None
