@@ -42,7 +42,7 @@ White or `--surface-3` ground, the lockup top left, one ink headline in Manrope 
 
 **Sona**, a small "sound mage" who works the mill: silver bob with one label-red streak, record headphones whose ear cups are the logo mark, a black mage cape with a red-lined high collar, a record brooch, and a tonearm for a wand. She is an original character and must stay clearly her own: no pointed witch hat, no patterned hat band, no eyepatch, no choker, no brown hair, no red dress.
 
-Status: **concept** (`brand/mascot/sona-concept.svg`, drawn as a rough vector). Final art is still to be drawn.
+Status: **direction approved by the maintainer (2 Dec 2026)**. The art in `brand/mascot/sona-concept.svg` is a rough vector concept; final art is still to be drawn.
 
 Use her for: the website (hero or about section), README and social images, onboarding and first-run screens, empty states on the listener page ("No requests yet"), release notes and stickers.
 
