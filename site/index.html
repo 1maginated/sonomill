@@ -26,7 +26,7 @@
    COLOUR white ground, near-black ink, label red as the lead field, black as support, pale pink for quiet panels
    TYPE Manrope throughout, 800 with tight tracking for headings
    SYSTEM colours, type and radii follow design-system/ (tokens/tokens.css, docs/BRAND.md); this page inlines the values it uses
-   SCREENS real screenshots in plain frames (radius --r-frame, --shadow-card), dark app shots on a quiet grey ground
+   SCREENS the real apps rendered with demo data (no one's listening), in plain frames (radius --r-frame, --shadow-card), dark app shots on a quiet grey ground
    SONA the mascot slot (.sona) is reserved in the hero; it stays hidden until her final art is in site/img/
    LAYOUT laptop: title and actions across the top, the mill full width beneath; phone: title, mill turned vertical, actions */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#191b1e);--ink:light-dark(#0a0a0a,#f4f4f4);--mute:light-dark(#5e5e5e,#c0c0c0);--red:light-dark(#e3311b,#ff5a3f);--redink:#fff;--black:light-dark(#0a0a0a,#222428);--pink:light-dark(#fff0ec,#2a1b1a);--line:light-dark(#ececec,#33363b);--code:light-dark(#f6f6f6,#2a2c30);--ground:light-dark(#ececec,#111214);--frame-edge:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.08));--shadow-card:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.08);--onblack:#f4f4f4;--onblack-2:#c0c0c0;--font:Manrope,"Segoe UI",system-ui,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
@@ -95,7 +95,7 @@ th{font-weight:600}
 .quiet{background:var(--pink)}
 .screens{background:var(--ground)}
 .shots{display:grid;gap:clamp(16px,2.4vw,28px);margin-top:28px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:900px){.shots{grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr);align-items:start}.shots .wide{grid-column:1/-1}}
+@media(min-width:900px){.shots{grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) minmax(0,1fr);align-items:start}}
 @media(min-width:900px){.shots .desk{grid-column:1/2;grid-row:1/2}}
 .phones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,2vw,24px)}
 @media(min-width:900px){.phones{display:contents}}
@@ -143,15 +143,14 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
 
 <section class="band screens" id="screens">
   <div class="wrap">
-    <h2>What it looks like on a real server</h2>
-    <p class="lede" style="margin-top:14px">Screenshots from the maintainer's own install: the admin dashboard, the listener page, and two of the players it works with.</p>
+    <h2>What it looks like</h2>
+    <p class="lede" style="margin-top:14px">The admin dashboard and the listener page, shown with demo data. Every listener signs in with their Navidrome login; admins also get the dashboard.</p>
     <div class="shots">
-      <figure class="shot desk"><img src="img/dashboard-today.webp" width="1600" height="818" loading="lazy" decoding="async" alt="The Sonomill admin dashboard Today page in dark mode: a status line saying music is up, a Needs you card, and a Safety card listing backups, disk space and scheduled tasks"><figcaption><b>Admin dashboard.</b> Today shows what needs you first, then backups, disks and jobs.</figcaption></figure>
+      <figure class="shot desk"><img src="img/dashboard-today.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="The Sonomill admin dashboard Today page: music is up and everything is safe, a Needs you card with no alerts, a Safety card with six passing checks, and listening numbers with a bar chart of plays per day"><figcaption><b>Admin dashboard.</b> Today shows what needs you first, then backups, disks and listening.</figcaption></figure>
       <div class="phones">
-        <figure class="shot phone"><img src="img/listener-search.webp" width="660" height="1132" loading="lazy" decoding="async" alt="The Sonomill listener page on an iPhone, searching the library for a song, with tabs for My music, Search, On the way, Playlist box, Me and Admin"><figcaption><b>Listener page.</b> Search the server, request songs, see your own stats.</figcaption></figure>
-        <figure class="shot phone"><img src="img/ampsonic-mixes.webp" width="660" height="1132" loading="lazy" decoding="async" alt="AmpSonic on an iPhone listing Sonomill playlists such as Daily Discovery, Daily Rock, Top 100 Most Played and New Arrivals"><figcaption><b>AmpSonic on iPhone.</b> Daily mixes arrive as ordinary playlists.</figcaption></figure>
+        <figure class="shot phone"><img src="img/listener-home.webp" width="660" height="1320" loading="lazy" decoding="async" alt="The Sonomill listener page on a phone in dark mode: a Your listening card with plays in the last 7 and 14 days, all-time plays, songs in the library and skip rate"><figcaption><b>My music.</b> Each listener sees their own plays, taste and mixes.</figcaption></figure>
+        <figure class="shot phone"><img src="img/listener-search.webp" width="660" height="1320" loading="lazy" decoding="async" alt="The Sonomill listener page on a phone searching the server for a song, with results showing square covers, artist, album and length"><figcaption><b>Search and request.</b> Find a song on the server, or ask for it.</figcaption></figure>
       </div>
-      <figure class="shot wide"><img src="img/feishin-home.webp" width="1600" height="834" loading="lazy" decoding="async" alt="Feishin on Windows showing the Sonomill library: genre shortcuts, the daily playlists in the sidebar and album covers made from video thumbnails"><figcaption><b>Feishin on Windows.</b> Genres, daily playlists and square covers, straight from Navidrome.</figcaption></figure>
     </div>
   </div>
 </section>

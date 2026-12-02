@@ -41,5 +41,7 @@ How the three Sonomill surfaces compared before this design system, and what cha
 - Manrope is now served from `site/fonts/` (the design system's variable file) instead of Google Fonts, so the page makes no third-party requests.
 - Label red was still used for "On" in the switches table (status text) and for a second call to action ("Contributing guide"). Both are now ink; the page keeps one red call to action ("Install Sonomill") plus the mill band.
 - The mill drawing no longer hard-codes a lighter red (#eb5039); its stations are ink at 18% over the band, so dark mode follows `--brand` too.
-- New "Screens" section with real screenshots (dashboard, listener page, AmpSonic, Feishin) in plain frames. Browser bars and host names are cropped out.
+- New "Screens" section: the real dashboard and listener page rendered with invented demo data (`design-system/scripts/site-screens/`), so no one's listening or server details are published. Third-party players are named in the text, not pictured.
+- Dashboard: the sidebar used a generic disc icon and "Sonomill" in title case; it now shows the Sonomill mark and the lowercase wordmark, and has the brand favicon (it had none).
+- Listener page: the active tab lost its pill while hovered, which on phones (where a tapped tab stays hovered) left dark text on a dark ground. Fixed.
 - A hidden `.sona` slot in the hero is ready for the mascot's final art (`site/img/sona.webp`).
