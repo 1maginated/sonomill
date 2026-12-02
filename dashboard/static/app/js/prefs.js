@@ -5,6 +5,15 @@ import { setReflectSource, applyReflect } from './reflect.js';   // UI-02, 20 No
 
 let wallpaperVideo = null, wallpaperSeq = 0, paletteKey = '', reflectKey = null;
 
+// 2 Dec 2026: a saved wallpaper is a dashboard path ("/app/user-backdrop.jpg"). Opened from the listener page's Admin tab
+// (/sonomill/admin/...), that path pointed at the listener page itself and the wallpaper never loaded. The listener page's
+// proxy rewrites quoted "/app/ starts in this file to its own prefix, so this constant always names the right folder.
+const APP_BASE = '/app/';
+export function wallpaperUrl(path) {
+  // a regex, not a quoted string: the proxy would rewrite a quoted path here too and the test would never match
+  return path && /^\/app\//.test(path) ? APP_BASE + path.replace(/^\/app\//, '') : (path || '');
+}
+
 function feedReflect(url, video) {
   if (reflectKey === url) return;               // applyPrefs runs often; only a real wallpaper change resets the sampler
   reflectKey = url;
@@ -159,7 +168,7 @@ export function applyPrefs(forceWallpaper = false) {
   if (prefs.signal() === 'hue') root.setAttribute('data-signal', 'hue'); else root.removeAttribute('data-signal');
   const bd = prefs.backdrop();
   const wallpaper = bd && /^\/app\/[\w./-]+\.(png|svg|jpg|mp4|webm)(\?v=\d+)?$/i.test(bd) ? bd : '';
-  applyWallpaper(wallpaper, forceWallpaper);
+  applyWallpaper(wallpaperUrl(wallpaper), forceWallpaper);
   if (wallpaper && prefs.wallpaperPalette()) root.setAttribute('data-wallpaper-palette', '');
   // liquid glass: 0 switches it off (old frosted look); the amount drives --lg (0 to 1) in css/glass.css
   const g = Math.max(0, Math.min(100, Number(prefs.glass()) || 0));

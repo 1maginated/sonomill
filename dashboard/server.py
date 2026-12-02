@@ -352,10 +352,19 @@ def static_file(rel):
 # owner-only areas below are refused, and the hidden panels never appear in /api/panels, /api/feed or /api/panel/<id>.
 PROXY_TOKEN = HERE / "proxy.token"
 PROXY_DENY = ("/api/camera/", "/api/agent/", "/api/pair", "/api/browse", "/api/img", "/api/text", "/api/open", "/legacy",
-              "/api/laptop", "/api/backdrop", "/review", "/api/review/")
+              "/api/laptop", "/review", "/api/review/")
 PROXY_HIDDEN = {"review", "agent", "camera", "immich", "laptop", "laptop_power", "git_sync", "overview", "next", "design_lab",
                 "model_bench", "covers_rect", "covers_redo", "covers_v7", "inset_rest"}
 _ptok = {"mt": None, "v": None}
+
+
+def backdrop_stem(proxied_user=None):
+    """File name (no extension) of an uploaded wallpaper in static/app. The owner (this PC, tailnet) keeps user-backdrop; an
+    admin coming through the listener page gets user-backdrop-<their Navidrome name>, letters, digits, - and _ only."""
+    if proxied_user is None:
+        return "user-backdrop"
+    name = re.sub(r"[^a-z0-9_-]", "", str(proxied_user).lower())[:40]
+    return "user-backdrop-" + (name or "admin")
 
 
 def proxy_token():
@@ -791,6 +800,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(code, res)
             if route == "/api/backdrop":
                 # Wallpaper upload (Settings > Configuration): local PC or tailnet only, X-Dash header.
+                # 2 Dec 2026: admins on the listener page's Admin tab may upload too, each into a file of their own
+                # (user-backdrop-<name>.jpg), so one admin's wallpaper never replaces the owner's or another admin's.
+                stem = backdrop_stem(self.headers.get("X-Sonomill-User") if self._proxied else None)
                 if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
                     return self._send(403, {"error": "Changing the wallpaper only works from this PC or your Tailscale devices."})
                 try:
@@ -804,9 +816,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(400, {"error": "bad json"})
                 import base64
                 if body.get("clear") is True:
-                    for name in ("user-backdrop.jpg", "user-backdrop.mp4", "user-backdrop.webm"):
+                    for e in ("jpg", "mp4", "webm"):
                         try:
-                            (STATIC_APP / name).unlink()
+                            (STATIC_APP / ("%s.%s" % (stem, e))).unlink()
                         except FileNotFoundError:
                             pass
                     log("wallpaper cleared from " + self.client_address[0])
@@ -830,18 +842,18 @@ class Handler(BaseHTTPRequestHandler):
                 valid = valid or (kind == "webm" and len(raw) <= 24_000_000 and raw[:4] == b"\x1a\x45\xdf\xa3")
                 if not valid:
                     return self._send(400, {"error": "unsupported or invalid wallpaper (JPEG 3 MB, MP4/WebM 24 MB max)"})
-                dest = STATIC_APP / ("user-backdrop." + ext)
+                dest = STATIC_APP / ("%s.%s" % (stem, ext))
                 tmp = dest.with_name(dest.stem + ".tmp" + dest.suffix)
                 tmp.write_bytes(raw)
                 os.replace(str(tmp), str(dest))
                 for other in ("jpg", "mp4", "webm"):
                     if other != ext:
                         try:
-                            (STATIC_APP / ("user-backdrop." + other)).unlink()
+                            (STATIC_APP / ("%s.%s" % (stem, other))).unlink()
                         except FileNotFoundError:
                             pass
                 log("wallpaper uploaded from %s (%d KB)" % (self.client_address[0], len(raw) // 1024))
-                return self._send(200, {"url": "/app/user-backdrop.%s?v=%d" % (ext, dest.stat().st_mtime_ns)})
+                return self._send(200, {"url": "/app/%s.%s?v=%d" % (stem, ext, dest.stat().st_mtime_ns)})
             if route.startswith("/api/camera/"):
                 return self._camera("POST", route, {})
             if route.startswith("/api/agent/"):

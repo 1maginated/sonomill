@@ -163,6 +163,43 @@ class DashboardProxyGate(unittest.TestCase):
                          "quick": [{"id": "scan", "panel": "navidrome"}], "services": [{"name": "Navidrome", "source": "serverhealth"}]})
 
 
+class AdminWallpaperTest(DashboardProxyGate):
+    """2 Dec 2026: wallpapers in the Admin tab. The path must follow the proxy prefix, and an admin's upload gets its own file."""
+
+    def post(self, path, body, user="Alice B."):
+        c = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1], timeout=10)
+        data = json.dumps(body).encode()
+        c.request("POST", path, body=data, headers={"Host": "127.0.0.1:%d" % self.httpd.server_address[1], "X-Sonomill-Proxy": "T" * 43,
+                                                    "X-Sonomill-User": user, "X-Dash": "1", "Content-Type": "application/json"})
+        r = c.getresponse(); out = json.loads(r.read() or b"{}"); c.close()
+        return r.status, out
+
+    def test_wallpaper_path_follows_the_proxy_prefix(self):
+        js = (ROOT / "dashboard" / "static" / "app" / "js" / "prefs.js").read_bytes()
+        out = adminproxy.rewrite(js, "text/javascript", "/sonomill").decode()
+        self.assertIn("const APP_BASE = '/sonomill/admin/app/';", out)
+        self.assertIn(r"/^\/app\//.test(path)", out)                          # the stored path test is left alone
+
+    def test_admin_upload_goes_to_their_own_file(self):
+        import base64
+        app = self.tmp / "app"; app.mkdir()
+        (app / "user-backdrop.jpg").write_bytes(b"owner")
+        jpeg = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff" + b"0" * 64).decode()
+        with mock.patch.object(self.server, "STATIC_APP", app):
+            code, out = self.post("/api/backdrop", {"image": jpeg})
+            self.assertEqual(code, 200, out)
+            self.assertTrue(out["url"].startswith("/app/user-backdrop-aliceb.jpg?v="), out)
+            self.assertEqual((app / "user-backdrop.jpg").read_bytes(), b"owner")       # the owner's wallpaper is untouched
+            self.assertTrue((app / "user-backdrop-aliceb.jpg").exists())
+            code, out = self.post("/api/backdrop", {"clear": True})
+            self.assertEqual((code, out), (200, {"url": ""}))
+            self.assertFalse((app / "user-backdrop-aliceb.jpg").exists())
+            self.assertTrue((app / "user-backdrop.jpg").exists())
+        self.assertEqual(self.server.backdrop_stem(None), "user-backdrop")
+        self.assertEqual(self.server.backdrop_stem("../../x"), "user-backdrop-x")
+        self.assertEqual(self.server.backdrop_stem("!!"), "user-backdrop-admin")
+
+
 class ListenStatsTest(unittest.TestCase):
     def test_windows_from_one_query(self):
         con = sqlite3.connect(":memory:")

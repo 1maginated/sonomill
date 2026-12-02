@@ -73,3 +73,6 @@ tests/sonomill_cover/data/
 # --- design system build output ---
 design-system/node_modules/
 design-system/scripts/.preview-bundle.mjs
+
+# --- wallpapers uploaded from the dashboard (2 Dec 2026): one per admin, never in git ---
+dashboard/static/app/user-backdrop*
