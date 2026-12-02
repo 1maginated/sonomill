@@ -27,6 +27,11 @@ Installs from before December 2026 keep working: an older key file next to Sonom
 | SoundCloud | Nothing. Optional cookies.txt. | yes | config `sources.soundcloud_cookies`, or Settings (owner) | Public tracks work. |
 | Bandcamp purchases | bandcampsync and its cookies.txt | yes | config `sources.bandcampsync` and `sources.bandcamp_cookies`, or Settings (owner) | Bought-album downloads stay off. Public Bandcamp tracks still work. |
 | Navidrome | A Navidrome login for the scripts | yes | `python set-nd-login.py` (INSTALL.md) | Required. |
+| Backup location | A restic repository: a folder, `rclone:<remote>:<folder>` after `rclone config`, `sftp:`, `s3:`, `b2:` ([docs/BACKUPS.md](BACKUPS.md)) | yes (your own storage) | Settings, or `SONO_BACKUP_REPOSITORY` | Backups go to a folder on the same computer (`SONO_BACKUP_DIR`). |
+| Backup password | Nothing: made on the first backup. Print it with `python backup.py password` and keep it off the machine. | yes | Settings (owner only) or `SONO_BACKUP_PASSWORD` | Made automatically. Without a copy of it, a backup cannot be read on another machine. |
+| Phone alerts (ntfy) | An ntfy topic address (no account) and the free ntfy app ([docs/HEALTH.md](HEALTH.md)) | yes | Settings, or `SONO_NTFY_URL` | Problems show only on the dashboard. |
+| Alert webhook | A Discord or Slack incoming webhook, or any address that takes JSON | yes | Settings, or `SONO_ALERT_WEBHOOK_URL` | Same as above. |
+| Check-in address | A healthchecks.io ping URL or an Uptime Kuma push monitor | yes | Settings, or `SONO_HEARTBEAT_URL` | Nobody notices when the whole machine is down. |
 | Spotify | Not built yet. A playlist import is planned; it will get a row here. | | | |
 
 Made for you, per install (nothing to enter): the listen-receiver tokens for Web Scrobbler and the Navidrome plugin, the
