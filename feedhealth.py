@@ -191,6 +191,13 @@ def check():
                         "text": "deps-check.py: %s missing or not at the pinned version" % ", ".join(badn)[:160]})
     except (OSError, ValueError):
         pass
+    try:                                         # 2 Dec 2026: Sonomill's own backup (backup.py, docs/BACKUPS.md)
+        import backup
+        row = backup.health_row()
+        if row:
+            out.append(row)
+    except Exception as e:
+        out.append({"key": "feed:backup", "name": "Sonomill backup", "level": "warn", "text": "could not read the backup status: %s" % str(e)[:100]})
     out.append(_system_disk_row())
     out += _user_checks()
     try:                                     # 21 Nov 2026: listeners' own libraries; nothing shared between people

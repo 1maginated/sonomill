@@ -63,6 +63,8 @@ dist/
 schedule.json
 sonomill-home/
 sonomill-models/
+sonomill-backups/
+rclone.conf
 music/
 navidrome-data/
 .sonomill-manifest.json

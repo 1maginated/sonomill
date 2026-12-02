@@ -83,6 +83,41 @@ SERVICES = {
         "what": "Only for the artist-web-test.py experiment (web search evidence). Nothing scheduled uses it.",
         "used_by": "artist-web-test.py --tavily", "get_url": "https://app.tavily.com/",
         "get_hint": "Free plan, no card.", "placeholder": "tvly-...", "legacy": "tavily-key.txt"},
+    # 2 Dec 2026: backups (backup.py, docs/BACKUPS.md) and alerts (health_alerts.py, docs/HEALTH.md)
+    "backup_repository": {
+        "label": "Backup location", "kind": "secret",
+        "what": "Where the nightly backup goes, as a restic repository: a folder (/backups, D:/SonomillBackups), "
+                "rclone:<remote>:<folder> after `rclone config` (Google Drive, OneDrive, Dropbox ...), sftp:user@host:/path, "
+                "s3:... or b2:... Empty = a folder on this computer, which does not survive a dead disk.",
+        "used_by": "backup.py (the nightly backup job)", "get_url": "https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html",
+        "get_hint": "Start with rclone: it walks you through signing in to a cloud drive.", "placeholder": "rclone:gdrive:sonomill",
+        "legacy": None},
+    "backup_password": {
+        "label": "Backup password", "kind": "secret", "local_only": True,
+        "what": "Encrypts the backup. Made on the first run; print it with `python backup.py password` and keep it off this machine. "
+                "Change it only when restoring onto a new machine: a different password cannot open the existing backup.",
+        "used_by": "backup.py", "get_url": "", "get_hint": "Made for you on the first backup.", "placeholder": "", "legacy": None},
+    "ntfy_url": {
+        "label": "Phone alerts (ntfy)", "kind": "secret",
+        "what": "An ntfy topic address, e.g. https://ntfy.sh/sonomill-<something only you know>. Install the free ntfy app, "
+                "subscribe to the same topic, and Sonomill sends a push when a health check turns bad and when it recovers.",
+        "used_by": "health_alerts.py", "get_url": "https://docs.ntfy.sh/subscribe/phone/",
+        "get_hint": "Free, no account. Pick a long random topic name: anyone who knows it can read the alerts.",
+        "placeholder": "https://ntfy.sh/sonomill-k3x9...", "legacy": None},
+    "alert_webhook_url": {
+        "label": "Alert webhook", "kind": "secret",
+        "what": "Optional: the same alerts to a Discord or Slack incoming webhook, or any address that takes a JSON POST.",
+        "used_by": "health_alerts.py", "get_url": "https://support.discord.com/hc/en-us/articles/228383668",
+        "get_hint": "Discord: channel settings, Integrations, Webhooks.", "placeholder": "https://discord.com/api/webhooks/...",
+        "legacy": None},
+    "heartbeat_url": {
+        "label": "Check-in address", "kind": "secret",
+        "what": "Optional, and the only way to hear about a machine that is completely down: Sonomill calls this address every "
+                "few minutes, and the service alerts you when the calls stop. healthchecks.io (free for 20 checks) or a "
+                "push monitor in Uptime Kuma on another machine.",
+        "used_by": "health_alerts.py", "get_url": "https://healthchecks.io/",
+        "get_hint": "Create a check with period 10 minutes and grace 20 minutes, and paste its ping URL.",
+        "placeholder": "https://hc-ping.com/<uuid>", "legacy": None},
 }
 
 # Logins kept as files (cookies). Their paths live in config.json; they are full logins, so only the owner changes them.

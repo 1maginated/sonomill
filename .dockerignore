@@ -23,3 +23,7 @@ dist/
 **/*.jsonl
 **/*.db
 navidrome-plugin/testing/
+sonomill-home/
+sonomill-backups/
+rclone.conf
+dashboard/static/app/user-backdrop*

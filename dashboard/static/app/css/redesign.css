@@ -284,3 +284,8 @@ details.parked > summary { cursor: pointer; font-size: 13px; color: var(--text-2
 .kx a svg.i { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; margin-left: 2px; }
 .kx-inrow .inp { border: 1px solid var(--line); }
 @media (pointer: coarse), (max-width: 767px) { .kx-inrow .btn, .kx-inrow .inp { min-height: 44px; } }
+
+/* ---------- System > Backups: restore steps (2 Dec 2026) ---------- */
+.restore-steps { list-style: decimal; margin: 0 0 var(--s3); padding-left: var(--s5, 20px); display: grid; gap: var(--s2); font-size: 14px; line-height: 1.5; }
+.restore-steps code, #sx-sono-b code, #sx-restore-b code { font-size: 13px; overflow-wrap: anywhere; }
+#sx-sono-b .muted { margin: var(--s3) 0 0; font-size: 13px; }

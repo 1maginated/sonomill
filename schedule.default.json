@@ -89,6 +89,24 @@
       ]
     },
     {
+      "name": "backup",
+      "title": "Backup (settings, play history, Navidrome database, covers)",
+      "replaces": "",
+      "daily": "05:15",
+      "steps": [
+        {"name": "backup", "run": "backup.py", "args": ["run"], "timeout": 21600}
+      ]
+    },
+    {
+      "name": "health-alerts",
+      "title": "Health alerts and check-in",
+      "replaces": "",
+      "every": "10m",
+      "steps": [
+        {"name": "health-alerts", "run": "health_alerts.py", "timeout": 240, "soft": true}
+      ]
+    },
+    {
       "name": "models",
       "title": "Download models for switched-on extras",
       "at_start": "1m",

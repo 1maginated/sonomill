@@ -152,12 +152,37 @@ function machines(root) {
 }
 
 /* ---------------- Backups ---------------- */
+// 2 Dec 2026: Sonomill's own backup (backup.py, restic) replaces the owner-only Google Drive notes. Git status shows only on the
+// server itself: the Admin tab (listener page) never has the git panel.
+const proxied = () => !!globalThis.SONO_ADMIN;
+function sonoBackup(b) {
+  if (!b) return waiting('Checking');
+  if (b.error) return unavailable('The backup status could not be read: ' + b.error);
+  const where = `<p class="muted">Saved to ${esc(b.repository || 'not set')}.${b.local_only ? ' That copy is on this computer only, so it does not survive a dead disk: add an off-site location under Settings, Services &amp; keys, Backup location.' : ''}</p>`;
+  if (!b.restic) return `<div class="calm bad">${icon('triangle-alert', 'lg')}<span><b>restic is not installed.</b> Backups cannot run until it is (Windows: winget install restic.restic).</span></div>` + where;
+  if (!b.ran) return `<div class="calm">${icon('clock', 'lg')}<span><b>No backup yet.</b> The first one runs tonight at 05:15, or now with <code>python backup.py run</code>.</span></div>` + where;
+  if (b.off) return `<div class="calm bad">${icon('triangle-alert', 'lg')}<span><b>Backups are switched off</b> in config.json (backup.enabled).</span></div>`;
+  const size = n => n == null ? 'n/a' : n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : (n / 1e6).toFixed(1) + ' MB';
+  const items = [
+    { label: 'Last run', value: b.ok ? 'OK' : 'Failed', sub: (b.ts || '').replace('T', ' ') + (b.ok ? '' : ': ' + (b.message || '')) },
+    { label: 'Snapshots kept', value: b.snapshots == null ? 'n/a' : String(b.snapshots), sub: '7 daily, 4 weekly, 6 monthly' },
+    { label: 'Size of the last run', value: size(b.total_bytes), sub: (b.files == null ? '' : num(b.files) + ' files, ') + size(b.added_bytes) + ' new' },
+    { label: 'What is saved', value: ['settings and logins', 'play history', 'Navidrome database'].concat(b.covers ? ['covers'] : [], b.music ? ['music'] : []).join(', ') },
+  ];
+  if (b.checked) items.push({ label: 'Weekly check', value: b.check_ok ? 'OK' : 'Problem found', sub: b.checked.replace('T', ' ') });
+  return statList({ items }) + where;
+}
 function backups(root) {
   root.innerHTML = `<div class="sys-grid">
     ${section({ id: 'checks', ic: 'shield', title: 'Safety checks', sub: 'every check, passing ones included', cls: 'wide', body: waiting('Checking') })}
+    ${section({ id: 'sono', ic: 'hard-drive', title: 'Sonomill backup', sub: 'settings, play history, database and covers, every night', body: waiting('Checking') })}
     ${section({ id: 'nd', ic: 'music', title: 'Music database', sub: "Navidrome's nightly copy", body: waiting('Checking') })}
-    ${section({ id: 'git', ic: 'git-branch', title: 'Project files in git', sub: '', body: waiting('Checking') })}
-    ${section({ id: 'restore', ic: 'file-text', title: 'How to restore', sub: '', cls: 'full', body: `<p>The restore commands are in the header of <button type="button" class="linkish" data-path="C:\\navidrome\\cloud-backup.ps1">cloud-backup.ps1</button>; the background is in docs/PROJECT_REFERENCE.md section 4.11. The Google Drive app must stay running for backups to leave this PC.</p>` })}</div>`;
+    ${proxied() ? '' : section({ id: 'git', ic: 'git-branch', title: 'Project files in git', sub: '', body: waiting('Checking') })}
+    ${section({ id: 'restore', ic: 'file-text', title: 'How to restore', sub: '', cls: 'full', body: `<ol class="restore-steps">
+      <li>List the backups: <code>python backup.py snapshots</code> (Docker: <code>docker compose exec scheduler python backup.py snapshots</code>).</li>
+      <li>Restore one into an empty folder: <code>python backup.py restore latest --target /tmp/restore</code>. Nothing live is overwritten.</li>
+      <li>Stop Sonomill, copy back the files you need, and start it again. On a new machine, first type in the old password with <code>python backup.py password --set</code>.</li></ol>
+      <p class="muted">Step by step, including a whole new machine: docs/BACKUPS.md in the Sonomill repository. Keep the backup password (<code>python backup.py password</code>) somewhere off this machine.</p>` })}</div>`;
   const stopW = tickWaits(root);
   const stop = feedWatch(() => {
     const f = store.get('feed');
@@ -169,11 +194,12 @@ function backups(root) {
     text(subOf(root, 'checks'), bad.length ? bad.length + ' of ' + rows.length + ' need a look' : 'all ' + rows.length + ' pass');
     rows.sort((a, b) => ({ bad: 0, warn: 1, info: 2, ok: 3 }[a.level] ?? 2) - ({ bad: 0, warn: 1, info: 2, ok: 3 }[b.level] ?? 2));
     put(bodyOf(root, 'checks'), rows.length ? `<div class="cks">${rows.map(r => checkRow(r)).join('')}</div>` : waiting('Waiting for the first check'));
+    put(bodyOf(root, 'sono'), sonoBackup(metric(f, 'sono_backup')));
     const age = metric(f, 'backup_age_s'), n = metric(f, 'backup_count');
     put(bodyOf(root, 'nd'), `<div class="kpis"><div class="kpi" data-tone="${age != null && age > 26 * 3600 ? 'warn' : ''}"><b>${age == null ? 'n/a' : esc(dur(age))}</b><span>since the newest copy</span><i>expected under 26 h</i></div>
       <div class="kpi"><b>${num(n)}</b><span>copies kept</span></div><div class="kpi"><b>${metric(f, 'nav_db_mb') == null ? 'n/a' : metric(f, 'nav_db_mb') + ' MB'}</b><span>database size</span></div></div>`);
   });
-  const w = watchPanel(bodyOf(root, 'git'), 'git_sync', 60, r => {
+  const w = proxied() ? { stop() {} } : watchPanel(bodyOf(root, 'git'), 'git_sync', 60, r => {
     text(subOf(root, 'git'), (r && r.summary) || '');
     put(bodyOf(root, 'git'), statList(pick(r, 'stats')) + `<a class="more" href="#/project/git">Commit or pull on Project, Git ${icon('arrow-right')}</a>`);
   }, () => put(bodyOf(root, 'git'), unavailable('Git status did not answer.')));

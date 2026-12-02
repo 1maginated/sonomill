@@ -33,12 +33,21 @@ x-sonomill: &sonomill
     SONO_MUSICBRAINZ_CONTACT: ${SONO_MUSICBRAINZ_CONTACT:-}
     SONO_LASTFM_API_KEY: ${SONO_LASTFM_API_KEY:-}
     SONO_AI_API_KEY: ${SONO_AI_API_KEY:-}
+    # 2 Dec 2026: backups and alerts (docs/BACKUPS.md, docs/HEALTH.md). Empty = what is saved in Settings > Services & keys;
+    # with no backup location at all, backups go to the SONO_BACKUP_DIR folder below.
+    SONO_BACKUP_DIR: /backups
+    SONO_BACKUP_REPOSITORY: ${SONO_BACKUP_REPOSITORY:-}
+    SONO_BACKUP_PASSWORD: ${SONO_BACKUP_PASSWORD:-}
+    SONO_NTFY_URL: ${SONO_NTFY_URL:-}
+    SONO_ALERT_WEBHOOK_URL: ${SONO_ALERT_WEBHOOK_URL:-}
+    SONO_HEARTBEAT_URL: ${SONO_HEARTBEAT_URL:-}
   extra_hosts:
     - "host.docker.internal:host-gateway"      # LM Studio or Ollama running on the computer itself
   volumes:
     - "${SONO_HOME_DIR:-./sonomill-home}:/sonomill"        # app files + settings + state (users.json, digest/, tokens)
     - "${SONO_MUSIC_DIR:-./music}:/music"
     - "${SONO_ND_DATA:?set SONO_ND_DATA in .env (see .env.example)}:/navidrome-data:ro"
+    - "${SONO_BACKUP_DIR:-./sonomill-backups}:/backups"     # the local backup copy (put it on ANOTHER disk if you can)
 
 services:
   navidrome:

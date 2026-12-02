@@ -171,6 +171,22 @@ def _feed_checks():
         return [{"key": "feed:error", "name": "feed checks", "level": "warn", "text": "Feed check failed: %s" % e}]
 
 
+def _backup_info():
+    """2 Dec 2026: Sonomill's own backup (backup.py) for System > Backups. Never contains the password or a full address."""
+    import sys
+    if str(c.NAV) not in sys.path:
+        sys.path.append(str(c.NAV))
+    try:
+        import backup
+        st = backup.read_status()
+        repo, local = backup.repository()
+        keep = {k: (st or {}).get(k) for k in ("ts", "ok", "off", "message", "snapshot", "snapshots", "files", "total_bytes",
+                                               "added_bytes", "duration_s", "checked", "check_ok", "covers", "music")}
+        return dict(keep, ran=st is not None, repository=backup.mask_repo(repo), local_only=local, restic=bool(backup.restic_bin()))
+    except Exception as e:
+        return {"ran": False, "error": str(e)[:160]}
+
+
 def _stability_row(alert):
     if alert:
         return {"key": "stability", "name": "Hardware stability", "level": "warn", "text": alert["text"]}
@@ -269,4 +285,4 @@ def feed():
             "metrics": {"cpu_pct": cpu, "ram_pct": rm[0] if rm else None, "ram_used_gb": rm[1] if rm else None, "ram_total_gb": rm[2] if rm else None,
                         "uptime_s": up, "containers": {"up": n_up, "total": len(dk["rows"]), "docker_ok": dk["ok"]},
                         "disks": {d: fk.disk(d) for d in "CDE"}, "disk_low_gb": dict(sd.LOW_GB),
-                        "safety_checks": safety}}
+                        "safety_checks": safety, "sono_backup": fk.bg("serverhealth.backup", _backup_info, 120)}}
