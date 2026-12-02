@@ -167,6 +167,11 @@ class YouTubePlaylist:
         except (OSError, subprocess.TimeoutExpired) as e:
             return False, type(e).__name__
         if (Path(dest_dir) / (vid + ".mp3")).exists():
+            try:                                   # 2 Dec 2026: keep the original thumbnail, then the admin's cover settings
+                import cover_router
+                cover_router.apply_new_cover(vid, Path(dest_dir) / (vid + ".mp3"), log=lambda *_: None)
+            except Exception:
+                pass
             return True, ""
         errs = re.findall(r"ERROR:[^\r\n]*", r.stdout + r.stderr)   # 30 Nov 2026: every ERROR line, so sync.py's "dead" check sees all
         return False, " | ".join(errs) if errs else "no file (exit %s)" % r.returncode

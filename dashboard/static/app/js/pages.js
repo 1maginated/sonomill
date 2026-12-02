@@ -27,7 +27,7 @@ export const PAGES = {
   },
   settings: {
     title: 'Settings', icon: 'settings', load: () => import('./pages/settings.js'),
-    tabs: [{ id: 'config', title: 'Appearance' }, { id: 'access', title: 'Access & devices' }, { id: 'modules', title: 'Data sources' }],
+    tabs: [{ id: 'config', title: 'Appearance' }, { id: 'covers', title: 'Covers' }, { id: 'access', title: 'Access & devices' }, { id: 'modules', title: 'Data sources' }],
   },
 };
 
