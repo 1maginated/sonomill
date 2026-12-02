@@ -98,6 +98,11 @@ only, no downloads, the default; Balanced; Best) or a method per shape (Custom),
 (off by default), and where AI outpaint runs (off, this computer, or ComfyUI on another computer at `"comfyui_url"`).
 Every original thumbnail is kept in `<covers>/orig`, so **Redo covers** can rebuild them all when the settings change
 (`python cover_router.py redo` previews, `--apply` writes and keeps each old cover in `<covers>/backup`).
+AI outpaint (Balanced, Best or Custom, with "Where it runs" set) needs ComfyUI. The nightly `cover-ai` job paints the
+waiting covers in the quiet hours, up to the nightly limit; with "Hold AI covers for review" on they wait under **Review AI
+covers** until an admin picks Use it or Skip. The default graph (`cover_ai_workflow.json`) uses core nodes and an
+SDXL-style inpainting checkpoint (`"comfyui_checkpoint"`); point `"comfyui_workflow"` at your own API-format graph for
+FLUX.2 klein or anything else. `python cover_ai.py status | run --dry-run | approve all`.
 
 **Taste layer.** `"taste": {"enabled": true}` turns on the short- and long-term taste profile and the "New in your rotation"
 mix. It runs in the nightly job; nothing to download.

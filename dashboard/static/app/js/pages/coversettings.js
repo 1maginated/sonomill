@@ -71,6 +71,7 @@ function formHtml(d, draft) {
         <label for="cs-model">Model<select class="inp plain" id="cs-model">${Object.entries(MODEL).map(([v, t]) => `<option value="${v}" ${draft.ai_model === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label for="cs-night">Most AI covers a night<input class="inp plain" id="cs-night" type="number" min="0" max="10000" value="${esc(draft.ai_per_night)}"></label>
         <label class="cs-check"><input type="checkbox" id="cs-live" ${draft.ai_live_action ? 'checked' : ''}> <span><b>Also on live action</b><small>AI may draw odd faces at the edges of real people.</small></span></label>
+        <label for="cs-hours">Quiet hours (this computer's time)<input class="inp plain" id="cs-hours" value="${esc(draft.ai_quiet_hours)}" placeholder="01:00-07:00" pattern="[0-2][0-9]:[0-5][0-9]-[0-2][0-9]:[0-5][0-9]"></label>
         <label class="cs-check"><input type="checkbox" id="cs-quiet" ${draft.ai_quiet_hours_only ? 'checked' : ''}> <span><b>Only in quiet hours</b><small>Keeps the GPU free while people listen.</small></span></label>
         <label class="cs-check"><input type="checkbox" id="cs-hold" ${draft.hold_ai_for_review ? 'checked' : ''}> <span><b>Hold AI covers for review</b><small>They wait on the Covers page until an admin approves them.</small></span></label>
       </div>
@@ -84,9 +85,14 @@ function redoHtml(d) {
   const last = r.last;
   const L = d.labels.method;
   const res = last ? `<p class="muted">Last ${last.applied ? 'redo' : 'preview'} ${esc(last.finished ? age(Date.now() / 1000 - last.finished) + ' ago' : '')}: ${Object.entries(last.methods || {}).map(([m, n]) => `${n} ${esc((L[m] || m).toLowerCase())}`).join(', ') || 'nothing to do'}${last.applied ? `; ${last.changed} covers written` : ''}${last.no_original ? `; ${last.no_original} songs have no original kept` : ''}.</p>` : '';
-  return `<p>${d.originals} original thumbnails kept${d.ai_queue ? ` · ${d.ai_queue} covers waiting for AI` : ''}.</p>${res}
+  const ai = d.ai || {};
+  const aiLine = (ai.waiting || ai.review || ai.applied || ai.failed)
+    ? `<p class="muted">AI covers: ${ai.waiting || 0} waiting, ${ai.review || 0} ready for review, ${ai.applied || 0} written${ai.failed ? `, ${ai.failed} failed` : ''}. They are painted each night at 01:30.</p>` : '';
+  const approve = ai.review ? `<button type="button" class="btn" id="cs-review">Review ${ai.review} AI covers</button>` : '';
+  return `<p>${d.originals} original thumbnails kept.</p>${aiLine}${res}
     ${r.running ? `<div class="calm">${icon('clock')}<span>A ${r.running.apply ? 'redo' : 'preview'} is running. This page updates when it finishes.</span></div>` : `
-    <div class="cs-actions"><button type="button" class="btn" id="cs-preview">Preview</button><button type="button" class="btn" id="cs-redo">Redo all covers</button></div>`}`;
+    <div class="cs-actions"><button type="button" class="btn" id="cs-preview">Preview</button><button type="button" class="btn" id="cs-redo">Redo all covers</button>${approve}</div>`}
+    <div id="cs-gallery"></div>`;
 }
 
 export function mount(root) {
@@ -132,6 +138,7 @@ export function mount(root) {
     else if (t.id === 'cs-model') draft.ai_model = t.value;
     else if (t.id === 'cs-night') draft.ai_per_night = Math.max(0, Math.min(10000, parseInt(t.value, 10) || 0));
     else if (t.id === 'cs-live') draft.ai_live_action = t.checked;
+    else if (t.id === 'cs-hours') draft.ai_quiet_hours = t.value.trim();
     else if (t.id === 'cs-quiet') draft.ai_quiet_hours_only = t.checked;
     else if (t.id === 'cs-hold') draft.hold_ai_for_review = t.checked;
     else return;
@@ -145,6 +152,25 @@ export function mount(root) {
         b.disabled = true;
         const r = await act('save', { changes: draft });
         if (r) { toast(r.message || 'Saved'); draft = null; await load(); } else b.disabled = false;
+      } else if (b.id === 'cs-review') {
+        b.disabled = true;
+        const r = await post('/api/action/cover_settings/ai_previews', {});
+        const g = root.querySelector('#cs-gallery');
+        g.innerHTML = (r.items || []).length ? `<ul class="cs-gal">${r.items.map(it => `<li data-id="${esc(it.id)}">
+          <div class="cs-pair">${it.before ? `<img src="${it.before}" alt="Original thumbnail">` : ''}<img src="${it.after}" alt="AI cover"></div>
+          <div class="cs-actions"><button type="button" class="btn sm" data-ai="approve">Use it</button><button type="button" class="btn sm" data-ai="reject">Skip</button></div></li>`).join('')}</ul>
+          <div class="cs-actions"><button type="button" class="btn" id="cs-approve">Use all waiting</button></div>` : '<p class="muted">Nothing waiting.</p>';
+        b.disabled = false;
+      } else if (b.dataset.ai) {
+        const li = b.closest('[data-id]');
+        b.disabled = true;
+        const r = await post('/api/action/cover_settings/' + (b.dataset.ai === 'approve' ? 'approve_ai' : 'reject_ai'), { id: li.dataset.id });
+        toast(r.message || 'Done'); li.remove();
+      } else if (b.id === 'cs-approve') {
+        b.disabled = true;
+        const r = await act('approve_ai', {});
+        if (r) toast(r.message || 'Done');
+        await load();
       } else if (b.id === 'cs-preview' || b.id === 'cs-redo') {
         b.disabled = true;
         const r = await act('redo', { apply: b.id === 'cs-redo' });

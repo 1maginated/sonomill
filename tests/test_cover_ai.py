@@ -1,0 +1,148 @@
+r"""cover_ai.py (2 Dec 2026): the AI outpaint queue, with a fake ComfyUI. Temp config, temp covers folder, nothing online.
+    python -m unittest tests.test_cover_ai -v
+"""
+import io, json, sys, tempfile, unittest
+from datetime import datetime
+from pathlib import Path
+from unittest import mock
+
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import cover_ai as A  # noqa: E402
+import cover_router as R  # noqa: E402
+import cover_settings as S  # noqa: E402
+
+NIGHT = datetime(2026, 12, 2, 2, 0)
+NOON = datetime(2026, 12, 2, 12, 0)
+
+
+def jpeg(w, h, seed=3):
+    rng = np.random.default_rng(seed)
+    b = io.BytesIO()
+    Image.fromarray(rng.integers(0, 255, (h, w, 3), dtype=np.uint8)).save(b, "JPEG")
+    return b.getvalue()
+
+
+class FakeComfy:
+    def __init__(self, fail=False):
+        self.fail, self.graphs, self.uploads = fail, [], []
+
+    def alive(self):
+        return True
+
+    def upload(self, img, name):
+        self.uploads.append((name, img.size))
+        return name
+
+    def run(self, graph):
+        if self.fail:
+            raise RuntimeError("boom")
+        self.graphs.append(graph)
+        return Image.new("RGB", (A.SIDE, A.SIDE), (255, 0, 0))
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.cfg = Path(self.tmp.name) / "config.json"
+        self.cfg.write_text("{}", encoding="utf-8")
+        self.cov = Path(self.tmp.name) / "covers"
+        p = mock.patch.object(S, "CONFIG", self.cfg)
+        p.start(); self.addCleanup(p.stop)
+        S._cache["v"] = None
+        for vid in ("a1", "b2", "c3"):
+            R.save_original(vid, jpeg(1280, 720), covers=self.cov)
+            R.queue_ai(vid, {"method": "ai_outpaint", "shape": "wide_title", "why": "t"}, covers=self.cov)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+
+class QueueTest(Base):
+    def test_off_does_nothing(self):
+        self.assertEqual(A.run(self.cov, log=lambda *_: None, now=NIGHT)["skipped"], "ai off")
+        S.save({"preset": "best", "ai_where": "local"})
+        S.save({"preset": "light"})
+        self.assertEqual(A.run(self.cov, log=lambda *_: None, now=NIGHT)["skipped"], "ai off")   # Light never uses AI
+
+    def test_quiet_hours(self):
+        S.save({"preset": "best", "ai_where": "local"})
+        self.assertEqual(A.run(self.cov, log=lambda *_: None, now=NOON)["skipped"], "not quiet hours")
+        self.assertTrue(A.in_window("22:00-06:00", datetime(2026, 1, 1, 23, 0)))
+        self.assertTrue(A.in_window("22:00-06:00", datetime(2026, 1, 1, 5, 0)))
+        self.assertFalse(A.in_window("22:00-06:00", datetime(2026, 1, 1, 12, 0)))
+
+    def test_run_paints_and_holds_for_review(self):
+        S.save({"preset": "best", "ai_where": "remote", "ai_per_night": 2})
+        fake = FakeComfy()
+        res = A.run(self.cov, log=lambda *_: None, now=NIGHT, comfy=fake)
+        self.assertEqual(res["done"], 2)                       # ai_per_night caps it
+        self.assertEqual(A.status(self.cov), {"waiting": 1, "review": 2})
+        out = Image.open(self.cov / "ai-out" / "a1.png")
+        self.assertEqual(out.size, (A.SIDE, A.SIDE))
+        # the real picture stays: the middle row is not the fake's red
+        mid = np.asarray(out)[A.SIDE // 2, A.SIDE // 2]
+        self.assertFalse(tuple(mid) == (255, 0, 0))
+        top = np.asarray(out)[2, A.SIDE // 2]
+        self.assertEqual(tuple(top), (255, 0, 0))              # the painted band comes from ComfyUI
+        g = fake.graphs[0]
+        self.assertEqual(g["2"]["inputs"]["image"], "sonomill_a1.png")
+        self.assertIsInstance(g["7"]["inputs"]["seed"], int)
+        self.assertNotIn("_note", g)
+
+    def test_failures_retry_then_stop(self):
+        S.save({"preset": "best", "ai_where": "local"})
+        for _ in range(3):
+            A.run(self.cov, log=lambda *_: None, now=NIGHT, comfy=FakeComfy(fail=True))
+        st = A.load_state(self.cov)
+        self.assertEqual(st["a1"]["status"], "failed")
+        self.assertEqual(A.status(self.cov)["waiting"], 0)     # three failures: it stops trying
+        self.assertEqual(st["a1"]["fails"], 3)
+
+    def test_canvas_masks(self):
+        im = Image.open(io.BytesIO(jpeg(1280, 720)))
+        shape, info = R.classify(im)
+        base, mask = A.canvas(im, "ai_outpaint", info)
+        m = np.asarray(mask)
+        self.assertEqual(base.size, (A.SIDE, A.SIDE))
+        self.assertGreater(m[5, A.SIDE // 2], 200)            # top band: paint
+        self.assertLess(m[A.SIDE // 2, A.SIDE // 2], 20)      # middle: keep
+        sq = Image.open(io.BytesIO(jpeg(800, 800)))
+        self.assertEqual(np.asarray(A.canvas(sq, "ai_outpaint", R.classify(sq)[1])[1]).max(), 0)
+
+    def test_custom_workflow_and_checkpoint(self):
+        wf = Path(self.tmp.name) / "wf.json"
+        wf.write_text(json.dumps({"1": {"class_type": "X", "inputs": {"a": "%CHECKPOINT%", "b": "%MASK%", "s": "%SEED%"}}}))
+        g = A.workflow_graph("i.png", "m.png", 7, raw={"comfyui_workflow": str(wf), "comfyui_checkpoint": "flux2.safetensors"})
+        self.assertEqual(g["1"]["inputs"], {"a": "flux2.safetensors", "b": "m.png", "s": 7})
+
+    def test_approve_writes_with_backup(self):
+        S.save({"preset": "best", "ai_where": "local", "ai_per_night": 1})
+        A.run(self.cov, log=lambda *_: None, now=NIGHT, comfy=FakeComfy())
+        lib = Path(self.tmp.name) / "lib"; lib.mkdir()
+        (lib / "a1.mp3").write_bytes(b"x")
+        with mock.patch.object(R, "_backup_cover") as bk, mock.patch("extsources.embed_cover") as emb:
+            self.assertEqual(A.approve("all", self.cov, lib=lib, log=lambda *_: None), 1)
+        bk.assert_called_once()
+        emb.assert_called_once()
+        self.assertEqual(A.load_state(self.cov)["a1"]["status"], "applied")
+
+
+class SmartCropTest(unittest.TestCase):
+    def test_router_uses_the_tuned_package(self):
+        import sonomill_cover
+        img = Image.open(io.BytesIO(jpeg(1280, 720)))
+        shape, info = R.classify(img)
+        with mock.patch.object(sonomill_cover, "make_square_cover", wraps=sonomill_cover.make_square_cover) as m, \
+             mock.patch.dict("os.environ", {"SONOMILL_OFFLINE": "1"}):
+            out = R.make_cpu_cover(img, "smart_crop", info, size=300)
+        self.assertTrue(m.called)
+        self.assertEqual(out.size, (300, 300))
+
+
+if __name__ == "__main__":
+    unittest.main()

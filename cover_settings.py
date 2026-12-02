@@ -73,6 +73,7 @@ DEFAULTS = {
     "ai_model": "flux2_klein_4b",    # flux2_klein_4b (~8.4 GB VRAM) | sdxl_controlnet (8 GB cards)
     "ai_live_action": False,         # also outpaint real people (AI may draw odd faces at the edges)
     "ai_quiet_hours_only": True,
+    "ai_quiet_hours": "01:00-07:00",  # when the AI job may run (cover_ai.py), this computer's local time
     "ai_per_night": 50,
     "hold_ai_for_review": True,      # AI covers wait on the Covers page until an admin approves them
 }
@@ -111,6 +112,8 @@ def clean(blk):
         if k == "shapes":
             src = v if isinstance(v, dict) else {}
             v = {s: (src.get(s) if src.get(s) in METHODS[s] else PRESETS["light"][s]) for s in METHODS}
+        elif k == "ai_quiet_hours":
+            v = v if isinstance(v, str) and re.match(r"^\s*([01]\d|2[0-3]):[0-5]\d\s*-\s*([01]\d|2[0-3]):[0-5]\d\s*$", v) else d
         elif k in CHOICES:
             v = v if v in CHOICES[k] else d
         elif isinstance(d, bool):
