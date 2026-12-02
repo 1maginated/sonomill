@@ -1,0 +1,37 @@
+# Design system audit (2 Dec 2026)
+
+How the three Sonomill surfaces compared before this design system, and what changed.
+
+## Summary
+
+**Surfaces reviewed:** 3 (dashboard, listener page, website) · **Drift found:** 3 palettes, 3 type families, 4 corner styles · **Fixed in this change:** all colour and type drift, logo unified
+
+## Before
+
+| | Dashboard | Listener page (`sonoweb`) | Website (`site`) |
+|---|---|---|---|
+| Palette | Monochrome greys, hues only on status dots | Warm off-white, **green-teal accent** (#2f6f62) | White, **label red** lead (#e3311b), warm greys |
+| Type | Manrope | System UI font | Archivo Expanded + Inter + JetBrains Mono |
+| Corners | Cards 24, buttons pills | Cards 14, buttons 10 | Buttons pills, code 10 |
+| Logo | Text only | Text "Sonomill" | Record mark + "Sonomill" in Archivo |
+| Dark mode | `data-theme` | system setting | system setting |
+
+## Token coverage
+
+| Category | Source of truth | Hardcoded values left |
+|---|---|---|
+| Colours | `tokens/tokens.css` | Dashboard: `glass.css` and `prefs.js` (known, listed in dashboard/DESIGN.md). Website: inline SVG drawing colours in its script (match the tokens) |
+| Spacing | `--s1` to `--s9` | Listener page still uses some literal px paddings; they sit on the 4 px scale |
+| Type | Manrope everywhere | none |
+
+## What changed
+
+1. **Listener page:** loads `static/tokens.css`; teal replaced by ink; Manrope bundled; pill buttons, tabs in a grey track, 24 px cards with the card shadow, record logo in the header, favicon. Dark mode now uses the dashboard's dark palette.
+2. **Website:** Archivo, Inter and JetBrains Mono replaced by Manrope; greys and dark mode moved to the dashboard's values; label red kept as the brand lead; logo redrawn to the new mark and lowercase wordmark; favicon added.
+3. **Dashboard:** unchanged. Its tokens are the reference; a test fails if they drift.
+
+## Priority actions next
+
+1. Replace the colour literals in the dashboard's `glass.css` and `prefs.js` with tokens.
+2. When Claude Design has the system, build the GitHub social preview (1280 by 640) and a README banner from it.
+3. Commission or redraw the final mascot art once the concept is approved (see BRAND.md).

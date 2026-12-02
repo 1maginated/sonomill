@@ -4,35 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sonomill</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="description" content="Sonomill is a free, open-source add-on for Navidrome that turns your playlists into a clean, tagged music library with daily mixes and recommendations.">
 <link rel="canonical" href="https://1maginated.github.io/sonomill/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,600;112,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE occasion (a project's home page), calm and exact
    IDEA a record pressing plant: raw uploads go in one end, labelled records come out the other
    PICTURE the mill itself, a conveyor through six stations from playlist to phone, drawn at full width
    COLOUR white ground, near-black ink, label red as the lead field, black as support, pale pink for quiet panels
-   TYPE Archivo expanded (record-label lettering) + Inter
+   TYPE Manrope throughout, 800 with tight tracking for headings
+   SYSTEM colours, type and radii follow design-system/ (tokens/tokens.css, docs/BRAND.md); this page inlines the values it uses
    LAYOUT laptop: title and actions across the top, the mill full width beneath; phone: title, mill turned vertical, actions */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111112);--ink:light-dark(#121212,#f1efed);--mute:light-dark(#55524f,#a9a5a1);--red:light-dark(#e3311b,#ff5a3f);--redink:#fff;--black:light-dark(#151515,#1d1d1f);--pink:light-dark(#fff0ec,#26191a);--line:light-dark(#e6e1de,#333131);--code:light-dark(#f6f4f2,#1a1a1b)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#191b1e);--ink:light-dark(#0a0a0a,#f4f4f4);--mute:light-dark(#5e5e5e,#c0c0c0);--red:light-dark(#e3311b,#ff5a3f);--redink:#fff;--black:light-dark(#0a0a0a,#222428);--pink:light-dark(#fff0ec,#2a1b1a);--line:light-dark(#ececec,#33363b);--code:light-dark(#f6f6f6,#2a2c30);--onblack:#f4f4f4;--onblack-2:#c0c0c0;--font:Manrope,"Segoe UI",system-ui,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.6 var(--font);-webkit-font-smoothing:antialiased;overflow-x:clip}
 a{color:inherit}
 .band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1240px;margin:0 auto}
-h1,h2,h3{font-family:Archivo,Inter,sans-serif;font-stretch:112%;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1,h2,h3{font-family:var(--font);letter-spacing:-.03em;line-height:1.05;margin:0}
 h1{font-size:clamp(38px,5.4vw,64px);font-weight:800;max-width:22ch;grid-column:1/-1}
 h2{font-size:clamp(28px,3.4vw,40px);font-weight:800;max-width:22ch}
-h3{font-size:20px;font-weight:600}
+h3{font-size:20px;font-weight:700;letter-spacing:-.01em}
 p{margin:0}
 .lede{font-size:18px;color:var(--mute);max-width:56ch}
 nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:18px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:10px;font:800 20px Archivo,sans-serif;font-stretch:112%;text-decoration:none;margin-right:auto}
+.brand{display:flex;align-items:center;gap:10px;font:800 22px var(--font);letter-spacing:-.03em;text-decoration:none;margin-right:auto}
 .brand svg{width:28px;height:28px}
 nav .links{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:15px}
 nav .links a{text-decoration:none;color:var(--mute)}
@@ -45,15 +47,15 @@ nav .links a:hover{color:var(--ink)}
 .btn:hover{filter:brightness(1.06)}
 .btn:focus-visible{outline:3px solid var(--red);outline-offset:3px}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-top:1px solid var(--line);padding-top:16px}
-.facts b{display:block;font:800 26px Archivo,sans-serif;font-stretch:112%;white-space:nowrap}
+.facts b{display:block;font:800 26px var(--font);letter-spacing:-.03em;white-space:nowrap}
 .facts span{font-size:14px;color:var(--mute)}
 .mill{background:var(--red);color:var(--redink)}
 .fig{position:relative;height:clamp(260px,24vw,300px)}
 header.band{padding-block:clamp(28px,3.5vw,48px)}
 .mill.band{padding-block:clamp(20px,2.5vw,36px)}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.fig text{font:500 14px Inter,sans-serif;fill:#fff}
-.fig .t{font:600 15px Archivo,sans-serif;font-stretch:112%}
+.fig text{font:600 14px var(--font);fill:#fff}
+.fig .t{font:800 15px var(--font);letter-spacing:-.01em}
 .caption{max-width:1240px;margin:0 auto;font-size:15px;opacity:.92}
 .grid2{display:grid;gap:clamp(24px,4vw,56px)}
 @media(min-width:820px){.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
@@ -62,14 +64,14 @@ header.band{padding-block:clamp(28px,3.5vw,48px)}
 @media(min-width:1080px){.feat{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .feat div{border-top:2px solid var(--ink);padding-top:14px}
 .feat p{color:var(--mute);margin-top:6px}
-.dark{background:var(--black);color:#f1efed}
-.dark .lede,.dark p{color:#c9c4bf}
+.dark{background:var(--black);color:var(--onblack)}
+.dark .lede,.dark p{color:var(--onblack-2)}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 14px}
-.tabs button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #6b6763;background:transparent;color:#f1efed;cursor:pointer}
-.tabs button[aria-selected=true]{background:#f1efed;color:#151515;border-color:#f1efed}
+.tabs button{font:600 15px var(--font);min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #6b6b6b;background:transparent;color:var(--onblack);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--onblack);color:#0a0a0a;border-color:var(--onblack)}
 .tabs button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-pre{overflow-x:auto;margin:0;padding:18px;border-radius:10px;background:#0b0b0c;color:#ece8e4;font:14px/1.6 "JetBrains Mono",ui-monospace,monospace}
-pre .c{color:#9a948e}
+pre{overflow-x:auto;margin:0;padding:18px;border-radius:14px;background:#0a0a0a;color:#f1f1f1;font:14px/1.6 var(--mono)}
+pre .c{color:#9a9a9a}
 .panelnote{margin-top:12px;font-size:15px}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:15px}
@@ -79,7 +81,7 @@ th{font-weight:600}
 .on.y{color:var(--red)}
 .quiet{background:var(--pink)}
 .legal p+p{margin-top:12px}
-code{font:14px "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+code{font:14px var(--mono);overflow-wrap:anywhere}
 footer{border-top:1px solid var(--line);font-size:15px;color:var(--mute)}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
 @media(max-width:600px){table{font-size:13px}th,td{padding:8px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);font-weight:600}.facts b{font-size:21px}}
@@ -88,7 +90,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
 </head>
 <body>
 <nav aria-label="Main">
-  <a class="brand" href="#"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="var(--ink)"/><circle cx="16" cy="16" r="6" fill="var(--red)"/><circle cx="16" cy="16" r="1.6" fill="var(--bg)"/></svg>Sonomill</a>
+  <a class="brand" href="#"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="var(--ink)"/><circle cx="24" cy="24" r="18.4" fill="none" stroke="var(--bg)" stroke-opacity=".16"/><circle cx="24" cy="24" r="14.3" fill="none" stroke="var(--bg)" stroke-opacity=".16"/><circle cx="24" cy="24" r="9.2" fill="var(--red)"/><circle cx="24" cy="24" r="2.3" fill="var(--bg)"/></svg>sonomill</a>
   <div class="links"><a href="#what">What it does</a><a href="#install">Install</a><a href="#switches">Switches</a><a href="#legal">Legal</a><a href="#contribute">Contribute</a><a href="https://github.com/1maginated/sonomill">GitHub</a></div>
 </nav>
 
@@ -189,7 +191,7 @@ sonomill service install  <span class="c"># optional: start at logon</span></pre
     <div><h2>Help make it better</h2></div>
     <div>
       <p>Bug reports, fixes and ideas are welcome. Open an issue first for anything large. The project's author reviews and merges every change for now; if Sonomill grows, maintenance may open up to community maintainers later.</p>
-      <div class="actions"><a class="btn main" href="https://github.com/1maginated/sonomill/blob/main/CONTRIBUTING.md">Contributing guide</a><a class="btn" style="border-color:#f1efed" href="https://github.com/1maginated/sonomill/issues">Open an issue</a></div>
+      <div class="actions"><a class="btn main" href="https://github.com/1maginated/sonomill/blob/main/CONTRIBUTING.md">Contributing guide</a><a class="btn" style="border-color:var(--onblack)" href="https://github.com/1maginated/sonomill/issues">Open an issue</a></div>
     </div>
   </div>
 </section>
@@ -224,17 +226,17 @@ function draw(){
   let o="";
   if(!vert){
     const m=24,y=H*.42,step=(W-2*m)/n,bw=Math.min(step-18,170),bh=Math.min(H*.42,150);
-    o+=`<rect x="${m}" y="${y-4}" width="${W-2*m}" height="8" rx="4" fill="#151515" opacity=".35"/>`+tokens(m+step*.5,y,m+step*(n-.5),y);
+    o+=`<rect x="${m}" y="${y-4}" width="${W-2*m}" height="8" rx="4" fill="#0a0a0a" opacity=".35"/>`+tokens(m+step*.5,y,m+step*(n-.5),y);
     S.forEach((s,i)=>{const cx=m+step*(i+.5),x=cx-bw/2,top=y-bh/2;
-      o+=`<rect x="${x}" y="${top}" width="${bw}" height="${bh}" rx="10" fill="${i===n-1?"#151515":"#eb5039"}" stroke="#fff" stroke-opacity=".7"/>`;
+      o+=`<rect x="${x}" y="${top}" width="${bw}" height="${bh}" rx="10" fill="${i===n-1?"#0a0a0a":"#eb5039"}" stroke="#fff" stroke-opacity=".7"/>`;
       o+=icon(i,cx,top+bh*.38,Math.min(bh*.2,26));
       o+=`<text class="t" x="${cx}" y="${top+bh*.74}" text-anchor="middle">${s[0]}</text>`;
       o+=`<text x="${cx}" y="${top+bh+26}" text-anchor="middle" opacity=".9">${s[1]}</text>`;});
   }else{
     const x0=28,gap=(H-20)/n;
-    o+=`<rect x="${x0-3}" y="${gap*.5}" width="6" height="${gap*(n-1)}" rx="3" fill="#151515" opacity=".35"/>`+tokens(x0,gap*.5+6,x0,gap*(n-.5)+6);
+    o+=`<rect x="${x0-3}" y="${gap*.5}" width="6" height="${gap*(n-1)}" rx="3" fill="#0a0a0a" opacity=".35"/>`+tokens(x0,gap*.5+6,x0,gap*(n-.5)+6);
     S.forEach((s,i)=>{const cy=gap*(i+.5)+6;
-      o+=`<circle cx="${x0}" cy="${cy}" r="18" fill="${i===n-1?"#151515":"#eb5039"}" stroke="#fff" stroke-opacity=".7"/>`;
+      o+=`<circle cx="${x0}" cy="${cy}" r="18" fill="${i===n-1?"#0a0a0a":"#eb5039"}" stroke="#fff" stroke-opacity=".7"/>`;
       o+=icon(i,x0,cy,10);
       o+=`<text class="t" x="${x0+32}" y="${cy-2}">${s[0]}</text><text x="${x0+32}" y="${cy+17}" opacity=".9">${s[1]}</text>`;});
   }
@@ -242,7 +244,7 @@ function draw(){
 }
 function icon(i,cx,cy,r){
   const w="#fff";
-  if(i===0)return [0,1,2].map(k=>`<rect x="${cx-r+k*r*.28}" y="${cy-r*.75+k*r*.22}" width="${r*1.4}" height="${r*.9}" rx="3" fill="#151515" stroke="${w}" stroke-width="1.5"/>`).join("")+`<path d="M${cx+r*.05} ${cy+r*.05} l${r*.36} ${r*.22} l${-r*.36} ${r*.22}z" fill="${w}"/>`;
+  if(i===0)return [0,1,2].map(k=>`<rect x="${cx-r+k*r*.28}" y="${cy-r*.75+k*r*.22}" width="${r*1.4}" height="${r*.9}" rx="3" fill="#0a0a0a" stroke="${w}" stroke-width="1.5"/>`).join("")+`<path d="M${cx+r*.05} ${cy+r*.05} l${r*.36} ${r*.22} l${-r*.36} ${r*.22}z" fill="${w}"/>`;
   if(i===1)return `<path d="M${cx} ${cy-r} v${r*1.5} M${cx-r*.6} ${cy} l${r*.6} ${r*.6} l${r*.6} ${-r*.6}" stroke="${w}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M${cx-r} ${cy+r*.9} h${r*2}" stroke="${w}" stroke-width="3" stroke-linecap="round"/>`;
   if(i===2)return `<circle cx="${cx}" cy="${cy}" r="${r*.9}" fill="none" stroke="${w}" stroke-width="3"/><path d="M${cx-r*.4} ${cy} l${r*.3} ${r*.3} l${r*.55} ${-r*.6}" stroke="${w}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   if(i===3)return `<path d="M${cx-r} ${cy-r*.7} h${r*1.1} l${r*.9} ${r*.8} l${-r*.9} ${r*.8} h${-r*1.1}z" fill="none" stroke="${w}" stroke-width="3" stroke-linejoin="round"/><circle cx="${cx-r*.55}" cy="${cy+.1}" r="${r*.16}" fill="${w}"/>`;
