@@ -165,7 +165,7 @@ def _build_item(path, root):
                 state, source, art_source, dims = "invalid", None, None, None
             else:
                 state, source, art_source, dims = "missing", None, None, None
-        ident = hashlib.sha256(relative.casefold().encode("utf-8", "replace")).hexdigest()[:32]
+        ident = hashlib.sha256(relative.encode("utf-8", "replace")).hexdigest()[:32]
         source_mtime = source.stat().st_mtime if source else stat.st_mtime
         return {"id": ident, "relative": relative, "title": metadata["title"] or path.stem,
                 "artist": metadata["artist"], "album": metadata["album"], "format": path.suffix.lstrip(".").lower(),
@@ -207,7 +207,16 @@ def _scan(force=False):
 def _read_flags():
     try:
         data = json.loads(_FLAGS.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
+        if not isinstance(data, dict):
+            return {}
+        # IDs used to case-fold paths. Re-key saved flags by their stored relative path
+        # so existing reviews survive the move to case-sensitive IDs.
+        current_ids = {item["relative"]: item["id"] for item in _scan()}
+        migrated = {}
+        for ident, flag in data.items():
+            relative = flag.get("relative") if isinstance(flag, dict) else None
+            migrated[current_ids.get(relative, ident)] = flag
+        return migrated
     except (OSError, ValueError):
         return {}
 

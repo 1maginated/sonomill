@@ -34,8 +34,13 @@ def _token():
         return ""
 
 
+def _headers():
+    token = _token()
+    return {"X-Agent-Token": token} if token else {}
+
+
 def _req(method, path, timeout=8):
-    hdr = {"X-Agent-Token": _token()} if method == "POST" else {}
+    hdr = _headers()
     rq = urllib.request.Request("http://%s:%d%s" % (HOST, PORT, path), data=b"" if method == "POST" else None, headers=hdr, method=method)
     try:
         with urllib.request.urlopen(rq, timeout=timeout) as r:

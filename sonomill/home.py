@@ -61,7 +61,7 @@ def payload_files(root):
                          and not (rel_dir.startswith("navidrome-plugin/") and not (rel_dir + d).startswith("navidrome-plugin/dist")))
         for f in sorted(files):
             r = rel_dir + f
-            if f in SKIP_NAMES or f.endswith(SKIP_SUFFIX):
+            if f in SKIP_NAMES or f.endswith(SKIP_SUFFIX) or ".bak-" in f.casefold():
                 continue
             if r.startswith("navidrome-plugin/") and not _plugin_ok(r):
                 continue
