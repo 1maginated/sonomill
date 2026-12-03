@@ -43,6 +43,21 @@ to plain addresses and ranges. If your proxy runs on another machine, add its ad
 address. `X-Forwarded-Proto: https` from a
 trusted proxy marks the session cookie Secure, and `X-Forwarded-Prefix` tells Sonomill the path when a proxy strips it.
 
+## Browser scrobbling from another device
+
+On the server itself, Web Scrobbler can use the default `http://127.0.0.1:8766/` address. A browser on another computer needs
+a server address it can reach on port 8766:
+
+- **Docker:** set `SONO_BIND_IP` in `.env` to the server's LAN or Tailscale IP, then run `docker compose up -d`. Docker
+  publishes Navidrome, the listener page, and the receiver on that interface.
+- **pipx:** set `tailscale_ip` in `dashboard/config.json` to the server's LAN or Tailscale IP. The receiver uses that address
+  when it starts. `SONO_LISTEN_BIND` can override it for a one-off run.
+
+In Web Scrobbler, choose **ListenBrainz > Use local instance**, set API URL to `http://<server-IP>:8766/`, and use the
+listener's own receiver token. For another listener, an admin can show the token in **Admin > Listeners > People > Show listen
+token**. Keep port 8766 on your private LAN or tailnet: do not forward it from your router to the public internet. The
+optional HTTPS `/listen/` proxy mount is also supported.
+
 ---
 
 ## 1. LAN only

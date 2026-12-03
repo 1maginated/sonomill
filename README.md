@@ -19,6 +19,9 @@
 - **Navidrome in Docker.** It serves the library to any Subsonic app, with lyrics, covers and play counts.
 - **Several listeners.** Each person gets their own Navidrome account, their own library and their own playlists. Nobody sees anyone else's songs or plays.
 - **Daily mixes.** Playlists built every day from what you actually play, which leave out long mixes, loops and podcasts.
+- **Browser listening (optional).** [Web Scrobbler](https://github.com/web-scrobbler/web-scrobbler#installation) can send YouTube and YouTube Music listens to
+  Sonomill's private receiver, so browser plays can appear in listening history and inform the taste profile. See the
+  [setup steps](INSTALL.md#after-installing-the-checklist).
 - **Taste layer** (switch `taste.enabled`). Weighs this week's listening against months of it, so a one-day binge gets its
   own "New in your rotation" mix the next morning without taking over your Daily Mixes.
 - **Listener page** (`:4541`). Everyone signs in with their Navidrome login: onboarding, song search and requests (admins

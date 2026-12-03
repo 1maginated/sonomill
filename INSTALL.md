@@ -136,9 +136,17 @@ Do these once. Each takes a few minutes and they are what keep a server safe for
    so you hear about it even when the whole machine is down. Test with `python health_alerts.py --test`.
    Details: [docs/HEALTH.md](docs/HEALTH.md).
 4. **Your phone.** Add the server to your Subsonic app with your listening account and turn on "report plays" (scrobbling),
-   so your daily mixes learn from what you play. For listening away from home, pick a recipe in
+   so Sonomill can learn from what you play. For listening away from home, pick a recipe in
    [docs/EXPOSURE.md](docs/EXPOSURE.md) (home network, Tailscale, or your own domain with HTTPS).
-5. **Check it.** Admin > System > Backups lists every safety check. After the first night, everything there should be green.
+5. **Browser listening (optional).** Install [Web Scrobbler](https://github.com/web-scrobbler/web-scrobbler#installation) in the browser you use for YouTube
+   or YouTube Music. In the extension, open **Accounts > ListenBrainz > Use local instance** and set its API URL and
+   token. When the browser and Sonomill run on the same computer, use `http://127.0.0.1:8766/`. The owner's token is
+   `listen-receiver.token` in the Sonomill home folder; run `sonomill home` to find it with pipx, or look under
+   `SONO_HOME_DIR` (default `sonomill-home`) with Docker. For a browser on another device, use the server's reachable
+   LAN or Tailscale address instead and follow [Browser scrobbling from another device](docs/EXPOSURE.md#browser-scrobbling-from-another-device).
+   Each additional listener needs their own token from **Admin > Listeners > People > Show listen token**. Sonomill stores
+   listens locally and does not forward them to ListenBrainz.
+6. **Check it.** Admin > System > Backups lists every safety check. After the first night, everything there should be green.
 
 ## Extras
 
@@ -149,6 +157,12 @@ Heavy features are off until you switch them on; models download only then.
 (CPU) or `sonomill,gpu` (NVIDIA; needs the NVIDIA Container Toolkit, or Docker Desktop with WSL2 on Windows), plus
 `SONO_AI_BACKEND=ollama` and `SONO_AI_HOST=ollama`. Models download only for the extras you switch on in
 `sonomill-home/dashboard/config.json` (`"extras": {"tagger": true}`); see `python models.py list`.
+
+**Remote laptop AI (optional).** This repository contains the server-side client controls, but does not ship the laptop-hosted
+agent or a portable installer. A fresh install cannot connect a second computer through the laptop helper today. The private
+helper used by some existing installs needs a reachable host (port 8189 by default) and a per-install token; never copy another
+install's host setting or laptop-agent.token. Keep any agent private to your LAN or tailnet, never public. For a supported
+new setup, use the same-machine model options above; remote laptop setup needs a packaged helper first.
 
 **The Navidrome plugin** (Sonomill Bridge, `navidrome-plugin/dist/sonomill.ndp`) records exact plays and skips. Copy it
 into `<SONO_ND_DATA>/plugins`, and in Navidrome (**Settings > Plugins > Sonomill Bridge**) set its event URL to
@@ -168,6 +182,8 @@ python listener_library.py setup u2 --apply
 ```
 
 Every command is a dry run until you add `--apply`.
+
+**Gym labels.** A fresh install has no Gym playlist URL or training data, so it cannot assign the `gym` tag on its own. The owner template keeps an optional Gym source slot for compatibility; it only becomes useful after that install supplies its own playlist and labels. New listeners have no Gym source and a zero Gym run budget. Keep each install's training files and classifier output with that install; never copy a classifier trained on one library to another.
 
 **SoundCloud and Bandcamp.** `extsources.py fetch <link>` puts new songs in the quarantine folder (`<music>/incoming`).
 `extsources.py list` shows them, `promote <key|all> --apply` moves them into the library and `reject <key>` sets one aside

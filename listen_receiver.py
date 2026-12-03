@@ -259,8 +259,17 @@ class H(BaseHTTPRequestHandler):
         STATE["stats"]["options"] += 1
         self._send(204, {})
 
-    def do_GET(self):
+    def _route_path(self):
         path = self.path.split("?")[0].rstrip("/")
+        # funnelstat.py can publish this receiver below /listen/; Web Scrobbler sends to that exact base URL.
+        if path == "/listen":
+            return ""
+        if path.startswith("/listen/"):
+            return path[len("/listen"):]
+        return path
+
+    def do_GET(self):
+        path = self._route_path()
         if path in ("", "/health"):
             # no per-user numbers here: /health needs no token and other listeners can reach this port (slice 4)
             return self._send(200, {"status": "ok", "service": "listen-receiver", "stats": dict(STATE["stats"]),
@@ -275,7 +284,7 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         STATE["stats"]["post_requests"] += 1
-        path = self.path.split("?")[0].rstrip("/")
+        path = self._route_path()
         if path in ("/plugin", "/plugin/listen"):
             return self._plugin_post()
         # Web Scrobbler treats its custom API URL as the full POST endpoint and

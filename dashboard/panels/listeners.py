@@ -53,7 +53,7 @@ FEATURE_INFO = {
     "recommend": ("Recommendations", "The nightly recommendation dry run for them."),
     "radio": ("Radio", "Radio draws from their plays."),
     "digest": ("Nightly digest", "Their listening digest, which the brain and curator read."),
-    "receiver": ("Browser listens", "Their Web Scrobbler token works on the listen receiver (port 8766)."),
+    "receiver": ("Browser listens", "Web Scrobbler sends browser listens to the receiver on port 8766; each listener has a separate token."),
     "brain_radio": ("Brain Radio", "Owner only."), "anime": ("Anime, manga, MAL vibe", "Owner only."),
     "takeout": ("YouTube Takeout", "Owner only."), "immich": ("Immich photos", "Owner only."),
     "dashboard": ("Dashboard", "Owner only."),

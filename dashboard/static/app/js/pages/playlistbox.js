@@ -34,7 +34,7 @@ function styleOnce() {
 
 const SCOPES = [['server', 'Whole library'], ['mine', 'Their likes & playlists']];
 const KNOW = { wikipedia: 'Wikipedia lookup for names', big_model: 'Bigger model on the laptop', off: 'Off' };
-const EXAMPLE = 'music to read Blue Lock to';
+const EXAMPLE = 'high-energy music for a 30-minute run: fast drums, punchy bass, no lyrics';
 
 function amLine(am) {
   if (!am) return '';
@@ -49,7 +49,7 @@ function amLine(am) {
 
 export function mount(root) {
   styleOnce();
-  root.innerHTML = `<div class="sys-grid">${section({ id: 'pb', ic: 'music', title: 'Playlist box', sub: 'describe a playlist; Sonomill finds the songs in your library', cls: 'full', body: waiting('Loading') })}</div>`;
+  root.innerHTML = `<div class="sys-grid">${section({ id: 'pb', ic: 'music', title: 'Playlist box', sub: 'Describe the mood or scene, then add sound details; Sonomill finds matching songs in your library', cls: 'full', body: waiting('Loading') })}</div>`;
   const body = bodyOf(root, 'pb');
   let data = null, built = false, scope = 'server', job = null, poll = 0, dropped = new Set(), dead = false;
   const el = {};
@@ -61,7 +61,7 @@ export function mount(root) {
         <div class="pb-status"><span class="pb-am"></span><button type="button" class="btn sm pb-scan" hidden>Start library scan</button></div>
         <form class="pb-form" autocomplete="off">
           <label class="sr-only" for="pb-q">Describe the playlist</label>
-          <textarea id="pb-q" class="inp" maxlength="400" placeholder="${esc('e.g. ' + EXAMPLE + ', or rainy night drive, slow and moody')}"></textarea>
+          <textarea id="pb-q" class="inp" maxlength="400" placeholder="${esc('e.g. ' + EXAMPLE + ', or rainy night drive with mellow synths, slow tempo, soft vocals')}"></textarea>
           <div class="pb-row">
             <label>For <select class="inp pb-uid" aria-label="Who the playlist is for"></select></label>
             <span class="pb-scope">${seg('Scope', SCOPES, scope, 'pbs')}</span>

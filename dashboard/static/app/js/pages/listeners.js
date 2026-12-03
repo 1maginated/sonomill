@@ -386,8 +386,9 @@ export function mount(root, ctx) {
       if (r && r.token) {
         const box = card.querySelector('.lx-res');
         card.closest('.sx').classList.add('lx-dirty');          // keep it on screen until Hide
-        box.innerHTML = `<div class="kvgrid lx-gap"><span>Web Scrobbler, custom ListenBrainz URL</span><b><code>${esc(r.url)}</code></b><span>Token</span><b><code>${esc(r.token)}</code></b></div>
-          <div class="lx-btns"><button type="button" class="btn" data-copy="${esc(r.token)}">Copy token</button><button type="button" class="btn" data-hide>Hide</button></div>`;
+        box.innerHTML = `<div class="lx-gap"><p><b>Connect Web Scrobbler.</b> Install <a href="https://github.com/web-scrobbler/web-scrobbler#installation" target="_blank" rel="noopener">Web Scrobbler</a> in that browser, then open its account settings and choose <b>ListenBrainz &gt; Use local instance</b>. Paste the API URL and token below. A browser on another computer needs an address that can reach port 8766 over your LAN or tailnet. <a href="https://github.com/1maginated/sonomill/blob/main/docs/EXPOSURE.md#browser-scrobbling-from-another-device" target="_blank" rel="noopener">Connection guide</a>. Keep this token private.</p></div>
+          <div class="kvgrid lx-gap"><span>API URL</span><b><code>${esc(r.url)}</code></b><span>Token</span><b><code>${esc(r.token)}</code></b></div>
+          <div class="lx-btns"><button type="button" class="btn" data-copy="${esc(r.url)}" data-what="API URL">Copy API URL</button><button type="button" class="btn" data-copy="${esc(r.token)}">Copy token</button><button type="button" class="btn" data-hide>Hide</button></div>`;
       }
       return;
     }

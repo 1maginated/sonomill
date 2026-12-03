@@ -1,6 +1,6 @@
 r"""sonoweb/boxweb.py (30 Nov 2026, section B #18): the "describe a playlist" box on the listener page.
 
-Each signed-in listener describes a playlist ("music to read Blue Lock to"), picks the scope (their likes and playlists,
+Each signed-in listener describes a playlist in as much detail as they like, picks the scope (their likes and playlists,
 or everything they can play) and gets a preview; "Save" writes "[Box] <title>" to their own Navidrome account. The work is
 playlistbox.py (recipe from a local model, songs from AudioMuse sound search and tags); this file only adds the routes,
 always as the signed-in listener: the uid comes from the session, never from the request, and a listener can only see
