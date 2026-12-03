@@ -1,26 +1,94 @@
-# Laptop model helper
+# Optional Windows laptop helper
 
-## Current repository support
+The helper lets an existing Sonomill server check whether a Windows laptop is free, read its basic power and hardware state, and (when you configure commands) start or stop LM Studio or ComfyUI there. It is optional; Sonomill and its local AI options work without it. The agent uses only Python's standard library and listens on one chosen IPv4 address.
 
-The repository includes client-side model and control code (laptop_llm.py, laptop_ctl.py, laptop_switch.py) and a dashboard
-panel. It does not include the laptop-hosted agent or a portable installer. A fresh installation therefore cannot use a second
-computer through this helper yet.
+## Network and privacy
 
-For new installs, use a model endpoint running on the Sonomill host, such as the same-machine LM Studio or bundled Ollama
-options in INSTALL.md. Keep the laptop switch off unless you already manage a compatible agent privately.
+Use a Tailscale address or a private LAN address. Do not expose port 8189 to the public internet. The read-only `/status`, `/stats`, `/svc`, and `/blob` endpoints are intentionally unauthenticated for compatibility with Sonomill's dashboard and gates; `/status` can report power, resource use, and names from the process list you ask it to watch. Restrict inbound port 8189 to the Sonomill server with your laptop firewall. POST service actions require the unique token shared by this Sonomill installation.
 
-## Existing helper contract
+The installer does not create a firewall rule. Add one only for the server's private address, for example in an elevated PowerShell window on the laptop:
 
-The client reads LAPTOP_AGENT_HOST and LAPTOP_AGENT_PORT (default 8189). It sends start/stop requests for supported services
-to the agent and authenticates those requests with X-Agent-Token. The server-side token is read from the private
-SONO_HOME/laptop-helper/laptop-agent.token file. The agent reports service and hardware status; the model client also gates
-jobs on the dashboard switch and on the laptop's current availability.
+```powershell
+New-NetFirewallRule -DisplayName 'Sonomill laptop agent from server' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8189 -RemoteAddress <SONOMILL-SERVER-TAILSCALE-IP> -Profile Any
+```
 
-Those settings describe the existing client contract. They are not a complete installation recipe because the compatible agent
-and its scheduled-task installer are not part of this repository.
+Replace the placeholder with the server's Tailscale IPv4 address. If you use a private LAN instead, use the server's LAN address and a private firewall profile.
 
-## Before a portable setup is published
+## Install the server token
 
-A supported installer needs to create a unique token per Sonomill installation, configure the same token on both machines,
-bind the agent only to a private LAN or tailnet address, register and remove its Windows task cleanly, and show a clear health
-check in the dashboard. Never reuse another installation's token, host address, or scheduled-task state.
+From the Sonomill home folder, create one token for this installation:
+
+```powershell
+python laptop-helper/create-token.py
+```
+
+The script writes `laptop-helper/laptop-agent.token` and never prints the token. Transfer that file to the laptop through a private method; do not paste its contents into a command, chat, or shared config. The laptop installer copies it into the current Windows user's local app-data folder and restricts its file permissions.
+
+If a token already exists, the command leaves it in place. `--rotate` replaces it and retains the prior token in `laptop-agent.token.previous`; update both machines before removing that prior copy.
+
+## Install the Windows agent
+
+On the laptop, install Python 3.11 or newer, extract the repository's `laptop-helper` folder, then run PowerShell from that folder:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass -Force
+./install.ps1 -BindAddress <LAPTOP-TAILSCALE-IP> -TokenFile <PATH-TO-COPIED-TOKEN> -RegisterTask
+```
+
+The bind address must be a private LAN or Tailscale IPv4 address assigned to that laptop. The agent refuses public, wildcard, loopback, or unassigned addresses. `-RegisterTask` creates a current-user logon task and starts it; leave off that switch to install the files without registering a task, then start it with the command printed by the installer. The task is not elevated.
+
+The installer creates `%LOCALAPPDATA%\SonomillLaptopAgent\services.json`. If it finds the LM Studio `lms` command on PATH, it fills in `lms server start --port 1234` and `lms server stop`; see the [official start](https://lmstudio.ai/docs/cli/serve/server-start) and [stop](https://lmstudio.ai/docs/cli/serve/server-stop) command references. Review those commands before using them. It does not guess ComfyUI paths or commands. To enable a service, configure its explicit `start` and `stop` arrays. Commands run as the logged-in user, with no shell expansion by the agent. Example shape:
+
+```json
+{
+  "lmstudio": {
+    "port": 1234,
+    "start": ["C:\\path\\to\\your\\lmstudio-cli.exe", "<start-arguments>"],
+    "stop": ["C:\\path\\to\\your\\lmstudio-cli.exe", "<stop-arguments>"],
+    "cwd": ""
+  },
+  "comfy": {
+    "port": 8188,
+    "start": [],
+    "stop": [],
+    "cwd": ""
+  }
+}
+```
+
+Replace example values with commands you have verified locally. A service with an empty or invalid command is unavailable to Sonomill. The agent probes the configured local port and will not kill arbitrary processes; choose a stop command that only stops the service you intend. If you do not need remote start/stop, leave both services unconfigured.
+
+## Configure the Sonomill server
+
+Keep the dashboard laptop switch off while setting up. In `dashboard/config.json`, set `laptop_ip` to the laptop's private or Tailscale IPv4 address. Alternatively, set the `SONO_LAPTOP_IP` environment variable for the Sonomill server. This address is used for the laptop's LM Studio and ComfyUI endpoints and the agent on port 8189.
+
+Set the `laptop` object in `covers-gate.json` under the Sonomill home folder. Merge these keys into an existing file instead of replacing its cover settings:
+
+```json
+{
+  "laptop": {
+    "agent_url": "http://<LAPTOP-TAILSCALE-IP>:8189",
+    "comfy_url": "http://<LAPTOP-TAILSCALE-IP>:8188",
+    "blocked_processes": [],
+    "net": {"min_mbps": 8, "max_rtt_ms": 250, "probe_kb": 1024}
+  }
+}
+```
+
+Use the same address you bound the laptop agent to. Add process image names such as `game.exe` to `blocked_processes` if those should prevent a laptop model job from starting. The Sonomill server reads the service token from `laptop-helper/laptop-agent.token`; do not copy a token from another installation.
+
+## Check the connection
+
+On the laptop, `Invoke-RestMethod http://<LAPTOP-TAILSCALE-IP>:8189/status` should return JSON with `ac`, `battery_pct`, `idle_sec`, memory, CPU, and available NVIDIA GPU fields. If the address does not answer, check the logon task, that the laptop is awake, the selected address is assigned, and the firewall rule permits the server.
+
+From Sonomill, confirm the laptop dashboard panel can reach it. Once the address, token, and firewall are set, turn the laptop switch on in the dashboard. It can then use the gate checks before laptop jobs; keep the switch off whenever you want Sonomill to make no laptop connection.
+
+## Remove it
+
+On the laptop, run:
+
+```powershell
+./uninstall.ps1
+```
+
+This unregisters the Sonomill logon task and preserves the local files and token. After checking the folder, pass `-RemoveFiles` to remove the default install folder. If you suspect the token was copied somewhere unintended, rotate it on the Sonomill server and reinstall the new token on the laptop.

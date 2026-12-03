@@ -158,11 +158,10 @@ Heavy features are off until you switch them on; models download only then.
 `SONO_AI_BACKEND=ollama` and `SONO_AI_HOST=ollama`. Models download only for the extras you switch on in
 `sonomill-home/dashboard/config.json` (`"extras": {"tagger": true}`); see `python models.py list`.
 
-**Remote laptop AI (optional).** This repository contains the server-side client controls, but does not ship the laptop-hosted
-agent or a portable installer. A fresh install cannot connect a second computer through the laptop helper today. The private
-helper used by some existing installs needs a reachable host (port 8189 by default) and a per-install token; never copy another
-install's host setting or laptop-agent.token. Keep any agent private to your LAN or tailnet, never public. For a supported
-new setup, use the same-machine model options above; remote laptop setup needs a packaged helper first.
+**Remote laptop AI (optional).** This repository includes a Windows laptop agent and installer. Use a private LAN or
+Tailscale address, restrict port 8189 to the Sonomill server, and create a unique token with
+`python laptop-helper/create-token.py`. Start with [the laptop helper setup guide](docs/LAPTOP_HELPER.md); local LM Studio
+or bundled Ollama work without a second computer.
 
 **The Navidrome plugin** (Sonomill Bridge, `navidrome-plugin/dist/sonomill.ndp`) records exact plays and skips. Copy it
 into `<SONO_ND_DATA>/plugins`, and in Navidrome (**Settings > Plugins > Sonomill Bridge**) set its event URL to
