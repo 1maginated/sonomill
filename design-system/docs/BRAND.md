@@ -8,27 +8,39 @@ Sonomill is a **record pressing plant** for your playlists: raw uploads go in on
 
 | File | Use |
 |---|---|
-| `brand/logo-color.svg` | Default lockup on light backgrounds |
-| `brand/logo-color-dark.svg` | Lockup on dark backgrounds |
-| `brand/logo-mono.svg`, `brand/logo-mono-white.svg` | One-colour use: app chrome, small print, stamps, places where red would compete |
-| `brand/mark-*.svg` | The mark alone: avatars, small spaces |
-| `brand/app-icon.svg` | App and PWA icon, social avatar (white record on an ink square) |
-| `brand/favicon.svg` | Browser tab; follows light and dark |
+| brand/logo-color.svg | Default lockup on light backgrounds |
+| brand/logo-color-dark.svg | Lockup on dark backgrounds |
+| brand/logo-mono.svg, brand/logo-mono-white.svg | One-colour use for app chrome and print |
+| brand/mark-*.svg | Transparent mark alone for avatars and small spaces |
+| brand/app-icon.svg | Rounded app tile with the mark |
+| brand/favicon.svg | Dark browser tile with the mark |
 
-**The mark:** an ink disc with two faint grooves, a label-red centre and the spindle hole. **The wordmark:** "sonomill" in lowercase Manrope ExtraBold (800), tracking -0.03em, outlined in the SVGs so it looks the same without the font. In running text the name is written "Sonomill".
+The mark is one continuous signal path: an uneven waveform enters from the left, turns through an S-shaped groove, and leaves as a clean Seal-red line. It ties sound, the Sonomill name, and the move from a loose playlist to an organized library into one shape. There is no detached record dot or decorative plate. The rounded square appears only as the app or favicon tile around the transparent mark.
 
-- Clear space around the logo: at least the radius of the label (about a third of the mark's height).
-- Smallest size: mark 16 px, lockup 80 px wide. Below 24 px use the mark alone, and from 16 px the favicon drops the grooves.
-- Don't recolour the label to anything but label red or (mono) the background colour. Don't stretch, outline, add shadows or put the lockup on a busy photo.
-- To redraw: `python design-system/scripts/build_logo.py`.
+The wordmark uses lowercase Manrope ExtraBold (800), outlined in the SVGs so it remains consistent without the font installed. In running text the name is written Sonomill.
 
-## Label red
+Clear space: at least half the mark width. Smallest mark: 16 px; lockup: 80 px wide. Below 24 px use the mark alone. Do not stretch, outline, add shadows, or place the lockup over busy art. Use a monochrome variant when colour would compete. To redraw the SVGs, run python design-system/scripts/build_logo.py.
 
-`--brand`: #e3311b on light, #ff5a3f on dark, with white text on it.
+## Press palette
 
-Allowed: the logo's label, the website's hero band ("the mill"), one brand call to action per screen on the website or in onboarding ("Get Sonomill"), social images and printed matter.
+| Token | Colour | Role |
+|---|---|---|
+| `--brand-night` | `#121212` | Night Port: deepest ground and primary ink |
+| `--brand-clay` | `#4A0A16` | Clay: dark red support surface |
+| `--brand-kiln` | `#B3122E` | Kiln: deep red emphasis and hover state |
+| `--brand-seal` | `#FF2B4B` | Seal: live accent, mark seal, hero band and one brand action |
+| `--brand-rose-300` | `#FF627A` | Rose: accent on dark surfaces |
+| `--brand-rose-200` | `#FF9AA9` | Light Rose: quiet brand detail |
+| `--brand-paper-100` | `#F7C4C9` | Paper: soft highlight and tinted panel |
+| `--brand-salt` | `#EFEDE8` | Salt: warm light ground and reverse ink |
 
-Not allowed: dashboard or listener page chrome, status (use the status tokens), charts, links, body text, large backgrounds in an app.
+The interface stays monochrome first. The warm Salt/Paper neutrals replace cold greys in page grounds and glass shells; Seal is used sparingly, with Night Port text on it for contrast. Kiln, Clay and the rose tints are available for illustration, hover states, and focused brand moments.
+
+Allowed: the mark's seal, the website's hero band ("the mill"), one brand call to action per screen on the website or in onboarding, social images and printed matter. Never use brand colours as status meaning, chart series, or body text. Keep dashboard and listener chrome neutral apart from clear focus and selected states.
+
+## Glass
+
+The web dashboard's opt-in Liquid Glass treatment is part of the Sonomill language, not a default surface everywhere. The shell uses a blurred, translucent warm-neutral material over the owner's chosen backdrop; controls and content cards remain solid enough to read. Respect the dashboard's glass intensity setting, keep borders and specular highlights subtle, and honor `prefers-reduced-transparency`, `prefers-contrast` and `prefers-reduced-motion`. Do not imitate Apple's native Liquid Glass controls or use blur behind dense text.
 
 ## Voice
 
@@ -36,9 +48,9 @@ Calm and exact. Short sentences, plain words, no exclamation marks. Say what hap
 
 ## Social and repository images
 
-White or `--surface-3` ground, the lockup top left, one ink headline in Manrope 800, and at most one band of label red. Size 1280 by 640 for the GitHub social preview.
+Salt or `--surface-3` ground, the lockup top left, one ink headline in Manrope 800, and at most one field of Seal. Use Clay and Kiln for depth rather than adding unrelated hues. Size 1280 by 640 for the GitHub social preview.
 
-The current card is `social/sonomill-social-preview.png`, rendered from `social/card.html` (open it in Chromium at 1280 by 640 and screenshot, or see `social/PHILOSOPHY.md`). The website uses the same image as `site/social-preview.png` for its `og:image`. The left edge of the red band is kept free so Sona can stand in front of the record once her final art exists.
+The current card is `social/sonomill-social-preview.png`, rendered from `social/card.html`; the website uses the same image as `site/social-preview.png` for its `og:image`. The card uses synthetic covers only, with the headline area kept open and the mark kept distinct at small sizes.
 
 ## Mascot
 
@@ -50,4 +62,4 @@ Use her for: the website (chibi sprites `site/img/sona-wave.webp`, `sona-wrench.
 
 Don't use her for: dashboard chrome, error or warning states (she should never look like she is blaming anyone), anything where she would cover data, or in place of the logo. She is an accent, not the brand mark.
 
-Colours: only ink, whites, greys and label red. At small sizes (under 64 px tall) use the chibi avatar (`chibi/sona-avatar-*.png`), not the full body.
+Colours: Night Port, Salt, neutral warm greys and the Seal/Kiln red family. At small sizes (under 64 px tall) use the chibi avatar (`chibi/sona-avatar-*.png`), not the full body.

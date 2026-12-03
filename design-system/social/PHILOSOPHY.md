@@ -1,9 +1,9 @@
 # Pressing Plant: the idea behind the social card
 
-A card in the Sonomill design language (see ../docs/BRAND.md). Paper-white ground, ink type, and one field of label red, the way a pressing plant stamps a single colour onto a blank sleeve. The composition is a split: words on the white side, the object on the red side. Nothing sits between them except the edge itself.
+The card follows the Sonomill design system (see `../docs/BRAND.md`): a Salt ground, Night Port type, a Seal accent, and one dark Clay/Night panel. The layout keeps the headline on the left and four fictional cover samples on the right. It uses no private library artwork.
 
-The record is the only picture. It is drawn as the logo mark grown to full size, its grooves laid down as many fine, evenly spaced rings, one hairline at a time, so it rewards a second look at full size and still reads as a solid disc at thumbnail size. It runs off the right edge on purpose: the plant keeps pressing past the frame.
+The signal-to-groove mark stays compact and legible beside the lowercase wordmark. The cover samples show how square artwork can sit together in a music library; they are illustrative rather than product output. Actual source-video covers vary by playlist.
 
-Type is Manrope throughout. The headline is set 800 with tight tracking and carries the whole message. Everything else is small and quiet. Text never touches the red, apart from one white caption that names the inputs.
+Manrope carries the card. The 800-weight headline and tight tracking lead; supporting text stays quiet and readable. Seal appears on the eyebrow, a short signal bar, and the final panel label, rather than as a broad background field.
 
-All text and the lockup stay inside GitHub's 40 pt safe border. Only the red field and the record bleed. The left edge of the red field leaves standing room for the mascot Sona, who can be placed in front of the record later without moving anything else.
+All copy and the lockup stay inside the 40 pt safe border for GitHub's 1280 by 640 social image. The dark panel and small Seal details provide contrast without competing with the headline.

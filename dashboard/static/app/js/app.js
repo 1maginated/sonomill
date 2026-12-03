@@ -11,8 +11,8 @@ import { openMenu } from './ui/menu.js';
 import { openModal, trapTab } from './ui/modal.js';
 import { confirmDialog } from './ui/confirm.js';
 import { toast } from './ui/toast.js';
-// the Sonomill mark (design-system/brand/mark-mono.svg): the ink disc is the .logo circle, grooves and label in its text colour
-const MARK = '<svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true"><circle cx="24" cy="24" r="18.4" fill="none" stroke="currentColor" stroke-opacity=".16"/><circle cx="24" cy="24" r="14.3" fill="none" stroke="currentColor" stroke-opacity=".16"/><circle cx="24" cy="24" r="9.2" fill="currentColor"/><circle cx="24" cy="24" r="2.3" fill="var(--ink)"/></svg>';
+// Signal-to-groove mark; the output stroke uses the Seal accent from the design system.
+const MARK = '<svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true"><path d="M6 31 H12 L17 22 L22 40 L28 15 L34 36 L39 29 C43 22 53 25 55 31 C56 37 50 39 43 41 C35 43 36 51 44 51 H58" fill="none" stroke="var(--ink)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M44 51 H58" fill="none" stroke="var(--brand)" stroke-width="5.5" stroke-linecap="round"/></svg>';
 import { applyPrefs } from './prefs.js';
 
 // Redesign (21 Nov 2026, review item 9): a number badge only where something waits for the owner (To do), and a dot only when a

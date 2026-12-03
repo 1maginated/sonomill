@@ -23,14 +23,14 @@
 /* VOICE occasion (a project's home page), calm and exact
    IDEA a record pressing plant: raw uploads go in one end, labelled records come out the other
    PICTURE the mill itself, a conveyor through six stations from playlist to phone, drawn at full width
-   COLOUR white ground, near-black ink, label red as the lead field, black as support, pale pink for quiet panels
+   COLOUR warm monochrome (Salt, Paper, Night Port), with Seal red for the mark and one live action
    TYPE Manrope throughout, 800 with tight tracking for headings
    SYSTEM colours, type and radii follow design-system/ (tokens/tokens.css, docs/BRAND.md); this page inlines the values it uses
    SCREENS the real apps rendered with demo data (no one's listening), in plain frames (radius --r-frame, --shadow-card), dark app shots on a quiet grey ground
    SONA the mascot appears as small chibi sprites: waving in the hero (.sona, a third column on laptops, under the actions on phones),
    with a wrench by the install steps and a thumbs up by contributing (.chibi)
    LAYOUT laptop: title and actions across the top, the mill full width beneath; phone: title, mill turned vertical, actions */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#191b1e);--ink:light-dark(#0a0a0a,#f4f4f4);--mute:light-dark(#5e5e5e,#c0c0c0);--red:light-dark(#e3311b,#ff5a3f);--redink:#fff;--black:light-dark(#0a0a0a,#222428);--pink:light-dark(#fff0ec,#2a1b1a);--line:light-dark(#ececec,#33363b);--code:light-dark(#f6f6f6,#2a2c30);--ground:light-dark(#ececec,#111214);--frame-edge:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.08));--shadow-card:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.08);--onblack:#f4f4f4;--onblack-2:#c0c0c0;--font:Manrope,"Segoe UI",system-ui,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+:root{color-scheme:light dark;--bg:light-dark(#f8f6f3,#191517);--ink:light-dark(#121212,#efede8);--mute:light-dark(#655d5a,#c9bfbb);--red:light-dark(#ff2b4b,#ff627a);--redink:#121212;--black:light-dark(#121212,#211d1f);--pink:light-dark(#f7c4c9,#4a0a16);--line:light-dark(#e2d9d5,#382d30);--code:light-dark(#efede8,#292326);--ground:light-dark(#efede8,#121212);--frame-edge:light-dark(rgba(18,18,18,.10),rgba(239,237,232,.12));--shadow-card:0 1px 2px rgba(18,18,18,.04),0 8px 24px rgba(18,18,18,.08);--onblack:#efede8;--onblack-2:#c9bfbb;--font:Manrope,"Segoe UI",system-ui,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -47,7 +47,7 @@ p{margin:0}
 .lede{font-size:18px;color:var(--mute);max-width:56ch}
 nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:18px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;font:800 22px var(--font);letter-spacing:-.03em;text-decoration:none;margin-right:auto}
-.brand svg{width:28px;height:28px}
+.brand img{display:block;width:28px;height:28px}
 nav .links{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:15px}
 nav .links a{text-decoration:none;color:var(--mute)}
 nav .links a:hover{color:var(--ink)}
@@ -56,7 +56,7 @@ nav .links a:hover{color:var(--ink)}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
 .btn{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;font-weight:600;text-decoration:none;border:1.5px solid var(--ink)}
 .btn.main{background:var(--red);border-color:var(--red);color:var(--redink)}
-.btn.inv{background:var(--onblack);border-color:var(--onblack);color:#0a0a0a}
+.btn.inv{background:var(--onblack);border-color:var(--onblack);color:#121212}
 .btn:hover{filter:brightness(1.06)}
 .btn:focus-visible{outline:3px solid var(--red);outline-offset:3px}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-top:1px solid var(--line);padding-top:16px}
@@ -77,13 +77,23 @@ header.band{padding-block:clamp(28px,3.5vw,48px)}
 @media(min-width:1080px){.feat{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .feat div{border-top:2px solid var(--ink);padding-top:14px}
 .feat p{color:var(--mute);margin-top:6px}
+.cover-story{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;margin-top:36px;padding:clamp(20px,4vw,40px);border-radius:24px;background:var(--pink)}
+@media(min-width:820px){.cover-story{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.cover-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.cover-grid img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;border:1px solid var(--frame-edge)}
+.cover-copy h3{font-size:clamp(22px,2.4vw,30px);margin-top:6px}
+.cover-copy p{color:var(--mute);margin-top:10px;max-width:54ch}
+.cover-copy .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:800;color:var(--ink);margin:0}
+.tag-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.tag-pills span{padding:5px 11px;border-radius:999px;border:1px solid var(--frame-edge);background:var(--bg);font-size:13px;font-weight:700}
+.cover-caption{grid-column:1/-1;font-size:13px;color:var(--mute);margin-top:-4px}
 .dark{background:var(--black);color:var(--onblack)}
 .dark .lede,.dark p{color:var(--onblack-2)}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 14px}
 .tabs button{font:600 15px var(--font);min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #6b6b6b;background:transparent;color:var(--onblack);cursor:pointer}
-.tabs button[aria-selected=true]{background:var(--onblack);color:#0a0a0a;border-color:var(--onblack)}
+.tabs button[aria-selected=true]{background:var(--onblack);color:#121212;border-color:var(--onblack)}
 .tabs button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-pre{overflow-x:auto;margin:0;padding:18px;border-radius:14px;background:#0a0a0a;color:#f1f1f1;font:14px/1.6 var(--mono)}
+pre{overflow-x:auto;margin:0;padding:18px;border-radius:14px;background:#121212;color:#efede8;font:14px/1.6 var(--mono)}
 pre .c{color:#9a9a9a}
 .panelnote{margin-top:12px;font-size:15px}
 .scroll{overflow-x:auto}
@@ -123,8 +133,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
 </head>
 <body>
 <nav aria-label="Main">
-  <a class="brand" href="#"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="var(--ink)"/><circle cx="24" cy="24" r="18.4" fill="none" stroke="var(--bg)" stroke-opacity=".16"/><circle cx="24" cy="24" r="14.3" fill="none" stroke="var(--bg)" stroke-opacity=".16"/><circle cx="24" cy="24" r="9.2" fill="var(--red)"/><circle cx="24" cy="24" r="2.3" fill="var(--bg)"/></svg>sonomill</a>
-  <div class="links"><a href="#what">What it does</a><a href="#screens">Screens</a><a href="#install">Install</a><a href="#switches">Switches</a><a href="#legal">Legal</a><a href="#contribute">Contribute</a><a href="https://github.com/1maginated/sonomill">GitHub</a></div>
+  <a class="brand" href="#"><img src="img/sonomill-mark.svg" alt="">sonomill</a>
+  <div class="links"><a href="#what">Features</a><a href="#lyric-covers">Covers &amp; lyrics</a><a href="#screens">Screens</a><a href="#install">Install</a><a href="#switches">Switches</a><a href="#legal">Legal</a><a href="#contribute">Contribute</a><a href="https://github.com/1maginated/sonomill">GitHub</a></div>
 </nav>
 
 <header class="band">
@@ -168,11 +178,28 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
     <h2>A library that keeps itself in order</h2>
     <div class="feat">
       <div><h3>Playlist sync</h3><p>Add a playlist link and new songs arrive on a schedule (every 8 minutes by default). Songs you remove from the playlist leave the library too. Works with YouTube, SoundCloud and public Bandcamp pages.</p></div>
-      <div><h3>Proper tags and covers</h3><p>Titles and artists are cleaned up, MusicBrainz IDs are added when a match is certain, genres can come from a small local model, and video thumbnails become square covers.</p></div>
-      <div><h3>Mixes that learn by tomorrow</h3><p>Daily mixes come from your real plays and skips. The taste layer (one switch) weighs what you played this week against what you have loved for months, so a one-day binge gets its own mix without taking over.</p></div>
-      <div><h3>A page for every listener</h3><p>Each person signs in with their Navidrome login and gets a Home tab with their stats, mixes, Discovery picks and song requests. Admins in Navidrome are admins in Sonomill and approve requests.</p></div>
+      <div><h3>Proper tags and covers</h3><p>Titles and artists are cleaned up; MusicBrainz IDs are added only when a match is certain. An optional local model can add genres, and source video thumbnails become square covers.</p></div>
+      <div><h3>Mixes from your listening</h3><p>Daily mixes use the tracks you play and skip. Turn on the taste layer to balance this week's listening against long-term favorites, so a short-lived binge gets room without taking over.</p></div>
+      <div><h3>A home page for each listener</h3><p>Each person signs in with their Navidrome login and gets personal listening stats, daily mixes, Discovery picks and song requests. Navidrome admins approve requests from the Sonomill dashboard.</p></div>
       <div><h3>Playlist box</h3><p>Describe a playlist in words and get one built from your own library, using AudioMuse-AI's sound analysis running as its own service.</p></div>
       <div><h3>A dashboard you can trust</h3><p>Every scheduled job shows its last run and its health. Nothing writes to your music files without a dry run first, and every tag writer keeps a backup.</p></div>
+      <div><h3>Lyrics beside the music</h3><p>For songs with a clear artist and title, Sonomill checks LRCLIB and lyrics.ovh, then saves plain text beside the track. Keep timed <code>.lrc</code> files beside songs too; lyrics stay separate from audio tags.</p></div>
+    </div>
+    <div class="cover-story" id="lyric-covers">
+      <div class="cover-grid" aria-label="Four fictional abstract cover examples">
+        <img src="img/cover-example-01.png" width="240" height="240" loading="lazy" decoding="async" alt="Fictional abstract cover in Night Port and Seal red">
+        <img src="img/cover-example-02.png" width="240" height="240" loading="lazy" decoding="async" alt="Fictional abstract cover in Salt and Kiln red">
+        <img src="img/cover-example-03.png" width="240" height="240" loading="lazy" decoding="async" alt="Fictional abstract cover in Clay and Rose">
+        <img src="img/cover-example-04.png" width="240" height="240" loading="lazy" decoding="async" alt="Fictional abstract cover in Night Port and Paper pink">
+        <p class="cover-caption">Illustrative, synthetic covers. Real covers are taken from the source video thumbnail.</p>
+      </div>
+      <div class="cover-copy">
+        <p class="eyebrow">From playlist to library</p>
+        <h3>Clean tags. A cover that fits.</h3>
+        <p>Sonomill cleans titles and artist names, adds MusicBrainz IDs only when a match is clear, and can classify genres with an optional local model. Source video thumbnails are made square for music players.</p>
+        <div class="tag-pills" aria-label="Example tags"><span>Artist</span><span>Album</span><span>Genre</span><span>MusicBrainz ID</span></div>
+        <p>Lyrics live in neighboring sidecar files, not inside your MP3. Sonomill checks LRCLIB and lyrics.ovh for plain text; a timed <code>.lrc</code> sidecar remains available to compatible players.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -251,7 +278,10 @@ sonomill service install  <span class="c"># optional: start at logon</span></pre
 <script>
 {
 const rows=[
- ["Playlist sync, tags, covers, daily mixes","On","Nothing extra"],
+ ["Playlist sync","On","Nothing extra"],
+ ["Tag cleanup and covers","On","Nothing extra"],
+ ["Daily mixes","On","Listening history"],
+ ["Lyrics sidecars","On","LRCLIB and lyrics.ovh"],
  ["Taste layer (short and long term)","Off","A switch; nothing to download"],
  ["Listener page and song requests","On","Navidrome logins"],
  ["SoundCloud and Bandcamp sources","On","yt-dlp"],
@@ -269,37 +299,38 @@ tabs.forEach((b,i)=>{b.addEventListener("click",()=>pick(b));b.addEventListener(
 const S=[["Playlists","YouTube, SoundCloud, Bandcamp"],["Download","yt-dlp, best audio"],["Check","quarantine, length guard"],["Tag","MusicBrainz, genres"],["Covers","square, from the thumbnail"],["Library","Navidrome, your phone"]];
 const box=document.getElementById("mill");
 const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const palette=()=>({ink:getComputedStyle(document.documentElement).getPropertyValue("--ink").trim(),paper:getComputedStyle(document.documentElement).getPropertyValue("--onblack").trim(),red:getComputedStyle(document.documentElement).getPropertyValue("--red").trim()});
 function draw(){
   const vert=box.clientWidth<900,want=vert?"440px":"";
   if(box.style.height!==want){box.style.height=want;return}
   const W=box.clientWidth,H=box.clientHeight,n=S.length;
-  let o="";
+  let o="";const {ink,paper}=palette();
   if(!vert){
     const m=24,y=H*.42,step=(W-2*m)/n,bw=Math.min(step-18,170),bh=Math.min(H*.42,150);
-    o+=`<rect x="${m}" y="${y-4}" width="${W-2*m}" height="8" rx="4" fill="#0a0a0a" opacity=".35"/>`+tokens(m+step*.5,y,m+step*(n-.5),y);
+    o+=`<rect x="${m}" y="${y-4}" width="${W-2*m}" height="8" rx="4" fill="${ink}" opacity=".35"/>`+tokens(m+step*.5,y,m+step*(n-.5),y);
     S.forEach((s,i)=>{const cx=m+step*(i+.5),x=cx-bw/2,top=y-bh/2;
-      o+=`<rect x="${x}" y="${top}" width="${bw}" height="${bh}" rx="10" fill="#0a0a0a" fill-opacity="${i===n-1?1:.18}" stroke="#fff" stroke-opacity=".7"/>`;
+      o+=`<rect x="${x}" y="${top}" width="${bw}" height="${bh}" rx="10" fill="${ink}" fill-opacity="${i===n-1?1:.18}" stroke="${paper}" stroke-opacity=".7"/>`;
       o+=icon(i,cx,top+bh*.38,Math.min(bh*.2,26));
       o+=`<text class="t" x="${cx}" y="${top+bh*.74}" text-anchor="middle">${s[0]}</text>`;
       o+=`<text x="${cx}" y="${top+bh+26}" text-anchor="middle" opacity=".9">${s[1]}</text>`;});
   }else{
     const x0=28,gap=(H-20)/n;
-    o+=`<rect x="${x0-3}" y="${gap*.5}" width="6" height="${gap*(n-1)}" rx="3" fill="#0a0a0a" opacity=".35"/>`+tokens(x0,gap*.5+6,x0,gap*(n-.5)+6);
+    o+=`<rect x="${x0-3}" y="${gap*.5}" width="6" height="${gap*(n-1)}" rx="3" fill="${ink}" opacity=".35"/>`+tokens(x0,gap*.5+6,x0,gap*(n-.5)+6);
     S.forEach((s,i)=>{const cy=gap*(i+.5)+6;
-      o+=`<circle cx="${x0}" cy="${cy}" r="18" fill="#0a0a0a" fill-opacity="${i===n-1?1:.18}" stroke="#fff" stroke-opacity=".7"/>`;
+      o+=`<circle cx="${x0}" cy="${cy}" r="18" fill="${ink}" fill-opacity="${i===n-1?1:.18}" stroke="${paper}" stroke-opacity=".7"/>`;
       o+=icon(i,x0,cy,10);
       o+=`<text class="t" x="${x0+32}" y="${cy-2}">${s[0]}</text><text x="${x0+32}" y="${cy+17}" opacity=".9">${s[1]}</text>`;});
   }
   box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${o}</svg>`;
 }
 function icon(i,cx,cy,r){
-  const w="#fff";
-  if(i===0)return [0,1,2].map(k=>`<rect x="${cx-r+k*r*.28}" y="${cy-r*.75+k*r*.22}" width="${r*1.4}" height="${r*.9}" rx="3" fill="#0a0a0a" stroke="${w}" stroke-width="1.5"/>`).join("")+`<path d="M${cx+r*.05} ${cy+r*.05} l${r*.36} ${r*.22} l${-r*.36} ${r*.22}z" fill="${w}"/>`;
+  const {ink,paper,red}=palette(),w=paper;
+  if(i===0)return [0,1,2].map(k=>`<rect x="${cx-r+k*r*.28}" y="${cy-r*.75+k*r*.22}" width="${r*1.4}" height="${r*.9}" rx="3" fill="${ink}" stroke="${w}" stroke-width="1.5"/>`).join("")+`<path d="M${cx+r*.05} ${cy+r*.05} l${r*.36} ${r*.22} l${-r*.36} ${r*.22}z" fill="${w}"/>`;
   if(i===1)return `<path d="M${cx} ${cy-r} v${r*1.5} M${cx-r*.6} ${cy} l${r*.6} ${r*.6} l${r*.6} ${-r*.6}" stroke="${w}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M${cx-r} ${cy+r*.9} h${r*2}" stroke="${w}" stroke-width="3" stroke-linecap="round"/>`;
   if(i===2)return `<circle cx="${cx}" cy="${cy}" r="${r*.9}" fill="none" stroke="${w}" stroke-width="3"/><path d="M${cx-r*.4} ${cy} l${r*.3} ${r*.3} l${r*.55} ${-r*.6}" stroke="${w}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   if(i===3)return `<path d="M${cx-r} ${cy-r*.7} h${r*1.1} l${r*.9} ${r*.8} l${-r*.9} ${r*.8} h${-r*1.1}z" fill="none" stroke="${w}" stroke-width="3" stroke-linejoin="round"/><circle cx="${cx-r*.55}" cy="${cy+.1}" r="${r*.16}" fill="${w}"/>`;
   if(i===4)return `<rect x="${cx-r}" y="${cy-r}" width="${r*2}" height="${r*2}" fill="none" stroke="${w}" stroke-width="3" stroke-dasharray="${r*.5} ${r*.3}"/><rect x="${cx-r*.55}" y="${cy-r*.55}" width="${r*1.1}" height="${r*1.1}" fill="${w}"/>`;
-  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#0b0b0c" stroke="${w}" stroke-width="1.5"/><circle cx="${cx}" cy="${cy}" r="${r*.62}" fill="none" stroke="#333" /><circle cx="${cx}" cy="${cy}" r="${r*.34}" fill="#e3311b"/><circle cx="${cx}" cy="${cy}" r="${r*.07}" fill="#fff"/>`;
+  return `<rect x="${cx-r}" y="${cy-r}" width="${r*2}" height="${r*2}" rx="${r*.38}" fill="${ink}" stroke="${w}" stroke-width="1.5"/><path d="M${cx+r*.45} ${cy-r*.52} H${cx-r*.08} Q${cx-r*.48} ${cy-r*.52} ${cx-r*.42} ${cy-r*.08} L${cx+r*.2} ${cy+r*.18} Q${cx+r*.5} ${cy+r*.32} ${cx+r*.12} ${cy+r*.52} H${cx-r*.45}" fill="none" stroke="${w}" stroke-width="${r*.2}" stroke-linecap="round"/><circle cx="${cx+r*.36}" cy="${cy+r*.36}" r="${r*.19}" fill="${red}"/>`;
 }
 function tokens(x1,y1,x2,y2){
   if(calm)return "";

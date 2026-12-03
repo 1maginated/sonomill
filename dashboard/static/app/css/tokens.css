@@ -1,35 +1,48 @@
 /* tokens.css - the ONLY file with raw colours, radii and shadows (plan sections 4.2 to 4.5). Everything else uses var(--...). */
 :root {
   /* backdrop and glass. --backdrop-image is the slot for a photo later (Q4); Settings > Configuration can fill it. */
-  --backdrop: radial-gradient(1200px 800px at 12% 8%, #f3f3f3 0%, #d9d9d9 55%, #c4c4c4 100%);
+  --backdrop: radial-gradient(1200px 800px at 12% 8%, #f8f6f3 0%, #e4dedb 55%, #d1c7c7 100%);
   --backdrop-image: none;
   --body-size: 14px;
   --body-leading: 20px;
   --shell: rgba(255, 255, 255, .52);
-  --shell-solid: #efefef;
+  --shell-solid: #f4f0ed;
   --shell-edge: rgba(255, 255, 255, .70);
   --shell-hi: rgba(255, 255, 255, .8);
   /* surfaces */
-  --surface: #ffffff;
-  --side: #fdfdfd;
-  --surface-2: #f6f6f6;
-  --surface-3: #ececec;
+  --surface: #faf8f5;
+  --side: #f5f1ee;
+  --surface-2: #f1ece8;
+  --surface-3: #e9e2dd;
   --line: rgba(0, 0, 0, .07);
   --line-strong: rgba(0, 0, 0, .14);
   --card-edge: rgba(0, 0, 0, .04);
   --scrim: rgba(20, 20, 20, .38);
   /* ink */
-  --ink: #0a0a0a;
-  --ink-raised: #262626;
+  --ink: #121212;
+  --ink-raised: #302a2a;
   --ink-glow: rgba(255, 255, 255, .06);
-  --text: #151515;
-  --text-2: #6b6b6b;
-  --text-3: #a8a8a8;
-  --on-ink: #ffffff;
+  --text: #211d1d;
+  --text-2: #655d5a;
+  --text-3: #9b928e;
+  --on-ink: #efede8;
   --on-ink-2: #a6a6a6;
   --white: #ffffff;
+  /* brand palette */
+  --brand-night: #121212;
+  --brand-clay: #4a0a16;
+  --brand-kiln: #b3122e;
+  --brand-seal: #ff2b4b;
+  --brand-rose-300: #ff627a;
+  --brand-rose-200: #ff9aa9;
+  --brand-paper-100: #f7c4c9;
+  --brand-salt: #efede8;
+  --brand: var(--brand-seal);
+  --brand-strong: var(--brand-kiln);
+  --on-brand: var(--brand-night);
+  --brand-soft: var(--brand-paper-100);
   /* data visuals */
-  --chart-1: #0a0a0a;
+  --chart-1: #121212;
   --chart-2: #9a9a9a;
   --chart-3: #cfcfcf;
   /* status hues: used only on a dot and the left edge of an alert row, when <html data-signal="hue"> (Q1: owner said yes) */
@@ -72,13 +85,14 @@
 }
 
 :root[data-theme="dark"] {
-  --backdrop: radial-gradient(1200px 800px at 12% 8%, #26282b 0%, #191b1e 55%, #111214 100%);
-  --shell: rgba(24, 26, 29, .78); --shell-solid: #1b1d20; --shell-edge: rgba(255, 255, 255, .12); --shell-hi: rgba(255, 255, 255, .08);
-  --surface: #222428; --side: #1c1e21; --surface-2: #2a2c30; --surface-3: #33363b;
+  --backdrop: radial-gradient(1200px 800px at 12% 8%, #30272a 0%, #1d191b 55%, #121212 100%);
+  --shell: rgba(25, 21, 23, .78); --shell-solid: #191517; --shell-edge: rgba(239, 237, 232, .12); --shell-hi: rgba(239, 237, 232, .08);
+  --surface: #211d1f; --side: #191517; --surface-2: #292326; --surface-3: #362a2e;
   --line: rgba(255, 255, 255, .09); --line-strong: rgba(255, 255, 255, .18); --card-edge: rgba(255, 255, 255, .08); --scrim: rgba(0, 0, 0, .56);
-  --ink: #f4f4f4; --ink-raised: #dedede; --ink-glow: rgba(255, 255, 255, .08);
-  --text: #f1f1f1; --text-2: #c0c0c0; --text-3: #999da3; --on-ink: #121212; --on-ink-2: #555; --white: #fff;
-  --chart-1: #f1f1f1; --chart-2: #aaa; --chart-3: #555;
+  --ink: #efede8; --ink-raised: #ded7d2; --ink-glow: rgba(239, 237, 232, .08);
+  --text: #f1ece8; --text-2: #c9bfbb; --text-3: #a69b98; --on-ink: #121212; --on-ink-2: #555; --white: #fff;
+  --brand: var(--brand-seal); --brand-strong: var(--brand-rose-300); --on-brand: var(--brand-night); --brand-soft: var(--brand-clay);
+  --chart-1: #efede8; --chart-2: #aaa; --chart-3: #5c5054;
   --shadow-shell: 0 30px 80px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .1);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, .18), 0 8px 24px rgba(0, 0, 0, .2);
 }

@@ -1,21 +1,14 @@
 import React from "react";
 
-/**
- * Logo. The record mark (an ink disc with two grooves, a label-red centre and the spindle hole) and the
- * lowercase "sonomill" wordmark in Manrope 800. Colours follow the tokens, so it flips with dark mode.
- * variant: "color" (red label) or "mono" (no red: for app chrome, small sizes and one-colour print).
- * showWordmark false gives the mark alone. size is the wordmark's font size in px; the mark is 1.4x that.
- */
+const SIGNAL = "M6 31 H12 L17 22 L22 40 L28 15 L34 36 L39 29 C43 22 53 25 55 31 C56 37 50 39 43 41 C35 43 36 51 44 51 H58";
+const OUTPUT = "M44 51 H58";
+
 export function Mark({ variant = "color", size = 28, title }) {
-  const label = variant === "mono" ? "var(--surface)" : "var(--brand)";
-  const hole = variant === "mono" ? "var(--ink)" : "var(--surface)";
+  const accent = variant === "mono" ? "var(--ink)" : "var(--brand)";
   return (
-    <svg viewBox="0 0 48 48" width={size} height={size} role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
-      <circle cx="24" cy="24" r="23" fill="var(--ink)" />
-      <circle cx="24" cy="24" r="18.4" fill="none" stroke="var(--surface)" strokeOpacity=".16" strokeWidth="1" />
-      <circle cx="24" cy="24" r="14.3" fill="none" stroke="var(--surface)" strokeOpacity=".16" strokeWidth="1" />
-      <circle cx="24" cy="24" r="9.2" fill={label} />
-      <circle cx="24" cy="24" r="2.3" fill={hole} />
+    <svg viewBox="0 0 64 64" width={size} height={size} role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
+      <path d={SIGNAL} fill="none" stroke="var(--ink)" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={OUTPUT} fill="none" stroke={accent} strokeWidth="5.5" strokeLinecap="round" />
     </svg>
   );
 }
@@ -28,7 +21,7 @@ export function Logo({ variant = "color", size = 20, showWordmark = true, href, 
     </>
   );
   const cls = ["logo", className].filter(Boolean).join(" ");
-  const style = { fontSize: `${size}px` };
+  const style = { fontSize: size + "px" };
   return href
     ? <a className={cls} href={href} style={style} aria-label="Sonomill home" {...rest}>{inner}</a>
     : <span className={cls} style={style} {...rest}>{inner}</span>;

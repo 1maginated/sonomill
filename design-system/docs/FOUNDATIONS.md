@@ -14,19 +14,21 @@ Values live in [`../tokens/tokens.css`](../tokens/tokens.css). This page says wh
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--ink` | #0a0a0a | #f4f4f4 | The strongest colour: primary buttons, hero cards, badges, the "needs you" calm line |
-| `--text` | #151515 | #f1f1f1 | Body text |
-| `--text-2` | #6b6b6b | #c0c0c0 | Summaries, meta, placeholders |
-| `--text-3` | #a8a8a8 | #999da3 | Disabled text, footers. Never for anything a person must read to act |
-| `--surface` | #ffffff | #222428 | Cards, dialogs, the selected tab |
-| `--surface-2` | #f6f6f6 | #2a2c30 | Wells: inputs, calm lines, stats, chips |
-| `--surface-3` | #ececec | #33363b | The page ground behind cards, the segmented control track |
+| `--ink` | #121212 | #efede8 | The strongest colour: primary buttons, hero cards, badges, the "needs you" calm line |
+| `--text` | #211d1d | #f1ece8 | Body text |
+| `--text-2` | #655d5a | #c9bfbb | Summaries, meta, placeholders |
+| `--text-3` | #9b928e | #a69b98 | Disabled text, footers. Never for anything a person must read to act |
+| `--surface` | #faf8f5 | #211d1f | Cards, dialogs, the selected tab |
+| `--surface-2` | #f1ece8 | #292326 | Wells: inputs, calm lines, stats, chips |
+| `--surface-3` | #e9e2dd | #362a2e | The page ground behind cards, the segmented control track |
 | `--line`, `--line-strong` | 7% / 14% black | 9% / 18% white | Hairlines and control borders |
-| `--brand` | #e3311b | #ff5a3f | **Label red. Brand only** (see BRAND.md) |
+| `--brand` | #ff2b4b | #ff2b4b | **Seal red. Brand only** (see BRAND.md); Night Port is its text colour |
 | `--sig-ok/warn/bad` | green / amber / red | same | Only on a status dot or an alert row's left edge, only when the owner turns hues on (`data-signal="hue"`) |
 | `--chart-1/2/3` | three greys | three greys | Data, strongest series first |
 
-The dashboard also has a glass shell (`--shell*`, `--backdrop`, `--blur`) for its frame; other surfaces use `--surface-3` as the ground.
+The dashboard also has an opt-in glass shell (`--shell*`, `--backdrop`, `--blur`) for its frame; other surfaces use `--surface-3` as the ground. It respects the user's glass setting and system reduced-transparency preference.
+
+The supporting press palette is `--brand-night` #121212, `--brand-clay` #4A0A16, `--brand-kiln` #B3122E, `--brand-seal` #FF2B4B, `--brand-rose-300` #FF627A, `--brand-rose-200` #FF9AA9, `--brand-paper-100` #F7C4C9 and `--brand-salt` #EFEDE8. See [BRAND.md](BRAND.md) for roles.
 
 ## Type
 
