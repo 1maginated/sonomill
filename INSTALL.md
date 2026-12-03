@@ -183,7 +183,7 @@ python listener_library.py setup u2 --apply
 
 Every command is a dry run until you add `--apply`.
 
-**Gym labels.** A fresh install has no Gym playlist URL or training data, so it cannot assign the `gym` tag on its own. The owner template keeps an optional Gym source slot for compatibility; it only becomes useful after that install supplies its own playlist and labels. New listeners have no Gym source and a zero Gym run budget. Keep each install's training files and classifier output with that install; never copy a classifier trained on one library to another.
+**Gym labels.** `Gym` is a personal workout-context label, not a standard genre. The starter `users.example.json` has no Gym source, and a fresh install does not add the tag from generic genre, keyword or model scores. Tracks you explicitly put in your own `Gym Seed` playlist are positive examples; automatic classification beyond those seeds starts only after at least 8 matched seed tracks, or an accepted Gym source playlist with at least 50 tracks. Configure the optional Gym source in that install's `users.json` and `users.secrets.json`, or keep a local seed list. Daily Gym mixes are skipped when too few songs match. Keep each install's seeds and classifier output local; never copy training data or a classifier from another library.
 
 **SoundCloud and Bandcamp.** `extsources.py fetch <link>` puts new songs in the quarantine folder (`<music>/incoming`).
 `extsources.py list` shows them, `promote <key|all> --apply` moves them into the library and `reject <key>` sets one aside
