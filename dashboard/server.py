@@ -352,7 +352,7 @@ def static_file(rel):
 # owner-only areas below are refused, and the hidden panels never appear in /api/panels, /api/feed or /api/panel/<id>.
 PROXY_TOKEN = HERE / "proxy.token"
 PROXY_DENY = ("/api/camera/", "/api/agent/", "/api/pair", "/api/browse", "/api/img", "/api/text", "/api/open", "/legacy",
-              "/api/laptop", "/review", "/api/review/")
+              "/api/laptop", "/review", "/api/review/", "/cover-audit", "/api/cover-audit/")
 PROXY_HIDDEN = {"review", "agent", "camera", "immich", "laptop", "laptop_power", "git_sync", "overview", "next", "design_lab",
                 "model_bench", "covers_rect", "covers_redo", "covers_v7", "inset_rest"}
 _ptok = {"mt": None, "v": None}
@@ -531,6 +531,18 @@ class Handler(BaseHTTPRequestHandler):
                 pass
         return self.client_address[0] == "127.0.0.1" and host in ("127.0.0.1", "localhost")
 
+    def _is_loopback(self):
+        """A request originating on this machine itself, never a trusted remote host or listener proxy."""
+        if getattr(self, "_proxied", False):
+            return False
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
+        try:
+            import ipaddress
+            loopback = ipaddress.ip_address(self.client_address[0]).is_loopback
+        except ValueError:
+            return False
+        return loopback and host in ("127.0.0.1", "localhost", "::1")
+
     def _is_tailnet(self):
         """A tailnet device the dashboard trusts. 21 Nov 2026 (multi-user slice 8, docs/MULTI_USER_PLAN.md 5.8): once other
         listeners can reach this PC, only the owner's own devices may use the dashboard and camera. users.json
@@ -651,6 +663,35 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200 if ok else 409, {"ok": ok, "error": "" if ok else msg})
         return self._send(404, {"error": "not found"})
 
+    def _cover_audit(self, method, route, q):
+        """Local-only library artwork inventory. It reads audio and writes only review flags, never music files or tags."""
+        if not self._is_loopback():
+            return self._send(403, {"error": "The library cover audit is local to the server."})
+        import cover_audit as CA
+        if method == "GET":
+            if route == "/api/cover-audit/list":
+                try:
+                    return self._send(200, CA.listing((q.get("offset") or [0])[0], (q.get("limit") or [32])[0],
+                                                  (q.get("q") or [""])[0], (q.get("flagged") or [""])[0] == "1",
+                                                  (q.get("refresh") or [""])[0] == "1"))
+                except (TypeError, ValueError):
+                    return self._send(400, {"error": "offset and limit must be numbers"})
+            if route == "/api/cover-audit/img":
+                data = CA.image((q.get("id") or [""])[0])
+                return self._send(200, data, "image/jpeg") if data else self._send(404, {"error": "no current artwork"})
+            if route == "/api/cover-audit/export":
+                return self._send(200, CA.export_flags())
+            return self._send(404, {"error": "not found"})
+        if method != "POST" or route != "/api/cover-audit/flag":
+            return self._send(404, {"error": "not found"})
+        if self.headers.get("X-Dash") != "1":
+            return self._send(403, {"error": "missing X-Dash header"})
+        body = self._json(4096)
+        if body is None:
+            return self._send(400, {"error": "bad json"})
+        ok, msg = CA.set_flag(str(body.get("id") or ""), body.get("flagged"), body.get("issues"), body.get("note", ""))
+        return self._send(200 if ok else 400, {"ok": ok, "error": "" if ok else msg})
+
     def _send_static(self, p, ctype):
         """Serve static assets with ETags; stream video byte ranges without buffering whole wallpapers."""
         st = os.stat(p)
@@ -757,6 +798,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._action(route)
             if route.startswith("/api/review/"):
                 return self._review("POST", route, {})
+            if route.startswith("/api/cover-audit/"):
+                return self._cover_audit("POST", route, {})
             if route == "/api/laptop":
                 # The laptop switch may be flipped from this PC or from any device on the tailnet (100.64.0.0/10), never from elsewhere.
                 if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
@@ -924,6 +967,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, (HERE / "static" / "cover-review.html").read_bytes(), "text/html; charset=utf-8")
             if path.startswith("/api/review/"):
                 return self._review("GET", path, q)
+            if path == "/cover-audit":
+                if not self._is_loopback():
+                    return self._send(403, {"error": "The library cover audit is local to the server."})
+                return self._send(200, (HERE / "static" / "cover-audit.html").read_bytes(), "text/html; charset=utf-8")
+            if path.startswith("/api/cover-audit/"):
+                return self._cover_audit("GET", path, q)
             if path == "/api/pair":
                 # One-tap phone link: shows the prompt box token as a link, only to the server PC itself (never to a tailnet device).
                 if not self._is_local() or self.headers.get("X-Dash") != "1":

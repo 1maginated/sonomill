@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonomill · Cover audit</title>
+<link rel="stylesheet" href="/app/css/tokens.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:24px;background:var(--backdrop);color:var(--text);font:500 var(--body-size,14px)/1.5 var(--font,system-ui,sans-serif)}
+.shell{max-width:1480px;margin:0 auto;padding:clamp(18px,3vw,36px);border:1px solid var(--shell-edge);border-radius:var(--r-shell,36px);background:var(--shell);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--shadow-shell)}
+.top{display:flex;justify-content:space-between;gap:24px;align-items:flex-start}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.05;letter-spacing:-.04em;margin:0;color:var(--ink)}
+h2{font-size:18px;line-height:1.2;margin:0}
+p{margin:8px 0 0;color:var(--text-2);max-width:70ch}
+.eyebrow{font-size:12px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:var(--brand-kiln,#b3122e);margin:0 0 8px}
+.link,.button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface);color:var(--text);font:600 13px var(--font,system-ui,sans-serif);text-decoration:none;cursor:pointer}
+.button.primary{background:var(--brand,#ff2b4b);border-color:var(--brand,#ff2b4b);color:var(--on-brand,#121212)}
+.button:disabled{opacity:.5;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--brand,#ff2b4b);outline-offset:2px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.toolbar{display:grid;grid-template-columns:minmax(220px,1fr) auto auto;gap:12px;align-items:center;margin:26px 0 14px;padding:14px;border:1px solid var(--line);border-radius:var(--r-card,24px);background:var(--surface)}
+.search{min-height:42px;padding:0 14px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface-2);color:var(--text);font:500 14px var(--font,system-ui,sans-serif)}
+.check{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:13px;font-weight:600;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px}
+.card{overflow:hidden;border:1px solid var(--card-edge);border-radius:var(--r-card,24px);background:var(--surface);box-shadow:var(--shadow-card)}
+.art{display:grid;place-items:center;aspect-ratio:1;background:var(--surface-2);color:var(--text-2);font-size:14px}
+.art img{display:block;width:100%;height:100%;object-fit:cover}
+.cardbody{padding:15px}
+.meta{min-height:42px}
+.title{overflow-wrap:anywhere;font-size:15px;line-height:1.25;font-weight:800;color:var(--ink)}
+.artist{margin-top:4px;color:var(--text-2);font-size:13px}
+.path{margin-top:9px;padding:8px 10px;border-radius:10px;background:var(--surface-2);color:var(--text-2);font:11px/1.4 var(--mono,monospace);overflow-wrap:anywhere}
+.state-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.state{display:inline-flex;padding:4px 9px;border-radius:999px;background:var(--surface-2);color:var(--text-2);font-size:11px;font-weight:800}
+.state.flagged{background:var(--brand-soft,#f7c4c9);color:var(--brand-strong,#7e0e22)}
+.details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;color:var(--text);font-weight:700;font-size:13px}
+.issues{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.issues label{display:flex;gap:6px;align-items:center;color:var(--text-2);font-size:12px}
+.note{width:100%;min-height:54px;padding:8px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface-2);color:var(--text);font:13px var(--font,system-ui,sans-serif);resize:vertical}
+.cardactions{display:flex;gap:8px;margin-top:9px}
+.cardactions .button{flex:1;padding-inline:10px;font-size:12px}
+.empty{grid-column:1/-1;padding:50px 20px;text-align:center;border:1px dashed var(--line-strong);border-radius:var(--r-card,24px);color:var(--text-2)}
+.statusbar{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:36px;margin:12px 2px;color:var(--text-2);font-size:13px}
+.statusbar [role=status]{min-height:1.5em}
+@media(max-width:700px){body{padding:0}.shell{min-height:100vh;border-radius:0;padding:18px}.top{display:block}.top .actions{margin-top:14px}.toolbar{grid-template-columns:1fr 1fr}.search{grid-column:1/-1}}
+@media(prefers-reduced-transparency:reduce){.shell{background:var(--shell-solid);backdrop-filter:none;-webkit-backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="shell">
+  <header class="top">
+    <div>
+      <p class="eyebrow">Maintainer workspace · local only</p>
+      <h1>Cover algorithm audit</h1>
+      <p>Collect examples from the active library to tune the cover algorithm. This page never changes music files or tags. You can review flagged examples with a local vision model or Claude workflow; nothing is sent automatically.</p>
+    </div>
+    <div class="actions">
+      <a class="link" href="/review">Generated cover review</a>
+      <a class="link" href="/app/">Dashboard</a>
+      <button class="button" id="export" type="button">Export flagged queue</button>
+    </div>
+  </header>
+  <section class="toolbar" aria-label="Cover filters">
+    <input class="search" id="search" type="search" placeholder="Search title, artist or path" aria-label="Search the library">
+    <label class="check"><input id="flaggedOnly" type="checkbox"> Flagged only</label>
+    <button class="button" id="refresh" type="button">Refresh</button>
+  </section>
+  <div class="statusbar"><span id="count" role="status">Loading the active library…</span><span id="message" role="status"></span></div>
+  <section class="grid" id="grid" aria-label="Library covers"></section>
+  <div class="statusbar"><span></span><button class="button" id="more" type="button">Load more</button></div>
+  <p>Flags and notes stay in a local JSON file. Exported review queues contain relative library paths; they are not uploaded by this page.</p>
+</main>
+<script>
+(() => {
+  const PAGE = 32;
+  const issueLabels = [["crop","Crop"],["text_or_logo","Text or logo"],["wrong_subject","Wrong subject"],["low_quality","Low quality"],["other","Other"]];
+  const grid = document.getElementById("grid");
+  const count = document.getElementById("count");
+  const message = document.getElementById("message");
+  const more = document.getElementById("more");
+  let offset = 0, total = 0, busy = false, pendingReset = false, pendingRefresh = false;
+  const enc = encodeURIComponent;
+  const setMessage = text => { message.textContent = text || ""; };
+  const node = (tag, cls, txt) => { const e=document.createElement(tag); if(cls)e.className=cls; if(txt!==undefined)e.textContent=txt; return e; };
+  async function jsonFetch(url, options) {
+    const r = await fetch(url, options);
+    if (!r.ok) throw new Error("Request failed (" + r.status + ")");
+    return r.json();
+  }
+  function cardFor(item) {
+    const card=node("article","card");
+    const art=node("div","art");
+    if(item.state === "missing" || item.state === "invalid") {
+      art.textContent=item.state === "missing" ? "No current artwork" : "Artwork could not be read";
+    } else {
+      const img=node("img");
+      img.loading="lazy"; img.decoding="async";
+      img.alt="Current " + item.state + " cover for " + (item.title || item.name);
+      img.src="/api/cover-audit/img?id=" + enc(item.id) + "&v=" + item.mtime;
+      art.append(img);
+    }
+    card.append(art);
+    const body=node("div","cardbody");
+    const meta=node("div","meta");
+    meta.append(node("div","title",item.title || item.name));
+    meta.append(node("div","artist",[item.artist,item.album].filter(Boolean).join(" · ") || "Artist and album tags unavailable"));
+    body.append(meta);
+    body.append(node("div","path",item.relative));
+    const stateRow=node("div","state-row");
+    const stateName=item.state === "folder art" ? "Folder artwork" :
+      item.state === "embedded" ? "Embedded artwork" :
+      item.state === "invalid" ? "Unreadable artwork" : "No artwork";
+    const badge=node("span","state" + (item.flag && item.flag.updated ? " flagged" : ""),stateName);
+    stateRow.append(badge);
+    const dims=item.width && item.height ? item.width + " × " + item.height : item.format.toUpperCase();
+    stateRow.append(node("span","artist",dims + " · " + item.format.toUpperCase()));
+    body.append(stateRow);
+
+    const details=node("details","details");
+    if(item.flag && item.flag.updated) details.open=true;
+    const summary=node("summary","",item.flag && item.flag.updated ? "Review notes" : "Flag for review");
+    details.append(summary);
+    const issueBox=node("div","issues");
+    const checks=[];
+    for(const [value,label] of issueLabels) {
+      const l=node("label");
+      const c=node("input"); c.type="checkbox"; c.value=value;
+      c.checked=!!(item.flag && (item.flag.issues || []).includes(value));
+      l.append(c,document.createTextNode(label)); issueBox.append(l); checks.push(c);
+    }
+    details.append(issueBox);
+    const note=node("textarea","note");
+    note.maxLength=500; note.placeholder="What needs a closer look?"; note.value=(item.flag && item.flag.note) || "";
+    note.setAttribute("aria-label","Review note for " + (item.title || item.name));
+    details.append(note);
+    const actions=node("div","cardactions");
+    const save=node("button","button primary",item.flag && item.flag.updated ? "Update flag" : "Flag for review");
+    save.type="button";
+    save.addEventListener("click",async()=>{
+      const issues=checks.filter(c=>c.checked).map(c=>c.value);
+      save.disabled=true; setMessage("Saving flag…");
+      try {
+        await jsonFetch("/api/cover-audit/flag",{method:"POST",headers:{"Content-Type":"application/json","X-Dash":"1"},
+          body:JSON.stringify({id:item.id,flagged:true,issues,note:note.value})});
+        setMessage("Flag saved."); await load(true);
+      } catch(e) { setMessage(e.message); save.disabled=false; }
+    });
+    actions.append(save);
+    if(item.flag && item.flag.updated) {
+      const clear=node("button","button","Clear");
+      clear.type="button";
+      clear.addEventListener("click",async()=>{
+        clear.disabled=true; setMessage("Clearing flag…");
+        try {
+          await jsonFetch("/api/cover-audit/flag",{method:"POST",headers:{"Content-Type":"application/json","X-Dash":"1"},
+            body:JSON.stringify({id:item.id,flagged:false})});
+          setMessage("Flag cleared."); await load(true);
+        } catch(e) { setMessage(e.message); clear.disabled=false; }
+      });
+      actions.append(clear);
+    }
+    details.append(actions); body.append(details); card.append(body);
+    return card;
+  }
+  async function load(reset, refresh) {
+    if(busy) { pendingReset = pendingReset || !!reset; pendingRefresh = pendingRefresh || !!refresh; return; }
+    if(reset) offset=0;
+    busy=true; more.disabled=true;
+    if(reset) grid.replaceChildren();
+    count.textContent="Loading the active library…";
+    const q=new URLSearchParams({offset:String(offset),limit:String(PAGE),q:document.getElementById("search").value,
+      flagged:document.getElementById("flaggedOnly").checked ? "1" : "0"});
+    if(refresh) q.set("refresh","1");
+    try {
+      const d=await jsonFetch("/api/cover-audit/list?" + q.toString());
+      total=d.total; count.textContent=d.total + " tracks · " + d.flagged + " flagged";
+      if(!d.items.length && offset===0) grid.append(node("div","empty","No tracks match this filter."));
+      for(const item of d.items) grid.append(cardFor(item));
+      offset += d.items.length;
+      more.hidden=offset>=total; more.disabled=offset>=total;
+      setMessage("");
+    } catch(e) {
+      if(reset) grid.append(node("div","empty","Could not load the library: " + e.message));
+      count.textContent="Library unavailable"; setMessage(e.message);
+    } finally {
+      busy=false; more.disabled=offset>=total;
+      if(pendingReset) { const doRefresh=pendingRefresh; pendingReset=false; pendingRefresh=false; load(true,doRefresh); }
+    }
+  }
+  document.getElementById("refresh").addEventListener("click",()=>load(true,true));
+  document.getElementById("flaggedOnly").addEventListener("change",()=>load(true));
+  document.getElementById("search").addEventListener("keydown",e=>{if(e.key==="Enter")load(true)});
+  document.getElementById("search").addEventListener("input",()=>{
+    clearTimeout(window._coverAuditTimer); window._coverAuditTimer=setTimeout(()=>load(true),300);
+  });
+  more.addEventListener("click",()=>load(false));
+  document.getElementById("export").addEventListener("click",async()=>{
+    try {
+      const d=await jsonFetch("/api/cover-audit/export");
+      const blob=new Blob([JSON.stringify(d,null,2)],{type:"application/json"});
+      const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="sonomill-cover-audit-flags.json";
+      a.click(); URL.revokeObjectURL(a.href); setMessage(d.count + " flagged examples exported locally.");
+    } catch(e) { setMessage(e.message); }
+  });
+  load(true);
+})();
+</script>
+</body>
+</html>
