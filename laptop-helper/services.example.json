@@ -1,0 +1,14 @@
+{
+  "lmstudio": {
+    "port": 1234,
+    "start": [],
+    "stop": [],
+    "cwd": ""
+  },
+  "comfy": {
+    "port": 8188,
+    "start": [],
+    "stop": [],
+    "cwd": ""
+  }
+}

@@ -1,6 +1,6 @@
-r"""laptop_ctl.py (27 Oct 2026): the server PC's client for laptop-agent-v2 (start/stop LM Studio and ComfyUI on the laptop 'pizza' over Tailscale).
+r"""The Sonomill server's client for the optional Windows laptop helper (LM Studio and ComfyUI over a private network).
 Everything is gated by the laptop on/off switch (laptop_switch.py): when it is OFF this module opens no connection to the laptop.
-Token: C:\navidrome\laptop-helper\laptop-agent.token (the same file travels to the laptop in the helper folder). Standard library only.
+The per-install token is stored in the Sonomill home folder's laptop-helper/laptop-agent.token and is copied privately to the laptop. Standard library only.
   status()                -> agent /svc dict, or None if the agent does not answer / switch is off
   act(name, action)       -> (ok, note)       name: lmstudio | comfy, action: start | stop
   ensure(name, wait=120)  -> (ok, note)       starts it if needed and waits until it is running

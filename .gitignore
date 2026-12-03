@@ -8,6 +8,7 @@ dashboard/config.json
 *.key
 *-key.txt
 *.token
+*.token.previous
 *cookies*.txt
 *.cookies
 receiver-token.txt
