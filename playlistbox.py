@@ -1,6 +1,6 @@
 r"""playlistbox.py (30 Nov 2026, section B #18): the "describe a playlist you want" box.
 
-    python playlistbox.py "music to read Blue Lock to"                    dry run for the owner: shows the recipe and the songs
+    python playlistbox.py "high-energy Brazilian funk for a 30-minute run: fast percussion, punchy bass, no lyrics"  dry run for the owner: shows the recipe and the songs
     python playlistbox.py "late night lo-fi to study" --user u2 --scope mine --n 25
     python playlistbox.py "..." --apply                                    also writes the playlist "[Box] <title>" to Navidrome
 
@@ -8,7 +8,7 @@ Design (docs: /mnt/project-files/reports/Next day recs and playlist box.md; skil
   1. A small local model (any OpenAI-compatible URL; LM Studio here) turns the request into a JSON RECIPE: a one-line
      interpretation, a short title, genres chosen only from tags that exist in the library, moods, an energy range,
      seed artists and 1-3 short English sound descriptions. It never picks songs, so it can't invent one.
-     World knowledge: small models don't know "Blue Lock". Names in the request (capitalised phrases, plus any the model
+     World knowledge: small models can miss niche references. Names in the request (capitalised phrases, plus any the model
      marks as unknown) are looked up on Wikipedia (only those names are sent, never the whole request), or the request is
      sent to the bigger model on the laptop helper ("knowledge": "big_model").
   2. Scope comes first: "mine" = the listener's liked songs and their own playlists; "server" = every song in the
@@ -203,7 +203,7 @@ INTENT_SCHEMA = {
 
 
 def candidate_names(text):
-    """Proper names worth a lookup: runs of Capitalised words ("Blue Lock", "Attack on Titan") and quoted phrases.
+    """Proper names worth a lookup: runs of Capitalised words and quoted phrases.
     The first word of the request counts only when it is part of a longer run. Lower-case requests yield nothing here;
     the model's unknown_names covers those."""
     out = [m.strip() for m in re.findall(r"[\"“']([^\"”']{3,60})[\"”']", text)]
@@ -276,7 +276,7 @@ def _system_prompt(genres):
     return ("You turn a listener's playlist request into a search recipe for a music library. You never name songs.\n"
             "Reply with compact JSON only (no spaces or line breaks), matching the schema. Rules:\n"
             "- interpretation: one line on what the request is about and the feel that implies. Use the background to work "
-            "out the theme, e.g. 'Blue Lock is a football anime: intense, competitive, Brazilian football energy'.\n"
+            "out the theme, e.g. 'high-energy Brazilian funk for a 30-minute run, with fast percussion and punchy bass'.\n"
             "- title: a short playlist title, at most 5 words.\n"
             "- genres: up to 6, copied EXACTLY from this list of genres that exist in the library: %s\n"
             "- moods: up to 4 from: %s\n"

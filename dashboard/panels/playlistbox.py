@@ -1,6 +1,6 @@
 r"""Playlist box (30 Nov 2026, section B #18): data and actions for Library > Playlist box (static/app/js/pages/playlistbox.js).
 
-The page: a text box ("music to read Blue Lock to"), who it is for, the scope (their likes and playlists, or the whole
+The page: a detailed playlist brief, who it is for, the scope (their likes and playlists, or the whole
 library they can open) and a length. "Find songs" runs playlistbox.plan() in a background thread (the model can take
 30-90 s on this CPU); the page polls the "job" action. Nothing is written until "Save to Navidrome", which writes only a
 "[Box] <title>" playlist owned by that listener (playlistbox.write_playlist). The listener may untick songs first.

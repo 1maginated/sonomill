@@ -25,9 +25,9 @@
   sec.id = "box"; sec.className = "view"; sec.hidden = true;
   sec.innerHTML = `
     <h2>Describe a playlist</h2>
-    <p class="muted small">Say what it's for or how it should feel. Sonomill picks songs from this server; nothing is saved until you press Save.</p>
+    <p class="muted small">Be as specific as you like: describe a mood or occasion, then add genre, tempo, instruments, vocals, era or artists. Sonomill combines your brief with sound analysis and tags from your library; nothing is saved until you press Save.</p>
     <form id="boxForm">
-      <textarea id="boxQ" maxlength="400" rows="3" style="width:100%" placeholder="e.g. music to read Blue Lock to, or rainy night drive, slow and moody" aria-label="Describe the playlist you want"></textarea>
+      <textarea id="boxQ" maxlength="400" rows="3" style="width:100%" placeholder="e.g. high-energy music for a 30-minute run: fast drums, punchy bass, no lyrics" aria-label="Describe the playlist you want"></textarea>
       <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">
         <label><input type="radio" name="boxScope" value="server" checked> Everything I can play</label>
         <label><input type="radio" name="boxScope" value="mine"> Only my likes and playlists</label>
