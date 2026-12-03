@@ -44,9 +44,10 @@ def _cfg():
     return c["laptop"], llm
 
 
-def _get(url, timeout):
+def _get(url, timeout, headers=None):
     t = time.time()
-    with urllib.request.urlopen(url, timeout=timeout) as r:
+    request = urllib.request.Request(url, headers=headers or {})
+    with urllib.request.urlopen(request, timeout=timeout) as r:
         return r.read(), time.time() - t
 
 
@@ -65,7 +66,8 @@ def evaluate(phase):
     bad = []
     watch = ",".join(lap.get("blocked_processes", []))
     try:
-        st = json.loads(_get(lap["agent_url"] + "/status?watch=" + urllib.request.quote(watch), 10)[0])
+        st = json.loads(_get(lap["agent_url"] + "/status?watch=" + urllib.request.quote(watch), 10,
+                             headers=LC._headers())[0])
     except Exception as e:
         return ["laptop agent not reachable (%s): laptop off, asleep or on battery" % type(e).__name__]
     if st.get("ac") is not True:
@@ -98,8 +100,8 @@ def evaluate(phase):
             bad.append("GPU hot (%s C)" % st["gpu_temp"])
     net = lap.get("net", {"min_mbps": 8, "max_rtt_ms": 250, "probe_kb": 1024})   # slow wifi: same limits as the cover gate
     try:
-        _, rtt = _get(lap["agent_url"] + "/blob?kb=1", 5)
-        b, dt = _get(lap["agent_url"] + "/blob?kb=%d" % net["probe_kb"], 15)
+        _, rtt = _get(lap["agent_url"] + "/blob?kb=1", 5, headers=LC._headers())
+        b, dt = _get(lap["agent_url"] + "/blob?kb=%d" % net["probe_kb"], 15, headers=LC._headers())
         mbps = len(b) * 8 / 1e6 / dt
         if mbps < net["min_mbps"]:
             bad.append("link too slow (%.1f Mbit/s, need %s)" % (mbps, net["min_mbps"]))

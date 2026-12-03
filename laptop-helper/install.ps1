@@ -42,10 +42,19 @@ if (-not (Test-Path -LiteralPath $servicesPath)) {
 $services = Get-Content -LiteralPath $servicesPath -Raw | ConvertFrom-Json
 $lms = (Get-Command lms.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if (-not $lms) { $lms = (Get-Command lms -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
-if ($lms -and $services.lmstudio -and (-not $services.lmstudio.start -or -not $services.lmstudio.stop)) {
-    $services.lmstudio.start = @($lms, 'server', 'start', '--port', '1234')
-    $services.lmstudio.stop = @($lms, 'server', 'stop')
-    $services | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $servicesPath -Encoding utf8
+if ($lms -and $services.lmstudio) {
+    $servicesChanged = $false
+    if (-not $services.lmstudio.start) {
+        $services.lmstudio.start = @($lms, 'server', 'start', '--port', '1234')
+        $servicesChanged = $true
+    }
+    if (-not $services.lmstudio.stop) {
+        $services.lmstudio.stop = @($lms, 'server', 'stop')
+        $servicesChanged = $true
+    }
+    if ($servicesChanged) {
+        $services | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $servicesPath -Encoding utf8
+    }
 }
 $config = [ordered]@{ bind_address = $BindAddress; port = 8189; token_file = $tokenDest; services_file = $servicesPath }
 $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding utf8

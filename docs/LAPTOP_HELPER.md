@@ -4,7 +4,7 @@ The helper lets an existing Sonomill server check whether a Windows laptop is fr
 
 ## Network and privacy
 
-Use a Tailscale address or a private LAN address. Do not expose port 8189 to the public internet. The read-only `/status`, `/stats`, `/svc`, and `/blob` endpoints are intentionally unauthenticated for compatibility with Sonomill's dashboard and gates; `/status` can report power, resource use, and names from the process list you ask it to watch. Restrict inbound port 8189 to the Sonomill server with your laptop firewall. POST service actions require the unique token shared by this Sonomill installation.
+Use a Tailscale address or a private LAN address. Do not expose port 8189 to the public internet. All agent endpoints require the unique token shared by this Sonomill installation; the status routes can report power, resource use, and names from the process list you ask them to watch. Restrict inbound port 8189 to the Sonomill server with your laptop firewall.
 
 The installer does not create a firewall rule. Add one only for the server's private address, for example in an elevated PowerShell window on the laptop:
 
@@ -79,7 +79,14 @@ Use the same address you bound the laptop agent to. Add process image names such
 
 ## Check the connection
 
-On the laptop, `Invoke-RestMethod http://<LAPTOP-TAILSCALE-IP>:8189/status` should return JSON with `ac`, `battery_pct`, `idle_sec`, memory, CPU, and available NVIDIA GPU fields. If the address does not answer, check the logon task, that the laptop is awake, the selected address is assigned, and the firewall rule permits the server.
+On the laptop, run this in PowerShell to check the token-protected status route:
+
+```powershell
+$agentToken = (Get-Content "$env:LOCALAPPDATA\SonomillLaptopAgent\laptop-agent.token" -Raw).Trim()
+Invoke-RestMethod -Headers @{ 'X-Agent-Token' = $agentToken } http://<LAPTOP-TAILSCALE-IP>:8189/status
+```
+
+It should return JSON with `ac`, `battery_pct`, `idle_sec`, memory, CPU, and available NVIDIA GPU fields. If the address does not answer, check the logon task, that the laptop is awake, the selected address is assigned, and the firewall rule permits the server.
 
 From Sonomill, confirm the laptop dashboard panel can reach it. Once the address, token, and firewall are set, turn the laptop switch on in the dashboard. It can then use the gate checks before laptop jobs; keep the switch off whenever you want Sonomill to make no laptop connection.
 

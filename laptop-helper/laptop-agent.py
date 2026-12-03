@@ -1,8 +1,8 @@
 """Optional Windows companion agent for Sonomill's remote-laptop gates.
 
 This agent is deliberately dependency-free and binds to one explicitly selected IPv4
-interface. Read-only status endpoints match laptop_llm.py and the dashboard; service
-actions require the per-install token and commands configured by the laptop owner.
+interface. Every endpoint requires the per-install token. Service actions also use
+commands configured by the laptop owner.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import re
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,8 +27,9 @@ PORT_DEFAULT = 8189
 MAX_BLOB_KB = 8192
 WATCH_NAME = re.compile(r"^[A-Za-z0-9_. -]{1,100}\.exe$", re.I)
 SERVICE_NAMES = ("lmstudio", "comfy")
-_bad_tokens: list[float] = []
-_lock_until = 0.0
+_bad_tokens: dict[str, list[float]] = {}
+_lock_until: dict[str, float] = {}
+_auth_lock = threading.Lock()
 
 
 def _read_config(path: Path) -> dict:
@@ -281,21 +283,32 @@ def _service_action(settings: dict, name: str, action: str) -> dict:
     return {"ok": False, "error": "service did not reach the requested state within 30 seconds"}
 
 
-def _allow_token(provided: str, expected: str) -> bool:
-    global _bad_tokens, _lock_until
+def _auth_result(provided: str, expected: str, client: str) -> int | None:
+    """Return None when authorized, or the HTTP status to use for a rejected request."""
     now = time.monotonic()
-    if now < _lock_until:
-        return False
-    _bad_tokens = [stamp for stamp in _bad_tokens if now - stamp < 300]
-    ok = hmac.compare_digest(provided.encode("utf-8", "replace"), expected.encode("utf-8"))
-    if ok:
-        _bad_tokens.clear()
-        return True
-    _bad_tokens.append(now)
-    if len(_bad_tokens) >= 10:
-        _lock_until = now + 300
-        _bad_tokens.clear()
-    return False
+    with _auth_lock:
+        for address, until in list(_lock_until.items()):
+            if until <= now:
+                _lock_until.pop(address, None)
+        for address, attempts in list(_bad_tokens.items()):
+            attempts = [stamp for stamp in attempts if now - stamp < 300]
+            if attempts:
+                _bad_tokens[address] = attempts
+            else:
+                _bad_tokens.pop(address, None)
+        if now < _lock_until.get(client, 0.0):
+            return 429
+        ok = hmac.compare_digest(provided.encode("utf-8", "replace"), expected.encode("utf-8"))
+        if ok:
+            _bad_tokens.pop(client, None)
+            return None
+        attempts = _bad_tokens.setdefault(client, [])
+        attempts.append(now)
+        if len(attempts) >= 10:
+            _bad_tokens.pop(client, None)
+            _lock_until[client] = now + 300
+            return 429
+        return 401
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -317,6 +330,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802 - stdlib HTTP handler API
         path = urllib.parse.urlsplit(self.path)
+        if path.path not in ("/status", "/stats", "/svc", "/blob"):
+            self._send_json(404, {"error": "not found"})
+            return
+        if not self._authorize():
+            return
         if path.path == "/status":
             query = urllib.parse.parse_qs(path.query)
             self._send_json(200, _status((query.get("watch") or [""])[0]))
@@ -343,16 +361,21 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._send_json(404, {"error": "not found"})
 
+    def _authorize(self) -> bool:
+        code = _auth_result(self.headers.get("X-Agent-Token", ""), self.settings["token"],
+                            str(self.client_address[0]))
+        if code is None:
+            return True
+        message = "temporarily locked after repeated invalid tokens" if code == 429 else "invalid token"
+        self._send_json(code, {"ok": False, "error": message})
+        return False
+
     def do_POST(self) -> None:  # noqa: N802 - stdlib HTTP handler API
-        if time.monotonic() < _lock_until:
-            self._send_json(429, {"ok": False, "error": "temporarily locked after repeated invalid tokens"})
-            return
-        if not _allow_token(self.headers.get("X-Agent-Token", ""), self.settings["token"]):
-            self._send_json(401, {"ok": False, "error": "invalid token"})
-            return
         parts = urllib.parse.urlsplit(self.path).path.strip("/").split("/")
-        if len(parts) != 3 or parts[0] != "svc":
+        if len(parts) != 3 or parts[0] != "svc" or parts[1] not in SERVICE_NAMES or parts[2] not in ("start", "stop"):
             self._send_json(404, {"ok": False, "error": "not found"})
+            return
+        if not self._authorize():
             return
         result = _service_action(self.settings, parts[1], parts[2])
         self._send_json(200 if result.get("ok") else 409, result)
@@ -369,10 +392,20 @@ def main() -> int:
     if os.name != "nt":
         raise SystemExit("This companion agent currently supports Windows laptops only.")
     settings = _read_config(Path(args.config))
-    try:
-        server = ThreadingHTTPServer((settings["address"], settings["port"]), Handler)
-    except OSError as exc:
-        raise SystemExit("Could not bind to the selected interface (%s). Check the address and port." % type(exc).__name__)
+    started = time.monotonic()
+    while True:
+        try:
+            server = ThreadingHTTPServer((settings["address"], settings["port"]), Handler)
+            break
+        except OSError as exc:
+            # Windows can start the logon task before Wi-Fi/Tailscale has assigned
+            # the selected address. Keep the task alive and retry only that condition.
+            if getattr(exc, "winerror", None) != 10049 and getattr(exc, "errno", None) not in (99, 10049):
+                raise SystemExit("Could not bind to the selected interface (%s). Check the address and port." % type(exc).__name__)
+            delay = 15 if time.monotonic() - started < 600 else 60
+            if sys.stdout is not None:
+                print("Selected interface is not ready; retrying in %d seconds." % delay, flush=True)
+            time.sleep(delay)
     server.settings = settings  # type: ignore[attr-defined]
     server.daemon_threads = True
     if sys.stdout is not None:

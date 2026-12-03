@@ -3,10 +3,7 @@ from pathlib import Path as _P
 if str(_P(__file__).resolve().parents[2]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[2]))
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
-import json
 import time
-import urllib.error
-import urllib.request
 from collections import deque
 import common as c
 
@@ -18,7 +15,6 @@ TTL = 5
 PAGE, TAB, SLOT, ICON = "server", "machines", "main", "zap"
 
 LAPTOP = c.LAPTOP_IP   # 21 Nov 2026: from sonopaths (review item 3)
-URL = "http://%s:8189/stats" % LAPTOP
 HIST = deque(maxlen=720)   # (time, gpu_w, cpu_w, batt_w): about an hour at one sample per 5 s while a dashboard page is open
 
 
@@ -37,10 +33,13 @@ def _switch_on():
 def _fetch():
     """Returns (data, problem). problem is None, 'old' (agent has no /stats yet) or a short reason."""
     try:
-        with urllib.request.urlopen(URL, timeout=4) as r:
-            return json.loads(r.read().decode("utf-8", errors="replace")), None
-    except urllib.error.HTTPError as e:
-        return None, "old" if e.code == 404 else "agent answered HTTP %s" % e.code
+        import laptop_ctl as LC
+        code, data = LC._req("GET", "/stats", timeout=4)
+        if code == 200 and isinstance(data, dict):
+            return data, None
+        if code == 404:
+            return None, "old"
+        return None, "agent answered HTTP %s" % code
     except Exception as e:
         return None, "no answer (%s)" % type(e).__name__
 

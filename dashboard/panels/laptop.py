@@ -7,7 +7,6 @@ import re
 import os
 import subprocess
 import time
-import urllib.request
 import common as c
 
 ID = "laptop"
@@ -90,9 +89,10 @@ def _gather():
     agent = None
     if ports.get(8189):
         try:
-            with urllib.request.urlopen(f"http://{LAPTOP}:8189/status", timeout=5) as r:
-                import json
-                agent = json.loads(r.read().decode("utf-8", errors="replace"))
+            import laptop_ctl as LC
+            code, data = LC._req("GET", "/status", timeout=5)
+            if code == 200 and isinstance(data, dict):
+                agent = data
         except Exception:
             agent = None
 
