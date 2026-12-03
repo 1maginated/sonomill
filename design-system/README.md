@@ -1,4 +1,4 @@
-# Sonomill design system
+# Codex design system for Sonomill
 
 One look for everything Sonomill ships: the admin dashboard, the listener page, the website, the logo and anything else with the name on it. It is taken from the dashboard (the 21 Nov 2026 redesign), which stays the reference implementation.
 
@@ -6,7 +6,7 @@ One look for everything Sonomill ships: the admin dashboard, the listener page, 
 
 ## The look in one paragraph
 
-Ink on near-white, or near-white on charcoal in dark mode. One typeface, Manrope. Soft white cards with large rounded corners on a pale grey ground, pill-shaped buttons and tabs, and status shown by shape and words, never by colour alone. The only colour is **label red**, the red of a record label, and it belongs to the brand: the logo's centre, the website's hero band and at most one brand call to action per screen. It never appears in app chrome.
+Night Port ink on warm Salt, or Salt on a Night Port and Clay ground in dark mode. One typeface, Manrope. Soft cards with large rounded corners, pill-shaped buttons and tabs, and status shown by shape and words, never by colour alone. Seal red and its Kiln, Clay and rose tints form the brand palette; use Seal for the mark, the website's hero band and at most one brand call to action per screen. The dashboard's opt-in glass shell is a material treatment around the app frame, not a substitute for readable solid content surfaces.
 
 ## What is in here
 

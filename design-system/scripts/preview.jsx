@@ -10,17 +10,17 @@ import {
 const Plus = () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>);
 const Note = () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>);
 
-const SW = [["--ink", "Ink"], ["--text-2", "Text 2"], ["--text-3", "Text 3"], ["--surface-3", "Surface 3"], ["--surface-2", "Surface 2"], ["--surface", "Surface"], ["--brand", "Label red (brand only)"]];
+const SW = [["--brand-night", "Night Port"], ["--brand-clay", "Clay"], ["--brand-kiln", "Kiln"], ["--brand-seal", "Seal"], ["--brand-rose-300", "Rose"], ["--brand-rose-200", "Light Rose"], ["--brand-paper-100", "Paper"], ["--brand-salt", "Salt"]];
 
 function Sheet() {
   return (
     <div className="sm-root pv">
       <header className="pv-top">
         <Logo size={26} />
-        <span className="muted">Design system · v1</span>
+        <span className="muted">Sonomill design system · Codex</span>
       </header>
 
-      <SectionHeading title="Colour" note="Monochrome first. Label red is for the brand only." />
+      <SectionHeading title="Colour" note="Warm monochrome first. Seal red is the live accent." />
       <div className="pv-sw">
         {SW.map(([v, n]) => (<div key={v}><i style={{ background: `var(${v})` }} /><b>{n}</b><code>{v}</code></div>))}
       </div>
@@ -79,7 +79,7 @@ function Sheet() {
         <Toast>Saved</Toast>
       </div>
 
-      <SectionHeading title="Logo" note="Record mark + lowercase wordmark" />
+      <SectionHeading title="Logo" note="Signal-to-groove mark + lowercase wordmark" />
       <div className="pv-logos">
         <div className="pv-tile"><Logo size={32} /></div>
         <div className="pv-tile inv"><Logo size={32} /></div>
@@ -104,8 +104,8 @@ body{margin:0;background:var(--surface-3)}
 .pv-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pv-logos{display:flex;flex-wrap:wrap;gap:12px}
 .pv-tile{display:grid;place-items:center;min-height:120px;min-width:200px;padding:20px;background:var(--surface);border-radius:var(--r-tile);box-shadow:var(--shadow-card)}
-.pv-tile.inv{background:#0a0a0a}
-.pv-tile.inv .logo{--ink:#f4f4f4;--surface:#0a0a0a;--brand:#ff5a3f;color:#f4f4f4}
+.pv-tile.inv{background:#121212}
+.pv-tile.inv .logo{--ink:#efede8;--surface:#121212;--brand:#ff627a;color:#efede8}
 `;
 
 export function render(theme) {
