@@ -60,6 +60,8 @@ GENRES = [
 ]
 VERDICT_VERSION = 3       # verdicts saved by older versions are re-done by --upgrade
 
+# Gym is a per-install workout-context label, not a standard genre. These score priors are used only after
+# this install supplies enough of its own Gym examples; otherwise no generic score can add the label.
 # How much a genre suggests a heavy workout (0..1). Anything not listed gets GENRE_PRIOR_DEFAULT.
 GYM_GENRE_PRIOR = {
     "Phonk": 1.0, "Hardstyle": 0.9, "Hardbass": 0.9, "Metal": 0.8, "Drill": 0.8, "Trap": 0.7,
@@ -76,11 +78,11 @@ W_AUDIO, W_GENRE, W_LLM, W_KEYWORD = 0.45, 0.25, 0.20, 0.10
 GYM_THRESHOLD = 0.72      # score >= this  -> Gym tag (0.70 until 15 Oct 2026, raised after the by-ear check)
 REVIEW_BAND = 0.15        # scores within this distance below the threshold go to the review file
 
-# Gym playlist (16 Oct 2026). The user's own YouTube "Gym" playlist is the ground truth for Gym:
+# Personal Gym sources (16 Oct 2026). This install's own YouTube "Gym" playlist is the ground truth for Gym:
 #   - a song in it is always Gym;
 #   - for the rest, a classifier trained on it (gym-classify.py, CLAP+MERT vectors) decides at GYM_CLF_THRESHOLD;
-#   - (removed 16 Oct 2026) older unlabelled songs no longer qualify by the old audio/genre/LLM score;
-#   - a song with no classifier probability yet (no vector so far) falls back to the old score.
+#   - without a playlist, at least 8 matched Gym Seed tracks are needed before the old score may expand the label;
+#   - with no personal calibration, only explicit seed tracks get Gym; generic genre/keyword/LLM scores do not.
 GYM_PLAYLIST_IDS = Path(str(_sp.MUSIC / r"gym-playlist-ids.txt"))    # written by sync.ps1 on every run
 GYM_OLD_IDS = Path(str(_sp.NAV / r"gym-old-ids.txt"))
 GYM_CLF_JSON = Path(str(_sp.NAV / r"gym-clf.json"))
@@ -718,11 +720,11 @@ def refresh_gym_sources():
     GYM_PL, GYM_CLF, GYM_OLD = set(), {}, set()
     try:
         if not GYM_PLAYLIST_IDS.exists():
-            log("Gym playlist: %s not found; Gym follows the old score only." % GYM_PLAYLIST_IDS)
+            log("Gym playlist: %s not found; only explicit Gym Seed tracks can receive the label." % GYM_PLAYLIST_IDS)
             return
         ids = {l.strip() for l in GYM_PLAYLIST_IDS.read_text(encoding="utf-8-sig").splitlines() if l.strip()}
         if len(ids) < 50:
-            log("Gym playlist: only %d ids in %s; ignored, Gym follows the old score only." % (len(ids), GYM_PLAYLIST_IDS.name))
+            log("Gym playlist: only %d ids in %s; ignored until 50 are available." % (len(ids), GYM_PLAYLIST_IDS.name))
             return
         old = set()
         if GYM_OLD_IDS.exists():
@@ -741,15 +743,17 @@ def refresh_gym_sources():
         log("Gym playlist: %d songs; classifier probabilities for %d songs." % (len(ids), len(clf)))
     except Exception as e:
         GYM_PL, GYM_CLF, GYM_OLD = set(), {}, set()
-        log("Gym playlist/classifier could not be loaded (%s); Gym follows the old score only." % e)
+        log("Gym playlist/classifier could not be loaded (%s); only explicit Gym Seed tracks can receive the label." % e)
 
 
-def decide_gym(vid, score, is_seed, threshold):
+def decide_gym(vid, score, is_seed, threshold, gym_enabled=False):
     """-> (is_gym, source). Rules are described next to the GYM_* constants."""
     if is_seed:
         return True, "seed"
     if vid in GYM_PL:
         return True, "playlist"
+    if not gym_enabled:
+        return False, "personal Gym labels not configured"
     p = GYM_CLF.get(vid)
     if p is None:
         return score >= threshold, "score %.2f" % score
@@ -775,8 +779,11 @@ def run(args):
     seed_ids = {i for i in seed_ids if i in files}
     log("Seed playlist: %d songs matched%s." % (len(seed_ids), (" (" + seed_err + ")") if seed_err else ""))
     if len(seed_ids) < 8:
-        log("Fewer than 8 seed songs: gym audio score falls back to loudness percentiles across the library.")
+        log("Fewer than 8 matched Gym Seed songs; seed tracks remain explicit positives, but they cannot calibrate expansion yet.")
     refresh_gym_sources()
+    gym_enabled = len(seed_ids) >= 8 or bool(GYM_PL)
+    if not gym_enabled:
+        log("Automatic Gym labels are off until this install has 8 matched seed tracks or an accepted 50+ track Gym playlist.")
 
     # ---- decide what to classify this run
     todo = []
@@ -914,7 +921,12 @@ def run(args):
         parts.append((W_KEYWORD, 1.0 if kw else 0.0))
         score = sum(w * v for w, v in parts) / sum(w for w, _ in parts)
         is_seed = vid in seed_ids
-        gym, gym_src = decide_gym(vid, score, is_seed, args.threshold)
+        gym, gym_src = decide_gym(vid, score, is_seed, args.threshold, gym_enabled)
+        previous = results.get(vid)
+        if not gym_enabled and not is_seed and previous is not None:
+            # Keep an older explicit/local verdict stable when its source is unavailable; do not reclassify it from generic signals.
+            gym = bool(previous.get("gym"))
+            gym_src = str(previous.get("gym_src") or "kept existing verdict")
 
         shown = (llm["artist"] + " - " + llm["title"]) if llm and llm["recognised"] else (meta.get("title") or tags["title"])
         reason = gym_src
@@ -939,7 +951,7 @@ def run(args):
             label += "  [" + ", ".join(styles) + "]"
         log("%-11s %-45.45s -> %-44s %s (%s)" % (vid, shown, label, "GYM" if gym else "-", reason))
         low_conf = bool(llm) and llm["confidence"] < MIN_GENRE_CONFIDENCE
-        borderline = (not is_seed) and (args.threshold - REVIEW_BAND <= score < args.threshold)
+        borderline = gym_enabled and (not is_seed) and (args.threshold - REVIEW_BAND <= score < args.threshold)
         if low_conf or borderline or not genres:
             review.append((vid, shown, ", ".join(genres), "%.2f" % score,
                            "low confidence" if low_conf else ("no genre" if not genres else "borderline gym")))
@@ -957,12 +969,14 @@ def run(args):
     if not args.apply:
         log("Dry run: no files were changed. Add --apply to write tags.")
         return 0
-    # ---- phase B2: re-decide Gym for every saved verdict (playlist edited, classifier refitted, new vectors ...)
+    # ---- phase B2: re-decide Gym when this install has personal calibration (or an explicit seed was added)
     gym_add = gym_del = 0
     for vid, rec in results.items():
         if vid not in files:
             continue
-        now_gym, src = decide_gym(vid, rec.get("score") or 0.0, bool(rec.get("seed")) or vid in seed_ids, args.threshold)
+        if not gym_enabled and vid not in seed_ids:
+            continue
+        now_gym, src = decide_gym(vid, rec.get("score") or 0.0, vid in seed_ids, args.threshold, gym_enabled)
         if now_gym != bool(rec.get("gym")):
             rec["gym"], rec["gym_src"] = now_gym, src
             append_jsonl(res_f, rec)
