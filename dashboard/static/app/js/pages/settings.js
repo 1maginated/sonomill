@@ -153,6 +153,11 @@ function config(root) {
 export function mount(root, ctx) {
   const t = ctx.tab || 'config';
   if (t === 'covers') return coverSettings(root);       // 2 Dec 2026: Settings > Covers (pages/coversettings.js)
+  if (t === 'server') {
+    let dispose = null, gone = false;
+    import('./serverconfig.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
+    return () => { gone = true; if (dispose) dispose(); };
+  }
   if (t === 'keys') {                       // 2 Dec 2026: Services and keys (pages/keys.js, loaded only when opened)
     let dispose = null, gone = false;
     import('./keys.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });

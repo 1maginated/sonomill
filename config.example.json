@@ -15,9 +15,7 @@
     "onboarding_player": "other",
     "player_label": "phone app",
     "autoplay_client": "ampsonic",
-    "stream_start_users": [
-      "alice"
-    ]
+    "stream_start_users": []
   },
   "taste": {
     "_note": "Taste layer (taste.py): short + long fading memories per user, skips count against a song, and a 'New in your rotation' list the morning after a new taste shows up. enabled is the switch; any number from taste_layer/config.py can be set here by name.",
