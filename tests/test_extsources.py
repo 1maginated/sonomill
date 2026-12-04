@@ -459,7 +459,7 @@ class Playlists(Base):
         self.users = mock.Mock(OWNER_UID="u1", all=lambda: [owner, other, empty], dir=lambda uid: Path("/x") / uid)
         self.sources = mock.Mock(OWNER_GYM_IDS=self.gym, ID_RE=_re.compile(r"^[A-Za-z0-9_-]{11}$"),
                                  own_sources=lambda uid: [s for s in owner["sources"] if s.get("role") == "extra"],
-                                 mirror_name=lambda uid, n: ("YouTube - " + n) if uid == "u1" else n)
+                                 mirror_name=lambda uid, n, *args: ("YouTube - " + n) if uid == "u1" else n)
 
     def tearDown(self):
         self.p.stop()

@@ -247,7 +247,7 @@ class OwnerSourcesTest(HomeTemp):
         q = mydash.add_source("u7", "youtube", YT, "Gym", dry=True)
         self.assertIn("Add 'Gym'", q)
         self.assertEqual(len(self.rec("u7")["sources"]), 1)
-        fake = types.SimpleNamespace(mirror_name=lambda uid, n: "YouTube - " + n, PLATFORMS={"youtube": object},
+        fake = types.SimpleNamespace(mirror_name=lambda uid, n, *args: "YouTube - " + n, PLATFORMS={"youtube": object},
                                      meta=lambda u, s: {}, membership=lambda u, s: [], _on_disk=lambda v: False)
         import sonopaths
         with mock.patch.object(mydash, "_srcmod", return_value=fake), mock.patch.object(sonopaths, "LIB", self.tmp):

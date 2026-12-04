@@ -47,6 +47,18 @@ def doctor(home):
                 pass
         print("  %-8s %s" % (tool, p or "MISSING"))
         ok = ok and bool(p)
+    restic = _which_tool("restic", path)
+    print("  %-8s %s" % ("restic", restic or "MISSING"))
+    ok = ok and bool(restic)
+    rclone_required = _backup_uses_rclone(home)
+    rclone = shutil.which("rclone", path=path)
+    if rclone:
+        print("  %-8s %s" % ("rclone", rclone))
+    elif rclone_required:
+        print("  %-8s MISSING (configured backup repository needs rclone)" % "rclone")
+        ok = False
+    else:
+        print("  %-8s optional (backup repository does not use rclone)" % "rclone")
     for mod in ("apscheduler", "mutagen", "numpy", "requests", "PIL"):
         try:
             __import__(mod)
@@ -55,8 +67,38 @@ def doctor(home):
             print("  %-8s MISSING (pipx reinstall sonomill)" % mod)
             ok = False
     if not ok:
-        print("Install what is missing. Windows: winget install Gyan.FFmpeg  (yt-dlp comes with Sonomill)")
+        print("Install missing tools. Windows: winget install Gyan.FFmpeg restic.restic; install rclone.rclone for rclone backups.")
     return 0 if ok else 1
+
+
+def _backup_uses_rclone(home):
+    """Check only the backend kind; never print or return the configured repository string."""
+    name = "SONO_KEYS_FILE"
+    previous = os.environ.get(name)
+    changed = not previous
+    if changed:
+        os.environ[name] = str(Path(home) / "dashboard" / "keys.secrets.json")
+    try:
+        import sonokeys
+        repository = sonokeys.get("backup_repository") or ""
+        return str(repository).lower().startswith("rclone:")
+    except (ImportError, OSError, ValueError):
+        return False
+    finally:
+        if changed and previous is None:
+            os.environ.pop(name, None)
+        elif changed:
+            os.environ[name] = previous
+
+
+def _which_tool(name, path):
+    found = shutil.which(name, path=path)
+    if found or name != "restic":
+        return found
+    custom = os.environ.get("SONO_RESTIC")
+    if not custom:
+        return None
+    return shutil.which(custom, path=path) or (custom if Path(custom).is_file() else None)
 
 
 def setup(home, quiet=False):
@@ -69,7 +111,8 @@ def setup(home, quiet=False):
         (Path(home) / d).mkdir(parents=True, exist_ok=True)
     if made and not quiet:
         log("\nNext steps:")
-        log("  1. Start Navidrome, create its admin account, and point its music folder at Sonomill's library folder.")
+        log("  1. For a new Navidrome, point its music folder at Sonomill's library. If Navidrome already uses your library, "
+            "keep that folder and set Sonomill to the same path.")
         log("  2. Start only the dashboard with  sonomill dashboard  and open http://127.0.0.1:4540 on this computer.")
         log("  3. Settings > Server config: set your folders and Navidrome URL, then run  sonomill script set-nd-login.py.")
         log("  4. Listeners > People: add your main playlist.")

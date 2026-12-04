@@ -99,6 +99,18 @@ class SettingsTest(Temp):
             S.reset()
             self.assertEqual(S.requests()["per_day"], 9)
 
+    def test_malformed_config_is_not_silently_replaced_by_defaults(self):
+        self.cfg.write_text("{ broken", encoding="utf-8")
+        S.reset()
+        with self.assertRaisesRegex(ValueError, "Invalid Sonomill config"):
+            S.requests(refresh=True)
+
+    def test_non_object_config_is_rejected(self):
+        self.cfg.write_text("[]", encoding="utf-8")
+        S.reset()
+        with self.assertRaisesRegex(ValueError, "expected a JSON object"):
+            S.requests(refresh=True)
+
     def test_save_block_keeps_backup_and_only_editable_keys(self):
         S.save_block("requests", {"per_day": "7", "worker_poll_s": 1, "trusted": "a, b"})
         raw = json.loads(self.cfg.read_text(encoding="utf-8"))

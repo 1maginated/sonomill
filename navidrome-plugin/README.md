@@ -157,7 +157,5 @@ Checked against the Navidrome v0.64.2 source and docs (`plugins/README.md`, `hos
 
 ## Open items
 
-- Point `event_url` at the real receiver on port 8766 and add a `playback_report` handler there. `single` and `playing_now` follow the ListenBrainz shape.
 - Check which call AmpSonic's Instant Mix and AutoPlay make (`getSimilarSongs`, `getSimilarSongs2` or `getSonicSimilarTracks`). A Navidrome debug log while tapping Instant Mix would show it.
 - Once this is live, retire `nowplaying_poll.py` (players-listener skill). That also fixes the missing browser plays (#9).
-- Choose a real `website` for the manifest when the GitHub repo exists.

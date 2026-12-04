@@ -7,8 +7,9 @@ secrets, data and the plugin's Go source; pyproject.toml pins the same versions 
 runs only Navidrome without a profile (the original server's way) and the Sonomill services under "sonomill";
 sonopaths' new settings (AI backend, cookies, path mapping).
 """
-import json, os, re, shutil, sys, tempfile, unittest
+import json, os, re, shutil, subprocess, sys, tempfile, unittest, zipfile
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
@@ -22,8 +23,13 @@ class InstallTest(unittest.TestCase):
         self.write(self.src / "a.py", "v1")
         self.write(self.src / "dashboard" / "b.py", "v1")
         self.write(self.src / "old.py", "v1")
+        self.write(self.src / "scheduler.py", "scheduler")
+        self.write(self.src / "sonopaths.py", "paths")
+        self.write(self.src / "listen_receiver.py", "receiver")
+        self.write(self.src / "dashboard" / "server.py", "server")
         self.write(self.src / "config.example.json", json.dumps({"nav": "C:\\x", "music": "D:\\y", "players": {}}))
         self.write(self.src / "users.example.json", "{}")
+        self.write(self.src / "users.secrets.example.json", "{}")
         self.write(self.src / "tests" / "test_x.py", "t")
         self.write(self.src / "users.json", "SECRET")
         self.write(self.src / "x.key", "SECRET")
@@ -38,7 +44,7 @@ class InstallTest(unittest.TestCase):
 
     def test_install_and_upgrade(self):
         st = H.install(self.home, self.src, log=lambda *a: None)
-        self.assertEqual(st["added"], 5)
+        self.assertEqual(st["added"], 10)
         self.assertFalse((self.home / "tests").exists())
         self.assertFalse((self.home / "users.json").exists(), "a settings file in the payload folder is never shipped")
         self.assertFalse((self.home / "x.key").exists())
@@ -66,9 +72,86 @@ class InstallTest(unittest.TestCase):
 
     def test_same_name_file_not_written_by_us_is_kept(self):
         self.write(self.home / "a.py", "someone else's")
+        self.write(self.home / "a.py.new", "owner's recovery copy")
         H.install(self.home, self.src, log=lambda *a: None)
         self.assertEqual((self.home / "a.py").read_text(), "someone else's")
-        self.assertTrue((self.home / "a.py.new").exists())
+        self.assertEqual((self.home / "a.py.new").read_text(), "owner's recovery copy")
+        self.assertEqual((self.home / "a.py.new-1").read_text(), "v1")
+
+    def test_empty_payload_is_rejected_before_home_creation(self):
+        empty = self.tmp / "empty-payload"
+        empty.mkdir()
+        with self.assertRaisesRegex(SystemExit, "payload"):
+            H.install(self.home, empty, log=lambda *a: None)
+        self.assertFalse(self.home.exists())
+
+    def test_blank_payload_override_is_rejected(self):
+        with mock.patch.dict(os.environ, {"SONO_PAYLOAD": " "}):
+            with self.assertRaisesRegex(SystemExit, "payload"):
+                H.payload_dir()
+
+    def test_manifest_path_cannot_delete_outside_home(self):
+        import hashlib
+        self.home.mkdir()
+        outside = self.tmp / "outside.py"
+        outside.write_text("keep", encoding="utf-8")
+        manifest = {"files": {"../outside.py": hashlib.sha256(b"keep").hexdigest()}}
+        self.write(self.home / H.MANIFEST, json.dumps(manifest))
+
+        with self.assertRaisesRegex(SystemExit, "manifest|path|home"):
+            H.install(self.home, self.src, log=lambda *a: None)
+
+        self.assertEqual(outside.read_text(encoding="utf-8"), "keep")
+
+    def test_destination_junction_cannot_escape_home(self):
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        self.home.mkdir()
+        link = self.home / "redirect"
+        if os.name == "nt":
+            result = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(outside)],
+                                    capture_output=True, text=True)
+            if result.returncode:
+                self.skipTest("directory junction creation failed: %s" % result.returncode)
+        else:
+            try:
+                link.symlink_to(outside, target_is_directory=True)
+            except (OSError, NotImplementedError) as e:
+                self.skipTest("directory symlinks are unavailable: %s" % type(e).__name__)
+        self.write(self.src / "redirect" / "escaped.py", "payload")
+
+        with self.assertRaisesRegex(SystemExit, "symlink|outside|home|path"):
+            H.install(self.home, self.src, log=lambda *a: None)
+
+        self.assertFalse((outside / "escaped.py").exists())
+
+    def test_existing_new_file_is_preserved_for_edited_app_file(self):
+        H.install(self.home, self.src, log=lambda *a: None)
+        self.write(self.home / "a.py", "owner edit")
+        self.write(self.home / "a.py.new", "owner recovery copy")
+        self.write(self.src / "a.py", "v2")
+
+        H.install(self.home, self.src, log=lambda *a: None)
+
+        self.assertEqual((self.home / "a.py").read_text(), "owner edit")
+        self.assertEqual((self.home / "a.py.new").read_text(), "owner recovery copy")
+        self.assertEqual((self.home / "a.py.new-1").read_text(), "v2")
+
+    def test_windows_lock_timeout_never_grants_critical_section(self):
+        class AlwaysBusy:
+            LK_NBLCK = 1
+            def __init__(self):
+                self.calls = 0
+            def locking(self, fd, mode, length):
+                self.calls += 1
+                raise OSError("busy")
+
+        fake = AlwaysBusy()
+        with mock.patch.object(H.time, "sleep"):
+            with self.assertRaisesRegex(TimeoutError, "lock"):
+                with tempfile.TemporaryFile() as f:
+                    H._acquire_windows_lock(f, fake, attempts=3, delay=0)
+        self.assertEqual(fake.calls, 3)
 
     def test_edited_dropped_file_is_kept(self):
         H.install(self.home, self.src, log=lambda *a: None)
@@ -82,7 +165,7 @@ class InstallTest(unittest.TestCase):
         old = os.environ.pop("SONO_CONFIG", None)
         try:
             made = H.first_run_files(self.home, log=lambda *a: None)
-            self.assertEqual(len(made), 2)
+            self.assertEqual(len(made), 3)
             cfg = json.loads((self.home / "dashboard" / "config.json").read_text())
             self.assertNotIn("nav", cfg, "the example's Windows folders are not copied into a new install")
             self.assertEqual(cfg["scheduler"], "builtin")
@@ -122,6 +205,19 @@ class RepoFilesTest(unittest.TestCase):
         self.assertIn('profiles: ["sonomill"]', text)
         self.assertIn("COMPOSE_PROFILES=sonomill", (REPO / ".env.example").read_text(encoding="utf-8"))
         self.assertNotIn("0.0.0.0:", text, "no port is published on every interface")
+        self.assertIn('user: "${PUID:-1000}:${PGID:-1000}"', text)
+        self.assertIn("- ALL", text)
+        self.assertIn("no-new-privileges:true", text)
+        self.assertNotIn("SONO_YTDLP_UPDATE", text)
+        self.assertNotIn("SONO_YTDLP_UPDATE", (REPO / "docker" / "entrypoint.sh").read_text(encoding="utf-8"))
+
+    def test_plugin_archive_contains_current_manifest_and_receiver_host(self):
+        source = json.loads((REPO / "navidrome-plugin" / "manifest.json").read_text(encoding="utf-8"))
+        archive = REPO / "navidrome-plugin" / "dist" / "sonomill.ndp"
+        with zipfile.ZipFile(archive) as ndp:
+            packaged = json.loads(ndp.read("manifest.json").decode("utf-8"))
+        self.assertEqual(packaged, source)
+        self.assertIn("receiver", packaged["permissions"]["http"]["requiredHosts"])
 
 
 class ServiceCommandTest(unittest.TestCase):

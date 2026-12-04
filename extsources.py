@@ -1241,7 +1241,7 @@ def playlists(dry=False, log=print, cfg=None, mods=None):
                 ids = [l.strip() for l in Path(gym).read_text(encoding="utf-8-sig", errors="replace").splitlines()]
                 parts += ["FULL PLAYLIST V2/%s.mp3" % i for i in ids if sources.ID_RE.match(i)]
             for src in sources.own_sources(uid):
-                name = sources.mirror_name(uid, src.get("name") or ("YouTube - %s" % src["id"]))
+                name = sources.mirror_name(uid, src.get("name") or ("YouTube - %s" % src["id"]), src["id"])
                 parts += list_entries(sonopaths.LIB / (name + ".m3u8"))
             for f in plat_files:
                 parts += list_entries(f)
@@ -1250,7 +1250,7 @@ def playlists(dry=False, log=print, cfg=None, mods=None):
             folder = sonopaths.LIB / "_playlists" / users.dir(uid).name
             parts = []
             for src in u.get("sources", []):
-                name = sources.mirror_name(uid, src.get("name") or ("YouTube - %s" % src["id"]))
+                name = sources.mirror_name(uid, src.get("name") or ("YouTube - %s" % src["id"]), src["id"])
                 parts += list_entries(folder / (name + ".m3u8"))
             n += write_list(folder / (MERGED_NAME + ".m3u8"), MERGED_NAME, parts, prefix="../../", log=log, dry=dry)
     return n

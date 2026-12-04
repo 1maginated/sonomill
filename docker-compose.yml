@@ -13,10 +13,15 @@ x-sonomill: &sonomill
   profiles: ["sonomill"]
   restart: unless-stopped
   init: true
-  user: "${PUID:-0}:${PGID:-0}"
+  user: "${PUID:-1000}:${PGID:-1000}"
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
   # Not env_file: .env holds host paths (SONO_LIBRARY=./music/library ...) that must not reach the app. Pass what it needs.
   environment: &sono-env
     TZ: ${TZ:-UTC}
+    HOME: /sonomill
     SONO_HOME: /sonomill
     SONO_MUSIC: /music
     SONO_ND_DATA: /navidrome-data
@@ -28,7 +33,6 @@ x-sonomill: &sonomill
     SONO_AI_URL: ${SONO_AI_URL:-}
     SONO_AI_MODEL: ${SONO_AI_MODEL:-}
     SONO_YTDLP_COOKIES: ${SONO_YTDLP_COOKIES:-}
-    SONO_YTDLP_UPDATE: ${SONO_YTDLP_UPDATE:-1}
     # 2 Dec 2026: your own keys and contact (docs/KEYS.md). Empty = use what is saved in the dashboard, Settings > Services & keys.
     SONO_MUSICBRAINZ_CONTACT: ${SONO_MUSICBRAINZ_CONTACT:-}
     SONO_LASTFM_API_KEY: ${SONO_LASTFM_API_KEY:-}

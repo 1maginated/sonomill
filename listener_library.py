@@ -9,8 +9,8 @@ so each listener gets D:\Music\listeners\<uid>\ (mounted read-only at /listeners
 The download pipeline is unchanged: a listener's songs still download into library\_store (or sit in FULL PLAYLIST V2 when
 the owner has them too) and their lists are still written to library\_playlists\<uid>\. This script mirrors that into their
 library:
-  - every song a list names is HARD-LINKED (same file, no extra space, no copy, nothing written to the audio) into
-    listeners\<uid>\songs\, with its lyrics sidecars;
+  - every song a list names is HARD-LINKED into listeners\<uid>\songs\ when both paths share a filesystem, with a
+    staged copy fallback across filesystem boundaries; the library-relative folder tree and lyrics sidecars are kept;
   - every list is copied to listeners\<uid>\_playlists\<uid>\ with its paths pointing at those links, so nd_admin.py claim
     still hands it to the user (it matches _playlists/<uid>/ in the path).
 library\.ndignore lists _store, _trials and _playlists, so the owner's library never indexes a listener's songs, trials
@@ -26,7 +26,7 @@ so the brain, curator, Discovery, radio and song identity of one person never se
     python listener_library.py check                          isolation audit (read-only); exit 1 when something leaks
     python listener_library.py status                         what each listener's library holds
 """
-import argparse, json, os, sys
+import argparse, errno, json, os, shutil, sys, tempfile
 from pathlib import Path
 import sonopaths
 import users
@@ -52,7 +52,15 @@ def registered():
 
 def _same(a, b):
     try:
-        return os.path.samefile(a, b)
+        if os.path.samefile(a, b):
+            return True
+    except OSError:
+        pass
+    try:
+        left, right = os.stat(a), os.stat(b)
+        left_mtime = getattr(left, "st_mtime_ns", int(left.st_mtime * 1_000_000_000))
+        right_mtime = getattr(right, "st_mtime_ns", int(right.st_mtime * 1_000_000_000))
+        return left.st_size == right.st_size and left_mtime == right_mtime
     except OSError:
         return False
 
@@ -85,17 +93,17 @@ def plan_user(uid):
             if not src.is_file():
                 missing += 1
                 continue
-            name = src.name
-            prev = songs.get(root / "songs" / name)
-            if prev and prev != src:                    # two different files with one name: keep the first
+            try:
+                rel = src.relative_to(sonopaths.LIB.resolve())
+            except ValueError:
                 missing += 1
                 continue
-            songs[root / "songs" / name] = src
+            songs[root / "songs" / rel] = src
             for ext in SIDECARS:
                 side = src.with_suffix(ext)
                 if side.is_file():
-                    songs[root / "songs" / side.name] = side
-            out.append("../../songs/" + name)
+                    songs[root / "songs" / side.relative_to(sonopaths.LIB.resolve())] = side
+            out.append("../../songs/" + rel.as_posix())
         lists[root / "_playlists" / uid / f.name] = "\n".join(out) + "\n"
     return songs, lists, missing
 
@@ -109,6 +117,24 @@ def ensure_ndignore(apply, log):
     if apply:
         lines = (NDIGNORE.read_text(encoding="utf-8").splitlines() if NDIGNORE.exists() else []) + want
         NDIGNORE.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def _cross_device_link_error(exc):
+    return exc.errno == errno.EXDEV or getattr(exc, "winerror", None) == 17
+
+
+def _materialize(src, dst):
+    """Install a hard link, falling back to a staged copy across filesystems."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".sonomill-link-", dir=dst.parent) as td:
+        staged = Path(td) / dst.name
+        try:
+            os.link(src, staged)
+        except OSError as exc:
+            if not _cross_device_link_error(exc):
+                raise
+            shutil.copy2(src, staged)
+        os.replace(staged, dst)
 
 
 def sync(apply=False, only=None, log=print):
@@ -127,13 +153,11 @@ def sync(apply=False, only=None, log=print):
                     continue
                 total["relinked"] += 1
                 if apply:
-                    dst.unlink()                        # only ever a link inside listeners\<uid>\songs\
-                    os.link(src, dst)
+                    _materialize(src, dst)
                 continue
             total["linked"] += 1
             if apply:
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                os.link(src, dst)
+                _materialize(src, dst)
         for dst, text in lists.items():
             cur = dst.read_text(encoding="utf-8") if dst.exists() else None
             if cur == text:
@@ -146,7 +170,7 @@ def sync(apply=False, only=None, log=print):
                 os.replace(tmp, dst)
         sd = root / "songs"
         if sd.is_dir():
-            total["stale"] += sum(1 for p in sd.iterdir() if p not in songs)
+            total["stale"] += sum(1 for p in sd.rglob("*") if p.is_file() and p not in songs)
     log("listener_library sync%s: %d new links, %d re-linked, %d lists written, %d unreferenced (kept), %d entries skipped"
         % ("" if apply else " (dry run)", total["linked"], total["relinked"], total["lists"], total["stale"], total["missing"]))
     return total

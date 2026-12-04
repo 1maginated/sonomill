@@ -63,6 +63,18 @@ class ServerConfigTest(unittest.TestCase):
         self.assertEqual(json.loads(current["text"])["music"], "C:/NewMusic")
         self.assertEqual(current["revision"], result["revision"])
 
+    def test_malformed_shared_config_is_reported(self):
+        self.path.write_text("{ broken", encoding="utf-8")
+        with mock.patch.object(sonopaths, "CONFIG_FILE", self.path):
+            with self.assertRaisesRegex(ValueError, "Invalid Sonomill config"):
+                sonopaths._load()
+
+    def test_non_object_shared_config_is_reported(self):
+        self.path.write_text("[]", encoding="utf-8")
+        with mock.patch.object(sonopaths, "CONFIG_FILE", self.path):
+            with self.assertRaisesRegex(ValueError, "expected a JSON object"):
+                sonopaths._load()
+
 
 if __name__ == "__main__":
     unittest.main()

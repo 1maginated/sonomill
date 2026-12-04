@@ -118,10 +118,12 @@ def _raw(refresh=False):
         return _cache["raw"]
     try:
         raw = json.loads(CONFIG.read_text(encoding="utf-8-sig"))
-        if not isinstance(raw, dict):
-            raw = {}
-    except Exception:
+    except FileNotFoundError:
         raw = {}
+    except (OSError, ValueError) as e:
+        raise ValueError("Invalid Sonomill config %s (%s)" % (CONFIG, type(e).__name__)) from e
+    if not isinstance(raw, dict):
+        raise ValueError("Invalid Sonomill config %s (expected a JSON object)" % CONFIG)
     _cache.update(t=now, raw=raw)
     return raw
 

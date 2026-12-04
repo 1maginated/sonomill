@@ -63,6 +63,10 @@ Open `.env` in a text editor and set at least:
 | `TZ` | your time zone, e.g. `America/New_York`, so jobs run at night |
 | `SONO_BIND_IP` | leave `127.0.0.1` for now; [docs/EXPOSURE.md](docs/EXPOSURE.md) explains phone access |
 
+The Sonomill containers run as UID/GID `1000:1000` with Linux capabilities dropped. On Linux, set `PUID` and `PGID` to the
+owner IDs of the writable Sonomill home, music and backup folders. The entrypoint checks that the home folder is writable
+and prints the configured IDs if it is not. On Windows and macOS, the host file-sharing permissions still control access.
+
 **3. Start it.**
 
 ```sh
@@ -178,7 +182,8 @@ or bundled Ollama work without a second computer.
 **The Navidrome plugin** (Sonomill Bridge, `navidrome-plugin/dist/sonomill.ndp`) records exact plays and skips. Copy it
 into `<SONO_ND_DATA>/plugins`, and in Navidrome (**Settings > Plugins > Sonomill Bridge**) set its event URL to
 `http://receiver:8766/plugin` (the containers share a network; pipx: the receiver's address) and its auth token to the
-contents of `sonomill-home/listen-receiver-plugin.token`.
+contents of `<Sonomill home>/listen-receiver-plugin.token`. With pipx, run `sonomill home` to find that folder; with Docker,
+use the host folder set by `SONO_HOME_DIR` (default `sonomill-home`).
 
 **Listener page** (`http://localhost:4541/sonomill/`). Every listener signs in with their Navidrome login. Switch it off
 with `"listener_web": {"enabled": false}` in `dashboard/config.json`. Navidrome admins get the Admin tab (the dashboard);
@@ -234,7 +239,8 @@ of a large library takes hours. Then switch on `"playlist_box": {"enabled": true
   Funnel, or Caddy/nginx; see [docs/EXPOSURE.md](docs/EXPOSURE.md)). Never forward 4533, 4541 or 8766 on your router
   directly: forward only 80 and 443 to a reverse proxy. Sessions last `listener_web.session_hours` (72 by default).
 - **The listen receiver (:8766)** needs its token on every request.
-- **Docker** runs Sonomill's containers as root unless you set `PUID`/`PGID` in `.env`; set them on a shared machine.
+- **Docker** runs Sonomill's containers as UID/GID `1000:1000` by default, with all Linux capabilities dropped and
+  `no-new-privileges` enabled. Set `PUID`/`PGID` in `.env` to match writable host-folder ownership on Linux.
 - Keep `.env`, `users.secrets.json`, `*.token`, `*.key`, `rclone.conf` and `cookies.txt` private; `.gitignore` already keeps
   them out of git. The backup is encrypted, but its password is in `dashboard/keys.secrets.json`: keep a copy elsewhere.
 
@@ -246,6 +252,9 @@ git pull && docker compose up -d --build
 # pipx
 pipx upgrade sonomill && sonomill upgrade
 ```
+
+Docker does not install yt-dlp updates when the scheduler starts. To refresh the version baked into the image, run
+`docker compose build --pull --no-cache scheduler` and then `docker compose up -d scheduler`.
 
 On start, the new app files are copied into the home folder. Your settings, data and logs are never touched, and a file you
 edited yourself is kept, with the new version next to it as `<name>.new`. A backup before a big upgrade never hurts:

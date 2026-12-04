@@ -104,6 +104,47 @@ class SyncTest(unittest.TestCase):
         self.assertTrue(any("3 given up after 3 failed tries" in l for l in self.lines), self.lines)
 
 
+class MirrorNameTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="sono-mirror-name-"))
+        self.s = load_script("sources.py", "sources_mirror_names_under_test")
+        self.library = self.tmp / "library"
+        self.store = self.library / "_store"
+        self.store.mkdir(parents=True)
+        self.user_dir = self.tmp / "users" / "u9"
+        self.sources = [
+            {"id": "a", "name": "Rock/Pop"},
+            {"id": "b", "name": "Rock:Pop"},
+            {"id": "c", "name": "Mix"},
+            {"id": "d", "name": "mix"},
+            {"id": "e", "name": "Trailing."},
+            {"id": "f", "name": "Trailing "},
+        ]
+        self.s.users = types.SimpleNamespace(
+            OWNER_UID="u1", OWNER_FOLDERS=("FULL PLAYLIST V2/",),
+            get=lambda uid: {"sources": self.sources}, dir=lambda uid: self.user_dir)
+        self.s.sonopaths.LIB = self.library
+        self.s.STORES = (self.store,)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_windows_equivalent_source_names_get_stable_unique_stems(self):
+        names = [self.s.mirror_name("u9", row["name"], row["id"]) for row in self.sources]
+        self.assertEqual(len({name.casefold() for name in names}), len(names))
+        self.assertEqual(names, [self.s.mirror_name("u9", row["name"], row["id"]) for row in self.sources])
+
+    def test_write_mirror_keeps_both_sanitized_name_collisions(self):
+        (self.store / "track-a.mp3").write_bytes(b"a")
+        (self.store / "track-b.mp3").write_bytes(b"b")
+        self.s.write_mirror("u9", {"id": "a", "name": "Rock/Pop"}, ["track-a"] , log=lambda _: None)
+        self.s.write_mirror("u9", {"id": "b", "name": "Rock:Pop"}, ["track-b"], log=lambda _: None)
+        files = sorted((self.library / "_playlists" / "u9").glob("*.m3u8"))
+        self.assertEqual(len(files), 2)
+        self.assertEqual({f.read_text(encoding="utf-8").splitlines()[-1] for f in files},
+                         {"../../_store/track-a.mp3", "../../_store/track-b.mp3"})
+
+
 class SpaceRowTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-space-row-"))
