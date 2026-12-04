@@ -26,7 +26,7 @@ This module owns the per-user side:
 Rules: yt-dlp always gets --encoding utf-8. Other users' playlists are read and downloaded WITHOUT the owner's Firefox
 cookies (plan 7 q2) unless that source says "cookies": true and belongs to the owner. Nothing here deletes a file.
 """
-import argparse, json, os, re, subprocess, sys, time
+import argparse, hashlib, json, os, re, subprocess, sys, time
 from pathlib import Path
 
 import sonopaths
@@ -583,14 +583,39 @@ def _rel_on_disk(vid):
     return None
 
 
-def mirror_name(uid, name):
-    """The list file's name (no extension) for a source name. 25 Nov 2026: the owner's extras are list files in the library
-    root, next to FULL PLAYLIST V2.m3u8 and the Daily mixes (the owner's library ignores _playlists); the "YouTube - "
-    prefix keeps them apart from the files other scripts write there."""
-    name = re.sub(r'[\\/:*?"<>|]', "_", name)
+def _mirror_base(uid, name):
+    name = re.sub(r'[\\/:*?"<>|]', "_", str(name))
     if uid == users.OWNER_UID and not name.lower().startswith("youtube - "):
         name = "YouTube - " + name
+    name = name.rstrip(" .") or "_"
+    reserved = {"CON", "PRN", "AUX", "NUL"} | {"COM%d" % n for n in range(1, 10)} | {"LPT%d" % n for n in range(1, 10)}
+    if name.split(".", 1)[0].upper() in reserved:
+        name = "_" + name
     return name
+
+
+def mirror_name(uid, name, source_id=None):
+    """The list file's name (no extension) for a source name. 25 Nov 2026: the owner's extras are list files in the library
+    root, next to FULL PLAYLIST V2.m3u8 and the Daily mixes (the owner's library ignores _playlists); the "YouTube - "
+    prefix keeps them apart from the files other scripts write there. When two configured sources normalize to the same
+    Windows filename, their filenames get a stable source-id suffix."""
+    name = str(name)
+    base = _mirror_base(uid, name)
+    if source_id is None:
+        return base
+    key = base.rstrip(" .").casefold()
+    collides = False
+    for other in users.get(uid).get("sources", []):
+        if str(other.get("id")) == str(source_id):
+            continue
+        other_name = other.get("name") or ("YouTube - %s" % other["id"])
+        if _mirror_base(uid, other_name).rstrip(" .").casefold() == key:
+            collides = True
+            break
+    if collides:
+        suffix = hashlib.sha256((str(uid) + "\0" + str(source_id) + "\0" + name).encode("utf-8")).hexdigest()[:8]
+        return base + " ~" + suffix
+    return base
 
 
 def write_mirror(uid, src, ids, log=print):
@@ -598,7 +623,7 @@ def write_mirror(uid, src, ids, log=print):
     owner's equivalent is playlist.ps1's FULL PLAYLIST V2.m3u8). Same guards as playlist.ps1, in this function: nothing is
     written for an empty list, or when it would shrink by 20% and more than 25 tracks. nd_admin.py claim gives it to them.
     The owner's extras go to library\\YouTube - <name>.m3u8 instead, listing only songs in the owner's folders."""
-    name = mirror_name(uid, src.get("name") or ("YouTube - %s" % src["id"]))
+    name = mirror_name(uid, src.get("name") or ("YouTube - %s" % src["id"]), src["id"])
     owner = uid == users.OWNER_UID
     if owner:
         prefix, target = "", sonopaths.LIB / (name + ".m3u8")

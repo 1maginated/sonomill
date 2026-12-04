@@ -810,17 +810,18 @@ def _act(action, body, ctx):
         fname = S.mirror_name(uid, name).lower()
         if fname in {S.mirror_name(uid, s.get("name") or "YouTube - %s" % s["id"]).lower() for s in srcs}:
             raise _Bad("%s already has a list called %s; pick another name" % (rec.get("display") or uid, name))
-        if owner and any(f.stem.lower() == fname for f in sonopaths.LIB.glob("*.m3u8")):
-            raise _Bad("a list file called %s already exists in your library; pick another name" % S.mirror_name(uid, name))
         used = {s.get("id") for s in srcs}
         n = 2
         while "p%d" % n in used:
             n += 1
         sid = "p%d" % n
+        shown = S.mirror_name(uid, name, sid)
+        if owner and any(f.stem.lower() == shown.lower() for f in sonopaths.LIB.glob("*.m3u8")):
+            raise _Bad("a list file called %s already exists in your library; pick another name" % shown)
         if owner:
             ctx.need_confirm(body, "Add the playlist '%s' to your sources? From the next 8-minute syncs it is read with your cookies "
                                    "(a few songs per run), its songs download into FULL PLAYLIST V2, and it shows up in your app as "
-                                   "'%s'. Its songs are kept by prune like your main playlist's." % (name, S.mirror_name(uid, name)))
+                                   "'%s'. Its songs are kept by prune like your main playlist's." % (name, shown))
         else:
             ctx.need_confirm(body, "Add the playlist '%s' to %s? From the next 8-minute sync it is read without your cookies, "
                                    "its songs download into their library (sharing their download budget and song cap), and it shows "

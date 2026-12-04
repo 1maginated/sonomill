@@ -301,10 +301,15 @@ def add_source(uid, platform, link, name, dry=False):
     name = re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|]', " ", str(name or ""))).strip()[:60] or "%s %d" % (label, len(srcs) + 1)
     if name.lower() in {str(s.get("name") or "").lower() for s in srcs}:
         raise ValueError("You already have a playlist called %s. Pick another name." % name)
+    used = {s.get("id") for s in srcs}
+    n = 2
+    while "p%d" % n in used:
+        n += 1
+    sid = "p%d" % n
     sm = _srcmod()
     shown = name
     if owner_yt and sm and hasattr(sm, "mirror_name"):
-        shown = sm.mirror_name(uid, name)
+        shown = sm.mirror_name(uid, name, sid)
         import sonopaths
         if any(f.stem.lower() == shown.lower() for f in Path(str(sonopaths.LIB)).glob("*.m3u8")):
             raise ValueError("A list called %s already exists in your library. Pick another name." % shown)
@@ -316,11 +321,6 @@ def add_source(uid, platform, link, name, dry=False):
             return ("Add '%s'? Sonomill reads it every few minutes and downloads a few new songs each time into your library. "
                     "It must be public or unlisted." % name)
         return "Save '%s'? %s playlists are read once the server's %s sync is on for listeners." % (name, label, label)
-    used = {s.get("id") for s in srcs}
-    n = 2
-    while "p%d" % n in used:
-        n += 1
-    sid = "p%d" % n
     sec.setdefault(uid, {}).setdefault("sources", {})[sid] = link      # the link first, so a source never exists without one
     A._save(u.SECRETS, sec, True, "source %s for %s (listener page)" % (sid, uid))
     srcs.append({"platform": platform, "id": sid, "role": "extra", "cookies": owner_yt, "name": name})

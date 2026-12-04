@@ -10,7 +10,7 @@ Everything runs in a temporary folder: users.CONFIG / SECRETS / USERS_DIR point 
 at a temp library, Navidrome is a fake that records every call, and the playlist table is a throw-away SQLite file.
 Nothing reads or writes the real users.json, navidrome.db, D:\Music or Navidrome. Listeners are named by uid only.
 """
-import contextlib, importlib.util, io, json, os, sqlite3, sys, unittest
+import contextlib, errno, importlib.util, io, json, os, sqlite3, sys, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -107,16 +107,53 @@ class SyncTest(ListenerCase):
     def test_apply_links_only_each_listeners_own_songs(self):
         self.run_sync(apply=True)
         u2, u3 = self.music / "listeners" / "u2", self.music / "listeners" / "u3"
-        self.assertEqual(sorted(p.name for p in (u2 / "songs").iterdir()), ["vidA.lrc", "vidA.mp3", "vidB.mp3"])
-        self.assertEqual(sorted(p.name for p in (u3 / "songs").iterdir()), ["vidC.mp3"])
-        self.assertTrue(os.path.samefile(u2 / "songs" / "vidA.mp3", self.a), "a hard link, not a copy")
-        self.assertTrue(os.path.samefile(u2 / "songs" / "vidB.mp3", self.b))
+        self.assertEqual(sorted(p.relative_to(u2 / "songs").as_posix() for p in (u2 / "songs").rglob("*") if p.is_file()),
+                         ["FULL PLAYLIST V2/vidA.lrc", "FULL PLAYLIST V2/vidA.mp3", "_store/vidB.mp3"])
+        self.assertEqual(sorted(p.relative_to(u3 / "songs").as_posix() for p in (u3 / "songs").rglob("*") if p.is_file()),
+                         ["_store/vidC.mp3"])
+        self.assertTrue(os.path.samefile(u2 / "songs" / "FULL PLAYLIST V2" / "vidA.mp3", self.a), "a hard link, not a copy")
+        self.assertTrue(os.path.samefile(u2 / "songs" / "_store" / "vidB.mp3", self.b))
         self.assertFalse((self.music / "listeners" / "u4").exists(), "a disabled listener is not synced")
-        self.assertFalse(any(p.name == "outside.mp3" for p in self.music.rglob("listeners/*/songs/*")),
+        self.assertFalse(any(p.name == "outside.mp3" for p in (self.music / "listeners").rglob("*")),
                          "nothing from outside the library may be linked")
         text = (u2 / "_playlists" / "u2" / "Mix.m3u8").read_text(encoding="utf-8")
-        self.assertEqual(text.splitlines(), ["#EXTM3U", "../../songs/vidA.mp3", "../../songs/vidB.mp3"])
+        self.assertEqual(text.splitlines(), ["#EXTM3U", "../../songs/FULL PLAYLIST V2/vidA.mp3", "../../songs/_store/vidB.mp3"])
         self.assertEqual((self.lib / ".ndignore").read_text(encoding="utf-8").split(), list(ll.IGNORED))
+
+    def test_duplicate_basenames_keep_their_library_paths(self):
+        self.song("_store/album-a/shared.mp3", sidecar=True)
+        self.song("_store/album-b/shared.mp3")
+        self.playlist("u2", "Albums.m3u8", ["../../_store/album-a/shared.mp3", "../../_store/album-b/shared.mp3"])
+        songs, lists, missing = ll.plan_user("u2")
+        root = self.music / "listeners" / "u2" / "songs"
+        self.assertEqual(missing, 2)  # the two unsafe/missing entries from the baseline playlist
+        self.assertIn(root / "_store" / "album-a" / "shared.mp3", songs)
+        self.assertIn(root / "_store" / "album-b" / "shared.mp3", songs)
+        self.assertIn(root / "_store" / "album-a" / "shared.lrc", songs)
+        text = lists[root.parent / "_playlists" / "u2" / "Albums.m3u8"]
+        self.assertEqual(text.splitlines(), ["#EXTM3U", "../../songs/_store/album-a/shared.mp3",
+                                              "../../songs/_store/album-b/shared.mp3"])
+
+    def test_cross_device_link_uses_staged_copy_for_new_and_relinked_files(self):
+        def cross_device(*args, **kwargs):
+            raise OSError(errno.EXDEV, "cross-device link")
+
+        with mock.patch.object(ll.os, "link", side_effect=cross_device):
+            self.run_sync(apply=True, only="u2")
+        dst = self.music / "listeners" / "u2" / "songs" / "_store" / "vidB.mp3"
+        self.assertEqual(dst.read_bytes(), self.b.read_bytes())
+        self.assertFalse(os.path.samefile(dst, self.b), "cross-device fallback must copy the bytes")
+        with mock.patch.object(ll.os, "link", side_effect=cross_device):
+            again = self.run_sync(apply=True, only="u2")
+        self.assertEqual(again["relinked"], 0, "an unchanged fallback copy must not be recopied on every sync")
+
+        self.b.unlink()
+        self.b.write_bytes(b"replacement audio")
+        with mock.patch.object(ll.os, "link", side_effect=cross_device):
+            total = self.run_sync(apply=True, only="u2")
+        self.assertEqual(total["relinked"], 1)
+        self.assertEqual(dst.read_bytes(), b"replacement audio")
+        self.assertFalse(os.path.samefile(dst, self.b))
 
     def test_second_run_changes_nothing(self):
         self.run_sync(apply=True)
@@ -126,7 +163,7 @@ class SyncTest(ListenerCase):
     def test_only_one_uid(self):
         self.run_sync(apply=True, only="u3")
         self.assertFalse((self.music / "listeners" / "u2").exists())
-        self.assertTrue((self.music / "listeners" / "u3" / "songs" / "vidC.mp3").exists())
+        self.assertTrue((self.music / "listeners" / "u3" / "songs" / "_store" / "vidC.mp3").exists())
 
     def test_replaced_file_is_relinked_and_unreferenced_link_kept(self):
         self.run_sync(apply=True)
@@ -136,7 +173,7 @@ class SyncTest(ListenerCase):
         self.b.write_bytes(b"new audio")
         total = self.run_sync(apply=True)
         self.assertEqual(total["relinked"], 1)
-        self.assertTrue(os.path.samefile(sd / "vidB.mp3", self.b))
+        self.assertTrue(os.path.samefile(sd / "_store" / "vidB.mp3", self.b))
         self.assertTrue((sd / "old-song.mp3").exists(), "an unreferenced song is only counted, never deleted")
         self.assertEqual(total["stale"], 1)
 
