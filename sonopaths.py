@@ -34,11 +34,15 @@ def _load():
     try:
         with open(CONFIG_FILE, encoding="utf-8-sig") as f:
             u = json.load(f)
-        for k, v in u.items():
-            if isinstance(v, str) and v.strip():
-                d[k] = v.strip()
-    except Exception:
-        pass
+    except FileNotFoundError:
+        u = {}
+    except (OSError, ValueError) as e:
+        raise ValueError("Invalid Sonomill config %s (%s)" % (CONFIG_FILE, type(e).__name__)) from e
+    if not isinstance(u, dict):
+        raise ValueError("Invalid Sonomill config %s (expected a JSON object)" % CONFIG_FILE)
+    for k, v in u.items():
+        if isinstance(v, str) and v.strip():
+            d[k] = v.strip()
     for k in list(d) + ["covers", "library", "ndb", "navidrome_url", "ytdlp_cookies", "ai_backend", "ai_host", "ai_url", "ai_model", "scheduler"]:
         v = os.environ.get("SONO_" + k.upper())
         if v:
