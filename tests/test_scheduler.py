@@ -233,7 +233,7 @@ class SchedulerTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual([r["step"] for r in res], ["w", "each[u2]", "each[u3]", "nobody"])
         log = (self.tmp / "logs" / "t.log").read_text(encoding="utf-8")
-        self.assertIn("uid=None args=['%s', '--apply'] k=v" % self.tmp, log)
+        self.assertIn("uid=None args=%r k=v" % [str(self.tmp), "--apply"], log)
         self.assertIn("each[u2]> uid=u2", log)
         self.assertIn("each[u3]> uid=u3", log)
         self.assertNotIn("--no", log)

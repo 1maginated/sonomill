@@ -4,7 +4,7 @@ What the dashboard looks like today and the rules that keep it consistent. It de
 
 **Sonomill-wide design system:** [design-system/](../design-system/README.md) holds the shared tokens, React components, logo and brand rules for the dashboard, listener page and website. This dashboard is its reference implementation, and `tests/test_design_tokens.py` fails if `static/app/css/tokens.css` drifts from `design-system/tokens/tokens.css`.
 
-Related: [README.md](README.md) (what the dashboard is), [DEVELOPMENT.md](DEVELOPMENT.md) (panel contract, adding pages, checks), [docs/designs/sonomill-themes.md](../docs/designs/sonomill-themes.md) (planned drop-in themes; not built yet).
+Related: [README.md](README.md) (what the dashboard is), [DEVELOPMENT.md](DEVELOPMENT.md) (panel contract, adding pages and checks), and the shared [design-system guide](../design-system/README.md).
 
 ## Principles
 

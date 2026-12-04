@@ -182,7 +182,8 @@ or bundled Ollama work without a second computer.
 **The Navidrome plugin** (Sonomill Bridge, `navidrome-plugin/dist/sonomill.ndp`) records exact plays and skips. Copy it
 into `<SONO_ND_DATA>/plugins`, and in Navidrome (**Settings > Plugins > Sonomill Bridge**) set its event URL to
 `http://receiver:8766/plugin` (the containers share a network; pipx: the receiver's address) and its auth token to the
-contents of `sonomill-home/listen-receiver-plugin.token`.
+contents of `<Sonomill home>/listen-receiver-plugin.token`. With pipx, run `sonomill home` to find that folder; with Docker,
+use the host folder set by `SONO_HOME_DIR` (default `sonomill-home`).
 
 **Listener page** (`http://localhost:4541/sonomill/`). Every listener signs in with their Navidrome login. Switch it off
 with `"listener_web": {"enabled": false}` in `dashboard/config.json`. Navidrome admins get the Admin tab (the dashboard);

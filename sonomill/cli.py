@@ -111,7 +111,8 @@ def setup(home, quiet=False):
         (Path(home) / d).mkdir(parents=True, exist_ok=True)
     if made and not quiet:
         log("\nNext steps:")
-        log("  1. Start Navidrome, create its admin account, and point its music folder at Sonomill's library folder.")
+        log("  1. For a new Navidrome, point its music folder at Sonomill's library. If Navidrome already uses your library, "
+            "keep that folder and set Sonomill to the same path.")
         log("  2. Start only the dashboard with  sonomill dashboard  and open http://127.0.0.1:4540 on this computer.")
         log("  3. Settings > Server config: set your folders and Navidrome URL, then run  sonomill script set-nd-login.py.")
         log("  4. Listeners > People: add your main playlist.")

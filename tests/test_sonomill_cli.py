@@ -57,5 +57,18 @@ class DoctorBackupToolsTest(unittest.TestCase):
         self.assertIn("rclone   rclone", output)
 
 
+class FirstRunGuidanceTest(unittest.TestCase):
+    def test_setup_preserves_existing_navidrome_library_guidance(self):
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory(prefix="sono-setup-guidance-") as home, \
+             mock.patch.object(cli.H, "install", return_value={"added": 0, "updated": 0, "removed": 0, "unchanged": 0}), \
+             mock.patch.object(cli.H, "first_run_files", return_value=["dashboard/config.json"]), \
+             contextlib.redirect_stdout(output):
+            cli.setup(Path(home))
+        text = output.getvalue()
+        self.assertIn("For a new Navidrome", text)
+        self.assertIn("If Navidrome already uses your library, keep that folder", text)
+
+
 if __name__ == "__main__":
     unittest.main()

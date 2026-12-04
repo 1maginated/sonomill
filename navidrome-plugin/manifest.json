@@ -3,7 +3,7 @@
   "author": "Sonomill contributors",
   "version": "0.1.0",
   "description": "Sends every player's plays, pauses, positions and skips to Sonomill, and can answer similar-songs requests (Instant Mix, AutoPlay, Song Path) from Sonomill's recommendations.",
-  "website": "https://github.com/",
+  "website": "https://github.com/1maginated/sonomill",
   "permissions": {
     "users": {
       "reason": "Receive play, now-playing and playback-report events for the users you assign to this plugin"
