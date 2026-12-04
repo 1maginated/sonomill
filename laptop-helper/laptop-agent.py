@@ -24,6 +24,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 PORT_DEFAULT = 8189
+MAX_HANDLERS = 8
+MAX_AUTH_CLIENTS = 1024
 MAX_BLOB_KB = 8192
 WATCH_NAME = re.compile(r"^[A-Za-z0-9_. -]{1,100}\.exe$", re.I)
 SERVICE_NAMES = ("lmstudio", "comfy")
@@ -33,6 +35,7 @@ _auth_lock = threading.Lock()
 
 
 def _read_config(path: Path) -> dict:
+    path = path.resolve()
     try:
         value = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
@@ -61,13 +64,16 @@ def _read_config(path: Path) -> dict:
     if len(token) < 40:
         raise SystemExit("Token is too short; generate a fresh token on the Sonomill server.")
     services_file = Path(value.get("services_file", ""))
+    if not services_file.is_absolute():
+        services_file = path.parent / services_file
     try:
         services = json.loads(services_file.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         services = {}
     if not isinstance(services, dict):
         services = {}
-    return {"address": str(ip), "port": port, "token": token, "services": services}
+    return {"address": str(ip), "port": port, "token": token, "services": services,
+            "services_file": str(services_file)}
 
 
 def _power() -> tuple[bool | None, int | None]:
@@ -179,24 +185,20 @@ def _gpu() -> dict:
 def _watched(names: list[str]) -> list[str]:
     if os.name != "nt":
         return []
-    found = []
-    for name in names[:30]:
-        if not isinstance(name, str) or not WATCH_NAME.fullmatch(name):
-            continue
-        try:
-            run = subprocess.run(["tasklist.exe", "/FI", "IMAGENAME eq " + name, "/FO", "CSV", "/NH"],
-                                 capture_output=True, text=True, timeout=3,
-                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            rows = list(csv.reader(run.stdout.splitlines()))
-            if any(row and row[0].casefold() == name.casefold() for row in rows):
-                found.append(name)
-        except (OSError, subprocess.SubprocessError, csv.Error):
-            continue
-    return found
+    wanted = {name.casefold() for name in names[:30] if isinstance(name, str) and WATCH_NAME.fullmatch(name)}
+    if not wanted:
+        return []
+    try:
+        run = subprocess.run(["tasklist.exe", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=3,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        running = {row[0].casefold() for row in csv.reader(run.stdout.splitlines()) if row}
+        return [name for name in names[:30] if isinstance(name, str) and name.casefold() in wanted and name.casefold() in running]
+    except (OSError, subprocess.SubprocessError, csv.Error):
+        return []
 
 
 def _status(watch: str = "") -> dict:
-    names = [part.strip() for part in watch.split(",") if part.strip()]
+    names = [part.strip() for part in watch[:4096].split(",") if part.strip()][:30]
     ac, battery = _power()
     total, free = _memory()
     return {"ok": True, "ac": ac, "battery_pct": battery, "idle_sec": _idle_seconds(),
@@ -210,7 +212,7 @@ def _stats() -> dict:
            "mem_max_mhz": None, "fan_pct": None, "pstate": None, "temp_c": status["gpu_temp"],
            "util_pct": status["gpu_util"], "mem_util_pct": None, "memory_used_gb": status["vram_used_gb"],
            "memory_total_gb": status["vram_total_gb"], "power_limit_w": None, "throttle": None}
-    return {"gpu": gpu, "cpu": {"clocks": {}}, "battery": {}, "battery_pct": status["battery_pct"],
+    return {"gpu": gpu, "cpu": {"clocks": {}, "util_pct": status["cpu_pct"]}, "battery": {}, "battery_pct": status["battery_pct"],
             "ac": status["ac"], "lhm": None}
 
 
@@ -283,6 +285,20 @@ def _service_action(settings: dict, name: str, action: str) -> dict:
     return {"ok": False, "error": "service did not reach the requested state within 30 seconds"}
 
 
+def _settings_with_current_services(settings: dict) -> dict:
+    """Re-read service commands so edits to services.json apply without restarting the logon task."""
+    path = settings.get("services_file")
+    if not path:
+        return settings
+    try:
+        services = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        services = {}
+    current = dict(settings)
+    current["services"] = services if isinstance(services, dict) else {}
+    return current
+
+
 def _auth_result(provided: str, expected: str, client: str) -> int | None:
     """Return None when authorized, or the HTTP status to use for a rejected request."""
     now = time.monotonic()
@@ -302,10 +318,16 @@ def _auth_result(provided: str, expected: str, client: str) -> int | None:
         if ok:
             _bad_tokens.pop(client, None)
             return None
+        if client not in _bad_tokens and len(_bad_tokens) >= MAX_AUTH_CLIENTS:
+            oldest = min(_bad_tokens, key=lambda address: _bad_tokens[address][-1])
+            _bad_tokens.pop(oldest, None)
         attempts = _bad_tokens.setdefault(client, [])
         attempts.append(now)
         if len(attempts) >= 10:
             _bad_tokens.pop(client, None)
+            if client not in _lock_until and len(_lock_until) >= MAX_AUTH_CLIENTS:
+                oldest = min(_lock_until, key=_lock_until.get)
+                _lock_until.pop(oldest, None)
             _lock_until[client] = now + 300
             return 429
         return 401
@@ -314,6 +336,7 @@ def _auth_result(provided: str, expected: str, client: str) -> int | None:
 class Handler(BaseHTTPRequestHandler):
     server_version = "SonomillLaptopAgent/1"
     sys_version = ""
+    timeout = 10
 
     @property
     def settings(self) -> dict:
@@ -341,7 +364,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path.path == "/stats":
             self._send_json(200, _stats())
         elif path.path == "/svc":
-            self._send_json(200, _service_state(self.settings))
+            self._send_json(200, _service_state(_settings_with_current_services(self.settings)))
         elif path.path == "/blob":
             try:
                 kb = int((urllib.parse.parse_qs(path.query).get("kb") or ["1"])[0])
@@ -377,12 +400,41 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not self._authorize():
             return
-        result = _service_action(self.settings, parts[1], parts[2])
+        result = _service_action(_settings_with_current_services(self.settings), parts[1], parts[2])
         self._send_json(200 if result.get("ok") else 409, result)
 
     def log_message(self, fmt: str, *args: object) -> None:
         # Do not record client addresses, query strings, or any caller-supplied data.
         return
+
+
+class BoundedHTTPServer(ThreadingHTTPServer):
+    request_queue_size = 64
+    max_handlers = MAX_HANDLERS
+
+    def __init__(self, *args, **kwargs):
+        self._handler_slots = threading.BoundedSemaphore(self.max_handlers)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        if not self._handler_slots.acquire(timeout=2):
+            try:
+                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+            except OSError:
+                pass
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._handler_slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._handler_slots.release()
 
 
 def main() -> int:
@@ -395,7 +447,7 @@ def main() -> int:
     started = time.monotonic()
     while True:
         try:
-            server = ThreadingHTTPServer((settings["address"], settings["port"]), Handler)
+            server = BoundedHTTPServer((settings["address"], settings["port"]), Handler)
             break
         except OSError as exc:
             # Windows can start the logon task before Wi-Fi/Tailscale has assigned

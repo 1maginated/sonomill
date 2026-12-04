@@ -37,8 +37,19 @@ and `sudo systemctl enable --now docker`. Also install [git](https://git-scm.com
 
 **2. Get Sonomill and set your folders.**
 
+Windows PowerShell:
+
+```powershell
+git clone https://github.com/1maginated/sonomill
+Set-Location .\sonomill
+Copy-Item .env.example .env
+```
+
+macOS, Linux, or a POSIX shell:
+
 ```sh
-git clone https://github.com/1maginated/sonomill && cd sonomill
+git clone https://github.com/1maginated/sonomill
+cd sonomill
 cp .env.example .env
 ```
 
@@ -72,11 +83,7 @@ docker compose exec -it scheduler python set-nd-login.py --service  # optional: 
 The first command also puts your Navidrome user id into `users.json`. (If a container named `navidrome` already runs on
 this computer, set `SONO_ND_CONTAINER` in `.env` to another name before step 3.)
 
-**5. Add your playlist.** In `sonomill-home/users.secrets.json` (the `SONO_HOME_DIR` folder):
-
-```json
-{"u1": {"sources": {"main": "https://www.youtube.com/playlist?list=..."}}}
-```
+**5. Add your playlist.** Open `http://localhost:4541/sonomill/` and sign in with your Navidrome account. In **Admin > Listeners > People**, find Owner and choose **Change link** on the main source. Sonomill stores the URL in its private secrets file. You can add playlists there later too; no JSON edit is needed.
 
 For age-restricted or private playlists, export a `cookies.txt` into `sonomill-home/` and set
 `SONO_YTDLP_COOKIES=/sonomill/cookies.txt` in `.env`.
@@ -90,8 +97,8 @@ docker compose exec scheduler python scheduler.py now library-sync
 The first run downloads the whole playlist and can take a while; Navidrome shows new songs within two minutes. After that
 the sync runs every 8 minutes by itself (`python scheduler.py list` shows every job).
 
-**7. Open the listener page** at `http://localhost:4541/sonomill/` and sign in with your Navidrome login. As a Navidrome
-admin you get the **Admin** tab: that is the dashboard. Now do the [checklist](#after-installing-the-checklist).
+**7. Continue in the listener page.** As a Navidrome admin you get the **Admin** tab: that is the dashboard. Now do the
+[checklist](#after-installing-the-checklist).
 
 ## B. pipx (no Docker)
 
@@ -111,15 +118,20 @@ restic rclone`), then the same `pipx install` and `sonomill setup`.
 Then:
 
 1. Run Navidrome however you like: its own installer ([navidrome.org](https://www.navidrome.org/docs/installation/)) or
-   `docker compose up -d navidrome` from a clone of this repository. Turn on its nightly database backup
+   `docker compose up -d navidrome` from a clone of this repository. Set Navidrome's music folder to the folder Sonomill
+   will scan. By default, that is `<Sonomill home>\music\library`; keep Sonomill's `library` setting and Navidrome's
+   music folder (Docker setting: `ND_MUSICFOLDER`) pointed at the same directory. Turn on Navidrome's nightly database backup
    (`ND_BACKUP_PATH`, `ND_BACKUP_SCHEDULE`, `ND_BACKUP_COUNT`; the compose file has working values).
-2. Tell Sonomill where things are in `dashboard\config.json` inside the home folder: `music`, `nd_data` (Navidrome's data
-   folder) and, if Navidrome is not on `http://127.0.0.1:4533`, `navidrome_url`.
-3. `sonomill script set-nd-login.py` saves the scripts' Navidrome login and fills your user id into `users.json`.
-4. Put your playlist in `users.secrets.json` (as in Docker step 5).
-5. `sonomill run` starts the scheduler with the dashboard, listener page and listen receiver. `sonomill service install`
-   starts it at logon from then on (one scheduled task on Windows, a systemd user service on Linux).
-6. Open `http://localhost:4541/sonomill/` and do the checklist below.
+2. Start only the dashboard with `sonomill dashboard`. On the Sonomill computer, open `http://127.0.0.1:4540`.
+   **Settings > Server config** edits the shared `dashboard/config.json`; set `music`, `library`, `nd_data` and, if
+   Navidrome is not at `http://127.0.0.1:4533`, `navidrome_url`.
+3. In another PowerShell window, run `sonomill script set-nd-login.py`. It saves the scripts' Navidrome login and fills
+   your user id into `users.json`.
+4. In **Listeners > People**, use **Change link** on Owner's main source to save your YouTube playlist. The link is kept
+   in Sonomill's private secrets file; you do not need to edit JSON.
+5. Stop the dashboard with Ctrl+C, then run `sonomill now library-sync` for the first sync. Start the full service with
+   `sonomill run`; `sonomill service install` starts it at logon on Windows or as a systemd user service on Linux.
+6. Open `http://localhost:4541/sonomill/` for listener features and do the checklist below.
 
 With pipx, every `docker compose exec scheduler python X` in these docs becomes `sonomill script X`.
 
@@ -159,7 +171,7 @@ Heavy features are off until you switch them on; models download only then.
 `sonomill-home/dashboard/config.json` (`"extras": {"tagger": true}`); see `python models.py list`.
 
 **Remote laptop AI (optional).** This repository includes a Windows laptop agent and installer. Use a private LAN or
-Tailscale address, restrict port 8189 to the Sonomill server, and create a unique token with
+Tailscale address, restrict the agent port (8189 by default) to the Sonomill server, and create a unique token with
 `python laptop-helper/create-token.py`. Start with [the laptop helper setup guide](docs/LAPTOP_HELPER.md); local LM Studio
 or bundled Ollama work without a second computer.
 

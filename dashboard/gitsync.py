@@ -103,7 +103,7 @@ def pull():
         import laptop_ctl as LC
         if not LC._enabled():
             return _done("pull", 409, False, "The laptop switch is OFF, so this PC is not contacting the laptop. Switch it ON first.")
-        code, d = LC._req("POST", "/git/pull", timeout=130)
+        code, d = LC._req("POST", "/git/pull", timeout=130, port=LC.LEGACY_PORT)
         d = d if isinstance(d, dict) else {}
         if code is None:
             return _done("pull", 502, False, "The laptop agent did not answer: the laptop is asleep, on battery (the agent stops there), off Tailscale, or the agent is not running.")
@@ -141,7 +141,7 @@ def status():
         import laptop_ctl as LC
         out["switch_on"] = bool(LC._enabled())
         if out["switch_on"]:
-            code, d = LC._req("GET", "/stats", timeout=4)
+            code, d = LC._req("GET", "/stats", timeout=4, port=LC.LEGACY_PORT)
             if code == 200 and isinstance(d, dict):
                 out["agent"], out["agent_ver"] = True, d.get("agent")
             elif code == 404:

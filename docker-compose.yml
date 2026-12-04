@@ -41,6 +41,8 @@ x-sonomill: &sonomill
     SONO_NTFY_URL: ${SONO_NTFY_URL:-}
     SONO_ALERT_WEBHOOK_URL: ${SONO_ALERT_WEBHOOK_URL:-}
     SONO_HEARTBEAT_URL: ${SONO_HEARTBEAT_URL:-}
+    LAPTOP_AGENT_PORT: ${LAPTOP_AGENT_PORT:-8189}
+    LAPTOP_GIT_AGENT_PORT: ${LAPTOP_GIT_AGENT_PORT:-8189}
   extra_hosts:
     - "host.docker.internal:host-gateway"      # LM Studio or Ollama running on the computer itself
   volumes:

@@ -61,12 +61,20 @@ def doctor(home):
 
 def setup(home, quiet=False):
     log = (lambda *a: None) if quiet else print
-    st = H.install(home, log=print)
+    st = H.install(home, log=log)
     log("Sonomill %s in %s: %d added, %d updated, %d removed, %d unchanged" % (
         __version__, home, st["added"], st["updated"], st["removed"], st["unchanged"]))
-    H.first_run_files(home, log=print)
+    made = H.first_run_files(home, log=log)
     for d in ("digest", "music/library"):
         (Path(home) / d).mkdir(parents=True, exist_ok=True)
+    if made and not quiet:
+        log("\nNext steps:")
+        log("  1. Start Navidrome, create its admin account, and point its music folder at Sonomill's library folder.")
+        log("  2. Start only the dashboard with  sonomill dashboard  and open http://127.0.0.1:4540 on this computer.")
+        log("  3. Settings > Server config: set your folders and Navidrome URL, then run  sonomill script set-nd-login.py.")
+        log("  4. Listeners > People: add your main playlist.")
+        log("  5. Stop the dashboard, run  sonomill now library-sync  for the first sync, then  sonomill run  to keep it running.")
+        log("  Full guide: INSTALL.md (pipx section).")
     return st
 
 

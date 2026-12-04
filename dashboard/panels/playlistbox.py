@@ -20,6 +20,7 @@ import threading
 import time
 
 import common as c
+from config_lock import lock_config
 
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
@@ -29,10 +30,6 @@ TITLE = "Playlist box"
 ORDER = 46
 TTL = 20
 PAGE, TAB, SLOT, ICON = "library", "playlist", "main", "music"
-
-# kept on `common`, which never reloads, so a hot reload of this panel keeps running searches
-_CFG_LOCK = c.__dict__.setdefault("_playlistbox_cfg_lock", threading.Lock())
-
 
 def _board():
     b = c.__dict__.get("_playlistbox_board")
@@ -135,8 +132,8 @@ def _scan(ctx):
 
 def _switch(body, ctx):
     box = _box()
-    with _CFG_LOCK:
-        cfg_path = box.CONFIG_FILE
+    cfg_path = box.CONFIG_FILE
+    with lock_config(cfg_path):
         try:
             cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
         except FileNotFoundError:

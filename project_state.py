@@ -221,7 +221,11 @@ def laptop_ports():
             return {"disabled": True, "comfy": False, "agent": False}
     except Exception:
         pass
-    return cached("laptop", 60, lambda: {"comfy": port_open(LAPTOP, 8188), "agent": port_open(LAPTOP, 8189)}) or {}
+    try:
+        from laptop_ctl import PORT as agent_port
+    except Exception:
+        agent_port = 8189
+    return cached("laptop", 60, lambda: {"comfy": port_open(LAPTOP, 8188), "agent": port_open(LAPTOP, agent_port)}) or {}
 
 
 def disks():

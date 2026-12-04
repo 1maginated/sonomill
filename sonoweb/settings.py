@@ -7,6 +7,7 @@ settings() re-reads the file at most every 30 s, so the running server notices a
 """
 import json, os, time
 from pathlib import Path
+from config_lock import lock_config
 
 HERE = Path(__file__).resolve().parent
 CONFIG = Path(os.environ.get("SONO_DASH_CONFIG") or HERE.parent / "dashboard" / "config.json")   # tests point this elsewhere
@@ -200,20 +201,21 @@ def save_block(name, changes):
     if not allowed:
         raise ValueError("not editable: %s" % name)
     defaults = _DEFAULTS_FOR[name]
-    try:
-        raw = json.loads(CONFIG.read_text(encoding="utf-8-sig"))
-    except FileNotFoundError:
-        raw = {}
-    blk = dict(raw.get(name) or {})
-    for k, v in (changes or {}).items():
-        if k in allowed:
-            blk[k] = _as(v, defaults[k])
-    raw[name] = blk
-    if CONFIG.exists():
-        bak = CONFIG.with_name(CONFIG.name + ".bak-sonoweb-" + time.strftime("%Y%m%d-%H%M%S"))
-        bak.write_bytes(CONFIG.read_bytes())
-    tmp = CONFIG.with_name(CONFIG.name + ".tmp")
-    tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, CONFIG)
+    with lock_config(CONFIG):
+        try:
+            raw = json.loads(CONFIG.read_text(encoding="utf-8-sig"))
+        except FileNotFoundError:
+            raw = {}
+        blk = dict(raw.get(name) or {})
+        for k, v in (changes or {}).items():
+            if k in allowed:
+                blk[k] = _as(v, defaults[k])
+        raw[name] = blk
+        if CONFIG.exists():
+            bak = CONFIG.with_name(CONFIG.name + ".bak-sonoweb-" + time.strftime("%Y%m%d-%H%M%S"))
+            bak.write_bytes(CONFIG.read_bytes())
+        tmp = CONFIG.with_name(CONFIG.name + ".tmp")
+        tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, CONFIG)
     reset()
     return {"requests": requests, "onboarding": onboarding, "listener_dashboard": dash}[name](True)

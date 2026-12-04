@@ -14,7 +14,18 @@ import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import json, os, sys, time, urllib.request, urllib.error
 TOKEN_FILE = str(_sp.NAV / "laptop-helper/laptop-agent.token")
 HOST = os.environ.get("LAPTOP_AGENT_HOST", __import__("sonopaths").LAPTOP_IP)
-PORT = int(os.environ.get("LAPTOP_AGENT_PORT", "8189"))
+
+
+def _configured_port(name):
+    try:
+        port = int(os.environ.get(name, "8189"))
+    except (TypeError, ValueError):
+        return 8189
+    return port if 1024 <= port <= 65535 else 8189
+
+
+PORT = _configured_port("LAPTOP_AGENT_PORT")
+LEGACY_PORT = _configured_port("LAPTOP_GIT_AGENT_PORT")
 
 
 def _enabled():
@@ -39,9 +50,10 @@ def _headers():
     return {"X-Agent-Token": token} if token else {}
 
 
-def _req(method, path, timeout=8):
+def _req(method, path, timeout=8, port=None):
     hdr = _headers()
-    rq = urllib.request.Request("http://%s:%d%s" % (HOST, PORT, path), data=b"" if method == "POST" else None, headers=hdr, method=method)
+    rq = urllib.request.Request("http://%s:%d%s" % (HOST, PORT if port is None else int(port), path),
+                                data=b"" if method == "POST" else None, headers=hdr, method=method)
     try:
         with urllib.request.urlopen(rq, timeout=timeout) as r:
             return r.status, json.load(r)

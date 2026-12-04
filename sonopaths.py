@@ -21,7 +21,7 @@ _DEFAULTS = {
     "nd_data": os.path.join(_HERE, "navidrome-data"),
     "ai": os.path.join(_HERE, "ai"),          # the AI venv, embed cache and scratch folder
     "tailscale_ip": "127.0.0.1",              # the address Navidrome and the receiver listen on (a tailnet IP for remote use)
-    "laptop_ip": "127.0.0.1",                 # the GPU machine: LM Studio :1234, ComfyUI :8188, laptop agent :8189
+    "laptop_ip": "127.0.0.1",                 # the GPU machine: LM Studio :1234, ComfyUI :8188, laptop agent LAPTOP_AGENT_PORT (default 8189)
 }
 
 

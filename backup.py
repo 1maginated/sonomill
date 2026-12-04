@@ -39,6 +39,7 @@ if str(_P(__file__).resolve().parents[0]) not in _sys.path:
 import sonopaths  # noqa: E402
 
 import argparse
+from contextlib import contextmanager
 import json
 import os
 import re
@@ -52,6 +53,7 @@ from pathlib import Path
 HERE = Path(str(sonopaths.NAV))
 STATUS = HERE / "digest" / "backup-status.json"
 STAGE = HERE / "digest" / "backup-stage"          # the Navidrome database copy, made just before a run
+LOCK = HERE / "digest" / "backup.lock"             # serializes restic and the shared database stage
 HOST = "sonomill"                                 # fixed: a Docker container gets a new host name on every re-create
 TAG = "sonomill"
 DEFAULTS = {"enabled": True, "covers": True, "music": False,
@@ -137,6 +139,53 @@ def _short(text, n=300):
     return " | ".join(lines[-3:])[:n]
 
 
+@contextmanager
+def backup_lock(timeout=900):
+    """Serialize repository access and the stable database staging directory across processes."""
+    LOCK.parent.mkdir(parents=True, exist_ok=True)
+    f = open(LOCK, "a+b")
+    acquired = False
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0, os.SEEK_END)
+            if f.tell() == 0:
+                f.write(b"0")
+                f.flush()
+            deadline = time.monotonic() + timeout
+            while not acquired:
+                try:
+                    f.seek(0)
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                    acquired = True
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("another backup is still running (waited 15 minutes)")
+                    time.sleep(0.2)
+        else:
+            import fcntl
+            deadline = time.monotonic() + timeout
+            while not acquired:
+                try:
+                    fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    acquired = True
+                except BlockingIOError:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("another backup is still running (waited 15 minutes)")
+                    time.sleep(0.2)
+        yield
+    finally:
+        if acquired:
+            if os.name == "nt":
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+        f.close()
+
+
 def ensure_repo():
     """Create the repository on the first run. True when it was just made."""
     r = restic(["cat", "config"], timeout=300)
@@ -155,25 +204,33 @@ def ensure_repo():
     raise RuntimeError(_short(err) or "restic could not open the repository")
 
 
-def stage_navidrome():
-    """Path of a consistent Navidrome database copy for this run, or None. Prefers Navidrome's own newest nightly backup."""
+def navidrome_source():
+    """Return (source path, needs_snapshot), preferring Navidrome's newest consistent backup."""
     backups = sorted(Path(sonopaths.ND_BACKUPS).glob("navidrome_backup_*.db"), key=lambda p: p.stat().st_mtime) \
         if Path(sonopaths.ND_BACKUPS).exists() else []
+    if backups:
+        return backups[-1], False
+    ndb = Path(sonopaths.NDB)
+    return (ndb, True) if ndb.exists() else (None, False)
+
+
+def stage_navidrome():
+    """Path of a consistent Navidrome database copy for this run, or None."""
+    source, needs_snapshot = navidrome_source()
     if STAGE.exists():
         shutil.rmtree(STAGE, ignore_errors=True)
-    if backups:
-        return backups[-1]
-    ndb = Path(sonopaths.NDB)
-    if not ndb.exists():
+    if source is None:
         return None
+    if not needs_snapshot:
+        return source
     STAGE.mkdir(parents=True, exist_ok=True)
     import dbsnap
     dst = STAGE / "navidrome.db"
-    dbsnap.snapshot(str(ndb), str(dst))
+    dbsnap.snapshot(str(source), str(dst))
     return dst
 
 
-def paths(cfg):
+def paths(cfg, stage_db=True):
     """(include paths, exclude patterns) for this run."""
     inc, exc = [HERE], list(EXCLUDES)
     for sub in ("ai", "sonomill-backups"):
@@ -182,7 +239,11 @@ def paths(cfg):
     if local:
         exc.append(str(Path(repo)))
     music, covers, lib = Path(sonopaths.MUSIC), Path(sonopaths.COVERS), Path(sonopaths.LIB)
-    nd = stage_navidrome()
+    if stage_db:
+        nd = stage_navidrome()
+    else:
+        source, needs_snapshot = navidrome_source()
+        nd = None if needs_snapshot else source
     if nd and not _under(nd, HERE):
         inc.append(nd)
     if cfg["covers"] and covers.exists() and not _under(covers, HERE):
@@ -219,24 +280,13 @@ def read_status():
         return None
 
 
-def run(dry=False):
-    cfg = settings()
-    repo, local = repository()
-    base = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "repository": mask_repo(repo), "local_only": local,
-            "covers": cfg["covers"], "music": cfg["music"]}
-    if not cfg["enabled"]:
-        write_status(dict(base, ok=False, off=True, message="Backups are switched off (config.json backup.enabled)"))
-        print("backups are switched off (config.json \"backup\": {\"enabled\": false})")
-        return 0
-    t0 = time.time()
+def _run_locked(cfg, base, t0):
     try:
         made = ensure_repo()
         inc, exc = paths(cfg)
         args = ["backup", "--json", "--host", HOST, "--tag", TAG]
         for e in exc:
             args += ["--exclude", e]
-        if dry:
-            args.append("--dry-run")
         args += [str(p) for p in inc]
         r = restic(args, timeout=int(cfg["timeout_s"]))
         summary = {}
@@ -247,15 +297,20 @@ def run(dry=False):
                 continue
             if j.get("message_type") == "summary":
                 summary = j
-        # exit 3 = some files could not be read (open elsewhere); the snapshot is still made
+        # Exit 3 means the snapshot is partial. Keep it for recovery, but do not
+        # mark the run healthy or prune older complete snapshots.
         if r.returncode not in (0, 3):
             raise RuntimeError(_short(r.stderr) or "restic backup exit %d" % r.returncode)
-        msg = "%s%d files, %s added%s" % ("dry run: " if dry else "", summary.get("total_files_processed", 0),
-                                          _mb(summary.get("data_added", 0)), "; some files were skipped" if r.returncode == 3 else "")
-        out = dict(base, ok=True, snapshot=(summary.get("snapshot_id") or "")[:8], files=summary.get("total_files_processed"),
-                   added_bytes=summary.get("data_added"), total_bytes=summary.get("total_bytes_processed"),
-                   duration_s=round(time.time() - t0), new_repository=made, message=msg)
-        if not dry:
+        partial = r.returncode == 3
+        msg = "%d files, %s added%s" % (summary.get("total_files_processed", 0), _mb(summary.get("data_added", 0)),
+                                          "; some files were skipped" if partial else "")
+        out = dict(base, ok=not partial, partial=partial, snapshot=(summary.get("snapshot_id") or "")[:8],
+                   files=summary.get("total_files_processed"), added_bytes=summary.get("data_added"),
+                   total_bytes=summary.get("total_bytes_processed"), duration_s=round(time.time() - t0),
+                   new_repository=made, message=msg)
+        if partial:
+            out["message"] += "; retention cleanup skipped because this backup was partial"
+        else:
             k = cfg["keep"]
             f = restic(["forget", "--prune", "--host", HOST, "--tag", TAG, "--keep-daily", str(int(k["daily"])),
                         "--keep-weekly", str(int(k["weekly"])), "--keep-monthly", str(int(k["monthly"]))], timeout=3600)
@@ -267,23 +322,65 @@ def run(dry=False):
                 out["check_ok"] = c.returncode == 0
                 if c.returncode != 0:
                     out.update(ok=False, message="the weekly repository check found a problem: " + _short(c.stderr, 200))
-            s = restic(["snapshots", "--json", "--host", HOST, "--tag", TAG], timeout=600)
-            try:
-                out["snapshots"] = len(json.loads(s.stdout or "[]"))
-            except ValueError:
-                pass
-            write_status(out)
+        s = restic(["snapshots", "--json", "--host", HOST, "--tag", TAG], timeout=600)
+        try:
+            out["snapshots"] = len(json.loads(s.stdout or "[]"))
+        except ValueError:
+            pass
+        write_status(out)
         print(out["message"])
         return 0 if out["ok"] else 1
     except Exception as e:
         out = dict(base, ok=False, message=str(e)[:300], duration_s=round(time.time() - t0))
-        if not dry:
-            write_status(out)
+        write_status(out)
         print("backup FAILED: %s" % out["message"], file=sys.stderr)
         return 1
     finally:
         if STAGE.exists():
             shutil.rmtree(STAGE, ignore_errors=True)
+
+
+def run(dry=False):
+    cfg = settings()
+    repo, local = repository()
+    base = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "repository": mask_repo(repo), "local_only": local,
+            "covers": cfg["covers"], "music": cfg["music"]}
+    if not cfg["enabled"]:
+        if dry:
+            print("dry run: backups are switched off; no files changed")
+            return 0
+        try:
+            with backup_lock():
+                write_status(dict(base, ok=False, off=True, message="Backups are switched off (config.json backup.enabled)"))
+            print("backups are switched off (config.json \"backup\": {\"enabled\": false})")
+            return 0
+        except Exception as e:
+            print("backup FAILED: %s" % str(e)[:300], file=sys.stderr)
+            return 1
+    if dry:
+        try:
+            inc, exc = paths(cfg, stage_db=False)
+            source, needs_snapshot = navidrome_source()
+            print("dry run: no files changed; Restic and repository initialization were not run")
+            print("repository: %s" % base["repository"])
+            print("Navidrome database: %s%s" % ("snapshot from " if needs_snapshot else "include ", source or "not found"))
+            print("include:")
+            for p in inc:
+                print("  %s" % p)
+            print("exclude patterns:")
+            for p in exc:
+                print("  %s" % p)
+            return 0
+        except Exception as e:
+            print("backup plan FAILED: %s" % str(e)[:300], file=sys.stderr)
+            return 1
+    t0 = time.time()
+    try:
+        with backup_lock():
+            return _run_locked(cfg, base, t0)
+    except Exception as e:
+        print("backup FAILED: %s" % str(e)[:300], file=sys.stderr)
+        return 1
 
 
 def _mb(n):

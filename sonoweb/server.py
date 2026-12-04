@@ -30,6 +30,12 @@ SESSIONS = {}
 _SLOCK = threading.Lock()
 FAILS = {}
 LOG_FILE = None
+MAX_SESSIONS = 2048
+MAX_OFFERS_PER_SESSION = 500
+MAX_PREVIEWS_PER_SESSION = 60
+PREVIEW_TTL_S = 600
+MAX_FAILED_CLIENTS = 4096
+_LAST_STATE_SWEEP = 0.0
 
 
 def log(msg):
@@ -59,18 +65,43 @@ def uid_for(nd_id):
 def new_session(nd_user):
     sid = secrets.token_urlsafe(32)
     user = dict(nd_user, uid=uid_for(nd_user["id"]))
+    now = time.time()
     with _SLOCK:
-        SESSIONS[sid] = {"user": user, "t": time.time(), "offers": {}, "previews": {}}
+        _sweep_state_locked(now)
+        while len(SESSIONS) >= MAX_SESSIONS:
+            oldest = min(SESSIONS, key=lambda key: SESSIONS[key]["t"])
+            SESSIONS.pop(oldest, None)
+        SESSIONS[sid] = {"user": user, "t": now, "offers": {}, "previews": {}}
     return sid
+
+
+def _sweep_state_locked(now):
+    """Expire inactive sessions and their preview tokens periodically; caller holds _SLOCK."""
+    global _LAST_STATE_SWEEP
+    if now - _LAST_STATE_SWEEP < 60:
+        return
+    _LAST_STATE_SWEEP = now
+    expiry = S.web()["session_hours"] * 3600
+    for sid, session in list(SESSIONS.items()):
+        if now - session["t"] > expiry:
+            SESSIONS.pop(sid, None)
+            continue
+        previews = session["previews"]
+        for key, entry in list(previews.items()):
+            created = entry.get("t", now) if isinstance(entry, dict) else now
+            if now - created > PREVIEW_TTL_S:
+                previews.pop(key, None)
 
 
 def get_session(sid):
     hours = S.web()["session_hours"]
+    now = time.time()
     with _SLOCK:
+        _sweep_state_locked(now)
         s = SESSIONS.get(sid or "")
         if not s:
             return None
-        if time.time() - s["t"] > hours * 3600:
+        if now - s["t"] > hours * 3600:
             SESSIONS.pop(sid, None)
             return None
         return s
@@ -80,8 +111,8 @@ def offer(sess, item):
     """Remember an online result for this session and return its token (requests name tokens, never URLs)."""
     tok = secrets.token_urlsafe(9)
     with _SLOCK:
-        if len(sess["offers"]) > 2000:
-            sess["offers"].clear()
+        if len(sess["offers"]) >= MAX_OFFERS_PER_SESSION:
+            sess["offers"].pop(next(iter(sess["offers"])), None)
         sess["offers"][tok] = dict(item)
     return dict(item, token=tok, url=None)
 
@@ -90,13 +121,28 @@ def fail_ok(ip):
     lim = S.web()["login_fails_per_10min"]
     now = time.time()
     with _SLOCK:
-        FAILS[ip] = [t for t in FAILS.get(ip, []) if t > now - 600]
-        return len(FAILS[ip]) < lim
+        _expire_failures_locked(now)
+        return len(FAILS.get(ip, [])) < lim
 
 
 def fail_add(ip):
+    now = time.time()
     with _SLOCK:
-        FAILS.setdefault(ip, []).append(time.time())
+        _expire_failures_locked(now)
+        if ip not in FAILS and len(FAILS) >= MAX_FAILED_CLIENTS:
+            oldest = min(FAILS, key=lambda key: FAILS[key][-1])
+            FAILS.pop(oldest, None)
+        FAILS.setdefault(ip, []).append(now)
+
+
+def _expire_failures_locked(now):
+    cutoff = now - 600
+    for ip, stamps in list(FAILS.items()):
+        live = [stamp for stamp in stamps if stamp > cutoff]
+        if live:
+            FAILS[ip] = live
+        else:
+            FAILS.pop(ip, None)
 
 
 def base():
@@ -193,6 +239,8 @@ class ApiError(Exception):
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = 10
+
     server_version = "Sonomill"
     sys_version = ""
 
@@ -319,12 +367,29 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
-    def _body(self):
-        n = int(self.headers.get("Content-Length") or 0)
-        if n > 65536:
+    def _content_length(self, limit):
+        if self.headers.get("Transfer-Encoding"):
+            raise ApiError(400, "Chunked requests are not supported.")
+        values = self.headers.get_all("Content-Length") or []
+        if len(values) > 1:
+            raise ApiError(400, "Bad request.")
+        raw = values[0].strip() if values else "0"
+        if not re.fullmatch(r"[0-9]+", raw):
+            raise ApiError(400, "Bad request.")
+        n = int(raw)
+        if n < 0:
+            raise ApiError(400, "Bad request.")
+        if n > limit:
             raise ApiError(413, "Too much data.")
+        return n
+
+    def _body(self):
+        n = self._content_length(65536)
         try:
-            return json.loads(self.rfile.read(n) or b"{}") if n else {}
+            data = self.rfile.read(n) if n else b""
+            if len(data) != n:
+                raise ApiError(400, "Bad request.")
+            return json.loads(data or b"{}")
         except ValueError:
             raise ApiError(400, "Bad request.")
 
@@ -375,10 +440,11 @@ class Handler(BaseHTTPRequestHandler):
         path = self._path() or ""
         try:
             if path.startswith("/admin/"):                                # the dashboard's own POSTs (X-Dash checked there)
-                n = int(self.headers.get("Content-Length") or 0)
-                if n > 8_000_000:
-                    raise ApiError(413, "Too much data.")
-                return self._admin_proxy("POST", path, self.rfile.read(n) if n else b"")
+                n = self._content_length(8_000_000)
+                data = self.rfile.read(n) if n else b""
+                if len(data) != n:
+                    raise ApiError(400, "Bad request.")
+                return self._admin_proxy("POST", path, data)
             if self.headers.get("X-Sonomill") != "1":
                 raise ApiError(403, "Missing header.")
             body = self._body()
@@ -501,7 +567,9 @@ class Handler(BaseHTTPRequestHandler):
             return {"server": local, "online": [a for a in ext if catalog._fold(a["artist"]) not in names]}
         if path.startswith("/api/preview/"):
             s = self._session(listener=True)
-            f = s["previews"].get(path.rsplit("/", 1)[1])
+            with _SLOCK:
+                entry = s["previews"].get(path.rsplit("/", 1)[1])
+                f = entry.get("file") if isinstance(entry, dict) else entry
             if not f or not os.path.isfile(f):
                 raise ApiError(404, "Not found.")
             self._stream_file(f)
@@ -630,9 +698,11 @@ class Handler(BaseHTTPRequestHandler):
                                         [str(a) for a in (body.get("artists") or [])][:60])
             out = []
             with _SLOCK:
-                for it in items:
+                for it in items[:MAX_PREVIEWS_PER_SESSION]:
+                    while len(s["previews"]) >= MAX_PREVIEWS_PER_SESSION:
+                        s["previews"].pop(next(iter(s["previews"])), None)
                     key = secrets.token_urlsafe(9)
-                    s["previews"][key] = it.pop("file")
+                    s["previews"][key] = {"file": it.pop("file"), "t": time.time()}
                     out.append(dict(it, preview=key))
             return {"previews": out, "seconds": S.onboarding()["preview_seconds"]}
         if path == "/api/onboarding/finish":
@@ -666,8 +736,25 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/request/bulk":
             s = self._session(listener=True)
             u = s["user"]
-            toks = [str(t) for t in (body.get("tokens") or [])][:10]
-            items = [s["offers"][t] for t in toks if t in s["offers"]]
+            raw_tokens = body.get("tokens") or []
+            if not isinstance(raw_tokens, list):
+                raise ApiError(400, "Those results have expired. Search again.")
+            seen_tokens, seen_items, items = set(), set(), []
+            for raw in raw_tokens[:100]:
+                token = str(raw)
+                if token in seen_tokens:
+                    continue
+                seen_tokens.add(token)
+                item = s["offers"].get(token)
+                if not item:
+                    continue
+                key = reqqueue.item_key(item)
+                if key in seen_items:
+                    continue
+                seen_items.add(key)
+                items.append(item)
+                if len(items) >= 10:
+                    break
             if not items:
                 raise ApiError(400, "Those results have expired. Search again.")
             con = reqqueue.connect()
@@ -811,6 +898,31 @@ class Server(ThreadingHTTPServer):
     stopped the whole page. A deep backlog lets the burst queue instead (measured: 36 of 80 refused before, 0 after)."""
     request_queue_size = 256
     daemon_threads = True
+    max_handlers = 16
+
+    def __init__(self, *args, **kwargs):
+        self._handler_slots = threading.BoundedSemaphore(self.max_handlers)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        if not self._handler_slots.acquire(timeout=2):
+            try:
+                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+            except OSError:
+                pass
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._handler_slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._handler_slots.release()
 
 
 def serve(host=None, port=None, worker=True):

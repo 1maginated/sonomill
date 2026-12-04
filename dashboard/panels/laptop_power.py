@@ -34,9 +34,16 @@ def _fetch():
     """Returns (data, problem). problem is None, 'old' (agent has no /stats yet) or a short reason."""
     try:
         import laptop_ctl as LC
+        # Keep using richer readings from the legacy agent when it remains on its own port.
+        if LC.LEGACY_PORT != LC.PORT:
+            legacy_code, legacy_data = LC._req("GET", "/stats", timeout=4, port=LC.LEGACY_PORT)
+            if legacy_code == 200 and isinstance(legacy_data, dict):
+                return legacy_data, None
         code, data = LC._req("GET", "/stats", timeout=4)
         if code == 200 and isinstance(data, dict):
             return data, None
+        if code is None:
+            return None, "no answer"
         if code == 404:
             return None, "old"
         return None, "agent answered HTTP %s" % code
@@ -64,9 +71,9 @@ def get():
     d, problem = _fetch()
     if problem == "old":
         return {"status": "info", "summary": "laptop agent needs the new version", "alerts": [],
-                "blocks": [{"type": "text", "text": "The agent on the laptop does not have the /stats page yet. Copy C:\\navidrome\\laptop-helper\\laptop-agent-v2.py "
-                                                    "to the laptop's helper folder and restart the agent (on the laptop: Start-ScheduledTask 'Cover Helper Power Sync' after stopping the old "
-                                                    "agent on port 8189). Nothing else needs to change. Do this when no laptop benchmark is running, because the gate reads the agent too."}]}
+                "blocks": [{"type": "text", "text": "The laptop agent does not provide /stats yet. Install the current Sonomill laptop helper. "
+                                                    "If another helper already uses port 8189, keep it running and install this one on a free port; "
+                                                    "set LAPTOP_AGENT_PORT and the laptop agent_url to that port."}]}
     if problem:
         return {"status": "info", "summary": "laptop " + problem, "alerts": [],
                 "blocks": [{"type": "text", "text": "No reading. The agent only runs while the laptop is on AC power and awake."}]}
@@ -120,6 +127,7 @@ def get():
 
     # ---- CPU ----
     cpu_items = [
+        c.stat("CPU load", _f(cpu.get("util_pct"), "%.0f", " %")),
         c.stat("CPU clock (avg)", _f(clk.get("mhz_avg"), "%.0f", " MHz"), ("base %s MHz, fastest core %s MHz" % (_f(clk.get("mhz_base"), "%.0f"), _f(clk.get("mhz_top_core"), "%.0f"))) if clk else None),
         c.stat("CPU package", _f(cpu_w, "%.1f", " W") if cpu_w is not None else "needs LibreHardwareMonitor",
                None if cpu_w is not None else "optional, see the note below"),
@@ -166,11 +174,14 @@ def get():
             v = s.get("value")
             rows.append([s.get("name") or s.get("id"), "-" if v is None else str(v)])
         blocks.append({"type": "table", "title": "All LibreHardwareMonitor sensors on the laptop (power, temperature, clock, fan)", "cols": ["Sensor", "Value"], "rows": rows})
-    notes = ("GPU numbers come from nvidia-smi on the laptop. CPU clocks come from Windows and often show the base clock instead of the real boost clock. "
-             "Whole-laptop watts exist only on battery. For CPU package watts, temperature and fan speed, run LibreHardwareMonitor on the laptop as administrator "
-             "with its web server on port 8085; until then those rows say so. History fills only while a dashboard page is open.")
-    if lhm is None:
-        notes = "LibreHardwareMonitor is not answering on the laptop. " + notes
+    notes = ("The laptop helper reports basic GPU utilization, memory and temperature, CPU load, RAM, battery and idle time. "
+             "It does not report package power, GPU clocks or fan speed. For those details, run LibreHardwareMonitor on the laptop as administrator "
+             "with its web server on port 8085. GPU power history fills only while this page is open.")
+    if lhm is not None:
+        notes = ("Detailed readings are available from LibreHardwareMonitor. The laptop helper also reports basic GPU utilization, memory and temperature, "
+                 "CPU load, RAM, battery and idle time. GPU power history fills only while this page is open.")
+    else:
+        notes = "LibreHardwareMonitor is not answering (it is optional). " + notes
     blocks.append({"type": "text", "text": notes})
 
     parts = []
@@ -182,4 +193,10 @@ def get():
         parts.append("laptop %.0f W" % batt_w)
     if gpu.get("sm_mhz") is not None:
         parts.append("%.0f MHz" % gpu["sm_mhz"])
+    if gpu.get("util_pct") is not None:
+        parts.append("GPU %.0f%%" % gpu["util_pct"])
+    if temp is not None:
+        parts.append("GPU %.0f C" % temp)
+    if cpu.get("util_pct") is not None:
+        parts.append("CPU %.0f%%" % cpu["util_pct"])
     return {"status": status, "summary": ", ".join(parts) or "no readings", "alerts": alerts, "blocks": blocks}
