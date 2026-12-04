@@ -6,12 +6,13 @@ import { confirmDialog } from '../ui/confirm.js';
 
 const ENDPOINT = '/api/action/server_config/save';
 
-async function save(text) {
-  try { return await post(ENDPOINT, { text }); }
+async function save(text, revision) {
+  try { return await post(ENDPOINT, { text, revision }); }
   catch (e) {
+    if (e.status === 409 && e.data && e.data.conflict) throw new Error(e.data.error || 'Configuration changed. Reload and reapply your edits.');
     if (e.status === 409 && e.data && e.data.needs_confirm) {
       if (!(await confirmDialog({ title: 'Save server settings?', message: e.data.needs_confirm, confirmLabel: 'Save' }))) return null;
-      return post(ENDPOINT, { text, confirmed: true });
+      return post(ENDPOINT, { text, revision, confirmed: true });
     }
     throw e;
   }
@@ -28,13 +29,15 @@ export function mount(root) {
   const button = root.querySelector('#server-config-save');
   const status = root.querySelector('#server-config-status');
   let saved = '';
+  let revision = '';
   let dead = false;
   const load = async () => {
     status.textContent = 'Loading…';
     try {
       const result = await getJSON('/api/panel/server_config?fresh=1');
       if (dead) return;
-      saved = String(result.data && result.data.text || '{}\n');
+      saved = String(result.data && result.data.text || '{}\n').replace(/\r\n?/g, '\n');
+      revision = String(result.data && result.data.revision || '');
       area.value = saved;
       button.disabled = true;
       status.textContent = 'Loaded';
@@ -42,7 +45,10 @@ export function mount(root) {
   };
   const onInput = () => { button.disabled = area.value === saved; status.textContent = ''; };
   const onClick = async e => {
-    if (e.target.closest('#server-config-reload')) { load(); return; }
+    if (e.target.closest('#server-config-reload')) {
+      if (area.value !== saved && !(await confirmDialog({ title: 'Discard unsaved edits?', message: 'Reloading replaces the text with the saved configuration.', confirmLabel: 'Discard and reload' }))) return;
+      load(); return;
+    }
     if (!e.target.closest('#server-config-save')) return;
     let value;
     try {
@@ -52,10 +58,11 @@ export function mount(root) {
     button.disabled = true;
     status.textContent = 'Saving…';
     try {
-      const result = await save(JSON.stringify(value, null, 2) + '\n');
+      const result = await save(JSON.stringify(value, null, 2) + '\n', revision);
       if (!result) { button.disabled = false; status.textContent = 'Not saved'; return; }
       if (dead) return;
       saved = JSON.stringify(value, null, 2) + '\n';
+      revision = String(result.revision || revision);
       area.value = saved;
       status.textContent = result.message || 'Saved';
       toast(result.message || 'Saved');

@@ -37,6 +37,8 @@ def _fetch():
         code, data = LC._req("GET", "/stats", timeout=4)
         if code == 200 and isinstance(data, dict):
             return data, None
+        if code is None:
+            return None, "no answer"
         if code == 404:
             return None, "old"
         return None, "agent answered HTTP %s" % code

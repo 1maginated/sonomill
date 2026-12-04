@@ -21,9 +21,9 @@ import json
 import os
 import re
 import sys
-import threading
 
 import common as c
+from config_lock import lock_config
 
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
@@ -34,7 +34,6 @@ ORDER = 95
 TTL = 60
 PAGE, TAB, SLOT, ICON = "settings", "keys", "main", "lock"
 
-_CFG_LOCK = c.__dict__.setdefault("_keys_cfg_lock", threading.Lock())
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
 
 
@@ -111,7 +110,8 @@ def _cookie(body, ctx):
     if len(v) > 400 or _CTRL.search(v):
         raise _Bad("Use a browser name (firefox, chrome, edge ...) or the path of a cookies.txt file.")
     path = sk.COOKIE_SETTINGS[cid]["path"]
-    with _CFG_LOCK:
+    f = _cfg_path()
+    with lock_config(f):
         cfg = _read_cfg()
         blk = cfg
         for k in path[:-1]:
@@ -119,7 +119,6 @@ def _cookie(body, ctx):
                 blk[k] = {}
             blk = blk[k]
         blk[path[-1]] = v
-        f = _cfg_path()
         f.parent.mkdir(parents=True, exist_ok=True)
         tmp = f.with_suffix(".json.tmp-keys")
         tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

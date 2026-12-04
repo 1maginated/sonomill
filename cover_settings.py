@@ -17,6 +17,7 @@ CPU-only install works with any preset and downloads no model.
 """
 import json, os, re, time
 from pathlib import Path
+from config_lock import lock_config
 
 CONFIG = Path(os.environ.get("SONO_CONFIG") or Path(__file__).resolve().parent / "dashboard" / "config.json")
 BLOCK = "cover_processing"
@@ -236,25 +237,26 @@ def summary(cfg=None):
 def save(changes):
     """Merge admin changes into config.json (timestamped backup, atomic replace). Choosing a preset also sets "shapes" to it,
     so switching to custom starts from the preset that was showing. -> (new settings, changed keys)."""
-    raw = _raw()
-    cur = clean(raw.get(BLOCK))
-    new = dict(cur, shapes=dict(cur["shapes"]))
-    for k, v in (changes or {}).items():
-        if k == "shapes" and isinstance(v, dict):
-            new["shapes"].update({s: m for s, m in v.items() if s in METHODS})
-        elif k in EDITABLE:
-            new[k] = v
-    if new.get("preset") in PRESETS and new["preset"] != cur["preset"]:
-        new["shapes"] = dict(PRESETS[new["preset"]])
-    new = clean(new)
-    diff = sorted(k for k in EDITABLE if new[k] != cur[k])
-    if not diff:
-        return new, []
-    raw[BLOCK] = new
-    if CONFIG.exists():
-        CONFIG.with_name(CONFIG.name + ".bak-covers-" + time.strftime("%Y%m%d-%H%M%S")).write_bytes(CONFIG.read_bytes())
-    tmp = CONFIG.with_name(CONFIG.name + ".tmp")
-    tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, CONFIG)
-    _cache["v"] = None
+    with lock_config(CONFIG):
+        raw = _raw()
+        cur = clean(raw.get(BLOCK))
+        new = dict(cur, shapes=dict(cur["shapes"]))
+        for k, v in (changes or {}).items():
+            if k == "shapes" and isinstance(v, dict):
+                new["shapes"].update({s: m for s, m in v.items() if s in METHODS})
+            elif k in EDITABLE:
+                new[k] = v
+        if new.get("preset") in PRESETS and new["preset"] != cur["preset"]:
+            new["shapes"] = dict(PRESETS[new["preset"]])
+        new = clean(new)
+        diff = sorted(k for k in EDITABLE if new[k] != cur[k])
+        if not diff:
+            return new, []
+        raw[BLOCK] = new
+        if CONFIG.exists():
+            CONFIG.with_name(CONFIG.name + ".bak-covers-" + time.strftime("%Y%m%d-%H%M%S")).write_bytes(CONFIG.read_bytes())
+        tmp = CONFIG.with_name(CONFIG.name + ".tmp")
+        tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, CONFIG)
+        _cache["v"] = None
     return new, diff

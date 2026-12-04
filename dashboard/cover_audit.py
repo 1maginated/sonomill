@@ -211,11 +211,20 @@ def _read_flags():
             return {}
         # IDs used to case-fold paths. Re-key saved flags by their stored relative path
         # so existing reviews survive the move to case-sensitive IDs.
-        current_ids = {item["relative"]: item["id"] for item in _scan()}
+        items = _scan()
+        current_ids = {item["relative"]: item["id"] for item in items}
+        folded_ids = {}
+        for item in items:
+            folded_ids.setdefault(item["relative"].casefold(), []).append(item["id"])
         migrated = {}
         for ident, flag in data.items():
             relative = flag.get("relative") if isinstance(flag, dict) else None
-            migrated[current_ids.get(relative, ident)] = flag
+            current_id = current_ids.get(relative)
+            if current_id is None and isinstance(relative, str):
+                matches = folded_ids.get(relative.casefold(), ())
+                if len(matches) == 1:
+                    current_id = matches[0]
+            migrated[current_id or ident] = flag
         return migrated
     except (OSError, ValueError):
         return {}
