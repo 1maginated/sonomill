@@ -29,13 +29,6 @@ rm -f "$HOME_DIR/.write-test"
 # Install or upgrade the app files in the home volume (locked, so three containers starting together take turns).
 python -m sonomill.cli setup --home "$HOME_DIR" --quiet
 
-# YouTube breaks old yt-dlp versions: the scheduler (the only container that downloads) updates it on start unless
-# SONO_YTDLP_UPDATE=0. A failed update keeps the version in the image.
-if [ "$1" = "scheduler" ] && [ "${SONO_YTDLP_UPDATE:-1}" = "1" ]; then
-  timeout 120 pip install -q --upgrade yt-dlp >/dev/null 2>&1 && echo "yt-dlp $(yt-dlp --version 2>/dev/null)" \
-    || echo "yt-dlp update skipped (offline, or no rights to update the image as this user); using $(yt-dlp --version 2>/dev/null)"
-fi
-
 cd "$HOME_DIR"
 case "$1" in
   scheduler) exec python scheduler.py run --skip-services dashboard,listen-receiver,listener-page ;;

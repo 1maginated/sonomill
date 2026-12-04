@@ -7,7 +7,7 @@ secrets, data and the plugin's Go source; pyproject.toml pins the same versions 
 runs only Navidrome without a profile (the original server's way) and the Sonomill services under "sonomill";
 sonopaths' new settings (AI backend, cookies, path mapping).
 """
-import json, os, re, shutil, subprocess, sys, tempfile, unittest
+import json, os, re, shutil, subprocess, sys, tempfile, unittest, zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -205,6 +205,19 @@ class RepoFilesTest(unittest.TestCase):
         self.assertIn('profiles: ["sonomill"]', text)
         self.assertIn("COMPOSE_PROFILES=sonomill", (REPO / ".env.example").read_text(encoding="utf-8"))
         self.assertNotIn("0.0.0.0:", text, "no port is published on every interface")
+        self.assertIn('user: "${PUID:-1000}:${PGID:-1000}"', text)
+        self.assertIn("- ALL", text)
+        self.assertIn("no-new-privileges:true", text)
+        self.assertNotIn("SONO_YTDLP_UPDATE", text)
+        self.assertNotIn("SONO_YTDLP_UPDATE", (REPO / "docker" / "entrypoint.sh").read_text(encoding="utf-8"))
+
+    def test_plugin_archive_contains_current_manifest_and_receiver_host(self):
+        source = json.loads((REPO / "navidrome-plugin" / "manifest.json").read_text(encoding="utf-8"))
+        archive = REPO / "navidrome-plugin" / "dist" / "sonomill.ndp"
+        with zipfile.ZipFile(archive) as ndp:
+            packaged = json.loads(ndp.read("manifest.json").decode("utf-8"))
+        self.assertEqual(packaged, source)
+        self.assertIn("receiver", packaged["permissions"]["http"]["requiredHosts"])
 
 
 class ServiceCommandTest(unittest.TestCase):
