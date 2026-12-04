@@ -49,13 +49,13 @@ function personCard(p, d) {
     <div class="kpi"><b>${p.sources.filter(s => s.has_link).length}/${p.sources.length}</b><span>sources linked</span><i>${p.owner ? 'read with your cookies' : 'no cookies'}</i></div></div>`;
   const health = p.health ? `<p class="calm-line lx-gap">${icon(p.health.level === 'warn' ? 'triangle-alert' : 'info')}${esc(p.health.text)}</p>` : '';
   // 21 Nov 2026: a listener can have several YouTube playlists; each row has its own buttons, and the form below adds one
-  // 25 Nov 2026: the owner gets the same buttons and form for extra playlists; their main and Gym rows stay sync.ps1's (managed)
+  // 3 Dec 2026: the owner can change main and Gym playlist links here; sync.ps1 still performs their scheduled reads.
   const srcBtns = s => `<td data-h="">
       <button type="button" class="btn sm" data-do="srclink" data-sid="${esc(s.id)}">Change link</button>
       <button type="button" class="btn sm" data-do="srcremove" data-sid="${esc(s.id)}">Stop reading</button></td>`;
   const srcs = `<h4 class="lx-h">${p.owner ? 'Sources' : 'YouTube playlists'}</h4><div class="tw lx-gap"><table><thead><tr><th>${p.owner ? 'Source' : 'Playlist'}</th><th>Link</th><th>Last accepted read</th><th>Songs</th><th></th></tr></thead><tbody>${p.sources.map(s =>
     `<tr><td data-h="Source"><b>${esc(s.name || s.id)}</b> <span class="faint">${esc(s.platform)} · ${esc(s.role || s.id)}</span></td><td data-h="Link">${s.has_link ? 'set' : '<b>missing</b>'}</td>` +
-    (s.managed ? `<td data-h="Last accepted read" colspan="2"><span class="faint">read by sync.ps1, as before</span></td><td data-h=""><button type="button" class="btn sm" data-do="srcremove" data-sid="${esc(s.id)}">Stop reading</button></td></tr>`
+    (s.managed ? `<td data-h="Last accepted read" colspan="2"><span class="faint">scheduled by sync.ps1</span></td><td data-h=""><button type="button" class="btn sm" data-do="srclink" data-owner="1" data-sid="${esc(s.id)}">Change link</button> <button type="button" class="btn sm" data-do="srcremove" data-sid="${esc(s.id)}">Stop reading</button></td></tr>`
       : `<td data-h="Last accepted read">${s.accepted ? esc(when(s.accepted)) : '<span class="faint">waiting for the first read</span>'}</td><td data-h="Songs">${num(s.count)}</td>${srcBtns(s)}</tr>`)).join('') || `<tr><td colspan="5">No playlists yet: they only get Discovery songs.</td></tr>`}</tbody></table></div>` +
     `<div class="lx-form lx-gap lx-addsrc">
       <label class="lx-num"><span><b>Add a YouTube playlist</b><small>${p.owner ? 'Read with your cookies, so private ones work too. Songs you add to it later on YouTube arrive by themselves.' : 'Public or unlisted, with at least one song. Songs they add to it later on YouTube arrive by themselves.'}</small></span><input class="inp plain" data-newyt type="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/playlist?list=..." aria-label="YouTube playlist link"></label>
@@ -359,7 +359,7 @@ export function mount(root, ctx) {
     if (k === 'preview') { await run(b, 'preview', { uid }); return; }
     if (k === 'link' || k === 'srclink') {
       const { promptDialog } = await import('../ui/confirm.js');
-      const v = await promptDialog({ title: 'New playlist link', message: 'Public or unlisted YouTube playlist link. It is stored only in users.secrets.json on this PC.', confirmLabel: 'Next' });
+      const v = await promptDialog({ title: 'New playlist link', message: b.dataset.owner === '1' ? 'YouTube playlist link. Owner playlists use your saved cookies if needed.' : 'Public or unlisted YouTube playlist link.', confirmLabel: 'Next' });
       if (v) { if (await run(b, 'link', { uid, sid: b.dataset.sid || '', youtube: v.trim() })) again(); }
       return;
     }

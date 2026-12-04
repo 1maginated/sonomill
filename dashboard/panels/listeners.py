@@ -871,10 +871,10 @@ def _act(action, body, ctx):
         sid = str(body.get("sid") or "") or (rec.get("sources") or [{"id": "main"}])[0]["id"]
         if sid not in {s.get("id") for s in rec.get("sources", [])}:
             raise _Bad("no playlist %r for %s" % (sid, uid))
-        if uid == U.OWNER_UID and next(s for s in rec["sources"] if s.get("id") == sid).get("role") != "extra":
-            raise _Bad("your main and Gym links are managed by sync.ps1")    # 25 Nov 2026: owner extras can change here
-        ctx.need_confirm(body, "Replace %s's playlist link? The next read must pass the 95%% guard against their last accepted list, "
-                               "so a very different playlist is held back until it reads the same twice." % (rec.get("display") or uid))
+        src = next(s for s in rec["sources"] if s.get("id") == sid)
+        ctx.need_confirm(body, "Replace the '%s' playlist link? The next read must pass the 95%% guard against its last accepted list, "
+                               "so a very different playlist is held back until it reads the same twice." %
+                               (src.get("name") or rec.get("display") or uid))
         A = _adm()
         sec = A._load(U.SECRETS)
         sec.setdefault(uid, {}).setdefault("sources", {})[sid] = link

@@ -2,6 +2,18 @@
 
 The helper lets an existing Sonomill server check whether a Windows laptop is free, read its basic power and hardware state, and (when you configure commands) start or stop LM Studio or ComfyUI there. It is optional; Sonomill and its local AI options work without it. The agent uses only Python's standard library and listens on one chosen IPv4 address.
 
+## Short setup path
+
+For basic monitoring and LM Studio control, the minimum setup is:
+
+1. On the Sonomill server, run `python laptop-helper/create-token.py`.
+2. Copy `laptop-helper/laptop-agent.token` to the laptop over a private method.
+3. On the laptop, run `install.ps1` with its private bind address and the copied token file, then add the firewall rule below restricted to the Sonomill server's address.
+4. On the Sonomill server, open **Settings > Server config** from the server PC and set `laptop_ip` to the laptop's private address. The dashboard's laptop switch remains off until you turn it on.
+5. To allow laptop model jobs, add the `laptop` block shown below to `covers-gate.json`. The agent can monitor hardware without custom commands; LM Studio start/stop commands are filled in only when its `lms` CLI is on PATH. ComfyUI needs explicit commands in the laptop's `services.json`.
+
+The token transfer and restricted firewall rule are intentional: the dashboard cannot safely open a port or move a credential between computers for you. The detailed steps below show the exact commands and JSON blocks.
+
 ## Network and privacy
 
 Use a Tailscale address or a private LAN address. Do not expose port 8189 to the public internet. All agent endpoints require the unique token shared by this Sonomill installation; the status routes can report power, resource use, and names from the process list you ask them to watch. Restrict inbound port 8189 to the Sonomill server with your laptop firewall.
