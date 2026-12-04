@@ -2,6 +2,7 @@ param(
     [Parameter(Mandatory = $true)] [string] $BindAddress,
     [Parameter(Mandatory = $true)] [string] $TokenFile,
     [string] $InstallDir = (Join-Path $env:LOCALAPPDATA 'SonomillLaptopAgent'),
+    [ValidateRange(1024, 65535)] [int] $Port = 8189,
     [switch] $RegisterTask
 )
 
@@ -23,6 +24,15 @@ $isPrivate = ($octets[0] -eq 10) -or
 if (-not $isPrivate) { Fail 'Use an RFC1918 LAN address or a Tailscale 100.64.0.0/10 address.' }
 $localAddresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { $_.IPAddress })
 if ($BindAddress -notin $localAddresses) { Fail 'BindAddress is not assigned to this laptop. Use its Tailscale IPv4 address or a private LAN address.' }
+$portProbe = $null
+try {
+    $portProbe = [System.Net.Sockets.TcpListener]::new($ip, $Port)
+    $portProbe.Start()
+} catch {
+    Fail "TCP port $Port is unavailable on $BindAddress. Choose a free port with -Port before installing."
+} finally {
+    if ($portProbe) { $portProbe.Stop() }
+}
 if (-not (Test-Path -LiteralPath $TokenFile -PathType Leaf)) { Fail 'TokenFile does not exist.' }
 $token = (Get-Content -LiteralPath $TokenFile -Raw).Trim()
 if ($token.Length -lt 40) { Fail 'Token file looks too short; generate a new token on the Sonomill server.' }
@@ -56,7 +66,7 @@ if ($lms -and $services.lmstudio) {
         $services | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $servicesPath -Encoding utf8
     }
 }
-$config = [ordered]@{ bind_address = $BindAddress; port = 8189; token_file = $tokenDest; services_file = $servicesPath }
+$config = [ordered]@{ bind_address = $BindAddress; port = $Port; token_file = $tokenDest; services_file = $servicesPath }
 $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding utf8
 
 # Restrict the token file to the current Windows account.
@@ -87,7 +97,7 @@ if ($RegisterTask) {
 }
 
 Write-Output "Installed Sonomill laptop agent in $InstallDir"
-Write-Output "It is bound only to $BindAddress`:8189. Review services.json before using start/stop controls."
+Write-Output "It is bound only to $BindAddress`:$Port. Review services.json before using start/stop controls."
 if ($lms) { Write-Output 'LM Studio commands were found and added to services.json.' }
 else { Write-Output 'LM Studio was not found on PATH; configure its command in services.json if you want service controls.' }
 if (-not $RegisterTask) {

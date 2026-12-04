@@ -27,6 +27,7 @@ export function mount(root) {
     <div class="lx-btns" style="margin-top:12px"><button type="button" class="btn pri" id="server-config-save">Save configuration</button><button type="button" class="btn" id="server-config-reload">Reload</button><span id="server-config-status" class="muted" role="status" aria-live="polite"></span></div></section>`;
   const area = root.querySelector('#server-config-json');
   const button = root.querySelector('#server-config-save');
+  const reload = root.querySelector('#server-config-reload');
   const status = root.querySelector('#server-config-status');
   let saved = '';
   let revision = '';
@@ -56,17 +57,24 @@ export function mount(root) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Use a JSON object at the top level.');
     } catch (err) { status.textContent = err.message; return; }
     button.disabled = true;
+    area.disabled = true;
+    reload.disabled = true;
     status.textContent = 'Saving…';
     try {
       const result = await save(JSON.stringify(value, null, 2) + '\n', revision);
-      if (!result) { button.disabled = false; status.textContent = 'Not saved'; return; }
+      if (!result) { status.textContent = 'Not saved'; return; }
       if (dead) return;
       saved = JSON.stringify(value, null, 2) + '\n';
       revision = String(result.revision || revision);
       area.value = saved;
       status.textContent = result.message || 'Saved';
       toast(result.message || 'Saved');
-    } catch (err) { status.textContent = err.message; button.disabled = false; }
+    } catch (err) { status.textContent = err.message; }
+    finally {
+      area.disabled = false;
+      reload.disabled = false;
+      if (!dead) button.disabled = area.value === saved;
+    }
   };
   area.addEventListener('input', onInput);
   root.addEventListener('click', onClick);

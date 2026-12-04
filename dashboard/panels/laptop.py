@@ -79,18 +79,23 @@ def _gather():
 
     avg_ms, loss_pct = _ping()
 
+    try:
+        import laptop_ctl as LC
+        agent_port = LC.PORT
+    except Exception:
+        LC = None
+        agent_port = 8189
     ports = {}
-    for port, name in [(8188, "ComfyUI"), (8189, "status agent"), (1234, "LM Studio")]:
+    for port, name in [(8188, "ComfyUI"), (agent_port, "status agent"), (1234, "LM Studio")]:
         try:
             ports[port] = c.port_open(LAPTOP, port, 1.5)
         except Exception:
             ports[port] = False
 
     agent = None
-    if ports.get(8189):
+    if ports.get(agent_port):
         try:
-            import laptop_ctl as LC
-            code, data = LC._req("GET", "/status", timeout=5)
+            code, data = LC._req("GET", "/status", timeout=5) if LC else (None, {})
             if code == 200 and isinstance(data, dict):
                 agent = data
         except Exception:
@@ -200,8 +205,14 @@ def get():
 
     # KV block for ports
     kv_items = []
-    port_names = {8188: "ComfyUI", 8189: "status agent", 1234: "LM Studio"}
-    for port in (8188, 8189, 1234):
+    agent_port = 8189
+    try:
+        import laptop_ctl as LC
+        agent_port = LC.PORT
+    except Exception:
+        pass
+    port_names = {8188: "ComfyUI", agent_port: "status agent", 1234: "LM Studio"}
+    for port in (8188, agent_port, 1234):
         name = port_names[port]
         open_ = ports.get(port, False)
         kv_items.append([f"{name} ({port})", "answering" if open_ else "not answering"])
