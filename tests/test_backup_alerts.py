@@ -53,6 +53,7 @@ class BackupTest(unittest.TestCase):
                "FAKE_RESTIC_LOG": str(self.log), "SONO_BACKUP_REPOSITORY": "", "SONO_BACKUP_PASSWORD": ""}
         self.patches = [mock.patch.dict(os.environ, env),
                         mock.patch.object(backup, "HERE", self.home), mock.patch.object(backup, "STATUS", self.home / "digest" / "backup-status.json"),
+                        mock.patch.object(backup, "LOCK", self.home / "digest" / "backup.lock"),
                         mock.patch.object(backup, "STAGE", self.home / "digest" / "backup-stage"),
                         mock.patch.object(backup, "restic_bin", lambda: str(fake)),
                         mock.patch.object(backup.sonopaths, "ND_BACKUPS", self.nd / "backup"),
