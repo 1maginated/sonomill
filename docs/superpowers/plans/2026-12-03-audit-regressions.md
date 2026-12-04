@@ -56,4 +56,4 @@
 
 - [x] Run the targeted tests and the full Python suite requested by the user.
 - [x] Run syntax/static checks and inspect the final diff and worktree status.
-- [ ] Push the `codex/sonomill-audit-fixes` branch and open a PR to `main` describing changes and verification.
+- [x] Push the `codex/sonomill-audit-fixes` branch and open a PR to `main` describing changes and verification.
