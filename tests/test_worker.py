@@ -281,3 +281,75 @@ class PromptBoxFallbackTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Ctx:
+    proxied = False
+
+    def __init__(self):
+        self.logged = []
+
+    def need_confirm(self, body, sentence):
+        if body.get("confirmed") is not True:
+            raise RuntimeError("confirm: " + sentence)
+
+    def log(self, msg):
+        self.logged.append(msg)
+
+
+class WorkerPanelTest(Base):
+    def setUp(self):
+        super().setUp()
+        from panels import worker as P
+        self.P = P
+        p = mock.patch.object(P, "_view", return_value={"switch": True, "free": None, "reasons": [], "age": None, "active": 0})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_get_shows_settings_and_state(self):
+        r = self.P.get()
+        self.assertEqual(r["data"]["settings"]["fallback"], ["server", "cloud"])
+        self.assertIn("laptop", r["data"]["profiles"])
+        self.assertEqual(r["data"]["state"], "unknown")
+        self.assertIn("server, then cloud", r["summary"])
+
+    def test_paused_state(self):
+        WS.pause(None)
+        r = self.P.get()
+        self.assertEqual(r["data"]["state"], "paused")
+        self.assertIn("paused", r["data"]["why"])
+
+    def test_pause_and_resume_actions(self):
+        ctx = Ctx()
+        code, out = self.P.act("pause", {"minutes": 60}, ctx)
+        self.assertEqual(code, 200)
+        self.assertTrue(WS.load(refresh=True)["paused_until"])
+        code, out = self.P.act("resume", {}, ctx)
+        self.assertEqual(WS.load(refresh=True)["paused_until"], "")
+        self.assertEqual(len(ctx.logged), 2)
+
+    def test_bad_pause_minutes(self):
+        self.assertEqual(self.P.act("pause", {"minutes": "soon"}, Ctx())[0], 400)
+        self.assertEqual(self.P.act("pause", {"minutes": -5}, Ctx())[0], 400)
+
+    def test_save_asks_first_then_saves(self):
+        with self.assertRaises(RuntimeError):
+            self.P.act("save", {"changes": {"cpu_max_pct": 65}}, Ctx())
+        self.assertEqual(WS.load(refresh=True)["cpu_max_pct"], 50)
+        code, out = self.P.act("save", {"changes": {"cpu_max_pct": 65}, "confirmed": True}, Ctx())
+        self.assertEqual(code, 200)
+        self.assertEqual(WS.load(refresh=True)["cpu_max_pct"], 65)
+
+    def test_save_nothing_changed(self):
+        code, out = self.P.act("save", {"changes": {"cpu_max_pct": 50}}, Ctx())
+        self.assertEqual((code, out["message"]), (200, "Nothing changed."))
+
+    def test_save_rejects_non_dict(self):
+        self.assertEqual(self.P.act("save", {"changes": "x"}, Ctx())[0], 400)
+
+    def test_check_now_uses_fresh_view(self):
+        with mock.patch.object(self.P, "_view", return_value={"switch": True, "free": False, "reasons": ["GPU busy (64%)"], "age": 0}) as v:
+            code, out = self.P.act("check", {}, Ctx())
+        v.assert_called_with(True)
+        self.assertEqual(out["state"], "busy")
+        self.assertIn("GPU busy", out["why"])

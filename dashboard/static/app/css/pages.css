@@ -110,3 +110,25 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .cs-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); align-items: center; }
 .cs-pair img { width: 100%; height: auto; border-radius: var(--r-frame); background: var(--surface-2); }
 .cs-gal + .cs-actions { margin-top: var(--s4); }
+
+/* ---------- Worker: Settings > Worker (7 Dec 2026, pages/workersettings.js; shares the .cs form pieces) ---------- */
+.wk-now { display: grid; gap: var(--s2); }
+.wk-state { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s3); }
+.wk-why { margin: 0; font-size: 1.15em; font-weight: 600; text-wrap: balance; min-width: 0; overflow-wrap: anywhere; }
+.wk-now .muted { margin: 0; }
+.wk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-top: var(--s4); }
+.wk-actions .btn .i { width: 1em; height: 1em; }
+.wk-pause { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.wk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s3) var(--s5); margin-top: var(--s3); }
+.wk-grid > label, .wk-inline { display: grid; gap: var(--s1); }
+.wk-grid > label { align-content: space-between; }
+.wk-num { display: flex; align-items: center; gap: var(--s2); }
+.wk-num input.inp { width: 7em; font-variant-numeric: tabular-nums; }
+.wk-inline input.inp:not([type="number"]) { max-width: 16em; }
+.wk-progs { margin-top: var(--s3); }
+.wk-progs textarea.inp { width: 100%; max-width: 32em; font: inherit; resize: vertical; }
+.wk-more > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); cursor: pointer; list-style: none; }
+.wk-more > summary::-webkit-details-marker { display: none; }
+.wk-more > summary::before { content: "+"; width: 1em; color: var(--text-2); }
+.wk-more[open] > summary::before { content: "\2212"; }
+@media (pointer: coarse), (max-width: 767px) { .wk-actions .btn, .wk .inp, .wk-more > summary { min-height: 44px; } .wk-inline input.inp:not([type="number"]) { max-width: none; } }
