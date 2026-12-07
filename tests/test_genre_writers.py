@@ -132,5 +132,55 @@ class GenreTaggerWriterTest(TempCase):
         self.assertEqual(self.gt.read_tags(Path(p)), {"title": "", "artist": "", "genre": []})
 
 
+class GymRedecideTest(TempCase):
+    """BUG-02 (7 Dec 2026): phase B2 must not strip Gym from saved seed songs when the seed list cannot be read."""
+    def setUp(self):
+        super().setUp()
+        import argparse
+        from pathlib import Path
+        self.gt = gt = load_script("genre-tagger.py", "genre_tagger_b2_under_test")
+        lib = Path(self.t("library")); lib.mkdir()
+        self.vids = ["seed0000001", "plst0000001", "othr0000001"]
+        for v in self.vids:
+            (lib / (v + ".mp3")).write_bytes(b"x")
+        gt.STATE = Path(self.tmp)
+        gt.LOG_FILE = Path(self.t("log.txt"))
+        recs = [{"id": "seed0000001", "seed": True, "gym": True, "gym_src": "seed", "score": 0.1, "genres": ["Pop"], "tagged": ["Pop", "Gym"]},
+                {"id": "plst0000001", "seed": False, "gym": True, "gym_src": "playlist", "score": 0.1, "genres": ["Pop"], "tagged": ["Pop", "Gym"]},
+                {"id": "othr0000001", "seed": False, "gym": False, "gym_src": "-", "score": 0.1, "genres": ["Pop"], "tagged": ["Pop"]}]
+        with open(self.t("genre-results.jsonl"), "w", encoding="utf-8") as f:
+            for r in recs:
+                f.write(json.dumps(r) + "\n")
+        self.args = argparse.Namespace(music_dir=str(lib), apply=True, limit=0, force=False, upgrade=False, redo_genres="",
+                                       vocab=None, overwrite=False, no_llm=True, no_youtube=True, threshold=gt.GYM_THRESHOLD,
+                                       lm_url="", model="auto", nd_url="http://127.0.0.1:1", nd_user=None, nd_pass=None,
+                                       seed_playlist="Gym Seed", seed_file="", ytdlp="yt-dlp", ffmpeg="ffmpeg", cookies_browser="")
+
+    def results(self):
+        return self.gt.load_jsonl(self.gt.STATE / "genre-results.jsonl")
+
+    def run_with(self, seed_ids, seed_err):
+        gt = self.gt
+
+        def gym_sources():
+            gt.GYM_PL, gt.GYM_CLF, gt.GYM_OLD = {"plst0000001"} | {"p%010d" % i for i in range(60)}, {}, set()
+        with mock.patch.object(gt, "fetch_seed_ids", return_value=(set(seed_ids), seed_err)), \
+                mock.patch.object(gt, "refresh_gym_sources", side_effect=gym_sources), \
+                mock.patch.object(gt, "read_tags", return_value={"genre": ["Pop"], "title": "t"}), \
+                mock.patch.object(gt, "write_genres") as wg:
+            gt.run(self.args)
+        return wg
+
+    def test_unreadable_seed_list_keeps_saved_seed_gym(self):
+        self.run_with(set(), "could not read seed playlist: timed out")
+        self.assertTrue(self.results()["seed0000001"]["gym"])
+
+    def test_saved_seed_stays_gym_when_seed_list_is_empty(self):
+        self.run_with(set(), None)
+        self.assertTrue(self.results()["seed0000001"]["gym"])
+        self.assertTrue(self.results()["plst0000001"]["gym"])
+        self.assertFalse(self.results()["othr0000001"]["gym"])
+
+
 if __name__ == "__main__":
     unittest.main()

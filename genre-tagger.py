@@ -971,12 +971,18 @@ def run(args):
         return 0
     # ---- phase B2: re-decide Gym when this install has personal calibration (or an explicit seed was added)
     gym_add = gym_del = 0
+    # BUG-02 (7 Dec 2026): a seed list that failed to read is not an empty one. Keep every saved verdict until it reads
+    # again; songs saved as seeds also stay seeds (rec["seed"]), as before 3 Dec.
+    seed_unreadable = bool(seed_err) and seed_err.startswith("could not read seed playlist")
+    if seed_unreadable:
+        log("Gym re-decide skipped: %s." % seed_err)
     for vid, rec in results.items():
-        if vid not in files:
+        if seed_unreadable or vid not in files:
             continue
-        if not gym_enabled and vid not in seed_ids:
+        was_seed = bool(rec.get("seed")) or vid in seed_ids
+        if not gym_enabled and not was_seed:
             continue
-        now_gym, src = decide_gym(vid, rec.get("score") or 0.0, vid in seed_ids, args.threshold, gym_enabled)
+        now_gym, src = decide_gym(vid, rec.get("score") or 0.0, was_seed, args.threshold, gym_enabled)
         if now_gym != bool(rec.get("gym")):
             rec["gym"], rec["gym_src"] = now_gym, src
             append_jsonl(res_f, rec)
