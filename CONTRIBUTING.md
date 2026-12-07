@@ -10,6 +10,7 @@ community maintainers later; that will be announced here when it happens.
 - **Small fixes** (a bug, a typo, a doc that is wrong): open a pull request straight away.
 - **Anything larger** (a new feature, a new music source, a change to how the library is written): open an issue first and
   describe what you want to do, so nobody spends a weekend on something that can't be merged.
+- Planned work and its order are in [docs/ROADMAP.md](docs/ROADMAP.md); check it before starting something larger.
 - Please be patient with reviews; this is a spare-time project.
 
 ## Ground rules
