@@ -142,7 +142,7 @@ def word_path(size, lean=FULL["lean"]):
     cap = font["OS/2"].sCapHeight
     s = size / cap
     k = math.tan(math.radians(lean))
-    pen, bounds, x = SVGPathPen(gs), BoundsPen(gs), 0.0
+    pen, bounds, x = SVGPathPen(gs, precision=2), BoundsPen(gs), 0.0
     for i, ch in enumerate(WORD):
         glyph = cmap[ord(ch)]
         # flip y, scale, and lean: higher points move right, like the note

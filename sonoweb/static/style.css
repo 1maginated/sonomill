@@ -15,7 +15,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font-size: 16px; li
 .top { display: flex; align-items: center; gap: var(--gap); padding: 10px 16px; border-bottom: 1px solid var(--line);
        background: var(--surface); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
 .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 20px; letter-spacing: -.03em; margin-right: auto; color: var(--ink); text-decoration: none; }
-.brand svg { width: 28px; height: 28px; flex: none; }
+.brand svg { display: block; flex: none; }
 nav { display: flex; gap: 4px; flex-wrap: wrap; padding: 4px; border-radius: 22px; background: var(--surface-2); }
 main { max-width: 860px; margin: 0 auto; padding: 16px; }
 h1, h2 { margin: 4px 0 8px; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; } h2 { font-size: 1.3rem; }
