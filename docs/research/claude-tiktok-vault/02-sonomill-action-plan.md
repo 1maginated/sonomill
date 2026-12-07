@@ -11,6 +11,10 @@ full video tool that belongs on the laptop renderer, so only its agent skills (`
 on first run, which can be declined. Everything
 else below still waits for approval.
 
+**Applied 7 Dec 2026:** the design, development, AI, copy and video parts of this plan are now standing practice in
+[`docs/HOW-WE-BUILD.md`](../../HOW-WE-BUILD.md) and tied to each roadmap item in
+[`docs/ROADMAP.md`](../../ROADMAP.md#vault-practices-by-phase).
+
 Related threads (referenced, not duplicated): **Pick a new Sonomill brand direction** (Pinterest data on the
 laptop, "Pressed ink" draft) and **Audit design system, promo and models** (DS-xx / MOD-xx items).
 
