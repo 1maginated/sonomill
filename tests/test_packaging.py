@@ -208,8 +208,11 @@ class RepoFilesTest(unittest.TestCase):
         self.assertIn('user: "${PUID:-1000}:${PGID:-1000}"', text)
         self.assertIn("- ALL", text)
         self.assertIn("no-new-privileges:true", text)
-        self.assertNotIn("SONO_YTDLP_UPDATE", text)
-        self.assertNotIn("SONO_YTDLP_UPDATE", (REPO / "docker" / "entrypoint.sh").read_text(encoding="utf-8"))
+        # BUG-05 (7 Dec 2026): yt-dlp updates go to the home volume (writable by the non-root user), never into the image
+        entry = (REPO / "docker" / "entrypoint.sh").read_text(encoding="utf-8")
+        self.assertIn("SONO_YTDLP_UPDATE", text)
+        self.assertIn('--target "$TOOLS.new" yt-dlp', entry)
+        self.assertIn('PATH="$TOOLS/bin:$PATH"', entry)
 
     def test_plugin_archive_contains_current_manifest_and_receiver_host(self):
         source = json.loads((REPO / "navidrome-plugin" / "manifest.json").read_text(encoding="utf-8"))
