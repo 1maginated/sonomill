@@ -78,7 +78,7 @@ use. Security items from the same vault are tracked in the 7 Dec security audit 
 | 3 Missing scheduled scripts (TODO-02, TODO-03) | Failing test first (`tdd`): a test that every script named in `schedule.default.json` exists in the repo. Then commit `lyrics-sync.ps1` and `speed-tiers.py`. | the schedule test passes on Windows and Ubuntu CI |
 | 4 Community standards (TODO-11) | PR template asks "skills used" and "how verified" (playbook 1.1, V17). Issue templates for bug, feature, design feedback. Add Dependabot (hole 18). Copy through `humanizer`. | GitHub community profile 100% |
 | 4a VAULT-01 `CLAUDE.md` + build guide (*proposed*) | Short root `CLAUDE.md` pointing to `HOW-WE-BUILD.md`, `ROADMAP.md`, `dashboard/DESIGN.md`, test command, owner rules (V17 "one place every agent reads"). | merged; threads cite it |
-| 4b VAULT-02 Repo hooks (*proposed*) | Run `claude-automation-recommender` once (TOOL-15), then pick by hand: run tests before a commit, refuse `*.bak-*` files in served folders, refuse starting Docker from a shell. Needs owner OK (config change). | hooks in `.claude/settings.json`, tested once |
+| 4b VAULT-02 Repo hooks (*proposed*) | Run `claude-automation-recommender` once (TOOL-15), then pick by hand: run tests before a commit, refuse `*.bak-*` files in served folders, refuse starting Docker from a shell. Needs owner OK (config change). | **Built (PR for VAULT-02):** `.claude/settings.json` + `.claude/hooks/guard.py`, tests in `tests/test_claude_hooks.py`. The recommender only runs on the server PC, so the three hooks named here were built directly. |
 
 ### Phase 2
 

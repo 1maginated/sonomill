@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python .claude/hooks/guard.py bash",
+            "timeout": 660,
+            "statusMessage": "Sonomill guard: Docker and pre-commit tests"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python .claude/hooks/guard.py write",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}
