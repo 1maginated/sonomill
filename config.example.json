@@ -100,9 +100,10 @@
     "allow_ranges": [],
     "recheck_minutes": 10
   },
-  "prompt_box": {
-    "_note": "The dashboard prompt box: a local model reads Sonomill's files and proposes edits that are only written after you press Approve. Off by default.",
-    "enabled": false
+  "assistant": {
+    "_note": "The Ask box (System > Ask, also in the Admin tab): read-only questions about jobs, plays, new songs, models and disk space, answered from the dashboard's own data by your ai_backend. It cannot change anything. With no model it lists the facts. model: empty uses ai_model, else whatever the backend has loaded.",
+    "enabled": true,
+    "model": ""
   },
   "cover_processing": {
     "_note": "How a thumbnail becomes a square cover (cover_settings.py; Admin tab > Settings > Covers). preset: light (CPU only, no AI) | balanced | best | custom (uses shapes). official_art: off | official_uploads | all_matches. ai_where: off | local | remote (remote uses comfyui_url, else the laptop's ComfyUI). Original thumbnails are always kept in <covers>/orig so covers can be redone.",

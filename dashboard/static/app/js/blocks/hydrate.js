@@ -8,7 +8,7 @@ export function hydrate(root) {
   const WIDGETS = {
     covreview: () => import('../widgets/covreview.js').then(m => m.mountCovReview),
     camera: () => import('../widgets/camera.js').then(m => m.mountCamera),
-    agent: () => import('../widgets/agent.js').then(m => m.mountAgent),
+    ask: () => import('../widgets/ask.js').then(m => m.mountAsk),
   };
   root.querySelectorAll('[data-widget]:not([data-mounted])').forEach(el => {
     const load = WIDGETS[el.dataset.widget];

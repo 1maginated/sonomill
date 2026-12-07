@@ -104,7 +104,7 @@ def parse_ls(text):
 
 def ls_map(exe="lms", timeout=15):
     """Which machine holds each model: {key: {'Local'} | {'pizza'} | both} from one `lms ls` (about 0.6 s). Raises when the call fails;
-    the prompt box (dashboard\\agentcore.py) treats that as 'unknown' and filters nothing. Runs without a console window."""
+    a caller treats that as 'unknown' and filters nothing. Runs without a console window."""
     p = subprocess.run([exe, "ls"], capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace", creationflags=(0x08000000 if os.name == "nt" else 0))
     return parse_ls(p.stdout)
 

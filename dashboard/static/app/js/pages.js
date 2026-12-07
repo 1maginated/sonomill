@@ -14,12 +14,12 @@ export const PAGES = {
   photos: { title: 'Photos', icon: 'image', load: () => import('./pages/photos.js') },
   system: {
     title: 'System', icon: 'server', load: () => import('./pages/system.js'),
-    tabs: [{ id: 'health', title: 'Health' }, { id: 'jobs', title: 'Jobs' }, { id: 'machines', title: 'Machines' }, { id: 'backups', title: 'Backups' },
+    tabs: [{ id: 'health', title: 'Health' }, { id: 'ask', title: 'Ask' }, { id: 'jobs', title: 'Jobs' }, { id: 'machines', title: 'Machines' }, { id: 'backups', title: 'Backups' },
       { id: 'logs', title: 'Logs' }, { id: 'camera', title: 'Camera' }],
   },
   project: {
     title: 'Project', icon: 'layers', load: () => import('./pages/project.js'),
-    tabs: [{ id: 'prompt', title: 'Prompt box' }, { id: 'git', title: 'Git' }, { id: 'lab', title: 'Lab' }, { id: 'map', title: 'Map' }],
+    tabs: [{ id: 'git', title: 'Git' }, { id: 'lab', title: 'Lab' }, { id: 'map', title: 'Map' }],
   },
   listeners: {
     title: 'Listeners', icon: 'users', load: () => import('./pages/listeners.js'),
@@ -48,7 +48,7 @@ const ALIASES = {
   immich: { '': ['photos', ''] },
   workbench: { '': ['project', 'lab'] },
   next: { '': ['todo', ''] },
-  project: { next: ['todo', ''], models: ['project', 'lab'] },
+  project: { next: ['todo', ''], models: ['project', 'lab'], prompt: ['system', 'ask'] },   // 7 Dec 2026: the prompt box became System > Ask
 };
 
 // the canonical page and tab for any address, old or new
@@ -80,7 +80,7 @@ export const isLab = p => !!p && (p.page === 'workbench' || p.page === 'lab' || 
 // where a data source is shown, for Settings > Data sources and search
 const SHOWN = {
   next: ['#/todo', 'To do'], overview: ['#/project/map', 'Project, Map'], review: ['#/library/covers', 'Library, Covers'], covers: ['#/library/covers', 'Library, Covers'],
-  serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'], agent: ['#/project/prompt', 'Project, Prompt box'],
+  serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'],
   server_storage: ['#/system/machines', 'System, Machines'], camera: ['#/system/camera', 'System, Camera'], git_sync: ['#/project/git', 'Project, Git'],
   immich: ['#/photos', 'Photos'], navidrome: ['#/library/navidrome', 'Library, Navidrome'], tasks: ['#/system/jobs', 'System, Jobs'],
   server_power: ['#/system/machines', 'System, Machines'], pipeline: ['#/library', 'Library, Tagging'], listening_now: ['#/listening', 'Listening'],

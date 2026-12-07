@@ -89,9 +89,9 @@ Registered in `static/app/js/pages.js`. Each page module exports `mount(root, ct
 | Today | Today (`overview`), Listening, To do | |
 | Music | Library | Tagging, Covers, Navidrome, Talk |
 | Music | Photos | |
-| System | System | Health, Jobs, Machines, Backups, Logs, Camera |
+| System | System | Health, Ask, Jobs, Machines, Backups, Logs, Camera |
 | System | Listeners | People, Add someone, Access |
-| System | Project | Prompt box, Git, Lab, Map |
+| System | Project | Git, Lab, Map |
 | (own link under the groups) | Settings | Appearance, Access & devices, Data sources |
 
 Old addresses still work through `ALIASES` in `pages.js`.

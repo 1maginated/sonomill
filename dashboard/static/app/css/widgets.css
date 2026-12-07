@@ -1,4 +1,4 @@
-/* widgets.css - styles for the interactive widgets (folder browser, cover review, camera, prompt box). Tokens only (plan 16.5). */
+/* widgets.css - styles for the interactive widgets (folder browser, cover review, camera, Ask box). Tokens only (plan 16.5). */
 
 /* ---------- Folder browser ---------- */
 .wb-wrap { position: fixed; inset: 0; z-index: 105; background: var(--scrim); display: flex; align-items: center; justify-content: center; padding: var(--s4); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
@@ -88,75 +88,66 @@ pre.wb-log { margin: 0; font: 12px/1.4 var(--mono); white-space: pre-wrap; word-
   .camw .cam-live, .camw video { max-width: 100%; }
 }
 
-/* ---------- Prompt box (Phase 8d) ---------- */
-.ag-wrap { display: flex; flex-direction: column; gap: var(--s3); font-size: 13px; min-width: 0; }
-.ag-row { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
-.ag-dim { color: var(--text-2); font-size: 12px; }
-.ag-bad { margin-top: var(--s2); padding-left: var(--s3); border-left: 3px solid var(--sig-bad); font-weight: 600; }
-.ag-prompt { width: 100%; min-height: 80px; resize: vertical; padding: var(--s3) var(--s4); line-height: 1.4; }
-.ag-thread { display: flex; flex-direction: column; gap: var(--s3); overflow-y: auto; max-height: 60vh; padding-right: 4px; }
-.ag-msg { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
-.ag-msg pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12.5px/1.5 var(--mono); }
-.ag-msg details summary { cursor: pointer; }
-.ag-msg.user { background: var(--surface-2); border-radius: var(--r-card); padding: var(--s3) var(--s4); align-self: flex-end; max-width: 90%; }
-.ag-msg.ai { border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s3) var(--s4); align-self: flex-start; width: 100%; }
-.ag-wrap .chatbar select { max-width: 400px; }
-
-/* ---------- Prompt box: pictures, proposals and the preview window (Phase 8d-2) ---------- */
-/* stacking: confirmation dialogs and toasts must sit above every widget overlay (folder browser, cover viewer, preview window are all 105) */
+/* ---------- Ask box (7 Dec 2026, widgets/ask.js): read-only questions answered from the dashboard's own data ---------- */
+/* stacking: confirmation dialogs and toasts sit above every widget overlay (folder browser, cover viewer are 105) */
 .modal-wrap { z-index: 120; }
 .toast { z-index: 130; }
 
-.ag-wrap .thumb { position: relative; display: inline-block; }
-.ag-wrap .thumb img { height: 64px; display: block; border: 1px solid var(--line); border-radius: var(--r-row); }
-.ag-wrap .thumb button { position: absolute; top: -8px; right: -8px; min-height: 0; padding: 0 6px; line-height: 1.4; }
-.ag-msg img { max-height: 140px; max-width: 100%; align-self: flex-start; border: 1px solid var(--line); border-radius: var(--r-row); }
+.ask { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+.ask-thread { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; }
+.ask-empty { display: flex; flex-direction: column; gap: var(--s3); }
+.ask-empty p { margin: 0; max-width: 62ch; font-size: 14px; line-height: 21px; color: var(--text-2); text-wrap: pretty; }
+.ask-try { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.ask-try .btn { min-height: var(--hit); text-align: left; white-space: normal; }
 
-.ag-msg .prop { display: flex; flex-direction: column; gap: var(--s2); border: 1px solid var(--line); border-radius: var(--r-row); padding: var(--s2) var(--s3); background: var(--surface-2); min-width: 0; }
-.ag-msg .prop.applied { border-color: var(--ink); }
-.ag-msg .prop.rejected, .ag-msg .prop.reverted { opacity: .65; }
-.ag-msg .prop .code { font-family: var(--mono); font-size: 12px; font-weight: 700; padding-left: var(--s2); border-left: 3px solid var(--sig-warn); }
+.ask-turn { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.ask-you { align-self: flex-end; max-width: min(90%, 62ch); margin: 0; padding: var(--s2) var(--s4); border-radius: var(--r-row);
+  background: var(--surface-2); font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+/* the answer reads like a note pinned to the dashboard: one ink rule on its left, nothing else around it */
+.ask-ans { display: flex; flex-direction: column; gap: var(--s2); padding-left: var(--s4); border-left: 2px solid var(--ink); min-width: 0; }
+.ask-text { font-size: 15px; line-height: 23px; max-width: 68ch; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ask-text p { margin: 0 0 var(--s2); }
+.ask-text p:last-child, .ask-text ul:last-child { margin-bottom: 0; }
+.ask-text ul { margin: 0 0 var(--s3); padding-left: var(--s5); list-style: disc; }
+.ask-text li { margin: 2px 0; }
+.ask-text .ask-h { margin: var(--s3) 0 var(--s1); font-weight: 700; font-size: 13px; }
+.ask-text.facts { font-size: 13px; line-height: 20px; }
+.ask-text.facts .ask-h:first-child { margin-top: 0; }
+.ask-note, .ask-err { margin: 0; font-size: 12px; line-height: 18px; color: var(--text-2); }
+.ask-err { color: var(--text); font-weight: 600; }
+.ask-src { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); font-size: 12px; color: var(--text-2); }
+.ask-src > span { margin-right: var(--s1); }
+.ask-src .more { align-self: auto; border: 1px solid var(--line); min-height: 32px; }
+.ask-facts summary { cursor: pointer; font-size: 12px; line-height: 18px; color: var(--text-2); padding: 7px 0; }
+.ask-facts summary:hover { color: var(--text); }
+.ask-facts pre { margin: var(--s2) 0 0; padding: var(--s3); max-height: 40vh; overflow: auto; border-radius: var(--r-row); background: var(--surface-2);
+  white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/18px var(--mono); }
 
-/* diff lines: weight and shading, not colour (the + and - signs are in the text) */
-.ag-msg .ad, .agpv .ad { font-weight: 700; background: var(--surface-3); }
-.ag-msg .rm, .agpv .rm { color: var(--text-2); text-decoration: line-through; text-decoration-thickness: 1px; }
-.ag-msg .hk, .agpv .hk { color: var(--text-2); font-weight: 700; }
+.ask-wait { display: flex; flex-direction: column; gap: var(--s2); }
+.ask .skel { display: block; height: 12px; width: min(100%, 52ch); border-radius: var(--r-row); background: var(--surface-2);
+  background-image: linear-gradient(90deg, transparent, var(--surface-3), transparent); background-size: 200% 100%; animation: ask-sheen 1.4s linear infinite; }
+.ask .skel.short { width: min(70%, 30ch); }
+.ask-time { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+@keyframes ask-sheen { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .ask .skel { animation: none; } }
 
-.agpv { position: fixed; inset: 0; z-index: 105; background: var(--scrim); display: flex; align-items: center; justify-content: center; padding: var(--s4); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
-.agpv-box { background: var(--surface); color: var(--text); border: 1px solid var(--card-edge); border-radius: var(--r-card); box-shadow: var(--shadow-pop); width: min(1100px, 100%); max-height: 90vh; display: flex; flex-direction: column; gap: var(--s3); padding: var(--pad); font-family: var(--mono); font-size: 12px; box-sizing: border-box; min-width: 0; }
-.agpv-head, .agpv-tabs, .agpv-opts, .agpv-foot { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
-.agpv-head b { flex: 1 1 200px; word-break: break-all; font-size: 14px; }
-.agpv-tabs .on { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
-.agpv-body { flex: 1 1 auto; min-height: 160px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-row); padding: var(--s2); background: var(--surface-2); }
-.agpv pre { margin: 0; white-space: pre-wrap; word-break: break-word; line-height: 1.4; font: 12px/1.4 var(--mono); }
-.agpv-frame { display: block; height: 60vh; max-width: 100%; border: 1px solid var(--line); background: var(--white); margin: 0 auto; border-radius: var(--r-row); }
-
-@media (max-width: 767px) {
-  .agpv { padding: 0; align-items: flex-end; }
-  .agpv-box { width: 100%; max-height: 95vh; border-radius: var(--r-card) var(--r-card) 0 0; }
-  .agpv-frame { height: 50vh; }
-}
+.ask-form { display: flex; flex-direction: column; gap: var(--s2); }
+.ask .ask-q { border-radius: var(--r-tile); width: 100%; min-height: 64px; resize: vertical; padding: var(--s3) var(--s4); line-height: 1.45; font: inherit; font-size: 15px; box-sizing: border-box; }
+.ask-bar { display: flex; align-items: center; gap: var(--s2); }
+.ask-hint { flex: 1 1 auto; font-size: 12px; color: var(--text-2); }
+.ask-bar .btn.pri { min-width: 96px; min-height: var(--hit); }
 
 /* ---------- the hidden attribute must win over the widgets' own display rules (found in the offline preview, 4 Nov 2026) ---------- */
-/* .ag-row, .btn and .errstate set display:flex / inline-flex, which beats the browser's [hidden] { display: none }: the token row, the laptop line,
+/* .btn and .errstate set display:flex / inline-flex, which beats the browser's [hidden] { display: none }: the token row, the laptop line,
    "Undo last apply", "Show more" and the empty error bar all showed when they should not */
-.wb-wrap [hidden], .cvr [hidden], .cv-wrap [hidden], .camw [hidden], .ag-wrap [hidden], .agpv [hidden] { display: none !important; }
-
-/* ---------- Prompt box on phones (Phase 8d-3, plan 14.2) ---------- */
-.ag-chatbtn { display: none; flex: 1 1 140px; min-width: 0; justify-content: flex-start; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ag-sheet { display: flex; flex-direction: column; gap: var(--s2); max-height: 55vh; overflow-y: auto; }
-.ag-sheet .ag-sheetrow { justify-content: flex-start; text-align: left; white-space: normal; }
-.ag-sheet .ag-sheetrow.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
-.ag-composer { display: flex; flex-direction: column; gap: var(--s2); }
+.wb-wrap [hidden], .cvr [hidden], .cv-wrap [hidden], .camw [hidden], .ask [hidden] { display: none !important; }
 
 @media (max-width: 767px) {
-  /* one Chats button replaces the drop-down; the sheet lists every chat with room to read it */
-  .ag-wrap .chatbar select { display: none; }
-  .ag-chatbtn { display: inline-flex; }
-  /* the message box stays at the bottom of the screen while the thread above it scrolls, clear of the phone's home bar */
-  .ag-composer { position: sticky; bottom: 0; z-index: 5; background: var(--surface); border-top: 1px solid var(--line); padding-top: var(--s2); padding-bottom: calc(var(--s2) + env(safe-area-inset-bottom)); }
-  .ag-prompt { min-height: 56px; }
-  .ag-thread { max-height: 50vh; }
+  /* the hint is for keyboards only; the form clears the phone's home bar */
+  .ask-form { padding-bottom: env(safe-area-inset-bottom); }
+  .ask-hint { visibility: hidden; }
+  .ask-ans { padding-left: var(--s3); }
+  .ask-try .btn { flex: 1 1 100%; justify-content: flex-start; }
 }
 
 /* ---------- Phase 9: phone card titles wrap instead of being cut to a few letters ---------- */

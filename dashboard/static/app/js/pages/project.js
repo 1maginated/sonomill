@@ -1,5 +1,4 @@
 // project.js - Project (dashboard redesign, 21 Nov 2026): working on Sonomill itself.
-//   Prompt box  the local-model prompt box widget
 //   Git         commit and pull, with what is not committed or pushed yet
 //   Lab         the ONLY place that still draws raw panel cards: trial panels (PAGE "workbench") and any panel that names no page this
 //               app knows. A Lab panel gets a designed section elsewhere only when the owner promotes it (DEVELOPMENT.md, "Lab").
@@ -11,13 +10,6 @@ import { mountCard } from '../ui/card.js';
 import { hydrate } from '../blocks/hydrate.js';
 import { isLab } from '../pages.js';
 import { section, bodyOf, subOf, metaOf, put, text, unavailable, pick, block, blockTitled, statList, watchPanel, seg, wireSeg, freshness, tickWaits, waiting } from '../ui/sections.js';
-
-function prompt(root) {
-  root.innerHTML = `<div class="sys-grid">${section({ id: 'agent', ic: 'bot', title: 'Prompt box', sub: 'local models; nothing is written without your approval', cls: 'full', panel: 'agent', body: '<div data-widget="agent"></div>' })}</div>`;
-  hydrate(root);
-  const w = watchPanel(root, 'agent', 60, r => text(subOf(root, 'agent'), (r && r.summary) || ''));
-  return () => w.stop();
-}
 
 function git(root) {
   root.innerHTML = `<div class="sys-grid">${section({ id: 'git', ic: 'git-branch', title: 'Git sync', sub: '', cls: 'full', panel: 'git_sync', body: waiting('Reading git') })}</div>`;
@@ -84,6 +76,6 @@ function map(root) {
 }
 
 export function mount(root, { tab }) {
-  const views = { prompt, git, lab, map };
-  return (views[tab] || prompt)(root);
+  const views = { git, lab, map };
+  return (views[tab] || git)(root);
 }

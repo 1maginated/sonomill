@@ -217,15 +217,5 @@ class DashboardAccess(unittest.TestCase):
         self.assertFalse(self._h("not-an-ip", "x")._is_tailnet())
 
 
-class PromptBoxGuards(unittest.TestCase):
-    def test_denied_names(self):
-        import agentcore
-        for bad in ("gemini.key", "listen-receiver.token", "tavily-key.txt", "navidrome.db-wal", "x.py.bak-1", ".env"):
-            self.assertTrue(agentcore.DENY_NAME.search(bad), bad)
-        for ok in ("songid.py", "README.md", "playlist.ps1"):
-            self.assertFalse(agentcore.DENY_NAME.search(ok), ok)
-        self.assertTrue(agentcore.DENY_DIR.search(r"C:\navidrome\.git\config"))
-
-
 if __name__ == "__main__":
     unittest.main()

@@ -335,6 +335,46 @@ def run_panel(pid, fresh=False):
         return res
 
 
+# ---- Ask box (askbox.py, 7 Dec 2026): the data it reads, all of it already computed elsewhere -----------------------------
+def _cached_panel(pid):
+    """A panel's last result without waiting or starting it (the Ask box lists every card; a cold one is simply left out)."""
+    c = _results.get(pid)
+    return c[1] if c else None
+
+
+def _last_runs():
+    if str(HERE.parent) not in sys.path:
+        sys.path.append(str(HERE.parent))
+    import runlog
+    return runlog.last()
+
+
+_ai_cache = {"t": 0.0, "v": None}
+
+
+def _ai_state():
+    """The AI backend's state, checked at most every 20 s."""
+    if _ai_cache["v"] is None or time.time() - _ai_cache["t"] > 20:
+        import askbox, sonopaths, sonokeys
+        base = sonopaths.llm_base()
+        hdr = sonokeys.llm_headers((base or "") + "/models") if base else {}
+        _ai_cache.update(t=time.time(), v=askbox.backend_state(base, sonopaths.AI_BACKEND, hdr))
+    return _ai_cache["v"]
+
+
+def _ask_llm():
+    """The model call for the Ask box, or None (no backend, nothing loaded and no model named): it then lists the facts."""
+    import askbox, sonopaths, sonokeys
+    base = sonopaths.llm_base()
+    if not base:
+        return None
+    model = common.assistant_model() or sonopaths.LLM_MODEL
+    if not model:
+        st = _ai_state()
+        model = (st.get("loaded") or [""])[0] if st.get("reachable") else ""
+    return askbox.make_llm(base, model, sonokeys.llm_headers(base + "/chat/completions"))
+
+
 # ---- Dashboard app: static files, action dispatcher, feed ------------------------------
 APP_VERSION = "ui-phase1"
 STATIC_APP = HERE / "static" / "app"
@@ -591,31 +631,29 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return body if isinstance(body, dict) else None
 
-    def _agent(self, method, route, q):
-        """Prompt box API (agentcore.py): this PC or the tailnet only, X-Dash header, and the token inside agentcore."""
-        if not common.prompt_box_enabled():                     # 1 Dec 2026: off unless config.json "prompt_box" "enabled"
-            return self._send(404, {"error": "The prompt box is switched off (dashboard config.json \"prompt_box\": {\"enabled\": true}).",
-                                    "code": "PROMPT_BOX_OFF"})
+    def _ask(self):
+        """Ask box (askbox.py, 7 Dec 2026): read-only questions about the dashboard's own data. This PC, the tailnet or a Navidrome
+        admin through the listener page (whose answers never include hidden panels or owner-only names), POST with X-Dash."""
+        if not common.assistant_enabled():
+            return self._send(404, {"error": "The Ask box is switched off (dashboard config.json \"assistant\": {\"enabled\": true}).",
+                                    "code": "ASK_OFF"})
         if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
-            return self._send(403, {"error": "The prompt box only works from this PC or your Tailscale devices."})
-        body = {}
-        if method == "POST":
-            cap = 8_000_000 if route == "/api/agent/job" else 65536      # a message with pictures is a few MB; everything else is small
-            try:
-                too_big = int(self.headers.get("Content-Length") or 0) > cap
-            except ValueError:
-                too_big = True
-            if too_big:
-                return self._send(413, {"error": "That message is too large (limit %d MB). Attach fewer or smaller pictures." % (cap // 1_000_000) if cap > 65536 else "request too large"})
-            body = self._json(cap)
-            if body is None:
-                return self._send(400, {"error": "bad json"})
-        import agentcore
-        if method == "GET" and route == "/api/agent/image":
-            code, data, ctype = agentcore.image(q, self.headers)
-            return self._send(code, data, ctype)
-        code, obj = agentcore.handle(method, route, q, body, self.headers)
-        return self._send(code, obj)
+            return self._send(403, {"error": "The Ask box only works from this PC, your Tailscale devices or the Admin tab."})
+        body = self._json(16384)
+        if body is None:
+            return self._send(400, {"error": "bad json"})
+        import askbox
+        hist = body.get("history") if isinstance(body.get("history"), list) else []
+        ctx = askbox.Context(snapshot=feedlib.snapshot, panels=load_panels, panel=run_panel, cached=_cached_panel,
+                             hidden=PROXY_HIDDEN if self._proxied else (), runs=_last_runs, models=_ai_state)
+        try:
+            res = askbox.ask_once(body.get("q"), hist, ctx, llm=_ask_llm())
+        except askbox.Busy as e:
+            return self._send(429, {"error": str(e)})
+        except ValueError as e:
+            return self._send(400, {"error": str(e)})
+        log("ask from %s (%s, %ss)" % ("admin " + str(self.headers.get("X-Sonomill-User") or "?")[:40] if self._proxied else self.client_address[0], res["mode"], res["secs"]))
+        return self._send(200, res)
 
     def _camera(self, method, route, q):
         """Security camera API (camwatch.py): this PC or a tailnet device (the tailnet is only the owner's) plus the X-Dash header. No token (owner's choice, 26 Oct).
@@ -922,8 +960,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"url": "/app/%s.%s?v=%d" % (stem, ext, dest.stat().st_mtime_ns)})
             if route.startswith("/api/camera/"):
                 return self._camera("POST", route, {})
-            if route.startswith("/api/agent/"):
-                return self._agent("POST", route, {})
+            if route == "/api/ask":
+                return self._ask()
             if route != "/api/open":
                 return self._send(404, {"error": "not found"})
             if not self._is_local() or self.headers.get("X-Dash") != "1":
@@ -996,16 +1034,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, (HERE / "static" / "cover-audit.html").read_bytes(), "text/html; charset=utf-8")
             if path.startswith("/api/cover-audit/"):
                 return self._cover_audit("GET", path, q)
-            if path == "/api/pair":
-                # One-tap phone link: shows the prompt box token as a link, only to the server PC itself (never to a tailnet device).
-                if not self._is_local() or self.headers.get("X-Dash") != "1":
-                    return self._send(403, {"error": "The phone link is only shown on the server PC itself."})
-                if not STATE.get("tailscale"):
-                    return self._send(503, {"error": "Tailscale address not found yet"})
-                import agentcore
-                return self._send(200, {"url": "http://%s:%d/#agtok=%s" % (STATE["tailscale"], PORT, agentcore.token())})
-            if path.startswith("/api/agent/"):
-                return self._agent("GET", path, q)
             if path == "/api/info":
                 return self._send(200, {"local": self._is_local(), "global": folders_for("_global"),
                                         "viewer": "this PC" if self._is_local() else "tailnet device" if self._is_tailnet() else "other",
