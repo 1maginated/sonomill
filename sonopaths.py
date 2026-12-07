@@ -29,11 +29,25 @@ _DEFAULTS = {
 CONFIG_FILE = Path(os.environ.get("SONO_CONFIG") or (Path(__file__).resolve().parent / "dashboard" / "config.json"))
 
 
+def _read_retry(path, tries=10, delay=0.1):
+    """BUG-11 (7 Dec 2026): on Windows, opening config.json while another process os.replace()s it can raise PermissionError
+    for a moment; retry briefly instead of crashing every script that imports this module. Same as config_lock.read_text_retry,
+    kept here so this module stays import-free."""
+    import time
+    for attempt in range(tries):
+        try:
+            with open(path, encoding="utf-8-sig") as f:
+                return f.read()
+        except PermissionError:
+            if attempt + 1 >= tries:
+                raise
+            time.sleep(delay)
+
+
 def _load():
     d = dict(_DEFAULTS)
     try:
-        with open(CONFIG_FILE, encoding="utf-8-sig") as f:
-            u = json.load(f)
+        u = json.loads(_read_retry(CONFIG_FILE))
     except FileNotFoundError:
         u = {}
     except (OSError, ValueError) as e:

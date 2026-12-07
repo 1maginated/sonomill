@@ -7,6 +7,19 @@ from contextlib import contextmanager
 from pathlib import Path
 
 _registry_guard = threading.Lock()
+
+
+def read_text_retry(path, tries=10, delay=0.1):
+    """Read config.json, retrying briefly on PermissionError. BUG-11 (7 Dec 2026): on Windows, opening the file while another
+    process os.replace()s it can fail for a moment; that must not crash a scheduled task at import. FileNotFoundError and
+    any other error are raised at once."""
+    for attempt in range(tries):
+        try:
+            return Path(path).read_text(encoding="utf-8-sig")
+        except PermissionError:
+            if attempt + 1 >= tries:
+                raise
+            time.sleep(delay)
 _path_locks = {}
 
 
