@@ -137,6 +137,22 @@ class InstallTest(unittest.TestCase):
         self.assertEqual((self.home / "a.py.new").read_text(), "owner recovery copy")
         self.assertEqual((self.home / "a.py.new-1").read_text(), "v2")
 
+    def test_repeated_starts_do_not_pile_up_recovery_copies(self):
+        """BUG-06 (7 Dec 2026): each container start runs setup; the same new version must not add .new-1, .new-2 ..."""
+        H.install(self.home, self.src, log=lambda *a: None)
+        self.write(self.home / "a.py", "owner edit")
+        self.write(self.home / "a.py.new", "owner recovery copy")
+        self.write(self.src / "a.py", "v2")
+        for _ in range(4):
+            H.install(self.home, self.src, log=lambda *a: None)
+        self.assertEqual(sorted(p.name for p in self.home.glob("a.py.new*")), ["a.py.new", "a.py.new-1"])
+        self.assertEqual((self.home / "a.py.new").read_text(), "owner recovery copy")
+        self.write(self.src / "a.py", "v3")                       # a real upgrade adds exactly one more
+        H.install(self.home, self.src, log=lambda *a: None)
+        H.install(self.home, self.src, log=lambda *a: None)
+        self.assertEqual((self.home / "a.py.new-2").read_text(), "v3")
+        self.assertFalse((self.home / "a.py.new-3").exists())
+
     def test_windows_lock_timeout_never_grants_critical_section(self):
         class AlwaysBusy:
             LK_NBLCK = 1

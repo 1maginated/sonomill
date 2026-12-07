@@ -194,10 +194,19 @@ def _atomic_copy(source, destination):
 
 
 def _copy_new(source, destination):
-    """Write a .new recovery copy with O_EXCL so an existing user file is never replaced."""
+    """Write a .new recovery copy with O_EXCL so an existing user file is never replaced. BUG-06 (7 Dec 2026): setup runs on
+    every container start, so a recovery copy that already holds this exact version is reused instead of adding another
+    .new-N each start; a new copy appears only when the shipped version changes."""
+    want = _sha(source)
     for index in range(10000):
         suffix = ".new" if index == 0 else ".new-%d" % index
         candidate = destination.with_name(destination.name + suffix)
+        if candidate.is_file() and not candidate.is_symlink():
+            try:
+                if _sha(candidate) == want:
+                    return candidate
+            except OSError:
+                pass
         try:
             fd = os.open(str(candidate), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
         except FileExistsError:
