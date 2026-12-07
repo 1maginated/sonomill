@@ -4,7 +4,7 @@ Read this when you have a second computer (a laptop or an always-on desktop) tha
 such as bigger local models (covers, tagging, playlist names), and you want to choose when it may be used and what happens when it is busy.
 
 The Worker is optional. Without one, every job runs on the server or a cloud model as before.
-Setting up the helper program on the second computer is in [LAPTOP_HELPER.md](LAPTOP_HELPER.md).
+Setting up the helper program on the second computer is in [WORKER-SETUP.md](WORKER-SETUP.md).
 
 ## How a job is placed
 

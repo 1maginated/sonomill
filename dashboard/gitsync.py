@@ -103,14 +103,18 @@ def pull():
         import laptop_ctl as LC
         if not LC._enabled():
             return _done("pull", 409, False, "The laptop switch is OFF, so this PC is not contacting the laptop. Switch it ON first.")
-        code, d = LC._req("POST", "/git/pull", timeout=130, port=LC.LEGACY_PORT)
+        # 7 Dec 2026 (Worker W1): the Sonomill Worker agent runs the pull when its agent.json names a pull script; while the old
+        # v2 agent still runs on another port, a Worker without one answers 404 and the old agent is asked instead.
+        code, d = LC._req("POST", "/git/pull", timeout=130, port=LC.PORT)
+        if LC.LEGACY_PORT != LC.PORT and (code is None or code == 404):
+            code, d = LC._req("POST", "/git/pull", timeout=130, port=LC.LEGACY_PORT)
         d = d if isinstance(d, dict) else {}
         if code is None:
             return _done("pull", 502, False, "The laptop agent did not answer: the laptop is asleep, on battery (the agent stops there), off Tailscale, or the agent is not running.")
         if code == 404 and d.get("error") == "not found":
             return _done("pull", 501, False, "The laptop agent is an older version without the pull route. Update it once (see the note under the buttons).")
         if code == 401:
-            return _done("pull", 502, False, "The laptop agent refused the token. Copy laptop-agent.token from this PC's laptop-helper folder to the laptop's.")
+            return _done("pull", 502, False, "The laptop agent refused the token. Copy worker.token from this PC's worker folder (older installs: laptop-helper\\laptop-agent.token) to the Worker computer.")
         if code == 429:
             return _done("pull", 502, False, "The laptop agent is locked for 5 minutes after wrong tokens.")
         if d.get("ok"):

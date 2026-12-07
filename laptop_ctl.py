@@ -1,6 +1,7 @@
 r"""The Sonomill server's client for the optional Windows laptop helper (LM Studio and ComfyUI over a private network).
 Everything is gated by the laptop on/off switch (laptop_switch.py): when it is OFF this module opens no connection to the laptop.
-The per-install token is stored in the Sonomill home folder's laptop-helper/laptop-agent.token and is copied privately to the laptop. Standard library only.
+The per-install token is stored in the Sonomill home folder's worker/worker.token (older installs: laptop-helper/laptop-agent.token,
+still read) and is copied privately to the Worker. Standard library only.
   status()                -> agent /svc dict, or None if the agent does not answer / switch is off
   act(name, action)       -> (ok, note)       name: lmstudio | comfy, action: start | stop
   ensure(name, wait=120)  -> (ok, note)       starts it if needed and waits until it is running
@@ -12,7 +13,13 @@ if str(_P(__file__).resolve().parents[0]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[0]))
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import json, os, sys, time, urllib.request, urllib.error
-TOKEN_FILE = str(_sp.NAV / "laptop-helper/laptop-agent.token")
+TOKEN_NEW, TOKEN_OLD = "worker/worker.token", "laptop-helper/laptop-agent.token"   # 7 Dec 2026: Sonomill Worker rename (W2)
+
+
+def token_file():
+    """The token's path: worker/worker.token, or the pre-rename laptop-helper/laptop-agent.token while only that one exists."""
+    new, old = _sp.NAV / TOKEN_NEW, _sp.NAV / TOKEN_OLD
+    return old if old.is_file() and not new.is_file() else new
 HOST = os.environ.get("LAPTOP_AGENT_HOST", __import__("sonopaths").LAPTOP_IP)
 
 
@@ -40,7 +47,8 @@ def _enabled():
 
 def _token():
     try:
-        return open(TOKEN_FILE, encoding="utf-8").read().strip()
+        with open(token_file(), encoding="utf-8") as f:
+            return f.read().strip()
     except Exception:
         return ""
 

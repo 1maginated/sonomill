@@ -79,13 +79,14 @@ function Sheet() {
         <Toast>Saved</Toast>
       </div>
 
-      <SectionHeading title="Logo" note="Signal-to-groove mark + lowercase wordmark" />
+      <SectionHeading title="Logo" note="Orbit-note mark + leaning Oswald wordmark" />
       <div className="pv-logos">
         <div className="pv-tile"><Logo size={32} /></div>
         <div className="pv-tile inv"><Logo size={32} /></div>
         <div className="pv-tile"><Logo size={32} variant="mono" /></div>
         <div className="pv-tile"><Mark size={72} title="Sonomill" /></div>
-        <div className="pv-tile"><img src="../brand/app-icon.svg" width="88" height="88" alt="App icon" /></div>
+        <div className="pv-tile"><Mark size={24} title="Sonomill, small cut" /><Mark size={16} title="Sonomill, 16 px" /></div>
+        <div className="pv-tile"><img src="../brand/app-icon.svg" width="88" height="88" alt="App icon" /><img src="../brand/app-icon-light.svg" width="88" height="88" alt="App icon, light" /></div>
       </div>
     </div>
   );
@@ -103,9 +104,9 @@ body{margin:0;background:var(--surface-3)}
 .pv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--gap);align-items:start}
 .pv-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pv-logos{display:flex;flex-wrap:wrap;gap:12px}
-.pv-tile{display:grid;place-items:center;min-height:120px;min-width:200px;padding:20px;background:var(--surface);border-radius:var(--r-tile);box-shadow:var(--shadow-card)}
-.pv-tile.inv{background:#121212}
-.pv-tile.inv .logo{--ink:#efede8;--surface:#121212;--brand:#ff627a;color:#efede8}
+.pv-tile{display:flex;align-items:center;justify-content:center;gap:16px;min-height:120px;min-width:200px;padding:20px;background:var(--surface);border-radius:var(--r-tile);box-shadow:var(--shadow-card)}
+.pv-tile.inv{background:var(--brand-night)}
+.pv-tile.inv .logo{--ink:var(--brand-salt);--surface:var(--brand-night);color:var(--brand-salt)}
 `;
 
 export function render(theme) {

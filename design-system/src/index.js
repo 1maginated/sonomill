@@ -15,4 +15,4 @@ export { Toast } from "./components/Toast.jsx";
 export { Modal } from "./components/Modal.jsx";
 export { SectionHeading } from "./components/SectionHeading.jsx";
 export { Stat } from "./components/Stat.jsx";
-export { Logo, Mark } from "./components/Logo.jsx";
+export { Logo, Mark, Wordmark } from "./components/Logo.jsx";

@@ -176,7 +176,7 @@ Heavy features are off until you switch them on; models download only then.
 
 **Remote laptop AI (optional).** This repository includes a Windows laptop agent and installer. Use a private LAN or
 Tailscale address, restrict the agent port (8189 by default) to the Sonomill server, and create a unique token with
-`python laptop-helper/create-token.py`. Start with [the laptop helper setup guide](docs/LAPTOP_HELPER.md); local LM Studio
+`python worker/create-token.py`. Start with [the Sonomill Worker setup guide](docs/WORKER-SETUP.md); local LM Studio
 or bundled Ollama work without a second computer.
 
 **The Navidrome plugin** (Sonomill Bridge, `navidrome-plugin/dist/sonomill.ndp`) records exact plays and skips. Copy it
