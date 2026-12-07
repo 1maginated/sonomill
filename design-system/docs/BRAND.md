@@ -34,7 +34,7 @@ Clear space: at least half the mark width. Smallest mark: 16 px; lockup: 80 px w
 | `--brand-paper-100` | `#F7C4C9` | Paper: soft highlight and tinted panel |
 | `--brand-salt` | `#EFEDE8` | Salt: warm light ground and reverse ink |
 
-The interface stays monochrome first. The warm Salt/Paper neutrals replace cold greys in page grounds and glass shells; Seal is used sparingly, with Night Port text on it for contrast. Kiln, Clay and the rose tints are available for illustration, hover states, and focused brand moments.
+The app interface (dashboard and listener page) stays monochrome: neutral greys for grounds, surfaces, glass shells and text (FOUNDATIONS.md), as the maintainer decided on 2 Dec 2026. Salt and Paper are brand colours for the website, social images and print, not app chrome. Seal is used sparingly, with Night Port text on it for contrast. Kiln, Clay and the rose tints are available for illustration, hover states, and focused brand moments.
 
 Allowed: the mark's seal, the website's hero band ("the mill"), one brand call to action per screen on the website or in onboarding, social images and printed matter. Never use brand colours as status meaning, chart series, or body text. Keep dashboard and listener chrome neutral apart from clear focus and selected states.
 
