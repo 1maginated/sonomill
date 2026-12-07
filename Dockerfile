@@ -7,7 +7,7 @@ FROM mwader/static-ffmpeg:8.0 AS ffmpeg
 FROM restic/restic:0.18.0 AS restic
 FROM rclone/rclone:1.69.1 AS rclone
 
-FROM python:3.13-slim-bookworm
+FROM python:3.15-slim-bookworm
 COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
 COPY --from=restic /usr/bin/restic /usr/local/bin/restic
 COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
