@@ -105,3 +105,9 @@
 - W2 rename to `worker/`, W6 installer profile question.
 - Moving a running job to the server when the Worker turns busy mid-job (today it pauses up to `pause_max_sec`, then stops).
 - Cover AI on the Worker: it already falls back to a CPU method; it will read `paused`/`active_hours` once its gate is in the repo.
+
+## Addendum (7 Dec, evening): W1 + W2 + W6
+
+- **W1 one agent.** The old v2 agent's source (server copy, `C:\navidrome\laptop-helper\laptop-agent-v2.py`) was read. Its jobs the repo agent lacked: `POST /git/pull` and fuller `/stats`. Added to `worker/worker-agent.py`: `/git/pull` runs only the absolute `.ps1` named in `agent.json` `git_pull_script` (installer `-GitPullScript`), with `-Force`, one at a time, 120 s; `/stats` adds nvidia-smi watts, clocks, fan, P-state, memory use, power limit and throttle reasons. Not ported: LibreHardwareMonitor and battery watts (owner-specific), `power-sync.ps1` (personal app list), `git-autopull.ps1` (hard-codes the owner's addresses). Dashboard **Pull now** asks the Worker port first, then the old port. Tests: `tests/test_worker_agent.py`.
+- **W2 rename.** `laptop-helper/` -> `worker/` (`worker-agent.py`, task "Sonomill Worker", `%LOCALAPPDATA%\SonomillWorker`, token `worker/worker.token`). Aliases: the server still reads `laptop-helper/laptop-agent.token`; the installer replaces the old task (only when it points at the old folder) and reuses its `services.json`; `uninstall.ps1 -Legacy`; `laptop-helper/README.md` and `docs/LAPTOP_HELPER.md` point to the new place. Tests: `tests/test_worker_rename.py`.
+- **W6 installer.** `-WorkerProfile laptop|desktop`, else it asks (battery present suggests laptop); written to `agent.json` and the installer says to pick the same profile in Settings > Worker on the server.

@@ -1,8 +1,8 @@
-"""Optional Windows companion agent for Sonomill's remote-laptop gates.
+"""Sonomill Worker agent (was laptop-agent.py until 7 Dec 2026): the optional Windows companion on the second computer.
 
 This agent is deliberately dependency-free and binds to one explicitly selected IPv4
 interface. Every endpoint requires the per-install token. Service actions also use
-commands configured by the laptop owner.
+commands configured by the computer's owner.
 """
 from __future__ import annotations
 
@@ -32,6 +32,10 @@ SERVICE_NAMES = ("lmstudio", "comfy")
 _bad_tokens: dict[str, list[float]] = {}
 _lock_until: dict[str, float] = {}
 _auth_lock = threading.Lock()
+_git_lock = threading.Lock()
+GIT_PULL_TIMEOUT = 120
+THROTTLE_BITS = ((0x1, "gpu_idle"), (0x2, "app_clocks"), (0x4, "sw_power_cap"), (0x8, "hw_slowdown"), (0x10, "sync_boost"),
+                 (0x20, "sw_thermal"), (0x40, "hw_thermal"), (0x80, "hw_power_brake"), (0x100, "display_clocks"))
 
 
 def _read_config(path: Path) -> dict:
@@ -73,7 +77,41 @@ def _read_config(path: Path) -> dict:
     if not isinstance(services, dict):
         services = {}
     return {"address": str(ip), "port": port, "token": token, "services": services,
-            "services_file": str(services_file)}
+            "services_file": str(services_file), "git_pull_script": _git_script(value.get("git_pull_script"))}
+
+
+def _git_script(raw) -> str | None:
+    """W1 (7 Dec 2026): the one script POST /git/pull may run, set by the computer's owner in agent.json. Only an absolute
+    path to an existing .ps1 file counts; anything else turns the route off."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    p = Path(raw.strip())
+    if not p.is_absolute() or p.suffix.lower() != ".ps1" or not p.is_file():
+        return None
+    return str(p.resolve())
+
+
+def _git_pull(settings: dict) -> tuple[int, dict]:
+    """Run the configured pull script with -Force (the server's "Pull now"). Nothing from the request reaches the command line.
+    One pull at a time; 120 s limit. -> (http code, {ok, note} or {ok, error})."""
+    script = settings.get("git_pull_script")
+    if not script:
+        return 404, {"ok": False, "error": "git pull is not set up on this Worker"}
+    if not _git_lock.acquire(blocking=False):
+        return 409, {"ok": False, "error": "a pull is already running"}
+    try:
+        run = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-Force"],
+                             capture_output=True, text=True, timeout=GIT_PULL_TIMEOUT,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:
+        return 504, {"ok": False, "error": "the pull took longer than %d s" % GIT_PULL_TIMEOUT}
+    except (OSError, subprocess.SubprocessError) as exc:
+        return 502, {"ok": False, "error": "could not run the pull script (%s)" % type(exc).__name__}
+    finally:
+        _git_lock.release()
+    lines = [x.strip() for x in ((run.stdout or "") + "\n" + (run.stderr or "")).splitlines() if x.strip()]
+    note = (lines[-1] if lines else "no output")[:300]
+    return (200 if run.returncode == 0 else 502), {"ok": run.returncode == 0, "note": note}
 
 
 def _power() -> tuple[bool | None, int | None]:
@@ -206,12 +244,48 @@ def _status(watch: str = "") -> dict:
             "watched_running": _watched(names), "notif_state": None, **_gpu()}
 
 
+GPU_STATS_QUERY = "power.draw,clocks.sm,clocks.max.sm,clocks.mem,clocks.max.mem,fan.speed,pstate,utilization.memory,power.limit,clocks_throttle_reasons.active"
+
+
+def _parse_gpu_stats(line: str) -> dict:
+    """One nvidia-smi row for GPU_STATS_QUERY -> the /stats gpu fields the old v2 agent gave (W1). {} when it cannot be read."""
+    row = [x.strip() for x in line.split(",")]
+    if len(row) < 10:
+        return {}
+
+    def num(raw: str, kind=float):
+        if not raw or raw.upper() in ("N/A", "[N/A]") or raw.startswith("[Not"):
+            return None
+        try:
+            return kind(float(raw))
+        except ValueError:
+            return None
+    try:
+        bits = int(row[9], 16)
+    except ValueError:
+        bits = None
+    return {"power_w": num(row[0]), "sm_mhz": num(row[1], int), "sm_max_mhz": num(row[2], int), "mem_mhz": num(row[3], int),
+            "mem_max_mhz": num(row[4], int), "fan_pct": num(row[5], int), "pstate": row[6] or None,
+            "mem_util_pct": num(row[7], int), "power_limit_w": num(row[8]),
+            "throttle": None if bits is None else [name for bit, name in THROTTLE_BITS if bits & bit]}
+
+
+def _gpu_stats() -> dict:
+    try:
+        run = subprocess.run(["nvidia-smi", "--query-gpu=" + GPU_STATS_QUERY, "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=4, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return _parse_gpu_stats(run.stdout.splitlines()[0]) if run.returncode == 0 and run.stdout.strip() else {}
+    except (OSError, subprocess.SubprocessError, IndexError):
+        return {}
+
+
 def _stats() -> dict:
     status = _status()
     gpu = {"power_w": None, "sm_mhz": None, "sm_max_mhz": None, "mem_mhz": None,
            "mem_max_mhz": None, "fan_pct": None, "pstate": None, "temp_c": status["gpu_temp"],
            "util_pct": status["gpu_util"], "mem_util_pct": None, "memory_used_gb": status["vram_used_gb"],
            "memory_total_gb": status["vram_total_gb"], "power_limit_w": None, "throttle": None}
+    gpu.update(_gpu_stats())
     return {"gpu": gpu, "cpu": {"clocks": {}, "util_pct": status["cpu_pct"]}, "battery": {}, "battery_pct": status["battery_pct"],
             "ac": status["ac"], "lhm": None}
 
@@ -334,7 +408,7 @@ def _auth_result(provided: str, expected: str, client: str) -> int | None:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "SonomillLaptopAgent/1"
+    server_version = "SonomillWorker/1"
     sys_version = ""
     timeout = 10
 
@@ -395,6 +469,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802 - stdlib HTTP handler API
         parts = urllib.parse.urlsplit(self.path).path.strip("/").split("/")
+        if parts == ["git", "pull"]:
+            if not self._authorize():
+                return
+            code, result = _git_pull(self.settings)
+            self._send_json(code, result)
+            return
         if len(parts) != 3 or parts[0] != "svc" or parts[1] not in SERVICE_NAMES or parts[2] not in ("start", "stop"):
             self._send_json(404, {"ok": False, "error": "not found"})
             return
@@ -438,11 +518,11 @@ class BoundedHTTPServer(ThreadingHTTPServer):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Optional Sonomill laptop status and service agent")
+    parser = argparse.ArgumentParser(description="Sonomill Worker: status and service agent for the second computer")
     parser.add_argument("--config", default=str(Path(__file__).with_name("agent.json")))
     args = parser.parse_args()
     if os.name != "nt":
-        raise SystemExit("This companion agent currently supports Windows laptops only.")
+        raise SystemExit("The Sonomill Worker agent currently supports Windows only.")
     settings = _read_config(Path(args.config))
     started = time.monotonic()
     while True:
@@ -461,7 +541,7 @@ def main() -> int:
     server.settings = settings  # type: ignore[attr-defined]
     server.daemon_threads = True
     if sys.stdout is not None:
-        print("Sonomill laptop agent listening on %s:%d. Press Ctrl+C to stop." % (settings["address"], settings["port"]))
+        print("Sonomill Worker listening on %s:%d. Press Ctrl+C to stop." % (settings["address"], settings["port"]))
     try:
         server.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:
