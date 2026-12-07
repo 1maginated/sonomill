@@ -1,9 +1,0 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>phase 3 seed (dev only)</title></head>
-<body><pre id="out">seeding...</pre>
-<script>
-// Dev-only helper for _dev\ui_phase3_check.py: stores which segment a tab should open on (same origin and profile as /next), nothing else.
-const q = new URLSearchParams(location.search);
-try { localStorage.setItem(q.get('k'), JSON.stringify(q.get('v'))); document.getElementById('out').textContent = 'seeded DONE'; }
-catch (e) { document.getElementById('out').textContent = 'failed ' + e; }
-</script></body></html>

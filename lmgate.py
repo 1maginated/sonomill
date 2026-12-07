@@ -114,7 +114,7 @@ def ensure(model, context=8192):
     try:
         import laptop_llm as LL
         st0, _ = placement(model)       # a model already running on the laptop is held to the "running" rules (its own RAM/VRAM use must not stop it); starting one needs the stricter "idle" rules
-        ok, reasons = LL.check("running" if st0 == "laptop" else "idle")
+        ok, reasons = LL.wait_free(phase="running" if st0 == "laptop" else "idle")   # waits only when the worker setting says so
         if not ok:
             return False, "laptop rules say no: " + "; ".join(reasons)[:200]
         if not laptop_id():

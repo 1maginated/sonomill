@@ -105,6 +105,15 @@
     "enabled": true,
     "model": ""
   },
+  "worker": {
+    "_note": "Sonomill Worker: the second machine (laptop or always-on desktop) that takes heavy jobs. profile laptop | desktop sets the limits; any limit can be set here by name. fallback = where a job goes when the Worker is busy: [\"server\", \"cloud\"], [\"cloud\"], or [] to wait up to wait_sec. active_hours e.g. \"22:00-07:00\" (empty = any time). Pause with: python worker_settings.py pause. docs/WORKER.md.",
+    "profile": "laptop",
+    "fallback": ["server", "cloud"],
+    "wait_sec": 0,
+    "active_hours": "",
+    "server_task": "private",
+    "cloud_task": "quick"
+  },
   "cover_processing": {
     "_note": "How a thumbnail becomes a square cover (cover_settings.py; Admin tab > Settings > Covers). preset: light (CPU only, no AI) | balanced | best | custom (uses shapes). official_art: off | official_uploads | all_matches. ai_where: off | local | remote (remote uses comfyui_url, else the laptop's ComfyUI). Original thumbnails are always kept in <covers>/orig so covers can be redone.",
     "enabled": true,

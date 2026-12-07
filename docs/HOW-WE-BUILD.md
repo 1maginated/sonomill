@@ -48,6 +48,10 @@ Cloud threads that cannot reach the server's user-global skills use the closest 
 - GitHub `main` is the source of truth. After merge, port to `C:\navidrome`; backups of replaced files go
   **outside** served folders (SEC-01).
 - Never start Docker from a Claude shell (owner rule after the 2 Dec outage).
+- Repo hooks in `.claude/settings.json` (script `.claude/hooks/guard.py`) enforce three of these for Claude Code:
+  a `git commit` runs the test suite first (about 1-2 minutes) and is refused if it fails; commands that start Docker
+  are refused; writing a `*.bak*` file into `site/`, `dashboard/static/` or `sonoweb/static/` is refused. They need
+  `python` on the PATH; set `SONOMILL_HOOKS_SKIP_TESTS=1` to skip the test run once you have just run it.
 
 ## 3. UI and design work (dashboard, listener page, Admin tab, website)
 
