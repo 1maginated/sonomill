@@ -46,6 +46,11 @@ try:
     LL_ERR = ""
 except Exception as _e:                  # module missing or broken: laptop jobs are refused, the rest of the prompt box works
     LL, LL_ERR = None, "%s: %s" % (type(_e).__name__, _e)
+try:                                     # Sonomill Worker rules (7 Dec 2026): where a laptop job goes when the laptop is not free
+    import worker_settings as WS
+    import worker_rules as WR
+except Exception:
+    WS = WR = None
 try:                                     # which machine holds a model (lms ls) and the bench labels for the pickers; both optional
     import lmgate as LG
 except Exception:
@@ -81,6 +86,29 @@ _lock = threading.RLock()
 JOBS = {}
 _fail = [0, 0.0]
 _TL = threading.local()                  # _llm leaves the last response's usage/timing here for _llm_live
+
+
+def pick_fallback(bad, tasks, models, have_key, rules):
+    """The laptop (the Worker) is not free: walk the admin's fallback list (worker "fallback", e.g. server then cloud).
+    server = the prompt-box task named in worker "server_task", cloud = the one in "cloud_task"; the first with a live model wins.
+    -> (backend, chain, note for the job) or (None, None, error for the user)."""
+    targets, note = WR.route(False, bad, rules, have_key)
+    tried = []
+    for t in targets:
+        if t not in ("server", "cloud"):
+            continue
+        tid = rules["server_task"] if t == "server" else rules["cloud_task"]
+        task = next((x for x in tasks if x.get("id") == tid), None)
+        if not task or task.get("backend") in (None, "laptop"):
+            tried.append("%s: no usable %r task in agent-presets.json" % (t, tid))
+            continue
+        live = models.get(task["backend"], [])
+        chain = [m for m in task.get("models", []) if m in live]
+        if chain:
+            where = "this server" if t == "server" else "a cloud model"
+            return task["backend"], chain, "%s, so %s answered instead (%s task, %s)" % (note, where, tid, chain[0])
+        tried.append("%s: none of the %r task's models is live" % (t, tid))
+    return None, None, "The laptop is not free, so nothing was started: " + note + (" (" + "; ".join(tried) + ")" if tried else "")
 
 
 # ---- job history survives a dashboard restart (agent-jobs.json, last MAX_JOBS jobs) -----------------
@@ -1151,7 +1179,14 @@ def handle(method, route, q, body, headers):
                 return 503, {"error": "The laptop gate module is not loaded (%s); nothing was started." % LL_ERR}
             ok, bad = LL.check("idle", fresh=True)
             if not ok:
-                return 409, {"error": "The laptop is not free, so nothing was started: " + "; ".join(bad)}
+                if WR is None:
+                    return 409, {"error": "The laptop is not free, so nothing was started: " + "; ".join(bad)}
+                import sonokeys
+                fb, fchain, why = pick_fallback(bad, _cfg().get("tasks", []), _models(), bool(sonokeys.get("freellm_key")), WS.load())
+                if not fb:
+                    return 409, {"error": why}
+                backend, chain, model = fb, fchain, fchain[0]
+                vision_note = why
         with _lock:
             if sum(1 for j in JOBS.values() if j["status"] == "running") >= MAX_RUNNING:
                 return 429, {"error": "two jobs are already running"}

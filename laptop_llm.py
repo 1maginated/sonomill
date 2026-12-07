@@ -6,7 +6,8 @@ Rules (all hard, checked at job start and again before every model call, result 
   - no fullscreen app or game, no blocked program (list shared with covers-gate.json), your own ComfyUI has no job queued or running
   - link is fast enough: the same Mbit/s and latency limits as the cover gate (slow wifi = no)
   - before we start anything ("idle" phase) also: (no inactivity rule since 29 Oct 2026; min_idle_sec 0), CPU/GPU quiet, RAM and VRAM free enough, GPU cool
-Limits for the extra rules live in covers-gate.json under "laptop_llm" (defaults below). LM Studio is started on demand and stopped again when the
+Limits come from the "worker" block in dashboard\config.json (worker_settings.py, docs/WORKER.md; 7 Dec 2026), then the old
+covers-gate.json "laptop_llm" block, then the profile defaults; pause and active hours are checked before any connection. LM Studio is started on demand and stopped again when the
 last laptop job ends, but only if this module started it (an LM Studio you opened yourself is never closed). Standard library only."""
 import sys as _sys
 from pathlib import Path as _P
@@ -18,6 +19,9 @@ if str(_sp.NAV) not in sys.path:
     sys.path.append(str(_sp.NAV))
 import laptop_switch as LS
 import laptop_ctl as LC
+import worker_settings as WS
+import worker_rules as WR
+from datetime import datetime
 
 GATE_CFG = str(_sp.NAV / r"covers-gate.json")
 PRESETS = str(_sp.NAV / "dashboard/agent-presets.json")
@@ -31,11 +35,12 @@ _active = [0]
 _started = [False]
 _cache = {}                        # phase -> (time, ok, [failed rules])
 from sonopaths import LAPTOP_LMS; BASE = LAPTOP_LMS + "/v1"   # the laptop's own LM Studio server (same address covers_vlm.py uses); LM Link is not needed
-HARD_PREFIX = ("the laptop switch", "not on AC", "laptop agent not reachable")   # these end a running job at once; everything else only pauses it
+HARD_PREFIX = WR.HARD_PREFIX   # these end a running job at once (switch OFF, battery, agent gone, paused, outside active hours); everything else only pauses it
 
 
 def _cfg():
-    c = json.load(open(GATE_CFG, encoding="utf-8"))
+    with open(GATE_CFG, encoding="utf-8") as f:
+        c = json.load(f)
     llm = dict(DEFAULT_LLM)
     llm.update(c.get("laptop_llm", {}))
     if os.environ.get("LAPTOP_LLM_NO_RAM_FLOOR") == "1":    # per-process, owner-approved (29 Oct 2026 8:35 PM) for one benchmark run; unset everywhere else, so nothing else changes
@@ -61,43 +66,20 @@ def _comfy_busy(url):
 
 
 def evaluate(phase):
-    """Return a list of failed rules as strings (empty list = the laptop is free)."""
+    """Return a list of failed rules as strings (empty list = the laptop is free). The limits are worker_settings.load()."""
     lap, llm = _cfg()
-    bad = []
-    watch = ",".join(lap.get("blocked_processes", []))
+    rules = WS.load()
+    if os.environ.get("LAPTOP_LLM_NO_RAM_FLOOR") == "1":    # the one-off benchmark switch above applies to the worker limits too
+        rules.update(ram_free_min_gb=0.0, running_ram_free_min_gb=0.0)
+    watch = ",".join(rules["blocked_programs"])
     try:
         st = json.loads(_get(lap["agent_url"] + "/status?watch=" + urllib.request.quote(watch), 10,
                              headers=LC._headers())[0])
     except Exception as e:
         return ["laptop agent not reachable (%s): laptop off, asleep or on battery" % type(e).__name__]
-    if st.get("ac") is not True:
-        bad.append("not on AC power (%s)" % ("battery" if st.get("ac") is False else "unknown"))
-    ns, idle = st.get("notif_state"), st.get("idle_sec") or 0
-    if ns in (3, 4):   # 29 Oct 2026 (owner): state 2 = generic busy/fullscreen window, also a fullscreen RDP session; it no longer blocks the LLM gate and there is no idle wait. 3 = D3D game, 4 = presentation still block
-        bad.append("a fullscreen app or game is open (state %s)" % ns)
-    if st.get("watched_running"):
-        bad.append("busy program running: " + ", ".join(st["watched_running"]))
-    n = _comfy_busy(lap["comfy_url"])
-    if n:
-        bad.append("your ComfyUI has %d job(s) running or queued" % n)
-    if phase == "idle":
-        if idle < llm["min_idle_sec"]:
-            bad.append("laptop in use (last input %d s ago, need %d s)" % (idle, llm["min_idle_sec"]))
-        if (st.get("cpu_pct") or 0) > llm["cpu_max_pct"]:
-            bad.append("CPU busy (%s%%)" % st.get("cpu_pct"))
-        if (st.get("gpu_util") or 0) > llm["gpu_util_max_pct"]:
-            bad.append("GPU busy (%s%%)" % st.get("gpu_util"))
-        if (st.get("ram_free_gb") or 0) < llm["ram_free_min_gb"]:
-            bad.append("not enough free RAM (%s GB, need %s)" % (st.get("ram_free_gb"), llm["ram_free_min_gb"]))
-        if st.get("vram_total_gb") is not None and st["vram_total_gb"] - (st.get("vram_used_gb") or 0) < llm["vram_free_min_gb"]:
-            bad.append("not enough free VRAM (%.1f GB, need %s)" % (st["vram_total_gb"] - (st.get("vram_used_gb") or 0), llm["vram_free_min_gb"]))
-        if st.get("gpu_temp") is not None and st["gpu_temp"] > llm["gpu_temp_max_c"]:
-            bad.append("GPU hot (%s C)" % st["gpu_temp"])
-    else:
-        if (st.get("ram_free_gb") or 0) < llm["running_ram_free_min_gb"]:
-            bad.append("laptop out of RAM (%s GB)" % st.get("ram_free_gb"))
-        if st.get("gpu_temp") is not None and st["gpu_temp"] > llm["running_gpu_temp_max_c"]:
-            bad.append("GPU hot (%s C)" % st["gpu_temp"])
+    bad = WR.evaluate(st, rules, phase, comfy_jobs=_comfy_busy(lap["comfy_url"]))
+    if phase == "idle" and (st.get("idle_sec") or 0) < llm["min_idle_sec"]:
+        bad.append("laptop in use (last input %d s ago, need %d s)" % (st.get("idle_sec") or 0, llm["min_idle_sec"]))
     net = lap.get("net", {"min_mbps": 8, "max_rtt_ms": 250, "probe_kb": 1024})   # slow wifi: same limits as the cover gate
     try:
         _, rtt = _get(lap["agent_url"] + "/blob?kb=1", 5, headers=LC._headers())
@@ -142,6 +124,12 @@ def check(phase="idle", fresh=False):
     """(ok, [failed rules]). The switch is checked first and is never cached: OFF means no connection to the laptop is made."""
     if not LS.enabled():
         return False, ["the laptop switch on the dashboard is OFF"]
+    try:
+        held = WR.schedule_block(WS.load(), datetime.now())     # pause and active hours: decided here, no connection made
+    except Exception as e:
+        held = "worker settings unreadable (%s)" % type(e).__name__
+    if held:
+        return False, [held]
     now = time.time()
     try:
         ttl = _cfg()[1]["cache_sec"]
@@ -158,6 +146,20 @@ def check(phase="idle", fresh=False):
     with _lock:
         _cache[phase] = (time.time(), not bad, list(bad))
     return (not bad), bad
+
+
+def wait_free(rules=None, phase="idle", poll=20, cancelled=lambda: False):
+    """Worker setting "fallback": [] with "wait_sec" > 0 means a background job waits for the laptop instead of going elsewhere.
+    -> (ok, [failed rules]) after at most wait_sec. With a fallback set, or a hard reason (switch OFF, paused...), it checks once."""
+    rules = rules or WS.load()
+    ok, bad = check(phase)
+    if ok or rules["fallback"] or not rules["wait_sec"]:
+        return ok, bad
+    t0 = time.time()
+    while not ok and not _is_hard(bad) and time.time() - t0 < rules["wait_sec"] and not cancelled():
+        time.sleep(poll)
+        ok, bad = check(phase, fresh=True)
+    return ok, bad
 
 
 def server_loaded():
