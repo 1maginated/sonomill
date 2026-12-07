@@ -157,6 +157,12 @@ class Answering(unittest.TestCase):
         self.assertIn("restic: repository locked", user)
         self.assertIn("did the jobs run?", user)
 
+    def test_chat_habits_are_trimmed(self):
+        out = askbox.ask("did the jobs run?", [], ctx(),
+                         llm=lambda m: "Great question! Cloud Backup failed at 04:10 \u2014 the repository was locked. Let me know if you need more.")
+        self.assertEqual(out["answer"], "Cloud Backup failed at 04:10, the repository was locked.")
+        self.assertEqual(askbox.tidy("Backups ran 03:00\u201304:00."), "Backups ran 03:00\u201304:00.")
+
     def test_model_failure_falls_back_to_facts(self):
         def boom(messages):
             raise OSError("connection refused")
