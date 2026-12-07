@@ -117,6 +117,30 @@ class GitSyncPortTest(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual([c[1]["port"] for c in req.call_args_list], [8190, 8189])
 
+    def _status(self, answers):
+        self.G._st[0], self.G._st[1] = 0, None
+        with mock.patch.object(self.G, "_git", return_value=(0, "")), mock.patch.object(self.G, "_unpushed", return_value=0), \
+                mock.patch.object(self.LC, "_req", side_effect=answers) as req:
+            return self.G.status(), [c[1]["port"] for c in req.call_args_list]
+
+    def test_status_asks_the_worker_first(self):
+        out, ports = self._status([(200, {"gpu": {}, "cpu": {}})])
+        self.assertEqual(ports, [8190])
+        self.assertTrue(out["agent"])
+        self.assertTrue(out["pull_ready"])
+        self.assertEqual(out["agent_ver"], "Worker")
+
+    def test_status_falls_back_to_old_agent(self):
+        out, ports = self._status([(None, None), (200, {"agent": "2.2"})])
+        self.assertEqual(ports, [8190, 8189])
+        self.assertTrue(out["pull_ready"])
+        self.assertEqual(out["agent_ver"], "2.2")
+
+    def test_status_nothing_answers(self):
+        out, ports = self._status([(None, None), (None, None)])
+        self.assertFalse(out["agent"])
+        self.assertFalse(out["pull_ready"])
+
 
 if __name__ == "__main__":
     unittest.main()

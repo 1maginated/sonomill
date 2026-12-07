@@ -132,7 +132,7 @@ def _ver(s):
 
 
 def status():
-    """Cheap enough for a panel (3 git calls, 1 short request to the laptop agent), cached 15 s."""
+    """Cheap enough for a panel (3 git calls, 1-2 short requests: the Worker, then the old v2 agent), cached 15 s."""
     if time.time() - _st[0] < 15 and _st[1] is not None:
         return _st[1]
     _, head = _git("log", "-1", "--format=%h %s")
@@ -145,7 +145,15 @@ def status():
         import laptop_ctl as LC
         out["switch_on"] = bool(LC._enabled())
         if out["switch_on"]:
-            code, d = LC._req("GET", "/stats", timeout=4, port=LC.LEGACY_PORT)
+            # The Sonomill Worker (W1) first: any 200 from it means the pull route is there.
+            code, d = LC._req("GET", "/stats", timeout=4, port=LC.PORT)
+            if code == 200 and isinstance(d, dict):
+                out["agent"], out["agent_ver"], out["pull_ready"] = True, "Worker", True
+            elif LC.LEGACY_PORT == LC.PORT:
+                out["agent"] = False
+            else:
+                code, d = LC._req("GET", "/stats", timeout=4, port=LC.LEGACY_PORT)
+        if out["switch_on"] and out["agent"] is None:
             if code == 200 and isinstance(d, dict):
                 out["agent"], out["agent_ver"] = True, d.get("agent")
             elif code == 404:
@@ -154,6 +162,7 @@ def status():
                 out["agent"] = False
     except Exception:
         out["agent"] = False
-    out["pull_ready"] = bool(out["agent"]) and _ver(out["agent_ver"]) >= (2, 2)
+    if "pull_ready" not in out:
+        out["pull_ready"] = bool(out["agent"]) and _ver(out["agent_ver"]) >= (2, 2)
     _st[0], _st[1] = time.time(), out
     return out
