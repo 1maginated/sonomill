@@ -137,6 +137,22 @@ class InstallTest(unittest.TestCase):
         self.assertEqual((self.home / "a.py.new").read_text(), "owner recovery copy")
         self.assertEqual((self.home / "a.py.new-1").read_text(), "v2")
 
+    def test_repeated_starts_do_not_pile_up_recovery_copies(self):
+        """BUG-06 (7 Dec 2026): each container start runs setup; the same new version must not add .new-1, .new-2 ..."""
+        H.install(self.home, self.src, log=lambda *a: None)
+        self.write(self.home / "a.py", "owner edit")
+        self.write(self.home / "a.py.new", "owner recovery copy")
+        self.write(self.src / "a.py", "v2")
+        for _ in range(4):
+            H.install(self.home, self.src, log=lambda *a: None)
+        self.assertEqual(sorted(p.name for p in self.home.glob("a.py.new*")), ["a.py.new", "a.py.new-1"])
+        self.assertEqual((self.home / "a.py.new").read_text(), "owner recovery copy")
+        self.write(self.src / "a.py", "v3")                       # a real upgrade adds exactly one more
+        H.install(self.home, self.src, log=lambda *a: None)
+        H.install(self.home, self.src, log=lambda *a: None)
+        self.assertEqual((self.home / "a.py.new-2").read_text(), "v3")
+        self.assertFalse((self.home / "a.py.new-3").exists())
+
     def test_windows_lock_timeout_never_grants_critical_section(self):
         class AlwaysBusy:
             LK_NBLCK = 1
@@ -208,8 +224,11 @@ class RepoFilesTest(unittest.TestCase):
         self.assertIn('user: "${PUID:-1000}:${PGID:-1000}"', text)
         self.assertIn("- ALL", text)
         self.assertIn("no-new-privileges:true", text)
-        self.assertNotIn("SONO_YTDLP_UPDATE", text)
-        self.assertNotIn("SONO_YTDLP_UPDATE", (REPO / "docker" / "entrypoint.sh").read_text(encoding="utf-8"))
+        # BUG-05 (7 Dec 2026): yt-dlp updates go to the home volume (writable by the non-root user), never into the image
+        entry = (REPO / "docker" / "entrypoint.sh").read_text(encoding="utf-8")
+        self.assertIn("SONO_YTDLP_UPDATE", text)
+        self.assertIn('--target "$TOOLS.new" yt-dlp', entry)
+        self.assertIn('PATH="$TOOLS/bin:$PATH"', entry)
 
     def test_plugin_archive_contains_current_manifest_and_receiver_host(self):
         source = json.loads((REPO / "navidrome-plugin" / "manifest.json").read_text(encoding="utf-8"))
@@ -218,6 +237,10 @@ class RepoFilesTest(unittest.TestCase):
             packaged = json.loads(ndp.read("manifest.json").decode("utf-8"))
         self.assertEqual(packaged, source)
         self.assertIn("receiver", packaged["permissions"]["http"]["requiredHosts"])
+        # BUG-07 (7 Dec 2026): the default must reach the receiver's plugin route, not its Web Scrobbler route
+        default = packaged["config"]["schema"]["properties"]["event_url"]["default"]
+        self.assertTrue(default.endswith(":8766/plugin"), default)
+        self.assertNotEqual(packaged["version"], "0.1.0", "a changed package needs a new version")
 
 
 class ServiceCommandTest(unittest.TestCase):

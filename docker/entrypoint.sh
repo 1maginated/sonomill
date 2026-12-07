@@ -19,15 +19,51 @@ esac
 # The home volume must be writable by the user the container runs as (PUID/PGID in .env).
 mkdir -p "$HOME_DIR" 2>/dev/null || true
 if ! ( : > "$HOME_DIR/.write-test" ) 2>/dev/null; then
-  echo "Sonomill cannot write to its home folder ($HOME_DIR) as user $(id -u):$(id -g)." >&2
-  echo "Fix it on the host:  sudo chown -R $(id -u):$(id -g) <your SONO_HOME_DIR folder>" >&2
-  echo "or set PUID/PGID in .env to the folder's owner." >&2
+  owner="$(stat -c %u:%g "$HOME_DIR" 2>/dev/null || echo unknown)"
+  echo "Sonomill cannot write to its home folder ($HOME_DIR) as user $(id -u):$(id -g); the folder belongs to $owner." >&2
+  if [ "${owner%%:*}" = "0" ]; then
+    # BUG-04 (7 Dec 2026): installs made before 4 Dec 2026 ran as root, so their folders belong to root.
+    echo "This install was made by an older Sonomill that ran as root. Either give the folders to the new user once:" >&2
+    echo "  sudo chown -R $(id -u):$(id -g) <SONO_HOME_DIR> <SONO_MUSIC_DIR> <SONO_BACKUP_DIR>" >&2
+    echo "or keep running as root: set PUID=0 and PGID=0 in .env." >&2
+  else
+    echo "Fix it on the host:  sudo chown -R $(id -u):$(id -g) <your SONO_HOME_DIR folder>" >&2
+    echo "or set PUID/PGID in .env to the folder's owner ($owner)." >&2
+  fi
   exit 1
 fi
 rm -f "$HOME_DIR/.write-test"
+# The scheduler also writes music and backups: warn early instead of failing on the first download at night.
+if [ "$1" = "scheduler" ]; then
+  for d in "${SONO_MUSIC:-/music}" "${SONO_BACKUP_DIR:-/backups}"; do
+    if [ -d "$d" ] && ! ( : > "$d/.write-test" ) 2>/dev/null; then
+      echo "WARNING: $d is not writable as user $(id -u):$(id -g) (owner $(stat -c %u:%g "$d" 2>/dev/null)); see PUID/PGID in .env." >&2
+    else
+      rm -f "$d/.write-test" 2>/dev/null
+    fi
+  done
+fi
 
 # Install or upgrade the app files in the home volume (locked, so three containers starting together take turns).
 python -m sonomill.cli setup --home "$HOME_DIR" --quiet
+
+# BUG-05 (7 Dec 2026): YouTube breaks old yt-dlp versions, and a rebuilt image reuses its cached pip layer. The scheduler
+# (the only container that downloads) keeps a current yt-dlp in the home volume, which the non-root user can write, and
+# puts it first on PATH. SONO_YTDLP_UPDATE=0 keeps the image's version. Offline or failed: the image's version is used.
+TOOLS="$HOME_DIR/.tools/yt-dlp"
+if [ "$1" = "scheduler" ] && [ "${SONO_YTDLP_UPDATE:-1}" = "1" ]; then
+  if timeout 180 python -m pip install -q --disable-pip-version-check --no-warn-script-location --upgrade \
+       --target "$TOOLS.new" yt-dlp >/dev/null 2>&1 && PYTHONPATH="$TOOLS.new" python -m yt_dlp --version >/dev/null 2>&1; then
+    rm -rf "$TOOLS.old"; [ -d "$TOOLS" ] && mv "$TOOLS" "$TOOLS.old"; mv "$TOOLS.new" "$TOOLS"; rm -rf "$TOOLS.old"
+  else
+    rm -rf "$TOOLS.new"
+    echo "yt-dlp update skipped (offline?); using the last good copy or the image's version"
+  fi
+fi
+if [ -x "$TOOLS/bin/yt-dlp" ]; then
+  export PATH="$TOOLS/bin:$PATH" PYTHONPATH="$TOOLS${PYTHONPATH:+:$PYTHONPATH}"
+fi
+echo "yt-dlp $(yt-dlp --version 2>/dev/null || echo missing)"
 
 cd "$HOME_DIR"
 case "$1" in

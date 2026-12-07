@@ -103,6 +103,16 @@ class BackupTest(unittest.TestCase):
         self.assertNotIn(str(self.covers), b)
         self.assertEqual(backup.health_row()["level"], "bad")
 
+    def test_partial_backup_warns_and_still_prunes(self):
+        """BUG-03 (7 Dec 2026): exit 3 (unreadable files) is a warning; retention still runs so the repo cannot grow forever."""
+        self.assertEqual(backup.run(), 0)
+        with mock.patch.dict(os.environ, {"FAKE_BACKUP_EXIT": "3"}):
+            self.assertEqual(backup.run(), 0)
+        st = backup.read_status()
+        self.assertTrue(st["ok"]); self.assertTrue(st["partial"])
+        self.assertEqual([c["args"][0] for c in self.calls()].count("forget"), 2)
+        self.assertEqual(backup.health_row()["level"], "warn")
+
     def test_missing_restic_and_never_run(self):
         with mock.patch.object(backup, "restic_bin", lambda: None):
             self.assertEqual(backup.run(), 1)

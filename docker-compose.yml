@@ -33,6 +33,7 @@ x-sonomill: &sonomill
     SONO_AI_URL: ${SONO_AI_URL:-}
     SONO_AI_MODEL: ${SONO_AI_MODEL:-}
     SONO_YTDLP_COOKIES: ${SONO_YTDLP_COOKIES:-}
+    SONO_YTDLP_UPDATE: ${SONO_YTDLP_UPDATE:-1}
     # 2 Dec 2026: your own keys and contact (docs/KEYS.md). Empty = use what is saved in the dashboard, Settings > Services & keys.
     SONO_MUSICBRAINZ_CONTACT: ${SONO_MUSICBRAINZ_CONTACT:-}
     SONO_LASTFM_API_KEY: ${SONO_LASTFM_API_KEY:-}

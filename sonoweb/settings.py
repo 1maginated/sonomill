@@ -7,7 +7,7 @@ settings() re-reads the file at most every 30 s, so the running server notices a
 """
 import json, os, time
 from pathlib import Path
-from config_lock import lock_config
+from config_lock import lock_config, read_text_retry
 
 HERE = Path(__file__).resolve().parent
 CONFIG = Path(os.environ.get("SONO_DASH_CONFIG") or HERE.parent / "dashboard" / "config.json")   # tests point this elsewhere
@@ -117,7 +117,7 @@ def _raw(refresh=False):
     if not refresh and _cache["raw"] is not None and now - _cache["t"] < 30:
         return _cache["raw"]
     try:
-        raw = json.loads(CONFIG.read_text(encoding="utf-8-sig"))
+        raw = json.loads(read_text_retry(CONFIG))
     except FileNotFoundError:
         raw = {}
     except (OSError, ValueError) as e:

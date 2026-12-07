@@ -1,7 +1,7 @@
 {
   "name": "Sonomill Bridge",
   "author": "Sonomill contributors",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Sends every player's plays, pauses, positions and skips to Sonomill, and can answer similar-songs requests (Instant Mix, AutoPlay, Song Path) from Sonomill's recommendations.",
   "website": "https://github.com/1maginated/sonomill",
   "permissions": {
@@ -38,8 +38,8 @@
         "event_url": {
           "type": "string",
           "title": "Sonomill event URL",
-          "description": "Where play events are sent, for example http://127.0.0.1:8766/listen",
-          "default": "http://127.0.0.1:8766/listen"
+          "description": "Sonomill's receiver, path /plugin. Docker install: http://receiver:8766/plugin. Navidrome on the same computer as a pipx or Windows install: http://127.0.0.1:8766/plugin",
+          "default": "http://receiver:8766/plugin"
         },
         "auth_token": {
           "type": "string",

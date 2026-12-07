@@ -138,7 +138,7 @@ def _materialize(src, dst):
 
 
 def sync(apply=False, only=None, log=print):
-    total = {"linked": 0, "relinked": 0, "lists": 0, "stale": 0, "missing": 0}
+    total = {"linked": 0, "relinked": 0, "lists": 0, "stale": 0, "missing": 0, "migrated": 0}
     ensure_ndignore(apply, log)
     for u in others():
         uid = u["uid"]
@@ -170,10 +170,34 @@ def sync(apply=False, only=None, log=print):
                 os.replace(tmp, dst)
         sd = root / "songs"
         if sd.is_dir():
-            total["stale"] += sum(1 for p in sd.rglob("*") if p.is_file() and p not in songs)
-    log("listener_library sync%s: %d new links, %d re-linked, %d lists written, %d unreferenced (kept), %d entries skipped"
-        % ("" if apply else " (dry run)", total["linked"], total["relinked"], total["lists"], total["stale"], total["missing"]))
+            moved = _flat_leftovers(sd, songs)
+            total["migrated"] += len(moved)
+            if apply:
+                for p in moved:
+                    p.unlink()                  # only a top-level copy/link of a file now linked in its library folder
+            total["stale"] += sum(1 for p in sd.rglob("*") if p.is_file() and p not in songs and p not in moved)
+    log("listener_library sync%s: %d new links, %d re-linked, %d lists written, %d old flat links %s, %d unreferenced (kept), "
+        "%d entries skipped"
+        % ("" if apply else " (dry run)", total["linked"], total["relinked"], total["lists"], total["migrated"],
+           "removed" if apply else "to remove", total["stale"], total["missing"]))
     return total
+
+
+def _flat_leftovers(songs_dir, songs):
+    """Top-level files in songs/ left by the old flat layout (before 4 Dec 2026) whose song is now linked at its
+    library-relative path. Removing them in the same run lets Navidrome see a move (same track PID), so stars and play
+    counts follow the song instead of staying on a duplicate. Anything not matched to a planned song is left alone."""
+    by_name = {}
+    for dst, src in songs.items():
+        if dst.parent != songs_dir:
+            by_name.setdefault(dst.name.casefold(), []).append(src)
+    out = []
+    for p in songs_dir.iterdir():
+        if not p.is_file() or p in songs:
+            continue
+        if any(_same(p, src) for src in by_name.get(p.name.casefold(), ())):
+            out.append(p)
+    return out
 
 
 def setup(uid, apply=False, log=print):

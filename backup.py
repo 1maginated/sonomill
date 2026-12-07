@@ -59,7 +59,8 @@ TAG = "sonomill"
 DEFAULTS = {"enabled": True, "covers": True, "music": False,
             "keep": {"daily": 7, "weekly": 4, "monthly": 6}, "check_day": "sun", "timeout_s": 6 * 3600}
 EXCLUDES = ["__pycache__", "*.pyc", "*.log", "*.log.*", "*.lock", "*.tmp", "*.bak", "*.bak-*",
-            "digest/backup-stage-old", "digest/*-cache.json", "*.npz"]
+            "digest/backup-stage-old", "digest/*-cache.json", "*.npz",
+            ".tools"]                                      # BUG-05: yt-dlp copy, re-downloaded on start
 STALE_H = 30
 
 
@@ -297,31 +298,29 @@ def _run_locked(cfg, base, t0):
                 continue
             if j.get("message_type") == "summary":
                 summary = j
-        # Exit 3 means the snapshot is partial. Keep it for recovery, but do not
-        # mark the run healthy or prune older complete snapshots.
+        # Exit 3: some files could not be read (open elsewhere, often on Windows), but the snapshot was made. BUG-03 (7 Dec 2026):
+        # treat it as a warning, not a failure, and still apply retention; a file that is never readable must not stop
+        # old snapshots from being cleaned up forever. restic keeps the partial snapshot as a normal one.
         if r.returncode not in (0, 3):
             raise RuntimeError(_short(r.stderr) or "restic backup exit %d" % r.returncode)
         partial = r.returncode == 3
         msg = "%d files, %s added%s" % (summary.get("total_files_processed", 0), _mb(summary.get("data_added", 0)),
-                                          "; some files were skipped" if partial else "")
-        out = dict(base, ok=not partial, partial=partial, snapshot=(summary.get("snapshot_id") or "")[:8],
+                                          "; some files could not be read: " + _short(r.stderr, 160) if partial else "")
+        out = dict(base, ok=True, partial=partial, snapshot=(summary.get("snapshot_id") or "")[:8],
                    files=summary.get("total_files_processed"), added_bytes=summary.get("data_added"),
                    total_bytes=summary.get("total_bytes_processed"), duration_s=round(time.time() - t0),
                    new_repository=made, message=msg)
-        if partial:
-            out["message"] += "; retention cleanup skipped because this backup was partial"
-        else:
-            k = cfg["keep"]
-            f = restic(["forget", "--prune", "--host", HOST, "--tag", TAG, "--keep-daily", str(int(k["daily"])),
-                        "--keep-weekly", str(int(k["weekly"])), "--keep-monthly", str(int(k["monthly"]))], timeout=3600)
-            if f.returncode != 0:
-                out["message"] += "; clean-up of old snapshots failed: " + _short(f.stderr, 120)
-            if time.strftime("%a").lower().startswith(str(cfg["check_day"]).lower()[:3]):
-                c = restic(["check"], timeout=3600)
-                out["checked"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-                out["check_ok"] = c.returncode == 0
-                if c.returncode != 0:
-                    out.update(ok=False, message="the weekly repository check found a problem: " + _short(c.stderr, 200))
+        k = cfg["keep"]
+        f = restic(["forget", "--prune", "--host", HOST, "--tag", TAG, "--keep-daily", str(int(k["daily"])),
+                    "--keep-weekly", str(int(k["weekly"])), "--keep-monthly", str(int(k["monthly"]))], timeout=3600)
+        if f.returncode != 0:
+            out["message"] += "; clean-up of old snapshots failed: " + _short(f.stderr, 120)
+        if time.strftime("%a").lower().startswith(str(cfg["check_day"]).lower()[:3]):
+            c = restic(["check"], timeout=3600)
+            out["checked"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+            out["check_ok"] = c.returncode == 0
+            if c.returncode != 0:
+                out.update(ok=False, message="the weekly repository check found a problem: " + _short(c.stderr, 200))
         s = restic(["snapshots", "--json", "--host", HOST, "--tag", TAG], timeout=600)
         try:
             out["snapshots"] = len(json.loads(s.stdout or "[]"))
@@ -408,6 +407,9 @@ def health_row():
     if not st.get("ok"):
         return {"key": "feed:backup", "name": "Sonomill backup", "level": "bad", "sig": "failed",
                 "text": "Last backup FAILED: %s" % str(st.get("message"))[:200]}
+    if st.get("partial"):
+        return {"key": "feed:backup", "name": "Sonomill backup", "level": "warn", "sig": "partial",
+                "text": "Last backup skipped some files: %s" % str(st.get("message"))[:200]}
     if age is not None and age > STALE_H:
         return {"key": "feed:backup", "name": "Sonomill backup", "level": "warn", "sig": "stale",
                 "text": "Newest backup is %.0f h old (expected under %d h)" % (age, STALE_H)}

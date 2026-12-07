@@ -34,6 +34,7 @@ _IMAGE_CACHE = OrderedDict()
 _IMAGE_LOCK = threading.Lock()
 _PAGE_MAX = 64
 _IMAGE_MAX = 30 * 1024 * 1024
+_FLAG_BACKUPS = 5
 
 
 def _inside(path, root):
@@ -135,7 +136,23 @@ def _folder_art(path):
     return None
 
 
-def _build_item(path, root):
+def _folder_info(path, cache):
+    """(sidecar path, (width, height)) for the folder's cover file, read once per folder per scan (BUG-10, 7 Dec 2026)."""
+    key = path.parent
+    if cache is not None and key in cache:
+        return cache[key]
+    sidecar, info = _folder_art(path), None
+    if sidecar:
+        try:
+            info = _art_info(sidecar.read_bytes())
+        except OSError:
+            info = None
+    if cache is not None:
+        cache[key] = (sidecar, info)
+    return sidecar, info
+
+
+def _build_item(path, root, folder_cache=None):
     try:
         stat = path.stat()
         if not path.is_file() or not _inside(path, root):
@@ -148,13 +165,8 @@ def _build_item(path, root):
         if embedded_info:
             state, source, art_source, dims = "embedded", path, "embedded", embedded_info
         else:
-            sidecar = _folder_art(path)
+            sidecar, sidecar_info = _folder_info(path, folder_cache)
             if sidecar:
-                try:
-                    sidecar_raw = sidecar.read_bytes()
-                    sidecar_info = _art_info(sidecar_raw)
-                except OSError:
-                    sidecar_raw = None
                 if sidecar_info:
                     state, source, art_source, dims = "folder art", sidecar, "folder", sidecar_info
                 elif embedded or sidecar:
@@ -187,6 +199,7 @@ def _scan(force=False):
             return _SCAN["items"]
         root = _ROOT.resolve()
         items = []
+        folder_cache = {}
         if root.is_dir():
             for folder, dirs, files in os.walk(root, followlinks=False):
                 dirs[:] = [name for name in dirs if name not in {".git", "__pycache__", "covers-cache"}]
@@ -194,7 +207,7 @@ def _scan(force=False):
                     path = Path(folder) / name
                     if path.suffix.casefold() not in _EXTS or not _inside(path, root):
                         continue
-                    item = _build_item(path, root)
+                    item = _build_item(path, root, folder_cache)
                     if item:
                         items.append(item)
         items.sort(key=lambda item: (item["artist"].casefold(), item["album"].casefold(), item["title"].casefold(), item["relative"].casefold()))
@@ -236,6 +249,13 @@ def _flag_write(flags):
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         backup = _FLAGS.with_name(_FLAGS.name + ".bak-cover-audit-" + stamp)
         shutil.copy2(_FLAGS, backup)
+        # BUG-10 (7 Dec 2026): one backup per click used to pile up forever; keep the newest few
+        olds = sorted(_FLAGS.parent.glob(_FLAGS.name + ".bak-cover-audit-*"), key=lambda p: p.name)
+        for stale in olds[:-_FLAG_BACKUPS]:
+            try:
+                stale.unlink()
+            except OSError:
+                pass
     fd, name = tempfile.mkstemp(prefix="cover-audit-", suffix=".tmp", dir=str(_FLAGS.parent))
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:

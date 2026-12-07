@@ -38,5 +38,38 @@ class ConfigLockTest(unittest.TestCase):
                         worker.join()
 
 
+class ReadRetryTest(unittest.TestCase):
+    """BUG-11 (7 Dec 2026): a brief PermissionError while another process replaces config.json is retried."""
+    def test_transient_permission_error_is_retried(self):
+        from unittest import mock
+        import config_lock
+        import sonopaths
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            path.write_text('{"music": "/m"}', encoding="utf-8")
+            real_read, real_open, calls = Path.read_text, open, {"n": 0, "o": 0}
+
+            def flaky_read(self, *a, **k):
+                calls["n"] += 1
+                if calls["n"] < 3:
+                    raise PermissionError(13, "in use")
+                return real_read(self, *a, **k)
+
+            def flaky_open(f, *a, **k):
+                if str(f) == str(path):
+                    calls["o"] += 1
+                    if calls["o"] < 3:
+                        raise PermissionError(13, "in use")
+                return real_open(f, *a, **k)
+
+            with mock.patch.object(Path, "read_text", flaky_read):
+                self.assertEqual(config_lock.read_text_retry(path, delay=0), '{"music": "/m"}')
+            with mock.patch("builtins.open", flaky_open):
+                self.assertEqual(sonopaths._read_retry(path, delay=0), '{"music": "/m"}')
+            with mock.patch.object(Path, "read_text", side_effect=PermissionError(13, "in use")):
+                with self.assertRaises(PermissionError):
+                    config_lock.read_text_retry(path, tries=2, delay=0)
+
+
 if __name__ == "__main__":
     unittest.main()

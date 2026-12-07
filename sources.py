@@ -605,9 +605,11 @@ def mirror_name(uid, name, source_id=None):
         return base
     key = base.rstrip(" .").casefold()
     collides = False
+    # BUG-09 (7 Dec 2026): only a source listed AFTER a same-named one gets the suffix, so adding a new source never renames
+    # the list file of one that already exists (which would leave its old .m3u8 behind as a duplicate playlist).
     for other in users.get(uid).get("sources", []):
         if str(other.get("id")) == str(source_id):
-            continue
+            break
         other_name = other.get("name") or ("YouTube - %s" % other["id"])
         if _mirror_base(uid, other_name).rstrip(" .").casefold() == key:
             collides = True

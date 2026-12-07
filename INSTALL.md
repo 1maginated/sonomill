@@ -253,8 +253,14 @@ git pull && docker compose up -d --build
 pipx upgrade sonomill && sonomill upgrade
 ```
 
-Docker does not install yt-dlp updates when the scheduler starts. To refresh the version baked into the image, run
-`docker compose build --pull --no-cache scheduler` and then `docker compose up -d scheduler`.
+**Upgrading a Docker install made before 4 Dec 2026.** Older versions ran the containers as root, so on Linux the
+`sonomill-home`, music and backup folders belong to root and the new non-root containers stop with a message saying so.
+Fix it once with `sudo chown -R 1000:1000 sonomill-home music sonomill-backups` (your folders and your `PUID:PGID`), or
+keep running as root by setting `PUID=0` and `PGID=0` in `.env`. Windows and macOS (Docker Desktop) are not affected.
+
+**yt-dlp.** YouTube breaks old yt-dlp versions, so the scheduler container fetches the current yt-dlp into
+`sonomill-home/.tools/` each time it starts and uses it instead of the image's copy. Offline, it keeps the last good copy.
+Restart it to update (`docker compose restart scheduler`); set `SONO_YTDLP_UPDATE=0` in `.env` to keep the image's version.
 
 On start, the new app files are copied into the home folder. Your settings, data and logs are never touched, and a file you
 edited yourself is kept, with the new version next to it as `<name>.new`. A backup before a big upgrade never hurts:

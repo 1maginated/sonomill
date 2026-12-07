@@ -177,6 +177,28 @@ class SyncTest(ListenerCase):
         self.assertTrue((sd / "old-song.mp3").exists(), "an unreferenced song is only counted, never deleted")
         self.assertEqual(total["stale"], 1)
 
+    def test_old_flat_links_are_moved_not_duplicated(self):
+        """BUG-01 (7 Dec 2026): the 4 Dec layout change must not leave the old songs/<name> links next to the new ones."""
+        sd = self.music / "listeners" / "u2" / "songs"
+        sd.mkdir(parents=True)
+        os.link(self.a, sd / "vidA.mp3")                            # the pre-4-Dec flat layout
+        os.link(self.a.with_suffix(".lrc"), sd / "vidA.lrc")
+        os.link(self.b, sd / "vidB.mp3")
+        (sd / "unrelated.mp3").write_bytes(b"not in any list")      # unmatched: kept
+        (sd / "vidC.mp3").write_bytes(b"same name, other file")     # vidC is u3's; never touched for u2
+        dry = self.run_sync(apply=False, only="u2")
+        self.assertEqual(dry["migrated"], 3)
+        self.assertTrue((sd / "vidA.mp3").exists(), "a dry run removes nothing")
+        total = self.run_sync(apply=True, only="u2")
+        self.assertEqual(total["migrated"], 3)
+        self.assertFalse((sd / "vidA.mp3").exists())
+        self.assertFalse((sd / "vidA.lrc").exists())
+        self.assertFalse((sd / "vidB.mp3").exists())
+        self.assertTrue(os.path.samefile(sd / "FULL PLAYLIST V2" / "vidA.mp3", self.a))
+        self.assertTrue((sd / "unrelated.mp3").exists())
+        self.assertTrue((sd / "vidC.mp3").exists())
+        self.assertEqual(self.run_sync(apply=True, only="u2")["migrated"], 0)
+
     def test_existing_ndignore_lines_are_kept(self):
         (self.lib / ".ndignore").write_text("Thumbs\n_store\n", encoding="utf-8")
         self.run_sync(apply=True)
