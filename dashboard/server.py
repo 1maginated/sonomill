@@ -41,6 +41,21 @@ def _owner_device_ips():
     return _OWNER_IPS["ips"]
 
 
+def owner_device_ok(client):
+    """7 Dec 2026 (SEC-03): a tailnet address (100.64.0.0/10) that is not one of users.json "owner_device_ips" gets nothing at
+    all, reads included (file browser, logs, panels), not only the actions. An empty list keeps the old rule (whole tailnet).
+    Loopback, LAN and container addresses are unaffected; the listener page's proxy comes from 127.0.0.1."""
+    import ipaddress
+    try:
+        a = ipaddress.ip_address(str(client).split("%", 1)[0])
+    except ValueError:
+        return True
+    if a.version != 4 or a not in ipaddress.ip_network("100.64.0.0/10"):
+        return True
+    allow = _owner_device_ips()
+    return not allow or str(a) in allow
+
+
 def _under(p, root):
     n, r = os.path.normcase(p), os.path.normcase(os.path.realpath(root)).rstrip("\\/")
     return n == r or n.startswith(r + os.sep)   # 30 Nov 2026 (packaging): os.sep, so it works off Windows too
@@ -307,8 +322,11 @@ def run_panel(pid, fresh=False):
         except Exception:
             tb = traceback.format_exc()
             log(f"panel {pid} error: {tb.splitlines()[-1]}")
+            # 7 Dec 2026 (SEC-07): the cached panel answer is also sent to proxied admins over the public page; the full
+            # traceback stays in the log, the panel shows only its last line
             res = {"status": "bad", "summary": "panel error",
-                   "blocks": [{"type": "text", "text": tb[-1200:], "tone": "bad"}],
+                   "blocks": [{"type": "text", "text": tb.strip().splitlines()[-1][:300] + "\n(details in the dashboard log)",
+                               "tone": "bad"}],
                    "alerts": [{"level": "bad", "text": f"Dashboard panel '{pid}' failed: {tb.strip().splitlines()[-1]}"}]}
         res.setdefault("folders", folders_for(pid))
         res.update({"id": pid, "title": p["title"], "ttl": p["ttl"],
@@ -352,7 +370,8 @@ def static_file(rel):
 # owner-only areas below are refused, and the hidden panels never appear in /api/panels, /api/feed or /api/panel/<id>.
 PROXY_TOKEN = HERE / "proxy.token"
 PROXY_DENY = ("/api/camera/", "/api/agent/", "/api/pair", "/api/browse", "/api/img", "/api/text", "/api/open", "/legacy",
-              "/api/laptop", "/review", "/api/review/", "/cover-audit", "/api/cover-audit/")
+              "/api/laptop", "/review", "/api/review/", "/cover-audit", "/api/cover-audit/",
+              "/api/git/")      # 7 Dec 2026 (SEC-04): Commit now / Pull now belong to the hidden git_sync panel
 PROXY_HIDDEN = {"review", "agent", "camera", "immich", "laptop", "laptop_power", "git_sync", "overview", "next", "design_lab",
                 "model_bench", "covers_rect", "covers_redo", "covers_v7", "inset_rest"}
 _ptok = {"mt": None, "v": None}
@@ -497,6 +516,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(403, {"error": "This part of the dashboard only opens on the server PC itself."})
                 return False
             self._proxied = True
+        if not self._proxied and not owner_device_ok(self.client_address[0]):     # 7 Dec 2026 (SEC-03)
+            self.close_connection = True
+            self._send(403, {"error": "This dashboard only opens on the owner's own devices.", "code": "NOT_OWNER_DEVICE"})
+            return False
         if not host_allowed(self.headers.get("Host")):
             self.close_connection = True
             self._send(421, {"error": "Unknown host name. Open the dashboard by this PC's address or its Tailscale name.",

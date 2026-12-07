@@ -232,6 +232,93 @@ def public_user(u):
             "role": role, "listener": bool(u.get("uid"))}
 
 
+STATIC_EXT = (".html", ".js", ".css", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".ico", ".woff2", ".woff", ".txt",
+              ".json", ".webmanifest")
+_BACKUP_RE = re.compile(r"\.(bak|orig|old|tmp|swp)\b|~$", re.I)
+
+
+def static_name_ok(name):
+    """7 Dec 2026 (SEC-01): a file name the page may serve: known extension and no backup marker anywhere in it."""
+    low = name.lower()
+    return low.endswith(STATIC_EXT) and not _BACKUP_RE.search(low) and not low.startswith(".")
+
+
+def service_login():
+    """The Navidrome login the scripts use (nd_admin's service key file), or ''. Never the owner's own key."""
+    try:
+        import nd_admin
+        k = nd_admin._read_key(nd_admin.SERVICE_KEYFILE)
+        return str(k[0]) if k else ""
+    except Exception:
+        return ""
+
+
+def is_blocked_login(name):
+    """7 Dec 2026 (SEC-02): listener_web.blocked_logins plus the service account."""
+    n = str(name or "").strip().lower()
+    blocked = {str(x).strip().lower() for x in S.web()["blocked_logins"]}
+    svc = service_login().strip().lower()
+    if svc:
+        blocked.add(svc)
+    return bool(n) and n in blocked
+
+
+_TAILNET = ("100.64.0.0/10", "fd7a:115c:a1e0::/48")
+_LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def admin_reach_ok(cfg, peer, headers):
+    """7 Dec 2026 (SEC-10). cfg = S.admin(); peer = the TCP peer address; headers = the request headers."""
+    import ipaddress
+    a = _addr(peer)
+    for r in cfg.get("allow_ranges") or []:
+        try:
+            if a is not None and a in ipaddress.ip_network(str(r), strict=False):
+                return True
+        except (ValueError, TypeError):
+            continue
+    mode = cfg.get("access") or "any"
+    if mode == "any":
+        return True
+    host = (headers.get("Host") or "").strip().lower()
+    host = host[1:host.find("]")] if host.startswith("[") and "]" in host else host.rsplit(":", 1)[0]
+    loop = a is not None and a.is_loopback
+    ts_user = bool((headers.get("Tailscale-User-Login") or "").strip())
+    funnel = headers.get("Tailscale-Funnel-Request") is not None
+    if loop and host in _LOCAL_HOSTS and not ts_user and not funnel and not headers.get("X-Forwarded-For"):
+        return True                                   # this machine itself
+    if mode == "local":
+        return False
+    # tailnet: Tailscale Serve on this machine (it connects from loopback) for a tailnet device, or a direct tailnet peer
+    if loop and ts_user and not funnel:
+        return True
+    return a is not None and not funnel and any(a in ipaddress.ip_network(n) for n in _TAILNET if a.version == ipaddress.ip_network(n).version)
+
+
+def still_admin(sess, now=None):
+    """7 Dec 2026 (SEC-05): re-ask Navidrome (as that user) whether this admin still is one, at most every
+    admin_web.recheck_minutes. The owner (uid u1) is an admin by uid and needs no check. A failed check refuses."""
+    u = sess["user"]
+    if not u.get("is_admin") or u.get("uid") == "u1":
+        return True
+    mins = S.admin()["recheck_minutes"]
+    now = now or time.time()
+    if mins <= 0 or now - sess.get("admin_checked", sess["t"]) < mins * 60:
+        return True
+    try:
+        info = ndclient.Subsonic(u).call("getUser.view", username=u["username"]).get("user") or {}
+        ok = bool(info.get("adminRole"))
+    except Exception:
+        ok = False
+    with _SLOCK:
+        sess["admin_checked"] = now
+        if not ok:
+            u["is_admin"] = False
+    if not ok:
+        log("admin rights re-check: %s is no longer an admin (or Navidrome did not answer)" % u.get("username"))
+    return ok
+
+
 class ApiError(Exception):
     def __init__(self, code, msg):
         super().__init__(msg)
@@ -322,6 +409,13 @@ class Handler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 return
 
+    def _admin_reach_ok(self):
+        """7 Dec 2026 (SEC-10): may this request open the Admin tab? admin_web.access = any | tailnet | local (+ allow_ranges).
+        Only the TCP peer and Tailscale Serve's own headers count, never X-Forwarded-For (a Funnel visitor can send that).
+        Tailscale Serve deletes client-supplied Tailscale-User-* / Tailscale-Funnel-Request headers, sets
+        Tailscale-Funnel-Request on Funnel traffic and adds Tailscale-User-Login only for (untagged) tailnet devices."""
+        return admin_reach_ok(S.admin(), self.client_address[0], self.headers)
+
     def _admin_proxy(self, method, path, body=None):
         """/admin/...: the owner's dashboard for Navidrome admins (sonoweb/adminproxy.py)."""
         from sonoweb import adminproxy
@@ -332,13 +426,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(308); self.send_header("Location", self.prefix_used + adminproxy.MOUNT + "/")
             self.send_header("Content-Length", "0"); self.end_headers(); return
         page = method == "GET" and sub in ("/", "/index.html")
+        if not self._admin_reach_ok():                 # 7 Dec 2026 (SEC-10): admin_web.access
+            raise ApiError(403, "The admin dashboard can't be opened from this address. Use the server's Tailscale address.")
         s = get_session(self._sid())
         if not s:
             if page:
                 self.send_response(303); self.send_header("Location", self.prefix_used + "/")
                 self.send_header("Content-Length", "0"); self.end_headers(); return
             raise ApiError(401, "Please sign in.")
-        if reqqueue.role(s["user"]) != "admin":
+        if reqqueue.role(s["user"]) != "admin" or not still_admin(s):
             raise ApiError(403, "Only admins can open the admin dashboard.")
         if method == "POST":
             if self.headers.get("X-Dash") != "1":
@@ -398,7 +494,7 @@ class Handler(BaseHTTPRequestHandler):
         if not s:
             raise ApiError(401, "Please sign in.")
         u = s["user"]
-        if admin and reqqueue.role(u) != "admin":
+        if admin and (reqqueue.role(u) != "admin" or not still_admin(s)):
             raise ApiError(403, "Only admins can do that.")
         if listener and not u.get("uid"):
             raise ApiError(403, "Your login isn't set up as a Sonomill listener yet. Ask the admin to add you.")
@@ -468,7 +564,9 @@ class Handler(BaseHTTPRequestHandler):
         if rel.startswith("static/"):
             rel = rel[len("static/"):]
         p = (STATIC / rel).resolve()
-        if not str(p).startswith(str(STATIC.resolve())) or not p.is_file():
+        # 7 Dec 2026 (SEC-01/SEC-08): only real page files: inside static/ (a path check, not a string prefix), with a known
+        # extension, and never a backup copy (app.js.bak-port-..., *.orig, *~) left behind by a hand port.
+        if not p.is_relative_to(STATIC.resolve()) or not p.is_file() or not static_name_ok(p.name):
             return self._send(404, {"error": "Not found."})
         ctype = mimetypes.guess_type(str(p))[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype.endswith("javascript"):
@@ -500,6 +598,10 @@ class Handler(BaseHTTPRequestHandler):
         name, pw = str(body.get("username") or "").strip(), str(body.get("password") or "")
         if not name or not pw:
             raise ApiError(400, "Enter your username and password.")
+        if is_blocked_login(name):                     # 7 Dec 2026 (SEC-02): the scripts' service account never signs in here
+            fail_add(ip)
+            log("sign-in refused for a blocked login from %s" % ip)
+            raise ApiError(401, "That username or password didn't work. It's the same login as your music app.")
         try:
             u = ndclient.login(name, pw)
         except ndclient.NDError as e:
