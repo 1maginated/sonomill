@@ -21,9 +21,9 @@ import sonopaths
 # name -> what it is for, and the model each backend needs. Kept small on purpose: CPU-first defaults that fit 8 GB of RAM.
 EXTRAS = {
     "tagger": {"what": "genre and artist tagging with a small local model (genre-tagger.py)",
-               "ollama": "qwen3:4b", "lmstudio": "qwen3-4b"},
+               "ollama": "qwen3:4b", "lmstudio": "qwen/qwen3.5-4b"},
     "chat": {"what": "the dashboard prompt box and the brain's playlist names",
-             "ollama": "qwen3:8b", "lmstudio": "qwen3-8b"},
+             "ollama": "qwen3:8b", "lmstudio": "qwen/qwen3.5-9b"},
 }
 
 
