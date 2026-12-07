@@ -158,8 +158,8 @@
 .card.dark .stat { background: var(--ink-raised); }
 
 /* ---------- logo ---------- */
-.logo { display: inline-flex; align-items: center; gap: .4em; color: var(--ink); font-family: var(--font); font-weight: var(--fw-display); letter-spacing: var(--track-display); line-height: 1; text-decoration: none; }
-.logo svg { width: 1.4em; height: 1.4em; flex: none; }
+.logo { display: inline-flex; align-items: center; gap: .5em; color: var(--ink); font-family: var(--font); font-weight: var(--fw-display); letter-spacing: var(--track-display); line-height: 1; text-decoration: none; }
+.logo svg { flex: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .dot[data-s="run"], .sk { animation: none; }
