@@ -15,7 +15,7 @@ license = "MIT"
 requires-python = ">=3.11"
 # The same versions as requirements.txt (kept in step by tests/test_packaging.py), plus the scheduler and yt-dlp.
 dependencies = [
-  "apscheduler==3.11.0",
+  "apscheduler==3.11.3",
   "librosa==1.0.0",
   "mutagen==1.48.1",
   "numpy==2.5.4",
