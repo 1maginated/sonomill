@@ -873,6 +873,11 @@ def _act(action, body, ctx):
         if sid not in {s.get("id") for s in rec.get("sources", [])}:
             raise _Bad("no playlist %r for %s" % (sid, uid))
         src = next(s for s in rec["sources"] if s.get("id") == sid)
+        if uid == U.OWNER_UID and src.get("role") in ("main", "gym") and U.sonopaths.SCHEDULER == "windows":
+            # BUG-08 (7 Dec 2026): with the Windows scheduled tasks, sync.ps1 reads the owner's main and Gym links from its own
+            # $Playlist / $GymPlaylist lines, so a link saved here would report success and change nothing.
+            raise _Bad("this server's main and Gym links are read by sync.ps1 (Windows scheduled tasks): change $Playlist or "
+                       "$GymPlaylist at the top of sync.ps1. With the built-in scheduler they are set here.")
         ctx.need_confirm(body, "Replace the '%s' playlist link? The next read must pass the 95%% guard against its last accepted list, "
                                "so a very different playlist is held back until it reads the same twice." %
                                (src.get("name") or rec.get("display") or uid))
