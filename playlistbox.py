@@ -41,7 +41,7 @@ DEFAULTS = {
     "model_url": "http://127.0.0.1:1234/v1",              # any OpenAI-compatible endpoint (LM Studio, Ollama, llama.cpp)
     "model": "qwen/qwen3.5-4b",                           # small and quick on CPU; any loaded model name works
     "big_model_url": _sp.LAPTOP_LMS + "/v1",              # the laptop helper's bigger model
-    "big_model": "qwen3.6-35b-a3b-laptop",
+    "big_model": "gemma-4-26b-a4b-it-qat@q4_k_xl",
     "knowledge": "wikipedia",                             # wikipedia | big_model | off
     "audiomuse_url": "http://127.0.0.1:8010",
     "length": 30,
