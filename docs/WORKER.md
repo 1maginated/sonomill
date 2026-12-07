@@ -60,7 +60,10 @@ A private install that never sends anything to the cloud and would rather wait 1
 
 ## Pause, resume and change settings
 
-Until the Admin > Settings > Worker screen lands, use the command line on the server, from the Sonomill folder:
+In the dashboard (and the listener page's Admin tab): **Settings > Worker**. It shows whether the Worker is free and which
+rule stops it (Check now), Pause for 1 hour, 4 hours or until you resume, and a form for every rule above.
+
+The same from the command line on the server, from the Sonomill folder:
 
 ```
 python worker_settings.py status
