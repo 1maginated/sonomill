@@ -33,7 +33,8 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events
 .brand:hover { text-decoration: none; }
 .brand .logo { width: 36px; height: 36px; color: var(--ink); display: grid; place-items: center; flex: none; }
 .brand .logo svg { display: block; }
-.brand b { font-size: 18px; font-weight: 800; letter-spacing: -.03em; line-height: 20px; }
+.brand b { display: flex; color: var(--ink); }
+.brand b svg { display: block; }
 .grp { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); padding: var(--s3) var(--s3) var(--s1); }
 .nav { display: flex; flex-direction: column; gap: var(--s1); }
 .nav a, .nav button.navrow {
