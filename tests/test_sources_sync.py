@@ -134,6 +134,13 @@ class MirrorNameTest(unittest.TestCase):
         self.assertEqual(len({name.casefold() for name in names}), len(names))
         self.assertEqual(names, [self.s.mirror_name("u9", row["name"], row["id"]) for row in self.sources])
 
+    def test_first_source_keeps_its_name_when_a_colliding_one_is_added(self):
+        """BUG-09 (7 Dec 2026): only the later source gets the suffix; the existing list file is never renamed."""
+        self.assertEqual(self.s.mirror_name("u9", "Rock/Pop", "a"), "Rock_Pop")
+        self.assertEqual(self.s.mirror_name("u9", "Mix", "c"), "Mix")
+        self.assertTrue(self.s.mirror_name("u9", "Rock:Pop", "b").startswith("Rock_Pop ~"))
+        self.assertTrue(self.s.mirror_name("u9", "mix", "d").startswith("mix ~"))
+
     def test_write_mirror_keeps_both_sanitized_name_collisions(self):
         (self.store / "track-a.mp3").write_bytes(b"a")
         (self.store / "track-b.mp3").write_bytes(b"b")

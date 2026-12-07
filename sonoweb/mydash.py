@@ -299,14 +299,17 @@ def add_source(uid, platform, link, name, dry=False):
     if _list_id(link) in {_list_id(str(v)) for v in links.values()}:
         raise ValueError("You've already added this playlist.")
     name = re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|]', " ", str(name or ""))).strip()[:60] or "%s %d" % (label, len(srcs) + 1)
-    if name.lower() in {str(s.get("name") or "").lower() for s in srcs}:
+    sm = _srcmod()
+    # BUG-09 (7 Dec 2026): compare names the way they become file names ("Chill?" and "Chill_" are one file on disk)
+    fold = (lambda n: sm._mirror_base(uid, n).rstrip(" .").casefold()) if sm and hasattr(sm, "_mirror_base") \
+        else (lambda n: str(n).lower())
+    if fold(name) in {fold(s.get("name") or "YouTube - %s" % s.get("id")) for s in srcs}:
         raise ValueError("You already have a playlist called %s. Pick another name." % name)
     used = {s.get("id") for s in srcs}
     n = 2
     while "p%d" % n in used:
         n += 1
     sid = "p%d" % n
-    sm = _srcmod()
     shown = name
     if owner_yt and sm and hasattr(sm, "mirror_name"):
         shown = sm.mirror_name(uid, name, sid)
