@@ -194,7 +194,7 @@ def build_facts(question, ctx):
         now.append("Services up: " + ", ".join(_s(s.get("name"), 40) for s in up[:20]))
     for t in (snap.get("tasks") or [])[:10]:
         if visible(t) and t.get("state") in ("running", "stale"):
-            now.append("Task %s: %s" % (_s(t.get("name"), 60), "running now" if t["state"] == "running" else "STUCK (no report for a long time)"))
+            now.append("Task %s: %s" % (_s(t.get("title") or t.get("name") or t.get("id") or "?", 60), "running now" if t["state"] == "running" else "STUCK (no report for a long time)"))
     for name, m in list((snap.get("metrics") or {}).items())[:25]:
         if isinstance(m, dict) and m.get("owner") not in hid and m.get("value") not in (None, "") and not isinstance(m.get("value"), (dict, list)):
             now.append("%s = %s" % (_s(name, 40), _s(m.get("value"), 40)))
@@ -364,6 +364,13 @@ def backend_state(base, backend="lmstudio", headers=None):
                 "backend": backend}
     except Exception as e:
         return {"reachable": False, "loaded": [], "backend": backend, "error": "%s" % type(e).__name__}
+
+
+def timeout_for(proxied):
+    """Seconds the model may take. The Admin tab goes through sonoweb/adminproxy.py, which gives up at 60 s, so it gets 50 s and
+    falls back to the facts; the local dashboard has no proxy and waits longer for a big model on CPU (measured 7 Dec 2026: the
+    owner's default model did not answer within 60 s with RAM at 98%)."""
+    return 50 if proxied else 150
 
 
 def make_llm(base, model, headers=None, timeout=50, max_tokens=400):

@@ -362,7 +362,7 @@ def _ai_state():
     return _ai_cache["v"]
 
 
-def _ask_llm():
+def _ask_llm(proxied=False):
     """The model call for the Ask box, or None (no backend, nothing loaded and no model named): it then lists the facts."""
     import askbox, sonopaths, sonokeys
     base = sonopaths.llm_base()
@@ -372,7 +372,7 @@ def _ask_llm():
     if not model:
         st = _ai_state()
         model = (st.get("loaded") or [""])[0] if st.get("reachable") else ""
-    return askbox.make_llm(base, model, sonokeys.llm_headers(base + "/chat/completions"))
+    return askbox.make_llm(base, model, sonokeys.llm_headers(base + "/chat/completions"), timeout=askbox.timeout_for(proxied))
 
 
 # ---- Dashboard app: static files, action dispatcher, feed ------------------------------
@@ -647,7 +647,7 @@ class Handler(BaseHTTPRequestHandler):
         ctx = askbox.Context(snapshot=feedlib.snapshot, panels=load_panels, panel=run_panel, cached=_cached_panel,
                              hidden=PROXY_HIDDEN if self._proxied else (), runs=_last_runs, models=_ai_state)
         try:
-            res = askbox.ask_once(body.get("q"), hist, ctx, llm=_ask_llm())
+            res = askbox.ask_once(body.get("q"), hist, ctx, llm=_ask_llm(self._proxied))
         except askbox.Busy as e:
             return self._send(429, {"error": str(e)})
         except ValueError as e:
