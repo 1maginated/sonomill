@@ -3,53 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=1280, initial-scale=1">
-<title>Sonomill · social preview</title>
+<title>Sonomill social preview (Oto Press)</title>
+<!-- Renders social/sonomill-social-preview.png and site/social-preview.png at 1280 x 640.
+     Uses the website's own fonts and the orbit-note logo files in site/. -->
 <style>
-@font-face{font-family:Manrope;src:url(../fonts/Manrope-var.woff2) format("woff2");font-weight:200 800}
+@font-face{font-family:Oswald;src:url(../../site/fonts/Oswald-var.woff2) format("woff2");font-weight:200 700}
+@font-face{font-family:"Plex Mono";src:url(../../site/fonts/PlexMono-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:Kana;src:url(../../site/fonts/NotoSansJP-kana.woff2) format("woff2");font-weight:900}
+:root{--paper:#F5F6F6;--ink:#171616;--seal:#D02229}
 *{box-sizing:border-box}
-html,body{width:1280px;height:640px;margin:0}
-body{background:#efede8;color:#121212;font:500 20px/1.45 Manrope,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-.card{width:1280px;height:640px;padding:54px 76px;display:grid;grid-template-columns:1fr 326px;gap:58px;align-items:center}
-.left{align-self:stretch;display:flex;flex-direction:column;align-items:flex-start}
-.brand{display:flex;align-items:center;gap:16px;font-size:40px;font-weight:800;letter-spacing:-.04em}
-.brand svg{width:54px;height:54px}
-.eyebrow{margin:42px 0 14px;font-size:14px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#b3122e}
-h1{max-width:760px;margin:0;font-size:64px;line-height:1.03;font-weight:800;letter-spacing:-.045em}
-.dek{margin:22px 0 0;color:#655d5a;font-size:21px;line-height:1.45}
-.facts{margin-top:auto;font-size:16px;font-weight:700;letter-spacing:.01em}
-.examples{height:532px;padding:24px;border-radius:26px;background:#121212;color:#efede8;display:flex;flex-direction:column}
-.examples-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;font-size:13px;font-weight:800;letter-spacing:.14em}
-.live-line{width:18px;height:4px;border-radius:2px;background:#ff2b4b}
-.covers{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.covers img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
-.note{margin:auto 0 0;color:#c9bfbb;font-size:15px}
-.note strong{display:block;margin-bottom:4px;color:#efede8;font-size:19px}
-.stamp{margin-top:12px;color:#ff627a;font-size:11px;font-weight:800;letter-spacing:.12em}
+html,body{width:1280px;height:640px;margin:0;overflow:hidden}
+body{background:var(--paper);color:var(--ink);font:400 22px/1.4 "Plex Mono",monospace;-webkit-font-smoothing:antialiased}
+.card{position:absolute;inset:28px;border:4px solid var(--ink);overflow:hidden}
+.logo{position:absolute;left:52px;top:44px;height:52px}
+h1{position:absolute;left:46px;top:128px;margin:0;font:700 112px/.86 Oswald,sans-serif;text-transform:uppercase;letter-spacing:-.01em;z-index:2}
+h1 span{display:block;transform:skewX(-9deg);transform-origin:0 100%}
+h1 .out{color:transparent;-webkit-text-stroke:2.5px var(--ink)}
+p{position:absolute;left:52px;bottom:40px;margin:0;font-size:21px;z-index:2}
+.art{position:absolute;right:0;top:0;bottom:0;width:470px;border-left:4px solid var(--ink)}
+.tone{position:absolute;inset:0;background-image:radial-gradient(circle,rgb(23 22 22/.5) 1.4px,transparent 1.8px);background-size:9px 9px;-webkit-mask-image:radial-gradient(circle at 52% 56%,#000,transparent 72%)}
+.sun{position:absolute;left:57%;top:60%;width:340px;height:340px;border-radius:50%;background:var(--seal);translate:-50% -50%}
+.mark{position:absolute;left:46%;top:52%;width:300px;translate:-47% -55%}
+.tate{position:absolute;right:22px;top:24px;writing-mode:vertical-rl;font:900 26px/1 Kana,sans-serif;letter-spacing:.18em}
+.tate i{font-style:normal;color:var(--seal)}
 </style>
 </head>
 <body>
-<main class="card">
-  <section class="left">
-    <div class="brand">
-      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 31 H12 L17 22 L22 40 L28 15 L34 36 L39 29 C43 22 53 25 55 31 C56 37 50 39 43 41 C35 43 36 51 44 51 H58" fill="none" stroke="#121212" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M44 51 H58" fill="none" stroke="#ff2b4b" stroke-width="5.5" stroke-linecap="round"/></svg>
-      <span>sonomill</span>
-    </div>
-    <p class="eyebrow">The playlist press</p>
-    <h1>Your playlists,<br>pressed into a<br>real music library.</h1>
-    <p class="dek">Free, open-source add-on for Navidrome.<br>Clean tags. Square covers. Daily mixes. Lyrics.</p>
-    <p class="facts">MIT · CPU only · Your library stays yours</p>
-  </section>
-  <aside class="examples">
-    <div class="examples-head"><span>FROM PLAYLIST TO LIBRARY</span><span class="live-line" aria-hidden="true"></span></div>
-    <div class="covers">
-      <img src="../../site/img/cover-example-01.png" alt="Synthetic Night Port and Seal cover">
-      <img src="../../site/img/cover-example-02.png" alt="Synthetic Salt and Kiln cover">
-      <img src="../../site/img/cover-example-03.png" alt="Synthetic Clay and Rose cover">
-      <img src="../../site/img/cover-example-04.png" alt="Synthetic Night Port and Paper cover">
-    </div>
-    <p class="note"><strong>Organized for your music player.</strong>Names · genres · artwork</p>
-    <p class="stamp">LOCAL FIRST · OPEN SOURCE</p>
-  </aside>
-</main>
+<div class="card">
+  <div class="art"><div class="tone"></div><div class="sun"></div><img class="mark" src="../../site/img/mark-color.svg" alt=""><div class="tate">ソノミル<i>・</i></div></div>
+  <img class="logo" src="../../site/img/logo-color.svg" alt="Sonomill">
+  <h1><span>Your playlists,</span><span class="out">pressed into</span><span>a real library.</span></h1>
+  <p>A free, open-source add-on for Navidrome.</p>
+</div>
 </body>
 </html>

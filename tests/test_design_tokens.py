@@ -40,12 +40,15 @@ class DesignTokens(unittest.TestCase):
         self.assertLess(html.index("static/tokens.css"), html.index("static/style.css"))
         self.assertTrue((ROOT / "sonoweb" / "static" / "fonts" / "Manrope-var.woff2").is_file())
 
-    def test_brand_red_matches_website(self):
+    def test_website_uses_the_oto_press_brand(self):
+        # The site moved to the Oto Press brand (owner pick, 7 Dec 2026) ahead of the app tokens:
+        # its seal red must be the red in the orbit-note logo it ships, and its type is self-hosted Oswald.
         site = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
-        light = self.sync.block(self.css, ":root")["brand"].strip()
-        dark = self.sync.block(self.css, ':root[data-theme="dark"]')["brand"].strip()
-        self.assertIn(f"--red:light-dark({light},{dark})", site)
-        self.assertIn("Manrope", site)
+        mark = (ROOT / "site" / "img" / "mark-color.svg").read_text(encoding="utf-8")
+        seal = re.search(r"--seal:(#[0-9A-Fa-f]{6})", site).group(1)
+        self.assertIn(f'fill="{seal}"', mark)
+        self.assertIn("fonts/Oswald-var.woff2", site)
+        self.assertTrue((ROOT / "site" / "fonts" / "Oswald-var.woff2").is_file())
 
     def test_no_raw_colours_in_component_styles(self):
         styles = (DS / "src" / "sonomill.css").read_text(encoding="utf-8")
