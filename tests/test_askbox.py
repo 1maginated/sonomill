@@ -18,7 +18,8 @@ SNAP = {
         {"key": "imm", "level": "warn", "source": "serverhealth", "text": "Immich container restarted", "tier": "down"},
     ],
     "services": [{"name": "Navidrome", "state": "up", "source": "navidrome"}, {"name": "LM Studio", "state": "down", "source": "serverhealth"}],
-    "tasks": [{"name": "Nightly sync", "state": "done", "source": "tasks"}],
+    "tasks": [{"id": "t1", "title": "Nightly sync", "state": "done", "source": "tasks"},
+              {"id": "t2", "title": "Cover pipeline", "state": "stale", "source": "covers"}],
     "metrics": {"disk_music_free_gb": {"value": 412, "owner": "server_storage"}},
 }
 PANELS = [{"id": "serverhealth", "title": "Server health"}, {"id": "server_storage", "title": "Storage"},
@@ -75,6 +76,10 @@ class Facts(unittest.TestCase):
         text = flat(askbox.build_facts("hello", ctx()))
         self.assertIn("2 things need attention.", text)
         self.assertIn("Navidrome skipped its nightly backup", text)
+
+    def test_stuck_task_is_named(self):
+        text = flat(askbox.build_facts("hello", ctx()))
+        self.assertIn("Task Cover pipeline: STUCK", text)
 
     def test_every_card_summary_listed(self):
         text = flat(askbox.build_facts("hello", ctx()))
@@ -157,6 +162,12 @@ class Answering(unittest.TestCase):
         self.assertIn("restic: repository locked", user)
         self.assertIn("did the jobs run?", user)
 
+    def test_chat_habits_are_trimmed(self):
+        out = askbox.ask("did the jobs run?", [], ctx(),
+                         llm=lambda m: "Great question! Cloud Backup failed at 04:10 \u2014 the repository was locked. Let me know if you need more.")
+        self.assertEqual(out["answer"], "Cloud Backup failed at 04:10, the repository was locked.")
+        self.assertEqual(askbox.tidy("Backups ran 03:00\u201304:00."), "Backups ran 03:00\u201304:00.")
+
     def test_model_failure_falls_back_to_facts(self):
         def boom(messages):
             raise OSError("connection refused")
@@ -204,6 +215,12 @@ class Answering(unittest.TestCase):
         finally:
             release.set()
             t.join(5)
+
+
+class Timeouts(unittest.TestCase):
+    def test_admin_tab_stays_under_the_proxy_limit(self):
+        self.assertLess(askbox.timeout_for(proxied=True), 60)
+        self.assertGreater(askbox.timeout_for(proxied=False), 100)
 
 
 class Switch(unittest.TestCase):
@@ -285,7 +302,7 @@ class AskRoute(unittest.TestCase):
                         mock.patch.object(server, "_cached_panel", lambda pid: RESULTS.get(pid)),
                         mock.patch.object(server, "_last_runs", lambda: RUNS),
                         mock.patch.object(server, "_ai_state", lambda: {"off": True, "reachable": False, "loaded": []}),
-                        mock.patch.object(server, "_ask_llm", lambda: None),
+                        mock.patch.object(server, "_ask_llm", lambda proxied=False: None),
                         mock.patch.object(common, "assistant_enabled", lambda: True)]
         for p in self.patches:
             p.start()

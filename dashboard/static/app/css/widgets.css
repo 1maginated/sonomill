@@ -102,10 +102,10 @@ pre.wb-log { margin: 0; font: 12px/1.4 var(--mono); white-space: pre-wrap; word-
 
 .ask-turn { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
 .ask-you { align-self: flex-end; max-width: min(90%, 62ch); margin: 0; padding: var(--s2) var(--s4); border-radius: var(--r-row);
-  background: var(--surface-2); font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+  background: var(--surface-2); font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; text-wrap: pretty; }
 /* the answer reads like a note pinned to the dashboard: one ink rule on its left, nothing else around it */
 .ask-ans { display: flex; flex-direction: column; gap: var(--s2); padding-left: var(--s4); border-left: 2px solid var(--ink); min-width: 0; }
-.ask-text { font-size: 15px; line-height: 23px; max-width: 68ch; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ask-text { font-size: 15px; line-height: 23px; max-width: 68ch; text-wrap: pretty; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .ask-text p { margin: 0 0 var(--s2); }
 .ask-text p:last-child, .ask-text ul:last-child { margin-bottom: 0; }
 .ask-text ul { margin: 0 0 var(--s3); padding-left: var(--s5); list-style: disc; }
@@ -120,7 +120,7 @@ pre.wb-log { margin: 0; font: 12px/1.4 var(--mono); white-space: pre-wrap; word-
 .ask-src .more { align-self: auto; border: 1px solid var(--line); min-height: 32px; }
 .ask-facts summary { cursor: pointer; font-size: 12px; line-height: 18px; color: var(--text-2); padding: 7px 0; }
 .ask-facts summary:hover { color: var(--text); }
-.ask-facts pre { margin: var(--s2) 0 0; padding: var(--s3); max-height: 40vh; overflow: auto; border-radius: var(--r-row); background: var(--surface-2);
+.ask-facts pre { margin: var(--s2) 0 0; padding: var(--s3); max-height: 40dvh; overflow: auto; border-radius: var(--r-row); background: var(--surface-2);
   white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/18px var(--mono); }
 
 .ask-wait { display: flex; flex-direction: column; gap: var(--s2); }
@@ -148,6 +148,11 @@ pre.wb-log { margin: 0; font: 12px/1.4 var(--mono); white-space: pre-wrap; word-
   .ask-hint { visibility: hidden; }
   .ask-ans { padding-left: var(--s3); }
   .ask-try .btn { flex: 1 1 100%; justify-content: flex-start; }
+}
+/* touch: the page links and the facts toggle get the full --hit target (HOW-WE-BUILD section 3) */
+@media (pointer: coarse), (max-width: 767px) {
+  .ask-src .more { min-height: var(--hit); padding: 0 var(--s4); }
+  .ask-facts summary { min-height: var(--hit); padding: 13px 0; box-sizing: border-box; }
 }
 
 /* ---------- Phase 9: phone card titles wrap instead of being cut to a few letters ---------- */
