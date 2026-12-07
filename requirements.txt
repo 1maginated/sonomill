@@ -9,7 +9,7 @@ numpy==2.5.4
 opencv-python-headless==5.0.0.93
 pillow==13.0.0
 psutil==7.0.0
-requests==2.33.1
+requests==2.34.2
 scikit-learn==1.9.1
 scipy==1.18.1
 smartcrop==0.6.0        # 2 Dec 2026: covers smart crop (sonomill_cover, MIT)
