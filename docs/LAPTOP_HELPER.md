@@ -1,5 +1,7 @@
 # Optional Windows laptop helper
 
+When and how the helper's computer is used (profiles, limits, pause, active hours, fallback to the server or a cloud model) is set in [WORKER.md](WORKER.md).
+
 The helper lets an existing Sonomill server check whether a Windows laptop is free, read its basic power and hardware state, and (when you configure commands) start or stop LM Studio or ComfyUI there. It is optional; Sonomill and its local AI options work without it. The agent uses only Python's standard library and listens on one chosen IPv4 address.
 
 ## Short setup path
