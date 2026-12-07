@@ -42,6 +42,8 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 2. ~~Playlist box big model pointed at the laptop's current model~~ Done: PR #31.
 3. Commit missing scheduled scripts: `lyrics-sync.ps1` (TODO-03) and `speed-tiers.py` + schedule `songid.py --tiers` (TODO-02). (Must)
 4. Community standards quick win: CODE_OF_CONDUCT, issue + PR templates, SUPPORT.md (TODO-11). (Must)
+4a. *Proposed:* `CLAUDE.md` + `docs/HOW-WE-BUILD.md` so every thread applies the vault practices (VAULT-01, this PR). (Must)
+4b. *Proposed:* repo hooks picked from one `claude-automation-recommender` run (VAULT-02). (Should)
 
 **Phase 2: Model upgrades and offload worker (Next)**
 5. Model audit results (TODO-12, Workstream C).
@@ -50,9 +52,11 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 8. Hardware requirements table: core, AI on CPU, AI on GPU, worker (TODO-10). (Must)
 
 **Phase 3: Design system, website and promo (Next)**
-9. Brand pick: 10 directions under comparison after the first 5 were rejected as too similar (pending owner choice). Then palette, logo and Liquid Glass formalised in `design-system/` (TODO-13, Workstream A).
+9. Brand pick: **Oto Press** picked by the owner (7 Dec; worked on in its own thread). Then palette, logo and Liquid Glass formalised in `design-system/` (TODO-13, Workstream A).
 10. Website showcase rebuild (TODO-14). (Should)
 11. Promo video (TODO-15, Workstream A). (Could)
+11a. *Proposed:* brand-neutral UI quality pass on the dashboard, listener page and Admin tab; can start before the brand lands (VAULT-03). (Should)
+11b. *Proposed:* copy pass on README, INSTALL, docs and site text (VAULT-04). (Could)
 
 **Phase 4: New features (Later)**
 12. Diagnose and fix phonk/funk skew + generic activity tags and config-driven mixes (TODO-04 + TODO-05). (Should)
@@ -60,6 +64,57 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 14. Cover review UI v2: processing/outpaint state, original vs result, vision review of flags (TODO-07). (Should)
 15. Slowed tier as a visible tag and mix input (TODO-02). (Could)
 16. Lyrics transcription and lyrics as a similarity signal (TODO-01). (Could)
+
+## Vault practices by phase
+
+Added 7 Dec 2026 after the owner asked for the Claude-tips vault (PR #33) to shape design and development, not only
+security. The general rules are in [`HOW-WE-BUILD.md`](HOW-WE-BUILD.md); this table says what each roadmap item must
+use. Security items from the same vault are tracked in the 7 Dec security audit (SEC-01..12) and are not repeated here.
+
+### Phase 1
+
+| Item | How it is built (vault tip, tool) | Done when |
+|---|---|---|
+| 3 Missing scheduled scripts (TODO-02, TODO-03) | Failing test first (`tdd`): a test that every script named in `schedule.default.json` exists in the repo. Then commit `lyrics-sync.ps1` and `speed-tiers.py`. | the schedule test passes on Windows and Ubuntu CI |
+| 4 Community standards (TODO-11) | PR template asks "skills used" and "how verified" (playbook 1.1, V17). Issue templates for bug, feature, design feedback. Add Dependabot (hole 18). Copy through `humanizer`. | GitHub community profile 100% |
+| 4a VAULT-01 `CLAUDE.md` + build guide (*proposed*) | Short root `CLAUDE.md` pointing to `HOW-WE-BUILD.md`, `ROADMAP.md`, `dashboard/DESIGN.md`, test command, owner rules (V17 "one place every agent reads"). | merged; threads cite it |
+| 4b VAULT-02 Repo hooks (*proposed*) | Run `claude-automation-recommender` once (TOOL-15), then pick by hand: run tests before a commit, refuse `*.bak-*` files in served folders, refuse starting Docker from a shell. Needs owner OK (config change). | hooks in `.claude/settings.json`, tested once |
+
+### Phase 2
+
+| Item | How it is built | Done when |
+|---|---|---|
+| 5 Model audit (TODO-12) | Measure first (V07): fixed test sets per job (tagging, artist lookup, playlist box, covers); same inputs for old and new model; record accuracy and time. Big model plans, small model works, a check verifies (V17). | a results table in the PR, not an opinion |
+| 6 One helper (TODO-08) and 7 Sonomill Worker (TODO-09) | Spec before code: brainstorm, `PLAN.md`, a clarify batch for the owner (one helper or two, profiles, active hours, pause, token scope), then **Claudex Loop** so Codex attacks the plan before code (TOOL-14). Admin > Settings controls follow the UI rules below. | plan approved by owner, then tests for each gate rule |
+| 8 Hardware table (TODO-10) | Numbers come from the model-audit runs, not estimates. Add a "promo/video render" row (laptop GPU). Table uses tabular numbers on the site. | INSTALL.md and site show the same table |
+
+### Phase 3
+
+| Item | How it is built | Done when |
+|---|---|---|
+| 9 Design system (TODO-13) | Brand work stays in its own thread (Oto Press). This roadmap only asks that the result is written as `design-system/DESIGN.md` in the DESIGN.md format (Colors, Type, Spacing, Radius, Shadow, Components; TOOL-03), colours defined in OKLCH, and that the existing Liquid Glass rules are kept and limited to cards, nav bars and buttons (S2). | any agent can be told "use `design-system/DESIGN.md`" |
+| 10 Website rebuild (TODO-14) | Taste Skill dials, then build: giant-type hero and a bento grid of features (S2), a draggable before/after cover slider, tag chips with tabular counts, a karaoke-style lyrics line, a masked-edge carousel of daily mixes (V06), real screenshots only (V29). Motion with GSAP + ScrollTrigger via the repo's `gsap-skills`, reveals run once, `prefers-reduced-motion` honoured. Pre-launch gate (playbook 2.7): privacy note, custom 404, alt text, contrast, load-speed check, one call to action ("Install on your server"). Audit: unslop, Impeccable `/audit`, `web-design-guidelines`. | gate list ticked in the PR with screenshots |
+| 11 Promo video (TODO-15) | `saas-animation` brief, numbered storyboard table (V16) for owner approval, beats modelled on V28 (messy rip, cover before/after, tags fill in, lyrics, mixes, dashboard, logo), built in HyperFrames, rendered on the laptop, checked with `video-perception`. | owner approves the storyboard, then the cut |
+| 11a VAULT-03 UI quality pass (*proposed*) | Brand-neutral, so it can start now. Run unslop + Impeccable `/audit` + `web-design-guidelines` on the dashboard, listener page (`sonoweb/static`) and Admin tab, then fix layout and detail findings only (no colour or logo changes). Known from a 7 Dec scan: the listener page has no skeleton loaders, no undo toasts, no `100dvh`, no `text-wrap: balance`; `dashboard/static/cover-audit.html` uses `100vh`; six test pages (`dashboard/static/app/_check*.html`, `_mock-ui01.html`) are committed and served (old pages, hole 13). | before/after screenshots at 375 px and desktop, both themes |
+| 11b VAULT-04 Copy pass (*proposed*) | unslop and `humanizer` on README, INSTALL, `docs/`, site text and Admin help text; plain words, no filler. | diff reviewed by owner |
+
+### Phase 4
+
+| Item | How it is built | Done when |
+|---|---|---|
+| 12 Phonk/funk skew + activity tags (TODO-04, TODO-05) | Measure first: 20 fixed playlist-box prompts plus one week of daily mixes, record genre share; change one thing at a time (the "aggressive phonk... cowbell" example, hardcoded phonk mixes, history weight); re-measure. Activity tags get a spec, a clarify batch and `grill-me` on the data model before code; mixes become config, Gym is one preset. Admin UI for tags follows the UI rules (undo toast on delete, optimistic updates). | genre share before and after in the PR |
+| 13 Synced-lyrics lag (TODO-03) | `systematic-debugging`: reproduce on 5 known songs, compare AmpSonic and Feishin, find the cause before fixing. If a UI fix is needed, use interruptible line transitions (V18). | cause named and a test for it |
+| 14 Cover review UI v2 (TODO-07) | V18 details: skeleton or BlurHash placeholders, optimistic flag with undo toast, keyboard hints (J/K to move, F to flag), tabular counts, before/after slider (original vs processed), `100dvh`. Vision review of flags uses "big model judges, check verifies". Impeccable `/audit` before the PR. | flagging 20 covers by keyboard only works |
+| 15 Slowed tier tag (TODO-02) | Tests first for tag writing; tier shown as a chip in the UI, not colour alone. | tag visible in Navidrome and the listener page |
+| 16 Lyrics as a signal (TODO-01) | Research free tools first (Whisper variants), measure on a fixed set, model downloads only when its switch is on, CPU-only path still works. | measured gain in the PR |
+
+### Changes this update (7 Dec 2026)
+
+- Added the "Vault practices by phase" section above and `docs/HOW-WE-BUILD.md`.
+- Item 9 status: brand direction **Oto Press** picked (was "pending owner choice").
+- Four new items marked *proposed* and waiting for owner OK: VAULT-01 (Phase 1, Must), VAULT-02 (Phase 1, Should),
+  VAULT-03 (Phase 3, Should, can start now), VAULT-04 (Phase 3, Could). Nothing was removed or moved; the new items
+  are small, and VAULT-03 replaces ad-hoc polish that would otherwise land inside TODO-14.
 
 ## Risks and dependencies
 - Phase 2 hardware table depends on Workstream C model picks.
