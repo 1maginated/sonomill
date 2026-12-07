@@ -192,3 +192,19 @@ Then set `SONO_PUBLIC_URL=https://music.example.com/sonomill/`. Phones use `http
   `SONO_TRUSTED_PROXIES`.
 - The Admin tab opens for a Navidrome admin and says "Only admins can open the admin dashboard" for everyone else.
 - From outside your network, `http://<your public address>:4540` and `:4541` do **not** answer.
+
+## Who can open the Admin tab
+
+The Admin tab follows `admin_web.access` in `dashboard/config.json` (7 Dec 2026):
+
+| Value | Admin tab opens from |
+|---|---|
+| `any` (default) | wherever the listener page is reachable: your own domain, LAN, Tailscale or Funnel |
+| `tailnet` | Tailscale only: Tailscale Serve for your (untagged) tailnet devices, or a direct 100.x address. Public Funnel visitors get 403 even with the right password |
+| `local` | this computer only |
+
+`allow_ranges` adds addresses or ranges that may always open it, for example `["192.168.1.0/24"]` for a LAN, or a tagged
+Tailscale device (tagged devices carry no Tailscale identity headers). Navidrome has no two-step sign-in, so if the page is
+public (Funnel or your own domain), `tailnet` or `local` keeps the admin dashboard off the open internet. The listener
+page also never lets the scripts' service account sign in (`listener_web.blocked_logins` adds more names).
+

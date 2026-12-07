@@ -1,0 +1,21 @@
+# 7 Dec 2026 (SEC-09, vault checklist #18 "never updated"): weekly update PRs for Python packages, Docker images and
+# GitHub Actions. The owner reviews and merges them like any other PR.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

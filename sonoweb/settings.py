@@ -27,6 +27,10 @@ WEB_DEFAULTS = {
     "trusted_proxies": ["loopback"],
     "session_hours": 72,
     "login_fails_per_10min": 8,   # per client address, on top of Navidrome's own limiter
+    # 7 Dec 2026 (SEC-02): logins that may never sign in on this page (Navidrome usernames, case-insensitive). The service
+    # account the scripts use (nd_admin's service key file) is always refused as well, so its stored password can't open the
+    # Admin tab from the internet.
+    "blocked_logins": [],
     "direct_page": True,          # 30 Nov 2026: move a visitor from the Funnel address to the direct path (publicpath.py) when
                                   # it is up and answers from their device; Funnel stays the fallback
 }
@@ -60,6 +64,16 @@ ADMIN_DEFAULTS = {                # 30 Nov 2026 (admin split): the owner's dashb
     "enabled": True,              # 1 Dec 2026 (owner): the ONLY admin dashboard of a public install (Navidrome admin login);
                                   # the raw dashboard on :4540 stays on 127.0.0.1 / inside the container
     "dashboard_port": 4540,       # where dashboard\\server.py listens on this PC
+    # 7 Dec 2026 (SEC-10): who may open the Admin tab, by how they reach this page.
+    #   "any"     - from wherever the page itself is reachable (a reverse proxy with your own domain, LAN, Tailscale, Funnel)
+    #   "tailnet" - only through Tailscale: Tailscale Serve (identity headers present, not a Funnel request) or a direct
+    #               100.64.0.0/10 address; public Funnel visitors get 403. Tagged devices carry no identity headers: list
+    #               their addresses in allow_ranges.
+    #   "local"   - only this machine (127.0.0.1 / localhost)
+    # allow_ranges: extra client addresses or CIDR ranges that may always open it (for example a LAN "192.168.1.0/24").
+    "access": "any",
+    "allow_ranges": [],
+    "recheck_minutes": 10,        # 7 Dec 2026 (SEC-05): re-ask Navidrome whether a signed-in admin is still an admin
 }
 
 REQ_DEFAULTS = {
@@ -172,7 +186,10 @@ def dash(refresh=False):
 
 
 def admin(refresh=False):
-    return _block("admin_web", ADMIN_DEFAULTS, "SONO_ADMIN_", refresh)
+    d = _block("admin_web", ADMIN_DEFAULTS, "SONO_ADMIN_", refresh)
+    if d["access"] not in ("any", "tailnet", "local"):
+        d["access"] = "local"      # a typo fails closed
+    return d
 
 
 def requests(refresh=False):

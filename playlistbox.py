@@ -757,8 +757,12 @@ class JobBoard:
             with self.lock:
                 self.jobs[jid].update(state="done", result=res, ended=time.time())
         except Exception as e:
+            # 7 Dec 2026 (SEC-06): the listener sees a plain sentence; the exception (it can name internal model hosts) is
+            # kept on the job for the log only, never in public_job()
+            friendly = str(e)[:200] if isinstance(e, ValueError) else "The search failed on the server. Try again in a minute."
             with self.lock:
-                self.jobs[jid].update(state="failed", error="%s: %s" % (type(e).__name__, str(e)[:200]), ended=time.time())
+                self.jobs[jid].update(state="failed", error=friendly, detail="%s: %s" % (type(e).__name__, str(e)[:200]),
+                                      ended=time.time())
 
     def get(self, jid, uid=None):
         """The job as the page shows it, or None (unknown, expired, or another listener's when uid is given)."""
@@ -766,7 +770,7 @@ class JobBoard:
             j = self.jobs.get(str(jid or ""))
             if not j or (uid is not None and j["uid"] != uid):
                 return None
-            return public_job(j)
+            return public_job(j, admin=uid is None)
 
     def save(self, jid, uid=None, drop=()):
         """Write the job's playlist minus the dropped song ids. A second save of the same job returns the first answer."""
@@ -796,16 +800,17 @@ class JobBoard:
     def recent(self, uid=None, limit=5):
         with self.lock:
             self._prune()
-            js = [public_job(j) for j in self.jobs.values() if uid is None or j["uid"] == uid]
+            js = [public_job(j, admin=uid is None) for j in self.jobs.values() if uid is None or j["uid"] == uid]
         return sorted(js, key=lambda j: -j["started"])[:limit]
 
 
-def public_job(job):
-    """What a page may see of a job: no internal fields, the recipe without its background text."""
+def public_job(job, admin=False):
+    """What a page may see of a job: no internal fields, the recipe without its background text. admin=True (the dashboard
+    panel, which asks without a uid) also gets the technical reason of a failure (7 Dec 2026, SEC-06)."""
     out = {k: job[k] for k in ("id", "state", "uid", "scope", "request", "started", "log") if k in job}
     out["seconds"] = round((job.get("ended") or time.time()) - job["started"], 1)
     if job.get("error"):
-        out["error"] = job["error"]
+        out["error"] = job.get("detail") if admin and job.get("detail") else job["error"]
     if job.get("result"):
         r = job["result"]
         it = r["intent"]
