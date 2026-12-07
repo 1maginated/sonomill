@@ -79,3 +79,9 @@ design-system/scripts/.preview-bundle.mjs
 
 # --- wallpapers uploaded from the dashboard (2 Dec 2026): one per admin, never in git ---
 dashboard/static/app/user-backdrop*
+
+# Old test and mock pages must never sit in served folders (VAULT-03, hole 13 "old pages still online").
+dashboard/static/**/_check*.html
+dashboard/static/**/_mock*.html
+sonoweb/static/**/_check*.html
+sonoweb/static/**/_mock*.html
