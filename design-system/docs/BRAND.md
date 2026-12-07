@@ -2,24 +2,34 @@
 
 ## The idea
 
-Sonomill is a **record pressing plant** for your playlists: raw uploads go in one end, clean labelled records come out the other. The logo is the record that comes out.
+Sonomill takes loose uploads and puts them in orbit as a clean, tagged library. The mark says that in one picture: a music note with its own planet ring, leaning forward like it is already moving, and one small red sparkle for the moment a song lands.
 
 ## Logo
+
+Picked by the maintainer on 7 Dec 2026 (the "orbit note" sketches, round 5), redrawn as geometric vector art.
 
 | File | Use |
 |---|---|
 | brand/logo-color.svg | Default lockup on light backgrounds |
 | brand/logo-color-dark.svg | Lockup on dark backgrounds |
 | brand/logo-mono.svg, brand/logo-mono-white.svg | One-colour use for app chrome and print |
-| brand/mark-*.svg | Transparent mark alone for avatars and small spaces |
-| brand/app-icon.svg | Rounded app tile with the mark |
-| brand/favicon.svg | Dark browser tile with the mark |
+| brand/mark-*.svg | The mark alone, transparent, 48 px and up |
+| brand/mark-small-*.svg | Heavier cut of the mark for 16 to 40 px: thicker ring, wider gap, bigger sparkle |
+| brand/wordmark-*.svg | The wordmark alone, for places that already show the mark |
+| brand/app-icon.svg, brand/app-icon-light.svg | Rounded app tiles (ink and paper) with the mark |
+| brand/favicon.svg | 32 px ink tile with the small cut |
 
-The mark is one continuous signal path: an uneven waveform enters from the left, turns through an S-shaped groove, and leaves as a clean Seal-red line. It ties sound, the Sonomill name, and the move from a loose playlist to an organized library into one shape. There is no detached record dot or decorative plate. The rounded square appears only as the app or favicon tile around the transparent mark.
+**Mark.** Two beamed eighth notes lean forward 9 degrees. Their heads stay true ellipses; only the stems and beam lean. A tilted ring (-18 degrees) circles the note like a planet ring: it passes behind the beam and in front of the stems, with a clear gap where it crosses. The ring is thicker at the front and thinner behind, which gives it depth without shading. A four-point sparkle with curved sides sits top left in the brand red. Without the ring, the sparkle and the lean it would be a generic note, so never drop them, except that the 16 px favicon may lose the sparkle if a platform renders it as a smudge.
 
-The wordmark uses lowercase Manrope ExtraBold (800), outlined in the SVGs so it remains consistent without the font installed. In running text the name is written Sonomill.
+**Wordmark.** SONOMILL in Oswald SemiBold capitals (SIL Open Font License, `fonts/Oswald-var.woff2`), leaning 9 degrees with the note. The foot of the last L runs out into a blade, the ring's motion leaving the word. It is outlined in the SVGs so it looks the same without the font. In running text the name is written Sonomill.
 
-Clear space: at least half the mark width. Smallest mark: 16 px; lockup: 80 px wide. Below 24 px use the mark alone. Do not stretch, outline, add shadows, or place the lockup over busy art. Use a monochrome variant when colour would compete. To redraw the SVGs, run python design-system/scripts/build_logo.py.
+**Colour.** Ink `#171616` (oklch 20.4% 0.003 17) for the note and ring, paper `#F5F6F6` on dark grounds, and seal red `#D02229` (oklch 55.3% 0.206 26) for the sparkle only. These are the Oto Press brand colours; the token palette below moves to them in the brand palette change. The React `<Mark>` and `<Logo>` take their colours from `--ink` and `--brand`, so they follow the tokens.
+
+**Size and space.** Clear space at least the height of the sparkle (about a tenth of the mark's width) on every side. Full mark from 48 px tall; below that use the small cut (`<Mark>` switches by itself under 40 px). Lockup at least 96 px wide. Do not stretch, recolour the ring, add shadows or outlines, separate the sparkle from the note, or place the logo over busy art.
+
+**Motion (proposal, not built).** On play, the sparkle twinkles once (scale 0.6 to 1, 300 ms) and the note settles back from a 2 degree overshoot. Nothing loops. Honour `prefers-reduced-motion`.
+
+To redraw every SVG and the component art (`src/components/logoArt.js`), change the numbers at the top of `scripts/build_logo.py` and run `python design-system/scripts/build_logo.py`.
 
 ## Press palette
 

@@ -1,14 +1,28 @@
-import React from "react";
+import React, { useId } from "react";
+import { MARK, MARK_SMALL, MARK_VIEWBOX, MARK_SMALL_VIEWBOX, WORDMARK, WORDMARK_VIEWBOX } from "./logoArt.js";
 
-const SIGNAL = "M6 31 H12 L17 22 L22 40 L28 15 L34 36 L39 29 C43 22 53 25 55 31 C56 37 50 39 43 41 C35 43 36 51 44 51 H58";
-const OUTPUT = "M44 51 H58";
-
+// The orbit-note mark. Colours follow tokens: --ink for the note and ring, --brand for the sparkle.
+// Below 40 px the heavier small cut is used so the ring and gap stay visible.
 export function Mark({ variant = "color", size = 28, title }) {
-  const accent = variant === "mono" ? "var(--ink)" : "var(--brand)";
+  const id = "mk" + useId().replace(/[^a-zA-Z0-9]/g, "");
+  const small = size < 40;
+  let art = small ? MARK_SMALL : MARK;
+  if (variant === "mono") art = art.replaceAll("var(--brand)", "var(--ink)");
+  const viewBox = small ? MARK_SMALL_VIEWBOX : MARK_VIEWBOX;
+  const [, , w, h] = viewBox.split(" ").map(Number);
   return (
-    <svg viewBox="0 0 64 64" width={size} height={size} role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
-      <path d={SIGNAL} fill="none" stroke="var(--ink)" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d={OUTPUT} fill="none" stroke={accent} strokeWidth="5.5" strokeLinecap="round" />
+    <svg viewBox={viewBox} height={size} width={Math.round((size * w) / h)}
+      role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true}
+      dangerouslySetInnerHTML={{ __html: art.replaceAll("__ID__", id) }} />
+  );
+}
+
+export function Wordmark({ size = 20, title }) {
+  const [, , w, h] = WORDMARK_VIEWBOX.split(" ").map(Number);
+  return (
+    <svg viewBox={WORDMARK_VIEWBOX} height={size} width={Math.round((size * w) / h)} role={title ? "img" : undefined}
+      aria-label={title} aria-hidden={title ? undefined : true}>
+      <path fill="var(--ink)" d={WORDMARK} />
     </svg>
   );
 }
@@ -16,8 +30,9 @@ export function Mark({ variant = "color", size = 28, title }) {
 export function Logo({ variant = "color", size = 20, showWordmark = true, href, className = "", ...rest }) {
   const inner = (
     <>
-      <Mark variant={variant} size={Math.round(size * 1.4)} title={showWordmark ? undefined : "Sonomill"} />
-      {showWordmark && <span>sonomill</span>}
+      <Mark variant={variant} size={Math.round(size * 1.6)} title={showWordmark ? undefined : "Sonomill"} />
+      {showWordmark && <Wordmark size={Math.round(size * 0.9)} />}
+      {showWordmark && <span className="vh">Sonomill</span>}
     </>
   );
   const cls = ["logo", className].filter(Boolean).join(" ");
