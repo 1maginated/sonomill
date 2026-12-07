@@ -1,14 +1,37 @@
+# Sonomill Worker installer (was the laptop helper until 7 Dec 2026). Run on the second computer. docs/WORKER-SETUP.md.
 param(
     [Parameter(Mandatory = $true)] [string] $BindAddress,
     [Parameter(Mandatory = $true)] [string] $TokenFile,
-    [string] $InstallDir = (Join-Path $env:LOCALAPPDATA 'SonomillLaptopAgent'),
+    [string] $InstallDir = (Join-Path $env:LOCALAPPDATA 'SonomillWorker'),
     [ValidateRange(1024, 65535)] [int] $Port = 8189,
+    [ValidateSet('laptop', 'desktop', '')] [string] $WorkerProfile = '',
+    [string] $GitPullScript = '',                              # optional: the .ps1 the server's "Pull now" runs here (with -Force)
     [switch] $RegisterTask
 )
 
 $ErrorActionPreference = 'Stop'
 
-function Fail([string] $Message) { throw "Sonomill laptop agent: $Message" }
+function Fail([string] $Message) { throw "Sonomill Worker: $Message" }
+
+$taskName = 'Sonomill Worker'
+$oldTaskName = 'Sonomill Laptop Agent'                       # before the rename; replaced below when it is ours
+$oldInstallDir = Join-Path $env:LOCALAPPDATA 'SonomillLaptopAgent'
+
+# Laptop or always-on desktop: picks the default rules on the server (Settings > Worker). Asked once; a battery suggests laptop.
+if (-not $WorkerProfile) {
+    $hasBattery = @(Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue).Count -gt 0
+    $suggest = if ($hasBattery) { 'laptop' } else { 'desktop' }
+    $answer = Read-Host "Is this a laptop you also use, or an always-on desktop? [laptop/desktop] (Enter = $suggest)"
+    $picked = if ($answer) { $answer.Trim().ToLower() } else { $suggest }
+    if ($picked -notin @('laptop', 'desktop')) { Fail 'Answer laptop or desktop, or pass -WorkerProfile.' }
+    $WorkerProfile = $picked
+}
+
+# The old helper's task may hold this port: stop it first so the port check below sees the port free. It is removed once the
+# new task is registered, and only when its action points at the old helper folder (never someone else's task).
+$oldTask = Get-ScheduledTask -TaskName $oldTaskName -ErrorAction SilentlyContinue
+$oldIsOurs = $oldTask -and (@($oldTask.Actions | Where-Object { $_.Arguments -and $_.Arguments.Contains($oldInstallDir) }).Count -gt 0)
+if ($RegisterTask -and $oldIsOurs) { Stop-ScheduledTask -TaskName $oldTaskName -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }
 
 try { $ip = [System.Net.IPAddress]::Parse($BindAddress) } catch { Fail 'BindAddress must be an IPv4 address assigned to this laptop.' }
 if ($ip.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork -or
@@ -38,14 +61,18 @@ $token = (Get-Content -LiteralPath $TokenFile -Raw).Trim()
 if ($token.Length -lt 40) { Fail 'Token file looks too short; generate a new token on the Sonomill server.' }
 
 $sourceDir = $PSScriptRoot
-if (-not (Test-Path -LiteralPath (Join-Path $sourceDir 'laptop-agent.py'))) { Fail 'Keep install.ps1 beside laptop-agent.py.' }
+if (-not (Test-Path -LiteralPath (Join-Path $sourceDir 'worker-agent.py'))) { Fail 'Keep install.ps1 beside worker-agent.py.' }
 New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
-$agentPath = Join-Path $InstallDir 'laptop-agent.py'
-$tokenDest = Join-Path $InstallDir 'laptop-agent.token'
+$agentPath = Join-Path $InstallDir 'worker-agent.py'
+$tokenDest = Join-Path $InstallDir 'worker.token'
 $configPath = Join-Path $InstallDir 'agent.json'
 $servicesPath = Join-Path $InstallDir 'services.json'
-Copy-Item -LiteralPath (Join-Path $sourceDir 'laptop-agent.py') -Destination $agentPath -Force
+Copy-Item -LiteralPath (Join-Path $sourceDir 'worker-agent.py') -Destination $agentPath -Force
 Copy-Item -LiteralPath $TokenFile -Destination $tokenDest -Force
+$oldServices = Join-Path $oldInstallDir 'services.json'
+if (-not (Test-Path -LiteralPath $servicesPath) -and (Test-Path -LiteralPath $oldServices)) {
+    Copy-Item -LiteralPath $oldServices -Destination $servicesPath       # keep the LM Studio / ComfyUI commands you already set
+}
 if (-not (Test-Path -LiteralPath $servicesPath)) {
     Copy-Item -LiteralPath (Join-Path $sourceDir 'services.example.json') -Destination $servicesPath
 }
@@ -66,7 +93,13 @@ if ($lms -and $services.lmstudio) {
         $services | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $servicesPath -Encoding utf8
     }
 }
-$config = [ordered]@{ bind_address = $BindAddress; port = $Port; token_file = $tokenDest; services_file = $servicesPath }
+if ($GitPullScript) {
+    if (-not ([System.IO.Path]::IsPathRooted($GitPullScript)) -or -not $GitPullScript.ToLower().EndsWith('.ps1') -or -not (Test-Path -LiteralPath $GitPullScript -PathType Leaf)) {
+        Fail 'GitPullScript must be the full path of an existing .ps1 file.'
+    }
+    $GitPullScript = (Resolve-Path -LiteralPath $GitPullScript).Path
+}
+$config = [ordered]@{ bind_address = $BindAddress; port = $Port; token_file = $tokenDest; services_file = $servicesPath; profile = $WorkerProfile; git_pull_script = $GitPullScript }
 $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding utf8
 
 # Restrict the token file to the current Windows account.
@@ -78,7 +111,6 @@ if (-not $python) { $python = (Get-Command py.exe -ErrorAction SilentlyContinue 
 if (-not $python) { Fail 'Python 3 is not on PATH. Install Python 3.11 or newer, reopen PowerShell, and retry.' }
 
 if ($RegisterTask) {
-    $taskName = 'Sonomill Laptop Agent'
     $taskPython = (Get-Command pythonw.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
     if (-not $taskPython) { $taskPython = $python }
     $arguments = '"{0}" --config "{1}"' -f $agentPath, $configPath
@@ -91,15 +123,21 @@ if ($RegisterTask) {
         if (-not $isOurs) { Fail "A different scheduled task already uses '$taskName'; it was left unchanged." }
         Set-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal | Out-Null
     } else {
-        Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Description 'Optional Sonomill laptop status and service agent' | Out-Null
+        Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Description 'Sonomill Worker: lets the Sonomill server run heavy jobs on this computer' | Out-Null
+    }
+    if ($oldIsOurs) {
+        Unregister-ScheduledTask -TaskName $oldTaskName -Confirm:$false
+        Write-Output "Replaced the old '$oldTaskName' task. Its folder $oldInstallDir is left in place; remove it with uninstall.ps1 -Legacy -RemoveFiles."
     }
     Start-ScheduledTask -TaskName $taskName
 }
 
-Write-Output "Installed Sonomill laptop agent in $InstallDir"
+Write-Output "Installed the Sonomill Worker ($WorkerProfile profile) in $InstallDir"
 Write-Output "It is bound only to $BindAddress`:$Port. Review services.json before using start/stop controls."
 if ($lms) { Write-Output 'LM Studio commands were found and added to services.json.' }
 else { Write-Output 'LM Studio was not found on PATH; configure its command in services.json if you want service controls.' }
+Write-Output "On the Sonomill server, open Settings > Worker and choose '$(if ($WorkerProfile -eq 'desktop') { 'Always-on desktop' } else { 'Laptop' })' (or run: python worker_settings.py set profile=$WorkerProfile)."
+if ($oldTask -and -not $oldIsOurs) { Write-Output "A task named '$oldTaskName' that is not this helper's was left unchanged." }
 if (-not $RegisterTask) {
     Write-Output "Start it with: `"$python`" `"$agentPath`" --config `"$configPath`""
     Write-Output "Re-run install.ps1 with -RegisterTask only if you want it to start at sign-in."
