@@ -66,12 +66,12 @@ SERVICES = {
         "label": "Hosted AI key", "kind": "secret",
         "what": "Only for ai_backend \"openai\": a hosted OpenAI-style service at ai_url (OpenRouter, Google AI Studio's OpenAI "
                 "endpoint, a paid OpenAI account ...). Sent only to that address. LM Studio and Ollama on your own machines need no key.",
-        "used_by": "Genre tagging, playlist box, playlist names (curator.py), the prompt box",
+        "used_by": "Genre tagging, playlist box, playlist names (curator.py)",
         "get_url": "", "get_hint": "From the provider's API keys page.", "placeholder": "sk-...", "legacy": None},
     "freellm_key": {
         "label": "FreeLLMAPI key", "kind": "secret", "local_only": True,
-        "what": "Only if you run a FreeLLMAPI gateway on this PC (port 31415): cloud fallback models for the prompt box and playlist names.",
-        "used_by": "curator.py, the prompt box", "get_url": "", "get_hint": "The key your FreeLLMAPI gateway prints.",
+        "what": "Only if you run a FreeLLMAPI gateway on this PC (port 31415): cloud fallback models for playlist names.",
+        "used_by": "curator.py", "get_url": "", "get_hint": "The key your FreeLLMAPI gateway prints.",
         "placeholder": "", "legacy": "freellm.key"},
     "immich_api_key": {
         "label": "Immich API key", "kind": "secret", "local_only": True,

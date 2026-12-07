@@ -1,4 +1,4 @@
-// router.js - hash router (#/page/tab), plan D8. Anything that does not start with #/ (for example the phone link's #agtok=...) is the Overview.
+// router.js - hash router (#/page/tab), plan D8. Anything that does not start with #/ is the Overview.
 // Only the page and tab are in the hash; other state stays in the page (the hash shows in history and copied links).
 export function parse(hash = location.hash) {
   const m = /^#\/([^?]*)/.exec(hash || '');

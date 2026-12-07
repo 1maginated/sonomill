@@ -265,9 +265,6 @@ document.addEventListener('click', async e => {
 });
 /* ---------- boot ---------- */
 async function boot() {
-  // phone link: #agtok=... is captured here, before the router sees the hash (it would take it for a page name); the token is stored, then removed from the address
-  const tm = /agtok=([^&]+)/.exec(location.hash);
-  if (tm) { try { ls.set('navdash.agtok', decodeURIComponent(tm[1])); } catch (e) { /* ignore */ } history.replaceState(null, '', location.pathname + location.search + '#/'); }
   applyPrefs();
   try {
     const [info, panels] = await Promise.all([getJSON('/api/info'), getJSON('/api/panels')]);

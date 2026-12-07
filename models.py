@@ -22,7 +22,7 @@ import sonopaths
 EXTRAS = {
     "tagger": {"what": "genre and artist tagging with a small local model (genre-tagger.py)",
                "ollama": "qwen3:4b", "lmstudio": "qwen/qwen3.5-4b"},
-    "chat": {"what": "the dashboard prompt box and the brain's playlist names",
+    "chat": {"what": "the dashboard Ask box and the brain's playlist names",
              "ollama": "qwen3:8b", "lmstudio": "qwen/qwen3.5-9b"},
 }
 

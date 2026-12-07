@@ -21,7 +21,7 @@ import { widget, brainlists } from './later.js';
 const R = {
   stats, bars, table, kv, text, list, spark, tiles, timeline,
   ring, line, services, tasks, events,
-  widget, agent: widget, camera: widget, covreview: widget,
+  widget, camera: widget, covreview: widget,
   actions, brainlists,
 };
 

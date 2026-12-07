@@ -1,7 +1,7 @@
 # Sonomill Worker
 
 Read this when you have a second computer (a laptop or an always-on desktop) that should run Sonomill's heavy jobs,
-such as the bigger local model in the prompt box, and you want to choose when it may be used and what happens when it is busy.
+such as bigger local models (covers, tagging, playlist names), and you want to choose when it may be used and what happens when it is busy.
 
 The Worker is optional. Without one, every job runs on the server or a cloud model as before.
 Setting up the helper program on the second computer is in [LAPTOP_HELPER.md](LAPTOP_HELPER.md).
@@ -42,8 +42,7 @@ Values in an older `covers-gate.json` `laptop_llm` block still count, but the `w
 | `active_hours` | "" | "" | e.g. `"22:00-07:00"`; empty means any time |
 | `fallback` | `["server", "cloud"]` | same | where a job goes when the Worker is not free |
 | `wait_sec` | 0 | 0 | with an empty `fallback`, how long a background job waits for the Worker |
-| `server_task` | `private` | same | prompt-box task used for the server fallback (`dashboard/agent-presets.json`) |
-| `cloud_task` | `quick` | same | prompt-box task used for the cloud fallback |
+| `server_task`, `cloud_task` | `private`, `quick` | same | unused since the prompt box was removed (7 Dec 2026); kept so old configs still load |
 
 Example: the owner's setup. The laptop is used for other things, so it gets the laptop profile; when it is busy the server
 takes the job, and a cloud model if the server has no model loaded:

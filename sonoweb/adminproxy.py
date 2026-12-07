@@ -6,7 +6,7 @@ tab, which is the existing dashboard (dashboard\server.py, port 4540) served at 
   * only a signed-in session whose Navidrome account is an admin gets through (else: sign-in page or 403);
   * every request goes to 127.0.0.1:<dashboard port> with X-Sonomill-Proxy: <dashboard\proxy.token> and the admin's
     login name, so the dashboard knows it is a proxied admin and never "this PC": require_local() actions fail, and the
-    owner-only areas (camera, prompt box, Photos, Project, file browser, cover review, laptop) are refused there;
+    owner-only areas (camera, Photos, Project, file browser, cover review, laptop) are refused there;
   * POSTs must carry X-Dash: 1 (the dashboard's own pages send it; a page on another site cannot add it without CORS);
   * HTML, JavaScript and CSS have their absolute /api/ and /app/ addresses rewritten to /sonomill/admin/..., because on the
     public address "/" is Navidrome.

@@ -249,36 +249,6 @@ class WaitTest(unittest.TestCase):
         self.assertEqual(c.call_count, 1)
 
 
-class PromptBoxFallbackTest(unittest.TestCase):
-    TASKS = [{"id": "private", "backend": "lmstudio", "models": ["qwen-local"]},
-             {"id": "quick", "backend": "freellm", "models": ["auto"]}]
-
-    def setUp(self):
-        import agentcore
-        self.A = agentcore
-
-    def test_busy_laptop_goes_to_server(self):
-        b, chain, note = self.A.pick_fallback(["GPU busy (64%)"], self.TASKS, {"lmstudio": ["qwen-local"], "freellm": ["auto"]},
-                                              True, WS.clean({}))
-        self.assertEqual((b, chain), ("lmstudio", ["qwen-local"]))
-        self.assertIn("server", note)
-        self.assertIn("GPU busy", note)
-
-    def test_busy_laptop_no_server_model_goes_to_cloud(self):
-        b, chain, note = self.A.pick_fallback(["CPU busy"], self.TASKS, {"lmstudio": [], "freellm": ["auto"]}, True, WS.clean({}))
-        self.assertEqual((b, chain), ("freellm", ["auto"]))
-        self.assertIn("cloud", note)
-
-    def test_no_fallback_target_returns_error(self):
-        b, chain, err = self.A.pick_fallback(["CPU busy"], self.TASKS, {"lmstudio": [], "freellm": ["auto"]}, False, WS.clean({}))
-        self.assertIsNone(b)
-        self.assertIn("CPU busy", err)
-
-    def test_wait_setting_keeps_refusal(self):
-        b, chain, err = self.A.pick_fallback(["CPU busy"], self.TASKS, {"lmstudio": ["qwen-local"]}, True, WS.clean({"fallback": []}))
-        self.assertIsNone(b)
-
-
 if __name__ == "__main__":
     unittest.main()
 

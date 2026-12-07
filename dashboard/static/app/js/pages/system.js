@@ -1,5 +1,6 @@
 // system.js - System (dashboard redesign, 21 Nov 2026). One page for the machine and its upkeep, in tabs:
 //   Health   open alerts grouped by consequence (data at risk, not answering, worth a look; dashboard and Lab notices last), and history
+//   Ask      read-only questions about all of the above, answered from the dashboard's own data (widgets/ask.js, askbox.py)
 //   Jobs     what is running, stuck or finished, with the time each one last reported, plus every scheduled task
 //   Machines the server (load, temperatures, power, disks, services, containers) and the laptop
 //   Backups  every safety check, passing ones included, and how to restore
@@ -206,6 +207,13 @@ function backups(root) {
   return () => { stop(); stopW(); w.stop(); };
 }
 
+/* ---------------- Ask ---------------- */
+function ask(root) {
+  root.innerHTML = `<div class="sys-grid">${section({ id: 'ask', ic: 'search', title: 'Ask about the server', sub: 'answers come from this dashboard\'s own data; it can\'t change anything', cls: 'full', body: '<div data-widget="ask"></div>' })}</div>`;
+  hydrate(root);
+  return () => {};
+}
+
 /* ---------------- Camera ---------------- */
 function camera(root) {
   root.innerHTML = `<div class="sys-grid">${section({ id: 'cam', ic: 'camera', title: 'Security camera', sub: '', cls: 'full', panel: 'camera', body: '<div data-widget="camera"></div>' })}</div>`;
@@ -215,6 +223,6 @@ function camera(root) {
 }
 
 export function mount(root, { tab }) {
-  const views = { health, jobs, machines, backups, logs, camera };
+  const views = { health, ask, jobs, machines, backups, logs, camera };
   return (views[tab] || health)(root);
 }

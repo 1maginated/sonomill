@@ -640,7 +640,7 @@ def _act(action, body, ctx):
             raise _Bad("not tailnet addresses: %s" % ", ".join(bad))
         if ips and ctx.is_tailnet and not ctx.is_local and ctx.client not in ips:
             raise _Bad("The device you are using (%s) is not in the list; saving would lock you out of the dashboard." % ctx.client)
-        ctx.need_confirm(body, ("Allow only these %d device(s) to use the dashboard, prompt box and camera? This PC always works." % len(ips))
+        ctx.need_confirm(body, ("Allow only these %d device(s) to use the dashboard and camera? This PC always works." % len(ips))
                          if ips else "Trust every device on the tailnet again (anyone you share this PC with included, unless Tailscale blocks the port)?")
         cfg = _raw()
         cfg["owner_device_ips"] = ips

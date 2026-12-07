@@ -100,9 +100,10 @@
     "allow_ranges": [],
     "recheck_minutes": 10
   },
-  "prompt_box": {
-    "_note": "The dashboard prompt box: a local model reads Sonomill's files and proposes edits that are only written after you press Approve. Off by default.",
-    "enabled": false
+  "assistant": {
+    "_note": "The Ask box (System > Ask, also in the Admin tab): read-only questions about jobs, plays, new songs, models and disk space, answered from the dashboard's own data by your ai_backend. It cannot change anything. With no model it lists the facts. model: empty uses ai_model, else whatever the backend has loaded.",
+    "enabled": true,
+    "model": ""
   },
   "worker": {
     "_note": "Sonomill Worker: the second machine (laptop or always-on desktop) that takes heavy jobs. profile laptop | desktop sets the limits; any limit can be set here by name. fallback = where a job goes when the Worker is busy: [\"server\", \"cloud\"], [\"cloud\"], or [] to wait up to wait_sec. active_hours e.g. \"22:00-07:00\" (empty = any time). Pause with: python worker_settings.py pause. docs/WORKER.md.",
