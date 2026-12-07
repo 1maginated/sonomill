@@ -237,6 +237,10 @@ class RepoFilesTest(unittest.TestCase):
             packaged = json.loads(ndp.read("manifest.json").decode("utf-8"))
         self.assertEqual(packaged, source)
         self.assertIn("receiver", packaged["permissions"]["http"]["requiredHosts"])
+        # BUG-07 (7 Dec 2026): the default must reach the receiver's plugin route, not its Web Scrobbler route
+        default = packaged["config"]["schema"]["properties"]["event_url"]["default"]
+        self.assertTrue(default.endswith(":8766/plugin"), default)
+        self.assertNotEqual(packaged["version"], "0.1.0", "a changed package needs a new version")
 
 
 class ServiceCommandTest(unittest.TestCase):

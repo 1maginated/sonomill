@@ -35,7 +35,7 @@ The CLI does the same without the web UI (stop Navidrome first, then start it ag
 
 ```bash
 navidrome plugin edit sonomill --all-users \
-  --config '{"event_url":"http://127.0.0.1:8766/listen","similar_url":"http://127.0.0.1:8766/similar"}'
+  --config '{"event_url":"http://127.0.0.1:8766/plugin","auth_token":"<contents of listen-receiver-plugin.token>"}'
 navidrome plugin enable sonomill
 ```
 
@@ -43,13 +43,13 @@ navidrome plugin enable sonomill
 
 | Key | Default | Meaning |
 |---|---|---|
-| `event_url` | `http://127.0.0.1:8766/listen` | Where events are POSTed (required) |
+| `event_url` | `http://receiver:8766/plugin` | Where events are POSTed (required). Sonomill's receiver takes them on `/plugin` only; `/` and `/listen` are its Web Scrobbler routes and refuse the plugin token. Docker: `http://receiver:8766/plugin`; Navidrome on the same computer: `http://127.0.0.1:8766/plugin` |
 | `auth_token` | empty | Sent as `Authorization: Token <value>`, the same as ListenBrainz |
 | `send_now_playing` | true | Send `playing_now` events |
 | `send_scrobbles` | true | Send `single` events |
 | `send_playback_reports` | true | Send `playback_report` events. Turn this off if `event_url` is a strict ListenBrainz server, which would reject this type |
 | `skip_threshold_percent` | 50 | Leaving a track before this share of it sets `skipped: true` |
-| `similar_url` | empty | Sonomill similar-songs endpoint. Leave it empty to keep Navidrome's normal behaviour |
+| `similar_url` | empty | Similar-songs endpoint. Sonomill's receiver does not serve one yet, so leave it empty (Navidrome keeps its normal behaviour) |
 | `timeout_ms` | 3000 | Per-request timeout (200 to 10000) |
 
 ## What Sonomill has to implement
