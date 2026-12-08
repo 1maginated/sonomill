@@ -1,0 +1,49 @@
+name: Feature request
+description: Suggest a new feature, music source or improvement.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Planned work and its order are in [docs/ROADMAP.md](https://github.com/1maginated/sonomill/blob/main/docs/ROADMAP.md), so check there first.
+
+        If you'd like to build it yourself, say so below. For anything larger than a small fix, we agree on the idea here before you start, so nobody spends a weekend on something that can't be merged.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: What you're trying to do, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to happen?
+      description: How it would work from your side, in plain words.
+    validations:
+      required: true
+  - type: textarea
+    id: existing-tools
+    attributes:
+      label: Existing free tools
+      description: Sonomill wraps good existing tools rather than rebuilding them. Do you know a free tool that already does this?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of Sonomill?
+      options:
+        - Downloading and syncing (YouTube, SoundCloud, Bandcamp)
+        - Tags, covers and lyrics
+        - Mixes, recommendations and AI extras
+        - Listener page
+        - Admin tab and dashboard
+        - Players (AmpSonic, Feishin and others)
+        - Install, backups and alerts
+        - Docs and website
+        - Something else
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I'd like to build this and open a pull request.
