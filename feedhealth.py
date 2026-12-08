@@ -139,14 +139,7 @@ def check():
                             "Navidrome plugin: no song start received yet (is Sonomill Bridge installed and enabled?)"})
 
     # 3. Navidrome's own nightly DB backup
-    files = sorted(ND_BACKUPS.glob("navidrome_backup_*.db"), key=lambda p: p.stat().st_mtime) if ND_BACKUPS.exists() else []
-    age = _age_h(files[-1]) if files else None
-    if age is None or age > BACKUP_MAX_H:
-        out.append({"key": "feed:nd-backup", "name": "Navidrome DB backup", "level": "warn",
-                    "text": "Newest Navidrome DB backup is %s old (expected under %d h)" % (_fmt_h(age), BACKUP_MAX_H)})
-    else:
-        out.append({"key": "feed:nd-backup", "name": "Navidrome DB backup", "level": "ok",
-                    "text": "Newest Navidrome DB backup %s old (%s)" % (_fmt_h(age), files[-1].name)})
+    out.append(_nd_backup_row())
 
     # 4-6 (21 Nov 2026, review item 6): scheduled-task results, the Google Drive backup, and the dependency check
     out += _task_checks()
@@ -259,12 +252,36 @@ def _discovery_row():
     return dict(row, level="ok", text="last run %s, every step exit 0" % newest.strftime("%d %b %H:%M"))
 
 
+def _nd_backup_row():
+    """Navidrome's own nightly database backup (ND_BACKUP_SCHEDULE). 8 Dec 2026 (PRE-03): with none yet it said
+    "Newest Navidrome DB backup is never old"."""
+    files = sorted(ND_BACKUPS.glob("navidrome_backup_*.db"), key=lambda p: p.stat().st_mtime) if ND_BACKUPS.exists() else []
+    age = _age_h(files[-1]) if files else None
+    if age is None:
+        return {"key": "feed:nd-backup", "name": "Navidrome DB backup", "level": "warn",
+                "text": "No Navidrome database backup yet in %s (Navidrome writes one each night when ND_BACKUP_SCHEDULE "
+                        "is set; expected under %d h)" % (ND_BACKUPS, BACKUP_MAX_H)}
+    if age > BACKUP_MAX_H:
+        return {"key": "feed:nd-backup", "name": "Navidrome DB backup", "level": "warn",
+                "text": "Newest Navidrome DB backup is %s old (expected under %d h)" % (_fmt_h(age), BACKUP_MAX_H)}
+    return {"key": "feed:nd-backup", "name": "Navidrome DB backup", "level": "ok",
+            "text": "Newest Navidrome DB backup %s old (%s)" % (_fmt_h(age), files[-1].name)}
+
+
+def _system_drive_label(osname=None, env=None):
+    """8 Dec 2026 (PRE-04): "C:" (the Windows system drive letter) or "/" elsewhere; the row said "C:" on Linux too."""
+    osname = os.name if osname is None else osname
+    env = os.environ if env is None else env
+    return (env.get("SystemDrive") or "C:") if osname == "nt" else "/"
+
+
 def _system_disk_row():
     """23 Nov 2026 (OPS-09 leftover): free space on the system drive, plus a count of leftover ndread snapshot copies so a
     returning leak shows before the space does. Fix for many copies: `python ndread.py sweep` (dry run), then `--apply`."""
     import shutil
     try:
-        free = shutil.disk_usage((os.environ.get("SystemDrive", "C:") + "\\") if os.name == "nt" else "/").free / 1e9
+        label = _system_drive_label()
+        free = shutil.disk_usage(label + "\\" if os.name == "nt" else label).free / 1e9
     except OSError as e:
         return {"key": "feed:system-disk", "name": "system drive", "level": "info", "text": "could not read free space: %s" % type(e).__name__}
     copies, copy_gb = 0, 0.0
@@ -277,7 +294,7 @@ def _system_disk_row():
     except Exception:
         pass
     level = "bad" if free < SYS_FREE_BAD_GB else "warn" if free < SYS_FREE_WARN_GB or copies > SNAP_COPIES_WARN else "ok"
-    text = "C: %.1f GB free (warn under %d, alert under %d)" % (free, SYS_FREE_WARN_GB, SYS_FREE_BAD_GB)
+    text = "%s %.1f GB free (warn under %d, alert under %d)" % (label, free, SYS_FREE_WARN_GB, SYS_FREE_BAD_GB)
     if copies:
         text += "; %d leftover DB snapshot copies (%.1f GB)%s" % (copies, copy_gb, ": run `python ndread.py sweep`" if copies > SNAP_COPIES_WARN else "")
     return {"key": "feed:system-disk", "name": "system drive", "level": level, "text": text}

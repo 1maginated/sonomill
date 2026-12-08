@@ -43,7 +43,8 @@ function show(view, opts = {}) {
   };
   VIEW = view;
   if (first && document.startViewTransition && !calm()) document.startViewTransition(go); else go();
-  if (["home", "mixes", "you"].includes(view) && window.loadHome) window.loadHome(view);
+  // 8 Dec 2026 (PRE-08): only listeners have Home data; an admin without a listener login got "Loading..." forever on You
+  if (["home", "mixes", "you"].includes(view) && ME && ME.user.listener && window.loadHome) window.loadHome(view);
   if (view === "find") { loadOnway(); loadQuota(); if (opts.focus !== false) setTimeout(() => $("#q").focus(), 0); }
   if (view === "admin") loadAdmin();
   if (view === "you") loadMe();
@@ -381,6 +382,10 @@ function loadMe() {
   $("#meRole").textContent = { admin: "Admin", trusted: "Trusted listener", user: "Listener" }[ME.user.role] +
     (ME.user.listener ? "" : ". Your login isn't set up as a Sonomill listener yet, so search and requests are off.");
   $("#redo").hidden = $("#reset").hidden = !ME.user.listener;
+  if (!ME.user.listener && window.SonoLook) {      // PRE-08: no Home data to wait for; the Appearance card still works
+    $("#youBody").innerHTML = '<section class="glass thick panel" id="lookCard"></section>';
+    window.SonoLook.render($("#lookCard"));
+  }
 }
 $("#redo").onclick = () => onbStart();
 $("#reset").onclick = async () => { try { const r = await api("/api/onboarding/reset", {}); $("#meMsg").textContent = r.message; } catch (e) { $("#meMsg").textContent = e.message; } };

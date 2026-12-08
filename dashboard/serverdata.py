@@ -11,15 +11,81 @@ import common as c
 # free space below which a drive raises an alert (moved from the retired system panel; serverhealth owns the alert, plan 10.1)
 LOW_GB = {"C": 15, "D": 50}
 
-SERVICES = [
-    ("Navidrome", 4533, "bad"),
-    ("Immich", 2283, "bad"),
-    ("Dashboard", 4540, "warn"),
-    ("LM Studio", 1234, "warn"),
-    ("FreeLLMAPI", 31415, "warn"),
-    ("Caddy (direct link)", 8443, "warn"),   # 24 Nov 2026 (MU-08): TLS front for listeners; feedhealth 'direct link' checks the public side
-    ("ComfyUI", 8188, None),  # normally stopped, never an alert
-]
+# 8 Dec 2026 (pre-release audit PRE-01/PRE-02): the list used to be fixed to the owner's server: Navidrome on 127.0.0.1:4533
+# (in Docker it is the "navidrome" container, so every Docker install read "Music is down"), plus Immich, FreeLLMAPI and Caddy,
+# which a public install does not run. Navidrome and the AI server now come from this install's settings; anything else is
+# listed in config.json "health_services", e.g. [{"name": "Immich", "port": 2283, "level": "bad"}] (level "bad", "warn",
+# or null for "normally stopped, never an alert"; "host" defaults to 127.0.0.1).
+AI_NAMES = {"lmstudio": "LM Studio", "ollama": "Ollama"}
+
+
+def _config_file():
+    import sonopaths
+    return sonopaths.CONFIG_FILE
+
+
+def _navidrome_url():
+    import sonopaths
+    return sonopaths.NAVIDROME_URL
+
+
+def _ai_target():
+    """(backend, /v1 base URL or None) for the language model this install uses."""
+    import sonopaths
+    backend = (sonopaths.CFG.get("ai_backend") or "lmstudio").strip().lower()
+    try:
+        return backend, sonopaths.llm_base()
+    except Exception:
+        return backend, None
+
+
+def _host_port(url, default_port=80):
+    from urllib.parse import urlsplit
+    try:
+        u = urlsplit(url)
+        return u.hostname, u.port or (443 if u.scheme == "https" else default_port)
+    except ValueError:
+        return None, None
+
+
+def _dashboard_port(cfg):
+    try:
+        return int((cfg.get("admin_web") or {}).get("dashboard_port") or os.environ.get("SONO_DASH_PORT") or 4540)
+    except (TypeError, ValueError):
+        return 4540
+
+
+def services():
+    """[(name, host, port, alert level)] that Server health probes, read fresh (the config may change while running)."""
+    import json
+    try:
+        with open(_config_file(), encoding="utf-8-sig") as f:
+            cfg = json.load(f)
+        cfg = cfg if isinstance(cfg, dict) else {}
+    except (OSError, ValueError):
+        cfg = {}
+    out = []
+    host, port = _host_port(_navidrome_url())
+    if host:
+        out.append(("Navidrome", host, port, "bad"))
+    out.append(("Dashboard", "127.0.0.1", _dashboard_port(cfg), "warn"))
+    backend, base = _ai_target()
+    if base and backend != "laptop":                 # the laptop's LM Studio is the Worker panel's business
+        host, port = _host_port(base)
+        if host:
+            out.append((AI_NAMES.get(backend, "AI server"), host, port, "warn"))
+    for x in cfg.get("health_services") or []:
+        if not isinstance(x, dict) or not str(x.get("name") or "").strip():
+            continue
+        try:
+            port = int(x.get("port"))
+        except (TypeError, ValueError):
+            continue
+        level = x.get("level") if x.get("level") in ("bad", "warn") else None
+        if 0 < port < 65536:
+            out.append((str(x["name"]).strip()[:40], str(x.get("host") or "127.0.0.1"), port, level))
+    return out
+
 
 # Module-level cache for the data-gathering helper (15 s)
 _cache = {"ts": 0.0, "data": None}
@@ -88,6 +154,9 @@ def gather():
             capture_output=True, text=True, timeout=20, creationflags=(0x08000000 if os.name == "nt" else 0)
         )
         stats_lines = [l.strip() for l in r.stdout.splitlines() if l.strip()]
+    except FileNotFoundError:            # 8 Dec 2026 (PRE-14): no docker command here (pipx, or inside a container)
+        data["docker_ok"] = None
+        stats_lines = []
     except Exception:
         data["docker_ok"] = False
         stats_lines = []
@@ -98,6 +167,9 @@ def gather():
             capture_output=True, text=True, timeout=20, creationflags=(0x08000000 if os.name == "nt" else 0)
         )
         ps_lines = [l.strip() for l in r.stdout.splitlines() if l.strip()]
+    except FileNotFoundError:
+        data["docker_ok"] = data["docker_ok"] and None
+        ps_lines = []
     except Exception:
         data["docker_ok"] = False
         ps_lines = []
@@ -124,9 +196,9 @@ def gather():
     data["container_names"] = list(containers.keys())
 
     # 4. Services via port_open
-    for svc_name, port, alert_level in SERVICES:
-        open_ = c.port_open("127.0.0.1", port, timeout=1.0)
-        data["services"].append({"name": svc_name, "port": port, "open": open_, "alert_level": alert_level})
+    for svc_name, host, port, alert_level in services():
+        open_ = c.port_open(host, port, timeout=1.0)
+        data["services"].append({"name": svc_name, "host": host, "port": port, "open": open_, "alert_level": alert_level})
 
     # 5. Disks
     for drive in ("C:\\", "D:\\", "E:\\"):

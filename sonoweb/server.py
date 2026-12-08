@@ -1035,6 +1035,13 @@ class Server(ThreadingHTTPServer):
         finally:
             self._handler_slots.release()
 
+    def handle_error(self, request, client_address):
+        """8 Dec 2026 (PRE-09): a browser or Tailscale closing a connection early is normal; it printed a BrokenPipe traceback
+        for every such request. Real errors still go to the default handler."""
+        if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            return
+        super().handle_error(request, client_address)
+
 
 def serve(host=None, port=None, worker=True):
     global LOG_FILE

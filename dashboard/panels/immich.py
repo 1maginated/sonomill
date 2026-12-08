@@ -202,6 +202,8 @@ def get():
 
 def feed():
     import re, feedkit as fk
+    if not _get_key():          # 8 Dec 2026 (PRE-13): no Immich set up on this install: nothing to probe, nothing to alert
+        return {"alerts": [], "tasks": [], "metrics": {"immich_up": None}}
     res = fk.bg("immich.get", get, 30)
     if not res:
         return {}

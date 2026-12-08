@@ -91,6 +91,8 @@
     "banned": [],
     "blocked_terms": []
   },
+  "_health_services_note": "Extra services for System > Health to watch on this computer, besides Navidrome, the dashboard and the AI server (8 Dec 2026). Example: [{\"name\": \"Immich\", \"port\": 2283, \"level\": \"bad\"}]. level: bad, warn, or null (normally stopped, never an alert). host defaults to 127.0.0.1.",
+  "health_services": [],
   "admin_web": {
     "_note": "The admin dashboard: Navidrome admins open it from the listener page (/sonomill/admin). The dashboard itself (port 4540) only listens on this computer.",
     "enabled": true,

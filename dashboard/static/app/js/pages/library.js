@@ -89,7 +89,7 @@ function navidrome(root) {
     if (!f) return;
     const up = metric(f, 'nav_up'), age = metric(f, 'backup_age_s');
     stext(subOf(root, 'nd'), up === false ? 'not answering' : up ? 'up · ' + (metric(f, 'nav_container') || '') : 'status unknown');
-    sput(bodyOf(root, 'nd'), up === false ? `<div class="calm bad">${icon('triangle-alert')}<span><b>Navidrome does not answer on port 4533.</b> No phone or browser can play music.</span></div>`
+    sput(bodyOf(root, 'nd'), up === false ? `<div class="calm bad">${icon('triangle-alert')}<span><b>Navidrome does not answer.</b> No phone or browser can play music.</span></div>`
       : `<div class="kpis"><div class="kpi"><b>${metric(f, 'nav_ms') == null ? 'n/a' : metric(f, 'nav_ms') + ' ms'}</b><span>answer time</span></div>
         <div class="kpi"><b>${num(metric(f, 'mp3_count'))}</b><span>songs in the library</span></div>
         <div class="kpi"><b>${num(metric(f, 'starts_24h'))}</b><span>track starts today</span><i>${num(metric(f, 'starts_7d'))} in 7 days</i></div>

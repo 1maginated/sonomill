@@ -145,6 +145,24 @@ def _idle_seconds() -> int | None:
     return int(elapsed // 1000)
 
 
+def _shell32():
+    return ctypes.windll.shell32
+
+
+def _notification_state() -> int | None:
+    """Windows' "may I show a notification now" state (SHQueryUserNotificationState): 2 busy (any fullscreen window),
+    3 a Direct3D fullscreen game, 4 presentation mode, 5 normal. The server's block_fullscreen rule refuses 3 and 4.
+    8 Dec 2026 (PRE-06): the agent always sent None, so that rule never fired. None when it cannot be read."""
+    if os.name != "nt":
+        return None
+    state = ctypes.c_int(0)
+    try:
+        result = _shell32().SHQueryUserNotificationState(ctypes.byref(state))
+    except (AttributeError, OSError):
+        return None
+    return int(state.value) if result == 0 else None
+
+
 def _memory() -> tuple[float | None, float | None]:
     if os.name != "nt":
         return None, None
@@ -241,7 +259,7 @@ def _status(watch: str = "") -> dict:
     total, free = _memory()
     return {"ok": True, "ac": ac, "battery_pct": battery, "idle_sec": _idle_seconds(),
             "cpu_pct": _cpu_percent(), "ram_total_gb": total, "ram_free_gb": free,
-            "watched_running": _watched(names), "notif_state": None, **_gpu()}
+            "watched_running": _watched(names), "notif_state": _notification_state(), **_gpu()}
 
 
 GPU_STATS_QUERY = "power.draw,clocks.sm,clocks.max.sm,clocks.mem,clocks.max.mem,fan.speed,pstate,utilization.memory,power.limit,clocks_throttle_reasons.active"
