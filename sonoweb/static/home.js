@@ -30,8 +30,8 @@
     return Math.round(s / 86400) + " days ago";
   }
   const unavailable = (part) => `<p class="muted">${h((part && part.error) || "Unavailable right now.")}</p>`;
-  const card = (id, title, sub, body, cls = "") => `<section class="hcard ${cls}" id="${id}" aria-labelledby="${id}-t">
-      <div class="hhead"><h3 id="${id}-t">${h(title)}</h3>${sub ? `<span class="muted small">${sub}</span>` : ""}</div>${body}</section>`;
+  const card = (id, title, sub, body, cls = "") => `<section class="hcard glass thick rise ${cls}" id="${id}" aria-labelledby="${id}-t">
+      <div class="hhead"><h2 id="${id}-t">${h(title)}</h2>${sub ? `<span class="muted small">${sub}</span>` : ""}</div>${body}</section>`;
 
   // ---------------------------------------------------------------------------------------------- charts
   // Single-series bars in the accent colour (no legend: the title names the series), a hover/focus tooltip, an
@@ -50,7 +50,7 @@
     return `<ul class="hbars">${items.map((it) => `<li><span class="hl">${h(label(it))}</span><span class="track"><i data-w="${value(it) / max}"></i></span><span class="hv">${h(text(it))}</span></li>`).join("")}</ul>`;
   }
   function applySizes(root) {
-    qa("[data-v]", root).forEach((el) => { el.style.height = Math.max(2, Math.round(+el.dataset.v * 100)) + "%"; });
+    qa("[data-v]", root).forEach((el, i) => { el.style.height = Math.max(2, Math.round(+el.dataset.v * 100)) + "%"; el.style.setProperty("--n", [...el.parentNode.children].indexOf(el)); });
     qa("[data-w]", root).forEach((el) => { el.style.width = Math.max(2, Math.round(+el.dataset.w * 100)) + "%"; });
   }
   const tip = document.createElement("div");
@@ -71,39 +71,6 @@
   }
 
   // ---------------------------------------------------------------------------------------------- sections
-  // 30 Nov 2026: the headline tiles come from d.numbers (listenstats.py), the same counts as the admin Listeners page, and
-  // every number says its window. Charts, genres and artists still come from last night's summary (they include browser plays).
-  function numberTiles(n, s) {
-    const ok = n && !n.error;
-    const sr = s && !s.error && s.ready ? s : null;
-    const tiles = [
-      ["Plays · last 7 days", ok ? nf(n.plays_7d) : "–", "in your music apps"],
-      ["Plays · last 14 days", ok ? nf(n.plays_14d) : "–", "in your music apps"],
-      ["Plays · all time", ok ? nf(n.plays_all) : "–", sr && sr.plays_browser ? `plus ${nf(sr.plays_browser)} in the browser` : "in your music apps"],
-      ["Songs · in your library", ok ? nf(n.library_songs) : "–", ok && n.in_sources != null ? `${nf(n.on_disk)} of ${nf(n.in_sources)} from your playlists downloaded` : "everything you can play"],
-      ["Skipped · all time", sr ? pct(sr.skip_rate) : "–", sr && sr.starts ? `${nf(sr.skipped)} of ${nf(sr.starts)} starts, as of last night` : ""],
-    ];
-    return `<div class="tiles">${tiles.map(([k, v, sub]) => `<div class="tile2"><span class="k">${h(k)}</span><b>${v}</b><span class="muted small">${sub}</span></div>`).join("")}</div>`;
-  }
-
-  function statsCards(s, n) {
-    const head = numberTiles(n, s);
-    if (!s || s.error) return card("hStats", "Your listening", "live counts", head + unavailable(s), "wide");
-    if (!s.ready) return card("hStats", "Your listening", "live counts", head + `<p class="calm">${h(s.note || "No plays counted yet. Play a few songs and check back tomorrow.")}</p>`, "wide");
-    const days = s.days || [];
-    const dayLabels = days.map((d) => new Date(d[0] + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }));
-    const perDay = card("hDays", "Plays per day", "last 30 days · as of last night, browser plays included",
-      columns("cDays", dayLabels, days.map((d) => d[1]), "plays", [dayLabels[0] || "", dayLabels[15] || "", "today"]));
-    const hrs = s.by_hour || [];
-    const perHour = hrs.length ? card("hHours", "When you listen", "plays by hour of day · all time",
-      columns("cHours", hrs.map((_, i) => String(i).padStart(2, "0") + ":00"), hrs, "plays", ["0h", "6h", "12h", "18h", "23h"])) : "";
-    const genres = (s.genres || []).length ? card("hGenres", "Top genres", "plays, all time; × = compared with your library",
-      hbars(s.genres, (g) => g.genre, (g) => g.plays, (g) => `${nf(g.plays)}${g.lift ? "  ×" + g.lift : ""}`)) : "";
-    const arts = (s.artists || []).length ? card("hArtists", "Top artists", "plays, all time",
-      `<ol class="ranked">${s.artists.map((a) => `<li><span>${h(a.artist)}</span><span class="muted small">${nf(a.plays)} plays</span></li>`).join("")}</ol>`) : "";
-    return card("hStats", "Your listening", "live counts · charts below updated " + (s.age_s != null ? ago(s.age_s) : "nightly"), head, "wide") + perDay + perHour + genres + arts;
-  }
-
   function tasteCard(t) {
     if (!t || t.error) return card("hTaste", "Your taste", "", unavailable(t));
     if (!t.ready) return card("hTaste", "Your taste", "", `<p class="calm">${h(t.note)}</p>`);
@@ -121,17 +88,6 @@
   }
 
   const KIND = { rotation: "New in your rotation", daily: "Daily mixes", discovery: "Discovery", sonomill: "From Sonomill", box: "Playlist box", other: "Your other playlists" };
-  function mixesCard(m) {
-    if (!m || m.error) return card("hMixes", "Your mixes", "", unavailable(m));
-    if (!m.length) return card("hMixes", "Your mixes", "", `<p class="calm">No playlists yet. Your Daily mixes appear after your first few days of listening.</p>`);
-    let out = "", last = "";
-    for (const p of m) {
-      if (p.kind !== last) { out += `<li class="grp">${h(KIND[p.kind])}</li>`; last = p.kind; }
-      out += `<li><div class="what"><b>${h(p.name)}</b><span>${nf(p.songs)} songs${p.changed ? " · updated " + h(p.changed) : ""}</span></div></li>`;
-    }
-    return card("hMixes", "Your mixes", "open them in your music app", `<ul class="list compact">${out}</ul>`);
-  }
-
   function discoveryCard(d) {
     if (!d || d.error) return card("hDisc", "Discovery", "", unavailable(d));
     if (!d.on) return card("hDisc", "Discovery", "", `<p class="calm">Discovery is off. Turn it on under Preferences to get new songs to try each week.</p>`);
@@ -169,26 +125,133 @@
         <label>Discovery songs a week <input type="number" name="discovery_per_week" min="0" max="${p.discovery_max}" value="${p.discovery_per_week}" ${p.discovery_locked ? "disabled" : ""}></label>
         <label>Starting picks come from <select name="onboarding_pool">${pools.map(([v, l]) => `<option value="${v}" ${p.onboarding_pool === v ? "selected" : ""}>${h(l)}</option>`).join("")}</select></label>
         ${p.discovery_locked ? `<p class="small muted">Your own Discovery settings are kept in the server's settings file.</p>` : ""}
-        <p class="small muted">Want to pick genres and artists again? <button type="button" class="small-btn" id="hRedo">Redo my starting picks</button></p>
-        <p class="small muted">Notifications: none yet. Requests show their progress on the On the way tab.</p>
+        <p class="small muted">Notifications: none yet. Requests show their progress under Find, in On the way.</p>
         <div class="row end"><button class="primary" type="submit">Save preferences</button></div>
       </form>`);
   }
 
   const STATE = { waiting: "Waiting for an admin", queued: "In the queue", downloading: "Downloading", ready: "Ready", failed: "Couldn't get it", denied: "Not approved" };
+  const SHORT = { waiting: "waiting for the admin", queued: "in the queue", downloading: "downloading", ready: "ready", failed: "couldn't get it", denied: "not approved" };
   async function requestsCard() {
     const el = q("#hReqBody"); if (!el) return;
     try {
       const d = await call("/api/requests");
       const mine = d.mine || [];
-      const n = (s) => mine.filter((r) => r.state === s).length;
-      const qd = d.quota || {};
-      el.innerHTML = `<p class="small muted">${mine.length ? `${n("ready")} ready, ${n("waiting") + n("queued") + n("downloading")} on the way, ${n("failed") + n("denied")} not got` : "You haven't asked for any songs yet."}${qd.day != null ? ` · ${qd.day} requests left today` : ""}</p>
-        ${mine.length ? `<ul class="list compact">${mine.slice(0, 6).map((r) => `<li><div class="what"><b>${h(r.title)}</b><span>${h(r.artist)}</span></div><span class="status ${h(r.state)}">${h(STATE[r.state] || r.state)}</span></li>`).join("")}</ul>` : ""}
-        <div class="row"><button class="small-btn" id="hGoOnway">See all requests</button><button class="small-btn" id="hGoSearch">Find a song</button></div>`;
-      q("#hGoOnway").onclick = () => q('.tab[data-view="onway"]').click();
-      q("#hGoSearch").onclick = () => q('.tab[data-view="search"]').click();
+      const live = mine.filter((r) => ["waiting", "queued", "downloading"].includes(r.state));
+      const shown = (live.length ? live : mine).slice(0, 4);
+      const meta = q("#hReqMeta"); if (meta) meta.textContent = live.length ? `${live.length} on the way` : (mine.length ? "nothing waiting" : "");
+      el.innerHTML = shown.length ? `<ul class="rows">${shown.map((r) => `<li><span class="glyph" aria-hidden="true">${ICON.down}</span>
+          <div class="what"><b>${h(r.title)}</b><span>${h(r.artist)}</span>${r.state === "downloading" ? '<span class="bar indet"><i></i></span>' : ""}</div>
+          <span class="status ${h(r.state)}">${h(SHORT[r.state] || r.state)}</span></li>`).join("")}</ul>`
+        : `<p class="calm">Nothing on the way. Find a song and tap Request.</p>`;
     } catch (e) { el.innerHTML = unavailable({ error: e.message }); }
+  }
+
+  // ---------------------------------------------------------------------------------------------- Front room (8 Dec 2026)
+  const ICON = {
+    down: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></svg>',
+    heart: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 20s-7-4.5-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg>',
+    search: '<svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+    arrow: '<svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>',
+    disc: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>',
+    yt: '<svg class="ic" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="m10 9.5 5 2.5-5 2.5z"/></svg>',
+    cloud: '<svg class="ic" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.5 1.5A3.75 3.75 0 0 1 17.5 18z"/></svg>',
+    list: '<svg class="ic" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+  };
+  const day = (iso) => { const d = new Date(iso + "T12:00"); return isNaN(d) ? iso : d.toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
+  const coverUrl = (id) => (typeof U === "function" ? U("/api/cover/") : "api/cover/") + encodeURIComponent(id);
+  const art = (id, cls, alt = "") => id ? `<img class="${cls}" src="${coverUrl(id)}" alt="${h(alt)}" loading="lazy" decoding="async">` : `<span class="${cls} blank" aria-hidden="true">${ICON.disc}</span>`;
+
+  function heroCard(n) {
+    if (!n || n.error) return `<article class="nowcard glass rise" aria-label="Playing now">${unavailable(n)}</article>`;
+    if (n.playing) {
+      return `<article class="nowcard glass rise" aria-label="Playing now">
+        ${art(n.cover, "nowart", "Cover of " + n.title)}
+        <div class="nowtxt">
+          <span class="live"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>Playing now${n.player ? " on " + h(n.player) : ""}</span>
+          <h2 class="nowtitle">${h(n.title)}</h2>
+          <p class="nowwho">${h(n.artist)}${n.album ? `, from ${h(n.album)}` : ""}</p>
+          <div class="acts"><button class="primary" id="hLove" data-id="${h(n.id)}">${ICON.heart}<span>Love</span></button>
+            <button id="hMore" data-q="${h(n.artist)}">${ICON.search}<span>Find more like this</span></button></div>
+        </div></article>`;
+    }
+    if (n.album) {
+      return `<article class="nowcard glass rise" aria-label="Last played">
+        ${art(n.cover, "nowart", "Cover of " + n.album)}
+        <div class="nowtxt"><span class="live">You played this last</span>
+          <h2 class="nowtitle">${h(n.album)}</h2><p class="nowwho">${h(n.artist)}</p>
+          <div class="acts"><button class="primary" id="hMore" data-q="${h(n.artist)}">${ICON.search}<span>Find more like this</span></button></div>
+        </div></article>`;
+    }
+    return `<article class="nowcard glass rise" aria-label="Welcome">
+      <span class="nowart blank" aria-hidden="true">${ICON.disc}</span>
+      <div class="nowtxt"><span class="live">Nothing played yet</span><h2 class="nowtitle">Your music lands here</h2>
+        <p class="nowwho">Play something in your music app, or find a song to ask for.</p>
+        <div class="acts"><button class="primary" data-go="find">${ICON.search}<span>Find a song</span></button></div></div></article>`;
+  }
+
+  function weekCard(n, s) {
+    const ok = n && !n.error, sr = s && !s.error && s.ready ? s : null;
+    const p7 = ok ? +n.plays_7d || 0 : null, prev = ok && n.plays_14d != null ? Math.max(0, (+n.plays_14d || 0) - p7) : null;
+    const diff = p7 != null && prev != null ? p7 - prev : null;
+    const cmp = diff == null ? "in your music apps" : diff === 0 ? "the same as the week before" : `${nf(Math.abs(diff))} ${diff > 0 ? "more" : "fewer"} than the week before`;
+    const days = sr ? (sr.days || []).slice(-14) : [];
+    const max = Math.max(1, ...days.map((d) => d[1]));
+    const spark = days.length ? `<div class="spark" role="img" aria-label="Plays per day, last 14 days: ${days.map((d) => d[1]).join(", ")}">${days.map((d) =>
+      `<i data-v="${d[1] / max}" class="${d[1] < max * .35 ? "lo" : ""}" data-tip="${h(new Date(d[0] + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }))}: ${nf(d[1])} plays"></i>`).join("")}</div>` : "";
+    const rows = [];
+    if (ok && n.library_songs != null) {
+      const left = n.in_sources != null && n.on_disk != null ? Math.max(0, n.in_sources - n.on_disk) : 0;
+      rows.push([nf(n.library_songs), `songs in your library${left ? `, ${nf(left)} still downloading` : ""}`]);
+    }
+    if (sr && sr.skip_rate != null) rows.push([pct(sr.skip_rate), "of songs skipped, as of last night"]);
+    if (sr && (sr.artists || []).length) rows.push([sr.artists[0].artist, `your most played artist, ${nf(sr.artists[0].plays)} plays`]);
+    return `<article class="weekcard glass rise" aria-labelledby="hWeekT">
+      <div class="hhead"><h2 id="hWeekT">Your week</h2><span class="muted small">counted until a minute ago</span></div>
+      <div class="weekbig"><b class="big" data-count="${p7 ?? ""}">${p7 == null ? "–" : nf(p7)}</b><span class="muted">plays in the last 7 days,<br>${h(cmp)}</span></div>
+      ${spark}
+      ${rows.length ? `<dl class="facts">${rows.map(([k, v]) => `<dt>${h(k)}</dt><dd>${h(v)}</dd>`).join("")}</dl>` : ""}
+    </article>`;
+  }
+
+  function shelf(m) {
+    if (!m || m.error) return `<section class="shelfwrap rise">${unavailable(m)}</section>`;
+    if (!m.length) return `<section class="shelfwrap rise"><div class="sect"><h2>Made for you</h2></div><p class="calm onwall">Your Daily mixes appear after your first few days of listening.</p></section>`;
+    const pick = m.filter((p) => p.kind !== "other").concat(m.filter((p) => p.kind === "other")).slice(0, 10);
+    return `<section class="shelfwrap rise" aria-labelledby="hShelfT">
+      <div class="sect"><h2 id="hShelfT">Made for you</h2><span class="muted small">open them in your music app</span><button class="linkbtn" data-go="mixes">All mixes ${ICON.arrow}</button></div>
+      <div class="shelf" tabindex="0" aria-label="Your mixes">${pick.map((p) => `<article class="mix glass">${art(p.cover, "mixart")}
+        <b>${h(p.name)}</b><span class="muted small">${h(KIND[p.kind])} · ${nf(p.songs)} songs</span></article>`).join("")}</div>
+    </section>`;
+  }
+
+  function sourcesMini(list) {
+    const body = Array.isArray(list) ? (list.length ? `<ul class="rows">${list.slice(0, 4).map((s) => `<li><span class="glyph" aria-hidden="true">${/sound/i.test(s.platform_name || "") ? ICON.cloud : /band/i.test(s.platform_name || "") ? ICON.list : ICON.yt}</span>
+        <div class="what"><b>${h(s.name)}</b><span>${h(s.platform_name)}${s.songs != null ? " · " + nf(s.songs) + " songs" : ""}</span></div>
+        <span class="status ${h(s.state)}"><span class="dot ${h(s.state)}" aria-hidden="true"></span>${h(s.text)}</span></li>`).join("")}</ul>`
+      : `<p class="calm">No playlists yet. Add one under You and its songs arrive in your library.</p>`) : unavailable(list);
+    return `<article class="glass thick panel rise" aria-labelledby="hSrcT"><div class="hhead"><h2 id="hSrcT">Where your music comes from</h2><button class="linkbtn" data-go="you">Manage ${ICON.arrow}</button></div>${body}</article>`;
+  }
+
+  function mixesPage(m, disc, taste) {
+    let grid;
+    if (!m || m.error) grid = unavailable(m);
+    else if (!m.length) grid = `<p class="calm">No playlists yet. Your Daily mixes appear after your first few days of listening.</p>`;
+    else grid = `<div class="mixgrid">${m.map((p) => `<article class="mix">${art(p.cover, "mixart")}
+        <b>${h(p.name)}</b><span class="muted small">${h(KIND[p.kind])} · ${nf(p.songs)} songs${p.changed ? " · " + h(day(p.changed)) : ""}</span></article>`).join("")}</div>`;
+    return `<section class="glass thick panel rise" aria-labelledby="hMixT"><div class="hhead"><h2 id="hMixT">Your mixes</h2><span class="muted small">open them in your music app</span></div>${grid}</section>
+      <div class="pair">${discoveryCard(disc)}${tasteCard(taste)}</div>`;
+  }
+
+  // numbers count up once when they first appear
+  function countUp(root) {
+    const reduce = document.documentElement.hasAttribute("data-calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    qa("[data-count]", root).forEach((el) => {
+      const to = +el.dataset.count; if (!el.dataset.count || !isFinite(to) || reduce || to < 2) return;
+      const t0 = performance.now(), dur = 700;
+      const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = nf(Math.round(to * e)); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
   }
 
   // ---------------------------------------------------------------------------------------------- wiring
@@ -220,25 +283,65 @@
     });
   }
 
-  function render(d) {
-    const root = q("#homeBody");
-    root.innerHTML = statsCards(d.stats, d.numbers) + tasteCard(d.taste) + mixesCard(d.mixes) + discoveryCard(d.discovery)
-      + card("hReq", "Your requests", "", `<div id="hReqBody"><p class="muted">Loading...</p></div>`) + prefsCard(d.prefs) + sourcesCard(d.sources, d);
-    wire(root, d);
-    requestsCard();
+  function detailCards(s) {
+    if (!s || s.error || !s.ready) return "";
+    const days = s.days || [];
+    const dayLabels = days.map((d) => new Date(d[0] + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }));
+    const perDay = card("hDays", "Plays per day", "last 30 days · as of last night, browser plays included",
+      columns("cDays", dayLabels, days.map((d) => d[1]), "plays", [dayLabels[0] || "", dayLabels[15] || "", "today"]), "wide");
+    const hrs = s.by_hour || [];
+    const perHour = hrs.length ? card("hHours", "When you listen", "plays by hour of day · all time",
+      columns("cHours", hrs.map((_, i) => String(i).padStart(2, "0") + ":00"), hrs, "plays", ["0h", "6h", "12h", "18h", "23h"])) : "";
+    const genres = (s.genres || []).length ? card("hGenres", "Top genres", "plays, all time; × = compared with your library",
+      hbars(s.genres, (g) => g.genre, (g) => g.plays, (g) => `${nf(g.plays)}${g.lift ? "  ×" + g.lift : ""}`)) : "";
+    const arts = (s.artists || []).length ? card("hArtists", "Top artists", "plays, all time",
+      `<ol class="ranked">${s.artists.map((a) => `<li><span>${h(a.artist)}</span><span class="muted small">${nf(a.plays)} plays</span></li>`).join("")}</ol>`) : "";
+    return `<div class="sect rise"><h2>More about your listening</h2><span class="muted small">charts updated ${s.age_s != null ? ago(s.age_s) : "nightly"}</span></div>
+      <div class="detail">${perDay}${perHour}${arts}${genres}</div>`;
   }
 
-  window.loadHome = async function () {
+  function render(d) {
+    const home = q("#homeBody"), mix = q("#mixesBody"), you = q("#youBody");
+    home.innerHTML = `<div class="hero">${heroCard(d.now)}${weekCard(d.numbers, d.stats)}</div>${shelf(d.mixes)}
+      <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody"><p class="muted">Loading...</p></div></article>${sourcesMini(d.sources)}</div>
+      ${detailCards(d.stats)}`;
+    mix.innerHTML = mixesPage(d.mixes, d.discovery, d.taste);
+    you.innerHTML = `<section class="glass thick panel rise" id="lookCard"></section>${prefsCard(d.prefs)}${sourcesCard(d.sources, d)}`;
+    if (window.SonoLook) window.SonoLook.render(q("#lookCard"));
+    for (const root of [home, mix, you]) wire(root, d);
+    qa("[data-go]").forEach((b) => b.addEventListener("click", () => { const t = q(`.tab[data-view="${b.dataset.go}"]`); if (t) t.click(); }));
+    const more = q("#hMore");
+    if (more) more.addEventListener("click", () => { const t = q('.tab[data-view="find"]'); if (t) t.click(); const i = q("#q"); if (i) { i.value = more.dataset.q; i.dispatchEvent(new Event("input")); } });
+    const love = q("#hLove");
+    if (love) love.addEventListener("click", async () => {
+      const on = love.getAttribute("aria-pressed") !== "true";
+      love.disabled = true;
+      try { const r = await call("/api/home/love", { id: love.dataset.id, on }); love.setAttribute("aria-pressed", on); love.querySelector("span").textContent = on ? "Loved" : "Love"; say(r.message); }
+      catch (e) { say(e.message); } finally { love.disabled = false; }
+    });
+    countUp(home);
+    requestsCard();
+    const view = q("#app").dataset.view;
+    if (window.replay && !d._replayed) { d._replayed = true; window.replay(q("#" + view)); }
+  }
+
+  let DATA = null, at = 0, busy = null;
+  window.loadHome = async function (view) {
     const root = q("#homeBody"); if (!root) return;
-    if (!root.dataset.drawn) root.innerHTML = "<p class='muted'>Loading your dashboard...</p>";
-    try {
-      const d = await call("/api/home");
-      if (!d.enabled) { root.innerHTML = "<p class='calm'>The Home tab is switched off on this server.</p>"; return; }
-      q("#homeHello").textContent = "Hi, " + (d.name || "");
-      render(d); root.dataset.drawn = "1";
-    } catch (e) { root.innerHTML = `<p class="err">${h(e.message)}</p>`; }
+    if (DATA && Date.now() - at < 60000) return;          // switching between Home, Mixes and You within a minute reuses the data
+    if (!root.dataset.drawn) for (const id of ["#homeBody", "#mixesBody", "#youBody"]) q(id).innerHTML = `<div class="glass thick panel"><p class="muted">Loading...</p></div>`;
+    if (busy) return busy;
+    busy = (async () => {
+      try {
+        const d = await call("/api/home");
+        if (!d.enabled) { root.innerHTML = "<p class='calm glass thick panel'>The Home page is switched off on this server.</p>"; return; }
+        q("#homeHello").textContent = "Home for " + (d.name || "");
+        DATA = d; at = Date.now(); render(d); root.dataset.drawn = "1";
+      } catch (e) { root.innerHTML = `<p class="err glass thick panel">${h(e.message)}</p>`; }
+      finally { busy = null; }
+    })();
+    return busy;
   };
   // app.js may have opened Home before this file finished loading: draw it now in that case
-  const sec = q("#home");
-  if (sec && !sec.hidden) window.loadHome();
+  for (const id of ["#home", "#mixes", "#you"]) { const sec = q(id); if (sec && !sec.hidden) { window.loadHome(); break; } }
 })();

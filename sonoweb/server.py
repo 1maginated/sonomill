@@ -782,6 +782,15 @@ class Handler(BaseHTTPRequestHandler):
                     msg = mydash.add_source(*args)
                     log("home source added by %s (%s)" % (s["user"]["username"], body.get("platform")))
                     return {"ok": True, "message": msg, "sources": mydash.sources(uid)}
+                if path == "/api/home/love":                         # 8 Dec 2026 (Front room): heart a song, own login
+                    sid = str(body.get("id") or "")
+                    if not re.match(r"^[A-Za-z0-9_-]{1,80}$", sid):
+                        raise ValueError("That song can't be loved.")
+                    try:
+                        ndclient.Subsonic(s["user"]).call("unstar.view" if body.get("on") is False else "star.view", id=sid)
+                    except ndclient.NDError:
+                        raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+                    return {"ok": True, "message": "Removed from your loved songs." if body.get("on") is False else "Loved."}
                 if path == "/api/home/source/remove":
                     if body.get("confirmed") is not True:
                         return {"ok": False, "confirm": mydash.remove_source(uid, str(body.get("id") or "")[:20], dry=True)}

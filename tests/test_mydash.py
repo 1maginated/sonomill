@@ -217,6 +217,37 @@ class MyDashTest(HomeTemp):
                          [("New in your rotation (Drill)", "rotation"), ("Daily Mix 1", "daily"), ("Zed", "other")])
 
 
+class NowPlayingTest(unittest.TestCase):
+    """8 Dec 2026 (Front room redesign): the Home hero shows what this listener is playing, never someone else's song."""
+
+    def test_now_keeps_only_own_entry(self):
+        sub = mock.Mock()
+        sub.call.return_value = {"nowPlaying": {"entry": [
+            {"id": "s9", "title": "Theirs", "artist": "X", "username": "lis2", "minutesAgo": 0},
+            {"id": "s1", "title": "Low Tide", "artist": "Mara Vell", "album": "Harbour Lights", "coverArt": "al-1",
+             "duration": 271, "username": "lis", "playerName": "AmpSonic", "minutesAgo": 1}]}}
+        n = mydash.now(dict(USER), sub)
+        self.assertTrue(n["playing"])
+        self.assertEqual((n["id"], n["title"], n["cover"], n["player"]), ("s1", "Low Tide", "al-1", "AmpSonic"))
+
+    def test_now_falls_back_to_last_album(self):
+        sub = mock.Mock()
+        def call(view, **kw):
+            if view == "getNowPlaying.view":
+                return {"nowPlaying": {"entry": [{"id": "s9", "title": "Theirs", "username": "lis2"}]}}
+            self.assertEqual(kw.get("type"), "recent")
+            return {"albumList2": {"album": [{"id": "al-2", "name": "Slow Orbit", "artist": "Sora Minami", "coverArt": "al-2"}]}}
+        sub.call.side_effect = call
+        n = mydash.now(dict(USER), sub)
+        self.assertFalse(n["playing"])
+        self.assertEqual((n["album"], n["artist"], n["cover"]), ("Slow Orbit", "Sora Minami", "al-2"))
+
+    def test_now_is_empty_without_history(self):
+        sub = mock.Mock()
+        sub.call.return_value = {}
+        self.assertEqual(mydash.now(dict(USER), sub), {"playing": False})
+
+
 class OnboardingHistoryTest(HomeTemp):
     """30 Nov 2026 fix: established listeners never get the new-listener setup by themselves, and Skip writes nothing."""
 
@@ -319,6 +350,17 @@ class HomeServerTest(HomeTemp):
         self.assertEqual(len(self.rec("u7")["sources"]), 2)
         self.assertEqual(len(self.rec("u8")["sources"]), 2)
         self.assertNotIn("PLAYLIST_ID", json.dumps(d))       # the saved link is not echoed back
+
+    def test_love_stars_through_the_listeners_own_login(self):
+        # 8 Dec 2026 (Front room): Love on the Home hero hearts the song with the listener's own Navidrome login
+        ck, _ = self.login("lis")
+        st, d, _ = self.call("POST", "/api/home/love", {"id": "s-1"}, cookie=ck)
+        self.assertEqual(st, 200)
+        self.assertTrue(d["ok"])
+        views = [c.args[0] for c in ndclient.Subsonic.call.call_args_list]
+        self.assertIn("star.view", views)
+        st, d, _ = self.call("POST", "/api/home/love", {"id": "../x?y"}, cookie=ck)
+        self.assertEqual(st, 400)
 
     def test_posts_need_the_header_and_bad_input_is_a_400(self):
         ck, _ = self.login("lis")

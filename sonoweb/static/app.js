@@ -24,17 +24,58 @@ async function api(path, body) {
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 3500); }
 function fmtTime(s) { s = Math.round(+s || 0); return s ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : ""; }
 
-function show(view) {
-  for (const id of ["login", "onb", "home", "search", "onway", "admin", "me"]) $("#" + id).hidden = id !== view;
-  $("#app").classList.toggle("wide", view === "home");
-  if (view === "home" && window.loadHome) window.loadHome();
-  $("#nav").hidden = !ME || view === "login" || view === "onb";
-  $$(".tab").forEach((b) => b.classList.toggle("on", b.dataset.view === view));
-  if (view === "onway") loadOnway();
+// 8 Dec 2026 (Front room): four places. Old view names still work: search and onway open Find, me opens You, box opens Mixes.
+const VIEWS = ["login", "onb", "home", "find", "mixes", "admin", "you"];
+const ALIAS = { search: "find", onway: "find", me: "you", box: "mixes" };
+let VIEW = "";
+const calm = () => document.documentElement.hasAttribute("data-calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+function show(view, opts = {}) {
+  view = ALIAS[view] || view;
+  const first = VIEW !== view;
+  const go = () => {
+    for (const id of VIEWS) $("#" + id).hidden = id !== view;
+    $("#app").dataset.view = view;
+    $("#nav").hidden = !ME || view === "login" || view === "onb";
+    $("#findPill").hidden = $("#nav").hidden || view === "find";
+    $$(".tab").forEach((b) => { const on = b.dataset.view === view; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+    movePill();
+    if (first) replay($("#" + view));
+  };
+  VIEW = view;
+  if (first && document.startViewTransition && !calm()) document.startViewTransition(go); else go();
+  if (["home", "mixes", "you"].includes(view) && window.loadHome) window.loadHome(view);
+  if (view === "find") { loadOnway(); loadQuota(); if (opts.focus !== false) setTimeout(() => $("#q").focus(), 0); }
   if (view === "admin") loadAdmin();
-  if (view === "me") loadMe();
-  if (view === "search") { loadQuota(); setTimeout(() => $("#q").focus(), 0); }
+  if (view === "you") loadMe();
+  if (first) window.scrollTo({ top: 0, behavior: "instant" });
 }
+// the black pill under the current tab slides to it (one shared element, so it travels instead of blinking)
+function movePill() {
+  const nav = $("#nav"), pill = $(".pill", nav), on = $(".tab.on", nav);
+  if (!pill || !on || nav.hidden) return;
+  pill.style.setProperty("--x", on.offsetLeft + "px");
+  pill.style.setProperty("--w", on.offsetWidth + "px");
+  pill.classList.add("ready");
+}
+addEventListener("resize", movePill);
+// the entrance: everything marked .rise settles in once, in reading order, the first time a view opens
+function replay(root) {
+  if (!root || calm()) return;
+  $$(".rise", root).forEach((el, i) => { el.style.setProperty("--i", Math.min(i, 8)); el.classList.remove("in"); void el.offsetWidth; el.classList.add("in"); });
+}
+window.replay = replay;
+// the sheen on glass follows the pointer
+document.addEventListener("pointermove", (e) => {
+  if (calm() || e.pointerType !== "mouse") return;
+  const g = e.target.closest && e.target.closest(".glass"); if (!g) return;
+  const r = g.getBoundingClientRect();
+  g.style.setProperty("--mx", ((e.clientX - r.left) / r.width * 100).toFixed(1) + "%");
+  g.style.setProperty("--my", ((e.clientY - r.top) / r.height * 100).toFixed(1) + "%");
+}, { passive: true });
+$("#findPill").addEventListener("click", () => show("find"));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "/" && ME && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !$("#nav").hidden) { e.preventDefault(); show("find"); }
+});
 
 // ------------------------------------------------------------------------------------------- sign in
 $("#loginForm").addEventListener("submit", async (e) => {
@@ -53,8 +94,9 @@ function start() {
   $("#adminLink").hidden = !ME.admin_dashboard;
   $("#adminTab").hidden = !ME.user.is_admin || !!ME.admin_dashboard;
   $("#homeTab").hidden = !ME.user.listener;        // 30 Nov 2026 (#17): the listener's own dashboard is the first page
+  $("#mixesTab").hidden = !ME.user.listener;
   if (ME.user.listener && ME.onboarding.enabled && !ME.onboarding.done) return onbStart();
-  show(ME.user.listener ? "home" : (ME.user.is_admin ? "admin" : "me"));
+  show(ME.user.listener ? "home" : (ME.user.is_admin ? "admin" : "me"), { focus: false });
 }
 
 // ------------------------------------------------------------------------------------------- onboarding
@@ -166,6 +208,7 @@ async function runSearch(q, now) {
   q = q.trim();
   if (q === runSearch._last && !now) return;            // same words: keep the results (and any Request taps)
   runSearch._last = q; const seq = ++searchSeq; clearTimeout(onlineTimer);
+  $("#results").hidden = !q;
   if (!q) { $("#results").innerHTML = ""; return; }
   $("#results").innerHTML = `<h3 class="section-title">On this server</h3><ul class="list" id="rServer"><li class="muted">Searching...</li></ul>
     ${ME.requests.enabled && ME.user.listener ? `<h3 class="section-title">Get it</h3>
@@ -250,6 +293,7 @@ async function loadGenres() {
 }
 async function genreList(g, offset) {
   const seq = ++genreSeq; ++searchSeq; runSearch._last = null; $("#q").value = "";
+  $("#results").hidden = false;
   if (!offset) $("#results").innerHTML = `<h3 class="section-title">${esc(g)} in your library</h3><ul class="list" id="rGenre"><li class="muted">Loading...</li></ul>`;
   const ul = $("#rGenre"); if (!ul) return;
   $("#genreMore") && $("#genreMore").remove();
@@ -333,6 +377,7 @@ async function loadLimits(el) {
 // ------------------------------------------------------------------------------------------- me
 function loadMe() {
   $("#meName").textContent = ME.user.name;
+  $("#meAvatar").textContent = String(ME.user.name || "?").trim().charAt(0).toUpperCase();
   $("#meRole").textContent = { admin: "Admin", trusted: "Trusted listener", user: "Listener" }[ME.user.role] +
     (ME.user.listener ? "" : ". Your login isn't set up as a Sonomill listener yet, so search and requests are off.");
   $("#redo").hidden = $("#reset").hidden = !ME.user.listener;
