@@ -25,7 +25,6 @@ let feedControl = null;
 
 const feedOf = () => store.get('feed') || null;
 const isNarrow = () => window.matchMedia('(max-width: 1023px)').matches;
-const mid = () => window.matchMedia('(min-width: 768px)').matches;
 
 /* ---------- shell ---------- */
 function buildShell() {
@@ -33,7 +32,7 @@ function buildShell() {
     <div class="shell" id="shell">
       <aside class="side" id="side" aria-label="Sidebar">
         <a class="brand" href="#/" aria-label="Sonomill, Overview"><span class="logo">${MARK}</span><b>${WORDMARK}</b></a>
-        <div id="nav"></div><div class="spacer"></div>
+        <div class="navwrap" id="navwrap"><span class="nav-ind" id="navind" aria-hidden="true"></span><div id="nav"></div></div><div class="spacer"></div>
         <nav class="nav" aria-label="Settings"><a href="#/settings" id="setlink">${icon('settings', 'lg')}<span class="nl">Settings</span></a></nav>
         <button type="button" class="ident" data-act="ident" aria-haspopup="menu" aria-expanded="false"><span class="av">${icon('server', 'lg')}</span>
           <span class="t"><b>Sonomill</b><span id="viewer"></span></span><span class="chev">${icon('chevron-down')}</span></button>
@@ -45,10 +44,27 @@ function buildShell() {
         <div id="tabs"></div>
         <main class="page" id="page" tabindex="-1" aria-labelledby="ptitle"></main>
       </div></div></div>`;
-  ['shell', 'side', 'nav', 'tabs', 'page', 'tools', 'ptitle', 'phealth', 'viewer', 'scrim', 'skip'].forEach(i => { el[i] = document.getElementById(i); });
+  ['shell', 'side', 'nav', 'navwrap', 'navind', 'tabs', 'page', 'tools', 'ptitle', 'phealth', 'viewer', 'scrim', 'skip'].forEach(i => { el[i] = document.getElementById(i); });
   el.skip.addEventListener('click', () => el.page.focus());
   el.scrim.addEventListener('click', () => closeDrawer());
   host.addEventListener('click', onAct);
+  if ('ResizeObserver' in window) new ResizeObserver(() => moveInd()).observe(el.side);
+}
+
+/* ---------- the sliding pill behind the current page (8 Dec 2026, "Today refined": the nav moves, it does not blink) ---------- */
+let indShown = false;
+function moveInd() {
+  const ind = el.navind, a = el.nav && el.nav.querySelector('a[aria-current="page"]');
+  if (!ind) return;
+  if (!a || !a.offsetHeight) { ind.classList.remove('on'); el.navwrap.classList.remove('has-ind'); indShown = false; return; }
+  const w = el.navwrap.getBoundingClientRect(), r = a.getBoundingClientRect();
+  if (!indShown) ind.classList.add('jump');   // first placement: no slide from the top
+  ind.style.setProperty('--y', (r.top - w.top) + 'px');
+  ind.style.setProperty('--x', (r.left - w.left) + 'px');
+  ind.style.setProperty('--w', r.width + 'px');
+  ind.style.setProperty('--h', r.height + 'px');
+  ind.classList.add('on'); el.navwrap.classList.add('has-ind');
+  if (!indShown) { void ind.offsetWidth; ind.classList.remove('jump'); indShown = true; }
 }
 
 /* ---------- chrome that follows the feed ---------- */
@@ -56,7 +72,7 @@ function navEnd(id, f) {
   const b = (f && f.badges) || {}, h = (f && f.health) || {};
   const m = f && f.metrics && f.metrics.next_counts && f.metrics.next_counts.value;
   const bad = s => s === 'bad' || s === 'warn';
-  if (id === 'todo') return badge(m && m.waiting_you);
+  if (id === 'overview') return badge(m && m.waiting_you);   // what waits for you lives on Home > To do
   if (id === 'system' && bad(h.state)) return dot(h.state, 'System: ' + (h.sentence || 'needs a look'));
   if (id === 'library' && bad(b.navidrome)) return dot(b.navidrome, 'Navidrome needs a look');
   if (id === 'photos' && bad(b.immich)) return dot(b.immich, 'Immich needs a look');
@@ -68,10 +84,14 @@ function renderNav() {
   const row = id => {
     const d = pageDef(id); if (!d) return '';
     const active = cur.page === id;
-    return `<a href="${id === 'overview' ? '#/' : '#/' + esc(id)}"${active ? ' aria-current="page"' : ''} title="${esc(d.title)}">${icon(d.icon, 'lg')}<span class="nl">${esc(d.title)}</span><span class="end">${navEnd(id, f)}</span></a>`;
+    const tabs = active ? tabsFor(id) : [];
+    // the current page's sections sit under it in the sidebar (wide screens hide the tab row under the title)
+    const sub = tabs.length > 1 ? `<div class="subnav" aria-label="${esc(d.title)} sections">${tabs.map((t, i) =>
+      `<a href="${esc(hrefFor(id, i ? t.id : ''))}"${t.id === cur.tab ? ' aria-current="true"' : ''}>${esc(t.title)}</a>`).join('')}</div>` : '';
+    return `<a href="${id === 'overview' ? '#/' : '#/' + esc(id)}"${active ? ' aria-current="page"' : ''} title="${esc(d.title)}">${icon(d.icon, 'lg')}<span class="nl">${esc(d.title)}</span><span class="end">${navEnd(id, f)}</span></a>${sub}`;
   };
-  const html = navGroups().map(g => `<div class="grp">${esc(g.title)}</div><nav class="nav" aria-label="${esc(g.title)}">${g.pages.map(row).join('')}</nav>`).join('');
-  if (el.nav.__h !== html) { el.nav.innerHTML = html; el.nav.__h = html; }
+  const html = navGroups().map(g => `${g.title ? `<div class="grp">${esc(g.title)}</div>` : ''}<nav class="nav" aria-label="${esc(g.title || 'Main')}">${g.pages.map(row).join('')}</nav>`).join('');
+  if (el.nav.__h !== html) { el.nav.innerHTML = html; el.nav.__h = html; requestAnimationFrame(moveInd); }
   const sl = document.getElementById('setlink');
   if (sl) { if (cur.page === 'settings') sl.setAttribute('aria-current', 'page'); else sl.removeAttribute('aria-current'); }
 }
@@ -82,8 +102,8 @@ function renderChrome() {
   // Redesign: the count appears once, on the bell. The title bar only says something when the feed itself is down.
   const hh = store.get('feedErr') && !f ? '<span class="pill warn">Status feed not answering</span>' : '';
   if (el.phealth.__h !== hh) { el.phealth.innerHTML = hh; el.phealth.__h = hh; }
-  const t = `<button type="button" class="ctl h-search" data-act="search" aria-label="Search pages, panels, tasks and alerts">${icon('search')}<span>Search</span></button>
-    <button type="button" class="ctl ink h-quick" data-act="quick" aria-haspopup="menu" aria-expanded="false"><span>Quick actions</span><span class="plus">${icon('plus')}</span></button>
+  // 8 Dec 2026: one command bar does what Search and Quick actions did (Ctrl K or / opens it anywhere)
+  const t = `<button type="button" class="cmdbar" data-act="search" aria-label="Search pages and alerts, or run an action" aria-keyshortcuts="Control+K">${icon('search')}<span class="t">Search, or run an action like “sync now”</span><kbd>Ctrl K</kbd></button>
     <a class="ib" href="#/system/health" aria-label="Alerts, ${n ? n + ' open' : 'none open'}">${icon('bell', 'lg')}${n ? `<span class="cnt">${n > 99 ? '99+' : n}</span>` : ''}</a>
     <button type="button" class="ib h-folder" data-act="folder-menu" aria-label="Global folders" aria-haspopup="menu" aria-expanded="false">${icon('folder')}</button>
     <span class="ctl h-viewer">${icon('monitor')}${esc(info.viewer || '')}</span>
@@ -117,26 +137,17 @@ export async function runAction(panel, id, { confirm = '', danger = false, body 
   }
 }
 
-function quickItems() {
-  const q = (feedOf() || {}).quick || [];
-  if (!q.length) return [{ header: 'Quick actions' }, { label: 'None available', disabled: true }];
-  return [{ header: 'Quick actions' }].concat(q.map(a => ({
-    label: a.label || a.id,
-    icon: a.icon,
-    onClick: async () => {
-      try {
-        const res = await runAction(a.panel, a.id, { confirm: a.confirm || '', danger: !!a.danger });
-        if (res) toast(res.message || 'Done');
-      } catch (err) { toast(err.message || 'Action failed'); }
-    },
-  })));
+async function quickRun(a) {
+  try {
+    const res = await runAction(a.panel, a.id, { confirm: a.confirm || '', danger: !!a.danger });
+    if (res) toast(res.message || 'Done');
+  } catch (err) { toast(err.message || 'Action failed'); }
 }
 function pageMenu(anchor) {
   const items = [{ label: 'Refresh status & alerts', icon: 'refresh-cw', onClick: () => feedControl && feedControl.refresh() }];
-  if (isNarrow()) {
-    items.push({ sep: true });
-    if (mid()) items.push({ label: 'Search', icon: 'search', onClick: openSearch });
-    items.push({ label: 'Quick actions', icon: 'plus', onClick: () => openMenu(anchor, quickItems()) });
+  if (window.matchMedia('(max-width: 767px)').matches) {
+    const global = (store.get('info') || {}).global || [];
+    if (global.length) items.push({ sep: true }, { header: 'Global folders' }, ...global.map(f => ({ label: f.label, icon: 'folder', onClick: () => { import('./widgets/folderbrowser.js').then(m => m.openBrowser(f.path)); } })));
   }
   items.push({ sep: true }, { label: 'Classic dashboard', icon: 'external-link', href: '/legacy' });
   openMenu(anchor, items);
@@ -156,23 +167,33 @@ function searchIndex() {
   });
   panels.forEach(p => { const w = shownAt(p); out.push({ label: p.title || p.id, sub: isLab(p) ? 'Lab' : w.label, href: w.href, key: p.id }); });
   const f = feedOf() || {};
+  (f.quick || []).forEach((a, i) => out.push({ label: a.label || a.id, sub: 'Action', act: i, key: a.id + ' ' + (a.panel || '') + ' run do' }));
   (f.events || []).forEach(e => out.push({ label: e.text, sub: 'Alert', href: e.link || '#/events', key: e.source || '' }));
   (f.tasks || []).filter(t => t.state !== 'done').forEach(t => out.push({ label: t.title, sub: 'Task · ' + t.state, href: t.link || '#/tasks', key: t.source || '' }));
   return out;
 }
 function openSearch() {
-  const all = searchIndex();
-  const m = openModal({ title: 'Search', body: `<div class="inp-wrap">${icon('search')}<input class="inp" id="sq" type="search" placeholder="Page, panel, task or alert" aria-label="Search pages, panels, tasks and alerts" autocomplete="off"></div><ul class="lst" id="sres" style="margin-top:12px"></ul>` });
+  const all = searchIndex(), quick = (feedOf() || {}).quick || [];
+  const m = openModal({ title: 'Go to or run', className: 'cmdk', body: `<div class="inp-wrap">${icon('search')}<input class="inp" id="sq" type="search" placeholder="A page, an alert, or an action like sync now" aria-label="Search pages and alerts, or run an action" autocomplete="off"></div><ul class="lst cmd-res" id="sres"></ul>` });
   const q = m.el.querySelector('#sq'), res = m.el.querySelector('#sres');
+  const row = x => x.act != null
+    ? `<li><button type="button" class="cmd-row" data-run="${x.act}">${icon('zap')}<span>${esc(x.label)}</span><span class="muted">Run</span></button></li>`
+    : `<li><a class="cmd-row" href="${esc(x.href)}" data-panel="${esc(x.panel || '')}">${icon(x.sub === 'Alert' ? 'bell' : x.sub === 'Action' ? 'zap' : 'arrow-right')}<span>${esc(x.label)}</span><span class="muted">${esc(x.sub)}</span></a></li>`;
   const draw = () => {
     const s = q.value.trim().toLowerCase();
-    const hits = (s ? all.filter(x => (x.label + ' ' + (x.key || '')).toLowerCase().includes(s)) : all.filter(x => x.sub === 'Page')).slice(0, 8);
-    res.innerHTML = hits.length ? hits.map(x => `<li><a href="${esc(x.href)}" data-panel="${esc(x.panel || '')}" style="display:flex;width:100%;gap:8px;justify-content:space-between"><span>${esc(x.label)}</span><span class="muted">${esc(x.sub)}</span></a></li>`).join('') : '<li class="muted">Nothing matches.</li>';
+    // nothing typed: the actions first, then the pages; typed: everything that matches, actions included
+    const hits = (s ? all.filter(x => (x.label + ' ' + (x.key || '')).toLowerCase().includes(s))
+      : all.filter(x => x.sub === 'Action').slice(0, 4).concat(all.filter(x => x.sub === 'Page'))).slice(0, 10);
+    res.innerHTML = hits.length ? hits.map(row).join('') : '<li class="muted">Nothing matches. Try a page name, like Library, or an action, like sync.</li>';
   };
   q.addEventListener('input', draw); draw();
-  m.el.addEventListener('click', e => { const a = e.target.closest('a[data-panel]'); if (a) { pendingScroll = a.dataset.panel; m.close(); } });
+  m.el.addEventListener('click', e => {
+    const r = e.target.closest('[data-run]');
+    if (r) { const a = quick[Number(r.dataset.run)]; m.close(); if (a) quickRun(a); return; }
+    const a = e.target.closest('a[data-panel]'); if (a) { pendingScroll = a.dataset.panel; m.close(); }
+  });
   m.el.addEventListener('keydown', e => {
-    const links = Array.from(res.querySelectorAll('a')); if (!links.length) return;
+    const links = Array.from(res.querySelectorAll('a, button')); if (!links.length) return;
     let n = links.indexOf(document.activeElement);
     if (e.key === 'Enter' && document.activeElement === q) { e.preventDefault(); links[0].click(); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); links[Math.min(links.length - 1, n + 1)].focus(); }
@@ -185,7 +206,6 @@ function onAct(e) {
   const a = b.dataset.act;
   if (a === 'drawer') openDrawer();
   else if (a === 'search') openSearch();
-  else if (a === 'quick') openMenu(b, quickItems());
   else if (a === 'pagemenu') pageMenu(b);
   else if (a === 'ident') identMenu(b);
   else if (a === 'folder-menu') {
@@ -195,6 +215,16 @@ function onAct(e) {
 }
 
 /* ---------- routing ---------- */
+// each new page or tab rises in, its cards one after another (motion.css; off for reduced motion and in calm mode)
+let enterT = 0;
+function enter() {
+  const p = el.page, h = el.ptitle;
+  p.classList.remove('enter'); h.classList.remove('enter');
+  void p.offsetWidth;
+  p.classList.add('enter'); h.classList.add('enter');
+  clearTimeout(enterT);
+  enterT = setTimeout(() => { p.classList.remove('enter'); h.classList.remove('enter'); }, 1600);
+}
 async function onRoute(r) {
   const panels = store.get('panels') || [];
   const rr = resolve(r.page, r.tab);
@@ -210,10 +240,11 @@ async function onRoute(r) {
   const tt = tabs.length > 1 ? (tabs.find(t => t.id === tab) || {}).title : '';
   document.title = (tt ? tt + ' · ' : '') + def.title + ' · Sonomill';
   el.ptitle.textContent = def.title;
-  el.tabs.innerHTML = tabsHtml(tabs, tab, t => hrefFor(r.page, t.id === tabs[0].id ? '' : t.id));
+  el.tabs.innerHTML = tabs.length > 1 ? tabsHtml(tabs, tab, t => hrefFor(r.page, t.id === tabs[0].id ? '' : t.id)) : '';
   wireTabs(el.tabs);
   renderChrome();
   el.page.innerHTML = '';
+  enter();
   const my = ++seq;
   try {
     const mod = await def.load();

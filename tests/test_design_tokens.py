@@ -40,6 +40,21 @@ class DesignTokens(unittest.TestCase):
         self.assertLess(html.index("static/tokens.css"), html.index("static/style.css"))
         self.assertTrue((ROOT / "sonoweb" / "static" / "fonts" / "Manrope-var.woff2").is_file())
 
+    def test_listener_page_uses_the_shared_glass_material(self):
+        # 8 Dec 2026 (Front room): the listener page ships an exact copy of design-system/tokens/glass.css, loaded after tokens
+        self.assertEqual((ROOT / "sonoweb" / "static" / "glass.css").read_text(encoding="utf-8"),
+                         (DS / "tokens" / "glass.css").read_text(encoding="utf-8"))
+        html = (ROOT / "sonoweb" / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertLess(html.index("static/tokens.css"), html.index("static/glass.css"))
+        self.assertLess(html.index("static/glass.css"), html.index("static/style.css"))
+        self.assertTrue((ROOT / "sonoweb" / "static" / "fonts" / "Oswald-var.woff2").is_file())
+
+    def test_listener_page_has_no_inline_styles(self):
+        # the page's CSP is style-src 'self', so style attributes and <style> blocks would be ignored by the browser
+        for name in ("index.html", "app.js", "home.js", "box.js", "look.js"):
+            text = (ROOT / "sonoweb" / "static" / name).read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"""style=["'`]|<style""", name)
+
     def test_website_uses_the_oto_press_brand(self):
         # The site moved to the Oto Press brand (owner pick, 7 Dec 2026) ahead of the app tokens:
         # its seal red must be the red in the orbit-note logo it ships, and its type is self-hosted Oswald.

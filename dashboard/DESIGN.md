@@ -86,19 +86,26 @@ Registered in `static/app/js/pages.js`. Each page module exports `mount(root, ct
 
 | Group | Page | Tabs |
 |---|---|---|
-| Today | Today (`overview`), Listening, To do | |
-| Music | Library | Tagging, Covers, Navidrome, Talk |
+| (no heading) | Home (`overview`) | Today, To do |
+| (no heading) | Listening | |
+| Music | Library | Tagging, Covers, Navidrome, Talk, Playlist box |
 | Music | Photos | |
-| System | System | Health, Ask, Jobs, Machines, Backups, Logs, Camera |
-| System | Listeners | People, Add someone, Access |
-| System | Project | Git, Lab, Map |
-| (own link under the groups) | Settings | Appearance, Access & devices, Data sources |
+| People | Listeners | People, Requests, Add someone, Access |
+| Server | System | Health, Ask, Jobs, Machines, Backups, Logs, Camera |
+| Server | Project | Git, Lab, Map |
+| (own link under the groups) | Settings | Appearance, Server config, Covers, Worker, Services & keys, Access & devices, Data sources |
 
-Old addresses still work through `ALIASES` in `pages.js`.
+Old addresses still work through `ALIASES` in `pages.js` (`#/todo` opens Home > To do).
+
+"Today refined" shell (8 Dec 2026, owner's pick from the dashboard mockups):
+- One command bar in the header (Ctrl K or /) finds pages, tabs, panels and alerts and runs the quick actions. There is no separate Search or Quick actions button.
+- The sidebar's current page carries a sliding pill (`.nav-ind`, moved by `moveInd()` in `app.js`) with the page's tabs listed under it. From 1280 px up the tab row under the title is hidden because the sidebar shows the same links; the icon rail and the phone drawer keep the tab row.
+- Page titles and big numbers use Oswald (`--display`, defined in `refined.css`); reading text stays Manrope.
+- Motion lives in `refined.css`: each new page or tab adds `.enter` to the page for 1.6 s, so the title and cards rise in once, bars grow and progress fills. The Home status dot breathes when all is well. Everything stops for `prefers-reduced-motion`.
 
 ## Stylesheets and load order
 
-`index.html` loads `tokens.css`, `base.css`, `shell.css`, `components.css`, `blocks.css`, `widgets.css`, `pages.css`, `redesign.css` and then `glass.css`. With equal specificity the later file wins, so a rule that must beat an earlier one goes in a later file. Page-specific styles have a commented block per page in `redesign.css` (Today, To do, Listening, Listeners, Library > Talk and so on) or `pages.css` (Listening, Covers, Library, Workbench).
+`index.html` loads `tokens.css`, `base.css`, `shell.css`, `components.css`, `blocks.css`, `widgets.css`, `pages.css`, `redesign.css`, `glass.css` and then `refined.css`. With equal specificity the later file wins, so a rule that must beat an earlier one goes in a later file. Page-specific styles have a commented block per page in `redesign.css` (Today, To do, Listening, Listeners, Library > Talk and so on) or `pages.css` (Listening, Covers, Library, Workbench).
 
 ## Rules for anything new
 

@@ -190,6 +190,26 @@ def mixes(user, sub):
     return out
 
 
+def now(user, sub):
+    """8 Dec 2026 (Front room): the Home hero. The song this listener is playing now (Navidrome's getNowPlaying lists every
+    user's players, so only their own entry is kept), else the album they played last, else nothing."""
+    res = sub.call("getNowPlaying.view") or {}
+    entries = (res.get("nowPlaying") or {}).get("entry") or []
+    mine = [e for e in entries if str(e.get("username") or "") == user["username"]]
+    if mine:
+        e = min(mine, key=lambda x: int(x.get("minutesAgo") or 0))
+        return {"playing": True, "id": e.get("id"), "title": e.get("title") or "", "artist": e.get("artist") or "",
+                "album": e.get("album") or "", "cover": e.get("coverArt") or None, "duration": int(e.get("duration") or 0),
+                "player": e.get("playerName") or "", "minutes_ago": int(e.get("minutesAgo") or 0)}
+    res = sub.call("getAlbumList2.view", type="recent", size=1) or {}
+    albums = (res.get("albumList2") or {}).get("album") or []
+    if albums:
+        a = albums[0]
+        return {"playing": False, "album": a.get("name") or "", "artist": a.get("artist") or "", "cover": a.get("coverArt") or None,
+                "album_id": a.get("id")}
+    return {"playing": False}
+
+
 # ------------------------------------------------------------------------------------------------------------ sources
 def _srcmod():
     try:
@@ -448,6 +468,7 @@ def overview(user, sub=None):
              ("sources", lambda: sources(uid)), ("prefs", lambda: prefs(uid))]
     if sub is not None:
         parts.append(("mixes", lambda: mixes(user, sub)))
+        parts.append(("now", lambda: now(user, sub)))
     for key, fn in parts:
         try:
             out[key] = fn()

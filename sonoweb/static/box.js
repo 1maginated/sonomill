@@ -15,47 +15,37 @@
   }
   const say = (m) => { const t = q("#toast"); if (!t) return; t.textContent = m; t.classList.add("show"); clearTimeout(say._t); say._t = setTimeout(() => t.classList.remove("show"), 3500); };
 
-  const nav = q("#nav"), main = q("#app");
-  if (!nav || !main) return;
-  const tab = document.createElement("button");
-  tab.className = "tab"; tab.dataset.view = "box"; tab.textContent = "Playlist box"; tab.hidden = true;
-  const meTab = nav.querySelector('[data-view="me"]');
-  nav.insertBefore(tab, meTab || null);
+  // 8 Dec 2026 (Front room): the box is a card on the Mixes page instead of a tab of its own
+  const nav = q("#nav"), host = q("#mixes");
+  if (!nav || !host) return;
   const sec = document.createElement("section");
-  sec.id = "box"; sec.className = "view"; sec.hidden = true;
+  sec.id = "box"; sec.className = "glass thick boxcard rise"; sec.hidden = true;
   sec.innerHTML = `
-    <h2>Describe a playlist</h2>
-    <p class="muted small">Be as specific as you like: describe a mood or occasion, then add genre, tempo, instruments, vocals, era or artists. Sonomill combines your brief with sound analysis and tags from your library; nothing is saved until you press Save.</p>
+    <div class="hhead"><h2>Describe a playlist</h2><span class="muted small">nothing is saved until you press Save</span></div>
+    <p class="muted small">Describe a mood or occasion, then add genre, tempo, instruments, vocals, era or artists. Sonomill combines your words with sound analysis and the tags in your library.</p>
     <form id="boxForm">
-      <textarea id="boxQ" maxlength="400" rows="3" style="width:100%" placeholder="e.g. high-energy music for a 30-minute run: fast drums, punchy bass, no lyrics" aria-label="Describe the playlist you want"></textarea>
-      <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">
-        <label><input type="radio" name="boxScope" value="server" checked> Everything I can play</label>
-        <label><input type="radio" name="boxScope" value="mine"> Only my likes and playlists</label>
-        <label>Songs <input id="boxN" type="number" min="5" max="100" value="30" style="width:5em"></label>
-        <button type="submit" id="boxGo">Find songs</button>
+      <textarea id="boxQ" maxlength="400" rows="3" placeholder="For example: high-energy music for a 30-minute run, fast drums, punchy bass, no lyrics" aria-label="Describe the playlist you want"></textarea>
+      <div class="row boxopts">
+        <label class="radio"><input type="radio" name="boxScope" value="server" checked> Everything I can play</label>
+        <label class="radio"><input type="radio" name="boxScope" value="mine"> Only my likes and playlists</label>
+        <label class="num">Songs <input id="boxN" type="number" min="5" max="100" value="30"></label>
+        <button type="submit" class="primary" id="boxGo">Find songs</button>
       </div>
     </form>
     <p class="muted small" id="boxSound"></p>
     <div id="boxOut" aria-live="polite"></div>
     <div id="boxHist"></div>`;
-  main.appendChild(sec);
+  host.appendChild(sec);
 
-  let job = null, timer = 0, dropped = new Set(), loaded = false;
+  let job = null, timer = 0, dropped = new Set(), loaded = false, enabled = false;
 
-  function open() {
-    for (const s of main.querySelectorAll(":scope > section")) s.hidden = s !== sec;
-    document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b === tab));
-    load();
-  }
-  tab.addEventListener("click", open);
-  // the other tabs are drawn by app.js's show(), which doesn't know this section: hide it when they are used
-  nav.addEventListener("click", (e) => { const b = e.target.closest(".tab"); if (b && b !== tab) sec.hidden = true; });
-  // show the tab only once the page knows who is signed in (app.js shows #nav then)
+  // probe once the page knows who is signed in (app.js shows #nav then); load whenever the Mixes page opens
   new MutationObserver(() => { if (!nav.hidden && !loaded) { loaded = true; probe(); } }).observe(nav, { attributes: true, attributeFilter: ["hidden"] });
+  new MutationObserver(() => { if (!host.hidden && enabled) load(); }).observe(host, { attributes: true, attributeFilter: ["hidden"] });
 
   async function probe() {
-    try { const d = await call("/api/box"); tab.hidden = !d.enabled; if (d.length) q("#boxN").value = d.length; }
-    catch (e) { tab.hidden = true; }
+    try { const d = await call("/api/box"); enabled = !!d.enabled; sec.hidden = !enabled; if (d.length) q("#boxN").value = d.length; if (enabled && !host.hidden) load(); }
+    catch (e) { sec.hidden = true; }
   }
 
   async function load() {
@@ -74,7 +64,7 @@
 
   function drawLists(lists) {
     const el = q("#boxHist");
-    el.innerHTML = lists.length ? `<h3>Your box playlists</h3><ul class="list">${lists.map((x) => `<li><div class="what"><b>${h(x.name)}</b><span>${h(x.count)} songs${x.changed ? " · " + h(x.changed) : ""}</span></div>
+    el.innerHTML = lists.length ? `<h3 class="section-title">Your box playlists</h3><ul class="list">${lists.map((x) => `<li><div class="what"><b>${h(x.name)}</b><span>${h(x.count)} songs${x.changed ? " · " + h(x.changed) : ""}</span></div>
       ${x.id ? `<button data-del="${h(x.id)}">Delete</button>` : ""}</li>`).join("")}</ul>` : "";
     el.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", async () => {
       if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Tap again to delete"; return; }
