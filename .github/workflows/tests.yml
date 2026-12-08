@@ -1,7 +1,8 @@
 # Runs the test suite on every pull request and push to main. The tests use temporary folders and fakes:
-# no network, no music, no Navidrome needed.
+# no network, no music, no Navidrome needed. The release workflow calls it too (workflow_call).
 name: Tests
 on:
+  workflow_call:
   pull_request:
   push:
     branches: [main]
