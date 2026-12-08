@@ -1,6 +1,7 @@
 # Contributing to Sonomill
 
-Thanks for helping. Bug reports, fixes, docs and ideas are all welcome.
+Thanks for helping. Bug reports, fixes, docs and ideas are all welcome. Everyone taking part follows the
+[code of conduct](CODE_OF_CONDUCT.md).
 
 ## How changes get in
 
@@ -52,6 +53,8 @@ To try the whole stack, use Docker (`docker compose up -d`, see [INSTALL.md](INS
 
 ## Pull request checklist
 
+New pull requests start from this list ([`.github/pull_request_template.md`](.github/pull_request_template.md)).
+
 - [ ] Tests added or updated, and `python -m unittest discover -s tests` passes
 - [ ] New settings have defaults in code, an entry in `config.example.json`, and a line in the docs
 - [ ] New jobs are in `schedule.default.json` (and work when their script is missing)
@@ -60,7 +63,7 @@ To try the whole stack, use Docker (`docker compose up -d`, see [INSTALL.md](INS
 
 ## Reporting bugs
 
-Open an issue with what you did, what you expected, what happened, your install type (Docker, pipx or Windows tasks),
+Open an issue with the **Bug report** form. It asks for what you did, what you expected, what happened, your install type (Docker, pipx or Windows tasks),
 and the relevant lines from the dashboard's job log. Remove playlist links, usernames and addresses before posting.
 
 Security problems: please follow [SECURITY.md](SECURITY.md) instead of opening a public issue.

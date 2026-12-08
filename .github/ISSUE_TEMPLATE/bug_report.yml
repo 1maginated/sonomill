@@ -1,0 +1,67 @@
+name: Bug report
+description: Something in Sonomill doesn't work the way the docs say it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this.
+
+        **Security problem?** Don't open an issue. Follow [SECURITY.md](https://github.com/1maginated/sonomill/blob/main/SECURITY.md) instead.
+
+        **Before you post:** remove playlist links, usernames, passwords, tokens, cookies and addresses (including Tailscale or home IPs) from everything you paste below.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, step by step, and what went wrong.
+      placeholder: |
+        1. Added a playlist in the dashboard
+        2. Ran the nightly sync
+        3. The new songs never showed up in Navidrome
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How is Sonomill installed?
+      options:
+        - Docker (docker compose)
+        - pipx
+        - Windows scheduled tasks
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Sonomill version or commit
+      description: The commit or release you're running. `git rev-parse --short HEAD` in the Sonomill folder shows it.
+      placeholder: e.g. 702deb6
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and hardware
+      description: Say if you use a GPU or a second computer for the AI extras.
+      placeholder: e.g. Windows 11, CPU only
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: The relevant lines from the dashboard's job log (System > Jobs) or the terminal. Remove personal details first.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I removed playlist links, usernames, tokens and addresses from this report.
+          required: true
+        - label: I searched the existing issues and this hasn't been reported yet.
+          required: false
