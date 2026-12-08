@@ -11,6 +11,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
+REPO_URL = "https://github.com/1maginated/sonomill"
+# A Markdown link whose target is a path in the repo: not a URL (scheme:), not an anchor (#), not site-absolute (/).
+RELATIVE_LINK = re.compile(r"\]\((?![a-zA-Z][a-zA-Z0-9+.-]*:|#|/)([^)\s]+)\)")
 
 
 def package_version(repo=REPO):
@@ -33,6 +36,13 @@ def section(changelog_text, version):
     return body.strip() or None
 
 
+def absolute_links(text, version):
+    """Points relative links at the file in the tagged tree. On the Release page a link like (INSTALL.md) would
+    otherwise resolve under /releases/tag/ and 404."""
+    base = "%s/blob/v%s/" % (REPO_URL, version)
+    return RELATIVE_LINK.sub(lambda m: "](%s%s)" % (base, m.group(1)), text)
+
+
 def check(version, repo=REPO):
     """Returns (notes, None) when ready, else (None, reason)."""
     version = version.strip().lstrip("v")
@@ -44,7 +54,7 @@ def check(version, repo=REPO):
     notes = section((repo / "CHANGELOG.md").read_text(encoding="utf-8"), version)
     if not notes:
         return None, "CHANGELOG.md has no '## [%s] - YYYY-MM-DD' section with notes" % version
-    return notes, None
+    return absolute_links(notes, version), None
 
 
 def main(argv):

@@ -64,6 +64,14 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertIsNone(err)
         self.assertEqual(notes, "### Added\n- First release.")
 
+    def test_repo_links_point_at_the_tag(self):
+        # On the Release page a relative link resolves under /releases/tag/, so it must become a link to the tagged file.
+        text = "See [INSTALL.md](INSTALL.md), [keys](docs/KEYS.md#top), [site](https://x.org/a), [up](#fixed)."
+        out = RN.absolute_links(text, "0.2.0")
+        base = "https://github.com/1maginated/sonomill/blob/v0.2.0/"
+        self.assertEqual(out, "See [INSTALL.md](%sINSTALL.md), [keys](%sdocs/KEYS.md#top), [site](https://x.org/a), "
+                              "[up](#fixed)." % (base, base))
+
     def test_refuses_bad_format(self):
         for bad in ("0.2", "0.2.0.1", "latest", "0.2.0-rc.1", "0.2.0; rm -rf /"):
             notes, err = RN.check(bad, self.repo)
@@ -94,6 +102,14 @@ class RepoFilesTest(unittest.TestCase):
 
     def test_package_version_is_semver(self):
         self.assertRegex(RN.package_version(REPO), RN.SEMVER.pattern)
+
+    def test_workflows_use_node24_actions(self):
+        # checkout@v4 and setup-python@v5 run on Node 20, which GitHub deprecated (warnings on every run).
+        for wf in (REPO / ".github" / "workflows").glob("*.yml"):
+            text = wf.read_text(encoding="utf-8")
+            for old in ("actions/checkout@v4", "actions/setup-python@v5", "actions/configure-pages@v5",
+                        "actions/deploy-pages@v4", "actions/upload-pages-artifact@v3"):
+                self.assertNotIn(old, text, wf.name)
 
     def test_workflow_is_manual_and_uses_env_for_input(self):
         wf = (REPO / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
