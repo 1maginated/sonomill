@@ -17,6 +17,8 @@ if ($task) {
         Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
         Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
         Write-Output "Removed the $taskName logon task."
+        $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Restart Sonomill Worker.lnk'
+        if (-not $Legacy -and (Test-Path -LiteralPath $lnk)) { Remove-Item -LiteralPath $lnk -Force; Write-Output 'Removed the Restart Sonomill Worker shortcut.' }
     } else {
         Write-Output "A different task named $taskName was left unchanged."
     }

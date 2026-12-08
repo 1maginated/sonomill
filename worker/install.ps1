@@ -68,6 +68,8 @@ $tokenDest = Join-Path $InstallDir 'worker.token'
 $configPath = Join-Path $InstallDir 'agent.json'
 $servicesPath = Join-Path $InstallDir 'services.json'
 Copy-Item -LiteralPath (Join-Path $sourceDir 'worker-agent.py') -Destination $agentPath -Force
+$restartPath = Join-Path $InstallDir 'restart.ps1'
+Copy-Item -LiteralPath (Join-Path $sourceDir 'restart.ps1') -Destination $restartPath -Force
 Copy-Item -LiteralPath $TokenFile -Destination $tokenDest -Force
 $oldServices = Join-Path $oldInstallDir 'services.json'
 if (-not (Test-Path -LiteralPath $servicesPath) -and (Test-Path -LiteralPath $oldServices)) {
@@ -115,21 +117,40 @@ if ($RegisterTask) {
     if (-not $taskPython) { $taskPython = $python }
     $arguments = '"{0}" --config "{1}"' -f $agentPath, $configPath
     $action = New-ScheduledTaskAction -Execute $taskPython -Argument $arguments -WorkingDirectory $InstallDir
-    $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$($env:USERDOMAIN)\$($env:USERNAME)"
+    # Start at sign-in, and re-check every 5 minutes so a Worker that was closed comes back by itself (8 Dec).
+    $atLogOn = New-ScheduledTaskTrigger -AtLogOn -User "$($env:USERDOMAIN)\$($env:USERNAME)"
+    $every5 = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 5)
+    $trigger = @($atLogOn, $every5)
+    # Windows' defaults stop a task on battery and after 3 days, and never restart it. The server's require_ac rule
+    # already decides about battery, so the Worker keeps running and just reports it. IgnoreNew: one copy only.
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) `
+        -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew -StartWhenAvailable
     $principal = New-ScheduledTaskPrincipal -UserId "$($env:USERDOMAIN)\$($env:USERNAME)" -LogonType Interactive -RunLevel Limited
     $existingTask = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
     if ($existingTask) {
         $isOurs = @($existingTask.Actions | Where-Object { $_.Arguments -and $_.Arguments.Contains($InstallDir) }).Count -gt 0
         if (-not $isOurs) { Fail "A different scheduled task already uses '$taskName'; it was left unchanged." }
-        Set-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal | Out-Null
+        Set-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
     } else {
-        Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Description 'Sonomill Worker: lets the Sonomill server run heavy jobs on this computer' | Out-Null
+        Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Sonomill Worker: lets the Sonomill server run heavy jobs on this computer' | Out-Null
     }
     if ($oldIsOurs) {
         Unregister-ScheduledTask -TaskName $oldTaskName -Confirm:$false
         Write-Output "Replaced the old '$oldTaskName' task. Its folder $oldInstallDir is left in place; remove it with uninstall.ps1 -Legacy -RemoveFiles."
     }
     Start-ScheduledTask -TaskName $taskName
+    # A desktop shortcut to restart it by hand.
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    if ($desktop) {
+        $shell = New-Object -ComObject WScript.Shell
+        $lnk = $shell.CreateShortcut((Join-Path $desktop 'Restart Sonomill Worker.lnk'))
+        $lnk.TargetPath = (Get-Command powershell.exe).Source
+        $lnk.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "{0}"' -f $restartPath
+        $lnk.WorkingDirectory = $InstallDir
+        $lnk.Description = 'Restart the Sonomill Worker'
+        $lnk.Save()
+        Write-Output "Added a 'Restart Sonomill Worker' shortcut to the desktop."
+    }
 }
 
 Write-Output "Installed the Sonomill Worker ($WorkerProfile profile) in $InstallDir"
