@@ -1,6 +1,6 @@
 ﻿r"""laptop_switch.py (26 Oct 2026): one on/off switch for everything on the server PC that talks to the laptop 'pizza'.
 State file: C:\navidrome\laptop-switch.json  {"enabled": true|false, "changed": "<iso time>", "by": "<who>"}.
-A missing or unreadable file means ON (the old behaviour). The dashboard (Server and machines card) flips it; covers_gate.py, covers_vlm.py and
+A missing or unreadable file means ON (the old behaviour), but only once laptop_ip names a Worker computer (8 Dec 2026). The dashboard (Server and machines card) flips it; covers_gate.py, covers_vlm.py and
 the dashboard/status probes read it. When OFF nothing on this PC opens a connection to the laptop (ComfyUI 8188, agent LAPTOP_AGENT_PORT, default 8189, LM Studio 1234).
 The laptop's own agent keeps running; it is simply not called. Standard library only.
 """
@@ -33,9 +33,16 @@ def state():
     return d
 
 
+def configured():
+    """8 Dec 2026 (PRE-12): a Worker is set up only when laptop_ip names another machine. The default 127.0.0.1 (or empty) means
+    none, and the switch then counts as OFF, so a fresh install does not probe itself and warn "Laptop not reachable"."""
+    h = str(LAPTOP_HOST or "").strip().lower()
+    return bool(h) and h not in ("127.0.0.1", "localhost", "::1")
+
+
 def enabled():
     state()
-    return _c[1]
+    return _c[1] and configured()
 
 
 def set_enabled(on, by="dashboard"):

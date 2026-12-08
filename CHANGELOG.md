@@ -35,6 +35,17 @@ Everything since the repository went public on 1 Dec 2026. This becomes **0.1.0*
 
 ### Fixed
 - 20 fresh-install and setup usability bugs (#27, #29), config races (#28), and 13 findings from the post-merge audit (#30).
+- Docker installs no longer say "Music is down": Server health checks Navidrome and the AI server at the addresses this
+  install uses, not 127.0.0.1.
+- Fresh installs no longer open on alerts for things they never set up: Immich, FreeLLMAPI, Caddy, a Worker laptop, or a
+  missing docker command. Extra services to watch go in config.json `health_services`.
+- Listener page: the current tab's label stays readable under the mouse and after a tap on a phone.
+- Listener page: an admin whose login is not a listener no longer waits forever on You; the Appearance card shows.
+- Admin tab: Today no longer asks for or links to the hidden To do list.
+- System > Jobs shows the built-in scheduler's status instead of waiting forever on "Reading Task Scheduler".
+- Sonomill Worker: "pause for fullscreen apps and games" now works (the Worker reports Windows' fullscreen state).
+- Clearer health texts: no Navidrome backup yet, and the system disk is named "/" off Windows.
+- Worker setup guide: the example uses the default agent port 8189.
 
 ### Security
 - Fixes SEC-01 to SEC-10 from the 7 Dec security audit (#35).

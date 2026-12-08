@@ -56,6 +56,9 @@ body { margin: 0; color: var(--text); font-size: var(--page-text); line-height: 
        border-radius: var(--r-pill); background: transparent; color: var(--text-2); font: 600 14px var(--font); cursor: pointer; transition: color .25s; }
 .tab .ic { display: none; }
 .tab:hover { color: var(--text); }
+/* 8 Dec 2026 (PRE-07): the generic button:hover background covered the black pill, so the current tab's white label vanished
+   under the mouse and after a tap on a phone (touch keeps :hover). The pill is the only background a tab gets. */
+.tab:hover:not(:disabled) { background: transparent; transform: none; }
 .tab.on, .tab.on:hover { color: var(--on-ink); }
 .findpill { margin-left: auto; flex: 0 1 360px; display: flex; align-items: center; gap: 10px; min-height: var(--hit); padding: 0 14px; border-radius: var(--r-pill);
             border: 1px solid var(--line); background: var(--g-fill-2); color: var(--text-2); font: 500 14px var(--font); cursor: pointer; text-align: left; }

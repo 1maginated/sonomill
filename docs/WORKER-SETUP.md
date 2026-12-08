@@ -87,7 +87,7 @@ Set the `laptop` object in `covers-gate.json` under the Sonomill home folder. Me
 ```json
 {
   "laptop": {
-    "agent_url": "http://<LAPTOP-TAILSCALE-IP>:8190",
+    "agent_url": "http://<LAPTOP-TAILSCALE-IP>:8189",
     "comfy_url": "http://<LAPTOP-TAILSCALE-IP>:8188",
     "blocked_processes": [],
     "net": {"min_mbps": 8, "max_rtt_ms": 250, "probe_kb": 1024}

@@ -79,9 +79,13 @@ def _builtin():
             "alerts": alerts}
 
 
-def get():
+def _kind():
     import sonopaths
-    if sonopaths.SCHEDULER == "builtin":
+    return "builtin" if sonopaths.SCHEDULER == "builtin" else "windows"
+
+
+def get():
+    if _kind() == "builtin":
         return _builtin()
     raw = c.ps(SCRIPT)
     try:
@@ -163,4 +167,10 @@ def feed():
                     else "refused" if "was refused" in a["text"] else "error")
             a["key"] = "task-%s:%s" % (kind, m.group(1))
         alerts.append(a)
-    return {"alerts": alerts, "tasks": tasks, "metrics": {"scheduled_tasks": sched}}
+    # 8 Dec 2026 (PRE-05): with no rows (the built-in scheduler has not written its status yet) the Jobs page waited forever
+    # on "Reading Task Scheduler"; it now shows the panel's own sentence, and names the scheduler this install uses
+    note = ""
+    if not sched:
+        texts = [b.get("text") for b in res.get("blocks") or [] if isinstance(b, dict) and b.get("type") == "text" and b.get("text")]
+        note = texts[0] if texts else "No scheduled jobs have reported yet."
+    return {"alerts": alerts, "tasks": tasks, "metrics": {"scheduled_tasks": sched, "scheduled_note": note, "scheduler_kind": _kind()}}

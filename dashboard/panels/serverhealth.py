@@ -15,7 +15,6 @@ PAGE, TAB, SLOT, ICON = "server", "performance", "hero", "gauge"
 
 import serverdata as sd
 
-SERVICES = sd.SERVICES
 _gather = sd.gather      # one 15 s cache shared with server_storage (UI redesign phase 5)
 
 
@@ -63,7 +62,7 @@ def get():
             status = _worse(status, "warn")
             alerts.append({"level": "warn", "text": f"Container {ct['name']} unhealthy: {st}"})
 
-    if not data["docker_ok"]:
+    if data["docker_ok"] is False:          # None = no docker command here (PRE-14)
         status = _worse(status, "warn")
         alerts.append({"level": "warn", "text": "Docker not available or failed to query"})
 
@@ -196,10 +195,11 @@ def _stability_row(alert):
 
 def _probe_services():
     out = []
-    for name, port, level in SERVICES:
+    for name, host, port, level in sd.services():          # 8 Dec 2026 (PRE-01): this install's addresses, not the owner's
         t0 = time.time()
-        up = c.port_open("127.0.0.1", port, timeout=0.5)
-        out.append({"name": name, "port": port, "open": up, "level": level, "ms": round((time.time() - t0) * 1000) if up else None})
+        up = c.port_open(host, port, timeout=0.5)
+        out.append({"name": name, "host": host, "port": port, "open": up, "level": level,
+                    "ms": round((time.time() - t0) * 1000) if up else None})
     return out
 
 
@@ -207,6 +207,8 @@ def _docker_list():
     try:
         r = subprocess.run(["docker", "ps", "-a", "--format", "{{.Names}}|{{.Status}}"], capture_output=True, text=True, timeout=15, creationflags=(0x08000000 if os.name == "nt" else 0))
         return {"ok": r.returncode == 0, "rows": [l.strip().split("|", 1) for l in r.stdout.splitlines() if "|" in l]}
+    except FileNotFoundError:   # 8 Dec 2026 (PRE-14): no docker command (pipx install, or inside the dashboard container): not a fault
+        return {"ok": None, "rows": []}
     except Exception:
         return {"ok": False, "rows": []}
 
@@ -249,7 +251,8 @@ def feed():
         else:
             state, tone = "down", s["level"]
             if s["name"] == "Navidrome":
-                alerts.append({"key": "nav-down", "level": "bad", "text": "Navidrome does not answer on port 4533", "link": "#/navidrome"})
+                alerts.append({"key": "nav-down", "level": "bad", "link": "#/navidrome",
+                               "text": "Navidrome does not answer at %s:%s" % (s.get("host") or "127.0.0.1", s["port"])})
             elif s["name"] == "Immich":
                 alerts.append({"key": "immich-down", "level": "bad", "text": "Immich does not answer on port 2283", "link": "#/immich"})
             else:

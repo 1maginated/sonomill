@@ -10,7 +10,7 @@ import time
 import common as c
 
 ID = "laptop"
-TITLE = "Laptop link (pizza)"
+TITLE = "Laptop link"
 ORDER = 7
 TTL = 30
 # UI placement (UI redesign phase 3): where the new app at /next shows this panel
@@ -114,6 +114,14 @@ def _gather():
 
 def get():
     sw = _switch()
+    try:
+        import laptop_switch as LS
+        if not LS.configured():     # 8 Dec 2026 (PRE-12): no Worker computer set up, so nothing to switch or probe
+            return {"status": "info", "summary": "no Worker set up", "alerts": [],
+                    "blocks": [{"type": "text", "text": "No Worker computer is set up (laptop_ip is empty). It is optional: "
+                                                        "docs/WORKER-SETUP.md explains how to add one."}]}
+    except Exception:
+        pass
     if not sw["enabled"]:
         return {
             "status": "info",
@@ -121,7 +129,7 @@ def get():
             "alerts": [],
             "blocks": [
                 # "switch" is the legacy page's toggle; the new app hides legacy blocks and draws the generic "actions" block (Phase 7)
-                {"type": "switch", "title": "Laptop (pizza)", "enabled": False,
+                {"type": "switch", "title": "Laptop", "enabled": False,
                  "changed": sw.get("changed"), "by": sw.get("by"), "legacy": True},
                 {"type": "actions", "items": [{"id": "toggle", "label": "Switch laptop ON", "icon": "power", "toggle": True, "state": False}]},
                 {"type": "text", "text": "Laptop is not being contacted (switched off)."},
@@ -218,7 +226,7 @@ def get():
         kv_items.append([f"{name} ({port})", "answering" if open_ else "not answering"])
 
     blocks = [
-        {"type": "switch", "title": "Laptop (pizza)", "enabled": True,
+        {"type": "switch", "title": "Laptop", "enabled": True,
          "changed": sw.get("changed"), "by": sw.get("by"), "legacy": True},
         {"type": "actions", "items": [{"id": "toggle", "label": "Switch laptop OFF", "icon": "power", "toggle": True, "state": True, "confirm": OFF_WARNING}]},
         {"type": "stats", "items": items},
@@ -290,10 +298,12 @@ def feed():
     alerts = fk.alerts_from(ID, res, "#/server/machines", rename=[("not reachable", "laptop-unreachable"), ("GPU temperature", "laptop-gpu-hot")])
     on = sw.get("enabled", True)
     state = "off" if not on else ("unreachable" if any(a["key"] == "laptop-unreachable" for a in alerts) else "on")
+    if res.get("summary") == "no Worker set up":      # PRE-12
+        state = "none"
     g = lambda label: (fk.find_stat(res, label) or {})
     # the one sanctioned repeat of this control (plan R4): the header Quick actions menu runs the same action
     quick = [{"id": "toggle", "label": "Switch laptop OFF" if on else "Switch laptop ON", "icon": "power",
-              "confirm": OFF_WARNING if on else None}]
+              "confirm": OFF_WARNING if on else None}] if state != "none" else []
     return {"alerts": alerts, "metrics": {"laptop_state": state, "laptop_summary": res.get("summary"), "laptop_gpu": g("GPU").get("value"),
                                           "laptop_idle": g("Idle").get("value"), "laptop_power": g("Power").get("value")},
             "quick": quick}

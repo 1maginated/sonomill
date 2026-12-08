@@ -63,7 +63,7 @@ function jobRow(t, sched) {
 }
 function jobs(root) {
   root.innerHTML = `<div class="sys-grid">${section({ id: 'jobs', ic: 'activity', title: 'Jobs', sub: 'running, stuck and finished work', cls: 'full', body: waiting('Checking') })}
-    ${section({ id: 'sched', ic: 'clock', title: 'Scheduled tasks', sub: 'Windows Task Scheduler, project tasks only', cls: 'full', body: waiting('Reading Task Scheduler') })}</div>`;
+    ${section({ id: 'sched', ic: 'clock', title: 'Scheduled tasks', sub: 'scheduled jobs', cls: 'full', body: waiting('Reading the scheduled jobs') })}</div>`;
   const stopW = tickWaits(root);
   const stop = feedWatch(() => {
     const f = store.get('feed');
@@ -78,7 +78,10 @@ function jobs(root) {
       + grp('Finished', 'in the last 24 hours', all.filter(t => t.state === 'done'))
       + grp('Lab jobs not updating', 'experiments; not counted anywhere else', all.filter(t => t.state === 'stale' && isLabTask(t)));
     put(bodyOf(root, 'jobs'), html || `<p class="calm-line">${icon('circle-check')}Nothing running right now.</p>`);
-    if (!list.length) { put(bodyOf(root, 'sched'), waiting('Reading Task Scheduler')); return; }
+    // 8 Dec 2026 (PRE-05): Docker, Linux and pipx installs use the built-in scheduler, not Windows Task Scheduler
+    text(subOf(root, 'sched'), metric(f, 'scheduler_kind') === 'builtin' ? 'Sonomill scheduler (sonomill run)' : 'Windows Task Scheduler, project tasks only');
+    const note = metric(f, 'scheduled_note');
+    if (!list.length) { put(bodyOf(root, 'sched'), note ? `<p class="calm-line">${icon('info')}${esc(note)}</p>` : waiting('Reading the scheduled jobs')); return; }
     const ok = list.filter(s => s.tone === 'ok').length;
     text(subOf(root, 'sched'), ok + ' of ' + list.length + ' last runs fine');
     const lv = s => (s.tone === 'bad' ? 'bad' : s.tone === 'warn' ? 'warn' : s.result === 'running' ? 'run' : s.tone === 'ok' ? 'ok' : 'off');

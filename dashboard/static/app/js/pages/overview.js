@@ -10,6 +10,7 @@ import { lineHtml } from '../blocks/line.js';
 import { hydrate } from '../blocks/hydrate.js';
 import { tierList } from '../blocks/events.js';
 import { mount as mountTodo } from './todo.js';
+import { tabsFor } from '../pages.js';
 import { section, bodyOf, subOf, put, text, num, pct, plural, dur, ago, unavailable, checkRow, watchPanel, waiting, tickWaits } from '../ui/sections.js';
 
 const metric = (f, k) => { const m = f && f.metrics && f.metrics[k]; return m && m.value !== undefined ? m.value : null; };
@@ -48,11 +49,12 @@ function todoRow(i) {
   return `<a class="todo-mini" href="#/overview/todo" title="${esc(i.title)}">${p}${i.code ? `<span class="code">${esc(i.code)}</span>` : ''}
     <span class="tt"><b>${esc(i.title)}</b>${i.short ? `<span>${esc(i.short)}</span>` : ''}</span></a>`;
 }
-function needsHtml(f, todo) {
+function needsHtml(f, todo, hasTodo = true) {
   const alerts = tierList(f.events || [], { max: 4 });
   const you = todo ? todo.items.filter(i => i.status === 'waiting-you') : [];
   const ready = todo ? todo.counts.ready || 0 : 0;
   const alertPart = alerts || `<div class="calm">${icon('circle-check')}<span>No alerts. Nothing is down and no data is at risk.</span></div>`;
+  if (!hasTodo) return `<div class="needs">${alertPart}</div>`;
   let todoPart;
   if (!todo) todoPart = waiting('Loading your backlog');
   else if (!you.length) todoPart = `<div class="calm">${icon('circle-check')}<span>Nothing is waiting for you${ready ? '; ' + ready + ' ' + plural(ready, 'item is', 'items are') + ' ready for Claude' : ''}.</span></div>`;
@@ -139,9 +141,10 @@ function serverHtml(f) {
     cpu != null ? `CPU ${Math.round(cpu)}%` : '', ram != null ? `RAM ${Math.round(ram)}%` : '',
     t != null ? `hottest ${Math.round(t)}°C` : '', w != null ? `${Math.round(w)} W` : '',
   ].filter(Boolean).map(x => `<span class="chip">${esc(x)}</span>`).join('');
-  const imm = metric(f, 'immich_up') === false ? '<span class="pill bad">Immich down</span>'
+  // 8 Dec 2026 (PRE-12/PRE-13): no Immich or no Worker set up on this install: say nothing about them
+  const imm = metric(f, 'immich_up') == null ? '' : metric(f, 'immich_up') === false ? '<span class="pill bad">Immich down</span>'
     : `<a class="sub-line" href="#/photos">${icon('image')}<span>Immich: ${num(metric(f, 'immich_photos'))} photos · ${busy ? busy + ' jobs queued' : 'queues idle'}${q.failed ? ' · ' + q.failed + ' failed' : ''}</span></a>`;
-  const lap = lsState ? `<span class="muted sub-line">${icon('laptop')}Laptop ${esc(lsState === 'on' ? 'on' : lsState === 'off' ? 'switched off' : 'not reachable')}</span>` : '';
+  const lap = lsState && lsState !== 'none' ? `<span class="muted sub-line">${icon('laptop')}Laptop ${esc(lsState === 'on' ? 'on' : lsState === 'off' ? 'switched off' : 'not reachable')}</span>` : '';
   return `${svcLine}<div class="chips">${chips}</div>${imm}${lap}`;
 }
 
@@ -186,6 +189,8 @@ export function mount(root, ctx = {}) {
   const $ = id => root.querySelector('#' + id);
   const music = { listening: null, now: null, pipeline: null, review: null, covers: null };
   let todo = null;
+  // 8 Dec 2026 (PRE-10): the Admin tab hides To do (the owner's backlog); then Today neither asks for its data nor links to it
+  const hasTodo = tabsFor('overview').some(t => t.id === 'todo');
 
   function draw() {
     const f = store.get('feed'), err = store.get('feedErr');
@@ -200,7 +205,7 @@ export function mount(root, ctx = {}) {
     text($('td-line'), v.line);
     put($('td-facts'), facts(f));
     text($('td-meta'), 'Updated ' + clock(f.t) + (f.age > 30 ? ' (' + dur(f.age) + ' old)' : '') + (f.refreshing ? ' · refreshing' : ''));
-    put(bodyOf(root, 'needs'), needsHtml(f, todo));
+    put(bodyOf(root, 'needs'), needsHtml(f, todo, hasTodo));
     put(bodyOf(root, 'safety'), safetyHtml(f));
     put($('td-srv'), serverHtml(f));
     text(subOf(root, 'server'), 'up ' + dur(metric(f, 'uptime_s')));
@@ -213,7 +218,7 @@ export function mount(root, ctx = {}) {
   const drawMusic = () => put(bodyOf(root, 'music'), musicHtml({ listening: music.listening, now: music.now, pipeline: music.pipeline, review: music.review, covers: music.covers }));
 
   const watchers = [
-    watchPanel(bodyOf(root, 'needs'), 'next', 60, r => { todo = r && r.data ? r.data : { items: [], counts: {} }; draw(); }, () => { todo = { items: [], counts: {} }; draw(); }),
+    hasTodo ? watchPanel(bodyOf(root, 'needs'), 'next', 60, r => { todo = r && r.data ? r.data : { items: [], counts: {} }; draw(); }, () => { todo = { items: [], counts: {} }; draw(); }) : null,
     watchPanel(bodyOf(root, 'music'), 'listening', 120, r => { music.listening = r && r.data; drawMusic(); }),
     watchPanel(bodyOf(root, 'music'), 'listening_now', 30, r => { music.now = r && r.data; drawMusic(); }),
     watchPanel(bodyOf(root, 'music'), 'pipeline', 300, r => { music.pipeline = r && r.data; drawMusic(); }),
@@ -223,5 +228,5 @@ export function mount(root, ctx = {}) {
   draw();
   const stopWaits = tickWaits(root);
   const off = [store.on('feed', draw), store.on('feedErr', draw)];
-  return () => { off.forEach(x => x()); watchers.forEach(w => w.stop()); stopWaits(); };
+  return () => { off.forEach(x => x()); watchers.forEach(w => w && w.stop()); stopWaits(); };
 }
