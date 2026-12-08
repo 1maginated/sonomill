@@ -76,7 +76,7 @@ def evaluate(phase):
         st = json.loads(_get(lap["agent_url"] + "/status?watch=" + urllib.request.quote(watch), 10,
                              headers=LC._headers())[0])
     except Exception as e:
-        return ["laptop agent not reachable (%s): laptop off, asleep or on battery" % type(e).__name__]
+        return ["laptop agent not reachable (%s): laptop off or asleep, or the Worker stopped (it restarts itself within 5 min, or use the Restart Sonomill Worker shortcut on the laptop)" % type(e).__name__]
     bad = WR.evaluate(st, rules, phase, comfy_jobs=_comfy_busy(lap["comfy_url"]))
     if phase == "idle" and (st.get("idle_sec") or 0) < llm["min_idle_sec"]:
         bad.append("laptop in use (last input %d s ago, need %d s)" % (st.get("idle_sec") or 0, llm["min_idle_sec"]))

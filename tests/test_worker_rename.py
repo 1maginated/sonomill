@@ -41,7 +41,7 @@ class TokenTest(unittest.TestCase):
 
 class LayoutTest(unittest.TestCase):
     def test_worker_folder_has_the_helper(self):
-        for f in ("worker-agent.py", "install.ps1", "uninstall.ps1", "create-token.py", "services.example.json"):
+        for f in ("worker-agent.py", "install.ps1", "uninstall.ps1", "restart.ps1", "create-token.py", "services.example.json"):
             self.assertTrue((ROOT / "worker" / f).is_file(), f)
 
     def test_old_folder_only_points_to_the_new_one(self):
@@ -55,6 +55,22 @@ class LayoutTest(unittest.TestCase):
         self.assertIn("SonomillWorker", ps)
         self.assertIn("'Sonomill Laptop Agent'", ps)          # the old task is found and replaced
         self.assertIn("[ValidateSet('laptop', 'desktop', '')]", ps)
+
+    def test_task_keeps_itself_running(self):
+        """8 Dec: the Worker task stopped and stayed down. Windows' task defaults stop it on battery and after 3 days,
+        and never restart it. The server's require_ac rule already handles battery, so the task must not."""
+        ps = (ROOT / "worker" / "install.ps1").read_text(encoding="utf-8")
+        for bit in ("-AllowStartIfOnBatteries", "-DontStopIfGoingOnBatteries", "-ExecutionTimeLimit ([TimeSpan]::Zero)",
+                    "-RestartCount", "-MultipleInstances IgnoreNew", "-RepetitionInterval", "-Settings $settings"):
+            self.assertIn(bit, ps)
+
+    def test_restart_shortcut(self):
+        rs = (ROOT / "worker" / "restart.ps1").read_text(encoding="utf-8")
+        self.assertIn("Stop-ScheduledTask -TaskName 'Sonomill Worker'", rs)
+        self.assertIn("Start-ScheduledTask -TaskName 'Sonomill Worker'", rs)
+        ps = (ROOT / "worker" / "install.ps1").read_text(encoding="utf-8")
+        self.assertIn("Restart Sonomill Worker.lnk", ps)
+        self.assertIn("restart.ps1", ps)
 
     def test_create_token_writes_worker_token(self):
         with tempfile.TemporaryDirectory() as d:
