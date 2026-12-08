@@ -6,7 +6,8 @@ export function parse(hash = location.hash) {
   return { page: parts[0] || 'overview', tab: parts[1] || '' };
 }
 
-export const hrefFor = (page, tab) => '#/' + (page && page !== 'overview' ? page : '') + (page && page !== 'overview' && tab ? '/' + tab : '');
+// Home (overview) keeps the bare #/ for its first tab; its other tabs are #/overview/<tab>.
+export const hrefFor = (page, tab) => (!page || (page === 'overview' && !tab)) ? '#/' : '#/' + page + (tab ? '/' + tab : '');
 
 let handler = null, navs = 0;
 

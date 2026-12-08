@@ -13,7 +13,7 @@ export const TIER = {
 };
 const SHORT = { serverhealth: 'Server', tasks: 'Scheduled tasks', pipeline: 'Tagging', next: 'Backlog', navidrome: 'Navidrome', immich: 'Immich',
   model_bench: 'Lab: model bench', design_lab: 'Lab: design', covers: 'Covers', review: 'Cover review', listening: 'Listening', git_sync: 'Git' };
-const DEST = { pipeline: '#/library', tasks: '#/system/jobs', design_lab: '#/project/lab', model_bench: '#/project/lab', next: '#/todo',
+const DEST = { pipeline: '#/library', tasks: '#/system/jobs', design_lab: '#/project/lab', model_bench: '#/project/lab', next: '#/overview/todo',
   covers: '#/library/covers', review: '#/library/covers', listening: '#/listening', git_sync: '#/project/git' };
 
 export function sourceTitle(id) {

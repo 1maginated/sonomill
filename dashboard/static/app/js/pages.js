@@ -4,8 +4,11 @@
 // Old addresses (#/events, #/server/..., #/navidrome, #/workbench/... and so on) still work: ALIASES sends them to their new home.
 // `load` imports the page module lazily so the first paint needs only the shell. A page module exports mount(root, ctx) -> dispose().
 export const PAGES = {
-  overview: { title: 'Today', icon: 'layout-dashboard', load: () => import('./pages/overview.js') },
-  todo: { title: 'To do', icon: 'list-checks', load: () => import('./pages/todo.js') },
+  // 8 Dec 2026 (owner pick "Today refined"): Today and To do are one Home page with two tabs. #/todo still works (ALIASES).
+  overview: {
+    title: 'Home', icon: 'layout-dashboard', load: () => import('./pages/overview.js'),
+    tabs: [{ id: 'today', title: 'Today' }, { id: 'todo', title: 'To do' }],
+  },
   listening: { title: 'Listening', icon: 'headphones', load: () => import('./pages/listening.js') },
   library: {
     title: 'Library', icon: 'disc-3', load: () => import('./pages/library.js'),
@@ -33,9 +36,11 @@ export const PAGES = {
 
 export const GROUPS = [
   // 25 Nov 2026 (owner, UI-01 brief question 1): Listening sits in the main group, right under Overview.
-  { id: 'today', title: 'Today', pages: ['overview', 'listening', 'todo'] },
+  // 8 Dec 2026 ("Today refined"): fewer, plainer groups. The first group has no heading; Settings stays at the foot of the sidebar.
+  { id: 'home', title: '', pages: ['overview', 'listening'] },
   { id: 'music', title: 'Music', pages: ['library', 'photos'] },
-  { id: 'system', title: 'System', pages: ['system', 'listeners', 'project'] },
+  { id: 'people', title: 'People', pages: ['listeners'] },
+  { id: 'server', title: 'Server', pages: ['system', 'project'] },
 ];
 
 // old page/tab -> new page/tab. A tab of '*' keeps whatever tab was asked for.
@@ -47,8 +52,9 @@ const ALIASES = {
   covers: { '': ['library', 'covers'] },
   immich: { '': ['photos', ''] },
   workbench: { '': ['project', 'lab'] },
-  next: { '': ['todo', ''] },
-  project: { next: ['todo', ''], models: ['project', 'lab'], prompt: ['system', 'ask'] },   // 7 Dec 2026: the prompt box became System > Ask
+  todo: { '': ['overview', 'todo'] },
+  next: { '': ['overview', 'todo'] },
+  project: { next: ['overview', 'todo'], models: ['project', 'lab'], prompt: ['system', 'ask'] },   // 7 Dec 2026: the prompt box became System > Ask
 };
 
 // the canonical page and tab for any address, old or new
@@ -67,7 +73,10 @@ export const pageDef = id => (PAGES[id] ? { id, ...PAGES[id] } : null);
 // owner-only pages and tabs are left out (the server refuses their data anyway).
 const SA = globalThis.SONO_ADMIN;
 if (SA) {
-  for (const p of SA.hidePages || []) delete PAGES[p];
+  for (const p of SA.hidePages || []) {
+    if (p === 'todo') { PAGES.overview.tabs = PAGES.overview.tabs.filter(x => x.id !== 'todo'); continue; }   // older proxies still name the old page
+    delete PAGES[p];
+  }
   for (const [p, t] of Object.entries(SA.hideTabs || {})) if (PAGES[p] && PAGES[p].tabs) PAGES[p].tabs = PAGES[p].tabs.filter(x => !t.includes(x.id));
 }
 export const navGroups = () => GROUPS.map(g => ({ ...g, pages: g.pages.filter(p => PAGES[p]) })).filter(g => g.pages.length);
@@ -79,7 +88,7 @@ export const isLab = p => !!p && (p.page === 'workbench' || p.page === 'lab' || 
 
 // where a data source is shown, for Settings > Data sources and search
 const SHOWN = {
-  next: ['#/todo', 'To do'], overview: ['#/project/map', 'Project, Map'], review: ['#/library/covers', 'Library, Covers'], covers: ['#/library/covers', 'Library, Covers'],
+  next: ['#/overview/todo', 'Home, To do'], overview: ['#/project/map', 'Project, Map'], review: ['#/library/covers', 'Library, Covers'], covers: ['#/library/covers', 'Library, Covers'],
   serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'],
   server_storage: ['#/system/machines', 'System, Machines'], camera: ['#/system/camera', 'System, Camera'], git_sync: ['#/project/git', 'Project, Git'],
   immich: ['#/photos', 'Photos'], navidrome: ['#/library/navidrome', 'Library, Navidrome'], tasks: ['#/system/jobs', 'System, Jobs'],

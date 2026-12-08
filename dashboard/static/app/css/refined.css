@@ -1,0 +1,100 @@
+/* refined.css - "Today refined" (owner pick, 8 Dec 2026), loaded after glass.css.
+   One command bar, a sliding nav pill with the page's sections under it, Oswald titles and numbers, and one entrance per page:
+   the title and the cards rise in, bars grow, the status dot breathes. All motion stops for prefers-reduced-motion (base.css). */
+
+/* page-level settings, like the listener page's style.css (the shared design-system tokens have no display face yet) */
+:root { --display: "Oswald", "Arial Narrow", var(--font); --spring: cubic-bezier(.2, .8, .2, 1); }
+
+/* ---------- type ---------- */
+.head h1 { font-family: var(--display); font-weight: 600; letter-spacing: 0; text-transform: none; }
+.kpi b, .td-verdict .big { font-family: var(--display); font-weight: 600; letter-spacing: 0; }
+.kpi b { font-size: 28px; line-height: 32px; }
+
+/* ---------- command bar ---------- */
+.cmdbar {
+  display: inline-flex; align-items: center; gap: var(--s3); min-height: var(--hit); width: clamp(260px, 30vw, 420px);
+  padding: 0 var(--s2) 0 var(--s4); border-radius: var(--r-pill); background: var(--surface-2); border: 1px solid var(--card-edge);
+  color: var(--text-2); font: inherit; font-size: 13px; text-align: left; cursor: pointer; box-shadow: var(--shadow-card);
+}
+.cmdbar .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmdbar kbd, .cmdk kbd {
+  font: 600 12px/1 var(--font); padding: 5px 8px; border-radius: 8px; background: var(--surface-3); color: var(--text-2); border: 1px solid var(--line);
+}
+.cmdbar:hover { color: var(--text); background: var(--surface); }
+.cmdbar:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (max-width: 1279px) { .cmdbar { width: clamp(200px, 26vw, 320px); } }
+@media (max-width: 1023px) {
+  .cmdbar { width: var(--hit); min-width: var(--hit); padding: 0; justify-content: center; }
+  .cmdbar .t, .cmdbar kbd { display: none; }
+}
+@media (max-width: 767px), (pointer: coarse) { .cmdbar { min-height: 44px; width: 44px; min-width: 44px; } }
+
+.cmdk .cmd-res { margin-top: var(--s3); display: flex; flex-direction: column; gap: 2px; }
+.cmdk .cmd-res li { border: 0; padding: 0; min-height: 0; }
+.cmdk .cmd-res li.muted { padding: var(--s3); }
+.cmd-row {
+  display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 44px; padding: 0 var(--s3); border-radius: var(--r-row);
+  color: inherit; font: inherit; font-size: 14px; text-align: left; background: transparent; border: 0; cursor: pointer;
+}
+.cmd-row > span:first-of-type { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmd-row .muted { font-size: 12px; }
+.cmd-row:hover, .cmd-row:focus-visible { background: var(--surface-2); text-decoration: none; outline: none; }
+.cmd-row:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
+
+/* ---------- sidebar: sliding pill and sections ---------- */
+.navwrap { position: relative; display: flex; flex-direction: column; }
+.navwrap .nav { position: relative; z-index: 1; }
+.nav-ind {
+  position: absolute; z-index: 0; left: 0; top: 0; width: var(--w, 0); height: var(--h, 0); border-radius: var(--r-pill);
+  background: var(--ink); opacity: 0; pointer-events: none;
+  transform: translate(var(--x, 0), var(--y, 0));
+  transition: transform 420ms var(--spring), width 420ms var(--spring), height 300ms var(--spring), opacity 200ms ease;
+}
+.nav-ind.on { opacity: 1; }
+.nav-ind.jump { transition: none; }
+.navwrap.has-ind #nav a[aria-current="page"] { background: transparent; transition: color 250ms ease; }
+.subnav { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 var(--s2) calc(var(--s3) + 22px); padding-left: var(--s3); border-left: 1px solid var(--line); }
+.subnav a {
+  display: flex; align-items: center; min-height: 34px; padding: 0 var(--s3); border-radius: var(--r-pill);
+  font-size: 13px; font-weight: 600; color: var(--text-2);
+}
+.subnav a:hover { color: var(--text); background: var(--surface-2); text-decoration: none; }
+.subnav a[aria-current="true"] { color: var(--text); background: var(--surface-2); font-weight: 700; }
+@media (pointer: coarse) { .subnav a { min-height: 44px; } }
+/* the full sidebar shows the sections, so the tab row under the title steps aside; the icon rail and the drawer keep it */
+@media (min-width: 1280px) { #tabs:has(.seg) { display: none; } }
+@media (min-width: 1024px) and (max-width: 1279px) { .subnav { display: none; } }
+
+/* ---------- status line on Home ---------- */
+.td-verdict[data-s="ok"] h2::before { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sig-ok) 45%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .td-verdict[data-s="ok"] h2::before { animation: breathe 2.8s ease-out infinite; }
+}
+@keyframes breathe {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sig-ok) 45%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--sig-ok) 0%, transparent); }
+}
+:root:not([data-signal="hue"]) .td-verdict[data-s="ok"] h2::before { animation: none; }
+
+/* ---------- one entrance per page ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .head h1.enter { animation: title-in 520ms var(--spring) both; }
+  .page.enter > *, .page.enter .td > *, .page.enter .grid > * { animation: rise 560ms var(--spring) both; }
+  .page.enter > :nth-child(2), .page.enter .td > :nth-child(1), .page.enter .grid > :nth-child(1) { animation-delay: 60ms; }
+  .page.enter > :nth-child(3), .page.enter .td > :nth-child(2), .page.enter .grid > :nth-child(2) { animation-delay: 120ms; }
+  .page.enter .td > :nth-child(3), .page.enter .grid > :nth-child(3) { animation-delay: 180ms; }
+  .page.enter .td > :nth-child(4), .page.enter .grid > :nth-child(4) { animation-delay: 240ms; }
+  .page.enter .td > :nth-child(n+5), .page.enter .grid > :nth-child(n+5) { animation-delay: 300ms; }
+  .page.enter .td, .page.enter .grid { animation: none; }
+  .page.enter .mini-bars i { transform-origin: 50% 100%; animation: grow 700ms var(--spring) both; animation-delay: calc(300ms + var(--k, 0) * 28ms); }
+  .page.enter .pb u { animation: fill 900ms var(--spring) both 320ms; }
+  .page.enter .kpi b { animation: num-in 600ms var(--spring) both 200ms; }
+}
+@keyframes title-in { from { opacity: 0; transform: translateY(6px); letter-spacing: .04em; } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes fill { from { width: 0; } }
+@keyframes num-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* phones: one header row (menu, title, command, bell, more); the global folders move into the page menu */
+@media (max-width: 767px) { .head .h-folder { display: none; } }

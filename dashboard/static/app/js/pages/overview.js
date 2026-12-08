@@ -9,6 +9,7 @@ import { icon } from '../ui/icon.js';
 import { lineHtml } from '../blocks/line.js';
 import { hydrate } from '../blocks/hydrate.js';
 import { tierList } from '../blocks/events.js';
+import { mount as mountTodo } from './todo.js';
 import { section, bodyOf, subOf, put, text, num, pct, plural, dur, ago, unavailable, checkRow, watchPanel, waiting, tickWaits } from '../ui/sections.js';
 
 const metric = (f, k) => { const m = f && f.metrics && f.metrics[k]; return m && m.value !== undefined ? m.value : null; };
@@ -44,7 +45,7 @@ function facts(f) {
 /* ---------- needs you ---------- */
 function todoRow(i) {
   const p = i.priority != null ? `<span class="prio" data-p="${i.priority <= 2 ? 'hi' : 'lo'}">P${esc(i.priority)}</span>` : '';
-  return `<a class="todo-mini" href="#/todo" title="${esc(i.title)}">${p}${i.code ? `<span class="code">${esc(i.code)}</span>` : ''}
+  return `<a class="todo-mini" href="#/overview/todo" title="${esc(i.title)}">${p}${i.code ? `<span class="code">${esc(i.code)}</span>` : ''}
     <span class="tt"><b>${esc(i.title)}</b>${i.short ? `<span>${esc(i.short)}</span>` : ''}</span></a>`;
 }
 function needsHtml(f, todo) {
@@ -56,7 +57,7 @@ function needsHtml(f, todo) {
   if (!todo) todoPart = waiting('Loading your backlog');
   else if (!you.length) todoPart = `<div class="calm">${icon('circle-check')}<span>Nothing is waiting for you${ready ? '; ' + ready + ' ' + plural(ready, 'item is', 'items are') + ' ready for Claude' : ''}.</span></div>`;
   else todoPart = `<div class="todo-minis">${you.slice(0, 3).map(todoRow).join('')}</div>`;
-  const youHead = `<div class="tgrp-h"><b>Your move</b><span>${todo ? you.length + ' waiting for you' + (ready ? ' · ' + ready + ' ready for Claude' : '') : ''}</span><a class="more" href="#/todo">Open To do ${icon('arrow-right')}</a></div>`;
+  const youHead = `<div class="tgrp-h"><b>Your move</b><span>${todo ? you.length + ' waiting for you' + (ready ? ' · ' + ready + ' ready for Claude' : '') : ''}</span><a class="more" href="#/overview/todo">Open To do ${icon('arrow-right')}</a></div>`;
   return `<div class="needs">${alertPart}<div class="tgrp">${youHead}${todoPart}</div></div>`;
 }
 
@@ -83,8 +84,8 @@ function bars14(days) {
   const d = (days || []).slice(-14);
   if (!d.length) return '';
   const max = Math.max(1, ...d.map(x => x[1] || 0));
-  return `<div class="mini-bars" role="img" aria-label="Plays per day, last ${d.length} days: ${esc(d.map(x => x[1]).join(', '))}">${d.map(([day, n, est]) =>
-    `<i style="height:${Math.max(4, Math.round((100 * (n || 0)) / max))}%"${est ? ' data-est="1"' : ''} title="${esc(day)}: ${n}${est ? ' (estimate, server was off)' : ''}"></i>`).join('')}</div>`;
+  return `<div class="mini-bars" role="img" aria-label="Plays per day, last ${d.length} days: ${esc(d.map(x => x[1]).join(', '))}">${d.map(([day, n, est], k) =>
+    `<i style="--k:${k};height:${Math.max(4, Math.round((100 * (n || 0)) / max))}%"${est ? ' data-est="1"' : ''} title="${esc(day)}: ${n}${est ? ' (estimate, server was off)' : ''}"></i>`).join('')}</div>`;
 }
 function musicHtml(m) {
   const L = m.listening, N = m.now, P = m.pipeline, R = m.review, C = m.covers;
@@ -167,7 +168,8 @@ function runningHtml(f) {
 }
 
 /* ---------- page ---------- */
-export function mount(root) {
+export function mount(root, ctx = {}) {
+  if (ctx.tab === 'todo') return mountTodo(root, ctx);   // Home > To do (8 Dec 2026: the To do page became a Home tab)
   const spec = { source: { history: ['cpu', 'ram_pct'], ranges: ['24h', '7d'] }, names: { cpu: 'CPU', ram_pct: 'RAM' }, unit: '%' };
   root.innerHTML = `<div class="td-verdict" id="td-v" data-s="off" aria-live="polite"><h2 id="td-line">Checking status...</h2><p class="td-facts" id="td-facts"></p><span class="td-meta" id="td-meta"></span></div>
     <div class="td">
