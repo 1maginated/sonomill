@@ -3,37 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=1280, initial-scale=1">
-<title>Sonomill social preview (Oto Press)</title>
-<!-- Renders social/sonomill-social-preview.png and site/social-preview.png at 1280 x 640.
-     Uses the website's own fonts and the orbit-note logo files in site/. -->
+<title>Sonomill social preview (Oto Press Glass)</title>
+<!-- Renders social/sonomill-social-preview.png and site/social-preview.png at 1280 x 640 (8 Dec 2026, liquid glass site).
+     Uses the website's own fonts, covers and orbit-note logo files in site/. Keep everything inside a 40 px safe border. -->
 <style>
 @font-face{font-family:Oswald;src:url(../../site/fonts/Oswald-var.woff2) format("woff2");font-weight:200 700}
-@font-face{font-family:"Plex Mono";src:url(../../site/fonts/PlexMono-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:Manrope;src:url(../../site/fonts/Manrope-var.woff2) format("woff2");font-weight:200 800}
+@font-face{font-family:"Plex Mono";src:url(../../site/fonts/PlexMono-600.woff2) format("woff2");font-weight:600}
 @font-face{font-family:Kana;src:url(../../site/fonts/NotoSansJP-kana.woff2) format("woff2");font-weight:900}
-:root{--paper:#F5F6F6;--ink:#171616;--seal:#D02229}
+:root{--paper:#F5F6F6;--ink:#171616;--seal:#D02229;--seal-hi:#FF5157;--seal-lo:#6E0B10;--navy:#20375A;--mute:#55514E;--ok:#1F9D63;
+  --g-fill:rgb(255 255 255/.42);--g-edge:rgb(255 255 255/.72);--g-rim:rgb(255 255 255/.92);--g-sheen:rgb(255 255 255/.6);--g-shadow:rgb(60 20 20/.16)}
 *{box-sizing:border-box}
 html,body{width:1280px;height:640px;margin:0;overflow:hidden}
-body{background:var(--paper);color:var(--ink);font:400 22px/1.4 "Plex Mono",monospace;-webkit-font-smoothing:antialiased}
-.card{position:absolute;inset:28px;border:4px solid var(--ink);overflow:hidden}
-.logo{position:absolute;left:52px;top:44px;height:52px}
-h1{position:absolute;left:46px;top:128px;margin:0;font:700 112px/.86 Oswald,sans-serif;text-transform:uppercase;letter-spacing:-.01em;z-index:2}
+body{position:relative;background:var(--paper);color:var(--ink);font:600 20px/1.4 Manrope,sans-serif;-webkit-font-smoothing:antialiased}
+.glow{position:absolute;width:620px;height:620px;border-radius:50%;filter:blur(90px);opacity:.32;background:var(--seal);left:-220px;top:300px}
+.glow.b{background:var(--navy);opacity:.28;left:860px;top:420px}
+.tone{position:absolute;inset:0;background-image:radial-gradient(circle,rgb(23 22 22/.28) 1.2px,transparent 1.6px);background-size:9px 9px;-webkit-mask-image:radial-gradient(300px 300px at 960px 300px,#000,transparent 80%)}
+.scene{position:absolute;left:960px;top:290px;width:400px;height:400px;translate:-50% -50%;perspective:1000px}
+.orb{position:absolute;inset:0;transform-style:preserve-3d}
+.sun{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 34% 30%,var(--seal-hi) 0,var(--seal) 40%,var(--seal-lo) 100%);box-shadow:0 0 120px rgb(208 34 41/.35),inset -24px -34px 70px rgb(0 0 0/.24)}
+.ring{position:absolute;inset:-36%;transform-style:preserve-3d;transform:rotateX(72deg) rotateY(-16deg) rotateZ(-30deg)}
+.ring i{position:absolute;inset:0;border-radius:50%;border:2.5px solid var(--ink);opacity:.6}
+.glass{position:absolute;background-color:var(--g-fill);border:1px solid var(--g-edge);border-radius:28px;backdrop-filter:blur(18px) saturate(1.7);
+  background-image:radial-gradient(120% 90% at 0% 0%,var(--g-sheen),transparent 55%);box-shadow:inset 0 1px 0 var(--g-rim),inset 1px 0 0 rgb(255 255 255/.16),0 24px 60px var(--g-shadow)}
+.player{left:872px;top:62px;width:290px;padding:14px;transform:perspective(1000px) rotateY(-12deg) rotateX(5deg)}
+.player img{width:100%;border-radius:18px;display:block;box-shadow:0 16px 36px rgb(0 0 0/.25)}
+.player .t{font-weight:800;font-size:19px;margin-top:12px;letter-spacing:-.02em}
+.player .a{font-weight:600;font-size:14px;color:var(--mute)}
+.player .bar{height:5px;border-radius:9px;background:rgb(23 22 22/.12);margin-top:12px;overflow:hidden}
+.player .bar i{display:block;height:100%;width:31%;background:var(--ink)}
+.player .ly{margin-top:12px;padding:10px 12px;border-radius:14px;background:rgb(255 255 255/.5);font-weight:800;font-size:15px;line-height:1.3}
+.player .ly b{color:var(--seal)}
+.note{left:700px;top:520px;padding:10px 16px 10px 10px;border-radius:18px;display:flex;gap:10px;align-items:center;font-weight:800;font-size:14px;line-height:1.25}
+.note .ok{width:28px;height:28px;border-radius:50%;background:var(--ok);display:grid;place-items:center}
+.note svg{width:15px;height:15px;stroke:#fff;fill:none;stroke-width:3}
+.note small{display:block;font-weight:600;color:var(--mute);font-size:12px}
+.logo{position:absolute;left:64px;top:52px;height:46px}
+h1{position:absolute;left:58px;top:136px;margin:0;font:700 92px/.88 Oswald,sans-serif;text-transform:uppercase;letter-spacing:-.01em}
 h1 span{display:block;transform:skewX(-9deg);transform-origin:0 100%}
 h1 .out{color:transparent;-webkit-text-stroke:2.5px var(--ink)}
-p{position:absolute;left:52px;bottom:40px;margin:0;font-size:21px;z-index:2}
-.art{position:absolute;right:0;top:0;bottom:0;width:470px;border-left:4px solid var(--ink)}
-.tone{position:absolute;inset:0;background-image:radial-gradient(circle,rgb(23 22 22/.5) 1.4px,transparent 1.8px);background-size:9px 9px;-webkit-mask-image:radial-gradient(circle at 52% 56%,#000,transparent 72%)}
-.sun{position:absolute;left:57%;top:60%;width:340px;height:340px;border-radius:50%;background:var(--seal);translate:-50% -50%}
-.mark{position:absolute;left:46%;top:52%;width:300px;translate:-47% -55%}
-.tate{position:absolute;right:22px;top:24px;writing-mode:vertical-rl;font:900 26px/1 Kana,sans-serif;letter-spacing:.18em}
+.sub{position:absolute;left:64px;top:440px;margin:0;font-size:22px;font-weight:600;color:var(--mute);width:560px}
+.facts{position:absolute;left:64px;top:532px;display:flex;gap:10px}
+.facts span{position:relative;padding:9px 16px;border-radius:999px;font-size:15px;font-weight:600;color:var(--mute);background:rgb(255 255 255/.6);border:1px solid var(--g-edge);box-shadow:inset 0 1px 0 var(--g-rim),0 8px 20px var(--g-shadow)}
+.facts b{color:var(--ink);font-weight:800}
+.tate{position:absolute;right:40px;top:44px;writing-mode:vertical-rl;font:900 24px/1 Kana,sans-serif;letter-spacing:.24em;color:var(--mute);margin:0}
 .tate i{font-style:normal;color:var(--seal)}
 </style>
 </head>
 <body>
-<div class="card">
-  <div class="art"><div class="tone"></div><div class="sun"></div><img class="mark" src="../../site/img/mark-color.svg" alt=""><div class="tate">ソノミル<i>・</i></div></div>
-  <img class="logo" src="../../site/img/logo-color.svg" alt="Sonomill">
-  <h1><span>Your playlists,</span><span class="out">pressed into</span><span>a real library.</span></h1>
-  <p>A free, open-source add-on for Navidrome.</p>
-</div>
+<div class="glow"></div><div class="glow b"></div><div class="tone"></div>
+<div class="scene"><div class="orb"><div class="sun"></div><div class="ring"><i></i></div></div></div>
+<div class="glass player"><img src="../../site/img/covers/low-tide.webp" alt=""><div class="t">Low Tide</div><div class="a">Mara Vell · Harbour Lights</div><div class="bar"><i></i></div><div class="ly"><b>Low tide and the lights</b> are coming home</div></div>
+<div class="glass note"><span class="ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Tagged and cover made<small>3 new songs this morning</small></span></div>
+<img class="logo" src="../../site/img/logo-color.svg" alt="Sonomill">
+<h1><span>Your playlists,</span><span class="out">pressed into</span><span>a real library.</span></h1>
+<p class="sub">A free, open-source add-on for Navidrome. Clean tags, clean covers, daily mixes from what you play.</p>
+<div class="facts"><span><b>MIT</b> open source</span><span><b>CPU only</b> works</span><span><b>Docker</b>, pipx or Windows</span></div>
+<p class="tate" aria-hidden="true" lang="ja">ソノミル<i>・</i></p>
 </body>
 </html>

@@ -243,9 +243,11 @@
 
   const mm = gsap.matchMedia();
   // the story: pinned on wide screens, the cards assemble as you scroll and the steps light up in turn
-  mm.add("(min-width: 1000px)", () => {
-    const steps = $$("#steps li");
-    $(".story").classList.add("pin");
+  mm.add("(min-width: 1000px) and (min-height: 560px)", () => {
+    const steps = $$("#steps li"), story = $(".story");
+    story.classList.add("pin");
+    // pin only if the text column fits on screen; otherwise the steps would be cut off while the page is locked
+    if ($(".story .wrap > div").offsetHeight > innerHeight - 120) { story.classList.remove("pin"); return; }
     const tl = gsap.timeline({
       scrollTrigger: { trigger: ".story", start: "top top", end: "+=160%", pin: true, scrub: .8,
         onUpdate: s => { const i = Math.min(steps.length - 1, Math.floor(s.progress * steps.length * .999 + .15)); steps.forEach((li, j) => li.classList.toggle("on", j === i)); } }
@@ -259,7 +261,7 @@
       .to({}, { duration: .4 });
     return () => $(".story").classList.remove("pin");
   });
-  mm.add("(max-width: 999px)", () => {
+  mm.add("(max-width: 999px), (max-height: 559px)", () => {
     gsap.from("#crop", { opacity: 0, scale: 1.3, duration: .8, scrollTrigger: { trigger: ".vid", start: "top 70%", once: true } });
   });
 

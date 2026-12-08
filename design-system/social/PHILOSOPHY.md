@@ -1,9 +1,9 @@
-# Pressing Plant: the idea behind the social card
+# The social card
 
-The card follows the Sonomill design system (see `../docs/BRAND.md`): a Salt ground, Night Port type, a Seal accent, and one dark Clay/Night panel. The layout keeps the headline on the left and four fictional cover samples on the right. It uses no private library artwork.
+Redrawn 8 Dec 2026 to match the liquid glass website (Oto Press Glass, see `../docs/BRAND.md`, Glass).
 
-The orbit-note lockup (mark and leaning SONOMILL wordmark) sits top left at 60 px tall, where it stays legible in small link previews. The cover samples show how square artwork can sit together in a music library; they are illustrative rather than product output. Actual source-video covers vary by playlist.
+The left half is the site's hero in small: the orbit-note lockup top left, the leaning Oswald headline with its outlined middle line, one plain sentence, and three glass fact chips. The right half is the site's scene: the shaded red sun with the logo's planet ring, halftone, and a glass music player floating over it with an invented cover (`site/img/covers/low-tide.webp`) and a synced lyric line. A small glass note says what Sonomill just did.
 
-Manrope carries the card. The 800-weight headline and tight tracking lead; supporting text stays quiet and readable. Seal appears on the eyebrow, a short signal bar, and the final panel label, rather than as a broad background field.
+Seal appears only in the sun, the logo sparkle, the lyric highlight and the kana dot. No real artwork or library data is used.
 
-All copy and the lockup stay inside the 40 pt safe border for GitHub's 1280 by 640 social image. The dark panel and small Seal details provide contrast without competing with the headline.
+Everything stays inside a 40 px safe border for GitHub's 1280 by 640 social image. To re-render, open `card.html` at 1280 by 640 in Chromium and screenshot it to `sonomill-social-preview.png` and `../../site/social-preview.png`.
