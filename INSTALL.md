@@ -53,6 +53,10 @@ cd sonomill
 cp .env.example .env
 ```
 
+These commands get the newest code on `main`. To install a tested release instead, add its tag to the clone:
+`git clone --branch v0.1.0 https://github.com/1maginated/sonomill`. The [Releases page](https://github.com/1maginated/sonomill/releases)
+lists every release and what changed in it.
+
 Open `.env` in a text editor and set at least:
 
 | Setting | What to put |
@@ -118,6 +122,9 @@ sonomill setup                # copies the app into %USERPROFILE%\Sonomill (or S
 
 Linux: install Python 3.11+, ffmpeg, restic and rclone from your package manager (`sudo apt install python3 pipx ffmpeg
 restic rclone`), then the same `pipx install` and `sonomill setup`.
+
+For a tested release instead of the newest code, put its tag at the end:
+`pipx install git+https://github.com/1maginated/sonomill@v0.1.0`.
 
 Then:
 

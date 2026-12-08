@@ -47,7 +47,8 @@
 
 ## Quick start
 
-See [INSTALL.md](INSTALL.md). With Docker, in short:
+See [INSTALL.md](INSTALL.md). The latest release and its notes are on the
+[Releases page](https://github.com/1maginated/sonomill/releases). With Docker, in short:
 
 1. Clone this repository, copy `.env.example` to `.env` and set your folders in it.
 2. `docker compose up -d` starts Navidrome, the Sonomill scheduler, the listener page (`http://localhost:4541/sonomill/`) and
