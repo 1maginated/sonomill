@@ -58,12 +58,56 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 11a. *Proposed:* brand-neutral UI quality pass on the dashboard, listener page and Admin tab; can start before the brand lands (VAULT-03). (Should)
 11b. *Proposed:* copy pass on README, INSTALL, docs and site text (VAULT-04). (Could)
 
+11c. *Proposed (owner, 8 Dec):* dashboard, listener page and Admin tab brought into the Oto Press design language, even
+     if only tweaked. (Must, before the gate below)
+
+**Pre-release gate (between Phase 3 and Phase 4)**
+
+Added 8 Dec 2026 at the owner's request. Starts when item 11c, the model upgrades (item 5) and the mascot are done.
+Phase 4 waits for it.
+
+G1. Audit every PR merged since the last audit (PR #31 onwards), the same way as the Codex audit: read-only first,
+    findings with ids, owner approves, then one fix PR. (Must)
+G2. "Find 20 bugs and fix them" pass over the whole app: fresh install, setup, every dashboard and listener page
+    screen, scheduled jobs. Tests first for each bug. (Must)
+G3. Cut the first release, **v0.1.0**, with the Release workflow ([RELEASING.md](RELEASING.md)). (Must)
+G4. Launch: post in the places and order in [LAUNCH.md](LAUNCH.md), with the promo video (item 11). (Should)
+
 **Phase 4: New features (Later)**
 12. Diagnose and fix phonk/funk skew + generic activity tags and config-driven mixes (TODO-04 + TODO-05). (Should)
 13. Synced-lyrics lag fix after diagnosis (TODO-03). (Should)
 14. Cover review UI v2: processing/outpaint state, original vs result, vision review of flags (TODO-07). (Should)
 15. Slowed tier as a visible tag and mix input (TODO-02). (Could)
 16. Lyrics transcription and lyrics as a similarity signal (TODO-01). (Could)
+
+**Ideas (not scheduled)**
+
+I1. Overnight code auditor on a local model. Owner's idea (8 Dec), for development only; see the note below. (Could)
+
+### Note on I1: can a local model audit the code overnight?
+
+Honest answer, 8 Dec 2026: possible, but it would be noisy, and cheaper tools catch more of the same bugs first.
+
+- **Context.** The repo is about 3.5 MB of code (roughly a million tokens). The server and laptop models (Qwen4-35B-A3B
+  class) work well up to about 32K to 64K tokens on this hardware, so the model can never see the whole app at once. It
+  has to go file by file: one file, plus the files it imports, plus a short brief (CLAUDE.md, the doc for that area,
+  the relevant tests). Bugs that live between files (a setting written in one place and read wrongly in another, which is
+  what most of BUG-01..13 were) are the ones it would miss.
+- **Quality.** Mid-size local models flag plenty of things that are not bugs. Expect most findings to be false alarms,
+  so someone still has to check each one, which is the work it was meant to save.
+- **Timing.** The server's AI jobs already run at night; an auditor would compete with them for the GPU. The Sonomill
+  Worker laptop is the better place, using the Worker's active-hours rules.
+
+What to do first, in order of value for effort:
+
+1. **CodeQL** (GitHub code scanning, free for public repos): Settings > Code security > Code scanning > Default setup.
+   One click, scans Python and JavaScript on every PR.
+2. **A linter in CI**: `ruff` with only bug-finding rules (unused names, undefined names, likely mistakes), added to
+   `tests.yml`. Deterministic, no false-alarm flood.
+3. **A scheduled Claude review**: a weekly Claude Code run on the week's merged PRs, writing a findings list, the same as
+   the G1 audit. Strongest at bugs between files, costs plan usage.
+4. **Then, as an experiment**, the local auditor: nightly on the Worker laptop, only on files changed that day, writing
+   a report into the dashboard. Keep it only if, after two weeks, at least a third of its findings turn out to be real.
 
 ## Vault practices by phase
 
@@ -116,8 +160,17 @@ use. Security items from the same vault are tracked in the 7 Dec security audit 
   VAULT-03 (Phase 3, Should, can start now), VAULT-04 (Phase 3, Could). Nothing was removed or moved; the new items
   are small, and VAULT-03 replaces ad-hoc polish that would otherwise land inside TODO-14.
 
+### Changes this update (8 Dec 2026)
+
+- Added item 11c (dashboards in the new design language), the **Pre-release gate** G1 to G4 (PR audit, find 20 bugs,
+  first release, launch), and idea I1 (overnight local-model auditor, with a feasibility note).
+- New docs: [RELEASING.md](RELEASING.md) (versions and how to cut a release) and [LAUNCH.md](LAUNCH.md) (where and when
+  to post), plus `CHANGELOG.md` at the repo root.
+
 ## Risks and dependencies
 - Phase 2 hardware table depends on Workstream C model picks.
 - Website (TODO-14) and the promo video (TODO-15) wait for the TODO-13 brand pick.
 - TODO-04 and TODO-05 share code (`daily-mixes.py`, genre tags), so do them together (BUG-02 is fixed).
 - The server copy follows GitHub main; Phase 1 item 3 must also be ported to C:\navidrome.
+- r/selfhosted takes new projects only while they are under about 3 months old (Sonomill went public 1 Dec 2026), so
+  the gate should finish by mid-February 2027 or the launch goes ahead without it (see LAUNCH.md).

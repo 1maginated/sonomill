@@ -1,0 +1,112 @@
+"""Release checks (8 Dec 2026): .github/scripts/release_notes.py, which the Release workflow runs before it tags.
+
+Covered: a ready version prints its CHANGELOG section (and stops at the next one); a wrong format, a version that does not
+match sonomill/__init__.py, a missing or undated section, and an empty section all refuse; the real CHANGELOG.md keeps an
+Unreleased section; the workflow runs only by hand and passes the version through an env var, not into the script text.
+"""
+import importlib.util
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("release_notes", REPO / ".github" / "scripts" / "release_notes.py")
+RN = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(RN)
+
+CHANGELOG = """# Changelog
+
+## [Unreleased]
+
+### Added
+- Something new.
+
+## [0.2.0] - 2027-01-10
+
+### Fixed
+- A thing.
+
+## [0.1.0] - 2026-12-20
+
+### Added
+- First release.
+
+[0.1.0]: https://github.com/1maginated/sonomill/releases/tag/v0.1.0
+"""
+
+
+class ReleaseNotesTest(unittest.TestCase):
+    def setUp(self):
+        self.repo = Path(tempfile.mkdtemp(prefix="sono-rel-"))
+        (self.repo / "sonomill").mkdir()
+        self.set_version("0.2.0")
+        (self.repo / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
+
+    def tearDown(self):
+        shutil.rmtree(self.repo, ignore_errors=True)
+
+    def set_version(self, v):
+        (self.repo / "sonomill" / "__init__.py").write_text('"""x"""\n__version__ = "%s"\n' % v, encoding="utf-8")
+
+    def test_ready_version_gives_its_section_only(self):
+        notes, err = RN.check("0.2.0", self.repo)
+        self.assertIsNone(err)
+        self.assertEqual(notes, "### Fixed\n- A thing.")
+
+    def test_leading_v_is_accepted(self):
+        notes, err = RN.check("v0.2.0", self.repo)
+        self.assertIsNone(err)
+
+    def test_last_section_drops_link_references(self):
+        self.set_version("0.1.0")
+        notes, err = RN.check("0.1.0", self.repo)
+        self.assertIsNone(err)
+        self.assertEqual(notes, "### Added\n- First release.")
+
+    def test_refuses_bad_format(self):
+        for bad in ("0.2", "0.2.0.1", "latest", "0.2.0-rc.1", "0.2.0; rm -rf /"):
+            notes, err = RN.check(bad, self.repo)
+            self.assertIsNone(notes, bad)
+            self.assertIn("not a version", err)
+
+    def test_refuses_version_not_in_package(self):
+        notes, err = RN.check("0.1.0", self.repo)
+        self.assertIsNone(notes)
+        self.assertIn("bump __version__", err)
+
+    def test_refuses_missing_or_undated_section(self):
+        self.set_version("0.3.0")
+        self.assertIn("no '## [0.3.0]", RN.check("0.3.0", self.repo)[1])
+        (self.repo / "CHANGELOG.md").write_text("## [0.3.0]\n- x\n", encoding="utf-8")
+        self.assertIsNotNone(RN.check("0.3.0", self.repo)[1])
+
+    def test_refuses_empty_section(self):
+        (self.repo / "CHANGELOG.md").write_text("## [0.2.0] - 2027-01-10\n\n## [0.1.0] - 2026-12-20\n- x\n",
+                                                encoding="utf-8")
+        self.assertIsNotNone(RN.check("0.2.0", self.repo)[1])
+
+
+class RepoFilesTest(unittest.TestCase):
+    def test_changelog_has_unreleased(self):
+        text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn("## [Unreleased]", text)
+
+    def test_package_version_is_semver(self):
+        self.assertRegex(RN.package_version(REPO), RN.SEMVER.pattern)
+
+    def test_workflow_is_manual_and_uses_env_for_input(self):
+        wf = (REPO / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", wf)
+        self.assertNotIn("push:", wf)
+        self.assertIn("release_notes.py", wf)
+        # The typed version must reach the shell only through an env var (no script injection).
+        for line in wf.splitlines():
+            if "${{ inputs.version }}" in line:
+                self.assertRegex(line.strip(), r"^VERSION: \$\{\{ inputs\.version \}\}$")
+        tests = (REPO / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_call:", tests)
+
+
+if __name__ == "__main__":
+    unittest.main()
