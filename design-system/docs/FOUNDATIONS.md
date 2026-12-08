@@ -26,7 +26,7 @@ Values live in [`../tokens/tokens.css`](../tokens/tokens.css). This page says wh
 | `--sig-ok/warn/bad` | green / amber / red | same | Only on a status dot or an alert row's left edge, only when the owner turns hues on (`data-signal="hue"`) |
 | `--chart-1/2/3` | three greys | three greys | Data, strongest series first |
 
-The dashboard also has an opt-in glass shell (`--shell*`, `--backdrop`, `--blur`) for its frame; other surfaces use `--surface-3` as the ground. It respects the user's glass setting and system reduced-transparency preference.
+The dashboard also has an opt-in glass shell (`--shell*`, `--backdrop`, `--blur`) for its frame; other surfaces use `--surface-3` as the ground. It respects the user's glass setting and system reduced-transparency preference. The shared glass material for floating panels (website, dashboard cards, listener page) is in `tokens/glass.css`; see BRAND.md, Glass.
 
 The supporting press palette is `--brand-night` #121212, `--brand-clay` #4A0A16, `--brand-kiln` #B3122E, `--brand-seal` #FF2B4B, `--brand-rose-300` #FF627A, `--brand-rose-200` #FF9AA9, `--brand-paper-100` #F7C4C9 and `--brand-salt` #EFEDE8. See [BRAND.md](BRAND.md) for roles.
 

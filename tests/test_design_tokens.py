@@ -50,6 +50,20 @@ class DesignTokens(unittest.TestCase):
         self.assertIn("fonts/Oswald-var.woff2", site)
         self.assertTrue((ROOT / "site" / "fonts" / "Oswald-var.woff2").is_file())
 
+    def test_website_loads_nothing_from_other_servers(self):
+        # The privacy note promises fonts and scripts come from the site itself (8 Dec 2026 glass redesign keeps that).
+        for name in ("index.html", "404.html", "site.js"):
+            text = (ROOT / "site" / name).read_text(encoding="utf-8")
+            self.assertEqual(re.findall(r'(?:src=|url\()\s*["\']?https?://', text), [], name)
+            self.assertEqual(re.findall(r'<link[^>]+rel="(?:stylesheet|preload)"[^>]+href="https?://', text), [], name)
+
+    def test_shared_glass_material_ships(self):
+        glass = (DS / "tokens" / "glass.css").read_text(encoding="utf-8")
+        site = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        for role in ("--g-fill", "--g-edge", "--g-rim", "--g-sheen", "--g-shadow", "--g-blur"):
+            self.assertIn(role + ":", glass)
+            self.assertIn(role + ":", site)
+
     def test_no_raw_colours_in_component_styles(self):
         styles = (DS / "src" / "sonomill.css").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,8}\b", styles), [])

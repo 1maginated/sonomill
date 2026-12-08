@@ -1,0 +1,75 @@
+/* Sonomill glass: one Liquid Glass material for the website, the dashboard and the listener page (8 Dec 2026).
+   Source of the recipe: dashboard/static/app/css/glass.css (blur + saturation, a specular rim, a sheen) and
+   dashboard/static/app/js/refract.js (edge refraction through an SVG displacement map, Chromium only).
+   The website (site/index.html) copies these values into its own token block, because GitHub Pages serves site/ alone.
+   The dashboard keeps its own glass.css: there the same roles are scaled by the Settings slider (--lg, 0 to 1) and the
+   sheen takes the wallpaper's colour. At --lg 0.6 the dashboard lands on these values.
+
+   Rules (BRAND.md, Glass):
+   - Glass is for floating things: navigation, cards over a picture or the scene, players, toasts, modals.
+     Dense text sits on --g-fill-2 or a solid app surface, never on the thinnest glass.
+   - Nested radius: inner = outer - padding (a 28 px card with 14 px padding holds 14 px corners).
+   - Depth comes from the rim and one soft shadow; in dark mode from a lighter fill, not a darker shadow.
+   - The brand seal is never a glass tint. Glass picks up colour from what is behind it.
+   - prefers-reduced-transparency: solid --g-fill-2, no blur. No backdrop-filter support: the same. */
+:root {
+  --g-fill: rgb(255 255 255 / .42);
+  --g-fill-2: rgb(255 255 255 / .72);
+  --g-edge: rgb(255 255 255 / .72);
+  --g-rim: rgb(255 255 255 / .92);
+  --g-sheen: rgb(255 255 255 / .60);
+  --g-shadow: rgb(60 20 20 / .13);
+  --g-blur: 18px;
+  --g-sat: 1.7;
+  --g-refract: 40;          /* displacement scale for edge refraction, px */
+  --g-r-lg: 28px;           /* floating cards, players */
+  --g-r-md: 18px;           /* rows, tiles inside them */
+  --g-r-sm: 12px;
+}
+:root[data-theme="dark"] {
+  --g-fill: rgb(34 32 32 / .46);
+  --g-fill-2: rgb(44 42 42 / .74);
+  --g-edge: rgb(255 255 255 / .13);
+  --g-rim: rgb(255 255 255 / .24);
+  --g-sheen: rgb(255 255 255 / .10);
+  --g-shadow: rgb(0 0 0 / .48);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --g-fill: rgb(34 32 32 / .46);
+    --g-fill-2: rgb(44 42 42 / .74);
+    --g-edge: rgb(255 255 255 / .13);
+    --g-rim: rgb(255 255 255 / .24);
+    --g-sheen: rgb(255 255 255 / .10);
+    --g-shadow: rgb(0 0 0 / .48);
+  }
+}
+
+/* The material. --mx/--my move the sheen with the pointer (set them from JS on pointermove). */
+.glass {
+  background-color: var(--g-fill);
+  border: 1px solid var(--g-edge);
+  border-radius: var(--g-r-lg);
+  -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat));
+  backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat));
+  background-image:
+    radial-gradient(120% 90% at var(--mx, 0%) var(--my, 0%), var(--g-sheen), transparent 55%),
+    linear-gradient(135deg, rgb(255 255 255 / .06), transparent 46%, rgb(255 255 255 / .04));
+  box-shadow:
+    inset 0 1px 0 var(--g-rim),
+    inset 1px 0 0 rgb(255 255 255 / .16),
+    inset 0 -1px 0 rgb(255 255 255 / .06),
+    0 1px 2px rgb(0 0 0 / .05),
+    0 24px 60px var(--g-shadow);
+}
+/* Edge refraction: JS builds a displacement map per element and sets --refract to url(#id), then sets data-refract on <html>. */
+:root[data-refract] .glass.lens {
+  -webkit-backdrop-filter: var(--refract, blur(0px)) blur(var(--g-blur)) saturate(var(--g-sat));
+  backdrop-filter: var(--refract, blur(0px)) blur(var(--g-blur)) saturate(var(--g-sat));
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass { background-color: var(--g-fill-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background-color: var(--g-fill-2); }
+}
