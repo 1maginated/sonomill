@@ -32,6 +32,13 @@ if (-not $WorkerProfile) {
 $oldTask = Get-ScheduledTask -TaskName $oldTaskName -ErrorAction SilentlyContinue
 $oldIsOurs = $oldTask -and (@($oldTask.Actions | Where-Object { $_.Arguments -and $_.Arguments.Contains($oldInstallDir) }).Count -gt 0)
 if ($RegisterTask -and $oldIsOurs) { Stop-ScheduledTask -TaskName $oldTaskName -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }
+# Reinstall: our own running Worker holds the port, so stop it before the port check (8 Dec). Only when the task is ours;
+# -RegisterTask starts it again at the end, and its 5-minute trigger restarts it if a later step fails.
+$ownTask = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+if ($RegisterTask -and $ownTask -and (@($ownTask.Actions | Where-Object { $_.Arguments -and $_.Arguments.Contains($InstallDir) }).Count -gt 0)) {
+    Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+}
 
 try { $ip = [System.Net.IPAddress]::Parse($BindAddress) } catch { Fail 'BindAddress must be an IPv4 address assigned to this laptop.' }
 if ($ip.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork -or

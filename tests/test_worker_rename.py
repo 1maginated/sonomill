@@ -64,6 +64,13 @@ class LayoutTest(unittest.TestCase):
                     "-RestartCount", "-MultipleInstances IgnoreNew", "-RepetitionInterval", "-Settings $settings"):
             self.assertIn(bit, ps)
 
+    def test_reinstall_stops_its_own_task_before_the_port_check(self):
+        """8 Dec: re-running install.ps1 failed with 'port 8190 is unavailable' because the running Worker held it."""
+        ps = (ROOT / "worker" / "install.ps1").read_text(encoding="utf-8")
+        stop = ps.index("Stop-ScheduledTask -TaskName $taskName")
+        self.assertLess(stop, ps.index("TcpListener"))
+        self.assertIn("$ownTask.Actions", ps[ps.index("$ownTask ="):stop])
+
     def test_restart_shortcut(self):
         rs = (ROOT / "worker" / "restart.ps1").read_text(encoding="utf-8")
         self.assertIn("Stop-ScheduledTask -TaskName 'Sonomill Worker'", rs)
