@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in Sonomill doesn't work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please remove playlist links, usernames, addresses and keys before posting.
+        Security problems: don't open an issue. Follow [SECURITY.md](https://github.com/1maginated/sonomill/blob/main/SECURITY.md) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Admin > ...
+        2. Click ...
+  - type: dropdown
+    id: install
+    attributes:
+      label: Install type
+      options:
+        - Docker
+        - pipx
+        - Windows tasks
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Sonomill version or commit
+      placeholder: e.g. main at abc1234
+  - type: textarea
+    id: log
+    attributes:
+      label: Job log lines
+      description: The relevant lines from the dashboard's job log, with personal values removed.
+      render: text

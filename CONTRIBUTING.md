@@ -1,5 +1,7 @@
 # Contributing to Sonomill
 
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 Thanks for helping. Bug reports, fixes, docs and ideas are all welcome.
 
 ## How changes get in
@@ -60,7 +62,7 @@ To try the whole stack, use Docker (`docker compose up -d`, see [INSTALL.md](INS
 
 ## Reporting bugs
 
-Open an issue with what you did, what you expected, what happened, your install type (Docker, pipx or Windows tasks),
+Open an issue (the bug report form asks for these) with what you did, what you expected, what happened, your install type (Docker, pipx or Windows tasks),
 and the relevant lines from the dashboard's job log. Remove playlist links, usernames and addresses before posting.
 
 Security problems: please follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
