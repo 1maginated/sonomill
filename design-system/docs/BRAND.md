@@ -58,9 +58,9 @@ Calm and exact. Short sentences, plain words, no exclamation marks. Say what hap
 
 ## Social and repository images
 
-Salt or `--surface-3` ground, the lockup top left, one ink headline in Manrope 800, and at most one field of Seal. Use Clay and Kiln for depth rather than adding unrelated hues. Size 1280 by 640 for the GitHub social preview.
+Oto Press, like the website: paper ground, a 4 px ink frame, the lockup top left, one ink headline in Oswald 700 capitals leaning 9 degrees (the middle line outlined), and one plain red sun disc with the mark beside it, its sparkle kept off the red. Size 1280 by 640 for the GitHub social preview.
 
-The current card is `social/sonomill-social-preview.png`, rendered from `social/card.html`; the website uses the same image as `site/social-preview.png` for its `og:image`. The card uses synthetic covers only, with the headline area kept open and the mark kept distinct at small sizes.
+The current card is `social/sonomill-social-preview.png`, rendered from `social/card.html`; the website uses the same image as `site/social-preview.png` for its `og:image`. It uses the website's own fonts and logo files from `site/`, so it always matches the site.
 
 ## Mascot
 
@@ -68,7 +68,7 @@ The current card is `social/sonomill-social-preview.png`, rendered from `social/
 
 Status: **final design approved by the maintainer (2 Dec 2026)**, replacing the earlier mage concept. The art is in `brand/mascot/`. Her description, colours and the way new poses are made are in [MASCOT.md](MASCOT.md).
 
-Use her for: the website (chibi sprites `site/img/sona-wave.webp`, `sona-wrench.webp`, `sona-thumbs.webp`), README and social images, onboarding and first-run screens, empty states on the listener page ("No requests yet"), release notes and stickers.
+Use her for: the website (a hidden slot in the hero, `figure.sona` in `site/index.html`, waits for her redesigned art as `site/img/sona-hero.webp`), README and social images, onboarding and first-run screens, empty states on the listener page ("No requests yet"), release notes and stickers.
 
 Don't use her for: dashboard chrome, error or warning states (she should never look like she is blaming anyone), anything where she would cover data, or in place of the logo. She is an accent, not the brand mark.
 
