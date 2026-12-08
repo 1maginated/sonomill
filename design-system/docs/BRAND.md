@@ -50,7 +50,26 @@ Allowed: the mark's seal, the website's hero band ("the mill"), one brand call t
 
 ## Glass
 
-The web dashboard's opt-in Liquid Glass treatment is part of the Sonomill language, not a default surface everywhere. The shell uses a blurred, translucent warm-neutral material over the owner's chosen backdrop; controls and content cards remain solid enough to read. Respect the dashboard's glass intensity setting, keep borders and specular highlights subtle, and honor `prefers-reduced-transparency`, `prefers-contrast` and `prefers-reduced-motion`. Do not imitate Apple's native Liquid Glass controls or use blur behind dense text.
+Liquid Glass is how Sonomill looks on screens: the website, the dashboard and the listener page share one material,
+defined in [`tokens/glass.css`](../tokens/glass.css) and taken from the dashboard's `glass.css` and `refract.js`. A panel
+is a light blur with boosted saturation, a bright top rim, one soft shadow, and a sheen that follows the light (the
+pointer on the website, the wallpaper's brightest spot in the dashboard). In Chromium, the edges of hero panels bend
+what is behind them through an SVG displacement map.
+
+The press stays in charge: Oswald headlines leaning 9 degrees, paper and ink, one seal red, halftone, the kana margin
+notes. Glass softens the frame around them. Since 8 Dec 2026 the website uses rounded glass panels instead of the hard
+3 px boxes of the first Oto Press site, Manrope for reading text and Plex Mono only for code and small data, so the
+site and the app read as one product.
+
+- Glass is for things that float: navigation, players, cards over a picture or the red sun, toasts, modals. Dense text
+  sits on the thicker fill (`--g-fill-2`) or a solid app surface.
+- Nested radius: inner = outer - padding. Capsule buttons and tabs, as in the dashboard.
+- The seal is never a glass tint. Glass takes its colour from what is behind it: the sun on the website, the user's
+  wallpaper in the dashboard.
+- On the website, a 3D sun with the logo's planet ring sits behind the page and moves with scroll. In the app the
+  wallpaper plays that role. Brand red stays out of app chrome, including the mockups of the app on the website.
+- Respect the dashboard's glass slider, and honour `prefers-reduced-transparency` (solid panels), `prefers-contrast`
+  and `prefers-reduced-motion` (no tilt, no drift). Do not copy Apple's native controls.
 
 ## Voice
 

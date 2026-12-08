@@ -9,3 +9,8 @@ generated covers), so no one's listening history or server details reach the web
 4. Convert to WebP (1600 px wide for the dashboard, 660 px for phones) into `site/img/`.
 
 Needs Node with Playwright. Owner-only areas (Photos, Project, To do) are hidden, as on a public install's Admin tab.
+
+## Mockup covers
+
+The player, library, phone and mix mockups on the website use invented album covers in `site/img/covers/`.
+Run `python design-system/scripts/site-screens/site_covers.py` from the repo root to redraw them (needs Pillow and fontTools).

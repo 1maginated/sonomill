@@ -8,25 +8,29 @@
 <link rel="icon" href="/sonomill/favicon.svg" type="image/svg+xml">
 <script>try{const t=localStorage.getItem("sm-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
-/* Same tokens as index.html (Oto Press). Absolute /sonomill/ paths because GitHub Pages serves this file at any missing URL. */
+/* Same tokens as index.html (Oto Press Glass). Absolute /sonomill/ paths because GitHub Pages serves this file at any missing URL. */
 @font-face{font-family:Oswald;src:url(/sonomill/fonts/Oswald-var.woff2) format("woff2");font-weight:200 700;font-display:swap}
-@font-face{font-family:"Plex Mono";src:url(/sonomill/fonts/PlexMono-400.woff2) format("woff2");font-weight:400;font-display:swap}
-:root{color-scheme:light dark;--paper-0:#F5F6F6;--ink-0:#171616;--seal:#D02229;--mute-l:#5A5450;--mute-d:#B9B3AE;
-  --bg:light-dark(var(--paper-0),var(--ink-0));--fg:light-dark(var(--ink-0),var(--paper-0));--mute:light-dark(var(--mute-l),var(--mute-d));--dot:light-dark(rgb(23 22 22/.5),rgb(245 246 246/.35))}
+@font-face{font-family:Manrope;src:url(/sonomill/fonts/Manrope-var.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{color-scheme:light dark;--paper-0:#F5F6F6;--ink-0:#171616;--seal:#D02229;--seal-hi:#FF5157;--seal-lo:#6E0B10;--mute-l:#55514E;--mute-d:#B8B3AF;--white:#fff;--black:#000;
+  --bg:light-dark(var(--paper-0),var(--ink-0));--fg:light-dark(var(--ink-0),var(--paper-0));--mute:light-dark(var(--mute-l),var(--mute-d));
+  --dot:light-dark(rgb(23 22 22/.26),rgb(245 246 246/.14));
+  --g-fill:light-dark(rgb(255 255 255/.42),rgb(34 32 32/.46));--g-edge:light-dark(rgb(255 255 255/.72),rgb(255 255 255/.13));
+  --g-rim:light-dark(rgb(255 255 255/.92),rgb(255 255 255/.24));--g-shadow:light-dark(rgb(60 20 20/.13),rgb(0 0 0/.48))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;min-height:100dvh;display:grid;place-items:center;background:var(--bg);color:var(--fg);font:400 15.5px/1.6 "Plex Mono",ui-monospace,monospace;padding:max(5vw,16px)}
-main{position:relative;width:min(760px,100%);border:3px solid var(--fg);padding:clamp(24px,5vw,56px);overflow:hidden}
-main::after{content:"";position:absolute;right:-60px;bottom:-60px;width:240px;height:240px;border-radius:50%;background:var(--seal);z-index:-1}
-main::before{content:"";position:absolute;inset:0;z-index:-2;background-image:radial-gradient(circle,var(--dot) 1.15px,transparent 1.55px);background-size:7px 7px;mask-image:radial-gradient(circle at 100% 100%,#000,transparent 60%);-webkit-mask-image:radial-gradient(circle at 100% 100%,#000,transparent 60%)}
-main{isolation:isolate}
-h1{font:700 clamp(72px,18vw,180px)/.85 Oswald,sans-serif;margin:0;text-transform:uppercase;transform:skewX(-9deg);transform-origin:0 100%}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:var(--bg);color:var(--fg);font:500 16.5px/1.6 Manrope,"Segoe UI",system-ui,sans-serif;padding:max(5vw,16px);overflow:hidden}
+.sun{position:fixed;z-index:-1;right:-6vw;bottom:-8vw;width:clamp(240px,42vw,560px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 34% 30%,var(--seal-hi) 0,var(--seal) 40%,var(--seal-lo) 100%)}
+.tone{position:fixed;z-index:-2;inset:0;background-image:radial-gradient(circle,var(--dot) 1.1px,transparent 1.5px);background-size:8px 8px;mask-image:radial-gradient(circle at 90% 90%,var(--black),transparent 60%);-webkit-mask-image:radial-gradient(circle at 90% 90%,var(--black),transparent 60%)}
+main{width:min(720px,100%);padding:clamp(28px,5vw,56px);border-radius:28px;border:1px solid var(--g-edge);background:var(--g-fill);-webkit-backdrop-filter:blur(18px) saturate(1.7);backdrop-filter:blur(18px) saturate(1.7);box-shadow:inset 0 1px 0 var(--g-rim),0 24px 60px var(--g-shadow)}
+h1{font:700 clamp(72px,16vw,160px)/.85 Oswald,sans-serif;margin:0;text-transform:uppercase;transform:skewX(-9deg);transform-origin:0 100%}
 p{max-width:44ch;margin:18px 0 0;color:var(--mute)}
-a.btn{display:inline-flex;align-items:center;min-height:44px;margin-top:24px;padding:0 20px;background:var(--seal);color:#fff;font-weight:600;text-decoration:none;border:3px solid var(--seal)}
+a.btn{display:inline-flex;align-items:center;min-height:48px;margin-top:26px;padding:0 22px;border-radius:999px;background:linear-gradient(180deg,var(--seal-hi),var(--seal));color:var(--white);font-weight:700;text-decoration:none}
 a.btn:focus-visible{outline:3px solid var(--fg);outline-offset:3px}
+@media(prefers-reduced-transparency:reduce){main{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
 </style>
 </head>
 <body>
+<div class="tone" aria-hidden="true"></div><div class="sun" aria-hidden="true"></div>
 <main>
   <h1>404</h1>
   <p>This page skipped. The address may be old or mistyped.</p>

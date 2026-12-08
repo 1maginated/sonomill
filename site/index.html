@@ -22,299 +22,420 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Sonomill","applicationCategory":"MultimediaApplication","operatingSystem":"Windows, Linux, macOS (Docker)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://1maginated.github.io/sonomill/","codeRepository":"https://github.com/1maginated/sonomill"}</script>
 <link rel="preload" href="fonts/Oswald-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/PlexMono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Manrope-var.woff2" as="font" type="font/woff2" crossorigin>
 <script>try{const t=localStorage.getItem("sm-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}document.documentElement.classList.add("js")</script>
 <style>
-/* OTO PRESS: the Sonomill website.
-   IDEA     a manga splash page for a record press: playlists go in, a pressed library comes out.
-   TYPE     Oswald (display, leaning 9 degrees like the logo), IBM Plex Mono (text), a Noto Sans JP kana subset (margin notes only).
-   COLOUR   paper, ink and one seal red (design-system/docs/BRAND.md). The red is a plain sun disc, the sparkle and the one Install action.
-   SYSTEM   tokens below mirror design-system/ (BRAND.md, Oto Press). Raw colours live only in this token block.
-   SONA     her art is in progress. The hero has a slot: put the image in site/img/sona-hero.webp and remove `hidden` from figure.sona.
-   MOTION   GSAP (site/vendor, self-hosted): one hero timeline, reveals that run once, nothing loops. prefers-reduced-motion turns it all off. */
+/* OTO PRESS GLASS: the Sonomill website (8 Dec 2026).
+   IDEA     the record press seen through glass. A red sun with a planet ring (the logo's orbit) hangs behind the page in 3D and
+            drifts as you scroll; the product floats over it as Liquid Glass panels you can tilt, drag, play and scroll through.
+   SYSTEM   Oto Press brand (paper, ink, one seal red, leaning Oswald display) softened for screens: Manrope for reading text,
+            Plex Mono only for code and small data, rounded glass instead of hard boxes. The glass material is the dashboard's
+            (dashboard/static/app/css/glass.css), shared through design-system/tokens/glass.css: blur plus saturation, a specular
+            rim, a sheen that follows the pointer, and edge refraction in Chromium (the dashboard's refract.js method).
+   TOKENS   raw colours live only in the :root block below.
+   MOCKUPS  the player, library, listener page and dashboard panels are drawn in HTML from the real app, with demo data and
+            invented covers (site/img/covers, made by design-system/scripts/site-screens/site_covers.py).
+   SONA     the hero keeps a hidden slot: put the art in site/img/sona-hero.webp and remove `hidden` from figure.sona.
+   MOTION   GSAP + ScrollTrigger (site/vendor, self-hosted). Scroll-linked and pointer-linked; nothing loops on its own.
+            prefers-reduced-motion gets a still page; prefers-reduced-transparency gets solid panels. */
 @font-face{font-family:Oswald;src:url(fonts/Oswald-var.woff2) format("woff2");font-weight:200 700;font-display:swap}
+@font-face{font-family:Manrope;src:url(fonts/Manrope-var.woff2) format("woff2");font-weight:200 800;font-display:swap}
 @font-face{font-family:"Plex Mono";src:url(fonts/PlexMono-400.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Plex Mono";src:url(fonts/PlexMono-600.woff2) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:Kana;src:url(fonts/NotoSansJP-kana.woff2) format("woff2");font-weight:900;font-display:block}
 
 :root{
   color-scheme:light dark;
-  /* brand tokens (Oto Press) */
-  --paper-0:#F5F6F6; --ink-0:#171616; --seal:#D02229; --umber:#524C44; --navy:#20375A;
-  --paper-1:#EAECEC; --white:#fff; --black:#000; --code-bg:#0d0c0c; --code-c:#9b9590; --ink-1:#232121; --ink-2:#2E2B2B; --mute-l:#5A5450; --mute-d:#B9B3AE;
+  /* brand (Oto Press, design-system/docs/BRAND.md) */
+  --paper-0:#F5F6F6;--paper-1:#E6E8E8;--ink-0:#171616;--ink-1:#1F1E1E;--seal:#D02229;--seal-hi:#FF5157;--seal-lo:#6E0B10;
+  --navy:#20375A;--mute-l:#55514E;--mute-d:#B8B3AF;--white:#fff;--black:#000;--term:#0E0D0D;--term-c:#9B9590;--ok:#1F9D63;
+  /* app mockups: the dashboard is light glass, the listener page dark; both follow the site theme */
+  --app-l:#F7F7F7;--app2-l:#FFFFFF;--app3-l:#ECECEC;--appfg-l:#151515;--appmute-l:#6B6B6B;
+  --app-d:#1B1C1E;--app2-d:#26282B;--app3-d:#33363A;--appfg-d:#F2F2F0;--appmute-d:#9A9C9F;
   /* roles */
   --bg:light-dark(var(--paper-0),var(--ink-0));
-  --bg-2:light-dark(var(--paper-1),var(--ink-1));
   --fg:light-dark(var(--ink-0),var(--paper-0));
   --mute:light-dark(var(--mute-l),var(--mute-d));
-  --line:light-dark(rgb(23 22 22/.9),rgb(245 246 246/.85));
-  --hair:light-dark(rgb(23 22 22/.16),rgb(245 246 246/.16));
-  --dot:light-dark(rgb(23 22 22/.55),rgb(245 246 246/.4));
-  --display:Oswald,"Arial Narrow",sans-serif; --text:"Plex Mono",ui-monospace,Menlo,Consolas,monospace; --kana:Kana,"Noto Sans JP",sans-serif;
-  --lean:-9deg; --rule:3px; --gut:clamp(8px,1.2vw,14px); --pad:max(5vw,16px);
-  --hit:44px;
+  --hair:light-dark(rgb(23 22 22/.12),rgb(245 246 246/.13));
+  --dot:light-dark(rgb(23 22 22/.26),rgb(245 246 246/.14));
+  --app:light-dark(var(--app-l),var(--app-d));--app-2:light-dark(var(--app2-l),var(--app2-d));--app-3:light-dark(var(--app3-l),var(--app3-d));
+  --app-fg:light-dark(var(--appfg-l),var(--appfg-d));--app-mute:light-dark(var(--appmute-l),var(--appmute-d));
+  /* glass material (design-system/tokens/glass.css) */
+  --g-fill:light-dark(rgb(255 255 255/.42),rgb(34 32 32/.46));
+  --g-fill-2:light-dark(rgb(255 255 255/.72),rgb(44 42 42/.74));
+  --g-edge:light-dark(rgb(255 255 255/.72),rgb(255 255 255/.13));
+  --g-rim:light-dark(rgb(255 255 255/.92),rgb(255 255 255/.24));
+  --g-sheen:light-dark(rgb(255 255 255/.60),rgb(255 255 255/.10));
+  --g-shadow:light-dark(rgb(60 20 20/.13),rgb(0 0 0/.48));
+  --g-blur:18px;--g-sat:1.7;
+  --display:Oswald,"Arial Narrow",sans-serif;--text:Manrope,"Segoe UI",system-ui,sans-serif;--mono:"Plex Mono",ui-monospace,Consolas,monospace;--kana:Kana,"Noto Sans JP",sans-serif;
+  /* shape: nested radius, inner = outer - padding */
+  --lean:-9deg;--r-lg:28px;--r-md:18px;--r-sm:12px;--hit:44px;--pad:max(5vw,18px);
+  --ease:cubic-bezier(.2,.8,.2,1);
 }
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:400 15.5px/1.65 var(--text);-webkit-font-smoothing:antialiased;overflow-x:clip}
-a{color:inherit;text-underline-offset:3px;text-decoration-thickness:1px}
-a:hover{text-decoration-thickness:2px}
-:focus-visible{outline:3px solid var(--seal);outline-offset:3px}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:500 16.5px/1.65 var(--text);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--seal);outline-offset:3px;border-radius:6px}
 img,svg{display:block;max-width:100%}
+img{height:auto}
 p{margin:0}
-h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;text-wrap:balance;line-height:.92;letter-spacing:-.01em;text-transform:uppercase}
-h2{font-size:clamp(44px,7.4vw,112px)}
-h3{font-size:clamp(24px,2.4vw,32px);line-height:1}
-.lean{display:inline-block;transform:skewX(var(--lean));transform-origin:0 100%}
-.lean.split{display:inline;transform:none}.lean .w{display:inline-block;transform:skewX(var(--lean));transform-origin:0 100%;white-space:pre}
+h1,h2,h3,h4{margin:0;text-wrap:balance}
+h1,h2{font-family:var(--display);font-weight:700;text-transform:uppercase;line-height:.9;letter-spacing:-.01em}
+h2{font-size:clamp(40px,6vw,86px)}
+h3{font-size:clamp(19px,1.6vw,22px);font-weight:800;letter-spacing:-.02em;line-height:1.25}
+code{font:.9em var(--mono)}
 .num{font-variant-numeric:tabular-nums}
-.wrap{max-width:1320px;margin:0 auto;padding-left:max(var(--pad),env(safe-area-inset-left,0px));padding-right:max(var(--pad),env(safe-area-inset-right,0px))}
-section{padding-block:clamp(56px,9vw,128px)}
-.lede{font-size:clamp(15.5px,1.3vw,17px);max-width:58ch;color:var(--mute)}
+.wrap{max-width:1280px;margin:0 auto;padding-left:max(var(--pad),env(safe-area-inset-left,0px));padding-right:max(var(--pad),env(safe-area-inset-right,0px))}
+.lede{font-size:clamp(17px,1.35vw,19px);color:var(--mute);max-width:50ch}
+.head .lede{margin-top:22px}
+.lean .w,.lean>span{display:inline-block;transform:skewX(var(--lean));transform-origin:0 100%;white-space:pre}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.skip{position:absolute;left:12px;top:-60px;z-index:20;background:var(--fg);color:var(--bg);padding:10px 14px;text-decoration:none}
+.skip{position:absolute;left:12px;top:-60px;z-index:50;background:var(--fg);color:var(--bg);padding:10px 14px;border-radius:10px}
 .skip:focus{top:12px}
-
-/* theme-dependent images */
+section{position:relative;padding-block:clamp(72px,10vw,150px)}
 .dk{display:none}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .dk{display:block}:root:not([data-theme=light]) .lt{display:none}}
 :root[data-theme=dark] .dk{display:block}:root[data-theme=dark] .lt{display:none}
 
-/* halftone */
-.tone{background-image:radial-gradient(circle at center,var(--dot) 1.15px,transparent 1.55px);background-size:7px 7px}
+/* ---------- glass ---------- */
+.glass{position:relative;background-color:var(--g-fill);border:1px solid var(--g-edge);border-radius:var(--r-lg);
+  -webkit-backdrop-filter:blur(var(--g-blur)) saturate(var(--g-sat));backdrop-filter:blur(var(--g-blur)) saturate(var(--g-sat));
+  background-image:radial-gradient(120% 90% at var(--mx,0%) var(--my,0%),var(--g-sheen),transparent 55%),linear-gradient(135deg,rgb(255 255 255/.06),transparent 46%,rgb(255 255 255/.04));
+  box-shadow:inset 0 1px 0 var(--g-rim),inset 1px 0 0 rgb(255 255 255/.16),inset 0 -1px 0 rgb(255 255 255/.06),0 1px 2px rgb(0 0 0/.05),0 24px 60px var(--g-shadow)}
+:root[data-refract] .lens{-webkit-backdrop-filter:var(--refract,blur(0px)) blur(var(--g-blur)) saturate(var(--g-sat));backdrop-filter:var(--refract,blur(0px)) blur(var(--g-blur)) saturate(var(--g-sat))}
+@media(prefers-reduced-transparency:reduce){.glass{background-color:var(--g-fill-2);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background-color:var(--g-fill-2)}}
 
-/* buttons: square-cut, leaning like the logo */
-.btn{display:inline-flex;align-items:center;gap:10px;min-height:var(--hit);padding:0 20px;font:600 14.5px/1 var(--text);text-decoration:none;border:var(--rule) solid var(--fg);background:transparent;color:var(--fg);cursor:pointer;transition:transform .15s,box-shadow .15s}
-.btn:hover{transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--fg);text-decoration:none}
-.btn:active{transform:none;box-shadow:none}
-.btn.press{background:var(--seal);border-color:var(--seal);color:var(--white);font-size:15px}
-.btn.press:hover{box-shadow:4px 4px 0 var(--fg)}
+/* ---------- the scene behind everything ---------- */
+.scene{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;perspective:1100px;--sx:74%;--sy:46%;--ss:1;--rz:0deg;--ri:0deg;--px:0deg;--py:0deg;--gx:-8%;--gy:62%;--hx:70%;--hy:88%}
+.scene .tone{position:absolute;inset:-10%;background-image:radial-gradient(circle,var(--dot) 1.1px,transparent 1.5px);background-size:8px 8px;
+  -webkit-mask-image:radial-gradient(42% 46% at var(--sx) var(--sy),var(--black),transparent 78%);mask-image:radial-gradient(42% 46% at var(--sx) var(--sy),var(--black),transparent 78%)}
+.orb{position:absolute;left:var(--sx);top:var(--sy);width:clamp(220px,31vw,460px);aspect-ratio:1;translate:-50% -50%;scale:var(--ss);transform-style:preserve-3d;transform:rotateX(var(--px,0deg)) rotateY(var(--py,0deg))}
+.sun{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 34% 30%,var(--seal-hi) 0,var(--seal) 40%,var(--seal-lo) 100%);
+  box-shadow:0 0 140px color-mix(in oklch,var(--seal) 38%,transparent),inset -26px -36px 70px rgb(0 0 0/.24)}
+.ring{position:absolute;inset:-36%;transform-style:preserve-3d;transform:rotateX(72deg) rotateY(-16deg) rotateZ(calc(var(--rz) + var(--ri)))}
+.ring i{position:absolute;inset:0;border-radius:50%;border:2px solid var(--fg);opacity:.6}
+.ring b{position:absolute;top:-9px;left:50%;width:16px;height:16px;translate:-50% 0;background:var(--seal);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+.glow{position:absolute;width:44vw;aspect-ratio:1;border-radius:50%;filter:blur(90px);opacity:.30;background:var(--seal);left:var(--gx);top:var(--gy)}
+.glow.b{background:var(--navy);opacity:.32;left:var(--hx);top:var(--hy)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .glow{opacity:.2}:root:not([data-theme=light]) .glow.b{opacity:.42}}
+:root[data-theme=dark] .glow{opacity:.2}:root[data-theme=dark] .glow.b{opacity:.42}
+@media(max-width:999px){.scene{--sx:92%;--sy:14%}}
+
+/* ---------- nav ---------- */
+.top{position:sticky;top:10px;z-index:20;margin:10px auto 0;width:min(1240px,calc(100% - 2*var(--pad)));padding-top:env(safe-area-inset-top,0px)}
+.top .bar{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;padding:4px 6px 4px 16px;border-radius:30px}
+.brand{display:flex;align-items:center;min-height:var(--hit);margin-right:auto}
+.brand img{height:26px;width:auto}
+.links{display:flex;gap:0 2px;font-size:14px;font-weight:700}
+.links a{flex:none;display:inline-flex;align-items:center;min-height:var(--hit);padding:0 12px;border-radius:999px;text-decoration:none;color:var(--mute);transition:background-color .2s,color .2s}
+.links a:hover,.links a.on{color:var(--fg);background:var(--g-fill-2)}
+.theme{width:var(--hit);height:var(--hit);display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--fg);cursor:pointer;padding:0}
+.theme svg{width:20px;height:20px}
+@media(max-width:940px){
+  .top .bar{padding-bottom:2px}
+  .links{order:5;width:100%;overflow-x:auto;scrollbar-width:none;margin:0 -6px 0 -10px;-webkit-mask-image:linear-gradient(90deg,var(--black) 85%,transparent);mask-image:linear-gradient(90deg,var(--black) 85%,transparent)}
+  .links::-webkit-scrollbar{display:none}
+  .links a{padding:0 10px;font-size:13.5px}
+}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:999px;font:700 15px/1 var(--text);text-decoration:none;color:var(--fg);cursor:pointer;border:1px solid var(--g-edge);background:var(--g-fill-2);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 var(--g-rim),0 8px 24px var(--g-shadow);transition:transform .2s var(--ease),box-shadow .2s}
+.btn:hover{transform:translateY(-2px)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn.press{background:linear-gradient(180deg,var(--seal-hi),var(--seal));border-color:rgb(255 255 255/.25);color:var(--white);box-shadow:inset 0 1px 0 rgb(255 255 255/.45),0 10px 30px color-mix(in oklch,var(--seal) 35%,transparent)}
+.btn.sm{min-height:40px;padding:0 16px;font-size:14px}
+.btn svg{width:18px;height:18px}
 @media(prefers-reduced-motion:reduce){.btn,.btn:hover{transition:none;transform:none}}
 
-/* nav */
-.top{position:sticky;top:0;z-index:10;background:color-mix(in oklch,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--hair)}
-.top .wrap{display:flex;align-items:center;gap:8px 20px;min-height:64px;padding-top:env(safe-area-inset-top,0px)}
-.brand{display:flex;align-items:center;margin-right:auto;min-height:var(--hit)}
-.brand img{height:30px;width:auto}
-.links{display:flex;gap:2px 18px;font-size:13.5px}
-.links a{flex:none;display:inline-flex;align-items:center;min-height:var(--hit);text-decoration:none;color:var(--mute)}
-.links a:hover{color:var(--fg)}
-.theme{width:var(--hit);height:var(--hit);display:grid;place-items:center;border:0;background:none;color:var(--fg);cursor:pointer;padding:0}
-.theme svg{width:22px;height:22px}
-.top .btn{min-height:40px;padding:0 14px;font-size:13.5px}
-@media(max-width:860px){
-  .top .wrap{flex-wrap:wrap;padding-bottom:0}
-  .links{order:5;width:100%;overflow-x:auto;scrollbar-width:none;gap:0 18px;margin-top:-6px;mask-image:linear-gradient(90deg,var(--black) 85%,transparent)}
-  .links::-webkit-scrollbar{display:none}
-  .links a{white-space:nowrap}
-}
-
-/* HERO: a splash panel. The headline runs across both columns, over the sun. */
-.hero{padding-block:clamp(16px,2.4vw,32px) clamp(40px,6vw,80px)}
-.splash{position:relative;border:var(--rule) solid var(--line);display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden}
-.hero h1{position:relative;z-index:2;padding:clamp(22px,4vw,56px) clamp(44px,6vw,88px) 0 clamp(18px,4vw,56px);font-size:clamp(40px,11.2vw,96px);line-height:.86;letter-spacing:-.015em;pointer-events:none}
-.hero h1 .ln{display:block;overflow:hidden;padding-block:.05em .02em;margin-block:-.05em -.02em;padding-right:.2em}
+/* ---------- hero ---------- */
+.hero{min-height:calc(100dvh - 70px);display:grid;align-items:center;padding-block:clamp(36px,6vw,80px) clamp(56px,8vw,110px)}
+.hero .wrap{display:grid;gap:clamp(40px,5vw,72px);align-items:center;width:100%}
+@media(min-width:1000px){.hero .wrap{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}}
+.hero h1{font-size:clamp(46px,6.3vw,104px);line-height:.88}
+.hero h1 .ln{display:block;overflow:hidden;padding:.05em .2em .02em 0;margin:-.05em 0 -.02em}
 .hero h1 .ln>span{display:inline-block;transform:skewX(var(--lean));transform-origin:0 100%}
-.hero h1 .out>span{color:transparent;-webkit-text-stroke:max(1.5px,.02em) var(--fg)}
-.intro{position:relative;z-index:2;padding:clamp(22px,3vw,40px) clamp(18px,4vw,56px) 0}
-.intro .lede{color:var(--fg);max-width:46ch;background:var(--bg);border:var(--rule) solid var(--line);padding:14px 16px}
-.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
-.facts{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:6px 22px;margin:clamp(22px,3vw,36px) clamp(18px,4vw,56px) clamp(18px,3vw,32px);padding:14px 0 0;border-top:1px solid var(--hair);list-style:none;font-size:13px;color:var(--mute)}
-.facts b{color:var(--fg);font-weight:600}
-.tate{position:absolute;z-index:3;right:clamp(10px,1.6vw,22px);top:clamp(14px,2vw,26px);writing-mode:vertical-rl;font:900 clamp(16px,1.9vw,24px)/1 var(--kana);letter-spacing:.18em;color:var(--fg);user-select:none}
+.hero h1 .out>span{color:transparent;-webkit-text-stroke:max(1.5px,.018em) var(--fg)}
+.hero .lede{margin-top:26px;color:var(--fg);opacity:.86}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 0;padding:0;list-style:none}
+.facts li{font-size:13.5px;font-weight:600;padding:9px 14px;border-radius:999px;color:var(--mute)}
+.facts b{color:var(--fg);font-weight:800}
+.tate{position:absolute;right:max(14px,2vw);top:28px;writing-mode:vertical-rl;font:900 18px/1 var(--kana);letter-spacing:.3em;color:var(--mute);user-select:none;margin:0}
 .tate i{font-style:normal;color:var(--seal)}
-.art{position:relative;height:clamp(300px,84vw,460px);border-block:var(--rule) solid var(--line);margin-top:clamp(18px,3vw,28px);order:1}
-.hero h1{order:0}.intro{order:2}.facts{order:3}
-@media(min-width:960px){
-  .splash{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:auto 1fr auto;min-height:min(860px,calc(100dvh - 110px))}
-  .hero h1{grid-area:1/1/2/3;font-size:clamp(76px,8.6vw,140px)}
-  .art{grid-area:1/2/4/3;height:auto;margin:0;border-block:0;border-left:var(--rule) solid var(--line)}
-  .intro{grid-area:2/1/3/2;align-self:end}
-  .facts{grid-area:3/1/4/2}
-}
-.art .tone{position:absolute;inset:0;mask-image:radial-gradient(circle at 54% 62%,var(--black) 0,transparent 70%);-webkit-mask-image:radial-gradient(circle at 54% 62%,var(--black) 0,transparent 70%)}
-.sun,.orbit,.bigmark{position:absolute;left:62%;top:73%;translate:-50% -50%}
-.sun{width:min(70%,400px);aspect-ratio:1;border-radius:50%;background:var(--seal)}
-.orbit{width:min(118%,700px);aspect-ratio:1;overflow:visible;pointer-events:none}
-.orbit ellipse{fill:none;stroke:var(--fg);stroke-width:1.6;vector-effect:non-scaling-stroke}
-.bigmark{width:min(52%,300px);left:46%;top:64%;translate:-47% -55%;color:var(--fg);overflow:visible}
-.bigmark .spark{fill:var(--seal);transform-box:fill-box;transform-origin:50% 50%}
-.speed{position:absolute;inset:auto 0 0 0;height:30%;background:repeating-linear-gradient(var(--lean),transparent 0 14px,var(--hair) 14px 15px);mask-image:linear-gradient(transparent,var(--black));-webkit-mask-image:linear-gradient(transparent,var(--black))}
-.sona{position:absolute;z-index:1;right:4%;bottom:0;height:92%;margin:0}
-.sona img{height:100%;width:auto}
+@media(max-width:999px){.tate{display:none}}
+
+/* the 3D player card */
+.stage{position:relative;perspective:1100px;display:grid;justify-items:center;padding-inline:clamp(0px,3vw,40px)}
+.player{width:min(100%,390px);padding:16px;transform:rotateY(var(--ry,-12deg)) rotateX(var(--rx,5deg));transform-style:preserve-3d;transition:transform .6s var(--ease);color:var(--fg);border-radius:32px}
+.player .art{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:1;box-shadow:0 18px 40px rgb(0 0 0/.28);transform:translateZ(36px)}
+.player .art img{width:100%;height:100%;object-fit:cover}
+.player .meta{display:flex;align-items:center;gap:12px;margin-top:16px;transform:translateZ(22px)}
+.player .meta div{flex:1}
+.player .t{font-weight:800;font-size:19px;letter-spacing:-.02em;line-height:1.2}
+.player .a{color:var(--mute);font-size:14px}
+.prog{height:5px;border-radius:9px;background:var(--hair);margin-top:14px;overflow:hidden;transform:translateZ(18px)}
+.prog i{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(var(--p,.31));background:var(--fg);border-radius:9px;transition:transform .6s var(--ease)}
+.times{display:flex;justify-content:space-between;font:600 11.5px/1 var(--mono);color:var(--mute);margin-top:8px;font-variant-numeric:tabular-nums}
+.ctrl{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:8px;transform:translateZ(28px)}
+.ctrl button{display:grid;place-items:center;width:var(--hit);height:var(--hit);border:0;border-radius:50%;background:none;color:var(--fg);cursor:pointer;padding:0}
+.ctrl .pp{width:58px;height:58px;background:var(--fg);color:var(--bg);box-shadow:0 8px 20px var(--g-shadow)}
+.ctrl svg{width:22px;height:22px;fill:currentColor}
+.ctrl .pp .pause,.playing .ctrl .pp .play{display:none}.playing .ctrl .pp .pause{display:block}
+.lyric{margin-top:12px;padding:12px 14px;border-radius:16px;transform:translateZ(46px);min-height:74px}
+.lyric small{display:block;font:600 11px/1 var(--mono);color:var(--mute);margin-bottom:7px}
+.lyric p{font-weight:800;font-size:17px;line-height:1.3;letter-spacing:-.01em}
+.lyric .k{--k:0%;background:linear-gradient(90deg,var(--seal) var(--k),color-mix(in oklch,var(--fg) 34%,transparent) var(--k));-webkit-background-clip:text;background-clip:text;color:transparent}
+.no-k .lyric .k{--k:100%}
+.floaty{position:absolute;z-index:2;padding:10px 14px 10px 10px;border-radius:18px;font-size:13px;font-weight:800;display:flex;gap:10px;align-items:center;line-height:1.25;max-width:240px}
+.floaty img{width:36px;height:36px;border-radius:9px;flex:none}
+.floaty small{display:block;font-weight:600;color:var(--mute);font-size:11.5px}
+.floaty .ok{width:26px;height:26px;border-radius:50%;background:var(--ok);color:var(--white);display:grid;place-items:center;flex:none}
+.floaty .ok svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:3}
+.floaty.f1{left:-4%;top:16%}
+.floaty.f2{right:-6%;bottom:-4%}
+@media(max-width:560px){.floaty.f1{left:-2px;top:-14px}.floaty.f2{right:-2px;top:34%;bottom:auto}}
+.sona{position:absolute;margin:0;right:-6%;bottom:-4%;height:70%;z-index:3}
 .sona[hidden]{display:none}
-.art:has(.sona:not([hidden])) .bigmark{width:min(26%,160px);left:22%;top:78%}
-@media(max-width:959px){.sun,.orbit{top:56%}.bigmark{top:47%;left:44%;width:min(54%,300px)}.art .tone{mask-image:radial-gradient(circle at 54% 50%,var(--black) 0,transparent 70%);-webkit-mask-image:radial-gradient(circle at 54% 50%,var(--black) 0,transparent 70%)}}
+.sona img{height:100%;width:auto}
 
-/* THE MILL: a strip of numbered panels (a real sequence) */
-.mill h2{max-width:12ch}
-.millhead{display:grid;gap:18px 48px;align-items:end}
-@media(min-width:900px){.millhead{grid-template-columns:auto minmax(0,46ch)}}
-.stripbox{position:relative;margin-top:clamp(28px,4vw,48px)}
-.strip{position:relative;list-style:none;margin:0;padding:0;display:grid;gap:var(--gut);grid-template-columns:repeat(6,minmax(0,1fr))}
-.belt{position:absolute;left:0;right:0;top:50%;height:6px;background:var(--seal);transform-origin:0 50%;z-index:0}
-.strip li{position:relative;z-index:1;background:var(--bg);border:var(--rule) solid var(--line);padding:14px 14px 16px;display:flex;flex-direction:column;gap:6px;min-height:200px}
-.strip li:last-child{background:var(--fg);color:var(--bg)}
-.strip li:last-child p{color:var(--bg);opacity:.8}
-.strip .n{font:600 12px/1 var(--text);font-variant-numeric:tabular-nums;color:var(--mute)}
-.strip li:last-child .n{color:var(--bg)}
-.strip svg{width:40px;height:40px;margin:auto 0 8px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.strip h3{font-size:clamp(22px,2vw,28px)}
-.strip p{font-size:12.5px;line-height:1.45;color:var(--mute)}
-@media(max-width:899px){
-  .strip{grid-template-columns:minmax(0,1fr);gap:10px}
-  .belt{left:28px;right:auto;top:0;bottom:0;width:6px;height:auto;transform-origin:50% 0}
-  .strip li{min-height:0;display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:16px;padding:12px 14px;margin-left:0}
-  .strip li svg{grid-row:1/4;margin:0;align-self:center}
+/* ---------- story: a video becomes a song ---------- */
+.story .wrap{display:grid;gap:clamp(32px,4vw,64px);align-items:center}
+@media(min-width:1000px){.story .wrap{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);min-height:calc(100dvh - 90px)}}
+.steps{list-style:none;margin:30px 0 0;padding:0;display:grid;gap:8px}
+.steps li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:4px 12px;padding:14px 16px;border-radius:var(--r-md);transition:opacity .4s,background-color .4s,border-color .4s,box-shadow .4s;border:1px solid transparent}
+.steps .n{grid-row:1/3;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:600 13px/1 var(--mono);border:1.5px solid var(--hair);color:var(--mute)}
+.steps b{font-size:17px;letter-spacing:-.02em;line-height:1.3}
+.steps span:last-child{color:var(--mute);font-size:15px;line-height:1.5}
+.pin .steps li{opacity:.42}
+.pin .steps li.on{opacity:1;background:var(--g-fill);border-color:var(--g-edge);box-shadow:inset 0 1px 0 var(--g-rim),0 12px 30px var(--g-shadow)}
+.pin .steps li.on .n{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.mill{position:relative;width:100%;max-width:640px;margin-inline:auto;display:grid;gap:14px}
+.mill .card{padding:14px;border-radius:24px}
+@media(min-width:1000px){.mill{display:block;aspect-ratio:1.02}.mill .card{position:absolute}}
+.vid{left:0;top:2%}
+.thumb{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:var(--black)}
+.thumb>img{position:absolute;left:12%;top:-20%;width:76%;height:auto;filter:saturate(.9)}
+.thumb .bars{position:absolute;inset:0;background:linear-gradient(90deg,var(--black) 12%,transparent 12% 88%,var(--black) 88%)}
+.thumb .burn{position:absolute;left:15%;top:8%;font:700 clamp(13px,1.7vw,19px)/1.05 var(--display);color:var(--white);text-transform:uppercase;text-shadow:0 2px 6px rgb(0 0 0/.6)}
+.thumb .dur{position:absolute;right:3%;bottom:5%;font:600 11px/1 var(--mono);background:rgb(0 0 0/.78);color:var(--white);padding:4px 6px;border-radius:4px}
+.thumb .crop{position:absolute;top:0;bottom:0;left:50%;aspect-ratio:1;translate:-50% 0;border:2px dashed var(--white);border-radius:4px;box-shadow:0 0 0 999px rgb(0 0 0/.5)}
+.vrow{display:flex;gap:10px;margin-top:12px;align-items:flex-start}
+.vrow .av{width:34px;height:34px;border-radius:50%;flex:none;overflow:hidden}
+.vrow .av img{width:100%;height:100%;object-fit:cover}
+.vrow b{display:block;font-size:14.5px;line-height:1.3}
+.vrow small{color:var(--mute);font-size:12.5px}
+.tagc{right:0;top:40%}
+.tagc .src{font:600 11.5px/1.45 var(--mono);color:var(--mute);text-decoration:line-through;text-decoration-color:var(--seal);text-decoration-thickness:2px;margin-bottom:12px}
+.tagc dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px;margin:0;font-size:14px;align-items:center}
+.tagc dt{color:var(--mute);font:600 12px/1 var(--mono)}
+.tagc dd{margin:0;font-weight:800}
+.tagc dd i{font-style:normal;font-weight:700;display:inline-block;padding:3px 9px;border-radius:999px;background:var(--g-fill-2);font-size:12.5px;margin:0 4px 0 0}
+.libc{left:5%;bottom:0}
+@media(min-width:1000px){.vid{width:86%}.tagc{width:60%}.libc{width:78%}}
+.libc .scr{background:var(--app);color:var(--app-fg);border-radius:14px;padding:10px}
+.libc .hd{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:700;color:var(--app-mute);padding:2px 6px 8px}
+.trk{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:6px;border-radius:10px;font-size:13.5px}
+.trk img{width:40px;height:40px;border-radius:6px}
+.trk b{display:block;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.trk small{color:var(--app-mute);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk .d{font:600 11.5px var(--mono);color:var(--app-mute);font-variant-numeric:tabular-nums}
+.trk.new{background:var(--app-2);box-shadow:0 1px 3px rgb(0 0 0/.08)}
+.trk.new b::after{content:"New";margin-left:8px;font:800 10px/1 var(--text);padding:3px 7px;border-radius:999px;background:var(--app-fg);color:var(--app);vertical-align:2px}
+
+/* ---------- features: list + sticky preview ---------- */
+.feat .grid{display:grid;gap:clamp(28px,5vw,72px);margin-top:clamp(28px,4vw,56px)}
+@media(min-width:1000px){.feat .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.flist{list-style:none;margin:0;padding:0}
+.flist>li{padding:clamp(26px,5vh,52px) 0;border-top:1px solid var(--hair)}
+.flist>li:last-child{border-bottom:1px solid var(--hair)}
+.flist h3{font:700 clamp(28px,3vw,42px)/1 var(--display);text-transform:uppercase;letter-spacing:-.005em;transition:opacity .3s}
+.flist p{margin-top:12px;color:var(--mute);max-width:46ch}
+.flist .demo{font-size:13px;margin-top:10px}
+.flist>li>.pvbox{margin-top:20px}
+@media(min-width:1000px){
+  .flist>li{opacity:.4;transition:opacity .35s}
+  .flist>li.on{opacity:1}
+  .flist>li>.pvbox{display:none}
+  html:not(.js) .flist>li{opacity:1}html:not(.js) .flist>li>.pvbox{display:block}html:not(.js) .preview{display:none}
 }
-.note{margin-top:18px;font-size:13px;color:var(--mute);max-width:70ch}
+.preview{display:none}
+@media(min-width:1000px){.preview{display:block;position:sticky;top:96px;height:min(540px,calc(100dvh - 140px));border-radius:var(--r-lg);padding:14px}
+  .preview .pv{position:absolute;inset:14px;opacity:0;transform:translateY(14px) scale(.98);transition:opacity .45s,transform .5s var(--ease);visibility:hidden}
+  .preview .pv.on{opacity:1;transform:none;visibility:visible}}
+.pvbox{border-radius:22px;padding:10px}
+.pv{border-radius:16px;background:var(--app);color:var(--app-fg);padding:20px;overflow:hidden;font-size:13.5px;line-height:1.45}
+.pv h4{font-size:16px;font-weight:800;letter-spacing:-.01em;margin:0 0 2px}
+.pv .sub{color:var(--app-mute);font-size:12.5px;margin-bottom:14px}
+.li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--app-2);margin-bottom:8px;box-shadow:0 1px 2px rgb(0 0 0/.05)}
+.li small{display:block;color:var(--app-mute);font-size:12px}
+.li .dotg{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}
+.li .l{display:flex;gap:10px;align-items:center}
+.pill{font:800 11px/1 var(--text);padding:6px 9px;border-radius:999px;background:var(--app-3);color:var(--app-fg);white-space:nowrap}
+.covpair{display:grid;grid-template-columns:1.7fr auto 1fr;gap:12px;align-items:center}
+.covpair .w{aspect-ratio:16/9;border-radius:8px;overflow:hidden;position:relative;background:var(--black)}
+.covpair .w img{position:absolute;left:12%;width:76%;top:-20%}
+.covpair .w::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--black) 12%,transparent 12% 88%,var(--black) 88%)}
+.covpair .s{aspect-ratio:1;border-radius:8px;overflow:hidden}
+.covpair .s img{width:100%;height:100%;object-fit:cover}
+.covpair svg{width:22px;height:22px;stroke:var(--app-mute);fill:none;stroke-width:2.2}
+.seg{display:flex;gap:4px;margin-top:14px;padding:4px;border-radius:999px;background:var(--app-3);width:max-content;max-width:100%;font-size:12px;font-weight:800}
+.seg span{padding:7px 12px;border-radius:999px;color:var(--app-mute)}
+.seg span.on{background:var(--app-2);color:var(--app-fg);box-shadow:0 1px 3px rgb(0 0 0/.12)}
+.lrc{display:grid;gap:4px;font-size:15px;font-weight:700;color:var(--app-mute)}
+.lrc span{display:grid;grid-template-columns:48px 1fr;gap:8px;align-items:baseline}
+.lrc em{font:600 11.5px/1 var(--mono);font-style:normal;font-variant-numeric:tabular-nums}
+.lrc .cur{color:var(--app-fg);font-size:19px;font-weight:800}
+.ask{border-radius:14px;background:var(--app-2);padding:12px 14px;font-weight:800;display:flex;gap:10px;align-items:center;box-shadow:0 1px 2px rgb(0 0 0/.05)}
+.ask small{display:block;color:var(--app-mute);font-weight:600}
+.ask .go{margin-left:auto;padding:8px 12px;border-radius:999px;background:var(--app-fg);color:var(--app);font-size:12px;white-space:nowrap}
+.minirow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.minirow img{border-radius:8px;aspect-ratio:1;object-fit:cover;width:100%}
+.minirow small{display:block;font-size:11px;color:var(--app-mute);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plist{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.plist div{background:var(--app-2);border-radius:12px;padding:12px;box-shadow:0 1px 2px rgb(0 0 0/.05)}
+.plist b{display:block}
+.plist small{display:block;color:var(--app-mute);font-size:12px}
 
-/* BENTO: manga panels of different sizes */
-.feat{background:var(--bg-2)}
-.bento{display:grid;gap:var(--gut);margin-top:clamp(28px,4vw,48px);grid-template-columns:minmax(0,1fr)}
-@media(min-width:720px){.bento{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(min-width:1100px){.bento{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(150px,auto)}
-  .p-cover{grid-column:1/4;grid-row:1/4}.p-tags{grid-column:4/7;grid-row:1/3}.p-lyric{grid-column:4/7;grid-row:3/4}
-  .p-mix{grid-column:1/3}.p-box{grid-column:3/5}.p-health{grid-column:5/7}}
-@media(min-width:720px) and (max-width:1099px){.p-cover,.p-lyric{grid-column:1/-1}}
-.panel{position:relative;background:var(--bg);border:var(--rule) solid var(--line);padding:clamp(18px,2vw,26px);display:flex;flex-direction:column;gap:12px}
-.panel p{color:var(--mute);font-size:14px;max-width:58ch}
-.panel .demo{font-size:11.5px;color:var(--mute);margin-top:auto}
-.panel h3 .lean{transform-origin:0 100%}
+/* ---------- listener home ---------- */
+.home .wrap{display:grid;gap:clamp(40px,5vw,72px);align-items:center}
+@media(min-width:1000px){.home .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.bul{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:14px}
+.bul li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;color:var(--mute)}
+.bul li b{color:var(--fg)}
+.bul svg{width:22px;height:22px;stroke:var(--fg);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-top:3px}
+.phonewrap{perspective:1200px;display:grid;justify-items:center}
+.phone{width:min(100%,360px);padding:9px;border-radius:46px;transform:rotateY(var(--ry,12deg)) rotateX(var(--rx,4deg));transition:transform .6s var(--ease)}
+.phone .scr{border-radius:37px;background:var(--app);color:var(--app-fg);padding:18px 14px 20px;overflow:hidden;font-size:13px}
+.phone .p-top{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;padding:0 4px}
+.phone .p-top img{width:24px;height:24px}
+.tabs2{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 14px;padding:4px;border-radius:22px;background:var(--app-2);font-size:12.5px;font-weight:700}
+.tabs2 span{padding:8px 12px;border-radius:999px;color:var(--app-mute)}
+.tabs2 span.on{background:var(--app-fg);color:var(--app)}
+.phone h4{margin:0 4px 10px;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.card2{background:var(--app-2);border-radius:20px;padding:12px;box-shadow:0 1px 2px rgb(0 0 0/.06)}
+.card2>b{display:block;font-size:15px}
+.card2>small{display:block;color:var(--app-mute);font-size:11.5px;margin-bottom:10px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stats div{background:var(--app-3);border-radius:14px;padding:9px 11px}
+.stats small{display:block;color:var(--app-mute);font-size:11px;line-height:1.3}
+.stats b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+.mixrow{display:flex;gap:10px;margin-top:14px;overflow:hidden}
+.mx{flex:none;width:118px}
+.mos{display:grid;grid-template-columns:1fr 1fr;border-radius:12px;overflow:hidden;aspect-ratio:1;position:relative}
+.mos img{width:100%;height:100%;object-fit:cover}
+.mos span{position:absolute;inset:auto 0 0 0;padding:16px 8px 7px;font:700 14px/1 var(--display);text-transform:uppercase;color:var(--white);background:linear-gradient(transparent,rgb(0 0 0/.65))}
+.mx b{display:block;font-size:12.5px;margin-top:6px}
+.mx small{display:block;color:var(--app-mute);font-size:11px}
+.req{margin-top:14px;background:var(--app-2);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:12.5px}
+.req img{width:34px;height:34px;border-radius:6px}
+.req small{display:block;color:var(--app-mute)}
+.req i{font-style:normal;margin-left:auto;font-weight:800;padding:6px 10px;border-radius:999px;background:var(--app-3);white-space:nowrap}
 
-/* cover slider */
-.p-cover .cmp{position:relative;aspect-ratio:1;max-height:560px;border:var(--rule) solid var(--line);overflow:hidden;background:var(--ink-0);touch-action:pan-y;user-select:none;margin-inline:auto;width:100%}
-.cmp .raw,.cmp .clean{position:absolute;inset:0}
-.cmp .clean img{width:100%;height:100%;object-fit:cover}
-.cmp .raw{background:var(--black);display:grid;place-items:center;clip-path:inset(0 calc(100% - var(--x,50%)) 0 0)}
-.cmp .raw .vid{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden}
-.cmp .raw .vid img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;filter:saturate(.85)}
-.cmp .raw .burn{position:absolute;left:4%;top:6%;font:700 clamp(14px,2.4vw,22px)/1.05 var(--display);color:var(--white);text-shadow:0 2px 0 var(--black);text-transform:uppercase}
-.cmp .raw .badge{position:absolute;right:4%;bottom:7%;font:600 11px/1 var(--text);background:rgb(0 0 0/.75);color:var(--white);padding:4px 6px}
-.cmp .raw .bar{position:absolute;left:0;right:0;height:18%;background:var(--black)}
-.cmp .handle{position:absolute;top:0;bottom:0;left:var(--x,50%);width:3px;margin-left:-1.5px;background:var(--white);box-shadow:0 0 0 1px var(--black);pointer-events:none}
-.cmp .handle::after{content:"";position:absolute;top:50%;left:50%;width:40px;height:40px;translate:-50% -50%;border-radius:50%;background:var(--seal);box-shadow:0 0 0 3px var(--white)}
-.cmp .lab{position:absolute;bottom:10px;font:600 11.5px/1 var(--text);background:var(--paper-0);color:var(--ink-0);padding:6px 8px;z-index:2}
-.cmp .lab.l{left:10px}.cmp .lab.r{right:10px}
-.cmp input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;z-index:3}
-.cmp:has(input:focus-visible){outline:3px solid var(--seal);outline-offset:3px}
+/* coverflow of mixes */
+.flow{margin-top:clamp(56px,7vw,100px);perspective:1200px;position:relative}
+.flow ul{list-style:none;margin:0;padding:24px calc(50% - 110px) 30px;display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(90deg,transparent,var(--black) 10%,var(--black) 90%,transparent);mask-image:linear-gradient(90deg,transparent,var(--black) 10%,var(--black) 90%,transparent)}
+.flow ul::-webkit-scrollbar{display:none}
+.flow li{flex:none;width:220px;scroll-snap-align:center;transform:rotateY(var(--fy,0deg)) scale(var(--fs,1));transform-style:preserve-3d;will-change:transform}
+.flow .cv{border-radius:var(--r-md);overflow:hidden;aspect-ratio:1;box-shadow:0 22px 44px var(--g-shadow);position:relative}
+.flow .cv img{width:100%;height:100%;object-fit:cover}
+.flow .cv.mos{display:grid}
+.flow b{display:block;margin-top:14px;font-size:16px;font-weight:800}
+.flow small{color:var(--mute);font-size:13.5px}
+.flowctl{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:8px}
+.flowctl button{width:var(--hit);height:var(--hit);border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--fg);padding:0}
+.flowctl svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.flowctl p{font-size:13.5px;color:var(--mute)}
 
-/* tags */
-.retitle{font-size:13px;border-left:var(--rule) solid var(--seal);padding:2px 0 2px 12px;display:grid;gap:4px}
-.retitle s{color:var(--mute);text-decoration-color:var(--seal);text-decoration-thickness:2px}
-.retitle dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:0}
-.retitle dt{color:var(--mute)}.retitle dd{margin:0;font-weight:600}
-.chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
-.chips li{display:inline-flex;align-items:baseline;gap:10px;border:1.5px solid var(--line);padding:6px 10px;font-size:13px}
-.chips b{font-weight:600;font-variant-numeric:tabular-nums;color:var(--mute)}
-
-/* karaoke */
-.p-lyric{background:var(--fg);color:var(--bg)}
-.p-lyric p,.p-lyric .demo{color:var(--bg);opacity:.75}
-.panel .karaoke{color:inherit;opacity:1;max-width:none;font:700 clamp(28px,3.4vw,46px)/1.05 var(--display);text-transform:uppercase;margin:4px 0}
-.karaoke span{--k:0%;display:inline;background:linear-gradient(90deg,var(--seal) var(--k),color-mix(in oklch,var(--bg) 38%,transparent) var(--k));-webkit-background-clip:text;background-clip:text;color:transparent}
-.no-k .karaoke span{--k:100%}
-.again{align-self:flex-start;font:600 12.5px/1 var(--text);color:var(--bg);background:none;border:1.5px solid var(--bg);min-height:var(--hit);padding:0 14px;cursor:pointer}
-.again:focus-visible{outline-color:var(--seal)}
-
-/* MIXES carousel with masked edges */
-.mixes .row{list-style:none;display:grid;grid-auto-flow:column;grid-auto-columns:clamp(190px,22vw,270px);gap:var(--gut);overflow-x:auto;scroll-snap-type:x mandatory;padding:6px var(--pad) 18px;margin-top:clamp(24px,3vw,40px);scrollbar-width:thin;mask-image:linear-gradient(90deg,transparent,var(--black) var(--pad),var(--black) calc(100% - var(--pad)),transparent);-webkit-mask-image:linear-gradient(90deg,transparent,var(--black) var(--pad),var(--black) calc(100% - var(--pad)),transparent)}
-.mix{scroll-snap-align:center;margin:0}
-.row:focus-visible{outline-offset:-3px}
-.mix .art2{position:relative;aspect-ratio:1;border:var(--rule) solid var(--line);overflow:hidden;background:var(--c1)}
-.mix .art2::before{content:"";position:absolute;inset:0;background-image:radial-gradient(circle,var(--c2) 1.3px,transparent 1.7px);background-size:8px 8px;mask-image:linear-gradient(135deg,transparent 35%,var(--black));-webkit-mask-image:linear-gradient(135deg,transparent 35%,var(--black))}
-.mix .disc{position:absolute;width:46%;aspect-ratio:1;border-radius:50%;background:var(--c3);right:10%;top:12%}
-.mix .big{position:absolute;left:8%;bottom:4%;font:700 clamp(64px,8vw,104px)/.8 var(--display);color:var(--c2);transform:skewX(var(--lean))}
-.mix .cap{margin-top:10px;font-size:13px}
-.mix .cap b{display:block;font-weight:600}
-.mix .cap span{color:var(--mute)}
-.m1{--c1:var(--ink-0);--c2:var(--paper-0);--c3:var(--seal)}
-.m2{--c1:var(--seal);--c2:var(--ink-0);--c3:var(--paper-0)}
-.m3{--c1:var(--navy);--c2:var(--paper-0);--c3:var(--seal)}
-.m4{--c1:var(--paper-0);--c2:var(--ink-0);--c3:var(--umber)}
-.m5{--c1:var(--umber);--c2:var(--paper-0);--c3:var(--ink-0)}
-.m6{--c1:var(--paper-1);--c2:var(--navy);--c3:var(--seal)}
-
-/* SCREENS */
-.shots{display:grid;gap:var(--gut);margin-top:clamp(28px,4vw,48px);grid-template-columns:repeat(2,minmax(0,1fr))}
-@media(min-width:900px){.shots{grid-template-columns:minmax(0,2.5fr) minmax(0,1fr) minmax(0,1fr);align-items:start}}
-.shot{margin:0;border:var(--rule) solid var(--line);background:var(--ink-0)}
+/* ---------- screens ---------- */
+.deck{perspective:1600px;margin-top:clamp(36px,5vw,64px)}
+.tiltdeck{display:grid;gap:clamp(14px,2vw,24px);transform:rotateX(var(--sxr,0deg));transform-origin:50% 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:900px){.tiltdeck{grid-template-columns:minmax(0,2.5fr) minmax(0,1fr) minmax(0,1fr);align-items:start}}
+.shot{margin:0;padding:8px;border-radius:24px}
 .shot.desk{grid-column:1/-1}
 @media(min-width:900px){.shot.desk{grid-column:auto}}
-.shot img{width:100%;height:auto}
-.shot figcaption{background:var(--bg);border-top:var(--rule) solid var(--line);padding:10px 12px;font-size:12.5px;color:var(--mute)}
-.shot figcaption b{color:var(--fg);font-weight:600}
+.shot img{width:100%;height:auto;border-radius:16px}
+.shot figcaption{padding:10px 8px 4px;font-size:14px;color:var(--mute)}
+.shot figcaption b{color:var(--fg)}
 
-/* INSTALL: ink section */
-.ink{border-block:var(--rule) solid var(--paper-0);background:var(--ink-0);color:var(--paper-0);--fg:var(--paper-0);--line:rgb(245 246 246/.85);--hair:rgb(245 246 246/.18);--mute:var(--mute-d);--dot:rgb(245 246 246/.35)}
-.two{display:grid;gap:clamp(28px,5vw,72px)}
-@media(min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
-.tabs{display:flex;gap:0;margin-bottom:-3px}
-.tabs button{font:600 14px/1 var(--text);min-height:var(--hit);padding:0 20px;border:var(--rule) solid var(--line);border-bottom:0;background:transparent;color:var(--paper-0);cursor:pointer}
-.tabs button+button{border-left:0}
-.tabs button[aria-selected=true]{background:var(--paper-0);color:var(--ink-0)}
-pre{overflow-x:auto;margin:0;padding:20px;border:var(--rule) solid var(--line);background:var(--code-bg);color:var(--paper-0);font:13.5px/1.7 var(--text);tab-size:2}
-pre .c{color:var(--code-c)}
-.ink .lede{color:var(--mute-d)}
-.ink a{color:var(--paper-0)}
-.steps{margin:22px 0 0;padding:0;list-style:none;display:grid;gap:10px;counter-reset:s}
-.steps li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;font-size:14px;color:var(--mute-d)}
-.steps li::before{content:counter(s);font:700 22px/1 var(--display);color:var(--seal)}
+/* ---------- install ---------- */
+.install .wrap{display:grid;gap:clamp(32px,5vw,72px);align-items:start}
+@media(min-width:1000px){.install .wrap{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
+.term{border-radius:var(--r-lg);overflow:hidden;padding:0;background-color:color-mix(in oklch,var(--term) 84%,transparent);color:var(--paper-0);border-color:rgb(255 255 255/.1)}
+.term .tb{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid rgb(255 255 255/.08)}
+.term .dots{display:flex;gap:6px;margin:0 8px 0 6px}.term .dots i{width:11px;height:11px;border-radius:50%;background:rgb(255 255 255/.18)}
+.tabs{display:flex;gap:4px}
+.tabs button{font:700 13.5px/1 var(--text);min-height:var(--hit);padding:0 16px;border-radius:999px;border:0;background:transparent;color:var(--term-c);cursor:pointer}
+.tabs button[aria-selected=true]{background:rgb(255 255 255/.12);color:var(--paper-0)}
+.copy{margin-left:auto;font:700 13px/1 var(--text);min-height:var(--hit);padding:0 14px;border-radius:999px;border:1px solid rgb(255 255 255/.14);background:transparent;color:var(--paper-0);cursor:pointer}
+pre{margin:0;padding:20px;overflow-x:auto;font:13.5px/1.75 var(--mono);tab-size:2}
+pre .c{color:var(--term-c)}
+.isteps{list-style:none;margin:26px 0 0;padding:0;display:grid;gap:14px;counter-reset:s}
+.isteps li{counter-increment:s;display:grid;grid-template-columns:30px minmax(0,1fr);gap:14px;color:var(--mute)}
+.isteps li::before{content:counter(s);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:600 13px/1 var(--mono);color:var(--bg);background:var(--fg)}
+.install .lede+.lede{margin-top:18px}
 
-/* SWITCHES */
-.scroll{overflow-x:auto;margin-top:clamp(24px,3vw,40px)}
-table{border-collapse:collapse;width:100%;font-size:14px;border:var(--rule) solid var(--line)}
-th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--hair);vertical-align:top}
-thead th{font:600 12.5px/1.2 var(--text);color:var(--mute);border-bottom:var(--rule) solid var(--line)}
-.on{white-space:nowrap;font-weight:600}
-.on.y::before{content:"";display:inline-block;width:.7em;height:.7em;border-radius:50%;background:var(--seal);margin-right:8px;vertical-align:.02em}
-.on.n{color:var(--mute);font-weight:400}
-.on.n::before{content:"";display:inline-block;width:.7em;height:.7em;border-radius:50%;border:1.5px solid var(--mute);margin-right:8px;vertical-align:-.02em;box-sizing:border-box}
-@media(max-width:640px){
-  table,tbody,tr,td{display:block}thead{display:none}
-  tr{padding:10px 12px;border-bottom:1px solid var(--hair)}
-  td{border:0;padding:2px 0;display:flex;justify-content:space-between;gap:12px}
-  td:first-child{font-weight:600}
-  td+td::before{content:attr(data-l);color:var(--mute);font-weight:400}
-}
+/* ---------- switches ---------- */
+.sw{display:grid;gap:10px;margin-top:clamp(28px,4vw,48px);grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.sw label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 14px;align-items:center;padding:15px 16px 15px 18px;border-radius:var(--r-md);cursor:pointer;min-height:var(--hit)}
+.sw label b{font-size:15.5px;line-height:1.35}
+.sw label small{grid-column:1;color:var(--mute);font-size:13px;line-height:1.4}
+.sw input{appearance:none;-webkit-appearance:none;grid-row:1/3;grid-column:2;width:52px;height:32px;border-radius:999px;background:var(--hair);position:relative;cursor:pointer;transition:background-color .25s;margin:0;box-shadow:inset 0 1px 2px rgb(0 0 0/.12)}
+.sw input::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:var(--white);box-shadow:0 2px 6px rgb(0 0 0/.25);transition:transform .3s var(--ease)}
+.sw input:checked{background:var(--fg)}
+.sw input:checked::after{transform:translateX(20px);background:var(--bg)}
+.sw input:focus-visible{outline:3px solid var(--seal);outline-offset:3px}
+.note{margin-top:16px;font-size:14px;color:var(--mute);max-width:70ch}
 
-/* SMALL PRINT */
-.fine{display:grid;gap:var(--gut)}
-@media(min-width:900px){.fine{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.fine .panel{gap:10px}
-.fine h3{font-size:clamp(26px,2.6vw,36px)}
+/* ---------- fine print ---------- */
+.fine .cols{display:grid;gap:clamp(24px,3vw,48px)}
+@media(min-width:900px){.fine .cols{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.fine h3{margin-bottom:10px}
+.fine p{color:var(--mute);font-size:15px}
+.fine p+p{margin-top:10px}
+.fine article{padding-top:20px;border-top:1px solid var(--hair)}
 
-/* CONTRIBUTE + FOOTER */
-.join{border-top:var(--rule) solid var(--line)}
-.join .two{align-items:end}
-.join .actions{margin-top:22px}
-footer{background:var(--ink-0);color:var(--paper-0);padding-block:clamp(40px,6vw,72px) max(28px,env(safe-area-inset-bottom,0px));--mute:var(--mute-d)}
-footer .mega{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;border-bottom:1px solid rgb(245 246 246/.2);padding-bottom:24px}
-footer .mega img{width:min(560px,78%);height:auto}
-footer .tate2{writing-mode:vertical-rl;font:900 clamp(20px,3vw,36px)/1 var(--kana);letter-spacing:.2em}
+/* ---------- end ---------- */
+.cta{padding:clamp(36px,6vw,80px) clamp(20px,4vw,64px);text-align:center;display:grid;justify-items:center;gap:18px;overflow:hidden;border-radius:36px}
+.cta h2{font-size:clamp(40px,6.2vw,92px)}
+.cta .lede{margin-inline:auto}
+.cta .actions{justify-content:center;margin-top:6px}
+footer{padding:clamp(40px,6vw,72px) 0 max(28px,env(safe-area-inset-bottom,0px))}
+footer .mega{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;border-bottom:1px solid var(--hair);padding-bottom:22px}
+footer .mega img{width:min(520px,78%);height:auto}
+footer .tate2{writing-mode:vertical-rl;font:900 clamp(18px,2.6vw,30px)/1 var(--kana);letter-spacing:.25em;margin:0}
 footer .tate2 i{font-style:normal;color:var(--seal)}
-footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between;padding-top:20px;font-size:12.5px;color:var(--mute-d)}
-footer a{color:var(--paper-0)}
+footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between;padding-top:18px;font-size:13.5px;color:var(--mute)}
 
-/* reveal: hidden only when JS + GSAP will run */
-.js.motion [data-rise]{opacity:0}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-@media print{.top,.tate,.art{display:none}.splash{min-height:0}}
+/* reveal: only when GSAP runs; opacity keeps everything focusable */
+.motion [data-rise]{opacity:0}
+@media(prefers-reduced-motion:reduce){.player,.phone{transition:none}}
+@media print{.scene,.top{display:none}.glass{-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
+<div class="scene" aria-hidden="true">
+  <div class="glow"></div><div class="glow b"></div>
+  <div class="tone"></div>
+  <div class="orb"><div class="sun"></div><div class="ring"><i></i><b></b></div></div>
+</div>
+
 <header class="top">
-  <div class="wrap">
+  <div class="bar glass">
     <a class="brand" href="./" aria-label="Sonomill home">
       <img class="lt" src="img/logo-color.svg" alt="" width="117" height="32">
       <img class="dk" src="img/logo-color-dark.svg" alt="" width="117" height="32">
     </a>
     <nav class="links" aria-label="Main">
-      <a href="#mill">How it works</a><a href="#features">Features</a><a href="#mixes">Mixes</a><a href="#screens">Screens</a><a href="#install">Install</a><a href="#switches">Switches</a><a href="https://github.com/1maginated/sonomill">GitHub</a>
+      <a href="#how">How it works</a><a href="#features">Features</a><a href="#mixes">Mixes</a><a href="#screens">Screens</a><a href="#install">Install</a><a href="#switches">Switches</a><a href="https://github.com/1maginated/sonomill">GitHub</a>
     </nav>
     <button class="theme" type="button" aria-label="Switch to dark theme" id="theme">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>
@@ -324,145 +445,199 @@ footer a{color:var(--paper-0)}
 
 <main id="main">
 <section class="hero" aria-labelledby="h1">
+  <p class="tate" aria-hidden="true" lang="ja">ソノミル<i>・</i>オトプレス</p>
   <div class="wrap">
-    <div class="splash">
-      <div class="art" aria-hidden="true">
-        <div class="tone"></div>
-        <div class="sun"></div>
-        <div class="speed"></div>
-        <svg class="orbit" viewBox="0 0 100 100"><ellipse cx="50" cy="50" rx="49" ry="13" transform="rotate(-18 50 50)" pathLength="1"/></svg>
-        <svg class="bigmark" viewBox="2 10 92 78"><defs><clipPath id="hm-f"><rect x="-2" y="44" width="100" height="50"/></clipPath><mask id="hm-n" maskUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140"><rect x="-20" y="-20" width="140" height="140" fill="#fff"/><path d="M2 44A46 13 0 1 0 94 44A46 13 0 1 0 2 44ZM5.2 43.3A42.8 9.2 0 1 0 90.8 43.3A42.8 9.2 0 1 0 5.2 43.3Z" transform="rotate(-18 48 44)" fill="#000" fill-rule="evenodd" stroke="#000" stroke-width="5.6" clip-path="url(#hm-f)"/></mask><mask id="hm-r" maskUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140"><rect x="-20" y="-20" width="140" height="140" fill="#fff"/><g fill="#000" stroke="#000" stroke-width="5.6" stroke-linejoin="round"><ellipse cx="16.88" cy="76.5" rx="12.2" ry="8.4" transform="rotate(-24 16.88 76.5)"/><ellipse cx="51.68" cy="71.5" rx="12.2" ry="8.4" transform="rotate(-24 51.68 71.5)"/><path d="M29.18 27L71.29 17.5L62.73 71.5L56.13 71.5L62.78 29.54L34.36 35.96L27.94 76.5L21.34 76.5Z"/><path d="M34.36 35.96L62.78 29.54L56.13 71.5L27.94 76.5Z"/></g></mask></defs><g class="nt"><path d="M2 44A46 13 0 1 0 94 44A46 13 0 1 0 2 44ZM5.2 43.3A42.8 9.2 0 1 0 90.8 43.3A42.8 9.2 0 1 0 5.2 43.3Z" transform="rotate(-18 48 44)" fill="currentColor" fill-rule="evenodd" mask="url(#hm-r)"/><g fill="currentColor" mask="url(#hm-n)"><ellipse cx="16.88" cy="76.5" rx="12.2" ry="8.4" transform="rotate(-24 16.88 76.5)"/><ellipse cx="51.68" cy="71.5" rx="12.2" ry="8.4" transform="rotate(-24 51.68 71.5)"/><path d="M29.18 27L71.29 17.5L62.73 71.5L56.13 71.5L62.78 29.54L34.36 35.96L27.94 76.5L21.34 76.5Z"/></g><path d="M2 44A46 13 0 1 0 94 44A46 13 0 1 0 2 44ZM5.2 43.3A42.8 9.2 0 1 0 90.8 43.3A42.8 9.2 0 1 0 5.2 43.3Z" transform="rotate(-18 48 44)" fill="currentColor" fill-rule="evenodd" clip-path="url(#hm-f)"/></g><path class="spark" d="M17 12Q18.44 19.56 26 21Q18.44 22.44 17 30Q15.56 22.44 8 21Q15.56 19.56 17 12Z"/></svg>
-        <!-- Sona slot: drop her hero art in site/img/sona-hero.webp, set width/height, then remove `hidden`. -->
-        <figure class="sona" hidden><img src="img/sona-hero.webp" alt="Sona, the Sonomill mascot" width="800" height="1200" loading="lazy" decoding="async"></figure>
-      </div>
+    <div>
       <h1 id="h1"><span class="ln"><span>Your playlists,</span></span><span class="ln out"><span>pressed into</span></span><span class="ln"><span>a real library.</span></span></h1>
-      <div class="intro">
-        <p class="lede" data-rise>Sonomill is a free add-on for Navidrome. It downloads the songs in the playlists you choose, tags them properly, gives them clean covers, and builds daily mixes from what you actually play. You listen in the app you already like.</p>
-        <div class="actions" data-rise><a class="btn press" href="#install">Install on your server</a><a class="btn" href="https://github.com/1maginated/sonomill">Read the code</a></div>
-      </div>
+      <p class="lede" data-rise>Sonomill is a free add-on for Navidrome. It downloads the songs in the playlists you choose, tags them properly, gives them clean covers, and builds daily mixes from what you actually play. You listen in the app you already like.</p>
+      <div class="actions" data-rise><a class="btn press" href="#install">Install on your server</a><a class="btn" href="https://github.com/1maginated/sonomill">Read the code</a></div>
       <ul class="facts" data-rise>
-        <li><b>MIT</b> free and open source</li>
-        <li><b>CPU only</b> works; a GPU is optional</li>
-        <li><b>Docker, pipx</b> or Windows tasks</li>
+        <li class="glass"><b>MIT</b> free and open source</li>
+        <li class="glass"><b>CPU only</b> works, a GPU is optional</li>
+        <li class="glass"><b>Docker, pipx</b> or Windows tasks</li>
       </ul>
-      <p class="tate" aria-hidden="true" lang="ja">ソノミル<i>・</i>オトプレス</p>
+    </div>
+
+    <div class="stage" data-rise>
+      <div class="player glass lens" id="player" data-tilt>
+        <div class="art"><img src="img/covers/low-tide.webp" alt="" width="480" height="480" decoding="async"></div>
+        <div class="meta"><div><div class="t">Low Tide</div><div class="a">Mara Vell · Harbour Lights</div></div></div>
+        <div class="prog" aria-hidden="true"><i></i></div>
+        <div class="times" aria-hidden="true"><span id="tnow">1:06</span><span>3:34</span></div>
+        <div class="ctrl">
+          <button type="button" aria-label="Previous line" id="prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+          <button type="button" class="pp" id="pp" aria-label="Play the demo" aria-pressed="false"><svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          <button type="button" aria-label="Next line" id="next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+        </div>
+        <div class="lyric glass" aria-live="polite"><small>Lyrics, synced</small><p id="line">Low tide and the lights are coming home</p></div>
+      </div>
+      <div class="floaty f1 glass" aria-hidden="true"><span class="ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Tagged and cover made<small>Low Tide, Mara Vell</small></span></div>
+      <div class="floaty f2 glass" aria-hidden="true"><img src="img/covers/glass-rain.webp" alt="" width="36" height="36"><span>Daily Mix 2<small>12 new songs this morning</small></span></div>
+      <!-- Sona slot: drop her hero art in site/img/sona-hero.webp, set width/height, then remove `hidden`. -->
+      <figure class="sona" hidden><img src="img/sona-hero.webp" alt="Sona, the Sonomill mascot" width="800" height="1200" loading="lazy" decoding="async"></figure>
     </div>
   </div>
 </section>
 
-<section class="mill" id="mill" aria-labelledby="mill-h">
+<section class="story" id="how" aria-labelledby="how-h">
   <div class="wrap">
-    <div class="millhead">
-      <h2 id="mill-h"><span class="lean">Every song takes the same route</span></h2>
-      <p class="lede">Add a playlist link once. New songs arrive on a schedule (every 8 minutes by default), and songs you remove from the playlist leave the library too.</p>
+    <div>
+      <h2 id="how-h"><span class="lean">A video goes in. A song comes out.</span></h2>
+      <p class="lede" style="margin-top:22px">Add a playlist link once. New songs arrive on a schedule (every 8 minutes by default), and songs you remove from the playlist leave the library too.</p>
+      <ol class="steps" id="steps">
+        <li class="on"><span class="n">1</span><b>A playlist you choose</b><span>YouTube, SoundCloud or Bandcamp. yt-dlp fetches the best audio as its own program.</span></li>
+        <li><span class="n">2</span><b>A square cover</b><span>The thumbnail loses its black bars and burned-in title. The original is kept so you can redo it.</span></li>
+        <li><span class="n">3</span><b>Tags you can trust</b><span>Clean title and artist. MusicBrainz IDs only when the match is certain.</span></li>
+        <li><span class="n">4</span><b>In your library</b><span>Navidrome picks it up, and it plays in any Subsonic app on your phone.</span></li>
+      </ol>
     </div>
-    <div class="stripbox"><span class="belt" aria-hidden="true"></span>
-    <ol class="strip">
-      <li data-rise><span class="n">01</span><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="6" y="9" width="22" height="15"/><rect x="11" y="15" width="22" height="15"/><path d="M19 19.5l6 3-6 3z" fill="currentColor"/></svg><h3>Playlists</h3><p>YouTube, SoundCloud and Bandcamp links you choose.</p></li>
-      <li data-rise><span class="n">02</span><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6v20M12 18l8 8 8-8M8 33h24"/></svg><h3>Download</h3><p>yt-dlp, best audio, run as its own program.</p></li>
-      <li data-rise><span class="n">03</span><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="13"/><path d="M14 20l4.5 4.5L27 16"/></svg><h3>Check</h3><p>A length guard, and a quarantine folder for SoundCloud and Bandcamp.</p></li>
-      <li data-rise><span class="n">04</span><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 11h15l11 9-11 9H6z"/><circle cx="12" cy="20" r="2" fill="currentColor"/></svg><h3>Tag</h3><p>Clean titles and artists; MusicBrainz IDs only on a sure match.</p></li>
-      <li data-rise><span class="n">05</span><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="7" y="7" width="26" height="26" stroke-dasharray="5 3"/><rect x="13" y="13" width="14" height="14" fill="currentColor"/></svg><h3>Covers</h3><p>The video thumbnail, cropped square for music players.</p></li>
-      <li data-rise><span class="n">06</span><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="11" y="5" width="18" height="30" rx="3"/><path d="M17 30h6"/><circle cx="20" cy="17" r="5"/></svg><h3>Library</h3><p>In Navidrome, and on your phone in any Subsonic app.</p></li>
-    </ol></div>
-    <p class="note">New songs from SoundCloud and Bandcamp wait in quarantine until you promote them, by hand or with the nightly auto-promote switch.</p>
+    <div class="mill" id="mill" aria-label="Example: a music video turned into a tagged song in a library">
+      <div class="card glass vid">
+        <div class="thumb"><img src="img/covers/midnight-drive.webp" alt="" width="480" height="480"><span class="bars"></span><span class="burn">Neon Harbor<br>Glass Rain (Official Video)</span><span class="dur">4:12</span><span class="crop" id="crop"></span></div>
+        <div class="vrow"><span class="av"><img src="img/covers/night-arcade.webp" alt="" width="34" height="34"></span><div><b>Neon Harbor - Glass Rain (Official Video) [4K]</b><small>Neon Harbor · 1.2M views</small></div></div>
+      </div>
+      <div class="card glass tagc" id="tagc">
+        <p class="src">Neon Harbor - Glass Rain (Official Video) [4K]</p>
+        <dl><dt>Title</dt><dd>Glass Rain</dd><dt>Artist</dt><dd>Neon Harbor</dd><dt>Album</dt><dd>Glass Rain (single)</dd><dt>Genre</dt><dd><i>Electronic</i><i>Synth-pop</i></dd><dt>Lyrics</dt><dd>Synced, 38 lines</dd></dl>
+      </div>
+      <div class="card glass libc" id="libc">
+        <div class="scr">
+          <div class="hd"><span>Recently added</span><span class="num">2,214 songs</span></div>
+          <div class="trk new"><img src="img/covers/midnight-drive.webp" alt="" width="40" height="40"><div><b>Glass Rain</b><small>Neon Harbor</small></div><span class="d">4:12</span></div>
+          <div class="trk"><img src="img/covers/low-tide.webp" alt="" width="40" height="40"><div><b>Low Tide</b><small>Mara Vell</small></div><span class="d">3:34</span></div>
+          <div class="trk"><img src="img/covers/paper-moons.webp" alt="" width="40" height="40"><div><b>Paper Moons</b><small>Tidepool</small></div><span class="d">3:07</span></div>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
 <section class="feat" id="features" aria-labelledby="feat-h">
   <div class="wrap">
-    <h2 id="feat-h"><span class="lean">A library that keeps itself in order</span></h2>
-    <div class="bento">
-      <article class="panel p-cover" data-rise>
-        <h3><span class="lean">A cover that fits</span></h3>
-        <p>Music videos come with wide thumbnails, black bars and burned-in titles. Sonomill makes a square cover from the thumbnail and keeps the original, so you can redo it later. Drag to compare.</p>
-        <div class="cmp" id="cmp" style="--x:50%">
-          <div class="clean"><img src="img/demo-cover.svg" alt="After: a clean square cover" width="600" height="600" loading="lazy" decoding="async"></div>
-          <div class="raw" aria-hidden="true"><div class="bar" style="top:0"></div><div class="vid"><img src="img/demo-cover.svg" alt="" width="600" height="600" loading="lazy" decoding="async"><span class="burn">Neon Harbor<br>Glass Rain (Official Video)</span><span class="badge">4K</span></div><div class="bar" style="bottom:0"></div></div>
-          <span class="handle" aria-hidden="true"></span>
-          <span class="lab l" aria-hidden="true">Thumbnail</span><span class="lab r" aria-hidden="true">Cover</span>
-          <input type="range" min="0" max="100" value="50" aria-label="Compare the video thumbnail with the square cover">
+    <div class="head">
+      <h2 id="feat-h"><span class="lean">A library that keeps itself in order</span></h2>
+      <p class="lede">The jobs run on their own. These are the parts you will notice.</p>
+    </div>
+    <div class="grid">
+      <ul class="flist" id="flist">
+        <li data-pv="0"><h3><span class="lean">Covers you can redo</span></h3><p>Each cover keeps its original thumbnail. Pick a method in the Admin tab, from a plain crop to a local AI fill, and redo any cover later.</p>
+          <div class="pvbox glass"><div class="pv">
+            <h4>Cover</h4><p class="sub">Glass Rain · Neon Harbor</p>
+            <div class="covpair"><div class="w"><img src="img/covers/midnight-drive.webp" alt="Before: the wide video thumbnail with black bars" width="480" height="480" loading="lazy"></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><div class="s"><img src="img/covers/midnight-drive.webp" alt="After: a square cover" width="480" height="480" loading="lazy"></div></div>
+            <div class="seg" aria-hidden="true"><span>Light</span><span class="on">Balanced</span><span>Best</span><span>Custom</span></div>
+            <div class="li" style="margin-top:14px"><span>Original kept<small>Redo with another method any time</small></span><span class="pill">Redo</span></div>
+          </div></div></li>
+        <li data-pv="1"><h3><span class="lean">Lyrics that keep time</span></h3><p>Sonomill checks LRCLIB and lyrics.ovh and saves the words beside the track, not inside your file. Timed lyrics play line by line in players that support them.</p>
+          <div class="pvbox glass"><div class="pv">
+            <h4>Low Tide.lrc</h4><p class="sub">Saved next to the song</p>
+            <div class="lrc"><span><em>[01:02]</em>Salt on the window, radio low</span><span class="cur"><em>[01:06]</em>Low tide and the lights are coming home</span><span><em>[01:11]</em>I kept the static, let the rest go</span><span><em>[01:17]</em>Pressed it in wax so it plays on its own</span></div>
+          </div></div></li>
+        <li data-pv="2"><h3><span class="lean">Describe a playlist</span></h3><p>Type what you want to hear and get a playlist from your own library. AudioMuse-AI does the sound analysis as its own service. Off until you switch it on.</p>
+          <div class="pvbox glass"><div class="pv">
+            <h4>Playlist box</h4><p class="sub">Built only from songs on this server</p>
+            <div class="ask"><span>slow songs for a night drive<small>24 songs, 1 h 31 min</small></span><span class="go">Save playlist</span></div>
+            <div class="minirow"><div><img src="img/covers/concrete.webp" alt="" width="480" height="480" loading="lazy"><small>Concrete</small></div><div><img src="img/covers/harbour-lights.webp" alt="" width="480" height="480" loading="lazy"><small>Harbour Lights</small></div><div><img src="img/covers/slow-orbit.webp" alt="" width="480" height="480" loading="lazy"><small>Slow Orbit</small></div><div><img src="img/covers/lanterns.webp" alt="" width="480" height="480" loading="lazy"><small>Lanterns</small></div></div>
+          </div></div></li>
+        <li data-pv="3"><h3><span class="lean">Dry runs first</span></h3><p>Every scheduled job shows its last run and its health. Nothing writes to your music files without a dry run, and every tag writer keeps a backup.</p>
+          <div class="pvbox glass"><div class="pv">
+            <h4>Scheduled tasks</h4><p class="sub">12 jobs, all last results fine</p>
+            <div class="li"><span class="l"><i class="dotg"></i><span>Playlist sync<small>4 min ago, 3 new songs</small></span></span><span class="pill">Every 8 min</span></div>
+            <div class="li"><span class="l"><i class="dotg"></i><span>Genre tags<small>Dry run: 41 changes, 0 conflicts</small></span></span><span class="pill">Review</span></div>
+            <div class="li"><span class="l"><i class="dotg"></i><span>Sonomill backup<small>restic snapshot 6 h ago</small></span></span><span class="pill">Nightly</span></div>
+          </div></div></li>
+        <li data-pv="4" id="players"><h3><span class="lean">The player you like</span></h3><p>Navidrome speaks the Subsonic API, so Sonomill works with AmpSonic and Symfonium on phones, Feishin on desktops, and many others. An optional Navidrome plugin reports exact plays and skips.</p>
+          <div class="pvbox glass"><div class="pv">
+            <h4>Players</h4><p class="sub">Any Subsonic app signs in with your Navidrome login</p>
+            <div class="plist"><div><b>AmpSonic</b><small>iPhone</small></div><div><b>Symfonium</b><small>Android</small></div><div><b>Feishin</b><small>Windows, macOS, Linux</small></div><div><b>Navidrome</b><small>Any browser</small></div></div>
+            <div class="li" style="margin-top:12px"><span>Plays and skips<small>From the Navidrome plugin, last 3 min ago</small></span><span class="pill">On</span></div>
+          </div></div></li>
+      </ul>
+      <div class="preview glass" id="preview" aria-hidden="true"></div>
+    </div>
+    <p class="note">Song names, artists and covers on this page are invented for the demo.</p>
+  </div>
+</section>
+
+<section class="home" id="mixes" aria-labelledby="mix-h">
+  <div class="wrap">
+    <div>
+      <h2 id="mix-h"><span class="lean">A home page for every listener</span></h2>
+      <p class="lede" style="margin-top:22px">Each person signs in with their Navidrome login and gets their own stats, mixes and song requests. Admins approve requests from the same page.</p>
+      <ul class="bul">
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V9M10 18V5M16 18v-7M22 18H2"/></svg><span><b>Your listening.</b> Plays, skips and favourites from your music apps and the browser.</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg><span><b>Daily mixes.</b> The taste layer weighs this week against your long-term favourites.</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span><b>Search and requests.</b> Find a song on the server, or ask for it with a daily limit.</span></li>
+      </ul>
+    </div>
+    <div class="phonewrap" data-rise>
+      <div class="phone glass lens" data-tilt>
+        <div class="scr">
+          <div class="p-top"><img src="img/app-icon.svg" alt="" width="24" height="24">sonomill</div>
+          <div class="tabs2" aria-hidden="true"><span class="on">My music</span><span>Search</span><span>On the way</span><span>Playlist box</span></div>
+          <h4>Hi, Alex</h4>
+          <div class="card2"><b>Your listening</b><small>live counts</small>
+            <div class="stats"><div><small>Plays, last 7 days</small><b>96</b></div><div><small>Plays, all time</small><b>1,240</b></div><div><small>Songs in your library</small><b>612</b></div><div><small>Skipped</small><b>12%</b></div></div>
+          </div>
+          <div class="mixrow">
+            <div class="mx"><div class="mos"><img src="img/covers/low-tide.webp" alt="" width="60" height="60"><img src="img/covers/glasshouse.webp" alt="" width="60" height="60"><img src="img/covers/paper-moons.webp" alt="" width="60" height="60"><img src="img/covers/harbour-lights.webp" alt="" width="60" height="60"><span>Mix 1</span></div><b>Late night</b><small>50 songs</small></div>
+            <div class="mx"><div class="mos"><img src="img/covers/red-room.webp" alt="" width="60" height="60"><img src="img/covers/concrete.webp" alt="" width="60" height="60"><img src="img/covers/night-arcade.webp" alt="" width="60" height="60"><img src="img/covers/static-bloom.webp" alt="" width="60" height="60"><span>Mix 2</span></div><b>Gym</b><small>50 songs</small></div>
+            <div class="mx"><div class="mos"><img src="img/covers/slow-orbit.webp" alt="" width="60" height="60"><img src="img/covers/lanterns.webp" alt="" width="60" height="60"><img src="img/covers/midnight-drive.webp" alt="" width="60" height="60"><img src="img/covers/glass-rain.webp" alt="" width="60" height="60"><span>Mix 3</span></div><b>Rainy day</b><small>50 songs</small></div>
+          </div>
+          <div class="req"><img src="img/covers/lanterns.webp" alt="" width="34" height="34"><span><b>Lowlight</b><small>The Low Lanterns · requested</small></span><i>On the way</i></div>
         </div>
-        <p class="demo">Fictional artist and artwork, drawn for this page.</p>
-      </article>
-      <article class="panel p-tags" data-rise>
-        <h3><span class="lean">Tags you can trust</span></h3>
-        <div class="retitle">
-          <s>Neon Harbor - Glass Rain (Official Video) [4K]</s>
-          <dl><dt>Title</dt><dd>Glass Rain</dd><dt>Artist</dt><dd>Neon Harbor</dd><dt>Genre</dt><dd>Electronic</dd></dl>
-        </div>
-        <p>Titles and artist names are cleaned up. MusicBrainz IDs are added only when a match is certain. An optional local model can add genres.</p>
-        <ul class="chips" aria-label="Genres in a demo library, with song counts">
-          <li>Hip hop <b>318</b></li><li>Electronic <b>264</b></li><li>R&amp;B <b>141</b></li><li>Rock <b>96</b></li><li>Lo-fi <b>77</b></li><li>Jazz <b>23</b></li>
-        </ul>
-        <p class="demo">Counts from a demo library.</p>
-      </article>
-      <article class="panel p-lyric" data-rise>
-        <h3><span class="lean">Lyrics beside the music</span></h3>
-        <p class="karaoke" id="karaoke" aria-label="Example lyric line: turn the static into something you can keep"><span>Turn </span><span>the </span><span>static </span><span>into </span><span>something </span><span>you </span><span>can </span><span>keep</span></p>
-        <p>Sonomill checks LRCLIB and lyrics.ovh and saves the words beside the track, not inside your file. Timed <code>.lrc</code> files play line by line in players that support them.</p>
-        <button class="again" type="button" id="again">Play the line again</button>
-      </article>
-      <article class="panel p-mix" data-rise>
-        <h3><span class="lean">Mixes from your listening</span></h3>
-        <p>Daily mixes use what you play and skip. The taste layer weighs this week against your long-term favourites.</p>
-      </article>
-      <article class="panel p-box" data-rise>
-        <h3><span class="lean">Describe a playlist</span></h3>
-        <p>Type what you want to hear and get a playlist built from your own library, using AudioMuse-AI's sound analysis as its own service.</p>
-      </article>
-      <article class="panel p-health" data-rise>
-        <h3><span class="lean">Dry runs first</span></h3>
-        <p>Every scheduled job shows its last run and its health. Nothing writes to your music files without a dry run, and every tag writer keeps a backup.</p>
-      </article>
+      </div>
+    </div>
+  </div>
+
+  <div class="flow">
+    <ul id="flow" aria-label="Example mixes" tabindex="0">
+      <li><div class="cv mos"><img src="img/covers/low-tide.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/glasshouse.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/paper-moons.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/harbour-lights.webp" alt="" width="110" height="110" loading="lazy"><span>Daily Mix 1</span></div><b>Late night</b><small>Soft, slow, mostly yours</small></li>
+      <li><div class="cv mos"><img src="img/covers/red-room.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/concrete.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/night-arcade.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/static-bloom.webp" alt="" width="110" height="110" loading="lazy"><span>Daily Mix 2</span></div><b>Gym</b><small>Fast and loud</small></li>
+      <li><div class="cv mos"><img src="img/covers/slow-orbit.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/lanterns.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/midnight-drive.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/glass-rain.webp" alt="" width="110" height="110" loading="lazy"><span>Daily Mix 3</span></div><b>Rainy day</b><small>Grey sky, warm room</small></li>
+      <li><div class="cv"><img src="img/covers/static-bloom.webp" alt="" width="220" height="220" loading="lazy"></div><b>Weekly Discovery</b><small>New to you, close to your taste</small></li>
+      <li><div class="cv"><img src="img/covers/glasshouse.webp" alt="" width="220" height="220" loading="lazy"></div><b>Starter Mix</b><small>For new listeners, from the whole server</small></li>
+      <li><div class="cv"><img src="img/covers/midnight-drive.webp" alt="" width="220" height="220" loading="lazy"></div><b>Playlist box</b><small>"slow songs for a night drive"</small></li>
+    </ul>
+    <div class="flowctl"><button type="button" class="glass" id="fprev" aria-label="Previous mix"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><p>Example mixes. A daily mix is named after what it holds.</p><button type="button" class="glass" id="fnext" aria-label="Next mix"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  </div>
+</section>
+
+<section class="screens" id="screens" aria-labelledby="scr-h" style="padding-top:0">
+  <div class="wrap">
+    <div class="head">
+      <h2 id="scr-h"><span class="lean">The real thing</span></h2>
+      <p class="lede">The admin dashboard and the listener page, with demo data.</p>
+    </div>
+    <div class="deck">
+      <div class="tiltdeck" id="tiltdeck">
+        <figure class="shot desk glass"><img src="img/dashboard-today.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="The Sonomill admin dashboard Today page with demo data: music is up and everything is safe, a Needs you list, and recent jobs with their health"><figcaption><b>Dashboard.</b> What ran, what failed, what needs you.</figcaption></figure>
+        <figure class="shot glass"><img src="img/listener-home.webp" width="660" height="1320" loading="lazy" decoding="async" alt="The Sonomill listener page on a phone in dark mode with demo data: a Your listening card with plays in the last week, and daily mixes"><figcaption><b>Home.</b> Your listening and mixes.</figcaption></figure>
+        <figure class="shot glass"><img src="img/listener-search.webp" width="660" height="1320" loading="lazy" decoding="async" alt="The Sonomill listener page on a phone searching the server for a song, with results and a request button"><figcaption><b>Search.</b> Find a song or ask for it.</figcaption></figure>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="mixes" id="mixes" aria-labelledby="mix-h">
+<section class="install" id="install" aria-labelledby="ins-h">
   <div class="wrap">
-    <h2 id="mix-h"><span class="lean">A home page for every listener</span></h2>
-    <p class="lede" style="margin-top:18px">Each person signs in with their Navidrome login and gets their own stats, daily mixes, Weekly Discovery and song requests. Admins approve requests from the same page.</p>
-  </div>
-  <ul class="row" aria-label="Example mixes" tabindex="0">
-    <li class="mix m1"><div class="art2" aria-hidden="true"><span class="disc"></span><span class="big">1</span></div><p class="cap"><b>Daily Mix 1</b><span>Late night</span></p></li>
-    <li class="mix m2"><div class="art2" aria-hidden="true"><span class="disc"></span><span class="big">2</span></div><p class="cap"><b>Daily Mix 2</b><span>Gym</span></p></li>
-    <li class="mix m3"><div class="art2" aria-hidden="true"><span class="disc"></span><span class="big">3</span></div><p class="cap"><b>Daily Mix 3</b><span>Rainy day</span></p></li>
-    <li class="mix m4"><div class="art2" aria-hidden="true"><span class="disc"></span><span class="big">W</span></div><p class="cap"><b>Weekly Discovery</b><span>New to you, close to your taste</span></p></li>
-    <li class="mix m5"><div class="art2" aria-hidden="true"><span class="disc"></span><span class="big">S</span></div><p class="cap"><b>Starter Mix</b><span>For new listeners, from the whole server</span></p></li>
-    <li class="mix m6"><div class="art2" aria-hidden="true"><span class="disc"></span><span class="big">P</span></div><p class="cap"><b>Playlist box</b><span>"slow songs for a night drive"</span></p></li>
-  </ul>
-  <div class="wrap"><p class="note">Example names. A daily mix is named after what it holds.</p></div>
-</section>
-
-<section id="screens" aria-labelledby="scr-h" style="padding-top:0">
-  <div class="wrap">
-    <h2 id="scr-h"><span class="lean">What it looks like</span></h2>
-    <p class="lede" style="margin-top:18px">The real admin dashboard and listener page, shown with demo data.</p>
-    <div class="shots">
-      <figure class="shot desk" data-rise><img src="img/dashboard-today.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="The Sonomill admin dashboard Today page with demo data: music is up and everything is safe, a Needs you list, and recent jobs with their health"><figcaption><b>Dashboard.</b> What ran, what failed, what needs you.</figcaption></figure>
-      <figure class="shot" data-rise><img src="img/listener-home.webp" width="660" height="1320" loading="lazy" decoding="async" alt="The Sonomill listener page on a phone in dark mode with demo data: a Your listening card with plays in the last week, and daily mixes"><figcaption><b>Home.</b> Your listening and mixes.</figcaption></figure>
-      <figure class="shot" data-rise><img src="img/listener-search.webp" width="660" height="1320" loading="lazy" decoding="async" alt="The Sonomill listener page on a phone searching the server for a song, with results and a request button"><figcaption><b>Search.</b> Find a song or ask for it.</figcaption></figure>
-    </div>
-  </div>
-</section>
-
-<section class="ink" id="install" aria-labelledby="ins-h">
-  <div class="wrap two">
     <div>
       <h2 id="ins-h"><span class="lean">Install in about ten minutes</span></h2>
-      <p class="lede" style="margin-top:20px">Docker is the easiest path on Linux, a NAS, or Windows and macOS with Docker Desktop. pipx suits a Windows PC without Docker.</p>
-      <ol class="steps">
+      <p class="lede" style="margin-top:22px">Docker is the easiest path on Linux, a NAS, or Windows and macOS with Docker Desktop. pipx suits a Windows PC without Docker.</p>
+      <ol class="isteps">
         <li><span>Everything listens on 127.0.0.1 until you choose otherwise, so a new server is private by default.</span></li>
         <li><span>Sign in with your Navidrome login. Navidrome admins are Sonomill admins.</span></li>
         <li><span>Reach it from your phone on your home network, over Tailscale, or on your own domain (<a href="https://github.com/1maginated/sonomill/blob/main/docs/EXPOSURE.md">EXPOSURE.md</a>).</span></li>
       </ol>
-      <p class="lede" style="margin-top:20px">The full guide, with local AI and the Navidrome plugin, is in <a href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">INSTALL.md</a>.</p>
+      <p class="lede" style="margin-top:22px">The full guide, with local AI and the Navidrome plugin, is in <a href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">INSTALL.md</a>.</p>
     </div>
-    <div>
-      <div class="tabs" role="tablist" aria-label="Install method">
-        <button role="tab" id="t-docker" aria-selected="true" aria-controls="p-docker" tabindex="0">Docker</button>
-        <button role="tab" id="t-pipx" aria-selected="false" aria-controls="p-pipx" tabindex="-1">pipx</button>
+    <div class="term glass" data-rise>
+      <div class="tb">
+        <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <div class="tabs" role="tablist" aria-label="Install method">
+          <button role="tab" id="t-docker" aria-selected="true" aria-controls="p-docker" tabindex="0">Docker</button>
+          <button role="tab" id="t-pipx" aria-selected="false" aria-controls="p-pipx" tabindex="-1">pipx</button>
+        </div>
+        <button class="copy" type="button" id="copy">Copy</button>
       </div>
       <div role="tabpanel" id="p-docker" aria-labelledby="t-docker"><pre tabindex="0">git clone https://github.com/1maginated/sonomill
 cd sonomill
@@ -480,34 +655,32 @@ sonomill service install  <span class="c"># optional: start at logon</span></pre
   </div>
 </section>
 
-<section id="switches" aria-labelledby="sw-h">
+<section id="switches" aria-labelledby="sw-h" style="padding-top:0">
   <div class="wrap">
-    <h2 id="sw-h"><span class="lean">Core on. Heavy extras wait for you.</span></h2>
-    <p class="lede" style="margin-top:18px">Switches live in the Admin tab and in <code>dashboard/config.json</code>. A model is only downloaded when the extra that needs it is switched on.</p>
-    <div class="scroll">
-      <table>
-        <thead><tr><th scope="col">Feature</th><th scope="col">Out of the box</th><th scope="col">Needs</th></tr></thead>
-        <tbody id="sw"></tbody>
-      </table>
+    <div class="head">
+      <h2 id="sw-h"><span class="lean">Core on. Heavy extras wait for you.</span></h2>
+      <p class="lede">These are the switches in the Admin tab, set the way a new install starts. A model is only downloaded when the extra that needs it is switched on. Flipping them here changes nothing.</p>
+    </div>
+    <div class="sw" id="sw"></div>
+    <p class="note">The same switches live in <code>dashboard/config.json</code>.</p>
+  </div>
+</section>
+
+<section class="fine" id="legal" aria-labelledby="fine-h" style="padding-top:0">
+  <div class="wrap">
+    <h2 id="fine-h" class="sr">Legal and privacy</h2>
+    <div class="cols">
+      <article><h3>Legal notice</h3><p>Sonomill is a library manager. It runs yt-dlp and other tools as separate programs on your own computer, and it does not host, share or sell music. Follow the terms of the services you use and the copyright law where you live. Only download what you have the right to keep, and keep your server private.</p></article>
+      <article><h3>Safe defaults</h3><p>A new install has no public sign-up, admin-created accounts only, and share links off. Sonomill is not affiliated with YouTube, Google, SoundCloud, Bandcamp, Spotify or Navidrome. This is not legal advice.</p></article>
+      <article id="privacy"><h3>This page</h3><p>No cookies, no analytics, no trackers. Fonts and scripts are served from this site, not from other servers. Your theme choice is kept in this browser only. GitHub Pages hosts the site and keeps its own server logs (<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>).</p></article>
     </div>
   </div>
 </section>
 
-<section id="legal" aria-labelledby="fine-h" style="padding-top:0">
+<section id="contribute" aria-labelledby="join-h" style="padding-top:0">
   <div class="wrap">
-    <h2 id="fine-h" class="sr">Players, legal and privacy</h2>
-    <div class="fine">
-      <article class="panel" id="players"><h3><span class="lean">Your player</span></h3><p>Navidrome speaks the Subsonic API, so Sonomill works with AmpSonic and Symfonium on phones, Feishin on desktops, and many others. A few extras use AmpSonic-only features; each has its own switch. An optional Navidrome plugin reports exact plays and skips.</p></article>
-      <article class="panel"><h3><span class="lean">Legal notice</span></h3><p>Sonomill is a library manager. It runs yt-dlp and other tools as separate programs on your own computer, and it does not host, share or sell music. Follow the terms of the services you use and the copyright law where you live. Only download what you have the right to keep, and keep your server private.</p><p>A new install has no public sign-up, admin-created accounts only, and share links off. Sonomill is not affiliated with YouTube, Google, SoundCloud, Bandcamp, Spotify or Navidrome. This is not legal advice.</p></article>
-      <article class="panel" id="privacy"><h3><span class="lean">This page</span></h3><p>No cookies, no analytics, no trackers. Fonts and scripts are served from this site, not from other servers. Your theme choice is kept in this browser only. GitHub Pages hosts the site and keeps its own server logs (<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>).</p></article>
-    </div>
-  </div>
-</section>
-
-<section class="join" id="contribute" aria-labelledby="join-h">
-  <div class="wrap two">
-    <h2 id="join-h"><span class="lean">Help make it better</span></h2>
-    <div>
+    <div class="cta glass" data-rise>
+      <h2 id="join-h"><span class="lean">Help make it better</span></h2>
       <p class="lede">Bug reports, fixes and ideas are welcome. Open an issue first for anything large. The project's author reviews and merges every change for now.</p>
       <div class="actions"><a class="btn" href="https://github.com/1maginated/sonomill/blob/main/CONTRIBUTING.md">Contributing guide</a><a class="btn" href="https://github.com/1maginated/sonomill/issues">Open an issue</a></div>
     </div>
@@ -517,7 +690,7 @@ sonomill service install  <span class="c"># optional: start at logon</span></pre
 
 <footer>
   <div class="wrap">
-    <div class="mega"><img src="img/wordmark-color-dark.svg" alt="Sonomill" width="560" height="120" loading="lazy"><p class="tate2" aria-hidden="true" lang="ja">ソノミル<i>・</i></p></div>
+    <div class="mega"><img class="lt" src="img/wordmark-color.svg" alt="Sonomill" width="560" height="120" loading="lazy"><img class="dk" src="img/wordmark-color-dark.svg" alt="Sonomill" width="560" height="120" loading="lazy"><p class="tate2" aria-hidden="true" lang="ja">ソノミル<i>・</i></p></div>
     <div class="meta"><span>Sonomill, MIT license. GPL tools run as separate programs.</span><span>Not affiliated with any music service. Not legal advice.</span><a href="https://github.com/1maginated/sonomill/blob/main/SECURITY.md">Report a security issue</a></div>
   </div>
 </footer>
