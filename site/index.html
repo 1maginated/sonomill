@@ -390,6 +390,31 @@ pre .c{color:var(--term-c)}
 .isteps li::before{content:counter(s);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:600 13px/1 var(--mono);color:var(--bg);background:var(--fg)}
 .install .lede+.lede{margin-top:18px}
 
+/* ---------- hardware ---------- */
+.hw{margin-top:clamp(28px,4vw,48px);padding:6px clamp(10px,1.6vw,22px)}
+.hw table{width:100%;border-collapse:collapse;font-size:15px}
+.hw caption{text-align:left}
+.hw th,.hw td{text-align:left;vertical-align:top;padding:16px 12px}
+.hw thead th{font:600 13px/1.2 var(--text);color:var(--mute);padding-block:16px 12px}
+.hw tbody tr+tr{border-top:1px solid var(--hair)}
+.hw tbody th{font-weight:800;line-height:1.3;width:24%}
+.hw tbody th small{display:block;font-weight:500;color:var(--mute);font-size:13px;margin-top:3px}
+.hw .n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.hw td:last-child{color:var(--mute);line-height:1.5}
+.hw .ram{display:block;height:4px;margin-top:9px;border-radius:2px;background:var(--hair);width:88px;overflow:hidden}
+.hw .ram i{display:block;height:100%;width:var(--f);background:var(--fg);border-radius:inherit}
+.hw tr.aside th,.hw tr.aside td{opacity:.72}
+@media(max-width:860px){
+  .hw thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .hw table,.hw tbody,.hw tr,.hw th,.hw td{display:block;width:auto}
+  .hw tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 12px;padding:18px 6px}
+  .hw tbody th,.hw tbody td:last-child{grid-column:1/-1;padding:0;width:auto}
+  .hw td{padding:8px 0 4px}
+  .hw td[data-l]::before{content:attr(data-l);display:block;font:600 12px/1.3 var(--text);color:var(--mute);margin-bottom:3px}
+  .hw tbody td:last-child{margin-top:8px}
+  .hw .n{white-space:normal}
+}
+
 /* ---------- switches ---------- */
 .sw{display:grid;gap:10px;margin-top:clamp(28px,4vw,48px);grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 .sw label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 14px;align-items:center;padding:15px 16px 15px 18px;border-radius:var(--r-md);cursor:pointer;min-height:var(--hit)}
@@ -637,7 +662,7 @@ footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
         <li><span>Sign in with your Navidrome login. Navidrome admins are Sonomill admins.</span></li>
         <li><span>Reach it from your phone on your home network, over Tailscale, or on your own domain (<a href="https://github.com/1maginated/sonomill/blob/main/docs/EXPOSURE.md">EXPOSURE.md</a>).</span></li>
       </ol>
-      <p class="lede" style="margin-top:22px">The full guide, with local AI and the Navidrome plugin, is in <a href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">INSTALL.md</a>.</p>
+      <p class="lede" style="margin-top:22px">Check <a href="#hardware">what it runs on</a> before you switch on AI. The full guide, with local AI and the Navidrome plugin, is in <a href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">INSTALL.md</a>.</p>
     </div>
     <div class="term glass" data-rise>
       <div class="tb">
@@ -672,6 +697,31 @@ sonomill service install  <span class="c"># optional: start at logon</span></pre
     </div>
     <div class="sw" id="sw"></div>
     <p class="note">The same switches live in <code>dashboard/config.json</code>.</p>
+  </div>
+</section>
+
+<section id="hardware" aria-labelledby="hw-h" style="padding-top:0">
+  <div class="wrap">
+    <div class="head">
+      <h2 id="hw-h"><span class="lean">What it runs on</span></h2>
+      <p class="lede">Start on the first row; every AI extra is off until you switch it on. Speeds and memory were measured on the project&rsquo;s own machines in December 2026: a 6-core Ryzen 5 PRO 4650G with 32 GB and no graphics card, and an RTX 5060 laptop with 8 GB of video memory.</p>
+    </div>
+    <div class="hw glass" data-rise>
+      <table>
+        <caption class="sr">Hardware needed for each Sonomill setup</caption>
+        <thead><tr><th scope="col">Setup</th><th scope="col">CPU</th><th scope="col">RAM</th><th scope="col">Graphics card</th><th scope="col">What you get</th></tr></thead>
+        <tbody>
+        <tr><th scope="row">Core only<small>Every new install</small></th><td data-l="CPU" class="n">2 cores</td><td data-l="RAM" class="n">4 GB<span class="ram" aria-hidden="true"><i style="--f:12.5%"></i></span></td><td data-l="Graphics card" class="n">None</td><td>Downloads, MusicBrainz tags, covers on the Light preset, lyrics, daily mixes, the listener page and backups.</td></tr>
+        <tr><th scope="row">AI on the CPU, small<small>Repo defaults</small></th><td data-l="CPU" class="n">4 cores</td><td data-l="RAM" class="n">16 GB<span class="ram" aria-hidden="true"><i style="--f:50%"></i></span></td><td data-l="Graphics card" class="n">None</td><td>Genre tagging with Qwen3.5 4B: 4.7 GB loaded, about 17 s a song. The Ask box with a 9B.</td></tr>
+        <tr><th scope="row">AI on the CPU, large<small>The project&rsquo;s own server</small></th><td data-l="CPU" class="n">6 cores</td><td data-l="RAM" class="n">32 GB<span class="ram" aria-hidden="true"><i style="--f:100%"></i></span></td><td data-l="Graphics card" class="n">None</td><td>Qwen3.6 35B-A3B tags in about 22 s a song (19.2 GB). A 27B looks up artists at night, about 95 s each (18.9 GB). MiniCPM5 15B writes playlist-box recipes in about 10 s (9.2 GB). One large model at a time.</td></tr>
+        <tr><th scope="row">Playlist box<small>Adds AudioMuse-AI</small></th><td data-l="CPU" class="n">AVX2 x86 or ARM64</td><td data-l="RAM" class="n">+4 GB<span class="ram" aria-hidden="true"><i style="--f:12.5%"></i></span></td><td data-l="Graphics card" class="n">None</td><td>Describe a playlist or a sound. Uses up to 6 cores; the first scan of a big library takes hours.</td></tr>
+        <tr><th scope="row">AI covers<small>ComfyUI outpainting</small></th><td data-l="CPU" class="n">Any</td><td data-l="RAM" class="n">16 GB<span class="ram" aria-hidden="true"><i style="--f:50%"></i></span></td><td data-l="Graphics card" class="n">NVIDIA, 8 GB</td><td>Qwen-Image-Edit-2511 at Q4 used about 6.8 GB of video memory and took 85 to 110 s a cover on an RTX 5060 laptop.</td></tr>
+        <tr><th scope="row">Second computer<small>Sonomill Worker</small></th><td data-l="CPU" class="n">Any</td><td data-l="RAM" class="n">16 GB+<span class="ram" aria-hidden="true"><i style="--f:50%"></i></span></td><td data-l="Graphics card" class="n">Optional, 8 GB</td><td>Runs the AI jobs on an idle laptop or desktop, so the server can stay on the core row. A job starts only with 12 GB of RAM and 3 GB of video memory free.</td></tr>
+        <tr class="aside"><th scope="row">Promo video render<small>Contributors only</small></th><td data-l="CPU" class="n">Any</td><td data-l="RAM" class="n">16 GB<span class="ram" aria-hidden="true"><i style="--f:50%"></i></span></td><td data-l="Graphics card" class="n">NVIDIA, 8 GB</td><td>For rendering the project&rsquo;s promo video. Not needed to run Sonomill.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Music takes about 8 GB per 1,000 songs, plus the size of each model you download. Your speeds will differ with your CPU and memory. Details and notes are in <a href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md#hardware">INSTALL.md</a>.</p>
   </div>
 </section>
 

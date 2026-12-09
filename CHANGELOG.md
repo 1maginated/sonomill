@@ -9,6 +9,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 ## [Unreleased]
 
 ### Changed
+- INSTALL.md and the website now have a hardware table: what CPU, RAM and graphics card each setup needs (core only,
+  AI on the CPU, AI covers on a graphics card, a second computer with Sonomill Worker), with speeds measured on real
+  machines and about 8 GB of disk per 1,000 songs.
 - Daily mixes no longer ship with one person's taste. A new install gets a "Daily - <genre>" mix for each listener's
   own top genres instead of fixed Phonk, Brazilian Funk and Gym mixes, and the Wild Card themes name no genre on
   purpose. Admins can still set a fixed list in `config.json` ("mixes").

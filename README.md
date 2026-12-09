@@ -41,7 +41,7 @@
 - **Or pipx**, for Windows users who will not install Docker: Python 3.11 or newer, ffmpeg (`winget install Gyan.FFmpeg`),
   and Navidrome running however you like.
 - Optional: a local model server for tagging and playlist names (LM Studio, Ollama, or the bundled Ollama container, CPU or
-  NVIDIA GPU). Everything else runs on the CPU.
+  NVIDIA GPU). Everything else runs on the CPU. [INSTALL.md](INSTALL.md#hardware) has a hardware table for each setup.
 - To listen away from home: Tailscale, or your own domain with Caddy or nginx; or keep it on your home network.
   [docs/EXPOSURE.md](docs/EXPOSURE.md) has a recipe for each
 
