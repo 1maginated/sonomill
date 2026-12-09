@@ -30,6 +30,8 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   off a sample), skip counting from Navidrome's log (only where Navidrome runs in Docker on the same machine), volume
   levelling (ReplayGain, with a re-download of songs whose audio is silent or broken) and, weekly, measuring how much
   slowed and sped-up versions really changed speed.
+- The dashboard no longer waits on the retired v2 laptop agent's port before asking the Sonomill Worker, so the laptop
+  power panel and Git sync answer faster.
 
 ## [0.1.0] - 2026-12-08
 

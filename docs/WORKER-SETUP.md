@@ -24,7 +24,7 @@ Use a Tailscale address or a private LAN address. Do not expose the agent port t
 
 Port 8189 is the default. If another laptop helper or service already uses it, leave that service in place and install this helper on a free port such as 8190. The installer checks the selected port before it copies files or changes its scheduled task; the two helpers can then run side by side.
 
-The existing dashboard Git sync and detailed power readings stay on the legacy agent port 8189 by default. They use `LAPTOP_GIT_AGENT_PORT` if that legacy agent has been moved; keep this separate from `LAPTOP_AGENT_PORT`, which selects this helper for service controls and laptop gates. When both agents run, the power panel prefers the legacy agent's detailed `/stats` response and falls back to the new helper's basic readings.
+The dashboard's Git sync and power readings use this helper's port (`LAPTOP_AGENT_PORT`). Only if an old v2 laptop agent still runs on another port, set `LAPTOP_GIT_AGENT_PORT` to that port: the dashboard then asks it too, and the power panel prefers its readings.
 
 The installer does not create a firewall rule. Add one only for the server's private address, for example in an elevated PowerShell window on the laptop:
 
@@ -137,8 +137,7 @@ Nothing from the request reaches the command line. Without it the route answers 
 - On the laptop, run the new `worker/install.ps1` with `-RegisterTask` and the same port. It stops the old
   "Sonomill Laptop Agent" task, keeps your `services.json`, starts "Sonomill Worker" and removes the old task.
   Remove the old folder afterwards with `./uninstall.ps1 -Legacy -RemoveFiles`.
-- The older v2 agent (port 8189) can keep running beside it. **Pull now** asks the Worker first and the old agent only when
-  the Worker has no pull script or does not answer. The power panel still prefers the old agent's readings while it runs,
-  because only it reads LibreHardwareMonitor and battery watts; the Worker's `/stats` now gives GPU watts, clocks, fan,
-  P-state and throttle reasons. Once the Worker has `-GitPullScript`, the v2 agent can be retired.
+- The older v2 agent is retired (9 Dec 2026): the Worker's `/stats` gives GPU watts, clocks, fan, P-state and throttle
+  reasons, and **Pull now** uses the Worker's `-GitPullScript`. If an old v2 agent still runs, the dashboard asks it only
+  when `LAPTOP_GIT_AGENT_PORT` names its port.
 
