@@ -80,23 +80,33 @@
   --shadow-card: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px rgba(0, 0, 0, .05);
   --shadow-pop: 0 12px 32px rgba(0, 0, 0, .28);
   --blur: blur(28px) saturate(1.1);
-  /* type: one family, Manrope (variable 200 to 800), Segoe UI as the fallback */
+  /* type: a pairing. Manrope (variable 200 to 800) for everything you read; Oswald (variable 200 to 700) only for what you
+     glance at: page titles, figures and the now-playing title. Both SIL Open Font License, self-hosted. */
   --font: "Manrope", "Segoe UI Variable Display", "Segoe UI", system-ui, Arial, sans-serif;
+  --display: "Oswald", "Arial Narrow", var(--font);
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   --body-size: 14px;
   --body-leading: 20px;
-  --fs-caption: 12px;   /* never smaller */
-  --fs-small: 13px;     /* buttons, tabs, meta */
-  --fs-body: 14px;
-  --fs-title: 15px;     /* card titles */
-  --fs-section: 18px;   /* section headings */
-  --fs-dialog: 20px;    /* dialog titles */
+  /* app type scale (dashboard + listener page): size and line height go together */
+  --fs-caption: 12px;   --lh-caption: 16px;   /* captions, pills, badges; never smaller */
+  --fs-small: 13px;     --lh-small: 18px;     /* buttons, tabs, meta */
+  --fs-body: 14px;      --lh-body: 20px;      /* body, rows */
+  --fs-lead: 16px;      --lh-lead: 24px;      /* listener page text, inputs on phones, callouts */
+  --fs-title: 16px;     --lh-title: 22px;     /* card titles (Manrope 700) */
+  --fs-section: 18px;   --lh-section: 24px;   /* section headings (Manrope 700) */
+  --fs-dialog: 20px;    --lh-dialog: 26px;    /* dialog titles, the Today headline (Manrope 700) */
+  --fs-figure: 28px;    --lh-figure: 32px;    /* numbers and stats (Oswald 600) */
+  --fs-figure-lg: 48px; --lh-figure-lg: 52px; /* the one big number on a card (Oswald 600) */
+  --fs-page: 40px;      --lh-page: 44px;      /* page titles (Oswald 600) */
+  --fs-feature: 56px;   --lh-feature: 56px;   /* now-playing title (Oswald 600) */
+  /* website */
   --fs-display: 40px;   /* website section headings */
   --fs-hero: 64px;      /* website hero */
   --fw-regular: 500;
   --fw-strong: 600;
   --fw-heading: 700;
-  --fw-display: 800;
+  --fw-display: 800;    /* website only */
+  --fw-press: 600;      /* every Oswald use */
   --track-tight: -.01em;
   --track-display: -.03em;
   /* motion */
@@ -142,7 +152,7 @@
 @media (max-width: 1439px) { :root { --gap: 16px; --shell-margin: 16px; } }
 @media (max-width: 1279px) { :root { --side-w: 76px; --shell-margin: 12px; } }
 @media (max-width: 1023px) { :root { --shell-margin: 8px; --side-w: 264px; } }
-@media (max-width: 767px)  { :root { --shell-margin: 0px; --r-card: 20px; --r-tile: 16px; --r-shell: 12px; --hit: 44px; --pad: 16px; --pad-hero: 20px; --fs-display: 30px; --fs-hero: 40px; } }
+@media (max-width: 767px)  { :root { --shell-margin: 0px; --r-card: 20px; --r-tile: 16px; --r-shell: 12px; --hit: 44px; --pad: 16px; --pad-hero: 20px; --fs-display: 30px; --fs-hero: 40px; --fs-page: 30px; --lh-page: 34px; --fs-feature: 36px; --lh-feature: 40px; --fs-figure-lg: 40px; --lh-figure-lg: 44px; } }
 @media (pointer: coarse)   { :root { --hit: 44px; } }
 
 @media (prefers-contrast: more) {
