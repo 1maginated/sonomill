@@ -107,6 +107,14 @@
     "allow_ranges": [],
     "recheck_minutes": 10
   },
+  "local_models": {
+    "_note": "Exact model ids for localmodels.py (python localmodels.py checks they are all on your AI server). Empty keeps the default: small is the Qwen3.5 4B, tagger follows small, big/artist/laptop_big are unused. A 32 GB CPU server might set big and tagger to a 35B-A3B MoE; laptop_big is a model on laptop_ip.",
+    "big": "",
+    "small": "",
+    "tagger": "",
+    "artist": "",
+    "laptop_big": ""
+  },
   "assistant": {
     "_note": "The Ask box (System > Ask, also in the Admin tab): read-only questions about jobs, plays, new songs, models and disk space, answered from the dashboard's own data by your ai_backend. It cannot change anything. With no model it lists the facts. model: empty uses ai_model, else whatever the backend has loaded.",
     "enabled": true,
