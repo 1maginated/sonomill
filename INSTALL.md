@@ -206,6 +206,12 @@ Heavy features are off until you switch them on; models download only then.
 `SONO_AI_BACKEND=ollama` and `SONO_AI_HOST=ollama`. Models download only for the extras you switch on in
 `sonomill-home/dashboard/config.json` (`"extras": {"tagger": true}`); see `python models.py list`.
 
+**Lyrics timing (optional, `"extras": {"lyrics_align": true}`).** Synced lyrics from LRCLIB are timed against someone
+else's copy of a song, so on a YouTube upload they can run a second early or late. With this extra on, the nightly
+`lyrics-align.py` step listens to your own file with a small Whisper model (CPU is fine; `pip install stable-ts`, about
+140 MB of model on first use) and moves each song's lyrics by one offset, only when most lines agree. Originals are kept
+in the AI folder; `python lyrics-align.py --undo` puts them back.
+
 **Remote laptop AI (optional).** This repository includes a Windows laptop agent and installer. Use a private LAN or
 Tailscale address, restrict the agent port (8189 by default) to the Sonomill server, and create a unique token with
 `python worker/create-token.py`. Start with [the Sonomill Worker setup guide](docs/WORKER-SETUP.md); local LM Studio
