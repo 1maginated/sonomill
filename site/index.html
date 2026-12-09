@@ -3,24 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sonomill: your playlists, pressed into a real music library</title>
+<title>Sonomill: turn YouTube playlists into a Navidrome music library</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="description" content="Sonomill is a free, open-source add-on for Navidrome that turns your playlists into a clean, tagged music library with daily mixes and recommendations.">
+<meta name="description" content="Sonomill is a free, open-source Navidrome add-on. It turns your YouTube, SoundCloud and Bandcamp playlists into a clean, tagged music library with daily mixes.">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#F5F6F6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#171616" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="https://1maginated.github.io/sonomill/">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="Sonomill">
 <meta property="og:title" content="Sonomill: your playlists, pressed into a real music library">
-<meta property="og:description" content="A free, open-source add-on for Navidrome. Clean tags, clean covers, daily mixes from what you play.">
+<meta property="og:description" content="A free, open-source add-on for Navidrome that turns YouTube, SoundCloud and Bandcamp playlists into a tagged library. Clean covers, synced lyrics, daily mixes from what you play.">
 <meta property="og:url" content="https://1maginated.github.io/sonomill/">
 <meta property="og:image" content="https://1maginated.github.io/sonomill/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="The Sonomill orbit-note logo and the headline Your playlists, pressed into a real music library, beside a glass music player over a red sun">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Sonomill","applicationCategory":"MultimediaApplication","operatingSystem":"Windows, Linux, macOS (Docker)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://1maginated.github.io/sonomill/","codeRepository":"https://github.com/1maginated/sonomill"}</script>
+<meta name="twitter:title" content="Sonomill: your playlists, pressed into a real music library">
+<meta name="twitter:description" content="A free, open-source Navidrome add-on: YouTube, SoundCloud and Bandcamp playlists become a clean, tagged library with daily mixes.">
+<meta name="twitter:image" content="https://1maginated.github.io/sonomill/social-preview.png">
+<meta name="twitter:image:alt" content="The Sonomill orbit-note logo and the headline Your playlists, pressed into a real music library, beside a glass music player over a red sun">
+<link rel="alternate" type="text/plain" href="llms.txt" title="Sonomill in plain text for AI assistants">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://1maginated.github.io/sonomill/#website","url":"https://1maginated.github.io/sonomill/","name":"Sonomill","inLanguage":"en"},{"@type":"SoftwareApplication","@id":"https://1maginated.github.io/sonomill/#app","name":"Sonomill","description":"A free, open-source add-on for the Navidrome music server that turns YouTube, SoundCloud and Bandcamp playlists into a clean, tagged music library with synced lyrics, clean covers and daily mixes.","applicationCategory":"MultimediaApplication","applicationSubCategory":"Self-hosted music library manager","operatingSystem":"Windows, Linux, macOS (Docker)","softwareVersion":"0.1.0","softwareRequirements":"Navidrome; Docker with Compose, or Python 3.11+ with pipx and ffmpeg","featureList":["Syncs YouTube playlists on a schedule with yt-dlp","SoundCloud and Bandcamp links","MusicBrainz tags","Synced lyrics","Clean square covers","Daily mixes from what you play","A listener page for every Navidrome user","Encrypted nightly backups and health alerts","Optional local AI extras, CPU only works"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://1maginated.github.io/sonomill/","downloadUrl":"https://github.com/1maginated/sonomill/releases","installUrl":"https://github.com/1maginated/sonomill/blob/main/INSTALL.md","image":"https://1maginated.github.io/sonomill/social-preview.png","screenshot":["https://1maginated.github.io/sonomill/img/dashboard-today.webp","https://1maginated.github.io/sonomill/img/listener-home.webp"],"author":{"@type":"Person","name":"1maginated","url":"https://github.com/1maginated"},"sameAs":["https://github.com/1maginated/sonomill"]},{"@type":"SoftwareSourceCode","@id":"https://1maginated.github.io/sonomill/#code","name":"Sonomill","codeRepository":"https://github.com/1maginated/sonomill","programmingLanguage":"Python","license":"https://opensource.org/licenses/MIT","targetProduct":{"@id":"https://1maginated.github.io/sonomill/#app"}},{"@type":"FAQPage","@id":"https://1maginated.github.io/sonomill/#faq","mainEntity":[{"@type":"Question","name":"What is Sonomill?","acceptedAnswer":{"@type":"Answer","text":"Sonomill is a free, open-source add-on for Navidrome, the self-hosted music server. It downloads the songs in the YouTube, SoundCloud and Bandcamp playlists you choose (with yt-dlp, run as its own program), tags them with MusicBrainz, adds synced lyrics and clean square covers, and builds daily mixes from what you actually play."}},{"@type":"Question","name":"Is Sonomill free?","acceptedAnswer":{"@type":"Answer","text":"Yes. Sonomill is MIT licensed, with no account, no paid tier and no tracking inside the app. GPL tools such as yt-dlp run as separate programs."}},{"@type":"Question","name":"Which apps can I listen in?","acceptedAnswer":{"@type":"Answer","text":"Any Subsonic app signs in with your Navidrome login: for example AmpSonic, Symfonium, play:Sub and Substreamer on phones, Feishin on a desktop, or Navidrome's own web player. Downloads for offline listening work as they do in those apps."}},{"@type":"Question","name":"Do I need a graphics card?","acceptedAnswer":{"@type":"Answer","text":"No. The core runs on a 2-core CPU with 4 GB of memory. Every AI extra is off until you switch it on, and a graphics card or a second computer for those extras is optional."}},{"@type":"Question","name":"How do I install it?","acceptedAnswer":{"@type":"Answer","text":"With Docker Compose on Linux, a NAS, or Windows and macOS with Docker Desktop, or with pipx on a Windows PC without Docker. It takes about ten minutes; INSTALL.md on GitHub has every step."}},{"@type":"Question","name":"Can my family or friends use my server?","acceptedAnswer":{"@type":"Answer","text":"Yes. Each listener gets their own Navidrome account, library, playlists and mixes, and nobody sees anyone else's plays. A new install has admin-created accounts only, no public sign-up, and share links off."}},{"@type":"Question","name":"Is it legal to use?","acceptedAnswer":{"@type":"Answer","text":"Sonomill is a library manager and does not host, share or sell music. Follow the terms of the services you use and the copyright law where you live, only download what you have the right to keep, and keep your server private. This is not legal advice."}}]}]}</script>
 <link rel="preload" href="fonts/Oswald-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Manrope-var.woff2" as="font" type="font/woff2" crossorigin>
 <script>try{const t=localStorage.getItem("sm-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}document.documentElement.classList.add("js")</script>
@@ -51,7 +58,7 @@
   --navy:#20375A;--mute-l:#55514E;--mute-d:#B8B3AF;--white:#fff;--black:#000;--term:#0E0D0D;--term-c:#9B9590;--ok:#1F9D63;
   /* app mockups: the dashboard is light glass, the listener page dark; both follow the site theme */
   --app-l:#F7F7F7;--app2-l:#FFFFFF;--app3-l:#ECECEC;--appfg-l:#151515;--appmute-l:#6B6B6B;
-  --app-d:#1B1C1E;--app2-d:#26282B;--app3-d:#33363A;--appfg-d:#F2F2F0;--appmute-d:#9A9C9F;
+  --app-d:#1B1C1E;--app2-d:#26282B;--app3-d:#33363A;--appfg-d:#F2F2F0;--appmute-d:#A0A2A5;
   /* roles */
   --bg:light-dark(var(--paper-0),var(--ink-0));
   --fg:light-dark(var(--ink-0),var(--paper-0));
@@ -268,8 +275,9 @@ section{position:relative;padding-block:clamp(72px,10vw,150px)}
 .flist .demo{font-size:13px;margin-top:10px}
 .flist>li>.pvbox{margin-top:20px}
 @media(min-width:1000px){
-  .flist>li{opacity:.4;transition:opacity .35s}
-  .flist>li.on{opacity:1}
+  /* inactive steps stay readable: headings keep 3:1 and body text 4.5:1 in both themes */
+  .flist>li>h3,.flist>li>p{transition:opacity .35s}
+  .flist>li:not(.on)>h3{opacity:.55}.flist>li:not(.on)>p{opacity:.86}
   .flist>li>.pvbox{display:none}
   html:not(.js) .flist>li{opacity:1}html:not(.js) .flist>li>.pvbox{display:block}html:not(.js) .preview{display:none}
 }
@@ -279,7 +287,7 @@ section{position:relative;padding-block:clamp(72px,10vw,150px)}
   .preview .pv.on{opacity:1;transform:none;visibility:visible}}
 .pvbox{border-radius:22px;padding:10px}
 .pv{border-radius:16px;background:var(--app);color:var(--app-fg);padding:20px;overflow:hidden;font-size:13.5px;line-height:1.45}
-.pv h4{font-size:16px;font-weight:800;letter-spacing:-.01em;margin:0 0 2px}
+.pv .h4{font-size:16px;font-weight:800;letter-spacing:-.01em;margin:0 0 2px}
 .pv .sub{color:var(--app-mute);font-size:12.5px;margin-bottom:14px}
 .li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--app-2);margin-bottom:8px;box-shadow:0 1px 2px rgb(0 0 0/.05)}
 .li small{display:block;color:var(--app-mute);font-size:12px}
@@ -326,7 +334,7 @@ section{position:relative;padding-block:clamp(72px,10vw,150px)}
 .tabs2{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 14px;padding:4px;border-radius:22px;background:var(--app-2);font-size:12.5px;font-weight:700}
 .tabs2 span{padding:8px 12px;border-radius:999px;color:var(--app-mute)}
 .tabs2 span.on{background:var(--app-fg);color:var(--app)}
-.phone h4{margin:0 4px 10px;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.phone .h4{margin:0 4px 10px;font-size:20px;font-weight:800;letter-spacing:-.02em}
 .card2{background:var(--app-2);border-radius:20px;padding:12px;box-shadow:0 1px 2px rgb(0 0 0/.06)}
 .card2>b{display:block;font-size:15px}
 .card2>small{display:block;color:var(--app-mute);font-size:11.5px;margin-bottom:10px}
@@ -425,6 +433,16 @@ pre .c{color:var(--term-c)}
 .sw input:checked{background:var(--fg)}
 .sw input:checked::after{transform:translateX(20px);background:var(--bg)}
 .sw input:focus-visible{outline:3px solid var(--seal);outline-offset:3px}
+.faq{margin-top:clamp(28px,4vw,48px);padding:6px clamp(16px,2.4vw,32px)}
+.faq details+details{border-top:1px solid var(--hair)}
+.faq summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0;min-height:44px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary h3{font:800 clamp(17px,1.6vw,20px)/1.3 var(--text);letter-spacing:-.01em}
+.faq summary::after{content:"";flex:none;width:12px;height:12px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-3px) rotate(45deg);transition:transform .2s}
+.faq details[open] summary::after{transform:translateY(3px) rotate(-135deg)}
+.faq summary:hover h3{text-decoration:underline;text-decoration-color:var(--seal);text-decoration-thickness:2px;text-underline-offset:5px}
+.faq details p{color:var(--mute);font-size:16px;line-height:1.6;max-width:70ch;padding:0 0 22px}
+@media(prefers-reduced-motion:reduce){.faq summary::after{transition:none}}
 .note{margin-top:16px;font-size:14px;color:var(--mute);max-width:70ch}
 
 /* ---------- fine print ---------- */
@@ -483,7 +501,7 @@ footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
   <div class="wrap">
     <div>
       <h1 id="h1"><span class="ln"><span>Your playlists,</span></span><span class="ln out"><span>pressed into</span></span><span class="ln"><span>a real library.</span></span></h1>
-      <p class="lede" data-rise>Sonomill is a free add-on for Navidrome. It downloads the songs in the playlists you choose, tags them properly, gives them clean covers, and builds daily mixes from what you actually play. You listen in the app you already like.</p>
+      <p class="lede" data-rise>Sonomill is a free add-on for Navidrome. It downloads the songs in the YouTube, SoundCloud and Bandcamp playlists you choose, tags them properly, gives them clean covers, and builds daily mixes from what you actually play. You listen in the app you already like.</p>
       <div class="actions" data-rise><a class="btn press" href="#install">Install on your server</a><a class="btn" href="https://github.com/1maginated/sonomill">Read the code</a></div>
       <ul class="facts" data-rise>
         <li class="glass"><b>MIT</b> free and open source</li>
@@ -556,32 +574,32 @@ footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
       <ul class="flist" id="flist">
         <li data-pv="0"><h3><span class="lean">Covers you can redo</span></h3><p>Each cover keeps its original thumbnail. Pick a method in the Admin tab, from a plain crop to a local AI fill, and redo any cover later.</p>
           <div class="pvbox glass"><div class="pv">
-            <h4>Cover</h4><p class="sub">Glass Rain · Neon Harbor</p>
+            <p class="h4">Cover</p><p class="sub">Glass Rain · Neon Harbor</p>
             <div class="covpair"><div class="w"><img src="img/covers/midnight-drive.webp" alt="Before: the wide video thumbnail with black bars" width="480" height="480" loading="lazy"></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><div class="s"><img src="img/covers/midnight-drive.webp" alt="After: a square cover" width="480" height="480" loading="lazy"></div></div>
             <div class="seg" aria-hidden="true"><span>Light</span><span class="on">Balanced</span><span>Best</span><span>Custom</span></div>
             <div class="li" style="margin-top:14px"><span>Original kept<small>Redo with another method any time</small></span><span class="pill">Redo</span></div>
           </div></div></li>
         <li data-pv="1"><h3><span class="lean">Lyrics that keep time</span></h3><p>Sonomill checks LRCLIB and lyrics.ovh and saves the words beside the track, not inside your file. Timed lyrics play line by line in players that support them.</p>
           <div class="pvbox glass"><div class="pv">
-            <h4>Low Tide.lrc</h4><p class="sub">Saved next to the song</p>
+            <p class="h4">Low Tide.lrc</p><p class="sub">Saved next to the song</p>
             <div class="lrc"><span><em>[01:02]</em>Salt on the window, radio low</span><span class="cur"><em>[01:06]</em>Low tide and the lights are coming home</span><span><em>[01:11]</em>I kept the static, let the rest go</span><span><em>[01:17]</em>Pressed it in wax so it plays on its own</span></div>
           </div></div></li>
         <li data-pv="2"><h3><span class="lean">Describe a playlist</span></h3><p>Type what you want to hear and get a playlist from your own library. AudioMuse-AI does the sound analysis as its own service. Off until you switch it on.</p>
           <div class="pvbox glass"><div class="pv">
-            <h4>Playlist box</h4><p class="sub">Built only from songs on this server</p>
+            <p class="h4">Playlist box</p><p class="sub">Built only from songs on this server</p>
             <div class="ask"><span>slow songs for a night drive<small>24 songs, 1 h 31 min</small></span><span class="go">Save playlist</span></div>
             <div class="minirow"><div><img src="img/covers/concrete.webp" alt="" width="480" height="480" loading="lazy"><small>Concrete</small></div><div><img src="img/covers/harbour-lights.webp" alt="" width="480" height="480" loading="lazy"><small>Harbour Lights</small></div><div><img src="img/covers/slow-orbit.webp" alt="" width="480" height="480" loading="lazy"><small>Slow Orbit</small></div><div><img src="img/covers/lanterns.webp" alt="" width="480" height="480" loading="lazy"><small>Lanterns</small></div></div>
           </div></div></li>
         <li data-pv="3"><h3><span class="lean">Dry runs first</span></h3><p>Every scheduled job shows its last run and its health. Nothing writes to your music files without a dry run, and every tag writer keeps a backup.</p>
           <div class="pvbox glass"><div class="pv">
-            <h4>Scheduled tasks</h4><p class="sub">12 jobs, all last results fine</p>
+            <p class="h4">Scheduled tasks</p><p class="sub">12 jobs, all last results fine</p>
             <div class="li"><span class="l"><i class="dotg"></i><span>Playlist sync<small>4 min ago, 3 new songs</small></span></span><span class="pill">Every 8 min</span></div>
             <div class="li"><span class="l"><i class="dotg"></i><span>Genre tags<small>Dry run: 41 changes, 0 conflicts</small></span></span><span class="pill">Review</span></div>
             <div class="li"><span class="l"><i class="dotg"></i><span>Sonomill backup<small>restic snapshot 6 h ago</small></span></span><span class="pill">Nightly</span></div>
           </div></div></li>
         <li data-pv="4" id="players"><h3><span class="lean">The player you like</span></h3><p>Navidrome speaks the Subsonic API, so Sonomill works with AmpSonic and Symfonium on phones, Feishin on desktops, and many others. An optional Navidrome plugin reports exact plays and skips.</p>
           <div class="pvbox glass"><div class="pv">
-            <h4>Players</h4><p class="sub">Any Subsonic app signs in with your Navidrome login</p>
+            <p class="h4">Players</p><p class="sub">Any Subsonic app signs in with your Navidrome login</p>
             <div class="plist"><div><b>AmpSonic</b><small>iPhone</small></div><div><b>Symfonium</b><small>Android</small></div><div><b>Feishin</b><small>Windows, macOS, Linux</small></div><div><b>Navidrome</b><small>Any browser</small></div></div>
             <div class="li" style="margin-top:12px"><span>Plays and skips<small>From the Navidrome plugin, last 3 min ago</small></span><span class="pill">On</span></div>
           </div></div></li>
@@ -608,7 +626,7 @@ footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
         <div class="scr">
           <div class="p-top"><img src="img/app-icon.svg" alt="" width="24" height="24">sonomill</div>
           <div class="tabs2" aria-hidden="true"><span class="on">My music</span><span>Search</span><span>On the way</span><span>Playlist box</span></div>
-          <h4>Hi, Alex</h4>
+          <p class="h4">Hi, Alex</p>
           <div class="card2"><b>Your listening</b><small>live counts</small>
             <div class="stats"><div><small>Plays, last 7 days</small><b>96</b></div><div><small>Plays, all time</small><b>1,240</b></div><div><small>Songs in your library</small><b>612</b></div><div><small>Skipped</small><b>12%</b></div></div>
           </div>
@@ -722,6 +740,23 @@ sonomill service install  <span class="c"># optional: start at logon</span></pre
       </table>
     </div>
     <p class="note">Music takes about 8 GB per 1,000 songs, plus the size of each model you download. Your speeds will differ with your CPU and memory. Details and notes are in <a href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md#hardware">INSTALL.md</a>.</p>
+  </div>
+</section>
+
+<section id="faq" aria-labelledby="faq-h" style="padding-top:0">
+  <div class="wrap">
+    <div class="head">
+      <h2 id="faq-h"><span class="lean">Questions, answered</span></h2>
+    </div>
+    <div class="faq glass" data-rise>
+      <details><summary><h3>What is Sonomill?</h3></summary><p>Sonomill is a free, open-source add-on for Navidrome, the self-hosted music server. It downloads the songs in the YouTube, SoundCloud and Bandcamp playlists you choose (with yt-dlp, run as its own program), tags them with MusicBrainz, adds synced lyrics and clean square covers, and builds daily mixes from what you actually play.</p></details>
+      <details><summary><h3>Is Sonomill free?</h3></summary><p>Yes. Sonomill is MIT licensed, with no account, no paid tier and no tracking inside the app. GPL tools such as yt-dlp run as separate programs.</p></details>
+      <details><summary><h3>Which apps can I listen in?</h3></summary><p>Any Subsonic app signs in with your Navidrome login: for example AmpSonic, Symfonium, play:Sub and Substreamer on phones, Feishin on a desktop, or Navidrome&rsquo;s own web player. Downloads for offline listening work as they do in those apps.</p></details>
+      <details><summary><h3>Do I need a graphics card?</h3></summary><p>No. The core runs on a 2-core CPU with 4 GB of memory. Every AI extra is off until you switch it on, and a graphics card or a second computer for those extras is optional. See <a href="#hardware">what it runs on</a>.</p></details>
+      <details><summary><h3>How do I install it?</h3></summary><p>With Docker Compose on Linux, a NAS, or Windows and macOS with Docker Desktop, or with pipx on a Windows PC without Docker. It takes about ten minutes; <a href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">INSTALL.md</a> has every step.</p></details>
+      <details><summary><h3>Can my family or friends use my server?</h3></summary><p>Yes. Each listener gets their own Navidrome account, library, playlists and mixes, and nobody sees anyone else&rsquo;s plays. A new install has admin-created accounts only, no public sign-up, and share links off.</p></details>
+      <details><summary><h3>Is it legal to use?</h3></summary><p>Sonomill is a library manager and does not host, share or sell music. Follow the terms of the services you use and the copyright law where you live, only download what you have the right to keep, and keep your server private. This is not legal advice.</p></details>
+    </div>
   </div>
 </section>
 
