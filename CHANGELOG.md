@@ -8,6 +8,14 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ## [Unreleased]
 
+### Fixed
+- Synced lyrics now arrive on Docker and Linux installs too. The lyrics step was a Windows-only script that was never
+  published, so every new install skipped it.
+- Four more scheduled steps that were missing from new installs now run: artist names for new songs (once an admin signs
+  off a sample), skip counting from Navidrome's log (only where Navidrome runs in Docker on the same machine), volume
+  levelling (ReplayGain, with a re-download of songs whose audio is silent or broken) and, weekly, measuring how much
+  slowed and sped-up versions really changed speed.
+
 ## [0.1.0] - 2026-12-08
 
 The first release. Sonomill turns your YouTube playlists (and SoundCloud and Bandcamp links) into a tagged music library

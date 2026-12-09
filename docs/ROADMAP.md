@@ -40,7 +40,11 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 **Phase 1: PR bug fixes (Now)**
 1. ~~BUG-01..13 from the Codex audit, including BUG-02 Gym seeds~~ Done: PR #30, merged and live on the server 7 Dec.
 2. ~~Playlist box big model pointed at the laptop's current model~~ Done: PR #31.
-3. Commit missing scheduled scripts: `lyrics-sync.ps1` (TODO-03) and `speed-tiers.py` + schedule `songid.py --tiers` (TODO-02). (Must)
+3. ~~Commit missing scheduled scripts~~ Done 9 Dec: four scheduled steps were missing, not one. `lyrics-sync.ps1` became
+   `lyrics-sync.py` (runs on Linux and Docker); `artist-new.py` (+ `artist-evidence.py`), `nowplaying-capture.py`,
+   `replaygain-scan.py` (+ `repair-bad-audio.py`) and `speed-tiers.py` (+ `speed-match.py`) committed with folders from
+   config; new weekly `tempo-tiers` job runs `speed-tiers.py` and `songid.py --tiers`. A test now fails if any scheduled
+   step is missing or Windows-only. (Must)
 4. Community standards quick win: CODE_OF_CONDUCT, issue + PR templates, SUPPORT.md (TODO-11). (Must)
 4a. *Proposed:* `CLAUDE.md` + `docs/HOW-WE-BUILD.md` so every thread applies the vault practices (VAULT-01, this PR). (Must)
 4b. *Proposed:* repo hooks picked from one `claude-automation-recommender` run (VAULT-02). (Should)

@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _fixtures import load_script  # noqa: E402
+from _fixtures import load_script, REPO as REPO_DIR  # noqa: E402
 
 NP = load_script("nowplaying-capture.py", "nowplaying_capture_under_test")
 RG = load_script("replaygain-scan.py", "replaygain_scan_under_test")
@@ -111,6 +111,81 @@ class SpeedTiersTest(unittest.TestCase):
         md = (out / "speed-tiers.md").read_text(encoding="utf-8")
         self.assertIn("| slowed | 6 |", md)
         self.assertEqual(len((out / "speed-tiers.tsv").read_text(encoding="utf-8").splitlines()), 7)
+
+
+def _have(*mods):
+    import importlib.util as u, shutil
+    return shutil.which("ffmpeg") and all(u.find_spec(m) for m in mods)
+
+
+@unittest.skipUnless(_have("numpy", "scipy"), "needs ffmpeg, numpy and scipy")
+class SpeedMatchTest(unittest.TestCase):
+    def test_measures_a_resampled_copy(self):
+        import subprocess
+        SM = load_script("speed-match.py", "speed_match_under_test")
+        tmp = Path(tempfile.mkdtemp())
+        o, e = str(tmp / "o.wav"), str(tmp / "e.wav")
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                        "sine=frequency=220:duration=40,aeval=val(0)*(0.5+0.5*sin(2*PI*1.3*t))", "-ar", "44100", o], check=True)
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", o, "-af", "asetrate=35280,aresample=44100", e], check=True)
+        m = SM.measure(e, o, modes=("resample",), min_overlap=10)
+        self.assertAlmostEqual(m["factor"], 0.80, delta=0.01)
+        self.assertEqual(m["tier_hint"], "slowed, strong")
+
+
+class ArtistStepsTest(unittest.TestCase):
+    """artist-new.py and artist-evidence.py on a fresh install: nothing signed off, no caches yet."""
+
+    def test_artist_new_waits_for_sign_off(self):
+        AN = load_script("artist-new.py", "artist_new_under_test")
+        with mock.patch.object(AN, "APPROVED", str(Path(tempfile.mkdtemp()) / "none.json")), \
+                mock.patch.object(AN, "run", side_effect=AssertionError("must not run anything")):
+            self.assertEqual(AN.main(), 0)
+
+    def test_shipped_tiers_are_the_safe_default(self):
+        rows = [l.strip() for l in (Path(REPO_DIR) / "artist-write-tiers.txt").read_text(encoding="utf-8").splitlines()
+                if l.strip() and not l.startswith("#")]
+        self.assertEqual(rows, ["evidence:verified"])
+
+    @unittest.skipUnless(_have("mutagen"), "needs mutagen")
+    def test_evidence_on_fresh_install(self):
+        from _fixtures import make_mp3
+        tmp = Path(tempfile.mkdtemp())
+        lib = tmp / "lib"
+        lib.mkdir()
+        make_mp3(str(lib / "aaaaaaaaaaa.mp3"), {"TIT2": "Some Artist - Song", "TPE1": "Some Artist - Topic"})
+        env = {"ARTIST_EVIDENCE_OUTDIR": str(tmp)}
+        with mock.patch.dict(os.environ, env):
+            AE = load_script("artist-evidence.py", "artist_evidence_under_test")
+        for name in ("META", "RESULTS", "AI_REVIEW", "AI_MATCH", "NAMES"):
+            setattr(AE, name, tmp / getattr(AE, name).name)
+        AE.LIB = lib
+        self.assertEqual(AE.main(), 0)
+        rec = json.loads((tmp / "artist-evidence.jsonl").read_text(encoding="utf-8"))
+        self.assertEqual((rec["tier"], rec["primary"]), ("verified", "Some Artist"))
+        AE.LIB = tmp / "empty"
+        AE.LIB.mkdir()
+        self.assertEqual(AE.main(), 0)
+
+    def test_protected_names_are_not_split(self):
+        AE = load_script("artist-evidence.py", "artist_evidence_split")
+        self.assertEqual(AE.split_names("Tyler, The Creator & Kali Uchis", AE.STARTER_PROTECTED), ["Tyler, The Creator", "Kali Uchis"])
+
+
+class RepairTest(unittest.TestCase):
+    def test_download_uses_the_cookie_setting(self):
+        RB = load_script("repair-bad-audio.py", "repair_bad_audio_under_test")
+        with mock.patch.object(RB.sonopaths, "ytdlp_cookie_args", return_value=[]):
+            cmd = RB.download_cmd("aaaaaaaaaaa", Path("tmp"))
+        self.assertNotIn("--cookies-from-browser", cmd)
+        with mock.patch.object(RB.sonopaths, "ytdlp_cookie_args", return_value=["--cookies", "c.txt"]):
+            self.assertIn("c.txt", RB.download_cmd("aaaaaaaaaaa", Path("tmp")))
+
+    def test_no_hard_coded_server_paths(self):
+        for f in ("repair-bad-audio.py", "artist-evidence.py", "artist-new.py", "speed-tiers.py", "nowplaying-capture.py", "lyrics-sync.py"):
+            src = (Path(REPO_DIR) / f).read_text(encoding="utf-8")
+            for p in (r"D:\Music", r"C:\navidrome", r"D:\NavidromeData"):
+                self.assertNotIn(p, src, f)
 
 
 if __name__ == "__main__":
