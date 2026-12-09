@@ -41,6 +41,8 @@
         {"name": "mix-detect", "run": "mix-detect.py", "timeout": 120},
         {"name": "mixlist", "run": "mixlist.py", "args": ["--build"], "timeout": 120, "needs": "mix-detect"},
         {"name": "lyrics-second", "run": "lyrics-second.py", "args": ["--budget", "240"], "timeout": 300, "soft": true},
+        {"name": "lyrics-align", "run": "lyrics-align.py", "args": ["--budget", "900"], "timeout": 1200, "soft": true,
+         "when": "extras.lyrics_align"},
         {"name": "curator", "run": "curator.py", "timeout": 300, "ok_exits": [0, 3]},
         {"name": "curator-apply", "run": "curator_apply.py", "args": ["--apply", "--if-login"], "timeout": 300},
         {"name": "digest-listeners", "run": "digest.py", "timeout": 300, "per_user": "digest", "soft": true},

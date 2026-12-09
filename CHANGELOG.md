@@ -23,6 +23,8 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   requests.
 
 ### Added
+- Optional lyrics timing (`"extras": {"lyrics_align": true}`, off by default): a nightly step moves each song's synced
+  lyrics to where the singing starts in your own file, using stable-ts on the CPU. Originals are kept and `--undo` restores them.
 - Library > Activity tags in the Admin tab: make tags like Gym, Study or Run, point each one at a Navidrome playlist or
   about ten songs that fit, and the nightly run finds songs that sound alike and writes the tag into the Genre field.
   Each tag shows how much of the library it covers and stays under a limit (25% by default). Preview shows what would
