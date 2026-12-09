@@ -1028,6 +1028,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, (HERE / "static" / "cover-review.html").read_bytes(), "text/html; charset=utf-8")
             if path.startswith("/api/review/"):
                 return self._review("GET", path, q)
+            if path == "/api/cover-review/img":           # 9 Dec 2026 (cover review v2): previews for Library > Cover review
+                if not (self._is_local() or self._is_tailnet()):
+                    return self._send(403, {"error": "Cover previews only open from this PC, your Tailscale devices or the Admin tab."})
+                import cover_ai_review as CAR
+                try:
+                    size = int((q.get("s") or ["512"])[0])
+                except ValueError:
+                    size = 512
+                data = CAR.thumb((q.get("id") or [""])[0], (q.get("v") or [""])[0], size)
+                return self._send(200, data, "image/jpeg") if data else self._send(404, {"error": "no such picture"})
             if path == "/cover-audit":
                 if not self._is_loopback():
                     return self._send(403, {"error": "The library cover audit is local to the server."})
