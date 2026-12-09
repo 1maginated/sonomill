@@ -35,6 +35,7 @@ from pathlib import Path as _P
 if str(_P(__file__).resolve().parents[0]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[0]))
 import argparse
+import sys
 import json
 import os
 import re
