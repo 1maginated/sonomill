@@ -53,6 +53,9 @@ Notes:
   faster, but we have not measured Sonomill's jobs that way yet.
 - A model bigger than your free memory will not load. Keep the large-model row to one model at a time, or send them to a
   Worker.
+- To use the large-model row, name your models in the `local_models` block of `config.json` (for example `big` and
+  `tagger`), then run `python localmodels.py`: it checks that every model Sonomill asks for is really on your AI server.
+  `model-compare.py` and `embed-compare.py` try other text and audio models on a sample of your own library first.
 
 ## A. Docker (recommended)
 
