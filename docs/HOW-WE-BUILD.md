@@ -25,6 +25,29 @@ Vault item ids (V06, S2, TOOL-01...) point to the source tip in the research fol
 Cloud threads that cannot reach the server's user-global skills use the closest built-in skill instead
 (`frontend-design`, `ui-design-review:*`, `design-skills:*`, `website-design:*`, `humanizer`) and say so in the PR.
 
+### Skills cloud threads can use (checked 9 Dec 2026)
+
+Cloud threads see a larger skill set than the server PC. Use these where they fit; the left column says when.
+
+| When | Skill | Instead of / adds |
+|---|---|---|
+| A Must plan needs attacking before code, away from the server PC | `zizi-skills:adversarial-review`, `mattpocock-skills:grilling` | stands in for Claudex Loop |
+| UI review before a PR | `ui-design-review:review` / `polish` / `compare`, `design-skills:design-critique` | stands in for Impeccable `/audit` and `/critique` |
+| Accessibility | `design-skills:accessibility-audit`, `design:accessibility-review` | stands in for AccessLint |
+| Anything using Liquid Glass | `anthropic-skills:liquid-glass-design` | read with `design-system/tokens/glass.css` |
+| Labels, empty states, error text | `design-skills:ux-writing`, `zizi-skills:plain-language`, then `humanizer` | |
+| Model memory for the hardware table or a new model | `huggingface-skills:hf-mem` | a computed figure instead of a guess |
+| Research a model, tool or paper | `mattpocock-skills:research`, `huggingface-skills:huggingface-papers` | still verify claims yourself (V07) |
+| Self-review | `code-review`, `simplify`, `security-review`, `claude-security:claude-security` | |
+| Keep `CLAUDE.md` current after a rule changes | `claude-md-management:claude-md-improver` | |
+| Writing a skill or agent instructions | `mattpocock-skills:writing-for-agents`, `anthropic-skills:skill-creator` | |
+| Website SEO and AI-search visibility | `searchfit-seo:technical-seo`, `seo-audit`, `schema-markup`, `ai-visibility` | |
+| Launch posts and replies (owner posts) | `social-media-skills:reddit-marketing`, `campaign-and-launch-planning`, `community-management` | then `humanizer` |
+| Promo video and cut-downs | `anthropic-skills:saas-animation`, `social-media-skills:short-form-video-script`, `youtube-shorts`, `anthropic-skills:video-perception` | |
+
+Skills seen but not for Sonomill: product tracking and analytics (a self-hosted app should not phone home), sales,
+CRM and paid-ads skills.
+
 ## 1. Every change: plan before code (playbook 1.1)
 
 1. **Small fix (one file, obvious cause):** write the failing test first (`tdd`), fix, run the tests.
@@ -99,6 +122,13 @@ reveals that run once, not "over the top" scroll effects.
 - Model output only ever selects or labels songs; it never gets tool access, file paths or secrets (hole 15).
 - No terse-output modes (Ponytail, Caveman) for open-ended or design work; they drop the "fill the gaps" behaviour.
 - Heavy models download only when their switch is on; CPU-only installs must still work.
+
+## 5a. Launch and marketing copy
+
+- The owner posts everything personally; agents draft. Drafts follow [LAUNCH.md](LAUNCH.md) (places, order, norms).
+- Say plainly that Sonomill was built with AI help. Frame it as **your own playlists into your own library**.
+- Every claim in a post must be true on a fresh install today; no star counts, no "fastest", no invented quotes.
+- Run drafts through `humanizer`; a post that reads as AI-written loses trust in self-hosting communities.
 
 ## 6. Video and promo
 
