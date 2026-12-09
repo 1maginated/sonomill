@@ -8,7 +8,7 @@ nothing when nothing changed, so it is safe to run every 8 minutes):
   1. Daily mixes   -> "Daily - *.m3u8" files. One fixed list per "day" that changes
                       at DAY_START_HOUR (4 AM), with a no-repeat cooldown per mix.
   2. Wild Card     -> a different theme every day (Sing-Along, Bass Boosted, Tempo Warp,
-                      Genre Blends, Night Drive...). Edit THEMES to add your own.
+                      Genre Blends, Night Drive...). Add your own in config.json "mixes" (mixplan.py).
   3. Audio moods   -> "Daily - Hype / Steady / Calm" built from the loudness, tempo etc.
                       that genre-tagger.py already cached in genre-audio.jsonl.
   4. Radio         -> "Daily - Radio.m3u8": songs that sound like what you have been playing
@@ -86,73 +86,38 @@ STATE_FILE = str(_users.state_path("daily-mixes-state.json", legacy=STATE_FILE))
 TRIAL_TSV = str(_users.state_dir() / "discovery" / "trial-mix.tsv")
 DISCOVERY_STATE = str(_users.state_dir() / "discovery" / "state.json")
 
-# genres = songs matching ANY of these (case-insensitive). Empty list = whole library.
-# cooldown = songs used in this mix during the last N days are avoided when possible.
-DAILY_MIXES = [
-    {"name": "Daily - Gym",         "genres": ["Gym"],     "count": 40, "cooldown": 4},
-    {"name": "Daily - Phonk",       "genres": ["Phonk"],   "count": 40, "cooldown": 3},
-    {"name": "Daily - Hip Hop",     "genres": ["Hip Hop"], "count": 40, "cooldown": 3},
-    {"name": "Daily - Anime",       "genres": ["Anime"],   "count": 40, "cooldown": 3},
-    {"name": "Daily - Pop",         "genres": ["Pop"],     "count": 40, "cooldown": 3},
-    {"name": "Daily - Brazilian Funk", "genres": ["Brazilian Funk"], "count": 30, "cooldown": 3},
-    {"name": "Daily - Rock",        "genres": ["Rock"],    "count": 30, "cooldown": 3},
-    # 31 Oct 2026: Daily - Lo-fi and Daily - Nightcore retired (30-playlist cap; the brain curator decides genre lists now)
-]
+# 9 Dec 2026 (roadmap item 12, TODO-04/05): which mixes, themes and smart playlists exist now comes from mixplan.py and
+# config.json ("mixes", "activity_tags"). Nothing personal ships: by default the genre mixes are the listener's own top
+# genres, and Gym is no longer built in; it is one admin-made activity tag. The original server keeps its old lists in its
+# own config.json. See mixplan.py for the format.
+import mixplan as _mixplan
 
 # Wild Card: one theme per day. Every theme plays once per cycle, in a shuffled order that
 # changes each cycle. A theme with fewer than MIN_POOL matching songs is skipped automatically.
 #   any / all / exclude : genre filters (case-insensitive)
 #   lyrics              : only songs that have a synced .lrc file
-#   blend               : songs tagged with 2+ real genres (Gym doesn't count)
+#   blend               : songs tagged with 2+ real genres (activity tags don't count)
 #   rare                : songs whose genres are all small ones (fewer than RARE_GENRE_MAX songs)
 #   feature             : (audio feature, (low, high)) slice of your library, 0 = lowest, 1 = highest
 WILD_CARD = {"name": "Daily - Wild Card", "count": 40, "cooldown": 3}
 RARE_GENRE_MAX = 25
-THEMES = [
-    {"name": "Tempo Warp",          "any": ["Slowed + Reverb", "Sped Up", "Nightcore"]},
-    {"name": "Sing-Along",          "lyrics": True},
-    {"name": "Bass Boosted",        "feature": ("bass", (0.80, 1.00))},
-    {"name": "Speed Run",           "feature": ("tempo", (0.85, 1.00))},
-    {"name": "Maximum Volume",      "feature": ("loudness", (0.85, 1.00))},
-    {"name": "Night Drive",         "any": ["Synthwave", "Vaporwave", "Drift Phonk", "Lo-fi", "Slowed + Reverb"]},
-    {"name": "Genre Blends",        "blend": True},
-    {"name": "Off the Beaten Path", "rare": True},
-    {"name": "Anime Gym",           "all": ["Anime", "Gym"]},
-    {"name": "Brazil Meets Phonk",  "all": ["Brazilian Funk", "Phonk"]},
-    {"name": "Sunny Day",           "any": ["Pop", "J-Pop", "K-Pop", "Reggae", "Soca", "Afrobeats", "Dancehall",
-                                            "Latin", "Indie"], "exclude": ["Gym"]},
-    {"name": "Guitar Day",          "any": ["Rock", "Metal", "Nu Metal", "Punk", "Emo", "J-Rock", "Shoegaze"]},
-]
-
-# Mood mixes from audio features. band = (low, high) slice of the energy ranking
-# (0 = quietest song in your library, 1 = the most intense).
-MOOD_MIXES = [
-    {"name": "Daily - Hype",   "band": (0.75, 1.00), "exclude": [],      "count": 40, "cooldown": 3},
-    {"name": "Daily - Steady", "band": (0.40, 0.70), "exclude": ["Gym"], "count": 40, "cooldown": 3},
-    {"name": "Daily - Calm",   "band": (0.00, 0.25), "exclude": ["Gym"], "count": 40, "cooldown": 3},
-]
-
-# Live smart playlists. Genre names are matched against the genres that really exist
-# in your library, so spelling variants and missing genres are fine.
-THEME_NSP = [
-    {"file": "Mood - Wind Down", "name": "Wind Down", "limit": 75, "exclude": ["Gym"],
-     "genres": ["Lo-fi", "Lofi", "Chill", "Chillout", "Ambient", "Acoustic", "Jazz", "R&B",
-                "Soul", "Indie", "Classical", "Folk", "Piano", "Slowed + Reverb", "Vaporwave",
-                "Shoegaze"]},
-    {"file": "Mood - Focus", "name": "Focus", "limit": 75, "exclude": ["Gym"],
-     "genres": ["Lo-fi", "Lofi", "Ambient", "Instrumental", "Classical", "Soundtrack",
-                "Synthwave", "Electronic", "Downtempo", "Piano", "Video Game Music", "Vaporwave"]},
-    {"file": "Mood - Hype Mode", "name": "Hype Mode", "limit": 75, "exclude": [],
-     "genres": ["Gym", "Phonk", "Drift Phonk", "Hardstyle", "Drum & Bass", "Drum and Bass",
-                "Trap", "Hood Trap", "Metal", "Nu Metal", "Hardcore", "Jumpstyle", "Drill", "Rage",
-                "Brazilian Funk", "Funk Automotivo", "Breakcore", "Nightcore", "Hyperpop"]},
-]
-NSP_SKIP_GENRES = ["Gym"]   # covered by the static "Gym - ..." playlists
+CONTEXT_TAGS = set()        # lower-case activity tag names; main() fills it from mixplan.plan()
 GENRE_NSP = False           # 31 Oct 2026: no "Genre - X" smart playlists (30-playlist cap); the brain curator proposes genre lists
 
-# Play order inside each mix is set by C:\navidrome\flow.py (smooth sound/tempo/energy transitions).
-# "build" = also shape the energy as warm-up -> peak -> ease-off. Mixes not listed play flat.
-FLOW_ARC = {"Daily - Gym": "build", "Daily - Hype": "build"}
+
+def taste_by_genre(songs):
+    """{genre_lower: sum of brain weights} for ranking auto genre mixes; {} when the brain has no scores (count only)."""
+    try:
+        sys.path.insert(0, str(_sp.NAV))
+        import brain
+        out = {}
+        for rel, gs in songs.items():
+            w = brain.weight(rel)
+            for g in {g.lower() for g in gs}:
+                out[g] = out.get(g, 0.0) + w
+        return out
+    except Exception:
+        return {}
 
 # ----------------------------------------------------------------------------
 AUTO_MARK = "[auto:daily-mixes]"
@@ -269,10 +234,10 @@ def theme_pool(t, songs, counts, ranks, lrc):
     if t.get("lyrics"):
         pool = {r for r in pool if Path(r).stem in lrc}
     if t.get("blend"):
-        pool = {r for r in pool if len(low[r] - {"gym"}) >= 2}
+        pool = {r for r in pool if len(low[r] - CONTEXT_TAGS) >= 2}
     if t.get("rare"):
         rare = {k for k, c in counts.items() if c < RARE_GENRE_MAX}
-        pool = {r for r in pool if (low[r] - {"gym"}) and (low[r] - {"gym"}) <= rare}
+        pool = {r for r in pool if (low[r] - CONTEXT_TAGS) and (low[r] - CONTEXT_TAGS) <= rare}
     if t.get("feature"):
         feat, (lo, hi) = t["feature"]
         if not ranks or feat not in ranks:
@@ -535,6 +500,12 @@ def main():
     except Exception:
         pass
     counts, spelling = genre_index(songs)
+    global CONTEXT_TAGS
+    state = load_json(args.state, {})
+    mp = _mixplan.plan(_mixplan.read_config(_sp.CONFIG_FILE), counts, spelling, taste_by_genre(songs),
+                       state.get("auto_genres") or ())
+    CONTEXT_TAGS = mp["context_tags"]
+    FLOW_ARC = mp["flow_arc"]
 
     if args.list_genres:
         print(f"{len(songs)} songs")
@@ -542,12 +513,14 @@ def main():
             print(f"{c:6d}  {spelling[k]}")
         return
 
-    state = load_json(args.state, {})
     state.setdefault("mixes", {})
     state.setdefault("history", {})
     state.setdefault("warned", {})
     day = today.isoformat()
     state_dirty = False
+    if state.get("auto_genres") != mp["auto_genres"]:
+        state["auto_genres"] = mp["auto_genres"]
+        state_dirty = True
 
     def warn_once(key, msg):
         nonlocal state_dirty
@@ -650,7 +623,7 @@ def main():
                   + (" (dry run)" if args.dry_run else ""))
 
     # 1. genre-based daily mixes
-    for mix in DAILY_MIXES:
+    for mix in mp["genre_mixes"]:
         pool = make_pool(songs, mix["genres"], [])
         if len(pool) < MIN_POOL:
             warn_once(mix["name"], f"{mix['name']} skipped: only {len(pool)} songs match {mix['genres']}")
@@ -671,7 +644,7 @@ def main():
     wc = WILD_CARD
     lrc = {p.stem for p in lib.rglob("*.lrc")}
     usable = []
-    for t in THEMES:
+    for t in mp["themes"]:
         pool = theme_pool(t, songs, counts, ranks, lrc)
         if pool is not None and len(pool) >= MIN_POOL:
             usable.append((t, pool))
@@ -695,7 +668,7 @@ def main():
             print(f"{stamp()} mood mixes {msg}")
             state["mood_note"] = msg
             state_dirty = True
-        for mix in MOOD_MIXES:
+        for mix in mp["mood_mixes"]:
             lo, hi = mix["band"]
             allowed = {rel for rel, e in energy.items() if lo <= e <= hi}
             pool = make_pool(songs, [], mix["exclude"], allowed)
@@ -749,12 +722,12 @@ def main():
     if not args.no_nsp and is_owner:
         pool_rule = _users.owner_pool_rule()       # None (today's lists) until users.json "owner_pool_rule": true
         wanted = []
-        skip = {g.lower() for g in NSP_SKIP_GENRES}
+        skip = {g.lower() for g in mp["nsp_skip"]}
         for k, c in sorted(counts.items(), key=lambda kv: -kv[1]):
             if c >= MIN_GENRE_NSP and k not in skip and GENRE_NSP:
                 g = spelling[k]
                 wanted.append((f"Genre - {g}", f"Genre: {g}", f"All {g} songs, random 100.", [g], [], 100))
-        for t in THEME_NSP:
+        for t in mp["theme_nsp"]:
             real = [spelling[g.lower()] for g in t["genres"] if g.lower() in spelling]
             real = list(dict.fromkeys(real))
             if real:

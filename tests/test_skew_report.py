@@ -46,6 +46,11 @@ class SkewReport(unittest.TestCase):
             state = Path(d) / "s.json"
             state.write_text(json.dumps({"mixes": {"Daily - Hype": {"tracks": ["FULL PLAYLIST V2/abc.mp3"]}}}))
             self.assertEqual(sr.mix_lists(state), {"Daily - Hype": ["abc"]})
+            from datetime import date
+            state.write_text(json.dumps({"history": {"Daily - Radio": {"2026-12-08": ["a.mp3"], "2026-11-20": ["old.mp3"]},
+                                                     "Daily - Pop": {"2026-12-02": ["b.mp3"], "bad": ["x"]}}}))
+            self.assertEqual(sr.mix_lists(state, days=7, today=date(2026, 12, 8)),
+                             {"Daily - Radio": ["a"], "Daily - Pop": ["b"]})
 
     def test_box_prompts_name_no_genre(self):
         self.assertEqual(len(sr.BOX_PROMPTS), 20)

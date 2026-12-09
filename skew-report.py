@@ -4,8 +4,8 @@ r"""skew-report.py - how much each recommendation surface leans toward a few gen
 Read-only. It compares the genre share of the whole library with the share in:
   * plays          what the listener actually played (last 30 and 90 days, Navidrome + YouTube listens)
   * brain          the nightly brain weights (digest\brain-scores.json) as the odds a weighted draw would give each genre
-  * mixes          today's Daily mixes (daily-mixes-state.json), split into genre-named mixes and the open ones
-                   (Hype, Steady, Calm, Wild Card, Radio) where a skew would leak in uninvited
+  * mixes          the last 7 days of Daily mixes (daily-mixes-state.json history), split into genre-named mixes, the
+                   open ones (Hype, Steady, Calm, Wild Card) where a skew would leak in uninvited, and Radio
   * box (--box)    20 fixed, genre-neutral playlist-box prompts (needs the local model; about 20 x 20 s)
 
 A "lift" is share / library share: 1.0 = the surface matches the library, 2.0 = twice as much as the library has.
@@ -109,13 +109,27 @@ def plays_since(uid, now, days):
     return out
 
 
-def mix_lists(state_path):
+def mix_lists(state_path, days=0, today=None):
+    """{mix name: [song ids]}: today's lists, or (days > 0) every list drawn in the last `days` days from the state's
+    30-day history (so a week of mixes is measured, not one lucky or unlucky day)."""
     st = json.loads(Path(state_path).read_text(encoding="utf-8"))
-    return {name: [stem(t) for t in m.get("tracks", [])] for name, m in (st.get("mixes") or {}).items()}
+    if not days:
+        return {name: [stem(t) for t in m.get("tracks", [])] for name, m in (st.get("mixes") or {}).items()}
+    from datetime import date
+    today = today or date.today()
+    out = {}
+    for name, hist in (st.get("history") or {}).items():
+        for d, tracks in (hist or {}).items():
+            try:
+                age = (today - date.fromisoformat(d)).days
+            except ValueError:
+                continue
+            if 0 <= age < days:
+                out.setdefault(name, []).extend(stem(t) for t in tracks)
+    return out
 
 
-GENRE_MIX_PREFIXES = ("Daily - Gym", "Daily - Phonk", "Daily - Hip Hop", "Daily - Anime", "Daily - Pop",
-                      "Daily - Brazilian Funk", "Daily - Rock")
+OPEN_MIXES = ("Daily - Hype", "Daily - Steady", "Daily - Calm", "Daily - Wild Card", "Daily - Radio", "Daily - Discovery")
 
 
 def run_box(uid, log):
@@ -162,12 +176,15 @@ def build(uid=None, now=None, box=False, log=print):
         report["surfaces"]["brain odds"] = {"error": str(e)}
     try:
         legacy = str(sp.MUSIC / "daily-mixes-state.json")
-        mixes = mix_lists(users.state_path("daily-mixes-state.json", uid, legacy=legacy))
-        named = [t for n, ts in mixes.items() if n.startswith(GENRE_MIX_PREFIXES) for t in ts]
-        open_ = [t for n, ts in mixes.items() if not n.startswith(GENRE_MIX_PREFIXES) for t in ts]
-        add("mixes all", shares(named + open_, genre_of), "%d mixes today" % len(mixes))
-        add("mixes genre-named", shares(named, genre_of), "Daily - Gym/Phonk/Brazilian Funk/...")
-        add("mixes open", shares(open_, genre_of), "Hype, Steady, Calm, Wild Card, Radio: no genre asked for")
+        spath = users.state_path("daily-mixes-state.json", uid, legacy=legacy)
+        mixes = mix_lists(spath, days=7)
+        named = [t for n, ts in mixes.items() if n not in OPEN_MIXES for t in ts]
+        open_ = [t for n, ts in mixes.items() if n in OPEN_MIXES and n != "Daily - Radio" for t in ts]
+        add("mixes 7d all", shares(named + open_, genre_of), "%d mixes, last 7 days" % len(mixes))
+        add("mixes 7d genre-named", shares(named, genre_of), "mixes named after a genre or tag")
+        add("mixes 7d open", shares(open_, genre_of), "Hype, Steady, Calm, Wild Card: no genre asked for")
+        if mixes.get("Daily - Radio"):
+            add("radio 7d", shares(mixes["Daily - Radio"], genre_of), "Daily - Radio only")
         report["mix_names"] = sorted(mixes)
     except Exception as e:
         report["surfaces"]["mixes all"] = {"error": str(e)}
