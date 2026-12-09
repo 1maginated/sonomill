@@ -118,16 +118,45 @@ def extra_on():
         return False
 
 
+SCRIPTS = (("ja", r"[\u3040-\u30ff]"), ("ko", r"[\uac00-\ud7af]"), ("zh", r"[\u4e00-\u9fff]"), ("ru", r"[\u0400-\u04ff]"),
+           ("ar", r"[\u0600-\u06ff]"), ("he", r"[\u0590-\u05ff]"), ("th", r"[\u0e00-\u0e7f]"), ("hi", r"[\u0900-\u097f]"),
+           ("el", r"[\u0370-\u03ff]"))
+
+
+def language_from_text(lines):
+    """Whisper language code from the lyrics' own script ("ja" for kana, ...), or None for Latin letters, where the
+    words alone do not say which language it is."""
+    text = "".join(lines)
+    letters = sum(1 for ch in text if ch.isalpha()) or 1
+    for code, rx in SCRIPTS:
+        if len(re.findall(rx, text)) >= 0.2 * letters:
+            return code
+    return None
+
+
 def load_aligner(model_name):
-    """A function (audio path, [line texts]) -> [start seconds or None per line], or None when stable-ts is missing."""
+    """A function (audio path, [line texts], first line's time) -> [start seconds or None per line], or None when
+    stable-ts is missing."""
     try:
         import stable_whisper
     except ImportError:
         return None
     model = stable_whisper.load_model(model_name, device="cpu")
 
-    def align(audio, lines):
-        res = model.align(str(audio), "\n".join(lines), original_split=True, fast_mode=True, verbose=None)
+    def heard_language(audio, start):
+        """Whisper's own guess from 30 s of singing (from the first lyric line, so a long intro does not fool it)."""
+        try:
+            import whisper
+            wav = whisper.load_audio(str(audio))[int(max(0.0, start) * 16000):][:30 * 16000]
+            mel = whisper.log_mel_spectrogram(whisper.pad_or_trim(wav), model.dims.n_mels).to(model.device)
+            _, probs = model.detect_language(mel)
+            return max(probs, key=probs.get)
+        except Exception:
+            return "en"
+
+    def align(audio, lines, first=0.0):
+        lang = language_from_text(lines) or heard_language(audio, first)     # stable-ts needs a language to align
+        res = model.align(str(audio), "\n".join(lines), language=lang, original_split=True, fast_mode=True, verbose=None)
         segs = list(getattr(res, "segments", []) or [])
         starts = [float(s.start) if getattr(s, "words", None) else None for s in segs]
         return starts if len(starts) == len(lines) else None
@@ -177,7 +206,7 @@ def align_one(lrc, audio, aligner, a):
     lines = parse_lrc(text)
     if len(lines) < a.min_lines:
         return "skip", None, 0, len(lines), "too few timed lines", text
-    starts = aligner(audio, [w for _, w in lines])
+    starts = aligner(audio, [w for _, w in lines], lines[0][0])
     if not starts:
         return "unsure", None, 0, len(lines), "aligner gave no line timing", text
     status, off, agree = decide_offset(list(zip([t for t, _ in lines], starts)), a.min_lines, a.min_agree,

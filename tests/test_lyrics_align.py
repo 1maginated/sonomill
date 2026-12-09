@@ -26,6 +26,13 @@ class TextTest(unittest.TestCase):
         self.assertIn("[00:00.00]", A.shift_lrc("[00:00.50] early\n", -2.0))
 
 
+    def test_language_from_the_lyrics_script(self):
+        # stable-ts 2.19 refuses to align without a language (found on the owner's server, 9 Dec 2026)
+        self.assertEqual(A.language_from_text(["きみの声", "fly away"]), "ja")
+        self.assertEqual(A.language_from_text(["사랑해", "oh"]), "ko")
+        self.assertIsNone(A.language_from_text(["I'm going back to 505"]))
+
+
 class DecideTest(unittest.TestCase):
     def test_consistent_lag_is_shifted(self):
         pairs = [(t, t + 1.1 + j) for t, j in zip([10, 14, 18, 22, 26, 30], [0, .1, -.1, .05, 0, 2.5])]
@@ -61,7 +68,7 @@ class RunTest(unittest.TestCase):
         self.calls = []
 
     def late_by(self, secs):
-        def fake(audio, lines):
+        def fake(audio, lines, first=0.0):
             self.calls.append(audio)
             return [t + secs for t, _ in A.parse_lrc(LRC)][:len(lines)]
         return fake
@@ -89,7 +96,7 @@ class RunTest(unittest.TestCase):
         self.assertFalse((self.tmp / "lyrics-align.tsv").exists())
 
     def test_one_failing_song_does_not_stop_the_run(self):
-        def boom(audio, lines):
+        def boom(audio, lines, first=0.0):
             raise RuntimeError("bad audio")
         with mock.patch.object(A, "extra_on", return_value=True):
             self.assertEqual(A.main([], aligner=boom), 0)
