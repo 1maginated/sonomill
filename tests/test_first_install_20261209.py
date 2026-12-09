@@ -144,6 +144,17 @@ class CleanTags(Temp):
         self.assertFalse(tagclean.clean_youtube_tags(p), "a second pass changes nothing")
         self.assertEqual(_frames(p)["orig"], "A - B")
 
+    def test_dry_run_and_undo(self):
+        import tagclean
+        p = self.tmp / "abcdefghijp.mp3"
+        _mp3(p, "Kordhell - Murder In My Mind (Official Video)", "Phonk Uploads")
+        tagclean.main(["--dry-run", str(p)])
+        self.assertEqual(_frames(p)["artist"], "Phonk Uploads", "a dry run writes nothing")
+        tagclean.clean_youtube_tags(p)
+        self.assertTrue(tagclean.undo(p))
+        f = _frames(p)
+        self.assertEqual((f["artist"], f["title"], f["orig"]), ("Phonk Uploads", "Kordhell - Murder In My Mind (Official Video)", None))
+
     def test_switch_off_keeps_raw_tags(self):
         import tagclean
         p = self.tmp / "abcdefghijn.mp3"
