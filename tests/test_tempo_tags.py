@@ -159,3 +159,39 @@ class Tagged(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GenreTaggerHandover(TempCase):
+    """While tempo tags are on, genre-tagger.py writes no tempo value of its own and keeps the file's one."""
+    def test_tag_values_and_write(self):
+        import argparse
+        from unittest import mock
+        from _fixtures import load_script
+        gt = load_script("genre-tagger.py", "genre_tagger_tempo_handover")
+        gt.TEMPO_VALUES = set(tt.tempo_values(ST))
+        try:
+            self.assertEqual(gt.tag_values({"genres": ["Phonk"], "styles": ["Slowed + Reverb", "Drift Phonk"]}),
+                             ["Phonk", "Drift Phonk"])
+        finally:
+            gt.TEMPO_VALUES = set()
+        self.assertEqual(gt.tag_values({"genres": ["Phonk"], "styles": ["Slowed + Reverb"]}), ["Phonk", "Slowed + Reverb"])
+        lib = Path(self.t("library")); lib.mkdir()
+        (lib / "slow0000001.mp3").write_bytes(b"x")
+        gt.STATE, gt.LOG_FILE = Path(self.tmp), Path(self.t("log.txt"))
+        with open(self.t("genre-results.jsonl"), "w", encoding="utf-8") as f:
+            f.write(json.dumps({"id": "slow0000001", "gym": False, "genres": ["Phonk"], "styles": ["Slowed + Reverb"],
+                                "tagged": ["Trap"]}) + "\n")
+        args = argparse.Namespace(music_dir=str(lib), apply=True, limit=0, force=False, upgrade=False, redo_genres="",
+                                  vocab=None, overwrite=False, no_llm=True, no_youtube=True, threshold=gt.GYM_THRESHOLD,
+                                  lm_url="", model="auto", nd_url="http://127.0.0.1:1", nd_user=None, nd_pass=None,
+                                  seed_playlist="Gym Seed", seed_file="", ytdlp="yt-dlp", ffmpeg="ffmpeg", cookies_browser="")
+        with mock.patch.object(gt, "tempo_external", return_value=set(tt.tempo_values(ST))), \
+                mock.patch.object(gt, "gym_external", return_value=True), \
+                mock.patch.object(gt, "fetch_seed_ids", return_value=(set(), None)), \
+                mock.patch.object(gt, "refresh_gym_sources"), \
+                mock.patch.object(gt, "read_tags", side_effect=lambda p: {"genre": ["Trap", "Slowed"], "title": "t"}), \
+                mock.patch.object(gt, "write_genres") as wg:
+            gt.run(args)
+        self.assertEqual(wg.call_args_list[0].args[1], ["Phonk", "Slowed"])
+        gt.TEMPO_VALUES = set()
+        gt.GYM_EXTERNAL = False

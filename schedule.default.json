@@ -32,6 +32,7 @@
         {"name": "gap-notice", "run": "gap-notice.py", "timeout": 60, "when": "players.gap_recovery", "soft": true},
         {"name": "replaygain", "run": "replaygain-scan.py", "args": ["--nightly"], "timeout": 600},
         {"name": "taste", "run": "taste.py", "timeout": 180, "soft": true},
+        {"name": "tempo-tags", "run": "tempo_tags.py", "args": ["--apply"], "timeout": 300, "soft": true, "locks": ["genre-tagger.lock"]},
         {"name": "activity-tags", "run": "activity_tags.py", "args": ["--apply"], "timeout": 300, "soft": true, "locks": ["genre-tagger.lock"]},
         {"name": "grow", "run": "sonoweb/grow.py", "timeout": 300, "soft": true},
         {"name": "source-promote", "run": "extsources.py", "args": ["promote", "auto", "--apply"], "timeout": 180, "soft": true},
