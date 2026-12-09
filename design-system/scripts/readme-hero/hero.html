@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sonomill README hero</title>
+<!-- The README hero animation. Every frame is drawn by frame(t) so render.cjs can record it frame by frame.
+     Demo data only: fictional artists and the generated covers in site/img/covers. No real player UI. -->
+<style>
+@font-face { font-family: Manrope; src: url(../../../site/fonts/Manrope-var.woff2) format("woff2"); font-weight: 200 800; }
+@font-face { font-family: Oswald; src: url(../../../site/fonts/Oswald-var.woff2) format("woff2"); font-weight: 200 700; }
+:root {
+  --salt: #efede8; --night: #121212; --grey: #6b6a66; --rule: #d9d6cf; --seal: #ff2b4b;
+  --phone: #161616; --phone-2: #232323; --phone-text: #f4f4f4; --phone-dim: #9a9a9a;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 960px; height: 540px; overflow: hidden; background: var(--salt); }
+body { font-family: Manrope, sans-serif; color: var(--night); position: relative; }
+#stage { position: absolute; inset: 0; border: 4px solid var(--night); }
+#logo { position: absolute; left: 36px; top: 30px; height: 30px; }
+.cap { position: absolute; right: 40px; top: 26px; font: 600 34px/1 Oswald, sans-serif; letter-spacing: 0;
+       transform-origin: right center; white-space: nowrap; }
+.cap span { display: inline-block; transform: skewX(-9deg); }
+#list { position: absolute; left: 36px; top: 104px; width: 560px; transform-origin: left top; }
+.row { position: relative; height: 92px; display: flex; align-items: center; gap: 18px;
+       border-top: 1.5px solid var(--rule); }
+.row:last-child { border-bottom: 1.5px solid var(--rule); }
+.art { position: relative; height: 64px; flex: none; }
+.thumb { position: absolute; inset: 0; background: #2a2a2a; border-radius: 6px; display: grid; place-items: center; }
+.thumb::after { content: ""; border-left: 13px solid #8a8a8a; border-top: 8px solid transparent; border-bottom: 8px solid transparent; margin-left: 4px; }
+.cover { position: absolute; inset: 0; border-radius: 6px; background-size: cover; background-position: center; }
+.txt { position: relative; flex: 1; height: 64px; }
+.messy, .clean { position: absolute; left: 0; right: 0; top: 0; }
+.messy b { display: block; font-weight: 500; font-size: 18px; line-height: 1.25; color: var(--night); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.messy i { display: block; font-style: normal; font-size: 14px; color: var(--grey); margin-top: 6px; }
+.clean b { display: block; font-weight: 700; font-size: 20px; line-height: 1.2; }
+.clean em { font-style: normal; font-weight: 500; color: var(--grey); }
+.chips { display: flex; gap: 6px; margin-top: 8px; }
+.chips span { font-size: 12.5px; font-weight: 600; padding: 3px 9px; border-radius: 99px; border: 1.5px solid var(--night); }
+.spark { position: absolute; right: 2px; top: 50%; width: 22px; height: 22px; margin-top: -11px; }
+#phone { position: absolute; top: 92px; left: 640px; width: 280px; height: 420px; border-radius: 34px; background: var(--phone);
+         padding: 22px 16px 0; color: var(--phone-text); overflow: hidden; border: 4px solid var(--night); }
+#phone h3 { font: 600 22px/1 Oswald, sans-serif; margin: 6px 4px 14px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; }
+.alb .c { aspect-ratio: 1; border-radius: 8px; background-size: cover; }
+.alb b { display: block; font-size: 12.5px; font-weight: 700; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alb i { display: block; font-style: normal; font-size: 11.5px; color: var(--phone-dim); }
+.mini { position: absolute; left: 10px; right: 10px; bottom: 10px; height: 58px; border-radius: 16px; background: var(--phone-2);
+        display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+.mini .c { width: 38px; height: 38px; border-radius: 6px; background-size: cover; flex: none; }
+.mini b { display: block; font-size: 13px; }
+.mini i { display: block; font-style: normal; font-size: 11.5px; color: var(--phone-dim); }
+.mini .bar { position: absolute; left: 12px; right: 12px; bottom: 6px; height: 3px; border-radius: 2px; background: #3a3a3a; }
+.mini .bar u { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--phone-text); }
+.mini .pp { margin-left: auto; width: 0; height: 0; border-left: 7px solid var(--phone-text); border-right: 7px solid var(--phone-text);
+            height: 16px; width: 18px; border-top: 0; border-bottom: 0; box-sizing: border-box; }
+#fade { position: absolute; inset: 0; background: var(--salt); pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="logo" src="../../brand/logo-color.svg" alt="Sonomill">
+  <div class="cap" id="cap1"><span>A YouTube playlist</span></div>
+  <div class="cap" id="cap2"><span>Tagged, with covers</span></div>
+  <div class="cap" id="cap3"><span>In your own library</span></div>
+  <div id="list"></div>
+  <div id="phone">
+    <h3>Albums</h3>
+    <div class="grid" id="grid"></div>
+    <div class="mini"><div class="c" style="background-image:url(../../../site/img/covers/harbour-lights.webp)"></div>
+      <div><b>Low Tide</b><i>Mara Vell</i></div><div class="pp"></div><div class="bar"><u id="prog"></u></div></div>
+  </div>
+  <div id="fade"></div>
+</div>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <!-- The brand sparkle: four points with curved sides, seal red (BRAND.md). -->
+  <path id="sp" d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z" fill="#ff2b4b"/>
+</defs></svg>
+<script>
+const C = n => `../../../site/img/covers/${n}.webp`;
+const SONGS = [
+  { messy: "Mara Vell - Low Tide (Official Video) [4K] #lyrics", ch: "MaraVellMusic", title: "Low Tide", artist: "Mara Vell",
+    tags: ["Harbour Lights", "2025", "Indie pop"], cover: "harbour-lights" },
+  { messy: "night arcade — overpass (lyrics) || sped up", ch: "nightdrive uploads", title: "Overpass", artist: "Night Arcade",
+    tags: ["Night Arcade", "2024", "Synthwave"], cover: "night-arcade" },
+  { messy: "Juno Park 'Glasshouse' FULL live session HD", ch: "Juno Park", title: "Glasshouse", artist: "Juno Park",
+    tags: ["Glasshouse", "2023", "Dream pop"], cover: "glasshouse" },
+  { messy: "Tidepool - Paper Moons (Audio) *NEW*", ch: "Tidepool Topic", title: "Paper Moons", artist: "Tidepool",
+    tags: ["Paper Moons", "2025", "Ambient"], cover: "paper-moons" },
+];
+const list = document.getElementById("list");
+for (const s of SONGS) {
+  list.insertAdjacentHTML("beforeend", `<div class="row">
+    <div class="art"><div class="thumb"></div><div class="cover" style="background-image:url(${C(s.cover)})"></div></div>
+    <div class="txt"><div class="messy"><b>${s.messy}</b><i>${s.ch}</i></div>
+      <div class="clean"><b>${s.title} <em>${s.artist}</em></b><div class="chips">${s.tags.map(t => `<span>${t}</span>`).join("")}</div></div></div>
+    <svg class="spark" viewBox="0 0 24 24"><use href="#sp"/></svg></div>`);
+}
+const ALBUMS = [["Harbour Lights", "Mara Vell", "harbour-lights"], ["Night Arcade", "Night Arcade", "night-arcade"],
+  ["Glasshouse", "Juno Park", "glasshouse"], ["Paper Moons", "Tidepool", "paper-moons"]];
+document.getElementById("grid").innerHTML = ALBUMS.map(a =>
+  `<div class="alb"><div class="c" style="background-image:url(${C(a[2])})"></div><b>${a[0]}</b><i>${a[1]}</i></div>`).join("");
+
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const span = (t, a, b) => ease((t - a) / (b - a));
+const $ = id => document.getElementById(id);
+const rows = [...document.querySelectorAll(".row")];
+
+// The whole animation as a function of time in seconds. Total length: DURATION.
+window.DURATION = 11;
+window.frame = function (t) {
+  $("fade").style.opacity = 1 - span(t, 0, .5) + span(t, 10.4, 11);
+  // Captions: one at a time, each leaning like the wordmark.
+  const caps = [[0, 3.0], [3.0, 6.6], [6.6, 99]];
+  caps.forEach(([a, b], i) => {
+    const el = $("cap" + (i + 1)), inn = span(t, a, a + .35), out = span(t, b - .25, b);
+    el.style.opacity = i === 0 ? 1 - out : inn * (1 - out);
+    el.style.transform = `translateY(${(1 - inn) * 10 - out * 10}px)`;
+  });
+  // Each song gets tagged in turn: the video thumb becomes a square cover, the title cleans up, tags appear.
+  rows.forEach((r, i) => {
+    const a = 3.1 + i * .75, k = span(t, a, a + .5);
+    const art = r.querySelector(".art");
+    art.style.width = (114 - 50 * k) + "px";
+    r.querySelector(".cover").style.opacity = k;
+    r.querySelector(".messy").style.opacity = 1 - span(t, a, a + .25);
+    const cl = r.querySelector(".clean");
+    cl.style.opacity = span(t, a + .2, a + .5);
+    cl.style.transform = `translateX(${(1 - span(t, a + .2, a + .5)) * 12}px)`;
+    // The sparkle twinkles once when the song lands (scale .6 to 1 in 300 ms), then rests small.
+    const sp = r.querySelector(".spark"), s0 = a + .45, tw = span(t, s0, s0 + .3);
+    sp.style.opacity = t < s0 ? 0 : 1 - .55 * span(t, s0 + .5, s0 + .9);
+    sp.style.transform = `scale(${t < s0 ? .6 : .6 + .4 * tw - .25 * span(t, s0 + .5, s0 + .9)}) rotate(${-20 + 20 * tw}deg)`;
+  });
+  // Then the library: the list makes room and a phone with the albums slides in.
+  const m = span(t, 6.6, 7.5);
+  $("list").style.transform = `scale(${1 - .06 * m})`;
+  $("list").style.width = (560 - 0 * m) + "px";
+  $("phone").style.transform = `translateX(${(1 - m) * 340}px) rotate(${(1 - m) * 6}deg)`;
+  $("phone").style.opacity = clamp(m * 3);
+  $("prog").style.width = (8 + 60 * clamp((t - 7.2) / 4)) + "%";
+};
+window.frame(0);
+</script>
+</body>
+</html>

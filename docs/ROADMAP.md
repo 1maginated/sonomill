@@ -73,7 +73,8 @@ Phase 4 waits for it.
 G1. ~~Audit every PR merged since the last audit (PR #31 onwards).~~ Done 8 Dec, together with G2.
 G2. ~~"Find 20 bugs and fix them" pass over the whole app.~~ Done 8 Dec: PRE-01..14 fixed in PR #71.
 G3. ~~Cut the first release, **v0.1.0**.~~ Done 8 Dec (PR #72, #73).
-G3a. *Proposed (9 Dec):* launch prep. (Must, before G4)
+G3a. *Proposed (9 Dec):* launch prep. (Must, before G4) Mostly done 9 Dec: GIF, FAQ, post drafts and the 48 hour plan
+     (see LAUNCH.md "Status"). Still open: the fresh install on a real clean machine.
      - README opens with a short GIF or screenshot of the result (a tagged library in a Subsonic app); it has none today.
      - One fresh install on a clean machine from INSTALL.md, start to finish, with no hand fixes.
      - Draft posts for r/selfhosted, r/navidrome, Lemmy and Show HN, written with `social-media-skills:reddit-marketing`

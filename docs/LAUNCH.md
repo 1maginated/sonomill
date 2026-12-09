@@ -27,6 +27,12 @@ closes around **1 March 2027**. If the gate slips past mid-February, post there 
   saying it first, and showing the tests and the reviewed PRs, earns more trust than being caught.
 - Keep the framing on **your own playlists into your own library**. Avoid "download anything from YouTube" wording.
 
+Status (9 Dec 2026): the README GIF is in (`docs/media/sonomill-hero.gif`, drawn by `design-system/scripts/readme-hero/`
+from demo data), the [FAQ](FAQ.md) answers the common questions, and the drafts and the 48 hour plan are in
+[launch/POSTS.md](launch/POSTS.md) and [launch/REPLY-PLAN.md](launch/REPLY-PLAN.md). The pipx install was run from a
+clean folder in a cloud machine (stand-in Navidrome, no YouTube); the clean-machine run with a real Navidrome and a real
+playlist is still to do by hand before the first post.
+
 ## Where, in order
 
 | # | Where | How | Norms that matter |
