@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+r"""lyrics-embed.py - a "what the words are about" vector for every song with lyrics (extra "lyrics_similarity", off by default).
+
+Roadmap 16 (9 Dec 2026). Lyrics from any source (LRCLIB, lyrics.ovh, a person, or lyrics-transcribe.py) are stripped of
+timestamps, tags and our "transcribed by AI" note, then embedded with Qwen3-Embedding-0.6B (Apache-2.0, multilingual):
+through LM Studio's /v1/embeddings when the model is loaded there, else with sentence-transformers on the CPU (the model
+downloads on the first run with the switch on).
+
+Saved as <ai>/embed-cache/full-lyrics.npz (ids, vecs, hashes): the same layout as the CLAP and MERT vectors, so similar.py
+(--model lyrics) and recommend.py read it the same way. Only songs whose words changed are embedded again; songs that lost
+their lyrics are dropped. Reads only; writes nothing but the cache file.
+
+  python lyrics-embed.py            update the cache (a few minutes the first time, seconds after)
+  python lyrics-embed.py --force    run even when the switch is off (for a test)
+Exit 0 = fine (including "switched off" and "no embedding model reachable").
+"""
+import argparse
+import hashlib
+import json
+import os
+import sys
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sonopaths  # noqa: E402
+import lyrics_marks  # noqa: E402
+import lyrics_settings  # noqa: E402
+
+CACHE = Path(sonopaths.AI) / "embed-cache" / "full-lyrics.npz"
+AUDIO_EXTS = (".mp3", ".m4a", ".flac", ".opus", ".ogg", ".wav")
+MIN_WORDS = 20
+MAX_CHARS = 4000          # the first ~4000 characters say what a song is about; keeps requests small
+HF_MODEL = "Qwen/Qwen3-Embedding-0.6B"
+
+
+def collect(music):
+    """{song id (file stem): its lyrics as plain lines} for every song with at least MIN_WORDS words."""
+    out = {}
+    for dp, _d, fs in os.walk(music):
+        for name in fs:
+            f = Path(dp) / name
+            if f.suffix.lower() not in AUDIO_EXTS:
+                continue
+            for side in lyrics_marks.sidecars(f):
+                try:
+                    lines = lyrics_marks.words_only(side.read_text(encoding="utf-8", errors="replace"))
+                except OSError:
+                    continue
+                text = "\n".join(lines)
+                if len(text.split()) >= MIN_WORDS:
+                    out[f.stem] = text[:MAX_CHARS]
+                    break
+    return out
+
+
+def _hash(text):
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+
+
+def update(music, cache, embed):
+    """Bring the cache in line with the lyrics on disk. -> (songs with vectors, newly embedded)."""
+    texts = collect(music)
+    old = {}
+    try:
+        z = np.load(cache, allow_pickle=False)
+        if "hashes" in z.files:
+            old = {i: (h, v) for i, h, v in zip(z["ids"].tolist(), z["hashes"].tolist(), list(z["vecs"]))}
+    except (OSError, ValueError):
+        pass
+    keep, todo = {}, []
+    for sid, text in texts.items():
+        h = _hash(text)
+        if sid in old and old[sid][0] == h:
+            keep[sid] = (h, old[sid][1])
+        else:
+            todo.append((sid, h, text))
+    for k in range(0, len(todo), 32):
+        chunk = todo[k:k + 32]
+        vecs = np.asarray(embed([t for _s, _h, t in chunk]), dtype=np.float32)
+        for (sid, h, _t), v in zip(chunk, vecs):
+            keep[sid] = (h, v)
+    ids = sorted(keep)
+    Path(cache).parent.mkdir(parents=True, exist_ok=True)
+    tmp = Path(str(cache) + ".tmp.npz")
+    np.savez(tmp, ids=np.array(ids), hashes=np.array([keep[i][0] for i in ids]),
+             vecs=np.array([keep[i][1] for i in ids], dtype=np.float32) if ids else np.zeros((0, 0), dtype=np.float32))
+    os.replace(tmp, cache)
+    return len(ids), len(todo)
+
+
+# ------------------------------------------------------------------------------------------------ embedding backends
+def lmstudio_embedder(model, base=None):
+    """A function [texts] -> array through an OpenAI-style /v1/embeddings, or None when that model is not served there."""
+    base = base or sonopaths.LLM_BASE
+    if not base:
+        return None
+
+    def call(texts):
+        req = urllib.request.Request(base + "/embeddings", data=json.dumps({"model": model, "input": list(texts)}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            data = json.loads(r.read().decode("utf-8"))["data"]
+        return np.array([d["embedding"] for d in sorted(data, key=lambda d: d.get("index", 0))], dtype=np.float32)
+    try:
+        call(["test"])
+        return call
+    except Exception:
+        return None
+
+
+def local_embedder():
+    """sentence-transformers on the CPU, or None when it is not installed."""
+    try:
+        os.environ.setdefault("HF_HOME", str(Path(sonopaths.AI) / "hf"))
+        from sentence_transformers import SentenceTransformer
+    except ImportError:
+        return None
+    model = SentenceTransformer(HF_MODEL, device="cpu")
+    return lambda texts: model.encode(list(texts), normalize_embeddings=True, batch_size=8)
+
+
+def main(argv=None, embed=None, settings=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--music-dir", default=str(sonopaths.LIB))
+    p.add_argument("--cache", default=str(CACHE))
+    p.add_argument("--force", action="store_true")
+    a = p.parse_args(argv)
+    settings = settings or lyrics_settings.load()
+    if not (a.force or settings.get("similarity_on")):
+        print("lyrics similarity is switched off (Admin > Settings > Lyrics); nothing to do")
+        return 0
+    if embed is None:
+        embed = lmstudio_embedder(settings.get("embed_model") or lyrics_settings.DEFAULTS["embed_model"]) or local_embedder()
+        if embed is None:
+            print("no embedding model: load %s in LM Studio or pip install sentence-transformers; nothing to do"
+                  % (settings.get("embed_model") or lyrics_settings.DEFAULTS["embed_model"]))
+            return 0
+    n, new = update(Path(a.music_dir), Path(a.cache), embed)
+    print("lyrics vectors: %d songs (%d embedded this run) -> %s" % (n, new, a.cache))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -108,6 +108,11 @@ $extraFail = 0
   # Added 9 Dec 2026 (roadmap item 4): moves synced lyrics to where the singing starts in our own file (stable-ts, CPU).
   # Does nothing unless config.json "extras": {"lyrics_align": true}; originals kept, --undo restores. Not counted as a digest failure.
   $null = Invoke-Extra 'lyrics-align' ($Nav + '\lyrics-align.py') 1200 '--budget 900'
+  # Added 9 Dec 2026 (roadmap 16): lyrics for songs that have none, from the singing (Qwen3-ASR / Whisper), marked as AI, never over
+  # real lyrics. Does nothing unless switched on in Admin > Settings > Lyrics; the time per night is a setting there.
+  $null = Invoke-Extra 'lyrics-transcribe' ($Nav + '\lyrics-transcribe.py') 2400
+  # Added 9 Dec 2026 (roadmap 16): a lyrics vector per song for the lyrics similarity signal. Does nothing unless switched on.
+  $null = Invoke-Extra 'lyrics-embed' ($Nav + '\lyrics-embed.py') 900
   # Added 31 Oct (brain stage 3, phase 0): the shadow slate of playlists the brain would make today. READ-ONLY: writes only digest\brain-slate.* and digest\brain-slate-history\.
   $c6 = Invoke-Extra 'curator' ($Nav + '\curator.py') 300
 # Added 31 Oct (brain stage 3, phase 4): turns the slate into real Navidrome playlists. Exits quietly (nothing written) until set-nd-login.ps1 has been run; since 20 Nov it uses every brain slot the cap leaves.
