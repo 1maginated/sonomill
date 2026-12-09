@@ -420,6 +420,10 @@ footer .mega{display:flex;align-items:flex-end;justify-content:space-between;gap
 footer .mega img{width:min(520px,78%);height:auto}
 footer .tate2{writing-mode:vertical-rl;font:900 clamp(18px,2.6vw,30px)/1 var(--kana);letter-spacing:.25em;margin:0}
 footer .tate2 i{font-style:normal;color:var(--seal)}
+#contribute .tip{margin:4px 0 0;font-size:14.5px;color:var(--mute)}
+#contribute .tip a{color:var(--fg);text-underline-offset:3px}
+#contribute .tip .hrt{color:var(--seal);margin-right:.35em;text-decoration:none;display:inline-block}
+footer .meta .fl{display:inline-flex;gap:10px 28px;flex-wrap:wrap}
 footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between;padding-top:18px;font-size:13.5px;color:var(--mute)}
 
 /* reveal: only when GSAP runs; opacity keeps everything focusable */
@@ -692,6 +696,7 @@ sonomill service install  <span class="c"># optional: start at logon</span></pre
       <h2 id="join-h"><span class="lean">Help make it better</span></h2>
       <p class="lede">Bug reports, fixes and ideas are welcome. Open an issue first for anything large. The project's author reviews and merges every change for now.</p>
       <div class="actions"><a class="btn" href="https://github.com/1maginated/sonomill/blob/main/CONTRIBUTING.md">Contributing guide</a><a class="btn" href="https://github.com/1maginated/sonomill/issues">Open an issue</a></div>
+      <p class="tip">Sonomill is free and stays free. If it saves you time, you can <a href="https://github.com/sponsors/1maginated"><span class="hrt" aria-hidden="true">&#9829;</span>sponsor its author on GitHub</a>.</p>
     </div>
   </div>
 </section>
@@ -700,7 +705,7 @@ sonomill service install  <span class="c"># optional: start at logon</span></pre
 <footer>
   <div class="wrap">
     <div class="mega"><img class="lt" src="img/wordmark-color.svg" alt="Sonomill" width="560" height="120" loading="lazy"><img class="dk" src="img/wordmark-color-dark.svg" alt="Sonomill" width="560" height="120" loading="lazy"><p class="tate2" aria-hidden="true" lang="ja">ソノミル<i>・</i></p></div>
-    <div class="meta"><span>Sonomill, MIT license. GPL tools run as separate programs.</span><span>Not affiliated with any music service. Not legal advice.</span><a href="https://github.com/1maginated/sonomill/blob/main/SECURITY.md">Report a security issue</a></div>
+    <div class="meta"><span>Sonomill, MIT license. GPL tools run as separate programs.</span><span>Not affiliated with any music service. Not legal advice.</span><span class="fl"><a href="https://github.com/sponsors/1maginated">Sponsor</a><a href="https://github.com/1maginated/sonomill/blob/main/SECURITY.md">Report a security issue</a></span></div>
   </div>
 </footer>
 

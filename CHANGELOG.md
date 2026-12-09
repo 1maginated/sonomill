@@ -8,6 +8,8 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ## [Unreleased]
 
+- Support: the repository, README and website now have a GitHub Sponsors link for anyone who wants to thank the author.
+
 ## [0.1.0] - 2026-12-08
 
 The first release. Sonomill turns your YouTube playlists (and SoundCloud and Bandcamp links) into a tagged music library
