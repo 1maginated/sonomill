@@ -17,12 +17,12 @@ const CSS = `
 .pb-recipe { margin: 12px 0 6px; line-height: 1.5; }
 .pb-recipe b { font-weight: 600; }
 .pb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
-.pb-chip { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line, rgba(127,127,127,.35)); font-size: .85em; }
+.pb-chip { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line, rgba(127,127,127,.35)); font-size: var(--fs-caption); line-height: var(--lh-caption); }
 .pb-list { list-style: none; margin: 8px 0; padding: 0; max-height: 420px; overflow: auto; }
 .pb-list li { display: flex; gap: 8px; align-items: center; padding: 4px 2px; border-bottom: 1px solid var(--line, rgba(127,127,127,.15)); }
 .pb-list li.off { opacity: .45; text-decoration: line-through; }
 .pb-list .pb-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pb-log { font-size: .85em; opacity: .75; }
+.pb-log { font-size: var(--fs-small); line-height: var(--lh-small); opacity: .75; }
 .pb-status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pb-hist { margin: 6px 0 0; padding-left: 18px; }
 @media (pointer: coarse), (max-width: 767px) { .pb-row .btn, .pb-list input { min-height: 44px; } .pb-row { flex-direction: column; align-items: stretch; } }

@@ -9,12 +9,12 @@ import { confirmDialog } from '../ui/confirm.js';
 const CSS = `
 .rq { display: grid; gap: 16px; }
 .rq-card { padding: 16px; border-radius: 16px; background: var(--card, rgba(127,127,127,.08)); }
-.rq-card h3 { margin: 0 0 8px; font-size: 1.05em; }
+.rq-card h3 { margin: 0 0 8px; font-size: var(--fs-title); line-height: var(--lh-title); font-weight: var(--fw-heading); }
 .rq-stats { display: flex; flex-wrap: wrap; gap: 18px; margin: 4px 0; }
-.rq-stats div { display: grid; } .rq-stats b { font-size: 1.4em; } .rq-stats span { opacity: .75; font-size: .85em; }
+.rq-stats div { display: grid; } .rq-stats b { font-size: var(--fs-figure); line-height: var(--lh-figure); font-family: var(--display); font-weight: var(--fw-press); font-variant-numeric: tabular-nums; } .rq-stats span { opacity: .75; font-size: var(--fs-small); line-height: var(--lh-small); }
 .rq-list { list-style: none; margin: 0; padding: 0; }
 .rq-list li { display: flex; gap: 10px; align-items: center; padding: 8px 2px; border-bottom: 1px solid var(--line, rgba(127,127,127,.18)); }
-.rq-list .t { flex: 1; min-width: 0; } .rq-list .t span { display: block; opacity: .7; font-size: .85em; }
+.rq-list .t { flex: 1; min-width: 0; } .rq-list .t span { display: block; opacity: .7; font-size: var(--fs-small); line-height: var(--lh-small); }
 .rq-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 18px; }
 .rq-form label { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
 .rq-form input.inp, .rq-form select.inp { width: 11em; }

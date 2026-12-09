@@ -37,7 +37,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 button:disabled { cursor: default; }
 img, svg { display: block; max-width: 100%; }
 table { border-collapse: collapse; width: 100%; }
-code, pre, .mono { font-family: var(--mono); font-size: 12px; }
+code, pre, .mono { font-family: var(--mono); font-size: var(--fs-caption); }
 .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
 
 :focus { outline: none; }

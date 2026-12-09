@@ -35,12 +35,12 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events
 .brand .logo svg { display: block; }
 .brand b { display: flex; color: var(--ink); }
 .brand b svg { display: block; }
-.grp { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); padding: var(--s3) var(--s3) var(--s1); }
+.grp { font-size: var(--fs-caption); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); padding: var(--s3) var(--s3) var(--s1); }
 .nav { display: flex; flex-direction: column; gap: var(--s1); }
 .nav a, .nav button.navrow {
   position: relative; display: flex; align-items: center; gap: var(--s3); width: 100%;
   min-height: 44px; padding: 0 var(--s3); border-radius: var(--r-pill);
-  font-size: 14px; font-weight: 600; color: var(--text); text-align: left;
+  font-size: var(--fs-body); font-weight: 600; color: var(--text); text-align: left;
   transition: background var(--ease), color var(--ease);
 }
 .nav a:hover, .nav button.navrow:hover { background: var(--surface-2); text-decoration: none; }
@@ -55,14 +55,14 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events
 }
 .ident .av { width: 36px; height: 36px; border-radius: 50%; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; flex: none; }
 .ident .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.ident .t b { font-size: 13px; font-weight: 700; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ident .t span { font-size: 12px; color: var(--text-2); line-height: 16px; }
+.ident .t b { font-size: var(--fs-small); font-weight: 700; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ident .t span { font-size: var(--fs-caption); color: var(--text-2); line-height: 16px; }
 
 /* ---------- main column and header ---------- */
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s4); padding: var(--s1) var(--s2) var(--s4); }
 .head { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 .head .ttl { flex: 1 1 280px; min-width: 0; display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
-.head h1 { font-size: 40px; line-height: 44px; font-weight: 700; letter-spacing: -.02em; }
+.head h1 { font-size: var(--fs-page); line-height: var(--lh-page); font-family: var(--display); font-weight: var(--fw-press); letter-spacing: 0; }
 .head .tools { display: flex; align-items: center; gap: var(--s2); flex: none; }
 .head .menubtn { display: none; }
 .h-more { display: inline-grid; }
@@ -84,7 +84,7 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events
 .seg::-webkit-scrollbar { display: none; }
 .seg a, .seg button {
   flex: none; scroll-snap-align: center; display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--s4);
-  border-radius: var(--r-pill); font-size: 13px; font-weight: 600; color: var(--text-2); white-space: nowrap;
+  border-radius: var(--r-pill); font-size: var(--fs-small); font-weight: 600; color: var(--text-2); white-space: nowrap;
   transition: background var(--ease), color var(--ease);
 }
 .seg a:hover { text-decoration: none; color: var(--text); }
@@ -105,8 +105,8 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events
 .asm > .slot-strip { order: -1; }
 td.dim, td.dim * { color: var(--text-3); }
 .sechead { display: flex; align-items: baseline; gap: var(--s3); margin-top: var(--s2); }
-.sechead h2 { font-size: 18px; line-height: 24px; font-weight: 700; letter-spacing: -.01em; }
-.sechead span { color: var(--text-2); font-size: 13px; }
+.sechead h2 { font-size: var(--fs-section); line-height: var(--lh-section); font-weight: 700; letter-spacing: -.01em; }
+.sechead span { color: var(--text-2); font-size: var(--fs-small); }
 .scrim { position: fixed; inset: 0; z-index: 55; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity var(--ease); }
 
 /* ---------- 1024 to 1279: icon rail, two columns ---------- */
@@ -133,7 +133,6 @@ td.dim, td.dim * { color: var(--text-3); }
   .nav-open .side { transform: none; visibility: visible; }
   .nav-open .scrim { opacity: 1; pointer-events: auto; }
   .head .menubtn { display: inline-grid; }
-  .head h1 { font-size: 32px; line-height: 36px; }
   .head .h-search, .head .h-quick, .head .h-viewer { display: none; }
   .h-more { display: inline-grid; }
 }
@@ -145,7 +144,6 @@ td.dim, td.dim * { color: var(--text-3); }
   .grid { grid-template-columns: minmax(0, 1fr); }
   .grid > .wide, .grid > .segwrap { grid-column: auto; }
   .grid > .segwrap.full { grid-column: 1 / -1; }
-  .head h1 { font-size: 26px; line-height: 30px; }
   .main { padding: 0 0 var(--s4); }
 }
 

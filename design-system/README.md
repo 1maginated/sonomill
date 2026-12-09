@@ -6,7 +6,7 @@ One look for everything Sonomill ships: the admin dashboard, the listener page, 
 
 ## The look in one paragraph
 
-Night Port ink on warm Salt, or Salt on a Night Port and Clay ground in dark mode. One typeface, Manrope. Soft cards with large rounded corners, pill-shaped buttons and tabs, and status shown by shape and words, never by colour alone. Seal red and its Kiln, Clay and rose tints form the brand palette; use Seal for the mark, the website's hero band and at most one brand call to action per screen. The dashboard's opt-in glass shell is a material treatment around the app frame, not a substitute for readable solid content surfaces.
+Night Port ink on warm Salt, or Salt on a Night Port and Clay ground in dark mode. Two typefaces that work as a pair: Manrope for everything you read, Oswald for page titles and numbers. Soft cards with large rounded corners, pill-shaped buttons and tabs, and status shown by shape and words, never by colour alone. Seal red and its Kiln, Clay and rose tints form the brand palette; use Seal for the mark, the website's hero band and at most one brand call to action per screen. The dashboard's opt-in glass shell is a material treatment around the app frame, not a substitute for readable solid content surfaces.
 
 ## What is in here
 
@@ -19,7 +19,7 @@ Night Port ink on warm Salt, or Salt on a Night Port and Clay ground in dark mod
 | `src/components/*.jsx` | React components: Button, IconButton, Card, Pill, Chip, Badge, StatusDot, SegmentedControl, Input, Calm, Empty, Unavailable, Waiting, Toast, Modal, SectionHeading, Stat, Logo, Mark |
 | `src/index.js` | Exports every component |
 | `brand/` | Logo files (SVG): lockups, the mark alone, the app icon and the favicon. See [docs/BRAND.md](docs/BRAND.md) |
-| `fonts/` | Manrope (variable, SIL Open Font License) |
+| `fonts/` | Manrope and Oswald (variable, SIL Open Font License) |
 | `docs/` | [FOUNDATIONS.md](docs/FOUNDATIONS.md), [COMPONENTS.md](docs/COMPONENTS.md), [BRAND.md](docs/BRAND.md), [AUDIT.md](docs/AUDIT.md) and the preview page |
 | `scripts/` | `sync_tokens.py` (keeps the copies in step), `build_logo.py` (redraws the logo SVGs), `preview.mjs` (rebuilds the preview page) |
 
