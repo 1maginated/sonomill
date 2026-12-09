@@ -45,6 +45,7 @@ PORT_FILE = CADDY / "public-port.txt"
 FRONT = ("127.0.0.1", 4534)  # the Caddy front site Funnel points at
 CERT_WARN_DAYS = 14          # Caddy renews 30 days before expiry, so under 14 means renewals are failing
 DDNS_STALE_MIN = 40          # the DuckDNS Update task runs every 10 min
+DDNS_QUIET_MIN = 24 * 60     # DuckDNS failing while the name still matches the outside IP: no warning for this long
 FAILOVER_STATE = CADDY / "logs" / "lan-failover.json"   # 24 Nov 2026: C:\caddy\lan-failover.ps1 (SYSTEM task "LAN Failover")
 FAILOVER_STALE_MIN = 10      # that task runs every minute
 SYNC_STALE_MIN = 15          # the redirect sync runs every minute (Direct Flag Sync) and every 10 min (DuckDNS Update)
@@ -104,7 +105,8 @@ def _ddns_task():
         except ValueError:
             ok_age = 1e9
         if ok_age > DDNS_STALE_MIN:
-            return {"ok": False, "why": "DuckDNS update failing (%s)" % (d.get("error") or d.get("result") or "?")}
+            return {"ok": False, "why": "DuckDNS update failing (%s)" % (d.get("error") or d.get("result") or "?"),
+                    "fail_min": ok_age}
     return {"ok": True, "why": ""}
 
 
@@ -384,8 +386,12 @@ def health_row():
     if fs is not None and fs["age_min"] > SYNC_STALE_MIN:
         warn.append("redirect sync last ran %d min ago (tasks Direct Flag Sync, DuckDNS Update; C:\\caddy\\logs\\direct-flag.log)"
                     % fs["age_min"])
-    if s["ddns_task"] and not s["ddns_task"]["ok"]:
-        warn.append(s["ddns_task"]["why"])
+    # 9 Dec 2026: DuckDNS often fails its update call for 30-60 min. The record only matters when the outside IP changes,
+    # and dns_ok already compares the name with it, so stay quiet while the name matches (for up to a day). A stale
+    # updater (task not running) has no fail_min and always warns.
+    dd = s["ddns_task"]
+    if dd and not dd["ok"] and not (s["dns_ok"] is True and dd.get("fail_min", 1e9) < DDNS_QUIET_MIN):
+        warn.append(dd["why"])
     if (s.get("lan") or {}).get("why"):
         warn.append(s["lan"]["why"])
     if s["cert_days"] is not None and s["cert_days"] < CERT_WARN_DAYS:
