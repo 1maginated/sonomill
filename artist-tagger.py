@@ -147,7 +147,7 @@ def read_frames(path):
     try: t = ID3(path)
     except ID3NoHeaderError: t = None
     def lst(k): return [str(x) for x in t[k].text] if t is not None and k in t else None
-    return {"TPE1": lst("TPE1"), "TPE2": lst("TPE2"), "TPE4": lst("TPE4"), "UPLOADER": lst("TXXX:UPLOADER"), "TIT2": lst("TIT2"), "TALB": lst("TALB"), "TDRC": lst("TDRC")}
+    return {"TPE1": lst("TPE1"), "TPE2": lst("TPE2"), "TPE4": lst("TPE4"), "UPLOADER": lst("TXXX:UPLOADER"), "SONOMILL_UPLOADER": lst("TXXX:SONOMILL_UPLOADER"), "TIT2": lst("TIT2"), "TALB": lst("TALB"), "TDRC": lst("TDRC")}
 
 
 def audio_len(path):
@@ -158,7 +158,9 @@ def audio_len(path):
 def wanted(frames, d):
     w = {"TPE1": d["artists"], "TPE2": [d["artists"][0]]}
     if d.get("editor") and d.get("mod") and not same(d["editor"], d["artists"][0]): w["TPE4"] = [d["editor"]]
-    if frames["UPLOADER"] is None and frames["TPE1"]: w["UPLOADER"] = ["; ".join(frames["TPE1"])]
+    # 9 Dec 2026: a download tagclean.py split keeps its channel in SONOMILL_UPLOADER; that, not the split Artist, is the uploader
+    up = frames.get("SONOMILL_UPLOADER") or frames["TPE1"]
+    if frames["UPLOADER"] is None and up: w["UPLOADER"] = ["; ".join(up)]
     return {k: v for k, v in w.items() if frames[k] != v}
 
 

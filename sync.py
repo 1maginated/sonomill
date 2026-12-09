@@ -27,7 +27,7 @@ import users
 
 MUSIC = sonopaths.MUSIC
 LIB = sonopaths.LIB
-FOLDER = LIB / "FULL PLAYLIST V2"
+FOLDER = sonopaths.MAIN_DIR
 TRIAL = LIB / "Discovery Trial"
 ARCHIVE = sources.ARCHIVE
 FAIL_FILE = MUSIC / "sync-failures.json"
@@ -35,7 +35,7 @@ LOG = MUSIC / "sync.log"
 GYM_FILE = MUSIC / "gym-playlist-ids.txt"
 GYM_SHORT = MUSIC / "gym-short-read.txt"
 STATE_FILE = sonopaths.DIGEST / "discovery" / "state.json"
-PLAYLIST_NAME = "FULL PLAYLIST V2"
+PLAYLIST_NAME = sonopaths.MAIN_NAME
 MAX_TRIES = 3
 GYM_CAP = 6
 BUDGET_S = 570                     # the scheduler gives this job 600 s

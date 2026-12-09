@@ -60,7 +60,8 @@ DEFAULTS = {"enabled": True, "covers": True, "music": False,
             "keep": {"daily": 7, "weekly": 4, "monthly": 6}, "check_day": "sun", "timeout_s": 6 * 3600}
 EXCLUDES = ["__pycache__", "*.pyc", "*.log", "*.log.*", "*.lock", "*.tmp", "*.bak", "*.bak-*",
             "digest/backup-stage-old", "digest/*-cache.json", "*.npz",
-            ".tools"]                                      # BUG-05: yt-dlp copy, re-downloaded on start
+            ".tools",                                      # BUG-05: yt-dlp copy, re-downloaded on start
+            "digest/sonoweb-sessions.json"]                # 9 Dec 2026: sign-ins; a restored backup signs everyone in again
 STALE_H = 30
 
 

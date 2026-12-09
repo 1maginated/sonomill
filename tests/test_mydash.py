@@ -181,7 +181,7 @@ class MyDashTest(HomeTemp):
         # 30 Nov 2026: removable now (after a question), see tests.test_adminsplit.OwnerSourcesTest
         s = mydash.sources("u1")[0]
         self.assertTrue(s["main_sync"] and s["removable"])
-        self.assertIn("sync.ps1", s["text"])
+        self.assertIn("main playlist sync", s["text"])
 
     def test_prefs_change_only_own_record_and_respect_cap(self):
         mydash.save_prefs("u7", {"discovery": False, "discovery_per_week": 5, "onboarding_pool": "own"})

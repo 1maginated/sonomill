@@ -149,7 +149,9 @@ sonomill setup                # copies the app into %USERPROFILE%\Sonomill (or S
 ```
 
 Linux: install Python 3.11+, ffmpeg, restic and rclone from your package manager (`sudo apt install python3 pipx ffmpeg
-restic rclone`), then the same `pipx install` and `sonomill setup`.
+restic rclone`), then the same `pipx install` and `sonomill setup`. On Linux and macOS the home folder is
+`~/sonomill-home` (installs made before 9 Dec 2026 keep `~/sonomill`), so it never clashes with a `git clone` of this
+repository; `sonomill home` prints it.
 
 For a tested release instead of the newest code, put its tag at the end:
 `pipx install git+https://github.com/1maginated/sonomill@v0.1.0`.

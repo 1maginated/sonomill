@@ -9,6 +9,19 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 ## [Unreleased]
 
 ### Changed
+- A new install's main playlist is called "Main Playlist" instead of "FULL PLAYLIST V2". Set your own name with
+  `config.json` "main_playlist"; an install that already has a FULL PLAYLIST V2 folder keeps that name.
+- New YouTube downloads get proper Artist and Title tags: "Kordhell - Murder In My Mind (Official Music Video)" from a
+  re-upload channel becomes Artist "Kordhell", Title "Murder In My Mind". The full video title and channel are kept in
+  the file. `config.json` "clean_tags": false keeps the old raw tags; `python tagclean.py <files>` cleans older songs.
+- Sign-ins on the listener page survive a restart or a container update; you are no longer signed out each time.
+- On Linux and macOS the pipx home folder is `~/sonomill-home`, so it no longer collides with a `git clone` of
+  Sonomill. Existing `~/sonomill` installs stay where they are, and `sonomill setup` refuses to write into a git clone.
+- A fresh install's Health page no longer reports "LM Studio port 1234 closed" while every AI extra is off. It warns
+  once an extra is switched on or models are named in "local_models".
+- Clearer wording for new users: the Home tab and Sources list say "main playlist sync" instead of naming a Windows
+  script, changing a playlist link explains the short-read check in plain words, and the Admin tab's Access page no
+  longer says "whole tailnet trusted" when Tailscale isn't set up.
 - The website is easier to find: a clearer page title and description, a Questions section (what it is, cost, apps,
   hardware, install, sharing, legality), fuller structured data for search engines, and an llms.txt for AI assistants.
 - INSTALL.md and the website now have a hardware table: what CPU, RAM and graphics card each setup needs (core only,

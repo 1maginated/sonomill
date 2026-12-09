@@ -229,7 +229,7 @@ def setting(name, default=None):
     return raw.get(name, default)
 
 
-OWNER_FOLDERS = ("FULL PLAYLIST V2/", "Discovery Trial/", "Sources/")    # library folders that hold only the owner's songs
+OWNER_FOLDERS = (_sp.MAIN_PREFIX, "Discovery Trial/", "Sources/")    # library folders that hold only the owner's songs
 # 30 Nov 2026: "Sources/" holds the owner's SoundCloud and Bandcamp songs (extsources.py promote), so they count as the owner's.
 
 
@@ -240,7 +240,7 @@ def store_dir(uid=None):
     Navidrome keeps its id, plays and stars (verified on 0.64.2, 21 Nov 2026). So the owner's songs are exactly the files
     under OWNER_FOLDERS, as before multi-user."""
     uid = uid or current()
-    return sonopaths.LIB / ("FULL PLAYLIST V2" if uid == OWNER_UID else "_store")
+    return sonopaths.LIB / (sonopaths.MAIN_NAME if uid == OWNER_UID else "_store")
 
 
 def owner_pool_rule():

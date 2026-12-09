@@ -55,7 +55,7 @@ function personCard(p, d) {
       <button type="button" class="btn sm" data-do="srcremove" data-sid="${esc(s.id)}">Stop reading</button></td>`;
   const srcs = `<h4 class="lx-h">${p.owner ? 'Sources' : 'YouTube playlists'}</h4><div class="tw lx-gap"><table><thead><tr><th>${p.owner ? 'Source' : 'Playlist'}</th><th>Link</th><th>Last accepted read</th><th>Songs</th><th></th></tr></thead><tbody>${p.sources.map(s =>
     `<tr><td data-h="Source"><b>${esc(s.name || s.id)}</b> <span class="faint">${esc(s.platform)} · ${esc(s.role || s.id)}</span></td><td data-h="Link">${s.has_link ? 'set' : '<b>missing</b>'}</td>` +
-    (s.managed ? `<td data-h="Last accepted read" colspan="2"><span class="faint">scheduled by sync.ps1</span></td><td data-h=""><button type="button" class="btn sm" data-do="srclink" data-owner="1" data-sid="${esc(s.id)}">Change link</button> <button type="button" class="btn sm" data-do="srcremove" data-sid="${esc(s.id)}">Stop reading</button></td></tr>`
+    (s.managed ? `<td data-h="Last accepted read" colspan="2"><span class="faint">read by the main playlist sync</span></td><td data-h=""><button type="button" class="btn sm" data-do="srclink" data-owner="1" data-sid="${esc(s.id)}">Change link</button> <button type="button" class="btn sm" data-do="srcremove" data-sid="${esc(s.id)}">Stop reading</button></td></tr>`
       : `<td data-h="Last accepted read">${s.accepted ? esc(when(s.accepted)) : '<span class="faint">waiting for the first read</span>'}</td><td data-h="Songs">${num(s.count)}</td>${srcBtns(s)}</tr>`)).join('') || `<tr><td colspan="5">No playlists yet: they only get Discovery songs.</td></tr>`}</tbody></table></div>` +
     `<div class="lx-form lx-gap lx-addsrc">
       <label class="lx-num"><span><b>Add a YouTube playlist</b><small>${p.owner ? 'Read with your cookies, so private ones work too. Songs you add to it later on YouTube arrive by themselves.' : 'Public or unlisted, with at least one song. Songs they add to it later on YouTube arrive by themselves.'}</small></span><input class="inp plain" data-newyt type="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/playlist?list=..." aria-label="YouTube playlist link"></label>
@@ -109,7 +109,7 @@ function people(root, d) {
   const on = d.multiuser, others = d.people.filter(p => !p.owner);
   const head = `<div class="kpis"><div class="kpi"${on ? '' : ' data-tone="warn"'}><b>${on ? 'On' : 'Off'}</b><span>multi-user</span><i>${on ? 'loops run for everyone enabled' : 'only you; nothing runs for others'}</i></div>
     <div class="kpi"><b>${others.length}</b><span>other listeners</span><i>${others.filter(p => p.enabled).length} active</i></div>
-    <div class="kpi"><b>${d.devices.length || 'any'}</b><span>dashboard devices</span><i>${d.devices.length ? (d.enforcing ? 'enforced' : 'needs a dashboard restart') : 'whole tailnet trusted'}</i></div>
+    <div class="kpi"><b>${d.devices.length || (d.tailscale ? 'any' : 'n/a')}</b><span>dashboard devices</span><i>${d.devices.length ? (d.enforcing ? 'enforced' : 'needs a dashboard restart') : (d.tailscale ? 'any tailnet device' : 'no Tailscale here')}</i></div>
     <div class="kpi"><b>${d.pool_rule ? 'On' : 'Off'}</b><span>your music kept separate</span><i>smart-list folder rule</i></div></div>
     ${d.load_error ? `<div class="calm bad lx-gap">${icon('triangle-alert')}<span><b>users.json was ignored.</b> ${esc(d.load_error)}</span></div>` : ''}
     ${d.nd_error ? `<p class="calm-line lx-gap">${icon('info')}Navidrome snapshot unavailable: ${esc(d.nd_error)}</p>` : ''}
@@ -238,7 +238,7 @@ function accessTab(d) {
     d.devices.filter(ip => !seen.has(ip)).map(ip => `<label class="lx-feat"><input type="checkbox" data-ip="${esc(ip)}" checked><span><b>${esc(ip)}</b><small>in the list, not seen on the tailnet now</small></span></label>`).join('');
   const sw = `<div class="switchrow"><div><b>Multi-user</b><div class="muted">On: the 8-minute sync, the 3:30 digest and Monday Discovery also work for every active listener. Off: only you, exactly as before; their songs stay protected.</div></div>${toggle('Multi-user', 'data-mu', d.multiuser)}</div>
     ${d.env_override ? `<p class="calm-line">${icon('info')}SONO_MULTIUSER=${esc(d.env_override)} is set in this process's environment and wins over the file.</p>` : ''}
-    <div class="switchrow lx-gap"><div><b>Keep my music separate</b><div class="muted">Your smart lists and Mood mixes include only files under FULL PLAYLIST V2 and Discovery Trial. Other listeners' songs download into library\\_store, which your Navidrome library skips (library\\.ndignore); each listener plays them from their own library.</div></div>${toggle('Keep my music separate', 'data-pool', d.pool_rule)}</div>
+    <div class="switchrow lx-gap"><div><b>Keep my music separate</b><div class="muted">Your smart lists and Mood mixes include only files under your main playlist folder and Discovery Trial. Other listeners' songs download into library\\_store, which your Navidrome library skips (library\\.ndignore); each listener plays them from their own library.</div></div>${toggle('Keep my music separate', 'data-pool', d.pool_rule)}</div>
     <div class="switchrow lx-gap"><div><b>Gentle start for new listeners</b><div class="muted">On: for someone's first 3 days, at most 3 of their songs download per 8-minute run (normally 6), so a big first playlist does not crowd the night jobs.</div></div>${toggle('Gentle start for new listeners', 'data-ramp', d.ramp)}</div>`;
   const checks = d.checks.map(c => checkRow(c)).join('');
   const grant = `<p class="muted">Tailscale admin console, Access controls: replace any allow-all rule (<code>"src": ["*"]</code>) with this, keeping your ssh and tagOwners sections. Then Machines, this PC, Share, with their e-mail.</p>
@@ -246,9 +246,13 @@ function accessTab(d) {
     <p class="muted lx-gap">Test from their device: <code>Test-NetConnection ${esc(d.server_ip)} -Port 4533</code> and <code>-Port 8766</code> must work; 4540, 2283, 22, 445, 3389 and 8085 must fail. Steps: ${esc(RUNBOOK)}, step A.</p>`;
   return section({ id: 'sw', ic: 'power', title: 'Switches', sub: 'each one asks before it changes anything', cls: 'full', body: sw + '<div class="lx-res" aria-live="polite"></div>' }) +
     fastPath(d) +
-    section({ id: 'dev', ic: 'lock', title: 'Your devices', sub: d.devices.length ? `${d.devices.length} allowed; ${d.enforcing ? 'enforced' : 'saved, enforced after a dashboard restart'}` : 'none set: every tailnet device is trusted', cls: 'full',
+    // 9 Dec 2026: without Tailscale there is no tailnet to pick devices from; say who can open the dashboard instead
+    (!d.tailscale && !d.devices.length
+      ? section({ id: 'dev', ic: 'lock', title: 'Your devices', sub: 'not needed without Tailscale', cls: 'full',
+          body: `<p class="muted">Only this computer and Navidrome admins (through the Admin tab) can open the dashboard. If you set up Tailscale later, pick your own devices here.</p>` })
+      : section({ id: 'dev', ic: 'lock', title: 'Your devices', sub: d.devices.length ? `${d.devices.length} allowed; ${d.enforcing ? 'enforced' : 'saved, enforced after a dashboard restart'}` : 'none set: every device on your tailnet can open it', cls: 'full',
       body: `<p class="muted">Only ticked devices (and this PC) can use the dashboard and the camera.</p><div class="lx-feats lx-gap">${rows || unavailable('tailscale status did not answer.')}</div>
-        <div class="lx-btns"><button type="button" class="btn pri" data-do="devices">Save devices</button></div><div class="lx-res" aria-live="polite"></div>` }) +
+        <div class="lx-btns"><button type="button" class="btn pri" data-do="devices">Save devices</button></div><div class="lx-res" aria-live="polite"></div>` })) +
     section({ id: 'chk', ic: 'shield', title: 'Security checklist', sub: 'before you share this PC', cls: 'full', body: `<div class="cks">${checks}</div>` }) +
     section({ id: 'grant', ic: 'network', title: 'Tailscale grant', sub: 'only Navidrome and the listen receiver for shared-in people', cls: 'full', body: grant });
 }

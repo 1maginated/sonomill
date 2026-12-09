@@ -8,11 +8,15 @@ $PyCmd = Get-Command python -ErrorAction SilentlyContinue
 $PyDir = if ($PyCmd) { Split-Path -Parent $PyCmd.Source } else { Write-Warning 'python.exe was not found on PATH'; '' }
 $Music = @(& (Join-Path $PyDir 'python.exe') -c "import sys; sys.path.insert(0, sys.argv[1]); import sonopaths; print(sonopaths.MUSIC)" $Nav 2>$null) | Select-Object -Last 1
 if (-not $Music) { $Music = $PSScriptRoot }
+# 9 Dec 2026: the main playlist's name is config.json "main_playlist" (sonopaths.MAIN_NAME); an install that already has
+# library\FULL PLAYLIST V2 keeps that name. Python missing: the old folder if it is there, else the new default.
+$MainName = @(& (Join-Path $PyDir 'python.exe') -c "import sys; sys.path.insert(0, sys.argv[1]); import sonopaths; print(sonopaths.MAIN_NAME)" $Nav 2>$null) | Select-Object -Last 1
+if (-not $MainName) { $MainName = if (Test-Path "$Music\library\FULL PLAYLIST V2") { 'FULL PLAYLIST V2' } else { 'Main Playlist' } }
 $Playlist = 'https://www.youtube.com/playlist?list=PLAYLIST_ID'
 $GymPlaylist = 'https://www.youtube.com/playlist?list=PLAYLIST_ID'
 $GymCap   = 6   # Gym-only songs fetched per run
 $Music    = ($Music)
-$Folder   = "$Music\library\FULL PLAYLIST V2"
+$Folder   = "$Music\library\$MainName"
 $Archive  = "$Music\archive.txt"
 $FailFile = "$Music\sync-failures.json"
 $Log      = "$Music\sync.log"
@@ -135,7 +139,7 @@ if (Test-Path -LiteralPath $Store) {
       try {
         Get-ChildItem -LiteralPath $Store -File | Where-Object { $_.Name.StartsWith($id + '.') } |
           ForEach-Object { Move-Item -LiteralPath $_.FullName -Destination (Join-Path $Folder $_.Name) -ErrorAction Stop }
-        Log "Moved $id from the shared store into FULL PLAYLIST V2 (now in the owner's playlist)."
+        Log "Moved $id from the shared store into $MainName (now in the owner's playlist)."
       } catch { Log "Could not move $id from the shared store: $($_.Exception.Message)" }
     }
   }

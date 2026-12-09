@@ -30,10 +30,25 @@ REQUIRED_PAYLOAD = ("scheduler.py", "sonopaths.py", "listen_receiver.py", "dashb
 
 
 def default_home():
-    """SONO_HOME, else %USERPROFILE%\\Sonomill on Windows and ~/sonomill elsewhere."""
+    """SONO_HOME, else %USERPROFILE%\\Sonomill on Windows and ~/sonomill-home elsewhere.
+
+    9 Dec 2026 (first-install rough edges): the Linux and macOS home used to be ~/sonomill, the same folder `git clone` makes
+    for the Docker steps (and for running Navidrome from a clone next to a pipx install). It is ~/sonomill-home now, matching
+    Docker's sonomill-home folder. An install made before keeps ~/sonomill: that folder has Sonomill's install manifest."""
     if os.environ.get("SONO_HOME"):
         return Path(os.environ["SONO_HOME"]).expanduser()
-    return Path.home() / ("Sonomill" if os.name == "nt" else "sonomill")
+    if os.name == "nt":
+        return Path.home() / "Sonomill"
+    old = Path.home() / "sonomill"
+    if (old / MANIFEST).is_file():
+        return old
+    return Path.home() / "sonomill-home"
+
+
+def _is_checkout(home):
+    """A git clone of Sonomill (the Docker install folder), which `sonomill setup` must never write app files into."""
+    home = Path(home)
+    return (home / ".git").exists() and any((home / n).exists() for n in ("docker-compose.yml", "pyproject.toml", "sonopaths.py"))
 
 
 def _validate_payload(root):
@@ -231,6 +246,9 @@ def install(home=None, payload=None, log=print):
     src = _validate_payload(payload if payload is not None else payload_dir())
     if src.resolve() == home.resolve(strict=False):
         raise SystemExit("Sonomill: the home folder is the app folder itself (%s); nothing to install" % home)
+    if _is_checkout(home) and not (home / MANIFEST).is_file():
+        raise SystemExit("Sonomill: %s is a git clone of Sonomill (the Docker install folder), not a home folder. Pick another "
+                         "home with --home or SONO_HOME (the default is %s)." % (home, Path.home() / ("Sonomill" if os.name == "nt" else "sonomill-home")))
     payload = payload_files(src)
     if not payload:
         raise SystemExit("Sonomill: app payload is empty; nothing to install")
