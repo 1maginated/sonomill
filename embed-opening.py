@@ -153,9 +153,9 @@ def load_compare():
     ec = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ec)
     ec.FFMPEG = shutil.which("ffmpeg") or FFMPEG_FALLBACK
-    import subprocess as _sp
+    import subprocess as _subp
     def _open_clip(path, sr, seg=15):
-        raw = _sp.run([ec.FFMPEG, "-v", "error", "-ss", "0", "-t", "15", "-i", str(path), "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+        raw = _subp.run([ec.FFMPEG, "-v", "error", "-ss", "0", "-t", "15", "-i", str(path), "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
                       capture_output=True, timeout=120).stdout
         return np.frombuffer(raw, dtype=np.float32).copy()
     ec.load_clip = _open_clip  # first 15 s instead of the middle

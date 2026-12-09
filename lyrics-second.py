@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 r"""lyrics-second.py - a second lyrics source behind LRCLIB (20 Nov 2026, report issue 1, backlog lyrics-source).
 
-LRCLIB (lyrics-sync.ps1) finds lyrics for about 60% of the library. This looks up the songs that still have NO sidecar
+LRCLIB (lyrics-sync.py) finds lyrics for about 60% of the library. This looks up the songs that still have NO sidecar
 (.lrc/.txt/...) on lyrics.ovh, a free public lyrics API (plain text, by artist and title), and saves plain .txt next to the
 song, which Navidrome already serves (ND_LYRICSPRIORITY includes .txt). Plain text suits this library: slowed and sped-up
 versions keep the same words, while synced timestamps would drift.
@@ -124,7 +124,7 @@ def _fold(s):
 
 
 def lrclib_search(artist, title, clock):
-    """25 Nov 2026 (top-20 item 12): LRCLIB's search, with the CLEANED title (lyrics-sync.ps1 asks LRCLIB with the raw tags, so
+    """25 Nov 2026 (top-20 item 12): LRCLIB's search, with the CLEANED title (lyrics-sync.py asks LRCLIB with the raw tags, so
     "Song (slowed + reverb)" never matched). A hit needs the same folded title and the artist inside the result's artist.
     -> lyrics text | "instrumental" | None | "error"."""
     time.sleep(max(0, clock["last"] + 1.0 - time.time()))

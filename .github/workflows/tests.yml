@@ -9,6 +9,18 @@ on:
 permissions:
   contents: read
 jobs:
+  lint:
+    # Bug-finding rules only (syntax errors, undefined names, use before assignment, wrong comparisons), so it never
+    # floods with style complaints. Run it locally with: pip install ruff && ruff check --select E9,F63,F7,F82 .
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install ruff==0.16.9
+      - run: ruff check --select E9,F63,F7,F82 --output-format github .
   test:
     timeout-minutes: 30
     strategy:

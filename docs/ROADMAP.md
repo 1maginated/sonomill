@@ -40,14 +40,18 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 **Phase 1: PR bug fixes (Now)**
 1. ~~BUG-01..13 from the Codex audit, including BUG-02 Gym seeds~~ Done: PR #30, merged and live on the server 7 Dec.
 2. ~~Playlist box big model pointed at the laptop's current model~~ Done: PR #31.
-3. Commit missing scheduled scripts: `lyrics-sync.ps1` (TODO-03) and `speed-tiers.py` + schedule `songid.py --tiers` (TODO-02). (Must)
+3. ~~Commit missing scheduled scripts~~ Done 9 Dec: four scheduled steps were missing, not one. `lyrics-sync.ps1` became
+   `lyrics-sync.py` (runs on Linux and Docker); `artist-new.py` (+ `artist-evidence.py`), `nowplaying-capture.py`,
+   `replaygain-scan.py` (+ `repair-bad-audio.py`) and `speed-tiers.py` (+ `speed-match.py`) committed with folders from
+   config; new weekly `tempo-tiers` job runs `speed-tiers.py` and `songid.py --tiers`. A test now fails if any scheduled
+   step is missing or Windows-only. (Must)
 4. ~~Community standards quick win: CODE_OF_CONDUCT, issue + PR templates, SUPPORT.md (TODO-11).~~ Done: PR #64, community profile 100%.
 4a. ~~`CLAUDE.md` + `docs/HOW-WE-BUILD.md` so every thread applies the vault practices (VAULT-01).~~ Done: PR #34.
 4b. ~~Repo hooks (VAULT-02).~~ Done: PR #51 (`.claude/hooks/guard.py`).
 
 **Phase 2: Model upgrades and offload worker (Next)**
 5. Model audit results (TODO-12, Workstream C).
-6. Commit or retire `laptop-agent-v2`; one helper only (TODO-08). (Must)
+6. ~~Commit or retire `laptop-agent-v2`; one helper only (TODO-08).~~ Done: retired 8 Dec (the Worker does its jobs); 9 Dec the dashboard stopped asking its port unless `LAPTOP_GIT_AGENT_PORT` is set, and the docs were updated. (Must)
 7. Rename to Sonomill Worker + configurable rules: profiles (laptop / always-on desktop), AC and battery, CPU/GPU/VRAM thresholds, active hours, pause/resume in Admin > Settings (TODO-09). (Should)
 8. Hardware requirements table: core, AI on CPU, AI on GPU, worker (TODO-10). (Must)
 
@@ -118,8 +122,11 @@ What to do first, in order of value for effort:
 
 1. **CodeQL** (GitHub code scanning, free for public repos): Settings > Code security > Code scanning > Default setup.
    One click, scans Python and JavaScript on every PR.
+   **Done 9 Dec** as a workflow in the repo (`.github/workflows/codeql.yml`, advanced setup; leave Default setup off).
 2. **A linter in CI**: `ruff` with only bug-finding rules (unused names, undefined names, likely mistakes), added to
    `tests.yml`. Deterministic, no false-alarm flood.
+   **Done 9 Dec** (`lint` job in `tests.yml`, rules E9, F63, F7, F82). Its first run found a real crash: `embed-opening.py`
+   used `_sp` before assignment in `load_compare()`.
 3. **A scheduled Claude review**: a weekly Claude Code run on the week's merged PRs, writing a findings list, the same as
    the G1 audit. Strongest at bugs between files, costs plan usage.
 4. **Then, as an experiment**, the local auditor: nightly on the Worker laptop, only on files changed that day, writing

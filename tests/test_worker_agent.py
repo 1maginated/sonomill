@@ -1,6 +1,6 @@
 r"""Sonomill Worker agent W1 (7 Dec 2026): the jobs the old laptop-agent-v2 did that the repo agent lacked: a fixed git pull and
 fuller GPU readings in /stats. No Windows, no network: subprocess is faked. python -m unittest tests.test_worker_agent -v"""
-import importlib.util, json, subprocess, sys, tempfile, threading, unittest
+import importlib.util, json, os, subprocess, sys, tempfile, threading, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -90,6 +90,28 @@ class StatsTest(unittest.TestCase):
 
     def test_parse_garbage(self):
         self.assertEqual(WA._parse_gpu_stats("nonsense"), {})
+
+
+class LegacyPortTest(unittest.TestCase):
+    """9 Dec 2026: the retired v2 agent's port is asked only when LAPTOP_GIT_AGENT_PORT is set on purpose."""
+    def _load(self, env):
+        import importlib
+        import laptop_ctl
+        with mock.patch.dict(os.environ, env, clear=False):
+            for k in ("LAPTOP_AGENT_PORT", "LAPTOP_GIT_AGENT_PORT"):
+                if k not in env:
+                    os.environ.pop(k, None)
+            mod = importlib.reload(laptop_ctl)
+        self.addCleanup(importlib.reload, laptop_ctl)
+        return mod
+
+    def test_no_legacy_probe_by_default(self):
+        mod = self._load({"LAPTOP_AGENT_PORT": "8190"})
+        self.assertEqual((mod.PORT, mod.LEGACY_PORT), (8190, 8190))
+
+    def test_legacy_port_when_asked(self):
+        mod = self._load({"LAPTOP_AGENT_PORT": "8190", "LAPTOP_GIT_AGENT_PORT": "8189"})
+        self.assertEqual((mod.PORT, mod.LEGACY_PORT), (8190, 8189))
 
 
 class GitSyncPortTest(unittest.TestCase):

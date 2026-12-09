@@ -23,6 +23,16 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 - `skew-report.py`: shows how much your plays, the brain, each daily mix, Radio and (with `--box`) the playlist box
   lean toward any genre compared with your library.
 
+### Fixed
+- Synced lyrics now arrive on Docker and Linux installs too. The lyrics step was a Windows-only script that was never
+  published, so every new install skipped it.
+- Four more scheduled steps that were missing from new installs now run: artist names for new songs (once an admin signs
+  off a sample), skip counting from Navidrome's log (only where Navidrome runs in Docker on the same machine), volume
+  levelling (ReplayGain, with a re-download of songs whose audio is silent or broken) and, weekly, measuring how much
+  slowed and sped-up versions really changed speed.
+- The dashboard no longer waits on the retired v2 laptop agent's port before asking the Sonomill Worker, so the laptop
+  power panel and Git sync answer faster.
+
 ## [0.1.0] - 2026-12-08
 
 The first release. Sonomill turns your YouTube playlists (and SoundCloud and Bandcamp links) into a tagged music library
