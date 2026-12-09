@@ -9,6 +9,8 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 ## [Unreleased]
 
 ### Changed
+- The website is easier to find: a clearer page title and description, a Questions section (what it is, cost, apps,
+  hardware, install, sharing, legality), fuller structured data for search engines, and an llms.txt for AI assistants.
 - INSTALL.md and the website now have a hardware table: what CPU, RAM and graphics card each setup needs (core only,
   AI on the CPU, AI covers on a graphics card, a second computer with Sonomill Worker), with speeds measured on real
   machines and about 8 GB of disk per 1,000 songs.

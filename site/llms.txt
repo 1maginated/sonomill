@@ -1,0 +1,29 @@
+# Sonomill
+
+> Sonomill is a free, open-source (MIT) add-on for Navidrome, the self-hosted music server. It turns the YouTube, SoundCloud and Bandcamp playlists you choose into a clean, tagged music library with synced lyrics, clean square covers and daily mixes, and you listen in any Subsonic app.
+
+Sonomill runs on your own computer: Windows, Linux or a NAS, with Docker Compose, or with pipx on Windows without Docker. The core works on a 2-core CPU with 4 GB of memory; AI extras (genre tagging, playlist from a description, AI covers) are off until switched on, and a graphics card is optional. yt-dlp and other GPL tools run as separate programs. Sonomill has no analytics or telemetry and is not affiliated with YouTube, Google, SoundCloud, Bandcamp, Spotify or Navidrome.
+
+## What it does
+
+- Playlist sync: new songs in a YouTube playlist are downloaded with yt-dlp on a schedule; songs removed from the playlist leave the library.
+- SoundCloud and Bandcamp links, held in quarantine until promoted.
+- MusicBrainz tags, synced lyrics and clean covers (original covers are kept so a crop can be redone).
+- Daily mixes built from what each listener actually plays, leaving out long mixes, loops and podcasts.
+- Several listeners: each Navidrome user gets their own library, playlists and a listener page; Navidrome admins get the Admin tab.
+- Nightly encrypted backups (restic) and health alerts.
+- Private by default: everything listens on 127.0.0.1, admin-created accounts only, share links off.
+
+## Docs
+
+- [Website](https://1maginated.github.io/sonomill/): overview, screenshots, hardware table and FAQ
+- [README](https://github.com/1maginated/sonomill/blob/main/README.md): features and quick start
+- [INSTALL.md](https://github.com/1maginated/sonomill/blob/main/INSTALL.md): full install guide and hardware table
+- [EXPOSURE.md](https://github.com/1maginated/sonomill/blob/main/docs/EXPOSURE.md): reach it from your phone (home network, Tailscale, own domain)
+- [Releases](https://github.com/1maginated/sonomill/releases): versions and release notes (first release 0.1.0, December 2026)
+- [CONTRIBUTING.md](https://github.com/1maginated/sonomill/blob/main/CONTRIBUTING.md): how to help
+
+## Optional
+
+- [CHANGELOG.md](https://github.com/1maginated/sonomill/blob/main/CHANGELOG.md)
+- [SECURITY.md](https://github.com/1maginated/sonomill/blob/main/SECURITY.md): report a vulnerability privately

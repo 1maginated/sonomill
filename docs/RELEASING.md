@@ -30,6 +30,7 @@ is on `main` today". A release says "this exact code was tested together, here i
 
 1. **Prepare** (or ask a Claude thread: "prepare release 0.1.0"). One PR that:
    - sets `__version__` in `sonomill/__init__.py` to the new number;
+   - sets `softwareVersion` in the website's structured data (`site/index.html`) to the same number (a test checks it);
    - renames `## [Unreleased]` in `CHANGELOG.md` to `## [0.1.0] - YYYY-MM-DD` (today's date), and adds a new empty
      `## [Unreleased]` above it;
    - lists anything an upgrader must do (a new setting, a changed port) at the top of that section.
