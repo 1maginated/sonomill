@@ -29,6 +29,8 @@ AUTO_GENRE_MIXES = 5          # how many "Daily - <genre>" mixes auto mode makes
 AUTO_MIN_SONGS = 40           # a genre needs this many songs to get its own auto mix
 AUTO_KEEP_SLACK = 2           # yesterday's auto genre stays while it is still within the top N + this (no daily flip-flop)
 GENRE_MIX_DEFAULT = {"count": 40, "cooldown": 3}
+# Edits of a song, not a style of music: fine for Wild Card themes ("Tempo Warp"), never an automatic genre mix.
+EDIT_STYLES = {"slowed + reverb", "slowed", "sped up", "nightcore", "reverb", "8d", "bass boosted"}
 TAG_MIX_DEFAULT = {"count": 40, "cooldown": 4}
 
 THEMES = [
@@ -105,7 +107,7 @@ def tag_names(tags):
 def rank_genres(counts, taste, tags):
     """Genres (lower-case keys) best first: song count weighted by taste (sum of brain weights; 1.0 per song without
     one), activity tags left out. counts: {genre_lower: n}; taste: {genre_lower: weighted n} (may be empty)."""
-    skip = tag_names(tags)
+    skip = tag_names(tags) | EDIT_STYLES
     keys = [k for k in counts if k not in skip and k not in ("", "(no genre)", "unknown", "other")]
     return sorted(keys, key=lambda k: (-(taste.get(k, counts[k])), -counts[k], k))
 

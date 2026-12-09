@@ -8,10 +8,12 @@ two weeks, and funk reached 48% on some days (skew-report.py).
 How: "calibrated recommendations" (Steck, RecSys 2018): the list's genre shares should match the user's own long-term
 shares instead of whatever the top of the ranking happens to be. Kept deliberately simple:
   target share of a genre = PLAY_WEIGHT x its share of the last LONG_DAYS of plays + (1 - PLAY_WEIGHT) x library share
-  cap for that genre      = ceil(count x min(1, target + SLACK))
-and the ranked list is walked best first, skipping a song when any of its genres is already at its cap. Nothing is
+  cap for that genre      = ceil(count x min(1, max(target + SLACK, EXPLORE)))
+and the ranked list is walked best first, skipping a song when any of its genres is already at its cap. Genres are read
+from the same tags the mixes use (the MP3 Genre field, so activity tags such as Gym count too), and spellings of one
+family (Phonk / Drift Phonk / Brazilian Phonk) share one cap. Nothing is
 re-scored and nothing is banned: a genre the listener loves keeps most of the list, it just cannot take over beyond
-its long-term weight. A genre the listener never played still gets up to SLACK of the list (room to explore).
+its long-term weight. A genre the listener never played still gets up to EXPLORE of the list (room to explore).
 
 Pure functions; radio.py does the wiring. Switch off with the environment variable RADIO_CALIBRATE=0.
 """
@@ -24,7 +26,20 @@ from collections import Counter
 ENABLED = os.environ.get("RADIO_CALIBRATE", "1") != "0"
 LONG_DAYS = 90
 PLAY_WEIGHT = 0.7
-SLACK = 0.10
+SLACK = 0.05               # head-room over the target for a genre the listener plays
+EXPLORE = 0.10             # share a genre they never played may still take (room to explore)
+# Spellings of one family are capped together: "Phonk", "Drift Phonk" and "Brazilian Phonk" share one cap, and so do
+# "Brazilian Funk" and "Funk Automotivo". Matched as lower-case substrings; the first match wins.
+FAMILIES = (("phonk", "phonk"), ("funk", "funk"))
+
+
+def labels(genres):
+    """The cap keys of one song: a family name for family spellings, the genre itself otherwise."""
+    out = set()
+    for g in genres or ():
+        low = str(g).lower()
+        out.add(next((fam for key, fam in FAMILIES if key in low), str(g)))
+    return out
 
 
 def shares(ids, genres_of):
@@ -35,7 +50,7 @@ def shares(ids, genres_of):
         if not gs:
             continue
         n += 1
-        c.update(set(gs))
+        c.update(labels(gs))
     return {g: v / n for g, v in c.items()} if n else {}
 
 
@@ -47,20 +62,21 @@ def target(play_ids, library_ids, genres_of, play_weight=PLAY_WEIGHT):
     return {g: play_weight * p.get(g, 0.0) + (1 - play_weight) * lib.get(g, 0.0) for g in set(p) | set(lib)}
 
 
-def caps(tgt, count, slack=SLACK):
-    """{genre: most songs of that genre in a list of `count`}; genres not in tgt get the default (slack only)."""
-    out = {g: max(1, math.ceil(count * min(1.0, s + slack))) for g, s in tgt.items()}
-    out[None] = max(1, math.ceil(count * slack))
+def caps(tgt, count, slack=SLACK, explore=EXPLORE):
+    """{genre or family: most songs of it in a list of `count`}. A genre the listener played gets target + slack; one
+    with little or no history gets at least `explore` (key None is that default)."""
+    out = {g: max(1, math.ceil(count * min(1.0, max(s + slack, explore)))) for g, s in tgt.items()}
+    out[None] = max(1, math.ceil(count * explore))
     return out
 
 
 def allowed(sid, genres_of, used, cap):
     """True when adding sid keeps every one of its genres within its cap."""
-    return all(used[g] < cap.get(g, cap[None]) for g in set(genres_of.get(sid) or ()))
+    return all(used[g] < cap.get(g, cap[None]) for g in labels(genres_of.get(sid)))
 
 
 def take(sid, genres_of, used):
-    for g in set(genres_of.get(sid) or ()):
+    for g in labels(genres_of.get(sid)):
         used[g] += 1
 
 
@@ -76,3 +92,19 @@ def pick(ranked, genres_of, cap, count):
         else:
             skipped.append(sid)
     return chosen, skipped
+
+
+def library_genres(cache_path):
+    """{song id: [genres]} from daily-mixes-cache.json ({relative path: [mtime, size, genres]}); {} when unreadable."""
+    import json
+    from pathlib import Path
+    try:
+        raw = json.loads(Path(cache_path).read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    out = {}
+    for rel, v in raw.items():
+        sid = str(rel).replace("\\", "/").rsplit("/", 1)[-1]
+        sid = sid[:-4] if sid.lower().endswith(".mp3") else sid
+        out[sid] = list(v[2]) if isinstance(v, list) and len(v) > 2 else []
+    return out

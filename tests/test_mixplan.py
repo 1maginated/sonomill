@@ -34,6 +34,13 @@ class FreshInstall(unittest.TestCase):
         self.assertEqual(len(got), mp.AUTO_GENRE_MIXES)
         self.assertNotIn("Lo-fi", got)  # under AUTO_MIN_SONGS
 
+    def test_edit_styles_are_not_genres(self):
+        counts = dict(COUNTS, **{"slowed + reverb": 700, "sped up": 500})
+        got = [m["genres"][0] for m in mp.plan({}, counts, dict(SPELL, **{"slowed + reverb": "Slowed + Reverb",
+                                                                           "sped up": "Sped Up"}))["genre_mixes"]]
+        self.assertNotIn("Slowed + Reverb", got)
+        self.assertNotIn("Sped Up", got)
+
     def test_taste_reorders(self):
         taste = {"jazz": 5000.0}
         p = mp.plan({"mixes": {"auto_genre_mixes": 2}}, COUNTS, SPELL, taste)

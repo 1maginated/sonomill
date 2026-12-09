@@ -263,7 +263,8 @@ def draw(day, recent_radio=(), count=40, model="auto", weight=0.5, now=None, det
     try:
         import calibrate
         if calibrate.ENABLED:
-            genres_of = {i: (res.get(i, {}).get("genres") or []) for i in ids}
+            tags = calibrate.library_genres(_sp.MUSIC / "daily-mixes-cache.json")   # the Genre field, Gym included
+            genres_of = {i: (tags.get(i) or res.get(i, {}).get("genres") or []) for i in ids}
             long_plays = [sid for t, sid in plays if now - t <= calibrate.LONG_DAYS * 86400]
             gcap = calibrate.caps(calibrate.target(long_plays, ids, genres_of), count)
             gused = defaultdict(int)
@@ -346,7 +347,20 @@ def main():
     ap.add_argument("--write", default="", help='also write D:\\Music\\library\\<name>.m3u8, e.g. "Radio - preview"')
     a = ap.parse_args()
     d = {}
-    tracks, title, note = draw(a.day, count=a.count, model=a.model, weight=a.weight, detail=d)
+    recent = []
+    try:  # 9 Dec 2026: leave out the last days' Radio picks, as the live 4 AM draw in daily-mixes.py does
+        st = json.loads(Path(_users.state_path("daily-mixes-state.json", legacy=str(_sp.MUSIC / "daily-mixes-state.json")))
+                        .read_text(encoding="utf-8"))
+        day0 = date.fromisoformat(a.day)
+        for d_, trk in ((st.get("history") or {}).get("Daily - Radio") or {}).items():
+            try:
+                if 0 < (day0 - date.fromisoformat(d_)).days <= 2:
+                    recent += trk
+            except ValueError:
+                pass
+    except Exception:
+        pass
+    tracks, title, note = draw(a.day, recent, count=a.count, model=a.model, weight=a.weight, detail=d)
     if not tracks:
         sys.exit("no Radio mix: " + note)
     meta, res = similar.read_jsonl(similar.META), similar.read_jsonl(similar.RESULTS)
