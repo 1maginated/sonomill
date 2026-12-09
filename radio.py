@@ -256,18 +256,39 @@ def draw(day, recent_radio=(), count=40, model="auto", weight=0.5, now=None, det
     except Exception:
         pass
     ranked = sorted(score.items(), key=lambda kv: -kv[1])
+    res = similar.read_jsonl(similar.RESULTS)
+    # 9 Dec 2026 (roadmap item 12, calibrate.py): no genre may take more of Radio than its long-term share of your plays
+    # (blended with the library) plus 10 points, so a few days of one genre cannot snowball. RADIO_CALIBRATE=0 = as before.
+    gcap, cnote = None, ""
+    try:
+        import calibrate
+        if calibrate.ENABLED:
+            tags = calibrate.library_genres(_sp.MUSIC / "daily-mixes-cache.json")   # the Genre field, Gym included
+            genres_of = {i: (tags.get(i) or res.get(i, {}).get("genres") or []) for i in ids}
+            long_plays = [sid for t, sid in plays if now - t <= calibrate.LONG_DAYS * 86400]
+            gcap = calibrate.caps(calibrate.target(long_plays, ids, genres_of), count)
+            gused = defaultdict(int)
+    except Exception:
+        gcap = None
     cap = max(2, math.ceil(count * MAX_SHARE))
     used = defaultdict(int)
-    chosen = []
+    chosen, held = [], 0
     for c, _ in ranked:
         main = max(by_seed[c], key=by_seed[c].get)
         if used[main] >= cap:
             continue
+        if gcap is not None and not calibrate.allowed(c, genres_of, gused, gcap):
+            held += 1
+            continue
         used[main] += 1
+        if gcap is not None:
+            calibrate.take(c, genres_of, gused)
         chosen.append(c)
         if len(chosen) >= count:
             break
-    if len(chosen) < count:  # top up from the rest if the cap left gaps
+    if gcap is not None:
+        cnote = "; genre balance: %d over-represented songs passed over" % held
+    if len(chosen) < count:  # top up from the rest if the caps left gaps
         chosen += [c for c, _ in ranked if c not in chosen][:count - len(chosen)]
     if len(chosen) < MIN_TRACKS:
         return [], "", "only %d songs qualified" % len(chosen)
@@ -283,7 +304,6 @@ def draw(day, recent_radio=(), count=40, model="auto", weight=0.5, now=None, det
         left.remove(nxt)
     chosen = [chosen[i] for i in order]
 
-    res = similar.read_jsonl(similar.RESULTS)
     gw = defaultdict(float)
     for sid, wt in seeds:
         for g in (res.get(sid, {}).get("genres") or [])[:2]:
@@ -291,7 +311,7 @@ def draw(day, recent_radio=(), count=40, model="auto", weight=0.5, now=None, det
     top_g = [g for g, _ in sorted(gw.items(), key=lambda kv: -kv[1])[:2]]
     title = "Daily - Radio" + (" - " + ", ".join(top_g) if top_g else "")
     note = "%s; %d seed songs from %d distinct plays; %d matched YouTube plays; tempo filter on" % (
-        vnote, len(seeds), distinct, play_sources.get("youtube_plays", 0)) + fnote + snote
+        vnote, len(seeds), distinct, play_sources.get("youtube_plays", 0)) + fnote + snote + cnote
     if detail is not None:
         detail.update(seeds=seeds, score=dict(score), by_seed={c: dict(v) for c, v in by_seed.items()},
                       models=weights, bpm=bpm, play_sources=play_sources)
@@ -327,7 +347,20 @@ def main():
     ap.add_argument("--write", default="", help='also write D:\\Music\\library\\<name>.m3u8, e.g. "Radio - preview"')
     a = ap.parse_args()
     d = {}
-    tracks, title, note = draw(a.day, count=a.count, model=a.model, weight=a.weight, detail=d)
+    recent = []
+    try:  # 9 Dec 2026: leave out the last days' Radio picks, as the live 4 AM draw in daily-mixes.py does
+        st = json.loads(Path(_users.state_path("daily-mixes-state.json", legacy=str(_sp.MUSIC / "daily-mixes-state.json")))
+                        .read_text(encoding="utf-8"))
+        day0 = date.fromisoformat(a.day)
+        for d_, trk in ((st.get("history") or {}).get("Daily - Radio") or {}).items():
+            try:
+                if 0 < (day0 - date.fromisoformat(d_)).days <= 2:
+                    recent += trk
+            except ValueError:
+                pass
+    except Exception:
+        pass
+    tracks, title, note = draw(a.day, recent, count=a.count, model=a.model, weight=a.weight, detail=d)
     if not tracks:
         sys.exit("no Radio mix: " + note)
     meta, res = similar.read_jsonl(similar.META), similar.read_jsonl(similar.RESULTS)

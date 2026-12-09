@@ -29,6 +29,11 @@
     "cluster_similarity": 0.35,
     "new_track_similarity": 0.3
   },
+  "mixes": {
+    "_note": "Daily mixes (daily-mixes.py, mixplan.py). By default one 'Daily - <genre>' mix per listener for each of their top genres (auto_genre_mixes of them). genre_mixes replaces that with a fixed list; themes adds Wild Card themes. Format: mixplan.py.",
+    "auto_genre_mixes": 5
+  },
+  "activity_tags": [],
   "sources": {
     "_note": "Music sources besides YouTube (extsources.py). New songs wait in the quarantine folder until promoted (by hand, or nightly when auto_promote is 'matched' or 'all'). Stream copies are on, like YouTube; a public install can turn them off (SoundCloud's terms favour the uploader's own downloads).",
     "soundcloud": true,

@@ -8,6 +8,21 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ## [Unreleased]
 
+### Changed
+- Daily mixes no longer ship with one person's taste. A new install gets a "Daily - <genre>" mix for each listener's
+  own top genres instead of fixed Phonk, Brazilian Funk and Gym mixes, and the Wild Card themes name no genre on
+  purpose. Admins can still set a fixed list in `config.json` ("mixes").
+- Gym is now one of your own activity tags (`config.json` "activity_tags"), not built in. A tag can get its own daily
+  mix and is kept out of the calm mixes. See [docs/ACTIVITY-TAGS.md](docs/ACTIVITY-TAGS.md).
+- Daily - Radio keeps each genre close to its share of your last 90 days of listening, so a few days of one genre no
+  longer fill the whole list. `RADIO_CALIBRATE=0` turns this off.
+- The playlist box's hidden instructions no longer use a phonk example, which small models copied into unrelated
+  requests.
+
+### Added
+- `skew-report.py`: shows how much your plays, the brain, each daily mix, Radio and (with `--box`) the playlist box
+  lean toward any genre compared with your library.
+
 ## [0.1.0] - 2026-12-08
 
 The first release. Sonomill turns your YouTube playlists (and SoundCloud and Bandcamp links) into a tagged music library
