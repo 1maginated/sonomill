@@ -143,9 +143,18 @@ class ArtistStepsTest(unittest.TestCase):
             self.assertEqual(AN.main(), 0)
 
     def test_shipped_tiers_are_the_safe_default(self):
-        rows = [l.strip() for l in (Path(REPO_DIR) / "artist-write-tiers.txt").read_text(encoding="utf-8").splitlines()
+        rows = [l.strip() for l in (Path(REPO_DIR) / "artist-write-tiers.default.txt").read_text(encoding="utf-8-sig").splitlines()
                 if l.strip() and not l.startswith("#")]
         self.assertEqual(rows, ["evidence:verified"])
+
+    def test_own_tiers_file_wins_over_the_shipped_default(self):
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch("sonopaths.NAV", Path(d)):
+                AN = load_script("artist-new.py", "artist_new_tiers_default")
+                self.assertEqual(Path(AN.TIERF), Path(REPO_DIR) / "artist-write-tiers.default.txt")
+                (Path(d) / "artist-write-tiers.txt").write_text("\ufeff# mine\nweb:likely2\n", encoding="utf-8")
+                AN = load_script("artist-new.py", "artist_new_tiers_own")
+                self.assertEqual(Path(AN.TIERF), Path(d) / "artist-write-tiers.txt")
 
     @unittest.skipUnless(_have("mutagen"), "needs mutagen")
     def test_evidence_on_fresh_install(self):

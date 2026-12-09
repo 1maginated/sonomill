@@ -36,7 +36,8 @@ P = lambda n: os.path.join(ROOT, n)
 SCRIPT = lambda n: os.path.join(HERE, n)
 STATE = P("artist-new-state.json")
 EVID, WEB, CORR, REVIEW, GENRE = P("artist-evidence.jsonl"), P("artist-web.jsonl"), P("artist-corrections.tsv"), P("artist-web-review.tsv"), P("genre-results.jsonl")
-TIERF = P("artist-write-tiers.txt") if os.path.exists(P("artist-write-tiers.txt")) else SCRIPT("artist-write-tiers.txt")
+# your own artist-write-tiers.txt wins; a fresh install falls back to the shipped safe default
+TIERF = P("artist-write-tiers.txt") if os.path.exists(P("artist-write-tiers.txt")) else SCRIPT("artist-write-tiers.default.txt")
 APPROVED = P("artist-tagger-approved.json")
 LIMIT = 40          # files written per run; a bigger backlog continues on the next runs
 
