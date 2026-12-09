@@ -39,6 +39,13 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   lean toward any genre compared with your library.
 
 ### Fixed
+- A brand-new Docker install on Linux starts. Docker Engine created the missing `sonomill-home`, music and backup
+  folders as root, so the Sonomill containers restarted in a loop with a message about an "older Sonomill". A new
+  one-time step hands new, empty folders to `PUID:PGID` first; folders that already hold files are left alone.
+- The scheduler no longer turns "unhealthy" when its clock jumps or the CPU is busy: its once-a-minute heartbeat now
+  runs late instead of being skipped, and its status file can no longer be left half-written by two updates at once
+  (which made the Scheduled tasks panel say the scheduler was not running).
+- On Docker, the Admin tab no longer says "Now Playing poll is not running" while it runs in the scheduler container.
 - Synced lyrics now arrive on Docker and Linux installs too. The lyrics step was a Windows-only script that was never
   published, so every new install skipped it.
 - Four more scheduled steps that were missing from new installs now run: artist names for new songs (once an admin signs

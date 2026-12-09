@@ -230,6 +230,22 @@ class RepoFilesTest(unittest.TestCase):
         self.assertIn('--target "$TOOLS.new" yt-dlp', entry)
         self.assertIn('PATH="$TOOLS/bin:$PATH"', entry)
 
+    def test_new_folders_are_handed_to_the_container_user(self):
+        # G3a (9 Dec 2026): on Linux, Docker creates missing bind folders as root; init-folders hands them to PUID:PGID
+        text = (REPO / "docker-compose.yml").read_text(encoding="utf-8")
+        init = text.split("\n  init-folders:\n", 1)[1].split("\n  navidrome:\n", 1)[0]
+        for host in ("SONO_HOME_DIR", "SONO_MUSIC_DIR", "SONO_LIBRARY", "SONO_LISTENERS", "SONO_BACKUP_DIR"):
+            self.assertIn("${" + host, init, host)
+        self.assertIn("- CHOWN", init)
+        self.assertIn("find ", init, "a folder that holds files is left alone")
+        anchor = text.split("x-sonomill: &sonomill\n", 1)[1].split("\nservices:\n", 1)[0]
+        sched = text.split("\n  scheduler:\n", 1)[1].split("\n  dashboard:\n", 1)[0]
+        nav = text.split("\n  navidrome:\n", 1)[1].split("\n  scheduler:\n", 1)[0]
+        for part in (anchor, sched, nav):
+            self.assertIn("init-folders:", part)
+            self.assertIn("service_completed_successfully", part)
+        self.assertIn("required: false", nav, "a Navidrome-only setup has no init-folders")
+
     def test_plugin_archive_contains_current_manifest_and_receiver_host(self):
         source = json.loads((REPO / "navidrome-plugin" / "manifest.json").read_text(encoding="utf-8"))
         archive = REPO / "navidrome-plugin" / "dist" / "sonomill.ndp"
