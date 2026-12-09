@@ -1,0 +1,63 @@
+"""skew-report.py pure parts (roadmap item 12): genre/family shares and lifts. No server data is read.
+    python -m unittest tests.test_skew_report -v
+"""
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("skew_report", ROOT / "skew-report.py")
+sr = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sr)
+
+GENRES = {"a": ["Phonk", "Gym"], "b": ["Drift Phonk"], "c": ["Brazilian Funk"], "d": ["Pop"], "e": ["Rock"]}
+
+
+class SkewReport(unittest.TestCase):
+    def test_families_match_spellings(self):
+        self.assertEqual(sr.families_of(["Drift Phonk"]), {"phonk"})
+        self.assertEqual(sr.families_of(["Funk Automotivo", "Gym"]), {"funk", "gym"})
+        self.assertEqual(sr.families_of(["Pop"]), set())
+
+    def test_flat_shares(self):
+        s = sr.shares(list(GENRES), GENRES)
+        self.assertAlmostEqual(s["families"]["phonk"], 0.4)
+        self.assertAlmostEqual(s["families"]["funk"], 0.2)
+        self.assertAlmostEqual(s["genres"]["Pop"], 0.2)
+
+    def test_weighted_shares_and_lift(self):
+        lib = sr.shares(list(GENRES), GENRES)
+        w = {"a": 3.0, "b": 1.0, "c": 1.0, "d": 1.0, "e": 1.0}
+        s = sr.shares(list(GENRES), GENRES, w)
+        self.assertAlmostEqual(s["families"]["phonk"], 4 / 7)
+        self.assertEqual(sr.lift(s, lib, "families", "phonk"), round((4 / 7) / 0.4, 2))
+
+    def test_unknown_ids_ignored_and_empty(self):
+        self.assertEqual(sr.shares(["zz"], GENRES)["n"], 0)
+        self.assertEqual(sr.shares([], GENRES)["families"], {})
+
+    def test_cache_and_state_readers(self):
+        with tempfile.TemporaryDirectory() as d:
+            cache = Path(d) / "c.json"
+            cache.write_text(json.dumps({"FULL PLAYLIST V2/abc.mp3": [1, 2, ["Phonk"]], "x.mp3": [1, 2]}))
+            self.assertEqual(sr.library_genres(cache), {"abc": ["Phonk"], "x": []})
+            state = Path(d) / "s.json"
+            state.write_text(json.dumps({"mixes": {"Daily - Hype": {"tracks": ["FULL PLAYLIST V2/abc.mp3"]}}}))
+            self.assertEqual(sr.mix_lists(state), {"Daily - Hype": ["abc"]})
+
+    def test_box_prompts_name_no_genre(self):
+        self.assertEqual(len(sr.BOX_PROMPTS), 20)
+        for p in sr.BOX_PROMPTS:
+            self.assertFalse(sr.families_of([p]), p)
+
+    def test_render_has_table(self):
+        lib = sr.shares(list(GENRES), GENRES)
+        part = dict(sr.shares(["a", "b"], GENRES), note="x", lift={"phonk": 2.5, "funk": 0.0, "gym": 2.5})
+        md = sr.render({"uid": "u1", "library": lib, "surfaces": {"plays 30d": part}})
+        self.assertIn("| plays 30d | 2 |", md)
+
+
+if __name__ == "__main__":
+    unittest.main()
