@@ -1,6 +1,7 @@
 # Decision tiers the automatic step (artist-new.py) may write for new songs. Your own answers (review) are always included.
 # Default: only "evidence:verified" (YouTube Music's own artist, a "<Artist> - Topic" channel, or lyrics that agree).
-# To allow another tier after checking a sample of it, copy this file next to your config (the Sonomill folder) and add the
+# To allow another tier after checking a sample of it, copy this file next to your config (the Sonomill folder) as
+# artist-write-tiers.txt (your copy wins and updates never overwrite it) and add the
 # tier on its own line, for example:  web:likely2   (about 88% right on one library; undo a batch with
 # artist-tagger.py --rollback --run RUNID).
 evidence:verified

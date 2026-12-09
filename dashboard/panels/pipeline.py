@@ -50,7 +50,10 @@ def get():
     # ---- artists
     ev = c.read_jsonl(c.NAV / "artist-evidence.jsonl")
     tiers = Counter(r.get("tier") or "?" for r in ev)
-    written = [l for l in c.read_lines(c.NAV / "artist-write-tiers.txt") if re.fullmatch(r"[a-z]+:[a-z0-9]+", l)]
+    tiers_file = c.NAV / "artist-write-tiers.txt"
+    if not tiers_file.exists():
+        tiers_file = c.NAV / "artist-write-tiers.default.txt"
+    written = [l for l in c.read_lines(tiers_file) if re.fullmatch(r"[a-z]+:[a-z0-9]+", l)]
     order = ["verified", "likely2", "likely1", "conflict", "weak", "unknown"]
     tier_items = [{"label": t, "value": tiers[t], "max": len(ev) or 1, "text": str(tiers[t])} for t in order if tiers.get(t)]
     tier_items += [{"label": t, "value": n, "max": len(ev) or 1, "text": str(n)} for t, n in tiers.items() if t not in order]
