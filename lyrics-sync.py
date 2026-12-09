@@ -7,7 +7,10 @@ matching rules are the same as the PowerShell version, which has run on the owne
   * YouTube-sourced tags are messy ("Doja Cat - Get Into It (Yuh) (Lyrics)" with the channel as the artist). The title
     is cleaned, the real artist split out ("Artist - Title", or a "<name> - Topic" channel), and LRCLIB is searched.
   * A result is accepted only when title AND artist agree, and (for synced lyrics) the song length is within
-    --tolerance seconds. Never a title-only match: generic titles belong to many songs.
+    --tolerance seconds (2 s since 9 Dec 2026; was 5). Never a title-only match: generic titles belong to many songs.
+    Of all synced results from all searches, the one closest to our length wins, so the lines are not early or late.
+  * Covers, remixes, slowed/sped-up and other versions (a word like that in brackets or after " - ") never get the
+    original's synced timing; a cover gets nothing from the original at all, since its words may differ.
   * Saved next to the song as <song>.lrc (synced) or <song>.txt (plain), which Navidrome serves.
   * Songs that already have a lyrics sidecar are skipped; misses are remembered for --retry-days; songs whose lookup hit
     a network error wait --neterr-cooldown minutes; one request at a time (LRCLIB rate-limits parallel requests).
@@ -57,6 +60,7 @@ AI_TRIED_FILE = HERE / "lyrics-ai-tried.tsv"
 AI_AUDIT_FILE = HERE / "lyrics-ai-matches.tsv"
 AI_VERDICT_FILE = HERE / "genre-results.jsonl"
 API = "https://lrclib.net/api/search?"
+CLOSE_ENOUGH = 0.5      # seconds: a synced result this close in length ends the search early
 
 AUDIO_EXTS = (".mp3", ".m4a", ".flac", ".opus", ".ogg", ".wav")
 SIDECAR_EXTS = (".lrc", ".elrc", ".ttml", ".srt", ".yaml", ".yml", ".txt")
@@ -66,6 +70,8 @@ JUNK_WORDS = (r"lyrics?|lyric video|official|audio|video|visuali[sz]er|hd|hq|4k|
               r"bass boosted|edit|mix|clean|explicit|music video|feat\.?|ft\.?|prod\.?|version|remaster(?:ed)?|project file")
 JUNK_BRACKET = re.compile(r"[\(\[][^\)\]]*\b(?:" + JUNK_WORDS + r")\b[^\)\]]*[\)\]]", re.I)
 ARTIST_SPLIT = re.compile(r"\s*(?:,|&|;|\bfeat\.?|\bft\.?)\s*", re.I)
+# Words that mark a different version of a song: its timing (or, for a cover, even its words) differs from the original's.
+VARIANT = re.compile(r"\b(cover|remix|edm|edit|slowed|sped|nightcore|reverb|mashup|bootleg|flip|8d)\b", re.I)
 PLACEHOLDER = re.compile(r"^(unknown|unknown artist|unknown title|n/?a|none|null|artist|title|song)$", re.I)
 
 
@@ -120,6 +126,29 @@ def norm_key(s):
     return "".join(ch for ch in d.lower() if ch.isalnum())
 
 
+def variant_marks(title):
+    """Lower-case variant words in a raw title, e.g. {"cover", "edm"} for "IDOL (English EDM Cover)"."""
+    t = unicodedata.normalize("NFKC", title or "")
+    t = re.sub("[【〔﹝「『]", "(", re.sub("[】〕﹞」』]", ")", t))
+    # Only where uploads put them: inside brackets, or as the last part after " - " / " | " ending in such a word
+    # ("Song - Slowed", "Song | sped up"), so a real title like "Cover Me" or "Take Cover" is not a variant.
+    chunks = re.findall(r"[\(\[]([^\)\]]*)[\)\]]", t)
+    parts = re.split(r"\s+[-–—|/]\s+", re.sub(r"[\(\[][^\)\]]*[\)\]]", " ", t).strip())
+    if len(parts) > 1 and re.search(VARIANT.pattern + r"(?:\s+(?:up|version|ver\.?|mix))?\W*$", parts[-1], re.I):
+        chunks.append(parts[-1])
+    return {m.lower() for c in chunks for m in VARIANT.findall(c)}
+
+
+def _record_fits(r, marks):
+    """A cover takes nothing from a record that is not itself a cover or remix; another variant (slowed, remix, ...)
+    takes synced lyrics only from a record of a variant too, because the original's timing does not fit it."""
+    if not marks:
+        return "any"
+    if variant_marks(str(r.get("trackName") or "") + " " + str(r.get("albumName") or "")):
+        return "any"
+    return "none" if "cover" in marks else "plain"
+
+
 def primary_artist(artist):
     return ARTIST_SPLIT.split(artist)[0].strip() if artist else ""
 
@@ -135,7 +164,8 @@ def search_track(tag_title, tag_artist):
         artist, trusted = re.sub(r"(?i)\s-\sTopic$", "", tag_artist).strip(), True
     elif tag_artist:
         artist = tag_artist.strip()
-    return {"title": t, "artist": artist, "primary": primary_artist(artist), "trusted": trusted}
+    return {"title": t, "artist": artist, "primary": primary_artist(artist), "trusted": trusted,
+            "marks": variant_marks(tag_title)}
 
 
 def plain_from_synced(synced):
@@ -228,16 +258,20 @@ def find_lyrics(run, track, duration):
     if not artist_key or (not track["trusted"] and not known) or len(title_key) < 2:
         return {"status": "skip"}
     queries = [q_exact(track["title"], track["primary"]), q_free(track["primary"] + " " + track["title"]), q_free(track["title"])]
+    marks = track.get("marks") or set()
     best_plain = None
+    best_synced, best_diff = None, float("inf")      # the closest length over ALL searches, not the first one that fits
     for q in queries:
         results = lrclib(run, q)
         if results is None:
             return {"status": "error"}
-        best_synced, best_diff = None, float("inf")
         for r in results:
             if not isinstance(r, dict) or r.get("instrumental"):
                 continue
             if not _agrees(r, title_key, artist_key):
+                continue
+            fits = _record_fits(r, marks)
+            if fits == "none":
                 continue
             diff, dur_ok = 0.0, True
             if known:
@@ -246,12 +280,14 @@ def find_lyrics(run, track, duration):
                 else:
                     diff = abs(float(r["duration"]) - duration)
                     dur_ok = diff <= run.a.tolerance
-            if r.get("syncedLyrics") and dur_ok and diff < best_diff:
+            if r.get("syncedLyrics") and fits == "any" and dur_ok and diff < best_diff:
                 best_synced, best_diff = r["syncedLyrics"], diff
             if not best_plain and r.get("plainLyrics") and (track["trusted"] or dur_ok):
                 best_plain = r["plainLyrics"]
-        if best_synced:
-            return {"status": "synced", "text": best_synced}
+        if best_synced and best_diff <= CLOSE_ENOUGH:
+            break                                     # an (almost) exact length: no need for more requests
+    if best_synced:
+        return {"status": "synced", "text": best_synced}
     if best_plain:
         return {"status": "plain", "text": best_plain}
     return {"status": "miss"}
@@ -310,7 +346,7 @@ class Guesses:
         return {"title": clean_title, "artist": artist, "primary": primary, "confidence": conf, "key": ak + "|" + tk}
 
 
-def find_lyrics_ai(run, guess, duration):
+def find_lyrics_ai(run, guess, duration, marks=None):
     title_key, artist_key = norm_key(guess["title"]), norm_key(guess["primary"])
     if len(title_key) < 3 or len(artist_key) < 2:
         return {"status": "skip"}
@@ -325,13 +361,16 @@ def find_lyrics_ai(run, guess, duration):
         for r in results:
             if not isinstance(r, dict) or r.get("instrumental") or not _agrees(r, title_key, artist_key, min_title=3):
                 continue
+            fits = _record_fits(r, marks)
+            if fits == "none":
+                continue
             diff = None
             if known and r.get("duration") and float(r["duration"]) > 0:
                 ratio = float(r["duration"]) / duration
                 if ratio < 0.5 or ratio > 2.0:                 # a different recording
                     continue
                 diff = abs(float(r["duration"]) - duration)
-            if r.get("syncedLyrics") and diff is not None and diff <= run.a.tolerance and diff < best_sdiff:
+            if r.get("syncedLyrics") and fits == "any" and diff is not None and diff <= run.a.tolerance and diff < best_sdiff:
                 best_synced, best_sdiff = r, diff
             txt = r.get("plainLyrics") or (plain_from_synced(r["syncedLyrics"]) if r.get("syncedLyrics") else None)
             if txt and txt.strip():
@@ -357,8 +396,8 @@ def save_text(path, text):
         f.write(text.replace("\r\n", "\n"))
 
 
-def ai_fallback(run, f, guess, duration, label, ai_tried):
-    res = find_lyrics_ai(run, guess, duration)
+def ai_fallback(run, f, guess, duration, label, ai_tried, marks=None):
+    res = find_lyrics_ai(run, guess, duration, marks)
     if res["status"] == "error":
         run.log(label + " -> network error (" + run.last_http + ")")
         add_neterr(run, f)
@@ -470,7 +509,8 @@ def parse_args(argv=None):
     p.add_argument("--music-dir", default=str(sonopaths.LIB))
     p.add_argument("--limit", "-Limit", type=int, default=0, help="songs to try this run (0 = all)")
     p.add_argument("--retry-days", type=int, default=30)
-    p.add_argument("--tolerance", type=float, default=5.0, help="seconds a synced result's length may differ from ours")
+    p.add_argument("--tolerance", type=float, default=2.0,
+                   help="seconds a synced result's length may differ from ours (more = lyrics may run early or late)")
     p.add_argument("--delay-ms", type=int, default=700)
     p.add_argument("--no-ai", action="store_true", help="skip the model-guess fallback")
     p.add_argument("--ai-limit", type=int, default=10)
@@ -591,7 +631,8 @@ def _main(run, music):
         if not a.no_ai and res["status"] in ("skip", "miss"):       # retry once with the model's guess
             g = guesses.get(f.stem, a.ai_min_confidence)
             if g:
-                ai = ai_fallback(run, f, g, dur, '%s [AI guess: "%s" - "%s"]' % (label, g["primary"], g["title"]), ai_tried)
+                ai = ai_fallback(run, f, g, dur, '%s [AI guess: "%s" - "%s"]' % (label, g["primary"], g["title"]), ai_tried,
+                                 t["marks"])
                 if ai in ("synced", "plain"):
                     n["ai-" + ai] += 1
                     continue
@@ -638,7 +679,7 @@ def _main(run, music):
             title, _, dur = track_meta(f)
             g = guesses.get(f.stem, a.ai_min_confidence)
             label = '[AI %d/%d] tag="%s" ai-artist="%s" ai-title="%s" dur=%.0fs' % (ai_n, len(pending), title, g["primary"], g["title"], dur)
-            ai = ai_fallback(run, f, g, dur, label, ai_tried)
+            ai = ai_fallback(run, f, g, dur, label, ai_tried, variant_marks(title))
             if ai == "error":
                 net_row += 1
                 net_total += 1

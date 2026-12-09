@@ -99,6 +99,52 @@ class FindTest(unittest.TestCase):
         g = {"title": "Song Title", "artist": "Artist", "primary": "Artist", "key": "artist|songtitle"}
         self.assertEqual(L.find_lyrics_ai(self.run, g, 180.0)["status"], "plain")
 
+    # 9 Dec 2026, owner's examples: Sunflower got a 158 s record although LRCLIB has one at our 161.7 s (lyrics 1.7 s early),
+    # and an English EDM cover of "Idol" got the original Japanese song's synced lyrics.
+    def test_closest_length_across_all_searches_wins(self):
+        far = rec("Song", "Artist", 158.0, synced="[00:03.64] far")
+        near = rec("Song", "Artist", 161.9, synced="[00:05.40] near")
+        self.answer([far], [near], [])
+        self.assertEqual(L.find_lyrics(self.run, self.track(), 161.7), {"status": "synced", "text": "[00:05.40] near"})
+
+    def test_close_enough_stops_searching(self):
+        self.answer([rec("Song", "Artist", 180.3)], [rec("Song", "Artist", 180.0)], [])
+        self.assertEqual(L.find_lyrics(self.run, self.track(), 180.0)["status"], "synced")
+        self.assertEqual(len(self.calls), 1)
+
+    def test_synced_tolerance_is_two_seconds_by_default(self):
+        self.answer([rec("Song", "Artist", 183.5)], [], [])
+        self.assertEqual(L.find_lyrics(self.run, self.track(), 180.0)["status"], "plain")
+
+    def test_variant_markers(self):
+        self.assertEqual(L.variant_marks("IDOL (English EDM Cover)"), {"cover", "edm"})
+        self.assertEqual(L.variant_marks("som1callsomebody (slowed + reverb)"), {"slowed", "reverb"})
+        self.assertEqual(L.variant_marks("Sunflower (Spider-Man: Into the Spider-Verse)"), set())
+        self.assertEqual(L.variant_marks("Edited Life"), set())
+        self.assertEqual(L.variant_marks("Bruce Springsteen - Cover Me"), set())
+        self.assertEqual(L.variant_marks("Take Cover"), set())
+        self.assertEqual(L.variant_marks("Arabella - sped up"), {"sped"})
+        self.assertEqual(L.variant_marks("Headlock 【slowed + reverb】"), {"slowed", "reverb"})
+        t = L.search_track("YOASOBI - Idol (English Cover)", "Some Channel")
+        self.assertEqual((t["title"], t["marks"]), ("Idol (English Cover)", {"cover"}))
+
+    def test_cover_never_takes_the_originals_lyrics(self):
+        tr = dict(self.track(title="Idol"), marks={"cover", "edm"})
+        self.answer([rec("Idol", "Artist", 180.0)], [rec("Idol", "Artist", 180.0)], [rec("Idol", "Artist", 180.0)])
+        self.assertEqual(L.find_lyrics(self.run, tr, 180.0)["status"], "miss")
+
+    def test_remix_gets_plain_from_the_original_but_synced_only_from_its_own_record(self):
+        tr = dict(self.track(), marks={"slowed"})
+        self.answer([rec("Song", "Artist", 180.0)], [], [])
+        self.assertEqual(L.find_lyrics(self.run, tr, 180.0)["status"], "plain")
+        self.answer([rec("Song (Slowed)", "Artist", 180.0, synced="[00:02.00] own")], [], [])
+        self.assertEqual(L.find_lyrics(self.run, tr, 180.0), {"status": "synced", "text": "[00:02.00] own"})
+
+    def test_ai_guess_for_a_cover_takes_nothing_from_the_original(self):
+        self.answer([rec("Idol", "YOASOBI", 180.0)], [])
+        g = {"title": "Idol", "artist": "YOASOBI", "primary": "YOASOBI", "key": "yoasobi|idol"}
+        self.assertEqual(L.find_lyrics_ai(self.run, g, 180.0, marks={"cover"})["status"], "miss")
+
 
 @unittest.skipUnless(HAVE_MUTAGEN, "mutagen is not installed")
 class RunTest(unittest.TestCase):

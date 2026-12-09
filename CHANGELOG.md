@@ -37,6 +37,8 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   off a sample), skip counting from Navidrome's log (only where Navidrome runs in Docker on the same machine), volume
   levelling (ReplayGain, with a re-download of songs whose audio is silent or broken) and, weekly, measuring how much
   slowed and sped-up versions really changed speed.
+- Synced lyrics run on time more often: of all LRCLIB results, the one closest to the song's length is used (within
+  2 s instead of 5), and covers, remixes and slowed or sped-up versions no longer get the original song's timing.
 - Your own `artist-write-tiers.txt` is no longer in the way of updates: the shipped safe default is now
   `artist-write-tiers.default.txt`, and a copy of your own always wins.
 - The dashboard no longer waits on the retired v2 laptop agent's port before asking the Sonomill Worker, so the laptop
