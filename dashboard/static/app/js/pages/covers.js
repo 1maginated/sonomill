@@ -34,7 +34,8 @@ function flowHtml(cv, rv) {
 export function mount(root, ctx) {
   const panels = ctx.panels || [];
   root.innerHTML = `<section class="card full" aria-labelledby="cv-flow-t"><div class="chead"><span class="ico">${icon('image')}</span>
-      <div class="ct"><h3 id="cv-flow-t">From thumbnail to MP3</h3><div class="sum" id="cv-flow-sum">every square cover goes through these steps</div></div></div>
+      <div class="ct"><h3 id="cv-flow-t">From thumbnail to MP3</h3><div class="sum" id="cv-flow-sum">every square cover goes through these steps</div></div>
+      <a class="btn sm" href="#/settings/covers">${icon('settings')}<span>Cover settings</span></a></div>
       <div id="cv-flow">${skeleton(2)}</div></section>
     <div class="sys-grid cv-cards">
       ${section({ id: 'review', ic: 'circle-check', title: 'Review and apply', sub: 'approve or skip each new cover; Apply writes approved covers into the MP3s', cls: 'full', panel: 'review', body: '<div data-widget="covreview"></div>' })}

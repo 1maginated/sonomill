@@ -33,7 +33,7 @@ function buildShell() {
       <aside class="side" id="side" aria-label="Sidebar">
         <a class="brand" href="#/" aria-label="Sonomill, Overview"><span class="logo">${MARK}</span><b>${WORDMARK}</b></a>
         <div class="navwrap" id="navwrap"><span class="nav-ind" id="navind" aria-hidden="true"></span><div id="nav"></div></div><div class="spacer"></div>
-        <nav class="nav" aria-label="Settings"><a href="#/settings" id="setlink">${icon('settings', 'lg')}<span class="nl">Settings</span></a></nav>
+        <nav class="nav setnav" aria-label="Settings" id="setnav"></nav>
         <button type="button" class="ident" data-act="ident" aria-haspopup="menu" aria-expanded="false"><span class="av">${icon('server', 'lg')}</span>
           <span class="t"><b>Sonomill</b><span id="viewer"></span></span><span class="chev">${icon('chevron-down')}</span></button>
       </aside>
@@ -92,8 +92,17 @@ function renderNav() {
   };
   const html = navGroups().map(g => `${g.title ? `<div class="grp">${esc(g.title)}</div>` : ''}<nav class="nav" aria-label="${esc(g.title || 'Main')}">${g.pages.map(row).join('')}</nav>`).join('');
   if (el.nav.__h !== html) { el.nav.innerHTML = html; el.nav.__h = html; requestAnimationFrame(moveInd); }
-  const sl = document.getElementById('setlink');
-  if (sl) { if (cur.page === 'settings') sl.setAttribute('aria-current', 'page'); else sl.removeAttribute('aria-current'); }
+  // 9 Dec 2026: Settings sits at the foot of the sidebar, apart from the groups, and used to be drawn without its sections, so on
+  // wide screens (where the tab row under the title steps aside) Covers, Worker and the rest could only be found by searching.
+  // It now shows its sections like every other page.
+  const sn = document.getElementById('setnav');
+  if (sn) {
+    const on = cur.page === 'settings', tabs = on ? tabsFor('settings') : [];
+    const sub = tabs.length > 1 ? `<div class="subnav" aria-label="Settings sections">${tabs.map((t, i) =>
+      `<a href="${esc(hrefFor('settings', i ? t.id : ''))}"${t.id === cur.tab ? ' aria-current="true"' : ''}>${esc(t.title)}</a>`).join('')}</div>` : '';
+    const sh = `<a href="#/settings" id="setlink"${on ? ' aria-current="page"' : ''}>${icon('settings', 'lg')}<span class="nl">Settings</span></a>${sub}`;
+    if (sn.__h !== sh) { sn.innerHTML = sh; sn.__h = sh; }
+  }
 }
 
 function renderChrome() {

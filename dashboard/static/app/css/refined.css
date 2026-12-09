@@ -97,3 +97,22 @@
 
 /* phones: one header row (menu, title, command, bell, more); the global folders move into the page menu */
 @media (max-width: 767px) { .head .h-folder { display: none; } }
+
+/* ---------- Settings, All settings (9 Dec 2026): an index of every setting, wherever it lives ---------- */
+.sx-index { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; }
+.sx-gt { font-size: var(--fs-caption); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.sx-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.sx-row {
+  display: flex; align-items: center; gap: var(--s3); min-height: 44px; padding: var(--s2) var(--s3); margin: 0 calc(-1 * var(--s3));
+  border-radius: var(--r-row); color: var(--text); text-decoration: none;
+}
+.sx-row:hover { background: var(--surface-2); text-decoration: none; }
+.sx-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink); }
+.sx-row .ico { flex: none; display: inline-flex; color: var(--text-2); }
+.sx-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sx-t b { font-weight: 700; }
+.sx-t .muted { font-size: var(--fs-small); }
+.sx-where { font-size: var(--fs-caption); font-weight: 600; color: var(--text-2); }
+.sx-go { flex: none; display: inline-flex; color: var(--text-3); transition: transform 200ms var(--spring); }
+.sx-row:hover .sx-go { transform: translateX(3px); }
+@media (prefers-reduced-motion: reduce) { .sx-go { transition: none; } }
