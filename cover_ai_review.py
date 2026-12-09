@@ -118,7 +118,7 @@ def flag_of(note):
     cleared = note.get("cleared") or 0          # an admin cleared the flag: older check and vision flags stay quiet
     v = note.get("vision") or {}
     if v.get("verdict") in ("problem", "unsure") and v.get("t", 0) > cleared:
-        return {"issue": (v.get("issues") or ["other"])[0], "by": "vision"}
+        return {"issue": (v.get("issues") or ["other"])[0], "by": "vision", "verdict": v["verdict"]}
     c = note.get("check") or {}
     if c.get("issues") and c.get("t", 0) > cleared:
         return {"issue": c["issues"][0], "by": "check"}

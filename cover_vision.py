@@ -250,7 +250,7 @@ def _progress(covers, **kv):
         pass
 
 
-def run(covers=None, ids=None, use_model=True, log=print, post=None, detector=None, cfg=None, base=None):
+def run(covers=None, ids=None, use_model=True, log=print, post=None, detector=None, cfg=None, base="auto"):
     """CPU check on every cover waiting for review that has no current check, then the vision model on the flagged ones
     (or on `ids`, always). -> summary dict."""
     covers = A.covers_dir(covers)
@@ -274,7 +274,7 @@ def run(covers=None, ids=None, use_model=True, log=print, post=None, detector=No
         notes = V.update_notes(covers, {vid: {"check": c}})
         summary["checked"] += 1
         summary["check_flags"] += bool(c["issues"])
-    if base is None:
+    if base == "auto":                     # the configured model server; None = no server (CPU check only)
         import sonopaths
         base = sonopaths.LLM_BASE
     model = model_name(cfg) if use_model and base else ""

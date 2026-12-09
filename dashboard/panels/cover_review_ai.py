@@ -104,7 +104,7 @@ def act(action, body, ctx):
         except (TypeError, ValueError):
             return 400, {"error": "offset and limit must be numbers"}
         return 200, {"ok": True, "total": len(sel), "items": sel[off:off + lim], "all_ids": [i["id"] for i in sel][:2000],
-                     "counts": V.counts(its)}
+                     "counts": V.counts(its), "labels": {"kind": V.KINDS, "issue": V.ISSUES}}
     if action == "decide":
         what = body.get("action")
         ids = _ids(body, BATCH_MAX)
