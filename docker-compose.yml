@@ -13,6 +13,9 @@ x-sonomill: &sonomill
   profiles: ["sonomill"]
   restart: unless-stopped
   init: true
+  depends_on:
+    init-folders:
+      condition: service_completed_successfully
   user: "${PUID:-1000}:${PGID:-1000}"
   cap_drop:
     - ALL
@@ -57,10 +60,52 @@ x-sonomill: &sonomill
     - "${SONO_BACKUP_DIR:-./sonomill-backups}:/backups"     # the local backup copy (put it on ANOTHER disk if you can)
 
 services:
+  # 9 Dec 2026 (G3a fresh install on Linux): Docker Engine creates a missing bind-mount folder as root, so on a brand-new
+  # install the non-root Sonomill containers could not write to sonomill-home, music or sonomill-backups and restarted in a
+  # loop. This one-shot step runs first and gives such new, empty folders to PUID:PGID. A folder that already holds a file
+  # is never changed (an older root install keeps the chown advice in INSTALL.md, Upgrading). Docker Desktop: a no-op.
+  init-folders:
+    image: busybox:1.37
+    profiles: ["sonomill"]
+    restart: "no"
+    user: "0:0"
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    volumes:
+      - "${SONO_HOME_DIR:-./sonomill-home}:/f/home"
+      - "${SONO_MUSIC_DIR:-./music}:/f/music"
+      - "${SONO_LIBRARY:?set SONO_LIBRARY in .env (see .env.example)}:/f/library"
+      - "${SONO_LISTENERS:?set SONO_LISTENERS in .env (see .env.example)}:/f/listeners"
+      - "${SONO_BACKUP_DIR:-./sonomill-backups}:/f/backups"
+    command:
+      - sh
+      - -c
+      - |
+        [ "$$PUID" = 0 ] && exit 0
+        for d in /f/home /f/music /f/library /f/listeners /f/backups; do
+          [ "$$(stat -c %u "$$d")" = 0 ] || continue
+          if [ -n "$$(find "$$d" -type f | head -n 1)" ]; then
+            echo "$$d belongs to root and holds files: left as it is (INSTALL.md, Upgrading)"; continue
+          fi
+          chown -R "$$PUID:$$PGID" "$$d" 2>/dev/null && echo "gave the new folder $$d to $$PUID:$$PGID" || true
+        done
+        exit 0
+
   navidrome:
     image: deluan/navidrome:0.64.2
     container_name: ${SONO_ND_CONTAINER:-navidrome}   # another name if a container called navidrome already runs here
     restart: unless-stopped
+    depends_on:
+      init-folders:      # Sonomill's folders first (not there in a Navidrome-only setup)
+        condition: service_completed_successfully
+        required: false
     ports:
       # 1 Dec 2026 (exposure, docs/EXPOSURE.md): one address for every published port, SONO_BIND_IP in .env. 127.0.0.1 (the
       # default) = this computer only, which is also what Tailscale Serve/Funnel and a reverse proxy on this computer need.
@@ -106,6 +151,8 @@ services:
     <<: *sonomill
     command: ["scheduler"]
     depends_on:
+      init-folders:
+        condition: service_completed_successfully
       navidrome:
         condition: service_healthy
     healthcheck:

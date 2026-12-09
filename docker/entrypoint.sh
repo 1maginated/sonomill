@@ -21,7 +21,11 @@ mkdir -p "$HOME_DIR" 2>/dev/null || true
 if ! ( : > "$HOME_DIR/.write-test" ) 2>/dev/null; then
   owner="$(stat -c %u:%g "$HOME_DIR" 2>/dev/null || echo unknown)"
   echo "Sonomill cannot write to its home folder ($HOME_DIR) as user $(id -u):$(id -g); the folder belongs to $owner." >&2
-  if [ "${owner%%:*}" = "0" ]; then
+  if [ "${owner%%:*}" = "0" ] && [ -z "$(find "$HOME_DIR" -type f 2>/dev/null | head -n 1)" ]; then
+    # 9 Dec 2026 (G3a): an empty root-owned home is a folder Docker created; init-folders normally hands it over first.
+    echo "Docker created this folder as root. Start everything with 'docker compose up -d' (its init-folders step fixes" >&2
+    echo "this), or once:  sudo chown -R $(id -u):$(id -g) <SONO_HOME_DIR> <SONO_MUSIC_DIR> <SONO_BACKUP_DIR>" >&2
+  elif [ "${owner%%:*}" = "0" ]; then
     # BUG-04 (7 Dec 2026): installs made before 4 Dec 2026 ran as root, so their folders belong to root.
     echo "This install was made by an older Sonomill that ran as root. Either give the folders to the new user once:" >&2
     echo "  sudo chown -R $(id -u):$(id -g) <SONO_HOME_DIR> <SONO_MUSIC_DIR> <SONO_BACKUP_DIR>" >&2

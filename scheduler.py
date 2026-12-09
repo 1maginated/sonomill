@@ -412,17 +412,20 @@ def _now():
 
 
 def set_status(name, **kw):
+    # 9 Dec 2026 (G3a): the write stays inside the lock. Outside it, two threads (a service starting while the main thread
+    # updates a timed job) truncated and wrote the same .tmp file at once and left invalid JSON behind, which the health
+    # check and the Scheduled tasks panel then read as "scheduler not running".
     with _status_lock:
         _status["jobs"].setdefault(name, {}).update(kw)
         _status["updated"] = _now()
         snap = json.dumps(_status, ensure_ascii=False, indent=1)
-    try:
-        STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = STATUS_FILE.with_name(STATUS_FILE.name + ".tmp")
-        tmp.write_text(snap, encoding="utf-8")
-        tmp.replace(STATUS_FILE)
-    except OSError:
-        pass
+        try:
+            STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
+            tmp = STATUS_FILE.with_name(STATUS_FILE.name + ".tmp")
+            tmp.write_text(snap, encoding="utf-8")
+            tmp.replace(STATUS_FILE)
+        except OSError:
+            pass
 
 
 def read_status():
@@ -615,7 +618,10 @@ class Scheduler:
         _status["jobs"] = {k: {x: v[x] for x in ("last_start", "last_end", "last_exit", "steps") if x in v} for k, v in prev.items()}
         _status.update(pid=os.getpid(), started=_now(), host=os.environ.get("HOSTNAME", ""), services=self.services)
         self.apply()
-        self.sched.add_job(self._reload, "interval", seconds=60, id="_reload", next_run_time=_dt.datetime.now())
+        # 9 Dec 2026 (G3a): misfire_grace_time=None runs the heartbeat however late it wakes. With APScheduler's 1 s default a
+        # clock step or a busy CPU dropped every run, the heartbeat went stale and Docker marked the scheduler unhealthy.
+        self.sched.add_job(self._reload, "interval", seconds=60, id="_reload", next_run_time=_dt.datetime.now(),
+                           misfire_grace_time=None)
         for sig in (signal.SIGINT, signal.SIGTERM):
             try:
                 signal.signal(sig, lambda *a: self.stop.set())

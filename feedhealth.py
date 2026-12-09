@@ -86,6 +86,22 @@ def _proc_running(fragment):
     return False
 
 
+def _service_running(name, max_beat_s=300):
+    """9 Dec 2026 (G3a): True when scheduler.py's status file says the service runs and its heartbeat is fresh. With Docker
+    the scheduler and its services live in another container than the dashboard, where a process check cannot see them.
+    None when there is no readable status file or the heartbeat is stale."""
+    try:
+        st = json.loads((DIGEST / "scheduler-status.json").read_text(encoding="utf-8"))
+        jobs = st.get("jobs") or {}
+        import datetime as _dt
+        beat = _dt.datetime.fromisoformat(jobs["_scheduler"]["heartbeat"])
+        if (_dt.datetime.now() - beat).total_seconds() > max_beat_s:
+            return None
+        return (jobs.get(name) or {}).get("state") == "running"
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def check():
     """List of {key, name, level (ok/info/warn/bad), text}."""
     out = []
@@ -117,6 +133,8 @@ def check():
     label = sw.get("player_label") or "AmpSonic"
     pname = "AmpSonic starts" if label == "AmpSonic" else "%s starts" % label
     run = _proc_running("nowplaying_poll.py")
+    if run is not True and _service_running("nowplaying-poll"):
+        run = True                      # Docker: the scheduler container runs it
     last = _last_t(DIGEST / "nowplaying-api.jsonl", "t")
     age = (time.time() - last) / 3600 if last else None
     if not sw.get("nowplaying_poll", True):
