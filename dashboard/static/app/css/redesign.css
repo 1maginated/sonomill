@@ -289,3 +289,57 @@ details.parked > summary { cursor: pointer; font-size: 13px; color: var(--text-2
 .restore-steps { list-style: decimal; margin: 0 0 var(--s3); padding-left: var(--s5, 20px); display: grid; gap: var(--s2); font-size: 14px; line-height: 1.5; }
 .restore-steps code, #sx-sono-b code, #sx-restore-b code { font-size: 13px; overflow-wrap: anywhere; }
 #sx-sono-b .muted { margin: var(--s3) 0 0; font-size: 13px; }
+
+/* ---------- Library > Activity tags (9 Dec 2026, roadmap item 12; pages/activitytags.js) ----------
+   Rows split by hairlines like Services and keys. The one strong mark is the share meter: an ink bar for the share of the
+   library that carries the tag now, and a tick at the limit. Over the limit the bar turns hatched and the line under it says so. */
+.at-list { list-style: none; margin: 0; padding: 0; }
+.at-row { padding: var(--s4) 0; border-top: 1px solid var(--line); display: grid; gap: var(--s2); }
+.at-row:first-child { border-top: 0; padding-top: 0; }
+.at-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); }
+.at-name { margin: 0; font-family: var(--display, var(--font)); font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: 0.01em; }
+.at-traits, .at-run, .at-cap-line { margin: 0; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.at-meter { position: relative; height: 10px; border-radius: var(--r-pill); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); max-width: 560px; }
+.at-fill { position: absolute; inset: 0 auto 0 0; border-radius: var(--r-pill); background: var(--ink); transition: width var(--ease); }
+.at-meter.over .at-fill { background: repeating-linear-gradient(135deg, var(--ink) 0 4px, var(--ink-raised) 4px 8px); }
+.at-tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
+.at-acts, .at-foot { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.at-foot { margin-top: var(--s3); }
+.at-pv { display: inline-flex; align-items: center; gap: var(--s2); font-size: 13px; }
+.at-pv .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--ink); animation: sxspin 0.9s linear infinite; }
+.at-undo { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3); padding: var(--s2) var(--s2) var(--s2) var(--s4); margin-top: var(--s3);
+  border-radius: var(--r-row); background: var(--ink); color: var(--on-ink); font-size: 13px; }
+.at-undo .btn { background: transparent; color: var(--on-ink); border-color: var(--on-ink-2); }
+.at-undo[hidden] { display: none !important; }
+/* the editor */
+.at-form { display: grid; gap: var(--s4); max-width: 640px; }
+.at-field { display: grid; gap: var(--s1); margin: 0; padding: 0; border: 0; min-width: 0; }
+.at-field legend { padding: 0; }
+.at-sub { margin-top: var(--s2); font-weight: 500; }
+.at-form .inp { border: 1px solid var(--line); width: 100%; }
+.at-form .sx-foot { margin: 0; }
+.at-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.at-chip { display: inline-flex; align-items: center; gap: var(--s1); max-width: 100%; padding: 0 var(--s1) 0 var(--s3); min-height: 32px;
+  border-radius: var(--r-pill); background: var(--surface-2); font-size: 13px; }
+.at-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.at-x { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 0; background: transparent; color: inherit; flex: none; }
+.at-x:hover { background: var(--surface-3); }
+.at-results { list-style: none; margin: 0; padding: 0; display: grid; max-height: 280px; overflow: auto; }
+.at-results:empty { display: none; }
+.at-hit { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 36px; padding: 0 var(--s3); border: 0; border-bottom: 1px solid var(--line);
+  background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: left; border-radius: 0; }
+.at-hit:hover { background: var(--surface-2); }
+.at-hit[disabled] { color: var(--text-3); }
+.at-hit > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.at-none { padding: var(--s2) var(--s3); font-size: 13px; }
+.at-check { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--hit); font-size: 14px; }
+.at-check input { width: 18px; height: 18px; accent-color: var(--ink); }
+.at-more summary { cursor: pointer; display: list-item; padding: var(--s3) 0; min-height: var(--hit); box-sizing: border-box; font-weight: 600; font-size: 13px; }
+.at-two { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); padding-top: var(--s2); }
+.at-err { margin: 0; padding: var(--s2) var(--s3); border-radius: var(--r-row); background: var(--surface-2); box-shadow: inset 3px 0 0 var(--ink); font-size: 13px; }
+.at-err[hidden], #sx-ate[hidden] { display: none !important; }
+@media (pointer: coarse), (max-width: 767px) {
+  .at-x, .at-hit { min-height: 44px; } .at-x { width: 44px; height: 44px; } .at-chip { min-height: 44px; }
+  .at-form .inp { min-height: 44px; } .at-foot .btn, .at-acts .btn { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) { .at-pv .spin { animation: none; } .at-fill { transition: none; } }

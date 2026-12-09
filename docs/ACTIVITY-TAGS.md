@@ -38,22 +38,25 @@ themes.
 Today only Gym can be learned (genre-tagger.py + gym-classify.py, from a playlist of 50+ songs or 8+ seed songs). Other
 tags work in the mixes once songs carry them, for example when an admin adds the value by hand.
 
-## Next step: learning any tag (follow-up PR)
+## Learning any tag (second PR, 9 Dec 2026)
 
-1. **Config.** Each tag gets a `source`: `{"playlist": "<YouTube, SoundCloud or Navidrome playlist>"}` or
-   `{"seeds": ["<song id>", ...]}`, plus `threshold` (default 0.50, the Gym value).
-2. **Classifier.** `gym-classify.py` becomes `activity-classify.py --tag <name>`: the same logistic regression on the
-   CLAP + MERT vectors, positives from the source, out-of-fold probabilities, one file per tag
-   (`activity/<tag>-clf.json`). It needs 50 playlist songs or 8 seeds before it may add the tag to other songs; below that
-   only the source songs get it (today's Gym rule).
-3. **Writer.** `genre-tagger.py` adds or removes only the configured tag values in the Genre field, never anything
-   else, and keeps the original verdict file so a removed tag can be undone.
-4. **Admin UI.** Admin > Library > Activity tags: add a tag, link a playlist or pick seeds, see how many songs it would
-   get at the current threshold, delete with an undo toast. Built with a web design skill and checked at 375 px and
-   desktop, light and dark.
-5. **Gym on the original server** becomes one row: `{"name": "Gym", "energy": "high", "mix": true,
-   "source": {"playlist": "<their Gym playlist>"}}`.
+1. **Config.** A tag row may have a `source`: `{"playlist": "<Navidrome playlist name>", "seeds": ["<song id>", ...]}`
+   (either or both; the owner can also add `"ids_file"`, a text file of song ids on the server), plus `threshold`
+   (default 0.50, the Gym value) and `max_share` (default 0.25 of the library).
+2. **Classifier.** `activity_tags.py`: logistic regression (numpy, CPU) on the same CLAP + MERT vectors Radio uses,
+   the source songs as positives, out-of-fold probabilities. With fewer than 8 example songs only the examples get the
+   tag. A tag never covers more than `max_share` of the library: the threshold rises until it fits, and the run says so.
+3. **Writer.** It adds or removes only its own tag value in the Genre field and removes only values it added itself
+   (`activity/state.json`). Every change goes to `activity/changes.jsonl`. Deleting a tag takes its values off on the
+   next run; tags typed by hand stay. It runs nightly (`schedule.default.json`, after the taste step) and shares
+   `genre-tagger.lock` with the genre tagger.
+4. **Admin UI.** Library > Activity tags (`dashboard/panels/activity.py`, `pages/activitytags.js`): each tag shows how
+   much of the library carries it, with a tick at its limit, and what the last run and the last preview did. Admins add
+   a tag, pick a Navidrome playlist and search for seed songs, set energy and a daily mix, and fine-tune strictness and
+   the limit. Delete asks first and offers Undo. "Preview changes" starts a dry run that changes no files.
+5. **Gym.** While the Gym row has no `source`, `genre-tagger.py` keeps managing Gym as before. Give Gym a playlist or
+   seed songs and `activity_tags.py` takes over: the genre tagger then keeps each file's Gym value as it is.
 
-Open question for that PR: on the original server Gym is on 1,275 of 2,698 songs (47%) and on nearly every phonk and
-funk song, so it hardly separates anything. A by-ear check of the threshold is worth doing before the classifier is
-generalised.
+Still open: on the original server Gym is on 1,275 of 2,698 songs (47%) and on nearly every phonk and funk song, so it
+hardly separates anything. When Gym moves to a source, its 25% limit trims it; a by-ear check of what stays is worth
+doing first.

@@ -23,6 +23,10 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   requests.
 
 ### Added
+- Library > Activity tags in the Admin tab: make tags like Gym, Study or Run, point each one at a Navidrome playlist or
+  about ten songs that fit, and the nightly run finds songs that sound alike and writes the tag into the Genre field.
+  Each tag shows how much of the library it covers and stays under a limit (25% by default). Preview shows what would
+  change before anything is written.
 - `skew-report.py`: shows how much your plays, the brain, each daily mix, Radio and (with `--box`) the playlist box
   lean toward any genre compared with your library.
 
