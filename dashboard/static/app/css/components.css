@@ -89,6 +89,18 @@
 .inp-wrap { position: relative; }
 .inp-wrap > svg.i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-2); pointer-events: none; }
 @media (max-width: 767px) { .inp { font-size: var(--fs-lead); } }
+/* Multi-line fields: .inp is a pill for one-line inputs, so a textarea needs a box shape
+   (a 999px radius clips its corners) and its own height instead of the 44px hit height. */
+textarea.inp { height: auto; min-height: calc(var(--hit) * 2); border-radius: var(--r-row); padding: var(--s3) var(--s4); line-height: var(--lh-body); resize: vertical; box-sizing: border-box; }
+/* Code editor panel (Settings > Server config): small radius, monospace, scrolls inside, no wrapping. */
+textarea.inp.code-edit {
+  display: block; width: 100%; max-width: 100%; min-height: min(34rem, 70vh); margin-top: var(--s2);
+  border: 1px solid var(--line-strong); border-radius: var(--r-frame); background: var(--surface-2);
+  padding: var(--s4); font: var(--fs-small)/var(--lh-small) var(--mono); tab-size: 2;
+  white-space: pre; overflow: auto; overflow-wrap: normal;
+}
+textarea.inp.code-edit:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (max-width: 767px) { textarea.inp.code-edit { min-height: 60vh; padding: var(--s3); font-size: var(--fs-small); } }
 
 /* ---------- card ---------- */
 .card {
