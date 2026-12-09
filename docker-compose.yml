@@ -99,7 +99,7 @@ services:
         exit 0
 
   navidrome:
-    image: deluan/navidrome:0.64.2
+    image: deluan/navidrome:0.65.0
     container_name: ${SONO_ND_CONTAINER:-navidrome}   # another name if a container called navidrome already runs here
     restart: unless-stopped
     depends_on:
