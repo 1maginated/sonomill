@@ -164,6 +164,8 @@ class ThumbTest(Base):
         self.assertIsNone(V.thumb("r1", "evil", 256, self.cov, lib=self.lib))
         self.assertIsNone(V.thumb("../x", "orig", 256, self.cov, lib=self.lib))
         self.assertIsNone(V.thumb("zz", "ai", 256, self.cov, lib=self.lib))
+        R.save_original("stray", jpeg(64, 64), covers=self.cov)                 # a picture, but never queued for AI
+        self.assertIsNone(V.thumb("stray", "orig", 256, self.cov, lib=self.lib))
 
 
 class VisionTest(Base):

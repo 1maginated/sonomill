@@ -304,10 +304,17 @@ def thumb(vid, which, size=512, covers=None, lib=None):
         return None
     size = min(SIZES, key=lambda s: abs(s - int(size or 512)))
     covers = A.covers_dir(covers)
+    # only ids this install queued for AI: the name used for every path below comes from our own files, not the request
+    known = {v: v for v in list(A.queue_rows(covers)) + list(A.load_state(covers))}
+    vid = known.get(vid)
+    if vid is None or not R._SAFE_ID.match(vid) or vid.strip(".") == "":
+        return None
     src = _source(vid, which, covers, lib)
     if src is None:
         return None
     cache = covers / THUMBS / ("%s-%s-%d.jpg" % (vid, which, size))
+    if os.path.dirname(os.path.abspath(cache)) != os.path.abspath(covers / THUMBS):
+        return None
     try:
         if cache.exists() and cache.stat().st_mtime >= src.stat().st_mtime:
             return cache.read_bytes()
