@@ -94,8 +94,14 @@ class SchedulerTest(unittest.TestCase):
             self.assertIn(n, names)
         for j in jobs:
             for st in j["steps"]:
-                if st["run"].endswith(".py") and not st["run"].startswith(("nowplaying-capture", "replaygain-scan", "artist-new")):
-                    self.assertTrue((REPO / st["run"]).exists(), "%s step %s runs a script that is not in the repo" % (j["name"], st["run"]))
+                self.assertTrue((REPO / st["run"]).exists(), "%s step %s runs a script that is not in the repo" % (j["name"], st["run"]))
+
+    def test_shipped_steps_run_everywhere(self):
+        """Every shipped step must run on Linux and in Docker too, not only on Windows (no .ps1 steps)."""
+        jobs = self.s.load_jobs(REPO / "schedule.default.json", self.tmp / "none.json")
+        for j in jobs:
+            for st in j["steps"]:
+                self.assertTrue(st["run"].endswith(".py"), "%s step %s is Windows-only" % (j["name"], st["run"]))
 
     def test_user_overrides(self):
         d = self.tmp / "d.json"

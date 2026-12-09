@@ -10,7 +10,7 @@
       "steps": [
         {"name": "sync", "run": "sync.py", "timeout": 600},
         {"name": "sources", "run": "sources.py", "args": ["sync"], "timeout": 180, "when": "multiuser"},
-        {"name": "lyrics", "run": "lyrics-sync.ps1", "args": ["-Limit", "25"], "timeout": 180, "locks": ["lyrics-sync.lock"]},
+        {"name": "lyrics", "run": "lyrics-sync.py", "args": ["--limit", "25"], "timeout": 180, "locks": ["lyrics-sync.lock"]},
         {"name": "mixes", "run": "daily-mixes.py", "timeout": 300},
         {"name": "mixes-listeners", "run": "daily-mixes.py", "timeout": 300, "per_user": "mixes", "when": "multiuser", "soft": true},
         {"name": "listener-library", "run": "listener_library.py", "args": ["sync", "--apply"], "timeout": 120, "when": "multiuser"},
@@ -77,6 +77,17 @@
         {"name": "plan-listeners", "run": "discovery.py", "args": ["plan", "--apply"], "timeout": 900, "per_user": "discovery", "soft": true, "env": {"DISCOVERY_KEEP_ROOM": "1"}},
         {"name": "fetch-listeners", "run": "discovery.py", "args": ["fetch", "--apply"], "timeout": 360, "per_user": "discovery", "soft": true, "env": {"DISCOVERY_KEEP_ROOM": "1"}},
         {"name": "lmstudio-restore", "run": "lmroom.py", "args": ["restore"], "timeout": 120, "soft": true, "when": "windows"}
+      ]
+    },
+    {
+      "name": "tempo-tiers",
+      "title": "Slowed and sped-up versions: measure speeds, update tempo tiers",
+      "replaces": "",
+      "weekly": "wed 04:10",
+      "when": "navidrome-db",
+      "steps": [
+        {"name": "speed-tiers", "run": "speed-tiers.py", "args": ["--budget", "1200"], "timeout": 1500, "soft": true},
+        {"name": "song-tiers", "run": "songid.py", "args": ["--tiers", "--new-only", "--budget", "300"], "timeout": 420, "soft": true}
       ]
     },
     {
