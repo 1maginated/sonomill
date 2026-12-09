@@ -284,7 +284,8 @@ def _system_prompt(genres):
             "- energy_min, energy_max: 0 to 1 (0 = very calm, 1 = very intense).\n"
             "- seed_artists: up to 3 well-known artists that fit, or none.\n"
             "- sound_descriptions: 1 to 3 short ENGLISH phrases describing how the music SOUNDS (instruments, tempo, "
-            "vocals, production), e.g. 'aggressive phonk with distorted 808 bass and cowbell'.\n"
+            "vocals, production) without naming a genre, e.g. 'soft piano and warm strings at a slow tempo' or "
+            "'fast punchy drums with bright synths'.\n"
             "- avoid_genres: genres from the list that clearly do not fit, or none.\n"
             "- unknown_names: names or titles in the request you do not recognise for sure (shows, games, people).\n"
             % (json.dumps(genres[:GENRES_IN_PROMPT], ensure_ascii=False), ", ".join(MOODS)))

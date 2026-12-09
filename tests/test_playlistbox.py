@@ -187,6 +187,15 @@ def am_rows(*pairs):
     return [{"item_id": i, "author": a, "title": t, "similarity": 0.5, "energy": e} for i, a, t, e in pairs]
 
 
+class PromptIsGenreNeutral(unittest.TestCase):
+    """TODO-04 (9 Dec 2026): a 4B model copies the system prompt's examples, so the fixed text must name no genre.
+    The only genres it may carry are the library's own list, filled in at run time."""
+    def test_fixed_prompt_names_no_genre(self):
+        text = pb._system_prompt([]).lower()
+        for word in ("phonk", "funk", "808", "cowbell", "drill", "trap", "gym", "anime", "hip hop", "lo-fi"):
+            self.assertNotIn(word, text, word)
+
+
 class Finding(unittest.TestCase):
     def test_caps_artists_dedupes_and_maps_other_library_ids(self):
         rows = am_rows(("s1", "MXZI", "Montagem Coma", 0.9), ("s2", "MXZI", "Montagem Tomada", 0.9),

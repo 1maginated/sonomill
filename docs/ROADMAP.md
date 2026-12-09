@@ -41,9 +41,9 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 1. ~~BUG-01..13 from the Codex audit, including BUG-02 Gym seeds~~ Done: PR #30, merged and live on the server 7 Dec.
 2. ~~Playlist box big model pointed at the laptop's current model~~ Done: PR #31.
 3. Commit missing scheduled scripts: `lyrics-sync.ps1` (TODO-03) and `speed-tiers.py` + schedule `songid.py --tiers` (TODO-02). (Must)
-4. Community standards quick win: CODE_OF_CONDUCT, issue + PR templates, SUPPORT.md (TODO-11). (Must)
-4a. *Proposed:* `CLAUDE.md` + `docs/HOW-WE-BUILD.md` so every thread applies the vault practices (VAULT-01, this PR). (Must)
-4b. *Proposed:* repo hooks picked from one `claude-automation-recommender` run (VAULT-02). (Should)
+4. ~~Community standards quick win: CODE_OF_CONDUCT, issue + PR templates, SUPPORT.md (TODO-11).~~ Done: PR #64, community profile 100%.
+4a. ~~`CLAUDE.md` + `docs/HOW-WE-BUILD.md` so every thread applies the vault practices (VAULT-01).~~ Done: PR #34.
+4b. ~~Repo hooks (VAULT-02).~~ Done: PR #51 (`.claude/hooks/guard.py`).
 
 **Phase 2: Model upgrades and offload worker (Next)**
 5. Model audit results (TODO-12, Workstream C).
@@ -55,23 +55,39 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 9. Brand pick: **Oto Press** picked by the owner (7 Dec; worked on in its own thread). Then palette, logo and Liquid Glass formalised in `design-system/` (TODO-13, Workstream A).
 10. Website showcase rebuild (TODO-14). (Should)
 11. Promo video (TODO-15, Workstream A). (Could)
-11a. *Proposed:* brand-neutral UI quality pass on the dashboard, listener page and Admin tab; can start before the brand lands (VAULT-03). (Should)
-11b. *Proposed:* copy pass on README, INSTALL, docs and site text (VAULT-04). (Could)
+11a. ~~Brand-neutral UI quality pass on the dashboard, listener page and Admin tab (VAULT-03).~~ Done: PR #51.
+11b. ~~Copy pass on README, INSTALL, docs and site text (VAULT-04).~~ Done: PR #51.
 
-11c. *Proposed (owner, 8 Dec):* dashboard, listener page and Admin tab brought into the Oto Press design language, even
-     if only tweaked. (Must, before the gate below)
+11c. ~~Dashboard, listener page and Admin tab brought into the Oto Press design language (owner, 8 Dec).~~ Done:
+     PR #70 (listener "Front room", admin "Today refined").
 
 **Pre-release gate (between Phase 3 and Phase 4)**
 
 Added 8 Dec 2026 at the owner's request. Starts when item 11c, the model upgrades (item 5) and the mascot are done.
 Phase 4 waits for it.
 
-G1. Audit every PR merged since the last audit (PR #31 onwards), the same way as the Codex audit: read-only first,
-    findings with ids, owner approves, then one fix PR. (Must)
-G2. "Find 20 bugs and fix them" pass over the whole app: fresh install, setup, every dashboard and listener page
-    screen, scheduled jobs. Tests first for each bug. (Must)
-G3. Cut the first release, **v0.1.0**, with the Release workflow ([RELEASING.md](RELEASING.md)). (Must)
+G1. ~~Audit every PR merged since the last audit (PR #31 onwards).~~ Done 8 Dec, together with G2.
+G2. ~~"Find 20 bugs and fix them" pass over the whole app.~~ Done 8 Dec: PRE-01..14 fixed in PR #71.
+G3. ~~Cut the first release, **v0.1.0**.~~ Done 8 Dec (PR #72, #73).
+G3a. *Proposed (9 Dec):* launch prep. (Must, before G4)
+     - README opens with a short GIF or screenshot of the result (a tagged library in a Subsonic app); it has none today.
+     - One fresh install on a clean machine from INSTALL.md, start to finish, with no hand fixes.
+     - Draft posts for r/selfhosted, r/navidrome, Lemmy and Show HN, written with `social-media-skills:reddit-marketing`
+       and `campaign-and-launch-planning`, then checked with `humanizer`. The owner edits and posts them personally.
+     - A reply plan for the first 48 hours after each post (`social-media-skills:community-management`): common
+       questions (legal framing, AI help, hardware) answered in the docs first so replies can link to them.
+G3b. *Proposed (9 Dec):* website findability pass. (Should, before G4)
+     - `searchfit-seo:technical-seo` and `seo-audit` on `site/`: titles, descriptions, headings, broken links, load speed.
+     - `SoftwareApplication` structured data (`searchfit-seo:schema-markup`) and an AI-search check
+       (`searchfit-seo:ai-visibility`) so assistants describe Sonomill correctly.
+     - Finish the vault's pre-launch checklist (playbook 2.7): already there are 404, sitemap, robots, favicon, social
+       card and HTTPS. Still to check: a short privacy note (the site sets no cookies and has no analytics; say so),
+       alt text, contrast, one call to action.
 G4. Launch: post in the places and order in [LAUNCH.md](LAUNCH.md), with the promo video (item 11). (Should)
+G5. *Proposed (9 Dec):* first two weeks after launch. (Should)
+     - Once a week, triage new issues and comments into this roadmap (bug, feature, docs) and answer each one.
+     - Ship a 0.1.x fix release for anything a stranger hits on install, using [RELEASING.md](RELEASING.md).
+     - Record stars, visitors and strangers' issues weekly, as LAUNCH.md says; no tracking inside the app.
 
 **Phase 4: New features (Later)**
 12. Diagnose and fix phonk/funk skew + generic activity tags and config-driven mixes (TODO-04 + TODO-05). (Should)
@@ -138,7 +154,7 @@ use. Security items from the same vault are tracked in the 7 Dec security audit 
 |---|---|---|
 | 9 Design system (TODO-13) | Brand work stays in its own thread (Oto Press). This roadmap only asks that the result is written as `design-system/DESIGN.md` in the DESIGN.md format (Colors, Type, Spacing, Radius, Shadow, Components; TOOL-03), colours defined in OKLCH, and that the existing Liquid Glass rules are kept and limited to cards, nav bars and buttons (S2). | any agent can be told "use `design-system/DESIGN.md`" |
 | 10 Website rebuild (TODO-14) | Taste Skill dials, then build: giant-type hero and a bento grid of features (S2), a draggable before/after cover slider, tag chips with tabular counts, a karaoke-style lyrics line, a masked-edge carousel of daily mixes (V06), real screenshots only (V29). Motion with GSAP + ScrollTrigger via the repo's `gsap-skills`, reveals run once, `prefers-reduced-motion` honoured. Pre-launch gate (playbook 2.7): privacy note, custom 404, alt text, contrast, load-speed check, one call to action ("Install on your server"). Audit: unslop, Impeccable `/audit`, `web-design-guidelines`. | gate list ticked in the PR with screenshots |
-| 11 Promo video (TODO-15) | `saas-animation` brief, numbered storyboard table (V16) for owner approval, beats modelled on V28 (messy rip, cover before/after, tags fill in, lyrics, mixes, dashboard, logo), built in HyperFrames, rendered on the laptop, checked with `video-perception`. | owner approves the storyboard, then the cut |
+| 11 Promo video (TODO-15) | `saas-animation` brief, numbered storyboard table (V16) for owner approval, beats modelled on V28 (messy rip, cover before/after, tags fill in, lyrics, mixes, dashboard, logo), built in HyperFrames, rendered on the laptop, checked with `video-perception`. Cut-downs from the same edit: the 15 second loop and the README GIF with `social-media-skills:short-form-video-script` and `youtube-shorts` (hook in the first 2 seconds, readable without sound). | owner approves the storyboard, then the cut and its two cut-downs |
 | 11a VAULT-03 UI quality pass (*proposed*) | Brand-neutral, so it can start now. Run unslop + Impeccable `/audit` + `web-design-guidelines` on the dashboard, listener page (`sonoweb/static`) and Admin tab, then fix layout and detail findings only (no colour or logo changes). Known from a 7 Dec scan: the listener page has no skeleton loaders, no undo toasts, no `100dvh`, no `text-wrap: balance`; `dashboard/static/cover-audit.html` uses `100vh`; six test pages (`dashboard/static/app/_check*.html`, `_mock-ui01.html`) are committed and served (old pages, hole 13). | before/after screenshots at 375 px and desktop, both themes. **First pass built (VAULT-03 PR):** six test pages no longer committed or served, `100dvh` in cover-audit, balanced headings on site, listener page and dashboard, 44 px tap targets for site nav (touch) and the cover-audit filter. Still open: skeleton loaders and undo toasts on the listener page, Impeccable `/audit` + `web-design-guidelines` run on the server. |
 | 11b VAULT-04 Copy pass (*proposed*) | unslop and `humanizer` on README, INSTALL, `docs/`, site text and Admin help text; plain words, no filler. | diff reviewed by owner. **Done 7 Dec (VAULT-04 PR):** README, INSTALL, CONTRIBUTING, SECURITY, `docs/*.md` and site text checked with `humanizer` plus a word-list scan. They were already plain: no em dashes, none of the AI word list, no filler. One site heading changed ("A dashboard you can trust" became "Health checks and dry runs"). Recheck new text as it is written. |
 
@@ -146,7 +162,7 @@ use. Security items from the same vault are tracked in the 7 Dec security audit 
 
 | Item | How it is built | Done when |
 |---|---|---|
-| 12 Phonk/funk skew + activity tags (TODO-04, TODO-05) | Measure first: 20 fixed playlist-box prompts plus one week of daily mixes, record genre share; change one thing at a time (the "aggressive phonk... cowbell" example, hardcoded phonk mixes, history weight); re-measure. Activity tags get a spec, a clarify batch and `grill-me` on the data model before code; mixes become config, Gym is one preset. Admin UI for tags follows the UI rules (undo toast on delete, optimistic updates). | genre share before and after in the PR |
+| 12 Phonk/funk skew + activity tags (TODO-04, TODO-05) | Measure first: 20 fixed playlist-box prompts plus one week of daily mixes, record genre share; change one thing at a time (the "aggressive phonk... cowbell" example, hardcoded phonk mixes, history weight); re-measure. Activity tags get a spec, a clarify batch and `grill-me` on the data model before code; mixes become config, Gym is one preset. Admin UI for tags follows the UI rules (undo toast on delete, optimistic updates). | genre share before and after in the PR. **First PR (9 Dec):** measured with `skew-report.py`; playlist-box example made genre-neutral; mixes moved to config (`mixplan.py`, auto genre mixes, neutral themes); Gym is an admin activity tag in config; Radio calibrated to 90-day taste (`calibrate.py`). Owner's answers and the learning step for any tag: [ACTIVITY-TAGS.md](ACTIVITY-TAGS.md). Still open: generic tag classifier + Admin UI, the box's 20-prompt run (needs the box model loaded), brain top-of-list concentration. |
 | 13 Synced-lyrics lag (TODO-03) | `systematic-debugging`: reproduce on 5 known songs, compare AmpSonic and Feishin, find the cause before fixing. If a UI fix is needed, use interruptible line transitions (V18). | cause named and a test for it |
 | 14 Cover review UI v2 (TODO-07) | V18 details: skeleton or BlurHash placeholders, optimistic flag with undo toast, keyboard hints (J/K to move, F to flag), tabular counts, before/after slider (original vs processed), `100dvh`. Vision review of flags uses "big model judges, check verifies". Impeccable `/audit` before the PR. | flagging 20 covers by keyboard only works |
 | 15 Slowed tier tag (TODO-02) | Tests first for tag writing; tier shown as a chip in the UI, not colour alone. | tag visible in Navidrome and the listener page |
@@ -166,6 +182,19 @@ use. Security items from the same vault are tracked in the 7 Dec security audit 
   first release, launch), and idea I1 (overnight local-model auditor, with a feasibility note).
 - New docs: [RELEASING.md](RELEASING.md) (versions and how to cut a release) and [LAUNCH.md](LAUNCH.md) (where and when
   to post), plus `CHANGELOG.md` at the repo root.
+
+### Changes this update (9 Dec 2026)
+
+Light review after the owner asked whether the video knowledge base and newly installed skills should change the
+roadmap. Verdict: no rethink; the order still holds. Changes:
+
+- Statuses caught up: items 4, 4a, 4b, 11a, 11b, 11c and gates G1 to G3 are done.
+- *Proposed:* G3a launch prep, G3b website findability pass, G5 first two weeks after launch.
+- Item 11 (promo) gains cut-down skills (see Phase 3 table). `HOW-WE-BUILD.md` skills table refreshed with the
+  skills cloud threads can use.
+- Not added, on purpose: product analytics or usage tracking (a self-hosted app should not phone home), Product Hunt
+  (see LAUNCH.md), and work other threads already own (scheduled scripts, lyrics timing, CodeQL, the hardware table,
+  the recommendation skew).
 
 ## Risks and dependencies
 - Phase 2 hardware table depends on Workstream C model picks.
