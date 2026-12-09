@@ -88,7 +88,7 @@ Registered in `static/app/js/pages.js`. Each page module exports `mount(root, ct
 |---|---|---|
 | (no heading) | Home (`overview`) | Today, To do |
 | (no heading) | Listening | |
-| Music | Library | Tagging, Covers, Navidrome, Talk, Playlist box, Activity tags |
+| Music | Library | Tagging, Covers, Cover review, Navidrome, Talk, Playlist box, Activity tags |
 | Music | Photos | |
 | People | Listeners | People, Requests, Add someone, Access |
 | Server | System | Health, Ask, Jobs, Machines, Backups, Logs, Camera |

@@ -72,8 +72,25 @@ def save_state(covers, st):
     os.replace(tmp, p)
 
 
-def queue(covers):
-    """id -> the newest queue row, oldest first, without songs already done or waiting for review."""
+_STATE_LOCK = __import__("threading").Lock()
+
+
+def update_state(covers, changes):
+    """Merge {id: entry} into ai-state.json, re-reading the file first, so a decision made on the review page while the night job
+    runs is never overwritten by the job's older copy (9 Dec 2026, cover review v2). An entry of None removes the id. -> new state."""
+    with _STATE_LOCK:
+        st = load_state(covers)
+        for vid, v in changes.items():
+            if v is None:
+                st.pop(vid, None)
+            else:
+                st[vid] = v
+        save_state(covers, st)
+        return st
+
+
+def queue_rows(covers):
+    """id -> the newest ai-queue.jsonl row for every id ever queued (shape, method, why), whatever its state."""
     rows = {}
     try:
         with open(covers / "ai-queue.jsonl", encoding="utf-8") as f:
@@ -82,11 +99,17 @@ def queue(covers):
                     r = json.loads(line)
                 except ValueError:
                     continue
-                if r.get("id"):
+                if isinstance(r, dict) and r.get("id"):
                     rows.pop(r["id"], None)
                     rows[r["id"]] = r
     except OSError:
         pass
+    return rows
+
+
+def queue(covers):
+    """id -> the newest queue row, oldest first, without songs already done or waiting for review."""
+    rows = queue_rows(covers)
     st = load_state(covers)
     return [r for vid, r in rows.items() if (st.get(vid) or {}).get("status") not in ("done", "review", "applied", "failed", "rejected")]
 
@@ -306,10 +329,11 @@ def _find_mp3(vid, lib=None):
     return None
 
 
-def apply_one(vid, covers, lib=None):
-    """Write <covers>\\ai-out\\<id>.png into the song's MP3 (old cover saved first). -> True when written."""
+def apply_one(vid, covers, lib=None, mp3=None):
+    """Write <covers>\\ai-out\\<id>.png into the song's MP3 (old cover saved first). -> True when written.
+    mp3: the song's path when the caller already knows it (the review page passes it, so a batch does not walk the library each time)."""
     p = covers / "ai-out" / (vid + ".png")
-    mp3 = _find_mp3(vid, lib)
+    mp3 = mp3 or _find_mp3(vid, lib)
     if not p.exists() or mp3 is None:
         return False
     R._backup_cover(vid, mp3, covers)
@@ -354,14 +378,15 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
             if not cfg["hold_ai_for_review"]:
                 stat = "applied" if apply_one(vid, covers, lib) else "done"
             st[vid] = {"status": stat, "t": int(time.time()), "method": row.get("method")}
+            update_state(covers, {vid: st[vid]})
             done += 1
             log("cover %s: %s" % (vid, stat))
         except Exception as e:
             n = (st.get(vid) or {}).get("fails", 0) + 1
             st[vid] = {"status": "failed" if n >= 3 else "retry", "fails": n, "t": int(time.time()), "error": str(e)[:200]}
+            update_state(covers, {vid: st[vid]})
             failed += 1
             log("cover %s: failed (%s)" % (vid, e))
-        save_state(covers, st)
     return {"done": done, "failed": failed}
 
 
@@ -372,9 +397,8 @@ def approve(which, covers=None, lib=None, log=print):
     n = 0
     for vid in ids:
         if apply_one(vid, covers, lib):
-            st[vid] = dict(st.get(vid) or {}, status="applied", t=int(time.time()))
+            update_state(covers, {vid: dict(st.get(vid) or {}, status="applied", t=int(time.time()))})
             n += 1
-    save_state(covers, st)
     log("%d AI covers written into the MP3s" % n)
     return n
 

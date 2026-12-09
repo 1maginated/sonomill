@@ -8,6 +8,14 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ## [Unreleased]
 
+### Added
+- Library > Cover review: go through hundreds of AI covers fast. Each cover shows the original thumbnail next to the AI
+  result, with a split slider to compare them up close. See which songs are still waiting to be painted and which
+  failed, filter by kind and flag, use or skip many covers at once, and undo any decision (a written cover gets the old
+  one back from the backup). Keyboard: J/K to move, A to use, X to skip, F to flag, Z to undo, ? for the rest.
+- "Run checks" on the Cover review page looks for visible seams and new text in AI covers, then asks your vision model
+  about the flagged ones. A model's verdict only counts as a problem when the check agrees, otherwise it says "unsure".
+
 ### Changed
 - A new install's main playlist is called "Main Playlist" instead of "FULL PLAYLIST V2". Set your own name with
   `config.json` "main_playlist"; an install that already has a FULL PLAYLIST V2 folder keeps that name.
