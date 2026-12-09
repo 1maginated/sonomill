@@ -55,6 +55,21 @@ def _dashboard_port(cfg):
         return 4540
 
 
+def _ai_in_use(cfg):
+    """9 Dec 2026 (first-install rough edges): every AI extra is off on a new install, so a stopped LM Studio or Ollama is
+    not a problem there. The AI server's port only raises an alert once something asks for a model: an extra switched on in
+    config.json "extras" (or SONO_EXTRAS_<NAME>), or models named in "local_models"."""
+    import sonopaths
+    for k, v in (cfg.get("extras") or {}).items() if isinstance(cfg.get("extras"), dict) else ():
+        if not str(k).startswith("_") and sonopaths._as_bool(v, False):
+            return True
+    for k, v in os.environ.items():
+        if k.startswith("SONO_EXTRAS_") and sonopaths._as_bool(v, False):
+            return True
+    lm = cfg.get("local_models")
+    return isinstance(lm, dict) and any(str(v).strip() for k, v in lm.items() if not str(k).startswith("_") and isinstance(v, str))
+
+
 def services():
     """[(name, host, port, alert level)] that Server health probes, read fresh (the config may change while running)."""
     import json
@@ -73,7 +88,7 @@ def services():
     if base and backend != "laptop":                 # the laptop's LM Studio is the Worker panel's business
         host, port = _host_port(base)
         if host:
-            out.append((AI_NAMES.get(backend, "AI server"), host, port, "warn"))
+            out.append((AI_NAMES.get(backend, "AI server"), host, port, "warn" if _ai_in_use(cfg) else None))
     for x in cfg.get("health_services") or []:
         if not isinstance(x, dict) or not str(x.get("name") or "").strip():
             continue

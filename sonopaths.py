@@ -84,6 +84,36 @@ LAPTOP_COMFY = "http://%s:8188" % LAPTOP_IP
 NAVIDROME_URL = os.environ.get("SONO_NAVIDROME_URL") or CFG.get("navidrome_url") or "http://127.0.0.1:4533"   # Docker: http://navidrome:4533
 
 
+# 9 Dec 2026 (first-install rough edges): the owner's main playlist, folder and list file used to be "FULL PLAYLIST V2" in
+# about fifteen files. config.json "main_playlist" (or SONO_MAIN_PLAYLIST) names it; with no setting, an install that already
+# has library/FULL PLAYLIST V2 keeps that name, and a new install gets "Main Playlist". It is a folder and a file name, so
+# path separators, dot names, reserved folders and very long names fall back to the default.
+LEGACY_MAIN_NAME = "FULL PLAYLIST V2"
+DEFAULT_MAIN_NAME = "Main Playlist"
+_RESERVED_MAIN = {"_store", "_playlists", "_quarantine", "sources", "discovery trial", "covers"}
+
+
+def main_playlist_name(cfg, lib):
+    """The main playlist's name for config dict `cfg` and library folder `lib` (see above)."""
+    v = str((cfg or {}).get("main_playlist") or "").strip()
+    if v:
+        bad = (len(v) > 80 or v in (".", "..") or v.startswith(".") or v.lower() in _RESERVED_MAIN
+               or any(ch in v for ch in '/\\:*?"<>|') or any(ord(ch) < 32 for ch in v))
+        return DEFAULT_MAIN_NAME if bad else v
+    try:
+        if (Path(lib) / LEGACY_MAIN_NAME).is_dir():
+            return LEGACY_MAIN_NAME
+    except OSError:
+        pass
+    return DEFAULT_MAIN_NAME
+
+
+MAIN_NAME = main_playlist_name({"main_playlist": os.environ.get("SONO_MAIN_PLAYLIST") or CFG.get("main_playlist")}, LIB)
+MAIN_DIR = LIB / MAIN_NAME                 # the owner's songs
+MAIN_M3U = LIB / (MAIN_NAME + ".m3u8")     # the owner's main list, in YouTube's order
+MAIN_PREFIX = MAIN_NAME + "/"              # library-relative paths of the owner's songs
+
+
 def local_path(p):
     """30 Nov 2026 (packaging): a path written for the original server (C:\\navidrome, D:\\Music, D:\\NavidromeData) or with
     {nav} / {music} / {nd_data} placeholders, mapped onto this install's folders. Other paths come back unchanged."""

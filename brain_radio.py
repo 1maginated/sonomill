@@ -33,6 +33,7 @@ import flow  # noqa: E402
 import recommend  # noqa: E402
 from recommend_apply import KEYFILE, ND  # noqa: E402
 import similar  # noqa: E402
+import sonopaths  # noqa: E402
 
 MODE_WEIGHTS = {
     "familiar": (0.65, 0.35, 0.0),
@@ -104,7 +105,7 @@ def library_id_maps():
         if not vid:
             continue
         norm_path = str(path).replace("\\", "/")
-        rank = 0 if norm_path.startswith("FULL PLAYLIST V2/") else 1 if norm_path.startswith("Discovery Trial/") else 2
+        rank = 0 if norm_path.startswith(sonopaths.MAIN_PREFIX) else 1 if norm_path.startswith("Discovery Trial/") else 2
         old = priority.get(vid)
         if old is None or rank < old[0]:
             priority[vid] = (rank, ndid)
@@ -181,7 +182,7 @@ def build(seed, count, mode, exclude):
 
     # Keep the transition matrix bounded while retaining a broad pool for the greedy chain.
     pool = sorted(scored.values(), key=lambda r: (-r["brain_radio_score"], r["id"]))[:160]
-    paths = ["FULL PLAYLIST V2/" + seed_id + ".mp3"] + ["FULL PLAYLIST V2/" + row["id"] + ".mp3" for row in pool]
+    paths = [sonopaths.MAIN_PREFIX + seed_id + ".mp3"] + [sonopaths.MAIN_PREFIX + row["id"] + ".mp3" for row in pool]
     costs, _energy = flow.cost_matrix([Path(p).stem for p in paths])
     selected = [seed_id]
     artist_count = Counter()

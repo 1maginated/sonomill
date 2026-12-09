@@ -227,7 +227,7 @@ class MyMusicNumbersTest(HomeTemp):
 class OwnerSourcesTest(HomeTemp):
     def test_owner_main_is_removable_after_a_question(self):
         q = mydash.remove_source("u1", "main", dry=True)
-        self.assertIn("sync.ps1", q)
+        self.assertIn("main playlist sync", q)
         self.assertEqual([s["id"] for s in self.rec("u1")["sources"]], ["main"])   # the question writes nothing
         self.assertTrue(mydash.sources("u1")[0]["removable"])
         mydash.remove_source("u1", "main")

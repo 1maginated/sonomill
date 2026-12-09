@@ -142,6 +142,20 @@ def _tailnet():
     return out
 
 
+def _devices_check(devices, enforcing, has_tailscale):
+    """The Access row "Dashboard limited to your devices". 9 Dec 2026 (first-install rough edges): without Tailscale there is
+    no tailnet to trust, so a new install no longer reads "every tailnet device is trusted"; the dashboard then only answers
+    on this computer and through the Admin tab's Navidrome admin sign-in."""
+    if devices:
+        return {"id": "devices", "level": "ok" if enforcing else "warn", "name": "Dashboard limited to your devices",
+                "text": "%d device(s); %s" % (len(devices), "enforced" if enforcing else "restart the dashboard to enforce")}
+    if not has_tailscale:
+        return {"id": "devices", "level": "info", "name": "Dashboard limited to your devices",
+                "text": "not needed: Tailscale isn't set up, so only this computer and Navidrome admins (Admin tab) can open it"}
+    return {"id": "devices", "level": "warn", "name": "Dashboard limited to your devices",
+            "text": "every device on your tailnet can open it; add your own devices below"}
+
+
 _fun = {"t": 0.0, "v": None}
 
 
@@ -445,9 +459,7 @@ def get():
              "%d device(s) from other tailnets can reach this PC." % len(others) if others else "No devices from other tailnets reach this PC yet.")},
         {"id": "sharing", "level": "ok" if _sharing_off() else "warn", "name": "Navidrome share links",
          "text": "off (ND_ENABLESHARING false)" if _sharing_off() else "on: anyone with a share link can play a song"},
-        {"id": "devices", "level": "ok" if devices and _enforcing() else "warn", "name": "Dashboard limited to your devices",
-         "text": ("%d device(s); %s" % (len(devices), "enforced" if _enforcing() else "restart the dashboard to enforce")) if devices
-         else "every tailnet device is trusted; set your devices below"},
+        _devices_check(devices, _enforcing(), has_tailscale=bool(ts)),
         {"id": "pool", "level": "ok" if raw.get("owner_pool_rule") is True else "info", "name": "Your smart lists keep to your songs",
          "text": "on" if raw.get("owner_pool_rule") is True else "off"},
         {"id": "admins", "level": "ok" if sum(1 for v in nd.values() if v["admin"]) == 1 else "warn", "name": "One Navidrome admin",
@@ -460,7 +472,7 @@ def get():
         "multiuser": on, "multiuser_raw": bool(raw.get("multiuser")), "env_override": os.environ.get("SONO_MULTIUSER") or None,
         "pool_rule": raw.get("owner_pool_rule") is True, "owner_state": raw.get("owner_state") or "legacy",
         "ramp": bool(raw.get("new_listener_ramp")),
-        "devices": devices, "enforcing": _enforcing(), "tailnet": ts, "server_ip": U.sonopaths.TAILSCALE_IP,
+        "devices": devices, "enforcing": _enforcing(), "tailnet": ts, "tailscale": bool(ts), "server_ip": U.sonopaths.TAILSCALE_IP,
         "people": people, "candidates": candidates, "nd_error": nd_err, "load_error": err,
         "features": [{"id": f, "label": FEATURE_INFO[f][0], "help": FEATURE_INFO[f][1], "owner_only": f in OWNER_ONLY} for f in U.FEATURES],
         "budgets": [{"id": k, "label": v[0], "help": v[1], "min": v[2], "max": v[3]} for k, v in BUDGET_INFO.items()],
@@ -820,8 +832,8 @@ def _act(action, body, ctx):
             raise _Bad("a list file called %s already exists in your library; pick another name" % shown)
         if owner:
             ctx.need_confirm(body, "Add the playlist '%s' to your sources? From the next 8-minute syncs it is read with your cookies "
-                                   "(a few songs per run), its songs download into FULL PLAYLIST V2, and it shows up in your app as "
-                                   "'%s'. Its songs are kept by prune like your main playlist's." % (name, shown))
+                                   "(a few songs per run), its songs download into %s, and it shows up in your app as "
+                                   "'%s'. Its songs are kept by prune like your main playlist's." % (name, sonopaths.MAIN_NAME, shown))
         else:
             ctx.need_confirm(body, "Add the playlist '%s' to %s? From the next 8-minute sync it is read without your cookies, "
                                    "its songs download into their library (sharing their download budget and song cap), and it shows "
@@ -878,8 +890,8 @@ def _act(action, body, ctx):
             # $Playlist / $GymPlaylist lines, so a link saved here would report success and change nothing.
             raise _Bad("this server's main and Gym links are read by sync.ps1 (Windows scheduled tasks): change $Playlist or "
                        "$GymPlaylist at the top of sync.ps1. With the built-in scheduler they are set here.")
-        ctx.need_confirm(body, "Replace the '%s' playlist link? The next read must pass the 95%% guard against its last accepted list, "
-                               "so a very different playlist is held back until it reads the same twice." %
+        ctx.need_confirm(body, "Replace the '%s' playlist link? If the new playlist is much shorter than the old one, Sonomill waits "
+                               "for a second read with the same songs before it uses it. That stops a bad read from emptying your list." %
                                (src.get("name") or rec.get("display") or uid))
         A = _adm()
         sec = A._load(U.SECRETS)
@@ -914,7 +926,7 @@ def _act(action, body, ctx):
     if action == "preview":
         uid = _uid(body)
         if uid == U.OWNER_UID:
-            raise _Bad("your own sync is sync.ps1")
+            raise _Bad("your own playlists are read by the main playlist sync, not this preview")
         code, lines = _run(["sources.py", "refresh", "--uid", uid, "--dry-run"], 150)
         return 200, {"ok": code == 0, "message": "Dry run of their playlist read (nothing saved)", "lines": lines}
 

@@ -61,8 +61,11 @@ class HealthServices(unittest.TestCase):
         self.assertFalse([s for s in svc if s[0] == "Broken"])
 
     def test_ai_server_follows_the_backend(self):
-        svc = self.services(backend="ollama", ai_url="http://host.docker.internal:11434/v1")
+        svc = self.services({"extras": {"tagger": True}}, backend="ollama", ai_url="http://host.docker.internal:11434/v1")
         self.assertIn(("Ollama", "host.docker.internal", 11434, "warn"), svc)
+        # 9 Dec 2026: with every AI extra off (a new install) the AI server is listed but never an alert
+        self.assertIn(("Ollama", "host.docker.internal", 11434, None),
+                      self.services(backend="ollama", ai_url="http://host.docker.internal:11434/v1"))
         self.assertFalse([s for s in self.services(backend="off") if s[0] in ("LM Studio", "Ollama", "AI server")])
         self.assertFalse([s for s in self.services(backend="laptop", ai_url="http://10.0.0.5:1234/v1")
                           if s[0] in ("LM Studio", "Ollama", "AI server")])

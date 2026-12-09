@@ -60,7 +60,7 @@ MIX_MODE = {
     "Daily - Radio": "fresh",
 }
 
-FULL = Path(str(_sp.LIB / r"FULL PLAYLIST V2.m3u8"))
+FULL = Path(str(_sp.MAIN_M3U))
 GYM = Path(str(_sp.MUSIC / r"gym-playlist-ids.txt"))
 NDB = Path(str(_sp.NDB))
 TMP = Path(str(_sp.AI / r"tmp"))

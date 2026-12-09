@@ -29,7 +29,7 @@ import argparse, json, random, shutil, subprocess, sys, time, ctypes
 from pathlib import Path
 import numpy as np
 
-LIB = _sp.LIB / "FULL PLAYLIST V2"       # the same song folder embed-songs.py reads, so cached vectors match
+LIB = _sp.MAIN_DIR       # the same song folder embed-songs.py reads, so cached vectors match
 LIBROOT = _sp.LIB                        # playlists go here, so Navidrome picks them up
 RESULTS = _sp.NAV / "genre-results.jsonl"
 META = _sp.NAV / "genre-meta.jsonl"

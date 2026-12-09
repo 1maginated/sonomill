@@ -421,7 +421,7 @@ def user_scope(songs, lib):
     mine = {v for v, h in sources.refs().items() if any(u == me for u, _r in h)}
     tp = f"_trials/{me}/"
     keep = {k: g for k, g in songs.items()
-            if (k.startswith(("FULL PLAYLIST V2/", "_store/")) and Path(k).stem in mine) or k.startswith(tp)}
+            if (k.startswith((_sp.MAIN_PREFIX, "_store/")) and Path(k).stem in mine) or k.startswith(tp)}
     rec = _users.get(me)
     out = (lib / "_playlists" / me) if rec.get("delivery") == "files" else (_users.state_dir(me) / "mixes")
     return keep, tp, out, "../../"
@@ -476,7 +476,7 @@ def main():
     dstate = load_json(DISCOVERY_STATE, {})
     owner_kept = {vid for vid, t in (dstate.get("tracks") or {}).items()
                   if t.get("owner_playlist") and t.get("status") == "kept"}
-    full_ids = {Path(k).stem for k in songs if k.startswith("FULL PLAYLIST V2/")}
+    full_ids = {Path(k).stem for k in songs if k.startswith(_sp.MAIN_PREFIX)}
     trial_songs, normal_songs = {}, {}
     for k, genres in songs.items():
         if not k.startswith(TRIAL_PREFIX):

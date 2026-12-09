@@ -42,7 +42,7 @@ EXPERIMENT_DAYS = 3
 UNSEEN_KEEP_DAYS = 14           # an unkept list not proposed for this long is forgotten
 OUTCOME_MIN_AGE = 6 * 3600      # a slate is judged once it is this old
 OUTCOME_WINDOW = 48 * 3600
-PROTECTED = {"full playlist v2"}
+PROTECTED = {"full playlist v2", _sp.MAIN_NAME.lower()}
 BAD_CHARS = set('[]\\/:*?<>|"')
 _lock = threading.Lock()
 NDB = str(_sp.NDB)
@@ -124,7 +124,7 @@ def name_error(name, reg, key=""):
     if any(ch in BAD_CHARS for ch in name) or any(ord(ch) < 32 for ch in name):
         return "A name cannot contain [ ] \\ / : * ? < > | or a quote."
     if low in PROTECTED or low.startswith(("daily -", "daily-", "[brain]")):
-        return "That name is reserved (FULL PLAYLIST V2, Daily mixes and [Brain] lists are not the brain's to name)."
+        return "That name is reserved (%s, Daily mixes and [Brain] lists are not the brain's to name)." % _sp.MAIN_NAME
     for k, e in reg["lists"].items():
         if k != key and (e.get("name") or "").lower() == low and e.get("status") != "dropped":
             return "Another list already has that name."

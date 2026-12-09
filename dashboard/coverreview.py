@@ -11,7 +11,7 @@ import io, json, os, threading
 
 COV = str(_sp.COVERS)
 OUT = COV + r"\out"
-LIB = str(_sp.LIB / r"FULL PLAYLIST V2")
+LIB = str(_sp.MAIN_DIR)
 IDS = COV + r"\sheets\new-ids.txt"
 DEC = COV + r"\review-decisions.json"
 APPROVED = COV + r"\approved-ids.txt"

@@ -5,6 +5,10 @@
   "ai": "D:\\sonomill-ai",
   "tailscale_ip": "",
   "laptop_ip": "",
+  "_main_playlist_note": "The name of your main playlist: its folder in the library, its list file and the playlist your app shows. Empty: an install that already has a 'FULL PLAYLIST V2' folder keeps that name, a new one uses 'Main Playlist'. Renaming later does not move songs: rename the folder and the .m3u8 file to match, then let Navidrome rescan.",
+  "main_playlist": "",
+  "_clean_tags_note": "New YouTube downloads get Artist and Title split from the video title ('Artist - Song (Official Video)' becomes Artist 'Artist', Title 'Song'); the full title and the channel stay in SONOMILL_ORIGINAL_TITLE and SONOMILL_UPLOADER. false keeps yt-dlp's raw tags (channel as Artist, whole video title as Title).",
+  "clean_tags": true,
   "players": {
     "_note": "On/off switches for player-specific features. A new install with mixed players: keep plugin_events on and the AmpSonic-only rows off.",
     "ampsonic_features": false,
@@ -123,7 +127,10 @@
   "worker": {
     "_note": "Sonomill Worker: the second machine (laptop or always-on desktop) that takes heavy jobs. profile laptop | desktop sets the limits; any limit can be set here by name. fallback = where a job goes when the Worker is busy: [\"server\", \"cloud\"], [\"cloud\"], or [] to wait up to wait_sec. active_hours e.g. \"22:00-07:00\" (empty = any time). Pause with: python worker_settings.py pause. docs/WORKER.md.",
     "profile": "laptop",
-    "fallback": ["server", "cloud"],
+    "fallback": [
+      "server",
+      "cloud"
+    ],
     "wait_sec": 0,
     "active_hours": "",
     "server_task": "private",

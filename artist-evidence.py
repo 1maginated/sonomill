@@ -50,7 +50,8 @@ except Exception:
     pass
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import sonopaths  # noqa: E402
+import sonopaths
+import tagclean  # noqa: E402
 
 LIB = pathlib.Path(sonopaths.LIB)
 HERE = pathlib.Path(sonopaths.NAV)
@@ -246,9 +247,9 @@ def main():
         try:
             t = ID3(str(p))
             # once artist-tagger.py has written the real artist into TPE1, the original YouTube uploader lives in the UPLOADER frame
-            _u = t.getall("TXXX:UPLOADER")
-            up = str(_u[0].text[0]) if _u and _u[0].text else (str(t["TPE1"].text[0]) if "TPE1" in t and t["TPE1"].text else "")
-            ti = str(t["TIT2"].text[0]) if "TIT2" in t and t["TIT2"].text else ""
+            # 9 Dec 2026: tagclean.py keeps the channel and the full video title in SONOMILL_UPLOADER / SONOMILL_ORIGINAL_TITLE
+            # when it splits a new download's tags, so the evidence still sees what YouTube showed
+            up, ti = tagclean.evidence_fields(t)
             yr = str(t["TDRC"].text[0]) if "TDRC" in t and t["TDRC"].text else ""
         except Exception:
             up = ti = yr = ""

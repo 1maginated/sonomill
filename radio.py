@@ -44,7 +44,7 @@ import similar  # noqa: E402  (vectors, blend, tempo filter)
 
 NDB = Path(str(_sp.NDB))
 TMP = Path(str(_sp.AI / r"tmp"))
-PREFIX = "FULL PLAYLIST V2/"
+PREFIX = _sp.MAIN_PREFIX
 _YT_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 TRIAL_PREFIX = "Discovery Trial/"
 STORE_PREFIX = "_store/"                              # songs only other listeners hold (multi-user, sources.py)

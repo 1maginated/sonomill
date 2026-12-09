@@ -47,10 +47,11 @@ class SyncPyTest(unittest.TestCase):
         self.sync, self.sources = sync, sources
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-syncpy-"))
         self.saved = {k: getattr(sync, k) for k in ("MUSIC", "LIB", "FOLDER", "TRIAL", "ARCHIVE", "FAIL_FILE", "LOG", "GYM_FILE",
-                                                     "GYM_SHORT", "STATE_FILE", "users", "discovery_promote")}
+                                                     "GYM_SHORT", "STATE_FILE", "users", "discovery_promote", "PLAYLIST_NAME")}
         self.saved_src = {k: getattr(sources, k) for k in ("ARCHIVE", "ID_LOCK_DIR", "STORE", "OTHER_STORE")}
         m = self.tmp / "music"
         sync.MUSIC, sync.LIB = m, m / "library"
+        sync.PLAYLIST_NAME = "FULL PLAYLIST V2"         # an existing install's name (a new one gets "Main Playlist")
         sync.FOLDER, sync.TRIAL = sync.LIB / "FULL PLAYLIST V2", sync.LIB / "Discovery Trial"
         sync.ARCHIVE = sources.ARCHIVE = m / "archive.txt"
         sources.ID_LOCK_DIR = sync.LIB / ".id-download-locks"

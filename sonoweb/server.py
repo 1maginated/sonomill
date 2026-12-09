@@ -26,7 +26,11 @@ from sonoweb import catalog, ndclient, onboarding, reqqueue, settings as S, song
 STATIC = Path(__file__).resolve().parent / "static"
 COOKIE = "sonomill_sid"
 PREFIX = S.WEB_DEFAULTS["base_path"]   # the default publishing path; the live one is listener_web.base_path (base())
-SESSIONS = {}
+SESSIONS = {}          # sha256(cookie value) -> {"user", "t", "offers", "previews"}; the cookie itself is never kept
+# 9 Dec 2026 (first-install rough edges): sign-ins used to live only in memory, so every restart (a container update, a
+# reboot) signed everybody out. serve() points this at digest/sonoweb-sessions.json: user and sign-in time per session,
+# keyed by a hash of the cookie, file mode 0600. None (tests, imports) keeps sessions in memory only.
+SESSION_FILE = None
 _SLOCK = threading.Lock()
 FAILS = {}
 LOG_FILE = None
@@ -62,6 +66,64 @@ def uid_for(nd_id):
         return None
 
 
+def _key(sid):
+    return hashlib.sha256(("sonomill-session:" + (sid or "")).encode("utf-8")).hexdigest()
+
+
+def _save_sessions_locked():
+    """Write the signed-in sessions (no offers or previews) to SESSION_FILE; caller holds _SLOCK. Never raises."""
+    if not SESSION_FILE:
+        return
+    path = Path(SESSION_FILE)
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        data = json.dumps({"v": 1, "sessions": {k: {"user": v["user"], "t": v["t"]} for k, v in SESSIONS.items()}})
+        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(data)
+        try:
+            os.chmod(str(tmp), 0o600)
+        except OSError:
+            pass
+        os.replace(str(tmp), str(path))
+    except OSError as e:
+        log("could not save sign-ins (%s)" % type(e).__name__)
+
+
+def load_sessions():
+    """Bring back the sign-ins saved before a restart; expired ones, and users no longer allowed, are dropped."""
+    if not SESSION_FILE:
+        return 0
+    try:
+        raw = json.loads(Path(SESSION_FILE).read_text(encoding="utf-8")).get("sessions") or {}
+    except (OSError, ValueError, AttributeError):
+        raw = {}
+    now, expiry = time.time(), S.web()["session_hours"] * 3600
+    keep = {}
+    for k, v in raw.items() if isinstance(raw, dict) else ():
+        try:
+            user, t = dict(v["user"]), float(v["t"])
+            if not re.fullmatch(r"[0-9a-f]{64}", k) or now - t > expiry or not user.get("id") or not user.get("username"):
+                continue
+        except (KeyError, TypeError, ValueError):
+            continue
+        user["uid"] = uid_for(user["id"])           # a listener switched off since then loses their listener features
+        keep[k] = {"user": user, "t": t, "offers": {}, "previews": {}}
+    keep = dict(sorted(keep.items(), key=lambda kv: kv[1]["t"])[-MAX_SESSIONS:])
+    with _SLOCK:
+        SESSIONS.clear()
+        SESSIONS.update(keep)
+        _save_sessions_locked()
+    return len(keep)
+
+
+def drop_session(sid):
+    with _SLOCK:
+        if SESSIONS.pop(_key(sid), None) is not None:
+            _save_sessions_locked()
+
+
 def new_session(nd_user):
     sid = secrets.token_urlsafe(32)
     user = dict(nd_user, uid=uid_for(nd_user["id"]))
@@ -71,7 +133,8 @@ def new_session(nd_user):
         while len(SESSIONS) >= MAX_SESSIONS:
             oldest = min(SESSIONS, key=lambda key: SESSIONS[key]["t"])
             SESSIONS.pop(oldest, None)
-        SESSIONS[sid] = {"user": user, "t": now, "offers": {}, "previews": {}}
+        SESSIONS[_key(sid)] = {"user": user, "t": now, "offers": {}, "previews": {}}
+        _save_sessions_locked()
     return sid
 
 
@@ -98,11 +161,14 @@ def get_session(sid):
     now = time.time()
     with _SLOCK:
         _sweep_state_locked(now)
-        s = SESSIONS.get(sid or "")
+        if not sid:
+            return None
+        s = SESSIONS.get(_key(sid))
         if not s:
             return None
         if now - s["t"] > hours * 3600:
-            SESSIONS.pop(sid, None)
+            SESSIONS.pop(_key(sid), None)
+            _save_sessions_locked()
             return None
         return s
 
@@ -547,8 +613,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/login":
                 return self._login(body)
             if path == "/api/logout":
-                with _SLOCK:
-                    SESSIONS.pop(self._sid() or "", None)
+                drop_session(self._sid())
                 return self._send(200, {"ok": True}, extra={"Set-Cookie": "%s=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict" % COOKIE})
             return self._send(200, self.route_post(path, body))
         except ApiError as e:
@@ -1052,6 +1117,16 @@ def serve(host=None, port=None, worker=True):
         LOG_FILE = sonopaths.DIGEST / "sonoweb.log"
     except Exception:
         LOG_FILE = None
+    global SESSION_FILE
+    try:
+        import sonopaths
+        SESSION_FILE = Path(os.environ.get("SONO_WEB_SESSIONS") or (sonopaths.DIGEST / "sonoweb-sessions.json"))
+        n = load_sessions()
+        if n:
+            log("kept %d sign-in(s) from before the restart" % n)
+    except Exception as e:
+        SESSION_FILE = None
+        log("sign-ins stay in memory only (%s)" % type(e).__name__)
     if worker:
         stop = threading.Event()
         threading.Thread(target=reqqueue.worker_loop, kwargs={"stop": stop, "log": log}, daemon=True).start()
