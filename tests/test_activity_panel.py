@@ -1,0 +1,193 @@
+r"""Library > Activity tags (9 Dec 2026, roadmap item 12): the Admin panel that edits config.json "activity_tags".
+Runs in a temp folder; the real config.json, Navidrome database and library are never read.
+    python -m unittest tests.test_activity_panel -v
+"""
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+for p in (ROOT, ROOT / "dashboard"):
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
+
+_spec = importlib.util.spec_from_file_location("panel_activity_test", ROOT / "dashboard" / "panels" / "activity.py")
+P = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(P)
+
+
+class _Confirm(Exception):
+    pass
+
+
+class Ctx:
+    def __init__(self, proxied=False):
+        self.proxied = proxied
+        self.logs = []
+
+    def need_confirm(self, body, sentence):
+        if body.get("confirmed") is not True:
+            raise _Confirm(sentence)
+
+    def log(self, m):
+        self.logs.append(m)
+
+
+class _Tmp(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.dir = Path(self.td.name)
+        self.cfg = self.dir / "config.json"
+        self.cfg.write_text(json.dumps({"other": {"keep": 1}, "activity_tags": [
+            {"name": "Gym", "energy": "high", "mix": True, "count": 40},
+            {"name": "Study", "source": {"playlist": "Study", "ids_file": "C:\\private\\ids.txt"}}]}), encoding="utf-8")
+        self.patches = [mock.patch.object(P, "_cfg_path", return_value=self.cfg),
+                        mock.patch.object(P, "_folder", return_value=self.dir / "activity"),
+                        mock.patch.object(P, "_playlists", return_value=[{"name": "Study", "songs": 12}]),
+                        mock.patch.object(P, "_songs_by_id", side_effect=lambda ids: {i: {"title": "T " + i, "artist": "A"} for i in ids}),
+                        mock.patch.object(P, "_library_counts", return_value=({"gym": 470, "study": 30}, 1000))]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        self.td.cleanup()
+
+    def cfgj(self):
+        return json.loads(self.cfg.read_text(encoding="utf-8"))
+
+
+class ListView(_Tmp):
+    def test_rows_counts_and_gym_builtin(self):
+        code, d = P.act("list", {}, Ctx())
+        self.assertEqual(code, 200)
+        gym, study = d["tags"]
+        self.assertTrue(gym["gym_builtin"])
+        self.assertFalse(gym["learns"])
+        self.assertEqual(gym["songs"], 470)
+        self.assertTrue(study["learns"])
+        self.assertEqual(study["playlist"], "Study")
+        self.assertEqual(d["library"], 1000)
+        self.assertEqual(d["limits"]["min_examples"], 8)
+
+    def test_owner_sees_the_ids_file_an_admin_does_not(self):
+        study = P.act("list", {}, Ctx())[1]["tags"][1]
+        self.assertEqual(study["ids_file"], "C:\\private\\ids.txt")
+        study = P.act("list", {}, Ctx(proxied=True))[1]["tags"][1]
+        self.assertNotIn("ids_file", study)
+        self.assertTrue(study["has_ids_file"])
+
+    def test_reports_attach_to_their_tag(self):
+        (self.dir / "activity").mkdir()
+        (self.dir / "activity" / "last-run.json").write_text(json.dumps(
+            {"time": 100, "applied": True, "library": 1000, "tags": [{"name": "Study", "examples": 12, "expanded": 40, "add": 3, "remove": 0}]}))
+        d = P.act("list", {}, Ctx())[1]
+        self.assertEqual(d["tags"][1]["last"]["expanded"], 40)
+        self.assertEqual(d["last_run"]["time"], 100)
+
+
+class Save(_Tmp):
+    def test_add_with_seeds_keeps_everything_else(self):
+        code, r = P.act("save", {"name": "Run", "energy": "high", "mix": True, "seeds": ["a1", "b2", "a1"], "playlist": ""}, Ctx())
+        self.assertEqual(code, 200, r)
+        cfg = self.cfgj()
+        self.assertEqual(cfg["other"], {"keep": 1})
+        run = cfg["activity_tags"][2]
+        self.assertEqual(run["source"], {"seeds": ["a1", "b2"]})
+        self.assertEqual(run["energy"], "high")
+
+    def test_admin_edit_keeps_the_owners_ids_file_and_other_keys(self):
+        code, r = P.act("save", {"original": "Study", "name": "Study", "energy": "low", "playlist": "Focus", "seeds": [],
+                                 "threshold": "0.6", "max_share": 0.1}, Ctx(proxied=True))
+        self.assertEqual(code, 200, r)
+        study = self.cfgj()["activity_tags"][1]
+        self.assertEqual(study["source"], {"playlist": "Focus", "ids_file": "C:\\private\\ids.txt"})
+        self.assertEqual(study["threshold"], 0.6)
+        self.assertEqual(study["max_share"], 0.1)
+        self.assertEqual(study["energy"], "low")
+
+    def test_rename_and_clashes(self):
+        self.assertEqual(P.act("save", {"original": "Study", "name": "gym"}, Ctx())[0], 400)
+        self.assertEqual(P.act("save", {"name": "GYM"}, Ctx())[0], 400)
+        self.assertEqual(P.act("save", {"original": "Nope", "name": "Nope"}, Ctx())[0], 400)
+        self.assertEqual(P.act("save", {"original": "Study", "name": "Focus"}, Ctx())[0], 200)
+        self.assertEqual([t["name"] for t in self.cfgj()["activity_tags"]], ["Gym", "Focus"])
+
+    def test_gym_keeps_count_and_stays_builtin_without_a_source(self):
+        code, r = P.act("save", {"original": "Gym", "name": "Gym", "energy": "high", "mix": True}, Ctx())
+        self.assertEqual(code, 200)
+        self.assertIn("built-in", r["message"])
+        gym = self.cfgj()["activity_tags"][0]
+        self.assertNotIn("source", gym)
+        self.assertEqual(gym["count"], 40)
+
+    def test_bad_input_is_refused(self):
+        for body in ({"name": "a/b"}, {"name": ""}, {"name": "X", "energy": "loud"}, {"name": "X", "seeds": ["..\\x"]},
+                     {"name": "X", "threshold": 2}, {"name": "X", "max_share": "lots"}, {"name": "X", "seeds": ["s%d" % i for i in range(60)]}):
+            self.assertEqual(P.act("save", body, Ctx())[0], 400, body)
+        self.assertEqual(len(self.cfgj()["activity_tags"]), 2)
+
+
+class DeleteAndUndo(_Tmp):
+    def test_delete_asks_first_then_undo_puts_it_back_in_place(self):
+        with self.assertRaises(_Confirm):
+            P.act("delete", {"name": "Gym"}, Ctx())
+        code, r = P.act("delete", {"name": "Gym", "confirmed": True}, Ctx())
+        self.assertEqual(code, 200)
+        self.assertEqual([t["name"] for t in self.cfgj()["activity_tags"]], ["Study"])
+        code, r2 = P.act("restore", {"row": r["removed"], "index": r["index"]}, Ctx())
+        self.assertEqual(code, 200, r2)
+        self.assertEqual(self.cfgj()["activity_tags"][0], {"name": "Gym", "energy": "high", "mix": True, "count": 40})
+
+    def test_admin_never_gets_or_sets_a_server_path(self):
+        code, r = P.act("delete", {"name": "Study", "confirmed": True}, Ctx(proxied=True))
+        self.assertNotIn("ids_file", r["removed"].get("source", {}))
+        bad = {"name": "Evil", "source": {"ids_file": "C:\\Windows\\x.txt"}}
+        self.assertEqual(P.act("restore", {"row": bad}, Ctx(proxied=True))[0], 400)
+
+    def test_restore_twice_is_refused(self):
+        self.assertEqual(P.act("restore", {"row": {"name": "Gym"}}, Ctx())[0], 400)
+
+
+class Preview(_Tmp):
+    def test_running_marker(self):
+        f = self.dir / "activity"
+        f.mkdir()
+        self.assertFalse(P._preview_running())
+        (f / "preview.running").write_text("1")
+        self.assertTrue(P._preview_running())
+        (f / "preview.json").write_text(json.dumps({"time": 4102444800, "tags": []}))     # a newer report: finished
+        self.assertFalse(P._preview_running())
+
+    def test_preview_starts_one_dry_run(self):
+        with mock.patch.object(P.subprocess, "Popen") as po:
+            code, r = P.act("preview", {}, Ctx())
+            self.assertEqual(code, 200)
+            args = po.call_args[0][0]
+            self.assertTrue(args[1].endswith("activity_tags.py"))
+            self.assertNotIn("--apply", args)
+            P.act("preview", {}, Ctx())
+            self.assertEqual(po.call_count, 1)                                         # already running
+
+
+class Report(unittest.TestCase):
+    def test_write_report_counts_only(self):
+        import activity_tags as at
+        with tempfile.TemporaryDirectory() as td:
+            rows = [{"name": "Run", "want": {"a", "b"}, "info": {"examples": 9, "expanded": 1, "tagged": 2}}]
+            rep = at.write_report(Path(td) / "preview.json", rows, {"Run": {"add": 2, "remove": 0, "deleted": False},
+                                                                    "Old": {"add": 0, "remove": 5, "deleted": True}}, False, 10, True)
+            saved = json.loads((Path(td) / "preview.json").read_text())
+            self.assertEqual(saved, rep)
+            self.assertEqual(saved["tags"][0]["add"], 2)
+            self.assertTrue(saved["tags"][1]["deleted"])
+            self.assertNotIn("want", json.dumps(saved))
+
+
+if __name__ == "__main__":
+    unittest.main()
