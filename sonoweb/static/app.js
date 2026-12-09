@@ -93,6 +93,7 @@ function start() {
   // 30 Nov 2026 (admin split): admins get the Admin tab, which is the server dashboard (approvals live there under Listeners >
   // Requests). The old Requests view stays only when that dashboard is switched off for this page (admin_web.enabled).
   $("#adminLink").hidden = !ME.admin_dashboard;
+  $("#adminSettings").hidden = !ME.admin_dashboard;   // 9 Dec 2026: admins reach every server setting from You too, not only via the Admin link
   $("#adminTab").hidden = !ME.user.is_admin || !!ME.admin_dashboard;
   $("#homeTab").hidden = !ME.user.listener;        // 30 Nov 2026 (#17): the listener's own dashboard is the first page
   $("#mixesTab").hidden = !ME.user.listener;
