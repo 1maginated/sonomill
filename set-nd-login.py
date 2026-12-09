@@ -77,7 +77,7 @@ def fill_owner_id(url, user, password):
         tmp = f.with_name(f.name + ".tmp")
         tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(tmp, f)
-        print("Put it into users.json as the owner's (u1) nd_user_id.")
+        print("Saved it in users.json as the owner's (u1) nd_user_id.")
 
 
 if __name__ == "__main__":

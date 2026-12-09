@@ -103,7 +103,8 @@ def check():
     if up:
         lvl = "info" if age is None or age > QUIET_INFO_H else "ok"
         out.append({"key": "feed:receiver", "name": "browser listens", "level": lvl,
-                    "text": "Listen receiver up; last browser listen %s ago" % _fmt_h(age)})
+                    # 9 Dec 2026 (G3a fresh install): a new install has none yet; "never ago" read as a glitch
+                    "text": "Listen receiver up; " + ("no browser listen yet" if age is None else "last browser listen %s ago" % _fmt_h(age))})
     else:
         why = " (waiting for the Tailscale address)" if st.get("state") == "waiting_for_address" else ""
         out.append({"key": "feed:receiver", "name": "browser listens", "level": "bad",
@@ -128,7 +129,8 @@ def check():
         lvl = "info" if age is None or age > QUIET_INFO_H else "ok"
         out.append({"key": "feed:poller", "name": pname, "level": lvl,
                     # 23 Nov 2026 (UI-05): "last song start seen", not "last start", which read as the poll's own start
-                    "text": "Now Playing poll %s; last song start seen %s ago" % ("running" if run else "state unknown", _fmt_h(age))})
+                    "text": "Now Playing poll %s; %s" % ("running" if run else "state unknown",
+                                                         "no song start seen yet" if age is None else "last song start seen %s ago" % _fmt_h(age))})
 
     # 2b. Navidrome plugin (Sonomill Bridge): exact starts and skips from every player, via listen_receiver.py /plugin
     if sw.get("plugin_events", True):

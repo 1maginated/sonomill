@@ -19,10 +19,14 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   mix and is kept out of the calm mixes. See [docs/ACTIVITY-TAGS.md](docs/ACTIVITY-TAGS.md).
 - Daily - Radio keeps each genre close to its share of your last 90 days of listening, so a few days of one genre no
   longer fill the whole list. `RADIO_CALIBRATE=0` turns this off.
+- A new install's Health page says "no browser listen yet" and "no song start seen yet" instead of "never ago", and
+  `set-nd-login.py` says it saved your Navidrome user id in users.json instead of asking you to do it.
 - The playlist box's hidden instructions no longer use a phonk example, which small models copied into unrelated
   requests.
 
 ### Added
+- The README opens with a short animation of what Sonomill does, and [docs/FAQ.md](docs/FAQ.md) answers the questions
+  people ask most: legality, AI help, hardware, telemetry, other tools, Raspberry Pi.
 - Optional lyrics timing (`"extras": {"lyrics_align": true}`, off by default): a nightly step moves each song's synced
   lyrics to where the singing starts in your own file, using stable-ts on the CPU. Originals are kept and `--undo` restores them.
 - Library > Activity tags in the Admin tab: make tags like Gym, Study or Run, point each one at a Navidrome playlist or
