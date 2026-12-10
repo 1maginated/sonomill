@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Sonomill README hero</title>
 <!-- The README hero animation. Every frame is drawn by frame(t) so render.cjs can record it frame by frame.
-     Demo data only: fictional artists and the generated covers in site/img/covers. No real player UI. -->
+     Demo data only: fictional artists and the generated covers in design-system/brand/invented-covers. No real player UI. -->
 <style>
 @font-face { font-family: Manrope; src: url(../../../site/fonts/Manrope-var.woff2) format("woff2"); font-weight: 200 800; }
 @font-face { font-family: Oswald; src: url(../../../site/fonts/Oswald-var.woff2) format("woff2"); font-weight: 200 700; }
@@ -66,7 +66,7 @@ body { font-family: Manrope, sans-serif; color: var(--night); position: relative
   <div id="phone">
     <h3>Albums</h3>
     <div class="grid" id="grid"></div>
-    <div class="mini"><div class="c" style="background-image:url(../../../site/img/covers/harbour-lights.webp)"></div>
+    <div class="mini"><div class="c" style="background-image:url(../../brand/invented-covers/harbour-lights.webp)"></div>
       <div><b>Low Tide</b><i>Mara Vell</i></div><div class="pp"></div><div class="bar"><u id="prog"></u></div></div>
   </div>
   <div id="fade"></div>
@@ -76,7 +76,7 @@ body { font-family: Manrope, sans-serif; color: var(--night); position: relative
   <path id="sp" d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z" fill="#ff2b4b"/>
 </defs></svg>
 <script>
-const C = n => `../../../site/img/covers/${n}.webp`;
+const C = n => `../../brand/invented-covers/${n}.webp`;
 const SONGS = [
   { messy: "Mara Vell - Low Tide (Official Video) [4K] #lyrics", ch: "MaraVellMusic", title: "Low Tide", artist: "Mara Vell",
     tags: ["Harbour Lights", "2025", "Indie pop"], cover: "harbour-lights" },

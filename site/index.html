@@ -329,30 +329,57 @@ section{position:relative;padding-block:clamp(72px,10vw,150px)}
 .phonewrap{perspective:1200px;display:grid;justify-items:center}
 .phone{width:min(100%,360px);padding:9px;border-radius:46px;transform:rotateY(var(--ry,12deg)) rotateX(var(--rx,4deg));transition:transform .6s var(--ease)}
 .phone .scr{border-radius:37px;background:var(--app);color:var(--app-fg);padding:18px 14px 20px;overflow:hidden;font-size:13px}
-.phone .p-top{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;padding:0 4px}
-.phone .p-top img{width:24px;height:24px}
-.tabs2{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 14px;padding:4px;border-radius:22px;background:var(--app-2);font-size:12.5px;font-weight:700}
-.tabs2 span{padding:8px 12px;border-radius:999px;color:var(--app-mute)}
-.tabs2 span.on{background:var(--app-fg);color:var(--app)}
-.phone .h4{margin:0 4px 10px;font-size:20px;font-weight:800;letter-spacing:-.02em}
-.card2{background:var(--app-2);border-radius:20px;padding:12px;box-shadow:0 1px 2px rgb(0 0 0/.06)}
-.card2>b{display:block;font-size:15px}
-.card2>small{display:block;color:var(--app-mute);font-size:11.5px;margin-bottom:10px}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.stats div{background:var(--app-3);border-radius:14px;padding:9px 11px}
-.stats small{display:block;color:var(--app-mute);font-size:11px;line-height:1.3}
-.stats b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
-.mixrow{display:flex;gap:10px;margin-top:14px;overflow:hidden}
-.mx{flex:none;width:118px}
 .mos{display:grid;grid-template-columns:1fr 1fr;border-radius:12px;overflow:hidden;aspect-ratio:1;position:relative}
 .mos img{width:100%;height:100%;object-fit:cover}
 .mos span{position:absolute;inset:auto 0 0 0;padding:16px 8px 7px;font:700 14px/1 var(--display);text-transform:uppercase;color:var(--white);background:linear-gradient(transparent,rgb(0 0 0/.65))}
-.mx b{display:block;font-size:12.5px;margin-top:6px}
-.mx small{display:block;color:var(--app-mute);font-size:11px}
-.req{margin-top:14px;background:var(--app-2);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:12.5px}
-.req img{width:34px;height:34px;border-radius:6px}
-.req small{display:block;color:var(--app-mute)}
-.req i{font-style:normal;margin-left:auto;font-weight:800;padding:6px 10px;border-radius:999px;background:var(--app-3);white-space:nowrap}
+.vrow .av{display:grid;place-items:center;background:var(--seal);color:var(--white);font:700 15px/1 var(--display)}
+.fr{position:relative;padding:14px 12px 84px;background:var(--app) url(img/wall-dusk.webp) center/cover;isolation:isolate}
+.fr::before{content:"";position:absolute;inset:0;z-index:-1;background:color-mix(in oklch,var(--app) 38%,transparent)}
+.fr-top{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 12px;border-radius:999px;background:color-mix(in oklch,var(--app-2) 62%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.fr-top b{font:700 italic 15px/1 var(--display);text-transform:uppercase;letter-spacing:.02em}
+.fr-srch{margin-left:auto;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--app-3)}
+.fr svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fr-card{margin-top:10px;padding:12px;border-radius:20px;background:color-mix(in oklch,var(--app-2) 66%,transparent);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);box-shadow:inset 0 1px 0 rgb(255 255 255/.18),0 8px 24px rgb(0 0 0/.14)}
+.fr-card>p{display:flex;align-items:baseline;gap:8px;margin:0 0 8px}
+.fr-card>p b,.fr-sect b{font-size:14.5px;font-weight:800}
+.fr small{color:var(--app-mute);font-size:10.5px}
+.fr-now{display:grid;grid-template-columns:78px minmax(0,1fr);gap:4px 12px;align-items:center}
+.fr-now img{width:78px;height:78px;border-radius:12px;object-fit:cover;box-shadow:0 10px 24px rgb(0 0 0/.3)}
+.fr-now small{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--app-fg)}
+.fr-now b{display:block;font:700 22px/1.05 var(--display);text-transform:uppercase;margin:4px 0 2px}
+.fr-now span{font-size:11.5px;color:var(--app-mute)}
+.eq{display:inline-flex;gap:2px;align-items:flex-end;height:10px}
+.eq i{width:2.5px;height:100%;background:currentColor;border-radius:1px;animation:eq 1s ease-in-out infinite alternate}
+.eq i:nth-child(2){animation-delay:-.4s}.eq i:nth-child(3){animation-delay:-.7s}
+@keyframes eq{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+.fr-acts{grid-column:1/-1;display:flex;gap:8px;margin:8px 0 0}
+.fr-acts span{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 6px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--app-3);color:var(--app-fg)}
+.fr-acts span.on{background:var(--app-fg);color:var(--app)}
+.fr-acts svg{width:13px;height:13px}
+.fr-big{display:flex;align-items:center;gap:10px}
+.fr-big b{font:700 44px/1 var(--display)}
+.fr-big span{font-size:11px;color:var(--app-mute);line-height:1.35}
+.fr-spark{display:flex;align-items:flex-end;gap:3px;height:38px;margin-top:10px}
+.fr-spark i{flex:1;height:calc(var(--v)*100%);border-radius:3px 3px 1px 1px;background:var(--app-fg)}
+.fr-spark i:nth-child(3n+1){opacity:.55}
+.fr-sect{display:flex;justify-content:space-between;align-items:baseline;margin:14px 4px 8px}
+.fr-sect span{font-size:11px;font-weight:700}
+.fr-shelf{display:flex;gap:8px;overflow:hidden;margin-right:-12px}
+.fr-mix{flex:none;width:122px;padding:8px;border-radius:16px;background:color-mix(in oklch,var(--app-2) 55%,transparent)}
+.fr-mix img{width:100%;height:auto;aspect-ratio:1;border-radius:10px;object-fit:cover}
+.fr-mix b{display:block;font-size:12px;margin-top:6px}
+.fr-mix small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fr-req{display:flex;gap:10px;align-items:flex-start;padding:6px 0}
+.fr-req .g{width:30px;height:30px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--app-3)}
+.fr-req b{display:block;font-size:12.5px}.fr-req small{display:block}
+.fr-req .st{display:inline-flex;align-items:center;gap:5px;margin-top:4px;padding:3px 8px;border-radius:999px;font-style:normal;font-size:10.5px;font-weight:700;background:var(--app-3)}
+.fr-req .st::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.fr-req .st.q::before{background:var(--seal)}
+.fr-nav{position:absolute;left:12px;right:12px;bottom:14px;display:flex;padding:5px;border-radius:999px;background:color-mix(in oklch,var(--app-2) 70%,transparent);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:inset 0 1px 0 rgb(255 255 255/.2),0 10px 30px rgb(0 0 0/.25)}
+.fr-nav span{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:999px;font-size:10px;font-weight:700;color:var(--app-mute)}
+.fr-nav span.on{background:var(--app-fg);color:var(--app)}
+.fr-nav svg{width:17px;height:17px}
+@media(prefers-reduced-motion:reduce){.eq i{animation:none}}
 
 /* coverflow of mixes */
 .flow{margin-top:clamp(56px,7vw,100px);perspective:1200px;position:relative}
@@ -447,7 +474,8 @@ pre .c{color:var(--term-c)}
 
 /* ---------- fine print ---------- */
 .fine .cols{display:grid;gap:clamp(24px,3vw,48px)}
-@media(min-width:900px){.fine .cols{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:900px){.fine .cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1240px){.fine .cols{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .fine h3{margin-bottom:10px}
 .fine p{color:var(--mute);font-size:15px}
 .fine p+p{margin-top:10px}
@@ -512,19 +540,19 @@ footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
 
     <div class="stage" data-rise>
       <div class="player glass lens" id="player" data-tilt>
-        <div class="art"><img src="img/covers/low-tide.webp" alt="" width="480" height="480" decoding="async"></div>
-        <div class="meta"><div><div class="t">Low Tide</div><div class="a">Mara Vell · Harbour Lights</div></div></div>
+        <div class="art"><img src="img/covers/paramo.webp" alt="Cover of Páramo by Callejas" width="480" height="480" decoding="async"></div>
+        <div class="meta"><div><div class="t">Páramo 1</div><div class="a">Callejas · Páramo</div></div></div>
         <div class="prog" aria-hidden="true"><i></i></div>
-        <div class="times" aria-hidden="true"><span id="tnow">1:06</span><span>3:34</span></div>
+        <div class="times" aria-hidden="true"><span id="tnow">1:06</span><span>5:25</span></div>
         <div class="ctrl">
-          <button type="button" aria-label="Previous line" id="prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+          <button type="button" aria-label="Previous tag" id="prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
           <button type="button" class="pp" id="pp" aria-label="Play the demo" aria-pressed="false"><svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
-          <button type="button" aria-label="Next line" id="next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+          <button type="button" aria-label="Next tag" id="next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
         </div>
-        <div class="lyric glass" aria-live="polite"><small>Lyrics, synced</small><p id="line">Low tide and the lights are coming home</p></div>
+        <div class="lyric glass" aria-live="polite"><small>Tags, filled in</small><p id="line">Genre: Dub techno</p></div>
       </div>
-      <div class="floaty f1 glass" aria-hidden="true"><span class="ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Tagged and cover made<small>Low Tide, Mara Vell</small></span></div>
-      <div class="floaty f2 glass" aria-hidden="true"><img src="img/covers/glass-rain.webp" alt="" width="36" height="36"><span>Daily Mix 2<small>12 new songs this morning</small></span></div>
+      <div class="floaty f1 glass" aria-hidden="true"><span class="ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Tagged and cover made<small>Páramo 1, Callejas</small></span></div>
+      <div class="floaty f2 glass" aria-hidden="true"><img src="img/covers/sometimes.webp" alt="" width="36" height="36"><span>Daily Mix 2<small>12 new songs this morning</small></span></div>
       <!-- Sona slot: drop her hero art in site/img/sona-hero.webp, set width/height, then remove `hidden`. -->
       <figure class="sona" hidden><img src="img/sona-hero.webp" alt="Sona, the Sonomill mascot" width="800" height="1200" loading="lazy" decoding="async"></figure>
     </div>
@@ -545,19 +573,19 @@ footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
     </div>
     <div class="mill" id="mill" aria-label="Example: a music video turned into a tagged song in a library">
       <div class="card glass vid">
-        <div class="thumb"><img src="img/covers/midnight-drive.webp" alt="" width="480" height="480"><span class="bars"></span><span class="burn">Neon Harbor<br>Glass Rain (Official Video)</span><span class="dur">4:12</span><span class="crop" id="crop"></span></div>
-        <div class="vrow"><span class="av"><img src="img/covers/night-arcade.webp" alt="" width="34" height="34"></span><div><b>Neon Harbor - Glass Rain (Official Video) [4K]</b><small>Neon Harbor · 1.2M views</small></div></div>
+        <div class="thumb"><img src="img/covers/autobiography.webp" alt="" width="480" height="480"><span class="bars"></span><span class="burn">Microfluid<br>Morning Monochrome</span><span class="dur">6:51</span><span class="crop" id="crop"></span></div>
+        <div class="vrow"><span class="av" aria-hidden="true">M</span><div><b>Microfluid - Morning Monochrome (Full Track) [HD]</b><small>Microfluid · from the album Autobiography</small></div></div>
       </div>
       <div class="card glass tagc" id="tagc">
-        <p class="src">Neon Harbor - Glass Rain (Official Video) [4K]</p>
-        <dl><dt>Title</dt><dd>Glass Rain</dd><dt>Artist</dt><dd>Neon Harbor</dd><dt>Album</dt><dd>Glass Rain (single)</dd><dt>Genre</dt><dd><i>Electronic</i><i>Synth-pop</i></dd><dt>Lyrics</dt><dd>Synced, 38 lines</dd></dl>
+        <p class="src">Microfluid - Morning Monochrome (Full Track) [HD]</p>
+        <dl><dt>Title</dt><dd>Morning Monochrome</dd><dt>Artist</dt><dd>Microfluid</dd><dt>Album</dt><dd>Autobiography</dd><dt>Genre</dt><dd><i>Deep house</i><i>Minimal</i></dd><dt>Lyrics</dt><dd>Instrumental</dd></dl>
       </div>
       <div class="card glass libc" id="libc">
         <div class="scr">
           <div class="hd"><span>Recently added</span><span class="num">2,214 songs</span></div>
-          <div class="trk new"><img src="img/covers/midnight-drive.webp" alt="" width="40" height="40"><div><b>Glass Rain</b><small>Neon Harbor</small></div><span class="d">4:12</span></div>
-          <div class="trk"><img src="img/covers/low-tide.webp" alt="" width="40" height="40"><div><b>Low Tide</b><small>Mara Vell</small></div><span class="d">3:34</span></div>
-          <div class="trk"><img src="img/covers/paper-moons.webp" alt="" width="40" height="40"><div><b>Paper Moons</b><small>Tidepool</small></div><span class="d">3:07</span></div>
+          <div class="trk new"><img src="img/covers/autobiography.webp" alt="" width="40" height="40"><div><b>Morning Monochrome</b><small>Microfluid</small></div><span class="d">6:51</span></div>
+          <div class="trk"><img src="img/covers/intimate.webp" alt="" width="40" height="40"><div><b>Lure</b><small>Dsum</small></div><span class="d">5:46</span></div>
+          <div class="trk"><img src="img/covers/elevacion.webp" alt="" width="40" height="40"><div><b>Elevación</b><small>DCM</small></div><span class="d">6:47</span></div>
         </div>
       </div>
     </div>
@@ -574,8 +602,8 @@ footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
       <ul class="flist" id="flist">
         <li data-pv="0"><h3><span class="lean">Covers you can redo</span></h3><p>Each cover keeps its original thumbnail. Pick a method in the Admin tab, from a plain crop to a local AI fill, and redo any cover later.</p>
           <div class="pvbox glass"><div class="pv">
-            <p class="h4">Cover</p><p class="sub">Glass Rain · Neon Harbor</p>
-            <div class="covpair"><div class="w"><img src="img/covers/midnight-drive.webp" alt="Before: the wide video thumbnail with black bars" width="480" height="480" loading="lazy"></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><div class="s"><img src="img/covers/midnight-drive.webp" alt="After: a square cover" width="480" height="480" loading="lazy"></div></div>
+            <p class="h4">Cover</p><p class="sub">dakophazer · happy in novi sad</p>
+            <div class="covpair"><div class="w"><img src="img/covers/novi-sad.webp" alt="Before: the wide video thumbnail with black bars" width="480" height="480" loading="lazy"></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><div class="s"><img src="img/covers/novi-sad.webp" alt="After: a square cover" width="480" height="480" loading="lazy"></div></div>
             <div class="seg" aria-hidden="true"><span>Light</span><span class="on">Balanced</span><span>Best</span><span>Custom</span></div>
             <div class="li" style="margin-top:14px"><span>Original kept<small>Redo with another method any time</small></span><span class="pill">Redo</span></div>
           </div></div></li>
@@ -588,7 +616,7 @@ footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
           <div class="pvbox glass"><div class="pv">
             <p class="h4">Playlist box</p><p class="sub">Built only from songs on this server</p>
             <div class="ask"><span>slow songs for a night drive<small>24 songs, 1 h 31 min</small></span><span class="go">Save playlist</span></div>
-            <div class="minirow"><div><img src="img/covers/concrete.webp" alt="" width="480" height="480" loading="lazy"><small>Concrete</small></div><div><img src="img/covers/harbour-lights.webp" alt="" width="480" height="480" loading="lazy"><small>Harbour Lights</small></div><div><img src="img/covers/slow-orbit.webp" alt="" width="480" height="480" loading="lazy"><small>Slow Orbit</small></div><div><img src="img/covers/lanterns.webp" alt="" width="480" height="480" loading="lazy"><small>Lanterns</small></div></div>
+            <div class="minirow"><div><img src="img/covers/distant-transmissions.webp" alt="" width="480" height="480" loading="lazy"><small>Andromeda Calling</small></div><div><img src="img/covers/waltzes.webp" alt="" width="480" height="480" loading="lazy"><small>And If I Have No Love</small></div><div><img src="img/covers/requiems.webp" alt="" width="480" height="480" loading="lazy"><small>This Is It</small></div><div><img src="img/covers/comoedia.webp" alt="" width="480" height="480" loading="lazy"><small>Die Comoedia von der Zeit</small></div></div>
           </div></div></li>
         <li data-pv="3"><h3><span class="lean">Dry runs first</span></h3><p>Every scheduled job shows its last run and its health. Nothing writes to your music files without a dry run, and every tag writer keeps a backup.</p>
           <div class="pvbox glass"><div class="pv">
@@ -616,26 +644,42 @@ footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
       <h2 id="mix-h"><span class="lean">A home page for every listener</span></h2>
       <p class="lede" style="margin-top:22px">Each person signs in with their Navidrome login and gets their own stats, mixes and song requests. Admins approve requests from the same page.</p>
       <ul class="bul">
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V9M10 18V5M16 18v-7M22 18H2"/></svg><span><b>Your listening.</b> Plays, skips and favourites from your music apps and the browser.</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V9M10 18V5M16 18v-7M22 18H2"/></svg><span><b>Your week.</b> What is playing now, plays and skips from your music apps and the browser.</span></li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg><span><b>Daily mixes.</b> The taste layer weighs this week against your long-term favourites.</span></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span><b>Search and requests.</b> Find a song on the server, or ask for it with a daily limit.</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span><b>Find and ask.</b> Search the server, or ask for a song and follow it on its way.</span></li>
       </ul>
     </div>
     <div class="phonewrap" data-rise>
       <div class="phone glass lens" data-tilt>
-        <div class="scr">
-          <div class="p-top"><img src="img/app-icon.svg" alt="" width="24" height="24">sonomill</div>
-          <div class="tabs2" aria-hidden="true"><span class="on">My music</span><span>Search</span><span>On the way</span><span>Playlist box</span></div>
-          <p class="h4">Hi, Alex</p>
-          <div class="card2"><b>Your listening</b><small>live counts</small>
-            <div class="stats"><div><small>Plays, last 7 days</small><b>96</b></div><div><small>Plays, all time</small><b>1,240</b></div><div><small>Songs in your library</small><b>612</b></div><div><small>Skipped</small><b>12%</b></div></div>
+        <div class="scr fr">
+          <div class="fr-top"><img src="img/app-icon.svg" alt="" width="22" height="22"><b>Sonomill</b><span class="fr-srch" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span></div>
+          <div class="fr-card fr-now">
+            <img src="img/covers/sententia.webp" alt="" width="96" height="96">
+            <div><small><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>Playing now on AmpSonic</small><b>Morning Has Come</b><span>AlmA, from Sententia</span></div>
+            <p class="fr-acts" aria-hidden="true"><span class="on"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Love</span><span>Find more like this</span></p>
           </div>
-          <div class="mixrow">
-            <div class="mx"><div class="mos"><img src="img/covers/low-tide.webp" alt="" width="60" height="60"><img src="img/covers/glasshouse.webp" alt="" width="60" height="60"><img src="img/covers/paper-moons.webp" alt="" width="60" height="60"><img src="img/covers/harbour-lights.webp" alt="" width="60" height="60"><span>Mix 1</span></div><b>Late night</b><small>50 songs</small></div>
-            <div class="mx"><div class="mos"><img src="img/covers/red-room.webp" alt="" width="60" height="60"><img src="img/covers/concrete.webp" alt="" width="60" height="60"><img src="img/covers/night-arcade.webp" alt="" width="60" height="60"><img src="img/covers/static-bloom.webp" alt="" width="60" height="60"><span>Mix 2</span></div><b>Gym</b><small>50 songs</small></div>
-            <div class="mx"><div class="mos"><img src="img/covers/slow-orbit.webp" alt="" width="60" height="60"><img src="img/covers/lanterns.webp" alt="" width="60" height="60"><img src="img/covers/midnight-drive.webp" alt="" width="60" height="60"><img src="img/covers/glass-rain.webp" alt="" width="60" height="60"><span>Mix 3</span></div><b>Rainy day</b><small>50 songs</small></div>
+          <div class="fr-card fr-week">
+            <p><b>Your week</b><small>counted until a minute ago</small></p>
+            <div class="fr-big"><b>96</b><span>plays in the last 7 days,<br>14 more than the week before</span></div>
+            <div class="fr-spark" aria-hidden="true"><i style="--v:.35"></i><i style="--v:.6"></i><i style="--v:.45"></i><i style="--v:.8"></i><i style="--v:.55"></i><i style="--v:.95"></i><i style="--v:.7"></i><i style="--v:.5"></i><i style="--v:.85"></i><i style="--v:.65"></i><i style="--v:.4"></i><i style="--v:.75"></i><i style="--v:.6"></i><i style="--v:1"></i></div>
           </div>
-          <div class="req"><img src="img/covers/lanterns.webp" alt="" width="34" height="34"><span><b>Lowlight</b><small>The Low Lanterns · requested</small></span><i>On the way</i></div>
+          <p class="fr-sect"><b>Made for you</b><span>All mixes</span></p>
+          <div class="fr-shelf">
+            <div class="fr-mix"><img src="img/covers/life-we-dance.webp" alt="" width="120" height="120"><b>Daily Mix 1</b><small>Daily mixes · 40 songs</small></div>
+            <div class="fr-mix"><img src="img/covers/geo-sync.webp" alt="" width="120" height="120"><b>Daily Mix 2</b><small>Daily mixes · 38 songs</small></div>
+            <div class="fr-mix"><img src="img/covers/jade-furnace.webp" alt="" width="120" height="120"><b>Discovery</b><small>Discovery · 10 songs</small></div>
+          </div>
+          <div class="fr-card fr-way">
+            <p><b>On the way</b><small>2 on the way</small></p>
+            <div class="fr-req"><span class="g" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/></svg></span><span><b>Moon's Halo</b><small>Softspace</small><i class="st">downloading</i></span></div>
+            <div class="fr-req"><span class="g" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/></svg></span><span><b>Candle Flicker</b><small>Softspace</small><i class="st q">waiting for the admin</i></span></div>
+          </div>
+          <nav class="fr-nav" aria-hidden="true">
+            <span class="on"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</span>
+            <span><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Find</span>
+            <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>Mixes</span>
+            <span><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>You</span>
+          </nav>
         </div>
       </div>
     </div>
@@ -643,12 +687,12 @@ footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
 
   <div class="flow">
     <ul id="flow" aria-label="Example mixes" tabindex="0">
-      <li><div class="cv mos"><img src="img/covers/low-tide.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/glasshouse.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/paper-moons.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/harbour-lights.webp" alt="" width="110" height="110" loading="lazy"><span>Daily Mix 1</span></div><b>Late night</b><small>Soft, slow, mostly yours</small></li>
-      <li><div class="cv mos"><img src="img/covers/red-room.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/concrete.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/night-arcade.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/static-bloom.webp" alt="" width="110" height="110" loading="lazy"><span>Daily Mix 2</span></div><b>Gym</b><small>Fast and loud</small></li>
-      <li><div class="cv mos"><img src="img/covers/slow-orbit.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/lanterns.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/midnight-drive.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/glass-rain.webp" alt="" width="110" height="110" loading="lazy"><span>Daily Mix 3</span></div><b>Rainy day</b><small>Grey sky, warm room</small></li>
-      <li><div class="cv"><img src="img/covers/static-bloom.webp" alt="" width="220" height="220" loading="lazy"></div><b>Weekly Discovery</b><small>New to you, close to your taste</small></li>
-      <li><div class="cv"><img src="img/covers/glasshouse.webp" alt="" width="220" height="220" loading="lazy"></div><b>Starter Mix</b><small>For new listeners, from the whole server</small></li>
-      <li><div class="cv"><img src="img/covers/midnight-drive.webp" alt="" width="220" height="220" loading="lazy"></div><b>Playlist box</b><small>"slow songs for a night drive"</small></li>
+      <li><div class="cv mos"><img src="img/covers/myriad.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/mahlers-cat.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/experiments.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/ice-mustard.webp" alt="" width="110" height="110" loading="lazy"><span>Daily Mix 1</span></div><b>Late night</b><small>Soft, slow, mostly yours</small></li>
+      <li><div class="cv mos"><img src="img/covers/hirnwald.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/verrueckte-welt.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/animal-economy.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/field-experience.webp" alt="" width="110" height="110" loading="lazy"><span>Daily Mix 2</span></div><b>Gym</b><small>Fast and loud</small></li>
+      <li><div class="cv mos"><img src="img/covers/notes.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/unreleased.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/generative.webp" alt="" width="110" height="110" loading="lazy"><img src="img/covers/sola-muusika.webp" alt="" width="110" height="110" loading="lazy"><span>Daily Mix 3</span></div><b>Rainy day</b><small>Grey sky, warm room</small></li>
+      <li><div class="cv"><img src="img/covers/changes-of-life.webp" alt="" width="220" height="220" loading="lazy"></div><b>Weekly Discovery</b><small>New to you, close to your taste</small></li>
+      <li><div class="cv"><img src="img/covers/just-be-yourself.webp" alt="" width="220" height="220" loading="lazy"></div><b>Starter Mix</b><small>For new listeners, from the whole server</small></li>
+      <li><div class="cv"><img src="img/covers/travelling.webp" alt="" width="220" height="220" loading="lazy"></div><b>Playlist box</b><small>"slow songs for a night drive"</small></li>
     </ul>
     <div class="flowctl"><button type="button" class="glass" id="fprev" aria-label="Previous mix"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><p>Example mixes. A daily mix is named after what it holds.</p><button type="button" class="glass" id="fnext" aria-label="Next mix"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
   </div>
@@ -658,13 +702,13 @@ footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
   <div class="wrap">
     <div class="head">
       <h2 id="scr-h"><span class="lean">The real thing</span></h2>
-      <p class="lede">The admin dashboard and the listener page, with demo data.</p>
+      <p class="lede">The admin dashboard and the listener page, with demo data and real, freely licensed covers.</p>
     </div>
     <div class="deck">
       <div class="tiltdeck" id="tiltdeck">
         <figure class="shot desk glass"><img src="img/dashboard-today.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="The Sonomill admin dashboard Today page with demo data: music is up and everything is safe, a Needs you list, and recent jobs with their health"><figcaption><b>Dashboard.</b> What ran, what failed, what needs you.</figcaption></figure>
-        <figure class="shot glass"><img src="img/listener-home.webp" width="660" height="1320" loading="lazy" decoding="async" alt="The Sonomill listener page on a phone in dark mode with demo data: a Your listening card with plays in the last week, and daily mixes"><figcaption><b>Home.</b> Your listening and mixes.</figcaption></figure>
-        <figure class="shot glass"><img src="img/listener-search.webp" width="660" height="1320" loading="lazy" decoding="async" alt="The Sonomill listener page on a phone searching the server for a song, with results and a request button"><figcaption><b>Search.</b> Find a song or ask for it.</figcaption></figure>
+        <figure class="shot glass"><img src="img/listener-home.webp" width="660" height="1320" loading="lazy" decoding="async" alt="The Sonomill listener page Home on a phone in dark mode over the Dusk wallpaper: the song playing now with its cover, Love and Find more like this buttons, and a Your week card with plays per day"><figcaption><b>Home.</b> What's playing, your week and your mixes.</figcaption></figure>
+        <figure class="shot glass"><img src="img/listener-find.webp" width="660" height="1320" loading="lazy" decoding="async" alt="The Sonomill listener page Find on a phone: a search for dream lists four songs on the server, each with its cover"><figcaption><b>Find.</b> Search the server or ask for a song.</figcaption></figure>
       </div>
     </div>
   </div>
@@ -768,6 +812,7 @@ sonomill service install  <span class="c"># optional: start at logon</span></pre
     <div class="cols">
       <article><h3>Legal notice</h3><p>Sonomill is a library manager. It runs yt-dlp and other tools as separate programs on your own computer, and it does not host, share or sell music. Follow the terms of the services you use and the copyright law where you live. Only download what you have the right to keep, and keep your server private.</p></article>
       <article><h3>Safe defaults</h3><p>A new install has no public sign-up, admin-created accounts only, and share links off. Sonomill is not affiliated with YouTube, Google, SoundCloud, Bandcamp, Spotify or Navidrome. This is not legal advice.</p></article>
+      <article id="covers"><h3>Cover art</h3><p>The covers in the mockups are real releases that their artists and netlabels share for free on the Internet Archive, under Creative Commons licences or in the public domain. Thank you to every one of them. Each cover stands for one song or mix. <a href="https://github.com/1maginated/sonomill/blob/main/site/img/covers/CREDITS.md">See each cover's artist, source and licence</a>.</p></article>
       <article id="privacy"><h3>This page</h3><p>No cookies, no analytics, no trackers. Fonts and scripts are served from this site, not from other servers. Your theme choice is kept in this browser only. GitHub Pages hosts the site and keeps its own server logs (<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>).</p></article>
     </div>
   </div>
