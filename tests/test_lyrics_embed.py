@@ -51,7 +51,7 @@ class EmbedTest(unittest.TestCase):
         self.song("a", LONG)
         fake = FakeEmbed()
         E.update(self.lib, self.cache, fake)
-        z = np.load(self.cache, allow_pickle=False)
+        z = dict(np.load(self.cache, allow_pickle=False))
         self.assertEqual(z["ids"].tolist(), ["a"])
         self.assertEqual(z["vecs"].shape, (1, 3))
 

@@ -72,10 +72,10 @@ def update(music, cache, embed, model=""):
     texts = collect(music)
     old = {}
     try:
-        z = np.load(cache, allow_pickle=False)
-        same = str(z["model"]) == model if "model" in z.files else not model
-        if "hashes" in z.files and same:
-            old = {i: (h, v) for i, h, v in zip(z["ids"].tolist(), z["hashes"].tolist(), list(z["vecs"]))}
+        with np.load(cache, allow_pickle=False) as z:      # closed before the replace below (Windows locks open files)
+            same = str(z["model"]) == model if "model" in z.files else not model
+            if "hashes" in z.files and same:
+                old = {i: (h, v) for i, h, v in zip(z["ids"].tolist(), z["hashes"].tolist(), list(z["vecs"]))}
     except (OSError, ValueError):
         pass
     keep, todo = {}, []

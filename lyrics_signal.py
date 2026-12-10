@@ -23,8 +23,8 @@ def cache_path():
 def load(path=None):
     """-> ({song id: row}, centred unit-length matrix) from lyrics-embed.py's cache; ({}, empty) when there is none."""
     try:
-        z = np.load(path or cache_path(), allow_pickle=False)
-        ids, X = z["ids"].tolist(), np.asarray(z["vecs"], dtype=np.float32)
+        with np.load(path or cache_path(), allow_pickle=False) as z:     # closed at once: lyrics-embed replaces it
+            ids, X = z["ids"].tolist(), np.asarray(z["vecs"], dtype=np.float32)
     except (OSError, ValueError, KeyError):
         return {}, np.zeros((0, 0), dtype=np.float32)
     if not ids or X.ndim != 2:

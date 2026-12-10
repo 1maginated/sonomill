@@ -68,7 +68,7 @@ def _state_counts():
 
 def _key(path):
     """A stable id for one ledger entry, so Remove acts on exactly the row clicked (two songs can share a name)."""
-    return hashlib.sha1(str(path).encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha1(lyrics_marks._key(path).encode("utf-8")).hexdigest()[:16]   # same spelling the ledger uses
 
 
 def _recent(led):
