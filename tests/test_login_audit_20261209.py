@@ -317,6 +317,11 @@ class ServedLogin(Temp):
         self.assertIsNone(mine.getheader("Access-Control-Allow-Credentials"))
         SW.OWN_TS_NAMES.clear()
 
+    def test_ts_name(self):
+        self.assertTrue(SW.ts_name(TS))
+        for bad in ("evil.com", "a.b.c.ts.net", "a..ts.net", "A.b.ts.net", "-" * 5000 + ".x.ts.net", "a.b.ts.net.evil.com"):
+            self.assertFalse(SW.ts_name(bad), bad[:40])
+
     def test_backups_and_traversal_are_not_served(self):
         static = SW.STATIC
         bak = static / "app.js.bak-audit-test"

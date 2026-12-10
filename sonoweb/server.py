@@ -295,6 +295,15 @@ def _expire_failures_locked(now):
             FAILS.pop(ip, None)
 
 
+_LABEL = re.compile(r"[a-z0-9-]{1,63}")
+
+
+def ts_name(host):
+    """A Tailscale machine name "machine.tailnet.ts.net" (no regex backtracking on long untrusted input)."""
+    parts = (host or "").split(".") if len(host or "") <= 253 else []
+    return len(parts) == 4 and parts[2:] == ["ts", "net"] and all(_LABEL.fullmatch(x) for x in parts[:2])
+
+
 def base():
     """The publishing path (listener_web.base_path, SONO_WEB_BASE_PATH): "/sonomill" by default, "" = the root."""
     return S.web()["base_path"]
@@ -707,7 +716,7 @@ class Handler(BaseHTTPRequestHandler):
         except _Ping:
             origin = self.headers.get("Origin") or ""
             # 9 Dec 2026 (login audit LOGIN-08): only this server's own Tailscale name, the one the page asked /api/route from
-            ok = re.fullmatch(r"https://[a-z0-9-]+\.[a-z0-9-]+\.ts\.net", origin) and origin[8:] in OWN_TS_NAMES
+            ok = origin.startswith("https://") and ts_name(origin[8:]) and origin[8:] in OWN_TS_NAMES
             return self._send(200, {"sonomill": True}, extra={"Access-Control-Allow-Origin": origin, "Vary": "Origin"} if ok else {"Vary": "Origin"})
         except Exception as e:
             log("GET %s: %s\n%s" % (path, e, traceback.format_exc()))
@@ -822,7 +831,7 @@ class Handler(BaseHTTPRequestHandler):
         one = lambda k, d="": (q.get(k) or [d])[0]
         if path == "/api/route":                                      # 30 Nov 2026: direct page route, no sign-in needed
             host = (self.headers.get("Host") or "").split(":")[0].lower()
-            if self._via_proxy() and re.fullmatch(r"[a-z0-9-]+\.[a-z0-9-]+\.ts\.net", host) and len(OWN_TS_NAMES) < 8:
+            if self._via_proxy() and ts_name(host) and len(OWN_TS_NAMES) < 8:
                 OWN_TS_NAMES.add(host)
             return direct_route(self.headers.get("Host") or "")
         if path == "/api/ping":                                       # the probe from the Funnel page (CORS for that page only)
