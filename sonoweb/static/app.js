@@ -89,7 +89,14 @@ $("#loginForm").addEventListener("submit", async (e) => {
 });
 $$("button.tab").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
 
+let STARTED_AS = null;
 function start() {
+  // 10 Dec 2026: the look (wallpaper, theme) is per listener, and a different listener signing in on a page that already
+  // showed someone (their session ran out, so no sign-out happened) starts from a fresh page, so nothing of the last
+  // listener's stays in memory (Home data, search results, the Admin view).
+  if (STARTED_AS !== null && STARTED_AS !== ME.user.username) { location.reload(); return; }
+  STARTED_AS = ME.user.username;
+  if (window.SonoLook) window.SonoLook.use(ME.user.username);
   // 30 Nov 2026 (admin split): admins get the Admin tab, which is the server dashboard (approvals live there under Listeners >
   // Requests). The old Requests view stays only when that dashboard is switched off for this page (admin_web.enabled).
   $("#adminLink").hidden = !ME.admin_dashboard;
@@ -390,7 +397,8 @@ function loadMe() {
 }
 $("#redo").onclick = () => onbStart();
 $("#reset").onclick = async () => { try { const r = await api("/api/onboarding/reset", {}); $("#meMsg").textContent = r.message; } catch (e) { $("#meMsg").textContent = e.message; } };
-$("#logout").onclick = async () => { await api("/api/logout", {}).catch(() => {}); ME = null; show("login"); };
+// 10 Dec 2026: signing out puts back the plain look and reloads, which drops everything kept in memory for this listener
+$("#logout").onclick = async () => { await api("/api/logout", {}).catch(() => {}); ME = null; if (window.SonoLook) window.SonoLook.use(""); location.reload(); };
 
 // ------------------------------------------------------------------------------------------- boot
 // 30 Nov 2026: on the Funnel address, move to the direct path the songs use when it is up and answers from this device

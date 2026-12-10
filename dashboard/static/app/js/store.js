@@ -8,11 +8,17 @@ export const store = {
   on(k, f) { (subs[k] = subs[k] || []).push(f); return () => { subs[k] = (subs[k] || []).filter(x => x !== f); }; },
 };
 
+// 10 Dec 2026: opened through the listener page's Admin tab, every admin shares one address, so one browser used by two admins
+// shared one wallpaper, theme and layout. There the proxy names the signed-in admin (SONO_ADMIN.uid) and every key gets
+// "@<username>"; the old shared keys are not read there, so nothing of one admin shows for another. The owner's own
+// dashboard on this PC (no proxy) keeps the plain keys.
+const who = (() => { try { const u = globalThis.SONO_ADMIN && globalThis.SONO_ADMIN.uid; return u ? String(u) : ''; } catch (e) { return ''; } })();
+const key = k => (who ? k + '@' + who : k);
 export const ls = {
-  get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage may be blocked; the UI still works */ } },
-  del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
-  has(k) { try { return localStorage.getItem(k) != null; } catch (e) { return false; } },
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem(key(k))); return v == null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(key(k), JSON.stringify(v)); } catch (e) { /* storage may be blocked; the UI still works */ } },
+  del(k) { try { localStorage.removeItem(key(k)); } catch (e) { /* ignore */ } },
+  has(k) { try { return localStorage.getItem(key(k)) != null; } catch (e) { return false; } },
 };
 
 // collapsed cards are shared with the classic page on purpose (same key, same shape: {panelId: true})
