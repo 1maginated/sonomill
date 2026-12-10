@@ -34,6 +34,7 @@ export const SETTINGS_INDEX = [
   { title: 'Server', items: [
     { page: 'settings', tab: 'worker', icon: 'bot', name: 'Worker', desc: 'The helper on another computer: when it may run, pause, and what falls back to the server.' },
     { page: 'settings', tab: 'keys', icon: 'lock', name: 'Services and keys', desc: 'Your own API keys and contact details for MusicBrainz, Last.fm and AI services.' },
+    { page: 'settings', tab: 'server', icon: 'clock', name: 'Time zone', desc: 'When a day starts for plays per day, streaks and listening hours.' },
     { page: 'settings', tab: 'server', icon: 'file-text', name: 'Server config', desc: 'Everything else in config.json: paths, sources, player switches, networking, AI, the Ask box.' },
     { page: 'system', tab: 'backups', icon: 'hard-drive', name: 'Backups', desc: 'What is backed up, where to, and when.' },
   ] },

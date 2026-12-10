@@ -50,7 +50,7 @@ META = HERE / "genre-meta.jsonl"
 EVIDENCE = HERE / "artist-evidence.jsonl"
 MODELS = ("clap_general", "mert95m")
 
-TZ = timezone(timedelta(hours=-4))        # Trinidad and Tobago, no daylight saving
+TZ = _sp.TZ                               # 10 Dec 2026: config "timezone" (was a fixed UTC-4, Trinidad)
 SESSION_GAP = 30 * 60                     # seconds of silence that end a listening session
 READY = {"plays": 500, "active_days": 21, "distinct_songs": 250}   # "enough for a first model pass"
 SIGNAL_Z = 3.0

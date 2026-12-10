@@ -54,7 +54,7 @@ STOP_FILE = SHARED_DIR / "STOP"
 ID_LOCK_TTL = 2 * 60 * 60
 STATE_LOCK_FILE = DIGEST_DIR / "state-write.lock"
 
-TZ_OFFSET = datetime.timezone(datetime.timedelta(hours=-4))
+TZ_OFFSET = _sp.TZ          # 10 Dec 2026: config "timezone" (was a fixed UTC-4, Trinidad)
 # Trial songs per week: the owner's 20 (decision 15 Nov 2026); another user's budget from users.json (default 10).
 WEEKLY_CAP = int(_users.get(_users.current())["budgets"].get("trial_per_week") or 20)
 # 24 Nov 2026 (DSC-03 b): the judge read a hardcoded 14 days and ignored the Listeners card's "Trial length (days)".

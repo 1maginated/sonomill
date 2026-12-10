@@ -52,6 +52,12 @@ def _state(uid):
     return Path(str(_users().state_dir(uid)))
 
 
+def _today():
+    """Today in the install's time zone (config "timezone"), the same zone digest.py counts plays per day in."""
+    import sonopaths
+    return datetime.now(sonopaths.TZ).date()
+
+
 def _age(p):
     try:
         return max(0, int(time.time() - Path(p).stat().st_mtime))
@@ -68,7 +74,7 @@ def stats(uid, today=None):
         return {"ready": False, "note": "Your first listening summary is made overnight, after you've played a few songs."}
     h, lib, sk = d.get("history") or {}, d.get("library") or {}, d.get("skips") or {}
     byday = {str(k): int(v or 0) for k, v in (h.get("plays_by_day") or {}).items()}
-    today = today or date.today()
+    today = today or _today()
     days = [(today - timedelta(days=i)).isoformat() for i in range(29, -1, -1)]
     plays, browser = int(h.get("plays") or 0), int(h.get("plays_browser") or 0)
     gl = sorted((d.get("genres") or {}).get("genres") or [], key=lambda g: -(g.get("plays") or 0))[:8]
