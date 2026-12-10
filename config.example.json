@@ -151,5 +151,21 @@
   },
   "comfyui_url": "",
   "_cover_vision_model_note": "The vision model Library > Cover review's 'Run checks' asks about flagged AI covers (cover_vision.py). Empty: local_models big, else small (a vision model). With ai_backend off only the CPU seam and new-text check runs.",
-  "cover_vision_model": ""
+  "cover_vision_model": "",
+  "_lyrics_note": "Lyrics (docs/LYRICS.md, all editable in Admin > Settings > Lyrics). Switches: \"extras\": {\"lyrics_transcribe\": true} writes AI lyrics for songs that have none; {\"lyrics_similarity\": true} makes lyrics vectors. weight 0 = vectors made but not used in recommendations.",
+  "lyrics": {
+    "engine": "qwen",
+    "qwen_model": "Qwen/Qwen3-ASR-1.7B",
+    "whisper_model": "large-v3",
+    "device": "auto",
+    "separate_vocals": false,
+    "visible_note": true,
+    "min_seconds": 45,
+    "max_seconds": 720,
+    "budget_s": 1800,
+    "retry_days": 90,
+    "avoid_window": "01:00-03:00",
+    "weight": 0.0,
+    "embed_model": "text-embedding-qwen3-embedding-0.6b"
+  }
 }
