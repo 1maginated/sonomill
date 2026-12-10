@@ -113,7 +113,7 @@ function recentHtml(d) {
       <span class="ly-name">${esc(r.name)}</span>
       <span class="muted ly-when">${esc((r.when || '').replace('T', ' ').slice(0, 16))}${r.engine ? `, ${esc(r.engine === 'qwen' ? 'Qwen3-ASR' : r.engine === 'whisper' ? 'Whisper' : r.engine)}` : ''}</span>
       ${!r.exists ? '<span class="muted">Replaced or removed</span>'
-        : r.ours ? `<button type="button" class="btn" data-undo="${esc(r.name)}" aria-label="Remove the AI lyrics of ${esc(r.name)}">Remove</button>`
+        : r.ours ? `<button type="button" class="btn" data-undo="${esc(r.key)}" aria-label="Remove the AI lyrics of ${esc(r.name)}">Remove</button>`
         : '<span class="muted">Edited by a person, kept</span>'}
     </li>`).join('')}</ul>`;
 }
@@ -183,7 +183,7 @@ export function mount(root) {
         if (r) { toast(r.message || 'Saved'); draft = null; await load(); } else b.disabled = false;
       } else if (b.dataset.undo) {
         b.disabled = true;
-        const r = await act('undo', { file: b.dataset.undo }, 'Remove these AI lyrics?', 'Remove');
+        const r = await act('undo', { key: b.dataset.undo }, 'Remove these AI lyrics? The song will not be transcribed again.', 'Remove');
         if (r) { toast(r.message || 'Removed'); await load(); } else b.disabled = false;
       }
     } catch (err) {

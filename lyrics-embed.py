@@ -65,13 +65,16 @@ def _hash(text):
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
 
 
-def update(music, cache, embed):
-    """Bring the cache in line with the lyrics on disk. -> (songs with vectors, newly embedded)."""
+def update(music, cache, embed, model=""):
+    """Bring the cache in line with the lyrics on disk. -> (songs with vectors, newly embedded).
+    model names what made the vectors; when it differs from the cache's, every song is embedded again, because
+    vectors from two models cannot be compared."""
     texts = collect(music)
     old = {}
     try:
         z = np.load(cache, allow_pickle=False)
-        if "hashes" in z.files:
+        same = str(z["model"]) == model if "model" in z.files else not model
+        if "hashes" in z.files and same:
             old = {i: (h, v) for i, h, v in zip(z["ids"].tolist(), z["hashes"].tolist(), list(z["vecs"]))}
     except (OSError, ValueError):
         pass
@@ -90,7 +93,7 @@ def update(music, cache, embed):
     ids = sorted(keep)
     Path(cache).parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(str(cache) + ".tmp.npz")
-    np.savez(tmp, ids=np.array(ids), hashes=np.array([keep[i][0] for i in ids]),
+    np.savez(tmp, model=np.array(model), ids=np.array(ids), hashes=np.array([keep[i][0] for i in ids]),
              vecs=np.array([keep[i][1] for i in ids], dtype=np.float32) if ids else np.zeros((0, 0), dtype=np.float32))
     os.replace(tmp, cache)
     return len(ids), len(todo)
@@ -137,13 +140,17 @@ def main(argv=None, embed=None, settings=None):
     if not (a.force or settings.get("similarity_on")):
         print("lyrics similarity is switched off (Admin > Settings > Lyrics); nothing to do")
         return 0
+    name = settings.get("embed_model") or lyrics_settings.DEFAULTS["embed_model"]
+    model = ""
     if embed is None:
-        embed = lmstudio_embedder(settings.get("embed_model") or lyrics_settings.DEFAULTS["embed_model"]) or local_embedder()
+        embed, model = lmstudio_embedder(name), "lmstudio:" + name
+        if embed is None:
+            embed, model = local_embedder(), "local:" + HF_MODEL
         if embed is None:
             print("no embedding model: load %s in LM Studio or pip install sentence-transformers; nothing to do"
                   % (settings.get("embed_model") or lyrics_settings.DEFAULTS["embed_model"]))
             return 0
-    n, new = update(Path(a.music_dir), Path(a.cache), embed)
+    n, new = update(Path(a.music_dir), Path(a.cache), embed, model)
     print("lyrics vectors: %d songs (%d embedded this run) -> %s" % (n, new, a.cache))
     return 0
 

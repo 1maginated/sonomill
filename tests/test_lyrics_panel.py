@@ -85,18 +85,38 @@ class PanelTest(unittest.TestCase):
 
     def test_undo_removes_one_unchanged_transcription(self):
         a = self.transcribed("a")
-        code, _ = P.act("undo", {"file": str(a), "confirmed": True}, Ctx())
+        code, _ = P.act("undo", {"key": P._key(a), "confirmed": True}, Ctx())
         self.assertEqual(code, 200)
         self.assertFalse(a.exists())
 
     def test_undo_refuses_an_edited_or_unknown_file(self):
         a = self.transcribed("a")
         a.write_text("fixed by a person\n", encoding="utf-8")
-        self.assertEqual(P.act("undo", {"file": str(a), "confirmed": True}, Ctx())[0], 409)
+        self.assertEqual(P.act("undo", {"key": P._key(a), "confirmed": True}, Ctx())[0], 409)
         other = self.lib / "human.lrc"
         other.write_text("real", encoding="utf-8")
-        self.assertEqual(P.act("undo", {"file": str(other), "confirmed": True}, Ctx())[0], 404)
+        self.assertEqual(P.act("undo", {"key": P._key(other), "confirmed": True}, Ctx())[0], 404)
         self.assertTrue(other.exists())
+
+    def test_undo_by_key_picks_the_exact_song_of_two_with_one_name(self):
+        sub = self.lib / "other"
+        sub.mkdir()
+        (sub / "a.mp3").write_bytes(b"x")
+        human = M.write_new(sub / "a.mp3", ".lrc", M.render([(1.0, "words")]), self.led, engine="qwen")
+        human.write_text("fixed by a person\n", encoding="utf-8")
+        ours = self.transcribed("a")
+        rows = {r["key"]: r for r in P.get()["data"]["recent"]}
+        key = next(k for k, r in rows.items() if r["ours"])
+        code, _ = P.act("undo", {"key": key, "confirmed": True}, Ctx())
+        self.assertEqual(code, 200)
+        self.assertFalse(ours.exists())
+        self.assertTrue(human.exists())
+
+    def test_undo_from_the_dashboard_stops_the_song_coming_back(self):
+        a = self.transcribed("a")
+        key = P.get()["data"]["recent"][0]["key"]
+        P.act("undo", {"key": key, "confirmed": True}, Ctx())
+        self.assertIn("a.mp3\tremoved", (self.tmp / "state.tsv").read_text(encoding="utf-8"))
 
     def test_listener_page_admins_may_save(self):
         ctx = Ctx()

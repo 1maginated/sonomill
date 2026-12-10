@@ -197,3 +197,29 @@ def set_aside(path, ledger, keep_dir, note="replaced"):
     shutil.move(str(path), str(dest))
     ledger.forget(path, note)
     return True
+
+
+# ------------------------------------------------------------------------------------------------ run state
+# lyrics-transcribe.tsv: one row per attempt (time, audio file name, status, note); the latest row per song counts.
+STATE_HEADER = "time\tfile\tstatus\tnote"
+AUDIO_EXTS = (".mp3", ".m4a", ".flac", ".opus", ".ogg", ".wav")
+
+
+def audio_for(lyrics_file):
+    """The audio file a lyrics sidecar belongs to (same folder and stem), or a .mp3 name when none is found."""
+    p = Path(lyrics_file)
+    for ext in AUDIO_EXTS:
+        for cand in (p.with_suffix(ext), p.with_suffix(ext.upper())):
+            if cand.exists():
+                return cand
+    return p.with_suffix(".mp3")
+
+
+def append_state(state_file, name, status, note=""):
+    state_file = Path(state_file)
+    new = not state_file.exists()
+    with open(state_file, "a", encoding="utf-8", newline="\n") as fh:
+        if new:
+            fh.write(STATE_HEADER + "\n")
+        fh.write("\t".join([datetime.now().isoformat(timespec="seconds"), name, status,
+                            str(note).replace("\t", " ").replace("\n", " ")[:300]]) + "\n")

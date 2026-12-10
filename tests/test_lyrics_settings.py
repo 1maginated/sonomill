@@ -55,6 +55,20 @@ class SettingsTest(unittest.TestCase):
         self.assertTrue(errors)
         self.assertEqual(self.cfg.read_bytes(), before)
 
+    def test_budget_fits_inside_the_nightly_step_timeout(self):
+        import json as _j
+        sched = _j.loads((Path(S.__file__).parent / "schedule.default.json").read_text(encoding="utf-8"))
+        steps = sched if isinstance(sched, list) else sched.get("steps") or sched.get("jobs") or []
+        text = _j.dumps(sched)
+        self.assertIn("lyrics-transcribe", text)
+        self.assertLess(S.EDITABLE["budget_s"]["range"][1], 2400 - 120)
+
+    def test_longest_below_the_stored_shortest_is_refused(self):
+        S.save({"min_seconds": 300}, self.cfg)
+        s, errors = S.save({"max_seconds": 200}, self.cfg)
+        self.assertTrue(errors)
+        self.assertEqual((s["min_seconds"], s["max_seconds"]), (300, 720))
+
     def test_window_wraps_midnight(self):
         at = lambda h, m=0: datetime(2026, 12, 9, h, m)
         self.assertTrue(S.in_window("01:00-03:00", at(1, 30)))

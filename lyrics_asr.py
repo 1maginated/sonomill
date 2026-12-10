@@ -51,15 +51,24 @@ def load_audio(path, sr=SR, ffmpeg=None):
     return np.frombuffer(out.stdout, dtype=np.float32).copy()
 
 
+_DEMUCS = {}
+
+
+def _demucs(device):
+    """htdemucs, loaded once per run and device."""
+    if device not in _DEMUCS:
+        from demucs.pretrained import get_model
+        _DEMUCS[device] = get_model("htdemucs").to(device).eval()
+    return _DEMUCS[device]
+
+
 def separate_vocals(samples, sr=SR, device="cpu"):
     """The voice alone (Demucs htdemucs, MIT). Raises EngineMissing when demucs is not installed."""
-    if not _have("demucs"):
-        raise EngineMissing("vocal separation needs demucs: pip install demucs")
+    if not (_have("demucs") and _have("torchaudio")):
+        raise EngineMissing("vocal separation needs demucs and torchaudio: pip install demucs torchaudio")
     import torch
     from demucs.apply import apply_model
-    from demucs.pretrained import get_model
-    model = get_model("htdemucs")
-    model.to(device).eval()
+    model = _demucs(device)
     import torchaudio.functional as F
     wav = torch.from_numpy(samples).float()
     wav = F.resample(wav, sr, model.samplerate)

@@ -51,10 +51,12 @@ LEDGER_FILE = HERE / lyrics_marks.LEDGER_NAME
 SECOND_STATE = HERE / "lyrics-second.tsv"
 LOCK_FILE = HERE / "lyrics-transcribe.lock"
 UNDO_DIR = Path(sonopaths.AI) / "lyrics-transcribe" / "undone"
-HEADER = "time\tfile\tstatus\tnote"
-AUDIO_EXTS = (".mp3", ".m4a", ".flac", ".opus", ".ogg", ".wav")
+HEADER = lyrics_marks.STATE_HEADER
+AUDIO_EXTS = lyrics_marks.AUDIO_EXTS
+MAX_ERRORS_IN_A_ROW = 3     # errors on this many songs in a row = the engine or ffmpeg is broken, not the songs
 SR = 16000
 RETRY = ("rejected", "error", "too-short", "too-long")
+NEVER = ("instrumental", "removed")     # removed = an admin took the AI lyrics away; never transcribe again
 # Same list lyrics-second.py uses: kinds of track that almost never have words.
 NO_WORDS = re.compile(r"\b(phonk|montagem|hardstyle|jumpstyle|hardtekk|hard ?tekk|ost|soundtrack|ambien[ct]e|ambiance|"
                       r"\d+ ?hours?|character demo|instrumental|beat|type beat|bgm)\b", re.I)
@@ -79,12 +81,7 @@ def read_state(path=None):
 
 
 def write_state(name, status, note=""):
-    new = not STATE_FILE.exists()
-    with open(STATE_FILE, "a", encoding="utf-8", newline="\n") as fh:
-        if new:
-            fh.write(HEADER + "\n")
-        fh.write("\t".join([datetime.now().isoformat(timespec="seconds"), name, status,
-                            str(note).replace("\t", " ").replace("\n", " ")[:300]]) + "\n")
+    lyrics_marks.append_state(STATE_FILE, name, status, note)
 
 
 def instrumentals():
@@ -125,7 +122,7 @@ def candidates(music, settings, now, state=None):
             prev = state.get(name)
             if prev and prev[0] in RETRY and now - prev[1] < wait:
                 continue
-            if prev and prev[0] == "instrumental":
+            if prev and prev[0] in NEVER:
                 continue
             if NO_WORDS.search(title_of(f)):
                 continue
@@ -171,7 +168,7 @@ def undo(music):
     for p in led.files():
         if lyrics_marks.set_aside(p, led, keep, "undo"):
             n += 1
-            write_state(p.with_suffix(".mp3").name, "undone")
+            write_state(lyrics_marks.audio_for(p).name, "removed", "undo")
         elif p.exists():
             kept += 1
     print("%d transcription(s) removed (copies in %s); %d edited by a person were kept" % (n, keep, kept))
@@ -186,9 +183,12 @@ def pipeline_busy():
     except ImportError:
         return False
     me = os.getpid()
-    for p in psutil.process_iter(["pid", "cmdline"]):
+    for p in psutil.process_iter(["pid", "name", "cmdline"]):
         if p.info["pid"] == me:
             continue
+        name = (p.info.get("name") or "").lower()
+        if not (name.startswith("python") or name in ("powershell.exe", "pwsh.exe", "pwsh")):
+            continue                                 # an editor or grep naming a script is not a running job
         for a in (p.info.get("cmdline") or []):
             if a and any(h in a for h in HEAVY):
                 return True
@@ -220,7 +220,12 @@ def parse_args(argv=None):
     return p.parse_args(argv)
 
 
-def main(argv=None, engine=None, settings=None, loader=None, busy=None, now=None):
+def _inside_quiet_hours(settings, engine, now):
+    """True when this run uses the GPU and now is inside the GPU quiet hours (the nightly cover job)."""
+    return getattr(engine, "device", "cpu") == "cuda" and lyrics_settings.in_window(settings["avoid_window"], now)
+
+
+def main(argv=None, engine=None, settings=None, loader=None, busy=None, now=None, clock=None):
     a = parse_args(argv)
     music = Path(a.music_dir)
     if a.undo:
@@ -242,7 +247,7 @@ def main(argv=None, engine=None, settings=None, loader=None, busy=None, now=None
         except lyrics_asr.EngineMissing as e:
             print("%s; nothing to do" % e)
             return 0
-    if getattr(engine, "device", "cpu") == "cuda" and lyrics_settings.in_window(settings["avoid_window"], now):
+    if _inside_quiet_hours(settings, engine, now):
         print("inside the GPU quiet hours %s (cover job); trying again later" % settings["avoid_window"])
         return 0
     if loader is None:
@@ -254,7 +259,7 @@ def main(argv=None, engine=None, settings=None, loader=None, busy=None, now=None
             return 0
         LOCK_FILE.write_text(str(os.getpid()), encoding="utf-8")
     try:
-        return _run(a, music, engine, settings, loader, now)
+        return _run(a, music, engine, settings, loader, now, clock or datetime.now)
     finally:
         if not a.dry_run:
             try:
@@ -263,7 +268,7 @@ def main(argv=None, engine=None, settings=None, loader=None, busy=None, now=None
                 pass
 
 
-def _run(a, music, engine, settings, loader, now):
+def _run(a, music, engine, settings, loader, now, clock):
     todo = candidates(music, settings, now)
     if a.limit:
         todo = todo[:a.limit]
@@ -271,9 +276,13 @@ def _run(a, music, engine, settings, loader, now):
     print("%d song(s) need lyrics; engine %s on %s; budget %d s" % (len(todo), engine.name, getattr(engine, "device", "?"), budget))
     led = lyrics_marks.Ledger(LEDGER_FILE)
     t0, n = time.monotonic(), {}
+    errors = []                                      # (file name, note) of the errors since the last song that worked
     for i, f in enumerate(todo, 1):
         if time.monotonic() - t0 > budget:
             print("time budget reached after %d songs; the rest wait for the next run" % (i - 1))
+            break
+        if _inside_quiet_hours(settings, engine, clock()):
+            print("the GPU quiet hours %s began; the rest wait for the next run" % settings["avoid_window"])
             break
         label = "[%d/%d] %s" % (i, len(todo), f.name)
         try:
@@ -291,8 +300,24 @@ def _run(a, music, engine, settings, loader, now):
             note = note if path else "a lyrics file appeared meanwhile"
         print("%s -> %s%s" % (label, status, (" (%s)" % note) if note else ""))
         n[status] = n.get(status, 0) + 1
+        if status == "error":
+            errors.append((f.name, note))
+            if len(errors) >= MAX_ERRORS_IN_A_ROW:
+                # Not these songs' fault: the engine, the GPU or ffmpeg is broken. Record nothing, so they are tried
+                # again next run instead of waiting retry_days.
+                print("%d errors in a row: the engine or ffmpeg is not working (%s). Stopping; nothing recorded."
+                      % (len(errors), note))
+                errors = []
+                break
+            continue
         if not a.dry_run:
+            for name, why in errors:                 # a song worked after them, so those files really are bad
+                write_state(name, "error", why)
+            errors = []
             write_state(f.name, status, note)
+    if not a.dry_run:
+        for name, why in errors:
+            write_state(name, "error", why)
     if not a.dry_run and n:
         print("Done. " + " ".join("%s=%d" % kv for kv in sorted(n.items())))
     return 0

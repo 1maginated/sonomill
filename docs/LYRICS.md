@@ -20,6 +20,9 @@ songs that still have no lyrics file and writes words from the singing itself.
 - **Quality gate.** A result is thrown away, and the song left without lyrics, when it has fewer than 25 words or 8
   different words, is mostly one repeated line, is filler such as "music" or "thank you", or has an impossible speed.
   Rejected songs are tried again after 90 days. Instrumentals are skipped this way.
+- **A broken engine is not the songs' fault.** When three songs in a row fail (no GPU memory, a model download cut
+  off, ffmpeg missing), the run stops and records nothing, so those songs are tried again the next night. GPU runs also
+  stop as soon as the quiet hours begin.
 
 ### How AI lyrics are marked, and why they never overwrite real ones
 
@@ -33,7 +36,7 @@ songs that still have no lyrics file and writes words from the singing itself.
 - A song that already has any lyrics file is never transcribed.
 - **Undo:** the Remove button next to a song in Settings > Lyrics removes one; `python lyrics-transcribe.py --undo`
   removes every AI file that is still unchanged. Files are moved to `lyrics-transcribe/undone` in the AI folder, not
-  deleted.
+  deleted, and the song is marked `removed` so it is never transcribed again (real lyrics can still arrive).
 
 ## 2. Lyrics in recommendations (`"extras": {"lyrics_similarity": true}`)
 
@@ -62,8 +65,8 @@ values that differ from the default are written; the old file is kept as `config
 | separate_vocals | off | Demucs before transcription |
 | visible_note | on | the "transcribed by AI" first line |
 | min_seconds / max_seconds | 45 / 720 | songs outside this length are skipped |
-| budget_s | 1800 | time per night |
+| budget_s | 1800 | time per night, at most 2100 (the nightly step stops after 40 minutes) |
 | retry_days | 90 | before a rejected song is tried again |
 | avoid_window | 01:00-03:00 | GPU quiet hours; empty = any time |
 | weight | 0 | lyrics share in recommendations |
-| embed_model | text-embedding-qwen3-embedding-0.6b | LM Studio embedding model |
+| embed_model | text-embedding-qwen3-embedding-0.6b | LM Studio embedding model; changing it redoes every vector |

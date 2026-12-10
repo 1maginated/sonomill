@@ -36,7 +36,8 @@ EDITABLE = {
     "visible_note": {"kind": "bool", "label": "Show \"transcribed by AI\" as the first lyrics line", "default": True},
     "min_seconds": {"kind": "int", "label": "Shortest song to transcribe (seconds)", "range": (10, 600), "default": 45},
     "max_seconds": {"kind": "int", "label": "Longest song to transcribe (seconds)", "range": (60, 3600), "default": 720},
-    "budget_s": {"kind": "int", "label": "Time per night (seconds)", "range": (60, 14400), "default": 1800},
+    "budget_s": {"kind": "int", "label": "Time per night (seconds)", "range": (60, 2100), "default": 1800,
+                 "help": "At most 2100: the nightly step is stopped after 40 minutes."},
     "retry_days": {"kind": "int", "label": "Days before a rejected song is tried again", "range": (1, 3650), "default": 90},
     "avoid_window": {"kind": "window", "label": "Never use the Worker between (HH:MM-HH:MM)", "default": "01:00-03:00",
                      "help": "Keeps GPU work away from the nightly cover job. Empty = any time."},
@@ -147,6 +148,10 @@ def save(changes, path=None):
         return load(path), errors
     if not clean:
         return load(path), []
+    cur = load(path)
+    lo, hi = clean.get("min_seconds", cur["min_seconds"]), clean.get("max_seconds", cur["max_seconds"])
+    if lo >= hi:
+        return cur, ["The shortest song (%d s) must be shorter than the longest song (%d s)" % (lo, hi)]
     with lock_config(path):
         raw = _read(path)
         blk = dict(raw.get(BLOCK)) if isinstance(raw.get(BLOCK), dict) else {}

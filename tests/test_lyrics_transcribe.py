@@ -161,6 +161,57 @@ class RunTest(unittest.TestCase):
                busy=lambda: True, now=datetime(2026, 12, 9, 14, 0))
         self.assertEqual(eng.calls, [])
 
+    def test_an_engine_that_fails_on_every_song_stops_the_run_and_marks_nothing(self):
+        for k in range(6):
+            self.song("broken%d" % k)
+
+        class Broken(FakeEngine):
+            def transcribe(self, *a, **k):
+                self.calls.append(1)
+                raise RuntimeError("CUDA out of memory")
+        eng = Broken()
+        self.assertEqual(self.go(engine=eng), 0)
+        self.assertEqual(len(eng.calls), T.MAX_ERRORS_IN_A_ROW)
+        state = T.STATE_FILE.read_text(encoding="utf-8") if T.STATE_FILE.exists() else ""
+        self.assertNotIn("\terror", state)              # tried again next night, not in 90 days
+
+    def test_one_bad_file_among_good_ones_is_still_recorded(self):
+        self.song("aaab", audio=RuntimeError("ffmpeg could not read the file"))
+        self.song("aaac")
+        self.go()
+        self.assertIn("aaab.mp3\terror", T.STATE_FILE.read_text(encoding="utf-8"))
+
+    def test_gpu_run_stops_when_the_quiet_hours_begin(self):
+        gpu = FakeEngine()
+        gpu.device = "cuda"
+        clock = iter([datetime(2026, 12, 9, 0, 59), datetime(2026, 12, 9, 1, 0)] + [datetime(2026, 12, 9, 1, 5)] * 5)
+        self.assertTrue(T._inside_quiet_hours(self.settings, gpu, datetime(2026, 12, 9, 1, 0)))
+        self.assertFalse(T._inside_quiet_hours(self.settings, FakeEngine(), datetime(2026, 12, 9, 1, 0)))
+        gpu2 = FakeEngine()
+        gpu2.device = "cuda"
+        for k in range(3):
+            self.song("qr%d" % k)
+        T.main(["--music-dir", str(self.lib)], engine=gpu2, settings=self.settings, loader=self.loader,
+               busy=lambda: False, now=datetime(2026, 12, 9, 0, 58), clock=lambda: next(clock))
+        self.assertEqual(len(gpu2.calls), 1)
+
+    def test_a_removed_transcription_is_not_written_again(self):
+        a = self.song("rrrr")
+        self.go()
+        self.assertEqual(self.go("--undo"), 0)
+        self.assertFalse(a.with_suffix(".lrc").exists())
+        self.go()
+        self.assertFalse(a.with_suffix(".lrc").exists())
+        self.assertIn("rrrr.mp3\tremoved", T.STATE_FILE.read_text(encoding="utf-8"))
+
+    def test_removed_state_uses_the_real_audio_name(self):
+        p = self.lib / "ssss.m4a"
+        p.write_bytes(b"x")
+        self.audio[p.name] = singing()
+        self.go()
+        self.go("--undo")
+        self.assertIn("ssss.m4a\tremoved", T.STATE_FILE.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

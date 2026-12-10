@@ -67,6 +67,17 @@ class EmbedTest(unittest.TestCase):
         self.assertEqual(len(fake2.seen), 1)
         self.assertIn("real lyrics replaced", fake2.seen[0])
 
+    def test_a_new_embedding_model_redoes_every_vector(self):
+        self.song("a", LONG)
+        E.update(self.lib, self.cache, FakeEmbed(), model="model-one")
+        again = FakeEmbed()
+        E.update(self.lib, self.cache, again, model="model-one")
+        self.assertEqual(again.seen, [])
+        other = FakeEmbed()
+        E.update(self.lib, self.cache, other, model="model-two")
+        self.assertEqual(len(other.seen), 1)
+        self.assertEqual(str(np.load(self.cache, allow_pickle=False)["model"]), "model-two")
+
     def test_songs_that_lost_their_lyrics_are_dropped(self):
         self.song("a", LONG)
         self.song("b", LONG)

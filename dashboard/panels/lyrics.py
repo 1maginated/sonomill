@@ -4,12 +4,14 @@ engines are installed, what has been transcribed, and Undo for one transcription
 Settings live in lyrics_settings.py (config.json "lyrics" block + the extras "lyrics_transcribe" and "lyrics_similarity");
 the transcriptions in lyrics-transcribed.tsv (lyrics_marks.Ledger). Shown on the Admin tab too (Navidrome admins), so
 nothing here is owner-only, and no file path leaves the server except the song's file name.
-Actions: save {changes} (asks first); undo {file} (asks first; only an unchanged transcription of ours).
+Actions: save {changes} (asks first); undo {key} (asks first; only an unchanged transcription of ours; the song is then
+never transcribed again).
 """
 import sys as _sys
 from pathlib import Path as _P
 if str(_P(__file__).resolve().parents[2]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[2]))
+import hashlib
 import importlib.util
 from pathlib import Path
 
@@ -64,13 +66,18 @@ def _state_counts():
     return counts
 
 
+def _key(path):
+    """A stable id for one ledger entry, so Remove acts on exactly the row clicked (two songs can share a name)."""
+    return hashlib.sha1(str(path).encode("utf-8")).hexdigest()[:16]
+
+
 def _recent(led):
     # newest first; rows written in the same second keep the ledger's order (later line = newer)
     rows = sorted([r for r in led.rows.values() if r[2]][::-1], key=lambda r: r[0], reverse=True)
     out = []
     for r in rows[:RECENT]:
         p = Path(r[1])
-        out.append({"name": p.name, "file": str(p), "when": r[0], "engine": r[3] if len(r) > 3 else "",
+        out.append({"name": p.name, "key": _key(p), "file": str(p), "when": r[0], "engine": r[3] if len(r) > 3 else "",
                     "ours": lyrics_marks.is_ours(p, led), "exists": p.exists()})
     return out
 
@@ -121,9 +128,9 @@ def act(action, body, ctx):
         ctx.log("lyrics settings: %s" % ", ".join(diff))
         return 200, {"ok": True, "message": "Saved."}
     if action == "undo":
-        name = str(body.get("file") or "")
+        key = str(body.get("key") or "")
         led = lyrics_marks.Ledger(LEDGER)
-        match = [p for p in led.files() if str(p) == name or p.name == Path(name).name]
+        match = [p for p in led.files() if key and _key(p) == key]
         if not match:
             return 404, {"error": "That file is not a Sonomill transcription."}
         path = match[0]
@@ -132,6 +139,7 @@ def act(action, body, ctx):
         ctx.need_confirm(body, "Remove the AI lyrics of %s? A copy is kept on the server." % path.name)
         if not lyrics_marks.set_aside(path, led, SET_ASIDE, "undo from the dashboard"):
             return 409, {"error": "%s changed meanwhile and was kept." % path.name}
+        lyrics_marks.append_state(STATE, lyrics_marks.audio_for(path).name, "removed", "undo from the dashboard")
         ctx.log("lyrics transcription removed: %s" % path.name)
-        return 200, {"ok": True, "message": "Removed. The song can get real lyrics or a new transcription."}
+        return 200, {"ok": True, "message": "Removed. The song is not transcribed again, but can still get real lyrics."}
     return 400, {"error": "unknown action"}
