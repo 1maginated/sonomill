@@ -410,9 +410,11 @@ def static_file(rel):
 # owner-only areas below are refused, and the hidden panels never appear in /api/panels, /api/feed or /api/panel/<id>.
 PROXY_TOKEN = HERE / "proxy.token"
 PROXY_DENY = ("/api/camera/", "/api/agent/", "/api/pair", "/api/browse", "/api/img", "/api/text", "/api/open", "/legacy",
-              "/api/laptop", "/review", "/api/review/", "/cover-audit", "/api/cover-audit/",
+              "/api/laptop", "/cover-audit", "/api/cover-audit/",
               "/api/git/")      # 7 Dec 2026 (SEC-04): Commit now / Pull now belong to the hidden git_sync panel
-PROXY_HIDDEN = {"review", "agent", "camera", "immich", "laptop", "laptop_power", "git_sync", "overview", "next", "design_lab",
+# 10 Dec 2026: cover review (/review, /api/review/*, panel "review") is open to the Admin tab. The owner runs the server only
+# through it now, and Navidrome admins are Sonomill admins; ids are checked against the cover list and posts need X-Dash.
+PROXY_HIDDEN = {"agent", "camera", "immich", "laptop", "laptop_power", "git_sync", "overview", "next", "design_lab",
                 "model_bench", "covers_rect", "covers_redo", "covers_v7", "inset_rest"}
 _ptok = {"mt": None, "v": None}
 
@@ -695,7 +697,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, {"error": "not found"})
 
     def _review(self, method, route, q):
-        """Cover approve/skip page (cover_review.py): this PC or the tailnet only. It only records decisions under D:/Music/covers; no music file is touched."""
+        """Cover approve/skip page (cover_review.py): this PC, the tailnet or the Admin tab (Navidrome admins). Decisions are
+        recorded under the covers folder; Apply writes approved covers into the MP3s (old pictures saved first, Undo restores)."""
         if not (self._is_local() or self._is_tailnet()):
             return self._send(403, {"error": "The cover review only works from this PC or your Tailscale devices."})
         import cover_review as CR

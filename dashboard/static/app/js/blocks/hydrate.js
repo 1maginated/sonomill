@@ -16,7 +16,7 @@ export function hydrate(root) {
     el.dataset.mounted = '1';
     load().then(mount => mount(el)).catch(err => {
       console.error('widget', el.dataset.widget, err);
-      el.innerHTML = '<div class="errstate"><div>This module could not load.</div><a class="btn sm" href="/review">Open the big page</a></div>';
+      el.innerHTML = '<div class="errstate"><div>This module could not load.</div><a class="btn sm" href="review">Open the big page</a></div>';
     });
   });
 }

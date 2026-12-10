@@ -149,6 +149,19 @@ class DashboardProxyGate(unittest.TestCase):
                   "/api/panel/agent", "/legacy"):
             self.assertEqual(self.get(p, "T" * 43), 403, p)
 
+    def test_cover_review_opens_in_the_admin_tab(self):
+        """10 Dec 2026: the owner only uses the Admin tab now. Library > Covers > Review and apply (panel review,
+        /api/review/*, the /review big page) must reach Navidrome admins; the owner-only areas stay refused."""
+        import cover_review as CR
+        with mock.patch.object(CR, "listing", return_value={"items": [], "approved": 0, "skipped": 0, "total": 0,
+                                                             "undecided": 0}), \
+             mock.patch.object(CR, "apply_status", return_value={"pending": 0}):
+            for p in ("/api/review/list", "/api/review/apply-status", "/review"):
+                self.assertEqual(self.get(p, "T" * 43), 200, p)
+        self.assertNotIn("review", self.server.PROXY_HIDDEN)
+        for p in ("/api/camera/status", "/api/browse", "/legacy", "/api/cover-audit/list"):
+            self.assertEqual(self.get(p, "T" * 43), 403, p)
+
     def test_proxied_is_never_local_and_hidden_entries_drop(self):
         h = self.server.Handler.__new__(self.server.Handler)
         h.client_address, h.headers, h._proxied = ("127.0.0.1", 1), {"Host": "127.0.0.1:4540"}, True
