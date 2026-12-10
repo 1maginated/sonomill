@@ -391,8 +391,9 @@ function loadMe() {
     (ME.user.listener ? "" : ". Your login isn't set up as a Sonomill listener yet, so search and requests are off.");
   $("#redo").hidden = $("#reset").hidden = !ME.user.listener;
   if (!ME.user.listener && window.SonoLook) {      // PRE-08: no Home data to wait for; the Appearance card still works
-    $("#youBody").innerHTML = '<section class="glass thick panel" id="lookCard"></section>';
+    $("#youBody").innerHTML = '<section class="glass thick panel" id="lookCard"></section><section id="pwCard"></section>';
     window.SonoLook.render($("#lookCard"));
+    if (window.SonoAccount) window.SonoAccount.render($("#pwCard"), ME);   // 10 Dec 2026: admins without a listener record too
   }
 }
 $("#redo").onclick = () => onbStart();

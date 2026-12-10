@@ -265,8 +265,8 @@ def limit_key(ip):
     return str(a) if a is not None else str(ip)
 
 
-def fail_ok(ip):
-    lim = S.web()["login_fails_per_10min"]
+def fail_ok(ip, lim=None):
+    lim = S.web()["login_fails_per_10min"] if lim is None else lim
     now = time.time()
     ip = limit_key(ip)
     with _SLOCK:
@@ -283,6 +283,32 @@ def fail_add(ip):
             oldest = min(FAILS, key=lambda key: FAILS[key][-1])
             FAILS.pop(oldest, None)
         FAILS.setdefault(ip, []).append(now)
+
+
+def fail_clear(key):
+    with _SLOCK:
+        FAILS.pop(limit_key(key), None)
+
+
+def drop_user_sessions(nd_id):
+    """10 Dec 2026: sign a Navidrome login out of this page everywhere (after a password change). -> how many."""
+    with _SLOCK:
+        gone = [k for k, v in SESSIONS.items() if v["user"].get("id") == nd_id]
+        for k in gone:
+            SESSIONS.pop(k, None)
+        if gone:
+            _save_sessions_locked()
+    return len(gone)
+
+
+def scripts_login():
+    """The Navidrome login saved for Sonomill's own scripts (nd_admin's navidrome-login.key, the owner's), or ''."""
+    try:
+        import nd_admin
+        k = nd_admin._read_key(nd_admin.KEYFILE)
+        return str(k[0]) if k else ""
+    except Exception:
+        return ""
 
 
 def _expire_failures_locked(now):
@@ -736,6 +762,8 @@ class Handler(BaseHTTPRequestHandler):
             body = self._body()
             if path == "/api/login":
                 return self._login(body)
+            if path == "/api/me/password":
+                return self._password(body)
             if path == "/api/logout":
                 drop_session(self._sid())
                 return self._send(200, {"ok": True}, extra={"Set-Cookie": "%s=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict%s" % (
@@ -810,6 +838,68 @@ class Handler(BaseHTTPRequestHandler):
         sess = get_session(sid)
         return self._send(200, self._me(sess), extra={"Set-Cookie": cookie})
 
+    def _password(self, body):
+        """10 Dec 2026: POST /api/me/password {current, new, confirm?}: change your own Navidrome password.
+        Security: needs a session and the X-Sonomill header (with the SameSite=Strict cookie, no other site can send it);
+        Navidrome itself checks the current password; wrong guesses are limited per login (listener_dashboard.
+        password_tries_per_10min) and also count on the address's sign-in limit, so a stolen session can't be used to guess
+        at the password. A wrong guess never signs you out. On success every session of this login on this page ends,
+        and this browser gets a new cookie. Passwords are never logged, stored or sent back."""
+        cfg = S.dash()
+        s = self._session()
+        u = s["user"]
+        if not cfg["password_change"]:
+            raise ApiError(403, "Changing your password here is switched off on this server. Ask the admin.")
+        ip, acct = self._ip(), "pw:" + str(u["id"])
+        if not fail_ok(acct, cfg["password_tries_per_10min"]) or not fail_ok(ip):
+            raise ApiError(429, "Too many tries. Wait 10 minutes and try again.")
+        cur, new = body.get("current"), body.get("new")
+        if not isinstance(cur, str) or not cur:
+            raise ApiError(400, "Enter your current password.")
+        if not isinstance(new, str):
+            raise ApiError(400, "Enter a new password.")
+        if len(new) < cfg["password_min_length"]:
+            raise ApiError(400, "Your new password needs at least %d characters." % cfg["password_min_length"])
+        if len(new) > 128:
+            raise ApiError(400, "That password is too long. Keep it under 128 characters.")
+        if "confirm" in body and body.get("confirm") != new:
+            raise ApiError(400, "The two new passwords don't match.")
+        if new == cur:
+            raise ApiError(400, "Pick a password that's different from your current one.")
+        if new.strip().lower() == str(u["username"]).strip().lower():
+            raise ApiError(400, "Your password can't be your username.")
+        if is_blocked_login(u["username"]):
+            raise ApiError(403, "This login can't be changed here.")
+        try:
+            nu = ndclient.change_password(u["username"], cur, new)
+        except ndclient.NDError as e:
+            msg = str(e)
+            if msg == "wrong":
+                fail_add(acct); fail_add(ip)
+                log("password change refused for %s from %s (wrong current password)" % (u["username"], ip))
+                raise ApiError(401, "Your current password isn't right.")
+            if msg == "editing_off":
+                raise ApiError(403, "Navidrome on this server doesn't let people change their own password. Ask the admin.")
+            if msg == "rejected":
+                raise ApiError(400, "Navidrome didn't accept that change. Try a different password.")
+            if msg == "changed_relogin_failed":
+                n = drop_user_sessions(u["id"])
+                log("password changed for %s from %s; %d session(s) signed out" % (u["username"], ip, n))
+                return self._send(200, {"ok": True, "sign_in_again": True, "signed_out": max(0, n - 1),
+                                        "message": "Password changed. Sign in again with your new password."},
+                                  extra={"Set-Cookie": "%s=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict" % COOKIE})
+            raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+        n = drop_user_sessions(u["id"])
+        fail_clear(acct)
+        sid = new_session(nu)
+        log("password changed for %s from %s; %d other session(s) signed out" % (u["username"], ip, max(0, n - 1)))
+        cookie = "%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Strict%s" % (
+            COOKIE, sid, S.web()["session_hours"] * 3600, "; Secure" if self._secure() else "")
+        others = max(0, n - 1)
+        msg = "Password changed. Sign in to your music apps with the new one." + (
+            " You were signed out on %d other device%s." % (others, "" if others == 1 else "s") if others else "")
+        return self._send(200, {"ok": True, "signed_out": others, "message": msg}, extra={"Set-Cookie": cookie})
+
     def _me(self, s):
         u = s["user"]
         st = onboarding.state(u) if u.get("uid") else {"done": True, "picks": {}}
@@ -820,7 +910,9 @@ class Handler(BaseHTTPRequestHandler):
         return {"user": public_user(u), "admin_dashboard": bool(S.admin()["enabled"] and reqqueue.role(u) == "admin"), "onboarding": {"enabled": S.onboarding()["enabled"], "done": done},
                 "requests": {"enabled": req["enabled"] and (req["who"] != "off" or reqqueue.role(u) == "admin"),
                              "youtube_music": req["youtube_music"], "soundcloud": req["soundcloud"],
-                             "max_minutes": req["max_minutes"]}}
+                             "max_minutes": req["max_minutes"]},
+                "password_change": {"enabled": S.dash()["password_change"], "min_length": S.dash()["password_min_length"],
+                                    "scripts_login": bool(u["username"]) and scripts_login().strip().lower() == u["username"].strip().lower()}}
 
     # ---------------------------------------------------------------------------------- GET routes
     def route_get(self, path):

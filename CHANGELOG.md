@@ -18,6 +18,10 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   result, with a split slider to compare them up close. See which songs are still waiting to be painted and which
   failed, filter by kind and flag, use or skip many covers at once, and undo any decision (a written cover gets the old
   one back from the backup). Keyboard: J/K to move, A to use, X to skip, F to flag, Z to undo, ? for the rest.
+- Listeners can change their own password under You > Password, with their current password. It changes their
+  Navidrome login (so their music apps need the new one too) and signs them out of the listener page on other devices.
+  Wrong current passwords are limited (5 per 10 minutes by default). Admins can switch it off or change the limits in
+  Listeners > Requests > My music.
 - "Run checks" on the Cover review page looks for visible seams and new text in AI covers, then asks your vision model
   about the flagged ones. A model's verdict only counts as a problem when the check agrees, otherwise it says "unsure".
 

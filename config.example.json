@@ -85,6 +85,16 @@
     "starter_size": 50,
     "half_life_days": 14.0
   },
+  "listener_dashboard": {
+    "_note": "The listener's own Home, Mixes and You pages (sonoweb/mydash.py). password_* (10 Dec 2026): listeners change their own Navidrome password under You; Navidrome's EnableUserEditing must stay on (its default). Editable in the Admin tab, Listeners > Requests > My music.",
+    "enabled": true,
+    "self_sources": true,
+    "max_sources": 6,
+    "discovery_max_per_week": 20,
+    "password_change": true,
+    "password_min_length": 8,
+    "password_tries_per_10min": 5
+  },
   "requests": {
     "_note": "Song requests (sonoweb/reqqueue.py). who: off | approval | trusted. Admins = Navidrome admins and the owner, no quota.",
     "enabled": true,
