@@ -60,19 +60,34 @@ class LinesTest(unittest.TestCase):
 
 class EngineTest(unittest.TestCase):
     def test_qwen_when_installed(self):
-        with mock.patch.object(A, "_have", side_effect=lambda m: True):
+        with mock.patch.object(A, "_loads", side_effect=lambda m: True):
             self.assertIsInstance(A.make_engine({"engine": "qwen", "qwen_model": "x", "device": "cpu"}), A.QwenEngine)
 
     def test_whisper_fallback_when_qwen_is_missing(self):
-        with mock.patch.object(A, "_have", side_effect=lambda m: m != "qwen_asr"):
+        with mock.patch.object(A, "_loads", side_effect=lambda m: m != "qwen_asr"):
             e = A.make_engine({"engine": "qwen", "whisper_model": "large-v3", "device": "cpu"})
         self.assertIsInstance(e, A.WhisperEngine)
 
     def test_nothing_installed_says_what_to_install(self):
-        with mock.patch.object(A, "_have", return_value=False):
+        with mock.patch.object(A, "_loads", return_value=False):
             with self.assertRaises(A.EngineMissing) as cm:
                 A.make_engine({"engine": "qwen", "device": "cpu"})
         self.assertIn("pip install", str(cm.exception))
+
+    def test_qwen_installed_but_broken_falls_back_to_whisper(self):
+        # 10 Dec on the owner's server: sentence-transformers pulled transformers 5, and qwen-asr (pinned to 4.57.6)
+        # then failed on import with a TypeError. find_spec still said "installed".
+        real_import = __import__
+
+        def fake_import(name, *a, **k):
+            if name == "qwen_asr":
+                raise TypeError("check_model_inputs() got an unexpected keyword argument")
+            if name == "stable_whisper":
+                return mock.MagicMock()
+            return real_import(name, *a, **k)
+        with mock.patch.object(A, "_have", return_value=True), mock.patch("builtins.__import__", side_effect=fake_import):
+            e = A.make_engine({"engine": "qwen", "whisper_model": "large-v3", "device": "cpu"})
+        self.assertIsInstance(e, A.WhisperEngine)
 
 
 if __name__ == "__main__":

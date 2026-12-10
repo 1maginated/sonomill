@@ -30,6 +30,7 @@ Exit 0 = fine (including "switched off", "busy" and "no engine installed").
 import argparse
 import os
 import re
+import subprocess
 import sys
 import time
 from datetime import datetime, timedelta
@@ -51,6 +52,9 @@ LEDGER_FILE = HERE / lyrics_marks.LEDGER_NAME
 SECOND_STATE = HERE / "lyrics-second.tsv"
 LOCK_FILE = HERE / "lyrics-transcribe.lock"
 UNDO_DIR = Path(sonopaths.AI) / "lyrics-transcribe" / "undone"
+# Its own Python, used when it exists: qwen-asr pins transformers 4.57.6, which can clash with what the rest of Sonomill
+# needs (sentence-transformers 6 wants transformers 5). docs/LYRICS.md says how to make it.
+VENV = Path(sonopaths.AI) / "lyrics-venv"
 HEADER = lyrics_marks.STATE_HEADER
 AUDIO_EXTS = lyrics_marks.AUDIO_EXTS
 MAX_ERRORS_IN_A_ROW = 3     # errors on this many songs in a row = the engine or ffmpeg is broken, not the songs
@@ -220,6 +224,12 @@ def parse_args(argv=None):
     return p.parse_args(argv)
 
 
+def venv_python():
+    """The lyrics venv's python, or None when there is no venv."""
+    p = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    return p if p.exists() else None
+
+
 def _inside_quiet_hours(settings, engine, now):
     """True when this run uses the GPU and now is inside the GPU quiet hours (the nightly cover job)."""
     return getattr(engine, "device", "cpu") == "cuda" and lyrics_settings.in_window(settings["avoid_window"], now)
@@ -236,6 +246,12 @@ def main(argv=None, engine=None, settings=None, loader=None, busy=None, now=None
     if not (a.force or settings["transcribe_on"]):
         print("lyrics transcription is switched off (Admin > Settings > Lyrics); nothing to do")
         return 0
+    py = venv_python() if engine is None and not os.environ.get("SONO_LYRICS_IN_VENV") else None
+    if py is not None and os.path.normcase(str(py.resolve())) != os.path.normcase(str(Path(sys.executable).resolve())):
+        print("running in the lyrics Python: %s" % py)
+        env = dict(os.environ, SONO_LYRICS_IN_VENV="1")
+        args = list(sys.argv[1:] if argv is None else argv)
+        return subprocess.run([str(py), os.path.abspath(__file__)] + args, env=env).returncode
     now = now or datetime.now()
     if (busy or pipeline_busy)():
         print("the pipeline or another model job is running; trying again next time")

@@ -24,6 +24,20 @@ songs that still have no lyrics file and writes words from the singing itself.
   off, ffmpeg missing), the run stops and records nothing, so those songs are tried again the next night. GPU runs also
   stop as soon as the quiet hours begin.
 
+### Its own Python (recommended for Qwen3-ASR)
+
+`qwen-asr` needs exactly transformers 4.57.6, while `sentence-transformers` 6 (lyrics vectors without LM Studio) needs
+transformers 5. Installed in the same Python, one of them stops working. So give transcription its own Python: when a
+`lyrics-venv` folder exists in the AI folder, `lyrics-transcribe.py` runs itself again inside it.
+
+```
+python -m venv <AI folder>/lyrics-venv
+<AI folder>/lyrics-venv/Scripts/pip install qwen-asr stable-ts mutagen psutil     # bin/pip on Linux and macOS
+```
+
+Add `demucs` there too for voice separation. With no venv, Qwen3-ASR that installed but fails to load is skipped and
+Whisper is used instead.
+
 ### How AI lyrics are marked, and why they never overwrite real ones
 
 - Every file gets hidden tags `[re:Sonomill lyrics-transcribe]` and `[by:AI transcription]`, and by default a visible first

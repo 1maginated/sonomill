@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _fixtures import load_script  # noqa: E402
@@ -211,6 +212,27 @@ class RunTest(unittest.TestCase):
         self.go()
         self.go("--undo")
         self.assertIn("ssss.m4a\tremoved", T.STATE_FILE.read_text(encoding="utf-8"))
+
+    def test_runs_itself_again_in_the_lyrics_venv_when_there_is_one(self):
+        venv = self.tmp / "lyrics-venv"
+        py = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+        py.parent.mkdir(parents=True)
+        py.write_bytes(b"")
+        calls = []
+        with mock.patch.object(T, "VENV", venv), \
+             mock.patch.object(T.subprocess, "run", side_effect=lambda cmd, **k: calls.append((cmd, k)) or mock.Mock(returncode=0)):
+            rc = T.main(["--music-dir", str(self.lib)], settings=self.settings, busy=lambda: False,
+                        now=datetime(2026, 12, 9, 14, 0))
+        self.assertEqual(rc, 0)
+        self.assertEqual(calls[0][0][0], str(py))
+        self.assertIn("--music-dir", calls[0][0])
+        self.assertEqual(calls[0][1]["env"].get("SONO_LYRICS_IN_VENV"), "1")
+
+    def test_no_venv_means_the_same_python(self):
+        self.song("vvvv")
+        with mock.patch.object(T, "VENV", self.tmp / "none"):
+            self.go()
+        self.assertEqual(len(self.engine.calls), 1)
 
 
 if __name__ == "__main__":
