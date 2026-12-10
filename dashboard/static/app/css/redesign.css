@@ -337,6 +337,34 @@ details.parked > summary { cursor: pointer; font-size: var(--fs-small); color: v
 .at-two { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); padding-top: var(--s2); }
 .at-err { margin: 0; padding: var(--s2) var(--s3); border-radius: var(--r-row); background: var(--surface-2); box-shadow: inset 3px 0 0 var(--ink); font-size: var(--fs-small); }
 .at-err[hidden], #sx-ate[hidden] { display: none !important; }
+/* ---------- Slowed and sped-up versions (9 Dec 2026, roadmap item 15; pages/tempotags.js) ----------
+   Same quiet rows as Activity tags. The one strong mark is the tempo strip: one bar for the whole library, with a solid,
+   a mid and a light ink segment for Slowed, Sped Up and Nightcore, so the share of edits reads at a glance. */
+.tt-strip { display: flex; height: 10px; border-radius: var(--r-pill); overflow: hidden; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); max-width: 560px; }
+.tt-strip > span { display: block; height: 100%; transition: width var(--ease); }
+.tt-s0 { background: var(--ink); }
+.tt-s1 { background: var(--text-2); }
+.tt-s2 { background: var(--text-3); }
+.tt-legend { list-style: none; margin: var(--s2) 0 var(--s4); padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); font-size: var(--fs-small); line-height: var(--lh-small); }
+.tt-legend li { display: inline-flex; align-items: center; gap: var(--s2); }
+.tt-key { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); }
+.tt-form { display: grid; gap: var(--s4); max-width: 640px; }
+.tt-field { display: grid; gap: var(--s1); min-width: 0; }
+.tt-field .seg { flex-wrap: wrap; max-width: 100%; }
+.tt-field .sx-foot, .tt-form .sx-foot { margin: 0; }
+.tt-names { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); padding-top: var(--s2); }
+.tt-names .inp { border: 1px solid var(--line); width: 100%; }
+.tt-ex { margin: var(--s1) 0 var(--s2); font-size: var(--fs-small); line-height: var(--lh-small); }
+.tt-ex summary { cursor: pointer; display: list-item; min-height: var(--hit); padding: var(--s2) 0; box-sizing: border-box; font-weight: 600; }
+.tt-ex h5 { margin: var(--s2) 0 var(--s1); font-size: var(--fs-small); font-weight: 600; }
+.tt-ex ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+.tt-ex li { overflow-wrap: anywhere; }
+.tt-ex .i { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin: 0 var(--s1); }
+.tt-chg { display: block; }
+.tt-t { display: block; font-weight: 500; }
+.tt-undo { margin-top: var(--s3); }
+.tt-undo .sx-foot { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .tt-strip > span { transition: none; } }
 @media (pointer: coarse), (max-width: 767px) {
   .at-x, .at-hit { min-height: 44px; } .at-x { width: 44px; height: 44px; } .at-chip { min-height: 44px; }
   .at-form .inp { min-height: 44px; } .at-foot .btn, .at-acts .btn { flex: 1 1 auto; }

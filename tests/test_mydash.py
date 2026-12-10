@@ -199,6 +199,19 @@ class MyDashTest(HomeTemp):
         mydash.save_prefs("u7", {"onboarding_pool": "default"})
         self.assertIsNone(mydash.user_pool("u7"))
 
+    def test_tempo_pref_saved_for_own_mixes(self):
+        # 9 Dec 2026 (roadmap item 15): each listener picks how many Slowed / Sped Up / Nightcore songs their mixes get.
+        self.assertEqual(mydash.prefs("u7")["tempo_in_mixes"], "default")
+        mydash.save_prefs("u7", {"tempo_in_mixes": "none"})
+        self.assertEqual(mydash.prefs("u7")["tempo_in_mixes"], "none")
+        self.assertEqual(mydash.prefs("u8")["tempo_in_mixes"], "default")
+        self.assertEqual(json.loads((mydash._prefs_file("u7")).read_text(encoding="utf-8"))["tempo_in_mixes"], "none")
+        with self.assertRaises(ValueError):
+            mydash.save_prefs("u7", {"tempo_in_mixes": "lots"})
+        mydash.save_prefs("u1", {"tempo_in_mixes": "fewer"})              # the owner may pick this too
+        self.assertEqual(mydash.prefs("u1")["tempo_in_mixes"], "fewer")
+        self.assertIn(mydash.prefs("u7")["tempo_default"], ("mixed", "fewer", "none"))
+
     def test_onboarding_uses_the_listeners_pool(self):
         from sonoweb import catalog, onboarding
         mydash.save_prefs("u7", {"onboarding_pool": "own"})

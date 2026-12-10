@@ -32,6 +32,7 @@ PLATFORMS = {
                  "a Bandcamp album link like https://artist.bandcamp.com/album/name"),
 }
 POOLS = ("default", "shared", "own")
+TEMPO_CHOICES = ("default", "mixed", "fewer", "none")   # 9 Dec 2026 (roadmap item 15): Slowed / Sped Up songs in my mixes
 PREFS_FILE = "listener-prefs.json"
 
 
@@ -419,7 +420,22 @@ def prefs(uid):
             "discovery_max": S.dash()["discovery_max_per_week"],
             "discovery_locked": owner,
             "onboarding_pool": user_pool(uid) or "default", "pool_default": S.onboarding()["pool"],
-            "notifications": None}
+            "notifications": None, **_tempo_prefs(uid)}
+
+
+def _tempo_prefs(uid):
+    """The listener's "tempo_in_mixes" (default | mixed | fewer | none), the server default and whether tagging is on.
+    daily-mixes.py reads the same file (users.state_dir()/listener-prefs.json)."""
+    p = (_read_json(_prefs_file(uid), {}) or {}).get("tempo_in_mixes")
+    try:
+        import mixplan
+        import sonopaths
+        import tempo_tags
+        st = tempo_tags.settings(mixplan.read_config(sonopaths.CONFIG_FILE))
+    except Exception:
+        st = {"enabled": True, "mixes": "mixed", "names": {"slowed": "Slowed"}, "fewer_share": 0.25}
+    return {"tempo_in_mixes": p if p in TEMPO_CHOICES else "default", "tempo_default": st["mixes"],
+            "tempo_on": bool(st["enabled"]), "tempo_share": st["fewer_share"]}
 
 
 def save_prefs(uid, changes):
@@ -438,6 +454,18 @@ def save_prefs(uid, changes):
         tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
         tmp.replace(f)
         msgs.append("starting picks")
+    if "tempo_in_mixes" in changes:
+        v = str(changes["tempo_in_mixes"])
+        if v not in TEMPO_CHOICES:
+            raise ValueError("Unknown choice.")
+        f = _prefs_file(uid)
+        cur = _read_json(f, {}) or {}
+        cur["tempo_in_mixes"] = v
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_name(f.name + ".tmp")
+        tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+        tmp.replace(f)
+        msgs.append("slowed versions")
     if "discovery" in changes or "discovery_per_week" in changes:
         if uid == u.OWNER_UID:
             raise ValueError("Your own Discovery settings stay in users.py.")
