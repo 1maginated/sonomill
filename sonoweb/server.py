@@ -13,7 +13,7 @@ request can only name a result this server returned to the same session (a token
 served only for songs offered to that session. Failed sign-ins are limited per client address on top of Navidrome's own
 limiter. Nothing secret is logged.
 """
-import argparse, hashlib, http.cookies, json, mimetypes, os, re, secrets, sys, threading, time, traceback, urllib.parse
+import argparse, base64, hashlib, hmac, http.cookies, json, mimetypes, os, re, secrets, sys, threading, time, traceback, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -40,6 +40,7 @@ MAX_PREVIEWS_PER_SESSION = 60
 PREVIEW_TTL_S = 600
 MAX_FAILED_CLIENTS = 4096
 _LAST_STATE_SWEEP = 0.0
+OWN_TS_NAMES = set()   # this server's *.ts.net names, as seen by /api/route through Tailscale (the direct page's ping CORS)
 
 
 def log(msg):
@@ -70,6 +71,57 @@ def _key(sid):
     return hashlib.sha256(("sonomill-session:" + (sid or "")).encode("utf-8")).hexdigest()
 
 
+# 9 Dec 2026 (login audit LOGIN-01): the saved sign-ins used to hold each listener's Subsonic salt + token in plain text. That
+# pair works as their password on Navidrome's whole API until the password changes, and md5(password + salt) can be cracked
+# offline back to the password itself. Now the pair is sealed with a key made from the session cookie, which only the browser
+# holds (the file keeps a hash of it), so the file alone opens nothing. Standard library only: HMAC-SHA256 as the keystream
+# (counter mode, random nonce per seal) and as the integrity tag (encrypt-then-MAC, separate keys).
+SECRET_FIELDS = ("salt", "token")
+
+
+def _seal_keys(sid):
+    raw = (sid or "").encode("utf-8")
+    return (hmac.new(raw, b"sonomill-seal-enc", hashlib.sha256).digest(),
+            hmac.new(raw, b"sonomill-seal-mac", hashlib.sha256).digest())
+
+
+def _stream(key, nonce, n):
+    out, i = b"", 0
+    while len(out) < n:
+        out += hmac.new(key, nonce + i.to_bytes(4, "big"), hashlib.sha256).digest()
+        i += 1
+    return out[:n]
+
+
+def seal(sid, secret):
+    """dict -> text that only the holder of this session cookie can open."""
+    enc, mac = _seal_keys(sid)
+    nonce = secrets.token_bytes(16)
+    data = json.dumps(secret, separators=(",", ":")).encode("utf-8")
+    ct = bytes(a ^ b for a, b in zip(data, _stream(enc, nonce, len(data))))
+    tag = hmac.new(mac, nonce + ct, hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(nonce + ct + tag).decode("ascii")
+
+
+def unseal(sid, blob):
+    """The dict seal() was given, or None (wrong cookie, damaged or forged text)."""
+    try:
+        raw = base64.urlsafe_b64decode(str(blob).encode("ascii"))
+    except (ValueError, TypeError, UnicodeError):
+        return None
+    if len(raw) < 16 + 32 + 2:
+        return None
+    nonce, ct, tag = raw[:16], raw[16:-32], raw[-32:]
+    enc, mac = _seal_keys(sid)
+    if not hmac.compare_digest(tag, hmac.new(mac, nonce + ct, hashlib.sha256).digest()):
+        return None
+    try:
+        out = json.loads(bytes(a ^ b for a, b in zip(ct, _stream(enc, nonce, len(ct)))).decode("utf-8"))
+    except (ValueError, UnicodeError):
+        return None
+    return out if isinstance(out, dict) else None
+
+
 def _save_sessions_locked():
     """Write the signed-in sessions (no offers or previews) to SESSION_FILE; caller holds _SLOCK. Never raises."""
     if not SESSION_FILE:
@@ -78,7 +130,9 @@ def _save_sessions_locked():
     tmp = path.with_name(path.name + ".tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        data = json.dumps({"v": 1, "sessions": {k: {"user": v["user"], "t": v["t"]} for k, v in SESSIONS.items()}})
+        data = json.dumps({"v": 2, "sessions": {
+            k: {"user": {f: x for f, x in v["user"].items() if f not in SECRET_FIELDS}, "t": v["t"], "sealed": v["sealed"]}
+            for k, v in SESSIONS.items() if v.get("sealed")}})
         fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(data)
@@ -96,20 +150,27 @@ def load_sessions():
     if not SESSION_FILE:
         return 0
     try:
-        raw = json.loads(Path(SESSION_FILE).read_text(encoding="utf-8")).get("sessions") or {}
+        doc = json.loads(Path(SESSION_FILE).read_text(encoding="utf-8"))
+        # a version 1 file (PR #91) holds the Subsonic pair in plain text: drop it, everyone signs in once more
+        raw = (doc.get("sessions") or {}) if doc.get("v") == 2 else {}
     except (OSError, ValueError, AttributeError):
         raw = {}
     now, expiry = time.time(), S.web()["session_hours"] * 3600
     keep = {}
     for k, v in raw.items() if isinstance(raw, dict) else ():
         try:
-            user, t = dict(v["user"]), float(v["t"])
+            user, t, sealed = dict(v["user"]), float(v["t"]), str(v["sealed"])
             if not re.fullmatch(r"[0-9a-f]{64}", k) or now - t > expiry or not user.get("id") or not user.get("username"):
                 continue
         except (KeyError, TypeError, ValueError):
             continue
+        for f in SECRET_FIELDS:
+            user.pop(f, None)
         user["uid"] = uid_for(user["id"])           # a listener switched off since then loses their listener features
-        keep[k] = {"user": user, "t": t, "offers": {}, "previews": {}}
+        # "locked": the Subsonic pair is still sealed; get_session() opens it with the cookie on the first request
+        # admin_checked 0: an admin session read back from disk is re-checked with Navidrome on its first admin request, so
+        # an entry written into the file by someone else (LOGIN-06) cannot open the Admin tab with a made-up login
+        keep[k] = {"user": user, "t": t, "offers": {}, "previews": {}, "sealed": sealed, "locked": True, "admin_checked": 0}
     keep = dict(sorted(keep.items(), key=lambda kv: kv[1]["t"])[-MAX_SESSIONS:])
     with _SLOCK:
         SESSIONS.clear()
@@ -133,7 +194,8 @@ def new_session(nd_user):
         while len(SESSIONS) >= MAX_SESSIONS:
             oldest = min(SESSIONS, key=lambda key: SESSIONS[key]["t"])
             SESSIONS.pop(oldest, None)
-        SESSIONS[_key(sid)] = {"user": user, "t": now, "offers": {}, "previews": {}}
+        SESSIONS[_key(sid)] = {"user": user, "t": now, "offers": {}, "previews": {},
+                               "sealed": seal(sid, {f: nd_user.get(f) for f in SECRET_FIELDS})}
         _save_sessions_locked()
     return sid
 
@@ -170,6 +232,16 @@ def get_session(sid):
             SESSIONS.pop(_key(sid), None)
             _save_sessions_locked()
             return None
+        if s.get("locked"):                          # brought back from the file: open the sealed Subsonic pair
+            secret = unseal(sid, s.get("sealed"))
+            if not secret:
+                SESSIONS.pop(_key(sid), None)
+                _save_sessions_locked()
+                return None
+            s["user"].update({f: secret.get(f) for f in SECRET_FIELDS})
+            s.pop("locked", None)
+        if s.get("revoked"):
+            return None
         return s
 
 
@@ -183,9 +255,20 @@ def offer(sess, item):
     return dict(item, token=tok, url=None)
 
 
+def limit_key(ip):
+    """9 Dec 2026 (login audit LOGIN-02): the sign-in limiter counts an IPv6 client by its /64, the block one home or one
+    server gets, or a single attacker could take a fresh address from it for every few guesses."""
+    import ipaddress
+    a = _addr(ip)
+    if a is not None and a.version == 6:
+        return str(ipaddress.ip_network("%s/64" % a, strict=False))
+    return str(a) if a is not None else str(ip)
+
+
 def fail_ok(ip):
     lim = S.web()["login_fails_per_10min"]
     now = time.time()
+    ip = limit_key(ip)
     with _SLOCK:
         _expire_failures_locked(now)
         return len(FAILS.get(ip, [])) < lim
@@ -193,6 +276,7 @@ def fail_ok(ip):
 
 def fail_add(ip):
     now = time.time()
+    ip = limit_key(ip)
     with _SLOCK:
         _expire_failures_locked(now)
         if ip not in FAILS and len(FAILS) >= MAX_FAILED_CLIENTS:
@@ -365,12 +449,34 @@ def still_admin(sess, now=None):
     """7 Dec 2026 (SEC-05): re-ask Navidrome (as that user) whether this admin still is one, at most every
     admin_web.recheck_minutes. The owner (uid u1) is an admin by uid and needs no check. A failed check refuses."""
     u = sess["user"]
-    if not u.get("is_admin") or u.get("uid") == "u1":
+    if sess.get("revoked"):
+        return False
+    owner = u.get("uid") == "u1"
+    if not u.get("is_admin") and not owner:
         return True
     mins = S.admin()["recheck_minutes"]
     now = now or time.time()
-    if mins <= 0 or now - sess.get("admin_checked", sess["t"]) < mins * 60:
+    last = sess.get("admin_checked", sess["t"])
+    if last and (mins <= 0 or now - last < mins * 60):        # 0 = read back from disk: always checked once
         return True
+    if owner:
+        # 9 Dec 2026 (login audit LOGIN-03): the owner is an admin by uid, so the check above never ran for them and a stolen
+        # owner session kept the Admin tab for the full session_hours even after a password change. Now the session's own
+        # Subsonic login is tried: Navidrome turning it down (the password changed) ends the session; an outage does not.
+        try:
+            ndclient.Subsonic(u).call("ping.view")
+            ok = True
+        except ndclient.NDError as e:
+            ok = e.code not in (40, 41, 44, 401, 403)
+        except Exception:
+            ok = True
+        with _SLOCK:
+            sess["admin_checked"] = now
+            if not ok:
+                sess["revoked"] = True
+        if not ok:
+            log("admin rights re-check: the owner session's login no longer works; signed out")
+        return ok
     try:
         info = ndclient.Subsonic(u).call("getUser.view", username=u["username"]).get("user") or {}
         ok = bool(info.get("adminRole"))
@@ -459,6 +565,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
+        self._hsts()
         self.end_headers()
         if self.command == "HEAD":
             return
@@ -508,6 +615,11 @@ class Handler(BaseHTTPRequestHandler):
             log("admin %s: POST %s" % (s["user"]["username"], sub[:120]))
         return adminproxy.forward(self, method, sub, s["user"], body=body)
 
+    def _hsts(self):
+        """9 Dec 2026 (login audit LOGIN-05): over HTTPS, tell the browser never to try this host over plain HTTP."""
+        if self._secure():
+            self.send_header("Strict-Transport-Security", "max-age=31536000")
+
     def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
         if isinstance(body, (dict, list)):
             body = json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -522,7 +634,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; media-src 'self'; "
-                                                    "style-src 'self'; script-src 'self'; frame-ancestors 'none'")
+                                                    "style-src 'self'; script-src 'self'; frame-ancestors 'none'; "
+                                                    "base-uri 'self'; form-action 'self'; object-src 'none'")
+        self._hsts()
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -592,7 +706,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         except _Ping:
             origin = self.headers.get("Origin") or ""
-            ok = re.fullmatch(r"https://[a-z0-9-]+\.[a-z0-9-]+\.ts\.net", origin)
+            # 9 Dec 2026 (login audit LOGIN-08): only this server's own Tailscale name, the one the page asked /api/route from
+            ok = re.fullmatch(r"https://[a-z0-9-]+\.[a-z0-9-]+\.ts\.net", origin) and origin[8:] in OWN_TS_NAMES
             return self._send(200, {"sonomill": True}, extra={"Access-Control-Allow-Origin": origin, "Vary": "Origin"} if ok else {"Vary": "Origin"})
         except Exception as e:
             log("GET %s: %s\n%s" % (path, e, traceback.format_exc()))
@@ -614,7 +729,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._login(body)
             if path == "/api/logout":
                 drop_session(self._sid())
-                return self._send(200, {"ok": True}, extra={"Set-Cookie": "%s=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict" % COOKIE})
+                return self._send(200, {"ok": True}, extra={"Set-Cookie": "%s=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict%s" % (
+                    COOKIE, "; Secure" if self._secure() else "")})
             return self._send(200, self.route_post(path, body))
         except ApiError as e:
             if path and path.startswith("/admin"):          # 30 Nov 2026: why the Admin tab stays on "Loading the dashboard"
@@ -675,6 +791,9 @@ class Handler(BaseHTTPRequestHandler):
                 log("sign-in refused from %s" % ip)
                 raise ApiError(401, "That username or password didn't work. It's the same login as your music app.")
             raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+        old = self._sid()
+        if old:                                        # a new sign-in replaces the session this browser had
+            drop_session(old)
         sid = new_session(u)
         log("sign-in %s from %s" % (u["username"], ip))
         cookie = "%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Strict%s" % (
@@ -702,6 +821,9 @@ class Handler(BaseHTTPRequestHandler):
         q = self._q()
         one = lambda k, d="": (q.get(k) or [d])[0]
         if path == "/api/route":                                      # 30 Nov 2026: direct page route, no sign-in needed
+            host = (self.headers.get("Host") or "").split(":")[0].lower()
+            if self._via_proxy() and re.fullmatch(r"[a-z0-9-]+\.[a-z0-9-]+\.ts\.net", host) and len(OWN_TS_NAMES) < 8:
+                OWN_TS_NAMES.add(host)
             return direct_route(self.headers.get("Host") or "")
         if path == "/api/ping":                                       # the probe from the Funnel page (CORS for that page only)
             raise _Ping()
