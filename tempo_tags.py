@@ -45,7 +45,12 @@ LEGACY = {"slowed + reverb": "slowed", "slowed & reverb": "slowed", "slowed and 
 _NAME_OK = re.compile(r"^[\w&+' .-]{1,40}$", re.U)
 # Extra spellings, only inside brackets or after " - ", " | ", " : " ("Slow Dancing in the Dark" is a real title).
 _SEGMENTS = re.compile(r"[\(\[\{]([^\)\]\}]*)[\)\]\}]|\s[-|:–—]\s(.*)$")
-_EXTRA_SLOW = re.compile(r"\bslow(?:er|ed)?\b")
+# "slow" alone after a dash is often the song's own name ("ODETARI - YOU'RE TOO SLOW", preview 10 Dec 2026), so the extra
+# spellings need an edit word with it: "slow + reverb", "slower & harder", "slow version".
+_EXTRA_SLOW = re.compile(r"\bslower\b|\bslow(?:ed)?\s*(?:[+&x]|and\b|reverb|version|ver\b|edit\b|down\b|mix\b)")
+# Small capitals that Unicode folding leaves alone ("ᴠɪꜱɪᴏɴ (ꜱʟᴏᴡᴇᴅ)", preview 10 Dec 2026).
+_SMALL_CAPS = str.maketrans("ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ", "abcdefghijklmnoprstuvwyz")
+_SPACED = re.compile(r"(?<!\S)(?:\w ){3,}\w(?!\S)")
 EXAMPLES = 15
 
 
@@ -84,7 +89,8 @@ def is_tagged(genres, st):
 def family(title, artist=""):
     """'slowed' | 'sped' | 'nightcore' | None, from the title (and artist) words."""
     import songid
-    fam = songid.parse(title or "", artist or "")["tempo"]
+    title, artist = _plain(title), _plain(artist)
+    fam = songid.parse(title, artist)["tempo"]
     if fam in FAMILIES:
         return fam
     text = songid.fold(title or "")
@@ -92,6 +98,12 @@ def family(title, artist=""):
         if _EXTRA_SLOW.search(a or b):
             return "slowed"
     return None
+
+
+def _plain(s):
+    """Small capitals to letters and spaced-out words ("s l o w e d") joined, before the title rules read it."""
+    s = (s or "").translate(_SMALL_CAPS)
+    return _SPACED.sub(lambda m: m.group(0).replace(" ", ""), s)
 
 
 def target_genres(genres, fam, st):
