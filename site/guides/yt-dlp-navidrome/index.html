@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>yt-dlp for Navidrome: Download Music With Tags and Covers</title>
+<meta name="description" content="A yt-dlp command for a Navidrome library: audio only, artist and title tags, square cover art, tidy folders and no repeat downloads, option by option.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://1maginated.github.io/sonomill/guides/yt-dlp-navidrome/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="theme-color" content="#F5F6F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171616" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sonomill">
+<meta property="og:title" content="yt-dlp for Navidrome: download music with clean tags and square covers">
+<meta property="og:description" content="A yt-dlp command for a Navidrome library: audio only, artist and title tags, square cover art, tidy folders and no repeat downloads, option by option.">
+<meta property="og:url" content="https://1maginated.github.io/sonomill/guides/yt-dlp-navidrome/">
+<meta property="og:image" content="https://1maginated.github.io/sonomill/social-preview.png">
+<meta property="og:image:alt" content="The Sonomill orbit-note logo beside a glass music player over a red sun">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Sonomill","item":"https://1maginated.github.io/sonomill/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://1maginated.github.io/sonomill/guides/"},{"@type":"ListItem","position":3,"name":"yt-dlp for Navidrome","item":"https://1maginated.github.io/sonomill/guides/yt-dlp-navidrome/"}]},{"@type":"TechArticle","@id":"https://1maginated.github.io/sonomill/guides/yt-dlp-navidrome/#article","headline":"yt-dlp for Navidrome: download music with clean tags and square covers","description":"A yt-dlp command for a Navidrome library: audio only, artist and title tags, square cover art, tidy folders and no repeat downloads, option by option.","inLanguage":"en","datePublished":"2026-12-10","dateModified":"2026-12-10","author":{"@type":"Person","name":"1maginated","url":"https://github.com/1maginated"},"publisher":{"@type":"Organization","name":"Sonomill","url":"https://1maginated.github.io/sonomill/"},"mainEntityOfPage":"https://1maginated.github.io/sonomill/guides/yt-dlp-navidrome/","image":"https://1maginated.github.io/sonomill/social-preview.png","about":[{"@id":"https://1maginated.github.io/sonomill/#app"}]}]}</script>
+<link rel="preload" href="../../fonts/Oswald-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/Manrope-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../guides/guide.css">
+<script>try{const t=localStorage.getItem("sm-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top glass">
+  <a class="brand" href="../../" aria-label="Sonomill home">
+    <img class="lt" src="../../img/logo-color.svg" alt="" width="117" height="32">
+    <img class="dk" src="../../img/logo-color-dark.svg" alt="" width="117" height="32">
+  </a>
+  <nav aria-label="Guides"><a href="../../guides/youtube-playlist-to-navidrome/">YouTube playlist</a><a href="../../guides/yt-dlp-navidrome/" aria-current="page">yt-dlp</a><a href="../../guides/soundcloud-bandcamp-to-navidrome/">SoundCloud and Bandcamp</a><a href="https://github.com/1maginated/sonomill">GitHub</a></nav>
+  <button class="theme" type="button" aria-label="Switch to dark theme" id="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+</header>
+<main id="main" class="page">
+<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Sonomill</a></li><li><a href="../../guides/">Guides</a></li><li aria-current="page">yt-dlp for Navidrome</li></ol></nav>
+<h1><span>yt-dlp</span> <span>for Navidrome</span></h1>
+<p class="lede">yt-dlp will happily download a playlist, but by default you get video files with messy names and no tags, which Navidrome shows as one huge "Unknown Album". These are the options that turn a download into something that looks right in Navidrome and in your Subsonic app.</p>
+<p class="meta">Updated 10 December 2026. About 7 minutes to read.</p>
+
+<section class="route glass" aria-labelledby="route-h">
+  <h2 id="route-h">What the command does</h2>
+  <ol>
+    <li><b>Audio only</b>no video kept</li>
+    <li><b>Tags</b>artist and title from the video</li>
+    <li><b>Cover</b>thumbnail cropped square</li>
+    <li><b>Folders</b>one per artist, read by Navidrome</li>
+  </ol>
+</section>
+
+<nav class="toc" aria-labelledby="toc-h">
+  <h2 id="toc-h">On this page</h2>
+  <ol>
+    <li><a href="#install">Install yt-dlp and ffmpeg</a></li>
+    <li><a href="#command">The command</a></li>
+    <li><a href="#options">What each option does</a></li>
+    <li><a href="#covers">Square covers</a></li>
+    <li><a href="#titles">Cleaner titles</a></li>
+    <li><a href="#tags">Proper tags with MusicBrainz</a></li>
+    <li><a href="#navidrome">Let Navidrome see the files</a></li>
+    <li><a href="#automate">Running it on a schedule</a></li>
+  </ol>
+</nav>
+
+<h2 id="install">Install yt-dlp and ffmpeg</h2>
+<p>yt-dlp needs ffmpeg to pull the audio out and embed covers.</p>
+<ul>
+  <li>Windows: <code>winget install yt-dlp.yt-dlp Gyan.FFmpeg</code></li>
+  <li>macOS: <code>brew install yt-dlp ffmpeg</code></li>
+  <li>Linux: <code>pipx install yt-dlp</code> plus ffmpeg from your package manager</li>
+</ul>
+<p>YouTube changes often, so update yt-dlp before a big download (<code>yt-dlp -U</code>, or the same package manager).</p>
+
+<h2 id="command">The command</h2>
+<p>Run it from Navidrome's music folder, or point <code>-o</code> at it:</p>
+<pre><code>yt-dlp -x --audio-format mp3 --audio-quality 0 \
+  --embed-metadata --embed-thumbnail \
+  --parse-metadata "title:%(artist)s - %(title)s" \
+  --download-archive archive.txt \
+  -o "%(artist,uploader)s/%(title)s.%(ext)s" \
+  "PLAYLIST_LINK"</code></pre>
+<p>In Windows PowerShell, end each line with a backtick (<code>`</code>) instead of a backslash, or put it all on one line.</p>
+
+<h2 id="options">What each option does</h2>
+<div class="scroll stack"><table>
+  <thead><tr><th scope="col">Option</th><th scope="col">Why Navidrome needs it</th></tr></thead>
+  <tbody>
+    <tr><td><code>-x --audio-format mp3</code></td><td>Keeps only the audio, as MP3 that every Subsonic app plays. Use <code>--audio-format opus</code> to skip re-encoding and save space if your apps play Opus.</td></tr>
+    <tr><td><code>--audio-quality 0</code></td><td>Best variable bitrate for the conversion.</td></tr>
+    <tr><td><code>--embed-metadata</code></td><td>Writes title, artist and date into the file. Navidrome reads tags, not file names.</td></tr>
+    <tr><td><code>--embed-thumbnail</code></td><td>Puts the video thumbnail inside the file, so Navidrome shows a cover.</td></tr>
+    <tr><td><code>--parse-metadata "title:%(artist)s - %(title)s"</code></td><td>Splits "Artist - Song" video titles into separate artist and title tags. Videos without a " - " keep their title and the channel name.</td></tr>
+    <tr><td><code>--download-archive archive.txt</code></td><td>Remembers every video already downloaded, so a re-run only fetches new songs.</td></tr>
+    <tr><td><code>-o "%(artist,uploader)s/%(title)s.%(ext)s"</code></td><td>One folder per artist, falling back to the channel name. Navidrome doesn't need folders, but they keep the disk readable.</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="covers">Square covers</h2>
+<p>Video thumbnails are 16:9, so albums look letterboxed in most players. This addition crops the thumbnail to a centred square before it is embedded:</p>
+<pre><code>--convert-thumbnails jpg \
+--ppa "ThumbnailsConvertor+ffmpeg_o:-c:v mjpeg -qmin 1 -qscale:v 1 -vf crop=\"'if(gt(ih,iw),iw,ih)':'if(gt(iw,ih),ih,iw)'\""</code></pre>
+<p>A centre crop cuts off text and faces near the edges, and keeps channel logos and burned-in titles. Sonomill's optional cover step looks for faces and the subject before cropping, and keeps the original thumbnail so a bad crop can be redone.</p>
+
+<h2 id="titles">Cleaner titles</h2>
+<p>Strip the usual video extras from the title tag with <code>--replace-in-metadata</code>:</p>
+<pre><code>--replace-in-metadata title "\s*[\(\[](Official|Lyric|Lyrics|Audio|Music Video|Visualizer|HD|4K)[^\)\]]*[\)\]]" ""</code></pre>
+<p>It catches "(Official Video)", "[Lyric Video]", "(Audio)" and similar. Add your own words to the list as you find them.</p>
+
+<h2 id="tags">Proper tags with MusicBrainz</h2>
+<p>yt-dlp only knows what the video page says: no album, often no year, and no genre. For a library that groups into real albums, run a MusicBrainz tagger over the new files afterwards:</p>
+<ul>
+  <li><a href="https://picard.musicbrainz.org/">MusicBrainz Picard</a>, a desktop app where you check each match.</li>
+  <li><a href="https://beets.io/">beets</a>, a command-line tagger: <code>beet import -s path/to/new/songs</code> imports them as singletons.</li>
+</ul>
+<p>Navidrome follows its own <a href="https://www.navidrome.org/docs/usage/library/tagging/">tagging guidelines</a>; Album Artist and Album tags matter most for how songs group.</p>
+
+<h2 id="navidrome">Let Navidrome see the files</h2>
+<p>Save the files inside the folder Navidrome scans (its <code>MusicFolder</code> setting, <code>/music</code> in the usual Docker setup). Recent Navidrome versions notice new files by themselves; otherwise start a scan from the web interface or set a scan schedule. The songs then appear in every Subsonic app signed in to your server.</p>
+
+<h2 id="automate">Running it on a schedule</h2>
+<p>To keep a playlist current, run the same command on a timer: cron on Linux, Task Scheduler on Windows. The download archive makes repeat runs cheap. What a timer can't do is take songs you removed from the playlist out of the library, re-tag them, or keep separate libraries for different people.</p>
+<p>That is the job <a href="../../">Sonomill</a> was built for. It runs yt-dlp on your playlists every 8 minutes, removes songs you took off the playlist, tags with MusicBrainz, adds synced lyrics and square covers, and gives every listener their own mixes. The <a href="../youtube-playlist-to-navidrome/">YouTube playlist to Navidrome guide</a> compares both routes.</p>
+<p class="note">Only download what you have the right to keep, follow the terms of the services you use and the copyright law where you live, and keep your server private. This is not legal advice.</p>
+
+<section class="cta glass" aria-labelledby="cta-h">
+  <h2 id="cta-h">Skip the flags</h2>
+  <p>Sonomill runs yt-dlp for you, on a schedule, with tags, lyrics and covers handled. Free and open source.</p>
+  <div class="actions"><a class="btn primary" href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">Read the install guide</a><a class="btn" href="../youtube-playlist-to-navidrome/">Compare the options</a></div>
+</section>
+</main>
+<footer>
+  <span>Sonomill, MIT license. Not affiliated with YouTube, Google, SoundCloud, Bandcamp, Spotify or Navidrome. Not legal advice.</span>
+  <a href="../../guides/">All guides</a><a href="../../#install">Install Sonomill</a><a href="https://github.com/1maginated/sonomill">Source on GitHub</a>
+</footer>
+<script src="../../guides/guide.js" defer></script>
+</body>
+</html>
