@@ -321,13 +321,28 @@ def gym_external():
 GYM_EXTERNAL = False
 
 
+def tempo_external():
+    """9 Dec 2026 (roadmap item 15): while config.json "tempo_tags" is on, tempo_tags.py owns Slowed / Sped Up / Nightcore
+    (decided by the title). -> the lower-case values this tagger then never writes and keeps as the file has them; empty = off."""
+    try:
+        import mixplan
+        import tempo_tags
+        st = tempo_tags.settings(mixplan.read_config(_sp.CONFIG_FILE))
+        return set(tempo_tags.tempo_values(st)) if st["enabled"] else set()
+    except Exception:
+        return set()
+
+
+TEMPO_VALUES = set()
+
+
 def tag_values(rec):
     """What goes into the Genre tag: up to 3 genres + styles (5 total, de-duplicated) + Gym (unless GYM_EXTERNAL)."""
     vals = []
     for t in list(rec.get("genres") or []) + list(rec.get("styles") or []):
         if t and t.lower() not in [v.lower() for v in vals]:
             vals.append(t)
-    vals = [v for v in vals if not (GYM_EXTERNAL and v.lower() == "gym")][:5]
+    vals = [v for v in vals if not (GYM_EXTERNAL and v.lower() == "gym") and v.lower() not in TEMPO_VALUES][:5]
     if rec.get("gym") and not GYM_EXTERNAL:
         vals.append("Gym")
     return vals
@@ -794,8 +809,9 @@ def run(args):
     log("Seed playlist: %d songs matched%s." % (len(seed_ids), (" (" + seed_err + ")") if seed_err else ""))
     if len(seed_ids) < 8:
         log("Fewer than 8 matched Gym Seed songs; seed tracks remain explicit positives, but they cannot calibrate expansion yet.")
-    global GYM_EXTERNAL
+    global GYM_EXTERNAL, TEMPO_VALUES
     GYM_EXTERNAL = gym_external()
+    TEMPO_VALUES = tempo_external()
     if GYM_EXTERNAL:
         log("Gym is learned and written by activity_tags.py (config.json activity_tags); this run leaves Gym values alone.")
     else:
@@ -1048,6 +1064,13 @@ def run(args):
                 log("Could not read tags of %s: %s" % (vid, e))
                 continue
             values = [g for g in values if g.lower() != "gym"] + have_gym[:1]
+        if TEMPO_VALUES:          # keep the file's own tempo value exactly as tempo_tags.py (or a person) left it
+            try:
+                have_tempo = [g for g in read_tags(files[vid])["genre"] if g.lower() in TEMPO_VALUES]
+            except Exception as e:
+                log("Could not read tags of %s: %s" % (vid, e))
+                continue
+            values = [g for g in values if g.lower() not in TEMPO_VALUES] + have_tempo[:1]
         try:
             write_genres(files[vid], values)
         except Exception as e:

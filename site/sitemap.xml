@@ -2,6 +2,22 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://1maginated.github.io/sonomill/</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-10</lastmod>
+  </url>
+  <url>
+    <loc>https://1maginated.github.io/sonomill/guides/</loc>
+    <lastmod>2026-12-10</lastmod>
+  </url>
+  <url>
+    <loc>https://1maginated.github.io/sonomill/guides/youtube-playlist-to-navidrome/</loc>
+    <lastmod>2026-12-10</lastmod>
+  </url>
+  <url>
+    <loc>https://1maginated.github.io/sonomill/guides/yt-dlp-navidrome/</loc>
+    <lastmod>2026-12-10</lastmod>
+  </url>
+  <url>
+    <loc>https://1maginated.github.io/sonomill/guides/soundcloud-bandcamp-to-navidrome/</loc>
+    <lastmod>2026-12-10</lastmod>
   </url>
 </urlset>

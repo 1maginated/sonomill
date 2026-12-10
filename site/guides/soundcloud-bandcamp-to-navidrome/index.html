@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SoundCloud and Bandcamp to Navidrome: Download Guide</title>
+<meta name="description" content="Add SoundCloud tracks and sets and Bandcamp albums to Navidrome: buy and download, use yt-dlp, or let Sonomill check and tag songs before they reach your library.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://1maginated.github.io/sonomill/guides/soundcloud-bandcamp-to-navidrome/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="theme-color" content="#F5F6F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171616" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sonomill">
+<meta property="og:title" content="How to get SoundCloud and Bandcamp music into Navidrome">
+<meta property="og:description" content="Add SoundCloud tracks and sets and Bandcamp albums to Navidrome: buy and download, use yt-dlp, or let Sonomill check and tag songs before they reach your library.">
+<meta property="og:url" content="https://1maginated.github.io/sonomill/guides/soundcloud-bandcamp-to-navidrome/">
+<meta property="og:image" content="https://1maginated.github.io/sonomill/social-preview.png">
+<meta property="og:image:alt" content="The Sonomill orbit-note logo beside a glass music player over a red sun">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Sonomill","item":"https://1maginated.github.io/sonomill/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://1maginated.github.io/sonomill/guides/"},{"@type":"ListItem","position":3,"name":"SoundCloud and Bandcamp to Navidrome","item":"https://1maginated.github.io/sonomill/guides/soundcloud-bandcamp-to-navidrome/"}]},{"@type":"TechArticle","@id":"https://1maginated.github.io/sonomill/guides/soundcloud-bandcamp-to-navidrome/#article","headline":"How to get SoundCloud and Bandcamp music into Navidrome","description":"Add SoundCloud tracks and sets and Bandcamp albums to Navidrome: buy and download, use yt-dlp, or let Sonomill check and tag songs before they reach your library.","inLanguage":"en","datePublished":"2026-12-10","dateModified":"2026-12-10","author":{"@type":"Person","name":"1maginated","url":"https://github.com/1maginated"},"publisher":{"@type":"Organization","name":"Sonomill","url":"https://1maginated.github.io/sonomill/"},"mainEntityOfPage":"https://1maginated.github.io/sonomill/guides/soundcloud-bandcamp-to-navidrome/","image":"https://1maginated.github.io/sonomill/social-preview.png","about":[{"@id":"https://1maginated.github.io/sonomill/#app"}]}]}</script>
+<link rel="preload" href="../../fonts/Oswald-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/Manrope-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../guides/guide.css">
+<script>try{const t=localStorage.getItem("sm-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top glass">
+  <a class="brand" href="../../" aria-label="Sonomill home">
+    <img class="lt" src="../../img/logo-color.svg" alt="" width="117" height="32">
+    <img class="dk" src="../../img/logo-color-dark.svg" alt="" width="117" height="32">
+  </a>
+  <nav aria-label="Guides"><a href="../../guides/youtube-playlist-to-navidrome/">YouTube playlist</a><a href="../../guides/yt-dlp-navidrome/">yt-dlp</a><a href="../../guides/soundcloud-bandcamp-to-navidrome/" aria-current="page">SoundCloud and Bandcamp</a><a href="https://github.com/1maginated/sonomill">GitHub</a></nav>
+  <button class="theme" type="button" aria-label="Switch to dark theme" id="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+</header>
+<main id="main" class="page">
+<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Sonomill</a></li><li><a href="../../guides/">Guides</a></li><li aria-current="page">SoundCloud and Bandcamp to Navidrome</li></ol></nav>
+<h1><span>SoundCloud and</span> <span>Bandcamp</span> <span>to Navidrome</span></h1>
+<p class="lede">Navidrome serves the music files on your disk, so SoundCloud and Bandcamp music has to arrive as files first. There are three ways to do that, from the one that pays the artist to the one that runs itself.</p>
+<p class="meta">Updated 10 December 2026. About 5 minutes to read.</p>
+
+<section class="route glass" aria-labelledby="route-h">
+  <h2 id="route-h">The route a song takes</h2>
+  <ol>
+    <li><b>Link</b>a track, set or album</li>
+    <li><b>Download</b>purchase or yt-dlp</li>
+    <li><b>Check</b>tags and cover before it goes in</li>
+    <li><b>Navidrome</b>streams it to any Subsonic app</li>
+  </ol>
+</section>
+
+<nav class="toc" aria-labelledby="toc-h">
+  <h2 id="toc-h">On this page</h2>
+  <ol>
+    <li><a href="#buy">Bandcamp purchases: download them</a></li>
+    <li><a href="#yt-dlp">Free tracks with yt-dlp</a></li>
+    <li><a href="#sonomill">With Sonomill: a checked inbox</a></li>
+    <li><a href="#quality">Audio quality</a></li>
+  </ol>
+</nav>
+
+<h2 id="buy">Bandcamp purchases: download them</h2>
+<p>If you bought it on Bandcamp, you already own a proper copy. Open your collection on Bandcamp, choose download, and pick FLAC (or MP3 320 if space matters). Unzip the album into Navidrome's music folder. Bandcamp files come with full tags and the album cover, so they need no clean-up, and the artist got paid.</p>
+<p>Sonomill can do this part for you: <code>extsources.py purchases</code> runs <a href="https://github.com/meeb/bandcampsync">bandcampsync</a>, a separate open-source tool, to fetch your purchases into the same checked inbox described below.</p>
+<p>Many SoundCloud artists turn on a download button too, which gives you their original upload. Use it when it's there.</p>
+
+<h2 id="yt-dlp">Free tracks with yt-dlp</h2>
+<p><a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> handles SoundCloud tracks and sets and Bandcamp tracks and albums, not just YouTube. For anything the artist streams for free:</p>
+<pre><code>yt-dlp -x --embed-metadata --embed-thumbnail \
+  --download-archive archive.txt \
+  -o "%(artist,uploader)s/%(album,playlist_title|Singles)s/%(title)s.%(ext)s" \
+  "https://soundcloud.com/ARTIST/sets/SET_NAME"</code></pre>
+<p>The same line works with a Bandcamp album link (<code>https://ARTIST.bandcamp.com/album/NAME</code>). Leaving out <code>--audio-format</code> keeps the file as it was streamed instead of converting it again. The <a href="../yt-dlp-navidrome/">yt-dlp for Navidrome guide</a> explains each option, square covers and MusicBrainz tagging.</p>
+<p>SoundCloud uploads are often DJ mixes, edits and bootlegs with titles like "ARTIST - Song (Someone Remix) [FREE DL]", so check the tags before they land next to your albums.</p>
+
+<h2 id="sonomill">With Sonomill: a checked inbox</h2>
+<p><a href="../../">Sonomill</a>, a free add-on for Navidrome, takes SoundCloud and Bandcamp links next to your YouTube playlists. New songs don't go straight into your library: they wait in a quarantine folder until you promote them, so a 2-hour mix or a mistagged bootleg never shows up in your daily mixes.</p>
+<pre><code>docker compose exec scheduler python extsources.py fetch "LINK"   <span class="c"># into quarantine</span>
+docker compose exec scheduler python extsources.py list           <span class="c"># see what is waiting</span>
+docker compose exec scheduler python extsources.py promote all --apply</code></pre>
+<p>To skip the manual step, set <code>"sources": {"auto_promote": "matched"}</code> and the nightly run promotes songs with a confident MusicBrainz match by itself (or <code>"all"</code> to promote everything after a waiting period). Each song is matched on MusicBrainz while it waits, and once promoted it goes through the same genre and cover jobs as the rest of the library. <a href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">INSTALL.md</a> has the full setup.</p>
+
+<h2 id="quality">Audio quality</h2>
+<div class="scroll stack"><table>
+  <thead><tr><th scope="col">Source</th><th scope="col">What you get</th></tr></thead>
+  <tbody>
+    <tr><td>Bandcamp purchase</td><td>FLAC, ALAC, WAV or MP3 320, full tags and cover</td></tr>
+    <tr><td>SoundCloud download button</td><td>The artist's original upload</td></tr>
+    <tr><td>Bandcamp free stream</td><td>MP3 at 128 kbps</td></tr>
+    <tr><td>SoundCloud stream</td><td>Usually 128 kbps MP3 or 64 kbps Opus</td></tr>
+  </tbody>
+</table></div>
+<p>Streams are fine on a phone and in the car. For albums you love, buying them gives you better audio and supports the people who made them.</p>
+<p class="note">Only download what you have the right to keep, follow the terms of the services you use and the copyright law where you live, and keep your server private. This is not legal advice.</p>
+
+<section class="cta glass" aria-labelledby="cta-h">
+  <h2 id="cta-h">One library for every source</h2>
+  <p>Sonomill brings YouTube playlists, SoundCloud and Bandcamp into one tagged Navidrome library. Free and open source.</p>
+  <div class="actions"><a class="btn primary" href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">Read the install guide</a><a class="btn" href="../youtube-playlist-to-navidrome/">YouTube playlists guide</a></div>
+</section>
+</main>
+<footer>
+  <span>Sonomill, MIT license. Not affiliated with YouTube, Google, SoundCloud, Bandcamp, Spotify or Navidrome. Not legal advice.</span>
+  <a href="../../guides/">All guides</a><a href="../../#install">Install Sonomill</a><a href="https://github.com/1maginated/sonomill">Source on GitHub</a>
+</footer>
+<script src="../../guides/guide.js" defer></script>
+</body>
+</html>

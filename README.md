@@ -12,6 +12,11 @@
 > Runs on Windows, Linux and a NAS: with Docker, or with pipx where Docker is not wanted. CPU only is fine; a GPU or a second
 > computer for the AI extras is optional. Website: https://1maginated.github.io/sonomill/
 
+New to this? The guides explain the whole route, with or without Sonomill:
+[YouTube playlist to Navidrome](https://1maginated.github.io/sonomill/guides/youtube-playlist-to-navidrome/),
+[yt-dlp for Navidrome](https://1maginated.github.io/sonomill/guides/yt-dlp-navidrome/) and
+[SoundCloud and Bandcamp to Navidrome](https://1maginated.github.io/sonomill/guides/soundcloud-bandcamp-to-navidrome/).
+
 ## What it does
 
 - **Playlist sync.** Add a YouTube playlist, and new songs in it are downloaded as MP3s (with yt-dlp) on a schedule. Songs you remove from the playlist leave your library.

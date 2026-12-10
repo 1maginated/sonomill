@@ -191,3 +191,57 @@ class Report(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TempoCard(_Tmp):
+    """Roadmap item 15 (9 Dec 2026): the "Slowed and sped-up versions" card edits config.json "tempo_tags"."""
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(P, "_tempo_folder", return_value=self.dir / "tempo")
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_view_defaults(self):
+        code, d = P.act("tempo", {}, Ctx())
+        self.assertEqual(code, 200)
+        self.assertTrue(d["settings"]["enabled"])
+        self.assertEqual(d["settings"]["mixes"], "mixed")
+        self.assertEqual(d["settings"]["names"]["slowed"], "Slowed")
+        self.assertEqual(set(d["counts"]), {"Slowed", "Sped Up", "Nightcore"})
+        self.assertEqual(d["library"], 1000)
+        self.assertIsNone(d["last_run"])
+        self.assertFalse(d["can_undo"])
+
+    def test_save_keeps_other_config_and_validates(self):
+        code, d = P.act("tempo_save", {"enabled": True, "mixes": "fewer", "fewer_share": 0.3, "own_mix": True,
+                                       "names": {"slowed": "Slowed", "sped": "Sped Up", "nightcore": "Nightcore"}}, Ctx())
+        self.assertEqual(code, 200, d)
+        cfg = self.cfgj()
+        self.assertEqual(cfg["other"], {"keep": 1})
+        self.assertEqual(cfg["tempo_tags"]["mixes"], "fewer")
+        self.assertEqual(cfg["tempo_tags"]["fewer_share"], 0.3)
+        self.assertTrue(cfg["tempo_tags"]["own_mix"])
+        self.assertEqual(len(cfg["activity_tags"]), 2)
+        for bad in ({"mixes": "lots"}, {"fewer_share": 2}, {"names": {"slowed": "a/b"}}, {"names": {"slowed": "Gym"}},
+                    {"names": {"slowed": "Same", "sped": "same"}}):
+            code, d = P.act("tempo_save", bad, Ctx())
+            self.assertEqual(code, 400, bad)
+        self.assertEqual(self.cfgj()["tempo_tags"]["mixes"], "fewer")
+
+    def test_undo_needs_confirm_and_turns_switch_off(self):
+        (self.dir / "tempo").mkdir()
+        (self.dir / "tempo" / "changes.jsonl").write_text('{"id": "x"}\n', encoding="utf-8")
+        self.assertTrue(P.act("tempo", {}, Ctx())[1]["can_undo"])
+        with self.assertRaises(_Confirm):
+            P.act("tempo_undo", {}, Ctx())
+        with mock.patch.object(P, "_start_tempo") as st:
+            code, d = P.act("tempo_undo", {"confirmed": True}, Ctx())
+        self.assertEqual(code, 200)
+        st.assert_called_once_with("--undo")
+        self.assertFalse(self.cfgj()["tempo_tags"]["enabled"])
+
+    def test_preview_starts_a_dry_run(self):
+        with mock.patch.object(P, "_start_tempo") as st:
+            code, d = P.act("tempo_preview", {}, Ctx(proxied=True))
+        self.assertEqual(code, 200)
+        st.assert_called_once_with()

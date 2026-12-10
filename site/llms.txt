@@ -16,6 +16,9 @@ Sonomill runs on your own computer: Windows, Linux or a NAS, with Docker Compose
 
 ## Docs
 
+- [Guide: YouTube playlist to Navidrome](https://1maginated.github.io/sonomill/guides/youtube-playlist-to-navidrome/): download a YouTube or YouTube Music playlist into Navidrome and keep it synced
+- [Guide: yt-dlp for Navidrome](https://1maginated.github.io/sonomill/guides/yt-dlp-navidrome/): a yt-dlp command with tags, square covers and a download archive
+- [Guide: SoundCloud and Bandcamp to Navidrome](https://1maginated.github.io/sonomill/guides/soundcloud-bandcamp-to-navidrome/): purchases, free streams and Sonomill's quarantine inbox
 - [Website](https://1maginated.github.io/sonomill/): overview, screenshots, hardware table and FAQ
 - [README](https://github.com/1maginated/sonomill/blob/main/README.md): features and quick start
 - [INSTALL.md](https://github.com/1maginated/sonomill/blob/main/INSTALL.md): full install guide and hardware table
