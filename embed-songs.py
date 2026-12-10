@@ -29,7 +29,7 @@ import argparse, ctypes, importlib.util, json, shutil, sys, time
 from pathlib import Path
 import numpy as np
 
-LIB = Path(str(_sp.LIB / r"FULL PLAYLIST V2"))
+LIB = Path(str(_sp.MAIN_DIR))
 CACHE = Path(str(_sp.AI / r"embed-cache"))
 LOG = Path(str(_sp.AI / r"embed-songs.log"))
 LOCK = Path(str(_sp.AI / r"embed-songs.lock"))

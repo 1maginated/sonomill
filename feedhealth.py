@@ -86,6 +86,22 @@ def _proc_running(fragment):
     return False
 
 
+def _service_running(name, max_beat_s=300):
+    """9 Dec 2026 (G3a): True when scheduler.py's status file says the service runs and its heartbeat is fresh. With Docker
+    the scheduler and its services live in another container than the dashboard, where a process check cannot see them.
+    None when there is no readable status file or the heartbeat is stale."""
+    try:
+        st = json.loads((DIGEST / "scheduler-status.json").read_text(encoding="utf-8"))
+        jobs = st.get("jobs") or {}
+        import datetime as _dt
+        beat = _dt.datetime.fromisoformat(jobs["_scheduler"]["heartbeat"])
+        if (_dt.datetime.now() - beat).total_seconds() > max_beat_s:
+            return None
+        return (jobs.get(name) or {}).get("state") == "running"
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def check():
     """List of {key, name, level (ok/info/warn/bad), text}."""
     out = []
@@ -103,7 +119,8 @@ def check():
     if up:
         lvl = "info" if age is None or age > QUIET_INFO_H else "ok"
         out.append({"key": "feed:receiver", "name": "browser listens", "level": lvl,
-                    "text": "Listen receiver up; last browser listen %s ago" % _fmt_h(age)})
+                    # 9 Dec 2026 (G3a fresh install): a new install has none yet; "never ago" read as a glitch
+                    "text": "Listen receiver up; " + ("no browser listen yet" if age is None else "last browser listen %s ago" % _fmt_h(age))})
     else:
         why = " (waiting for the Tailscale address)" if st.get("state") == "waiting_for_address" else ""
         out.append({"key": "feed:receiver", "name": "browser listens", "level": "bad",
@@ -116,6 +133,8 @@ def check():
     label = sw.get("player_label") or "AmpSonic"
     pname = "AmpSonic starts" if label == "AmpSonic" else "%s starts" % label
     run = _proc_running("nowplaying_poll.py")
+    if run is not True and _service_running("nowplaying-poll"):
+        run = True                      # Docker: the scheduler container runs it
     last = _last_t(DIGEST / "nowplaying-api.jsonl", "t")
     age = (time.time() - last) / 3600 if last else None
     if not sw.get("nowplaying_poll", True):
@@ -128,7 +147,8 @@ def check():
         lvl = "info" if age is None or age > QUIET_INFO_H else "ok"
         out.append({"key": "feed:poller", "name": pname, "level": lvl,
                     # 23 Nov 2026 (UI-05): "last song start seen", not "last start", which read as the poll's own start
-                    "text": "Now Playing poll %s; last song start seen %s ago" % ("running" if run else "state unknown", _fmt_h(age))})
+                    "text": "Now Playing poll %s; %s" % ("running" if run else "state unknown",
+                                                         "no song start seen yet" if age is None else "last song start seen %s ago" % _fmt_h(age))})
 
     # 2b. Navidrome plugin (Sonomill Bridge): exact starts and skips from every player, via listen_receiver.py /plugin
     if sw.get("plugin_events", True):

@@ -32,6 +32,7 @@ PLATFORMS = {
                  "a Bandcamp album link like https://artist.bandcamp.com/album/name"),
 }
 POOLS = ("default", "shared", "own")
+TEMPO_CHOICES = ("default", "mixed", "fewer", "none")   # 9 Dec 2026 (roadmap item 15): Slowed / Sped Up songs in my mixes
 PREFS_FILE = "listener-prefs.json"
 
 
@@ -211,6 +212,12 @@ def now(user, sub):
 
 
 # ------------------------------------------------------------------------------------------------------------ sources
+def _main_name():
+    """The owner's main playlist name (config "main_playlist", see sonopaths.MAIN_NAME)."""
+    import sonopaths
+    return sonopaths.MAIN_NAME
+
+
 def _srcmod():
     try:
         import sources
@@ -235,7 +242,7 @@ def sources(uid):
         locked = uid == u.OWNER_UID and s.get("role") in ("main", "gym")      # read by sync.ps1, removable since 30 Nov 2026
         supported = bool(sm and plat in getattr(sm, "PLATFORMS", {}))
         if locked:                                   # the owner's main and Gym: sync.ps1 reads them, not sources.py
-            state, text = "ok", "Read by the main sync (sync.ps1) every 8 minutes."
+            state, text = "ok", "Read by the main playlist sync every 8 minutes."
         elif not u.source_url(uid, sid):
             state, text = "bad", "No link saved. Remove it and add it again."
         elif not supported:
@@ -339,7 +346,7 @@ def add_source(uid, platform, link, name, dry=False):
     if dry:
         if owner_yt:
             return ("Add '%s'? From the next 8-minute syncs it is read with your YouTube cookies (a few songs per run), its "
-                    "songs download into FULL PLAYLIST V2, and it shows in your app as '%s'." % (name, shown))
+                    "songs download into %s, and it shows in your app as '%s'." % (name, _main_name(), shown))
         if platform == "youtube":
             return ("Add '%s'? Sonomill reads it every few minutes and downloads a few new songs each time into your library. "
                     "It must be public or unlisted." % name)
@@ -358,11 +365,11 @@ def remove_question(uid, src):
     """The confirmation sentence for removing one source (also used by the admin Listeners page's wording)."""
     name = src.get("name") or {"main": "main", "gym": "Gym"}.get(src.get("role"), src.get("id"))
     if uid == _users().OWNER_UID and src.get("role") in ("main", "gym"):
-        return ("Remove your %s playlist? The main sync (sync.ps1) stops reading it from its next run; a run already going "
+        return ("Remove your %s playlist? The main playlist sync stops reading it from its next run; a run already going "
                 "finishes first. %s Nothing is deleted: songs that only this playlist held become prune candidates, moved "
                 "only if you later approve a prune dry run. To undo, add the playlist link again here." % (
                     "main" if src.get("role") == "main" else "Gym",
-                    "FULL PLAYLIST V2 stays in your app exactly as it is now." if src.get("role") == "main"
+                    "%s stays in your app exactly as it is now." % _main_name() if src.get("role") == "main"
                     else "Gym-only songs already downloaded stay."))
     return ("Stop reading '%s'? Its list stays in your app as it is now and nothing is deleted. Songs that only this "
             "playlist held may be tidied up later, only after an admin check." % name)
@@ -413,7 +420,22 @@ def prefs(uid):
             "discovery_max": S.dash()["discovery_max_per_week"],
             "discovery_locked": owner,
             "onboarding_pool": user_pool(uid) or "default", "pool_default": S.onboarding()["pool"],
-            "notifications": None}
+            "notifications": None, **_tempo_prefs(uid)}
+
+
+def _tempo_prefs(uid):
+    """The listener's "tempo_in_mixes" (default | mixed | fewer | none), the server default and whether tagging is on.
+    daily-mixes.py reads the same file (users.state_dir()/listener-prefs.json)."""
+    p = (_read_json(_prefs_file(uid), {}) or {}).get("tempo_in_mixes")
+    try:
+        import mixplan
+        import sonopaths
+        import tempo_tags
+        st = tempo_tags.settings(mixplan.read_config(sonopaths.CONFIG_FILE))
+    except Exception:
+        st = {"enabled": True, "mixes": "mixed", "names": {"slowed": "Slowed"}, "fewer_share": 0.25}
+    return {"tempo_in_mixes": p if p in TEMPO_CHOICES else "default", "tempo_default": st["mixes"],
+            "tempo_on": bool(st["enabled"]), "tempo_share": st["fewer_share"]}
 
 
 def save_prefs(uid, changes):
@@ -432,6 +454,18 @@ def save_prefs(uid, changes):
         tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
         tmp.replace(f)
         msgs.append("starting picks")
+    if "tempo_in_mixes" in changes:
+        v = str(changes["tempo_in_mixes"])
+        if v not in TEMPO_CHOICES:
+            raise ValueError("Unknown choice.")
+        f = _prefs_file(uid)
+        cur = _read_json(f, {}) or {}
+        cur["tempo_in_mixes"] = v
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_name(f.name + ".tmp")
+        tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+        tmp.replace(f)
+        msgs.append("slowed versions")
     if "discovery" in changes or "discovery_per_week" in changes:
         if uid == u.OWNER_UID:
             raise ValueError("Your own Discovery settings stay in users.py.")

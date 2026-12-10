@@ -1,16 +1,66 @@
-// settings.js - Settings: Appearance, Covers, Worker, Services & keys (pages/keys.js), Access & devices, Data sources.
+// settings.js - Settings: All settings (an index of every setting, 9 Dec 2026), Appearance, Covers, Worker, Services & keys (pages/keys.js), Access & devices, Data sources.
 // Redesign (21 Nov 2026): panels are data sources now. Data sources lists each one, where the app shows it and how fresh it is;
 // it no longer draws unplaced panels as live cards (those are in Project, Lab).
 import { esc, age } from '../util.js';
 import { store, ls, prefs } from '../store.js';
 import { icon } from '../ui/icon.js';
 import { statusPill } from '../ui/pill.js';
-import { shownAt, isLab } from '../pages.js';
+import { shownAt, isLab, pageDef, tabsFor } from '../pages.js';
+import { hrefFor } from '../router.js';
 import { applyPrefs } from '../prefs.js';
 import { refractSupported } from '../refract.js';
 import { toast } from '../ui/toast.js';
 import { mount as coverSettings } from './coversettings.js';
 import { mount as workerSettings } from './workersettings.js';
+
+// 9 Dec 2026: All settings. One list of every setting in the dashboard, grouped the way an admin thinks about them, with the page
+// it lives on. Settings that belong beside their work (activity tags, request limits, backups) stay where they are and are linked
+// from here, so the Covers-only-by-search problem cannot come back for them either. An entry whose page or tab is hidden (the
+// /sonomill/admin proxy hides owner-only parts) is left out. tests/test_settings_index.py checks every Settings tab is listed.
+export const SETTINGS_INDEX = [
+  { title: 'Music and library', items: [
+    { page: 'settings', tab: 'covers', icon: 'image', name: 'Covers', desc: 'How new songs get their square cover: presets, crop and fill, official album art, AI outpaint.' },
+    { page: 'library', tab: 'tags', icon: 'activity', name: 'Activity tags', desc: 'Tags such as Gym or Study that you make, and the playlists they learn from.' },
+    { page: 'library', tab: 'tags', icon: 'gauge', name: 'Slowed and sped-up versions', desc: 'Slowed, Sped Up and Nightcore tags, and how many of these songs go into daily mixes.' },
+    { page: 'library', tab: 'playlist', icon: 'sparkles', name: 'Playlist box', desc: 'Describe-a-playlist service and its model.' },
+  ] },
+  { title: 'People', items: [
+    { page: 'listeners', tab: 'requests', icon: 'list-checks', name: 'Song requests', desc: 'Approve requests and set how many each listener may ask for.' },
+    { page: 'listeners', tab: 'add', icon: 'plus', name: 'Add someone', desc: 'Give a new listener a library and playlists.' },
+    { page: 'listeners', tab: 'access', icon: 'lock', name: 'Who can sign in', desc: 'Multi-user switch and the devices allowed in.' },
+  ] },
+  { title: 'Server', items: [
+    { page: 'settings', tab: 'worker', icon: 'bot', name: 'Worker', desc: 'The helper on another computer: when it may run, pause, and what falls back to the server.' },
+    { page: 'settings', tab: 'keys', icon: 'lock', name: 'Services and keys', desc: 'Your own API keys and contact details for MusicBrainz, Last.fm and AI services.' },
+    { page: 'settings', tab: 'server', icon: 'file-text', name: 'Server config', desc: 'Everything else in config.json: paths, sources, player switches, networking, AI, the Ask box.' },
+    { page: 'system', tab: 'backups', icon: 'hard-drive', name: 'Backups', desc: 'What is backed up, where to, and when.' },
+  ] },
+  { title: 'This dashboard', items: [
+    { page: 'settings', tab: 'config', icon: 'sliders', name: 'Appearance', desc: 'Theme, wallpaper, glass, text size, start page and the Today sections. Saved in this browser.' },
+    { page: 'settings', tab: 'access', icon: 'shield', name: 'Access and devices', desc: 'Which device you are viewing from and the dashboard version.' },
+    { page: 'settings', tab: 'modules', icon: 'puzzle', name: 'Data sources', desc: 'Every panel feeding the pages, where it shows and whether it loads.' },
+  ] },
+];
+
+function settingsIndex(root) {
+  const has = it => !!pageDef(it.page) && tabsFor(it.page).some(t => t.id === it.tab);
+  const where = it => {
+    if (it.page === 'settings') return '';
+    const d = pageDef(it.page), t = tabsFor(it.page).find(x => x.id === it.tab);
+    return `${d.title}, ${t.title}`;
+  };
+  const link = it => {
+    const tabs = tabsFor(it.page);
+    return hrefFor(it.page, tabs.length && tabs[0].id === it.tab ? '' : it.tab);
+  };
+  const groups = SETTINGS_INDEX.map(g => ({ ...g, items: g.items.filter(has) })).filter(g => g.items.length);
+  root.innerHTML = `<div class="sx-index">${groups.map((g, gi) => `<section class="card sx-group" aria-labelledby="sxg${gi}">
+      <h2 class="sx-gt" id="sxg${gi}">${esc(g.title)}</h2>
+      <ul class="sx-list">${g.items.map(it => `<li><a class="sx-row" href="${esc(link(it))}"><span class="ico">${icon(it.icon)}</span>
+        <span class="sx-t"><b>${esc(it.name)}</b><span class="muted">${esc(it.desc)}</span>${where(it) ? `<span class="sx-where">In ${esc(where(it))}</span>` : ''}</span>
+        <span class="sx-go">${icon('chevron-right')}</span></a></li>`).join('')}</ul></section>`).join('')}</div>`;
+  return () => {};
+}
 
 function modules(root) {
   const panels = store.get('panels') || [];
@@ -152,7 +202,8 @@ function config(root) {
 }
 
 export function mount(root, ctx) {
-  const t = ctx.tab || 'config';
+  const t = ctx.tab || 'all';
+  if (t === 'all') return settingsIndex(root);
   if (t === 'covers') return coverSettings(root);       // 2 Dec 2026: Settings > Covers (pages/coversettings.js)
   if (t === 'worker') return workerSettings(root);      // 7 Dec 2026: Settings > Worker (pages/workersettings.js)
   if (t === 'server') {

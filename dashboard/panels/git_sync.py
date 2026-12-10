@@ -47,9 +47,8 @@ def get():
     if s.get("agent") and not s.get("pull_ready"):
         status = "warn"
         blocks.append({"type": "text", "tone": "warn", "text":
-                       "Pull now needs laptop agent v2.2. On the laptop: let the next pull bring down laptop-helper\\laptop-agent-v2.py (or copy it into the "
-                       "folder the agent runs from), stop the agent (Stop-Process on whatever listens on port 8189), then run Start-ScheduledTask "
-                       "'Cover Helper Power Sync'. The automatic 15-minute pull works without this."})
+                       "Pull now needs the Sonomill Worker on the laptop, installed with -GitPullScript (see docs/WORKER-SETUP.md). "
+                       "The automatic 15-minute pull works without this."})
     blocks.append({"type": "text", "text":
                    "Commit now runs the same script as the 30-minute task on this PC (commit and push, with its safety checks). Pull now asks the laptop to "
                    "fetch and fast-forward its clone right away, ignoring the free-laptop gate. A pull never overwrites anything on the laptop."})

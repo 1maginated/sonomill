@@ -46,7 +46,7 @@ import argparse, datetime, json, os, shutil, subprocess, sys
 
 MUSIC = str(_sp.MUSIC)
 NAV = str(_sp.NAV)      # sources.py and users.py live here (multi-user slice 5)
-LIB = os.path.join(MUSIC, 'library', 'FULL PLAYLIST V2')
+LIB = str(_sp.MAIN_DIR)
 STORE = os.path.join(MUSIC, 'library', '_store')     # songs only other listeners hold (multi-user)
 ARCHIVE = os.path.join(MUSIC, 'archive.txt')
 SNAP = os.path.join(MUSIC, 'playlist-ids.txt')       # last accepted main-playlist read

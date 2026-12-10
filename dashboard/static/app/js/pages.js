@@ -12,7 +12,7 @@ export const PAGES = {
   listening: { title: 'Listening', icon: 'headphones', load: () => import('./pages/listening.js') },
   library: {
     title: 'Library', icon: 'disc-3', load: () => import('./pages/library.js'),
-    tabs: [{ id: 'tagging', title: 'Tagging' }, { id: 'covers', title: 'Covers' }, { id: 'navidrome', title: 'Navidrome' }, { id: 'talk', title: 'Talk' }, { id: 'playlist', title: 'Playlist box' }],
+    tabs: [{ id: 'tagging', title: 'Tagging' }, { id: 'covers', title: 'Covers' }, { id: 'review', title: 'Cover review' }, { id: 'navidrome', title: 'Navidrome' }, { id: 'talk', title: 'Talk' }, { id: 'playlist', title: 'Playlist box' }, { id: 'tags', title: 'Activity tags' }],
   },
   photos: { title: 'Photos', icon: 'image', load: () => import('./pages/photos.js') },
   system: {
@@ -30,7 +30,9 @@ export const PAGES = {
   },
   settings: {
     title: 'Settings', icon: 'settings', load: () => import('./pages/settings.js'),
-    tabs: [{ id: 'config', title: 'Appearance' }, { id: 'server', title: 'Server config' }, { id: 'covers', title: 'Covers' }, { id: 'worker', title: 'Worker' }, { id: 'keys', title: 'Services & keys' }, { id: 'access', title: 'Access & devices' }, { id: 'modules', title: 'Data sources' }],
+    // 9 Dec 2026 (owner: "some settings are hidden, I had to search for covers"): the first tab is an index of every setting,
+    // wherever it lives, so nothing is reachable only through the command bar.
+    tabs: [{ id: 'all', title: 'All settings' }, { id: 'config', title: 'Appearance' }, { id: 'server', title: 'Server config' }, { id: 'covers', title: 'Covers' }, { id: 'worker', title: 'Worker' }, { id: 'keys', title: 'Services & keys' }, { id: 'access', title: 'Access & devices' }, { id: 'modules', title: 'Data sources' }],
   },
 };
 
@@ -89,10 +91,11 @@ export const isLab = p => !!p && (p.page === 'workbench' || p.page === 'lab' || 
 // where a data source is shown, for Settings > Data sources and search
 const SHOWN = {
   next: ['#/overview/todo', 'Home, To do'], overview: ['#/project/map', 'Project, Map'], review: ['#/library/covers', 'Library, Covers'], covers: ['#/library/covers', 'Library, Covers'],
+  cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'],
   serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'],
   server_storage: ['#/system/machines', 'System, Machines'], camera: ['#/system/camera', 'System, Camera'], git_sync: ['#/project/git', 'Project, Git'],
   immich: ['#/photos', 'Photos'], navidrome: ['#/library/navidrome', 'Library, Navidrome'], tasks: ['#/system/jobs', 'System, Jobs'],
-  server_power: ['#/system/machines', 'System, Machines'], pipeline: ['#/library', 'Library, Tagging'], listening_now: ['#/listening', 'Listening'],
+  server_power: ['#/system/machines', 'System, Machines'], pipeline: ['#/library', 'Library, Tagging'], listening_now: ['#/listening', 'Listening'], activity: ['#/library/tags', 'Library, Activity tags'],
   listening: ['#/listening', 'Listening'], brain_slate: ['#/listening', 'Listening'], laptop: ['#/system/machines', 'System, Machines'],
   laptop_power: ['#/system/machines', 'System, Machines'], listeners: ['#/listeners', 'Listeners'],
 };

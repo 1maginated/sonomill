@@ -93,11 +93,11 @@ function redoHtml(d) {
   const ai = d.ai || {};
   const aiLine = (ai.waiting || ai.review || ai.applied || ai.failed)
     ? `<p class="muted">AI covers: ${ai.waiting || 0} waiting, ${ai.review || 0} ready for review, ${ai.applied || 0} written${ai.failed ? `, ${ai.failed} failed` : ''}. They are painted each night at 01:30.</p>` : '';
-  const approve = ai.review ? `<button type="button" class="btn" id="cs-review">Review ${ai.review} AI covers</button>` : '';
+  // 9 Dec 2026 (cover review v2): the review lives on its own page now, with batch decisions, flags, checks and keys
+  const approve = (ai.review || ai.waiting || ai.applied) ? `<a class="btn" href="#/library/review">${ai.review ? `Review ${ai.review} AI covers` : 'Open cover review'}</a>` : '';
   return `<p>${d.originals} original thumbnails kept.</p>${aiLine}${res}
     ${r.running ? `<div class="calm">${icon('clock')}<span>A ${r.running.apply ? 'redo' : 'preview'} is running. This page updates when it finishes.</span></div>` : `
-    <div class="cs-actions"><button type="button" class="btn" id="cs-preview">Preview</button><button type="button" class="btn" id="cs-redo">Redo all covers</button>${approve}</div>`}
-    <div id="cs-gallery"></div>`;
+    <div class="cs-actions"><button type="button" class="btn" id="cs-preview">Preview</button><button type="button" class="btn" id="cs-redo">Redo all covers</button>${approve}</div>`}`;
 }
 
 export function mount(root) {
@@ -160,25 +160,6 @@ export function mount(root) {
         b.disabled = true;
         const r = await act('save', { changes: draft });
         if (r) { toast(r.message || 'Saved'); draft = null; await load(); } else b.disabled = false;
-      } else if (b.id === 'cs-review') {
-        b.disabled = true;
-        const r = await post('/api/action/cover_settings/ai_previews', {});
-        const g = root.querySelector('#cs-gallery');
-        g.innerHTML = (r.items || []).length ? `<ul class="cs-gal">${r.items.map(it => `<li data-id="${esc(it.id)}">
-          <div class="cs-pair">${it.before ? `<img src="${it.before}" alt="Original thumbnail">` : ''}<img src="${it.after}" alt="AI cover"></div>
-          <div class="cs-actions"><button type="button" class="btn sm" data-ai="approve">Use it</button><button type="button" class="btn sm" data-ai="reject">Skip</button></div></li>`).join('')}</ul>
-          <div class="cs-actions"><button type="button" class="btn" id="cs-approve">Use all waiting</button></div>` : '<p class="muted">Nothing waiting.</p>';
-        b.disabled = false;
-      } else if (b.dataset.ai) {
-        const li = b.closest('[data-id]');
-        b.disabled = true;
-        const r = await post('/api/action/cover_settings/' + (b.dataset.ai === 'approve' ? 'approve_ai' : 'reject_ai'), { id: li.dataset.id });
-        toast(r.message || 'Done'); li.remove();
-      } else if (b.id === 'cs-approve') {
-        b.disabled = true;
-        const r = await act('approve_ai', {});
-        if (r) toast(r.message || 'Done');
-        await load();
       } else if (b.id === 'cs-preview' || b.id === 'cs-redo') {
         b.disabled = true;
         const r = await act('redo', { apply: b.id === 'cs-redo' });

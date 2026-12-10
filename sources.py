@@ -33,7 +33,7 @@ import sonopaths
 import users
 
 SOURCES_DIR = Path(os.environ.get("SONO_SOURCES_DIR") or sonopaths.MUSIC / "sources")
-STORE = sonopaths.LIB / "FULL PLAYLIST V2"         # the owner's songs (and songs the owner shares with others)
+STORE = sonopaths.MAIN_DIR         # the owner's songs (and songs the owner shares with others)
 OTHER_STORE = sonopaths.LIB / "_store"              # songs only other listeners hold (users.store_dir)
 STORES = (STORE, OTHER_STORE)
 ARCHIVE = sonopaths.MUSIC / "archive.txt"
@@ -167,6 +167,11 @@ class YouTubePlaylist:
         except (OSError, subprocess.TimeoutExpired) as e:
             return False, type(e).__name__
         if (Path(dest_dir) / (vid + ".mp3")).exists():
+            try:                                   # 9 Dec 2026: "Artist - Song (Official Video)" by a channel -> Artist / Song
+                import tagclean
+                tagclean.clean_youtube_tags(Path(dest_dir) / (vid + ".mp3"))
+            except Exception:
+                pass
             try:                                   # 2 Dec 2026: keep the original thumbnail, then the admin's cover settings
                 import cover_router
                 cover_router.apply_new_cover(vid, Path(dest_dir) / (vid + ".mp3"), log=lambda *_: None)
@@ -553,7 +558,7 @@ def _promote(ids, dry=False, log=print):
         if not (OTHER_STORE / (v + ".mp3")).exists() or (STORE / (v + ".mp3")).exists():
             continue
         if dry:
-            log("  would move %s from the shared store into FULL PLAYLIST V2" % v); continue
+            log("  would move %s from the shared store into %s" % (v, sonopaths.MAIN_NAME)); continue
         lk = _lock(v)
         if lk is None:
             continue
@@ -561,7 +566,7 @@ def _promote(ids, dry=False, log=print):
             for f in list(OTHER_STORE.glob(v + ".*")):
                 if not (STORE / f.name).exists():      # never overwrite a file already in the owner's folder
                     f.replace(STORE / f.name)
-            log("  moved %s from the shared store into FULL PLAYLIST V2 (now in the owner's playlist)" % v)
+            log("  moved %s from the shared store into %s (now in the owner's playlist)" % (v, sonopaths.MAIN_NAME))
         except OSError as e:
             log("  could not move %s from the shared store: %s" % (v, e))
         finally:

@@ -60,7 +60,8 @@ DEFAULTS = {"enabled": True, "covers": True, "music": False,
             "keep": {"daily": 7, "weekly": 4, "monthly": 6}, "check_day": "sun", "timeout_s": 6 * 3600}
 EXCLUDES = ["__pycache__", "*.pyc", "*.log", "*.log.*", "*.lock", "*.tmp", "*.bak", "*.bak-*",
             "digest/backup-stage-old", "digest/*-cache.json", "*.npz",
-            ".tools"]                                      # BUG-05: yt-dlp copy, re-downloaded on start
+            ".tools",                                      # BUG-05: yt-dlp copy, re-downloaded on start
+            "digest/sonoweb-sessions.json"]                # 9 Dec 2026: sign-ins; a restored backup signs everyone in again
 STALE_H = 30
 
 
@@ -107,8 +108,37 @@ def password(create=False):
     return pw
 
 
+def _version_key(p):
+    """restic_0.20.0_windows_amd64.exe -> (0, 20, 0), so 0.10 sorts after 0.9."""
+    parts = p.name.split("_")
+    return tuple(int(n) for n in re.findall(r"\d+", parts[1])) if len(parts) > 1 else ()
+
+
+def _winget_restic():
+    """9 Dec 2026: `winget install restic.restic` without Developer Mode cannot make the restic.exe link. It puts the package
+    folder on PATH, but the program there is restic_0.20.0_windows_amd64.exe, which shutil.which("restic") never finds."""
+    dirs = [d for d in os.environ.get("PATH", "").split(os.pathsep) if d]
+    roots = []
+    if os.environ.get("LOCALAPPDATA"):
+        roots.append(Path(os.environ["LOCALAPPDATA"]) / "Microsoft" / "WinGet" / "Packages")    # winget, per user
+    if os.environ.get("ProgramFiles"):
+        roots.append(Path(os.environ["ProgramFiles"]) / "WinGet" / "Packages")                  # winget --scope machine
+    for root in roots:
+        try:
+            dirs += [str(d) for d in root.glob("restic.restic_*") if d.is_dir()]
+        except OSError:
+            pass
+    found = []
+    for d in dirs:
+        try:
+            found += [p for p in Path(d).glob("restic_*_windows_*.exe") if p.is_file()]
+        except OSError:
+            continue
+    return str(max(found, key=_version_key)) if found else None
+
+
 def restic_bin():
-    return shutil.which("restic") or (os.environ.get("SONO_RESTIC") or None)
+    return shutil.which("restic") or (os.environ.get("SONO_RESTIC") or None) or _winget_restic()
 
 
 def _env():

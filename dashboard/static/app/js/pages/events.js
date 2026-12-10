@@ -49,7 +49,7 @@ function live(root) {
     const sec = (id, title, sub, rows) => rows.length ? `<section class="tsec" aria-labelledby="el-${id}"><div class="sechead"><h2 id="el-${id}">${esc(title)} (${rows.length})</h2><span>${esc(sub)}</span></div><div class="erows">${rows.map(eventRow).join('')}</div></section>` : '';
     const html = sec('bad', 'Problems', 'Something is down or broken', ev.filter(e => e.level === 'bad'))
       + sec('warn', 'Needs attention', 'Worth a look, nothing is down', ev.filter(e => e.level !== 'bad'))
-      + (ev.length ? '<p class="muted" style="font-size:12px">One row per condition. The time is when the journal first saw it. History has the full timeline.</p>'
+      + (ev.length ? '<p class="muted" style="font-size:var(--fs-caption)">One row per condition. The time is when the journal first saw it. History has the full timeline.</p>'
         : `<div class="empty center">${icon('circle-check', 'xl')}<div><b>Nothing needs attention</b><br>Problems appear here while they last and move to History when they clear.</div></div>`);
     put(box, html);
   }
@@ -94,7 +94,7 @@ export function history(root) {
     totalEvents = total; eventOffset = rows.length;
     meta.textContent = total ? (total > rows.length ? `Showing the newest ${rows.length} of ${total}` : `${total} ${total === 1 ? 'event' : 'events'}`) : '';
     const bad = Object.entries(res.adapters || {}).filter(([, v]) => v === null).map(([k]) => srcName(k));
-    const note = bad.length ? `<p class="muted" style="font-size:12px">Could not read: ${esc(bad.join(', '))}. The rest is complete.</p>` : '';
+    const note = bad.length ? `<p class="muted" style="font-size:var(--fs-caption)">Could not read: ${esc(bad.join(', '))}. The rest is complete.</p>` : '';
     put(body, rows.length ? `<div class="erows">${rows.map(hrow).join('')}</div>` + note
       : `<div class="empty center">${icon('circle-check', 'xl')}<div><b>No events in the last ${esc(RANGES.find(r => r[0] === rng)[1])}</b><br>Nothing matches these filters. Try a longer range or All.</div></div>` + note);
     if (totalEvents > eventOffset) body.insertAdjacentHTML('beforeend', '<div class="ev-more"><button type="button" class="btn" data-ev-more>Load more events</button></div>');
@@ -184,7 +184,7 @@ export function logs(root) {
       <span class="ico">${icon('file-text')}</span><span class="tx">${esc(l.label)}</span><span class="chip">${esc(l.scope)}</span>
       <span class="muted when">${l.exists ? esc(bytes(l.size)) + ' · ' + esc(fmtAge(Date.now() / 1000 - l.mtime)) + ' ago' : 'not created yet'}</span></button>`).join('');
     const emptyNote = scope !== 'all' && !list.length ? ((data.empty_scopes || {})[scope] || 'No logs are registered for this scope.') : '';
-    const foot = scope === 'all' ? Object.entries(data.empty_scopes || {}).map(([s, t]) => `<p class="muted" style="font-size:12px"><b>${esc(s)}:</b> ${esc(t)}</p>`).join('') : '';
+    const foot = scope === 'all' ? Object.entries(data.empty_scopes || {}).map(([s, t]) => `<p class="muted" style="font-size:var(--fs-caption)"><b>${esc(s)}:</b> ${esc(t)}</p>`).join('') : '';
     put(body, (rows ? `<div class="erows">${rows}</div>` : `<div class="empty center">${icon('file-text', 'xl')}<div><b>No logs here</b><br>${esc(emptyNote)}</div></div>`) + foot);
   }
   body.addEventListener('click', e => {

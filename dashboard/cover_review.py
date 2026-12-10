@@ -14,7 +14,7 @@ from datetime import datetime
 
 COVERS = str(_sp.COVERS)
 OUT = COVERS + r"\out"
-LIB = str(_sp.LIB / r"FULL PLAYLIST V2")
+LIB = str(_sp.MAIN_DIR)
 LIB2 = str(_sp.LIB / r"Discovery Trial")   # 15 Nov 2026: songs added by the discovery engine live here, not in FULL PLAYLIST V2
 
 

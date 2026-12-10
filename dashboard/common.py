@@ -123,7 +123,7 @@ def read_jsonl(path):
 
 def read_lines(path):
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
             return [l.strip() for l in f if l.strip() and not l.strip().startswith("#")]
     except OSError:
         return []

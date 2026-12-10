@@ -1235,11 +1235,11 @@ def playlists(dry=False, log=print, cfg=None, mods=None):
     for u in users.all():
         uid = u["uid"]
         if uid == users.OWNER_UID:
-            parts = list_entries(sonopaths.LIB / "FULL PLAYLIST V2.m3u8")
+            parts = list_entries(sonopaths.LIB / (sonopaths.MAIN_NAME + ".m3u8"))
             gym = getattr(sources, "OWNER_GYM_IDS", None)
             if gym and Path(gym).exists():
                 ids = [l.strip() for l in Path(gym).read_text(encoding="utf-8-sig", errors="replace").splitlines()]
-                parts += ["FULL PLAYLIST V2/%s.mp3" % i for i in ids if sources.ID_RE.match(i)]
+                parts += [sonopaths.MAIN_PREFIX + "%s.mp3" % i for i in ids if sources.ID_RE.match(i)]
             for src in sources.own_sources(uid):
                 name = sources.mirror_name(uid, src.get("name") or ("YouTube - %s" % src["id"]), src["id"])
                 parts += list_entries(sonopaths.LIB / (name + ".m3u8"))

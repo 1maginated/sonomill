@@ -307,14 +307,43 @@ def normalize_style(style, index):
     return index[close[0]] if close else None
 
 
+def gym_external():
+    """9 Dec 2026 (roadmap item 12): True when config.json's Gym activity tag has a source, so activity_tags.py learns and
+    writes Gym. This tagger then never adds or removes the Gym value (it keeps whatever the file has). False = as before."""
+    try:
+        import activity_tags
+        import mixplan
+        return activity_tags.gym_handed_over(mixplan.read_config(_sp.CONFIG_FILE))
+    except Exception:
+        return False
+
+
+GYM_EXTERNAL = False
+
+
+def tempo_external():
+    """9 Dec 2026 (roadmap item 15): while config.json "tempo_tags" is on, tempo_tags.py owns Slowed / Sped Up / Nightcore
+    (decided by the title). -> the lower-case values this tagger then never writes and keeps as the file has them; empty = off."""
+    try:
+        import mixplan
+        import tempo_tags
+        st = tempo_tags.settings(mixplan.read_config(_sp.CONFIG_FILE))
+        return set(tempo_tags.tempo_values(st)) if st["enabled"] else set()
+    except Exception:
+        return set()
+
+
+TEMPO_VALUES = set()
+
+
 def tag_values(rec):
-    """What goes into the Genre tag: up to 3 genres + styles (5 total, de-duplicated) + Gym."""
+    """What goes into the Genre tag: up to 3 genres + styles (5 total, de-duplicated) + Gym (unless GYM_EXTERNAL)."""
     vals = []
     for t in list(rec.get("genres") or []) + list(rec.get("styles") or []):
         if t and t.lower() not in [v.lower() for v in vals]:
             vals.append(t)
-    vals = vals[:5]
-    if rec.get("gym"):
+    vals = [v for v in vals if not (GYM_EXTERNAL and v.lower() == "gym") and v.lower() not in TEMPO_VALUES][:5]
+    if rec.get("gym") and not GYM_EXTERNAL:
         vals.append("Gym")
     return vals
 
@@ -780,8 +809,14 @@ def run(args):
     log("Seed playlist: %d songs matched%s." % (len(seed_ids), (" (" + seed_err + ")") if seed_err else ""))
     if len(seed_ids) < 8:
         log("Fewer than 8 matched Gym Seed songs; seed tracks remain explicit positives, but they cannot calibrate expansion yet.")
-    refresh_gym_sources()
-    gym_enabled = len(seed_ids) >= 8 or bool(GYM_PL)
+    global GYM_EXTERNAL, TEMPO_VALUES
+    GYM_EXTERNAL = gym_external()
+    TEMPO_VALUES = tempo_external()
+    if GYM_EXTERNAL:
+        log("Gym is learned and written by activity_tags.py (config.json activity_tags); this run leaves Gym values alone.")
+    else:
+        refresh_gym_sources()
+    gym_enabled = (len(seed_ids) >= 8 or bool(GYM_PL)) and not GYM_EXTERNAL
     if not gym_enabled:
         log("Automatic Gym labels are off until this install has 8 matched seed tracks or an accepted 50+ track Gym playlist.")
 
@@ -977,7 +1012,7 @@ def run(args):
     if seed_unreadable:
         log("Gym re-decide skipped: %s." % seed_err)
     for vid, rec in results.items():
-        if seed_unreadable or vid not in files:
+        if seed_unreadable or GYM_EXTERNAL or vid not in files:
             continue
         was_seed = bool(rec.get("seed")) or vid in seed_ids
         if not gym_enabled and not was_seed:
@@ -996,6 +1031,8 @@ def run(args):
             continue
         values = tag_values(rec)
         if not (rec.get("genres") or rec.get("styles")):
+            if GYM_EXTERNAL:
+                continue          # only the Gym value would change, and activity_tags.py owns it now
             # No genre (the model did not recognise the song): keep whatever genre tags the file already has
             # and only add or remove the single value "Gym" so the file matches the verdict (17 Oct 2026).
             try:
@@ -1020,6 +1057,20 @@ def run(args):
             except Exception as e:
                 log("Could not read tags of %s to keep extra genres: %s" % (vid, e))
                 continue
+        if GYM_EXTERNAL:          # keep the file's own Gym value exactly as activity_tags.py (or a person) left it
+            try:
+                have_gym = [g for g in read_tags(files[vid])["genre"] if g.lower() == "gym"]
+            except Exception as e:
+                log("Could not read tags of %s: %s" % (vid, e))
+                continue
+            values = [g for g in values if g.lower() != "gym"] + have_gym[:1]
+        if TEMPO_VALUES:          # keep the file's own tempo value exactly as tempo_tags.py (or a person) left it
+            try:
+                have_tempo = [g for g in read_tags(files[vid])["genre"] if g.lower() in TEMPO_VALUES]
+            except Exception as e:
+                log("Could not read tags of %s: %s" % (vid, e))
+                continue
+            values = [g for g in values if g.lower() not in TEMPO_VALUES] + have_tempo[:1]
         try:
             write_genres(files[vid], values)
         except Exception as e:

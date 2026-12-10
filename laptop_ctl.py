@@ -32,7 +32,9 @@ def _configured_port(name):
 
 
 PORT = _configured_port("LAPTOP_AGENT_PORT")
-LEGACY_PORT = _configured_port("LAPTOP_GIT_AGENT_PORT")
+# 9 Dec 2026: the old v2 agent is retired (the Sonomill Worker does its jobs). Its port is asked only when
+# LAPTOP_GIT_AGENT_PORT is set on purpose; otherwise it is the Worker's port, so nothing waits on a dead port.
+LEGACY_PORT = _configured_port("LAPTOP_GIT_AGENT_PORT") if os.environ.get("LAPTOP_GIT_AGENT_PORT") else PORT
 
 
 def _enabled():

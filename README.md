@@ -5,10 +5,17 @@
 
 # Sonomill
 
+<p align="center"><img src="docs/media/sonomill-hero.gif" width="800" alt="Four messy YouTube video titles become tagged songs with title, artist, album, year, genre and a square cover, then appear as albums in a music app on a phone."></p>
+
 **Turn your YouTube playlists into your own music server.** Sonomill downloads the songs from your YouTube playlists, tags them, and serves them with [Navidrome](https://www.navidrome.org/), so you can stream them on your phone in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer and others), offline included. It also gives you a small dashboard to see what's going on.
 
 > Runs on Windows, Linux and a NAS: with Docker, or with pipx where Docker is not wanted. CPU only is fine; a GPU or a second
 > computer for the AI extras is optional. Website: https://1maginated.github.io/sonomill/
+
+New to this? The guides explain the whole route, with or without Sonomill:
+[YouTube playlist to Navidrome](https://1maginated.github.io/sonomill/guides/youtube-playlist-to-navidrome/),
+[yt-dlp for Navidrome](https://1maginated.github.io/sonomill/guides/yt-dlp-navidrome/) and
+[SoundCloud and Bandcamp to Navidrome](https://1maginated.github.io/sonomill/guides/soundcloud-bandcamp-to-navidrome/).
 
 ## What it does
 
@@ -41,7 +48,7 @@
 - **Or pipx**, for Windows users who will not install Docker: Python 3.11 or newer, ffmpeg (`winget install Gyan.FFmpeg`),
   and Navidrome running however you like.
 - Optional: a local model server for tagging and playlist names (LM Studio, Ollama, or the bundled Ollama container, CPU or
-  NVIDIA GPU). Everything else runs on the CPU.
+  NVIDIA GPU). Everything else runs on the CPU. [INSTALL.md](INSTALL.md#hardware) has a hardware table for each setup.
 - To listen away from home: Tailscale, or your own domain with Caddy or nginx; or keep it on your home network.
   [docs/EXPOSURE.md](docs/EXPOSURE.md) has a recipe for each
 
@@ -97,7 +104,10 @@ This is not legal advice.
 ## Status and contributing
 
 Sonomill is a personal project that grew into something shareable. Expect rough edges, and please open an issue when
-something breaks. Its author reviews and merges every change for now; see [CONTRIBUTING.md](CONTRIBUTING.md). Design rules, the logo and brand assets live in [design-system/](design-system/README.md).
+something breaks. Common questions (legality, hardware, other tools, telemetry) are answered in [docs/FAQ.md](docs/FAQ.md).
+
+Sonomill was built with a lot of help from Claude, an AI coding assistant. Every change goes in through a pull request
+that its author reads and merges, and the test suite runs on each one. Its author reviews and merges every change for now; see [CONTRIBUTING.md](CONTRIBUTING.md). Design rules, the logo and brand assets live in [design-system/](design-system/README.md).
 Security problems: [SECURITY.md](SECURITY.md).
 
 Sonomill is free. If it saves you time and you want to say thanks, you can [sponsor its author on GitHub](https://github.com/sponsors/1maginated).

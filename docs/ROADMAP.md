@@ -18,10 +18,10 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 | TODO-04 Phonk/funk over-recommendation | Net-New (diagnose) | Three likely causes in code: (a) the playlist-box system prompt's examples leaned on funk and phonk, which a 4B model copies (BUG-12 in PR #30 made the interpretation example genre-neutral; the `sound_descriptions` example is still "aggressive phonk with distorted 808 bass and cowbell"); (b) `daily-mixes.py` hardcodes Phonk, Brazilian Funk, Drift Phonk, "Brazil Meets Phonk" mixes; (c) `brain.py` weights by the listener's own play history, so a phonk-heavy history feeds itself. Needs a measured check (genre share of 20 test prompts) before changing weights. | 4 (with 05) | Should |
 | TODO-05 Generalize Gym tag | Partly Done + Merged Into Active Audit | PR #24 made Gym opt-in in `genre-tagger.py` (needs 8 seeds or a 50-song playlist). BUG-02 (seed tags dropped) was fixed in PR #30. **Still personal:** Gym is hardcoded in ~20 files (`daily-mixes.py` "Daily - Gym", "Anime Gym", `sync.ps1` gym role, `sonoweb/mydash.py`, dashboard pages). Net-new part: a generic "activity tags" model (user-defined context labels, Gym just one of them) and config-driven mix definitions. | 4 | Should |
 | TODO-06 Generalize playlist prompt examples | Already Done | PR #21: placeholders are now "high-energy music for a 30-minute run..." and "rainy night drive...", with "Be as specific as you like..." hint (`sonoweb/static/box.js`, `dashboard/.../playlistbox.js`). Blue Lock only remains in tests. Leftover: the hidden LLM prompt examples (see TODO-04). | done | - |
-| TODO-07 Cover audit + flagging page | Partly Done | PR #23: `/cover-audit` on the local dashboard (`dashboard/cover_audit.py`, `static/cover-audit.html`): every cover, filter, flag with issue type (crop, text/logo, wrong subject, low quality), export. **Gaps:** shows only embedded/folder/missing state, not processing/outpainting state or the original; no vision-model review of flags. BUG-10 (PR #30) bounded its flag backups. | 4 | Should |
+| TODO-07 Cover audit + flagging page | Done (AI covers) | PR #23: `/cover-audit` on the local dashboard (`dashboard/cover_audit.py`, `static/cover-audit.html`): every cover, filter, flag with issue type (crop, text/logo, wrong subject, low quality), export. **Gaps:** shows only embedded/folder/missing state, not processing/outpainting state or the original; no vision-model review of flags. BUG-10 (PR #30) bounded its flag backups. **9 Dec:** the AI-cover gaps are closed by cover review v2 (item 14); `/cover-audit` stays the read-only whole-library inventory. | 4 | Should |
 | TODO-08 Helper in repo + installer flow | Mostly done 7 Dec (W1/W2/W6: `worker/` agent gains the v2 jobs (Pull now, GPU stats), rename, installer asks laptop or desktop; v2 retires once the laptop reinstalls) | PR #25: `laptop-helper/` (agent, install.ps1, create-token.py, uninstall) + `docs/LAPTOP_HELPER.md`. **But** the owner's live helper is the older `laptop-agent-v2` on port 8189, which is not in the repo, nor are `power-sync.ps1` and `register-lhm-task.ps1` that `dashboard/DEVELOPMENT.md` names. Two agents now exist side by side. | 2 | Must |
 | TODO-09 Rename + scheduling controls | In progress (7 Dec: rules in config, pause, active hours and server/cloud fallback in `worker_settings.py`, `docs/WORKER.md`; Settings > Worker screen added; rename and installer next) | Gate rules exist but are laptop-shaped and hardcoded in `laptop_llm.py` (AC only, no game, CPU <50%, GPU <30%, 12 GB RAM, 3 GB VRAM free). No active hours, no pause/resume, no "always-on desktop" profile. New name: **Sonomill Worker** (approved with this roadmap). | 2 | Should |
-| TODO-10 Hardware requirements | Partly Done | `INSTALL.md` says 2 cores / 4 GB for core features; nothing for AI tiers, GPU/VRAM, storage per 1,000 songs, or worker specs. Needs a tiered table, fed by the Workstream C model audit. | 2 | Must |
+| TODO-10 Hardware requirements | Done 9 Dec (INSTALL.md#hardware + site #hardware, numbers from the 8 Dec model audit) | `INSTALL.md` says 2 cores / 4 GB for core features; nothing for AI tiers, GPU/VRAM, storage per 1,000 songs, or worker specs. Needs a tiered table, fed by the Workstream C model audit. | 2 | Must |
 | TODO-11 GitHub Community Standards | Partly Done | GitHub community profile is **71%**. Present: README, LICENSE (MIT), CONTRIBUTING, SECURITY, description, homepage, 9 topics. Missing: CODE_OF_CONDUCT, issue templates, PR template (also no SUPPORT.md, discussions off). | 1 | Must (quick win) |
 | TODO-12 Model upgrades via Hugging Face | Merged Into Active Audit | Workstream C in "Audit the design system and promo videos". Keep the memory rule: artist lookup stays on the 27B. | 2 | - |
 | TODO-13 Palette, Liquid Glass, logo | Merged Into Active Audit | Workstream A. Note: PR #22 already replaced the record-disc logo with a waveform "S" mark and moved to "Seal red" `#ff2b4b` with Night Port/Salt/Clay/Kiln, but it is still a bright red, so the "too close to YouTube" concern stands. BUG-13 (PR #30) put app surfaces back to neutral greys with Seal as brand-only. The owner rejected the first 5 new brand directions as too similar; 10 directions are now being compared and the pick is pending. Pinterest run (89% mono/muted, minimal, few red accents) is an input. Liquid Glass spec located (below). | 3 | - |
@@ -40,14 +40,18 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 **Phase 1: PR bug fixes (Now)**
 1. ~~BUG-01..13 from the Codex audit, including BUG-02 Gym seeds~~ Done: PR #30, merged and live on the server 7 Dec.
 2. ~~Playlist box big model pointed at the laptop's current model~~ Done: PR #31.
-3. Commit missing scheduled scripts: `lyrics-sync.ps1` (TODO-03) and `speed-tiers.py` + schedule `songid.py --tiers` (TODO-02). (Must)
+3. ~~Commit missing scheduled scripts~~ Done 9 Dec: four scheduled steps were missing, not one. `lyrics-sync.ps1` became
+   `lyrics-sync.py` (runs on Linux and Docker); `artist-new.py` (+ `artist-evidence.py`), `nowplaying-capture.py`,
+   `replaygain-scan.py` (+ `repair-bad-audio.py`) and `speed-tiers.py` (+ `speed-match.py`) committed with folders from
+   config; new weekly `tempo-tiers` job runs `speed-tiers.py` and `songid.py --tiers`. A test now fails if any scheduled
+   step is missing or Windows-only. (Must)
 4. ~~Community standards quick win: CODE_OF_CONDUCT, issue + PR templates, SUPPORT.md (TODO-11).~~ Done: PR #64, community profile 100%.
 4a. ~~`CLAUDE.md` + `docs/HOW-WE-BUILD.md` so every thread applies the vault practices (VAULT-01).~~ Done: PR #34.
 4b. ~~Repo hooks (VAULT-02).~~ Done: PR #51 (`.claude/hooks/guard.py`).
 
 **Phase 2: Model upgrades and offload worker (Next)**
 5. Model audit results (TODO-12, Workstream C).
-6. Commit or retire `laptop-agent-v2`; one helper only (TODO-08). (Must)
+6. ~~Commit or retire `laptop-agent-v2`; one helper only (TODO-08).~~ Done: retired 8 Dec (the Worker does its jobs); 9 Dec the dashboard stopped asking its port unless `LAPTOP_GIT_AGENT_PORT` is set, and the docs were updated. (Must)
 7. Rename to Sonomill Worker + configurable rules: profiles (laptop / always-on desktop), AC and battery, CPU/GPU/VRAM thresholds, active hours, pause/resume in Admin > Settings (TODO-09). (Should)
 8. Hardware requirements table: core, AI on CPU, AI on GPU, worker (TODO-10). (Must)
 
@@ -69,14 +73,17 @@ Phase 4 waits for it.
 G1. ~~Audit every PR merged since the last audit (PR #31 onwards).~~ Done 8 Dec, together with G2.
 G2. ~~"Find 20 bugs and fix them" pass over the whole app.~~ Done 8 Dec: PRE-01..14 fixed in PR #71.
 G3. ~~Cut the first release, **v0.1.0**.~~ Done 8 Dec (PR #72, #73).
-G3a. *Proposed (9 Dec):* launch prep. (Must, before G4)
+G3a. ~~Launch prep.~~ Done 9 Dec: GIF, FAQ, post drafts and the 48 hour plan (PR #88, see LAUNCH.md "Status"), and the
+     fresh install on a clean machine passed (laptop Ubuntu 24.04 VM, Docker + pipx): 4 fixes in PR #90, its 8 rough
+     edges smoothed in PR #91.
      - README opens with a short GIF or screenshot of the result (a tagged library in a Subsonic app); it has none today.
      - One fresh install on a clean machine from INSTALL.md, start to finish, with no hand fixes.
      - Draft posts for r/selfhosted, r/navidrome, Lemmy and Show HN, written with `social-media-skills:reddit-marketing`
        and `campaign-and-launch-planning`, then checked with `humanizer`. The owner edits and posts them personally.
      - A reply plan for the first 48 hours after each post (`social-media-skills:community-management`): common
        questions (legal framing, AI help, hardware) answered in the docs first so replies can link to them.
-G3b. *Proposed (9 Dec):* website findability pass. (Should, before G4)
+G3b. ~~Website findability pass.~~ Done 9 Dec in PR #86 (search titles and descriptions, FAQ with FAQPage data, JSON-LD,
+     llms.txt, contrast fixes).
      - `searchfit-seo:technical-seo` and `seo-audit` on `site/`: titles, descriptions, headings, broken links, load speed.
      - `SoftwareApplication` structured data (`searchfit-seo:schema-markup`) and an AI-search check
        (`searchfit-seo:ai-visibility`) so assistants describe Sonomill correctly.
@@ -93,7 +100,13 @@ G5. *Proposed (9 Dec):* first two weeks after launch. (Should)
 12. Diagnose and fix phonk/funk skew + generic activity tags and config-driven mixes (TODO-04 + TODO-05). (Should)
 13. Synced-lyrics lag fix after diagnosis (TODO-03). (Should)
 14. Cover review UI v2: processing/outpaint state, original vs result, vision review of flags (TODO-07). (Should)
-15. Slowed tier as a visible tag and mix input (TODO-02). (Could)
+    *Built 9 Dec:* Library > Cover review (`#/library/review`): every AI cover by state (ready, waiting with its queue
+    place, failed, written, skipped), original next to the result, a split-slider compare view, filters by kind, flag and
+    check result, batch use / skip / flag, undo, keys (J/K, A, X, F, Z, Space, ?), and "Run checks" (`cover_vision.py`: a
+    CPU seam and new-text check on every cover, then the vision model on flagged ones, verified by the check).
+15. ~~Slowed tier as a visible tag and mix input (TODO-02).~~ Done 9 Dec: `tempo_tags.py` writes Slowed / Sped Up /
+    Nightcore from the title (owner: tiers stay out of the Genre field), mixes take an admin default and a listener
+    choice (mixed / fewer / none), docs/TEMPO-TAGS.md. (Could)
 16. Lyrics transcription and lyrics as a similarity signal (TODO-01). (Could)
 
 **Ideas (not scheduled)**
@@ -118,8 +131,11 @@ What to do first, in order of value for effort:
 
 1. **CodeQL** (GitHub code scanning, free for public repos): Settings > Code security > Code scanning > Default setup.
    One click, scans Python and JavaScript on every PR.
+   **Done 9 Dec** as a workflow in the repo (`.github/workflows/codeql.yml`, advanced setup; leave Default setup off).
 2. **A linter in CI**: `ruff` with only bug-finding rules (unused names, undefined names, likely mistakes), added to
    `tests.yml`. Deterministic, no false-alarm flood.
+   **Done 9 Dec** (`lint` job in `tests.yml`, rules E9, F63, F7, F82). Its first run found a real crash: `embed-opening.py`
+   used `_sp` before assignment in `load_compare()`.
 3. **A scheduled Claude review**: a weekly Claude Code run on the week's merged PRs, writing a findings list, the same as
    the G1 audit. Strongest at bugs between files, costs plan usage.
 4. **Then, as an experiment**, the local auditor: nightly on the Worker laptop, only on files changed that day, writing
@@ -162,7 +178,7 @@ use. Security items from the same vault are tracked in the 7 Dec security audit 
 
 | Item | How it is built | Done when |
 |---|---|---|
-| 12 Phonk/funk skew + activity tags (TODO-04, TODO-05) | Measure first: 20 fixed playlist-box prompts plus one week of daily mixes, record genre share; change one thing at a time (the "aggressive phonk... cowbell" example, hardcoded phonk mixes, history weight); re-measure. Activity tags get a spec, a clarify batch and `grill-me` on the data model before code; mixes become config, Gym is one preset. Admin UI for tags follows the UI rules (undo toast on delete, optimistic updates). | genre share before and after in the PR. **First PR (9 Dec):** measured with `skew-report.py`; playlist-box example made genre-neutral; mixes moved to config (`mixplan.py`, auto genre mixes, neutral themes); Gym is an admin activity tag in config; Radio calibrated to 90-day taste (`calibrate.py`). Owner's answers and the learning step for any tag: [ACTIVITY-TAGS.md](ACTIVITY-TAGS.md). Still open: generic tag classifier + Admin UI, the box's 20-prompt run (needs the box model loaded), brain top-of-list concentration. |
+| 12 Phonk/funk skew + activity tags (TODO-04, TODO-05) | Measure first: 20 fixed playlist-box prompts plus one week of daily mixes, record genre share; change one thing at a time (the "aggressive phonk... cowbell" example, hardcoded phonk mixes, history weight); re-measure. Activity tags get a spec, a clarify batch and `grill-me` on the data model before code; mixes become config, Gym is one preset. Admin UI for tags follows the UI rules (undo toast on delete, optimistic updates). | genre share before and after in the PR. **First PR (9 Dec):** measured with `skew-report.py`; playlist-box example made genre-neutral; mixes moved to config (`mixplan.py`, auto genre mixes, neutral themes); Gym is an admin activity tag in config; Radio calibrated to 90-day taste (`calibrate.py`). Owner's answers and the learning step for any tag: [ACTIVITY-TAGS.md](ACTIVITY-TAGS.md). **Second PR (9 Dec):** any tag learns from a playlist or seed songs (`activity_tags.py`, nightly, Genre field, share limit) and Library > Activity tags in the Admin tab. Still open: the box's 20-prompt run (needs the box model loaded), brain top-of-list concentration. |
 | 13 Synced-lyrics lag (TODO-03) | `systematic-debugging`: reproduce on 5 known songs, compare AmpSonic and Feishin, find the cause before fixing. If a UI fix is needed, use interruptible line transitions (V18). | cause named and a test for it |
 | 14 Cover review UI v2 (TODO-07) | V18 details: skeleton or BlurHash placeholders, optimistic flag with undo toast, keyboard hints (J/K to move, F to flag), tabular counts, before/after slider (original vs processed), `100dvh`. Vision review of flags uses "big model judges, check verifies". Impeccable `/audit` before the PR. | flagging 20 covers by keyboard only works |
 | 15 Slowed tier tag (TODO-02) | Tests first for tag writing; tier shown as a chip in the UI, not colour alone. | tag visible in Navidrome and the listener page |
@@ -189,7 +205,7 @@ Light review after the owner asked whether the video knowledge base and newly in
 roadmap. Verdict: no rethink; the order still holds. Changes:
 
 - Statuses caught up: items 4, 4a, 4b, 11a, 11b, 11c and gates G1 to G3 are done.
-- *Proposed:* G3a launch prep, G3b website findability pass, G5 first two weeks after launch.
+- *Proposed:* G5 first two weeks after launch. (G3a and G3b were done 9 Dec.)
 - Item 11 (promo) gains cut-down skills (see Phase 3 table). `HOW-WE-BUILD.md` skills table refreshed with the
   skills cloud threads can use.
 - Not added, on purpose: product analytics or usage tracking (a self-hosted app should not phone home), Product Hunt

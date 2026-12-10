@@ -43,7 +43,7 @@ TMP = Path(str(_sp.AI / r"tmp"))
 OUT = HERE / "digest"
 HIST = OUT / "history"
 NOWPLAYING = OUT / "nowplaying.jsonl"      # written by nowplaying-capture.py (one line per track start)
-FULL_M3U = Path(str(_sp.LIB / r"FULL PLAYLIST V2.m3u8"))
+FULL_M3U = Path(str(_sp.MAIN_M3U))
 RESULTS = HERE / "genre-results.jsonl"
 AUDIO = HERE / "genre-audio.jsonl"
 META = HERE / "genre-meta.jsonl"
@@ -56,7 +56,7 @@ READY = {"plays": 500, "active_days": 21, "distinct_songs": 250}   # "enough for
 SIGNAL_Z = 3.0
 BROWSER_DUP_S = 10 * 60   # 30 Nov 2026: a browser play this close to a Navidrome scrobble of the same song is that same play
 Z_CAP = 3          # a song counts at most this many times in a z-score
-LIBDIR = Path(str(_sp.LIB / r"FULL PLAYLIST V2"))
+LIBDIR = Path(str(_sp.MAIN_DIR))
 DAYPARTS = (("night 00-05", 0, 6), ("morning 06-11", 6, 12), ("afternoon 12-17", 12, 18), ("evening 18-23", 18, 24))
 TEMPO_BINS = ((0, 90), (90, 110), (110, 130), (130, 150), (150, 170), (170, 999))
 HISTORY_KEEP = 365                        # one snapshot per night, so about a year of drift history
@@ -393,7 +393,7 @@ def sec_playlists(db, nd2vid, plays, S):
     n = len(plays)
     rows = []
     for pid, name, path, rules, count in db["playlists"]:
-        if name in ("FULL PLAYLIST V2", "Gym Seed"):
+        if name in (_sp.MAIN_NAME, "Gym Seed"):
             continue
         m = members.get(pid, set())
         if not m:

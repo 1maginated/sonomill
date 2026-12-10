@@ -105,6 +105,15 @@ CONTEXT_TAGS = set()        # lower-case activity tag names; main() fills it fro
 GENRE_NSP = False           # 31 Oct 2026: no "Genre - X" smart playlists (30-playlist cap); the brain curator proposes genre lists
 
 
+def tempo_pref():
+    """This listener's "tempo_in_mixes" choice from the listener page (listener-prefs.json in their state folder), or None."""
+    try:
+        p = Path(str(_users.state_dir())) / "listener-prefs.json"
+        return (json.loads(p.read_text(encoding="utf-8-sig")) or {}).get("tempo_in_mixes")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 def taste_by_genre(songs):
     """{genre_lower: sum of brain weights} for ranking auto genre mixes; {} when the brain has no scores (count only)."""
     try:
@@ -421,7 +430,7 @@ def user_scope(songs, lib):
     mine = {v for v, h in sources.refs().items() if any(u == me for u, _r in h)}
     tp = f"_trials/{me}/"
     keep = {k: g for k, g in songs.items()
-            if (k.startswith(("FULL PLAYLIST V2/", "_store/")) and Path(k).stem in mine) or k.startswith(tp)}
+            if (k.startswith((_sp.MAIN_PREFIX, "_store/")) and Path(k).stem in mine) or k.startswith(tp)}
     rec = _users.get(me)
     out = (lib / "_playlists" / me) if rec.get("delivery") == "files" else (_users.state_dir(me) / "mixes")
     return keep, tp, out, "../../"
@@ -476,7 +485,7 @@ def main():
     dstate = load_json(DISCOVERY_STATE, {})
     owner_kept = {vid for vid, t in (dstate.get("tracks") or {}).items()
                   if t.get("owner_playlist") and t.get("status") == "kept"}
-    full_ids = {Path(k).stem for k in songs if k.startswith("FULL PLAYLIST V2/")}
+    full_ids = {Path(k).stem for k in songs if k.startswith(_sp.MAIN_PREFIX)}
     trial_songs, normal_songs = {}, {}
     for k, genres in songs.items():
         if not k.startswith(TRIAL_PREFIX):
@@ -503,8 +512,16 @@ def main():
     global CONTEXT_TAGS
     state = load_json(args.state, {})
     mp = _mixplan.plan(_mixplan.read_config(_sp.CONFIG_FILE), counts, spelling, taste_by_genre(songs),
-                       state.get("auto_genres") or ())
+                       state.get("auto_genres") or (), tempo_pref())
     CONTEXT_TAGS = mp["context_tags"]
+    # 9 Dec 2026 (roadmap item 15): Slowed / Sped Up / Nightcore songs per this listener's choice (mixed / fewer / none).
+    tempo_tagged = {rel for rel, gs in songs.items() if {g.lower() for g in gs} & mp["tempo_values"]}
+    tempo_share = mp["tempo"]["fewer_share"]
+
+    def tempo_thin(name, pool, keep_all=False):
+        if keep_all:
+            return pool
+        return _mixplan.thin_pool(pool, tempo_tagged, mp["tempo_mode"], tempo_share, f"{today.isoformat()}|{name}")
     FLOW_ARC = mp["flow_arc"]
 
     if args.list_genres:
@@ -624,7 +641,7 @@ def main():
 
     # 1. genre-based daily mixes
     for mix in mp["genre_mixes"]:
-        pool = make_pool(songs, mix["genres"], [])
+        pool = tempo_thin(mix["name"], make_pool(songs, mix["genres"], []), keep_all=mix.get("tempo"))
         if len(pool) < MIN_POOL:
             warn_once(mix["name"], f"{mix['name']} skipped: only {len(pool)} songs match {mix['genres']}")
             continue
@@ -646,6 +663,8 @@ def main():
     usable = []
     for t in mp["themes"]:
         pool = theme_pool(t, songs, counts, ranks, lrc)
+        if pool is not None and not t.get("tempo"):
+            pool = tempo_thin(wc["name"] + "|" + t["name"], pool)
         if pool is not None and len(pool) >= MIN_POOL:
             usable.append((t, pool))
     if usable:
@@ -671,7 +690,7 @@ def main():
         for mix in mp["mood_mixes"]:
             lo, hi = mix["band"]
             allowed = {rel for rel, e in energy.items() if lo <= e <= hi}
-            pool = make_pool(songs, [], mix["exclude"], allowed)
+            pool = tempo_thin(mix["name"], make_pool(songs, [], mix["exclude"], allowed))
             if len(pool) < MIN_POOL:
                 warn_once(mix["name"], f"{mix['name']} skipped: only {len(pool)} songs in that energy band")
                 continue
@@ -701,6 +720,9 @@ def main():
             sys.path.insert(0, str(_sp.NAV))
             import radio
             rtracks, rtitle, rnote = radio.draw(day, rrecent, radio_cfg["count"])
+            if mp["tempo_mode"] != "mixed" and rtracks:     # Radio draws by sound; thin its draw the same way
+                rtracks = [t for t in rtracks if t in _mixplan.thin_pool(rtracks, tempo_tagged, mp["tempo_mode"],
+                                                                          tempo_share, f"{day}|{rname}")]
             if rtracks:
                 state["mixes"][rname] = {"day": day, "tracks": rtracks, "title": rtitle}
                 rhist[day] = rtracks

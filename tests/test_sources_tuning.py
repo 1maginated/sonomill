@@ -138,7 +138,7 @@ class RadioPaths(unittest.TestCase):
         import radio, extsources
         with mock.patch.object(extsources, "library_rel", lambda k, cfg=None: "Sources/SoundCloud/%s.mp3" % k):
             self.assertEqual(radio._track_path("sc-5"), "Sources/SoundCloud/sc-5.mp3")
-            self.assertEqual(radio._track_path("dQw4w9WgXcQ"), "FULL PLAYLIST V2/dQw4w9WgXcQ.mp3")
+            self.assertEqual(radio._track_path("dQw4w9WgXcQ"), radio.PREFIX + "dQw4w9WgXcQ.mp3")
         self.assertEqual(radio._ids(["FULL PLAYLIST V2/dQw4w9WgXcQ.mp3", "Sources/SoundCloud/sc-5.mp3", "abc"]),
                          {"dQw4w9WgXcQ", "sc-5", "abc"})
 

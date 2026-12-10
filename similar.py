@@ -22,7 +22,7 @@ import numpy as np
 
 CACHE = Path(str(_sp.AI / r"embed-cache"))
 LIBROOT = Path(str(_sp.LIB))
-LIBDIR = LIBROOT / "FULL PLAYLIST V2"
+LIBDIR = Path(str(_sp.MAIN_DIR))
 META = Path(str(_sp.NAV / r"genre-meta.jsonl"))
 RESULTS = Path(str(_sp.NAV / r"genre-results.jsonl"))
 AUDIO = Path(str(_sp.NAV / r"genre-audio.jsonl"))
@@ -139,7 +139,7 @@ def main():
     for r, (i, s) in enumerate(nb, 1):
         print("%2d  %.3f  %s  %s  [%s]  %s" % (r, s, i, t(i), g(i), "%.0f" % bpm[i] if i in bpm else "?"))
     if a.playlist:
-        pl = ["#EXTM3U", "#PLAYLIST:" + a.playlist, "FULL PLAYLIST V2/%s.mp3" % q] + ["FULL PLAYLIST V2/%s.mp3" % i for i, _ in nb]
+        pl = ["#EXTM3U", "#PLAYLIST:" + a.playlist, _sp.MAIN_PREFIX + "%s.mp3" % q] + [_sp.MAIN_PREFIX + "%s.mp3" % i for i, _ in nb]
         out = LIBROOT / (a.playlist + ".m3u8")
         out.write_text("\n".join(pl) + "\n", encoding="utf-8")
         print("wrote", out)

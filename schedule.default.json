@@ -10,7 +10,7 @@
       "steps": [
         {"name": "sync", "run": "sync.py", "timeout": 600},
         {"name": "sources", "run": "sources.py", "args": ["sync"], "timeout": 180, "when": "multiuser"},
-        {"name": "lyrics", "run": "lyrics-sync.ps1", "args": ["-Limit", "25"], "timeout": 180, "locks": ["lyrics-sync.lock"]},
+        {"name": "lyrics", "run": "lyrics-sync.py", "args": ["--limit", "25"], "timeout": 180, "locks": ["lyrics-sync.lock"]},
         {"name": "mixes", "run": "daily-mixes.py", "timeout": 300},
         {"name": "mixes-listeners", "run": "daily-mixes.py", "timeout": 300, "per_user": "mixes", "when": "multiuser", "soft": true},
         {"name": "listener-library", "run": "listener_library.py", "args": ["sync", "--apply"], "timeout": 120, "when": "multiuser"},
@@ -32,6 +32,8 @@
         {"name": "gap-notice", "run": "gap-notice.py", "timeout": 60, "when": "players.gap_recovery", "soft": true},
         {"name": "replaygain", "run": "replaygain-scan.py", "args": ["--nightly"], "timeout": 600},
         {"name": "taste", "run": "taste.py", "timeout": 180, "soft": true},
+        {"name": "tempo-tags", "run": "tempo_tags.py", "args": ["--apply"], "timeout": 300, "soft": true, "locks": ["genre-tagger.lock"]},
+        {"name": "activity-tags", "run": "activity_tags.py", "args": ["--apply"], "timeout": 300, "soft": true, "locks": ["genre-tagger.lock"]},
         {"name": "grow", "run": "sonoweb/grow.py", "timeout": 300, "soft": true},
         {"name": "source-promote", "run": "extsources.py", "args": ["promote", "auto", "--apply"], "timeout": 180, "soft": true},
         {"name": "merged-lists", "run": "extsources.py", "args": ["playlists"], "timeout": 120, "soft": true},
@@ -40,6 +42,8 @@
         {"name": "mix-detect", "run": "mix-detect.py", "timeout": 120},
         {"name": "mixlist", "run": "mixlist.py", "args": ["--build"], "timeout": 120, "needs": "mix-detect"},
         {"name": "lyrics-second", "run": "lyrics-second.py", "args": ["--budget", "240"], "timeout": 300, "soft": true},
+        {"name": "lyrics-align", "run": "lyrics-align.py", "args": ["--budget", "900"], "timeout": 1200, "soft": true,
+         "when": "extras.lyrics_align"},
         {"name": "curator", "run": "curator.py", "timeout": 300, "ok_exits": [0, 3]},
         {"name": "curator-apply", "run": "curator_apply.py", "args": ["--apply", "--if-login"], "timeout": 300},
         {"name": "digest-listeners", "run": "digest.py", "timeout": 300, "per_user": "digest", "soft": true},
@@ -76,6 +80,17 @@
         {"name": "plan-listeners", "run": "discovery.py", "args": ["plan", "--apply"], "timeout": 900, "per_user": "discovery", "soft": true, "env": {"DISCOVERY_KEEP_ROOM": "1"}},
         {"name": "fetch-listeners", "run": "discovery.py", "args": ["fetch", "--apply"], "timeout": 360, "per_user": "discovery", "soft": true, "env": {"DISCOVERY_KEEP_ROOM": "1"}},
         {"name": "lmstudio-restore", "run": "lmroom.py", "args": ["restore"], "timeout": 120, "soft": true, "when": "windows"}
+      ]
+    },
+    {
+      "name": "tempo-tiers",
+      "title": "Slowed and sped-up versions: measure speeds, update tempo tiers",
+      "replaces": "",
+      "weekly": "wed 04:10",
+      "when": "navidrome-db",
+      "steps": [
+        {"name": "speed-tiers", "run": "speed-tiers.py", "args": ["--budget", "1200"], "timeout": 1500, "soft": true},
+        {"name": "song-tiers", "run": "songid.py", "args": ["--tiers", "--new-only", "--budget", "300"], "timeout": 420, "soft": true}
       ]
     },
     {

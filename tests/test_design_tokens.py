@@ -84,5 +84,36 @@ class DesignTokens(unittest.TestCase):
         self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,8}\b", styles), [])
 
 
+class TypePairing(unittest.TestCase):
+    """9 Dec 2026 (fonts drifting): one pairing and one scale on the dashboard, its Admin tab and the listener page.
+    Manrope for reading, Oswald (--display) only for titles and numbers, sizes only from the --fs-* tokens."""
+
+    APP_CSS = sorted((ROOT / "dashboard" / "static" / "app" / "css").glob("*.css")) + [ROOT / "sonoweb" / "static" / "style.css"]
+    APP_JS = sorted((ROOT / "dashboard" / "static" / "app" / "js").rglob("*.js"))
+
+    def test_both_apps_define_the_same_type_tokens(self):
+        ds = (DS / "tokens" / "tokens.css").read_text(encoding="utf-8")
+        light = _sync().block(ds, ":root")
+        for name in ("font", "display", "fs-page", "fs-figure", "fs-title", "fs-body", "lh-body", "fw-press"):
+            self.assertIn(name, light)
+        dash = _sync().block((ROOT / "dashboard" / "static" / "app" / "css" / "tokens.css").read_text(encoding="utf-8"), ":root")
+        for k, v in light.items():
+            if k.startswith(("fs-", "lh-", "fw-")) and k not in ("fs-display", "fs-hero", "fw-display"):
+                self.assertEqual(dash.get(k, "").strip(), v.strip(), k)
+
+    def test_no_raw_font_sizes_or_stray_faces_in_app_styles(self):
+        for path in self.APP_CSS + self.APP_JS:
+            if path.name == "tokens.css":
+                continue
+            text = path.read_text(encoding="utf-8")
+            body = re.sub(r"@font-face\s*\{[^}]*\}", "", text)
+            name = str(path.relative_to(ROOT))
+            self.assertNotRegex(body, r"font-size:\s*[\d.]+(px|em|rem)", name)
+            self.assertNotRegex(body, r"font:\s*(\d{3}\s+)?[\d.]+(px|em|rem)", name)
+            self.assertNotRegex(body, r"font-family:\s*['\"]?(Oswald|Manrope)", name)
+            self.assertNotRegex(body, r"font-weight:\s*(800|900)", name)
+            self.assertNotRegex(body, r"--display:", name)   # one definition, in tokens.css
+
+
 if __name__ == "__main__":
     unittest.main()

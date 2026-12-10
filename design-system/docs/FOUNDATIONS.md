@@ -32,18 +32,30 @@ The supporting press palette is `--brand-night` #121212, `--brand-clay` #4A0A16,
 
 ## Type
 
-One family: **Manrope** (variable, 200 to 800), falling back to Segoe UI. Code uses `--mono`.
+A pairing, the same on the dashboard, its Admin tab and the listener page (9 Dec 2026):
 
-| Role | Size / weight | Token |
-|---|---|---|
-| Website hero | 64 (40 on phones) / 800, tracking -0.03em | `--fs-hero`, `--fw-display`, `--track-display` |
-| Website section heading | 40 (30 on phones) / 800 | `--fs-display` |
-| Dialog title | 20 / 700 | `--fs-dialog` |
-| Section heading | 18 / 700, tracking -0.01em | `--fs-section` |
-| Card title | 15 / 600 | `--fs-title` |
-| Body | 14 / 500 (16 in "large text" mode) | `--body-size`, `--fs-body` |
-| Buttons, tabs, meta | 13 / 600 | `--fs-small` |
-| Captions, pills, badges | 12 / 600. Nothing smaller | `--fs-caption` |
+- **Manrope** (`--font`, variable 200 to 800, falling back to Segoe UI) for everything you read: body, rows, buttons, labels and every heading below the page title.
+- **Oswald** (`--display`, variable 200 to 700, falling back to Arial Narrow) only for what you glance at: the page title, numbers and stats, the now-playing title and the avatar initial. Always weight 600 (`--fw-press`), tracking 0, never for a sentence or a list item's name.
+- Code uses `--mono`.
+
+Every size comes with its own line height (`--fs-*` with `--lh-*`). Use the tokens; a raw `px` font size in app CSS fails `tests/test_design_tokens.py`.
+
+| Role | Face | Size / line / weight | Tokens |
+|---|---|---|---|
+| Page title | Oswald | 40/44 (30/34 on phones) / 600 | `--fs-page`, `--lh-page` |
+| Now-playing title | Oswald | 56/56 (36/40 on phones) / 600 | `--fs-feature`, `--lh-feature` |
+| Big number (one per card) | Oswald | 48/52 (40/44 on phones) / 600 | `--fs-figure-lg`, `--lh-figure-lg` |
+| Number, stat | Oswald | 28/32 / 600 | `--fs-figure`, `--lh-figure` |
+| Dialog title, Today headline | Manrope | 20/26 / 700 | `--fs-dialog`, `--lh-dialog` |
+| Section heading | Manrope | 18/24 / 700, tracking -0.01em | `--fs-section`, `--lh-section` |
+| Card title | Manrope | 16/22 / 700 | `--fs-title`, `--lh-title` |
+| Listener page text, phone inputs, callouts | Manrope | 16/24 / 500 | `--fs-lead`, `--lh-lead` |
+| Body, rows | Manrope | 14/20 / 500 (16 in "large text" mode) | `--fs-body`, `--lh-body` |
+| Buttons, tabs, meta | Manrope | 13/18 / 600 | `--fs-small`, `--lh-small` |
+| Captions, pills, badges | Manrope | 12/16 / 600. Nothing smaller | `--fs-caption`, `--lh-caption` |
+| Website hero, website section heading | Oswald | 64 and 40 (40 and 30 on phones) | `--fs-hero`, `--fs-display` |
+
+Weights: 500 text (`--fw-regular`), 600 strong (`--fw-strong`), 700 headings and bold (`--fw-heading`), 600 for every Oswald use (`--fw-press`). 800 is for the website only.
 
 Numbers that change (counts, stats) use `font-variant-numeric: tabular-nums`.
 

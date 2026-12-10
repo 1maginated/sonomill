@@ -430,6 +430,9 @@ class Playlists(Base):
         self.lib = self.tmp / "lib"
         self.p = mock.patch.object(self.es.sonopaths, "LIB", self.lib)
         self.p.start()
+        self.pn = mock.patch.multiple(self.es.sonopaths, MAIN_NAME="FULL PLAYLIST V2", MAIN_PREFIX="FULL PLAYLIST V2/")
+        self.pn.start()
+        self.addCleanup(self.pn.stop)
         full = self.lib / "FULL PLAYLIST V2"
         full.mkdir(parents=True)
         for i in ("aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"):

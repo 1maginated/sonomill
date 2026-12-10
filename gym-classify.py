@@ -20,7 +20,7 @@ import numpy as np
 
 CLAP = str(_sp.AI / "embed-cache/full-clap_general.npz")
 MERT = str(_sp.AI / "embed-cache/full-mert95m.npz")
-LIB = str(_sp.LIB / r"FULL PLAYLIST V2")
+LIB = str(_sp.MAIN_DIR)
 GYM_IDS = str(_sp.MUSIC / r"gym-playlist-ids.txt")
 OLD_IDS = str(_sp.NAV / r"gym-old-ids.txt")
 OUT = str(_sp.NAV / r"gym-clf.json")

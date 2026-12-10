@@ -10,7 +10,7 @@ r"""The `sonomill` command (pipx install) and the Docker entrypoint.
     sonomill home                      print the home folder
 
 Docker entrypoint words (docker/entrypoint.sh): scheduler, dashboard, receiver, test.
-The home folder is SONO_HOME, else %USERPROFILE%\Sonomill (Windows) or ~/sonomill. Code and state live there together.
+The home folder is SONO_HOME, else %USERPROFILE%\Sonomill (Windows) or ~/sonomill-home (~/sonomill for installs made before 9 Dec 2026). Code and state live there together.
 """
 import argparse, os, re, shutil, subprocess, sys
 from pathlib import Path

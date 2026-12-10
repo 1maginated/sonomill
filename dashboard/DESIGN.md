@@ -28,7 +28,7 @@ Related: [README.md](README.md) (what the dashboard is), [DEVELOPMENT.md](DEVELO
 | Radius | `--r-shell` 36, `--r-side` 28, `--r-card` 24, `--r-tile` 18, `--r-row` 14, `--r-frame` 14, `--r-pill` 999 | px; outer containers are rounder than what they hold |
 | Spacing | `--s1` 4, `--s2` 8, `--s3` 12, `--s4` 16, `--s5` 20, `--s6` 24, `--s7` 32; `--pad`, `--pad-hero`, `--gap`, `--shell-margin`, `--side-w` | a 4 px scale; use the scale, never a new number |
 | Elevation | `--shadow-shell`, `--shadow-card`, `--shadow-pop`, `--blur` | |
-| Type | `--font` (Manrope, then Segoe UI), `--mono`, `--body-size` 14, `--body-leading` 20 | |
+| Type | `--font` (Manrope, then Segoe UI), `--display` (Oswald), `--mono`, `--body-size` 14, `--body-leading` 20, and the scale `--fs-*` / `--lh-*` | The pairing and scale are in design-system/docs/FOUNDATIONS.md, Type |
 | Motion | `--ease` (150 ms) | |
 | Hit target | `--hit` 40 px, 44 px on phones and touch screens | |
 
@@ -88,7 +88,7 @@ Registered in `static/app/js/pages.js`. Each page module exports `mount(root, ct
 |---|---|---|
 | (no heading) | Home (`overview`) | Today, To do |
 | (no heading) | Listening | |
-| Music | Library | Tagging, Covers, Navidrome, Talk, Playlist box |
+| Music | Library | Tagging, Covers, Cover review, Navidrome, Talk, Playlist box, Activity tags |
 | Music | Photos | |
 | People | Listeners | People, Requests, Add someone, Access |
 | Server | System | Health, Ask, Jobs, Machines, Backups, Logs, Camera |
@@ -100,7 +100,7 @@ Old addresses still work through `ALIASES` in `pages.js` (`#/todo` opens Home > 
 "Today refined" shell (8 Dec 2026, owner's pick from the dashboard mockups):
 - One command bar in the header (Ctrl K or /) finds pages, tabs, panels and alerts and runs the quick actions. There is no separate Search or Quick actions button.
 - The sidebar's current page carries a sliding pill (`.nav-ind`, moved by `moveInd()` in `app.js`) with the page's tabs listed under it. From 1280 px up the tab row under the title is hidden because the sidebar shows the same links; the icon rail and the phone drawer keep the tab row.
-- Page titles and big numbers use Oswald (`--display`, defined in `refined.css`); reading text stays Manrope.
+- Page titles, numbers and the now-playing title use Oswald (`--display`, from tokens.css); everything you read stays Manrope. Sizes come only from the `--fs-*` / `--lh-*` scale (9 Dec 2026).
 - Motion lives in `refined.css`: each new page or tab adds `.enter` to the page for 1.6 s, so the title and cards rise in once, bars grow and progress fills. The Home status dot breathes when all is well. Everything stops for `prefers-reduced-motion`.
 
 ## Stylesheets and load order

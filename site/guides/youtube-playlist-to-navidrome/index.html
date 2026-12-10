@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>YouTube Playlist to Navidrome: Download and Sync Guide</title>
+<meta name="description" content="Navidrome has no YouTube importer. Here is how to download a YouTube or YouTube Music playlist into your Navidrome library with tags and covers, and keep it synced.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://1maginated.github.io/sonomill/guides/youtube-playlist-to-navidrome/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="theme-color" content="#F5F6F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171616" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sonomill">
+<meta property="og:title" content="How to get a YouTube playlist into Navidrome, and keep it in sync">
+<meta property="og:description" content="Navidrome has no YouTube importer. Here is how to download a YouTube or YouTube Music playlist into your Navidrome library with tags and covers, and keep it synced.">
+<meta property="og:url" content="https://1maginated.github.io/sonomill/guides/youtube-playlist-to-navidrome/">
+<meta property="og:image" content="https://1maginated.github.io/sonomill/social-preview.png">
+<meta property="og:image:alt" content="The Sonomill orbit-note logo beside a glass music player over a red sun">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Sonomill","item":"https://1maginated.github.io/sonomill/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://1maginated.github.io/sonomill/guides/"},{"@type":"ListItem","position":3,"name":"YouTube playlist to Navidrome","item":"https://1maginated.github.io/sonomill/guides/youtube-playlist-to-navidrome/"}]},{"@type":"TechArticle","@id":"https://1maginated.github.io/sonomill/guides/youtube-playlist-to-navidrome/#article","headline":"How to get a YouTube playlist into Navidrome, and keep it in sync","description":"Navidrome has no YouTube importer. Here is how to download a YouTube or YouTube Music playlist into your Navidrome library with tags and covers, and keep it synced.","inLanguage":"en","datePublished":"2026-12-10","dateModified":"2026-12-10","author":{"@type":"Person","name":"1maginated","url":"https://github.com/1maginated"},"publisher":{"@type":"Organization","name":"Sonomill","url":"https://1maginated.github.io/sonomill/"},"mainEntityOfPage":"https://1maginated.github.io/sonomill/guides/youtube-playlist-to-navidrome/","image":"https://1maginated.github.io/sonomill/social-preview.png","about":[{"@id":"https://1maginated.github.io/sonomill/#app"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Can Navidrome download from YouTube by itself?","acceptedAnswer":{"@type":"Answer","text":"No. Navidrome only streams the music files in its music folder. A downloader such as yt-dlp, or an add-on such as Sonomill that runs yt-dlp for you, has to put the songs there first."}},{"@type":"Question","name":"Does this work with YouTube Music playlists?","acceptedAnswer":{"@type":"Answer","text":"Yes. yt-dlp accepts music.youtube.com playlist links as well as youtube.com ones, so both the manual command and Sonomill work with them."}},{"@type":"Question","name":"Which apps can I listen in afterwards?","acceptedAnswer":{"@type":"Answer","text":"Any Subsonic app that signs in to Navidrome, for example Symfonium, AmpSonic, play:Sub or Substreamer on a phone, Feishin on a computer, or Navidrome's own web player. Offline downloads work as they do in those apps."}},{"@type":"Question","name":"What audio quality do I get?","acceptedAnswer":{"@type":"Answer","text":"YouTube streams top out at about 160 kbps Opus or 128 kbps AAC for most music. Converting to MP3 keeps it playable everywhere; keep the original format with --audio-format best if you prefer. For lossless audio, buy the music from the artist."}},{"@type":"Question","name":"Is it legal?","acceptedAnswer":{"@type":"Answer","text":"It depends on where you live and what you download. Only download music you have the right to keep, follow the terms of the services you use, and keep your server private. This is not legal advice."}}]}]}</script>
+<link rel="preload" href="../../fonts/Oswald-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/Manrope-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../guides/guide.css">
+<script>try{const t=localStorage.getItem("sm-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top glass">
+  <a class="brand" href="../../" aria-label="Sonomill home">
+    <img class="lt" src="../../img/logo-color.svg" alt="" width="117" height="32">
+    <img class="dk" src="../../img/logo-color-dark.svg" alt="" width="117" height="32">
+  </a>
+  <nav aria-label="Guides"><a href="../../guides/youtube-playlist-to-navidrome/" aria-current="page">YouTube playlist</a><a href="../../guides/yt-dlp-navidrome/">yt-dlp</a><a href="../../guides/soundcloud-bandcamp-to-navidrome/">SoundCloud and Bandcamp</a><a href="https://github.com/1maginated/sonomill">GitHub</a></nav>
+  <button class="theme" type="button" aria-label="Switch to dark theme" id="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+</header>
+<main id="main" class="page">
+<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Sonomill</a></li><li><a href="../../guides/">Guides</a></li><li aria-current="page">YouTube playlist to Navidrome</li></ol></nav>
+<h1><span>YouTube playlist</span> <span>to Navidrome</span></h1>
+<p class="lede">Navidrome plays the music files on your own disk. It has no YouTube importer, so getting a YouTube or YouTube Music playlist into it means downloading the songs as audio files, tagging them, and putting them in Navidrome's music folder. This guide covers doing that once by hand and keeping it in sync for good.</p>
+<p class="meta">Updated 10 December 2026. About 6 minutes to read.</p>
+
+<section class="route glass" aria-labelledby="route-h">
+  <h2 id="route-h">The route a song takes</h2>
+  <ol>
+    <li><b>YouTube playlist</b>public, unlisted or private</li>
+    <li><b>yt-dlp</b>downloads the audio</li>
+    <li><b>Tags and cover</b>artist, album, art, lyrics</li>
+    <li><b>Navidrome</b>streams it to any Subsonic app</li>
+  </ol>
+</section>
+
+<nav class="toc" aria-labelledby="toc-h">
+  <h2 id="toc-h">On this page</h2>
+  <ol>
+    <li><a href="#transfer-vs-download">Playlist transfer or download?</a></li>
+    <li><a href="#by-hand">Option 1: by hand with yt-dlp</a></li>
+    <li><a href="#sonomill">Option 2: keep it synced with Sonomill</a></li>
+    <li><a href="#compare">Which one to pick</a></li>
+    <li><a href="#faq">Questions</a></li>
+  </ol>
+</nav>
+
+<h2 id="transfer-vs-download">Playlist transfer or download?</h2>
+<p>Search for this and the first results are playlist transfer services such as Soundiiz. Those copy the <em>list</em> of songs: they look for each title among the songs your Navidrome server already has and build a Navidrome playlist from the matches. They don't add any audio, so a song you don't already own as a file is skipped.</p>
+<p>If the songs only exist on YouTube for you, you need to download them. That is what the rest of this guide is about. Only download what you have the right to keep, follow YouTube's terms and the copyright law where you live, and keep your server private.</p>
+
+<h2 id="by-hand">Option 1: by hand with yt-dlp</h2>
+<p><a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> is the free command-line downloader most people use for this. Install it and ffmpeg (on Windows: <code>winget install yt-dlp.yt-dlp Gyan.FFmpeg</code>), then run this in the folder Navidrome reads:</p>
+<pre><code>yt-dlp -x --audio-format mp3 --audio-quality 0 \
+  --embed-metadata --embed-thumbnail \
+  --parse-metadata "title:%(artist)s - %(title)s" \
+  --download-archive archive.txt \
+  -o "%(artist,uploader)s/%(title)s.%(ext)s" \
+  "https://www.youtube.com/playlist?list=YOUR_PLAYLIST_ID"</code></pre>
+<p>This takes the audio of every video as an MP3, writes the title and artist into the file, embeds the video thumbnail as the cover, and files each song under an artist folder. <code>--download-archive</code> remembers what was already fetched, so running the same command again only downloads new songs. A YouTube Music playlist link (<code>music.youtube.com/playlist?list=…</code>) works the same way.</p>
+<p>Navidrome picks the files up on its next scan; you can also start a scan from its web interface. The <a href="../yt-dlp-navidrome/">yt-dlp for Navidrome guide</a> explains every option, square covers, cleaner titles and proper MusicBrainz tags.</p>
+<h3>Where the manual way falls short</h3>
+<ul>
+  <li>Nothing runs by itself. New songs only arrive when you run the command again, or set up a scheduled task.</li>
+  <li>Songs you remove from the playlist stay in your library.</li>
+  <li>Video titles are messy: "(Official Video)", "[4K]", "ft." in odd places, and no album or year.</li>
+  <li>Covers are 16:9 video thumbnails, often with a channel logo or burned-in text.</li>
+  <li>No lyrics, and every listener in your house shares one folder.</li>
+</ul>
+
+<h2 id="sonomill">Option 2: keep it synced with Sonomill</h2>
+<p><a href="../../">Sonomill</a> is a free, open-source add-on for Navidrome that does the download, the clean-up and the syncing for you. It runs yt-dlp as its own program, then:</p>
+<ul>
+  <li>checks your playlist every 8 minutes and downloads new songs,</li>
+  <li>takes songs you removed from the playlist out of the library,</li>
+  <li>tags each song with MusicBrainz (title, artist, album, year, genre) and adds synced lyrics,</li>
+  <li>can crop covers into clean squares (an optional switch) and keeps the original so a crop can be redone,</li>
+  <li>gives each person in your house their own playlists, library and daily mixes.</li>
+</ul>
+<h3>Set it up with Docker</h3>
+<pre><code>git clone https://github.com/1maginated/sonomill
+cd sonomill
+cp .env.example .env        <span class="c"># set your music folder here</span>
+docker compose up -d        <span class="c"># Navidrome + Sonomill</span></code></pre>
+<p>Create your Navidrome account at <code>http://localhost:4533</code> and save its login for Sonomill with <code>docker compose exec -it scheduler python set-nd-login.py</code>. Then open the listener page at <code>http://localhost:4541/sonomill/</code>, sign in, and under <strong>Admin &gt; Listeners &gt; People</strong> choose <strong>Change link</strong> to paste your playlist link. The first sync downloads the whole playlist; after that it keeps itself up to date.</p>
+<p>No Docker? On Windows you can install it with pipx instead. <a href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">INSTALL.md</a> has both routes, the hardware table and a checklist. The core runs on a 2-core CPU with 4 GB of memory, no graphics card needed.</p>
+<p class="note">Private or age-restricted playlist? Export a <code>cookies.txt</code> from your browser into the Sonomill folder and set <code>SONO_YTDLP_COOKIES</code> in <code>.env</code>. With plain yt-dlp, add <code>--cookies cookies.txt</code>.</p>
+
+<h2 id="compare">Which one to pick</h2>
+<div class="scroll"><table>
+  <thead><tr><th scope="col"></th><th scope="col">Transfer service</th><th scope="col">yt-dlp by hand</th><th scope="col">Sonomill</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Adds songs you don't have</th><td>No</td><td>Yes</td><td>Yes</td></tr>
+    <tr><th scope="row">Keeps up with the playlist</th><td>Paid sync</td><td>When you run it</td><td>Every 8 minutes</td></tr>
+    <tr><th scope="row">Removes deleted songs</th><td>No</td><td>No</td><td>Yes</td></tr>
+    <tr><th scope="row">Album, year, genre tags</th><td>n/a</td><td>With extra tools</td><td>MusicBrainz</td></tr>
+    <tr><th scope="row">Square covers, lyrics</th><td>n/a</td><td>Covers with extra flags</td><td>Lyrics, plus optional cover cropping</td></tr>
+    <tr><th scope="row">Cost</th><td>Free tier, then paid</td><td>Free</td><td>Free, MIT licensed</td></tr>
+  </tbody>
+</table></div>
+<p>For a one-off playlist, yt-dlp by hand is fine. If the playlist keeps growing, or more than one person listens, let Sonomill keep it in order.</p>
+
+<h2 id="faq">Questions</h2>
+<h3 class="q">Can Navidrome download from YouTube by itself?</h3>
+<p>No. Navidrome only streams the music files in its music folder. A downloader such as yt-dlp, or an add-on such as Sonomill that runs yt-dlp for you, has to put the songs there first.</p>
+<h3 class="q">Does this work with YouTube Music playlists?</h3>
+<p>Yes. yt-dlp accepts music.youtube.com playlist links as well as youtube.com ones, so both the manual command and Sonomill work with them.</p>
+<h3 class="q">Which apps can I listen in afterwards?</h3>
+<p>Any Subsonic app that signs in to Navidrome, for example Symfonium, AmpSonic, play:Sub or Substreamer on a phone, Feishin on a computer, or Navidrome's own web player. Offline downloads work as they do in those apps.</p>
+<h3 class="q">What audio quality do I get?</h3>
+<p>YouTube streams top out at about 160 kbps Opus or 128 kbps AAC for most music. Converting to MP3 keeps it playable everywhere; keep the original format with <code>--audio-format best</code> if you prefer. For lossless audio, buy the music from the artist.</p>
+<h3 class="q">Is it legal?</h3>
+<p>It depends on where you live and what you download. Only download music you have the right to keep, follow the terms of the services you use, and keep your server private. This is not legal advice.</p>
+
+<section class="cta glass" aria-labelledby="cta-h">
+  <h2 id="cta-h">Let the playlist look after itself</h2>
+  <p>Sonomill is free and open source. It installs in about ten minutes with Docker, or with pipx on Windows.</p>
+  <div class="actions"><a class="btn primary" href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">Read the install guide</a><a class="btn" href="../../">See what Sonomill does</a></div>
+</section>
+</main>
+<footer>
+  <span>Sonomill, MIT license. Not affiliated with YouTube, Google, SoundCloud, Bandcamp, Spotify or Navidrome. Not legal advice.</span>
+  <a href="../../guides/">All guides</a><a href="../../#install">Install Sonomill</a><a href="https://github.com/1maginated/sonomill">Source on GitHub</a>
+</footer>
+<script src="../../guides/guide.js" defer></script>
+</body>
+</html>

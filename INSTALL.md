@@ -13,9 +13,9 @@ your first playlist takes to download.
 **You need**
 
 - A computer that stays on: Windows 10/11, Linux, a NAS that runs Docker, or macOS. 2 CPU cores and 4 GB of RAM are
-  enough for the core features; local AI models need much more (see [Extras](#extras)).
-- Disk space for your music (about 8 MB a song) plus a few GB for Sonomill, and ideally a second disk or a cloud drive for
-  backups.
+  enough for the core features; local AI models need much more (see [Hardware](#hardware)).
+- Disk space for your music (about 8 MB a song, so about 8 GB per 1,000 songs) plus a few GB for Sonomill, and ideally a
+  second disk or a cloud drive for backups.
 - A YouTube playlist (public, unlisted, or private with cookies). SoundCloud and Bandcamp links work too.
 - A Subsonic music app for your phone (any works: AmpSonic, Symfonium, Substreamer, play:Sub ...) or Feishin on a computer.
 
@@ -28,6 +28,34 @@ your first playlist takes to download.
 | Updates | `git pull && docker compose up -d --build` | `pipx upgrade sonomill && sonomill upgrade` |
 
 (The original server's layout with about 19 Windows scheduled tasks is in [docs/WINDOWS-TASKS.md](docs/WINDOWS-TASKS.md).)
+
+### Hardware
+
+Pick the row that matches what you want to switch on. Every AI extra is off on a new install, so you can start on the first
+row and move up later. Speeds and memory are measured on the project's own machines (8 Dec 2026 model audit): a server with
+a 6-core Ryzen 5 PRO 4650G, 32 GB of DDR4 and no graphics card, and a laptop with an RTX 5060 (8 GB) and 32 GB of DDR5.
+
+| Setup | CPU | RAM | Graphics card | What it gives you |
+|---|---|---|---|---|
+| **Core only** | 2 cores | 4 GB | none | Downloads, MusicBrainz tags, covers (Light preset), lyrics, daily mixes, the listener page, backups |
+| **AI on the CPU, small models** (repo defaults) | 4 cores | 16 GB | none | Genre tagging with Qwen3.5 4B (4.7 GB loaded, about 17 s a song) and the Ask box with a 9B |
+| **AI on the CPU, large models** (the project's server) | 6 cores | 32 GB | none | Tagging with Qwen3.6 35B-A3B (19.2 GB, about 22 s a song), artist lookup with a 27B (18.9 GB, about 95 s an artist, at night), playlist box recipes with MiniCPM5 15B (9.2 GB, about 10 s). One large model is loaded at a time |
+| **Playlist box** (adds AudioMuse-AI) | x86 with AVX2 (Intel 4th gen, AMD Zen or newer) or ARM64 | 4 GB more | none | Describe-a-playlist and sound search. Uses up to 6 cores (`AUDIOMUSE_WORKER_CPUS`); the first scan of a large library takes hours |
+| **AI on a graphics card** (AI covers) | any | 16 GB | NVIDIA, 8 GB | Cover outpainting in ComfyUI: Qwen-Image-Edit-2511 (Q4) used about 6.8 GB and took 85 to 110 s a cover on the RTX 5060 |
+| **Second computer** ([Sonomill Worker](docs/WORKER-SETUP.md)) | any | 16 GB or more | optional, 8 GB | Runs the AI jobs above on a laptop or desktop when it is idle, so the server can stay on the core row. A job only starts with 12 GB of RAM (8 GB on a desktop profile) and 3 GB of video memory free |
+| **Promo video render** (contributors only) | any | 16 GB | NVIDIA, 8 GB | Rendering the project's promo video on the laptop. Not needed to run Sonomill |
+
+Notes:
+- Disk: about 8 GB per 1,000 songs, plus each model you download (the sizes above are close to the file sizes).
+- The numbers come from 30 tagging items, 30 artists, 8 playlist-box prompts and 10 covers. Your speeds will differ with
+  your CPU, memory speed and library.
+- Text models also run on a graphics card through LM Studio or Ollama (NVIDIA, AMD or Intel through Vulkan), which is
+  faster, but we have not measured Sonomill's jobs that way yet.
+- A model bigger than your free memory will not load. Keep the large-model row to one model at a time, or send them to a
+  Worker.
+- To use the large-model row, name your models in the `local_models` block of `config.json` (for example `big` and
+  `tagger`), then run `python localmodels.py`: it checks that every model Sonomill asks for is really on your AI server.
+  `model-compare.py` and `embed-compare.py` try other text and audio models on a sample of your own library first.
 
 ## A. Docker (recommended)
 
@@ -121,7 +149,9 @@ sonomill setup                # copies the app into %USERPROFILE%\Sonomill (or S
 ```
 
 Linux: install Python 3.11+, ffmpeg, restic and rclone from your package manager (`sudo apt install python3 pipx ffmpeg
-restic rclone`), then the same `pipx install` and `sonomill setup`.
+restic rclone`), then the same `pipx install` and `sonomill setup`. On Linux and macOS the home folder is
+`~/sonomill-home` (installs made before 9 Dec 2026 keep `~/sonomill`), so it never clashes with a `git clone` of this
+repository; `sonomill home` prints it.
 
 For a tested release instead of the newest code, put its tag at the end:
 `pipx install git+https://github.com/1maginated/sonomill@v0.1.0`.
@@ -175,11 +205,17 @@ Do these once. Each takes a few minutes and they are what keep a server safe for
 
 Heavy features are off until you switch them on; models download only then.
 
-**Local AI (optional).** Sonomill talks to any OpenAI-style model server. LM Studio on the same computer works as is
+**Local AI (optional).** See [Hardware](#hardware) for what each extra needs. Sonomill talks to any OpenAI-style model server. LM Studio on the same computer works as is
 (`SONO_AI_BACKEND=lmstudio`, reached through `host.docker.internal`). For a bundled Ollama, set `COMPOSE_PROFILES=sonomill,ollama`
 (CPU) or `sonomill,gpu` (NVIDIA; needs the NVIDIA Container Toolkit, or Docker Desktop with WSL2 on Windows), plus
 `SONO_AI_BACKEND=ollama` and `SONO_AI_HOST=ollama`. Models download only for the extras you switch on in
 `sonomill-home/dashboard/config.json` (`"extras": {"tagger": true}`); see `python models.py list`.
+
+**Lyrics timing (optional, `"extras": {"lyrics_align": true}`).** Synced lyrics from LRCLIB are timed against someone
+else's copy of a song, so on a YouTube upload they can run a second early or late. With this extra on, the nightly
+`lyrics-align.py` step listens to your own file with a small Whisper model (CPU is fine; `pip install stable-ts`, about
+140 MB of model on first use) and moves each song's lyrics by one offset, only when most lines agree. Originals are kept
+in the AI folder; `python lyrics-align.py --undo` puts them back.
 
 **Remote laptop AI (optional).** This repository includes a Windows laptop agent and installer. Use a private LAN or
 Tailscale address, restrict the agent port (8189 by default) to the Sonomill server, and create a unique token with

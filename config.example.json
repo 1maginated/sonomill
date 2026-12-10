@@ -5,6 +5,10 @@
   "ai": "D:\\sonomill-ai",
   "tailscale_ip": "",
   "laptop_ip": "",
+  "_main_playlist_note": "The name of your main playlist: its folder in the library, its list file and the playlist your app shows. Empty: an install that already has a 'FULL PLAYLIST V2' folder keeps that name, a new one uses 'Main Playlist'. Renaming later does not move songs: rename the folder and the .m3u8 file to match, then let Navidrome rescan.",
+  "main_playlist": "",
+  "_clean_tags_note": "New YouTube downloads get Artist and Title split from the video title ('Artist - Song (Official Video)' becomes Artist 'Artist', Title 'Song'); the full title and the channel stay in SONOMILL_ORIGINAL_TITLE and SONOMILL_UPLOADER. false keeps yt-dlp's raw tags (channel as Artist, whole video title as Title).",
+  "clean_tags": true,
   "players": {
     "_note": "On/off switches for player-specific features. A new install with mixed players: keep plugin_events on and the AmpSonic-only rows off.",
     "ampsonic_features": false,
@@ -34,6 +38,9 @@
     "auto_genre_mixes": 5
   },
   "activity_tags": [],
+  "tempo_tags": {"_note": "Slowed / Sped Up / Nightcore in the Genre field, decided by the song title (tempo_tags.py, docs/TEMPO-TAGS.md). mixes: how many of these songs daily mixes get by default (mixed, fewer, none); each listener can change it on their Home page. Edit in Admin > Library > Activity tags.",
+                 "enabled": true, "names": {"slowed": "Slowed", "sped": "Sped Up", "nightcore": "Nightcore"},
+                 "mixes": "mixed", "fewer_share": 0.25, "own_mix": false},
   "sources": {
     "_note": "Music sources besides YouTube (extsources.py). New songs wait in the quarantine folder until promoted (by hand, or nightly when auto_promote is 'matched' or 'all'). Stream copies are on, like YouTube; a public install can turn them off (SoundCloud's terms favour the uploader's own downloads).",
     "soundcloud": true,
@@ -107,6 +114,14 @@
     "allow_ranges": [],
     "recheck_minutes": 10
   },
+  "local_models": {
+    "_note": "Exact model ids for localmodels.py (python localmodels.py checks they are all on your AI server). Empty keeps the default: small is the Qwen3.5 4B, tagger follows small, big/artist/laptop_big are unused. A 32 GB CPU server might set big and tagger to a 35B-A3B MoE; laptop_big is a model on laptop_ip.",
+    "big": "",
+    "small": "",
+    "tagger": "",
+    "artist": "",
+    "laptop_big": ""
+  },
   "assistant": {
     "_note": "The Ask box (System > Ask, also in the Admin tab): read-only questions about jobs, plays, new songs, models and disk space, answered from the dashboard's own data by your ai_backend. It cannot change anything. With no model it lists the facts. model: empty uses ai_model, else whatever the backend has loaded.",
     "enabled": true,
@@ -115,7 +130,10 @@
   "worker": {
     "_note": "Sonomill Worker: the second machine (laptop or always-on desktop) that takes heavy jobs. profile laptop | desktop sets the limits; any limit can be set here by name. fallback = where a job goes when the Worker is busy: [\"server\", \"cloud\"], [\"cloud\"], or [] to wait up to wait_sec. active_hours e.g. \"22:00-07:00\" (empty = any time). Pause with: python worker_settings.py pause. docs/WORKER.md.",
     "profile": "laptop",
-    "fallback": ["server", "cloud"],
+    "fallback": [
+      "server",
+      "cloud"
+    ],
     "wait_sec": 0,
     "active_hours": "",
     "server_task": "private",
@@ -134,5 +152,7 @@
     "ai_per_night": 50,
     "hold_ai_for_review": true
   },
-  "comfyui_url": ""
+  "comfyui_url": "",
+  "_cover_vision_model_note": "The vision model Library > Cover review's 'Run checks' asks about flagged AI covers (cover_vision.py). Empty: local_models big, else small (a vision model). With ai_backend off only the CPU seam and new-text check runs.",
+  "cover_vision_model": ""
 }

@@ -254,6 +254,9 @@ export function mount(root, ctx) {
   if (ctx.tab === 'talk') return talk(root);
   // 30 Nov 2026 (section B #18): the describe-a-playlist box lives in its own module (pages/playlistbox.js, panels\\playlistbox.py)
   if (ctx.tab === 'playlist') { let d = null, dead = false; import('./playlistbox.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
+  // 9 Dec 2026 (roadmap item 12): admin-made activity tags (pages/activitytags.js, panels\\activity.py)
+  if (ctx.tab === 'tags') { let d = null, dead = false; import('./activitytags.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
+  if (ctx.tab === 'review') { let d = null, dead = false; import('./coverreview.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }   // 9 Dec 2026: cover review v2
   if (ctx.tab === 'covers') { let d = null, dead = false; import('./covers.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   if (ctx.tab === 'navidrome') return navidrome(root);
   return tagging(root);

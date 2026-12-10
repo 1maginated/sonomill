@@ -1,0 +1,269 @@
+r"""tempo_tags.py - Slowed / Sped Up / Nightcore in the Genre field, decided by the song title (9 Dec 2026).
+
+Roadmap item 15 / TODO-02. Owner decisions of 9 Dec 2026 (docs/TEMPO-TAGS.md):
+  * the tag values are "Slowed", "Sped Up" and "Nightcore" (config.json "tempo_tags" -> "names" can rename them);
+  * the TITLE decides: songid.parse() (the same rules song matching uses) plus a few extra spellings found on the original
+    server ("(slow + reverb)", "- Slower & Harder"). Where the title says nothing, a tempo value already in the file (the
+    AI genre tagger's guess, or one typed by hand) is kept, under the new name ("Slowed + Reverb" becomes "Slowed");
+  * a file carries at most ONE tempo value; every other Genre value stays where it was;
+  * speed tiers (light / heavy / extreme) stay out of the Genre field; songid.py keeps them for matching.
+
+Safety:
+  * Dry run unless --apply. The switch ("enabled": false) makes every run do nothing.
+  * Every change is appended to tempo\changes.jsonl (time, song, file, before, after). --undo puts the "before" values
+    back on every file whose Genre field is still what this tool wrote, newest first, then sets the log aside.
+    Turn the switch off first, or the next nightly run tags the songs again.
+  * Holds genre-tagger.lock, like activity_tags.py, so two writers never rewrite one file at the same moment.
+  * Reports for the Admin tab: tempo\preview.json (dry run) and tempo\last-run.json (--apply): counts and a few
+    example titles, no file paths.
+
+Run:  python tempo_tags.py              (dry run)
+      python tempo_tags.py --apply      (scheduler: nightly, before the activity-tags step)
+      python tempo_tags.py --undo       (put back what --apply changed)
+"""
+from __future__ import annotations
+
+import sys as _sys
+from pathlib import Path as _P
+if str(_P(__file__).resolve().parents[0]) not in _sys.path:
+    _sys.path.append(str(_P(__file__).resolve().parents[0]))
+import argparse
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+FAMILIES = ("slowed", "sped", "nightcore")
+DEFAULT_NAMES = {"slowed": "Slowed", "sped": "Sped Up", "nightcore": "Nightcore"}
+MIX_MODES = ("mixed", "fewer", "none")
+DEFAULTS = {"enabled": True, "names": DEFAULT_NAMES, "mixes": "mixed", "fewer_share": 0.25, "own_mix": False}
+# Values earlier tools wrote (genre-tagger.py STYLE_ALIASES) or people typed, by family. Lower case.
+LEGACY = {"slowed + reverb": "slowed", "slowed & reverb": "slowed", "slowed and reverb": "slowed",
+          "slowed reverb": "slowed", "slowed": "slowed", "ultra slowed": "slowed", "super slowed": "slowed",
+          "sped up": "sped", "sped-up": "sped", "speed up": "sped", "spedup": "sped", "nightcore": "nightcore"}
+_NAME_OK = re.compile(r"^[\w&+' .-]{1,40}$", re.U)
+# Extra spellings, only inside brackets or after " - ", " | ", " : " ("Slow Dancing in the Dark" is a real title).
+_SEGMENTS = re.compile(r"[\(\[\{]([^\)\]\}]*)[\)\]\}]|\s[-|:–—]\s(.*)$")
+_EXTRA_SLOW = re.compile(r"\bslow(?:er|ed)?\b")
+EXAMPLES = 15
+
+
+# ---------------------------------------------------------------- settings
+def settings(cfg):
+    """config.json "tempo_tags" with defaults; bad values fall back, never raise."""
+    raw = (cfg or {}).get("tempo_tags") if isinstance(cfg, dict) else None
+    raw = raw if isinstance(raw, dict) else {}
+    names = dict(DEFAULT_NAMES)
+    for fam, v in (raw.get("names") or {}).items() if isinstance(raw.get("names"), dict) else ():
+        v = str(v or "").strip()
+        if fam in names and _NAME_OK.match(v):
+            names[fam] = v
+    mode = str(raw.get("mixes") or "mixed").lower()
+    try:
+        share = max(0.05, min(0.9, float(raw.get("fewer_share", DEFAULTS["fewer_share"]))))
+    except (TypeError, ValueError):
+        share = DEFAULTS["fewer_share"]
+    return {"enabled": bool(raw.get("enabled", True)), "names": names, "mixes": mode if mode in MIX_MODES else "mixed",
+            "fewer_share": share, "own_mix": bool(raw.get("own_mix", False))}
+
+
+def tempo_values(st):
+    """{lower-case Genre value: family} for every value this tool owns: the configured names and the legacy spellings."""
+    out = dict(LEGACY)
+    out.update({v.casefold(): fam for fam, v in st["names"].items()})
+    return out
+
+
+def is_tagged(genres, st):
+    vals = tempo_values(st)
+    return any(str(g).casefold() in vals for g in genres or ())
+
+
+# ---------------------------------------------------------------- the title
+def family(title, artist=""):
+    """'slowed' | 'sped' | 'nightcore' | None, from the title (and artist) words."""
+    import songid
+    fam = songid.parse(title or "", artist or "")["tempo"]
+    if fam in FAMILIES:
+        return fam
+    text = songid.fold(title or "")
+    for a, b in _SEGMENTS.findall(text):
+        if _EXTRA_SLOW.search(a or b):
+            return "slowed"
+    return None
+
+
+def target_genres(genres, fam, st):
+    """The Genre list this song should have: other values untouched, then one tempo value (title family first, else the
+    family of the first tempo value already in the file), or none."""
+    vals = tempo_values(st)
+    rest = [g for g in genres if str(g).casefold() not in vals]
+    if fam is None:
+        fam = next((vals[str(g).casefold()] for g in genres if str(g).casefold() in vals), None)
+    return rest + ([st["names"][fam]] if fam else [])
+
+
+# ---------------------------------------------------------------- tags
+def read_tags(path):
+    from mutagen.id3 import ID3, ID3NoHeaderError
+    try:
+        t = ID3(str(path))
+    except ID3NoHeaderError:
+        return {"title": "", "artist": "", "genre": []}
+
+    def first(k):
+        return str(t[k].text[0]) if k in t and t[k].text else ""
+    return {"title": first("TIT2"), "artist": first("TPE1"),
+            "genre": [str(g) for g in t["TCON"].text] if "TCON" in t else []}
+
+
+def write_genres(path, genres):
+    import activity_tags
+    activity_tags.write_genres(path, genres)
+
+
+# ---------------------------------------------------------------- whole run
+def plan(files, st):
+    """files: [mp3 paths] -> (changes [{id, file, title, before, after, why}], counts {name: songs}, renamed n)."""
+    vals = tempo_values(st)
+    changes, counts, renamed = [], {v: 0 for v in st["names"].values()}, 0
+    for path in files:
+        try:
+            t = read_tags(path)
+        except Exception:
+            continue
+        fam = family(t["title"], t["artist"])
+        want = target_genres(t["genre"], fam, st)
+        name = next((g for g in want if g in counts), None)
+        if name:
+            counts[name] += 1
+        if want == t["genre"]:
+            continue
+        had = [vals[g.casefold()] for g in t["genre"] if g.casefold() in vals]
+        if fam is None or (had and had[0] == fam):
+            why = "renamed"
+            renamed += 1
+        elif had:
+            why = "title disagrees"
+        else:
+            why = "added from title"
+        changes.append({"id": Path(path).stem, "file": str(path), "title": t["title"], "before": t["genre"],
+                        "after": want, "why": why})
+    return changes, counts, renamed
+
+
+def _undo(folder, log):
+    log_f = folder / "changes.jsonl"
+    try:
+        rows = [json.loads(l) for l in log_f.read_text(encoding="utf-8").splitlines() if l.strip()]
+    except OSError:
+        log("nothing to undo (no tempo\\changes.jsonl)")
+        return 0
+    done = 0
+    for r in reversed(rows):
+        try:
+            have = read_tags(r["file"])["genre"]
+        except Exception as e:
+            log("could not read %s: %s" % (r.get("file"), e))
+            continue
+        if have != r["after"]:
+            log("%s: Genre changed since; left as it is" % r.get("id"))
+            continue
+        try:
+            write_genres(r["file"], r["before"])
+            done += 1
+        except Exception as e:
+            log("could not write %s: %s" % (r.get("file"), e))
+    log_f.replace(folder / ("changes-undone-%d.jsonl" % int(time.time())))
+    log("undo: %d file(s) put back. Turn the switch off, or the next run tags them again." % done)
+    return done
+
+
+def _run(cfg, lib, folder, apply, undo, log):
+    """-> the report dict (also written to preview.json / last-run.json). lib: the library folder."""
+    folder = Path(folder)
+    if undo:
+        folder.mkdir(parents=True, exist_ok=True)
+        return {"undone": _undo(folder, log)}
+    st = settings(cfg)
+    files = sorted(Path(lib).rglob("*.mp3"))
+    if not st["enabled"]:
+        log("tempo tags are off (Admin > Library > Activity tags); nothing changed")
+        return {"time": int(time.time()), "enabled": False, "applied": False, "library": len(files), "changes": 0}
+    changes, counts, renamed = plan(files, st)
+    written = []
+    if apply:
+        for ch in changes:
+            try:
+                write_genres(ch["file"], ch["after"])
+                written.append(ch)
+            except Exception as e:
+                log("could not write %s: %s" % (ch["file"], e))
+        if written:
+            folder.mkdir(parents=True, exist_ok=True)
+            with open(folder / "changes.jsonl", "a", encoding="utf-8") as f:
+                for ch in written:
+                    f.write(json.dumps({"ts": int(time.time()), **{k: ch[k] for k in ("id", "file", "before", "after", "why")}},
+                                       ensure_ascii=False) + "\n")
+    examples = {}
+    for ch in changes:
+        lst = examples.setdefault(ch["why"], [])
+        if len(lst) < EXAMPLES:
+            lst.append({"title": ch["title"], "before": ch["before"], "after": ch["after"]})
+    why = {}
+    for ch in changes:
+        why[ch["why"]] = why.get(ch["why"], 0) + 1
+    rep = {"time": int(time.time()), "enabled": True, "applied": bool(apply), "library": len(files),
+           "changes": len(written) if apply else len(changes), "counts": counts, "renamed": renamed, "why": why,
+           "examples": examples}
+    try:
+        import durable
+        folder.mkdir(parents=True, exist_ok=True)
+        durable.atomic_write_json(str(folder / ("last-run.json" if apply else "preview.json")), rep)
+    except Exception as e:
+        log("report not written (%s)" % e)
+    log("tempo tags: %s %d file(s) (%s); songs per tag: %s" % (
+        "changed" if apply else "would change", rep["changes"], ", ".join("%s %d" % kv for kv in sorted(why.items())) or "none",
+        ", ".join("%s %d" % kv for kv in counts.items())))
+    return rep
+
+
+def run(apply=False, undo=False, as_json=False, log=print):
+    import activity_tags
+    import mixplan
+    import sonopaths as sp
+    lock = sp.NAV / "genre-tagger.lock"
+    writes = apply or undo
+    if writes and not activity_tags.take_lock(lock, log=log):
+        return 0
+    try:
+        rep = _run(mixplan.read_config(sp.CONFIG_FILE), sp.LIB, sp.NAV / "tempo", apply, undo, log)
+    finally:
+        if writes:
+            try:
+                lock.unlink()
+            except OSError:
+                pass
+    if as_json:
+        print(json.dumps(rep, indent=1, ensure_ascii=False))
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Slowed / Sped Up / Nightcore in the Genre field, from song titles.")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--apply", action="store_true", help="write the Genre field (default: dry run)")
+    g.add_argument("--undo", action="store_true", help="put back what --apply changed")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    return run(a.apply, a.undo, a.json)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

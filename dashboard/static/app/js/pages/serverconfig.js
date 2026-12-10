@@ -23,7 +23,7 @@ export function mount(root) {
     <div class="sum">One place for Sonomill’s server options. This is JSON; saved service keys and passwords stay in their separate secret stores.</div></div></div>
     <p class="muted">Edit paths, playlist sources, player options, networking, AI, and other features here. Values set by environment variables (Docker: <code>.env</code>) still take precedence. Use forward slashes in Windows paths, for example <code>C:/Music/library</code>. Save creates a backup first. Restart Sonomill after changing paths, network addresses, or model settings.</p>
     <label for="server-config-json"><b>dashboard/config.json</b></label>
-    <textarea id="server-config-json" class="inp plain" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Server configuration JSON" style="display:block;width:100%;min-height:34rem;margin-top:8px;font:13px/1.5 ui-monospace,Consolas,monospace"></textarea>
+    <textarea id="server-config-json" class="inp plain code-edit" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Server configuration JSON"></textarea>
     <div class="lx-btns" style="margin-top:12px"><button type="button" class="btn pri" id="server-config-save">Save configuration</button><button type="button" class="btn" id="server-config-reload">Reload</button><span id="server-config-status" class="muted" role="status" aria-live="polite"></span></div></section>`;
   const area = root.querySelector('#server-config-json');
   const button = root.querySelector('#server-config-save');

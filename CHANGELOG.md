@@ -8,7 +8,38 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ## [Unreleased]
 
+### Added
+- Slowed, sped-up and nightcore uploads get a Slowed, Sped Up or Nightcore tag in the Genre field, so every player can
+  show and filter them. The song title decides, every night; the AI genre tagger no longer guesses these, and its old
+  "Slowed + Reverb" values become "Slowed". Admins turn it on or off, rename the tags, preview the changes and put the
+  old values back under Library > Activity tags. Daily mixes take a server default for these songs (mixed in, fewer,
+  or none) that each listener can change on their Home page, and an optional "Daily - Slowed" mix.
+- Library > Cover review: go through hundreds of AI covers fast. Each cover shows the original thumbnail next to the AI
+  result, with a split slider to compare them up close. See which songs are still waiting to be painted and which
+  failed, filter by kind and flag, use or skip many covers at once, and undo any decision (a written cover gets the old
+  one back from the backup). Keyboard: J/K to move, A to use, X to skip, F to flag, Z to undo, ? for the rest.
+- "Run checks" on the Cover review page looks for visible seams and new text in AI covers, then asks your vision model
+  about the flagged ones. A model's verdict only counts as a problem when the check agrees, otherwise it says "unsure".
+
 ### Changed
+- A new install's main playlist is called "Main Playlist" instead of "FULL PLAYLIST V2". Set your own name with
+  `config.json` "main_playlist"; an install that already has a FULL PLAYLIST V2 folder keeps that name.
+- New YouTube downloads get proper Artist and Title tags: "Kordhell - Murder In My Mind (Official Music Video)" from a
+  re-upload channel becomes Artist "Kordhell", Title "Murder In My Mind". The full video title and channel are kept in
+  the file. `config.json` "clean_tags": false keeps the old raw tags; `python tagclean.py <files>` cleans older songs.
+- Sign-ins on the listener page survive a restart or a container update; you are no longer signed out each time.
+- On Linux and macOS the pipx home folder is `~/sonomill-home`, so it no longer collides with a `git clone` of
+  Sonomill. Existing `~/sonomill` installs stay where they are, and `sonomill setup` refuses to write into a git clone.
+- A fresh install's Health page no longer reports "LM Studio port 1234 closed" while every AI extra is off. It warns
+  once an extra is switched on or models are named in "local_models".
+- Clearer wording for new users: the Home tab and Sources list say "main playlist sync" instead of naming a Windows
+  script, changing a playlist link explains the short-read check in plain words, and the Admin tab's Access page no
+  longer says "whole tailnet trusted" when Tailscale isn't set up.
+- The website is easier to find: a clearer page title and description, a Questions section (what it is, cost, apps,
+  hardware, install, sharing, legality), fuller structured data for search engines, and an llms.txt for AI assistants.
+- INSTALL.md and the website now have a hardware table: what CPU, RAM and graphics card each setup needs (core only,
+  AI on the CPU, AI covers on a graphics card, a second computer with Sonomill Worker), with speeds measured on real
+  machines and about 8 GB of disk per 1,000 songs.
 - Daily mixes no longer ship with one person's taste. A new install gets a "Daily - <genre>" mix for each listener's
   own top genres instead of fixed Phonk, Brazilian Funk and Gym mixes, and the Wild Card themes name no genre on
   purpose. Admins can still set a fixed list in `config.json` ("mixes").
@@ -16,13 +47,44 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   mix and is kept out of the calm mixes. See [docs/ACTIVITY-TAGS.md](docs/ACTIVITY-TAGS.md).
 - Daily - Radio keeps each genre close to its share of your last 90 days of listening, so a few days of one genre no
   longer fill the whole list. `RADIO_CALIBRATE=0` turns this off.
+- A new install's Health page says "no browser listen yet" and "no song start seen yet" instead of "never ago", and
+  `set-nd-login.py` says it saved your Navidrome user id in users.json instead of asking you to do it.
 - The playlist box's hidden instructions no longer use a phonk example, which small models copied into unrelated
   requests.
 
 ### Added
+- The README opens with a short animation of what Sonomill does, and [docs/FAQ.md](docs/FAQ.md) answers the questions
+  people ask most: legality, AI help, hardware, telemetry, other tools, Raspberry Pi.
+- Optional lyrics timing (`"extras": {"lyrics_align": true}`, off by default): a nightly step moves each song's synced
+  lyrics to where the singing starts in your own file, using stable-ts on the CPU. Originals are kept and `--undo` restores them.
+- Library > Activity tags in the Admin tab: make tags like Gym, Study or Run, point each one at a Navidrome playlist or
+  about ten songs that fit, and the nightly run finds songs that sound alike and writes the tag into the Genre field.
+  Each tag shows how much of the library it covers and stays under a limit (25% by default). Preview shows what would
+  change before anything is written.
 - `skew-report.py`: shows how much your plays, the brain, each daily mix, Radio and (with `--box`) the playlist box
   lean toward any genre compared with your library.
 - Support: the repository, README and website now have a GitHub Sponsors link for anyone who wants to thank the author.
+
+### Fixed
+- A brand-new Docker install on Linux starts. Docker Engine created the missing `sonomill-home`, music and backup
+  folders as root, so the Sonomill containers restarted in a loop with a message about an "older Sonomill". A new
+  one-time step hands new, empty folders to `PUID:PGID` first; folders that already hold files are left alone.
+- The scheduler no longer turns "unhealthy" when its clock jumps or the CPU is busy: its once-a-minute heartbeat now
+  runs late instead of being skipped, and its status file can no longer be left half-written by two updates at once
+  (which made the Scheduled tasks panel say the scheduler was not running).
+- On Docker, the Admin tab no longer says "Now Playing poll is not running" while it runs in the scheduler container.
+- Synced lyrics now arrive on Docker and Linux installs too. The lyrics step was a Windows-only script that was never
+  published, so every new install skipped it.
+- Four more scheduled steps that were missing from new installs now run: artist names for new songs (once an admin signs
+  off a sample), skip counting from Navidrome's log (only where Navidrome runs in Docker on the same machine), volume
+  levelling (ReplayGain, with a re-download of songs whose audio is silent or broken) and, weekly, measuring how much
+  slowed and sped-up versions really changed speed.
+- Synced lyrics run on time more often: of all LRCLIB results, the one closest to the song's length is used (within
+  2 s instead of 5), and covers, remixes and slowed or sped-up versions no longer get the original song's timing.
+- Your own `artist-write-tiers.txt` is no longer in the way of updates: the shipped safe default is now
+  `artist-write-tiers.default.txt`, and a copy of your own always wins.
+- The dashboard no longer waits on the retired v2 laptop agent's port before asking the Sonomill Worker, so the laptop
+  power panel and Git sync answer faster.
 
 ## [0.1.0] - 2026-12-08
 

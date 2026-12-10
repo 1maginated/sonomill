@@ -63,8 +63,8 @@ if ($multiUser) {
 }
 
 # Step 2: lyrics (limit 180 s: the slowest of 161 earlier runs took 75 s)
-$lyricsExit = Invoke-Step -Name 'lyrics-sync.ps1' -Exe 'powershell.exe' -TimeoutSec 180 -Locks @(($Nav + '\lyrics-sync.lock')) -ArgList @('-NoProfile','-ExecutionPolicy','Bypass','-File',($Nav + '\lyrics-sync.ps1'),'-Limit','25')
-"=== $(Get-Date -Format s) lyrics-sync.ps1 exit code: $lyricsExit" | Out-File $log -Append -Encoding utf8
+$lyricsExit = Invoke-Step -Name 'lyrics-sync.py' -Exe $py -TimeoutSec 180 -Locks @(($Nav + '\lyrics-sync.lock')) -ArgList @(($Nav + '\lyrics-sync.py'),'--limit','25')
+"=== $(Get-Date -Format s) lyrics-sync.py exit code: $lyricsExit" | Out-File $log -Append -Encoding utf8
 
 # Step 2b: daily mixes (prints nothing when nothing changed)
 $global:LASTEXITCODE = $null

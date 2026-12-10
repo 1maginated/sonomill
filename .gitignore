@@ -85,3 +85,7 @@ dashboard/static/**/_check*.html
 dashboard/static/**/_mock*.html
 sonoweb/static/**/_check*.html
 sonoweb/static/**/_mock*.html
+
+# Model comparison output (localmodels/model-compare/embed-compare, 9 Dec 2026): song titles from a real library
+model-compare/
+embed-compare/
