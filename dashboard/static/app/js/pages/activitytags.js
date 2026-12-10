@@ -9,6 +9,7 @@ import { icon } from '../ui/icon.js';
 import { statusPill } from '../ui/pill.js';
 import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/confirm.js';
+import { tempoSection, mountTempo } from './tempotags.js';
 import { section, bodyOf, metaOf, unavailable, waiting, tickWaits, seg, wireSeg, ago, num, plural } from '../ui/sections.js';
 
 const URL_ACT = a => '/api/action/activity/' + a;
@@ -74,11 +75,13 @@ export function mount(root) {
   root.innerHTML = `<div class="sys-grid at">
     ${section({ id: 'at', ic: 'activity', title: 'Activity tags', cls: 'full',
       sub: 'Labels for what people do while listening, like Gym, Study or Run. Each one learns from songs you pick and goes into the Genre field.', body: waiting('Loading') })}
-    ${section({ id: 'ate', ic: 'sliders', title: 'Add a tag', cls: 'full', body: '' })}</div>`;
+    ${section({ id: 'ate', ic: 'sliders', title: 'Add a tag', cls: 'full', body: '' })}
+    ${tempoSection()}</div>`;
   const body = bodyOf(root, 'at'), meta = metaOf(root, 'at');
   const edSec = root.querySelector('#sx-ate'), ed = bodyOf(root, 'ate'), edTitle = root.querySelector('#sx-ate-t'), edSub = root.querySelector('#sx-ate-s');
   edSec.hidden = true;
   const stopW = tickWaits(root);
+  const stopTempo = mountTempo(root);
 
   async function load() {
     try {
@@ -260,7 +263,7 @@ export function mount(root) {
   root.addEventListener('keydown', onKey);
   load();
   return () => {
-    alive = false; clearTimeout(poll); clearTimeout(undoT); clearTimeout(searchT); stopW();
+    alive = false; clearTimeout(poll); clearTimeout(undoT); clearTimeout(searchT); stopW(); stopTempo();
     root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit);
     root.removeEventListener('input', onInput); root.removeEventListener('keydown', onKey);
   };

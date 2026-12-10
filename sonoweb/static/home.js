@@ -117,6 +117,12 @@
     return card("hSrc", "Your source playlists", "where your music comes from", `<div class="srcgrid"><div>${body}</div>${form}</div>`, "wide");
   }
 
+  const TEMPO_LABEL = { mixed: "Mixed in", fewer: "Fewer", none: "None" };
+  function tempoOpts(p) {
+    return [["default", `Server default (${(TEMPO_LABEL[p.tempo_default] || "Mixed in").toLowerCase()})`], ["mixed", "Mixed in like any song"],
+      ["fewer", `Fewer (about ${Math.round((p.tempo_share || 0.25) * 100)}% of a mix)`], ["none", "None"]];
+  }
+
   function prefsCard(p) {
     if (!p || p.error) return card("hPrefs", "Preferences", "", unavailable(p));
     const pools = [["default", `Server default (${p.pool_default === "own" ? "only my library" : "the whole server"})`], ["shared", "The whole server"], ["own", "Only my own library"]];
@@ -124,6 +130,7 @@
         <label>Discovery (new songs to try each week) <input class="check" type="checkbox" name="discovery" ${p.discovery ? "checked" : ""} ${p.discovery_locked ? "disabled" : ""}></label>
         <label>Discovery songs a week <input type="number" name="discovery_per_week" min="0" max="${p.discovery_max}" value="${p.discovery_per_week}" ${p.discovery_locked ? "disabled" : ""}></label>
         <label>Starting picks come from <select name="onboarding_pool">${pools.map(([v, l]) => `<option value="${v}" ${p.onboarding_pool === v ? "selected" : ""}>${h(l)}</option>`).join("")}</select></label>
+        ${p.tempo_on === false ? "" : `<label>Slowed and sped-up songs in mixes <select name="tempo_in_mixes">${tempoOpts(p).map(([v, l]) => `<option value="${v}" ${p.tempo_in_mixes === v ? "selected" : ""}>${h(l)}</option>`).join("")}</select></label>`}
         ${p.discovery_locked ? `<p class="small muted">Your own Discovery settings are kept in the server's settings file.</p>` : ""}
         <p class="small muted">Notifications: none yet. Requests show their progress under Find, in On the way.</p>
         <div class="row end"><button class="primary" type="submit">Save preferences</button></div>
@@ -277,6 +284,7 @@
     if (pf) pf.addEventListener("submit", async (e) => {
       e.preventDefault();
       const body = { onboarding_pool: pf.onboarding_pool.value };
+      if (pf.tempo_in_mixes) body.tempo_in_mixes = pf.tempo_in_mixes.value;
       if (!d.prefs.discovery_locked) { body.discovery = pf.discovery.checked; body.discovery_per_week = +pf.discovery_per_week.value; }
       try { const r = await call("/api/home/prefs", body); say(r.message); d.prefs = r.prefs; }
       catch (err) { say(err.message); }

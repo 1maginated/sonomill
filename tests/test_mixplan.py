@@ -116,3 +116,53 @@ class Stability(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TempoTags(unittest.TestCase):
+    """Roadmap item 15 (9 Dec 2026): how many Slowed / Sped Up / Nightcore songs a listener's mixes get."""
+    POOL = ["s%02d" % i for i in range(40)]
+    TAGGED = set(POOL[:20])
+
+    def test_mode(self):
+        on, off = {"enabled": True, "mixes": "fewer"}, {"enabled": False, "mixes": "none"}
+        self.assertEqual(mp.tempo_mode(on, None), "fewer")
+        self.assertEqual(mp.tempo_mode(on, "default"), "fewer")
+        self.assertEqual(mp.tempo_mode(on, "none"), "none")
+        self.assertEqual(mp.tempo_mode(on, "bogus"), "fewer")
+        self.assertEqual(mp.tempo_mode(off, "none"), "mixed")     # switch off: mixes as before
+
+    def test_thin_pool(self):
+        self.assertEqual(mp.thin_pool(self.POOL, self.TAGGED, "mixed", 0.25, "x"), self.POOL)
+        self.assertEqual(mp.thin_pool(self.POOL, self.TAGGED, "none", 0.25, "x"), self.POOL[20:])
+        few = mp.thin_pool(self.POOL, self.TAGGED, "fewer", 0.25, "day|mix")
+        kept = [s for s in few if s in self.TAGGED]
+        self.assertEqual(len(kept), 7)                           # 20 untagged * 0.25 / 0.75 = 6.7
+        self.assertEqual(few, [s for s in self.POOL if s in few])  # pool order kept
+        self.assertEqual(few, mp.thin_pool(self.POOL, self.TAGGED, "fewer", 0.25, "day|mix"))
+        self.assertNotEqual(kept, [s for s in mp.thin_pool(self.POOL, self.TAGGED, "fewer", 0.25, "other") if s in self.TAGGED])
+        only = mp.thin_pool(self.POOL[:20], self.TAGGED, "none", 0.25, "x")
+        self.assertEqual(only, [])                               # an all-slowed pool empties; the mix is then skipped
+
+    def test_plan_names_and_own_mix(self):
+        p = mp.plan({}, COUNTS, SPELL)
+        self.assertEqual(p["tempo_mode"], "mixed")
+        self.assertIn("slowed", p["tempo_values"])
+        self.assertIn("slowed + reverb", p["tempo_values"])
+        warp = [t for t in p["themes"] if t["name"] == "Tempo Warp"][0]
+        self.assertTrue(warp["tempo"])
+        self.assertTrue({"Slowed", "Sped Up", "Nightcore"} <= set(warp["any"]))
+        self.assertIn("Slowed", [t for t in p["theme_nsp"] if t["name"] == "Wind Down"][0]["genres"])
+        self.assertFalse([m for m in p["genre_mixes"] if m.get("tempo")])
+        cfg = {"tempo_tags": {"own_mix": True, "mixes": "fewer"}}
+        p = mp.plan(cfg, COUNTS, SPELL)
+        own = [m for m in p["genre_mixes"] if m.get("tempo")]
+        self.assertEqual(own, [{"name": "Daily - Slowed", "genres": ["Slowed"], "count": 40, "cooldown": 3, "tempo": True}])
+        self.assertEqual(p["tempo_mode"], "fewer")
+        self.assertFalse([m for m in mp.plan(cfg, COUNTS, SPELL, tempo_pref="none")["genre_mixes"] if m.get("tempo")])
+        self.assertFalse([m for m in mp.plan({"tempo_tags": {"own_mix": True, "enabled": False}}, COUNTS, SPELL)["genre_mixes"]
+                          if m.get("tempo")])
+
+    def test_new_names_are_not_genres(self):
+        counts = dict(COUNTS, slowed=900)
+        got = [m["genres"][0] for m in mp.plan({}, counts, dict(SPELL, slowed="Slowed"))["genre_mixes"]]
+        self.assertNotIn("Slowed", got)
