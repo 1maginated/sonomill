@@ -9,6 +9,11 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 ## [Unreleased]
 
 ### Added
+- Lyrics for songs that have none: switch on Settings > Lyrics and each night Sonomill writes the words from the singing
+  itself (Qwen3-ASR, Whisper as fallback). AI lyrics are clearly marked, never replace real lyrics, are swapped out when
+  real ones turn up, and can be removed per song. Once you edit one, it counts as yours.
+- Lyrics in recommendations: an optional signal that finds songs whose words are about similar things. Ships at a share
+  of 0; `python lyrics-eval.py` shows whether it helps on your own listening before you raise it.
 - Slowed, sped-up and nightcore uploads get a Slowed, Sped Up or Nightcore tag in the Genre field, so every player can
   show and filter them. The song title decides, every night; the AI genre tagger no longer guesses these, its old
   "Slowed + Reverb" values become "Slowed", and its guesses that the title does not back up are removed. Admins turn it on or off, rename the tags, preview the changes and put the

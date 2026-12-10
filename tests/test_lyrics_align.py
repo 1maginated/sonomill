@@ -61,7 +61,8 @@ class RunTest(unittest.TestCase):
         (self.music / "Song.lrc").write_text(LRC, encoding="utf-8")
         patches = [mock.patch.object(A, "STATE_FILE", self.tmp / "lyrics-align.tsv"),
                    mock.patch.object(A, "ORIGINALS", self.tmp / "ai" / "orig"),
-                   mock.patch.object(A.sonopaths, "LIB", self.music)]
+                   mock.patch.object(A.sonopaths, "LIB", self.music),
+                   mock.patch.object(A, "TRANSCRIBED_LEDGER", self.tmp / "lyrics-transcribed.tsv")]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
@@ -88,6 +89,17 @@ class RunTest(unittest.TestCase):
         self.assertEqual(len(self.calls), 1)
         A.main(["--undo"])
         self.assertEqual((self.music / "Song.lrc").read_text(encoding="utf-8"), LRC)
+
+    def test_our_own_transcriptions_are_left_alone(self):
+        # roadmap 16: a transcription is already timed against our audio; shifting it would also make it look hand-edited
+        import lyrics_marks
+        (self.music / "Song.lrc").unlink()
+        led = lyrics_marks.Ledger(self.tmp / "lyrics-transcribed.tsv")
+        ours = lyrics_marks.write_new(self.music / "Song.mp3", ".lrc", LRC, led)
+        with mock.patch.object(A, "extra_on", return_value=True):
+            A.main([], aligner=self.late_by(1.2))
+        self.assertEqual(self.calls, [])
+        self.assertTrue(lyrics_marks.is_ours(ours, led))
 
     def test_dry_run_changes_nothing(self):
         with mock.patch.object(A, "extra_on", return_value=True):

@@ -156,7 +156,8 @@ class RunTest(unittest.TestCase):
         self.lib.mkdir()
         self.q = self.tmp / "quarantine"
         self.q.mkdir()
-        for name in ("MISS_FILE", "LOG_FILE", "NETERR_FILE", "LOCK_FILE", "AI_TRIED_FILE", "AI_AUDIT_FILE", "AI_VERDICT_FILE"):
+        for name in ("MISS_FILE", "LOG_FILE", "NETERR_FILE", "LOCK_FILE", "AI_TRIED_FILE", "AI_AUDIT_FILE", "AI_VERDICT_FILE",
+                     "TRANSCRIBED_LEDGER", "TRANSCRIBED_REPLACED"):
             orig = getattr(L, name)
             setattr(L, name, self.tmp / orig.name)
             self.addCleanup(setattr, L, name, orig)
@@ -219,6 +220,33 @@ class RunTest(unittest.TestCase):
         self.mp3("ggggggggggg", "Artist - Song", "Channel")
         L.lrclib = lambda run, q: self.fail("a live lock must stop the run")
         self.assertEqual(self.go("--no-ai"), 0)
+
+    def transcribed(self, p, edit=False):
+        """A transcription lyrics-transcribe.py wrote for p (roadmap 16), optionally edited by a person afterwards."""
+        import lyrics_marks
+        led = lyrics_marks.Ledger(L.TRANSCRIBED_LEDGER)
+        side = lyrics_marks.write_new(p, ".txt", lyrics_marks.render([(None, "made up words")]), led, engine="test")
+        if edit:
+            side.write_text("words a person fixed\n", encoding="utf-8")
+        return side
+
+    def test_real_lyrics_replace_our_transcription(self):
+        p = self.mp3("iiiiiiiiiii", "Artist - Song", "Channel")
+        ours = self.transcribed(p)
+        L.lrclib = lambda run, q: [rec("Song", "Artist", 3.0)]
+        self.go("--no-ai")
+        self.assertEqual(p.with_suffix(".lrc").read_text(encoding="utf-8"), SYNCED)
+        self.assertFalse(ours.exists())                                   # set aside, not deleted
+        self.assertTrue((L.TRANSCRIBED_REPLACED / ours.name).exists())
+
+    def test_an_edited_transcription_is_never_replaced(self):
+        p = self.mp3("jjjjjjjjjjj", "Artist - Song", "Channel")
+        ours = self.transcribed(p, edit=True)
+        asked = []
+        L.lrclib = lambda run, q: asked.append(q) or [rec("Song", "Artist", 3.0)]
+        self.go("--no-ai")
+        self.assertEqual(asked, [])
+        self.assertEqual(ours.read_text(encoding="utf-8"), "words a person fixed\n")
 
     def test_old_powershell_state_files_still_read(self):
         p = self.mp3("hhhhhhhhhhh", "Artist - Song", "Channel")

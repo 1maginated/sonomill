@@ -217,6 +217,12 @@ else's copy of a song, so on a YouTube upload they can run a second early or lat
 140 MB of model on first use) and moves each song's lyrics by one offset, only when most lines agree. Originals are kept
 in the AI folder; `python lyrics-align.py --undo` puts them back.
 
+**AI lyrics and lyrics in recommendations (optional, `"lyrics_transcribe"` and `"lyrics_similarity"` extras).** Songs
+with no lyrics anywhere can get words from the singing itself (Qwen3-ASR, `pip install qwen-asr`, about 4 GB of model on
+first use; Whisper large-v3 as fallback), clearly marked as AI and replaced as soon as real lyrics turn up. Lyrics can
+also count towards "sounds like" in recommendations. Both are switched on and tuned in Settings > Lyrics; see
+[docs/LYRICS.md](docs/LYRICS.md).
+
 **Remote laptop AI (optional).** This repository includes a Windows laptop agent and installer. Use a private LAN or
 Tailscale address, restrict the agent port (8189 by default) to the Sonomill server, and create a unique token with
 `python worker/create-token.py`. Start with [the Sonomill Worker setup guide](docs/WORKER-SETUP.md); local LM Studio

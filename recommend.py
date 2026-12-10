@@ -368,6 +368,15 @@ def analyse(now, count, keep_all=False, uid=None):
         else:
             negative_affinity[sid] = 0.0
 
+    # 9 Dec 2026 (roadmap 16, lyrics_signal.py): blend in "the words are about what you played" for songs with lyrics vectors.
+    # Weight 0 or switch off (the defaults) = exactly the sound affinity, so nothing changes until it is turned on.
+    lyrics_info = {"used": False}
+    try:
+        import lyrics_signal
+        affinity, lyrics_info = lyrics_signal.apply(affinity, seeds)
+    except Exception as e:
+        lyrics_info = {"used": False, "error": "%s: %s" % (type(e).__name__, e)}
+
     rows, excluded = [], Counter()
     for sid, song in songs.items():
         if sid not in index or sid not in cluster_of:
@@ -478,7 +487,7 @@ def analyse(now, count, keep_all=False, uid=None):
         "sources": {"vector_note": vector_note, "vector_models": vector_weights, "skip_events": skip_counts,
                     "navidrome_plays": len(server_plays),
                     "youtube_plays": {"plays": len(youtube_plays), "songs": len({sid for _t, sid in youtube_plays})},
-                    "gap_plays": gap_info},
+                    "gap_plays": gap_info, "lyrics": lyrics_info},
         "context": {"anime": anime_info, "immich": immich_info,
                     "freshness": "new additions receive a small boost; older songs are not penalised"},
         "method": {

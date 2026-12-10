@@ -93,7 +93,7 @@ Registered in `static/app/js/pages.js`. Each page module exports `mount(root, ct
 | People | Listeners | People, Requests, Add someone, Access |
 | Server | System | Health, Ask, Jobs, Machines, Backups, Logs, Camera |
 | Server | Project | Git, Lab, Map |
-| (own link under the groups) | Settings | Appearance, Server config, Covers, Worker, Services & keys, Access & devices, Data sources |
+| (own link under the groups) | Settings | Appearance, Server config, Covers, Worker, Lyrics, Services & keys, Access & devices, Data sources |
 
 Old addresses still work through `ALIASES` in `pages.js` (`#/todo` opens Home > To do).
 
