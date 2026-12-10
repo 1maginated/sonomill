@@ -14,6 +14,12 @@ Actions (the dashboard gate runs in server.py first):
   restore {row}                               -> {tag}       Undo: put a deleted row back where it was
   search  {q}                                 -> {songs}     songs in Navidrome by title or artist, for picking seeds
   preview {}                                  -> {}          start a dry run in the background (activity\preview.json)
+
+Slowed and sped-up versions (roadmap item 15, 9 Dec 2026; tempo_tags.py, config.json "tempo_tags"):
+  tempo         {}                            -> {settings, counts, library, last_run, preview, running, can_undo, defaults}
+  tempo_save    {enabled, names, mixes, fewer_share, own_mix}   -> {settings}
+  tempo_preview {}                            -> {}          dry run in the background (tempo\preview.json)
+  tempo_undo    {confirmed}                   -> {}          switch off, then put back what the runs changed (tempo\changes.jsonl)
 """
 import json
 import os
@@ -402,6 +408,111 @@ def _preview(ctx):
     return 200, {"ok": True, "message": "Preview started. It changes no files; results show here in a minute or two."}
 
 
+# ---- slowed and sped-up versions (tempo_tags.py) ---------------------------------------------------------------------
+def _tt():
+    import importlib
+    import tempo_tags
+    return tempo_tags if hasattr(tempo_tags, "settings") else importlib.reload(tempo_tags)
+
+
+def _tempo_folder():
+    return c.NAV / "tempo"
+
+
+def _tempo_running():
+    m = _tempo_folder() / "run.running"
+    try:
+        return time.time() - m.stat().st_mtime < PREVIEW_MAX_AGE and m.read_text(encoding="utf-8").strip() != "done"
+    except OSError:
+        return False
+
+
+def _start_tempo(*args):
+    folder = _tempo_folder()
+    folder.mkdir(parents=True, exist_ok=True)
+    marker = folder / "run.running"
+    marker.write_text(str(int(time.time())), encoding="utf-8")
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    code = ("import subprocess, sys, pathlib; subprocess.run([sys.executable, %r] + %r); pathlib.Path(%r).write_text('done')"
+            % (str(c.NAV / "tempo_tags.py"), list(args), str(marker)))
+    with open(folder / "run.log", "w", encoding="utf-8") as log:
+        subprocess.Popen([sys.executable, "-c", code], cwd=str(c.NAV), stdout=log, stderr=subprocess.STDOUT,
+                         stdin=subprocess.DEVNULL, creationflags=flags)
+
+
+def _tempo_view():
+    tt = _tt()
+    st = tt.settings(_read_cfg())
+    names = list(st["names"].values())
+    try:
+        counts, size = _library_counts(names)
+    except Exception:
+        counts, size = {}, 0
+    f = _tempo_folder()
+    rep = lambda n: (lambda r: r if isinstance(r, dict) else None)(c.read_json(f / n, None))
+    return {"settings": st, "counts": {n: counts.get(n.casefold()) for n in names}, "library": size,
+            "last_run": rep("last-run.json"), "preview": rep("preview.json"), "running": _tempo_running(),
+            "can_undo": (f / "changes.jsonl").exists(), "defaults": tt.DEFAULTS}
+
+
+def _tempo_save(body, ctx):
+    tt = _tt()
+    f = _cfg_path()
+    with lock_config(f):
+        cfg = _read_cfg()
+        cur = tt.settings(cfg)
+        raw = dict(cfg.get("tempo_tags")) if isinstance(cfg.get("tempo_tags"), dict) else {}
+        if "enabled" in body:
+            raw["enabled"] = bool(body["enabled"])
+        if "mixes" in body:
+            m = str(body.get("mixes") or "").lower()
+            if m not in tt.MIX_MODES:
+                raise _Bad("In mixes is mixed in, fewer or none.")
+            raw["mixes"] = m
+        if "fewer_share" in body:
+            v = _clean_num(body.get("fewer_share"), 0.05, 0.9, "The share for Fewer")
+            if v is not None:
+                raw["fewer_share"] = v
+        if "own_mix" in body:
+            raw["own_mix"] = bool(body["own_mix"])
+        if "names" in body:
+            names = dict(cur["names"])
+            got = body.get("names") if isinstance(body.get("names"), dict) else {}
+            for fam in tt.FAMILIES:
+                if fam in got:
+                    names[fam] = _clean_name(got[fam])
+            if len({n.casefold() for n in names.values()}) < 3:
+                raise _Bad("The three tag names must be different.")
+            taken = {str(r.get("name") or "").strip().casefold() for r in _raw_rows(cfg)}
+            clash = [n for n in names.values() if n.casefold() in taken]
+            if clash:
+                raise _Bad("%s is already an activity tag. Pick another name." % clash[0])
+            raw["names"] = names
+        cfg["tempo_tags"] = raw
+        _write_cfg(cfg)
+    ctx.log("tempo tags: settings saved")
+    st = tt.settings(cfg)
+    msg = "Saved." if st["enabled"] else "Saved. Tonight's run leaves the Genre field alone while this is off."
+    return 200, {"ok": True, "message": msg, "settings": st}
+
+
+def _tempo_undo(body, ctx):
+    if not (_tempo_folder() / "changes.jsonl").exists():
+        raise _Bad("Nothing to put back.")
+    ctx.need_confirm(body, "Put back the Genre values the slowed and sped-up tagging changed? This also turns the tagging off, "
+                           "so tonight's run does not tag the songs again. Files changed by hand since are left alone.")
+    f = _cfg_path()
+    with lock_config(f):
+        cfg = _read_cfg()
+        raw = dict(cfg.get("tempo_tags")) if isinstance(cfg.get("tempo_tags"), dict) else {}
+        raw["enabled"] = False
+        cfg["tempo_tags"] = raw
+        _write_cfg(cfg)
+    _start_tempo("--undo")
+    ctx.log("tempo tags: switched off, undo started")
+    return 200, {"ok": True, "message": "Tagging is off. Putting the old values back now; it takes a minute."}
+
+
 def act(action, body, ctx):
     owner = not ctx.proxied
     try:
@@ -417,6 +528,18 @@ def act(action, body, ctx):
             return _search(body)
         if action == "preview":
             return _preview(ctx)
+        if action == "tempo":
+            return 200, _tempo_view()
+        if action == "tempo_save":
+            return _tempo_save(body, ctx)
+        if action == "tempo_preview":
+            if _tempo_running():
+                return 200, {"ok": True, "message": "A run is already going."}
+            _start_tempo()
+            ctx.log("tempo tags: preview started")
+            return 200, {"ok": True, "message": "Preview started. It changes no files; results show here in a minute."}
+        if action == "tempo_undo":
+            return _tempo_undo(body, ctx)
         return 404, {"error": "unknown action"}
     except _Bad as e:
         return 400, {"error": str(e)}

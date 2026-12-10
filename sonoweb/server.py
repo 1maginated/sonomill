@@ -835,7 +835,7 @@ class Handler(BaseHTTPRequestHandler):
             uid = s["user"]["uid"]
             try:
                 if path == "/api/home/prefs":
-                    changes = {k: body[k] for k in ("discovery", "discovery_per_week", "onboarding_pool") if k in body}
+                    changes = {k: body[k] for k in ("discovery", "discovery_per_week", "onboarding_pool", "tempo_in_mixes") if k in body}
                     msg = mydash.save_prefs(uid, changes)
                     log("home prefs by %s: %s" % (s["user"]["username"], ", ".join(sorted(changes))))
                     return {"ok": True, "message": msg, "prefs": mydash.prefs(uid)}

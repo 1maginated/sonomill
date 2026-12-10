@@ -21,6 +21,7 @@ export const SETTINGS_INDEX = [
   { title: 'Music and library', items: [
     { page: 'settings', tab: 'covers', icon: 'image', name: 'Covers', desc: 'How new songs get their square cover: presets, crop and fill, official album art, AI outpaint.' },
     { page: 'library', tab: 'tags', icon: 'activity', name: 'Activity tags', desc: 'Tags such as Gym or Study that you make, and the playlists they learn from.' },
+    { page: 'library', tab: 'tags', icon: 'gauge', name: 'Slowed and sped-up versions', desc: 'Slowed, Sped Up and Nightcore tags, and how many of these songs go into daily mixes.' },
     { page: 'library', tab: 'playlist', icon: 'sparkles', name: 'Playlist box', desc: 'Describe-a-playlist service and its model.' },
   ] },
   { title: 'People', items: [
