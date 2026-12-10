@@ -62,7 +62,8 @@ def rewrite(body, ctype, prefix):
 def sono_js(prefix, user):
     """The small script the proxied page loads first: hides the owner-only pages and adds a way back to My music."""
     import json
-    cfg = dict(HIDE, user=user.get("name") or user.get("username"), home=prefix + "/")
+    # uid: the Navidrome username, so the page keeps each admin's look apart in a shared browser (10 Dec 2026)
+    cfg = dict(HIDE, user=user.get("name") or user.get("username"), uid=user.get("username") or "", home=prefix + "/")
     return ("globalThis.SONO_ADMIN = %s;\n" % json.dumps(cfg) + r"""
 // 30 Nov 2026: if the dashboard has not started after 15 s, say which files failed (instead of "Loading" forever),
 // offer a reload, and tell the server log which ones (GET _sono_report; names only, no data).
