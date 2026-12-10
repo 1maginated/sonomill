@@ -9,6 +9,11 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 ## [Unreleased]
 
 ### Added
+- Lyrics for songs that have none: switch on Settings > Lyrics and each night Sonomill writes the words from the singing
+  itself (Qwen3-ASR, Whisper as fallback). AI lyrics are clearly marked, never replace real lyrics, are swapped out when
+  real ones turn up, and can be removed per song. Once you edit one, it counts as yours.
+- Lyrics in recommendations: an optional signal that finds songs whose words are about similar things. Ships at a share
+  of 0; `python lyrics-eval.py` shows whether it helps on your own listening before you raise it.
 - Library > Cover review: go through hundreds of AI covers fast. Each cover shows the original thumbnail next to the AI
   result, with a split slider to compare them up close. See which songs are still waiting to be painted and which
   failed, filter by kind and flag, use or skip many covers at once, and undo any decision (a written cover gets the old

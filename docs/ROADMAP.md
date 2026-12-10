@@ -105,7 +105,9 @@ G5. *Proposed (9 Dec):* first two weeks after launch. (Should)
     check result, batch use / skip / flag, undo, keys (J/K, A, X, F, Z, Space, ?), and "Run checks" (`cover_vision.py`: a
     CPU seam and new-text check on every cover, then the vision model on flagged ones, verified by the check).
 15. Slowed tier as a visible tag and mix input (TODO-02). (Could)
-16. Lyrics transcription and lyrics as a similarity signal (TODO-01). (Could)
+16. Lyrics transcription and lyrics as a similarity signal (TODO-01). (Could) **Built 10 Dec, in review:** Qwen3-ASR with
+    Whisper fallback, marked AI files that real lyrics replace, lyrics vectors blended into recommendations at share 0
+    until `lyrics-eval.py` shows a gain, Settings > Lyrics. See `docs/LYRICS.md`.
 
 **Ideas (not scheduled)**
 
