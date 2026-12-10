@@ -133,6 +133,38 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .wk-more[open] > summary::before { content: "\2212"; }
 @media (pointer: coarse), (max-width: 767px) { .wk-actions .btn, .wk .inp, .wk-more > summary { min-height: 44px; } .wk-inline input.inp:not([type="number"]) { max-width: none; } }
 
+/* ---------- Lyrics: Settings > Lyrics (9 Dec 2026, pages/lyricssettings.js; roadmap 16; shares the .cs and .wk form pieces) ---------- */
+.ly-lead { margin: 0; font-size: var(--fs-lead); line-height: var(--lh-lead); text-wrap: pretty; overflow-wrap: anywhere; }
+.ly-need { margin: var(--s3) 0 0; overflow-wrap: anywhere; }
+.ly code { font-size: .92em; overflow-wrap: anywhere; }
+.ly-engines { list-style: none; margin: var(--s4) 0 0; padding: 0; display: grid; gap: var(--s2); }
+.ly-engines li { display: grid; grid-template-columns: 1.25em minmax(8em, max-content) 1fr; gap: var(--s1) var(--s3); align-items: baseline; }
+.ly-engines li .muted { min-width: 0; overflow-wrap: anywhere; }
+.ly-mark { color: var(--text-2); font-weight: var(--fw-strong); text-align: center; }
+.ly-sub { display: grid; gap: var(--s3); margin-top: var(--s3); padding-left: var(--s5); }
+.ly-sub[hidden] { display: none; }
+.ly-sub .switchrow { gap: var(--s2) var(--s4); flex-wrap: wrap; }
+.ly-sub .switchrow > div:first-child { flex: 1 1 18em; min-width: 0; }
+.ly-sub .sx-foot { margin: 0; }
+.ly-models { margin-top: var(--s2); }
+.ly-models > summary h4 { margin: 0; }
+.ly-models > summary .muted { min-width: 0; overflow-wrap: anywhere; }
+.ly-models .wk-inline input.inp, #ly-embed { max-width: none; width: 100%; }
+.ly-list { list-style: none; margin: 0; padding: 0; }
+.ly-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--s1) var(--s4); align-items: center; padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.ly-list li:first-child { border-top: 0; }
+.ly-name { min-width: 0; overflow-wrap: anywhere; }
+.ly-when { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 767px) {
+  .ly-sub { padding-left: 0; }
+  .ly-engines li { grid-template-columns: 1.25em 1fr; }
+  .ly-engines li .muted { grid-column: 2; }
+  .ly-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .ly-list li .ly-when { grid-column: 1; grid-row: 2; white-space: normal; }
+  .ly-list li > :last-child { grid-column: 2; grid-row: 1 / span 2; }
+}
+@media (pointer: coarse), (max-width: 767px) { .ly .inp, .ly .btn, .ly .cs-check, .ly-models > summary { min-height: 44px; } }
+
 /* ---------- Cover review: Library > Cover review (9 Dec 2026, pages/coverreview.js; roadmap 14, TODO-07) ----------
    A quiet grid of original/AI pairs; the one loud element is the compare view's split slider. Status is always a word,
    never a colour: flagged cards carry a flag icon and the issue name. */
