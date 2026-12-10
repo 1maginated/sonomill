@@ -136,7 +136,7 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 /* ---------- Lyrics: Settings > Lyrics (9 Dec 2026, pages/lyricssettings.js; roadmap 16; shares the .cs and .wk form pieces) ---------- */
 .ly-lead { margin: 0; font-size: var(--fs-lead); line-height: var(--lh-lead); text-wrap: pretty; overflow-wrap: anywhere; }
 .ly-need { margin: var(--s3) 0 0; overflow-wrap: anywhere; }
-.ly code { font-size: .92em; overflow-wrap: anywhere; }
+.ly code { overflow-wrap: anywhere; }
 .ly-engines { list-style: none; margin: var(--s4) 0 0; padding: 0; display: grid; gap: var(--s2); }
 .ly-engines li { display: grid; grid-template-columns: 1.25em minmax(8em, max-content) 1fr; gap: var(--s1) var(--s3); align-items: baseline; }
 .ly-engines li .muted { min-width: 0; overflow-wrap: anywhere; }
