@@ -9,7 +9,7 @@ Owner decisions (9 Dec 2026, roadmap item 15):
 | Question | Decision |
 |---|---|
 | Tag names | **Slowed**, **Sped Up**, **Nightcore**. Old "Slowed + Reverb" values become Slowed. |
-| Who decides | The song title. Where the title says nothing, a value already in the file is kept under the new name. |
+| Who decides | The song title. Where the title says nothing, an old AI value is removed (owner, 10 Dec, after the preview). |
 | Speed tiers | Not in the Genre field. songid.py keeps them for song matching (`TIER_BANDS`). |
 | Mixes | An admin default (mixed in, fewer, none) that each listener can change. Optional "Daily - Slowed" mix. |
 
@@ -20,8 +20,9 @@ Owner decisions (9 Dec 2026, roadmap item 15):
 1. The title and artist go through `songid.parse()`, the rules song matching uses: "slowed", "ultra/super slowed",
    "daycore" mean Slowed; "sped up", "speed up" mean Sped Up; "nightcore" means Nightcore. A few extra spellings count
    only inside brackets or after " - ": "(slow + reverb)", "- Slower & Harder". "Slow Dancing in the Dark" is not tagged.
-2. If the title says nothing, the first tempo value already in the file (an AI genre guess, or one typed by hand) is
-   kept, renamed to the configured name.
+2. If the title says nothing, any tempo value already in the file (an AI genre guess) is removed. The preview on the
+   original server showed these were mostly wrong (gospel songs tagged Slowed). `"title_only": false` keeps them,
+   renamed, instead. Spaced-out ("s l o w e d") and small-capital titles are read too; "YOU'RE TOO SLOW" is not tagged.
 3. The file then carries at most one of the three values. Every other Genre value stays where it was.
 
 While tagging is on, `genre-tagger.py` writes none of these values itself and keeps the file's own.
@@ -51,7 +52,7 @@ mixes on the listener page under You > Preferences (`listener-prefs.json` "tempo
 
 ```json
 "tempo_tags": {"enabled": true, "names": {"slowed": "Slowed", "sped": "Sped Up", "nightcore": "Nightcore"},
-               "mixes": "mixed", "fewer_share": 0.25, "own_mix": false}
+               "mixes": "mixed", "fewer_share": 0.25, "own_mix": false, "title_only": true}
 ```
 
 Every field is editable in the Admin tab. A name may not be the same as an activity tag.

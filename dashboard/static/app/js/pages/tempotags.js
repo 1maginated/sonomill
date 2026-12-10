@@ -19,7 +19,8 @@ const MODE_HINT = {
   fewer: share => `At most about ${Math.round(share * 100)}% of each mix.`,
   none: 'Kept out of the genre, mood, Wild Card and Radio mixes. Tempo Warp and the Slowed mix still play them.',
 };
-const WHY = { 'added from title': 'tagged from the title', 'renamed': 'renamed', 'title disagrees': 'corrected to match the title' };
+const WHY = { 'added from title': 'tagged from the title', 'renamed': 'renamed', 'title disagrees': 'corrected to match the title',
+  'not in the title': 'untagged because the title does not say so' };
 const toggle = (label, on) => `<div class="toggle" role="group" aria-label="${esc(label)}"><button type="button" data-on="1" aria-pressed="${!!on}">On</button><button type="button" data-on="0" aria-pressed="${!on}">Off</button></div>`;
 
 export function tempoSection() {
@@ -90,7 +91,9 @@ export function mountTempo(root) {
             <div class="at-field"><label class="kx-lab" for="tt-share">Fewer keeps up to (%)</label>
               <input class="inp plain" id="tt-share" name="fewer_share" type="number" min="5" max="90" step="5" inputmode="numeric" value="${Math.round(s.fewer_share * 100)}"></div>
           </div>
-          <p class="sx-foot">Renaming changes the value on every tagged song at the next run.</p></details>
+          <label class="at-check"><input type="checkbox" name="keep_unbacked" ${s.title_only ? '' : 'checked'}> <span>Keep a tag the title does not mention</span></label>
+          <p class="sx-foot">Renaming changes the value on every tagged song at the next run. Off by default: a Slowed or Nightcore
+            tag the AI guessed without the title saying so is removed.</p></details>
         <p class="at-err" role="alert" hidden></p>
         <div class="at-foot"><button type="submit" class="btn pri">Save changes</button>
           <button type="button" class="btn" data-ttpv ${d.running ? 'disabled' : ''}>${icon('search')} Preview changes</button>
@@ -111,7 +114,7 @@ export function mountTempo(root) {
     const names = Object.fromEntries(FAM.map(([k]) => [k, String(fd.get('n_' + k) || '').trim()]));
     if (Object.values(names).some(v => !v)) { err.textContent = 'Give each of the three tags a name.'; err.hidden = false; return; }
     try {
-      const r = await post(URL_ACT('tempo_save'), { enabled, mixes: mode, own_mix: !!fd.get('own_mix'), names,
+      const r = await post(URL_ACT('tempo_save'), { enabled, mixes: mode, own_mix: !!fd.get('own_mix'), title_only: !fd.get('keep_unbacked'), names,
         fewer_share: Number(fd.get('fewer_share')) / 100 });
       toast(r.message || 'Saved', 6000);
       await load();
