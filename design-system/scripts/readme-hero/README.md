@@ -1,7 +1,7 @@
 # README hero animation
 
 `docs/media/sonomill-hero.gif` is drawn from `hero.html`: a YouTube playlist's messy titles become tagged songs with
-covers, then albums in a phone library. Demo data only (fictional artists, the generated covers in `site/img/covers/`),
+covers, then albums in a phone library. Demo data only (fictional artists, the generated covers in `design-system/brand/invented-covers/`),
 and the phone is a plain drawing, not any real player's interface.
 
 Run from the repo root (needs Node with Playwright, and ffmpeg):
