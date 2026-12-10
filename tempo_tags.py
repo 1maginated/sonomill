@@ -3,8 +3,9 @@ r"""tempo_tags.py - Slowed / Sped Up / Nightcore in the Genre field, decided by 
 Roadmap item 15 / TODO-02. Owner decisions of 9 Dec 2026 (docs/TEMPO-TAGS.md):
   * the tag values are "Slowed", "Sped Up" and "Nightcore" (config.json "tempo_tags" -> "names" can rename them);
   * the TITLE decides: songid.parse() (the same rules song matching uses) plus a few extra spellings found on the original
-    server ("(slow + reverb)", "- Slower & Harder"). Where the title says nothing, a tempo value already in the file (the
-    AI genre tagger's guess, or one typed by hand) is kept, under the new name ("Slowed + Reverb" becomes "Slowed");
+    server ("(slow + reverb)", "- Slower & Harder", "( s l o w e d )", small capitals). "Slowed + Reverb" becomes "Slowed".
+    Where the title says nothing, a tempo value already in the file (an AI genre guess) is removed (owner, 10 Dec 2026);
+    "title_only": false keeps it under the new name instead;
   * a file carries at most ONE tempo value; every other Genre value stays where it was;
   * speed tiers (light / heavy / extreme) stay out of the Genre field; songid.py keeps them for matching.
 
@@ -37,7 +38,8 @@ from pathlib import Path
 FAMILIES = ("slowed", "sped", "nightcore")
 DEFAULT_NAMES = {"slowed": "Slowed", "sped": "Sped Up", "nightcore": "Nightcore"}
 MIX_MODES = ("mixed", "fewer", "none")
-DEFAULTS = {"enabled": True, "names": DEFAULT_NAMES, "mixes": "mixed", "fewer_share": 0.25, "own_mix": False}
+DEFAULTS = {"enabled": True, "names": DEFAULT_NAMES, "mixes": "mixed", "fewer_share": 0.25, "own_mix": False,
+            "title_only": True}
 # Values earlier tools wrote (genre-tagger.py STYLE_ALIASES) or people typed, by family. Lower case.
 LEGACY = {"slowed + reverb": "slowed", "slowed & reverb": "slowed", "slowed and reverb": "slowed",
           "slowed reverb": "slowed", "slowed": "slowed", "ultra slowed": "slowed", "super slowed": "slowed",
@@ -45,7 +47,12 @@ LEGACY = {"slowed + reverb": "slowed", "slowed & reverb": "slowed", "slowed and 
 _NAME_OK = re.compile(r"^[\w&+' .-]{1,40}$", re.U)
 # Extra spellings, only inside brackets or after " - ", " | ", " : " ("Slow Dancing in the Dark" is a real title).
 _SEGMENTS = re.compile(r"[\(\[\{]([^\)\]\}]*)[\)\]\}]|\s[-|:–—]\s(.*)$")
-_EXTRA_SLOW = re.compile(r"\bslow(?:er|ed)?\b")
+# "slow" alone after a dash is often the song's own name ("ODETARI - YOU'RE TOO SLOW", preview 10 Dec 2026), so the extra
+# spellings need an edit word with it: "slow + reverb", "slower & harder", "slow version".
+_EXTRA_SLOW = re.compile(r"\bslower\b|\bslow(?:ed)?\s*(?:[+&x]|and\b|reverb|version|ver\b|edit\b|down\b|mix\b)")
+# Small capitals that Unicode folding leaves alone ("ᴠɪꜱɪᴏɴ (ꜱʟᴏᴡᴇᴅ)", preview 10 Dec 2026).
+_SMALL_CAPS = str.maketrans("ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ", "abcdefghijklmnoprstuvwyz")
+_SPACED = re.compile(r"(?<!\S)(?:\w ){3,}\w(?!\S)")
 EXAMPLES = 15
 
 
@@ -65,7 +72,8 @@ def settings(cfg):
     except (TypeError, ValueError):
         share = DEFAULTS["fewer_share"]
     return {"enabled": bool(raw.get("enabled", True)), "names": names, "mixes": mode if mode in MIX_MODES else "mixed",
-            "fewer_share": share, "own_mix": bool(raw.get("own_mix", False))}
+            "fewer_share": share, "own_mix": bool(raw.get("own_mix", False)),
+            "title_only": bool(raw.get("title_only", True))}
 
 
 def tempo_values(st):
@@ -84,7 +92,8 @@ def is_tagged(genres, st):
 def family(title, artist=""):
     """'slowed' | 'sped' | 'nightcore' | None, from the title (and artist) words."""
     import songid
-    fam = songid.parse(title or "", artist or "")["tempo"]
+    title, artist = _plain(title), _plain(artist)
+    fam = songid.parse(title, artist)["tempo"]
     if fam in FAMILIES:
         return fam
     text = songid.fold(title or "")
@@ -94,12 +103,19 @@ def family(title, artist=""):
     return None
 
 
+def _plain(s):
+    """Small capitals to letters and spaced-out words ("s l o w e d") joined, before the title rules read it."""
+    s = (s or "").translate(_SMALL_CAPS)
+    return _SPACED.sub(lambda m: m.group(0).replace(" ", ""), s)
+
+
 def target_genres(genres, fam, st):
-    """The Genre list this song should have: other values untouched, then one tempo value (title family first, else the
-    family of the first tempo value already in the file), or none."""
+    """The Genre list this song should have: other values untouched, then one tempo value from the title, or none.
+    "title_only": false keeps the family of the first tempo value already in the file when the title says nothing
+    (owner, 10 Dec 2026: default true, because those were mostly wrong AI guesses)."""
     vals = tempo_values(st)
     rest = [g for g in genres if str(g).casefold() not in vals]
-    if fam is None:
+    if fam is None and not st.get("title_only", True):
         fam = next((vals[str(g).casefold()] for g in genres if str(g).casefold() in vals), None)
     return rest + ([st["names"][fam]] if fam else [])
 
@@ -141,7 +157,9 @@ def plan(files, st):
         if want == t["genre"]:
             continue
         had = [vals[g.casefold()] for g in t["genre"] if g.casefold() in vals]
-        if fam is None or (had and had[0] == fam):
+        if fam is None and not name:
+            why = "not in the title"
+        elif fam is None or (had and had[0] == fam):
             why = "renamed"
             renamed += 1
         elif had:

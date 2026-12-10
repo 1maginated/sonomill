@@ -53,6 +53,11 @@ class Family(unittest.TestCase):
             ("Song nightcore", ""): "nightcore",
             ("nightcore x slowed", ""): "nightcore",
             ("𝐒𝐥𝐨𝐰𝐞𝐝 𝐒𝐨𝐧𝐠", ""): "slowed",
+            ("Song ( s l o w e d + r e v e r b )", ""): "slowed",
+            ("ᴠɪꜱɪᴏɴ (ꜱʟᴏᴡᴇᴅ)", ""): "slowed",
+            ("Song (ꜱᴘᴇᴅ ᴜᴘ)", ""): "sped",
+            ("ODETARI - YOU'RE TOO SLOW", ""): None,
+            ("Song - slow version", ""): "slowed",
             ("Slow Dancing in the Dark", "Joji"): None,
             ("Slow Motion", "Artist"): None,
             ("Speed of Light", ""): None,
@@ -69,15 +74,23 @@ class Target(unittest.TestCase):
         self.assertEqual(tt.target_genres(["Phonk"], "sped", ST), ["Phonk", "Sped Up"])
         self.assertEqual(tt.target_genres(["Phonk", "Slowed"], "slowed", ST), ["Phonk", "Slowed"])
 
-    def test_ai_value_kept_when_title_is_silent(self):
-        self.assertEqual(tt.target_genres(["Phonk", "slowed + reverb"], None, ST), ["Phonk", "Slowed"])
-        self.assertEqual(tt.target_genres(["Nightcore", "J-Pop"], None, ST), ["J-Pop", "Nightcore"])
+    def test_ai_value_dropped_when_title_is_silent(self):
+        # 10 Dec 2026 preview: title-less AI guesses were often wrong (gospel songs tagged Slowed).
+        self.assertTrue(ST["title_only"])
+        self.assertEqual(tt.target_genres(["Phonk", "slowed + reverb"], None, ST), ["Phonk"])
+        self.assertEqual(tt.target_genres(["Nightcore", "J-Pop"], None, ST), ["J-Pop"])
+
+    def test_ai_value_kept_when_title_only_is_off(self):
+        keep = tt.settings({"tempo_tags": {"title_only": False}})
+        self.assertEqual(tt.target_genres(["Phonk", "slowed + reverb"], None, keep), ["Phonk", "Slowed"])
+        self.assertEqual(tt.target_genres(["Nightcore", "J-Pop"], None, keep), ["J-Pop", "Nightcore"])
         self.assertEqual(tt.target_genres(["Pop"], None, ST), ["Pop"])
         self.assertEqual(tt.target_genres([], None, ST), [])
 
     def test_two_ai_values_title_silent_slowed_wins_over_nothing(self):
         # Both are AI guesses; the first one in the file is kept.
-        self.assertEqual(tt.target_genres(["Slowed + Reverb", "Sped Up"], None, ST), ["Slowed"])
+        keep = tt.settings({"tempo_tags": {"title_only": False}})
+        self.assertEqual(tt.target_genres(["Slowed + Reverb", "Sped Up"], None, keep), ["Slowed"])
 
 
 class Run(TempCase):
@@ -111,9 +124,10 @@ class Run(TempCase):
         self.assertEqual(before, {k: self.genres(k) for k in self.files})
         self.assertFalse(rep["applied"])
         self.assertEqual(rep["changes"], 4)
-        self.assertEqual(rep["counts"]["Slowed"], 3)
+        self.assertEqual(rep["counts"]["Slowed"], 2)
         self.assertEqual(rep["counts"]["Sped Up"], 1)
-        self.assertEqual(rep["renamed"], 2)
+        self.assertEqual(rep["renamed"], 1)
+        self.assertEqual(rep["why"].get("not in the title"), 1)
         self.assertTrue((self.folder / "preview.json").exists())
         self.assertFalse((self.folder / "changes.jsonl").exists())
 
@@ -124,7 +138,7 @@ class Run(TempCase):
         self.assertEqual(self.genres("aaaaaaaaaa2"), ["Phonk", "Slowed"])
         self.assertEqual(self.genres("aaaaaaaaaa3"), ["Pop"])
         self.assertEqual(self.genres("aaaaaaaaaa4"), ["Sped Up"])
-        self.assertEqual(self.genres("aaaaaaaaaa5"), ["Gym", "Slowed"])
+        self.assertEqual(self.genres("aaaaaaaaaa5"), ["Gym"])
         self.assertEqual(self.audio, {k: audio_digest(p) for k, p in self.files.items()})
         lines = (self.folder / "changes.jsonl").read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(lines), 4)

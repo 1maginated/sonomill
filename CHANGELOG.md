@@ -10,8 +10,8 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 - Slowed, sped-up and nightcore uploads get a Slowed, Sped Up or Nightcore tag in the Genre field, so every player can
-  show and filter them. The song title decides, every night; the AI genre tagger no longer guesses these, and its old
-  "Slowed + Reverb" values become "Slowed". Admins turn it on or off, rename the tags, preview the changes and put the
+  show and filter them. The song title decides, every night; the AI genre tagger no longer guesses these, its old
+  "Slowed + Reverb" values become "Slowed", and its guesses that the title does not back up are removed. Admins turn it on or off, rename the tags, preview the changes and put the
   old values back under Library > Activity tags. Daily mixes take a server default for these songs (mixed in, fewer,
   or none) that each listener can change on their Home page, and an optional "Daily - Slowed" mix.
 - Library > Cover review: go through hundreds of AI covers fast. Each cover shows the original thumbnail next to the AI

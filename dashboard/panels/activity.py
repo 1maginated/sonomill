@@ -17,7 +17,7 @@ Actions (the dashboard gate runs in server.py first):
 
 Slowed and sped-up versions (roadmap item 15, 9 Dec 2026; tempo_tags.py, config.json "tempo_tags"):
   tempo         {}                            -> {settings, counts, library, last_run, preview, running, can_undo, defaults}
-  tempo_save    {enabled, names, mixes, fewer_share, own_mix}   -> {settings}
+  tempo_save    {enabled, names, mixes, fewer_share, own_mix, title_only}   -> {settings}
   tempo_preview {}                            -> {}          dry run in the background (tempo\preview.json)
   tempo_undo    {confirmed}                   -> {}          switch off, then put back what the runs changed (tempo\changes.jsonl)
 """
@@ -475,6 +475,8 @@ def _tempo_save(body, ctx):
                 raw["fewer_share"] = v
         if "own_mix" in body:
             raw["own_mix"] = bool(body["own_mix"])
+        if "title_only" in body:
+            raw["title_only"] = bool(body["title_only"])
         if "names" in body:
             names = dict(cur["names"])
             got = body.get("names") if isinstance(body.get("names"), dict) else {}
