@@ -58,6 +58,11 @@ DASH_DEFAULTS = {                 # 30 Nov 2026 (#17): the listener's own Home t
     "self_sources": True,         # listeners may add and remove their own source playlists
     "max_sources": 6,             # most source playlists one listener can have
     "discovery_max_per_week": 20, # the most Discovery songs a week a listener can choose for themselves
+    # 10 Dec 2026: listeners change their own Navidrome password under You. Navidrome checks the current password; a change
+    # signs out the login's other sessions on this page. Navidrome's EnableUserEditing must stay on (its default).
+    "password_change": True,
+    "password_min_length": 8,     # 6..64
+    "password_tries_per_10min": 5,  # wrong current passwords per login (1..20); each also counts on the address's sign-in limit
 }
 
 ADMIN_DEFAULTS = {                # 30 Nov 2026 (admin split): the owner's dashboard behind this page's login, admins only
@@ -182,7 +187,10 @@ def onboarding(refresh=False):
 
 
 def dash(refresh=False):
-    return _block("listener_dashboard", DASH_DEFAULTS, "SONO_DASH_", refresh)
+    d = _block("listener_dashboard", DASH_DEFAULTS, "SONO_DASH_", refresh)
+    d["password_min_length"] = min(64, max(6, d["password_min_length"]))
+    d["password_tries_per_10min"] = min(20, max(1, d["password_tries_per_10min"]))
+    return d
 
 
 def admin(refresh=False):
@@ -209,7 +217,8 @@ EDITABLE = {
                  "max_minutes", "youtube_music", "soundcloud", "grow_enabled", "grow_per_night", "trusted", "banned",
                  "blocked_terms"),
     "onboarding": ("enabled", "pool", "previews", "starter_size", "popular_row"),
-    "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week"),
+    "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week", "password_change",
+                           "password_min_length", "password_tries_per_10min"),
 }
 _DEFAULTS_FOR = {"requests": REQ_DEFAULTS, "onboarding": ONB_DEFAULTS, "listener_dashboard": DASH_DEFAULTS}
 

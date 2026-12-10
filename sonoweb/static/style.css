@@ -277,6 +277,15 @@ table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); } td,
 .srcform { display: grid; gap: 4px; margin-top: 10px; }
 .srcform label { margin: 4px 0; } .srcform select { width: 100%; }
 .srcgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+/* 10 Dec 2026: Password card on You (static/account.js). The bar fills toward the shortest allowed length. */
+.pwform label { margin: 10px 0; }
+.pwform .pwshow { margin: 14px 0 4px; font-weight: 500; }
+.pwform input[aria-invalid="true"] { border-color: var(--bad); }
+.pwlen { height: 4px; margin: 8px 4px 0; border-radius: 2px; background: var(--chip); overflow: hidden; }
+.pwlen i { display: block; width: 0; height: 100%; background: var(--muted); border-radius: 2px; transition: width .25s var(--spring), background var(--ease); }
+.pwlen.ok i { background: var(--ok); }
+.pwform #pwHint { margin: 6px 4px 0; }
+.pwform .err:empty { min-height: 0; margin: 0; }
 #prefForm label { margin: 10px 0; flex-wrap: wrap; } #prefForm select { width: auto; max-width: 100%; }
 #htip { position: absolute; z-index: 40; background: var(--ink); color: var(--on-ink); font-size: var(--fs-small); padding: 6px 12px; border-radius: var(--r-row); pointer-events: none; max-width: 260px; }
 .genrebox summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--muted); }

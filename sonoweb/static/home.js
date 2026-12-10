@@ -306,8 +306,9 @@
       <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody"><p class="muted">Loading...</p></div></article>${sourcesMini(d.sources)}</div>
       ${detailCards(d.stats)}`;
     mix.innerHTML = mixesPage(d.mixes, d.discovery, d.taste);
-    you.innerHTML = `<section class="glass thick panel rise" id="lookCard"></section>${prefsCard(d.prefs)}${sourcesCard(d.sources, d)}`;
+    you.innerHTML = `<section class="glass thick panel rise" id="lookCard"></section>${prefsCard(d.prefs)}<section id="pwCard"></section>${sourcesCard(d.sources, d)}`;
     if (window.SonoLook) window.SonoLook.render(q("#lookCard"));
+    if (window.SonoAccount && typeof ME !== "undefined") window.SonoAccount.render(q("#pwCard"), ME);   // 10 Dec 2026: Password card
     for (const root of [home, mix, you]) wire(root, d);
     qa("[data-go]").forEach((b) => b.addEventListener("click", () => { const t = q(`.tab[data-view="${b.dataset.go}"]`); if (t) t.click(); }));
     const more = q("#hMore");

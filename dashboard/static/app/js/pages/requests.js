@@ -33,6 +33,7 @@ const LABEL = {
   grow_per_night: 'Nightly new songs per person', trusted: 'Trusted (skip approval)', banned: 'Blocked users', blocked_terms: 'Blocked words',
   pool: 'Starter Mix songs from', previews: 'Keep-or-skip songs', starter_size: 'Starter Mix size', popular_row: 'Popular on this server',
   self_sources: 'Listeners add their own playlists', max_sources: 'Most playlists per listener', discovery_max_per_week: 'Most Discovery songs a week',
+  password_change: 'Listeners change their own password', password_min_length: 'Shortest new password (6-64)', password_tries_per_10min: 'Wrong current passwords allowed per 10 min (1-20)',
 };
 const BLOCKS = [['requests', 'Requests'], ['onboarding', 'New listeners'], ['listener_dashboard', 'My music']];
 const when = t => (t ? new Date(t * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
