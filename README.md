@@ -28,7 +28,7 @@ New to this? The guides explain the whole route, with or without Sonomill:
 - **Daily mixes.** Playlists built every day from what you actually play, which leave out long mixes, loops and podcasts.
 - **Browser listening (optional).** [Web Scrobbler](https://github.com/web-scrobbler/web-scrobbler#installation) can send YouTube and YouTube Music listens to
   Sonomill's private receiver, so browser plays can appear in listening history and inform the taste profile. See the
-  [setup steps](INSTALL.md#after-installing-the-checklist).
+  [browser listens guide](docs/BROWSER-LISTENS.md), with steps for listeners and admins.
 - **Taste layer** (switch `taste.enabled`). Weighs this week's listening against months of it, so a one-day binge gets its
   own "New in your rotation" mix the next morning without taking over your Daily Mixes.
 - **Listener page** (`:4541`). Everyone signs in with their Navidrome login: onboarding, song search and requests (admins

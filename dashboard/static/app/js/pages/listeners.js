@@ -308,6 +308,21 @@ export function mount(root, ctx) {
     if (e.target.id === 'lx-disp') { const lg = grid.querySelector('input#lx-login'); if (lg && !lg.dataset.typed) lg.value = loginFrom(e.target.value); }
     if (e.target.id === 'lx-login' && e.type === 'input') e.target.dataset.typed = '1';
   };
+  // 10 Dec 2026: the browser-listens steps for a listener who isn't technical, with their API URL and token filled in
+  // (docs/BROWSER-LISTENS.md#for-listeners). Copied only; never logged or saved.
+  const listenMessage = r => [
+    'To count the songs you play on YouTube in your browser:',
+    '',
+    '1. Install Web Scrobbler in Chrome, Edge, Firefox, Brave or Opera: https://github.com/web-scrobbler/web-scrobbler#installation',
+    '2. Open Web Scrobbler\'s settings (puzzle-piece icon next to the address bar, then Web Scrobbler, then the gear) and go to Accounts.',
+    '3. Under ListenBrainz choose "Use local instance". You do not need a ListenBrainz account.',
+    '4. Paste these two and save:',
+    '   API URL: ' + r.url,
+    '   Token: ' + r.token,
+    '5. Play a song on YouTube or YouTube Music past the halfway point. Your plays show in Home on the listener page the next morning.',
+    '',
+    'Keep the token to yourself. Help: https://github.com/1maginated/sonomill/blob/main/docs/BROWSER-LISTENS.md#for-listeners',
+  ].join('\n');
   const showWelcome = (card, r) => {                   // keep it on screen through the 30 s refresh, until Hide
     const sx = card.closest('.sx'); sx.classList.add('lx-dirty');
     const box = card.querySelector('.lx-res');
@@ -390,9 +405,9 @@ export function mount(root, ctx) {
       if (r && r.token) {
         const box = card.querySelector('.lx-res');
         card.closest('.sx').classList.add('lx-dirty');          // keep it on screen until Hide
-        box.innerHTML = `<div class="lx-gap"><p><b>Connect Web Scrobbler.</b> Install <a href="https://github.com/web-scrobbler/web-scrobbler#installation" target="_blank" rel="noopener">Web Scrobbler</a> in that browser, then open its account settings and choose <b>ListenBrainz &gt; Use local instance</b>. Paste the API URL and token below. A browser on another computer needs an address that can reach port 8766 over your LAN or tailnet. <a href="https://github.com/1maginated/sonomill/blob/main/docs/EXPOSURE.md#browser-scrobbling-from-another-device" target="_blank" rel="noopener">Connection guide</a>. Keep this token private.</p></div>
+        box.innerHTML = `<div class="lx-gap"><p><b>Connect Web Scrobbler.</b> Install <a href="https://github.com/web-scrobbler/web-scrobbler#installation" target="_blank" rel="noopener">Web Scrobbler</a> in that browser, then open its account settings and choose <b>ListenBrainz &gt; Use local instance</b>. Paste the API URL and token below. Check that the API URL works from where they listen (home Wi-Fi, tailnet or HTTPS <code>/listen/</code>): <a href="https://github.com/1maginated/sonomill/blob/main/docs/BROWSER-LISTENS.md#2-make-sure-their-browser-can-reach-the-server" target="_blank" rel="noopener">browser listens guide</a>. <b>Copy setup message</b> gives them plain steps with both filled in; send it privately.</p></div>
           <div class="kvgrid lx-gap"><span>API URL</span><b><code>${esc(r.url)}</code></b><span>Token</span><b><code>${esc(r.token)}</code></b></div>
-          <div class="lx-btns"><button type="button" class="btn" data-copy="${esc(r.url)}" data-what="API URL">Copy API URL</button><button type="button" class="btn" data-copy="${esc(r.token)}">Copy token</button><button type="button" class="btn" data-hide>Hide</button></div>`;
+          <div class="lx-btns"><button type="button" class="btn pri" data-copymsg="${esc(listenMessage(r))}">Copy setup message</button><button type="button" class="btn" data-copy="${esc(r.url)}" data-what="API URL">Copy API URL</button><button type="button" class="btn" data-copy="${esc(r.token)}">Copy token</button><button type="button" class="btn" data-hide>Hide</button></div>`;
       }
       return;
     }

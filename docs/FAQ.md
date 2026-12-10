@@ -73,6 +73,12 @@ Yes. Each person gets their own Navidrome login, their own library and their own
 else's songs or plays. Sonomill warns before you add a second listener, because sharing music with other people is
 where copyright law starts to matter.
 
+## Can it count what we play on YouTube in a browser?
+
+Yes, with the free Web Scrobbler browser add-on. Each listener pastes an address and their own token into it once, and
+their YouTube plays then count toward their Home tab and mixes. The steps, for listeners and for the admin, are in
+[BROWSER-LISTENS.md](BROWSER-LISTENS.md).
+
 ## Something broke. Where do I report it?
 
 [Open an issue](https://github.com/1maginated/sonomill/issues/new/choose) with the bug form. For security problems use

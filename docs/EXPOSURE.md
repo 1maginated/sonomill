@@ -55,8 +55,9 @@ a server address it can reach on port 8766:
 
 In Web Scrobbler, choose **ListenBrainz > Use local instance**, set API URL to `http://<server-IP>:8766/`, and use the
 listener's own receiver token. For another listener, an admin can show the token in **Admin > Listeners > People > Show listen
-token**. Keep port 8766 on your private LAN or tailnet: do not forward it from your router to the public internet. The
-optional HTTPS `/listen/` proxy mount is also supported.
+token**. Keep port 8766 on your private LAN or tailnet: do not forward it from your router to the public internet. For a
+listener outside your LAN and tailnet, publish the receiver over HTTPS at `/listen/` instead: see
+[BROWSER-LISTENS.md](BROWSER-LISTENS.md#publish-the-receiver-over-https-at-listen).
 
 ---
 
