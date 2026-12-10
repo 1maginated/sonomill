@@ -95,7 +95,7 @@ function access(root) {
     <span>Prompt-box token in this browser</span><b>${token ? 'Saved' : 'Not saved'}</b>
     <span>Who can use this dashboard</span><a class="btn sm" href="#/listeners/access">Listeners, Access</a>
     <span>Classic dashboard</span><a class="btn sm" href="/legacy">Open /legacy</a>
-    <span>Cover review page</span><a class="btn sm" href="/review">Open /review</a></div></section>`;
+    <span>Cover review page</span><a class="btn sm" href="review">Open /review</a></div></section>`;
   return () => {};
 }
 

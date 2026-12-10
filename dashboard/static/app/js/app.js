@@ -164,7 +164,7 @@ function pageMenu(anchor) {
 function identMenu(anchor) {
   const info = store.get('info') || {};
   openMenu(anchor, [{ header: 'Viewing from ' + (info.viewer || 'unknown') }, { label: 'Access & devices', icon: 'shield', href: '#/settings/access' },
-    { label: 'Classic dashboard', icon: 'external-link', href: '/legacy' }, { label: 'Cover review page', icon: 'image', href: '/review' }], { alignLeft: true });
+    { label: 'Classic dashboard', icon: 'external-link', href: '/legacy' }, { label: 'Cover review page', icon: 'image', href: 'review' }], { alignLeft: true });
 }
 
 function searchIndex() {
