@@ -1,7 +1,7 @@
 # Lyrics: AI transcription and lyrics in recommendations
 
 Two optional extras, both off on a new install, both set in the Admin dashboard under **Settings > Lyrics**
-(`#/settings/lyrics`). Nothing downloads until a switch is on. Design and research: [the design spec](superpowers/specs/2026-12-09-lyrics-transcription-design.md).
+(`#/settings/lyrics`). Nothing downloads until a switch is on.
 
 ## 1. Write lyrics for songs that have none (`"extras": {"lyrics_transcribe": true}`)
 

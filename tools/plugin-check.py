@@ -1,14 +1,14 @@
 r"""plugin-check.py - checks the Sonomill Bridge Navidrome plugin end to end (30 Nov 2026, section C). Read-only on the library.
 
-  python plugin-check.py            ping with the owner's and the service logins, show the plugin's state in Navidrome
-  python plugin-check.py --play     also send one short test play as the SERVICE account (starting, then stopped after 1 s:
+  python tools/plugin-check.py            ping with the owner's and the service logins, show the plugin's state in Navidrome
+  python tools/plugin-check.py --play     also send one short test play as the SERVICE account (starting, then stopped after 1 s:
                                     no scrobble), and confirm the receiver wrote the start and the exact stop/skip
 Prints no password or token. The test play is the service admin's, never a listener's, so no one's taste or skips change.
 """
 import json, os, subprocess, sys, time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent  # repo root (this script lives in tools/)
 sys.path.insert(0, str(ROOT))
 import sonopaths, nd_admin            # noqa: E402
 from recommend_apply import ND       # noqa: E402
