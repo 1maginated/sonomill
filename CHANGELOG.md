@@ -8,6 +8,18 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
+Lyrics for songs that have none, Slowed, Sped Up and Nightcore tags, a fast Cover review page, listener passwords,
+your own activity tags, and a round of fixes that make a brand-new Docker or Linux install start cleanly.
+
+**Already running Sonomill:** update as usual (`git pull && docker compose up -d --build`, or
+`pipx upgrade sonomill && sonomill upgrade`). No setting has to change. The new AI lyrics and lyrics timing stay off
+until you switch them on. Slowed, Sped Up and Nightcore tags are written each night from song titles; preview them or
+turn them off under Library > Activity tags. An install that already uses the Gym tag keeps it as it was
+(see [docs/ACTIVITY-TAGS.md](docs/ACTIVITY-TAGS.md)), and an install that already has a FULL PLAYLIST V2 folder keeps
+that name.
+
 ### Added
 - Listener page: cards show grey placeholder bars while they load, and deleting a box playlist now shows an
   Undo button on the message for six seconds instead of asking you to tap twice.
@@ -31,6 +43,16 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   Listeners > Requests > My music.
 - "Run checks" on the Cover review page looks for visible seams and new text in AI covers, then asks your vision model
   about the flagged ones. A model's verdict only counts as a problem when the check agrees, otherwise it says "unsure".
+- The README opens with a short animation of what Sonomill does, and [docs/FAQ.md](docs/FAQ.md) answers the questions
+  people ask most: legality, AI help, hardware, telemetry, other tools, Raspberry Pi.
+- Optional lyrics timing (`"extras": {"lyrics_align": true}`, off by default): a nightly step moves each song's synced
+  lyrics to where the singing starts in your own file, using stable-ts on the CPU. Originals are kept and `--undo` restores them.
+- Library > Activity tags in the Admin tab: make tags like Gym, Study or Run, point each one at a Navidrome playlist or
+  about ten songs that fit, and the nightly run finds songs that sound alike and writes the tag into the Genre field.
+  Each tag shows how much of the library it covers and stays under a limit (25% by default). Preview shows what would
+  change before anything is written.
+- `skew-report.py`: shows how much your plays, the brain, each daily mix, Radio and (with `--box`) the playlist box
+  lean toward any genre compared with your library.
 
 ### Changed
 - The optional Windows scheduled-task scripts (`Register-*.ps1`) and their guide moved to `contrib/windows/`, marked as
@@ -68,18 +90,6 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   `set-nd-login.py` says it saved your Navidrome user id in users.json instead of asking you to do it.
 - The playlist box's hidden instructions no longer use a phonk example, which small models copied into unrelated
   requests.
-
-### Added
-- The README opens with a short animation of what Sonomill does, and [docs/FAQ.md](docs/FAQ.md) answers the questions
-  people ask most: legality, AI help, hardware, telemetry, other tools, Raspberry Pi.
-- Optional lyrics timing (`"extras": {"lyrics_align": true}`, off by default): a nightly step moves each song's synced
-  lyrics to where the singing starts in your own file, using stable-ts on the CPU. Originals are kept and `--undo` restores them.
-- Library > Activity tags in the Admin tab: make tags like Gym, Study or Run, point each one at a Navidrome playlist or
-  about ten songs that fit, and the nightly run finds songs that sound alike and writes the tag into the Genre field.
-  Each tag shows how much of the library it covers and stays under a limit (25% by default). Preview shows what would
-  change before anything is written.
-- `skew-report.py`: shows how much your plays, the brain, each daily mix, Radio and (with `--box`) the playlist box
-  lean toward any genre compared with your library.
 
 ### Fixed
 - The admin's "Slowed and sped-up versions" card counts every spelling of a tag. A song still tagged
