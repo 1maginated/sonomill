@@ -3,7 +3,7 @@
 # (1 minute apart) if the server crashes. The server only READS project files; it accepts no commands.
 # Re-running this script replaces the task. Remove it with: Unregister-ScheduledTask -TaskName 'Navidrome Dashboard' -Confirm:$false
 # release prep 30 Nov 2026: folders and Python come from where this script lives and from PATH (no personal paths).
-$Nav = Split-Path -Parent $PSScriptRoot
+$Nav = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # the app folder (this script lives in contrib\windows)
 $PyCmd = Get-Command python -ErrorAction SilentlyContinue
 $PyDir = if ($PyCmd) { Split-Path -Parent $PyCmd.Source } else { Write-Warning 'python.exe was not found on PATH'; '' }
 $pyw = Join-Path $PyDir 'pythonw.exe'

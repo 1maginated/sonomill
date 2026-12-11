@@ -3,7 +3,7 @@
 # runs on battery, a start missed while the PC was off runs when it is back, one instance at a time, 30 minute limit.
 # Re-running this script replaces the task. Remove it with: Unregister-ScheduledTask -TaskName 'Library Digest' -Confirm:$false
 # release prep 30 Nov 2026: folders and Python come from where this script lives and from PATH (no personal paths).
-$Nav = $PSScriptRoot
+$Nav = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # the app folder (this script lives in contrib\windows)
 $PyCmd = Get-Command python -ErrorAction SilentlyContinue
 $PyDir = if ($PyCmd) { Split-Path -Parent $PyCmd.Source } else { Write-Warning 'python.exe was not found on PATH'; '' }
 $action    = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ' + $Nav + '\run-digest.ps1')

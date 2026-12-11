@@ -4,7 +4,7 @@
 # http://127.0.0.1:8085/data.json. Nothing is written to your music or project files.
 # Re-running replaces the task. Remove with: Unregister-ScheduledTask -TaskName 'Navidrome HW Monitor' -Confirm:$false
 # release prep 30 Nov 2026: folders and Python come from where this script lives and from PATH (no personal paths).
-$Nav = Split-Path -Parent $PSScriptRoot
+$Nav = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # the app folder (this script lives in contrib\windows)
 $PyCmd = Get-Command python -ErrorAction SilentlyContinue
 $PyDir = if ($PyCmd) { Split-Path -Parent $PyCmd.Source } else { Write-Warning 'python.exe was not found on PATH'; '' }
 $exe = ($Nav + '\tools\LibreHardwareMonitor\LibreHardwareMonitor.exe')

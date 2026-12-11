@@ -39,7 +39,7 @@ The owner asked for a finalized design without panels, built from the 10 review 
 - Click a panel title to collapse it (remembered per browser), "Collapse all" at the top, and click an item in "Needs attention" to jump to its panel.
 - Events history loads the newest 500 matches first; use "Load more events" to page through older entries. Settings > Configuration includes per-browser theme, density, text size, start page and Overview-section choices.
 - Safety: browsing is limited to `C:\navidrome` and `D:\Music` (`ROOTS` in server.py). Images and `.log`/`.jsonl` files can be read there; `.json/.csv/.txt/.md` only under `D:\Music\covers` and `C:\navidrome\digest`. Scripts (.py/.ps1), configs and anything with secret/token/password/key in the name are never served.
-- Autostart: Task Scheduler task **Navidrome Dashboard** (`Register-DashboardTask.ps1`, at logon). Restart by hand:
+- Autostart: Task Scheduler task **Navidrome Dashboard** (`contrib\windows\Register-DashboardTask.ps1`, at logon). Restart by hand:
   stop only the dashboard (not other pythonw processes such as Embed Songs):
   `Get-CimInstance Win32_Process -Filter "Name='pythonw.exe'" | ? { $_.CommandLine -match 'server\.py' -and $_.CommandLine -notmatch 'navidrome-ai' } | % { Stop-Process -Id $_.ProcessId -Force }`, then `Start-ScheduledTask -TaskName 'Navidrome Dashboard'`.
 - Phones and other PCs need one admin command on this PC (Windows Firewall blocks the port otherwise):

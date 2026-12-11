@@ -4,7 +4,7 @@
 # runs when it is back, one instance at a time, 20 minute limit. Re-running this script replaces the task.
 # Remove it with: Unregister-ScheduledTask -TaskName 'Boot Check' -Confirm:$false
 # release prep 30 Nov 2026: folders and Python come from where this script lives and from PATH (no personal paths).
-$Nav = $PSScriptRoot
+$Nav = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # the app folder (this script lives in contrib\windows)
 $PyCmd = Get-Command python -ErrorAction SilentlyContinue
 $PyDir = if ($PyCmd) { Split-Path -Parent $PyCmd.Source } else { Write-Warning 'python.exe was not found on PATH'; '' }
 $action    = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument ('//B //Nologo ' + $Nav + '\run-hidden.vbs powershell.exe -NoProfile -ExecutionPolicy Bypass -File ' + $Nav + '\boot-check.ps1')

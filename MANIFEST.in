@@ -6,6 +6,7 @@ graft sonomill_cover
 graft audiomuse
 graft docs
 graft navidrome-plugin
+graft contrib
 graft tests
 graft design-system
 prune design-system/node_modules
