@@ -92,7 +92,7 @@
       "weekly": "wed 04:10",
       "when": "navidrome-db",
       "steps": [
-        {"name": "speed-tiers", "run": "speed-tiers.py", "args": ["--budget", "1200"], "timeout": 1500, "soft": true},
+        {"name": "speed-tiers", "run": "speed-tiers.py", "args": ["--budget", "1200", "--previews"], "timeout": 1500, "soft": true},
         {"name": "song-tiers", "run": "songid.py", "args": ["--tiers", "--new-only", "--budget", "300"], "timeout": 420, "soft": true}
       ]
     },

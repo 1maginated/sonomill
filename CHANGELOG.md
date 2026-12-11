@@ -13,6 +13,8 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 - Slowed, Sped Up and Nightcore songs now also get a measured tier in the Genre field, such as "Slowed (Heavy)",
   from how much they are really slowed or sped up, not from what the uploader wrote. Songs not measured yet keep only
   "Slowed". An Admin checkbox turns it off.
+- Many more slowed and sped-up songs get a measured tier: when the original isn't in your library, the weekly job
+  measures the song against the original's 30-second preview clip from Deezer or iTunes, then deletes the clip.
 
 ## [0.2.0] - 2026-12-11
 

@@ -402,6 +402,15 @@ def _external_length(lib, p, cache, clock):
     """(length in s, source) of the ORIGINAL of a library version from a title-word search on Deezer, then iTunes.
     A result counts only when it is a plain original (no tempo, structure or effect tag) whose words cover the
     song both ways (score >= MATCH). Only the title words are sent. Results are cached by query."""
+    found = external_original(lib, p, cache, clock)
+    return (found["dur"], found["src"]) if found else (0.0, "")
+
+
+def external_original(lib, p, cache, clock, preview=False):
+    """The ORIGINAL of a library version found by a title-word search, as {"dur", "src", "preview", "ref", "title",
+    "artist"}, or None. With preview=True only results that carry a 30-second preview clip count, and the clip's
+    address is returned for speed-tiers.py --previews to measure against (11 Dec 2026). Preview results are cached
+    under their own keys, because the older cache entries keep no clip address."""
     import time, urllib.parse, urllib.request
     raw = unicodedata.normalize("NFKC", p.get("raw") or "")
     main = BRACKET.sub(" ", raw)
@@ -413,13 +422,15 @@ def _external_length(lib, p, cache, clock):
     aw = [w for w in p["artist"] if w not in tw][:1]
     q = " ".join(tw + aw)
     if not tw:
-        return 0.0, ""
+        return None
     for name, url, rows in (
             ("deezer", "https://api.deezer.com/search?" + urllib.parse.urlencode({"q": q, "limit": 15}),
-             lambda d: [(x.get("title", ""), (x.get("artist") or {}).get("name", ""), x.get("duration") or 0) for x in d.get("data") or []]),
+             lambda d: [(x.get("title", ""), (x.get("artist") or {}).get("name", ""), x.get("duration") or 0,
+                         x.get("preview") or "", str(x.get("id") or "")) for x in d.get("data") or []]),
             ("itunes", "https://itunes.apple.com/search?" + urllib.parse.urlencode({"term": q, "entity": "song", "limit": 15}),
-             lambda d: [(x.get("trackName", ""), x.get("artistName", ""), (x.get("trackTimeMillis") or 0) / 1000.0) for x in d.get("results") or []])):
-        ck = name + "|" + q
+             lambda d: [(x.get("trackName", ""), x.get("artistName", ""), (x.get("trackTimeMillis") or 0) / 1000.0,
+                         x.get("previewUrl") or "", str(x.get("trackId") or "")) for x in d.get("results") or []])):
+        ck = name + ("|preview|" if preview else "|") + q
         if ck not in cache:
             time.sleep(max(0, clock["last"] + 0.6 - time.time()))
             clock["last"] = time.time()
@@ -428,10 +439,12 @@ def _external_length(lib, p, cache, clock):
                     cache[ck] = rows(json.load(r))
             except Exception:
                 continue                  # not cached: tried again next run
-        best = (0.0, 0.0)
-        for title, artist, dur in cache.get(ck) or []:
+        best = (0.0, None)
+        for row in cache.get(ck) or []:
+            title, artist, dur = row[:3]
+            clip, ref = (list(row[3:5]) + ["", ""])[:2]
             rp = parse(title, artist)
-            if rp["tempo"] != "none" or rp["struct"] or rp["fx"] or not dur:
+            if rp["tempo"] != "none" or rp["struct"] or rp["fx"] or not dur or (preview and not preview_ok(clip)):
                 continue
             rt, ra = set(rp["title"]), set(rp["artist"])
             if not rt:
@@ -441,10 +454,25 @@ def _external_length(lib, p, cache, clock):
             artist_ok = bool(ra & p["all"]) or bool(set(p["artist"]) & (rt | ra))
             sc = min(covered, main_cov)
             if artist_ok and sc >= MATCH and sc > best[0]:
-                best = (sc, float(dur))
+                best = (sc, {"dur": float(dur), "src": name, "preview": clip if preview else "", "ref": ref,
+                             "title": title, "artist": artist})
         if best[1]:
-            return best[1], name
-    return 0.0, ""
+            return best[1]
+    return None
+
+
+PREVIEW_HOSTS = (".dzcdn.net", ".itunes.apple.com", ".mzstatic.com")
+
+
+def preview_ok(url):
+    """Only an https preview clip on Deezer's or Apple's own media hosts is fetched."""
+    import urllib.parse
+    try:
+        u = urllib.parse.urlsplit(url or "")
+    except ValueError:
+        return False
+    host = (u.hostname or "").lower()
+    return u.scheme == "https" and not u.username and u.port in (None, 443) and host.endswith(PREVIEW_HOSTS)
 
 
 def build_tiers(lib, budget_s=None, new_only=False, verbose=True, measured=None):
