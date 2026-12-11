@@ -70,8 +70,8 @@ sonomill script backup.py check           # verify the repository (the nightly j
 ```
 
 With Docker, put `docker compose exec scheduler` in front. Running from a copy of the repository without pipx, use
-`python -m sonomill.ops.backup` in place of `sonomill script backup.py` (the backup code moved into the sonomill package
-in 0.2.0; the old name keeps working through `sonomill script` and the scheduler).
+`python -m sonomill.ops.backup` in place of `sonomill script backup.py` (the backup code moved into the sonomill package;
+the old name keeps working through `sonomill script` and the scheduler).
 
 ## Restoring
 
