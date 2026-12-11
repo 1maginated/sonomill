@@ -10,6 +10,9 @@ import os
 
 def inside(base, *parts):
     """Real path of base joined with parts when it stays inside base (base itself counts), else None."""
+    # A NUL byte ends the name early in the OS; Linux realpath raises on it, Windows realpath does not.
+    if any("\x00" in str(x) for x in (base, *parts)):
+        return None
     try:
         root = os.path.realpath(str(base))
         p = os.path.realpath(os.path.join(root, *[str(x) for x in parts]))
