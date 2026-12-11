@@ -21,7 +21,35 @@ async function api(path, body) {
   if (!r.ok) throw new Error(d.error || "Something went wrong. Try again.");
   return d;
 }
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 3500); }
+// 11 Dec 2026: toast(msg, {action, onAction, ms}) can carry one button, such as Undo. The button only takes clicks while shown.
+function toast(msg, opt = {}) {
+  const t = $("#toast"); t.textContent = msg;
+  if (opt.action) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "toast-act"; b.textContent = opt.action;
+    b.addEventListener("click", () => { t.classList.remove("show"); clearTimeout(toast._t); if (opt.onAction) opt.onAction(); });
+    t.append(" ", b);
+  }
+  t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), opt.ms || 3500);
+}
+// undo:start
+// 11 Dec 2026: a delete waits a few seconds with Undo on the toast, then goes to the server. Only one waits at a time:
+// a second delete sends the first at once, and leaving the page (pagehide) sends whatever is waiting.
+let PENDING = null;
+function undoable(msg, doIt, onUndo, ms = 6000) {
+  if (PENDING) PENDING.send();
+  const p = { done: false };
+  p.send = () => { if (p.done) return; p.done = true; clearTimeout(p.t); if (PENDING === p) PENDING = null; doIt(); };
+  p.t = setTimeout(p.send, ms);
+  PENDING = p;
+  toast(msg, { action: "Undo", ms, onAction: () => { if (p.done) return; p.done = true; clearTimeout(p.t); if (PENDING === p) PENDING = null; onUndo(); } });
+}
+addEventListener("pagehide", () => { if (PENDING) PENDING.send(); });
+// undo:end
+// 11 Dec 2026: grey placeholder bars while a card loads, read out once as "Loading"
+function skel(lines = 3, tag = "div") {
+  const bars = Array.from({ length: lines }, () => "<i></i>").join("");
+  return `<${tag} class="skel" aria-busy="true"><span class="sr">Loading</span><span class="skel-bars" aria-hidden="true">${bars}</span></${tag}>`;
+}
 function fmtTime(s) { s = Math.round(+s || 0); return s ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : ""; }
 
 // 8 Dec 2026 (Front room): four places. Old view names still work: search and onway open Find, me opens You, box opens Mixes.
@@ -303,7 +331,7 @@ async function loadGenres() {
 async function genreList(g, offset) {
   const seq = ++genreSeq; ++searchSeq; runSearch._last = null; $("#q").value = "";
   $("#results").hidden = false;
-  if (!offset) $("#results").innerHTML = `<h3 class="section-title">${esc(g)} in your library</h3><ul class="list" id="rGenre"><li class="muted">Loading...</li></ul>`;
+  if (!offset) $("#results").innerHTML = `<h3 class="section-title">${esc(g)} in your library</h3><ul class="list" id="rGenre">${skel(4, "li")}</ul>`;
   const ul = $("#rGenre"); if (!ul) return;
   $("#genreMore") && $("#genreMore").remove();
   try {

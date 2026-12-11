@@ -311,7 +311,7 @@
   function render(d) {
     const home = q("#homeBody"), mix = q("#mixesBody"), you = q("#youBody");
     home.innerHTML = `<div class="hero">${heroCard(d.now)}${weekCard(d.numbers, d.stats)}</div>${shelf(d.mixes)}
-      <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody"><p class="muted">Loading...</p></div></article>${sourcesMini(d.sources)}</div>
+      <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${sourcesMini(d.sources)}</div>
       ${detailCards(d.stats)}`;
     mix.innerHTML = mixesPage(d.mixes, d.discovery, d.taste);
     you.innerHTML = `<section class="glass thick panel rise" id="lookCard"></section>${prefsCard(d.prefs)}<section id="pwCard"></section>${sourcesCard(d.sources, d)}`;
@@ -338,7 +338,7 @@
   window.loadHome = async function (view) {
     const root = q("#homeBody"); if (!root) return;
     if (DATA && Date.now() - at < 60000) return;          // switching between Home, Mixes and You within a minute reuses the data
-    if (!root.dataset.drawn) for (const id of ["#homeBody", "#mixesBody", "#youBody"]) q(id).innerHTML = `<div class="glass thick panel"><p class="muted">Loading...</p></div>`;
+    if (!root.dataset.drawn) for (const id of ["#homeBody", "#mixesBody", "#youBody"]) q(id).innerHTML = `<div class="glass thick panel">${typeof skel === "function" ? skel(4) : ""}</div>`;
     if (busy) return busy;
     busy = (async () => {
       try {
