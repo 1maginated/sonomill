@@ -4,8 +4,9 @@
 (function () {
   const q = (s, el = document) => el.querySelector(s);
   const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  async function call(path, body) {
-    const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Sonomill": "1" }, body: JSON.stringify(body) };
+  async function call(path, body, keepalive = false) {
+    // keepalive lets a delete that is sent as the page closes still reach the server (11 Dec 2026)
+    const opt = body === undefined ? {} : { method: "POST", keepalive, headers: { "Content-Type": "application/json", "X-Sonomill": "1" }, body: JSON.stringify(body) };
     // U() (app.js) adds the page base, so this works when the page is published under a path such as /sonomill/
     const url = typeof U === "function" ? U(path) : path;
     const r = await fetch(url, Object.assign({ credentials: "same-origin" }, opt));
@@ -56,7 +57,7 @@
     q("#boxSound").textContent = !s.up ? "Sound matching is offline right now, so lists use genres and words only."
       : /RUNNING|PROGRESS|STARTED|QUEUED|PENDING/.test(st) ? `The server is still listening to its songs (${Math.round(s.progress || 0)}%). Lists get better as it goes.`
       : /SUCCESS|FINISHED/.test(st) ? "" : "Sound matching isn't ready yet, so lists use genres and words only.";
-    // 30 Nov 2026: the box playlists that exist in Navidrome now (not just the save history), each with Delete (tap twice)
+    // 30 Nov 2026: the box playlists that exist in Navidrome now (not just the save history), each with Delete (Undo on the toast for a few seconds, 11 Dec 2026)
     const lists = d.lists || (d.history || []).map((x) => ({ name: x.name, count: x.count }));
     drawLists(lists);
     if (!job && d.jobs && d.jobs.length) { job = d.jobs[0]; draw(); if (job.state === "running") poll(); }
@@ -66,11 +67,15 @@
     const el = q("#boxHist");
     el.innerHTML = lists.length ? `<h3 class="section-title">Your box playlists</h3><ul class="list">${lists.map((x) => `<li><div class="what"><b>${h(x.name)}</b><span>${h(x.count)} songs${x.changed ? " · " + h(x.changed) : ""}</span></div>
       ${x.id ? `<button data-del="${h(x.id)}">Delete</button>` : ""}</li>`).join("")}</ul>` : "";
-    el.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", async () => {
-      if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Tap again to delete"; return; }
-      b.disabled = true;
-      try { const r = await call("/api/box/delete", { id: b.dataset.del }); say(r.message); drawLists(r.lists || []); }
-      catch (err) { say(err.message); b.disabled = false; }
+    el.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
+      const row = b.closest("li"), name = row.querySelector("b").textContent, id = b.dataset.del;
+      const send = async () => {
+        try { const r = await call("/api/box/delete", { id }, true); drawLists(r.lists || []); }
+        catch (err) { row.hidden = false; say(err.message); }
+      };
+      if (typeof undoable !== "function") { b.disabled = true; send(); return; }
+      row.hidden = true;
+      undoable("Deleted " + name, send, () => { row.hidden = false; b.focus(); });
     }));
   }
 

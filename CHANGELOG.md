@@ -9,6 +9,8 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 ## [Unreleased]
 
 ### Added
+- Listener page: cards show grey placeholder bars while they load, and deleting a box playlist now shows an
+  Undo button on the message for six seconds instead of asking you to tap twice.
 - Lyrics for songs that have none: switch on Settings > Lyrics and each night Sonomill writes the words from the singing
   itself (Qwen3-ASR, Whisper as fallback). AI lyrics are clearly marked, never replace real lyrics, are swapped out when
   real ones turn up, and can be removed per song. Once you edit one, it counts as yours.
