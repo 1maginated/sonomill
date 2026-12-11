@@ -37,7 +37,7 @@ function strip(d) {
   const label = parts.map(p => `${p.n} ${num(p.c)}`).join(', ') + `, of ${num(lib)} songs`;
   return `<div class="tt-strip" role="img" aria-label="${esc(label)}">${parts.map(p => p.c ? `<span class="${p.cls}" style="width:${(100 * p.c / lib).toFixed(2)}%"></span>` : '').join('')}</div>
     <ul class="tt-legend">${parts.map(p => `<li><span class="tt-key ${p.cls}" aria-hidden="true"></span>${esc(p.n)} <b class="num">${num(p.c)}</b></li>`).join('')}
-      <li class="faint">${Math.round(100 * tot / lib)}% of ${num(lib)} songs</li></ul>`;
+      <li class="faint">${Math.round(100 * tot / lib)}% of ${num(lib)} songs tagged now, as the last Daily mixes run read them</li></ul>`;
 }
 
 function runText(r, would) {
@@ -47,6 +47,14 @@ function runText(r, would) {
   if (!n) return would ? 'No songs would change.' : 'No songs changed.';
   const parts = Object.entries(r.why || {}).map(([k, v]) => `${num(v)} ${WHY[k] || k}`);
   return `${would ? 'Would change' : 'Changed'} ${num(n)} ${plural(n, 'song', 'songs')}${parts.length ? ': ' + parts.join(', ') : ''}.`;
+}
+
+// What the Genre field would hold after this preview is written (tempo_tags.plan counts), so the strip's "now" is not
+// read as the result (11 Dec 2026).
+function afterText(r) {
+  const c = r && r.enabled !== false && r.counts;
+  if (!c || !Object.keys(c).length) return '';
+  return ' After writing: ' + Object.entries(c).map(([n, v]) => `${n} ${num(v)}`).join(', ') + '.';
 }
 
 function examples(r) {
@@ -76,7 +84,8 @@ export function mountTempo(root) {
 
   function draw() {
     const d = data, s = d.settings, lr = d.last_run, pv = d.preview;
-    meta.textContent = lr && lr.time ? 'last run ' + ago(Date.now() / 1000 - lr.time) : 'not run yet';
+    meta.textContent = lr && lr.time ? 'last written ' + ago(Date.now() / 1000 - lr.time)
+      : pv && pv.time ? 'previewed ' + ago(Date.now() / 1000 - pv.time) + ', not written yet' : 'not written yet';
     const freshPv = pv && pv.time > ((lr && lr.time) || 0) ? pv : null;
     const hint = typeof MODE_HINT[mode] === 'function' ? MODE_HINT[mode](s.fewer_share) : MODE_HINT[mode];
     body.innerHTML = `${strip(d)}
@@ -100,7 +109,7 @@ export function mountTempo(root) {
           ${d.running ? '<span class="at-pv" role="status"><span class="spin" aria-hidden="true"></span> Running. A preview changes no files.</span>' : ''}</div>
       </form>
       ${lr ? `<p class="at-run"><span class="faint">Last run:</span> ${esc(runText(lr, false))}</p>${examples(lr)}` : ''}
-      ${freshPv ? `<p class="at-run"><span class="faint">Preview ${esc(ago(Date.now() / 1000 - freshPv.time))}:</span> ${esc(runText(freshPv, true))}</p>${examples(freshPv)}` : ''}
+      ${freshPv ? `<p class="at-run"><span class="faint">Preview ${esc(ago(Date.now() / 1000 - freshPv.time))}:</span> ${esc(runText(freshPv, true))}${esc(afterText(freshPv))}</p>${examples(freshPv)}` : ''}
       ${d.can_undo ? `<div class="at-foot tt-undo"><button type="button" class="btn sm" data-ttundo>Put back the old values</button>
         <span class="sx-foot">Turns tagging off and restores what earlier runs changed.</span></div>` : ''}`;
     wireSeg(body.querySelector('.seg'), 'ttmx', v => {
