@@ -20,6 +20,13 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   copies, and starring a slowed version also counts as liking the original. `python songid.py --links` lists
   the links.
 
+### Changed
+
+- Daily mixes: the songs Sonomill rates best for you now keep the same mix of genres you play over time, instead of
+  one genre you played a lot lately taking the whole top of the list. Nothing is dropped; a song may just move a little
+  further down. `python brain.py --calibration-preview` shows the change on your library without saving anything, and
+  `BRAIN_CALIBRATE=0` turns it off.
+
 ## [0.2.0] - 2026-12-11
 
 Lyrics for songs that have none, Slowed, Sped Up and Nightcore tags, a fast Cover review page, listener passwords,

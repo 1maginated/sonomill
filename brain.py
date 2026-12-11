@@ -49,6 +49,11 @@ MAX_AGE_HOURS = 72.0
 LOW, SPAN = 0.45, 1.30              # weight = LOW + SPAN * rank percentile (0..1)
 DEFAULT_STRENGTH = 1.0
 STRENGTH = {"Daily - Wild Card": 0.5, "Daily - Radio": 0.5, "Daily - Hype": 0.8, "Daily - Steady": 0.8, "Daily - Calm": 0.8}
+# 11 Dec 2026 (roadmap item 12): the ranking is calibrated before ranks become weights (calibrate.order), so the top of the
+# list keeps the listener's long-term genre mix. The 9 Dec skew report found phonk at 62.6% of the top 10% (29% of the
+# library, 43% of plays) and Gym at 96.6%. BRAIN_CALIBRATE=0 = the plain score order, as before.
+CALIBRATE = os.environ.get("BRAIN_CALIBRATE", "1") != "0"
+MIN_SCORED = 200                    # the owner's guard against a broken scoring run (listeners: 20)
 
 _cache = {"mtime": None, "weights": {}}
 
@@ -96,9 +101,16 @@ def build(now=None):
     n = len(rows)
     # 21 Nov 2026 (listener isolation): a listener's own library is small (80 songs for u2), so 200 would never be reached;
     # the owner keeps the 200 guard against a broken scoring run.
-    floor = 200 if _users.current() == _users.OWNER_UID else 20
+    floor = MIN_SCORED if _users.current() == _users.OWNER_UID else 20
     if n < floor:
         raise RuntimeError("only %d songs scored; the old weights were kept" % n)
+    calibrated = False
+    if CALIBRATE:
+        try:
+            rows = calibrated_rows(rows)
+            calibrated = True
+        except Exception as e:   # a calibration problem never costs the night's weights
+            print("brain: calibration skipped (%s); plain score order used" % e, file=sys.stderr)
     weights = {r["id"]: round(LOW + SPAN * i / (n - 1), 3) for i, r in enumerate(rows)}
 
     def brief(r):
@@ -106,13 +118,36 @@ def build(now=None):
                 "skip_penalty": r["skip_penalty"], "reasons": r["reasons"][:3]}
 
     payload = {"generated": int(now), "built_at": datetime.fromtimestamp(now).isoformat(timespec="seconds"), "songs": n,
-               "low": LOW, "span": SPAN, "strength": STRENGTH, "weights": weights,
+               "low": LOW, "span": SPAN, "strength": STRENGTH, "calibrated": calibrated, "weights": weights,
                "top": [brief(r) for r in rows[::-1][:25]], "bottom": [brief(r) for r in rows[:25]]}
     OUT.mkdir(parents=True, exist_ok=True)
     tmp = SCORES.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, SCORES)
     return payload
+
+
+def _library_genres():
+    """{song id: [genres]} from the Genre field the mixes use (daily-mixes-cache.json), so activity tags such as Gym count."""
+    import calibrate
+    return calibrate.library_genres(_sp.MUSIC / "daily-mixes-cache.json")
+
+
+def calibrated_rows(rows):
+    """rows (lowest score first) reordered so each block of the ranking keeps the long-term genre mix (calibrate.order).
+
+    Target per genre = 0.7 x its share of the listener's plays (Navidrome play counts) + 0.3 x its library share, plus
+    calibrate's head-room. Songs are only moved between blocks, never dropped or re-scored, and one genre's songs keep
+    their order. Returns rows in the same lowest-first order build() expects."""
+    import calibrate
+    tags = _library_genres()
+    genres_of = {r["id"]: (tags.get(r["id"]) or r.get("genres") or []) for r in rows}
+    plays = [r["id"] for r in rows for _ in range(int(r.get("plays") or 0))]
+    tgt = calibrate.target(plays, list(genres_of), genres_of)
+    block = max(10, len(rows) // 20)       # blocks of 5% of the library: the top 10% is two calibrated blocks
+    by_id = {r["id"]: r for r in rows}
+    best_first = calibrate.order([r["id"] for r in reversed(rows)], genres_of, tgt, block)
+    return [by_id[i] for i in reversed(best_first)]
 
 
 def show():
@@ -138,6 +173,21 @@ def mixes():
     print("(a random draw averages about %.2f; higher means the mix leans to songs the brain likes)" % (LOW + SPAN / 2))
 
 
+def preview(rows, top_frac=0.1):
+    """Read-only: genre-family shares of the top `top_frac` of the ranking, plain score order vs calibrated.
+    rows lowest score first, as recommend.LAST_ROWS sorted by score. -> {"plain": {...}, "calibrated": {...}, "n": k}"""
+    import calibrate
+    tags = _library_genres()
+    genres_of = {r["id"]: (tags.get(r["id"]) or r.get("genres") or []) for r in rows}
+    k = max(1, int(len(rows) * top_frac))
+    out = {"n": k}
+    for name, ordered in (("plain", rows), ("calibrated", calibrated_rows(rows))):
+        top = [r["id"] for r in ordered[::-1][:k]]
+        out[name] = calibrate.shares(top, genres_of)
+    out["library"] = calibrate.shares(list(genres_of), genres_of)
+    return out
+
+
 def main():
     for s in (sys.stdout, sys.stderr):
         try:
@@ -148,8 +198,20 @@ def main():
     ap.add_argument("--build", action="store_true")
     ap.add_argument("--show", action="store_true")
     ap.add_argument("--mixes", action="store_true")
+    ap.add_argument("--calibration-preview", action="store_true",
+                    help="score the library and print the top 10%% genre mix with and without calibration; writes nothing")
     a = ap.parse_args()
     t = time.time()
+    if a.calibration_preview:
+        import recommend
+        recommend.analyse(t, 20, keep_all=True)
+        p = preview(sorted(recommend.LAST_ROWS, key=lambda r: r["score"]))
+        lib = p["library"]
+        print("top %d songs: genre share, plain score order vs calibrated (library share)" % p["n"])
+        for g in sorted(set(p["plain"]) | set(p["calibrated"]), key=lambda g: -p["plain"].get(g, 0))[:12]:
+            print("  %-24s %5.1f%%  ->  %5.1f%%   (%4.1f%%)" % (g[:24], 100 * p["plain"].get(g, 0),
+                                                            100 * p["calibrated"].get(g, 0), 100 * lib.get(g, 0)))
+        return
     if a.build or not (a.show or a.mixes):
         try:
             p = build()
