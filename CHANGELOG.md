@@ -19,6 +19,8 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   mixes, Radio and recommendations hold one version of a song instead of stacking the original and its slowed
   copies, and starring a slowed version also counts as liking the original. `python songid.py --links` lists
   the links.
+- Slowed, sped-up and nightcore copies uploaded by a channel that only posts such versions (a "slowed + reverb"
+  channel, say) now link to their original too, when exactly one original in your library has the same title.
 
 ## [0.2.0] - 2026-12-11
 
