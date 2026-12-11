@@ -20,12 +20,12 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 | TODO-06 Generalize playlist prompt examples | Already Done | PR #21: placeholders are now "high-energy music for a 30-minute run..." and "rainy night drive...", with "Be as specific as you like..." hint (`sonoweb/static/box.js`, `dashboard/.../playlistbox.js`). Blue Lock only remains in tests. Leftover: the hidden LLM prompt examples (see TODO-04). | done | - |
 | TODO-07 Cover audit + flagging page | Done (AI covers) | PR #23: `/cover-audit` on the local dashboard (`dashboard/cover_audit.py`, `static/cover-audit.html`): every cover, filter, flag with issue type (crop, text/logo, wrong subject, low quality), export. **Gaps:** shows only embedded/folder/missing state, not processing/outpainting state or the original; no vision-model review of flags. BUG-10 (PR #30) bounded its flag backups. **9 Dec:** the AI-cover gaps are closed by cover review v2 (item 14); `/cover-audit` stays the read-only whole-library inventory. | 4 | Should |
 | TODO-08 Helper in repo + installer flow | Mostly done 7 Dec (W1/W2/W6: `worker/` agent gains the v2 jobs (Pull now, GPU stats), rename, installer asks laptop or desktop; v2 retires once the laptop reinstalls) | PR #25: `laptop-helper/` (agent, install.ps1, create-token.py, uninstall) + `docs/LAPTOP_HELPER.md`. **But** the owner's live helper is the older `laptop-agent-v2` on port 8189, which is not in the repo, nor are `power-sync.ps1` and `register-lhm-task.ps1` that `dashboard/DEVELOPMENT.md` names. Two agents now exist side by side. | 2 | Must |
-| TODO-09 Rename + scheduling controls | In progress (7 Dec: rules in config, pause, active hours and server/cloud fallback in `worker_settings.py`, `docs/WORKER.md`; Settings > Worker screen added; rename and installer next) | Gate rules exist but are laptop-shaped and hardcoded in `laptop_llm.py` (AC only, no game, CPU <50%, GPU <30%, 12 GB RAM, 3 GB VRAM free). No active hours, no pause/resume, no "always-on desktop" profile. New name: **Sonomill Worker** (approved with this roadmap). | 2 | Should |
+| TODO-09 Rename + scheduling controls | Done 7 Dec (rules in config, pause, active hours and server/cloud fallback in `worker_settings.py`, `docs/WORKER.md`; Settings > Worker screen; rename and installer profile in PR #57) | Gate rules exist but are laptop-shaped and hardcoded in `laptop_llm.py` (AC only, no game, CPU <50%, GPU <30%, 12 GB RAM, 3 GB VRAM free). No active hours, no pause/resume, no "always-on desktop" profile. New name: **Sonomill Worker** (approved with this roadmap). | 2 | Should |
 | TODO-10 Hardware requirements | Done 9 Dec (INSTALL.md#hardware + site #hardware, numbers from the 8 Dec model audit) | `INSTALL.md` says 2 cores / 4 GB for core features; nothing for AI tiers, GPU/VRAM, storage per 1,000 songs, or worker specs. Needs a tiered table, fed by the Workstream C model audit. | 2 | Must |
 | TODO-11 GitHub Community Standards | Partly Done | GitHub community profile is **71%**. Present: README, LICENSE (MIT), CONTRIBUTING, SECURITY, description, homepage, 9 topics. Missing: CODE_OF_CONDUCT, issue templates, PR template (also no SUPPORT.md, discussions off). | 1 | Must (quick win) |
-| TODO-12 Model upgrades via Hugging Face | Merged Into Active Audit | Workstream C in "Audit the design system and promo videos". Keep the memory rule: artist lookup stays on the 27B. | 2 | - |
+| TODO-12 Model upgrades via Hugging Face | Done 7 Dec (model picks updated from the 5-7 Dec audit, PR #52) | Workstream C in "Audit the design system and promo videos". Keep the memory rule: artist lookup stays on the 27B. | 2 | - |
 | TODO-13 Palette, Liquid Glass, logo | Merged Into Active Audit | Workstream A. Note: PR #22 already replaced the record-disc logo with a waveform "S" mark and moved to "Seal red" `#ff2b4b` with Night Port/Salt/Clay/Kiln, but it is still a bright red, so the "too close to YouTube" concern stands. BUG-13 (PR #30) put app surfaces back to neutral greys with Seal as brand-only. The owner rejected the first 5 new brand directions as too similar; 10 directions are now being compared and the pick is pending. Pinterest run (89% mono/muted, minimal, few red accents) is an input. Liquid Glass spec located (below). | 3 | - |
-| TODO-14 Website overhaul | Partly Done + Net-New | PR #22 added 4 cover examples and feature sections to `site/index.html`. Still missing: before/after slider, tag enrichment, lyrics, daily mixes, dashboards. Rebuild after TODO-13 lands. | 3 | Should |
+| TODO-14 Website overhaul | Done 8 to 10 Dec (Oto Press Glass site, PR #67, then the listener design and real covers) | PR #22 added 4 cover examples and feature sections to `site/index.html`. Still missing: before/after slider, tag enrichment, lyrics, daily mixes, dashboards. Rebuild after TODO-13 lands. | 3 | Should |
 | TODO-15 Promo video | Merged Into Active Audit | Workstream A covers the Codex promo videos; watching the reference video with the video skill and the saas-animation plan happen there. Blender on the laptop is available if needed. | 3 | Could |
 
 ## Direct answers
@@ -50,14 +50,20 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 4b. ~~Repo hooks (VAULT-02).~~ Done: PR #51 (`.claude/hooks/guard.py`).
 
 **Phase 2: Model upgrades and offload worker (Next)**
-5. Model audit results (TODO-12, Workstream C).
+5. ~~Model audit results (TODO-12, Workstream C).~~ Done 7 Dec: the server's 5-7 Dec audit updated the local model picks
+   (PR #52); its speed and memory numbers feed the hardware table.
 6. ~~Commit or retire `laptop-agent-v2`; one helper only (TODO-08).~~ Done: retired 8 Dec (the Worker does its jobs); 9 Dec the dashboard stopped asking its port unless `LAPTOP_GIT_AGENT_PORT` is set, and the docs were updated. (Must)
-7. Rename to Sonomill Worker + configurable rules: profiles (laptop / always-on desktop), AC and battery, CPU/GPU/VRAM thresholds, active hours, pause/resume in Admin > Settings (TODO-09). (Should)
-8. Hardware requirements table: core, AI on CPU, AI on GPU, worker (TODO-10). (Must)
+7. ~~Rename to Sonomill Worker + configurable rules: profiles (laptop / always-on desktop), AC and battery, CPU/GPU/VRAM thresholds, active hours, pause/resume in Admin > Settings (TODO-09).~~ Done 7 Dec: PR #57
+   (one agent, rename, installer profile) and `docs/WORKER.md` (rules, pause, active hours, Settings > Worker); shipped in v0.1.0. (Should)
+8. ~~Hardware requirements table: core, AI on CPU, AI on GPU, worker (TODO-10).~~ Done 9 Dec: `INSTALL.md#hardware` and the
+   site's hardware section. (Must)
 
 **Phase 3: Design system, website and promo (Next)**
 9. Brand pick: **Oto Press** picked by the owner (7 Dec; worked on in its own thread). Then palette, logo and Liquid Glass formalised in `design-system/` (TODO-13, Workstream A).
-10. Website showcase rebuild (TODO-14). (Should)
+10. ~~Website showcase rebuild (TODO-14).~~ Done 8 to 10 Dec: Oto Press Glass redesign (PR #67) and the new listener design
+    with freely licensed covers; the site uses the `design-system/` tokens. It shows how it works, features, mixes, lyrics,
+    screens, install, switches and hardware. Not built: a draggable before/after slider (How it works shows the change
+    instead). (Should)
 11. Promo video (TODO-15, Workstream A). (Could)
 11a. ~~Brand-neutral UI quality pass on the dashboard, listener page and Admin tab (VAULT-03).~~ Done: PR #51.
 11b. ~~Copy pass on README, INSTALL, docs and site text (VAULT-04).~~ Done: PR #51.
@@ -216,6 +222,11 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - Not added, on purpose: product analytics or usage tracking (a self-hosted app should not phone home), Product Hunt
   (see LAUNCH.md), and work other threads already own (scheduled scripts, lyrics timing, CodeQL, the hardware table,
   the recommendation skew).
+
+### Changes this update (11 Dec 2026)
+
+- Statuses caught up: items 5 (model audit), 7 (Sonomill Worker), 8 (hardware table) and 10 (website rebuild) were
+  done 7 to 10 Dec but still read as open. The triage table rows for TODO-09, TODO-12 and TODO-14 now say so too.
 
 ## Risks and dependencies
 - Phase 2 hardware table depends on Workstream C model picks.
