@@ -238,30 +238,45 @@ _results = {}
 _locks = {}
 
 
+# The owner's own panels (a camera, lab pages, experiments) live in a private folder that the repo ignores. They load like
+# any other panel, and they never show to an admin who comes through the listener page (hidden_panels()).
+LOCAL_PANELS = Path(os.environ.get("SONOMILL_LOCAL_PANELS") or (common.NAV / "local" / "panels"))
+
+
+def _panel_files():
+    """(cache key, path, local?) for every panel file: the shipped folder first, then the private one."""
+    out = []
+    for folder, local in ((HERE / "panels", False), (LOCAL_PANELS, True)):
+        try:
+            files = sorted(folder.glob("*.py")) if folder.is_dir() else []
+        except OSError:
+            files = []
+        out += [(("local/" if local else "") + f.name, f, local) for f in files if not f.name.startswith("_")]
+    return out
+
+
 def load_panels():
     found = {}
-    for f in sorted((HERE / "panels").glob("*.py")):
-        if f.name.startswith("_"):
-            continue
+    for key, f, local in _panel_files():
         mt = f.stat().st_mtime
-        cur = _mods.get(f.name)
+        cur = _mods.get(key)
         if not cur or cur[0] != mt:
             try:
-                spec = importlib.util.spec_from_file_location("panel_" + f.stem, f)
+                spec = importlib.util.spec_from_file_location(("panel_local_" if local else "panel_") + f.stem, f)
                 mod = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(mod)
-                cur = (mt, mod, None)
+                cur = (mt, mod, None, local)
                 _results.pop(getattr(mod, "ID", f.stem), None)
             except Exception:
-                cur = (mt, None, traceback.format_exc())
-                log("panel load failed: " + f.name)
-            _mods[f.name] = cur
-        found[f.name] = cur
+                cur = (mt, None, traceback.format_exc(), local)
+                log("panel load failed: " + key)
+            _mods[key] = cur
+        found[key] = cur
     for name in list(_mods):
         if name not in found:
             del _mods[name]
     panels = []
-    for name, (mt, mod, err) in found.items():
+    for name, (mt, mod, err, local) in found.items():
         pid = getattr(mod, "ID", Path(name).stem) if mod else Path(name).stem
         panels.append({"id": pid, "title": getattr(mod, "TITLE", pid) if mod else name,
                        "order": getattr(mod, "ORDER", 100) if mod else 999,
@@ -272,7 +287,7 @@ def load_panels():
                        "icon": getattr(mod, "ICON", None) if mod else None, "wide": bool(getattr(mod, "WIDE", False)) if mod else False,
                        "has_feed": callable(getattr(mod, "feed", None)) if mod else False,
                        "has_act": callable(getattr(mod, "act", None)) if mod else False,
-                       "mtime": int(mt or 0)})   # UI-01 phase 2 (20 Nov 2026): the Workbench marks panels whose file has not changed for 14 days
+                       "mtime": int(mt or 0), "local": local})   # UI-01 phase 2 (20 Nov 2026): the Workbench marks panels whose file has not changed for 14 days
     panels.sort(key=lambda p: (p["order"], p["id"]))
     return panels
 
@@ -424,6 +439,8 @@ PROXY_DENY = ("/api/camera/", "/api/agent/", "/api/pair", "/api/browse", "/api/i
               "/api/git/")      # 7 Dec 2026 (SEC-04): Commit now / Pull now belong to the hidden git_sync panel
 # 10 Dec 2026: cover review (/review, /api/review/*, panel "review") is open to the Admin tab. The owner runs the server only
 # through it now, and Navidrome admins are Sonomill admins; ids are checked against the cover list and posts need X-Dash.
+# Panels from the private folder (LOCAL_PANELS) are hidden too, without being named here. The cover experiments, model
+# bench and design lab stay named until every server has moved its copies into local/panels.
 PROXY_HIDDEN = {"agent", "camera", "immich", "laptop", "laptop_power", "git_sync", "overview", "next", "design_lab",
                 "model_bench", "covers_rect", "covers_redo", "covers_v7", "inset_rest"}
 _ptok = {"mt": None, "v": None}
@@ -480,17 +497,27 @@ def scrub_owner_only(obj):
     return obj
 
 
-def strip_hidden(obj):
-    """Drop every feed or panel entry that comes from a hidden panel (dicts with source/id in PROXY_HIDDEN)."""
+def hidden_panels():
+    """Panel ids an admin on the listener page never sees: PROXY_HIDDEN plus every panel from the private folder."""
+    try:
+        return PROXY_HIDDEN | {p["id"] for p in load_panels() if p.get("local")}
+    except Exception:
+        return set(PROXY_HIDDEN)
+
+
+def strip_hidden(obj, _hide=None):
+    """Drop every feed or panel entry that comes from a hidden panel (dicts with source/id in hidden_panels())."""
+    hide = hidden_panels() if _hide is None else _hide
+
     def hidden(x):
         if not isinstance(x, dict):
             return False
         tags = (x.get("source"), x.get("id"), x.get("owner"), x.get("panel"), str(x.get("name") or "").lower())
-        return any(t in PROXY_HIDDEN for t in tags if isinstance(t, str))
+        return any(t in hide for t in tags if isinstance(t, str))
     if isinstance(obj, list):
-        return [strip_hidden(x) for x in obj if not hidden(x)]
+        return [strip_hidden(x, hide) for x in obj if not hidden(x)]
     if isinstance(obj, dict):
-        return {k: strip_hidden(v) for k, v in obj.items() if k not in PROXY_HIDDEN and not hidden(v)}
+        return {k: strip_hidden(v, hide) for k, v in obj.items() if k not in hide and not hidden(v)}
     return obj
 
 
@@ -564,7 +591,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 self._send(403, {"error": "bad proxy token"})
                 return False
-            if path.startswith(PROXY_DENY) or pid in PROXY_HIDDEN:
+            if path.startswith(PROXY_DENY) or pid in hidden_panels():
                 self._send(403, {"error": "This part of the dashboard only opens on the server PC itself."})
                 return False
             self._proxied = True
@@ -657,7 +684,7 @@ class Handler(BaseHTTPRequestHandler):
         import askbox
         hist = body.get("history") if isinstance(body.get("history"), list) else []
         ctx = askbox.Context(snapshot=feedlib.snapshot, panels=load_panels, panel=run_panel, cached=_cached_panel,
-                             hidden=PROXY_HIDDEN if self._proxied else (), runs=_last_runs, models=_ai_state)
+                             hidden=hidden_panels() if self._proxied else (), runs=_last_runs, models=_ai_state)
         try:
             res = askbox.ask_once(body.get("q"), hist, ctx, llm=_ask_llm(self._proxied))
         except askbox.Busy as e:
@@ -1084,8 +1111,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/healthz":
                 return self._send(200, {"ok": True, "uptime": int(time.time() - START), "bound": STATE["bound"]})
             if path == "/api/panels":
+                hide = hidden_panels() if self._proxied else ()
                 return self._send(200, [{k: p[k] for k in ("id", "title", "order", "ttl") + PANEL_META} for p in load_panels()
-                                        if not (self._proxied and p["id"] in PROXY_HIDDEN)])
+                                        if p["id"] not in hide])
             if path.startswith("/api/panel/"):
                 res = run_panel(path[len("/api/panel/"):], fresh=(q.get("fresh") or ["0"])[0] == "1")
                 return self._send(200 if res else 404, res or {"error": "no such panel"})

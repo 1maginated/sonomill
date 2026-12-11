@@ -27,7 +27,7 @@ your first playlist takes to download.
 | Installs | Navidrome and Sonomill together, with health checks and restic/rclone for backups | Sonomill only; you run Navidrome yourself |
 | Updates | `git pull && docker compose up -d --build` | `pipx upgrade sonomill && sonomill upgrade` |
 
-(The original server's layout with about 19 Windows scheduled tasks is in [docs/WINDOWS-TASKS.md](docs/WINDOWS-TASKS.md).)
+(The original server's layout with about 19 Windows scheduled tasks is in [contrib/windows/README.md](contrib/windows/README.md).)
 
 ### Hardware
 

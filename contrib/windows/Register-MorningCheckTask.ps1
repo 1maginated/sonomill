@@ -4,7 +4,7 @@
 # The morning check is READ-ONLY: it writes only digest\morning-check.md.
 # Same style as the other hidden tasks. Re-running replaces the task. Remove: Unregister-ScheduledTask -TaskName 'Morning Check' -Confirm:$false
 # release prep 30 Nov 2026: folders and Python come from where this script lives and from PATH (no personal paths).
-$Nav = $PSScriptRoot
+$Nav = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # the app folder (this script lives in contrib\windows)
 $PyCmd = Get-Command python -ErrorAction SilentlyContinue
 $PyDir = if ($PyCmd) { Split-Path -Parent $PyCmd.Source } else { Write-Warning 'python.exe was not found on PATH'; '' }
 $py = Join-Path $PyDir 'python.exe'

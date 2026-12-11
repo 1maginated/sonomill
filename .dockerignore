@@ -13,6 +13,7 @@ dashboard/config.json
 digest/
 music/
 navidrome-data/
+local/
 ai/
 build/
 dist/

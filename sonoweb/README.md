@@ -25,7 +25,7 @@ Design: `reports/New user onboarding and song search.md` in the project files.
     python -m sonoweb.reqqueue status        # queue counts, storage, recent log
     python sonoweb\grow.py --dry-run         # what tonight's growth step would request
 
-`Register-SonowebTask.ps1` (repo root) registers it to start at logon, like the dashboard. It binds to 127.0.0.1 by
+`contrib/windows/Register-SonowebTask.ps1` registers it to start at logon, like the dashboard. It binds to 127.0.0.1 by
 default. To reach it from phones, publish it behind HTTPS (for example a Caddy route next to Navidrome) or over Tailscale,
 and set `listener_web.host` / `public_url`.
 

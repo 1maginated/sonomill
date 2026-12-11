@@ -91,3 +91,6 @@ sonoweb/static/**/_mock*.html
 # Model comparison output (localmodels/model-compare/embed-compare, 9 Dec 2026): song titles from a real library
 model-compare/
 embed-compare/
+
+# --- the owner's own dashboard panels and scripts (cleanup stage 2) ---
+/local/
