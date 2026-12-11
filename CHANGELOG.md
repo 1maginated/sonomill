@@ -72,6 +72,7 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   change before anything is written.
 - `skew-report.py`: shows how much your plays, the brain, each daily mix, Radio and (with `--box`) the playlist box
   lean toward any genre compared with your library.
+- Support: the repository, README and website now have a GitHub Sponsors link for anyone who wants to thank the author.
 
 ### Fixed
 - A brand-new Docker install on Linux starts. Docker Engine created the missing `sonomill-home`, music and backup
