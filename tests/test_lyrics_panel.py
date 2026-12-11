@@ -55,6 +55,7 @@ class PanelTest(unittest.TestCase):
         engine = next(f for f in d["fields"] if f["key"] == "engine")
         self.assertEqual(engine["choices"], ["qwen", "whisper"])
         self.assertIn("engines", d)
+        self.assertIn("venv", d)
 
     def test_get_lists_transcriptions_newest_first_and_counts_edits(self):
         self.transcribed("a")

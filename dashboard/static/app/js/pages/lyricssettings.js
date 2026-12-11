@@ -49,6 +49,7 @@ function nowHtml(d) {
   const ready = e[want] || e[want === 'qwen' ? 'whisper' : 'qwen'];
   const missing = s.transcribe_on && !ready;
   return `<p class="ly-lead">${esc(lines.join(' '))}</p>
+    ${d.venv ? '<p class="ly-need">Transcription runs in its own Python (the <code>lyrics-venv</code> folder in the AI folder), so the list below may not match what it has.</p>' : ''}
     ${missing ? `<p class="ly-need"><b>No transcription engine is installed on this server.</b> Run <code>${esc(INSTALL[want])}</code>, then the next nightly run starts.</p>` : ''}
     <ul class="ly-engines" aria-label="Installed engines">${[['qwen', 'Qwen3-ASR'], ['whisper', 'Whisper'], ['demucs', 'Voice separation'], ['sentence_transformers', 'Lyrics vectors without LM Studio']]
       .map(([k, t]) => `<li><span class="ly-mark" aria-hidden="true">${e[k] ? '✓' : '–'}</span><span>${esc(t)}</span><span class="muted">${e[k] ? 'installed' : `not installed: <code>${esc(INSTALL[k])}</code>`}</span></li>`).join('')}</ul>`;

@@ -28,6 +28,7 @@ PAGE, TAB, SLOT, ICON = "settings", "lyrics", "main", "music"
 LEDGER = Path(sonopaths.NAV) / lyrics_marks.LEDGER_NAME
 STATE = Path(sonopaths.NAV) / "lyrics-transcribe.tsv"
 SET_ASIDE = Path(sonopaths.AI) / "lyrics-transcribe" / "undone"
+VENV = Path(sonopaths.AI) / "lyrics-venv"          # lyrics-transcribe.py re-runs itself there when it exists
 RECENT = 50
 
 
@@ -99,7 +100,8 @@ def get():
     on = [w for w, k in (("transcription", "transcribe_on"), ("similarity", "similarity_on")) if s[k]]
     summary = ("%d songs transcribed; %s on" % (ours, " and ".join(on))) if on else "Lyrics transcription and similarity are off"
     return {"status": "info" if on else "idle", "summary": summary, "blocks": [], "alerts": [],
-            "data": {"settings": s, "fields": _fields(), "counts": counts, "engines": engines, "recent": recent}}
+            "data": {"settings": s, "fields": _fields(), "counts": counts, "engines": engines, "recent": recent,
+                     "venv": VENV.is_dir()}}
 
 
 def _allowed(ctx):
