@@ -37,6 +37,12 @@ class InstallTest(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
+    def test_private_local_folder_is_never_shipped(self):
+        self.write(self.src / "local" / "panels" / "mine.py", "PRIVATE")
+        files = H.payload_files(self.src)
+        self.assertIn("dashboard/b.py", files)
+        self.assertFalse([f for f in files if f.startswith("local/")])
+
     @staticmethod
     def write(p, text):
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -200,8 +206,9 @@ class RepoFilesTest(unittest.TestCase):
         self.assertIn("schedule.default.json", files)
         self.assertIn("dashboard/server.py", files)
         self.assertIn("navidrome-plugin/dist/sonomill.ndp", files)
+        self.assertIn("contrib/windows/Register-DigestTask.ps1", files)      # optional Windows tasks ship (cleanup stage 3)
         for f in files:
-            self.assertFalse(f.startswith(("tests/", ".git/", "sonomill/", "docker/")), f)
+            self.assertFalse(f.startswith(("tests/", ".git/", "sonomill/", "docker/", "tools/")), f)   # tools/ is for developers
             self.assertFalse(f.endswith((".go", ".key", ".token", ".db")), f)
             self.assertNotIn(f, ("users.json", "users.secrets.json", "dashboard/config.json", ".env"))
 

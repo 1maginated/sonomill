@@ -20,7 +20,7 @@ from pathlib import Path, PureWindowsPath
 MANIFEST = ".sonomill-manifest.json"
 # What is never part of the payload, even when it sits in a checkout.
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "_dev", "node_modules", ".venv", "venv"}          # anywhere
-SKIP_TOP = {".github", "tests", "design-system", "sonomill", "build", "dist", "digest", "music", "navidrome-data", "ai", "docker"}   # top level
+SKIP_TOP = {".github", "tests", "design-system", "sonomill", "build", "dist", "digest", "music", "navidrome-data", "ai", "docker", "tools", "local"}   # top level (local = owner's private panels)
 SKIP_SUFFIX = (".pyc", ".log", ".jsonl", ".db", ".db-shm", ".db-wal", ".key", ".token", ".token.previous", ".bak", ".lock", ".tmp", ".new",
                ".egg-info")
 SKIP_NAMES = {"users.json", "users.secrets.json", "keys.secrets.json", "tavily-key.txt", "schedule.json", "config.json", ".env", MANIFEST, "pyproject.toml",
