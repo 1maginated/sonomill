@@ -21,7 +21,7 @@ def lib_of(rows):
 
 ROWS = [("orig1", "Do I Wanna Know?", "Arctic Monkeys", 12),
         ("slow1", "Do I Wanna Know? (Slowed + Reverb)", "Arctic Monkeys", 3),
-        ("chan1", "Do I Wanna Know? (Slowed)", "Night Vibes", 0),        # uploader channel only: songid's artist rule
+        ("chan1", "Do I Wanna Know? (Slowed)", "Night Vibes", 0),        # uploader channel only (links by title, 11 Dec)
         ("ultra1", "Arctic Monkeys - Do I Wanna Know (ultra slowed)", "slowmo", 0),
         ("sped1", "Do I Wanna Know? (Sped Up)", "Arctic Monkeys", 1),
         ("remix1", "Do I Wanna Know? (Remix)", "Arctic Monkeys", 0),
@@ -48,10 +48,9 @@ class VersionLinks(unittest.TestCase):
     def test_effects_may_stay_on_the_original(self):
         self.assertEqual(self.links["slowbass3"], "bass3")
 
-    def test_an_uploader_name_alone_does_not_link(self):
-        # Library.score: both sides name an artist and they disagree, so the score drops below MATCH (the same rule that
-        # keeps 'Monster' by YOASOBI apart from another 'monster'). The artist written in the title does link (ultra1).
-        self.assertNotIn("chan1", self.links)
+    def test_a_version_under_an_uploader_channel_links_by_title(self):
+        # 'Night Vibes' only ever uploads tempo versions, so it is a channel, not an artist: the title alone links it.
+        self.assertEqual(self.links["chan1"], "orig1")
 
     def test_no_original_in_the_library_means_no_link(self):
         self.assertNotIn("night2", self.links)
@@ -66,6 +65,46 @@ class VersionLinks(unittest.TestCase):
         self.assertEqual(fam["orig1"][1], 16)                    # plays of the whole family
         self.assertNotIn("orig2", fam)                           # a song alone has no family entry
         self.assertNotIn("night2", fam)
+
+
+def lib_dur(rows):
+    """rows: (stem, title, artist, seconds) -> songid.Library."""
+    return songid.Library([("id-" + r[0], r[1], r[2], r[0], 0, i, r[3]) for i, r in enumerate(rows)])
+
+
+class UploaderChannelLinks(unittest.TestCase):
+    """A slowed, sped-up or nightcore copy whose only artist is the uploader's channel (11 Dec 2026)."""
+
+    def test_channel_links_when_one_original_has_that_title(self):
+        lib = lib_dur([("o", "Lost Soul", "Kid", 180), ("v", "Lost Soul (Slowed + Reverb)", "slowedwave", 220)])
+        self.assertEqual(songid.version_links(lib), {"v": "o"})
+
+    def test_two_originals_with_that_title_by_different_artists_do_not_link(self):
+        lib = lib_dur([("y", "Monster", "YOASOBI", 200), ("f", "monster.", "fwsatoru", 150),
+                       ("v", "Monster (Slowed)", "slowedwave", 240)])
+        self.assertNotIn("v", songid.version_links(lib))
+
+    def test_same_song_twice_still_links_to_one_of_them(self):
+        lib = lib_dur([("a", "Lost Soul", "Kid", 180), ("b", "Lost Soul", "Kid", 181),
+                       ("v", "Lost Soul (Slowed)", "slowedwave", 220)])
+        self.assertIn(songid.version_links(lib)["v"], {"a", "b"})
+
+    def test_an_artist_with_plain_songs_is_not_a_channel(self):
+        lib = lib_dur([("o", "Lost Soul", "Kid", 180), ("p", "Other Song", "Band", 200),
+                       ("v", "Lost Soul (Slowed)", "Band", 220)])
+        self.assertNotIn("v", songid.version_links(lib))
+
+    def test_title_words_must_match_exactly(self):
+        lib = lib_dur([("o", "Lost Soul", "Kid", 180), ("v", "Lost Soul Tonight (Slowed)", "slowedwave", 220)])
+        self.assertNotIn("v", songid.version_links(lib))
+
+    def test_lengths_that_contradict_the_tempo_word_do_not_link(self):
+        slow_but_shorter = lib_dur([("o", "Lost Soul", "Kid", 180), ("v", "Lost Soul (Slowed)", "slowedwave", 120)])
+        self.assertNotIn("v", songid.version_links(slow_but_shorter))
+        sped_but_longer = lib_dur([("o", "Lost Soul", "Kid", 180), ("v", "Lost Soul (Sped Up)", "spedwave", 240)])
+        self.assertNotIn("v", songid.version_links(sped_but_longer))
+        sped = lib_dur([("o", "Lost Soul", "Kid", 180), ("v", "Lost Soul (Sped Up)", "spedwave", 150)])
+        self.assertEqual(songid.version_links(sped), {"v": "o"})
 
 
 class OnePerFamily(unittest.TestCase):

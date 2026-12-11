@@ -83,8 +83,11 @@ Measured on 2,371 library songs (19 Nov):
 - **Versions linked to originals (11 Dec 2026, the owner's tier proposal part 3).** `songid.version_links()` links each
   slowed, sped-up or nightcore library song to its original: same words (score at least 0.80, artist words may fill in),
   no tempo word, the same structure tags (a slowed remix links to the remix) and no effect the version lacks (slowed +
-  bass boosted links to the bass boosted upload). Several candidates: `pick()`. A version whose only artist is the
-  uploader's channel does not link, by the same artist rule as matching. `family_map()` now joins these links with the
+  bass boosted links to the bass boosted upload). Several candidates: `pick()`. A version whose only artist is an
+  uploader's channel (a name with no plain song in the library) fails that artist rule, so since 11 Dec it links by
+  title instead: exactly the same title words, one artist among the matching originals (two different "Monster"s stay
+  apart), and lengths that fit the tempo word when both are known (a slowed copy may not be more than 3% shorter).
+  `family_map()` now joins these links with the
   same-words families, and:
   - the daily mixes (`daily-mixes.py pick_tracks`), Radio and the recommendation lanes keep one version of a song
     (`one_per_family()`: the first in draw order, or the best-scored one);

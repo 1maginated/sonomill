@@ -554,21 +554,62 @@ def family_key(p):
     return tuple(sorted(set(p["title"]) | set(p["artist"])))
 
 
+def _channel_names(lib):
+    """Artist word sets that only ever appear on tempo versions in the library: an uploader channel such as 'Night
+    Vibes' or 'slowedwave', not an artist, since an artist has at least one plain song."""
+    seen, plain = set(), set()
+    for p in lib.items:
+        if p["artist"]:
+            k = frozenset(p["artist"])
+            seen.add(k)
+            if p["tempo"] == "none":
+                plain.add(k)
+    return seen - plain
+
+
+def _lengths_fit(q, p):
+    """False when both lengths are known and contradict the tempo word: a slowed copy more than 3% shorter than the
+    original, or a sped-up or nightcore copy more than 3% longer."""
+    if not (q.get("dur") and p.get("dur")):
+        return True
+    r = p["dur"] / q["dur"]                         # speed factor: below 1 for a slowed copy
+    return r <= 1.03 if q["tempo"] == "slowed" else r >= 0.97
+
+
 def version_links(lib):
     """{version stem: original stem} for each slowed, sped-up or nightcore library song whose original is in the library
     (11 Dec 2026, the owner's tier proposal part 3). The original is the song with the same words (songid score of at
     least MATCH; artist words may fill in, so 'Arctic Monkeys - Do I Wanna Know (ultra slowed)' by an uploader still
-    links, but an uploader's name alone does not), no tempo word, the same
-    structure tags (a slowed remix links to the remix, not the plain song) and no effect the version lacks. Several
-    candidates: pick() (highest score, most plays, oldest file). Pure: reads nothing but lib."""
+    links), no tempo word, the same structure tags (a slowed remix links to the remix, not the plain song) and no effect
+    the version lacks. Several candidates: pick() (highest score, most plays, oldest file).
+    A version whose only artist is an uploader channel (a name with no plain song in the library, _channel_names) fails
+    the score's artist rule, so it links by title instead: exactly the same title words, one artist among the matching
+    originals (two different 'Monster's stay apart), and lengths that fit the tempo word when both are known.
+    Pure: reads nothing but lib."""
     out = {}
+    channels = None
     for q in lib.items:
         if q["tempo"] not in TEMPO_VERSIONS or not q["title"]:
             continue
-        cands = [(s, p) for s, p in lib.candidates(q, near=MATCH)
-                 if p["tempo"] == "none" and p["struct"] == q["struct"] and p["fx"] <= q["fx"] and p["stem"] != q["stem"]]
+
+        def fits(p):
+            return (p["tempo"] == "none" and p["struct"] == q["struct"] and p["fx"] <= q["fx"]
+                    and p["stem"] != q["stem"])
+
+        cands = [(s, p) for s, p in lib.candidates(q, near=MATCH) if fits(p)]
         if cands:
             out[q["stem"]] = pick(cands)[1]["stem"]
+            continue
+        if not q["artist"]:
+            continue
+        channels = _channel_names(lib) if channels is None else channels
+        if frozenset(q["artist"]) not in channels:
+            continue
+        qt = set(q["title"])
+        same = [p for w in qt for p in lib.by_word.get(w, [])]
+        same = {p["stem"]: p for p in same if set(p["title"]) == qt and fits(p) and _lengths_fit(q, p)}
+        if same and len({frozenset(p["artist"]) for p in same.values()}) == 1:
+            out[q["stem"]] = pick([(1.0, p) for p in same.values()])[1]["stem"]
     return out
 
 
