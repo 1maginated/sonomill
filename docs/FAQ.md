@@ -49,9 +49,10 @@ with what happened. The playlist box needs AudioMuse-AI, which needs an x86 CPU 
 
 ## Does it phone home?
 
-No. There is no telemetry and no analytics. Sonomill talks only to the services it uses for your library: YouTube,
-SoundCloud or Bandcamp for the songs you added, MusicBrainz and Wikipedia for tags, LRCLIB for lyrics, and whatever you set up yourself
-(backups, alerts, a Last.fm key). Each one is listed in [KEYS.md](KEYS.md).
+No. There is no telemetry and no analytics, and it never contacts the project. Sonomill talks only to the services it
+uses for your library: YouTube, SoundCloud or Bandcamp for the songs you added, MusicBrainz for tags, LRCLIB for lyrics,
+Deezer and iTunes for how slowed a song is, and whatever you set up yourself (backups, alerts, a Last.fm key).
+[PRIVACY.md](PRIVACY.md) lists what each one sees.
 
 ## Can it import Spotify playlists?
 
