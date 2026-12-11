@@ -33,6 +33,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   about the flagged ones. A model's verdict only counts as a problem when the check agrees, otherwise it says "unsure".
 
 ### Changed
+- The optional Windows scheduled-task scripts (`Register-*.ps1`) and their guide moved to `contrib/windows/`, marked as
+  legacy. The built-in scheduler is the supported way to run Sonomill. Developer-only scripts in `tools/` are no longer
+  copied into installs.
 - Your own dashboard panels can live in `local/panels/` next to the app. Git ignores that folder, the dashboard loads it
   like its own panels, and an admin on the listener page never sees them. The owner's old cover experiments, model
   bench and design lab left the public dashboard this way.

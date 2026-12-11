@@ -1,6 +1,9 @@
-# The original Windows setup (scheduled tasks)
+# The original Windows setup (scheduled tasks, legacy)
 
-Most people should use Docker or pipx ([INSTALL.md](../INSTALL.md)). This is how the very first Sonomill server runs: about 19 Windows
+> Legacy and optional. The built-in scheduler (`scheduler.py` with `schedule.default.json`) is the supported way to run
+> Sonomill. These scripts stay for servers that already use Windows scheduled tasks. Run them from the app folder.
+
+Most people should use Docker or pipx ([INSTALL.md](../../INSTALL.md)). This is how the very first Sonomill server runs: about 19 Windows
 scheduled tasks instead of the built-in scheduler. It is kept for that server and for anyone who wants the same layout.
 
 
@@ -90,11 +93,11 @@ The first run downloads the whole playlist and can take a while. Navidrome picks
 
 ## 7. Schedule it
 
-Each `Register-*.ps1` script registers one Windows scheduled task. Start with the nightly digest and the boot check. The dashboard has its own script, `dashboard\Register-DashboardTask.ps1`. (The playlist sync is a scheduled task on the original server too, but it doesn't have a `Register-*.ps1` script yet. Adding one is on the release plan.)
+Each `Register-*.ps1` script registers one Windows scheduled task. Start with the nightly digest and the boot check. The dashboard has its own script, `contrib\windows\Register-DashboardTask.ps1`. (The playlist sync is a scheduled task on the original server too, but it doesn't have a `Register-*.ps1` script yet. Adding one is on the release plan.)
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File Register-BootCheckTask.ps1
-powershell -ExecutionPolicy Bypass -File Register-DigestTask.ps1
+powershell -ExecutionPolicy Bypass -File contrib\windows\Register-BootCheckTask.ps1
+powershell -ExecutionPolicy Bypass -File contrib\windows\Register-DigestTask.ps1
 ```
 
 Then open the listener page at `http://localhost:4541/sonomill/` and sign in with a Navidrome admin login; the dashboard

@@ -4,7 +4,7 @@
 # Read-only on Navidrome; writes only digest\nowplaying-api.jsonl. Stop it for good: create digest\nowplaying-api.STOP
 # or disable the task. Re-running this script replaces the task.
 # release prep 30 Nov 2026: folders and Python come from where this script lives and from PATH (no personal paths).
-$Nav = $PSScriptRoot
+$Nav = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # the app folder (this script lives in contrib\windows)
 $PyCmd = Get-Command python -ErrorAction SilentlyContinue
 $PyDir = if ($PyCmd) { Split-Path -Parent $PyCmd.Source } else { Write-Warning 'python.exe was not found on PATH'; '' }
 $name = 'Navidrome Now Playing Poll'

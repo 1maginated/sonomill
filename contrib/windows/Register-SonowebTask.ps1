@@ -1,8 +1,8 @@
 # Register-SonowebTask.ps1 (30 Nov 2026): start the Sonomill listener page (sonoweb) at logon, hidden, like the dashboard.
-# Run once in PowerShell:  powershell -ExecutionPolicy Bypass -File .\Register-SonowebTask.ps1
+# Run once in PowerShell:  powershell -ExecutionPolicy Bypass -File .\contrib\windows\Register-SonowebTask.ps1
 # Remove it again:          Unregister-ScheduledTask -TaskName 'Sonomill Listener Page' -Confirm:$false
 $ErrorActionPreference = 'Stop'
-$here = $PSScriptRoot
+$here = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # the app folder (this script lives in contrib\windows)
 $pyw = (Get-Command pythonw.exe -ErrorAction SilentlyContinue).Source
 if (-not $pyw) { $pyw = (Join-Path (Split-Path (Get-Command python.exe).Source) 'pythonw.exe') }
 $action = New-ScheduledTaskAction -Execute $pyw -Argument '-m sonoweb.server' -WorkingDirectory $here
