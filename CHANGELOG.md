@@ -31,6 +31,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   about the flagged ones. A model's verdict only counts as a problem when the check agrees, otherwise it says "unsure".
 
 ### Changed
+- Your own dashboard panels can live in `local/panels/` next to the app. Git ignores that folder, the dashboard loads it
+  like its own panels, and an admin on the listener page never sees them. The owner's old cover experiments, model
+  bench and design lab left the public dashboard this way.
 - A new install's main playlist is called "Main Playlist" instead of "FULL PLAYLIST V2". Set your own name with
   `config.json` "main_playlist"; an install that already has a FULL PLAYLIST V2 folder keeps that name.
 - New YouTube downloads get proper Artist and Title tags: "Kordhell - Murder In My Mind (Official Music Video)" from a
