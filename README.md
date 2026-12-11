@@ -7,7 +7,7 @@
 
 <p align="center"><img src="docs/media/sonomill-hero.gif" width="800" alt="Four messy YouTube video titles become tagged songs with title, artist, album, year, genre and a square cover, then appear as albums in a music app on a phone."></p>
 
-**Turn your YouTube playlists into your own music server.** Sonomill downloads the songs from your YouTube playlists, tags them, and serves them with [Navidrome](https://www.navidrome.org/), so you can stream them on your phone in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer and others), offline included. It also gives you a small dashboard to see what's going on.
+**Sonomill is a free, self-hosted add-on for [Navidrome](https://www.navidrome.org/).** It downloads the songs in the YouTube, SoundCloud and Bandcamp playlists you choose (with yt-dlp), tags them properly, gives them clean square covers and builds daily mixes from what you actually play. You listen in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer and others), offline included, and a small dashboard shows what's going on.
 
 > Runs on Windows, Linux and a NAS: with Docker, or with pipx where Docker is not wanted. CPU only is fine; a GPU or a second
 > computer for the AI extras is optional. Website: https://1maginated.github.io/sonomill/
