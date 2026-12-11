@@ -294,6 +294,18 @@ def analyse(now, count, keep_all=False, uid=None):
         raise NoHistoryYet("no matched Navidrome or YouTube listening history exists yet")
     annotations = {nd2vid[mid]: {"plays": int(pc or 0), "starred": bool(st), "rating": int(rate or 0)}
                    for mid, pc, st, rate in db["ann"] if mid in nd2vid}
+    # 11 Dec 2026 (versions linked to originals, songid.py): a starred slowed, sped-up or nightcore version also stars its
+    # original here, and the lanes hold one version of a song. No songid data = exactly the old behaviour.
+    families, carried = {}, set()
+    try:
+        import songid
+        families = songid.family_map(uid)
+        starred = {sid for sid, a in annotations.items() if a["starred"]}
+        carried = songid.carry_likes(starred, songid.original_map(uid)) - starred
+        for sid in carried:
+            annotations.setdefault(sid, {"plays": 0, "starred": False, "rating": 0})["starred"] = True
+    except Exception:
+        families, carried = {}, set()
     cluster_of, cluster_info = cluster_data(taste_plays, songs, now)
     ids, index, matrix, vector_weights, vector_note = vector_data()
     current, cluster_pref, genre_pref, context_pref, daypart = lifts(taste_plays, songs, cluster_of, now)
@@ -464,19 +476,25 @@ def analyse(now, count, keep_all=False, uid=None):
     familiar_n = max(6, round(count * 0.50))
     hidden_n = max(4, round(count * 0.35))
     explore_n = max(2, count - familiar_n - hidden_n)
-    familiar = choose(rows, familiar_n, [], index, matrix, max(3, familiar_n // 2))
+    picks = rows
+    if families:   # rows are best first, so each song keeps its best-scored version
+        import songid
+        picks = songid.one_per_family(rows, families, key=lambda r: r["id"])
+    familiar = choose(picks, familiar_n, [], index, matrix, max(3, familiar_n // 2))
     used = {r["id"] for r in familiar}
-    hidden_pool = [r for r in rows if r["unplayed"] and r["id"] not in used]
+    # An unplayed version of a song you already play is not hidden in your library (as in curator.py since 20 Nov 2026).
+    hidden_pool = [r for r in picks if r["unplayed"] and r["id"] not in used
+                   and not any(total_plays.get(m, 0) for m in (families.get(r["id"]) or (0, 0, []))[2])]
     hidden = choose(hidden_pool, hidden_n, familiar, index, matrix, max(3, hidden_n // 2))
     used.update(r["id"] for r in hidden)
     # Explore only slightly outside the strongest clusters, but retain a clear audio connection to recent taste.
-    edge_pool = [r for r in rows if r["id"] not in used and r["affinity"] >= 0.53 and
+    edge_pool = [r for r in picks if r["id"] not in used and r["affinity"] >= 0.53 and
                  cluster_pref.get(r["cluster"], 1.0) <= 1.05]
     exploration = choose(edge_pool, explore_n, familiar + hidden, index, matrix, max(2, explore_n))
     # A small library can exhaust a lane after diversity filtering; fill from the best remaining eligible rows.
     all_selected = familiar + hidden + exploration
     if len(all_selected) < count:
-        fill = choose([r for r in rows if r["id"] not in {x["id"] for x in all_selected}],
+        fill = choose([r for r in picks if r["id"] not in {x["id"] for x in all_selected}],
                       count - len(all_selected), all_selected, index, matrix, max(3, count // 2))
         exploration += fill
 

@@ -15,6 +15,10 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   "Slowed". An Admin checkbox turns it off.
 - Many more slowed and sped-up songs get a measured tier: when the original isn't in your library, the weekly job
   measures the song against the original's 30-second preview clip from Deezer or iTunes, then deletes the clip.
+- Each slowed, sped-up or nightcore song is now linked to its original when the original is in your library. Daily
+  mixes, Radio and recommendations hold one version of a song instead of stacking the original and its slowed
+  copies, and starring a slowed version also counts as liking the original. `python songid.py --links` lists
+  the links.
 
 ## [0.2.0] - 2026-12-11
 

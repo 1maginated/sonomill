@@ -33,6 +33,8 @@ Read-only. CLI:
   python songid.py "<title>" ["<artist>"]      show how one title parses
   python songid.py --report                    dry run over the browser log, the Discovery state and the library;
                                                writes only digest\songid-report.md
+  python songid.py --links                     which slowed, sped-up and nightcore songs are versions of which library
+                                               original (version_links); writes only digest\version-links.tsv
 """
 import json
 import math
@@ -44,6 +46,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPORT = HERE / "digest" / "songid-report.md"
+LINKS_TSV = HERE / "digest" / "version-links.tsv"
 sys.path.insert(0, str(HERE))
 import sonopaths   # noqa: E402  (27 Nov 2026, REL-01: standard library only, no side effects)
 NDB = str(sonopaths.NDB)
@@ -543,6 +546,7 @@ def build_tiers(lib, budget_s=None, new_only=False, verbose=True, measured=None)
 
 
 _family_cache = {}
+TEMPO_VERSIONS = ("slowed", "sped", "nightcore")
 
 
 def family_key(p):
@@ -550,28 +554,125 @@ def family_key(p):
     return tuple(sorted(set(p["title"]) | set(p["artist"])))
 
 
-def family_map():
+def version_links(lib):
+    """{version stem: original stem} for each slowed, sped-up or nightcore library song whose original is in the library
+    (11 Dec 2026, the owner's tier proposal part 3). The original is the song with the same words (songid score of at
+    least MATCH; artist words may fill in, so 'Arctic Monkeys - Do I Wanna Know (ultra slowed)' by an uploader still
+    links, but an uploader's name alone does not), no tempo word, the same
+    structure tags (a slowed remix links to the remix, not the plain song) and no effect the version lacks. Several
+    candidates: pick() (highest score, most plays, oldest file). Pure: reads nothing but lib."""
+    out = {}
+    for q in lib.items:
+        if q["tempo"] not in TEMPO_VERSIONS or not q["title"]:
+            continue
+        cands = [(s, p) for s, p in lib.candidates(q, near=MATCH)
+                 if p["tempo"] == "none" and p["struct"] == q["struct"] and p["fx"] <= q["fx"] and p["stem"] != q["stem"]]
+        if cands:
+            out[q["stem"]] = pick(cands)[1]["stem"]
+    return out
+
+
+def families(lib, links=None):
+    """{file stem: (family key, plays of the whole family, members)} for library songs whose family has 2 or more members.
+    A family is the songs with the same core words (family_key) joined with every version linked to its original
+    (version_links), so a version whose title holds the artist still joins its original. Pure."""
+    links = version_links(lib) if links is None else links
+    by_stem = {p["stem"]: p for p in lib.items}
+    parent = {}
+
+    def root(x):
+        while parent.get(x, x) != x:
+            parent[x] = parent.get(parent[x], parent[x])
+            x = parent[x]
+        return x
+
+    def join(a, b):
+        ra, rb = root(a), root(b)
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+
+    first = {}
+    for p in lib.items:
+        if p["title"]:
+            k = family_key(p)
+            if k in first:
+                join(first[k], p["stem"])
+            else:
+                first[k] = p["stem"]
+    for v, o in links.items():
+        if v in by_stem and o in by_stem:
+            join(v, o)
+    groups = defaultdict(list)
+    for p in lib.items:
+        if p["title"]:
+            groups[root(p["stem"])].append(p)
+    out = {}
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        head = next((by_stem[links[m["stem"]]] for m in members if m["stem"] in links), None) or members[0]
+        k, plays, stems = family_key(head), sum(m["plays"] for m in members), [m["stem"] for m in members]
+        for m in members:
+            out[m["stem"]] = (k, plays, stems)
+    return out
+
+
+def _family_data(uid=None):
+    """(families, version links) for this user's library, read once per process and user. ({}, {}) on any problem."""
+    key = uid or ""
+    if key not in _family_cache:
+        try:
+            lib = Library(load_library(uid=uid))
+            links = version_links(lib)
+            _family_cache[key] = (families(lib, links), links)
+        except Exception:
+            _family_cache[key] = ({}, {})
+    return _family_cache[key]
+
+
+def family_map(uid=None):
     """{file stem: (family key, plays of the whole family, members)} for library songs whose family has 2 or more members.
     Used for taste signals (20 Nov 2026): a version you have played makes its family known, so the brain does not call the
-    other versions 'never played', and Radio does not follow a song with another version of it. Empty on any problem."""
-    if "m" in _family_cache:
-        return _family_cache["m"]
-    out = {}
-    try:
-        lib = Library(load_library())
-        fam = defaultdict(list)
-        for p in lib.items:
-            if p["title"]:
-                fam[family_key(p)].append(p)
-        for k, members in fam.items():
-            if len(members) > 1:
-                plays = sum(m["plays"] for m in members)
-                stems = [m["stem"] for m in members]
-                for m in members:
-                    out[m["stem"]] = (k, plays, stems)
-    except Exception:
-        out = {}
-    _family_cache["m"] = out
+    other versions 'never played', and Radio does not follow a song with another version of it. Since 11 Dec 2026 it also
+    keeps the daily mixes, Radio and the recommendations to one version per song (one_per_family). Empty on any problem."""
+    return _family_data(uid)[0]
+
+
+def original_map(uid=None):
+    """{version stem: original stem} (version_links) for this user's library. Empty on any problem."""
+    return _family_data(uid)[1]
+
+
+def one_per_family(items, fam, key=lambda x: x):
+    """items with only the first member of each song family kept, in the same order. key(item) -> file stem; a stem that
+    is a path ('FULL PLAYLIST V2/abc.mp3') is reduced to its file name. Songs outside fam always stay."""
+    seen, out = set(), []
+    for it in items:
+        stem = str(key(it)).replace("\\", "/").rsplit("/", 1)[-1]
+        if stem.lower().endswith(".mp3"):
+            stem = stem[:-4]
+        f = fam.get(stem)
+        if f:
+            fid = min(f[2]) if f[2] else f[0]
+            if fid in seen:
+                continue
+            seen.add(fid)
+        out.append(it)
+    return out
+
+
+def carry_likes(stars, links):
+    """stars ({stem: value} or a set of stems) plus the original of every starred version that is not starred itself
+    (11 Dec 2026: liking a slowed, sped-up or nightcore version also counts for its original). Same type as stars."""
+    if isinstance(stars, dict):
+        out = dict(stars)
+        for v, val in stars.items():
+            o = links.get(v)
+            if o and o not in out:
+                out[o] = val
+        return out
+    out = set(stars)
+    out |= {links[v] for v in stars if v in links}
     return out
 
 
@@ -726,6 +827,20 @@ def main(argv):
             budget = float(argv[argv.index("--budget") + 1])
         build_tiers(Library(load_library()), budget_s=budget, new_only="--new-only" in argv)
         print("written", TIERS_FILE)
+        return 0
+    if argv and argv[0] == "--links":
+        lib = Library(load_library())
+        links = version_links(lib)
+        by = lib.by_stem
+        lines = ["version\tversion title\toriginal\toriginal title\ttier"]
+        for v, o in sorted(links.items(), key=lambda kv: by[kv[0]]["raw"].lower()):
+            tier = tempo_tier(by[v]["tempo"], by[v].get("speed")) if by[v].get("speed") else "not measured"
+            lines.append("\t".join([v, by[v]["raw"].replace("\t", " "), o, by[o]["raw"].replace("\t", " "), tier]))
+        LINKS_TSV.parent.mkdir(parents=True, exist_ok=True)
+        LINKS_TSV.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        tempo_songs = sum(1 for x in lib.items if x["tempo"] in TEMPO_VERSIONS)
+        print("%d of %d slowed, sped-up and nightcore songs are linked to an original in the library" % (len(links), tempo_songs))
+        print("written", LINKS_TSV)
         return 0
     if argv and argv[0] == "--report":
         out = report(Library(load_library()))

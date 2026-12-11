@@ -80,6 +80,18 @@ Measured on 2,371 library songs (19 Nov):
   - the brain's "Hidden in your library" skips unplayed versions of a song you already play;
   - Radio rests all versions of a recently played song.
   - Artist and genre affinity already pooled across versions.
+- **Versions linked to originals (11 Dec 2026, the owner's tier proposal part 3).** `songid.version_links()` links each
+  slowed, sped-up or nightcore library song to its original: same words (score at least 0.80, artist words may fill in),
+  no tempo word, the same structure tags (a slowed remix links to the remix) and no effect the version lacks (slowed +
+  bass boosted links to the bass boosted upload). Several candidates: `pick()`. A version whose only artist is the
+  uploader's channel does not link, by the same artist rule as matching. `family_map()` now joins these links with the
+  same-words families, and:
+  - the daily mixes (`daily-mixes.py pick_tracks`), Radio and the recommendation lanes keep one version of a song
+    (`one_per_family()`: the first in draw order, or the best-scored one);
+  - a starred version also stars its original in recommendations and the taste layer (`carry_likes()`); a starred
+    original does not star its versions;
+  - an unplayed version of a song you play is not "hidden in your library" in `recommend.py` either.
+  - `python songid.py --links` writes `digest\version-links.tsv` (version, original, measured tier).
 - **Ultra slowed versus super slowed versus slowed** are told apart by measured speed, not by the words (section 3, step 2b). Until a song has a measurement, only its duration separates tiers. So two unmeasured uploads of different speeds but similar length can still be taken as the same version.
 - **Edits.** "(anime edit)" and "(radio edit)" both make an `edit` version. If an anime "edit" usually means the same audio under a video edit, drop `edit` from the bracket tags.
 - **Library duplicates** (46 groups) split plays between copies. Cleaning them up is an owner decision that touches files, and it is not part of this work.

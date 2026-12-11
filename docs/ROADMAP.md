@@ -108,7 +108,8 @@ G5. *Proposed (9 Dec):* first two weeks after launch. (Should)
     Nightcore from the title (owner: tiers stay out of the Genre field), mixes take an admin default and a listener
     choice (mixed / fewer / none), docs/TEMPO-TAGS.md. (Could) 11 Dec: owner moved the measured tier into Genre next to
     the family value ("Slowed (Heavy)"). Measuring against preview clips added the same
-    day (`speed-tiers.py --previews`). Still to do: link versions to their originals in recommendations.
+    day (`speed-tiers.py --previews`). Versions linked to their originals the same day (`songid.version_links`):
+    one version of a song per daily mix, Radio list and recommendation lane, and a liked version also likes its original.
 16. Lyrics transcription and lyrics as a similarity signal (TODO-01). (Could) **Built 10 Dec, in review:** Qwen3-ASR with
     Whisper fallback, marked AI files that real lyrics replace, lyrics vectors blended into recommendations at share 0
     until `lyrics-eval.py` shows a gain, Settings > Lyrics. See `docs/LYRICS.md`.
