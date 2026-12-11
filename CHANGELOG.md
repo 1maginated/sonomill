@@ -31,6 +31,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   about the flagged ones. A model's verdict only counts as a problem when the check agrees, otherwise it says "unsure".
 
 ### Changed
+- Backups, health alerts, the morning check and the run log moved into the sonomill package (`sonomill/ops/`), the
+  first step of the package move. Their old names still work in the scheduler, in your own `schedule.json` and with
+  `sonomill script backup.py ...`. Running from a copy of the repository, use `python -m sonomill.ops.backup ...`.
 - A new install's main playlist is called "Main Playlist" instead of "FULL PLAYLIST V2". Set your own name with
   `config.json` "main_playlist"; an install that already has a FULL PLAYLIST V2 folder keeps that name.
 - New YouTube downloads get proper Artist and Title tags: "Kordhell - Murder In My Mind (Official Music Video)" from a

@@ -56,20 +56,22 @@ restic encrypts the backup with a password. Sonomill makes one on the first run 
 once and keep it in a password manager or on paper:
 
 ```sh
-docker compose exec scheduler python backup.py password      # Docker
+docker compose exec scheduler sonomill script backup.py password   # Docker
 sonomill script backup.py password                          # pipx
 ```
 
 ## Commands
 
 ```sh
-python backup.py run             # back up now (add --dry-run to see what would be saved)
-python backup.py status          # where backups go and how the last run went
-python backup.py snapshots       # list snapshots
-python backup.py check           # verify the repository (the nightly job also does this every Sunday)
+sonomill script backup.py run             # back up now (add --dry-run to see what would be saved)
+sonomill script backup.py status          # where backups go and how the last run went
+sonomill script backup.py snapshots       # list snapshots
+sonomill script backup.py check           # verify the repository (the nightly job also does this every Sunday)
 ```
 
-With Docker, put `docker compose exec scheduler` in front; with pipx, `sonomill script` instead of `python`.
+With Docker, put `docker compose exec scheduler` in front. Running from a copy of the repository without pipx, use
+`python -m sonomill.ops.backup` in place of `sonomill script backup.py` (the backup code moved into the sonomill package
+in 0.2.0; the old name keeps working through `sonomill script` and the scheduler).
 
 ## Restoring
 
@@ -78,8 +80,8 @@ Restores always go into an **empty** folder, so nothing live is overwritten by m
 **One file or a setting** (say `users.json` from last week):
 
 ```sh
-python backup.py snapshots
-python backup.py restore <snapshot id> --target /tmp/restore --include /sonomill/users.json
+sonomill script backup.py snapshots
+sonomill script backup.py restore <snapshot id> --target /tmp/restore --include /sonomill/users.json
 ```
 
 In Docker, paths inside the backup are the container's: `/sonomill/...` (home folder), `/navidrome-data/backup/...`
@@ -90,8 +92,8 @@ In Docker, paths inside the backup are the container's: `/sonomill/...` (home fo
 1. Install Sonomill as in [INSTALL.md](../INSTALL.md) but don't start it yet (Docker: stop after editing `.env`).
 2. Make the backup location reachable again: the same disk or folder, or `rclone config` with the same remote, and set
    `SONO_BACKUP_REPOSITORY` in `.env` (or Backup location in Settings once it runs).
-3. Give it the old password: `SONO_BACKUP_PASSWORD=...` in `.env`, or `python backup.py password --set`.
-4. `docker compose run --rm scheduler python backup.py restore latest --target /sonomill/restore` (pipx: `sonomill script
+3. Give it the old password: `SONO_BACKUP_PASSWORD=...` in `.env`, or `sonomill script backup.py password --set`.
+4. `docker compose run --rm scheduler sonomill script backup.py restore latest --target /sonomill/restore` (pipx: `sonomill script
    backup.py restore latest --target <empty folder>`).
 5. Copy the restored home folder's contents over the new home folder, and the Navidrome backup file into the Navidrome
    data folder as `navidrome.db` (with Navidrome stopped; delete any `navidrome.db-wal` and `navidrome.db-shm` there).

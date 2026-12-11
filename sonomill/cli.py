@@ -23,7 +23,9 @@ def _home(a):
 
 
 def _py(home, script, args, replace=False):
-    argv = [sys.executable, str(Path(home) / script)] + list(args)
+    from sonomill.moved import module_for
+    mod = module_for(script)        # stage 4 of the cleanup: a script that moved into the package runs as its module
+    argv = [sys.executable] + (["-m", mod] if mod else [str(Path(home) / script)]) + list(args)
     env = dict(os.environ, SONO_HOME=str(home))
     # pipx keeps yt-dlp's command next to this Python, not on PATH: the scripts call "yt-dlp", so put that folder first.
     env["PATH"] = os.path.dirname(sys.executable) + os.pathsep + env.get("PATH", "")

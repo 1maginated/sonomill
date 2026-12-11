@@ -94,7 +94,8 @@ class SchedulerTest(unittest.TestCase):
             self.assertIn(n, names)
         for j in jobs:
             for st in j["steps"]:
-                self.assertTrue((REPO / st["run"]).exists(), "%s step %s runs a script that is not in the repo" % (j["name"], st["run"]))
+                self.assertTrue((REPO / st["run"]).exists() or self.s._moved(st["run"]),
+                                "%s step %s runs a script that is not in the repo" % (j["name"], st["run"]))
 
     def test_shipped_steps_run_everywhere(self):
         """Every shipped step must run on Linux and in Docker too, not only on Windows (no .ps1 steps)."""

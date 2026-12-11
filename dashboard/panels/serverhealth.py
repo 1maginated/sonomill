@@ -176,7 +176,7 @@ def _backup_info():
     if str(c.NAV) not in sys.path:
         sys.path.append(str(c.NAV))
     try:
-        import backup
+        from sonomill.ops import backup
         st = backup.read_status()
         repo, local = backup.repository()
         keep = {k: (st or {}).get(k) for k in ("ts", "ok", "off", "message", "snapshot", "snapshots", "files", "total_bytes",

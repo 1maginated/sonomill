@@ -356,7 +356,7 @@ def _cached_panel(pid):
 def _last_runs():
     if str(HERE.parent) not in sys.path:
         sys.path.append(str(HERE.parent))
-    import runlog
+    from sonomill.ops import runlog
     return runlog.last()
 
 

@@ -205,7 +205,7 @@ def check():
     except (OSError, ValueError):
         pass
     try:                                         # 2 Dec 2026: Sonomill's own backup (backup.py, docs/BACKUPS.md)
-        import backup
+        from sonomill.ops import backup
         row = backup.health_row()
         if row:
             out.append(row)

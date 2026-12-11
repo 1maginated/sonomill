@@ -1,15 +1,15 @@
-r"""runlog.py (21 Nov 2026, review item 6): one standard record per script run, so health checks read one file instead of 30 logs.
+r"""sonomill/ops/runlog.py, was runlog.py (21 Nov 2026, review item 6): one standard record per script run, so health checks read one file instead of 30 logs.
 
 Python:
-    import runlog
+    from sonomill.ops import runlog
     with runlog.run("discovery") as r:      # writes start + end rows to digest\runs.jsonl; an exception is recorded, then re-raised
         ...
         r.count("downloaded", 12)            # any numbers worth seeing later
         r.note("YouTube said 7 videos unavailable")
 PowerShell (end of a task script):
-    python C:\navidrome\runlog.py record --name "Cloud Backup" --exit $LASTEXITCODE --msg "snapshot 1a2b3c"
+    python -m sonomill.ops.runlog record --name "Cloud Backup" --exit $LASTEXITCODE --msg "snapshot 1a2b3c"
 Read:
-    python runlog.py last              latest end row per name
+    python -m sonomill.ops.runlog last              latest end row per name
 Rows: {"name","event":"start"|"end","t","ok","exit","secs","counts","notes","error"}. digest\ is not in git (personal data).
 """
 import argparse, json, os, sys, time, traceback
@@ -19,7 +19,7 @@ from pathlib import Path
 try:
     from sonopaths import DIGEST
 except Exception:
-    DIGEST = Path(__file__).resolve().parent / "digest"
+    DIGEST = Path.cwd() / "digest"
 LOG = DIGEST / "runs.jsonl"
 
 
