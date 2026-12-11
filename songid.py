@@ -351,7 +351,8 @@ def load_tiers(path=TIERS_FILE):
 
 def load_measured(path=MEASURED_FILE):
     """{Navidrome media id: speed} from speed-tiers.py's confident audio measurements (match True, score >= 0.45,
-    margin >= 0.10); empty on any problem. These win over the length-based estimates in song-tiers.json."""
+    margin >= 0.10, mode resample or tempo: "pitch" means the speed did not change); empty on any problem.
+    These win over the length-based estimates in song-tiers.json."""
     key = "m:" + str(path)
     if key in _tiers_cache:
         return _tiers_cache[key]
@@ -362,7 +363,8 @@ def load_measured(path=MEASURED_FILE):
                 r = json.loads(line)
             except ValueError:
                 continue
-            if r.get("match") and float(r.get("score") or 0) >= 0.45 and float(r.get("margin") or 0) >= 0.10 and r.get("factor"):
+            if (r.get("match") and float(r.get("score") or 0) >= 0.45 and float(r.get("margin") or 0) >= 0.10 and r.get("factor")
+                    and r.get("mode", "resample") in ("resample", "tempo")):
                 out[r["edit_id"]] = float(r["factor"])
     except OSError:
         pass
@@ -453,7 +455,7 @@ def build_tiers(lib, budget_s=None, new_only=False, verbose=True, measured=None)
     Songs with no length from a library original or a search stay unmeasured: their tier is unknown, and matching
     then falls back to comparing durations directly (same_tempo)."""
     import time, urllib.parse, urllib.request
-    old = load_tiers() if new_only else {}
+    old = load_tiers(TIERS_FILE) if new_only else {}
     measured = load_measured() if measured is None else measured
     out, stats = dict(old), Counter()
     try:
@@ -465,14 +467,15 @@ def build_tiers(lib, budget_s=None, new_only=False, verbose=True, measured=None)
     for p in lib.items:
         if p["tempo"] == "none" or p["struct"] & LENGTH_TAGS or p["dur"] <= 30:
             continue
-        if new_only and p["stem"] in old:
-            continue
-        if budget_s and time.time() - t0 > budget_s:
+        audio = measured.get(p["id"])
+        audio = audio if audio and 0.5 <= audio <= 1.6 else None
+        if new_only and p["stem"] in old and not (audio and old[p["stem"]].get("src") != "audio"):
+            continue                      # a song estimated from lengths still takes a later audio measurement
+        if budget_s and time.time() - t0 > budget_s and not audio:
             stats["out of time"] += 1
             continue
         orig, src = 0.0, ""
-        audio = measured.get(p["id"])
-        if audio and 0.5 <= audio <= 1.6:
+        if audio:
             tier = tempo_tier(p["tempo"], audio)
             stats[tier] += 1
             stats["audio"] += 1

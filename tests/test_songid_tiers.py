@@ -47,6 +47,32 @@ class BuildTiers(unittest.TestCase):
         self.assertEqual(songs["edit000001"]["speed"], 0.8)
         self.assertTrue(songs["edit000001"]["src"].startswith("library:"))
 
+    def test_new_only_still_takes_a_later_audio_measurement(self):
+        # the weekly job runs with --new-only; a song first estimated from lengths must switch to audio once measured
+        rows = [("id-orig", "Midnight Rain", "Some Artist", "orig000001", 3, 1, 200.0),
+                ("id-edit", "Midnight Rain (slowed)", "Some Artist", "edit000001", 1, 2, 250.0)]
+        lib = songid.Library(rows)
+        songid.build_tiers(lib, verbose=False, measured={})
+        songid._tiers_cache.clear()
+        songid.build_tiers(lib, new_only=True, verbose=False, measured={"id-edit": 0.74})
+        songs = json.loads((self.d / "song-tiers.json").read_text(encoding="utf-8"))["songs"]
+        self.assertEqual(songs["edit000001"]["src"], "audio")
+        self.assertEqual(songs["edit000001"]["speed"], 0.74)
+
+
+class LoadMeasured(unittest.TestCase):
+    def test_only_confident_speed_changes_count(self):
+        d = Path(tempfile.mkdtemp())
+        f = d / "speed-tiers.jsonl"
+        recs = [{"edit_id": "a", "match": True, "score": 0.6, "margin": 0.2, "factor": 0.8, "mode": "resample"},
+                {"edit_id": "b", "match": True, "score": 0.6, "margin": 0.2, "factor": 0.85, "mode": "tempo"},
+                {"edit_id": "c", "match": True, "score": 0.6, "margin": 0.2, "factor": 0.9, "mode": "pitch"},
+                {"edit_id": "d", "match": False, "score": 0.3, "margin": 0.0, "factor": 0.8, "mode": "resample"}]
+        f.write_text("\n".join(json.dumps(r) for r in recs) + "\n", encoding="utf-8")
+        songid._tiers_cache.clear()
+        # pitch only means the speed did not change, so it is no speed measurement
+        self.assertEqual(songid.load_measured(f), {"a": 0.8, "b": 0.85})
+
 
 if __name__ == "__main__":
     unittest.main()
