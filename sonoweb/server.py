@@ -22,6 +22,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from sonoweb import catalog, ndclient, onboarding, reqqueue, settings as S, songsearch   # noqa: E402
+import safepath   # noqa: E402  (11 Dec 2026, code scanning: static files go through safepath.inside)
 
 STATIC = Path(__file__).resolve().parent / "static"
 COOKIE = "sonomill_sid"
@@ -41,6 +42,12 @@ PREVIEW_TTL_S = 600
 MAX_FAILED_CLIENTS = 4096
 _LAST_STATE_SWEEP = 0.0
 OWN_TS_NAMES = set()   # this server's *.ts.net names, as seen by /api/route through Tailscale (the direct page's ping CORS)
+
+
+def header_value(v):
+    """11 Dec 2026 (code scanning alerts 14-19): a response header value with any line break taken out, so nothing that came
+    from a request (the publishing prefix, a proxied header) can start a header or a body of its own."""
+    return str(v).replace("\r", "").replace("\n", "")
 
 
 def log(msg):
@@ -589,12 +596,12 @@ class Handler(BaseHTTPRequestHandler):
         """The admin dashboard's answers (sonoweb/adminproxy.py): its own content type, no page CSP (the dashboard uses inline
         styles), but still no framing, no sniffing and no referrer. stream: copy an http.client response in chunks."""
         self.send_response(code)
-        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Type", header_value(ctype))
         if stream is None:
             body = b"" if code in (204, 304) or body is None else body
             self.send_header("Content-Length", str(len(body)))
         for k, v in (extra or {}).items():
-            self.send_header(k, v)
+            self.send_header(header_value(k), header_value(v))
         if not any(k.lower() == "cache-control" for k in (extra or {})):   # adminproxy sets its own for /app/ files
             self.send_header("Cache-Control", "no-store" if not ctype.startswith(("image/", "font/", "video/")) else "private, max-age=3600")
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -631,7 +638,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(404, "Not found.")
         sub = path[len(adminproxy.MOUNT):]
         if sub == "":
-            self.send_response(308); self.send_header("Location", self.prefix_used + adminproxy.MOUNT + "/")
+            self.send_response(308); self.send_header("Location", header_value(self.prefix_used + adminproxy.MOUNT + "/"))
             self.send_header("Content-Length", "0"); self.end_headers(); return
         page = method == "GET" and sub in ("/", "/index.html")
         if not self._admin_reach_ok():                 # 7 Dec 2026 (SEC-10): admin_web.access
@@ -639,7 +646,7 @@ class Handler(BaseHTTPRequestHandler):
         s = get_session(self._sid())
         if not s:
             if page:
-                self.send_response(303); self.send_header("Location", self.prefix_used + "/")
+                self.send_response(303); self.send_header("Location", header_value(self.prefix_used + "/"))
                 self.send_header("Content-Length", "0"); self.end_headers(); return
             raise ApiError(401, "Please sign in.")
         if reqqueue.role(s["user"]) != "admin" or not still_admin(s):
@@ -661,7 +668,7 @@ class Handler(BaseHTTPRequestHandler):
         elif isinstance(body, str):
             body = body.encode("utf-8")
         self.send_response(code)
-        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Type", header_value(ctype))
         self.send_header("Content-Length", str(len(body)))
         if not any(k.lower() == "cache-control" for k in (extra or {})):     # 30 Nov 2026: covers sent two of these
             self.send_header("Cache-Control", "no-store")
@@ -673,7 +680,7 @@ class Handler(BaseHTTPRequestHandler):
                                                     "base-uri 'self'; form-action 'self'; object-src 'none'")
         self._hsts()
         for k, v in (extra or {}).items():
-            self.send_header(k, v)
+            self.send_header(header_value(k), header_value(v))
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -725,7 +732,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self._path()
         if path is None:
-            self.send_response(308); self.send_header("Location", base() + "/"); self.send_header("Content-Length", "0")
+            self.send_response(308); self.send_header("Location", header_value(base() + "/")); self.send_header("Content-Length", "0")
             self.end_headers(); return
         try:
             if path == "/admin" or path.startswith("/admin/"):           # 30 Nov 2026 (admin split)
@@ -781,10 +788,14 @@ class Handler(BaseHTTPRequestHandler):
         rel = "index.html" if path in ("/", "/index.html") else path.lstrip("/")
         if rel.startswith("static/"):
             rel = rel[len("static/"):]
-        p = (STATIC / rel).resolve()
         # 7 Dec 2026 (SEC-01/SEC-08): only real page files: inside static/ (a path check, not a string prefix), with a known
         # extension, and never a backup copy (app.js.bak-port-..., *.orig, *~) left behind by a hand port.
-        if not p.is_relative_to(STATIC.resolve()) or not p.is_file() or not static_name_ok(p.name):
+        # 11 Dec 2026 (code scanning alerts 39-41): the inside-static check is safepath.inside, which the scanner can follow.
+        ps = safepath.inside(STATIC, rel)
+        if not ps:
+            return self._send(404, {"error": "Not found."})
+        p = Path(ps)
+        if not p.is_file() or not static_name_ok(p.name):
             return self._send(404, {"error": "Not found."})
         ctype = mimetypes.guess_type(str(p))[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype.endswith("javascript"):
@@ -806,7 +817,7 @@ class Handler(BaseHTTPRequestHandler):
     def _not_modified(self, headers):
         self.send_response(304)
         for k, v in headers.items():
-            self.send_header(k, v)
+            self.send_header(header_value(k), header_value(v))
         self.end_headers()
 
     def _login(self, body):
@@ -1203,7 +1214,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_response(416); self.send_header("Content-Range", "bytes */%d" % size); self.end_headers(); return
             code = 206
         self.send_response(code)
-        self.send_header("Content-Type", mimetypes.guess_type(f)[0] or "audio/mpeg")
+        self.send_header("Content-Type", header_value(mimetypes.guess_type(f)[0] or "audio/mpeg"))
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(end - start + 1))
         self.send_header("Cache-Control", "private, max-age=600")
