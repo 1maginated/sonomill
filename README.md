@@ -104,7 +104,8 @@ This is not legal advice.
 ## Status and contributing
 
 Sonomill is a personal project that grew into something shareable. Expect rough edges, and please open an issue when
-something breaks. Common questions (legality, hardware, other tools, telemetry) are answered in [docs/FAQ.md](docs/FAQ.md).
+something breaks. Common questions (legality, hardware, other tools, telemetry) are answered in [docs/FAQ.md](docs/FAQ.md), and
+[docs/PRIVACY.md](docs/PRIVACY.md) lists what each outside service sees.
 
 Sonomill was built with a lot of help from Claude, an AI coding assistant. Every change goes in through a pull request
 that its author reads and merges, and the test suite runs on each one. Its author reviews and merges every change for now; see [CONTRIBUTING.md](CONTRIBUTING.md). Design rules, the logo and brand assets live in [design-system/](design-system/README.md).
