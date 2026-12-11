@@ -4,7 +4,7 @@
 # ffmpeg and ffprobe as static binaries (yt-dlp's audio extraction, cover crops). A separate program, never linked (GPL).
 FROM mwader/static-ffmpeg:8.0 AS ffmpeg
 # restic (BSD-2) and rclone (MIT) for backup.py, as their official static binaries. Separate programs, only called.
-FROM restic/restic:0.18.0 AS restic
+FROM restic/restic:0.20.0 AS restic
 FROM rclone/rclone:1.69.1 AS rclone
 
 FROM python:3.13-slim-bookworm
