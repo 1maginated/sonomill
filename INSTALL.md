@@ -197,8 +197,9 @@ Do these once. Each takes a few minutes and they are what keep a server safe for
    `listen-receiver.token` in the Sonomill home folder; run `sonomill home` to find it with pipx, or look under
    `SONO_HOME_DIR` (default `sonomill-home`) with Docker. For a browser on another device, use the server's reachable
    LAN or Tailscale address instead and follow [Browser scrobbling from another device](docs/EXPOSURE.md#browser-scrobbling-from-another-device).
-   Each additional listener needs their own token from **Admin > Listeners > People > Show listen token**. Sonomill stores
-   listens locally and does not forward them to ListenBrainz.
+   Each additional listener needs their own token from **Admin > Listeners > People > Show listen token**, which also
+   copies a plain setup message for them. Sonomill stores listens locally and does not forward them to ListenBrainz.
+   Full steps, including listeners outside your home: [docs/BROWSER-LISTENS.md](docs/BROWSER-LISTENS.md).
 6. **Check it.** Admin > System > Backups lists every safety check. After the first night, everything there should be green.
 
 ## Extras
