@@ -94,6 +94,12 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 - The dashboard no longer waits on the retired v2 laptop agent's port before asking the Sonomill Worker, so the laptop
   power panel and Git sync answer faster.
 
+### Security
+- Fixes from GitHub's code scanning: the admin dashboard's Open in Explorer button can no longer be given extra
+  Explorer switches by a file name; alert webhooks only use the Discord or Slack format for the real Discord and Slack
+  sites; every file path built from a request is checked against its folder in one place; and no response header can
+  carry a line break from a request.
+
 ## [0.1.0] - 2026-12-08
 
 The first release. Sonomill turns your YouTube playlists (and SoundCloud and Bandcamp links) into a tagged music library

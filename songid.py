@@ -132,13 +132,28 @@ def _top_dash(text):
 # title "Slowed + Reverb" (Discovery Trial/bR0dAK8ibTQ.mp3). Invisible characters are dropped, and a side that is only version words
 # ("Slowed + Reverb", "Super Slowed", "sped up") is a version tag, not a title, so that dash does not split.
 _INVISIBLE = re.compile("[​-‏⁠﻿]")
-_VERSION_ONLY = re.compile(r"^[\s\W_]*(?:(?:ultra|super|extra|very|perfectly|slowed|sped|speed|up|reverb|reverbed|nightcore|daycore|bass|"
-                           r"boosted|8d|tiktok|version|lofi|lo-fi|x|and|to|perfection)[\s\W_]*)+$", re.I)
+# 11 Dec 2026 (code scanning alert 13): the one-regex test ("^[\s\W_]*(?:(?:word|...)[\s\W_]*)+$") could backtrack for a very
+# long time on a long title that almost matches. Same answers now from a split into letter runs and a short word-break check.
+_VERSION_WORDS = frozenset(("ultra", "super", "extra", "very", "perfectly", "slowed", "sped", "speed", "up", "reverb", "reverbed",
+                            "nightcore", "daycore", "bass", "boosted", "8d", "tiktok", "version", "lofi", "x", "and", "to",
+                            "perfection"))
+_LONGEST_VERSION_WORD = max(len(w) for w in _VERSION_WORDS)
+_RUNS = re.compile(r"[^\W_]+")
+
+
+def _glued_version_words(run):
+    """True when run (letters and digits only) is one or more version words written together, e.g. 'slowedreverb'."""
+    ok = [True] + [False] * len(run)
+    for i in range(1, len(run) + 1):
+        ok[i] = any(ok[j] and run[j:i] in _VERSION_WORDS for j in range(max(0, i - _LONGEST_VERSION_WORD), i))
+    return ok[-1]
 
 
 def is_version_only(text):
     """True for a name that is only version words ('Slowed + Reverb', 'Super Slowed', 'sped up'); a number such as '505' is not."""
-    return bool(_VERSION_ONLY.match(BRACKET.sub(" ", text or "")))
+    s = BRACKET.sub(" ", text or "").lower().replace("lo-fi", "lofi")
+    runs = _RUNS.findall(s)
+    return bool(runs) and all(_glued_version_words(r) for r in runs)
 
 
 def split_title(title, channel=""):

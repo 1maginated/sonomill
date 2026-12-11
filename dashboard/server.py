@@ -13,6 +13,7 @@ PORT = int(os.environ.get("DASH_PORT", "4540"))
 LOG = HERE / "dashboard.log"
 sys.path.insert(0, str(HERE))
 import common  # noqa: E402
+import safepath  # noqa: E402  (11 Dec 2026: common put the repo folder on sys.path)
 
 START = time.time()
 STATE = {"tailscale": None, "bound": [], "names": frozenset()}   # names: this PC's MagicDNS names (NET-03 Host allowlist)
@@ -65,11 +66,21 @@ def safe_path(raw):
     """Resolve raw to a real path inside ROOTS, or None."""
     if not raw or "\x00" in raw or not os.path.isabs(raw):      # relative paths would resolve against the server's working folder
         return None
-    try:
-        p = os.path.realpath(os.path.normpath(raw))
-    except (OSError, ValueError):
+    for r in ROOTS:                                             # 11 Dec 2026 (code scanning): one checked helper, safepath.inside
+        p = safepath.inside(r, raw)
+        if p:
+            return p
+    return None
+
+
+def explorer_command(p, is_dir):
+    """Argument list that opens p in Windows Explorer (or selects the file), or None for a path Explorer could read as a switch.
+    11 Dec 2026 (code scanning alerts 20, 21): was one command string with p pasted in, so a name with a quote could add
+    switches. Now p is its own argument and never starts with "/" or holds a quote or a line break."""
+    p = str(p)
+    if not p or p.startswith("/") or any(c in p for c in '"\r\n'):
         return None
-    return p if any(_under(p, r) for r in ROOTS) else None
+    return ["explorer.exe", p] if is_dir else ["explorer.exe", "/select,", p]
 
 
 def file_kind(p, name):
@@ -397,9 +408,8 @@ def static_file(rel):
     ext = os.path.splitext(rel)[1].lower()
     if ext not in STATIC_MIME:
         return None
-    base = os.path.realpath(str(STATIC_APP))
-    p = os.path.realpath(os.path.join(base, *rel.split("/")))
-    if not _under(p, base) or not os.path.isfile(p):
+    p = safepath.inside(STATIC_APP, *rel.split("/"))
+    if not p or not os.path.isfile(p):
         return None
     return p, STATIC_MIME[ext]
 
@@ -924,8 +934,10 @@ class Handler(BaseHTTPRequestHandler):
                 import base64
                 if body.get("clear") is True:
                     for e in ("jpg", "mp4", "webm"):
+                        old = safepath.inside(STATIC_APP, "%s.%s" % (stem, e))
                         try:
-                            (STATIC_APP / ("%s.%s" % (stem, e))).unlink()
+                            if old:
+                                os.unlink(old)
                         except FileNotFoundError:
                             pass
                     log("wallpaper cleared from " + self.client_address[0])
@@ -949,16 +961,21 @@ class Handler(BaseHTTPRequestHandler):
                 valid = valid or (kind == "webm" and len(raw) <= 24_000_000 and raw[:4] == b"\x1a\x45\xdf\xa3")
                 if not valid:
                     return self._send(400, {"error": "unsupported or invalid wallpaper (JPEG 3 MB, MP4/WebM 24 MB max)"})
-                dest = STATIC_APP / ("%s.%s" % (stem, ext))
-                tmp = dest.with_name(dest.stem + ".tmp" + dest.suffix)
-                tmp.write_bytes(raw)
-                os.replace(str(tmp), str(dest))
+                dest_s = safepath.inside(STATIC_APP, "%s.%s" % (stem, ext))
+                tmp_s = safepath.inside(STATIC_APP, "%s.tmp.%s" % (stem, ext))
+                if not dest_s or not tmp_s:
+                    return self._send(400, {"error": "bad wallpaper name"})
+                dest = Path(dest_s)
+                with open(tmp_s, "wb") as fh:
+                    fh.write(raw)
+                os.replace(tmp_s, dest_s)
                 for other in ("jpg", "mp4", "webm"):
-                    if other != ext:
-                        try:
-                            (STATIC_APP / ("%s.%s" % (stem, other))).unlink()
-                        except FileNotFoundError:
-                            pass
+                    old = safepath.inside(STATIC_APP, "%s.%s" % (stem, other)) if other != ext else None
+                    try:
+                        if old:
+                            os.unlink(old)
+                    except FileNotFoundError:
+                        pass
                 log("wallpaper uploaded from %s (%d KB)" % (self.client_address[0], len(raw) // 1024))
                 return self._send(200, {"url": "/app/%s.%s?v=%d" % (stem, ext, dest.stat().st_mtime_ns)})
             if route.startswith("/api/camera/"):
@@ -975,10 +992,10 @@ class Handler(BaseHTTPRequestHandler):
             p = safe_path(body.get("path"))
             if not p or not os.path.exists(p):
                 return self._send(404, {"error": "no such path"})
-            if os.path.isdir(p):
-                subprocess.Popen('explorer.exe "%s"' % p)
-            else:
-                subprocess.Popen('explorer.exe /select,"%s"' % p)
+            cmd = explorer_command(p, os.path.isdir(p))
+            if not cmd:
+                return self._send(400, {"error": "Explorer can't open that name."})
+            subprocess.Popen(cmd)
             log("opened in Explorer: " + p)
             return self._send(200, {"ok": True})
         except ConnectionError:                 # client went away (reset, aborted, broken pipe): not an error worth logging
