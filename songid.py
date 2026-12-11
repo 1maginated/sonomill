@@ -445,13 +445,16 @@ def _external_length(lib, p, cache, clock):
     return 0.0, ""
 
 
-def build_tiers(lib, budget_s=None, new_only=False, verbose=True):
+def build_tiers(lib, budget_s=None, new_only=False, verbose=True, measured=None):
     """Measure the speed factor of every slowed, sped-up and nightcore library song and write digest\\song-tiers.json.
+    An audio measurement from speed-tiers.py (load_measured(), by media id) wins over a length estimate and is stored
+    here by file stem too, because tempo_tags.py reads this file to write the tier into the Genre field (11 Dec 2026).
     Sends only title words to the Deezer and iTunes search APIs, cached in digest\\song-tiers-search-cache.json.
     Songs with no length from a library original or a search stay unmeasured: their tier is unknown, and matching
     then falls back to comparing durations directly (same_tempo)."""
     import time, urllib.parse, urllib.request
     old = load_tiers() if new_only else {}
+    measured = load_measured() if measured is None else measured
     out, stats = dict(old), Counter()
     try:
         cache = json.loads(TIER_LFM_CACHE.read_text(encoding="utf-8"))
@@ -468,6 +471,14 @@ def build_tiers(lib, budget_s=None, new_only=False, verbose=True):
             stats["out of time"] += 1
             continue
         orig, src = 0.0, ""
+        audio = measured.get(p["id"])
+        if audio and 0.5 <= audio <= 1.6:
+            tier = tempo_tier(p["tempo"], audio)
+            stats[tier] += 1
+            stats["audio"] += 1
+            out[p["stem"]] = {"speed": round(audio, 3), "tier": tier, "family": p["tempo"], "dur": round(p["dur"], 1),
+                              "orig_dur": None, "src": "audio", "title": (p.get("raw") or "")[:90]}
+            continue
         best = max(((lib.score(p, o), o) for o in originals if set(o["title"]) & set(p["title"])), default=(0, None), key=lambda x: x[0])
         if best[0] >= MATCH:
             orig, src = best[1]["dur"], "library:" + best[1]["stem"]

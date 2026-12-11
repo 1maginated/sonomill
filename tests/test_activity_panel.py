@@ -214,7 +214,7 @@ class TempoCard(_Tmp):
         self.assertFalse(d["can_undo"])
 
     def test_save_keeps_other_config_and_validates(self):
-        code, d = P.act("tempo_save", {"enabled": True, "mixes": "fewer", "fewer_share": 0.3, "own_mix": True, "title_only": False,
+        code, d = P.act("tempo_save", {"enabled": True, "mixes": "fewer", "fewer_share": 0.3, "own_mix": True, "title_only": False, "tiers": False,
                                        "names": {"slowed": "Slowed", "sped": "Sped Up", "nightcore": "Nightcore"}}, Ctx())
         self.assertEqual(code, 200, d)
         cfg = self.cfgj()
@@ -223,6 +223,7 @@ class TempoCard(_Tmp):
         self.assertEqual(cfg["tempo_tags"]["fewer_share"], 0.3)
         self.assertTrue(cfg["tempo_tags"]["own_mix"])
         self.assertFalse(cfg["tempo_tags"]["title_only"])
+        self.assertFalse(cfg["tempo_tags"]["tiers"])
         self.assertEqual(len(cfg["activity_tags"]), 2)
         for bad in ({"mixes": "lots"}, {"fewer_share": 2}, {"names": {"slowed": "a/b"}}, {"names": {"slowed": "Gym"}},
                     {"names": {"slowed": "Same", "sped": "same"}}):
