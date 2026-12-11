@@ -74,6 +74,10 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   lean toward any genre compared with your library.
 
 ### Fixed
+- The admin's "Slowed and sped-up versions" card counts every spelling of a tag. A song still tagged
+  "Slowed + Reverb" showed as untagged, so the card read Slowed 0 while hundreds of songs carried an older spelling.
+  The card also says the strip is what is tagged now, shows what a preview would leave after writing, and says
+  "not written yet" instead of "not run yet" when only a preview has run.
 - A brand-new Docker install on Linux starts. Docker Engine created the missing `sonomill-home`, music and backup
   folders as root, so the Sonomill containers restarted in a loop with a message about an "older Sonomill". A new
   one-time step hands new, empty folders to `PUID:PGID` first; folders that already hold files are left alone.
