@@ -9,6 +9,8 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 ## [Unreleased]
 
 ### Added
+- Listener page: cards show grey placeholder bars while they load, and deleting a box playlist now shows an
+  Undo button on the message for six seconds instead of asking you to tap twice.
 - Lyrics for songs that have none: switch on Settings > Lyrics and each night Sonomill writes the words from the singing
   itself (Qwen3-ASR, Whisper as fallback). AI lyrics are clearly marked, never replace real lyrics, are swapped out when
   real ones turn up, and can be removed per song. Once you edit one, it counts as yours.
@@ -34,6 +36,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 - The optional Windows scheduled-task scripts (`Register-*.ps1`) and their guide moved to `contrib/windows/`, marked as
   legacy. The built-in scheduler is the supported way to run Sonomill. Developer-only scripts in `tools/` are no longer
   copied into installs.
+- Your own dashboard panels can live in `local/panels/` next to the app. Git ignores that folder, the dashboard loads it
+  like its own panels, and an admin on the listener page never sees them. The owner's old cover experiments, model
+  bench and design lab left the public dashboard this way.
 - A new install's main playlist is called "Main Playlist" instead of "FULL PLAYLIST V2". Set your own name with
   `config.json` "main_playlist"; an install that already has a FULL PLAYLIST V2 folder keeps that name.
 - New YouTube downloads get proper Artist and Title tags: "Kordhell - Murder In My Mind (Official Music Video)" from a

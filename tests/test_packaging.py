@@ -37,6 +37,12 @@ class InstallTest(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
+    def test_private_local_folder_is_never_shipped(self):
+        self.write(self.src / "local" / "panels" / "mine.py", "PRIVATE")
+        files = H.payload_files(self.src)
+        self.assertIn("dashboard/b.py", files)
+        self.assertFalse([f for f in files if f.startswith("local/")])
+
     @staticmethod
     def write(p, text):
         p.parent.mkdir(parents=True, exist_ok=True)

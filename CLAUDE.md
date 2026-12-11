@@ -7,7 +7,8 @@ Read before changing anything:
 - [`docs/HOW-WE-BUILD.md`](docs/HOW-WE-BUILD.md): how every change is planned, built, designed and verified, and
   which skills to use.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md): what to work on, by phase, and how each item must be built.
-- [`dashboard/DESIGN.md`](dashboard/DESIGN.md) and [`design-system/`](design-system/README.md): UI rules and tokens.
+- [`design-system/DESIGN.md`](design-system/DESIGN.md) first, then [`dashboard/DESIGN.md`](dashboard/DESIGN.md) and
+  [`design-system/`](design-system/README.md): UI rules and tokens.
 - [`INSTALL.md`](INSTALL.md): how a fresh install works.
 
 Test command (what CI runs): `python -m unittest discover -s tests`
