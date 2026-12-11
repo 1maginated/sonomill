@@ -20,7 +20,7 @@ const MODE_HINT = {
   none: 'Kept out of the genre, mood, Wild Card and Radio mixes. Tempo Warp and the Slowed mix still play them.',
 };
 const WHY = { 'added from title': 'tagged from the title', 'renamed': 'renamed', 'title disagrees': 'corrected to match the title',
-  'not in the title': 'untagged because the title does not say so' };
+  'not in the title': 'untagged because the title does not say so', 'measured tier': 'given their measured tier' };
 const toggle = (label, on) => `<div class="toggle" role="group" aria-label="${esc(label)}"><button type="button" data-on="1" aria-pressed="${!!on}">On</button><button type="button" data-on="0" aria-pressed="${!on}">Off</button></div>`;
 
 export function tempoSection() {
@@ -94,6 +94,8 @@ export function mountTempo(root) {
         <div class="tt-field"><span class="kx-lab" id="tt-mx-l">In daily mixes, by default</span>${seg('In daily mixes', MODES, mode, 'ttmx')}
           <p class="sx-foot tt-hint">${esc(hint)} Each listener can change this for their own mixes on their Home page.</p></div>
         <label class="at-check"><input type="checkbox" name="own_mix" ${s.own_mix ? 'checked' : ''}> <span>Make a Daily - ${esc(s.names.slowed)} mix</span></label>
+        <label class="at-check"><input type="checkbox" name="tiers" ${s.tiers ? 'checked' : ''}> <span>Add the measured tier, such as ${esc(s.names.slowed)} (Heavy)</span></label>
+        <p class="sx-foot">Light, Heavy or Extreme, from how much the song is really slowed or sped up against its original. Songs not measured yet get only ${esc(s.names.slowed)}.</p>
         <details class="at-more"><summary>Tag names and the Fewer share</summary>
           <div class="tt-names">${FAM.map(([f, l]) => `<div class="at-field"><label class="kx-lab" for="tt-n-${f}">${esc(l)}</label>
             <input class="inp plain" id="tt-n-${f}" name="n_${f}" maxlength="40" required value="${esc(s.names[f])}"></div>`).join('')}
@@ -123,7 +125,7 @@ export function mountTempo(root) {
     const names = Object.fromEntries(FAM.map(([k]) => [k, String(fd.get('n_' + k) || '').trim()]));
     if (Object.values(names).some(v => !v)) { err.textContent = 'Give each of the three tags a name.'; err.hidden = false; return; }
     try {
-      const r = await post(URL_ACT('tempo_save'), { enabled, mixes: mode, own_mix: !!fd.get('own_mix'), title_only: !fd.get('keep_unbacked'), names,
+      const r = await post(URL_ACT('tempo_save'), { enabled, mixes: mode, own_mix: !!fd.get('own_mix'), tiers: !!fd.get('tiers'), title_only: !fd.get('keep_unbacked'), names,
         fewer_share: Number(fd.get('fewer_share')) / 100 });
       toast(r.message || 'Saved', 6000);
       await load();

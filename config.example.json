@@ -38,9 +38,9 @@
     "auto_genre_mixes": 5
   },
   "activity_tags": [],
-  "tempo_tags": {"_note": "Slowed / Sped Up / Nightcore in the Genre field, decided by the song title (tempo_tags.py, docs/TEMPO-TAGS.md). mixes: how many of these songs daily mixes get by default (mixed, fewer, none); each listener can change it on their Home page. Edit in Admin > Library > Activity tags.",
+  "tempo_tags": {"_note": "Slowed / Sped Up / Nightcore in the Genre field, decided by the song title (tempo_tags.py, docs/TEMPO-TAGS.md). tiers: also write the measured tier next to it, such as Slowed (Heavy). mixes: how many of these songs daily mixes get by default (mixed, fewer, none); each listener can change it on their Home page. Edit in Admin > Library > Activity tags.",
                  "enabled": true, "names": {"slowed": "Slowed", "sped": "Sped Up", "nightcore": "Nightcore"},
-                 "mixes": "mixed", "fewer_share": 0.25, "own_mix": false, "title_only": true},
+                 "mixes": "mixed", "fewer_share": 0.25, "own_mix": false, "title_only": true, "tiers": true},
   "sources": {
     "_note": "Music sources besides YouTube (extsources.py). New songs wait in the quarantine folder until promoted (by hand, or nightly when auto_promote is 'matched' or 'all'). Stream copies are on, like YouTube; a public install can turn them off (SoundCloud's terms favour the uploader's own downloads).",
     "soundcloud": true,

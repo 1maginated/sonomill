@@ -8,6 +8,12 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ## [Unreleased]
 
+### Added
+
+- Slowed, Sped Up and Nightcore songs now also get a measured tier in the Genre field, such as "Slowed (Heavy)",
+  from how much they are really slowed or sped up, not from what the uploader wrote. Songs not measured yet keep only
+  "Slowed". An Admin checkbox turns it off.
+
 ## [0.2.0] - 2026-12-11
 
 Lyrics for songs that have none, Slowed, Sped Up and Nightcore tags, a fast Cover review page, listener passwords,

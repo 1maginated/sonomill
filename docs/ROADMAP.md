@@ -106,7 +106,9 @@ G5. *Proposed (9 Dec):* first two weeks after launch. (Should)
     CPU seam and new-text check on every cover, then the vision model on flagged ones, verified by the check).
 15. ~~Slowed tier as a visible tag and mix input (TODO-02).~~ Done 9 Dec: `tempo_tags.py` writes Slowed / Sped Up /
     Nightcore from the title (owner: tiers stay out of the Genre field), mixes take an admin default and a listener
-    choice (mixed / fewer / none), docs/TEMPO-TAGS.md. (Could)
+    choice (mixed / fewer / none), docs/TEMPO-TAGS.md. (Could) 11 Dec: owner moved the measured tier into Genre next to
+    the family value ("Slowed (Heavy)"). Still to do: measure against preview clips so more songs get a tier, and link
+    versions to their originals in recommendations.
 16. Lyrics transcription and lyrics as a similarity signal (TODO-01). (Could) **Built 10 Dec, in review:** Qwen3-ASR with
     Whisper fallback, marked AI files that real lyrics replace, lyrics vectors blended into recommendations at share 0
     until `lyrics-eval.py` shows a gain, Settings > Lyrics. See `docs/LYRICS.md`.

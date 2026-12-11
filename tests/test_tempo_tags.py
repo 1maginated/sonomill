@@ -209,3 +209,81 @@ class GenreTaggerHandover(TempCase):
         self.assertEqual(wg.call_args_list[0].args[1], ["Phonk", "Slowed"])
         gt.TEMPO_VALUES = set()
         gt.GYM_EXTERNAL = False
+
+
+class MeasuredTier(unittest.TestCase):
+    """Owner, 11 Dec 2026: the measured tier goes in the Genre field next to the family value ("Slowed" and
+    "Slowed (Heavy)"), so a filter on either finds the song. The tier comes from the measured speed, never from words
+    like "ultra" in the title."""
+
+    def test_default_on_and_switchable(self):
+        self.assertTrue(ST["tiers"])
+        self.assertFalse(tt.settings({"tempo_tags": {"tiers": False}})["tiers"])
+
+    def test_tier_values_belong_to_the_family(self):
+        vals = tt.tempo_values(ST)
+        self.assertEqual(vals["slowed (heavy)"], "slowed")
+        self.assertEqual(vals["sped up (light)"], "sped")
+        self.assertEqual(vals["nightcore (heavy)"], "nightcore")
+        self.assertTrue(tt.is_tagged(["Slowed (Extreme)"], ST))
+
+    def test_tier_from_measured_speed(self):
+        tiers = {"a": {"speed": 0.80, "family": "slowed"}, "b": {"speed": 0.70, "family": "slowed"},
+                 "c": {"speed": 0.92, "family": "slowed"}, "d": {"speed": 0.99, "family": "slowed"},
+                 "e": {"speed": 1.20, "family": "sped"}, "f": {"speed": 0.80, "family": "sped"}}
+        self.assertEqual(tt.tier_for("a", "slowed", tiers), "Heavy")
+        self.assertEqual(tt.tier_for("b", "slowed", tiers), "Extreme")
+        self.assertEqual(tt.tier_for("c", "slowed", tiers), "Light")
+        self.assertEqual(tt.tier_for("d", "slowed", tiers), "")          # measured at normal speed: no tier
+        self.assertEqual(tt.tier_for("e", "sped", tiers), "Heavy")
+        self.assertEqual(tt.tier_for("e", "slowed", tiers), "")          # measured as another family: no tier
+        self.assertEqual(tt.tier_for("f", "sped", tiers), "")
+        self.assertEqual(tt.tier_for("zzz", "slowed", tiers), "")        # not measured: no tier
+        self.assertEqual(tt.tier_for("a", "slowed", {"a": {"speed": "x", "family": "slowed"}}), "")
+
+    def test_target_adds_tier_after_the_family(self):
+        self.assertEqual(tt.target_genres(["Phonk", "Slowed"], "slowed", ST, "Heavy"), ["Phonk", "Slowed", "Slowed (Heavy)"])
+        # a new measurement replaces the old tier; the title deciding nothing removes both
+        self.assertEqual(tt.target_genres(["Phonk", "Slowed", "Slowed (Light)"], "slowed", ST, "Extreme"),
+                         ["Phonk", "Slowed", "Slowed (Extreme)"])
+        self.assertEqual(tt.target_genres(["Phonk", "Slowed", "Slowed (Light)"], None, ST), ["Phonk"])
+        # no measurement keeps no tier; the switch off drops tiers written earlier
+        self.assertEqual(tt.target_genres(["Slowed", "Slowed (Light)"], "slowed", ST, ""), ["Slowed"])
+        off = tt.settings({"tempo_tags": {"tiers": False}})
+        self.assertEqual(tt.target_genres(["Slowed"], "slowed", off, "Heavy"), ["Slowed"])
+
+    def test_renamed_family_renames_the_tier(self):
+        st = tt.settings({"tempo_tags": {"names": {"slowed": "Slowed down"}}})
+        self.assertEqual(tt.target_genres(["Slowed", "Slowed (Heavy)"], "slowed", st, "Heavy"),
+                         ["Slowed down", "Slowed down (Heavy)"])
+
+
+class RunWithTiers(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.lib = Path(self.t("library", "FULL PLAYLIST V2"))
+        self.lib.mkdir(parents=True)
+        self.folder = Path(self.t("tempo"))
+        self.files = {}
+        for sid, title, genres in (("bbbbbbbbbb1", "Song One (ultra slowed)", ["Phonk", "Slowed"]),
+                                   ("bbbbbbbbbb2", "Song Two (slowed)", ["Phonk", "Slowed"]),
+                                   ("bbbbbbbbbb3", "Song Three (slowed)", ["Pop"])):
+            p = make_mp3(str(self.lib / (sid + ".mp3")), {"TIT2": title, "TPE1": "Artist"})
+            tt.write_genres(p, genres)
+            self.files[sid] = p
+        # "ultra slowed" measured light, plain "slowed" measured extreme: the measurement decides, not the words
+        self.tiers = {"bbbbbbbbbb1": {"speed": 0.90, "family": "slowed"}, "bbbbbbbbbb2": {"speed": 0.72, "family": "slowed"}}
+
+    def genres(self, sid):
+        return tt.read_tags(self.files[sid])["genre"]
+
+    def test_apply_writes_measured_tiers_and_undo_removes_them(self):
+        rep = tt._run({}, Path(self.t("library")), self.folder, True, False, lambda m: None, tiers=self.tiers)
+        self.assertEqual(self.genres("bbbbbbbbbb1"), ["Phonk", "Slowed", "Slowed (Light)"])
+        self.assertEqual(self.genres("bbbbbbbbbb2"), ["Phonk", "Slowed", "Slowed (Extreme)"])
+        self.assertEqual(self.genres("bbbbbbbbbb3"), ["Pop", "Slowed"])
+        self.assertEqual(rep["why"].get("measured tier"), 2)
+        self.assertEqual(rep["tiers"], {"Slowed (Light)": 1, "Slowed (Extreme)": 1})
+        self.assertEqual(rep["counts"]["Slowed"], 3)
+        tt._run({}, Path(self.t("library")), self.folder, False, True, lambda m: None)
+        self.assertEqual(self.genres("bbbbbbbbbb1"), ["Phonk", "Slowed"])
