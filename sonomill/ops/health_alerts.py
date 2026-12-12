@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""health_alerts.py (2 Dec 2026) - tell the admin when something breaks, without them opening the dashboard.
+r"""sonomill/ops/health_alerts.py, was health_alerts.py (2 Dec 2026) - tell the admin when something breaks, without them opening the dashboard.
 
 Every run (the scheduler's "health-alerts" job, every 10 minutes):
   1. Calls the check-in address (Settings > Services & keys > "Check-in address", e.g. healthchecks.io or an Uptime Kuma push
@@ -13,16 +13,13 @@ Every run (the scheduler's "health-alerts" job, every 10 minutes):
 
 Settings (config.json "alerts", all optional): {"enabled": true, "min_level": "warn" | "bad", "repeat_hours": 24,
 "quiet": ["feed:deps"]} - "quiet" lists check keys never sent.
-  python health_alerts.py            one run (what the scheduler does)
-  python health_alerts.py --test     send a test message to every target
-  python health_alerts.py --dry-run  show what would be sent, send nothing, keep the state
+  python -m sonomill.ops.health_alerts            one run (what the scheduler does)
+  python -m sonomill.ops.health_alerts --test     send a test message to every target
+  python -m sonomill.ops.health_alerts --dry-run  show what would be sent, send nothing, keep the state
 State: digest/alerts-state.json (what was last sent, so nothing repeats every 10 minutes). Check text only: no song titles,
 listener names or addresses leave this machine beyond what the check lines themselves say.
 """
-import sys as _sys
-from pathlib import Path as _P
-if str(_P(__file__).resolve().parents[0]) not in _sys.path:
-    _sys.path.append(str(_P(__file__).resolve().parents[0]))
+import sonomill.ops  # noqa: F401,E402  (puts the app folder on the import path for sonopaths)
 import sonopaths  # noqa: E402
 
 import argparse

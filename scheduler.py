@@ -238,10 +238,29 @@ def expand(a):
     return re.sub(r"\{([a-z_]+)\}", lambda m: vals.get(m.group(1), m.group(0)), a)
 
 
+def _moved(run):
+    """The module a moved script now lives in (sonomill/moved.py), or None. Never fails: without the sonomill package
+    nothing has moved."""
+    try:
+        from sonomill.moved import module_for
+    except Exception:
+        return None
+    return module_for(run)
+
+
+def installed(step):
+    """True when the step's script is here, or has moved into the sonomill package."""
+    return bool(_moved(step["run"])) or _script(step).exists()
+
+
 def command(step, extra=()):
-    """argv for a step, or None when it cannot run on this system (a .ps1 off Windows)."""
-    p = _script(step)
+    """argv for a step, or None when it cannot run on this system (a .ps1 off Windows). A script that moved into the
+    sonomill package runs as python -m <module>, in this folder like every step."""
     args = [expand(a) for a in step.get("args") or []] + list(extra)
+    mod = _moved(step["run"])
+    if mod:
+        return [sys.executable, "-m", mod] + args
+    p = _script(step)
     if p.suffix.lower() == ".py":
         return [sys.executable, str(p)] + args
     if p.suffix.lower() == ".ps1":
@@ -348,7 +367,7 @@ def run_job(job, dry=False, echo=False, stop=None, runner=None):
             log("%s: skipped (%s did not succeed)" % (name, step["needs"]))
             results.append({"step": name, "state": "skipped", "why": "needs " + step["needs"]})
             continue
-        if not _script(step).exists():
+        if not installed(step):
             log("%s: skipped (%s is not installed)" % (name, step["run"]))
             results.append({"step": name, "state": "not installed"})
             continue
@@ -437,7 +456,7 @@ def read_status():
 
 def _record(name, code, results, secs):
     try:
-        import runlog
+        from sonomill.ops import runlog
         failed = [r["step"] for r in results if r.get("state") == "failed"]
         runlog._append({"name": "scheduler " + name, "event": "end", "t": time.time(), "ok": code == 0, "exit": code,
                         "secs": round(secs, 1), "counts": {}, "notes": (["failed: " + ", ".join(failed)] if failed else []),
@@ -502,7 +521,7 @@ class Scheduler:
                 halt.wait(30)
                 continue
             argv = command(step)
-            if argv is None or not _script(step).exists():
+            if argv is None or not installed(step):
                 set_status(name, state="not installed" if argv else "windows only")
                 halt.wait(300)
                 continue

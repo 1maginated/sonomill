@@ -184,9 +184,9 @@ Do these once. Each takes a few minutes and they are what keep a server safe for
    ask every app for one). A free Last.fm key improves discovery. Every service is explained in [docs/KEYS.md](docs/KEYS.md).
 2. **Backups off the machine.** Sonomill backs up its settings, play history, Navidrome's database and covers every night
    with restic, first to `SONO_BACKUP_DIR`. Add a second disk or a cloud drive and **write down the backup password**
-   (`python backup.py password`). Steps: [docs/BACKUPS.md](docs/BACKUPS.md).
+   (`sonomill script backup.py password`). Steps: [docs/BACKUPS.md](docs/BACKUPS.md).
 3. **Alerts.** Paste an ntfy topic (free phone app) as *Phone alerts*, and a healthchecks.io ping URL as *Check-in address*
-   so you hear about it even when the whole machine is down. Test with `python health_alerts.py --test`.
+   so you hear about it even when the whole machine is down. Test with `sonomill script health_alerts.py --test`.
    Details: [docs/HEALTH.md](docs/HEALTH.md).
 4. **Your phone.** Add the server to your Subsonic app with your listening account and turn on "report plays" (scrobbling),
    so Sonomill can learn from what you play. For listening away from home, pick a recipe in
@@ -314,7 +314,7 @@ Restart it to update (`docker compose restart scheduler`); set `SONO_YTDLP_UPDAT
 
 On start, the new app files are copied into the home folder. Your settings, data and logs are never touched, and a file you
 edited yourself is kept, with the new version next to it as `<name>.new`. A backup before a big upgrade never hurts:
-`python backup.py run`.
+`sonomill script backup.py run`.
 
 ## Changing job times
 
@@ -339,7 +339,7 @@ The scheduler picks the change up within a minute. Triggers: `every` ("30m"), `d
 | YouTube asks to "confirm you're not a bot" or a video is age-restricted | Export cookies (see step 5) and set `SONO_YTDLP_COOKIES`. |
 | The listener page says "admin dashboard is not running" | `docker compose restart dashboard`, then `docker compose logs dashboard`. |
 | Phone can't connect from outside | Follow one recipe in [docs/EXPOSURE.md](docs/EXPOSURE.md); `127.0.0.1` in `SONO_BIND_IP` means this computer only. |
-| Backups fail | `docker compose exec scheduler python backup.py status`, then [docs/BACKUPS.md](docs/BACKUPS.md). A "wrong password" means the saved password is not the one this backup was made with. |
+| Backups fail | `docker compose exec scheduler sonomill script backup.py status`, then [docs/BACKUPS.md](docs/BACKUPS.md). A "wrong password" means the saved password is not the one this backup was made with. |
 | Everything stopped at once | Is Docker running? Start Docker Desktop from the Start menu or tray (not from another app's terminal) and see "Keeping Docker itself running" in [docs/HEALTH.md](docs/HEALTH.md). |
 
 Anything else: `python feedhealth.py` lists every check with what is wrong, and you can open an issue on GitHub.

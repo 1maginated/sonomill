@@ -29,6 +29,12 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   further down. `python brain.py --calibration-preview` shows the change on your library without saving anything, and
   `BRAIN_CALIBRATE=0` turns it off.
 
+### Changed
+
+- Backups, health alerts, the morning check and the run log moved into the sonomill package (`sonomill/ops/`), the
+  first step of the package move. Their old names still work in the scheduler, in your own `schedule.json` and with
+  `sonomill script backup.py ...`. Running from a copy of the repository, use `python -m sonomill.ops.backup ...`.
+
 ## [0.2.0] - 2026-12-11
 
 Lyrics for songs that have none, Slowed, Sped Up and Nightcore tags, a fast Cover review page, listener passwords,

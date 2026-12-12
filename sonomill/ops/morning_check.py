@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""morning-check.py - did last night's runs do what the 20 Nov changes intended? (written 20 Nov 2026; read-only)
+r"""sonomill/ops/morning_check.py, was morning-check.py - did last night's runs do what the 20 Nov changes intended? (written 20 Nov 2026; read-only)
 
 Checks, each as ok / CHECK with the evidence:
   1. curator (3:30 AM): today's lines in digest\curator-apply.log; the two legacy lists retired; at most 6 changes
@@ -12,12 +12,9 @@ Checks, each as ok / CHECK with the evidence:
   8. Feeds from feedhealth.py: listen receiver up, Now Playing poll running, Navidrome DB backup under 26 h (21 Nov 2026),
      and (multi-user) one "listener <uid>" line per other listener plus "public link" (Funnel, failed logins)
 Writes nothing except its own report digest\morning-check.md.
-  python morning-check.py
+  python -m sonomill.ops.morning_check     (or: sonomill script morning-check.py)
 """
-import sys as _sys
-from pathlib import Path as _P
-if str(_P(__file__).resolve().parents[0]) not in _sys.path:
-    _sys.path.append(str(_P(__file__).resolve().parents[0]))
+import sonomill.ops  # noqa: F401,E402  (puts the app folder on the import path for sonopaths)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import json
 import shutil

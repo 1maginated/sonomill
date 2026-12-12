@@ -35,7 +35,7 @@ hard to guess, or run your own ntfy server.
 Test it:
 
 ```sh
-docker compose exec scheduler python health_alerts.py --test
+docker compose exec scheduler sonomill script health_alerts.py --test
 ```
 
 Fine-tune in `dashboard/config.json`: `{"alerts": {"min_level": "bad", "repeat_hours": 12, "quiet": ["feed:deps"]}}`

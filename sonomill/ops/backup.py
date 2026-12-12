@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""backup.py (2 Dec 2026) - Sonomill's own backup: settings, logins, play history and covers, with restic.
+r"""sonomill/ops/backup.py, was backup.py (2 Dec 2026) - Sonomill's own backup: settings, logins, play history and covers, with restic.
 
 Why restic: free (BSD-2), encrypted before anything leaves the machine, deduplicated (a nightly run only adds what changed), and
 it writes to a local folder or disk, SFTP, S3, Backblaze B2, or through rclone to Google Drive, OneDrive, Dropbox and 70 more.
@@ -21,21 +21,18 @@ mistakes and a broken database, not against a dead disk, so add an off-site loca
 after `rclone config` (docs/BACKUPS.md walks through it).
 
 The password: generated on the first run and kept in Settings > Services & keys > "Backup password" (keys.secrets.json).
-Without it the backup cannot be read, so print it once with `python backup.py password` and keep it somewhere off this machine.
+Without it the backup cannot be read, so print it once with `python -m sonomill.ops.backup password` and keep it somewhere off this machine.
 
-  python backup.py run [--dry-run]      back up now (the scheduler's "backup" job runs it nightly)
-  python backup.py status [--json]      the last run and the snapshots in the repository
-  python backup.py snapshots            list snapshots
-  python backup.py restore <id|latest> --target <empty folder> [--include <path>]
-  python backup.py check                verify the repository (the nightly job does this once a week)
-  python backup.py password             print the repository password (only on the server itself)
-  python backup.py password --set       type in the password of an existing backup (restoring onto a new machine)
+  python -m sonomill.ops.backup run [--dry-run]      back up now (the scheduler's "backup" job runs it nightly)
+  python -m sonomill.ops.backup status [--json]      the last run and the snapshots in the repository
+  python -m sonomill.ops.backup snapshots            list snapshots
+  python -m sonomill.ops.backup restore <id|latest> --target <empty folder> [--include <path>]
+  python -m sonomill.ops.backup check                verify the repository (the nightly job does this once a week)
+  python -m sonomill.ops.backup password             print the repository password (only on the server itself)
+  python -m sonomill.ops.backup password --set       type in the password of an existing backup (restoring onto a new machine)
 Writes digest/backup-status.json for the dashboard (System > Backups) and feedhealth.py.
 """
-import sys as _sys
-from pathlib import Path as _P
-if str(_P(__file__).resolve().parents[0]) not in _sys.path:
-    _sys.path.append(str(_P(__file__).resolve().parents[0]))
+import sonomill.ops  # noqa: F401,E402  (puts the app folder on the import path for sonopaths)
 import sonopaths  # noqa: E402
 
 import argparse
@@ -426,7 +423,7 @@ def health_row():
         if not builtin:
             return None
         return {"key": "feed:backup", "name": "Sonomill backup", "level": "warn",
-                "text": "No backup has run yet. It runs every night, or now with: python backup.py run (docs/BACKUPS.md)"}
+                "text": "No backup has run yet. It runs every night, or now with: python -m sonomill.ops.backup run (docs/BACKUPS.md)"}
     if st.get("off"):
         return {"key": "feed:backup", "name": "Sonomill backup", "level": "warn", "text": "Backups are switched off"}
     try:
@@ -495,12 +492,12 @@ def main(argv=None):
         if not v:
             return 1
         sonokeys.set_value("backup_password", v)
-        print("Saved. Check it with: python backup.py snapshots")
+        print("Saved. Check it with: python -m sonomill.ops.backup snapshots")
         return 0
     if a.cmd == "password":
         pw = password()
         if not pw:
-            print("No backup password yet: it is made on the first run (python backup.py run).")
+            print("No backup password yet: it is made on the first run (python -m sonomill.ops.backup run).")
             return 1
         print(pw)
         print("Keep this somewhere off this machine (a password manager). Without it the backup cannot be read.", file=sys.stderr)

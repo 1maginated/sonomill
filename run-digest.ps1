@@ -10,6 +10,8 @@ $py = Join-Path $PyDir 'python.exe'
 $log  = ($Nav + '\digest\digest-run.log')
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $env:PYTHONIOENCODING = 'utf-8'   # 25 Nov 2026: every step's output is read back as UTF-8 (see Invoke-Extra)
+# 11 Dec 2026 (cleanup stage 4): runlog moved into the sonomill package; it runs as a module from this folder.
+function RunLog([string[]]$a) { Push-Location $Nav; try { & $py -m sonomill.ops.runlog @a 2>$null | Out-Null } catch { } finally { Pop-Location } }
 function Log([string]$m) { try { [System.IO.File]::AppendAllText($log, ("[{0}] {1}`r`n" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m), $utf8) } catch { } }
 New-Item -ItemType Directory -Force ($Nav + '\digest') | Out-Null
 # Added 23 Oct: copy Navidrome's "Now Playing" log lines (one per track start, skipped tracks included) into digest\nowplaying.jsonl
@@ -29,7 +31,7 @@ for ($try = 1; $try -le 2; $try++) {
   if ($code -eq 0) { break }
   if ($try -eq 1) { Start-Sleep -Seconds 300 }
 }
-try { & $py ($Nav + '\runlog.py') record --name 'nightly digest' --exit $code --msg ($line.Substring(0, [Math]::Min(300, $line.Length))) 2>$null | Out-Null } catch { }
+RunLog @('record', '--name', 'nightly digest', '--exit', "$code", '--msg', $line.Substring(0, [Math]::Min(300, $line.Length)))
 
 # --- Extra read-only digests (added 22 Oct): run after digest.py, each with its own time limit; a failure is logged and does not stop the others.
 # Immich life-context digest (reads timeline metadata through docker exec psql), then the MyAnimeList list import, then the AnimeThemes
@@ -59,8 +61,8 @@ function Invoke-Extra([string]$name, [string]$script, [int]$limitSec, [string]$e
   if ($startErr) { $l = "could not start: $startErr $l" }
   elseif ($c -ne 0 -and -not $l.Trim()) { $l = '(no output)' }
   Log ("{0}: exit {1} in {2:n0}s: {3}" -f $name, $c, $sw.Elapsed.TotalSeconds, $l)
-  # 24 Nov 2026 (top-20 item 16): one runlog row per nightly step, so digest\runs.jsonl and `python runlog.py last` show them.
-  try { & $py ($Nav + '\runlog.py') record --name ("nightly " + $name) --exit $c --msg ($l.Substring(0, [Math]::Min(300, $l.Length))) 2>$null | Out-Null } catch { }
+  # 24 Nov 2026 (top-20 item 16): one runlog row per nightly step, so digest\runs.jsonl and `python -m sonomill.ops.runlog last` show them.
+  RunLog @('record', '--name', ("nightly " + $name), '--exit', "$c", '--msg', $l.Substring(0, [Math]::Min(300, $l.Length)))
   return $c
 }
 $extraFail = 0
