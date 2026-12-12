@@ -1,36 +1,55 @@
 # Promo video storyboard (roadmap item 11)
 
-**Status: waiting for the owner's approval.** Nothing is built or rendered until the storyboard is approved. Notes on
+**Status: second draft, waiting for the owner's approval.** Nothing is built or rendered until the storyboard is approved. Notes on
 shots, their order or a transition change this file and get approved again.
 
 ![Storyboard](storyboard.png)
 
 ## Brief
 
-- **What:** a motion-graphics ad for Sonomill, about 75 seconds, built as code (the `saas-animation` workflow, level 1:
+- **What:** a motion-graphics ad for Sonomill, about 72 seconds, built as code (the `saas-animation` workflow, level 1:
   Sonomill's own logo, fonts, colours, screenshots and invented covers, no AI video or image model).
 - **Who:** people who run, or want to run, a Navidrome server (r/selfhosted, r/navidrome, Lemmy, Hacker News).
 - **Story:** a messy YouTube upload turns into a clean song in your library, then into lyrics, mixes and a page for
   each listener. Each shot turns into the next one; nothing cuts or cross-fades.
 - **Sound:** none needed. Every line is on screen, so it works muted in a feed. Music can be added after the picture is
   approved.
-- **Ending:** the logo, "Free and self-hosted, for Navidrome." and the website address. The viewer's next step is the
-  website, which links to the install guide.
-- **Look:** dark brand night background, Manrope for lines, Oswald for labels, IBM Plex Mono for the file name and the
-  address, press red used once per shot at most. One slow camera push runs through every hold.
+- **Ending:** the dashboard's jobs ring fills, grows into a press red field and becomes the website button. The
+  viewer's next step is the website, which links to the install guide.
+
+## Look (second draft, after the owner's motion inspo)
+
+The owner's motion inspo (studied 12 Dec; notes kept outside the repo, no clips here) shares a few moves. This draft
+uses them with Sonomill's own tokens:
+
+- **A broadcast frame that never moves.** Thin corner brackets, small IBM Plex Mono labels ("sonomill / promo",
+  the shot number "03 / 08", a running timecode, "1920 x 1080 / 25 fps") and a thin rule along the bottom that fills
+  in press red as the ad plays. Everything inside the frame moves; the frame holds still.
+- **One field colour per shot.** Night, salt or paper fills the whole frame, and the colour changes as the main shape
+  moves, never by a fade. The last shot is the one press red field.
+- **One word per shot.** Each shot opens with one big Oswald word with a press red full stop ("Messy.", "Square.",
+  "Tagged.", "Synced.", "Mixed.", "Shared.", "Watched."). It lands in the centre fast, eases out slowly, then settles
+  into the top left corner as the shot's content arrives. The plain-language line follows in Manrope.
+- **One motif in the centre.** A cover, a card, a lyrics line, a sphere of songs, a phone, a ring.
+- **The red dot carries the eye.** The full stop of each word is the thread through the ad: it becomes the crop
+  handle, the Genre tag, the lyrics bar, a song in the sphere, the playing cover, and finally the ring that becomes
+  the button.
+- **Press red only on data and the thread.** UI shows as clean floating cards with soft shadows; red marks a value, a
+  bar or the dot, never the chrome. Springs keep their speed when a move changes target, so nothing stops and
+  restarts.
 
 ## Shots
 
 | # | Time | Shot | On screen | What moves | Into the next shot |
 |---|---|---|---|---|---|
-| 1 | 0 to 6 s | A messy upload | A 16:9 video thumbnail and its title, "song_title (Official Video) [4K] ft. lyrics HQ", with the uploader and view count under it. | Slow push in. The junk words in the title dim one by one. | The thumbnail's left and right edges slide in until it is square. |
-| 2 | 6 to 14 s | A clean square cover | The same picture as a square cover, the old 16:9 outline fading behind it. Line: "A clean square cover." | The crop settles, the outline fades out. | The cover slides left and tag rows unfold to its right. |
-| 3 | 14 to 24 s | Tagged properly | The cover on the left; Title, Artist, Album, Year and Genre fill in on the right. Line: "Tagged properly." | Each value fades up from blurred to sharp, top to bottom. Genre arrives last, in press red. | The red Genre value stretches into a progress bar under a lyrics line. |
-| 4 | 24 to 34 s | Synced lyrics | Three lyrics lines with their timestamps; the middle one is lit, a red bar fills under it. Line: "Synced lyrics." | The lines scroll up one step as the bar fills, the lit line changes. | The lit line shrinks into the middle cover of a row of covers. |
-| 5 | 34 to 46 s | Daily mixes | A row of five covers, the middle one larger, labelled "Daily Mix 1". Line: "Daily mixes from what you play." | The row glides left at an even speed; the cover in the centre grows as it passes. | The centre cover drops into a phone screen as the phone frame closes around it. |
-| 6 | 46 to 56 s | A page for each listener | The real listener page (Home) in a phone frame. Line: "A page for everyone you share with." | The page scrolls once, slowly, through mixes and stats. | The phone tilts back and shrinks; the dashboard rises behind it. |
-| 7 | 56 to 66 s | The dashboard | The real admin dashboard (Today). Line: "Every job, play and backup at a glance." | A slow drift across the job health cards. | The dashboard shrinks into the Sonomill mark at the centre. |
-| 8 | 66 to 75 s | Logo and call to action | The Sonomill logo, "Free and self-hosted, for Navidrome." and "1maginated.github.io/sonomill". | The words fade up one by one; the push continues to the last frame. | End. Holds for 3 seconds. |
+| 1 | 0 to 7 s | Messy. | Night field. "Messy." then a 16:9 video thumbnail with its title, "song_title (Official Video) [4K] ft. lyrics HQ". | The word lands fast in the centre and settles top left. Slow push in on the thumbnail. The junk words in the title dim one by one. | The red full stop drops onto the thumbnail's right edge and pushes both sides in until the picture is square. |
+| 2 | 7 to 14 s | Square. | Salt field. The same picture as a square cover, the old 16:9 outline fading behind it. Line: "A clean square cover." | As the crop closes, salt spreads out from the square and replaces the night field. The red dot rests on the cover's corner. | The cover slides left and a white tag card unfolds from its right edge. |
+| 3 | 14 to 24 s | Tagged. | Salt field. The cover beside a floating white card: Title, Artist, Album, Year, Genre. Line: "Tagged properly." | Each value fades up from blurred to sharp, top to bottom. The red dot opens into the Genre value, a press red pill. | The Genre pill stretches sideways into a thin red bar, and night closes in around it. |
+| 4 | 24 to 33 s | Synced. | Night field with a soft glow behind the middle. Three lyrics lines, the middle one lit and heavier, a red bar filling under it. Line: "Synced lyrics." | The lines step up as the bar fills; each new lit line gains weight as it reaches the middle. | The lit line shrinks to one red dot, which falls into a sphere of dots. |
+| 5 | 33 to 44 s | Mixed. | Night field. A slowly turning sphere of small dots, one per song; streams of dots fall into a row of five covers, the middle one larger, "Daily mix 1". Line: "Daily mixes from what you play." | The sphere turns at an even speed; dots stream down and gather into covers. | The middle cover drops into a phone as the phone frame closes around it, and paper fills the field. |
+| 6 | 44 to 53 s | Shared. | Paper field. The real listener page (Home) in a phone, with two small cards floating beside it: "Now playing" and "Daily mix 1". Line: "A page for everyone you share with." | The page scrolls once, slowly; the cards drift outward. | The phone tilts back and shrinks; the floating cards spread into the dashboard's cards and salt fills the field. |
+| 7 | 53 to 63 s | Watched. | Salt field. Dashboard pieces as floating cards: a jobs ring counting "9 of 12" in the middle, plays this week as bars, last backup with a green ok dot. Line: "Every job, play and backup at a glance." | Cards drift apart slowly; the ring keeps counting. | The ring reaches 12 of 12, fills press red and grows until it covers the frame. |
+| 8 | 63 to 72 s | Logo and call to action | Press red field. The Sonomill logo in white, "Free and self-hosted, for Navidrome." and a white button with "1maginated.github.io/sonomill". | The logo draws in from its construction circle; the words fade up one by one; the centre of the ring becomes the button. The push continues to the last frame. | End. Holds for 3 seconds. |
 
 ## Cut-downs from the same edit
 
