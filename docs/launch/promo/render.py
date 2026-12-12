@@ -1,6 +1,7 @@
 """Sonomill promo video, built as code from storyboard.md (second draft).
 
     python docs/launch/promo/render.py stills OUT_DIR 3.0 6.5 ...      # PNG stills at those seconds
+    python docs/launch/promo/render.py events events.json                # the beat list the sound is placed on
     python docs/launch/promo/render.py video OUT.mp4 [--scale 2] [--fps 25] [--sub 4] [--from 0] [--to 72]
 
 Everything is drawn in a 960 x 540 grid and scaled: --scale 1 is 960 x 540, 2 is 1080p, 4 is 4K.
@@ -13,11 +14,47 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = Path(__file__).resolve().parents[3]
 UW, UH = 960, 540
 S = 2                                   # pixels per unit; set by main()
-FPS = 25
+FPS = 50
 
-# ---- beats: shot start times (seconds). Shot n runs BEATS[n-1] to BEATS[n].
-BEATS = [0, 7, 14, 24, 33, 44, 53, 63, 72]
+# ---- beats. Each shot is drawn on its own design clock (DESIGN: the storyboard's first timing). PACE then maps the
+# ad's real time onto that clock, shot by shot: pairs of (real seconds, design seconds) from the shot's start, so the
+# still holds are squeezed and the moves keep their speed. Re-pacing a shot is an edit to its PACE line.
+DESIGN = [0, 7, 14, 24, 33, 44, 53, 63, 72]
+PACE = [
+    [(0, 0), (1.5, 2.0), (2.6, 4.15), (2.85, 5.0), (4.85, 7.0)],                                # 1 Messy
+    [(0, 0), (1.5, 1.8), (2.4, 4.9), (4.5, 7.0)],                                                # 2 Square
+    [(0, 0), (3.4, 3.8), (4.4, 7.9), (6.4, 9.9), (6.5, 10.0)],                                   # 3 Tagged
+    [(0, 0), (0.8, 1.0), (1.4, 1.6), (2.4, 3.8), (3.0, 4.4), (4.0, 6.6), (4.6, 7.2), (4.9, 7.6), (6.3, 9.0)],  # 4 Synced
+    [(0, 0), (4.4, 4.9), (5.2, 9.0), (7.2, 11.0)],                                               # 5 Mixed
+    [(0, 0), (2.5, 2.6), (4.0, 7.0), (6.0, 9.0)],                                                # 6 Shared
+    [(0, 0), (2.4, 2.6), (4.6, 7.8), (6.8, 10.0)],                                               # 7 Watched
+    [(0, 0), (3.7, 3.7), (6.2, 9.0)],                                                            # 8 logo and CTA
+]
+BEATS = [0.0]
+for _p in PACE:
+    BEATS.append(round(BEATS[-1] + _p[-1][0], 3))
 TOTAL = BEATS[-1]
+
+
+def design_time(k, lt):
+    """Real seconds into shot k -> the shot's design clock."""
+    p = PACE[k]
+    return float(_np_interp(lt, [a for a, _ in p], [b for _, b in p]))
+
+
+def real_time(k, dlt):
+    """The inverse: design seconds into shot k -> real seconds into the ad."""
+    p = PACE[k]
+    return BEATS[k] + float(_np_interp(dlt, [b for _, b in p], [a for a, _ in p]))
+
+
+def _np_interp(x, xs, ys):
+    if x <= xs[0]:
+        return ys[0]
+    for i in range(1, len(xs)):
+        if x <= xs[i]:
+            return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1])
+    return ys[-1]
 
 _COL = json.loads((ROOT / "design-system/tokens/tokens.json").read_text(encoding="utf-8"))["color"]
 C = {k: v["$value"] for g in _COL.values() if isinstance(g, dict) for k, v in g.items() if isinstance(v, dict) and "$value" in v}
@@ -410,7 +447,7 @@ def shot4(c, lt):
         dot(c, x, y, 7 * g if mv < 1 else lerp(7, 5, seg(lt, 8.9, 9.0)))
     sp = eo(seg(lt, 8.3, 9.0))
     if sp > 0:
-        sphere(c, BEATS[3] + lt, lerp(0.6, 1.0, sp), sp)
+        sphere(c, DESIGN[3] + lt, lerp(0.6, 1.0, sp), sp)
     big_word(c, "Synced", lt, 0.2, 7.3, True)
     line(c, "Synced lyrics.", lt, 1.0, 7.3, True)
     return "night"
@@ -448,7 +485,7 @@ def cover_box(i, s=None):
 
 
 def shot5(c, lt):
-    gt = BEATS[4] + lt
+    gt = DESIGN[4] + lt
     out = eio(seg(lt, 9.4, 9.9))
     glow(c, 480, 215, 170, SALT, 16, 1 - out)
     fl = eo(seg(lt, 10.2, 11.0))
@@ -645,10 +682,49 @@ def shot8(c, lt):
     x0 = UW / 2 - uw / 2
     if n:
         c.put(text_layer(URL[:n], f, NIGHT), P(x0) - 2, P(342) - 2)
-    if lt >= 1.9 and (lt < 3.7 or (lt - 3.7) % 1.0 < 0.5):   # caret: steady while typing, then blinks
+    if lt >= 1.9 and (lt < 3.7 or (lt - 3.7) % 2.1 < 1.05):   # caret: steady while typing, then blinks
         cx = x0 + f.getlength(URL[:n]) / S + 2
         car = Image.new("RGBA", (max(2, P(2)), P(22)), SEAL + (255,)); c.put(car, P(cx), P(342))
     return "seal"
+
+
+def events():
+    """The beat list the sound is placed on, from the same timings the shots above use (seconds into the ad)."""
+    B = DESIGN; ev = []
+
+    def add(name, t):   # t is on the design clock; store it in real seconds
+        k = max(i for i in range(8) if B[i] <= t + 1e-9) if t < B[8] else 7
+        ev.append({"name": name, "t": round(real_time(k, t - B[k]) if t < B[8] else TOTAL, 3)})
+    add("s1.thumb", B[0] + 0.15); add("s1.word", B[0] + 0.35)
+    for i in range(6):
+        add("s1.junk%d" % i, B[0] + 2.0 + i * 0.35)
+    add("s1.dot.leave", B[0] + 5.0); add("s1.dot.land", B[0] + 5.85); add("s1.square", B[0] + 6.9); add("s1.flood", B[0] + 7.0)
+    add("s2.word", B[1] + 0.2); add("s2.squash", B[1] + 5.5); add("s2.slide", B[1] + 5.8); add("s2.card", B[1] + 6.3)
+    for i in range(4):
+        add("s3.row%d" % i, B[2] + 0.3 + i * 0.35)
+    add("s3.dot.fly", B[2] + 2.0); add("s3.pill", B[2] + 2.8); add("s3.squash", B[2] + 8.3); add("s3.stretch", B[2] + 8.6)
+    add("s3.night", B[2] + 9.9)
+    for i, st in enumerate(STEPS):
+        add("s4.step%d" % i, B[3] + st)
+    add("s4.shrink", B[3] + 7.6); add("s4.dot.fall", B[3] + 8.3); add("s4.dot.land", B[3] + 8.9)
+    for i in range(5):
+        add("s5.cover%d" % i, B[4] + 2.6 + i * 0.25)
+    add("s5.dot.land", B[4] + 4.6); add("s5.squash", B[4] + 9.3); add("s5.cover.move", B[4] + 9.6)
+    add("s5.phone", B[4] + 10.8); add("s5.flood", B[4] + 11.0)
+    add("s6.card.a", B[5] + 1.0); add("s6.card.b", B[5] + 1.5); add("s6.scroll", B[5] + 1.5); add("s6.dot.land", B[5] + 2.4)
+    add("s6.squash", B[5] + 7.1); add("s6.morph", B[5] + 7.4); add("s6.flood", B[5] + 8.8)
+    add("s7.ok", B[6] + 0.6)
+    for i in range(len(BARS)):
+        add("s7.bar%d" % i, B[6] + 0.8 + i * 0.12)
+    lt, n = 0.0, int(ring_value(0.0))
+    while lt < 8.7:   # one event each time the jobs ring counts up
+        if int(ring_value(lt) + 1e-6) > n:
+            n = int(ring_value(lt) + 1e-6); add("s7.count%d" % n, B[6] + lt)
+        lt += 0.01
+    add("s7.squash", B[6] + 8.7); add("s7.grow", B[6] + 9.0); add("reveal", B[7])
+    add("s8.circle", B[7] + 0.3); add("s8.button", B[7] + 1.8); add("s8.logo", B[7] + 2.0); add("s8.tagline", B[7] + 2.0)
+    add("end", B[8])
+    return sorted(ev, key=lambda e: e["t"])
 
 
 SHOTS = [shot1, shot2, shot3, shot4, shot5, shot6, shot7, shot8]
@@ -687,9 +763,9 @@ def render_at(t):
     t = clamp(t, 0, TOTAL - 1e-4)
     k = next(i for i in range(8) if t < BEATS[i + 1])
     c = Canvas(FIELD[START_FIELD[k]])
-    field = SHOTS[k](c, t - BEATS[k])
+    field = SHOTS[k](c, design_time(k, t - BEATS[k]))
     # one slow camera push through the whole ad, easing to a stop before the end card
-    z = 1 + 0.05 * eo(clamp(t / 64))
+    z = 1 + 0.05 * eo(clamp(t / (BEATS[7] + 0.7)))
     im = c.im
     if z > 1.0005:
         W, H = im.size; w, h = W / z, H / z
@@ -725,6 +801,9 @@ def main(argv):
         S = float(argv[argv.index("--scale") + 1])
     if "--fps" in argv:
         FPS = int(argv[argv.index("--fps") + 1])
+    if argv[0] == "events":
+        Path(argv[1]).write_text(json.dumps(events(), indent=1))
+        return
     if argv[0] == "stills":
         out = Path(argv[1]); out.mkdir(parents=True, exist_ok=True)
         rest = argv[2:]
