@@ -200,7 +200,7 @@ services:
       start_period: 30s
 
   ollama:
-    image: ollama/ollama:0.13.0
+    image: ollama/ollama:0.40.21
     profiles: ["ollama"]
     restart: unless-stopped
     volumes:
@@ -210,7 +210,7 @@ services:
         aliases: ["ollama"]
 
   ollama-gpu:
-    image: ollama/ollama:0.13.0
+    image: ollama/ollama:0.40.21
     profiles: ["gpu"]
     restart: unless-stopped
     volumes:
