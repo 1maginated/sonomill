@@ -27,34 +27,6 @@
   ]
  },
  {
-  "type": "bed",
-  "file": "Synth Air Bed",
-  "at": 0,
-  "to_event": "end",
-  "db": -36,
-  "fade_in": 2,
-  "fade_out": 2,
-  "hp": 1500,
-  "env": [
-   [
-    0,
-    0
-   ],
-   [
-    "s7.squash",
-    0
-   ],
-   [
-    "reveal",
-    4
-   ],
-   [
-    "end",
-    0
-   ]
-  ]
- },
- {
   "event": "s1.thumb",
   "file": "Synth Soft Hit",
   "db": -18,
