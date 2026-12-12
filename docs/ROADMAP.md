@@ -118,9 +118,10 @@ G5. *Proposed (9 Dec):* first two weeks after launch. (Should)
     the family value ("Slowed (Heavy)"). Measuring against preview clips added the same
     day (`speed-tiers.py --previews`). Versions linked to their originals the same day (`songid.version_links`):
     one version of a song per daily mix, Radio list and recommendation lane, and a liked version also likes its original.
-16. Lyrics transcription and lyrics as a similarity signal (TODO-01). (Could) **Built 10 Dec, in review:** Qwen3-ASR with
+16. Lyrics transcription and lyrics as a similarity signal (TODO-01). (Could) **Built 10 Dec, merged (PR #101, fix #108):** Qwen3-ASR with
     Whisper fallback, marked AI files that real lyrics replace, lyrics vectors blended into recommendations at share 0
-    until `lyrics-eval.py` shows a gain, Settings > Lyrics. See `docs/LYRICS.md`.
+    until `lyrics-eval.py` shows a gain, Settings > Lyrics. See `docs/LYRICS.md`. Still open: run `lyrics-eval.py` on the
+    server's real plays for the measured gain (the done-when test below) before the share goes above 0.
 
 **Ideas (not scheduled)**
 
@@ -193,7 +194,7 @@ use. Security items from the same vault are tracked in the 7 Dec security audit 
 |---|---|---|
 | 12 Phonk/funk skew + activity tags (TODO-04, TODO-05) | Measure first: 20 fixed playlist-box prompts plus one week of daily mixes, record genre share; change one thing at a time (the "aggressive phonk... cowbell" example, hardcoded phonk mixes, history weight); re-measure. Activity tags get a spec, a clarify batch and `grill-me` on the data model before code; mixes become config, Gym is one preset. Admin UI for tags follows the UI rules (undo toast on delete, optimistic updates). | genre share before and after in the PR. **First PR (9 Dec):** measured with `skew-report.py`; playlist-box example made genre-neutral; mixes moved to config (`mixplan.py`, auto genre mixes, neutral themes); Gym is an admin activity tag in config; Radio calibrated to 90-day taste (`calibrate.py`). Owner's answers and the learning step for any tag: [ACTIVITY-TAGS.md](ACTIVITY-TAGS.md). **Second PR (9 Dec):** any tag learns from a playlist or seed songs (`activity_tags.py`, nightly, Genre field, share limit) and Library > Activity tags in the Admin tab. **Third PR (11 Dec):** the brain's ranking is calibrated in blocks of 5% (`calibrate.order`), so its top 10% keeps the long-term genre mix; `brain.py --calibration-preview` prints before and after on a real library, read-only. Still open: the box's 20-prompt run (needs the box model loaded) and the preview numbers from the server. |
 | 13 Synced-lyrics lag (TODO-03) | `systematic-debugging`: reproduce on 5 known songs, compare AmpSonic and Feishin, find the cause before fixing. If a UI fix is needed, use interruptible line transitions (V18). | cause named and a test for it |
-| 14 Cover review UI v2 (TODO-07) | V18 details: skeleton or BlurHash placeholders, optimistic flag with undo toast, keyboard hints (J/K to move, F to flag), tabular counts, before/after slider (original vs processed), `100dvh`. Vision review of flags uses "big model judges, check verifies". Impeccable `/audit` before the PR. | flagging 20 covers by keyboard only works |
+| 14 Cover review UI v2 (TODO-07) | V18 details: skeleton or BlurHash placeholders, optimistic flag with undo toast, keyboard hints (J/K to move, F to flag), tabular counts, before/after slider (original vs processed), `100dvh`. Vision review of flags uses "big model judges, check verifies". Impeccable `/audit` before the PR. | flagging 20 covers by keyboard only works. Checked by `tests/test_cover_review_keyboard.py` (headless browser, keys only; skips without Playwright and Chromium). |
 | 15 Slowed tier tag (TODO-02) | Tests first for tag writing; tier shown as a chip in the UI, not colour alone. | tag visible in Navidrome and the listener page |
 | 16 Lyrics as a signal (TODO-01) | Research free tools first (Whisper variants), measure on a fixed set, model downloads only when its switch is on, CPU-only path still works. | measured gain in the PR |
 
