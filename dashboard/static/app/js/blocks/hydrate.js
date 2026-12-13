@@ -7,7 +7,6 @@ export function hydrate(root) {
   // interactive widgets (Phase 8): loaded on demand and mounted ONCE into their empty placeholder, which owns its own DOM and timers afterwards
   const WIDGETS = {
     covreview: () => import('../widgets/covreview.js').then(m => m.mountCovReview),
-    camera: () => import('../widgets/camera.js').then(m => m.mountCamera),
     ask: () => import('../widgets/ask.js').then(m => m.mountAsk),
   };
   root.querySelectorAll('[data-widget]:not([data-mounted])').forEach(el => {

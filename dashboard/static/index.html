@@ -314,15 +314,6 @@ pre.logv{margin:0;font:var(--t-11)/1.4 var(--mono);white-space:pre-wrap;word-bre
 #cvlb .cap{color:var(--dim);font-family:var(--mono);font-size:var(--t-12)}
 #cvlb .cvb{width:min(520px,92vw)}
 @media (max-width:700px){#cvlb .big{flex-direction:column;align-items:center}#cvlb img{max-width:90vw;max-height:34vh}}
-.cam{display:flex;flex-direction:column;gap:var(--sp-2);font-size:var(--t-12)}
-.cam .row{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center;cursor:auto;border:none}
-.cam .row:hover{background:transparent}
-.cam .dim{color:var(--dim);font-family:var(--mono);font-size:var(--t-11)}
-.cam .btn.armed{border-color:var(--bad);background:var(--bad);color:var(--bg);font-weight:700}
-.cam .live{display:block;max-width:100%;width:640px;border-radius:var(--radius-xs);border:1px solid var(--line);background:#000}
-.cam .ev{display:flex;gap:var(--sp-2);align-items:center;padding:var(--sp-1) 0;border-top:1px solid var(--line)}
-.cam .ev img{width:80px;height:60px;object-fit:cover;border-radius:2px;background:var(--bg);border:1px solid var(--line)}
-.cam video{max-width:100%;width:640px;border-radius:var(--radius-xs)}
 
 .agent{display:flex;flex-direction:column;gap:var(--sp-2);font-size:var(--t-12)}
 .agent input,.agent select,.agent textarea{
@@ -441,7 +432,7 @@ let INFO={local:false,global:[]};
 const collapsed=store.get('navdash.collapsed',{});
 const DETAIL_PANELS=new Set([
   // These are useful when investigating, but duplicate the top-level status or describe a past/specialist run.
-  'system','history','agent','laptop_power','camera','covers','covers_redo',
+  'system','history','agent','laptop_power','covers','covers_redo',
   'design_lab','inset_rest','model_bench','server_power'
 ]);
 let masonryFrame=0;
@@ -488,7 +479,6 @@ const R={
     if((b.dropped||[]).length)h+=`<div class="txt">Dropped (not proposed until the date shown): ${b.dropped.map(x=>esc(x.name)+' until '+esc(x.until)+' '+bt('undrop',x.key,'Undrop')).join(' ; ')}</div>`;
     return h},
  agent:b=>'<div data-agent></div>',
- camera:b=>'<div data-camera></div>',
  covreview:b=>'<div data-covreview></div>',
  switch:b=>`<div class="lapsw"><button class="btn ${b.enabled?'':'swoff'}" data-lapsw="${b.enabled?'off':'on'}">${b.enabled?'Laptop is ON - click to switch OFF':'Laptop is OFF - click to switch ON'}</button><span class="swn">${b.enabled?'The server PC may use the laptop (the gate still decides when).':'Nothing on the server PC calls the laptop (cover jobs run on this PC only).'}${b.changed?' Changed '+esc(String(b.changed).replace('T',' '))+(b.by?' by '+esc(b.by):''):''}</span></div>`
 };
@@ -500,13 +490,12 @@ function render(card,d){
   card.querySelector('.sum').textContent=d.summary||'';
   card.querySelector('.chips').innerHTML=chipsHtml(d.folders);
   if(card.querySelector('[data-agent]')&&(d.blocks||[]).some(b=>b.type==='agent')){card.querySelector('.foot').textContent=`updated ${new Date(d.updated*1000).toLocaleTimeString()}`;alertsBy[d.id]=d.alerts||[];drawAlerts();return}
-  if(card.querySelector('[data-camera]')&&(d.blocks||[]).some(b=>b.type==='camera')){card.querySelector('.foot').textContent=`updated ${new Date(d.updated*1000).toLocaleTimeString()}`;alertsBy[d.id]=d.alerts||[];drawAlerts();return}
   if(card.querySelector('[data-covreview]')&&(d.blocks||[]).some(b=>b.type==='covreview')){card.querySelector('.foot').textContent=`updated ${new Date(d.updated*1000).toLocaleTimeString()}`;alertsBy[d.id]=d.alerts||[];drawAlerts();return}
   const bodyHtml=(d.blocks||[]).map(b=>{const f=R[b.type];
     return `<div class="blk">${b.title?`<div class="bt">${esc(b.title)}</div>`:''}${f?f(b):''}</div>`}).join('');
   const bodyEl=card.querySelector('.body');
   card.querySelector('.foot').textContent=`updated ${new Date(d.updated*1000).toLocaleTimeString()} - ${d.ms} ms`;
-  if(bodyEl.__h!==bodyHtml){bodyEl.innerHTML=bodyHtml;bodyEl.__h=bodyHtml;mountAgents(card);mountCamera(card);mountCovReview(card);addPair(card)}
+  if(bodyEl.__h!==bodyHtml){bodyEl.innerHTML=bodyHtml;bodyEl.__h=bodyHtml;mountAgents(card);mountCovReview(card);addPair(card)}
   alertsBy[d.id]=d.alerts||[];drawAlerts();
 }
 function drawAlerts(){
@@ -545,59 +534,8 @@ const AG={tok:store.get('navdash.agtok',''),sel:null,models:null,busy:false,bad:
 async function agApi(path,body){const h={'X-Dash':'1','X-Agent-Token':AG.tok};const o={headers:h,cache:'no-store'};
   if(body!==undefined){h['Content-Type']='application/json';o.method='POST';o.body=JSON.stringify(body)}
   const r=await fetch(path,o);let d={};try{d=await r.json()}catch(e){}if(!r.ok){const e=new Error(d.error||('HTTP '+r.status));e.code=r.status;throw e}return d}
-const CAM={pv:false,timer:null,bad:false,tokSeen:null,th:{},n:0};
 async function camBlob(path){const r=await fetch(path,{headers:{'X-Dash':'1','X-Agent-Token':AG.tok},cache:'no-store'});
   if(!r.ok){let d={};try{d=await r.json()}catch(e){}const e=new Error(d.error||('HTTP '+r.status));e.code=r.status;throw e}return URL.createObjectURL(await r.blob())}
-function mountCamera(card){
-  const el=card.querySelector('[data-camera]');if(!el||el.dataset.m)return;el.dataset.m='1';el.className='cam';
-  el.innerHTML=`<div class="row"><button class="btn" data-camarm disabled>Camera</button><span data-camstat class="dim">Loading...</span></div>
-<div class="row"><button class="btn" data-campv>Show live preview</button><button class="btn" data-camtest>Send test alert to phone</button><span class="dim" data-cammsg></span></div>
-<div data-camwrap hidden><img class="live" data-camimg alt="live camera picture"></div>
-<div class="dim" data-camnote></div>
-<div data-camvid></div>
-<div data-camev></div>`;
-  const q=s=>el.querySelector(s);const msg=t=>{q('[data-cammsg]').textContent=t||''};
-  function draw(s){
-    const b=q('[data-camarm]');b.disabled=false;b.classList.toggle('armed',s.armed);
-    b.textContent=s.armed?'ARMED (not present). Click when you are back to switch it off':'I am here. Click to ARM: I am NOT present';
-    const ph={off:'Camera is OFF (light off). Nothing is watching.',preview:'Live preview only. Not watching for movement.',
-      grace:`Armed. Leave the room: watching starts in ${s.grace_left} s.`,watching:`Armed and watching (motion in picture now ${s.motion_pct}%, ${s.fps} pictures/s).`,
-      recording:'MOVEMENT: recording a clip.',error:'ARMED BUT NO PICTURE: '+(s.error||'unknown')}[s.phase]||s.phase;
-    q('[data-camstat]').textContent=ph+(s.changed?'  (switched '+s.changed.replace('T',' ')+(s.by?' from '+s.by:'')+')':'');
-    q('[data-camnote]').textContent=`Phone alerts: install the ntfy app and subscribe to topic ${s.ntfy_topic} on ${s.ntfy_server}. Text only, no picture leaves this PC. Clips are kept ${s.retention_days} days, next alert at least ${s.cooldown_sec} s after the last.`;
-  }
-  async function status(){
-    if(AG.tok!==CAM.tokSeen){CAM.tokSeen=AG.tok;CAM.bad=false}
-    if(document.hidden||CAM.bad)return;
-    try{draw(await agApi('/api/camera/status'));if(q('[data-camstat]').textContent&&!CAM.pv)msg('')}
-    catch(e){if(e.code===401){CAM.bad=true;msg('Token refused. Save the right token in the prompt box.')}else msg(e.message)}
-  }
-  async function events(){
-    if(document.hidden||CAM.bad)return;
-    try{const ev=await agApi('/api/camera/events');const box=q('[data-camev]');
-      box.innerHTML=ev.length?ev.map(e=>`<div class="ev"><img data-th="${e.id}" alt=""><div><b>${esc(e.time.replace('T',' '))}</b> <span class="dim">${e.peak_pct}% changed, ${e.seconds} s${e.codec==='mp4v'?', plain codec':''}</span><br>${e.clip?`<button class="btn" data-play="${e.id}">Play clip</button>`:'<span class="dim">no clip</span>'}</div></div>`).join(''):'<div class="dim">No movement events yet.</div>';
-      for(const e of ev.slice(0,8)){const img=box.querySelector(`[data-th="${e.id}"]`);if(!img)continue;
-        if(CAM.th[e.id]){img.src=CAM.th[e.id];continue}
-        try{CAM.th[e.id]=await camBlob('/api/camera/thumb?id='+e.id);img.src=CAM.th[e.id]}catch(x){}}
-    }catch(e){}
-  }
-  function setPv(on){CAM.pv=on;q('[data-camwrap]').hidden=!on;q('[data-campv]').textContent=on?'Hide live preview':'Show live preview';clearTimeout(CAM.timer);
-    if(!on){const img=q('[data-camimg]');if(img.src&&img.src.startsWith('blob:'))URL.revokeObjectURL(img.src);img.removeAttribute('src');return}
-    pvLoop()}
-  async function pvLoop(){
-    if(!CAM.pv)return;
-    if(!document.hidden){try{const u=await camBlob('/api/camera/snapshot');const img=q('[data-camimg]');const old=img.src;img.src=u;if(old&&old.startsWith('blob:'))URL.revokeObjectURL(old);msg('')}
-      catch(e){msg(e.message);if(e.code===401){setPv(false);return}}}
-    CAM.timer=setTimeout(pvLoop,1000)}
-  q('[data-camarm]').onclick=async()=>{const b=q('[data-camarm]');b.disabled=true;
-    try{const s=await agApi('/api/camera/arm',{armed:!b.classList.contains('armed')});draw(s);toast(s.armed?'Camera ARMED: leave the room':'Camera switched off')}catch(e){msg(e.message)}b.disabled=false};
-  q('[data-campv]').onclick=()=>setPv(!CAM.pv);
-  q('[data-camtest]').onclick=async()=>{msg('Sending...');try{const r=await agApi('/api/camera/test',{});msg(r.sent?'Test alert sent. Check your phone.':'Could not send: '+(r.error||'unknown'))}catch(e){msg(e.message)}};
-  el.addEventListener('click',async ev=>{const b=ev.target.closest('[data-play]');if(!b)return;b.disabled=true;
-    try{const u=await camBlob('/api/camera/clip?id='+b.dataset.play);q('[data-camvid]').innerHTML=`<video controls autoplay playsinline src="${u}"></video><div class="dim">If the picture stays black the clip uses a plain codec: <a href="${u}" download="${b.dataset.play}.mp4">download it</a> and open it in VLC.</div>`}
-    catch(e){msg(e.message)}b.disabled=false});
-  status();events();setInterval(()=>{CAM.n++;status();if(CAM.n%3===0)events()},3000);
-}
 const CVR={items:[],f:'u',lim:24,ap:null,wasRun:false,lb:-1,t:null};
 async function cvApi(path,body){const o={headers:{'X-Dash':'1'},cache:'no-store'};
   if(body!==undefined){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}

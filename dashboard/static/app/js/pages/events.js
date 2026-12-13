@@ -10,7 +10,7 @@ import { skeleton } from '../ui/skeleton.js';
 import { eventRow, sourceTitle } from '../blocks/events.js';
 
 const K = 'navdash.ui.events.';
-const SRC_NAME = { sampler: 'Service check', camera: 'Camera', bootcheck: 'Boot check', gitsync: 'Git sync', covers: 'Covers' };
+const SRC_NAME = { sampler: 'Service check', bootcheck: 'Boot check', gitsync: 'Git sync', covers: 'Covers' };
 const srcName = id => SRC_NAME[id] || sourceTitle(id);
 const RANGES = [['24h', '24 h', 86400], ['7d', '7 d', 7 * 86400], ['30d', '30 d', 30 * 86400], ['90d', '90 d', 90 * 86400]];
 const LEVELS = [['all', 'All'], ['bad', 'Problems'], ['warn', 'Attention'], ['info', 'Info']];

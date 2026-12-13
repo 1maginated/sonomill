@@ -4,7 +4,7 @@ compares the set of alert keys with the previous minute and appends one line per
     {"t": unix s, "key": str, "level": "warn"|"bad", "text": str, "source": panel id, "state": "open"|"clear"}
 Service availability (Navidrome, Immich, laptop reachable) is derived from the last two rows of metrics-history.jsonl.
 This file is the ONLY thing this module writes (plan X9). Kept: 90 days, trimmed at 6 MB (owner's answer to Q12). One writer: the thread started by start().
-The reader (events()) also merges read-only adapters over files that already exist: cover runner events, camera clips,
+The reader (events()) also merges read-only adapters over files that already exist: cover runner events,
 boot-check, git sync problems. Adapter rows are never written to the journal.
 """
 import sys as _sys
@@ -241,21 +241,6 @@ def _adapt_covers(since):
     return out
 
 
-def _adapt_camera(since):
-    try:
-        import camwatch
-        path = os.path.join(camwatch.get().clip_dir, "events.jsonl")
-    except Exception:
-        return []
-    out = []
-    for d in _read_lines(path, tail=200_000):
-        t = _ts(d.get("time"))
-        if t is None or t < since:
-            continue
-        out.append(_row(t, "camera:%s" % d.get("id"), "info", "Camera motion clip, %s s, peak %s%%" % (d.get("seconds"), d.get("peak_pct")), "camera"))
-    return out
-
-
 def _tail_text(path, nbytes=200_000):
     try:
         size = os.path.getsize(path)
@@ -294,7 +279,7 @@ def _adapt_git(since):
     return out
 
 
-ADAPTERS = {"covers": _adapt_covers, "camera": _adapt_camera, "bootcheck": _adapt_boot, "gitsync": _adapt_git}
+ADAPTERS = {"covers": _adapt_covers, "bootcheck": _adapt_boot, "gitsync": _adapt_git}
 
 
 # ---------- reader (GET /api/events) ----------
