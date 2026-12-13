@@ -238,7 +238,7 @@ _results = {}
 _locks = {}
 
 
-# The owner's own panels (a camera, lab pages, experiments) live in a private folder that the repo ignores. They load like
+# The owner's own panels (lab pages, experiments) live in a private folder that the repo ignores. They load like
 # any other panel, and they never show to an admin who comes through the listener page (hidden_panels()).
 LOCAL_PANELS = Path(os.environ.get("SONOMILL_LOCAL_PANELS") or (common.NAV / "local" / "panels"))
 
@@ -434,15 +434,14 @@ def static_file(rel):
 # X-Sonomill-Proxy: <the secret in dashboard/proxy.token>. Such a request is never "this PC": require_local() actions fail, the
 # owner-only areas below are refused, and the hidden panels never appear in /api/panels, /api/feed or /api/panel/<id>.
 PROXY_TOKEN = HERE / "proxy.token"
-PROXY_DENY = ("/api/camera/", "/api/agent/", "/api/pair", "/api/browse", "/api/img", "/api/text", "/api/open", "/legacy",
-              "/api/laptop", "/cover-audit", "/api/cover-audit/",
-              "/api/git/")      # 7 Dec 2026 (SEC-04): Commit now / Pull now belong to the hidden git_sync panel
+# 13 Dec 2026 (roadmap item 18, owner's decision: admins are owners): admins reach everything the owner does, except the
+# classic page and Immich (the owner's 1 Dec privacy ask). The security camera was removed on 13 Dec 2026 (not part of Sonomill).
+PROXY_DENY = ("/legacy",)
 # 10 Dec 2026: cover review (/review, /api/review/*, panel "review") is open to the Admin tab. The owner runs the server only
 # through it now, and Navidrome admins are Sonomill admins; ids are checked against the cover list and posts need X-Dash.
 # Panels from the private folder (LOCAL_PANELS) are hidden too, without being named here. The cover experiments, model
 # bench and design lab stay named until every server has moved its copies into local/panels.
-PROXY_HIDDEN = {"agent", "camera", "immich", "laptop", "laptop_power", "git_sync", "overview", "next", "design_lab",
-                "model_bench", "covers_rect", "covers_redo", "covers_v7", "inset_rest"}
+PROXY_HIDDEN = {"immich"}
 _ptok = {"mt": None, "v": None}
 
 
@@ -647,7 +646,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _is_tailnet(self):
         """A tailnet device the dashboard trusts. 21 Nov 2026 (multi-user slice 8, docs/MULTI_USER_PLAN.md 5.8): once other
-        listeners can reach this PC, only the owner's own devices may use the dashboard and camera. users.json
+        listeners can reach this PC, only the owner's own devices may use the dashboard. users.json
         "owner_device_ips": [...] lists them; while that list is empty or missing, any 100.64.0.0/10 address is trusted,
         exactly as before (feedhealth.py warns about that while multi-user is on)."""
         if getattr(self, "_proxied", False):          # the listener page checked the Navidrome admin login
@@ -694,44 +693,6 @@ class Handler(BaseHTTPRequestHandler):
         log("ask from %s (%s, %ss)" % ("admin " + str(self.headers.get("X-Sonomill-User") or "?")[:40] if self._proxied else self.client_address[0], res["mode"], res["secs"]))
         return self._send(200, res)
 
-    def _camera(self, method, route, q):
-        """Security camera API (camwatch.py): this PC or a tailnet device (the tailnet is only the owner's) plus the X-Dash header. No token (owner's choice, 26 Oct).
-        Anything outside this PC and the tailnet gets 403, and the dashboard is not bound to the LAN at all."""
-        if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
-            return self._send(403, {"error": "The camera only works from this PC or your Tailscale devices."})
-        try:
-            import camwatch
-        except Exception as e:
-            return self._send(503, {"error": "camera module not loaded: %s" % type(e).__name__})
-        W = camwatch.get()
-        if method == "GET":
-            if route == "/api/camera/status":
-                return self._send(200, W.status())
-            if route == "/api/camera/snapshot":
-                jpg = W.snapshot()
-                return self._send(200, jpg, "image/jpeg") if jpg else self._send(503, {"error": W.err or "no picture from the camera"})
-            if route == "/api/camera/events":
-                return self._send(200, W.events())
-            if route in ("/api/camera/clip", "/api/camera/thumb"):
-                p = W.media_path((q.get("id") or [""])[0], "clip" if route.endswith("clip") else "thumb")
-                if not p or os.path.getsize(p) > 150_000_000:
-                    return self._send(404, {"error": "no such clip"})
-                with open(p, "rb") as f:
-                    return self._send(200, f.read(), "video/mp4" if route.endswith("clip") else "image/jpeg")
-            return self._send(404, {"error": "not found"})
-        body = self._json(1024)
-        if body is None:
-            return self._send(400, {"error": "bad json"})
-        if route == "/api/camera/arm":
-            if not isinstance(body.get("armed"), bool):
-                return self._send(400, {"error": "send {\"armed\": true|false}"})
-            W.set_armed(body["armed"], "dashboard " + self.client_address[0])
-            _results.clear()
-            log("camera " + ("ARMED" if body["armed"] else "disarmed") + " from " + self.client_address[0])
-            return self._send(200, W.status())
-        if route == "/api/camera/test":
-            return self._send(200, {"sent": bool(W.test_alert()), "error": W.err if W.err.startswith("ntfy") else ""})
-        return self._send(404, {"error": "not found"})
 
     def _review(self, method, route, q):
         """Cover approve/skip page (cover_review.py): this PC, the tailnet or the Admin tab (Navidrome admins). Decisions are
@@ -1005,8 +966,6 @@ class Handler(BaseHTTPRequestHandler):
                         pass
                 log("wallpaper uploaded from %s (%d KB)" % (self.client_address[0], len(raw) // 1024))
                 return self._send(200, {"url": "/app/%s.%s?v=%d" % (stem, ext, dest.stat().st_mtime_ns)})
-            if route.startswith("/api/camera/"):
-                return self._camera("POST", route, {})
             if route == "/api/ask":
                 return self._ask()
             if route != "/api/open":
@@ -1039,8 +998,6 @@ class Handler(BaseHTTPRequestHandler):
             path = self.path.split("?")[0]
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             qp = (q.get("path") or [""])[0]
-            if path.startswith("/api/camera/"):
-                return self._camera("GET", path, q)
             # ---- Main app at /; /next stays as an alias, classic page at /legacy ----
             if path.startswith("/app/"):
                 sf = static_file(path[len("/app/"):])
@@ -1183,13 +1140,6 @@ if __name__ == "__main__":
             log("events journal started")
         except Exception:
             log("events journal failed: " + traceback.format_exc().splitlines()[-1])
-    if os.environ.get("DASH_NO_SAMPLER") != "1" and os.environ.get("DASH_NO_CAMERA") != "1":   # test servers must not open the camera
-        try:
-            import camwatch
-            camwatch.start(lambda: ("http://%s:%d/" % (STATE["tailscale"], PORT)) if STATE.get("tailscale") else "")
-            log("camera watcher started (the camera itself stays off until armed or previewed)")
-        except Exception:
-            log("camera watcher failed: " + traceback.format_exc().splitlines()[-1])
     bind = os.environ.get("DASH_HOST", "127.0.0.1")       # 30 Nov 2026: Docker sets 0.0.0.0 (the published port limits access)
     # 1 Dec 2026 (owner: no raw dashboard in public installs): the dashboard has no login of its own, so it no longer binds the
     # Tailscale address by itself. Admins use the listener page's Admin tab. The original server opts back in with

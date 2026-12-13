@@ -43,7 +43,7 @@ function cookieRow(r, owner) {
     ? `<form class="kx-cookie" data-id="${esc(r.id)}" autocomplete="off"><label class="kx-lab" for="kc-${esc(r.id)}">Browser name or cookies.txt path</label>
         <div class="kx-inrow"><input class="inp plain" id="kc-${esc(r.id)}" name="value" type="text" spellcheck="false" maxlength="400" value="${esc(r.value || '')}" placeholder="empty = no cookies">
         <button type="submit" class="btn pri sm">Save</button></div></form>`
-    : `<p class="sx-foot">${r.source === 'env' ? 'Set by an environment variable.' : 'Only the server’s owner changes this, from the server PC or its tailnet.'}</p>`;
+    : `<p class="sx-foot">${r.source === 'env' ? 'Set by an environment variable.' : 'Changed from the server PC, the owner’s devices or the Admin tab.'}</p>`;
   return `<li class="kx-row"><div class="kx-head"><b>${esc(r.label)}</b>${state}</div>
     <p class="muted kx-what">${esc(r.what)} ${r.get_url ? `<a href="${esc(r.get_url)}" target="_blank" rel="noopener noreferrer">How to export cookies ${icon('external-link')}</a>` : ''}</p>${body}</li>`;
 }

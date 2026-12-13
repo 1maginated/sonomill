@@ -5,7 +5,6 @@
 //   Machines the server (load, temperatures, power, disks, services, containers) and the laptop
 //   Backups  every safety check, passing ones included, and how to restore
 //   Logs     the log registry and viewer (unchanged from the Events page)
-//   Camera   the security camera widget
 // Replaces the Server, Tasks and Events pages. Figures come from /api/feed and the owning panels; the page computes nothing new.
 import { esc } from '../util.js';
 import { store, ls } from '../store.js';
@@ -217,15 +216,7 @@ function ask(root) {
   return () => {};
 }
 
-/* ---------------- Camera ---------------- */
-function camera(root) {
-  root.innerHTML = `<div class="sys-grid">${section({ id: 'cam', ic: 'camera', title: 'Security camera', sub: '', cls: 'full', panel: 'camera', body: '<div data-widget="camera"></div>' })}</div>`;
-  hydrate(root);
-  const w = watchPanel(root, 'camera', 30, r => text(subOf(root, 'cam'), (r && r.summary) || ''));
-  return () => w.stop();
-}
-
 export function mount(root, { tab }) {
-  const views = { health, ask, jobs, machines, backups, logs, camera };
+  const views = { health, ask, jobs, machines, backups, logs };
   return (views[tab] || health)(root);
 }

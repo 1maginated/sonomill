@@ -1,4 +1,4 @@
-/* widgets.css - styles for the interactive widgets (folder browser, cover review, camera, Ask box). Tokens only (plan 16.5). */
+/* widgets.css - styles for the interactive widgets (folder browser, cover review, Ask box). Tokens only (plan 16.5). */
 
 /* ---------- Folder browser ---------- */
 .wb-wrap { position: fixed; inset: 0; z-index: 105; background: var(--scrim); display: flex; align-items: center; justify-content: center; padding: var(--s4); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
@@ -70,22 +70,6 @@ pre.wb-log { margin: 0; font: var(--fs-caption)/var(--lh-small) var(--mono); whi
   .cv-big img { max-width: 90vw; max-height: 34vh; }
   .cv-wrap .cvb { padding-bottom: env(safe-area-inset-bottom); margin-top: auto; }
   .cv-wrap .cvb .btn { min-height: 56px; font-size: var(--fs-lead); }
-}
-
-/* ---------- Camera (Phase 8c) ---------- */
-.camw { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
-.camw .cam-row { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
-.camw .cam-dim { color: var(--text-2); font-family: var(--mono); font-size: var(--fs-caption); }
-.camw .cam-arm { min-height: 44px; text-align: left; white-space: normal; }
-.camw .cam-live { display: block; width: 100%; max-width: 640px; border-radius: var(--r-tile); border: 1px solid var(--line); background: var(--surface-3); }
-.camw video { display: block; width: 100%; max-width: 640px; border-radius: var(--r-tile); border: 1px solid var(--line); background: var(--surface-3); }
-.camw .cam-ev { display: flex; gap: var(--s3); align-items: center; padding: var(--s2) 0; border-top: 1px solid var(--line); }
-.camw .cam-ev img { width: 80px; height: 60px; object-fit: cover; flex: none; border-radius: var(--r-row); background: var(--surface-3); border: 1px solid var(--line); }
-
-@media (max-width: 767px) {
-  .camw .cam-arm { width: 100%; min-height: 56px; font-size: var(--fs-lead); }
-  .camw .cam-row .btn { flex: 1 1 auto; }
-  .camw .cam-live, .camw video { max-width: 100%; }
 }
 
 /* ---------- Ask box (7 Dec 2026, widgets/ask.js): read-only questions answered from the dashboard's own data ---------- */
