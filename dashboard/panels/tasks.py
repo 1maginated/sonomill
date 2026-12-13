@@ -55,7 +55,14 @@ def _builtin():
                 when = c.ago((now - datetime.fromisoformat(last)).total_seconds())
             except Exception:
                 when = last
-        if ex in (0, None):
+        held = [s for s in j.get("steps") or [] if s.get("state") == "held"]
+        if held and ex in (0, None) and state != "running":
+            # 13 Dec 2026 (roadmap item 20): the storage guard held the job back; it runs again by itself once there is room
+            tone, res_txt = "warn", "held: disk nearly full"
+            alerts.append({"level": "warn", "text": "Task '%s' is held back: %s" % (j.get("title") or name, held[0].get("why") or "low disk space")})
+            if status == "ok":
+                status = "warn"
+        elif ex in (0, None):
             tone, res_txt = ("info", "running") if state == "running" else (("ok", "ok") if ex == 0 else ("", "not run yet"))
         else:
             tone, res_txt = "bad", "exit %s" % ex
