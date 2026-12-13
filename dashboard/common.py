@@ -63,6 +63,21 @@ def assistant_enabled():
     return _sp._as_bool(_assistant_block().get("enabled", True), True)
 
 
+def camera_enabled():
+    """13 Dec 2026 (owner: "the camera isnt relevant to sonomill, thats for me personally"): the security camera is OFF unless
+    dashboard\\config.json says "camera": {"enabled": true}. SONO_CAMERA=1/0 wins. Off means no watcher, no /api/camera/* and
+    no camera panel, for everyone. The code stays for the owner's own setup until it moves to an app of its own."""
+    e = os.environ.get("SONO_CAMERA")
+    if e is not None and e.strip():
+        return _sp._as_bool(e, False)
+    try:
+        with open(Path(__file__).resolve().parent / "config.json", encoding="utf-8-sig") as f:
+            blk = json.load(f).get("camera") or {}
+    except Exception:
+        blk = {}
+    return _sp._as_bool(blk.get("enabled", False) if isinstance(blk, dict) else False, False)
+
+
 def assistant_model():
     """The model the Ask box uses: config "assistant" "model", else "" (then ai_model, then whatever the backend has loaded)."""
     m = _assistant_block().get("model")

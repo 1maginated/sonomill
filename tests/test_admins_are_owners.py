@@ -191,5 +191,27 @@ class KeysPanel(unittest.TestCase):
         self.assertEqual(_SyncThread.sent, [])
 
 
+
+class CameraOff(unittest.TestCase):
+    """Owner, 13 Dec 2026: the camera isn't part of Sonomill. Off unless switched on, for everyone."""
+
+    def test_off_by_default_and_switchable(self):
+        import common
+        with mock.patch.object(common, "_assistant_block", return_value={}), \
+                mock.patch.dict(os.environ, {"SONO_CAMERA": ""}), \
+                mock.patch("builtins.open", side_effect=FileNotFoundError):
+            self.assertFalse(common.camera_enabled())
+        with mock.patch.dict(os.environ, {"SONO_CAMERA": "1"}):
+            self.assertTrue(common.camera_enabled())
+
+    def test_camera_panel_left_out_when_off(self):
+        os.environ.setdefault("DASH_NO_SAMPLER", "1")
+        import server
+        import common
+        with mock.patch.object(common, "camera_enabled", return_value=False):
+            self.assertNotIn("camera", {p["id"] for p in server.load_panels()})
+        with mock.patch.object(common, "camera_enabled", return_value=True):
+            self.assertIn("camera", {p["id"] for p in server.load_panels()})
+
 if __name__ == "__main__":
     unittest.main()

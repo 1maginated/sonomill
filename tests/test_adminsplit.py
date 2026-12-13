@@ -145,9 +145,11 @@ class DashboardProxyGate(unittest.TestCase):
     def test_token_and_deny_list(self):
         self.assertEqual(self.get("/app/nope.js", "wrong"), 403)
         self.assertEqual(self.get("/app/nope.js", "T" * 43), 404)                 # through the gate, then simply not found
-        for p in ("/api/camera/status", "/api/agent/convs", "/api/text?path=x", "/api/browse", "/api/panel/immich",
-                  "/api/panel/agent", "/legacy"):
+        for p in ("/api/camera/status", "/api/panel/immich", "/legacy"):
             self.assertEqual(self.get(p, "T" * 43), 403, p)
+        # 13 Dec 2026 (roadmap item 18, admins are owners): the rest of the owner's areas open to admins
+        self.assertEqual(self.server.PROXY_DENY, ("/api/camera/", "/legacy"))
+        self.assertEqual(self.server.PROXY_HIDDEN, {"camera", "immich"})
 
     def test_cover_review_opens_in_the_admin_tab(self):
         """10 Dec 2026: the owner only uses the Admin tab now. Library > Covers > Review and apply (panel review,
@@ -159,7 +161,7 @@ class DashboardProxyGate(unittest.TestCase):
             for p in ("/api/review/list", "/api/review/apply-status", "/review"):
                 self.assertEqual(self.get(p, "T" * 43), 200, p)
         self.assertNotIn("review", self.server.PROXY_HIDDEN)
-        for p in ("/api/camera/status", "/api/browse", "/legacy", "/api/cover-audit/list"):
+        for p in ("/api/camera/status", "/legacy"):
             self.assertEqual(self.get(p, "T" * 43), 403, p)
 
     def test_proxied_is_never_local_and_hidden_entries_drop(self):

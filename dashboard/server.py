@@ -276,8 +276,11 @@ def load_panels():
         if name not in found:
             del _mods[name]
     panels = []
+    camera_on = common.camera_enabled()
     for name, (mt, mod, err, local) in found.items():
         pid = getattr(mod, "ID", Path(name).stem) if mod else Path(name).stem
+        if pid == "camera" and not camera_on:                 # 13 Dec 2026: off unless switched on (common.camera_enabled)
+            continue
         panels.append({"id": pid, "title": getattr(mod, "TITLE", pid) if mod else name,
                        "order": getattr(mod, "ORDER", 100) if mod else 999,
                        "ttl": getattr(mod, "TTL", 30) if mod else 60, "mod": mod, "err": err,
@@ -434,15 +437,14 @@ def static_file(rel):
 # X-Sonomill-Proxy: <the secret in dashboard/proxy.token>. Such a request is never "this PC": require_local() actions fail, the
 # owner-only areas below are refused, and the hidden panels never appear in /api/panels, /api/feed or /api/panel/<id>.
 PROXY_TOKEN = HERE / "proxy.token"
-PROXY_DENY = ("/api/camera/", "/api/agent/", "/api/pair", "/api/browse", "/api/img", "/api/text", "/api/open", "/legacy",
-              "/api/laptop", "/cover-audit", "/api/cover-audit/",
-              "/api/git/")      # 7 Dec 2026 (SEC-04): Commit now / Pull now belong to the hidden git_sync panel
+# 13 Dec 2026 (roadmap item 18, owner's decision: admins are owners): admins reach everything the owner does, except the
+# camera (switched off for everyone, not part of Sonomill), the classic page and Immich (the owner's 1 Dec privacy ask).
+PROXY_DENY = ("/api/camera/", "/legacy")
 # 10 Dec 2026: cover review (/review, /api/review/*, panel "review") is open to the Admin tab. The owner runs the server only
 # through it now, and Navidrome admins are Sonomill admins; ids are checked against the cover list and posts need X-Dash.
 # Panels from the private folder (LOCAL_PANELS) are hidden too, without being named here. The cover experiments, model
 # bench and design lab stay named until every server has moved its copies into local/panels.
-PROXY_HIDDEN = {"agent", "camera", "immich", "laptop", "laptop_power", "git_sync", "overview", "next", "design_lab",
-                "model_bench", "covers_rect", "covers_redo", "covers_v7", "inset_rest"}
+PROXY_HIDDEN = {"camera", "immich"}
 _ptok = {"mt": None, "v": None}
 
 
@@ -697,6 +699,8 @@ class Handler(BaseHTTPRequestHandler):
     def _camera(self, method, route, q):
         """Security camera API (camwatch.py): this PC or a tailnet device (the tailnet is only the owner's) plus the X-Dash header. No token (owner's choice, 26 Oct).
         Anything outside this PC and the tailnet gets 403, and the dashboard is not bound to the LAN at all."""
+        if not common.camera_enabled():
+            return self._send(404, {"error": "The camera is switched off (dashboard config.json \"camera\": {\"enabled\": true})."})
         if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
             return self._send(403, {"error": "The camera only works from this PC or your Tailscale devices."})
         try:
@@ -1183,7 +1187,7 @@ if __name__ == "__main__":
             log("events journal started")
         except Exception:
             log("events journal failed: " + traceback.format_exc().splitlines()[-1])
-    if os.environ.get("DASH_NO_SAMPLER") != "1" and os.environ.get("DASH_NO_CAMERA") != "1":   # test servers must not open the camera
+    if os.environ.get("DASH_NO_SAMPLER") != "1" and os.environ.get("DASH_NO_CAMERA") != "1" and common.camera_enabled():   # test servers must not open the camera
         try:
             import camwatch
             camwatch.start(lambda: ("http://%s:%d/" % (STATE["tailscale"], PORT)) if STATE.get("tailscale") else "")
