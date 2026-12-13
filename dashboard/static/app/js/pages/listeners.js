@@ -251,7 +251,7 @@ function accessTab(d) {
       ? section({ id: 'dev', ic: 'lock', title: 'Your devices', sub: 'not needed without Tailscale', cls: 'full',
           body: `<p class="muted">Only this computer and Navidrome admins (through the Admin tab) can open the dashboard. If you set up Tailscale later, pick your own devices here.</p>` })
       : section({ id: 'dev', ic: 'lock', title: 'Your devices', sub: d.devices.length ? `${d.devices.length} allowed; ${d.enforcing ? 'enforced' : 'saved, enforced after a dashboard restart'}` : 'none set: every device on your tailnet can open it', cls: 'full',
-      body: `<p class="muted">Only ticked devices (and this PC) can use the dashboard and the camera.</p><div class="lx-feats lx-gap">${rows || unavailable('tailscale status did not answer.')}</div>
+      body: `<p class="muted">Only ticked devices (and this PC) can use the dashboard.</p><div class="lx-feats lx-gap">${rows || unavailable('tailscale status did not answer.')}</div>
         <div class="lx-btns"><button type="button" class="btn pri" data-do="devices">Save devices</button></div><div class="lx-res" aria-live="polite"></div>` })) +
     section({ id: 'chk', ic: 'shield', title: 'Security checklist', sub: 'before you share this PC', cls: 'full', body: `<div class="cks">${checks}</div>` }) +
     section({ id: 'grant', ic: 'network', title: 'Tailscale grant', sub: 'only Navidrome and the listen receiver for shared-in people', cls: 'full', body: grant });

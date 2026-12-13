@@ -94,7 +94,7 @@ SERVICES = {
         "legacy": None},
     "backup_password": {
         "label": "Backup password", "kind": "secret", "local_only": True,
-        "what": "Encrypts the backup. Made on the first run; print it with `python backup.py password` and keep it off this machine. "
+        "what": "Encrypts the backup. Made on the first run; print it with `sonomill script backup.py password` and keep it off this machine. "
                 "Change it only when restoring onto a new machine: a different password cannot open the existing backup.",
         "used_by": "backup.py", "get_url": "", "get_hint": "Made for you on the first backup.", "placeholder": "", "legacy": None},
     "ntfy_url": {

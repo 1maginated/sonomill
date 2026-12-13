@@ -13,7 +13,6 @@ dashboard/config.json
 *.cookies
 receiver-token.txt
 welcome.txt
-camera-config.json*
 
 # --- databases and their copies ---
 *.db

@@ -339,7 +339,7 @@ def _user_checks():
         raw = _j.loads((users.CONFIG).read_text(encoding="utf-8-sig"))
         if not raw.get("owner_device_ips"):
             out.append({"key": "users:dashboard", "name": "dashboard access", "level": "warn",
-                        "text": "Multi-user is on but users.json has no owner_device_ips: the dashboard and camera still trust every tailnet device"})
+                        "text": "Multi-user is on but users.json has no owner_device_ips: the dashboard still trusts every tailnet device"})
     except Exception:
         pass
     try:

@@ -140,9 +140,10 @@ class Dashboard(unittest.TestCase):                        # SEC-03, SEC-04
         import server as D
         cls.D = D
 
-    def test_git_routes_denied_to_proxy(self):
-        self.assertTrue("/api/git/commit".startswith(self.D.PROXY_DENY))
-        self.assertTrue("/api/git/pull".startswith(self.D.PROXY_DENY))
+    def test_git_routes_open_to_admins(self):
+        # 13 Dec 2026 (roadmap item 18): admins are owners, so the git sync panel's Commit now / Pull now open to them too.
+        self.assertFalse("/api/git/commit".startswith(self.D.PROXY_DENY))
+        self.assertFalse("/api/git/pull".startswith(self.D.PROXY_DENY))
 
     def test_owner_devices(self):
         D = self.D

@@ -35,7 +35,7 @@ Installs from before December 2026 keep working: an older key file next to Sonom
 | Spotify | Not built yet. A playlist import is planned; it will get a row here. | | | |
 
 Made for you, per install (nothing to enter): the listen-receiver tokens for Web Scrobbler and the Navidrome plugin, the
-admin proxy token, AudioMuse-AI's passwords (`audiomuse_setup.py`), and the camera alert topic.
+admin proxy token, and AudioMuse-AI's passwords (`audiomuse_setup.py`).
 
 Owner-only rows (shown and changed only from the server PC or its tailnet, never by admins through the listener page):
 FreeLLMAPI key (a local cloud-model gateway), Immich API key (photos), Tavily key (one experiment script), and the cookie

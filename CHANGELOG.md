@@ -13,6 +13,21 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 - Slowed, Sped Up and Nightcore songs now also get a measured tier in the Genre field, such as "Slowed (Heavy)",
   from how much they are really slowed or sped up, not from what the uploader wrote. Songs not measured yet keep only
   "Slowed". An Admin checkbox turns it off.
+- Many more slowed and sped-up songs get a measured tier: when the original isn't in your library, the weekly job
+  measures the song against the original's 30-second preview clip from Deezer or iTunes, then deletes the clip.
+- Each slowed, sped-up or nightcore song is now linked to its original when the original is in your library. Daily
+  mixes, Radio and recommendations hold one version of a song instead of stacking the original and its slowed
+  copies, and starring a slowed version also counts as liking the original. `python songid.py --links` lists
+  the links.
+- Slowed, sped-up and nightcore copies uploaded by a channel that only posts such versions (a "slowed + reverb"
+  channel, say) now link to their original too, when exactly one original in your library has the same title.
+
+### Changed
+
+- Daily mixes: the songs Sonomill rates best for you now keep the same mix of genres you play over time, instead of
+  one genre you played a lot lately taking the whole top of the list. Nothing is dropped; a song may just move a little
+  further down. `python brain.py --calibration-preview` shows the change on your library without saving anything, and
+  `BRAIN_CALIBRATE=0` turns it off.
 
 ### Changed
 

@@ -18,7 +18,7 @@ export const PAGES = {
   system: {
     title: 'System', icon: 'server', load: () => import('./pages/system.js'),
     tabs: [{ id: 'health', title: 'Health' }, { id: 'ask', title: 'Ask' }, { id: 'jobs', title: 'Jobs' }, { id: 'machines', title: 'Machines' }, { id: 'backups', title: 'Backups' },
-      { id: 'logs', title: 'Logs' }, { id: 'camera', title: 'Camera' }],
+      { id: 'logs', title: 'Logs' }],
   },
   project: {
     title: 'Project', icon: 'layers', load: () => import('./pages/project.js'),
@@ -49,7 +49,7 @@ export const GROUPS = [
 const ALIASES = {
   events: { live: ['system', 'health'], history: ['system', 'health'], logs: ['system', 'logs'], '': ['system', 'health'] },
   tasks: { '': ['system', 'jobs'] },
-  server: { camera: ['system', 'camera'], '': ['system', 'machines'] },
+  server: { '': ['system', 'machines'] },
   navidrome: { '': ['library', 'navidrome'], listening: ['listening', ''] },
   covers: { '': ['library', 'covers'] },
   immich: { '': ['photos', ''] },
@@ -93,7 +93,7 @@ const SHOWN = {
   next: ['#/overview/todo', 'Home, To do'], overview: ['#/project/map', 'Project, Map'], review: ['#/library/covers', 'Library, Covers'], covers: ['#/library/covers', 'Library, Covers'],
   cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'],
   serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'],
-  server_storage: ['#/system/machines', 'System, Machines'], camera: ['#/system/camera', 'System, Camera'], git_sync: ['#/project/git', 'Project, Git'],
+  server_storage: ['#/system/machines', 'System, Machines'], git_sync: ['#/project/git', 'Project, Git'],
   immich: ['#/photos', 'Photos'], navidrome: ['#/library/navidrome', 'Library, Navidrome'], tasks: ['#/system/jobs', 'System, Jobs'],
   server_power: ['#/system/machines', 'System, Machines'], pipeline: ['#/library', 'Library, Tagging'], listening_now: ['#/listening', 'Listening'], activity: ['#/library/tags', 'Library, Activity tags'],
   listening: ['#/listening', 'Listening'], brain_slate: ['#/listening', 'Listening'], laptop: ['#/system/machines', 'System, Machines'],

@@ -78,5 +78,12 @@ The nightly run adds the tier next to the family value, so a heavily slowed song
 family value. A tier name follows a renamed family ("Slow (Heavy)"). `"tiers": false` (or the Admin checkbox) keeps
 tiers out and removes the ones already written. Undo puts them back like any other change.
 
-On the original server only 59 of 938 edits had a measurement on 9 Dec 2026. More come from measuring against a
-preview clip of the original when it isn't in the library (planned).
+On the original server only 59 of 938 edits had a measurement on 9 Dec 2026, because most originals are not in the
+library. So the weekly job also runs `speed-tiers.py --previews`: for a song whose original is not in the library it
+searches Deezer, then iTunes, for the original by its title words, downloads the original's 30-second preview clip to
+a temporary folder, measures the song against it and deletes the clip. Only the measurement is kept
+(`speed-tiers.jsonl`, original `preview:deezer:<id>`), and it counts only when the match is confident. A song with no
+clip found is tried again after 30 days. Library pairs go first; previews use what is left of the 20-minute budget.
+
+What leaves the server: the title words (as the length search already sent) and a download of the clip from Deezer's
+or Apple's own media servers. To stop it, remove `--previews` from the `speed-tiers` step in your schedule.
