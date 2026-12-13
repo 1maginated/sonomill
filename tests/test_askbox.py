@@ -302,7 +302,7 @@ class AskRoute(unittest.TestCase):
                         mock.patch.object(server, "_cached_panel", lambda pid: RESULTS.get(pid)),
                         mock.patch.object(server, "_last_runs", lambda: RUNS),
                         mock.patch.object(server, "_ai_state", lambda: {"off": True, "reachable": False, "loaded": []}),
-                        mock.patch.object(server, "_ask_llm", lambda proxied=False: None),
+                        mock.patch.object(server, "_ask_llm", lambda proxied=False: (None, None)),
                         mock.patch.object(common, "assistant_enabled", lambda: True)]
         for p in self.patches:
             p.start()

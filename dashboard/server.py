@@ -389,16 +389,27 @@ def _ai_state():
 
 
 def _ask_llm(proxied=False):
-    """The model call for the Ask box, or None (no backend, nothing loaded and no model named): it then lists the facts."""
+    """(model call, note) for the Ask box. The call is None when no model can answer now; the note then says why. 13 Dec 2026
+    (roadmap item 24, lmwake.py): when LM Studio isn't running on this PC or the named model isn't loaded, that is started in
+    the background (config "assistant": {"wake": true}, the default) and this question gets the facts with "Starting the AI
+    model"; the next one gets the model."""
     import askbox, sonopaths, sonokeys
     base = sonopaths.llm_base()
     if not base:
-        return None
+        return None, None
     model = common.assistant_model() or sonopaths.LLM_MODEL
+    if str(HERE.parent) not in sys.path:
+        sys.path.append(str(HERE.parent))
+    import lmwake
+    wake, idle_min = common.assistant_wake()
+    ready, note = lmwake.prepare(base, model, sonokeys.llm_headers(base + "/models"), sonopaths.AI_BACKEND, wake=wake,
+                                 ttl_s=idle_min * 60, on_done=lambda res: _ai_cache.update(v=None))
+    if not ready:
+        return None, note
     if not model:
         st = _ai_state()
         model = (st.get("loaded") or [""])[0] if st.get("reachable") else ""
-    return askbox.make_llm(base, model, sonokeys.llm_headers(base + "/chat/completions"), timeout=askbox.timeout_for(proxied))
+    return askbox.make_llm(base, model, sonokeys.llm_headers(base + "/chat/completions"), timeout=askbox.timeout_for(proxied)), None
 
 
 # ---- Dashboard app: static files, action dispatcher, feed ------------------------------
@@ -686,7 +697,8 @@ class Handler(BaseHTTPRequestHandler):
         ctx = askbox.Context(snapshot=feedlib.snapshot, panels=load_panels, panel=run_panel, cached=_cached_panel,
                              hidden=hidden_panels() if self._proxied else (), runs=_last_runs, models=_ai_state)
         try:
-            res = askbox.ask_once(body.get("q"), hist, ctx, llm=_ask_llm(self._proxied))
+            llm, note = _ask_llm(self._proxied)
+            res = askbox.ask_once(body.get("q"), hist, ctx, llm=llm, note=note)
         except askbox.Busy as e:
             return self._send(429, {"error": str(e)})
         except ValueError as e:
