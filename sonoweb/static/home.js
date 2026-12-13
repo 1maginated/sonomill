@@ -215,8 +215,8 @@
     if (sr && (sr.artists || []).length) rows.push([sr.artists[0].artist, `your most played artist, ${nf(sr.artists[0].plays)} plays`]);
     return `<article class="weekcard glass rise" aria-labelledby="hWeekT">
       <div class="hhead"><h2 id="hWeekT">Your week</h2><span class="muted small">counted until a minute ago</span></div>
-      <div class="weekbig"><b class="big" data-count="${p7 ?? ""}">${p7 == null ? "–" : nf(p7)}</b><span class="muted">plays in the last 7 days,<br>${h(cmp)}</span></div>
-      ${spark}
+      <div class="weekbig"><b class="big" data-count="${p7 ?? ""}">${p7 == null ? "–" : nf(p7)}</b><span class="muted">plays in your music apps, last 7 × 24 hours,<br>${h(cmp)}</span></div>
+      ${spark}${spark ? `<p class="small muted">Bars: plays per day, counted last night, browser plays included.</p>` : ""}
       ${rows.length ? `<dl class="facts">${rows.map(([k, v]) => `<dt>${h(k)}</dt><dd>${h(v)}</dd>`).join("")}</dl>` : ""}
     </article>`;
   }
