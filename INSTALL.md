@@ -314,7 +314,8 @@ Restart it to update (`docker compose restart scheduler`); set `SONO_YTDLP_UPDAT
 
 On start, the new app files are copied into the home folder. Your settings, data and logs are never touched, and a file you
 edited yourself is kept, with the new version next to it as `<name>.new`. A backup before a big upgrade never hurts:
-`python backup.py run`.
+`python backup.py run`. Full steps, including how to roll back and the Windows scheduled-task layout:
+[docs/UPDATING.md](docs/UPDATING.md).
 
 ## Changing job times
 
