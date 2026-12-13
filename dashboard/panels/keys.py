@@ -118,6 +118,8 @@ def _cookie(body, ctx):
     v = str(body.get("value") or "").strip()
     if len(v) > 400 or _CTRL.search(v):
         raise _Bad("Use a browser name (firefox, chrome, edge ...) or the path of a cookies.txt file.")
+    if not getattr(ctx, "is_local", False) and not admin_alert.cookie_value_ok(v, c.NAV):
+        raise _Bad(admin_alert.COOKIE_HINT)
     path = sk.COOKIE_SETTINGS[cid]["path"]
     f = _cfg_path()
     with lock_config(f):

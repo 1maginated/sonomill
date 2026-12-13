@@ -102,6 +102,7 @@ class Store(_Tmp):
 class _Ctx:
     def __init__(self, proxied):
         self.proxied, self.user, self.logs = proxied, "admin2" if proxied else "owner", []
+        self.is_local = not proxied                              # the owner here is on the server PC
 
     def need_confirm(self, body, sentence):
         if body.get("confirmed") is not True:
