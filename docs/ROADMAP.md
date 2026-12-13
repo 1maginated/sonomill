@@ -176,7 +176,11 @@ security and dependency audits. Decisions, designs and the reasoning behind the 
     unneeded things are removed, not switched off). Each removal goes on its own cleanup PR that lists what
     went and why; anything that may still be used on the server, or that may not be Sonomill's, is listed as a question
     for the owner instead of removed. The security camera was the first, removed with item 18 (PR #131). Open questions
-    so far: the classic `/legacy` dashboard page (see item 23) and the owner's To do tab. Built after item 20. (Should)
+    so far: the classic `/legacy` dashboard page (see item 23), the owner's To do tab, and the Photos page with its Immich
+    phone-upload panel. Built after item 20. (Should)
+    **13 Dec sweep:** nothing else outside music serving, discovery, covers, listening and the admin tools was found. Three
+    dead leftovers went in their own PR: an old copy of the cover review (`dashboard/coverreview.py`,
+    `static/covers-review.html`, replaced by `/review`) and the UI redesign's placeholder page (`pages/stub.js`).
 
 **Ideas (not scheduled)**
 
