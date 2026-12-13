@@ -1,7 +1,7 @@
 // settings.js - Settings: All settings (an index of every setting, 9 Dec 2026), Appearance, Covers, Worker, Services & keys (pages/keys.js), Access & devices, Data sources.
 // Redesign (21 Nov 2026): panels are data sources now. Data sources lists each one, where the app shows it and how fresh it is;
 // it no longer draws unplaced panels as live cards (those are in Project, Lab).
-import { esc, age } from '../util.js';
+import { esc, age, classicLink } from '../util.js';
 import { store, ls, prefs } from '../store.js';
 import { icon } from '../ui/icon.js';
 import { statusPill } from '../ui/pill.js';
@@ -97,7 +97,7 @@ function access(root) {
     <span>Dashboard version</span><b>${esc(info.version || 'unknown')}</b>
     <span>Prompt-box token in this browser</span><b>${token ? 'Saved' : 'Not saved'}</b>
     <span>Who can use this dashboard</span><a class="btn sm" href="#/listeners/access">Listeners, Access</a>
-    <span>Classic dashboard</span><a class="btn sm" href="/legacy">Open /legacy</a>
+    <span>${esc(classicLink().label)}</span><a class="btn sm" href="${classicLink().href}">${esc(classicLink().text)}</a>
     <span>Cover review page</span><a class="btn sm" href="review">Open /review</a></div></section>`;
   return () => {};
 }
