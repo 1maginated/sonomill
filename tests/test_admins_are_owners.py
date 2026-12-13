@@ -191,6 +191,48 @@ class KeysPanel(unittest.TestCase):
         self.assertEqual(_SyncThread.sent, [])
 
 
+class CookiePaths(unittest.TestCase):
+    """Follow-up to item 18: yt-dlp writes its cookie jar back to the file it is given, so from anywhere but the server PC a
+    cookies setting must be a browser name or a .txt file inside Sonomill's folder."""
+
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.home = Path(td.name) / "sonomill"
+        self.home.mkdir()
+
+    def test_values(self):
+        ok = admin_alert.cookie_value_ok
+        for v in ("", "none", "firefox", "chrome:Profile 1", "cookies.txt", str(self.home / "c" / "yt.txt")):
+            self.assertTrue(ok(v, self.home), v)
+        for v in ("/etc/passwd", str(self.home / "config.json"), str(self.home.parent / "x.txt"), "../x.txt",
+                  str(self.home / ".." / "x.txt")):
+            self.assertFalse(ok(v, self.home), v)
+
+
+class CookiePathsInEditors(ConfigEditor):
+    def test_admin_cookie_outside_home_refused_in_config_editor(self):
+        with mock.patch.object(sonopaths, "NAV", self.path.parent):
+            code, res, _ = self.save({"music": "C:/Music", "listener_web": {"blocked_logins": [], "port": 4533},
+                                      "ytdlp_cookies": "/etc/passwd"}, ADMIN)
+            self.assertEqual(code, 400)
+            self.assertIn("ytdlp_cookies", res["error"])
+            code, _, _ = self.save({"music": "C:/Music", "listener_web": {"blocked_logins": [], "port": 4533},
+                                    "ytdlp_cookies": "/etc/passwd"}, LOCAL)
+            self.assertEqual(code, 200, "the owner on this PC can still point it anywhere")
+            code, res, _ = self.save({"music": "D:/Music", "listener_web": {"blocked_logins": [], "port": 4533},
+                                      "ytdlp_cookies": "/etc/passwd"}, ADMIN)
+            self.assertEqual(code, 200, "an unchanged owner setting doesn't block an admin's other edits")
+
+
+class CookiePathsInKeys(KeysPanel):
+    def test_admin_cookie_path_limited_owner_not(self):
+        import common
+        with mock.patch.object(common, "NAV", self.dir), mock.patch.object(self.P.c, "NAV", self.dir):
+            self.assertEqual(self.P.act("cookie", {"id": "ytdlp_cookies", "value": "/etc/passwd"}, Ctx(**ADMIN))[0], 400)
+            self.assertEqual(self.P.act("cookie", {"id": "ytdlp_cookies", "value": str(self.dir / "yt.txt")}, Ctx(**ADMIN))[0], 200)
+            self.assertEqual(self.P.act("cookie", {"id": "ytdlp_cookies", "value": "/home/me/yt.txt"}, Ctx(**LOCAL))[0], 200)
+
 
 if __name__ == "__main__":
     unittest.main()
