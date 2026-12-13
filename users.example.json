@@ -2,7 +2,7 @@
   "_note": "Copy to users.json. Who listens and what they get. No secrets or links here: playlist links go in users.secrets.json. multiuser false = only u1 (the owner).",
   "version": 1,
   "multiuser": false,
-  "min_free_gb": 50,
+  "storage_guard": {"enabled": true, "library": {"warn": 50, "stop": 10}, "data": {"warn": 15, "stop": 5}},
   "owner_pool_rule": true,
   "owner_device_ips": [],
   "users": [

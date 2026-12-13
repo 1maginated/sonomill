@@ -20,7 +20,8 @@ This module owns the per-user side:
                                                      only while they have extra playlists),
                                                      refresh, then download up to the user's budget; exits at once
                                                      while multi-user is off or no other user exists; holds downloads
-                                                     back below users.json "min_free_gb" (off when absent)
+                                                     back below the storage guard's library floor
+                                                     (diskguard.py; 10 GB by default)
     python sources.py refs                           reference counts summary (read-only)
 
 Rules: yt-dlp always gets --encoding utf-8. Other users' playlists are read and downloaded WITHOUT the owner's Firefox
@@ -79,11 +80,11 @@ def own_sources(uid):
 
 
 def space_floor_gb():
-    """The free-space floor in GB (GiB, as Windows shows it), or None when off: absent, not a number, or not above 0."""
-    v = users.setting("min_free_gb")
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
-        return None
-    return float(v)
+    """The free-space floor in GB (GiB, as Windows shows it): the storage guard's library stop floor (diskguard.py, 13 Dec
+    2026, roadmap item 20), 10 GB unless users.json "storage_guard" or the older "min_free_gb" says otherwise. None only
+    while the guard is switched off ("storage_guard": {"enabled": false})."""
+    import diskguard
+    return diskguard.stop_floor("library", users.setting)
 
 
 def free_gb(path=None):
