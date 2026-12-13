@@ -24,21 +24,21 @@ docker compose ps                                       # each container healthy
 Sonomill's storage guard (`diskguard.py`) watches two drives: the one with your music (library) and the one with
 Sonomill's own folder (data). Each has two floors:
 
-| Drive | Shown as low below | Jobs held back below |
-|---|---|---|
-| Library | 50 GB | 10 GB |
-| Data | 15 GB | 5 GB |
+| Drive | Shown as low below | Jobs held back below | Held jobs run again from |
+|---|---|---|---|
+| Library | 50 GB | 10 GB | 15 GB |
+| Data | 15 GB | 5 GB | 10 GB |
 
 Below the second floor, the jobs that write to that drive (playlist sync, discovery, cover AI, tempo tiers, backup,
 model downloads) wait instead of running half-way, and you get one alert, then a reminder every 6 hours while it lasts.
-System > Jobs shows them as "held: disk nearly full". They run again by themselves at their next time once there is room,
-and you get one more alert when the drive is back above its floor. The guard never deletes anything. The dashboard, the
+System > Jobs shows them as "held: disk nearly full". They run again by themselves at their next time once the drive is back
+above the last column (so a drive hovering at the floor doesn't switch them on and off), and you get one more alert then. The guard never deletes anything. The dashboard, the
 listener page and the alerts keep running.
 
 Change the floors, or switch the guard off, in `users.json`:
 
 ```json
-"storage_guard": {"enabled": true, "library": {"warn": 50, "stop": 10}, "data": {"warn": 15, "stop": 5}}
+"storage_guard": {"enabled": true, "library": {"warn": 50, "stop": 10, "resume": 15}, "data": {"warn": 15, "stop": 5, "resume": 10}}
 ```
 
 The older `"min_free_gb"` setting still works and sets the library's second floor.

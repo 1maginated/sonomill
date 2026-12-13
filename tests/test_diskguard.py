@@ -25,17 +25,17 @@ class Floors(unittest.TestCase):
     def test_defaults(self):
         s = diskguard.settings(setting_from({}))
         self.assertTrue(s["enabled"])
-        self.assertEqual(s["library"], {"warn": 50.0, "stop": 10.0})
-        self.assertEqual(s["data"], {"warn": 15.0, "stop": 5.0})
+        self.assertEqual(s["library"], {"warn": 50.0, "stop": 10.0, "resume": 15.0})
+        self.assertEqual(s["data"], {"warn": 15.0, "stop": 5.0, "resume": 10.0})
 
     def test_overrides_and_bad_values(self):
         s = diskguard.settings(setting_from({"storage_guard": {"library": {"stop": 25, "warn": "lots"}, "data": {"warn": 30}}}))
-        self.assertEqual(s["library"], {"warn": 50.0, "stop": 25.0}, "a bad value keeps the default")
-        self.assertEqual(s["data"], {"warn": 30.0, "stop": 5.0})
+        self.assertEqual(s["library"], {"warn": 50.0, "stop": 25.0, "resume": 30.0}, "a bad value keeps the default")
+        self.assertEqual(s["data"], {"warn": 30.0, "stop": 5.0, "resume": 10.0})
 
     def test_warn_never_below_stop(self):
         s = diskguard.settings(setting_from({"storage_guard": {"library": {"stop": 80}}}))
-        self.assertEqual(s["library"], {"warn": 80.0, "stop": 80.0})
+        self.assertEqual(s["library"], {"warn": 80.0, "stop": 80.0, "resume": 85.0})
 
     def test_legacy_min_free_gb_sets_library_stop(self):
         self.assertEqual(diskguard.stop_floor("library", setting_from({"min_free_gb": 20})), 20.0)
@@ -126,6 +126,19 @@ class Gate(unittest.TestCase):
         self.assertIn("back", self.sent[1][0].lower())
         self.gate("backup", ["data"], now=3000.0)
         self.assertEqual(len(self.sent), 2, "only one recovery alert")
+
+    def test_stays_held_until_the_resume_level(self):
+        self.free["library"] = 8.0
+        self.assertIsNotNone(self.gate("library-sync", ["library"]))
+        self.free["library"] = 12.0                     # above stop (10), below resume (15)
+        why = self.gate("library-sync", ["library"], now=2000.0)
+        self.assertIn("resume level of 15 GB", why)
+        self.assertEqual(len(self.sent), 1, "still the same hold: no recovery alert yet")
+        self.free["library"] = 16.0
+        self.assertIsNone(self.gate("library-sync", ["library"], now=3000.0))
+        self.assertEqual(self.sent[-1][2], "ok")
+        self.free["library"] = 12.0                     # between the levels, not held before: runs
+        self.assertIsNone(self.gate("library-sync", ["library"], now=4000.0))
 
     def test_switched_off_never_holds(self):
         self.free["library"] = 0.1

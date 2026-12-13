@@ -4,11 +4,14 @@ Two areas are watched: "library" (the music folder, sonopaths.LIB) and "data" (S
 databases, covers, digests, backups, models). Each has two floors in GB (GiB, as Windows shows them):
 
     warn   the dashboard shows the drive as low (this replaces the old hard-coded LOW_GB in dashboard/serverdata.py)
-    stop   jobs that write there are held back until space is free again; the owner gets an ntfy/webhook alert
+    stop   jobs that write there are held back; the owner gets an ntfy/webhook alert
+    resume once held, jobs stay held until free space is back above this (stop + 5 GB by default), so a drive hovering
+           at the floor doesn't flip jobs on and off
 
-Defaults: library warn 50, stop 10; data warn 15, stop 5. users.json can change them, or switch the guard off:
+Defaults: library warn 50, stop 10, resume 15; data warn 15, stop 5, resume 10. users.json can change them, or switch the
+guard off:
 
-    "storage_guard": {"enabled": true, "library": {"warn": 50, "stop": 10}, "data": {"warn": 15, "stop": 5}}
+    "storage_guard": {"enabled": true, "library": {"warn": 50, "stop": 10, "resume": 15}, "data": {"warn": 15, "stop": 5}}
 
 The older users.json "min_free_gb" (23 Nov) still sets the library's stop floor when "storage_guard" doesn't. A drive that
 can't be read counts as below the floor (fail closed). The guard never deletes anything: it only holds jobs back, and they
@@ -30,6 +33,7 @@ import sonopaths
 
 AREAS = ("library", "data")
 DEFAULTS = {"library": {"warn": 50.0, "stop": 10.0}, "data": {"warn": 15.0, "stop": 5.0}}
+RESUME_GB = 5.0                        # default resume level = stop + this
 REMIND_S = 6 * 3600                    # while a drive stays below its stop floor, one alert per area every 6 hours
 STATUS = sonopaths.DIGEST / "storage-guard.json"
 _lock = threading.Lock()
@@ -64,7 +68,9 @@ def settings(setting=None):
         stop = stop if stop is not None else DEFAULTS[area]["stop"]
         warn = _num(given.get("warn"))
         warn = warn if warn is not None else DEFAULTS[area]["warn"]
-        out[area] = {"warn": max(warn, stop), "stop": stop}
+        resume = _num(given.get("resume"))
+        resume = resume if resume is not None else stop + RESUME_GB
+        out[area] = {"warn": max(warn, stop), "stop": stop, "resume": max(resume, stop)}
     return out
 
 
@@ -87,7 +93,7 @@ def _free_for(area):
     return free_gb(path_of(area))
 
 
-def check(area, setting=None, free=None):
+def check(area, setting=None, free=None, held=False):
     if area not in AREAS:
         raise ValueError("unknown storage area %r (use %s)" % (area, " or ".join(AREAS)))
     s = settings(setting)
@@ -99,14 +105,14 @@ def check(area, setting=None, free=None):
             free = None
     if not s["enabled"]:
         level = "off"
-    elif free is None or free < floors["stop"]:
+    elif free is None or free < floors["stop"] or (held and free < floors["resume"]):
         level = "stop"
     elif free < floors["warn"]:
         level = "warn"
     else:
         level = "ok"
     return {"area": area, "path": str(path_of(area)), "free_gb": None if free is None else round(free, 1),
-            "warn": floors["warn"], "stop": floors["stop"], "level": level}
+            "warn": floors["warn"], "stop": floors["stop"], "resume": floors["resume"], "level": level}
 
 
 def _read_status():
@@ -132,6 +138,13 @@ def _alert(title, text, level):
     health_alerts.send(health_alerts.targets(), title, text, level)
 
 
+def _why(area, c, held):
+    if held and c["free_gb"] is not None and c["free_gb"] >= c["stop"]:
+        return "the %s drive has %s free, not yet back above the storage guard's resume level of %g GB" % (
+            area, _gb(c["free_gb"]), c["resume"])
+    return "the %s drive has %s free, under the storage guard's floor of %g GB" % (area, _gb(c["free_gb"]), c["stop"])
+
+
 def _gb(v):
     return "%.1f GB" % v if v is not None else "an unknown amount of space"
 
@@ -145,11 +158,11 @@ def gate(job, areas, setting=None, now=None, send=None):
         st = _read_status()
         known = st.setdefault("areas", {})
         for area in areas:
-            c = check(area, setting=setting)
             prev = known.get(area, {})
+            c = check(area, setting=setting, held=prev.get("level") == "stop")
             rec = dict(c, t=now, held=list(prev.get("held") or []), alerted=prev.get("alerted"))
             if c["level"] == "stop":
-                why = "the %s drive has %s free, under the storage guard's floor of %g GB" % (area, _gb(c["free_gb"]), c["stop"])
+                why = _why(area, c, prev.get("level") == "stop")
                 reasons.append(why)
                 if job not in rec["held"]:
                     rec["held"] = (rec["held"] + [job])[-10:]
@@ -180,9 +193,10 @@ def would_hold(areas, setting=None):
     """Like gate(), but only looks: no status file, no alert (for dry runs and previews)."""
     out = []
     for area in areas:
-        c = check(area, setting=setting)
+        held = _read_status().get("areas", {}).get(area, {}).get("level") == "stop"
+        c = check(area, setting=setting, held=held)
         if c["level"] == "stop":
-            out.append("the %s drive has %s free, under the storage guard's floor of %g GB" % (area, _gb(c["free_gb"]), c["stop"]))
+            out.append(_why(area, c, held))
     return "; ".join(out) or None
 
 
