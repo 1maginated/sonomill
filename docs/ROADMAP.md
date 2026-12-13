@@ -123,6 +123,56 @@ G5. *Proposed (9 Dec):* first two weeks after launch. (Should)
     until `lyrics-eval.py` shows a gain, Settings > Lyrics. See `docs/LYRICS.md`. Still open: run `lyrics-eval.py` on the
     server's real plays for the measured gain (the done-when test below) before the share goes above 0.
 
+**Phase 5: Fixes and features from the 13 Dec review (Now)**
+
+Added 13 Dec 2026 from the owner's 7 bugs, 5 features and Lemmy feedback, the read-only diagnosis and the 12-13 Dec
+security and dependency audits. Decisions, designs and the reasoning behind the order:
+[designs/review-2026-12.md](designs/review-2026-12.md). Built in order, one item at a time, each on its own PR with tests
+(owner, 13 Dec: no go needed per item; the owner merges every PR). **[server]** = needs the owner's server (reachable after 13 Dec, 11 PM); **[owner]** = needs the owner.
+
+17. Bring the server up to `main` **[server] [owner]**. Fixes bug 3b (Cover review link) and bug 6 (Cover review "only
+    opens on the server PC") with no new code, closes SEC-12, runs the Docker test of the merged Navidrome 0.65 /
+    Ollama 0.40 / ffmpeg 9.1 updates and cleanup stage 4 (draft PR #116), and confirms bug 4 and the Mixes counts.
+    Afterwards: a list of server-only scripts to commit or retire. (Must)
+18. SEC-13 rework: **admins are owners** (owner's decision, 13 Dec: no permission tiers). The owner-only patch is dropped;
+    instead the config editor also accepts the owner's tailnet devices, every save logs who changed which keys (names
+    only), changes to the guard settings send an ntfy alert, editor backups are capped at about 10, and the other
+    owner-only gates are opened to admins except actions on the server PC's own desktop. (Must)
+19. Cover seam (bug 7): paste-back of the original becomes a setting, default off; a better blend tried as a third
+    choice; A/B on covers the owner flags **[server for the A/B]**. (Should)
+20. Storage guard for every disk-writing job and the worker, with ntfy alerts; replaces the hard-coded `LOW_GB`; never
+    deletes by itself. Final check **[server]**. (Must)
+21. Source song counts (bug 1): `sync.ps1` saves the main playlist ids, "not read yet" instead of 0, one count source per
+    card. Mix counts checked **[server]**. (Should)
+22. Play counts (bug 5): label the two definitions on the listener and admin pages instead of merging them. (Should)
+23. Admin footer (bug 3a): "Classic dashboard" becomes a "Navidrome" link; a local-only link to the classic dashboard
+    stays if still wanted. (Could)
+24. Ask box (bug 4): Sonomill starts LM Studio (`lms daemon up`, falling back to `lms server start`) and loads the chosen
+    model (`POST /api/v1/models/load`, idle unload after 30 min) when they are on the same machine, with one clear message
+    per case. Built and tested with a fake `lms`; final check **[server]**. (Should)
+25. Small security and dependency items.
+    25a. Repo only: librosa, numpy, scikit-learn and ruff pins (DEP-06), `setuptools>=84.1` (DEP-09), Actions pinned to
+         commit SHAs (DEP-10). (Should)
+    25b. **[server]**: pin the MERT model revision (SEC-14), pin the AudioMuse image (SEC-15 = DEP-04), Debian 13 base
+         image test (DEP-02), Python 3.13 and yt-dlp updates on Windows (DEP-03, DEP-05), image and plugin bumps with
+         the next Docker test (DEP-07, DEP-08). (Should)
+    25c. **[owner]**: turn on Dependabot alerts (DEP-01, repo settings); decide on the six old Navidrome database copies
+         (SEC-11; deleting can't be undone). (Should)
+26. Wallpapers per account, opt-in, with a separate mobile picture and the wallpaper colours used as tokens (bug 2).
+    Needs the owner's yes on opt-in and a PRIVACY.md update. (Could)
+27. Forgot password: approved self-reset on the listener's own device (request, one-tap approval by an admin or by the
+    listener's other signed-in device, new password on the same device; survives a closed tab; 7-day expiry, 24-hour
+    reminder, 24 hours to finish after approval). Sonoweb never holds Navidrome admin rights. (Should)
+28. Mixes made useful on the listener page: tracklist, keep a copy, more or less like this, refresh, play in Navidrome.
+    (Should)
+29. Update notifications (weekly GitHub Releases check, dashboard row, ntfy) and versioned images on GHCR. (Should)
+30. Auto-update toggle in the admin dashboard (approved by the owner 13 Dec): follows tagged releases (patch only by
+    default), backup first, maintenance window, health check, automatic rollback, ntfy either way; a separate updater
+    does the work, never the web app. Moves the owner's server from `main` to releases. Needs 29 and one patch release
+    first. (Could)
+31. Brand review and repo-root cleanup **[owner]**: lead with the result, keep one "built on yt-dlp" line, AI-help note
+    near the top of the README, scripts out of the root. Before the relaunch post (G4). (Should)
+
 **Ideas (not scheduled)**
 
 I1. Overnight code auditor on a local model. Owner's idea (8 Dec), for development only; see the note below. (Could)
@@ -198,6 +248,23 @@ use. Security items from the same vault are tracked in the 7 Dec security audit 
 | 15 Slowed tier tag (TODO-02) | Tests first for tag writing; tier shown as a chip in the UI, not colour alone. | tag visible in Navidrome and the listener page |
 | 16 Lyrics as a signal (TODO-01) | Research free tools first (Whisper variants), measure on a fixed set, model downloads only when its switch is on, CPU-only path still works. | measured gain in the PR |
 
+### Phase 5
+
+| Item | How it is built | Done when |
+|---|---|---|
+| 17 Server catch-up | Port `main` to the server with the owner, then the Docker stack test of the merged updates; record what was server-only. | bugs 3b and 6 gone on the server, update test passed, server-only script list written |
+| 18 SEC-13 rework | `tdd`: tests for a tailnet owner device save, a proxied admin save of a guard key (allowed, logged, alert sent), key names only in the log, backup cap. | tests pass; finding closed as accepted in `SECURITY.md` notes |
+| 19 Cover seam | Setting first (tests), then the blend experiment measured with `cover_vision.py`'s seam check on the same covers. | seam score before and after in the PR; owner's A/B pick |
+| 20 Storage guard | Plan first (touches sources, worker, scheduler, cover AI); `grill-me` on stop and resume levels; tests with a fake disk. | a job below the floor is skipped with a reason and an alert; worker refuses jobs |
+| 21-23 Counts, labels, footer | Failing test first for each; UI checked at 375 px and desktop, light and dark. | counts match the saved membership; "not read yet" shown; labels name their source |
+| 24 Ask box | Fake `lms` + fake LM Studio server tests (pattern of `tests/test_lmroom.py`); `ux-writing` for the messages. | every case gives its own message; a stopped LM Studio starts and answers on the server |
+| 25 Security and dependencies | One PR per group; CI runs the suite; server items with the owner. | pins bumped, tests green; SEC-14/15 pinned to tested versions |
+| 26 Wallpapers | Spec, privacy note, re-encode tests, design skill for the swatch tokens. | wallpaper follows the account on a second browser; mobile picture on a phone |
+| 27 Forgot password | Spec and `adversarial-review` before code (security); OWASP checklist; tests for expiry, single use, decoy requests, rate limits, session end. | a listener resets on their own device after one admin tap, with no password passed by the admin |
+| 28 Mixes | Spec, then one PR per step (tracklist first). | tapping a mix shows its tracks; a kept copy survives the next refresh |
+| 29-30 Updates | 29 first; 30 gets a plan with `adversarial-review`, a fake release feed and a forced bad release in tests. | a broken release rolls back by itself and alerts the owner |
+| 31 Brand and root | With the owner; copy through `humanizer`; file moves keep `tests/` green. | owner approves the README top and site title; root holds only docs and entry points |
+
 ### Changes this update (7 Dec 2026)
 
 - Added the "Vault practices by phase" section above and `docs/HOW-WE-BUILD.md`.
@@ -231,10 +298,25 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - Statuses caught up: items 5 (model audit), 7 (Sonomill Worker), 8 (hardware table) and 10 (website rebuild) were
   done 7 to 10 Dec but still read as open. The triage table rows for TODO-09, TODO-12 and TODO-14 now say so too.
 
+### Changes this update (13 Dec 2026)
+
+- Added Phase 5 (items 17 to 31) from the 13 Dec review; details in [designs/review-2026-12.md](designs/review-2026-12.md).
+- Owner's decisions recorded: no permission tiers, admins are owners (SEC-13 reworked, patch dropped); Sonomill should
+  start LM Studio and load the model itself; password reset without relaying anything; auto-update approved with tagged
+  releases, health check and automatic rollback.
+- Bugs 3b and 6 are already fixed on `main` (`66229b7`); the server is behind (item 17).
+- G4 (launch) now also waits for item 31: the Lemmy post was removed under that community's disclosure rules, and the
+  comments read Sonomill as a yt-dlp wrapper.
+- Statuses: item 14's keyboard test merged in PR #128 and still needs one run with a browser; item 16's measured gain
+  and item 12's runs still need the server.
+
 ## Risks and dependencies
 - Phase 2 hardware table depends on Workstream C model picks.
 - Website (TODO-14) and the promo video (TODO-15) wait for the TODO-13 brand pick.
 - TODO-04 and TODO-05 share code (`daily-mixes.py`, genre tags), so do them together (BUG-02 is fixed).
 - The server copy follows GitHub main; Phase 1 item 3 must also be ported to C:\navidrome.
+- 13 Dec: the server fell behind `main` (bugs 3b and 6, SEC-12). Item 17 catches it up; item 30 moves it to tagged releases.
+- Items 29 and 30 need GHCR images and at least one patch release before any automatic install.
+- With admins as owners, every admin password guards the whole server; item 18's alert is how the owner hears of changes.
 - r/selfhosted takes new projects only while they are under about 3 months old (Sonomill went public 1 Dec 2026), so
   the gate should finish by mid-February 2027 or the launch goes ahead without it (see LAUNCH.md).
