@@ -172,6 +172,11 @@ security and dependency audits. Decisions, designs and the reasoning behind the 
     first. (Could)
 31. Brand review and repo-root cleanup **[owner]**: lead with the result, keep one "built on yt-dlp" line, AI-help note
     near the top of the README, scripts out of the root. Before the relaunch post (G4). (Should)
+32. Cleanup sweep: remove leftover features that aren't part of Sonomill (owner, 13 Dec: the repo is being cleaned up, so
+    unneeded things are removed, not switched off). Each removal goes on its own cleanup PR that lists what
+    went and why; anything that may still be used on the server, or that may not be Sonomill's, is listed as a question
+    for the owner instead of removed. The security camera was the first, removed with item 18 (PR #131). Open questions
+    so far: the classic `/legacy` dashboard page (see item 23) and the owner's To do tab. Built after item 20. (Should)
 
 **Ideas (not scheduled)**
 
@@ -263,6 +268,7 @@ use. Security items from the same vault are tracked in the 7 Dec security audit 
 | 27 Forgot password | Spec and `adversarial-review` before code (security); OWASP checklist; tests for expiry, single use, decoy requests, rate limits, session end. | a listener resets on their own device after one admin tap, with no password passed by the admin |
 | 28 Mixes | Spec, then one PR per step (tracklist first). | tapping a mix shows its tracks; a kept copy survives the next refresh |
 | 29-30 Updates | 29 first; 30 gets a plan with `adversarial-review`, a fake release feed and a forced bad release in tests. | a broken release rolls back by itself and alerts the owner |
+| 32 Cleanup sweep | Search the repo for features outside music serving, discovery, covers, listening and the admin tools; one PR per removal with its tests and docs; questions to the owner for anything unclear. | nothing left that the owner calls "not Sonomill"; suite green after each PR |
 | 31 Brand and root | With the owner; copy through `humanizer`; file moves keep `tests/` green. | owner approves the README top and site title; root holds only docs and entry points |
 
 ### Changes this update (7 Dec 2026)
@@ -307,6 +313,9 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - Bugs 3b and 6 are already fixed on `main` (`66229b7`); the server is behind (item 17).
 - G4 (launch) now also waits for item 31: the Lemmy post was removed under that community's disclosure rules, and the
   comments read Sonomill as a yt-dlp wrapper.
+- Added item 32 (cleanup sweep), built after item 20. The security camera is removed (PR #131), not switched off.
+- Statuses: item 18 is PR #131 (with the cookie-path limit as PR #132), item 24 is PR #133, and the manual update guide
+  is PR #130.
 - Statuses: item 14's keyboard test merged in PR #128 and still needs one run with a browser; item 16's measured gain
   and item 12's runs still need the server.
 
