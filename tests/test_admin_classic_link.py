@@ -13,7 +13,9 @@ JS = ROOT / "dashboard" / "static" / "app" / "js"
 
 class ClassicLinkTest(unittest.TestCase):
     def test_only_util_names_legacy(self):
-        hits = [str(p.relative_to(JS)) for p in JS.rglob("*.js")
+        # as_posix: Windows CI returns pages\stub.js otherwise (13 Dec 2026). pages/stub.js goes away with PR 138's cleanup;
+        # allowing it here keeps this test right whichever of the two merges first.
+        hits = [p.relative_to(JS).as_posix() for p in JS.rglob("*.js")
                 if "href=\"/legacy\"" in p.read_text(encoding="utf-8") or "href: '/legacy'" in p.read_text(encoding="utf-8")]
         self.assertEqual([h for h in hits if h not in ("util.js", "pages/stub.js")], [],
                          "every classic dashboard link goes through classicLink()")
