@@ -133,9 +133,11 @@
     "laptop_big": ""
   },
   "assistant": {
-    "_note": "The Ask box (System > Ask, also in the Admin tab): read-only questions about jobs, plays, new songs, models and disk space, answered from the dashboard's own data by your ai_backend. It cannot change anything. With no model it lists the facts. model: empty uses ai_model, else whatever the backend has loaded.",
+    "_note": "The Ask box (System > Ask, also in the Admin tab): read-only questions about jobs, plays, new songs, models and disk space, answered from the dashboard's own data by your ai_backend. It cannot change anything. With no model it lists the facts. model: empty uses ai_model, else whatever the backend has loaded. wake: when LM Studio isn't running on this machine or the model isn't loaded, start it and load the model in the background (that question gets the facts, the next one the model); the model unloads itself after wake_idle_min idle minutes.",
     "enabled": true,
-    "model": ""
+    "model": "",
+    "wake": true,
+    "wake_idle_min": 30
   },
   "worker": {
     "_note": "Sonomill Worker: the second machine (laptop or always-on desktop) that takes heavy jobs. profile laptop | desktop sets the limits; any limit can be set here by name. fallback = where a job goes when the Worker is busy: [\"server\", \"cloud\"], [\"cloud\"], or [] to wait up to wait_sec. active_hours e.g. \"22:00-07:00\" (empty = any time). Pause with: python worker_settings.py pause. docs/WORKER.md.",
