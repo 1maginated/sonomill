@@ -6,22 +6,24 @@ Every install brings its own keys and contact: nothing defaults to the project o
 Rules:
   * A full secret is never sent to a browser, logged or kept in this panel's cache. The page sees "set", where it comes from
     and at most the last 4 characters.
-  * Admins who come through the listener page (Navidrome admins) can set or remove the shared service keys (MusicBrainz
-    contact, Last.fm, hosted AI). The owner-only keys (FreeLLMAPI, Immich, Tavily) and the cookie files (full logins to
-    YouTube, SoundCloud, Bandcamp, and paths on this PC) are shown and changed only from this PC or the owner's tailnet.
+  * 13 Dec 2026 (roadmap item 18, owner's decision: admins are owners): admins who come through the listener page can
+    set every key and the cookie files too. The one exception is Immich (photos), which stays hidden from admins until
+    the owner decides on the 1 Dec privacy ask (ADMIN_HIDDEN). A change to a cookie file or a formerly owner-only key
+    from anywhere but this PC alerts the owner (admin_alert.py), naming the setting, never the value.
   * get() is cached and does not know who is asking, so it carries only counts. The rows come from the "list" action.
 
 Actions (the dashboard gate, this PC or the tailnet plus X-Dash, runs in server.py first):
   list   {}                         -> {rows, cookies, owner}
   set    {id, value}                -> {row}            save a key or contact (validated)
   clear  {id, confirmed}            -> {row}            remove the value saved here (env vars and older key files stay)
-  cookie {id, value}                -> {cookie}         owner only: the cookies setting in config.json ("" = none)
+  cookie {id, value}                -> {cookie}         the cookies setting in config.json ("" = none)
 """
 import json
 import os
 import re
 import sys
 
+import admin_alert
 import common as c
 from config_lock import lock_config
 
@@ -35,6 +37,8 @@ TTL = 60
 PAGE, TAB, SLOT, ICON = "settings", "keys", "main", "lock"
 
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
+# Hidden from admins on the listener page: the owner's 1 Dec privacy ask (photos), kept until they decide (roadmap item 18).
+ADMIN_HIDDEN = {"immich_api_key"}
 
 
 class _Bad(Exception):
@@ -99,9 +103,14 @@ def _cookie_rows(owner):
     return out
 
 
-def _cookie(body, ctx):
+def _rows(sk, ctx):
+    rows = sk.status(include_local=True)
     if ctx.proxied:
-        raise _Bad("Cookie files are full logins, so only the server's owner changes them (from the server PC or its tailnet).")
+        rows = [r for r in rows if r["id"] not in ADMIN_HIDDEN]
+    return rows
+
+
+def _cookie(body, ctx):
     sk = _sk()
     cid = str(body.get("id") or "")
     if cid not in sk.COOKIE_SETTINGS:
@@ -124,13 +133,14 @@ def _cookie(body, ctx):
         tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(tmp, f)
     ctx.log("keys: %s %s" % (cid, "set" if v else "cleared"))       # the path is not logged
+    admin_alert.notify(ctx, sk.COOKIE_SETTINGS[cid]["label"])
     return 200, {"ok": True, "message": "%s %s. Used from the next run." % (sk.COOKIE_SETTINGS[cid]["label"], "saved" if v else "turned off"),
                  "cookie": next(r for r in _cookie_rows(True) if r["id"] == cid)}
 
 
 # ---- keys -------------------------------------------------------------------------------------------------------------
-def _row(sk, name, owner):
-    for r in sk.status(include_local=owner):
+def _row(sk, name, ctx):
+    for r in _rows(sk, ctx):
         if r["id"] == name:
             return r
     raise _Bad("Unknown service.")
@@ -140,17 +150,16 @@ def _check_id(sk, body, ctx):
     name = str(body.get("id") or "")
     if name not in sk.SERVICES:
         raise _Bad("Unknown service.")
-    if sk.SERVICES[name].get("local_only") and ctx.proxied:
+    if name in ADMIN_HIDDEN and ctx.proxied:
         raise _Bad("Only the server's owner can change this one, from the server PC or its tailnet.")
     return name
 
 
 def act(action, body, ctx):
     sk = _sk()
-    owner = not ctx.proxied
     try:
         if action == "list":
-            return 200, {"rows": sk.status(include_local=owner), "cookies": _cookie_rows(owner), "owner": owner,
+            return 200, {"rows": _rows(sk, ctx), "cookies": _cookie_rows(True), "owner": True,
                          "store": "dashboard/keys.secrets.json"}
         if action == "set":
             name = _check_id(sk, body, ctx)
@@ -162,13 +171,17 @@ def act(action, body, ctx):
             except ValueError as e:
                 raise _Bad(str(e))
             ctx.log("keys: %s saved" % name)                     # never the value
-            return 200, {"ok": True, "message": "%s saved." % sk.SERVICES[name]["label"], "row": _row(sk, name, owner)}
+            if sk.SERVICES[name].get("local_only"):
+                admin_alert.notify(ctx, sk.SERVICES[name]["label"])
+            return 200, {"ok": True, "message": "%s saved." % sk.SERVICES[name]["label"], "row": _row(sk, name, ctx)}
         if action == "clear":
             name = _check_id(sk, body, ctx)
             ctx.need_confirm(body, "Remove the %s saved here? Features that use it stop using it from their next run." % sk.SERVICES[name]["label"])
             sk.clear(name)
             ctx.log("keys: %s removed" % name)
-            row = _row(sk, name, owner)
+            if sk.SERVICES[name].get("local_only"):
+                admin_alert.notify(ctx, sk.SERVICES[name]["label"])
+            row = _row(sk, name, ctx)
             still = {"env": " The environment variable %s still sets one." % row["env"],
                      "older key file": " An older key file next to the project still sets one; delete that file to stop it."}.get(row["source"], "")
             return 200, {"ok": True, "message": "%s removed.%s" % (sk.SERVICES[name]["label"], still), "row": row}
