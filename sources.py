@@ -219,9 +219,12 @@ def meta(uid, sid):
         return {}
 
 
-def accept(uid, sid, ids, dry=False):
+def accept(uid, sid, ids, dry=False, playable=None):
     """Apply the read guard. -> (accepted, note). A read under ACCEPT_RATIO of the last accepted count is held back
-    until a later read returns the same short count again (the Gym rule of sync.ps1, per source)."""
+    until a later read returns the same short count again (the Gym rule of sync.ps1, per source).
+    13 Dec 2026 (roadmap item 21, bug 1): "count" is the number of songs a listener can play (`playable`, private and
+    deleted placeholders left out), the one number every card shows; "count_all" keeps the full read. The membership
+    file still holds every id, placeholders included, so a hidden video never looks removed."""
     if not ids:
         return False, "empty read; membership kept"
     old = membership(uid, sid)
@@ -236,7 +239,7 @@ def accept(uid, sid, ids, dry=False):
     else:
         note = "accepted %d ids (was %d)" % (len(ids), len(old))
     m.pop("short_count", None)
-    m.update(accepted=int(time.time()), count=len(ids))
+    m.update(accepted=int(time.time()), count=len(ids) if playable is None else int(playable), count_all=len(ids))
     m.setdefault("first_accepted", m["accepted"])      # 21 Nov 2026: the listener's start, for the first-days ramp
     if not dry:
         _write(uid, sid, ids, m)
@@ -265,7 +268,7 @@ def refresh(uid, dry=False, log=print):
         if obj is None:
             out[sid] = (False, [], "no link or unknown platform"); log("  %s/%s: no link or unknown platform" % (uid, sid)); continue
         all_ids, playable, why = obj.read()
-        ok, note = accept(uid, sid, all_ids, dry=dry) if all_ids else (False, why)
+        ok, note = accept(uid, sid, all_ids, dry=dry, playable=len(playable)) if all_ids else (False, why)
         out[sid] = (ok, playable, note)
         log("  %s/%s: %s" % (uid, sid, note))
     return out
@@ -404,6 +407,39 @@ def _have():
     except OSError:
         pass
     return have
+
+
+# 13 Dec 2026 (roadmap item 21, bug 1): the owner's main and Gym playlists are read by the main sync (sync.py, sync.ps1),
+# not by refresh(), so they had no count and the listener page showed 0. The sync now writes this file after every read:
+#   {"main": {"read": unix time, "count": playable songs, "downloaded": of those, in the archive}, "gym": {...}}
+# A role that was never read is missing, and the page says "not read yet" instead of 0.
+OWNER_COUNTS = sonopaths.MUSIC / "owner-playlist-counts.json"
+
+
+def save_owner_counts(reads, have, path=None):
+    """reads: {role: playable ids of a successful read}; have: ids in the archive. Merges into OWNER_COUNTS (a role that
+    was not read this run keeps its last numbers). Returns the merged dict."""
+    path = Path(path or OWNER_COUNTS)
+    out = owner_counts(path)
+    now = int(time.time())
+    for role, ids in reads.items():
+        ids = [i for i in dict.fromkeys(ids) if ID_RE.match(i)]
+        if ids:
+            out[role] = {"read": now, "count": len(ids), "downloaded": sum(1 for i in ids if i in have)}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(out), encoding="utf-8")
+    tmp.replace(path)
+    return out
+
+
+def owner_counts(path=None):
+    """{role: {"read", "count", "downloaded"}} from the main sync's last reads; {} when it never ran."""
+    try:
+        d = json.loads(Path(path or OWNER_COUNTS).read_text(encoding="utf-8-sig"))   # sync.ps1 writes a BOM
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in d.items() if isinstance(v, dict) and isinstance(v.get("count"), int)} if isinstance(d, dict) else {}
 
 
 def _on_disk(vid):
