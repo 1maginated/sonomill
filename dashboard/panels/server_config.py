@@ -46,6 +46,20 @@ def changed_keys(old, new, prefix="", depth=2):
     return out
 
 
+def _cookie_paths():
+    try:
+        import sonokeys
+        return [tuple(v["path"]) for v in sonokeys.COOKIE_SETTINGS.values()]
+    except Exception:
+        return [("ytdlp_cookies",)]
+
+
+def _dig(d, path):
+    for k in path:
+        d = d.get(k) if isinstance(d, dict) else None
+    return d if isinstance(d, str) else ""
+
+
 def _is_guard(name):
     return any(name == g or name.startswith(g + ".") or g.startswith(name + ".") for g in GUARD)
 
@@ -105,6 +119,11 @@ def act(action, body, ctx):
             before = json.loads(current.decode("utf-8-sig") or "{}")
         except (ValueError, UnicodeDecodeError):
             before = {}
+        if not ctx.is_local:                  # only new values are checked: the owner's own setting from this PC stays as it is
+            bad = [".".join(k) for k in _cookie_paths() if _dig(config, k) != _dig(before, k)
+                   and not admin_alert.cookie_value_ok(_dig(config, k), sonopaths.NAV)]
+            if bad:
+                return 400, {"error": "%s: %s" % (", ".join(bad), admin_alert.COOKIE_HINT)}
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
             stamp = time.strftime("%Y%m%d-%H%M%S")
