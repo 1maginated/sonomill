@@ -229,7 +229,8 @@ with any check still to run on the server named.
 **Theme G. Updates and releases**
 
 29. Update notifications (weekly GitHub Releases check, dashboard row and popup, ntfy) and versioned images on GHCR.
-    (Should)
+    (Should) **Notifications built** (14 Dec, `updatecheck.py`, Settings > Updates with the Stable or Beta channel).
+    Versioned images on GHCR wait for the owner's yes, because they publish images in public.
 30. Auto-update in the admin dashboard (approved by the owner 13 Dec), now with **two channels** (owner, 14 Dec): Stable
     follows tagged releases (patch only by default); Beta follows pre-releases cut from `main` for people who want every
     change early. Both take a backup first, run in a maintenance window, check health afterwards and roll back by
