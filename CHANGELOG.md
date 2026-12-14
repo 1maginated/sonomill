@@ -10,6 +10,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Listener page: tap a mix to see its songs, add any of them to your own playlists, or keep a copy of the whole mix
+  as a playlist of your own that Sonomill's next run won't replace. Where Navidrome shares the page's address, an
+  "Open in Navidrome" button opens the mix there.
 - Settings > Connections: choose how people reach your server (this computer, home network, Tailscale, Tailscale
   Funnel or your own domain), follow that route's steps, and edit the public address, the Admin tab's reach and
   sign-in limits without editing files. "Check my connection" says whether your internet provider uses CGNAT, and
