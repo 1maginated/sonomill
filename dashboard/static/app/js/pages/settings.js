@@ -1,7 +1,7 @@
 // settings.js - Settings: All settings (an index of every setting, 9 Dec 2026), Appearance, Covers, Worker, Services & keys (pages/keys.js), Access & devices, Data sources.
 // Redesign (21 Nov 2026): panels are data sources now. Data sources lists each one, where the app shows it and how fresh it is;
 // it no longer draws unplaced panels as live cards (those are in Project, Lab).
-import { esc, age } from '../util.js';
+import { esc, age, classicLink } from '../util.js';
 import { store, ls, prefs } from '../store.js';
 import { icon } from '../ui/icon.js';
 import { statusPill } from '../ui/pill.js';
@@ -12,6 +12,7 @@ import { refractSupported } from '../refract.js';
 import { toast } from '../ui/toast.js';
 import { mount as coverSettings } from './coversettings.js';
 import { mount as workerSettings } from './workersettings.js';
+import { mount as lyricsSettings } from './lyricssettings.js';
 
 // 9 Dec 2026: All settings. One list of every setting in the dashboard, grouped the way an admin thinks about them, with the page
 // it lives on. Settings that belong beside their work (activity tags, request limits, backups) stay where they are and are linked
@@ -20,6 +21,7 @@ import { mount as workerSettings } from './workersettings.js';
 export const SETTINGS_INDEX = [
   { title: 'Music and library', items: [
     { page: 'settings', tab: 'covers', icon: 'image', name: 'Covers', desc: 'How new songs get their square cover: presets, crop and fill, official album art, AI outpaint.' },
+    { page: 'settings', tab: 'lyrics', icon: 'music', name: 'Lyrics', desc: 'AI lyrics for songs that have none, and lyrics as a signal in recommendations.' },
     { page: 'library', tab: 'tags', icon: 'activity', name: 'Activity tags', desc: 'Tags such as Gym or Study that you make, and the playlists they learn from.' },
     { page: 'library', tab: 'tags', icon: 'gauge', name: 'Slowed and sped-up versions', desc: 'Slowed, Sped Up and Nightcore tags, and how many of these songs go into daily mixes.' },
     { page: 'library', tab: 'playlist', icon: 'sparkles', name: 'Playlist box', desc: 'Describe-a-playlist service and its model.' },
@@ -95,8 +97,8 @@ function access(root) {
     <span>Dashboard version</span><b>${esc(info.version || 'unknown')}</b>
     <span>Prompt-box token in this browser</span><b>${token ? 'Saved' : 'Not saved'}</b>
     <span>Who can use this dashboard</span><a class="btn sm" href="#/listeners/access">Listeners, Access</a>
-    <span>Classic dashboard</span><a class="btn sm" href="/legacy">Open /legacy</a>
-    <span>Cover review page</span><a class="btn sm" href="/review">Open /review</a></div></section>`;
+    <span>${esc(classicLink().label)}</span><a class="btn sm" href="${classicLink().href}">${esc(classicLink().text)}</a>
+    <span>Cover review page</span><a class="btn sm" href="review">Open /review</a></div></section>`;
   return () => {};
 }
 
@@ -206,6 +208,7 @@ export function mount(root, ctx) {
   if (t === 'all') return settingsIndex(root);
   if (t === 'covers') return coverSettings(root);       // 2 Dec 2026: Settings > Covers (pages/coversettings.js)
   if (t === 'worker') return workerSettings(root);      // 7 Dec 2026: Settings > Worker (pages/workersettings.js)
+  if (t === 'lyrics') return lyricsSettings(root);      // 9 Dec 2026: Settings > Lyrics (pages/lyricssettings.js, roadmap 16)
   if (t === 'server') {
     let dispose = null, gone = false;
     import('./serverconfig.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });

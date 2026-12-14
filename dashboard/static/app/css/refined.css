@@ -108,7 +108,7 @@
 }
 .sx-row:hover { background: var(--surface-2); text-decoration: none; }
 .sx-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink); }
-.sx-row .ico { flex: none; display: inline-flex; color: var(--text-2); }
+.sx-row .ico { color: var(--text-2); } /* keeps the round tile from blocks.css: grid, glyph centred */
 .sx-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .sx-t b { font-weight: 700; }
 .sx-t .muted { font-size: var(--fs-small); }

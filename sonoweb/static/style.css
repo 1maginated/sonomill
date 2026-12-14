@@ -277,6 +277,15 @@ table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); } td,
 .srcform { display: grid; gap: 4px; margin-top: 10px; }
 .srcform label { margin: 4px 0; } .srcform select { width: 100%; }
 .srcgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+/* 10 Dec 2026: Password card on You (static/account.js). The bar fills toward the shortest allowed length. */
+.pwform label { margin: 10px 0; }
+.pwform .pwshow { margin: 14px 0 4px; font-weight: 500; }
+.pwform input[aria-invalid="true"] { border-color: var(--bad); }
+.pwlen { height: 4px; margin: 8px 4px 0; border-radius: 2px; background: var(--chip); overflow: hidden; }
+.pwlen i { display: block; width: 0; height: 100%; background: var(--muted); border-radius: 2px; transition: width .25s var(--spring), background var(--ease); }
+.pwlen.ok i { background: var(--ok); }
+.pwform #pwHint { margin: 6px 4px 0; }
+.pwform .err:empty { min-height: 0; margin: 0; }
 #prefForm label { margin: 10px 0; flex-wrap: wrap; } #prefForm select { width: auto; max-width: 100%; }
 #htip { position: absolute; z-index: 40; background: var(--ink); color: var(--on-ink); font-size: var(--fs-small); padding: 6px 12px; border-radius: var(--r-row); pointer-events: none; max-width: 260px; }
 .genrebox summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--muted); }
@@ -337,3 +346,19 @@ table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); } td,
   #toast { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 84px); }
 }
 @media (pointer: coarse) { .chip, .seg button { min-height: 44px; } }
+
+/* 11 Dec 2026: loading placeholders and the toast's Undo button (design-system/DESIGN.md: Motion, Components) */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skel { display: block; list-style: none; padding: var(--s2) 0; }
+.skel-bars { display: grid; gap: var(--s3); }
+.skel-bars i { display: block; height: 14px; border-radius: var(--r-pill); background: var(--line-strong);
+  background-image: linear-gradient(90deg, transparent 0, var(--line) 50%, transparent 100%); background-size: 200% 100%;
+  animation: skel 1.4s var(--ease) infinite; }
+.skel-bars i:nth-child(3n+1) { width: 72%; } .skel-bars i:nth-child(3n+2) { width: 94%; } .skel-bars i:nth-child(3n) { width: 58%; }
+@keyframes skel { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+#toast.show:has(.toast-act) { pointer-events: auto; }
+#toast .toast-act { background: none; border: 0; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px;
+  padding: 4px 8px; margin-left: var(--s2); min-height: 32px; cursor: pointer; }
+#toast .toast-act:focus-visible { outline: 2px solid var(--on-ink); outline-offset: 2px; border-radius: var(--r-row); }
+@media (prefers-reduced-motion: reduce) { .skel-bars i { animation: none; background-image: none; } }
+:root[data-calm] .skel-bars i { animation: none; background-image: none; }

@@ -202,7 +202,8 @@ class TempoCard(_Tmp):
         self.addCleanup(p.stop)
 
     def test_view_defaults(self):
-        code, d = P.act("tempo", {}, Ctx())
+        with mock.patch.object(P, "_library_genres", return_value={str(i): ["Pop"] for i in range(1000)}):
+            code, d = P.act("tempo", {}, Ctx())
         self.assertEqual(code, 200)
         self.assertTrue(d["settings"]["enabled"])
         self.assertEqual(d["settings"]["mixes"], "mixed")
@@ -213,7 +214,7 @@ class TempoCard(_Tmp):
         self.assertFalse(d["can_undo"])
 
     def test_save_keeps_other_config_and_validates(self):
-        code, d = P.act("tempo_save", {"enabled": True, "mixes": "fewer", "fewer_share": 0.3, "own_mix": True,
+        code, d = P.act("tempo_save", {"enabled": True, "mixes": "fewer", "fewer_share": 0.3, "own_mix": True, "title_only": False, "tiers": False,
                                        "names": {"slowed": "Slowed", "sped": "Sped Up", "nightcore": "Nightcore"}}, Ctx())
         self.assertEqual(code, 200, d)
         cfg = self.cfgj()
@@ -221,6 +222,8 @@ class TempoCard(_Tmp):
         self.assertEqual(cfg["tempo_tags"]["mixes"], "fewer")
         self.assertEqual(cfg["tempo_tags"]["fewer_share"], 0.3)
         self.assertTrue(cfg["tempo_tags"]["own_mix"])
+        self.assertFalse(cfg["tempo_tags"]["title_only"])
+        self.assertFalse(cfg["tempo_tags"]["tiers"])
         self.assertEqual(len(cfg["activity_tags"]), 2)
         for bad in ({"mixes": "lots"}, {"fewer_share": 2}, {"names": {"slowed": "a/b"}}, {"names": {"slowed": "Gym"}},
                     {"names": {"slowed": "Same", "sped": "same"}}):
@@ -245,3 +248,32 @@ class TempoCard(_Tmp):
             code, d = P.act("tempo_preview", {}, Ctx(proxied=True))
         self.assertEqual(code, 200)
         st.assert_called_once_with()
+
+
+class TempoCounts(unittest.TestCase):
+    """11 Dec 2026: the card showed Slowed 0 while 867 songs carried an older spelling such as "Slowed + Reverb"."""
+    GENRES = {"a": ["Slowed + Reverb"], "b": ["Phonk", "slowed"], "c": ["Sped Up"], "d": ["Pop"],
+              "e": ["sped-up", "Nightcore"], "f": ["ultra slowed"], "g": []}
+
+    def test_legacy_spellings_count_under_their_family(self):
+        import tempo_tags
+        st = tempo_tags.settings({})
+        counts, size = P._tempo_counts(st, tempo_tags.tempo_values(st), self.GENRES)
+        self.assertEqual(size, 7)
+        self.assertEqual(counts, {"Slowed": 3, "Sped Up": 2, "Nightcore": 0})
+
+    def test_renamed_tags_count_under_the_new_name(self):
+        import tempo_tags
+        st = tempo_tags.settings({"tempo_tags": {"names": {"slowed": "Slowed Down"}}})
+        counts, _ = P._tempo_counts(st, tempo_tags.tempo_values(st), {"a": ["Slowed Down"], "b": ["Slowed + Reverb"]})
+        self.assertEqual(counts["Slowed Down"], 2)
+
+    def test_view_uses_family_counts(self):
+        with tempfile.TemporaryDirectory() as td, \
+                mock.patch.object(P, "_tempo_folder", return_value=Path(td)), \
+                mock.patch.object(P, "_read_cfg", return_value={}), \
+                mock.patch.object(P, "_library_genres", return_value=self.GENRES):
+            code, d = P.act("tempo", {}, Ctx())
+        self.assertEqual(code, 200)
+        self.assertEqual(d["counts"], {"Slowed": 3, "Sped Up": 2, "Nightcore": 0})
+        self.assertEqual(d["library"], 7)

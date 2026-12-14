@@ -5,6 +5,7 @@ Usage (system Python is enough; only numpy is needed):
                                  [--weight 0.5] [--no-bpm] [--playlist "Radio - name"]
 
   --model auto   blend of general CLAP and MERT when both cover the library, else whichever covers more
+  --model lyrics songs whose WORDS are about the same things (lyrics-embed.py vectors; roadmap 16)
   --weight W     share of general CLAP in a blend (default 0.5)
   --no-bpm       turn off the tempo filter (on by default; keeps only songs whose tempo matches (same, double or half, within 12%) when enough do)
   --playlist X   also write D:\Music\library\X.m3u8 (the query song first, then the neighbours): a "Radio" list
@@ -89,7 +90,7 @@ def pick_models(choice, weight):
     note = "vectors: " + ", ".join("%s %d/%d" % (m, c, total) for m, c in cov.items())
     if choice == "blend" or (choice == "auto" and all(c >= 0.95 * total for c in cov.values())):
         return {"clap_general": weight, "mert95m": 1 - weight}, note
-    if choice in MODELS:
+    if choice in MODELS or choice == "lyrics":
         return {choice: 1.0}, note
     best = max(cov, key=cov.get)
     return {best: 1.0}, note + " -> using %s only" % best
@@ -117,7 +118,7 @@ def main():
     ap = argparse.ArgumentParser(epilog="Song ids that start with '-' go after a double dash, options first:  similar.py -n 10 -- -aEiUnKseIw")
     ap.add_argument("query")
     ap.add_argument("-n", type=int, default=20)
-    ap.add_argument("--model", default="auto", choices=("auto", "blend") + MODELS)
+    ap.add_argument("--model", default="auto", choices=("auto", "blend", "lyrics") + MODELS)
     ap.add_argument("--weight", type=float, default=0.5)
     ap.add_argument("--bpm", dest="bpm_on", action="store_true", default=True, help="tempo filter (on by default)")
     ap.add_argument("--no-bpm", dest="bpm_on", action="store_false", help="turn the tempo filter off")

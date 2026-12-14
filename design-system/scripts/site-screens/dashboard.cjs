@@ -1,6 +1,6 @@
 // Renders the site's dashboard screenshot.  the real dashboard UI with invented demo data (no owner data), as a public Admin-tab user would see it.
 const {chromium}=require('playwright');const fs=require('fs');
-const HID=new Set(["review","agent","camera","immich","laptop","laptop_power","git_sync","overview","next","design_lab","model_bench","covers_rect","covers_redo","covers_v7","inset_rest"]);
+const HID=new Set(["immich"]);
 const now=Math.floor(Date.now()/1000);
 const day=i=>new Date((now-86400*(13-i))*1000).toISOString().slice(0,10);
 const plays=[22,31,18,40,36,27,44,52,29,33,47,38,41,24];

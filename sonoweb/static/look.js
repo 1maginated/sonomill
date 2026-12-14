@@ -1,19 +1,31 @@
 // look.js - how the listener page looks for this listener on this device (8 Dec 2026, Front room redesign).
 // Theme, wallpaper (a built-in one or your own picture), glass strength, larger text and calm motion. Saved in this
-// browser only (localStorage "sono.look"); your own picture never leaves the device. Loaded in <head> so the page is
-// drawn with the right theme and wallpaper from the first frame. The glass picks up its colour from the wallpaper
+// browser only, per listener (localStorage "sono.look@<username>" and "sono.look.own@<username>"); your own picture never
+// leaves the device. 10 Dec 2026: these used to be one browser-wide key, so whoever signed in next on the same browser got
+// the last listener's wallpaper. app.js calls SonoLook.use(username) after sign-in and SonoLook.use("") on sign-out;
+// "sono.look.who" remembers the last listener on this device so the first frame is still drawn with their look. Loaded in
+// <head> so the page is drawn with the right theme and wallpaper from the first frame. The glass picks up its colour from the wallpaper
 // (--tint), never from the brand red. No inline styles: the page's CSP allows style-src 'self' only, so values go
 // through element.style.setProperty, which CSP allows.
 "use strict";
 (function () {
-  const KEY = "sono.look", root = document.documentElement;
+  const BASEKEY = "sono.look", WHO = "sono.look.who", root = document.documentElement;
   const WALLS = { none: "Plain", dusk: "Dusk", fern: "Fern", city: "Night city" };
   const DEF = { theme: "auto", wall: "none", glass: 60, large: false, calm: false };
-  let L = Object.assign({}, DEF), own = "";
-  try { L = Object.assign(L, JSON.parse(localStorage.getItem(KEY) || "{}")); own = localStorage.getItem(KEY + ".own") || ""; } catch (e) { /* storage blocked */ }
+  let L = Object.assign({}, DEF), own = "", who = "", KEY = "", OWN = "";
+  // the old browser-wide keys can't be told apart by listener, so they are dropped rather than handed to whoever signs in
+  try { localStorage.removeItem(BASEKEY); localStorage.removeItem(BASEKEY + ".own"); } catch (e) { /* storage blocked */ }
+  function load(name) {
+    who = String(name || "");
+    KEY = who ? BASEKEY + "@" + who : ""; OWN = who ? BASEKEY + ".own@" + who : "";
+    L = Object.assign({}, DEF); own = "";
+    if (!who) return;
+    try { L = Object.assign(L, JSON.parse(localStorage.getItem(KEY) || "{}")); own = localStorage.getItem(OWN) || ""; } catch (e) { /* storage blocked */ }
+  }
+  try { load(localStorage.getItem(WHO)); } catch (e) { load(""); }
   const base = () => new URL(".", document.baseURI).pathname;
 
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) { /* storage blocked */ } }
+  function save() { if (!KEY) return; try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) { /* storage blocked */ } }
   function wallUrl() {
     if (L.wall === "own" && own) return own;
     if (WALLS[L.wall] && L.wall !== "none") return base() + "static/wall/" + L.wall + ".jpg";
@@ -63,7 +75,8 @@
     c.getContext("2d").drawImage(bmp, 0, 0, w, h);
     for (const q of [.82, .7, .55]) {
       const url = c.toDataURL("image/jpeg", q);
-      try { localStorage.setItem(KEY + ".own", url); own = url; L.wall = "own"; save(); apply(); return; } catch (e) { /* too big: try smaller */ }
+      if (!OWN) throw new Error("Sign in to keep your own picture.");
+      try { localStorage.setItem(OWN, url); own = url; L.wall = "own"; save(); apply(); return; } catch (e) { /* too big: try smaller */ }
     }
     throw new Error("This browser has no room to keep that picture. Try a smaller one.");
   }
@@ -71,6 +84,14 @@
   const say = (m) => (typeof toast === "function" ? toast(m) : null);
   // the Appearance card on the You page (home.js calls this with an empty element)
   window.SonoLook = {
+    // switch to this listener's look ("" = signed out: the plain default look, and the device forgets who was here)
+    use(name) {
+      name = String(name || "");
+      try { if (name) localStorage.setItem(WHO, name); else localStorage.removeItem(WHO); } catch (e) { /* storage blocked */ }
+      if (name === who && name) return;
+      load(name); apply();
+    },
+    set(k, v) { L[k] = v; save(); apply(); },
     render(el) {
       const seg = (name, opts, cur) => `<div class="seg" role="radiogroup" aria-label="${name}">${opts.map(([v, t]) =>
         `<button type="button" role="radio" data-${name}="${v}" aria-checked="${String(v) === String(cur)}">${t}</button>`).join("")}</div>`;
@@ -97,7 +118,7 @@
         try { await useFile(e.target.files[0]); say("Wallpaper set."); window.SonoLook.render(el); } catch (err) { say(err.message); }
       });
       const f = el.querySelector("#lookForget");
-      if (f) f.addEventListener("click", () => { try { localStorage.removeItem(KEY + ".own"); } catch (e) { /* ignore */ } own = ""; if (L.wall === "own") L.wall = "none"; save(); apply(); window.SonoLook.render(el); say("Your picture was removed."); });
+      if (f) f.addEventListener("click", () => { try { if (OWN) localStorage.removeItem(OWN); } catch (e) { /* ignore */ } own = ""; if (L.wall === "own") L.wall = "none"; save(); apply(); window.SonoLook.render(el); say("Your picture was removed."); });
       const ow = el.querySelector(".w-own");
       if (ow) ow.style.setProperty("background-image", `url("${own}")`);
       tint(wallUrl());

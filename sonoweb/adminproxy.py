@@ -6,7 +6,7 @@ tab, which is the existing dashboard (dashboard\server.py, port 4540) served at 
   * only a signed-in session whose Navidrome account is an admin gets through (else: sign-in page or 403);
   * every request goes to 127.0.0.1:<dashboard port> with X-Sonomill-Proxy: <dashboard\proxy.token> and the admin's
     login name, so the dashboard knows it is a proxied admin and never "this PC": require_local() actions fail, and the
-    owner-only areas (camera, Photos, Project, file browser, cover review, laptop) are refused there;
+    owner-only areas (Photos, the to-do list and the classic page) are refused or hidden there (13 Dec 2026: admins are owners);
   * POSTs must carry X-Dash: 1 (the dashboard's own pages send it; a page on another site cannot add it without CORS);
   * HTML, JavaScript and CSS have their absolute /api/ and /app/ addresses rewritten to /sonomill/admin/..., because on the
     public address "/" is Navidrome.
@@ -23,8 +23,8 @@ from sonoweb import settings as S
 
 MOUNT = "/admin"                  # under the page prefix: /sonomill/admin/
 TOKEN_FILE = S.CONFIG.parent / "proxy.token"
-HIDE = {"hidePages": ["photos", "project"],
-        "hideTabs": {"overview": ["todo"], "system": ["camera"], "settings": ["access"]}}
+HIDE = {"hidePages": ["photos"],
+        "hideTabs": {"overview": ["todo"]}}
 PASS_REQ = ("Content-Type", "Range", "If-None-Match", "If-Range", "Accept")
 PASS_RESP = ("Content-Type", "ETag", "Content-Range", "Accept-Ranges", "Last-Modified")
 TEXT = ("text/html", "text/javascript", "application/javascript", "text/css")
@@ -62,7 +62,8 @@ def rewrite(body, ctype, prefix):
 def sono_js(prefix, user):
     """The small script the proxied page loads first: hides the owner-only pages and adds a way back to My music."""
     import json
-    cfg = dict(HIDE, user=user.get("name") or user.get("username"), home=prefix + "/")
+    # uid: the Navidrome username, so the page keeps each admin's look apart in a shared browser (10 Dec 2026)
+    cfg = dict(HIDE, user=user.get("name") or user.get("username"), uid=user.get("username") or "", home=prefix + "/")
     return ("globalThis.SONO_ADMIN = %s;\n" % json.dumps(cfg) + r"""
 // 30 Nov 2026: if the dashboard has not started after 15 s, say which files failed (instead of "Loading" forever),
 // offer a reload, and tell the server log which ones (GET _sono_report; names only, no data).

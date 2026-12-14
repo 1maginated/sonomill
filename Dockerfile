@@ -2,10 +2,10 @@
 # receiver (docker-compose.yml). CPU only; the GPU work happens in the optional Ollama container (profile "gpu").
 #   docker compose build        (or pull ghcr.io/1maginated/sonomill once images are published)
 # ffmpeg and ffprobe as static binaries (yt-dlp's audio extraction, cover crops). A separate program, never linked (GPL).
-FROM mwader/static-ffmpeg:8.0 AS ffmpeg
+FROM mwader/static-ffmpeg:9.1 AS ffmpeg
 # restic (BSD-2) and rclone (MIT) for backup.py, as their official static binaries. Separate programs, only called.
-FROM restic/restic:0.18.0 AS restic
-FROM rclone/rclone:1.69.1 AS rclone
+FROM restic/restic:0.20.0 AS restic
+FROM rclone/rclone:1.76.0 AS rclone
 
 FROM python:3.13-slim-bookworm
 COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/

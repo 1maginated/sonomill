@@ -215,8 +215,8 @@
     if (sr && (sr.artists || []).length) rows.push([sr.artists[0].artist, `your most played artist, ${nf(sr.artists[0].plays)} plays`]);
     return `<article class="weekcard glass rise" aria-labelledby="hWeekT">
       <div class="hhead"><h2 id="hWeekT">Your week</h2><span class="muted small">counted until a minute ago</span></div>
-      <div class="weekbig"><b class="big" data-count="${p7 ?? ""}">${p7 == null ? "–" : nf(p7)}</b><span class="muted">plays in the last 7 days,<br>${h(cmp)}</span></div>
-      ${spark}
+      <div class="weekbig"><b class="big" data-count="${p7 ?? ""}">${p7 == null ? "–" : nf(p7)}</b><span class="muted">plays in your music apps, last 7 × 24 hours,<br>${h(cmp)}</span></div>
+      ${spark}${spark ? `<p class="small muted">Bars: plays per day, counted last night, browser plays included.</p>` : ""}
       ${rows.length ? `<dl class="facts">${rows.map(([k, v]) => `<dt>${h(k)}</dt><dd>${h(v)}</dd>`).join("")}</dl>` : ""}
     </article>`;
   }
@@ -311,11 +311,12 @@
   function render(d) {
     const home = q("#homeBody"), mix = q("#mixesBody"), you = q("#youBody");
     home.innerHTML = `<div class="hero">${heroCard(d.now)}${weekCard(d.numbers, d.stats)}</div>${shelf(d.mixes)}
-      <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody"><p class="muted">Loading...</p></div></article>${sourcesMini(d.sources)}</div>
+      <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${sourcesMini(d.sources)}</div>
       ${detailCards(d.stats)}`;
     mix.innerHTML = mixesPage(d.mixes, d.discovery, d.taste);
-    you.innerHTML = `<section class="glass thick panel rise" id="lookCard"></section>${prefsCard(d.prefs)}${sourcesCard(d.sources, d)}`;
+    you.innerHTML = `<section class="glass thick panel rise" id="lookCard"></section>${prefsCard(d.prefs)}<section id="pwCard"></section>${sourcesCard(d.sources, d)}`;
     if (window.SonoLook) window.SonoLook.render(q("#lookCard"));
+    if (window.SonoAccount && typeof ME !== "undefined") window.SonoAccount.render(q("#pwCard"), ME);   // 10 Dec 2026: Password card
     for (const root of [home, mix, you]) wire(root, d);
     qa("[data-go]").forEach((b) => b.addEventListener("click", () => { const t = q(`.tab[data-view="${b.dataset.go}"]`); if (t) t.click(); }));
     const more = q("#hMore");
@@ -337,7 +338,7 @@
   window.loadHome = async function (view) {
     const root = q("#homeBody"); if (!root) return;
     if (DATA && Date.now() - at < 60000) return;          // switching between Home, Mixes and You within a minute reuses the data
-    if (!root.dataset.drawn) for (const id of ["#homeBody", "#mixesBody", "#youBody"]) q(id).innerHTML = `<div class="glass thick panel"><p class="muted">Loading...</p></div>`;
+    if (!root.dataset.drawn) for (const id of ["#homeBody", "#mixesBody", "#youBody"]) q(id).innerHTML = `<div class="glass thick panel">${typeof skel === "function" ? skel(4) : ""}</div>`;
     if (busy) return busy;
     busy = (async () => {
       try {

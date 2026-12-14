@@ -12,7 +12,15 @@
   // leaning headings: skew each word on its own baseline, so wrapped lines stay aligned
   $$(".lean").forEach(el => {
     if (el.children.length) return;
-    el.innerHTML = el.textContent.split(/(\s+)/).map(t => /^\s+$/.test(t) ? t : `<span class="w">${t}</span>`).join("");
+    // 11 Dec 2026 (code scanning alert 6): built from text nodes, so a heading's text is never read back as HTML
+    const parts = el.textContent.split(/(\s+)/).filter(t => t !== "");
+    el.replaceChildren(...parts.map(t => {
+      if (/^\s+$/.test(t)) return document.createTextNode(t);
+      const w = document.createElement("span");
+      w.className = "w";
+      w.textContent = t;
+      return w;
+    }));
   });
 
   // switches: the Admin tab's list, as a new install starts (one source of truth for the rows)
@@ -148,9 +156,9 @@
     root.setAttribute("data-refract", "");
   }
 
-  // the demo player: play runs the progress bar and sings the synced lines; the arrows step through them
+  // the demo player: play runs the progress bar and steps through the tags Sonomill filled in; the arrows step through them
   const player = $("#player"), pp = $("#pp"), lineEl = $("#line"), tnow = $("#tnow");
-  const lines = [[62, "Salt on the window, radio low"], [66, "Low tide and the lights are coming home"], [71, "I kept the static, let the rest go"], [77, "Pressed it in wax so it plays on its own"]];
+  const lines = [[62, "Artist: Callejas"], [66, "Genre: Dub techno"], [71, "Album: Páramo, 2021"], [77, "Cover: the release art, square"]];
   let cur = 1, timer = 0;
   const fmt = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
   const setLine = (i, sing) => {

@@ -27,7 +27,7 @@ your first playlist takes to download.
 | Installs | Navidrome and Sonomill together, with health checks and restic/rclone for backups | Sonomill only; you run Navidrome yourself |
 | Updates | `git pull && docker compose up -d --build` | `pipx upgrade sonomill && sonomill upgrade` |
 
-(The original server's layout with about 19 Windows scheduled tasks is in [docs/WINDOWS-TASKS.md](docs/WINDOWS-TASKS.md).)
+(The original server's layout with about 19 Windows scheduled tasks is in [contrib/windows/README.md](contrib/windows/README.md).)
 
 ### Hardware
 
@@ -197,8 +197,9 @@ Do these once. Each takes a few minutes and they are what keep a server safe for
    `listen-receiver.token` in the Sonomill home folder; run `sonomill home` to find it with pipx, or look under
    `SONO_HOME_DIR` (default `sonomill-home`) with Docker. For a browser on another device, use the server's reachable
    LAN or Tailscale address instead and follow [Browser scrobbling from another device](docs/EXPOSURE.md#browser-scrobbling-from-another-device).
-   Each additional listener needs their own token from **Admin > Listeners > People > Show listen token**. Sonomill stores
-   listens locally and does not forward them to ListenBrainz.
+   Each additional listener needs their own token from **Admin > Listeners > People > Show listen token**, which also
+   copies a plain setup message for them. Sonomill stores listens locally and does not forward them to ListenBrainz.
+   Full steps, including listeners outside your home: [docs/BROWSER-LISTENS.md](docs/BROWSER-LISTENS.md).
 6. **Check it.** Admin > System > Backups lists every safety check. After the first night, everything there should be green.
 
 ## Extras
@@ -216,6 +217,12 @@ else's copy of a song, so on a YouTube upload they can run a second early or lat
 `lyrics-align.py` step listens to your own file with a small Whisper model (CPU is fine; `pip install stable-ts`, about
 140 MB of model on first use) and moves each song's lyrics by one offset, only when most lines agree. Originals are kept
 in the AI folder; `python lyrics-align.py --undo` puts them back.
+
+**AI lyrics and lyrics in recommendations (optional, `"lyrics_transcribe"` and `"lyrics_similarity"` extras).** Songs
+with no lyrics anywhere can get words from the singing itself (Qwen3-ASR, `pip install qwen-asr`, about 4 GB of model on
+first use; Whisper large-v3 as fallback), clearly marked as AI and replaced as soon as real lyrics turn up. Lyrics can
+also count towards "sounds like" in recommendations. Both are switched on and tuned in Settings > Lyrics; see
+[docs/LYRICS.md](docs/LYRICS.md).
 
 **Remote laptop AI (optional).** This repository includes a Windows laptop agent and installer. Use a private LAN or
 Tailscale address, restrict the agent port (8189 by default) to the Sonomill server, and create a unique token with
@@ -307,7 +314,8 @@ Restart it to update (`docker compose restart scheduler`); set `SONO_YTDLP_UPDAT
 
 On start, the new app files are copied into the home folder. Your settings, data and logs are never touched, and a file you
 edited yourself is kept, with the new version next to it as `<name>.new`. A backup before a big upgrade never hurts:
-`python backup.py run`.
+`python backup.py run`. Full steps, including how to roll back and the Windows scheduled-task layout:
+[docs/UPDATING.md](docs/UPDATING.md).
 
 ## Changing job times
 

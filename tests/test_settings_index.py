@@ -56,3 +56,19 @@ class SettingsIndexTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IconTileCentringTest(unittest.TestCase):
+    """The round .ico tiles centre their glyph with display:grid + place-items:center (blocks.css). A rule that
+    switches a tile to flex without centring it pushes the glyph to the tile's left edge (owner, 10 Dec 2026:
+    the All settings icons were off-centre)."""
+
+    def test_no_ico_rule_breaks_centring(self):
+        rule = re.compile(r"([^{}]*\.ico\b[^{}]*)\{([^}]*)\}")
+        bad = []
+        for css in sorted((APP / "css").glob("*.css")):
+            for sel, body in rule.findall(css.read_text(encoding="utf-8")):
+                m = re.search(r"display:\s*([\w-]+)", body)
+                if m and "grid" not in m.group(1) and "justify-content" not in body:
+                    bad.append(f"{css.name}: {sel.strip()} {{ display: {m.group(1)} }}")
+        self.assertEqual(bad, [], "icon tiles must stay centred")

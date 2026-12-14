@@ -1,5 +1,5 @@
 // app.js - boot: load /api/info and /api/panels, build the shell, start the router and the feed (plan 11.1)
-import { esc } from './util.js';
+import { esc, classicLink } from './util.js';
 import { store, ls } from './store.js';
 import { getJSON, startFeed, post } from './api.js';
 import { start as startRouter, go, hrefFor } from './router.js';
@@ -158,13 +158,14 @@ function pageMenu(anchor) {
     const global = (store.get('info') || {}).global || [];
     if (global.length) items.push({ sep: true }, { header: 'Global folders' }, ...global.map(f => ({ label: f.label, icon: 'folder', onClick: () => { import('./widgets/folderbrowser.js').then(m => m.openBrowser(f.path)); } })));
   }
-  items.push({ sep: true }, { label: 'Classic dashboard', icon: 'external-link', href: '/legacy' });
+  const cl = classicLink();
+  items.push({ sep: true }, { label: cl.label, icon: 'external-link', href: cl.href });
   openMenu(anchor, items);
 }
 function identMenu(anchor) {
   const info = store.get('info') || {};
   openMenu(anchor, [{ header: 'Viewing from ' + (info.viewer || 'unknown') }, { label: 'Access & devices', icon: 'shield', href: '#/settings/access' },
-    { label: 'Classic dashboard', icon: 'external-link', href: '/legacy' }, { label: 'Cover review page', icon: 'image', href: '/review' }], { alignLeft: true });
+    { label: classicLink().label, icon: 'external-link', href: classicLink().href }, { label: 'Cover review page', icon: 'image', href: 'review' }], { alignLeft: true });
 }
 
 function searchIndex() {
@@ -261,7 +262,7 @@ async function onRoute(r) {
     disposer = mod.mount(el.page, { def, tab, route: r, panels, info: store.get('info') || {} });
   } catch (x) {
     console.error(x);
-    el.page.innerHTML = `<div class="errstate"><div><b>This page could not load.</b><br>${esc(x && x.message)}</div><a class="btn sm" href="/legacy">Classic dashboard</a></div>`;
+    el.page.innerHTML = `<div class="errstate"><div><b>This page could not load.</b><br>${esc(x && x.message)}</div><a class="btn sm" href="${classicLink().href}">${esc(classicLink().label)}</a></div>`;
   }
   const key = cur.page + '/' + cur.tab;
   requestAnimationFrame(() => {
@@ -311,7 +312,7 @@ async function boot() {
     const [info, panels] = await Promise.all([getJSON('/api/info'), getJSON('/api/panels')]);
     store.set('info', info); store.set('panels', panels);
   } catch (e) {
-    host.innerHTML = `<div class="app"><div class="shell"><div class="main"><div class="errstate" style="margin:auto;max-width:480px"><div><b>The dashboard server did not answer.</b><br>${esc(e && e.message)}</div><button type="button" class="btn pri" id="retry">Retry</button><a class="btn" href="/legacy">Classic dashboard</a></div></div></div></div>`;
+    host.innerHTML = `<div class="app"><div class="shell"><div class="main"><div class="errstate" style="margin:auto;max-width:480px"><div><b>The dashboard server did not answer.</b><br>${esc(e && e.message)}</div><button type="button" class="btn pri" id="retry">Retry</button><a class="btn" href="${classicLink().href}">${esc(classicLink().label)}</a></div></div></div></div>`;
     document.getElementById('retry').addEventListener('click', boot);
     return;
   }

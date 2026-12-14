@@ -36,6 +36,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sonopaths   # 27 Nov 2026 (REL-01)
 import sonokeys    # 2 Dec 2026: LRCLIB and lyrics.ovh get this install's own contact in the User-Agent
+import lyrics_marks  # 9 Dec 2026 (roadmap 16): our own transcriptions give way to real lyrics and are never copied on
 
 
 def _ua():
@@ -47,6 +48,8 @@ STATE = HERE / "lyrics-second.tsv"
 LIB = str(sonopaths.LIB)
 SIDE = (".lrc", ".elrc", ".ttml", ".srt", ".yaml", ".yml", ".txt")
 RETRY_DAYS = 30
+TRANSCRIBED_LEDGER = HERE / lyrics_marks.LEDGER_NAME
+TRANSCRIBED_REPLACED = Path(sonopaths.AI) / "lyrics-transcribe" / "replaced"
 NOISE = re.compile(r"\b(official( music)?( video| audio| visuali[sz]er| lyric video)?|music video|lyric video|lyrics?|audio|video|"
                    r"visuali[sz]er|hd|hq|4k|mv|amv|explicit|clean|remaster(ed)?|"
                    r"(ultra |super )?slowed|sped ?up|speed ?up|nightcore|daycore|reverb(ed)?|bass ?boost(ed)?|8d( audio)?|"
@@ -173,6 +176,33 @@ def sibling_lyrics(stem, fam, sidecars):
     return None, None
 
 
+def scan(lib, ledger):
+    """-> (todo [(stem, mp3 path)], sidecars {stem: path of a .lrc/.txt with REAL lyrics}).
+    A song whose only lyrics are our unchanged transcription is todo (real words may be found now), and that transcription is
+    never a source for other versions of the song (9 Dec 2026, roadmap 16)."""
+    todo, sidecars = [], {}
+    for root, _d, fs in os.walk(lib):
+        names = set(fs)
+        for f in fs:
+            if f.lower().endswith((".lrc", ".txt")) and not lyrics_marks.is_ours(os.path.join(root, f), ledger):
+                sidecars.setdefault(f[:-4], os.path.join(root, f))
+        for f in fs:
+            if not f.lower().endswith(".mp3"):
+                continue
+            stem = f[:-4]
+            if any(stem + e in names for e in SIDE) and lyrics_marks.has_real_lyrics(Path(root) / f, ledger):
+                continue
+            todo.append((stem, os.path.join(root, f)))
+    return todo, sidecars
+
+
+def save_plain(path, text, ledger, keep_dir):
+    """<song>.txt with real lyrics; our own unchanged transcription of the song is set aside first."""
+    for side in lyrics_marks.sidecars(path):
+        lyrics_marks.set_aside(side, ledger, keep_dir, "replaced by lyrics-second")
+    Path(str(path)[:-4] + ".txt").write_text(text + "\n", encoding="utf-8")
+
+
 def load_state():
     st = {}
     if STATE.exists():
@@ -203,26 +233,18 @@ def main():
         con.close()
     state = load_state()
     now = time.time()
-    todo, sidecars = [], {}
-    for root, _d, fs in os.walk(LIB):
-        names = set(fs)
-        for f in fs:
-            if f.lower().endswith((".lrc", ".txt")):
-                sidecars.setdefault(f[:-4], os.path.join(root, f))
-        for f in fs:
-            if not f.lower().endswith(".mp3"):
-                continue
-            stem = f[:-4]
-            if any(stem + e in names for e in SIDE):
-                continue
-            prev = state.get(stem)
-            # 25 Nov 2026 (top-20 item 12): "miss" rows from before the family copy and LRCLIB search are tried once more;
-            # new misses are "miss2" and wait RETRY_DAYS. Instrumentals are not looked up again.
-            if prev and prev[0] == "instrumental":
-                continue
-            if prev and prev[0] in ("miss2", "skip") and now - prev[1] < RETRY_DAYS * 86400:
-                continue
-            todo.append((stem, os.path.join(root, f)))
+    ledger = lyrics_marks.Ledger(TRANSCRIBED_LEDGER)
+    todo = []
+    found, sidecars = scan(LIB, ledger)
+    for stem, path in found:
+        prev = state.get(stem)
+        # 25 Nov 2026 (top-20 item 12): "miss" rows from before the family copy and LRCLIB search are tried once more;
+        # new misses are "miss2" and wait RETRY_DAYS. Instrumentals are not looked up again.
+        if prev and prev[0] == "instrumental":
+            continue
+        if prev and prev[0] in ("miss2", "skip") and now - prev[1] < RETRY_DAYS * 86400:
+            continue
+        todo.append((stem, path))
     try:
         import songid
         fam = songid.family_map()
@@ -245,7 +267,7 @@ def main():
             fam_n += 1
             print("FAM  %-45s <- other version %s (%d chars)" % (title[:45], src, len(hit)))
             if not a.dry_run:
-                Path(path[:-4] + ".txt").write_text(hit + "\n", encoding="utf-8")
+                save_plain(path, hit, ledger, TRANSCRIBED_REPLACED)
             rows.append((stem, "hit", now, "family", src))
             continue
         cands = candidates(title, artist)
@@ -275,7 +297,7 @@ def main():
             got += 1
             print("HIT  %-45s <- %s - %s via %s (%d chars)" % (title[:45], used[0][:25], used[1][:30], used[2], len(hit)))
             if not a.dry_run:
-                Path(path[:-4] + ".txt").write_text(hit + "\n", encoding="utf-8")
+                save_plain(path, hit, ledger, TRANSCRIBED_REPLACED)
             rows.append((stem, "hit", now, used[0], used[1]))
         elif instrumental:
             inst += 1                      # LRCLIB marks this song instrumental: nothing to save, never asked again

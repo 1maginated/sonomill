@@ -154,6 +154,7 @@ def _https(host, timeout=10.0, p=None):
     Caddy's own (CERT_MISMATCH otherwise); nothing is sent to a server that fails that test."""
     p = p or port()
     ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2   # 11 Dec 2026 (code scanning alert 54): stated, not left to the Python default
     own = _own_certs(host)
     if not own:
         return False, None, "Caddy's certificate not found under C:\\caddy\\data"

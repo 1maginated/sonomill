@@ -7,7 +7,6 @@ export function hydrate(root) {
   // interactive widgets (Phase 8): loaded on demand and mounted ONCE into their empty placeholder, which owns its own DOM and timers afterwards
   const WIDGETS = {
     covreview: () => import('../widgets/covreview.js').then(m => m.mountCovReview),
-    camera: () => import('../widgets/camera.js').then(m => m.mountCamera),
     ask: () => import('../widgets/ask.js').then(m => m.mountAsk),
   };
   root.querySelectorAll('[data-widget]:not([data-mounted])').forEach(el => {
@@ -16,7 +15,7 @@ export function hydrate(root) {
     el.dataset.mounted = '1';
     load().then(mount => mount(el)).catch(err => {
       console.error('widget', el.dataset.widget, err);
-      el.innerHTML = '<div class="errstate"><div>This module could not load.</div><a class="btn sm" href="/review">Open the big page</a></div>';
+      el.innerHTML = '<div class="errstate"><div>This module could not load.</div><a class="btn sm" href="review">Open the big page</a></div>';
     });
   });
 }

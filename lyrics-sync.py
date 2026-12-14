@@ -50,6 +50,7 @@ except Exception:
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sonopaths  # noqa: E402
 import sonokeys   # noqa: E402
+import lyrics_marks  # noqa: E402  (roadmap 16: transcribed lyrics give way to real ones)
 
 HERE = Path(sonopaths.NAV)
 MISS_FILE = HERE / "lyrics-misses.tsv"
@@ -59,6 +60,8 @@ LOCK_FILE = HERE / "lyrics-sync.lock"
 AI_TRIED_FILE = HERE / "lyrics-ai-tried.tsv"
 AI_AUDIT_FILE = HERE / "lyrics-ai-matches.tsv"
 AI_VERDICT_FILE = HERE / "genre-results.jsonl"
+TRANSCRIBED_LEDGER = HERE / lyrics_marks.LEDGER_NAME          # lyrics-transcribe.py's list of what it wrote
+TRANSCRIBED_REPLACED = Path(sonopaths.AI) / "lyrics-transcribe" / "replaced"
 API = "https://lrclib.net/api/search?"
 CLOSE_ENOUGH = 0.5      # seconds: a synced result this close in length ends the search early
 
@@ -391,7 +394,15 @@ def _append(path, line):
         f.write(line + "\n")
 
 
+def make_room(f):
+    """Set aside our own unchanged transcriptions of song f (lyrics-transcribe.py) so real lyrics take their place."""
+    led = lyrics_marks.Ledger(TRANSCRIBED_LEDGER)
+    for side in lyrics_marks.sidecars(f):
+        lyrics_marks.set_aside(side, led, TRANSCRIBED_REPLACED, "replaced by lyrics-sync")
+
+
 def save_text(path, text):
+    make_room(path)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text.replace("\r\n", "\n"))
 
@@ -412,7 +423,7 @@ def ai_fallback(run, f, guess, duration, label, ai_tried, marks=None):
         if run.a.ai_preview:
             print(label + " -> WOULD SAVE " + what)
             return res["status"]
-        if dest.exists():
+        if dest.exists() and not lyrics_marks.is_ours(dest, lyrics_marks.Ledger(TRANSCRIBED_LEDGER)):
             run.log(label + " -> lyrics file appeared meanwhile, left alone")
             return "miss"
         save_text(dest, res["text"])
@@ -499,8 +510,11 @@ def quarantined(qdir):
     return out
 
 
-def has_sidecar(f):
-    return any(f.with_suffix(e).exists() for e in SIDECAR_EXTS)
+def has_sidecar(f, ledger=None):
+    """True when the song already has lyrics. Our own unchanged transcriptions do not count: real lyrics replace them."""
+    if ledger is None:
+        return any(f.with_suffix(e).exists() for e in SIDECAR_EXTS)
+    return lyrics_marks.has_real_lyrics(f, ledger)
 
 
 # ---------------------------------------------------------------------------------------------------- main
@@ -575,11 +589,12 @@ def _main(run, music):
             pass
 
     q = quarantined(a.quarantine_dir)
+    ledger = lyrics_marks.Ledger(TRANSCRIBED_LEDGER)
     paused, todo, cooling = [], [], 0
     for dp, _, fs in os.walk(music):
         for name in sorted(fs):
             f = Path(dp) / name
-            if f.suffix.lower() not in AUDIO_EXTS or f.stem in q or has_sidecar(f):
+            if f.suffix.lower() not in AUDIO_EXTS or f.stem in q or has_sidecar(f, ledger):
                 continue
             if name in misses and now - misses[name] < timedelta(days=a.retry_days):
                 paused.append(f)

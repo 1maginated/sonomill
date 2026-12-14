@@ -1,5 +1,9 @@
 # Publishes site/ to GitHub Pages on every push to main that touches it.
 # Turn it on once: Settings > Pages > Source: GitHub Actions.
+# Two jobs, as in GitHub's own Pages starter (11 Dec 2026). Uploading and deploying in one job made deploy-pages look for
+# the artifact about a second after the upload, before GitHub listed it, and three runs failed with "No artifacts named
+# github-pages". If a deploy ever fails, use "Re-run failed jobs": it re-runs only the deploy, against the one artifact.
+# (Re-running everything uploads a second copy, and deploy then refuses with "Multiple artifacts".)
 name: Pages
 on:
   push:
@@ -10,20 +14,27 @@ permissions:
   contents: read
   pages: write
   id-token: write
+# One deploy at a time; a newer push waits instead of cancelling a deploy halfway (GitHub's starter does the same).
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
-  deploy:
+  build:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+  deploy:
+    needs: build
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5

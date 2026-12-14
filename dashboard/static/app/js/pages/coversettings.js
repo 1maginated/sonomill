@@ -17,6 +17,7 @@ const PRESET_SUB = {
 };
 const OFFICIAL = [['off', 'Off'], ['official_uploads', 'Official uploads only'], ['all_matches', 'Every strict match']];
 const WHERE = [['off', 'Off'], ['local', 'This computer'], ['remote', 'Another computer']];
+const EDGE = { repaint: 'Repaint the whole cover (no seam)', keep_original: 'Keep the original sharp (may show an edge)', blend: 'Blend the edge' };
 const MODEL = { flux2_klein_4b: 'FLUX.2 klein 4B (8.4 GB GPU)', sdxl_controlnet: 'SDXL + ControlNet (8 GB GPU)' };
 
 async function act(action, body) {
@@ -74,6 +75,7 @@ function formHtml(d, draft) {
       ${draft.ai_where === 'remote' ? `<p class="muted cs-gap">ComfyUI address: <code>${esc(d.comfyui_url || 'not set')}</code>. Set it as "comfyui_url" in config.json.</p>` : ''}
       <div class="cs-grid" ${ai ? '' : 'hidden'}>
         <label for="cs-model">Model<select class="inp plain" id="cs-model">${Object.entries(MODEL).map(([v, t]) => `<option value="${v}" ${draft.ai_model === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label for="cs-edge">Where the art meets the new edges<select class="inp plain" id="cs-edge">${Object.entries(EDGE).map(([v, t]) => `<option value="${v}" ${(draft.ai_edge || 'repaint') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label for="cs-night">Most AI covers a night<input class="inp plain" id="cs-night" type="number" min="0" max="10000" value="${esc(draft.ai_per_night)}"></label>
         <label class="cs-check"><input type="checkbox" id="cs-live" ${draft.ai_live_action ? 'checked' : ''}> <span><b>Also on live action</b><small>AI may draw odd faces at the edges of real people.</small></span></label>
         <label for="cs-hours">Quiet hours (this computer's time)<input class="inp plain" id="cs-hours" value="${esc(draft.ai_quiet_hours)}" placeholder="01:00-07:00" pattern="[0-2][0-9]:[0-5][0-9]-[0-2][0-9]:[0-5][0-9]"></label>
@@ -144,6 +146,7 @@ export function mount(root) {
     else if (t.id === 'cs-fill') draft.fill = t.value;
     else if (t.id === 'cs-official') draft.official_art = t.value;
     else if (t.id === 'cs-model') draft.ai_model = t.value;
+    else if (t.id === 'cs-edge') draft.ai_edge = t.value;
     else if (t.id === 'cs-night') draft.ai_per_night = Math.max(0, Math.min(10000, parseInt(t.value, 10) || 0));
     else if (t.id === 'cs-live') draft.ai_live_action = t.checked;
     else if (t.id === 'cs-hours') draft.ai_quiet_hours = t.value.trim();

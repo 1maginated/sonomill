@@ -241,8 +241,20 @@ def sources(uid):
         ids = sm.membership(uid, sid) if sm else []
         locked = uid == u.OWNER_UID and s.get("role") in ("main", "gym")      # read by sync.ps1, removable since 30 Nov 2026
         supported = bool(sm and plat in getattr(sm, "PLATFORMS", {}))
-        if locked:                                   # the owner's main and Gym: sync.ps1 reads them, not sources.py
-            state, text = "ok", "Read by the main playlist sync every 8 minutes."
+        # 13 Dec 2026 (roadmap item 21, bug 1): one count per card. A listener source uses its accepted count (playable
+        # songs, sources.accept); the owner's main and Gym use the main sync's own count file. Never read = None, and
+        # the page says so instead of showing 0.
+        songs, on_disk = None, None
+        if locked:                                   # the owner's main and Gym: the main sync reads them, not sources.py
+            oc = (getattr(sm, "owner_counts", None) or (lambda: {}))().get(s.get("role")) if sm else None
+            if oc:
+                ago = int(time.time() - float(oc.get("read") or 0))
+                state = "ok" if ago < 36 * 3600 else "warn"
+                songs = int(oc["count"])
+                on_disk = oc.get("downloaded") if isinstance(oc.get("downloaded"), int) else None
+                text = "Last read %s, %d songs." % (_ago(ago), songs)
+            else:
+                state, text = "waiting", "Not read yet. The main playlist sync reads it every 8 minutes."
         elif not u.source_url(uid, sid):
             state, text = "bad", "No link saved. Remove it and add it again."
         elif not supported:
@@ -251,18 +263,18 @@ def sources(uid):
         elif m.get("accepted"):
             ago = int(time.time() - float(m["accepted"]))
             state = "ok" if ago < 36 * 3600 else "warn"
-            text = "Last read %s, %d songs." % (_ago(ago), int(m.get("count") or len(ids)))
+            songs = int(m["count"]) if isinstance(m.get("count"), int) else len(ids)
+            text = "Last read %s, %d songs." % (_ago(ago), songs)
         else:
             state, text = "waiting", "Waiting for the first read (every few minutes)."
-        on_disk = None
-        if sm and ids and supported and hasattr(sm, "_on_disk"):
+        if not locked and sm and ids and supported and hasattr(sm, "_on_disk"):
             try:
                 on_disk = sum(1 for v in ids if sm._on_disk(v))
             except Exception:
                 on_disk = None
         out.append({"id": sid, "platform": plat, "platform_name": PLATFORMS.get(plat, (plat,))[0],
                     "name": s.get("name") or ("Main playlist" if s.get("role") == "main" else sid),
-                    "role": s.get("role"), "songs": len(ids) or int(m.get("count") or 0), "downloaded": on_disk,
+                    "role": s.get("role"), "songs": songs, "downloaded": on_disk,
                     "state": state, "text": text, "removable": True, "main_sync": locked})
     return out
 

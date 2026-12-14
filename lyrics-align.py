@@ -43,10 +43,12 @@ except Exception:
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sonopaths  # noqa: E402
+import lyrics_marks  # noqa: E402  (roadmap 16: never shift our own transcriptions)
 
 HERE = Path(sonopaths.NAV)
 STATE_FILE = HERE / "lyrics-align.tsv"
 ORIGINALS = Path(sonopaths.AI) / "lyrics-align" / "originals"
+TRANSCRIBED_LEDGER = HERE / lyrics_marks.LEDGER_NAME
 AUDIO_EXTS = (".mp3", ".m4a", ".flac", ".opus", ".ogg", ".wav")
 HEADER = "time\tfile\tstatus\toffset_s\tagreeing\tlines\tnote"
 
@@ -261,7 +263,8 @@ def main(argv=None, aligner=None):
             print("stable-ts is not installed (pip install stable-ts); nothing to do")
             return 0
     done = read_state()
-    todo = [p for p in sorted(music.rglob("*.lrc")) if p.name not in done and audio_for(p)]
+    led = lyrics_marks.Ledger(TRANSCRIBED_LEDGER)       # transcriptions are timed against our audio already
+    todo = [p for p in sorted(music.rglob("*.lrc")) if p.name not in done and audio_for(p) and not lyrics_marks.is_ours(p, led)]
     if a.limit:
         todo = todo[:a.limit]
     print("%d .lrc file(s) not yet aligned; processing up to %d" % (len(todo), len(todo)))

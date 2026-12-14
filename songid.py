@@ -33,6 +33,8 @@ Read-only. CLI:
   python songid.py "<title>" ["<artist>"]      show how one title parses
   python songid.py --report                    dry run over the browser log, the Discovery state and the library;
                                                writes only digest\songid-report.md
+  python songid.py --links                     which slowed, sped-up and nightcore songs are versions of which library
+                                               original (version_links); writes only digest\version-links.tsv
 """
 import json
 import math
@@ -44,6 +46,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPORT = HERE / "digest" / "songid-report.md"
+LINKS_TSV = HERE / "digest" / "version-links.tsv"
 sys.path.insert(0, str(HERE))
 import sonopaths   # noqa: E402  (27 Nov 2026, REL-01: standard library only, no side effects)
 NDB = str(sonopaths.NDB)
@@ -132,13 +135,28 @@ def _top_dash(text):
 # title "Slowed + Reverb" (Discovery Trial/bR0dAK8ibTQ.mp3). Invisible characters are dropped, and a side that is only version words
 # ("Slowed + Reverb", "Super Slowed", "sped up") is a version tag, not a title, so that dash does not split.
 _INVISIBLE = re.compile("[​-‏⁠﻿]")
-_VERSION_ONLY = re.compile(r"^[\s\W_]*(?:(?:ultra|super|extra|very|perfectly|slowed|sped|speed|up|reverb|reverbed|nightcore|daycore|bass|"
-                           r"boosted|8d|tiktok|version|lofi|lo-fi|x|and|to|perfection)[\s\W_]*)+$", re.I)
+# 11 Dec 2026 (code scanning alert 13): the one-regex test ("^[\s\W_]*(?:(?:word|...)[\s\W_]*)+$") could backtrack for a very
+# long time on a long title that almost matches. Same answers now from a split into letter runs and a short word-break check.
+_VERSION_WORDS = frozenset(("ultra", "super", "extra", "very", "perfectly", "slowed", "sped", "speed", "up", "reverb", "reverbed",
+                            "nightcore", "daycore", "bass", "boosted", "8d", "tiktok", "version", "lofi", "x", "and", "to",
+                            "perfection"))
+_LONGEST_VERSION_WORD = max(len(w) for w in _VERSION_WORDS)
+_RUNS = re.compile(r"[^\W_]+")
+
+
+def _glued_version_words(run):
+    """True when run (letters and digits only) is one or more version words written together, e.g. 'slowedreverb'."""
+    ok = [True] + [False] * len(run)
+    for i in range(1, len(run) + 1):
+        ok[i] = any(ok[j] and run[j:i] in _VERSION_WORDS for j in range(max(0, i - _LONGEST_VERSION_WORD), i))
+    return ok[-1]
 
 
 def is_version_only(text):
     """True for a name that is only version words ('Slowed + Reverb', 'Super Slowed', 'sped up'); a number such as '505' is not."""
-    return bool(_VERSION_ONLY.match(BRACKET.sub(" ", text or "")))
+    s = BRACKET.sub(" ", text or "").lower().replace("lo-fi", "lofi")
+    runs = _RUNS.findall(s)
+    return bool(runs) and all(_glued_version_words(r) for r in runs)
 
 
 def split_title(title, channel=""):
@@ -336,7 +354,8 @@ def load_tiers(path=TIERS_FILE):
 
 def load_measured(path=MEASURED_FILE):
     """{Navidrome media id: speed} from speed-tiers.py's confident audio measurements (match True, score >= 0.45,
-    margin >= 0.10); empty on any problem. These win over the length-based estimates in song-tiers.json."""
+    margin >= 0.10, mode resample or tempo: "pitch" means the speed did not change); empty on any problem.
+    These win over the length-based estimates in song-tiers.json."""
     key = "m:" + str(path)
     if key in _tiers_cache:
         return _tiers_cache[key]
@@ -347,7 +366,8 @@ def load_measured(path=MEASURED_FILE):
                 r = json.loads(line)
             except ValueError:
                 continue
-            if r.get("match") and float(r.get("score") or 0) >= 0.45 and float(r.get("margin") or 0) >= 0.10 and r.get("factor"):
+            if (r.get("match") and float(r.get("score") or 0) >= 0.45 and float(r.get("margin") or 0) >= 0.10 and r.get("factor")
+                    and r.get("mode", "resample") in ("resample", "tempo")):
                 out[r["edit_id"]] = float(r["factor"])
     except OSError:
         pass
@@ -385,6 +405,15 @@ def _external_length(lib, p, cache, clock):
     """(length in s, source) of the ORIGINAL of a library version from a title-word search on Deezer, then iTunes.
     A result counts only when it is a plain original (no tempo, structure or effect tag) whose words cover the
     song both ways (score >= MATCH). Only the title words are sent. Results are cached by query."""
+    found = external_original(lib, p, cache, clock)
+    return (found["dur"], found["src"]) if found else (0.0, "")
+
+
+def external_original(lib, p, cache, clock, preview=False):
+    """The ORIGINAL of a library version found by a title-word search, as {"dur", "src", "preview", "ref", "title",
+    "artist"}, or None. With preview=True only results that carry a 30-second preview clip count, and the clip's
+    address is returned for speed-tiers.py --previews to measure against (11 Dec 2026). Preview results are cached
+    under their own keys, because the older cache entries keep no clip address."""
     import time, urllib.parse, urllib.request
     raw = unicodedata.normalize("NFKC", p.get("raw") or "")
     main = BRACKET.sub(" ", raw)
@@ -396,13 +425,15 @@ def _external_length(lib, p, cache, clock):
     aw = [w for w in p["artist"] if w not in tw][:1]
     q = " ".join(tw + aw)
     if not tw:
-        return 0.0, ""
+        return None
     for name, url, rows in (
             ("deezer", "https://api.deezer.com/search?" + urllib.parse.urlencode({"q": q, "limit": 15}),
-             lambda d: [(x.get("title", ""), (x.get("artist") or {}).get("name", ""), x.get("duration") or 0) for x in d.get("data") or []]),
+             lambda d: [(x.get("title", ""), (x.get("artist") or {}).get("name", ""), x.get("duration") or 0,
+                         x.get("preview") or "", str(x.get("id") or "")) for x in d.get("data") or []]),
             ("itunes", "https://itunes.apple.com/search?" + urllib.parse.urlencode({"term": q, "entity": "song", "limit": 15}),
-             lambda d: [(x.get("trackName", ""), x.get("artistName", ""), (x.get("trackTimeMillis") or 0) / 1000.0) for x in d.get("results") or []])):
-        ck = name + "|" + q
+             lambda d: [(x.get("trackName", ""), x.get("artistName", ""), (x.get("trackTimeMillis") or 0) / 1000.0,
+                         x.get("previewUrl") or "", str(x.get("trackId") or "")) for x in d.get("results") or []])):
+        ck = name + ("|preview|" if preview else "|") + q
         if ck not in cache:
             time.sleep(max(0, clock["last"] + 0.6 - time.time()))
             clock["last"] = time.time()
@@ -411,10 +442,12 @@ def _external_length(lib, p, cache, clock):
                     cache[ck] = rows(json.load(r))
             except Exception:
                 continue                  # not cached: tried again next run
-        best = (0.0, 0.0)
-        for title, artist, dur in cache.get(ck) or []:
+        best = (0.0, None)
+        for row in cache.get(ck) or []:
+            title, artist, dur = row[:3]
+            clip, ref = (list(row[3:5]) + ["", ""])[:2]
             rp = parse(title, artist)
-            if rp["tempo"] != "none" or rp["struct"] or rp["fx"] or not dur:
+            if rp["tempo"] != "none" or rp["struct"] or rp["fx"] or not dur or (preview and not preview_ok(clip)):
                 continue
             rt, ra = set(rp["title"]), set(rp["artist"])
             if not rt:
@@ -424,19 +457,37 @@ def _external_length(lib, p, cache, clock):
             artist_ok = bool(ra & p["all"]) or bool(set(p["artist"]) & (rt | ra))
             sc = min(covered, main_cov)
             if artist_ok and sc >= MATCH and sc > best[0]:
-                best = (sc, float(dur))
+                best = (sc, {"dur": float(dur), "src": name, "preview": clip if preview else "", "ref": ref,
+                             "title": title, "artist": artist})
         if best[1]:
-            return best[1], name
-    return 0.0, ""
+            return best[1]
+    return None
 
 
-def build_tiers(lib, budget_s=None, new_only=False, verbose=True):
+PREVIEW_HOSTS = (".dzcdn.net", ".itunes.apple.com", ".mzstatic.com")
+
+
+def preview_ok(url):
+    """Only an https preview clip on Deezer's or Apple's own media hosts is fetched."""
+    import urllib.parse
+    try:
+        u = urllib.parse.urlsplit(url or "")
+    except ValueError:
+        return False
+    host = (u.hostname or "").lower()
+    return u.scheme == "https" and not u.username and u.port in (None, 443) and host.endswith(PREVIEW_HOSTS)
+
+
+def build_tiers(lib, budget_s=None, new_only=False, verbose=True, measured=None):
     """Measure the speed factor of every slowed, sped-up and nightcore library song and write digest\\song-tiers.json.
+    An audio measurement from speed-tiers.py (load_measured(), by media id) wins over a length estimate and is stored
+    here by file stem too, because tempo_tags.py reads this file to write the tier into the Genre field (11 Dec 2026).
     Sends only title words to the Deezer and iTunes search APIs, cached in digest\\song-tiers-search-cache.json.
     Songs with no length from a library original or a search stay unmeasured: their tier is unknown, and matching
     then falls back to comparing durations directly (same_tempo)."""
     import time, urllib.parse, urllib.request
-    old = load_tiers() if new_only else {}
+    old = load_tiers(TIERS_FILE) if new_only else {}
+    measured = load_measured() if measured is None else measured
     out, stats = dict(old), Counter()
     try:
         cache = json.loads(TIER_LFM_CACHE.read_text(encoding="utf-8"))
@@ -447,12 +498,21 @@ def build_tiers(lib, budget_s=None, new_only=False, verbose=True):
     for p in lib.items:
         if p["tempo"] == "none" or p["struct"] & LENGTH_TAGS or p["dur"] <= 30:
             continue
-        if new_only and p["stem"] in old:
-            continue
-        if budget_s and time.time() - t0 > budget_s:
+        audio = measured.get(p["id"])
+        audio = audio if audio and 0.5 <= audio <= 1.6 else None
+        if new_only and p["stem"] in old and not (audio and old[p["stem"]].get("src") != "audio"):
+            continue                      # a song estimated from lengths still takes a later audio measurement
+        if budget_s and time.time() - t0 > budget_s and not audio:
             stats["out of time"] += 1
             continue
         orig, src = 0.0, ""
+        if audio:
+            tier = tempo_tier(p["tempo"], audio)
+            stats[tier] += 1
+            stats["audio"] += 1
+            out[p["stem"]] = {"speed": round(audio, 3), "tier": tier, "family": p["tempo"], "dur": round(p["dur"], 1),
+                              "orig_dur": None, "src": "audio", "title": (p.get("raw") or "")[:90]}
+            continue
         best = max(((lib.score(p, o), o) for o in originals if set(o["title"]) & set(p["title"])), default=(0, None), key=lambda x: x[0])
         if best[0] >= MATCH:
             orig, src = best[1]["dur"], "library:" + best[1]["stem"]
@@ -486,6 +546,7 @@ def build_tiers(lib, budget_s=None, new_only=False, verbose=True):
 
 
 _family_cache = {}
+TEMPO_VERSIONS = ("slowed", "sped", "nightcore")
 
 
 def family_key(p):
@@ -493,28 +554,166 @@ def family_key(p):
     return tuple(sorted(set(p["title"]) | set(p["artist"])))
 
 
-def family_map():
+def _channel_names(lib):
+    """Artist word sets that only ever appear on tempo versions in the library: an uploader channel such as 'Night
+    Vibes' or 'slowedwave', not an artist, since an artist has at least one plain song."""
+    seen, plain = set(), set()
+    for p in lib.items:
+        if p["artist"]:
+            k = frozenset(p["artist"])
+            seen.add(k)
+            if p["tempo"] == "none":
+                plain.add(k)
+    return seen - plain
+
+
+def _lengths_fit(q, p):
+    """False when both lengths are known and contradict the tempo word: a slowed copy more than 3% shorter than the
+    original, or a sped-up or nightcore copy more than 3% longer."""
+    if not (q.get("dur") and p.get("dur")):
+        return True
+    r = p["dur"] / q["dur"]                         # speed factor: below 1 for a slowed copy
+    return r <= 1.03 if q["tempo"] == "slowed" else r >= 0.97
+
+
+def version_links(lib):
+    """{version stem: original stem} for each slowed, sped-up or nightcore library song whose original is in the library
+    (11 Dec 2026, the owner's tier proposal part 3). The original is the song with the same words (songid score of at
+    least MATCH; artist words may fill in, so 'Arctic Monkeys - Do I Wanna Know (ultra slowed)' by an uploader still
+    links), no tempo word, the same structure tags (a slowed remix links to the remix, not the plain song) and no effect
+    the version lacks. Several candidates: pick() (highest score, most plays, oldest file).
+    A version whose only artist is an uploader channel (a name with no plain song in the library, _channel_names) fails
+    the score's artist rule, so it links by title instead: exactly the same title words, one artist among the matching
+    originals (two different 'Monster's stay apart), and lengths that fit the tempo word when both are known.
+    Pure: reads nothing but lib."""
+    out = {}
+    channels = None
+    for q in lib.items:
+        if q["tempo"] not in TEMPO_VERSIONS or not q["title"]:
+            continue
+
+        def fits(p):
+            return (p["tempo"] == "none" and p["struct"] == q["struct"] and p["fx"] <= q["fx"]
+                    and p["stem"] != q["stem"])
+
+        cands = [(s, p) for s, p in lib.candidates(q, near=MATCH) if fits(p)]
+        if cands:
+            out[q["stem"]] = pick(cands)[1]["stem"]
+            continue
+        if not q["artist"]:
+            continue
+        channels = _channel_names(lib) if channels is None else channels
+        if frozenset(q["artist"]) not in channels:
+            continue
+        qt = set(q["title"])
+        same = [p for w in qt for p in lib.by_word.get(w, [])]
+        same = {p["stem"]: p for p in same if set(p["title"]) == qt and fits(p) and _lengths_fit(q, p)}
+        if same and len({frozenset(p["artist"]) for p in same.values()}) == 1:
+            out[q["stem"]] = pick([(1.0, p) for p in same.values()])[1]["stem"]
+    return out
+
+
+def families(lib, links=None):
+    """{file stem: (family key, plays of the whole family, members)} for library songs whose family has 2 or more members.
+    A family is the songs with the same core words (family_key) joined with every version linked to its original
+    (version_links), so a version whose title holds the artist still joins its original. Pure."""
+    links = version_links(lib) if links is None else links
+    by_stem = {p["stem"]: p for p in lib.items}
+    parent = {}
+
+    def root(x):
+        while parent.get(x, x) != x:
+            parent[x] = parent.get(parent[x], parent[x])
+            x = parent[x]
+        return x
+
+    def join(a, b):
+        ra, rb = root(a), root(b)
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+
+    first = {}
+    for p in lib.items:
+        if p["title"]:
+            k = family_key(p)
+            if k in first:
+                join(first[k], p["stem"])
+            else:
+                first[k] = p["stem"]
+    for v, o in links.items():
+        if v in by_stem and o in by_stem:
+            join(v, o)
+    groups = defaultdict(list)
+    for p in lib.items:
+        if p["title"]:
+            groups[root(p["stem"])].append(p)
+    out = {}
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        head = next((by_stem[links[m["stem"]]] for m in members if m["stem"] in links), None) or members[0]
+        k, plays, stems = family_key(head), sum(m["plays"] for m in members), [m["stem"] for m in members]
+        for m in members:
+            out[m["stem"]] = (k, plays, stems)
+    return out
+
+
+def _family_data(uid=None):
+    """(families, version links) for this user's library, read once per process and user. ({}, {}) on any problem."""
+    key = uid or ""
+    if key not in _family_cache:
+        try:
+            lib = Library(load_library(uid=uid))
+            links = version_links(lib)
+            _family_cache[key] = (families(lib, links), links)
+        except Exception:
+            _family_cache[key] = ({}, {})
+    return _family_cache[key]
+
+
+def family_map(uid=None):
     """{file stem: (family key, plays of the whole family, members)} for library songs whose family has 2 or more members.
     Used for taste signals (20 Nov 2026): a version you have played makes its family known, so the brain does not call the
-    other versions 'never played', and Radio does not follow a song with another version of it. Empty on any problem."""
-    if "m" in _family_cache:
-        return _family_cache["m"]
-    out = {}
-    try:
-        lib = Library(load_library())
-        fam = defaultdict(list)
-        for p in lib.items:
-            if p["title"]:
-                fam[family_key(p)].append(p)
-        for k, members in fam.items():
-            if len(members) > 1:
-                plays = sum(m["plays"] for m in members)
-                stems = [m["stem"] for m in members]
-                for m in members:
-                    out[m["stem"]] = (k, plays, stems)
-    except Exception:
-        out = {}
-    _family_cache["m"] = out
+    other versions 'never played', and Radio does not follow a song with another version of it. Since 11 Dec 2026 it also
+    keeps the daily mixes, Radio and the recommendations to one version per song (one_per_family). Empty on any problem."""
+    return _family_data(uid)[0]
+
+
+def original_map(uid=None):
+    """{version stem: original stem} (version_links) for this user's library. Empty on any problem."""
+    return _family_data(uid)[1]
+
+
+def one_per_family(items, fam, key=lambda x: x):
+    """items with only the first member of each song family kept, in the same order. key(item) -> file stem; a stem that
+    is a path ('FULL PLAYLIST V2/abc.mp3') is reduced to its file name. Songs outside fam always stay."""
+    seen, out = set(), []
+    for it in items:
+        stem = str(key(it)).replace("\\", "/").rsplit("/", 1)[-1]
+        if stem.lower().endswith(".mp3"):
+            stem = stem[:-4]
+        f = fam.get(stem)
+        if f:
+            fid = min(f[2]) if f[2] else f[0]
+            if fid in seen:
+                continue
+            seen.add(fid)
+        out.append(it)
+    return out
+
+
+def carry_likes(stars, links):
+    """stars ({stem: value} or a set of stems) plus the original of every starred version that is not starred itself
+    (11 Dec 2026: liking a slowed, sped-up or nightcore version also counts for its original). Same type as stars."""
+    if isinstance(stars, dict):
+        out = dict(stars)
+        for v, val in stars.items():
+            o = links.get(v)
+            if o and o not in out:
+                out[o] = val
+        return out
+    out = set(stars)
+    out |= {links[v] for v in stars if v in links}
     return out
 
 
@@ -669,6 +868,20 @@ def main(argv):
             budget = float(argv[argv.index("--budget") + 1])
         build_tiers(Library(load_library()), budget_s=budget, new_only="--new-only" in argv)
         print("written", TIERS_FILE)
+        return 0
+    if argv and argv[0] == "--links":
+        lib = Library(load_library())
+        links = version_links(lib)
+        by = lib.by_stem
+        lines = ["version\tversion title\toriginal\toriginal title\ttier"]
+        for v, o in sorted(links.items(), key=lambda kv: by[kv[0]]["raw"].lower()):
+            tier = tempo_tier(by[v]["tempo"], by[v].get("speed")) if by[v].get("speed") else "not measured"
+            lines.append("\t".join([v, by[v]["raw"].replace("\t", " "), o, by[o]["raw"].replace("\t", " "), tier]))
+        LINKS_TSV.parent.mkdir(parents=True, exist_ok=True)
+        LINKS_TSV.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        tempo_songs = sum(1 for x in lib.items if x["tempo"] in TEMPO_VERSIONS)
+        print("%d of %d slowed, sped-up and nightcore songs are linked to an original in the library" % (len(links), tempo_songs))
+        print("written", LINKS_TSV)
         return 0
     if argv and argv[0] == "--report":
         out = report(Library(load_library()))

@@ -22,6 +22,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from sonoweb import catalog, ndclient, onboarding, reqqueue, settings as S, songsearch   # noqa: E402
+import safepath   # noqa: E402  (11 Dec 2026, code scanning: static files go through safepath.inside)
 
 STATIC = Path(__file__).resolve().parent / "static"
 COOKIE = "sonomill_sid"
@@ -41,6 +42,12 @@ PREVIEW_TTL_S = 600
 MAX_FAILED_CLIENTS = 4096
 _LAST_STATE_SWEEP = 0.0
 OWN_TS_NAMES = set()   # this server's *.ts.net names, as seen by /api/route through Tailscale (the direct page's ping CORS)
+
+
+def header_value(v):
+    """11 Dec 2026 (code scanning alerts 14-19): a response header value with any line break taken out, so nothing that came
+    from a request (the publishing prefix, a proxied header) can start a header or a body of its own."""
+    return str(v).replace("\r", "").replace("\n", "")
 
 
 def log(msg):
@@ -265,8 +272,8 @@ def limit_key(ip):
     return str(a) if a is not None else str(ip)
 
 
-def fail_ok(ip):
-    lim = S.web()["login_fails_per_10min"]
+def fail_ok(ip, lim=None):
+    lim = S.web()["login_fails_per_10min"] if lim is None else lim
     now = time.time()
     ip = limit_key(ip)
     with _SLOCK:
@@ -283,6 +290,32 @@ def fail_add(ip):
             oldest = min(FAILS, key=lambda key: FAILS[key][-1])
             FAILS.pop(oldest, None)
         FAILS.setdefault(ip, []).append(now)
+
+
+def fail_clear(key):
+    with _SLOCK:
+        FAILS.pop(limit_key(key), None)
+
+
+def drop_user_sessions(nd_id):
+    """10 Dec 2026: sign a Navidrome login out of this page everywhere (after a password change). -> how many."""
+    with _SLOCK:
+        gone = [k for k, v in SESSIONS.items() if v["user"].get("id") == nd_id]
+        for k in gone:
+            SESSIONS.pop(k, None)
+        if gone:
+            _save_sessions_locked()
+    return len(gone)
+
+
+def scripts_login():
+    """The Navidrome login saved for Sonomill's own scripts (nd_admin's navidrome-login.key, the owner's), or ''."""
+    try:
+        import nd_admin
+        k = nd_admin._read_key(nd_admin.KEYFILE)
+        return str(k[0]) if k else ""
+    except Exception:
+        return ""
 
 
 def _expire_failures_locked(now):
@@ -563,12 +596,12 @@ class Handler(BaseHTTPRequestHandler):
         """The admin dashboard's answers (sonoweb/adminproxy.py): its own content type, no page CSP (the dashboard uses inline
         styles), but still no framing, no sniffing and no referrer. stream: copy an http.client response in chunks."""
         self.send_response(code)
-        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Type", header_value(ctype))
         if stream is None:
             body = b"" if code in (204, 304) or body is None else body
             self.send_header("Content-Length", str(len(body)))
         for k, v in (extra or {}).items():
-            self.send_header(k, v)
+            self.send_header(header_value(k), header_value(v))
         if not any(k.lower() == "cache-control" for k in (extra or {})):   # adminproxy sets its own for /app/ files
             self.send_header("Cache-Control", "no-store" if not ctype.startswith(("image/", "font/", "video/")) else "private, max-age=3600")
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -605,7 +638,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(404, "Not found.")
         sub = path[len(adminproxy.MOUNT):]
         if sub == "":
-            self.send_response(308); self.send_header("Location", self.prefix_used + adminproxy.MOUNT + "/")
+            self.send_response(308); self.send_header("Location", header_value(self.prefix_used + adminproxy.MOUNT + "/"))
             self.send_header("Content-Length", "0"); self.end_headers(); return
         page = method == "GET" and sub in ("/", "/index.html")
         if not self._admin_reach_ok():                 # 7 Dec 2026 (SEC-10): admin_web.access
@@ -613,7 +646,7 @@ class Handler(BaseHTTPRequestHandler):
         s = get_session(self._sid())
         if not s:
             if page:
-                self.send_response(303); self.send_header("Location", self.prefix_used + "/")
+                self.send_response(303); self.send_header("Location", header_value(self.prefix_used + "/"))
                 self.send_header("Content-Length", "0"); self.end_headers(); return
             raise ApiError(401, "Please sign in.")
         if reqqueue.role(s["user"]) != "admin" or not still_admin(s):
@@ -635,7 +668,7 @@ class Handler(BaseHTTPRequestHandler):
         elif isinstance(body, str):
             body = body.encode("utf-8")
         self.send_response(code)
-        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Type", header_value(ctype))
         self.send_header("Content-Length", str(len(body)))
         if not any(k.lower() == "cache-control" for k in (extra or {})):     # 30 Nov 2026: covers sent two of these
             self.send_header("Cache-Control", "no-store")
@@ -647,7 +680,7 @@ class Handler(BaseHTTPRequestHandler):
                                                     "base-uri 'self'; form-action 'self'; object-src 'none'")
         self._hsts()
         for k, v in (extra or {}).items():
-            self.send_header(k, v)
+            self.send_header(header_value(k), header_value(v))
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -699,7 +732,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self._path()
         if path is None:
-            self.send_response(308); self.send_header("Location", base() + "/"); self.send_header("Content-Length", "0")
+            self.send_response(308); self.send_header("Location", header_value(base() + "/")); self.send_header("Content-Length", "0")
             self.end_headers(); return
         try:
             if path == "/admin" or path.startswith("/admin/"):           # 30 Nov 2026 (admin split)
@@ -736,6 +769,8 @@ class Handler(BaseHTTPRequestHandler):
             body = self._body()
             if path == "/api/login":
                 return self._login(body)
+            if path == "/api/me/password":
+                return self._password(body)
             if path == "/api/logout":
                 drop_session(self._sid())
                 return self._send(200, {"ok": True}, extra={"Set-Cookie": "%s=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict%s" % (
@@ -753,10 +788,14 @@ class Handler(BaseHTTPRequestHandler):
         rel = "index.html" if path in ("/", "/index.html") else path.lstrip("/")
         if rel.startswith("static/"):
             rel = rel[len("static/"):]
-        p = (STATIC / rel).resolve()
         # 7 Dec 2026 (SEC-01/SEC-08): only real page files: inside static/ (a path check, not a string prefix), with a known
         # extension, and never a backup copy (app.js.bak-port-..., *.orig, *~) left behind by a hand port.
-        if not p.is_relative_to(STATIC.resolve()) or not p.is_file() or not static_name_ok(p.name):
+        # 11 Dec 2026 (code scanning alerts 39-41): the inside-static check is safepath.inside, which the scanner can follow.
+        ps = safepath.inside(STATIC, rel)
+        if not ps:
+            return self._send(404, {"error": "Not found."})
+        p = Path(ps)
+        if not p.is_file() or not static_name_ok(p.name):
             return self._send(404, {"error": "Not found."})
         ctype = mimetypes.guess_type(str(p))[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype.endswith("javascript"):
@@ -778,7 +817,7 @@ class Handler(BaseHTTPRequestHandler):
     def _not_modified(self, headers):
         self.send_response(304)
         for k, v in headers.items():
-            self.send_header(k, v)
+            self.send_header(header_value(k), header_value(v))
         self.end_headers()
 
     def _login(self, body):
@@ -810,6 +849,68 @@ class Handler(BaseHTTPRequestHandler):
         sess = get_session(sid)
         return self._send(200, self._me(sess), extra={"Set-Cookie": cookie})
 
+    def _password(self, body):
+        """10 Dec 2026: POST /api/me/password {current, new, confirm?}: change your own Navidrome password.
+        Security: needs a session and the X-Sonomill header (with the SameSite=Strict cookie, no other site can send it);
+        Navidrome itself checks the current password; wrong guesses are limited per login (listener_dashboard.
+        password_tries_per_10min) and also count on the address's sign-in limit, so a stolen session can't be used to guess
+        at the password. A wrong guess never signs you out. On success every session of this login on this page ends,
+        and this browser gets a new cookie. Passwords are never logged, stored or sent back."""
+        cfg = S.dash()
+        s = self._session()
+        u = s["user"]
+        if not cfg["password_change"]:
+            raise ApiError(403, "Changing your password here is switched off on this server. Ask the admin.")
+        ip, acct = self._ip(), "pw:" + str(u["id"])
+        if not fail_ok(acct, cfg["password_tries_per_10min"]) or not fail_ok(ip):
+            raise ApiError(429, "Too many tries. Wait 10 minutes and try again.")
+        cur, new = body.get("current"), body.get("new")
+        if not isinstance(cur, str) or not cur:
+            raise ApiError(400, "Enter your current password.")
+        if not isinstance(new, str):
+            raise ApiError(400, "Enter a new password.")
+        if len(new) < cfg["password_min_length"]:
+            raise ApiError(400, "Your new password needs at least %d characters." % cfg["password_min_length"])
+        if len(new) > 128:
+            raise ApiError(400, "That password is too long. Keep it under 128 characters.")
+        if "confirm" in body and body.get("confirm") != new:
+            raise ApiError(400, "The two new passwords don't match.")
+        if new == cur:
+            raise ApiError(400, "Pick a password that's different from your current one.")
+        if new.strip().lower() == str(u["username"]).strip().lower():
+            raise ApiError(400, "Your password can't be your username.")
+        if is_blocked_login(u["username"]):
+            raise ApiError(403, "This login can't be changed here.")
+        try:
+            nu = ndclient.change_password(u["username"], cur, new)
+        except ndclient.NDError as e:
+            msg = str(e)
+            if msg == "wrong":
+                fail_add(acct); fail_add(ip)
+                log("password change refused for %s from %s (wrong current password)" % (u["username"], ip))
+                raise ApiError(401, "Your current password isn't right.")
+            if msg == "editing_off":
+                raise ApiError(403, "Navidrome on this server doesn't let people change their own password. Ask the admin.")
+            if msg == "rejected":
+                raise ApiError(400, "Navidrome didn't accept that change. Try a different password.")
+            if msg == "changed_relogin_failed":
+                n = drop_user_sessions(u["id"])
+                log("password changed for %s from %s; %d session(s) signed out" % (u["username"], ip, n))
+                return self._send(200, {"ok": True, "sign_in_again": True, "signed_out": max(0, n - 1),
+                                        "message": "Password changed. Sign in again with your new password."},
+                                  extra={"Set-Cookie": "%s=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict" % COOKIE})
+            raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+        n = drop_user_sessions(u["id"])
+        fail_clear(acct)
+        sid = new_session(nu)
+        log("password changed for %s from %s; %d other session(s) signed out" % (u["username"], ip, max(0, n - 1)))
+        cookie = "%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Strict%s" % (
+            COOKIE, sid, S.web()["session_hours"] * 3600, "; Secure" if self._secure() else "")
+        others = max(0, n - 1)
+        msg = "Password changed. Sign in to your music apps with the new one." + (
+            " You were signed out on %d other device%s." % (others, "" if others == 1 else "s") if others else "")
+        return self._send(200, {"ok": True, "signed_out": others, "message": msg}, extra={"Set-Cookie": cookie})
+
     def _me(self, s):
         u = s["user"]
         st = onboarding.state(u) if u.get("uid") else {"done": True, "picks": {}}
@@ -820,7 +921,9 @@ class Handler(BaseHTTPRequestHandler):
         return {"user": public_user(u), "admin_dashboard": bool(S.admin()["enabled"] and reqqueue.role(u) == "admin"), "onboarding": {"enabled": S.onboarding()["enabled"], "done": done},
                 "requests": {"enabled": req["enabled"] and (req["who"] != "off" or reqqueue.role(u) == "admin"),
                              "youtube_music": req["youtube_music"], "soundcloud": req["soundcloud"],
-                             "max_minutes": req["max_minutes"]}}
+                             "max_minutes": req["max_minutes"]},
+                "password_change": {"enabled": S.dash()["password_change"], "min_length": S.dash()["password_min_length"],
+                                    "scripts_login": bool(u["username"]) and scripts_login().strip().lower() == u["username"].strip().lower()}}
 
     # ---------------------------------------------------------------------------------- GET routes
     def route_get(self, path):
@@ -1111,7 +1214,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_response(416); self.send_header("Content-Range", "bytes */%d" % size); self.end_headers(); return
             code = 206
         self.send_response(code)
-        self.send_header("Content-Type", mimetypes.guess_type(f)[0] or "audio/mpeg")
+        self.send_header("Content-Type", header_value(mimetypes.guess_type(f)[0] or "audio/mpeg"))
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(end - start + 1))
         self.send_header("Cache-Control", "private, max-age=600")

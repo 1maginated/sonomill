@@ -55,7 +55,7 @@ jobs:
         run: python .github/scripts/release_notes.py "$VERSION" > notes.md
       - name: Build the pip package
         run: |
-          python -m pip install build
+          python -m pip install build==1.6.1
           python -m build
       - name: Create the tag and the Release
         env:

@@ -1,5 +1,5 @@
 // later.js - blocks whose real interface arrives in a later phase (plan 11.3), plus the brain-playlist table (Phase 7: its buttons use the dispatcher).
-import { esc } from '../util.js';
+import { esc, classicLink } from '../util.js';
 import { arr } from './shared.js';
 import { icon } from '../ui/icon.js';
 import { statusPill } from '../ui/pill.js';
@@ -8,14 +8,14 @@ import { confirmDialog, promptDialog } from '../ui/confirm.js';
 import { toast } from '../ui/toast.js';
 
 const note = (title, text, extra = '') =>
-  `<div class="empty later">${icon('monitor', 'lg')}<div><b>${esc(title)}</b><br>${esc(text)}<div class="acts"><a class="btn sm" href="/legacy">Open the classic dashboard</a>${extra}</div></div></div>`;
+  `<div class="empty later">${icon('monitor', 'lg')}<div><b>${esc(title)}</b><br>${esc(text)}<div class="acts"><a class="btn sm" href="${classicLink().href}">${esc(classicLink().text)}</a>${extra}</div></div></div>`;
 
-const NAMES = { camera: 'Security camera', covreview: 'Cover review' };
+const NAMES = { covreview: 'Cover review' };
 
-// camera, covreview and the generic {type:'widget', name} block
+// covreview and the generic {type:'widget', name} block
 export const widget = b => {
   const name = b.name || b.type;
-  if (name === 'covreview' || name === 'camera') return `<div data-widget="${name}"></div>`;   // mounted once by blocks/hydrate.js (Phase 8b, 8c)
+  if (name === 'covreview') return `<div data-widget="${name}"></div>`;   // mounted once by blocks/hydrate.js (Phase 8b, 8c)
   const extra = '';
   return note(NAMES[name] || 'Interactive module', 'This runs in the classic dashboard until Phase 8.', extra);
 };

@@ -1,4 +1,4 @@
-"""Invented album covers for the website mockups (site/img/covers/*.webp). No real artwork.
+"""Invented album covers for the website mockups (design-system/brand/invented-covers/*.webp). No real artwork.
 Run: python design-system/scripts/site-screens/site_covers.py  (needs Pillow and fontTools)
 Each cover is a fictional release: a horizon, a gradient mesh, a duotone grain field or a bold shape, with grain on top,
 so the player and library mockups read like a real music app."""
@@ -7,7 +7,7 @@ import io, math, random
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageChops
 
 ROOT = Path(__file__).resolve().parents[3]
-OUT = ROOT / "site" / "img" / "covers"; OUT.mkdir(parents=True, exist_ok=True)
+OUT = ROOT / "design-system" / "brand" / "invented-covers"; OUT.mkdir(parents=True, exist_ok=True)
 S = 480
 
 

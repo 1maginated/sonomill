@@ -1,8 +1,9 @@
 r"""sources.py sync for listeners (23 Nov 2026): the free-space floor (readiness item 14 groundwork) and given-up ids.
 
 Everything runs against a fake users module and temporary folders: no yt-dlp, no network, no library, no users.json.
-Covered: the floor is off when "min_free_gb" is absent (downloads as before, no status file); a floor above the free space
-holds every download back and records it; a floor below it lets downloads through; bad floor values count as off; ids given
+Covered: the storage guard's 10 GB library floor applies when "min_free_gb" is absent, and nothing is checked while the
+guard is off; a floor above the free space holds every download back and records it; a floor below it lets downloads
+through; bad floor values keep the default; ids given
 up after 3 failures no longer take slots inside the per-run cap; feedhealth.py's "users:space" row (warn, ok, stale, off).
 """
 import json, os, shutil, sys, tempfile, time, types, unittest
@@ -54,11 +55,22 @@ class SyncTest(unittest.TestCase):
         self.s.users = fake_users(self.tmp, settings, cap)
         return self.s.sync(dry=dry, log=self.lines.append)
 
-    def test_floor_off_when_absent(self):
+    def test_default_floor_when_absent(self):
+        # 13 Dec 2026 (roadmap item 20): the storage guard's library floor applies by default (10 GB)
         self.run_sync({})
         self.assertEqual(self.got, IDS[:3])
-        self.assertFalse(self.s.SPACE_STATUS.exists(), "no status file while the floor is off")
         self.assertFalse(any("held back" in l for l in self.lines))
+        self.free = 4.0
+        self.got = []
+        self.run_sync({})
+        self.assertEqual(self.got, [])
+        self.assertEqual(json.loads(self.s.SPACE_STATUS.read_text(encoding="utf-8"))["floor_gb"], 10.0)
+
+    def test_floor_off_when_the_guard_is_off(self):
+        self.free = 0.5
+        self.run_sync({"storage_guard": {"enabled": False}})
+        self.assertEqual(self.got, IDS[:3])
+        self.assertFalse(self.s.SPACE_STATUS.exists(), "no status file while the floor is off")
 
     def test_floor_above_free_space_holds_every_download(self):
         self.free = 12.5
@@ -88,10 +100,10 @@ class SyncTest(unittest.TestCase):
         self.assertFalse(self.s.SPACE_STATUS.exists())
         self.assertTrue(any("would hold back" in l for l in self.lines), self.lines)
 
-    def test_bad_floor_values_count_as_off(self):
+    def test_bad_floor_values_keep_the_default(self):
         for v in (None, True, "20", 0, -5, [20]):
             self.s.users = fake_users(self.tmp, {"min_free_gb": v})
-            self.assertIsNone(self.s.space_floor_gb(), v)
+            self.assertEqual(self.s.space_floor_gb(), 10.0, v)
         self.s.users = fake_users(self.tmp, {"min_free_gb": 7.5})
         self.assertEqual(self.s.space_floor_gb(), 7.5)
 
