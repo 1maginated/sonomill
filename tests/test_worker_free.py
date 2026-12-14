@@ -3,7 +3,6 @@ Owner report: ComfyUI models stayed loaded on the laptop and slowed it down. Fak
     python -m unittest tests.test_worker_free -v
 """
 import json, sys, tempfile, unittest, urllib.error
-from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
