@@ -494,11 +494,25 @@ def get():
         # 22 Nov 2026 (one-step onboarding): the settings a listener turns on in AmpSonic, from users-admin.AMPSONIC
         "ampsonic": [{"setting": s, "value": v, "why": w, "must": m} for s, v, w, m in getattr(_adm(), "AMPSONIC", [])],
         "min_password": getattr(_adm(), "MIN_PASSWORD", 12),
+        "resets": _resets(),
     }
     alerts = [{"level": "warn", "text": "users.json was ignored: %s" % err}] if err else []
+    waiting = [r for r in data["resets"] if r["state"] == "waiting"]
+    if waiting:                                     # 13 Dec 2026 (item 27): a listener is locked out until someone answers
+        alerts.append({"level": "warn", "text": "%d password reset request%s waiting under People" % (
+            len(waiting), "" if len(waiting) == 1 else "s")})
     return {"status": status, "summary": summary, "alerts": alerts, "data": data,
             "blocks": [{"type": "kv", "items": [["Multi-user", "on" if on else "off"], ["Other listeners", str(n_other)],
                                                  ["Dashboard devices", str(len(devices))]]}]}
+
+
+def _resets():
+    """13 Dec 2026 (roadmap item 27): open forgot-password requests (dashboard/pwreset.py). Never fails the page."""
+    try:
+        import pwreset
+        return pwreset.pending()
+    except Exception:
+        return []
 
 
 # ------------------------------------------------------------------------------------------------------------ actions
@@ -600,6 +614,23 @@ def _add_create(body, ctx):
 
 
 def _act(action, body, ctx):
+    if action == "reset_decide":                    # 13 Dec 2026 (item 27): approve or deny a forgot-password request
+        import pwreset
+        rid, approve = str(body.get("id") or ""), body.get("approve") is True
+        row = next((r for r in pwreset.pending() if r["id"] == rid), None)
+        if approve and row:
+            ctx.need_confirm(body, "Approve the password reset for %s (%s)? It was asked %s. Only approve if you've checked "
+                                   "with them, for example by a quick text: once approved, that browser can set a new "
+                                   "password for the account within 24 hours." % (row["display"], row["login"], row["from"]))
+        try:
+            res = pwreset.decide(rid, approve, ctx.user)
+        except pwreset.Refused as e:
+            raise _Bad(e.msg)
+        ctx.log("users: password reset for %s %s" % (res["login"], res["state"]))
+        return 200, {"ok": True, "message": "%s: %s. %s" % (
+            res["display"], "approved" if approve else "denied",
+            "They can set a new password on the device they asked from, within 24 hours." if approve
+            else "Their request is closed; if it was them, they can ask again or you can give them a new password.")}
     if action == "switch":
         key, on = body.get("key"), bool(body.get("on"))
         if key not in ("multiuser", "owner_pool_rule", "new_listener_ramp"):

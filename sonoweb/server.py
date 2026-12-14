@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from sonoweb import catalog, ndclient, onboarding, reqqueue, settings as S, songsearch   # noqa: E402
+from sonoweb import catalog, forgot, ndclient, onboarding, reqqueue, settings as S, songsearch   # noqa: E402
 import safepath   # noqa: E402  (11 Dec 2026, code scanning: static files go through safepath.inside)
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -739,6 +739,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._admin_proxy("GET", path)
             if not path.startswith("/api/"):
                 return self._static(path)
+            if path == "/api/forgot":                                     # 13 Dec 2026 (item 27): before sign-in
+                return self._forgot_status()
             return self._send(200, self.route_get(path))
         except ApiError as e:
             if path and path.startswith("/admin"):          # 30 Nov 2026: why the Admin tab stays on "Loading the dashboard"
@@ -771,6 +773,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._login(body)
             if path == "/api/me/password":
                 return self._password(body)
+            if path == "/api/forgot":                                     # 13 Dec 2026 (item 27): forgot password
+                return self._forgot_request(body)
+            if path == "/api/forgot/set":
+                return self._forgot_set(body)
+            if path == "/api/forgot/cancel":
+                return self._forgot_cancel()
             if path == "/api/logout":
                 drop_session(self._sid())
                 return self._send(200, {"ok": True}, extra={"Set-Cookie": "%s=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict%s" % (
@@ -844,6 +852,11 @@ class Handler(BaseHTTPRequestHandler):
             drop_session(old)
         sid = new_session(u)
         log("sign-in %s from %s" % (u["username"], ip))
+        if self._reset_secret() and S.dash()["forgot_password"]:   # 13 Dec 2026 (item 27): signed in after all, so a reset
+            try:                                                   # this device asked for is no longer needed
+                forgot.call("cancel", {"secret": self._reset_secret()}, timeout=5)
+            except forgot.Unavailable:
+                pass
         cookie = "%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Strict%s" % (
             COOKIE, sid, S.web()["session_hours"] * 3600, "; Secure" if self._secure() else "")
         sess = get_session(sid)
@@ -910,6 +923,86 @@ class Handler(BaseHTTPRequestHandler):
         msg = "Password changed. Sign in to your music apps with the new one." + (
             " You were signed out on %d other device%s." % (others, "" if others == 1 else "s") if others else "")
         return self._send(200, {"ok": True, "signed_out": others, "message": msg}, extra={"Set-Cookie": cookie})
+
+    # ---------------------------------------------------------------------------------- forgot password (item 27)
+    def _reset_secret(self):
+        c = http.cookies.SimpleCookie(self.headers.get("Cookie") or "")
+        v = c[forgot.COOKIE].value if forgot.COOKIE in c else ""
+        return v if re.fullmatch(r"[A-Za-z0-9_-]{20,100}", v or "") else ""
+
+    def _forgot_call(self, op, body):
+        if not S.dash()["forgot_password"]:
+            raise ApiError(403, "Resetting a password here is switched off on this server. Ask an admin for a new one.")
+        try:
+            code, d = forgot.call(op, body)
+        except forgot.Unavailable:
+            raise ApiError(503, "Password resets aren't available right now. Try again in a few minutes, or ask an admin.")
+        if code != 200:
+            raise ApiError(code if code in (400, 403, 404, 409, 429, 503) else 503, d.get("error") or "Something went wrong. Try again.")
+        return d
+
+    def _forgot_status(self):
+        """GET /api/forgot: is the switch on, and where this device's request stands (none, waiting, approved, denied,
+        expired, done). Needs no session: the HttpOnly reset cookie is the only key. A finished request's cookie is cleared."""
+        if not S.dash()["forgot_password"]:
+            return self._send(200, {"enabled": False, "state": "none"})
+        secret = self._reset_secret()
+        if not secret:
+            return self._send(200, {"enabled": True, "state": "none"})
+        d = self._forgot_call("status", {"secret": secret})
+        out = {"enabled": True, "state": d.get("state") or "none", "login": d.get("login") or ""}
+        if out["state"] == "approved":
+            out["min_length"] = max(int(d.get("min_length") or 0), S.dash()["password_min_length"])
+            out["until"] = d.get("until")
+        extra = None
+        if out["state"] not in ("waiting", "approved"):
+            extra = {"Set-Cookie": forgot.clear_cookie(self._secure())}
+        return self._send(200, out, extra=extra)
+
+    def _forgot_request(self, body):
+        """POST /api/forgot {username}: ask for a reset. The answer is the same whether or not the username exists."""
+        ip = self._ip()
+        key = "forgot:" + limit_key(ip)
+        if not fail_ok(key, 5):
+            raise ApiError(429, "Too many tries. Wait 10 minutes and try again.")
+        name = str(body.get("username") or "").strip()
+        if not name:
+            raise ApiError(400, "Enter your username.")
+        fail_add(key)
+        d = self._forgot_call("request", {"login": name[:64], "device": forgot.device(self.headers.get("User-Agent")),
+                                          "net": forgot.net_kind(ip, self.headers), "addr": limit_key(ip)})
+        secret = str(d.get("secret") or "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{20,100}", secret):
+            raise ApiError(503, "Password resets aren't available right now. Try again in a few minutes, or ask an admin.")
+        log("password reset asked from %s" % ip)
+        return self._send(200, {"ok": True, "state": "waiting", "login": name[:64]},
+                          extra={"Set-Cookie": forgot.cookie(secret, self._secure())})
+
+    def _forgot_set(self, body):
+        """POST /api/forgot/set {new, confirm}: set the new password once an admin approved this device's request. Every
+        session of that login on this page ends; the password is never logged, stored or sent back."""
+        secret = self._reset_secret()
+        if not secret:
+            raise ApiError(403, "This browser has no approved reset. Ask again from the sign-in page.")
+        new = body.get("new")
+        if not isinstance(new, str) or not new:
+            raise ApiError(400, "Enter a new password.")
+        if "confirm" in body and body.get("confirm") != new:
+            raise ApiError(400, "The two new passwords don't match.")
+        d = self._forgot_call("complete", {"secret": secret, "password": new, "min_length": S.dash()["password_min_length"]})
+        n = drop_user_sessions(d.get("nd_id"))
+        log("password reset finished for %s from %s; %d session(s) signed out" % (d.get("login"), self._ip(), n))
+        return self._send(200, {"ok": True, "message": "Password changed. Sign in with it here, and use it in your music apps too."},
+                          extra={"Set-Cookie": forgot.clear_cookie(self._secure())})
+
+    def _forgot_cancel(self):
+        secret = self._reset_secret()
+        if secret and S.dash()["forgot_password"]:
+            try:
+                forgot.call("cancel", {"secret": secret})
+            except forgot.Unavailable:
+                pass
+        return self._send(200, {"ok": True}, extra={"Set-Cookie": forgot.clear_cookie(self._secure())})
 
     def _me(self, s):
         u = s["user"]

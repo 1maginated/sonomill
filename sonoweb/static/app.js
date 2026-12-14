@@ -76,6 +76,7 @@ function show(view, opts = {}) {
   if (view === "find") { loadOnway(); loadQuota(); if (opts.focus !== false) setTimeout(() => $("#q").focus(), 0); }
   if (view === "admin") loadAdmin();
   if (view === "you") loadMe();
+  if (view === "login" && window.SonoForgot) window.SonoForgot.onLogin();   // 13 Dec 2026 (item 27): a reset waiting on this device
   if (first) window.scrollTo({ top: 0, behavior: "instant" });
 }
 // the black pill under the current tab slides to it (one shared element, so it travels instead of blinking)

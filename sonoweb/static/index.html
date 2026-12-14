@@ -35,14 +35,18 @@
 
 <main id="app">
   <section id="login" class="card glass thick narrow" hidden>
-    <h1>Sign in</h1>
-    <p class="muted">Use the same username and password as your music app.</p>
-    <form id="loginForm">
-      <label>Username <input name="username" autocomplete="username" required></label>
-      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-      <button class="primary" type="submit">Sign in</button>
-      <p class="err" id="loginErr" role="alert"></p>
-    </form>
+    <div id="signinBox">
+      <h1>Sign in</h1>
+      <p class="muted">Use the same username and password as your music app.</p>
+      <form id="loginForm">
+        <label>Username <input name="username" autocomplete="username" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary" type="submit">Sign in</button>
+        <p class="err" id="loginErr" role="alert"></p>
+      </form>
+      <button class="forgotlink" id="forgotLink" type="button" hidden>Forgot your password?</button>
+    </div>
+    <div id="forgotBox" hidden></div>
   </section>
 
   <section id="onb" class="card glass thick" hidden>
@@ -102,6 +106,7 @@
 <script src="static/app.js"></script>
 <script src="static/box.js"></script>
 <script src="static/account.js"></script>
+<script src="static/forgot.js"></script>
 <script src="static/home.js"></script>
 </body>
 </html>

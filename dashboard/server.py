@@ -706,6 +706,39 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, res)
 
 
+    def _pwreset(self, route):
+        """13 Dec 2026 (roadmap item 27): forgot password. Only the listener page itself may call these: from 127.0.0.1, with
+        X-Sonomill-Internal: <the proxy token>, and never through the Admin tab's proxy (that one sends X-Sonomill-Proxy, which
+        marks the request as proxied, and the listener page refuses /internal/ before forwarding anyway). The device secret
+        and the new password pass through here once and are never logged."""
+        import hmac
+        tok = proxy_token()
+        given = self.headers.get("X-Sonomill-Internal") or ""
+        if (getattr(self, "_proxied", False) or self.client_address[0] != "127.0.0.1" or not tok
+                or not hmac.compare_digest(given, tok)):
+            return self._send(403, {"error": "not allowed"})
+        body = self._json(4096)
+        if body is None:
+            return self._send(400, {"error": "bad json"})
+        import pwreset
+        op = route.rsplit("/", 1)[1]
+        try:
+            if op == "request":
+                res = pwreset.request(body.get("login"), body.get("device"), body.get("net"), body.get("addr"))
+                log("password reset requested from the listener page (%s)" % (body.get("net") or "network unknown"))
+                return self._send(200, res)
+            if op == "status":
+                return self._send(200, pwreset.status(body.get("secret")))
+            if op == "cancel":
+                return self._send(200, {"ok": pwreset.cancel(body.get("secret"))})
+            if op == "complete":
+                res = pwreset.complete(body.get("secret"), body.get("password"), body.get("min_length"))
+                log("password reset finished for %s" % res["login"])
+                return self._send(200, res)
+        except pwreset.Refused as e:
+            return self._send(e.code, {"error": e.msg})
+        return self._send(404, {"error": "not found"})
+
     def _review(self, method, route, q):
         """Cover approve/skip page (cover_review.py): this PC, the tailnet or the Admin tab (Navidrome admins). Decisions are
         recorded under the covers folder; Apply writes approved covers into the MP3s (old pictures saved first, Undo restores)."""
@@ -870,6 +903,8 @@ class Handler(BaseHTTPRequestHandler):
             route = self.path.split("?")[0]
             if route.startswith("/api/action/"):
                 return self._action(route)
+            if route.startswith("/internal/pwreset/"):            # 13 Dec 2026 (item 27): the listener page's forgot-password calls
+                return self._pwreset(route)
             if route.startswith("/api/review/"):
                 return self._review("POST", route, {})
             if route.startswith("/api/cover-audit/"):
@@ -1152,6 +1187,11 @@ if __name__ == "__main__":
             log("events journal started")
         except Exception:
             log("events journal failed: " + traceback.format_exc().splitlines()[-1])
+        try:                                                # 13 Dec 2026 (item 27): one reminder for a reset request left waiting 24 h
+            import pwreset
+            pwreset.start_timer()
+        except Exception:
+            log("password reset timer failed: " + traceback.format_exc().splitlines()[-1])
     bind = os.environ.get("DASH_HOST", "127.0.0.1")       # 30 Nov 2026: Docker sets 0.0.0.0 (the published port limits access)
     # 1 Dec 2026 (owner: no raw dashboard in public installs): the dashboard has no login of its own, so it no longer binds the
     # Tailscale address by itself. Admins use the listener page's Admin tab. The original server opts back in with

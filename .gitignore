@@ -4,6 +4,7 @@
 # --- your setup (copy the *.example.* files instead) ---
 users.json
 dashboard/config.json
+dashboard/password-resets.json
 *.secrets.json
 *.key
 *-key.txt

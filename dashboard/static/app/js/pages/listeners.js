@@ -105,6 +105,23 @@ function personCard(p, d) {
       <h4 class="lx-h">Budgets</h4><div class="lx-nums">${buds}</div>${btns}</details><div class="lx-res" aria-live="polite"></div></div>` });
 }
 
+// 13 Dec 2026 (roadmap item 27): forgot-password requests from the sign-in page. Approving lets the browser that asked set a new
+// password within 24 hours; nobody relays a password. The approval asks for confirmation (panels\listeners.py reset_decide).
+function resetRequests(d) {
+  const rows = d.resets || [];
+  if (!rows.length) return '';
+  const until = t => new Date(t * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  const body = `<p class="muted">Check with them first, for example by a quick text: whoever holds the browser that asked can set the new password once you approve.</p>
+    <div class="tw lx-gap"><table><thead><tr><th>Who</th><th>Asked</th><th>From</th><th>State</th><th></th></tr></thead><tbody>${rows.map(r =>
+    `<tr data-rid="${esc(r.id)}"><td data-h="Who"><b>${esc(r.display)}</b> <span class="faint">${esc(r.login)}</span></td>
+      <td data-h="Asked">${esc(when(r.asked))}</td><td data-h="From">${esc(r.from)}</td>
+      <td data-h="State">${r.state === 'approved' ? `<span class="tag solid">Approved</span> <span class="faint">until ${esc(until(r.until))}</span>` : '<span class="tag">Waiting</span>'}</td>
+      <td data-h="">${r.state === 'approved' ? '<button type="button" class="btn sm" data-do="resetdeny">Withdraw approval</button>'
+        : '<button type="button" class="btn sm pri" data-do="resetok">Approve</button> <button type="button" class="btn sm" data-do="resetdeny">Deny</button>'}</td></tr>`).join('')}</tbody></table></div>
+    <div class="lx-res" aria-live="polite"></div>`;
+  return section({ id: 'resets', ic: 'lock', title: 'Password reset requests', sub: rows.length + ' open', cls: 'full', body });
+}
+
 function people(root, d) {
   const on = d.multiuser, others = d.people.filter(p => !p.owner);
   const head = `<div class="kpis"><div class="kpi"${on ? '' : ' data-tone="warn"'}><b>${on ? 'On' : 'Off'}</b><span>multi-user</span><i>${on ? 'loops run for everyone enabled' : 'only you; nothing runs for others'}</i></div>
@@ -120,7 +137,7 @@ function people(root, d) {
     ${on ? `<div class="switchrow lx-gap"><div><b>Pause everyone</b><div class="muted">Stops every sync, mix, digest and Discovery run for other listeners at once (multi-user off). Your own runs carry on exactly as before. Their songs, lists and accounts stay; they can still log in and play. Turn it back on under Access.</div></div>
       <button type="button" class="btn" data-do="pauseall">Pause everyone</button></div><div class="lx-res" aria-live="polite"></div>` : ''}`;
   return section({ id: 'sum', ic: 'users', title: 'Listeners', sub: on ? 'multi-user is on' : 'multi-user is off', cls: 'full', body: head }) +
-    d.people.map(p => personCard(p, d)).join('');
+    resetRequests(d) + d.people.map(p => personCard(p, d)).join('');
 }
 
 function collect(card) {
@@ -361,6 +378,11 @@ export function mount(root, ctx) {
       const inp = grid.querySelector('#lx-port');
       const r = await run(b, 'set_port', { port: (inp && inp.value || '').trim() });
       if (r) { if (inp) inp.closest('.sx').classList.remove('lx-dirty'); w.refresh(); }
+      return;
+    }
+    if (k === 'resetok' || k === 'resetdeny') {        // 13 Dec 2026 (item 27): approve or deny a forgot-password request
+      const row = b.closest('[data-rid]');
+      if (row && await run(b, 'reset_decide', { id: row.dataset.rid, approve: k === 'resetok' })) again();
       return;
     }
     if (k === 'pauseall') { if (await run(b, 'switch', { key: 'multiuser', on: false })) again(); return; }

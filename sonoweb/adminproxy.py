@@ -111,6 +111,8 @@ def forward(handler, method, sub, user, body=None, port=None, timeout=60):
         _log(handler)("admin page did not start for %s; failed: %s; agent: %s" % (user.get("username"), f,
                       (handler.headers.get("User-Agent") or "")[:160]))
         return handler._send_raw(204, None, "text/plain", {})
+    if sub.startswith("/internal/"):                 # 13 Dec 2026 (item 27): the listener page's own calls, never forwarded
+        return handler._send_raw(404, b'{"error": "Not found."}', "application/json; charset=utf-8", {})
     if sub == "/_sono.js":
         return handler._send_raw(200, sono_js(prefix, user), "text/javascript; charset=utf-8", {})
     headers = {"Host": "127.0.0.1:%d" % port, "X-Sonomill-Proxy": token(),

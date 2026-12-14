@@ -63,6 +63,9 @@ DASH_DEFAULTS = {                 # 30 Nov 2026 (#17): the listener's own Home t
     "password_change": True,
     "password_min_length": 8,     # 6..64
     "password_tries_per_10min": 5,  # wrong current passwords per login (1..20); each also counts on the address's sign-in limit
+    # 13 Dec 2026 (roadmap item 27): "Forgot password?" on the sign-in page. An admin approves each request in Admin >
+    # Listeners; the listener then sets a new password on the device that asked (dashboard/pwreset.py).
+    "forgot_password": True,
 }
 
 ADMIN_DEFAULTS = {                # 30 Nov 2026 (admin split): the owner's dashboard behind this page's login, admins only
@@ -218,7 +221,7 @@ EDITABLE = {
                  "blocked_terms"),
     "onboarding": ("enabled", "pool", "previews", "starter_size", "popular_row"),
     "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week", "password_change",
-                           "password_min_length", "password_tries_per_10min"),
+                           "password_min_length", "password_tries_per_10min", "forgot_password"),
 }
 _DEFAULTS_FOR = {"requests": REQ_DEFAULTS, "onboarding": ONB_DEFAULTS, "listener_dashboard": DASH_DEFAULTS}
 
