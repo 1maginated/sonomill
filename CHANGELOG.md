@@ -10,6 +10,10 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Settings > Alerts: pick which problems reach your phone, one check at a time (warnings and problems, problems
+  only, or off), how often a lasting problem is repeated, and a "Send a test" button. The page also walks you
+  through setting up the free ntfy app. The "drive nearly full" message follows its own row there.
+
 - "Forgot password?" on the listener sign-in page. The listener asks for a reset, an admin gets an alert and approves
   it with one tap on Listeners > People, and the listener picks a new password on the same browser, within 24 hours.
   Nobody has to pass a password around. If they're signed in somewhere else, that device asks "Did you ask to reset
