@@ -63,6 +63,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Fixed
 
+- Dashboard panels stay readable with liquid glass turned up. At the top of the slider the panels lost almost all their
+  backing and blur, so text sat straight on the wallpaper; the glass still gets clearer as you raise it, but keeps
+  enough tint and blur to read.
 - Updates from Settings > Updates no longer stop with "files tracked by git were edited here" after the Worker has
   loaded a model. The file that remembers loaded models (`worker-loaded.json`) is no longer part of the download.
 - Windows servers that use scheduled tasks can add the nightly backup with `contrib\windows\Register-BackupTask.ps1`.
