@@ -10,6 +10,11 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Settings > Connections: choose how people reach your server (this computer, home network, Tailscale, Tailscale
+  Funnel or your own domain), follow that route's steps, and edit the public address, the Admin tab's reach and
+  sign-in limits without editing files. "Check my connection" says whether your internet provider uses CGNAT, and
+  "Test public address" checks that your link answers. The fast song path can now be switched off and pointed at your
+  own host name and Caddy folder.
 - Settings > Alerts: pick which problems reach your phone, one check at a time (warnings and problems, problems
   only, or off), how often a lasting problem is repeated, and a "Send a test" button. The page also walks you
   through setting up the free ntfy app. The "drive nearly full" message follows its own row there.

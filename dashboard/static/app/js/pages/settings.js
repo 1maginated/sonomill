@@ -13,6 +13,7 @@ import { toast } from '../ui/toast.js';
 import { mount as coverSettings } from './coversettings.js';
 import { mount as workerSettings } from './workersettings.js';
 import { mount as lyricsSettings } from './lyricssettings.js';
+import { mount as exposureSettings } from './exposuresettings.js';
 import { mount as alertSettings } from './alertsettings.js';
 import { mount as updateSettings } from './updatesettings.js';
 
@@ -34,6 +35,7 @@ export const SETTINGS_INDEX = [
     { page: 'listeners', tab: 'access', icon: 'lock', name: 'Who can sign in', desc: 'Multi-user switch and the devices allowed in.' },
   ] },
   { title: 'Server', items: [
+    { page: 'settings', tab: 'connect', icon: 'network', name: 'Connections', desc: 'How listeners reach this server (home network, Tailscale, Funnel or your own domain), who can open the Admin tab, and the fast song path.' },
     { page: 'settings', tab: 'worker', icon: 'bot', name: 'Worker', desc: 'The helper on another computer: when it may run, pause, and what falls back to the server.' },
     { page: 'settings', tab: 'schedule', icon: 'clock', name: 'Job times', desc: 'When the nightly digest, AI covers, backup and the other jobs run, or switch one off.' },
     { page: 'settings', tab: 'alerts', icon: 'bell', name: 'Alerts', desc: 'Which problems reach your phone, how often you are reminded, a test message and the ntfy setup.' },
@@ -212,6 +214,7 @@ export function mount(root, ctx) {
   if (t === 'all') return settingsIndex(root);
   if (t === 'covers') return coverSettings(root);       // 2 Dec 2026: Settings > Covers (pages/coversettings.js)
   if (t === 'worker') return workerSettings(root);      // 7 Dec 2026: Settings > Worker (pages/workersettings.js)
+  if (t === 'connect') return exposureSettings(root);  // 10 Dec 2026: Settings > Connections (pages/exposuresettings.js)
   if (t === 'lyrics') return lyricsSettings(root);      // 9 Dec 2026: Settings > Lyrics (pages/lyricssettings.js, roadmap 16)
   if (t === 'alerts') return alertSettings(root);       // 14 Dec 2026: Settings > Alerts (pages/alertsettings.js, roadmap 39)
   if (t === 'updates') return updateSettings(root);    // 14 Dec 2026: Settings > Updates (pages/updatesettings.js, roadmap 29)

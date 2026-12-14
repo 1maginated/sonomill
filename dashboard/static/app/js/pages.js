@@ -28,7 +28,7 @@ export const PAGES = {
     title: 'Settings', icon: 'settings', load: () => import('./pages/settings.js'),
     // 9 Dec 2026 (owner: "some settings are hidden, I had to search for covers"): the first tab is an index of every setting,
     // wherever it lives, so nothing is reachable only through the command bar.
-    tabs: [{ id: 'all', title: 'All settings' }, { id: 'config', title: 'Appearance' }, { id: 'server', title: 'Server config' }, { id: 'covers', title: 'Covers' }, { id: 'worker', title: 'Worker' }, { id: 'schedule', title: 'Schedule' }, { id: 'lyrics', title: 'Lyrics' }, { id: 'alerts', title: 'Alerts' }, { id: 'keys', title: 'Services & keys' }, { id: 'updates', title: 'Updates' }, { id: 'access', title: 'Access & devices' }, { id: 'modules', title: 'Data sources' }],
+    tabs: [{ id: 'all', title: 'All settings' }, { id: 'config', title: 'Appearance' }, { id: 'server', title: 'Server config' }, { id: 'covers', title: 'Covers' }, { id: 'worker', title: 'Worker' }, { id: 'schedule', title: 'Schedule' }, { id: 'lyrics', title: 'Lyrics' }, { id: 'connect', title: 'Connections' }, { id: 'alerts', title: 'Alerts' }, { id: 'keys', title: 'Services & keys' }, { id: 'updates', title: 'Updates' }, { id: 'access', title: 'Access & devices' }, { id: 'modules', title: 'Data sources' }],
   },
 };
 
@@ -88,7 +88,7 @@ export const isLab = p => !!p && (p.page === 'workbench' || p.page === 'lab' || 
 // where a data source is shown, for Settings > Data sources and search
 const SHOWN = {
   review: ['#/library/covers', 'Library, Covers'], covers: ['#/library/covers', 'Library, Covers'],
-  cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'],
+  cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'], exposure: ['#/settings/connect', 'Settings, Connections'],
   serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'],
   server_storage: ['#/system/machines', 'System, Machines'],
   navidrome: ['#/library/navidrome', 'Library, Navidrome'], tasks: ['#/system/jobs', 'System, Jobs'],

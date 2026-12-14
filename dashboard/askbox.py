@@ -41,7 +41,7 @@ HREF = {"serverhealth": "#/system/health", "server_storage": "#/system/machines"
         "pipeline": "#/library", "navidrome": "#/library/navidrome", "covers": "#/library/covers", "review": "#/library/covers",
         "talk": "#/library/talk", "playlistbox": "#/library/playlist", "listening": "#/listening", "listening_now": "#/listening",
         "brain_slate": "#/listening", "listeners": "#/listeners", "song_requests": "#/listeners/requests",
-        "keys": "#/settings/keys", "cover_settings": "#/settings/covers", "server_config": "#/settings/server",
+        "keys": "#/settings/keys", "cover_settings": "#/settings/covers", "server_config": "#/settings/server", "exposure": "#/settings/connect",
         "now": "#/", "alerts": "#/system/health", "jobs": "#/system/jobs", "models": "#/system/machines", "cards": "#/"}
 
 SYSTEM = """You answer questions about a home music server's dashboard (Sonomill: Navidrome plus download, tagging and
