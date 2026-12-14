@@ -156,6 +156,41 @@ def _devices_check(devices, enforcing, has_tailscale):
             "text": "every device on your tailnet can open it; add your own devices below"}
 
 
+def _funnel_row(fun, has_tailscale):
+    """The checklist row "Public Navidrome link". 10 Dec 2026: an install without Tailscale is told plainly that it has no
+    Funnel link, instead of "guests need Tailscale" (it may well serve Navidrome on the LAN or its own domain)."""
+    if fun.get("extra"):
+        return {"id": "funnel", "level": "warn", "name": "Public Navidrome link",
+                "text": "ALSO PUBLIC: %s (only Navidrome should be)" % "; ".join(fun["extra"])}
+    if fun.get("on"):
+        return {"id": "funnel", "level": "ok", "name": "Public Navidrome link",
+                "text": "%s (Tailscale Funnel; only Navidrome is public%s)" % (fun.get("url"), ", plus browser listens at /listen/" if fun.get("listen") else "")}
+    return {"id": "funnel", "level": "info", "name": "Public Navidrome link",
+            "text": "off: guests need Tailscale" if has_tailscale
+            else "no Tailscale Funnel on this PC; listeners use your LAN address or your own domain (docs/EXPOSURE.md)"}
+
+
+def _setup(ts, fun, direct):
+    """What this install actually has (10 Dec 2026, owner: settings shift with each install's needs), so the Access tab shows
+    only the boxes that apply. grant: the Tailscale grant matters only with Tailscale, and only while guests have to come in
+    over it (no public Funnel link) or someone from another tailnet is already shared in."""
+    others = sum(1 for d in ts or [] if not d.get("mine"))
+    has_ts, public = bool(ts), bool((fun or {}).get("on"))
+    return {"tailscale": has_ts, "public_link": public, "shared_in": others,
+            "fast_path": bool((direct or {}).get("configured")), "grant": has_ts and (not public or others > 0)}
+
+
+def _for_setup(checks, setup):
+    """Drop the checklist rows that cannot apply to this install: Tailscale sharing without a grant to make, and the fast song
+    path where it was never set up (its own box is hidden then too)."""
+    drop = set()
+    if not setup["grant"]:
+        drop.add("tailscale")
+    if not setup["fast_path"]:
+        drop.add("direct")
+    return [c for c in checks if c.get("id") not in drop]
+
+
 _fun = {"t": 0.0, "v": None}
 
 
@@ -448,10 +483,7 @@ def get():
     fun = _funnel()
     direct = _direct()
     checks = [
-        {"id": "funnel", "level": "warn" if fun["extra"] else ("ok" if fun["on"] else "info"), "name": "Public Navidrome link",
-         "text": ("ALSO PUBLIC: %s (only Navidrome should be)" % "; ".join(fun["extra"])) if fun["extra"]
-         else ("%s (Tailscale Funnel; only Navidrome is public%s)" % (fun["url"], ", plus browser listens at /listen/" if fun.get("listen") else ""))
-         if fun["on"] else "off: guests need Tailscale"},
+        _funnel_row(fun, has_tailscale=bool(ts)),
         _direct_row(direct),
         _failed_row(fun),
         {"id": "tailscale", "level": "info", "name": "Tailscale grant and share",
@@ -465,6 +497,8 @@ def get():
         {"id": "admins", "level": "ok" if sum(1 for v in nd.values() if v["admin"]) == 1 else "warn", "name": "One Navidrome admin",
          "text": "%d admin account(s)" % sum(1 for v in nd.values() if v["admin"])},
     ]
+    setup = _setup(ts, fun, direct)
+    checks = _for_setup(checks, setup)
     n_other = sum(1 for p in people if not p["owner"])
     status = "warn" if err or any(x["level"] in ("warn", "bad") for x in checks if x["id"] != "pool") and on else "ok"
     summary = ("multi-user ON, " if on else "multi-user off, ") + "%d other listener(s)" % n_other
@@ -477,7 +511,7 @@ def get():
         "features": [{"id": f, "label": FEATURE_INFO[f][0], "help": FEATURE_INFO[f][1], "owner_only": f in OWNER_ONLY} for f in U.FEATURES],
         "budgets": [{"id": k, "label": v[0], "help": v[1], "min": v[2], "max": v[3]} for k, v in BUDGET_INFO.items()],
         "new_user": {"features": U.NEW_USER_FEATURES, "budgets": U.NEW_USER_BUDGETS},
-        "checks": checks, "grant": GRANT % U.sonopaths.TAILSCALE_IP, "public_url": fun["url"],
+        "checks": checks, "grant": GRANT % U.sonopaths.TAILSCALE_IP, "public_url": fun["url"], "setup": setup,
         # 24 Nov 2026 (MU-08 DX check-back): the fast song path for the Access tab's "Fast song path" box (port editable there).
         # No URL is sent: listeners use the Funnel address only.
         "direct": None if not direct.get("configured") else {
