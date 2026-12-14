@@ -1,6 +1,7 @@
 // workersettings.js - Settings > Worker (#/settings/worker), 7 Dec 2026. Data and actions: panels\worker.py,
 // rules: worker_settings.py and worker_rules.py (docs/WORKER.md). The second machine that takes heavy jobs: is it free now
 // and which rule stops it, Pause / Resume, and its rules (profile, where a job goes when it is busy, active hours, limits).
+// 14 Dec 2026 (roadmap 41b): "Free its memory" sets unload_idle_min (worker_free.py, item 33).
 // 14 Dec 2026 (roadmap 37): Pair a Worker, a one-time code the Worker's installer asks for (worker_pairing.py).
 // Built from the shared pieces (section, seg, switchrow, .inp, .btn, confirmDialog, toast); styles in pages.css "Worker".
 import { esc, age } from '../util.js';
@@ -103,6 +104,11 @@ function formHtml(d, draft) {
       <label class="cs-check"><input type="checkbox" id="wk-ac" ${draft.require_ac ? 'checked' : ''}> <span><b>Only on mains power</b><small>On battery the Worker counts as busy.</small></span></label>
       <label class="cs-check"><input type="checkbox" id="wk-fs" ${draft.block_fullscreen ? 'checked' : ''}> <span><b>Not while a game or presentation is fullscreen</b><small>Other fullscreen windows, such as a remote desktop, do not count.</small></span></label>
     </div>
+    <div class="cs-block"><h4>Free its memory</h4>
+      <label class="wk-inline" for="wk-unload"><span>Unload Sonomill's models after</span><span class="wk-num"><input class="inp plain" id="wk-unload" type="number" inputmode="numeric"
+        min="0" max="1440" step="1" value="${esc(draft.unload_idle_min)}" aria-describedby="wk-unload-h"><span class="faint">unused minutes</span></span></label>
+      <p class="sx-foot" id="wk-unload-h">ComfyUI and LM Studio models leave the Worker's memory after this long without a job, and always when it pauses. The next job loads them again, which takes a little longer. 0 unloads only on a pause.</p>
+    </div>
     <details class="cs-block wk-more" ${custom ? 'open' : ''}><summary><h4>Limits</h4><span class="muted">${custom ? `${custom} changed from the ${esc(draft.profile)} profile` : `the ${esc(draft.profile)} profile's values`}</span></summary>
       ${limitsHtml(draft)}
       <label class="wk-inline wk-progs" for="wk-progs"><span>Programs that mean busy, one per line</span>
@@ -181,6 +187,7 @@ export function mount(root) {
     else if (t.id === 'wk-fallback') draft.fallback = t.value ? t.value.split(',') : [];
     else if (t.id === 'wk-wait') draft.wait_sec = Math.max(0, Math.min(1440, parseInt(t.value, 10) || 0)) * 60;
     else if (t.id === 'wk-hours') draft.active_hours = t.value.trim();
+    else if (t.id === 'wk-unload') draft.unload_idle_min = Math.max(0, Math.min(1440, parseInt(t.value, 10) || 0));
     else if (t.id === 'wk-ac') draft.require_ac = t.checked;
     else if (t.id === 'wk-fs') draft.block_fullscreen = t.checked;
     else if (t.id === 'wk-progs') draft.blocked_programs = t.value.split('\n').map(x => x.trim()).filter(Boolean);

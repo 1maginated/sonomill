@@ -10,6 +10,8 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Settings > Worker: "Free its memory" sets how many unused minutes pass before the Worker unloads Sonomill's
+  ComfyUI and LM Studio models (15 by default, 0 for only when it pauses), without editing config.json.
 - Listener page: "More like this" and "Less like this" on the mixes Sonomill makes for you. Your next mixes lean
   that way for a few weeks, then your listening takes over again. Tap the same button again to take it back.
 - Listener page: tap a mix to see its songs, add any of them to your own playlists, or keep a copy of the whole mix
