@@ -263,21 +263,7 @@ def _adapt_boot(since):
     return out
 
 
-GIT_BAD = ("ABORTED", "FAILED", "busy", "not on main", "not a git repo")
-
-
-def _adapt_git(since):
-    out = []
-    for ln in _tail_text(str(_sp.NAV / r"git-autosync.log")):
-        m = re.match(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (.*)$", ln)
-        t = _ts(m.group(1)) if m else None
-        if not m or t is None or t < since or not any(w in m.group(2) for w in GIT_BAD):
-            continue
-        out.append(_row(t, "git:%d" % t, "bad" if ("ABORTED" in ln or "FAILED" in ln) else "warn", "Git sync: " + m.group(2)[:200], "gitsync"))
-    return out
-
-
-ADAPTERS = {"covers": _adapt_covers, "bootcheck": _adapt_boot, "gitsync": _adapt_git}
+ADAPTERS = {"covers": _adapt_covers, "bootcheck": _adapt_boot}
 
 
 # ---------- reader (GET /api/events) ----------
