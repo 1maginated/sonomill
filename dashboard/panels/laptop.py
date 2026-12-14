@@ -128,9 +128,6 @@ def get():
             "summary": "switched off",
             "alerts": [],
             "blocks": [
-                # "switch" is the legacy page's toggle; the new app hides legacy blocks and draws the generic "actions" block (Phase 7)
-                {"type": "switch", "title": "Laptop", "enabled": False,
-                 "changed": sw.get("changed"), "by": sw.get("by"), "legacy": True},
                 {"type": "actions", "items": [{"id": "toggle", "label": "Switch laptop ON", "icon": "power", "toggle": True, "state": False}]},
                 {"type": "text", "text": "Laptop is not being contacted (switched off)."},
             ],
@@ -226,8 +223,6 @@ def get():
         kv_items.append([f"{name} ({port})", "answering" if open_ else "not answering"])
 
     blocks = [
-        {"type": "switch", "title": "Laptop", "enabled": True,
-         "changed": sw.get("changed"), "by": sw.get("by"), "legacy": True},
         {"type": "actions", "items": [{"id": "toggle", "label": "Switch laptop OFF", "icon": "power", "toggle": True, "state": True, "confirm": OFF_WARNING}]},
         {"type": "stats", "items": items},
         {"type": "kv", "items": kv_items},

@@ -128,18 +128,18 @@ function machines(root) {
     }, () => put(bodyOf(root, 'svc'), unavailable('The services check did not answer.'))),
     watchPanel(bodyOf(root, 'pwr'), 'server_power', 30, r => {
       text(subOf(root, 'pwr'), (r && r.summary) || '');
-      const st = (r.blocks || []).filter(b => b.type === 'stats' && !b.legacy).map(block).join('');
+      const st = (r.blocks || []).filter(b => b.type === 'stats').map(block).join('');
       const note = pick(r, 'text');
       put(bodyOf(root, 'pwr'), st + (note ? `<p class="sx-foot">${esc(note.text)}</p>` : ''));
     }, () => put(bodyOf(root, 'pwr'), unavailable('The power sensors did not answer.'))),
     watchPanel(bodyOf(root, 'lap'), 'laptop', 30, r => {
       text(subOf(root, 'lap'), (r && r.summary) || '');
       text(metaOf(root, 'lap'), freshness(r));
-      put(bodyOf(root, 'lap'), (r.blocks || []).filter(b => !b.legacy).map(blockTitled).join('') || unavailable('The laptop sent nothing.'));
+      put(bodyOf(root, 'lap'), (r.blocks || []).map(blockTitled).join('') || unavailable('The laptop sent nothing.'));
     }, e => put(bodyOf(root, 'lap'), unavailable('The laptop panel did not answer (' + (e.message || 'error') + '). If it says "failed to load", the dashboard needs a restart.'))),
     watchPanel(bodyOf(root, 'lpw'), 'laptop_power', 30, r => {
       text(subOf(root, 'lpw'), (r && r.summary) || '');
-      const bs = (r.blocks || []).filter(b => !b.legacy);
+      const bs = r.blocks || [];
       const main = bs.filter(b => b.type !== 'table').map(b => (b.type === 'text' ? `<p class="sx-foot">${esc(b.text)}</p>` : block(b))).join('');
       const tbl = bs.find(b => b.type === 'table');
       put(bodyOf(root, 'lpw'), (main || unavailable('No reading.')) + (tbl ? `<details class="more-d"><summary>All laptop sensors</summary>${block(tbl)}</details>` : ''));

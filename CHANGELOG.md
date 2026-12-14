@@ -29,6 +29,13 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   further down. `python brain.py --calibration-preview` shows the change on your library without saving anything, and
   `BRAIN_CALIBRATE=0` turns it off.
 
+### Removed
+
+- The classic dashboard page (`/legacy`) is gone; the dashboard at `/` does everything it did. Its links in the
+  menus and in Settings are gone too, and a page that fails to load now offers Home instead.
+- The Home page's To do tab and the "Your move" list on Today are gone. They showed the owner's own development
+  backlog, which no other install has. Old `#/todo` links open Home.
+
 ## [0.2.0] - 2026-12-11
 
 Lyrics for songs that have none, Slowed, Sped Up and Nightcore tags, a fast Cover review page, listener passwords,

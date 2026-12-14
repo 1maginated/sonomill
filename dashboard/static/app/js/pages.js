@@ -4,11 +4,8 @@
 // Old addresses (#/events, #/server/..., #/navidrome, #/workbench/... and so on) still work: ALIASES sends them to their new home.
 // `load` imports the page module lazily so the first paint needs only the shell. A page module exports mount(root, ctx) -> dispose().
 export const PAGES = {
-  // 8 Dec 2026 (owner pick "Today refined"): Today and To do are one Home page with two tabs. #/todo still works (ALIASES).
-  overview: {
-    title: 'Home', icon: 'layout-dashboard', load: () => import('./pages/overview.js'),
-    tabs: [{ id: 'today', title: 'Today' }, { id: 'todo', title: 'To do' }],
-  },
+  // 14 Dec 2026: the To do tab (the owner's own backlog) was removed; Home is one page again. #/todo lands on Home (ALIASES).
+  overview: { title: 'Home', icon: 'layout-dashboard', load: () => import('./pages/overview.js') },
   listening: { title: 'Listening', icon: 'headphones', load: () => import('./pages/listening.js') },
   library: {
     title: 'Library', icon: 'disc-3', load: () => import('./pages/library.js'),
@@ -54,9 +51,9 @@ const ALIASES = {
   covers: { '': ['library', 'covers'] },
   immich: { '': ['photos', ''] },
   workbench: { '': ['project', 'lab'] },
-  todo: { '': ['overview', 'todo'] },
-  next: { '': ['overview', 'todo'] },
-  project: { next: ['overview', 'todo'], models: ['project', 'lab'], prompt: ['system', 'ask'] },   // 7 Dec 2026: the prompt box became System > Ask
+  todo: { '': ['overview', ''] },
+  next: { '': ['overview', ''] },
+  project: { next: ['overview', ''], models: ['project', 'lab'], prompt: ['system', 'ask'] },   // 7 Dec 2026: the prompt box became System > Ask
 };
 
 // the canonical page and tab for any address, old or new
@@ -76,7 +73,7 @@ export const pageDef = id => (PAGES[id] ? { id, ...PAGES[id] } : null);
 const SA = globalThis.SONO_ADMIN;
 if (SA) {
   for (const p of SA.hidePages || []) {
-    if (p === 'todo') { PAGES.overview.tabs = PAGES.overview.tabs.filter(x => x.id !== 'todo'); continue; }   // older proxies still name the old page
+    if (p === 'todo') continue;   // older proxies still name the To do page, removed 14 Dec 2026
     delete PAGES[p];
   }
   for (const [p, t] of Object.entries(SA.hideTabs || {})) if (PAGES[p] && PAGES[p].tabs) PAGES[p].tabs = PAGES[p].tabs.filter(x => !t.includes(x.id));
@@ -90,7 +87,7 @@ export const isLab = p => !!p && (p.page === 'workbench' || p.page === 'lab' || 
 
 // where a data source is shown, for Settings > Data sources and search
 const SHOWN = {
-  next: ['#/overview/todo', 'Home, To do'], overview: ['#/project/map', 'Project, Map'], review: ['#/library/covers', 'Library, Covers'], covers: ['#/library/covers', 'Library, Covers'],
+  overview: ['#/project/map', 'Project, Map'], review: ['#/library/covers', 'Library, Covers'], covers: ['#/library/covers', 'Library, Covers'],
   cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'],
   serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'],
   server_storage: ['#/system/machines', 'System, Machines'], git_sync: ['#/project/git', 'Project, Git'],

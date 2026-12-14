@@ -11,7 +11,7 @@
 - Settings, wallpaper, palette matching, glass and refraction: final sections.
 - Server routes, permissions and hot reload: Ask box, Git sync buttons, and the relevant handlers in server.py.
 
-The main app is now served at / and lives primarily in static/app. /next remains an alias for existing links. The older classic page remains under static and is available at /legacy. Date-stamped sections below retain useful implementation details; verify them against the current files before applying them.
+The main app is now served at / and lives primarily in static/app. /next remains an alias for existing links. The older classic page (/legacy) was removed on 14 Dec 2026. Date-stamped sections below retain useful implementation details; verify them against the current files before applying them.
 
 ---
 ## Fixed pages (redesign, 21 Nov 2026; current)
@@ -84,7 +84,7 @@ A panel that raises an error shows its traceback in its own card and in Needs at
 
 A panel file in `panels\` can now have four parts; only `get()` is required (names starting with `_` are ignored, files reload when they change).
 
-- **Placement.** `PAGE, TAB, SLOT, ICON = "server", "machines", "hero", "laptop"` says where the new app draws the card; optional `SEGMENT` and `WIDE = True`. `/api/panels` reports `page`, `tab`, `slot`, `segment`, `icon`, `wide`, `has_feed` and `has_act` for every panel. The classic page ignores all of this.
+- **Placement.** `PAGE, TAB, SLOT, ICON = "server", "machines", "hero", "laptop"` says where the new app draws the card; optional `SEGMENT` and `WIDE = True`. `/api/panels` reports `page`, `tab`, `slot`, `segment`, `icon`, `wide`, `has_feed` and `has_act` for every panel.
 - **`get()`** returns `{status, summary, alerts, blocks}` as before; `status` is `ok | warn | bad | info`.
 - **`feed()`** (optional, cheap, no slow calls) returns what the header, the Overview, Tasks and Events need: `alerts`, `metrics` (name to value; the server wraps each as `{value, source}`), `quick` (header Quick actions: `{id, label, icon?, confirm?}`; the server adds the panel id), and the `services` or `tasks` lists some panels contribute.
 - **`act(action, body, ctx)`** (optional) handles `POST /api/action/<panel>/<action>` and returns `(http_code, dict)` with a `message`. `ctx.need_confirm(body, "sentence")` makes the server answer 409 unless the call carries `confirmed: true`; `ctx.client` is the caller and `ctx.log(...)` writes to the dashboard log.
@@ -116,7 +116,7 @@ The design brief is docs/UI-01_DESIGN_BRIEF.md, approved by the owner on 20 Nov 
   - Every figure is the `pipeline` panel's new `data` object; the full Tagging pipeline card is mounted below, unchanged.
 
 ## What's next and Project at a glance (added 26 Oct 2026)
-- Two panels at the top: `panels\next.py` (the backlog in `C:\navidrome\project-todo.json`, judged against live facts by `C:\navidrome\project_state.py`, so items close themselves; plus watcher suggestions and a prompt to paste into a new chat) and `panels\overview.py` (ten live area tiles, a 21-day activity chart, a timeline of the latest report updates). Both are read-only and reload without a restart; `project_state.py` is reloaded when it changes.
+- (14 Dec 2026: `panels\next.py` and the To do tab were removed; only `panels\overview.py` remains.) Two panels at the top: `panels\next.py` (the backlog in `C:\navidrome\project-todo.json`, judged against live facts by `C:\navidrome\project_state.py`, so items close themselves; plus watcher suggestions and a prompt to paste into a new chat) and `panels\overview.py` (ten live area tiles, a 21-day activity chart, a timeline of the latest report updates). Both are read-only and reload without a restart; `project_state.py` is reloaded when it changes.
 - New block types in `static\index.html` (backups `index.html.bak-tiles`, `index.html.bak-wide`): `tiles` (`items: [{label, value, sub?, pct?, tone?, path?}]`), `timeline` (`items: [{when, text, tone?, path?}]`). A panel can return `"wide": True` to span two columns.
 - `C:\navidrome\project-watch.py` (run by hand; no scheduled task is registered) keeps `digest\PROJECT_AUTO.md`, `project-notes.json`, `project-state.json` and `project-suggestions.json` up to date; the panels read them. Settings: `C:\navidrome\project-watch.json`.
 
@@ -184,13 +184,13 @@ the answer is the matching facts as a list.
 
 ## Actions and widgets in the new app (UI redesign Phases 7 and 8, written 3 Nov 2026)
 
-The classic page at `/legacy` still works exactly as before; this section is about the new app at `/next`.
+This section is about the app at `/` (the classic `/legacy` page was removed on 14 Dec 2026).
 
 **A panel can offer actions.** Add `act(action, body, ctx)` to the panel file. It returns `(http_code, dict)` and the dict should carry `message` for the toast. The generic route is `POST /api/action/<panel>/<action>` with the same gate as the old buttons (this PC or the tailnet, plus `X-Dash: 1`); an unknown action returns 404. Inside `act`: `ctx.need_confirm(body, "sentence")` asks the user first (the server answers 409 `{"needs_confirm": ...}` unless the body has `confirmed: true`), `ctx.client` is the caller's address and `ctx.log("...")` writes to the dashboard log. The panel cache is cleared after every action.
 
 **Showing the buttons.** Return a block `{"type": "actions", "items": [{"id", "label", "icon"?, "confirm"?, "danger"?, "toggle"?, "state"?}]}`. `confirm` is the sentence asked before the call, `toggle` and `state` set `aria-pressed`. Header Quick actions come from `feed()`: return `{"quick": [{"id", "label", "icon"?, "confirm"?}]}` (the server adds the panel id).
 
-**Blocks for the old page.** A block the classic page needs but the new app should not draw (for example `switch` or `gitbtns`) carries `"legacy": true`; the new app skips it, and the classic page ignores block types it does not know, such as `actions`.
+**Blocks for the old page.** Removed 14 Dec 2026 with the classic page: no block carries `"legacy": true` any more.
 
 **Interactive widgets.** The block type `covreview` (and the Ask box, placed by System > Ask) are drawn as an empty `<div data-widget="...">`; `js/blocks/hydrate.js` loads `js/widgets/<name>.js` on demand and mounts it once. A widget owns its DOM and its timers, builds its own overlay if it needs one, and removes itself and releases blob URLs when its element is no longer on the page. To add one: a file in `js/widgets/` that exports `mountXxx(el)`, a line in the `WIDGETS` map in `hydrate.js`, a line in `widget()` in `js/blocks/later.js`, and its styles appended to `css/widgets.css`.
 

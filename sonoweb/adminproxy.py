@@ -24,7 +24,7 @@ from sonoweb import settings as S
 MOUNT = "/admin"                  # under the page prefix: /sonomill/admin/
 TOKEN_FILE = S.CONFIG.parent / "proxy.token"
 HIDE = {"hidePages": ["photos"],
-        "hideTabs": {"overview": ["todo"]}}
+        "hideTabs": {}}
 PASS_REQ = ("Content-Type", "Range", "If-None-Match", "If-Range", "Accept")
 PASS_RESP = ("Content-Type", "ETag", "Content-Range", "Accept-Ranges", "Last-Modified")
 TEXT = ("text/html", "text/javascript", "application/javascript", "text/css")

@@ -69,7 +69,7 @@ def get():
                       "sample": "; ".join(_short(s.get("title"), 28) for s in x.get("song_rows", [])[:3]),
                       "pinned": bool(e.get("pinned")), "locked": bool(e.get("name_locked"))})
     now = time.time()
-    # Freeze and Rebuild were buttons inside the legacy "brainlists" block; the new app draws them as a generic "actions" block (Phase 7)
+    # Freeze and Rebuild as a generic "actions" block (Phase 7)
     blocks.append({"type": "actions", "items": [
         {"id": "freeze", "label": "Unfreeze brain" if reg.get("freeze") else "Freeze brain", "icon": "lock", "toggle": True, "state": bool(reg.get("freeze"))},
         {"id": "rebuild", "label": "Rebuild slate now", "icon": "refresh-cw"},

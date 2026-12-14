@@ -1,5 +1,5 @@
 // overview.js - Today, the landing page (dashboard redesign, 21 Nov 2026; replaces the panel-era Overview).
-// It answers, in this order: is my music up and safe (verdict), what needs me (alerts by consequence, then my backlog), is my data
+// It answers, in this order: is my music up and safe (verdict), what needs me (alerts by consequence), is my data
 // protected (Safety, passing checks included), is the music work paying off (Music), how is the machine (Server), what is running.
 // Every figure comes from /api/feed or a panel's own data and keeps a data-src tooltip; nothing is invented. No write control here.
 import { esc, clock } from '../util.js';
@@ -9,8 +9,6 @@ import { icon } from '../ui/icon.js';
 import { lineHtml } from '../blocks/line.js';
 import { hydrate } from '../blocks/hydrate.js';
 import { tierList } from '../blocks/events.js';
-import { mount as mountTodo } from './todo.js';
-import { tabsFor } from '../pages.js';
 import { section, bodyOf, subOf, put, text, num, pct, plural, dur, ago, unavailable, checkRow, watchPanel, waiting, tickWaits } from '../ui/sections.js';
 
 const metric = (f, k) => { const m = f && f.metrics && f.metrics[k]; return m && m.value !== undefined ? m.value : null; };
@@ -44,23 +42,9 @@ function facts(f) {
 }
 
 /* ---------- needs you ---------- */
-function todoRow(i) {
-  const p = i.priority != null ? `<span class="prio" data-p="${i.priority <= 2 ? 'hi' : 'lo'}">P${esc(i.priority)}</span>` : '';
-  return `<a class="todo-mini" href="#/overview/todo" title="${esc(i.title)}">${p}${i.code ? `<span class="code">${esc(i.code)}</span>` : ''}
-    <span class="tt"><b>${esc(i.title)}</b>${i.short ? `<span>${esc(i.short)}</span>` : ''}</span></a>`;
-}
-function needsHtml(f, todo, hasTodo = true) {
+function needsHtml(f) {
   const alerts = tierList(f.events || [], { max: 4 });
-  const you = todo ? todo.items.filter(i => i.status === 'waiting-you') : [];
-  const ready = todo ? todo.counts.ready || 0 : 0;
-  const alertPart = alerts || `<div class="calm">${icon('circle-check')}<span>No alerts. Nothing is down and no data is at risk.</span></div>`;
-  if (!hasTodo) return `<div class="needs">${alertPart}</div>`;
-  let todoPart;
-  if (!todo) todoPart = waiting('Loading your backlog');
-  else if (!you.length) todoPart = `<div class="calm">${icon('circle-check')}<span>Nothing is waiting for you${ready ? '; ' + ready + ' ' + plural(ready, 'item is', 'items are') + ' ready for Claude' : ''}.</span></div>`;
-  else todoPart = `<div class="todo-minis">${you.slice(0, 3).map(todoRow).join('')}</div>`;
-  const youHead = `<div class="tgrp-h"><b>Your move</b><span>${todo ? you.length + ' waiting for you' + (ready ? ' · ' + ready + ' ready for Claude' : '') : ''}</span><a class="more" href="#/overview/todo">Open To do ${icon('arrow-right')}</a></div>`;
-  return `<div class="needs">${alertPart}<div class="tgrp">${youHead}${todoPart}</div></div>`;
+  return `<div class="needs">${alerts || `<div class="calm">${icon('circle-check')}<span>No alerts. Nothing is down and no data is at risk.</span></div>`}</div>`;
 }
 
 /* ---------- safety ---------- */
@@ -172,11 +156,10 @@ function runningHtml(f) {
 
 /* ---------- page ---------- */
 export function mount(root, ctx = {}) {
-  if (ctx.tab === 'todo') return mountTodo(root, ctx);   // Home > To do (8 Dec 2026: the To do page became a Home tab)
   const spec = { source: { history: ['cpu', 'ram_pct'], ranges: ['24h', '7d'] }, names: { cpu: 'CPU', ram_pct: 'RAM' }, unit: '%' };
   root.innerHTML = `<div class="td-verdict" id="td-v" data-s="off" aria-live="polite"><h2 id="td-line">Checking status...</h2><p class="td-facts" id="td-facts"></p><span class="td-meta" id="td-meta"></span></div>
     <div class="td">
-      ${section({ id: 'needs', ic: 'bell', title: 'Needs you', sub: 'alerts by consequence, then your backlog', cls: 'a-needs', body: waiting('Checking status') })}
+      ${section({ id: 'needs', ic: 'bell', title: 'Needs you', sub: 'alerts by consequence', cls: 'a-needs', body: waiting('Checking status') })}
       ${section({ id: 'safety', ic: 'shield', title: 'Safety', sub: 'backups, disks, hardware', cls: 'a-safety', body: waiting('Checking') })}
       ${section({ id: 'music', ic: 'headphones', title: 'Music', sub: 'listening and library work', cls: 'a-music', body: waiting('Loading') })}
       ${section({ id: 'server', ic: 'server', title: 'Server', sub: '', cls: 'a-server', body: `<div id="td-srv">${waiting('Checking')}</div>${lineHtml(spec)}<a class="more" href="#/system/machines">Open System ${icon('arrow-right')}</a>` })}
@@ -188,9 +171,6 @@ export function mount(root, ctx = {}) {
   ['needs', 'safety', 'music', 'server', 'running'].forEach(k => { const s = root.querySelector('#sx-' + k); if (s) s.hidden = hidden[k] === false; });
   const $ = id => root.querySelector('#' + id);
   const music = { listening: null, now: null, pipeline: null, review: null, covers: null };
-  let todo = null;
-  // 8 Dec 2026 (PRE-10): the Admin tab hides To do (the owner's backlog); then Today neither asks for its data nor links to it
-  const hasTodo = tabsFor('overview').some(t => t.id === 'todo');
 
   function draw() {
     const f = store.get('feed'), err = store.get('feedErr');
@@ -205,7 +185,7 @@ export function mount(root, ctx = {}) {
     text($('td-line'), v.line);
     put($('td-facts'), facts(f));
     text($('td-meta'), 'Updated ' + clock(f.t) + (f.age > 30 ? ' (' + dur(f.age) + ' old)' : '') + (f.refreshing ? ' · refreshing' : ''));
-    put(bodyOf(root, 'needs'), needsHtml(f, todo, hasTodo));
+    put(bodyOf(root, 'needs'), needsHtml(f));
     put(bodyOf(root, 'safety'), safetyHtml(f));
     put($('td-srv'), serverHtml(f));
     text(subOf(root, 'server'), 'up ' + dur(metric(f, 'uptime_s')));
@@ -218,7 +198,6 @@ export function mount(root, ctx = {}) {
   const drawMusic = () => put(bodyOf(root, 'music'), musicHtml({ listening: music.listening, now: music.now, pipeline: music.pipeline, review: music.review, covers: music.covers }));
 
   const watchers = [
-    hasTodo ? watchPanel(bodyOf(root, 'needs'), 'next', 60, r => { todo = r && r.data ? r.data : { items: [], counts: {} }; draw(); }, () => { todo = { items: [], counts: {} }; draw(); }) : null,
     watchPanel(bodyOf(root, 'music'), 'listening', 120, r => { music.listening = r && r.data; drawMusic(); }),
     watchPanel(bodyOf(root, 'music'), 'listening_now', 30, r => { music.now = r && r.data; drawMusic(); }),
     watchPanel(bodyOf(root, 'music'), 'pipeline', 300, r => { music.pipeline = r && r.data; drawMusic(); }),

@@ -145,10 +145,11 @@ class DashboardProxyGate(unittest.TestCase):
     def test_token_and_deny_list(self):
         self.assertEqual(self.get("/app/nope.js", "wrong"), 403)
         self.assertEqual(self.get("/app/nope.js", "T" * 43), 404)                 # through the gate, then simply not found
-        for p in ("/api/panel/immich", "/legacy"):
-            self.assertEqual(self.get(p, "T" * 43), 403, p)
+        self.assertEqual(self.get("/api/panel/immich", "T" * 43), 403)
+        # 14 Dec 2026: the classic /legacy page is gone (owner's decision), so it is simply not found, and no path is denied
+        self.assertEqual(self.get("/legacy", "T" * 43), 404)
         # 13 Dec 2026 (roadmap item 18, admins are owners): the rest of the owner's areas open to admins
-        self.assertEqual(self.server.PROXY_DENY, ("/legacy",))
+        self.assertEqual(self.server.PROXY_DENY, ())
         self.assertEqual(self.server.PROXY_HIDDEN, {"immich"})
 
     def test_cover_review_opens_in_the_admin_tab(self):
@@ -161,8 +162,7 @@ class DashboardProxyGate(unittest.TestCase):
             for p in ("/api/review/list", "/api/review/apply-status", "/review"):
                 self.assertEqual(self.get(p, "T" * 43), 200, p)
         self.assertNotIn("review", self.server.PROXY_HIDDEN)
-        for p in ("/legacy",):
-            self.assertEqual(self.get(p, "T" * 43), 403, p)
+        self.assertEqual(self.get("/api/panel/immich", "T" * 43), 403)      # the owner-only areas stay refused
 
     def test_proxied_is_never_local_and_hidden_entries_drop(self):
         h = self.server.Handler.__new__(self.server.Handler)
