@@ -21,7 +21,7 @@ export const PAGES = {
   },
   project: {
     title: 'Project', icon: 'layers', load: () => import('./pages/project.js'),
-    tabs: [{ id: 'git', title: 'Git' }, { id: 'lab', title: 'Lab' }, { id: 'map', title: 'Map' }],
+    tabs: [{ id: 'lab', title: 'Lab' }, { id: 'map', title: 'Map' }],
   },
   listeners: {
     title: 'Listeners', icon: 'users', load: () => import('./pages/listeners.js'),
@@ -56,7 +56,7 @@ const ALIASES = {
   workbench: { '': ['project', 'lab'] },
   todo: { '': ['overview', 'todo'] },
   next: { '': ['overview', 'todo'] },
-  project: { next: ['overview', 'todo'], models: ['project', 'lab'], prompt: ['system', 'ask'] },   // 7 Dec 2026: the prompt box became System > Ask
+  project: { next: ['overview', 'todo'], models: ['project', 'lab'], prompt: ['system', 'ask'], git: ['project', 'lab'] },   // 7 Dec 2026: the prompt box became System > Ask; 14 Dec 2026: the Git tab was removed
 };
 
 // the canonical page and tab for any address, old or new
@@ -93,7 +93,7 @@ const SHOWN = {
   next: ['#/overview/todo', 'Home, To do'], overview: ['#/project/map', 'Project, Map'], review: ['#/library/covers', 'Library, Covers'], covers: ['#/library/covers', 'Library, Covers'],
   cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'],
   serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'],
-  server_storage: ['#/system/machines', 'System, Machines'], git_sync: ['#/project/git', 'Project, Git'],
+  server_storage: ['#/system/machines', 'System, Machines'],
   navidrome: ['#/library/navidrome', 'Library, Navidrome'], tasks: ['#/system/jobs', 'System, Jobs'],
   server_power: ['#/system/machines', 'System, Machines'], pipeline: ['#/library', 'Library, Tagging'], listening_now: ['#/listening', 'Listening'], activity: ['#/library/tags', 'Library, Activity tags'],
   listening: ['#/listening', 'Listening'], brain_slate: ['#/listening', 'Listening'], laptop: ['#/system/machines', 'System, Machines'],

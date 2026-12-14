@@ -470,7 +470,6 @@ const R={
    return `<svg class="sp" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${rects}</svg><div class="axis"><span>${esc(b.labels[0])}</span><span>max ${m}</span><span>${esc(b.labels[n-1])}</span></div>`},
  tiles:b=>`<div class="tiles">${b.items.map(i=>`<div class="tile ${i.tone||''}${cl(i.path)}"${pa(i.path)}><b>${esc(i.label)}</b><span title="${esc(i.value)}">${esc(i.value)}</span>${i.sub?`<i>${esc(i.sub)}</i>`:''}${i.pct!=null?`<div class="pb"><u style="width:${Math.max(0,Math.min(100,Number(i.pct)||0))}%"></u></div>`:''}</div>`).join('')}</div>`,
  timeline:b=>`<ul class="tl">${b.items.map(i=>`<li class="${i.tone||''}${cl(i.path)}"${pa(i.path)}><time>${esc(i.when)}</time>${esc(i.text)}</li>`).join('')}</ul>`,
- gitbtns:b=>`<div class="lapsw"><button class="btn" data-gitact="commit">Commit now (server)</button><button class="btn" data-gitact="pull">Pull now (laptop)</button></div>`,
   brainlists:b=>{const bt=(a,k,t,n,v)=>`<button class="btn sm" data-brain="${a}" data-key="${esc(k||'')}" data-name="${esc(n||'')}"${v!=null?` data-value="${v}"`:''}>${t}</button>`;
     const row=l=>`<tr><td>${esc(l.rank||'')}</td><td><b>${esc(l.name)}</b>${l.pinned?' <span class="kept">kept</span>':''}${l.locked?' <i>(your name)</i>':''}<br><small>${esc(l.kind)} - ${esc(l.songs)} songs</small></td><td>${esc(l.why)}<br><small>${esc(l.outcome||'')}</small><br><small>${esc(l.sample||'')}</small></td><td class="bb">${l.pinned?bt('unkeep',l.key,'Unkeep'):bt('keep',l.key,'Keep')}${bt('drop',l.key,'Drop')}${bt('rename',l.key,'Rename',l.name)}</td></tr>`;
     let h=`<div class="lapsw">${b.frozen?bt('freeze','','Brain is FROZEN - click to unfreeze','',0):bt('freeze','','Freeze brain','',1)}${bt('rebuild','','Rebuild slate now')}</div>`;
@@ -515,10 +514,6 @@ async function poll(p,card){
 function setCollapsed(card,id,on){card.classList.toggle('collapsed',on);if(on)collapsed[id]=1;else delete collapsed[id];store.set('navdash.collapsed',collapsed);scheduleMasonry()}
 document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-lapsw]');if(!b)return;b.disabled=true;try{const r=await fetch('/api/laptop',{method:'POST',headers:{'X-Dash':'1','Content-Type':'application/json'},body:JSON.stringify({enabled:b.dataset.lapsw==='on'})});const d=await r.json();if(!r.ok)throw new Error(d.error||('HTTP '+r.status));toast(d.enabled?'Laptop switched ON':'Laptop switched OFF');const card=b.closest('.card');if(card){const pr=await fetch('/api/panel/'+card.id.slice(5),{cache:'no-store'});if(pr.ok)render(card,await pr.json());}}catch(e){toast('Laptop switch failed: '+(e.message||e));b.disabled=false}});
 
-document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-gitact]');if(!b)return;const act=b.dataset.gitact,lab=b.textContent;b.disabled=true;b.textContent=act==='commit'?'Committing...':'Pulling...';
-  try{const r=await fetch('/api/git/'+act,{method:'POST',headers:{'X-Dash':'1','Content-Type':'application/json'},body:'{}'});let d={};try{d=await r.json()}catch(e){}toast(d.message||d.error||('HTTP '+r.status));
-    const card=b.closest('.card');if(card){const pr=await fetch('/api/panel/'+card.id.slice(5),{cache:'no-store'});if(pr.ok)render(card,await pr.json())}}
-  catch(e){toast('Git action failed: '+(e.message||e))}finally{b.disabled=false;b.textContent=lab}});
 
 document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-brain]');if(!b)return;const act=b.dataset.brain;const body={key:b.dataset.key||''};
   if(act==='rename'){const n=prompt('Name for this playlist (3 to 34 characters; leave empty to let the brain name it again):',b.dataset.name||'');if(n===null)return;body.name=n}
