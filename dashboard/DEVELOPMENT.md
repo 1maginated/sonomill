@@ -116,9 +116,8 @@ The design brief is docs/UI-01_DESIGN_BRIEF.md, approved by the owner on 20 Nov 
   - Every figure is the `pipeline` panel's new `data` object; the full Tagging pipeline card is mounted below, unchanged.
 
 ## What's next and Project at a glance (added 26 Oct 2026)
-- (14 Dec 2026: `panels\next.py` and the To do tab were removed; only `panels\overview.py` remains.) Two panels at the top: `panels\next.py` (the backlog in `C:\navidrome\project-todo.json`, judged against live facts by `C:\navidrome\project_state.py`, so items close themselves; plus watcher suggestions and a prompt to paste into a new chat) and `panels\overview.py` (ten live area tiles, a 21-day activity chart, a timeline of the latest report updates). Both are read-only and reload without a restart; `project_state.py` is reloaded when it changes.
+- (14 Dec 2026: removed. `panels\next.py` with the To do tab, and `panels\overview.py` with Project > Map, `project_state.py` and the owner's `project-watch.py`, showed the original server's own development backlog and report, which no other install has.)
 - New block types in `static\index.html` (backups `index.html.bak-tiles`, `index.html.bak-wide`): `tiles` (`items: [{label, value, sub?, pct?, tone?, path?}]`), `timeline` (`items: [{when, text, tone?, path?}]`). A panel can return `"wide": True` to span two columns.
-- `C:\navidrome\project-watch.py` (run by hand; no scheduled task is registered) keeps `digest\PROJECT_AUTO.md`, `project-notes.json`, `project-state.json` and `project-suggestions.json` up to date; the panels read them. Settings: `C:\navidrome\project-watch.json`.
 
 ## Panels now
 - Covers redo (changed 25 Oct, 11:30 PM): leads with "Best version per cover" (v5 / v4 only / not generated), then Step 3 (v5 sharp-prompt regen, `run-status-v5.json`, `out-v5`), Step 2 (v4 first pass, stopped at 65 of 121) and Step 1 (prompts, finished). Shows a note when `D:\Music\covers\STOP` exists and a warning when a status file is not final but more than 5 minutes old. Backup of the old panel: `panels\covers_redo.py.bak-v5`.
@@ -139,7 +138,7 @@ The design brief is docs/UI-01_DESIGN_BRIEF.md, approved by the owner on 20 Nov 
 - Laptop power and clocks (29 Oct 2026; updated 9 Dec 2026): `panels\laptop_power.py` reads `/stats` from the Sonomill Worker on `LAPTOP_AGENT_PORT` (14 Dec 2026: the old v2 agent is no longer asked). The LibreHardwareMonitor notes below describe the retired v2 setup (`power-sync.ps1`, `register-lhm-task.ps1` were never published). The new helper exposes basic GPU utilization, memory and temperature, CPU load, RAM, battery and idle time. LibreHardwareMonitor adds CPU package watts, temperatures and fan sensors. On the laptop, LibreHardwareMonitor is started on AC and stopped on battery by `power-sync.ps1` through the elevated task `Laptop HW Monitor`, created once with `laptop-helper\register-lhm-task.ps1` (Administrator PowerShell). Its Remote Web Server must be on, port 8085, and settings are saved only on File > Exit.
 Ideas not built: anime/MAL panel (`digest\anime`), a "decisions waiting for you" list, history charts.
 
-**Laptop switch (26 Oct 2026):** the Server panel has an ON/OFF button for everything on this PC that talks to the laptop (`laptop_switch.py`, state in `C:\navidrome\laptop-switch.json`). `POST /api/laptop` accepts it from this PC or the tailnet only. `server.py` is not hot-reloaded; restart the task `Navidrome Dashboard` after editing it.
+**Laptop switch (26 Oct 2026):** the Server panel has an ON/OFF button for everything on this PC that talks to the laptop (`laptop_switch.py`, state in `C:\navidrome\laptop-switch.json`). It is a `laptop` panel action now (14 Dec 2026: the old `POST /api/laptop` route went with the classic page). `server.py` is not hot-reloaded; restart the task `Navidrome Dashboard` after editing it.
 
 
 ## Ask box (7 Dec 2026; replaces the prompt box of 26 Oct)

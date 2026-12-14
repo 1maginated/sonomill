@@ -27,14 +27,14 @@ L "boot check start (boot at $boot)"
 # 1. Navidrome (Docker Desktop starts at logon, containers have restart policies)
 $navUp = WaitPort 4533 300
 if (-not $navUp) { docker start navidrome 2>&1 | Out-Null; [void]$actions.Add('docker start navidrome'); $navUp = WaitPort 4533 90 }
-# 1b. Boot race (20 Nov 2026): docker-compose.yml (Navidrome) and C:\immich-app\docker-compose.yml (Immich) bind 127.0.0.1 AND the
+# 1b. Boot race (20 Nov 2026): docker-compose.yml (Navidrome) binds 127.0.0.1 AND the
 #     Tailscale address. If Docker starts a container before Tailscale has its address, the Tailscale bind fails ("cannot assign
 #     requested address"), Docker drops the localhost forward too, and the container stays "Up" with no port. 'docker start' does
 #     nothing to a running container, so: check over HTTP, wait for the Tailscale address (up to 3 min), then recreate it once.
 #     After a recreate the old forward can still hold the port for a moment (seen twice on 20 Nov), so one extra start follows.
 function HttpOk($url) { try { (Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { $false } }
 function Heal($name, $url, $port, $dir, $service) {
-  if (WaitPort $port 180) {                       # port open: give the app up to 2 min to answer (Immich starts slowly)
+  if (WaitPort $port 180) {                       # port open: give the app up to 2 min to answer
     $t0 = Get-Date; while (((Get-Date) - $t0).TotalSeconds -lt 120) { if (HttpOk $url) { return $true }; Start-Sleep 5 }
   }
   $tsIp = $TsIp; $t = Get-Date
@@ -46,7 +46,7 @@ function Heal($name, $url, $port, $dir, $service) {
   return (HttpOk $url)
 }
 $navUp = Heal 'navidrome' 'http://127.0.0.1:4533/ping' 4533 $Nav 'navidrome'
-$immich = Heal 'immich_server' 'http://127.0.0.1:2283/api/server/ping' 2283 'C:\immich-app' 'immich-server'
+# 14 Dec 2026: the Immich heal was removed (the owner's photo app, never part of Sonomill; roadmap item 35).
 # 2. FreeLLMAPI (the free model proxy; it has no login item of its own)
 $llm = Up 31415
 if (-not $llm -and (Test-Path $free)) { Start-Process -FilePath $free -WindowStyle Minimized; [void]$actions.Add('started FreeLLMAPI'); $llm = WaitPort 31415 150 }
@@ -110,10 +110,10 @@ $stab = [ordered]@{
 
 $res = [ordered]@{
   checked = (Get-Date).ToString('s'); boot = $boot.ToString('s'); stability = $stab
-  navidrome_4533 = $navUp; immich_2283 = $immich; freellmapi_31415 = $llm; dashboard_4540 = $dash; listen_receiver_8766 = $rcv; google_drive = $drive; lmstudio_1234 = $lms; tailscale = [string]$ts; public_link = $funnel
+  navidrome_4533 = $navUp; freellmapi_31415 = $llm; dashboard_4540 = $dash; listen_receiver_8766 = $rcv; google_drive = $drive; lmstudio_1234 = $lms; tailscale = [string]$ts; public_link = $funnel
   inset_remaining = $remaining; inset_running = ($running -or $resumed); actions = @($actions); lock_files = $locks
   ok = [bool]($navUp -and $llm -and $dash)
 }
 $res | ConvertTo-Json -Depth 3 | Set-Content -Path "$json.tmp" -Encoding UTF8
 Move-Item -Path "$json.tmp" -Destination $json -Force
-L ("done: ok={0} nav={1} immich={9} llm={2} dash={3} rcv=$rcv lms={4} ts={5} funnel=$funnel inset_left={6} actions=[{7}] locks={8}" -f $res.ok, $navUp, $llm, $dash, $lms, $ts, $remaining, ($actions -join '; '), $locks.Count, $immich)
+L ("done: ok={0} nav={1} llm={2} dash={3} rcv=$rcv lms={4} ts={5} funnel=$funnel inset_left={6} actions=[{7}] locks={8}" -f $res.ok, $navUp, $llm, $dash, $lms, $ts, $remaining, ($actions -join '; '), $locks.Count)

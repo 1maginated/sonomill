@@ -41,6 +41,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   menus and in Settings are gone too, and a page that fails to load now offers Home instead.
 - The Home page's To do tab and the "Your move" list on Today are gone. They showed the owner's own development
   backlog, which no other install has. Old `#/todo` links open Home.
+- Project > Map and the owner's own leftovers: the project overview (`project_state.py`), the Immich restart in
+  `boot-check.ps1`, the classic page's `POST /api/laptop` and `/api/brain/*` routes (the panels' own buttons do the same),
+  and the Project Watch, C to E Sync and Doc Maintenance jobs in System > Jobs and the morning check.
 
 ## [0.2.0] - 2026-12-11
 

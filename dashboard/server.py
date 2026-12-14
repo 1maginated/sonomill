@@ -876,38 +876,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._review("POST", route, {})
             if route.startswith("/api/cover-audit/"):
                 return self._cover_audit("POST", route, {})
-            if route == "/api/laptop":
-                # The laptop switch may be flipped from this PC or from any device on the tailnet (100.64.0.0/10), never from elsewhere.
-                if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
-                    return self._send(403, {"error": "The laptop switch only works from this PC or your Tailscale devices."})
-                body = self._json(1024)
-                if body is None:
-                    return self._send(400, {"error": "bad json"})
-                if not isinstance(body.get("enabled"), bool):
-                    return self._send(400, {"error": "send {\"enabled\": true|false}"})
-                if str(HERE.parent) not in sys.path:
-                    sys.path.append(str(HERE.parent))
-                import laptop_switch as LS
-                st = LS.set_enabled(body["enabled"], "dashboard " + self.client_address[0])
-                _results.clear()               # next panel fetch recomputes instead of serving the cached old state
-                log("laptop switch -> " + ("ON" if st["enabled"] else "OFF") + " from " + self.client_address[0])
-                return self._send(200, st)
-            if route.startswith("/api/brain/"):
-                # Keep / Drop / Rename / Freeze / Rebuild for the brain's playlists: this PC or the tailnet only, X-Dash header. Writes only
-                # digest\brain-playlists.json (brainreg.act); nothing reaches Navidrome.
-                if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
-                    return self._send(403, {"error": "The brain buttons only work from this PC or your Tailscale devices."})
-                body = self._json(4096)
-                if body is None:
-                    return self._send(400, {"error": "bad json"})
-                if str(HERE.parent) not in sys.path:
-                    sys.path.append(str(HERE.parent))
-                import brainreg
-                action = route.rsplit("/", 1)[1]
-                code, res = brainreg.act(action, body)
-                _results.clear()
-                log("brain %s from %s -> %s" % (action, self.client_address[0], str(res.get("message", ""))[:150]))
-                return self._send(code, res)
+            # 14 Dec 2026: POST /api/laptop and /api/brain/* were removed with the classic page, their only caller. The laptop switch
+            # and the brain playlist buttons are panel actions now (laptop_power, brain_slate).
             if route == "/api/backdrop":
                 # Wallpaper upload (Settings > Configuration): local PC or tailnet only, X-Dash header.
                 # 2 Dec 2026: admins on the listener page's Admin tab may upload too, each into a file of their own
