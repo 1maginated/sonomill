@@ -2,7 +2,7 @@ r"""events_journal.py (UI redesign, Phase 6, plan 9.3 and D10): the alert histor
 Standard library only. Once a minute a daemon thread asks every panel that has the cheap feed() function for its warn/bad alerts,
 compares the set of alert keys with the previous minute and appends one line per change to C:\navidrome\digest\events.jsonl:
     {"t": unix s, "key": str, "level": "warn"|"bad", "text": str, "source": panel id, "state": "open"|"clear"}
-Service availability (Navidrome, Immich, laptop reachable) is derived from the last two rows of metrics-history.jsonl.
+Service availability (Navidrome, laptop reachable) is derived from the last two rows of metrics-history.jsonl.
 This file is the ONLY thing this module writes (plan X9). Kept: 90 days, trimmed at 6 MB (owner's answer to Q12). One writer: the thread started by start().
 The reader (events()) also merges read-only adapters over files that already exist: cover runner events,
 boot-check, git sync problems. Adapter rows are never written to the journal.
@@ -134,7 +134,7 @@ def step(current, now=None, keep_sources=()):
 
 
 def _service_conditions():
-    """Navidrome / Immich / laptop down, from the last two sampler rows (both must agree, so one slow ping is not an outage)."""
+    """Navidrome / laptop down, from the last two sampler rows (both must agree, so one slow ping is not an outage)."""
     rows = _read_lines(HISTORY, tail=6000)[-2:]
     out = {}
     if not rows:
@@ -143,8 +143,6 @@ def _service_conditions():
         return all(r.get(field) is None for r in rows)
     if down("nav_ms"):
         out["svc:navidrome"] = {"level": "bad", "text": "Navidrome stopped answering (sampler)", "source": "sampler"}
-    if down("immich_ms"):
-        out["svc:immich"] = {"level": "bad", "text": "Immich stopped answering (sampler)", "source": "sampler"}
     if all(r.get("laptop") == "on" for r in rows) and down("laptop_ms"):          # switched off is not an outage
         out["svc:laptop"] = {"level": "warn", "text": "Laptop is on but not reachable (sampler)", "source": "sampler"}
     return out
@@ -265,21 +263,7 @@ def _adapt_boot(since):
     return out
 
 
-GIT_BAD = ("ABORTED", "FAILED", "busy", "not on main", "not a git repo")
-
-
-def _adapt_git(since):
-    out = []
-    for ln in _tail_text(str(_sp.NAV / r"git-autosync.log")):
-        m = re.match(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (.*)$", ln)
-        t = _ts(m.group(1)) if m else None
-        if not m or t is None or t < since or not any(w in m.group(2) for w in GIT_BAD):
-            continue
-        out.append(_row(t, "git:%d" % t, "bad" if ("ABORTED" in ln or "FAILED" in ln) else "warn", "Git sync: " + m.group(2)[:200], "gitsync"))
-    return out
-
-
-ADAPTERS = {"covers": _adapt_covers, "bootcheck": _adapt_boot, "gitsync": _adapt_git}
+ADAPTERS = {"covers": _adapt_covers, "bootcheck": _adapt_boot}
 
 
 # ---------- reader (GET /api/events) ----------
@@ -351,5 +335,5 @@ def logs(readable):
             size, mtime, exists = None, None, False
         out.append({"id": e["id"], "label": e.get("label", e["id"]), "scope": e.get("scope", "Project"), "path": p,
                     "exists": exists, "size": size, "mtime": mtime, "readable": bool(exists and readable(p))})
-    return {"logs": out, "scopes": cfg.get("scopes", ["Navidrome", "Immich", "Server", "Project"]) if isinstance(cfg, dict) else [],
+    return {"logs": out, "scopes": cfg.get("scopes", ["Navidrome", "Server", "Project"]) if isinstance(cfg, dict) else [],
             "empty_scopes": cfg.get("empty_scopes", {}) if isinstance(cfg, dict) else {}}

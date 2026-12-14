@@ -123,64 +123,151 @@ G5. *Proposed (9 Dec):* first two weeks after launch. (Should)
     until `lyrics-eval.py` shows a gain, Settings > Lyrics. See `docs/LYRICS.md`. Still open: run `lyrics-eval.py` on the
     server's real plays for the measured gain (the done-when test below) before the share goes above 0.
 
-**Phase 5: Fixes and features from the 13 Dec review (Now)**
+**Phase 5: open work sorted by theme (Now)**
 
 Added 13 Dec 2026 from the owner's 7 bugs, 5 features and Lemmy feedback, the read-only diagnosis and the 12-13 Dec
-security and dependency audits. Decisions, designs and the reasoning behind the order:
-[designs/review-2026-12.md](designs/review-2026-12.md). Built in order, one item at a time, each on its own PR with tests
-(owner, 13 Dec: no go needed per item; the owner merges every PR). **[server]** = needs the owner's server (reachable after 13 Dec, 11 PM); **[owner]** = needs the owner.
+security and dependency audits ([designs/review-2026-12.md](designs/review-2026-12.md)). **Re-sorted by theme on 14 Dec**
+at the owner's request, so things that touch the same part of Sonomill are built and tested together; new items from
+14 Dec are 33 to 41 ([designs/setup-and-updates-2026-12.md](designs/setup-and-updates-2026-12.md) has the five
+configurability answers and the update channels). Item numbers stay the same so threads and PRs can refer to them.
 
-17. Bring the server up to `main` **[server] [owner]**. Fixes bug 3b (Cover review link) and bug 6 (Cover review "only
-    opens on the server PC") with no new code, closes SEC-12, runs the Docker test of the merged Navidrome 0.65 /
-    Ollama 0.40 / ffmpeg 9.1 updates and cleanup stage 4 (draft PR #116), and confirms bug 4 and the Mixes counts.
-    Afterwards: a list of server-only scripts to commit or retire. (Must)
-18. SEC-13 rework: **admins are owners** (owner's decision, 13 Dec: no permission tiers). The owner-only patch is dropped;
-    instead the config editor also accepts the owner's tailnet devices, every save logs who changed which keys (names
-    only), changes to the guard settings send an ntfy alert, editor backups are capped at about 10, and the other
-    owner-only gates are opened to admins except actions on the server PC's own desktop. (Must)
-19. Cover seam (bug 7): paste-back of the original becomes a setting, default off; a better blend tried as a third
-    choice; A/B on covers the owner flags **[server for the A/B]**. (Should)
-20. Storage guard for every disk-writing job and the worker, with ntfy alerts; replaces the hard-coded `LOW_GB`; never
-    deletes by itself. Final check **[server]**. (Must)
-21. Source song counts (bug 1): `sync.ps1` saves the main playlist ids, "not read yet" instead of 0, one count source per
-    card. Mix counts checked **[server]**. (Should)
-22. Play counts (bug 5): label the two definitions on the listener and admin pages instead of merging them. (Should)
-23. Admin footer (bug 3a): "Classic dashboard" becomes a "Navidrome" link; a local-only link to the classic dashboard
-    stays if still wanted. (Could)
-24. Ask box (bug 4): Sonomill starts LM Studio (`lms daemon up`, falling back to `lms server start`) and loads the chosen
-    model (`POST /api/v1/models/load`, idle unload after 30 min) when they are on the same machine, with one clear message
-    per case. Built and tested with a fake `lms`; final check **[server]**. (Should)
-25. Small security and dependency items.
-    25a. Repo only: librosa, numpy, scikit-learn and ruff pins (DEP-06), `setuptools>=84.1` (DEP-09), Actions pinned to
-         commit SHAs (DEP-10). (Should)
-    25b. **[server]**: pin the MERT model revision (SEC-14), pin the AudioMuse image (SEC-15 = DEP-04), Debian 13 base
-         image test (DEP-02), Python 3.13 and yt-dlp updates on Windows (DEP-03, DEP-05), image and plugin bumps with
-         the next Docker test (DEP-07, DEP-08). (Should)
+Rules for this phase (owner, 13-14 Dec): one item at a time, each on its own PR with tests, no go needed per item; the
+owner merges every PR. A bug that is very easy and hurts a listener's experience badly is fixed straight away on its own
+PR instead of waiting for its theme. Work is done in the cloud; only items marked **[PC]** need Claude Code on the
+owner's PC, because that uses the owner's weekly limit.
+Marks: **[PC]** = needs the owner's PC or server; **[owner]** = needs the owner's decision or hands; **Built** = merged,
+with any check still to run on the server named.
+
+**Theme A. Server back to fully working [PC]** (Must, first whenever the PC is free)
+
+17. Bring the server up to `main` **[PC] [owner]**. The 14 Dec server check found the live `C:\navidrome` folder far
+    behind `main` (121 files differ, 119 missing, some on purpose), so this is now a careful update with a backup first,
+    not a copy. Closes bugs 3b and 6 and SEC-12, runs the Docker test of the merged Navidrome 0.65 / Ollama 0.40 /
+    ffmpeg 9.1 updates and cleanup stage 4 (draft PR #116), and produces the list of server-only scripts to commit or
+    retire. (Must)
+36. Server repairs found on 14 Dec **[PC]**, done in the same session as item 17 (owner, 14 Dec: "bring the server back to
+    fully functional and working"):
+    36a. A nightly Sonomill backup task (2:30 AM, to the backup drive). None exists; the last backup was 9 Dec. (Must)
+    36b. Pillow 12.3.0 is installed, `requirements.txt` pins 13.0.0; install the pinned version. (Must)
+    36c. Curated playlists failed on 12 and 13 Dec with "only 1 lists qualified". Find out in the cloud first whether the
+         threshold or the data is wrong, then check on the server. (Should)
+    36d. Docker stalled from 04:01 to 05:23 on 13 and 14 Dec, the nightly window. Read the logs for that window and
+         check whether a nightly job starves it. (Should)
+    36e. The server checks left over from built items: item 19's A/B on covers the owner flags, item 20's storage guard,
+         item 21's mix counts, item 24's Ask box with the real `lms`, item 16's `lyrics-eval.py` run and item 12's runs.
+
+**Theme B. Laptop Worker and local AI**
+
+33. **Built:** the Worker unloads models when it pauses (owner, 14 Dec: ComfyUI models stayed loaded and slowed the
+    laptop). Every pause (a game or app, low resources, outside active hours, manual pause) unloads the models Sonomill
+    loaded (ComfyUI, LM Studio, LM Link), also after 15 idle minutes; the next job loads them again. PR #143. Needs one
+    check on the laptop **[PC]** after it updates. (Must)
+24. **Built:** Ask box starts LM Studio and loads the model itself (PR #133). Server check in 36e.
+37. Worker setup without hand steps: a pairing code instead of copying a token, the firewall rule added by the
+    installer, the server finding the Worker, and ComfyUI found or set up without editing `services.json`. See answer 1
+    in the design note. (Should) *Built 14 Dec:* Settings > Worker > Pair a Worker gives a one-time code;
+    `install.ps1 -Server <dashboard address>` asks for it, picks its own address, gets the token, adds the firewall rule
+    (as administrator) and finds ComfyUI; the server stores the address and port (`worker_pairing.py`,
+    POST `/api/worker/pair`). Needs a run on a real Windows Worker **[PC]**.
+38. Smaller models for lower-spec PCs: a "light" preset (a 1 to 2 B chat model, the tagger on CPU, cover AI off) and a
+    suggestion based on the machine's memory and GPU at setup. See answer 5. (Should)
+
+**Theme C. Alerts and health**
+
+34. **Built:** alerts say "Fixed" when a check clears and stop repeating when only a number in the text changes (the
+    Google Drive uploads alert never sent "OK again"; warnings with a count or an age in them were sent every 10
+    minutes, which likely explains much of the week of ntfy alerts). PR #144. (Must)
+39. Choose which alerts reach the phone: per-check on/off and level in Settings, a test button for the ntfy topic, and
+    a short guide to setting up ntfy on a phone. Uses what the separate server check of the ntfy alerts finds. (Should)
+    *Built 14 Dec: Settings > Alerts (panels/alert_settings.py, config.json "alerts.checks"). Every check is on by
+    default until the server check reports which ones are noisy; then those get "off" or "problems only" by default.*
+
+**Theme D. Personal features out of the repo** (owner, 14 Dec: high priority)
+
+35. Remove what was only for the owner's own setup, each removal listed with why, on its own cleanup PR. **Built** 14 Dec:
+    the Photos page and Immich (PR #146), git sync (PR #147), the classic `/legacy` page and the To do tab (PR #148), the
+    Immich heal, the classic page's routes, Project > Map and the owner's own jobs (PR #149), and the MyAnimeList anime
+    and manga imports with their taste bonus and the Google Takeout fallback in Discovery (PR #150). Server copies of
+    these (scheduled tasks, `C:\navidrome` files) are retired during the PC work (item 36). (Must)
+32. Cleanup sweep, continued. **Built** 13 Dec: the security camera (PR #131) and three dead leftovers (PR #138). The
+    classic page and the To do tab went with item 35.
+42. Taste connectors, opt-in (owner, 14 Dec: "we may bring back taste impacting connectors like MAL or others in the
+    future"). The removed MyAnimeList bonus and Takeout fallback were wired to the owner's own files. If they come back,
+    they come back as connectors any listener can turn on for themselves: their own account or export, their own
+    consent, a clear note in the listener's settings of what it reads and how much it moves their lists, and off by
+    default. Candidates: MyAnimeList, Google Takeout watch history, Last.fm history import. Not before item 30. (Could,
+    later)
+
+**Theme E. Listener accounts and the listener page**
+
+27. Forgot password: approved self-reset on the listener's own device (request, one-tap approval by an admin, new
+    password on the same device; survives a closed tab; 7-day expiry, 24-hour reminder, 24 hours to finish after
+    approval). The listener's other signed-in device only answers "Was it you?": No denies the request, Yes is shown to
+    the admin, and it never approves on its own, because a stolen phone could then take the account over (spec
+    docs/designs/forgot-password-27.md, A1). Sonoweb never holds Navidrome admin rights. (Should; built 14 Dec, PR open)
+40. Find page: an "Add to" button on "On this server" results (owner, 14 Dec, with a screenshot): add the song to one of
+    the listener's playlists, a new playlist, or their liked songs. Uses the listener's own Navidrome rights, like the
+    playlist box. Needs a browser check at phone and desktop size, light and dark. (Should; built 14 Dec, PR open:
+    Sonomill's own made lists are left out of the picker, since their next run would overwrite a hand-added song)
+28. Mixes made useful on the listener page: tracklist, keep a copy, more or less like this, refresh, play in Navidrome.
+    Shares the playlist picker with item 40. (Should)
+26. Wallpapers per account, opt-in, with a separate mobile picture and the wallpaper colours used as tokens (bug 2).
+    Needs the owner's yes on opt-in and a PRIVACY.md update **[owner]**. (Could)
+21, 22. **Built:** source song counts (PR #139) and labelled play counts (PR #140). Mix counts checked in 36e.
+
+**Theme F. Setup and settings** (owner, 14 Dec: "most things should be configurable")
+
+41. Settings screens for what today needs a file edit, one PR each, in this order (answers 2 to 4 in the design note):
+    41a. Settings > Schedule: every nightly job's time, how often (daily, weekly, every few hours, off), with the next
+         run shown. The scheduler already reads `schedule.json`; only the screen is missing. (Should)
+         *Built 14 Dec:* Settings > Schedule (`#/settings/schedule`, `schedule_settings.py`, `panels/schedule.py`): each
+         timed job's switch, every / daily / chosen days and time, next run and its usual time, with a confirm before
+         saving to `schedule.json`. Heavy jobs are refused within 20 minutes of each other. When the Sonomill scheduler
+         isn't running (a Windows install still on scheduled tasks), the page says so; those tasks keep their own times.
+    41b. Settings > Worker: the idle-unload minutes from item 33 and the pairing from item 37. (Should)
+    41c. Settings > Storage and backups: music, backup and cache folders, the storage guard limits (item 20) and the
+         backup time and how many to keep. Folder moves are checked and never move files by themselves. (Should)
+    41d. "How people reach Sonomill": a read-only page that shows how the server is reachable now (home network only,
+         Tailscale, a reverse proxy) and links the guide for changing it. Sonomill does not open router ports itself.
+         (Could)
+    41e. A small Worker window on the laptop: status, pause or resume, open Settings. Control stays in Settings on the
+         server. (Could)
+20, 23, 18, 19. **Built:** storage guard (PR #135), Admin footer link to Navidrome (PR #141), admins are owners
+    (PR #131, cookie path PR #136), cover seam setting (PR #137).
+
+**Theme G. Updates and releases**
+
+29. Update notifications (weekly GitHub Releases check, dashboard row and popup, ntfy) and versioned images on GHCR.
+    (Should) **Notifications built** (14 Dec, `updatecheck.py`, Settings > Updates with the Stable or Beta channel).
+    Versioned images on GHCR wait for the owner's yes, because they publish images in public.
+30. Auto-update in the admin dashboard (approved by the owner 13 Dec), now with **two channels** (owner, 14 Dec): Stable
+    follows tagged releases (patch only by default); Beta follows pre-releases cut from `main` for people who want every
+    change early. Both take a backup first, run in a maintenance window, check health afterwards and roll back by
+    themselves, with an ntfy message either way. A separate updater does the work, never the web app. Moves the owner's
+    server from `main` to a channel. Needs 29 and one patch release first. (Should, raised from Could)
+    **Built** (14 Dec, `updater.py`, `contrib/windows/Register-UpdaterTask.ps1`, Settings > Updates). Still to do: the
+    owner registers the updater task on the server [PC], cuts the first patch release, and moves the server's folder
+    from `main` onto a release tag; Beta pre-releases cut automatically from `main` (a release workflow change) wait
+    for the owner's yes; going back from Beta to Stable is a downgrade and stays a manual step for now.
+
+**Theme H. Security and dependencies**
+
+25. 25a **Built** (PR #142), except Actions pinned to commit SHAs (DEP-10), still to do in the cloud.
+    25b. **[PC]**: pin the MERT model revision (SEC-14), pin the AudioMuse image (SEC-15 = DEP-04), Debian 13 base image
+         test (DEP-02), Python 3.13 and yt-dlp updates on Windows (DEP-03, DEP-05), image and plugin bumps with the next
+         Docker test (DEP-07, DEP-08). (Should)
     25c. **[owner]**: turn on Dependabot alerts (DEP-01, repo settings); decide on the six old Navidrome database copies
          (SEC-11; deleting can't be undone). (Should)
-26. Wallpapers per account, opt-in, with a separate mobile picture and the wallpaper colours used as tokens (bug 2).
-    Needs the owner's yes on opt-in and a PRIVACY.md update. (Could)
-27. Forgot password: approved self-reset on the listener's own device (request, one-tap approval by an admin or by the
-    listener's other signed-in device, new password on the same device; survives a closed tab; 7-day expiry, 24-hour
-    reminder, 24 hours to finish after approval). Sonoweb never holds Navidrome admin rights. (Should)
-28. Mixes made useful on the listener page: tracklist, keep a copy, more or less like this, refresh, play in Navidrome.
-    (Should)
-29. Update notifications (weekly GitHub Releases check, dashboard row, ntfy) and versioned images on GHCR. (Should)
-30. Auto-update toggle in the admin dashboard (approved by the owner 13 Dec): follows tagged releases (patch only by
-    default), backup first, maintenance window, health check, automatic rollback, ntfy either way; a separate updater
-    does the work, never the web app. Moves the owner's server from `main` to releases. Needs 29 and one patch release
-    first. (Could)
+
+**Theme I. Brand and launch**
+
 31. Brand review and repo-root cleanup **[owner]**: lead with the result, keep one "built on yt-dlp" line, AI-help note
     near the top of the README, scripts out of the root. Before the relaunch post (G4). (Should)
-32. Cleanup sweep: remove leftover features that aren't part of Sonomill (owner, 13 Dec: the repo is being cleaned up, so
-    unneeded things are removed, not switched off). Each removal goes on its own cleanup PR that lists what
-    went and why; anything that may still be used on the server, or that may not be Sonomill's, is listed as a question
-    for the owner instead of removed. The security camera was the first, removed with item 18 (PR #131). Open questions
-    so far: the classic `/legacy` dashboard page (see item 23), the owner's To do tab, and the Photos page with its Immich
-    phone-upload panel. Built after item 20. (Should)
-    **13 Dec sweep:** nothing else outside music serving, discovery, covers, listening and the admin tools was found. Three
-    dead leftovers went in their own PR: an old copy of the cover review (`dashboard/coverreview.py`,
-    `static/covers-review.html`, replaced by `/review`) and the UI redesign's placeholder page (`pages/stub.js`).
+11. Promo video, paused until about 19 Dec (PR #127). G4 launch waits for 31 and 11.
+
+**Cloud queue, in order (14 Dec):** 35 personal removal, 27 forgot password, 40 Find page "Add to", 29 update
+notifications, 30 auto-update with channels, 41a schedule screen, 37 Worker pairing, 39 alert choices, 38 light preset,
+28 mixes, 41b to 41e, 25a's SHA pins, 26 (after the owner's yes). Theme A runs whenever the owner's PC is free.
 
 **Ideas (not scheduled)**
 
@@ -323,12 +410,27 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - Statuses: item 14's keyboard test merged in PR #128 and still needs one run with a browser; item 16's measured gain
   and item 12's runs still need the server.
 
+### Changes this update (14 Dec 2026)
+
+- Phase 5 re-sorted by theme (owner's request) with a cloud queue; items keep their numbers. Items 18 to 24, 25a and the
+  13 Dec cleanup are marked built.
+- New items: 33 Worker unloads models on pause (PR #143), 34 alerts say Fixed and stop repeating (PR #144), 35 personal
+  features removed (high priority), 36 server repairs from the 14 Dec server check, 37 Worker pairing, 38 light model
+  preset, 39 alert choices, 40 Find page "Add to", 41 settings screens.
+- Item 30 gains Stable and Beta channels and moves up to Should.
+- Item 35 built (PRs #146 to #150). New item 42: opt-in taste connectors (MyAnimeList, Takeout and others) may come
+  back later, per listener and off by default.
+- New design note [designs/setup-and-updates-2026-12.md](designs/setup-and-updates-2026-12.md): the five
+  configurability answers and the update channels.
+
 ## Risks and dependencies
 - Phase 2 hardware table depends on Workstream C model picks.
 - Website (TODO-14) and the promo video (TODO-15) wait for the TODO-13 brand pick.
 - TODO-04 and TODO-05 share code (`daily-mixes.py`, genre tags), so do them together (BUG-02 is fixed).
 - The server copy follows GitHub main; Phase 1 item 3 must also be ported to C:\navidrome.
 - 13 Dec: the server fell behind `main` (bugs 3b and 6, SEC-12). Item 17 catches it up; item 30 moves it to tagged releases.
+- 14 Dec: the live folder is 121 files different and 119 missing, some on purpose, so item 17 needs a backup and a
+  file-by-file check, not a plain copy. Until item 36a lands there is no nightly backup.
 - Items 29 and 30 need GHCR images and at least one patch release before any automatic install.
 - With admins as owners, every admin password guards the whole server; item 18's alert is how the owner hears of changes.
 - r/selfhosted takes new projects only while they are under about 3 months old (Sonomill went public 1 Dec 2026), so

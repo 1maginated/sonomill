@@ -19,6 +19,21 @@ What there is to reach:
 | Listen receiver | 8766 | only browsers running Web Scrobbler on other computers; it needs its token on every request |
 | Dashboard | 4540 | nobody from outside: it has no login of its own. Never publish or forward it |
 
+## Change it in the Admin dashboard
+
+**Admin > Settings > Connections** edits every option on this page without touching a file:
+
+- **How people reach this server**: pick this computer, home network, Tailscale, Tailscale Funnel or your own domain. The
+  page shows that route's steps and can fill in the settings it needs (you still press Save).
+- **Check my connection** tells you this server's internet address and whether you are behind CGNAT. **Test public
+  address** opens your public address from the server and says whether the listener page answers.
+- **Addresses** (public address, path, listen address, port), **Admin tab** (who can open it, always-allowed addresses),
+  **Sign-in safety** (trusted proxies, blocked logins, how long sign-ins last, wrong-password limit) and the **Fast song path**.
+
+A value set by an environment variable (Docker: `.env`) shows as locked with the variable's name; change it there. The listen
+address and port apply after Sonomill restarts; everything else within a minute. On Docker the listen address and ports
+are `.env` settings (`SONO_BIND_IP`, `SONO_PAGE_PORT`, `SONO_ND_PORT`), so the page leaves them out.
+
 ## The settings
 
 | Docker (`.env`) | pipx (`dashboard/config.json` in the home folder) | Default | What it does |
@@ -194,9 +209,38 @@ Then set `SONO_PUBLIC_URL=https://music.example.com/sonomill/`. Phones use `http
 - The Admin tab opens for a Navidrome admin and says "Only admins can open the admin dashboard" for everyone else.
 - From outside your network, `http://<your public address>:4540` and `:4541` do **not** answer.
 
+## Not behind CGNAT?
+
+Most home connections still have their own public address. To check, press **Check my connection** (Settings >
+Connections) or compare your router's WAN address with [ifconfig.me](https://ifconfig.me): when they match, and the address
+is not between `100.64.x.x` and `100.127.x.x`, port forwarding works and you can use
+[your own domain](#3-your-own-domain-with-a-reverse-proxy). No domain? A free dynamic DNS name (DuckDNS, No-IP, deSEC)
+pointing at your address works the same way. Every song then goes straight to your server, so the fast song path below is
+not needed. Tailscale and Funnel keep working too if you prefer no open ports.
+
+## Fast song path (optional, Windows)
+
+Tailscale Funnel carries everything through Tailscale's relays, which can be slow for audio. If this computer can also be
+reached on a port from the internet (a normal public address with a forwarded port, or a carrier that maps a port through
+CGNAT with PCP), the fast song path keeps the Funnel link for listeners but sends songs, downloads and covers to that port.
+When the direct way fails a check, songs fall back to Funnel by themselves within a minute.
+
+It needs Windows, the Caddy service in front of Navidrome, a host name pointing at your address, and a scheduled task
+running `python publicpath.py --sync-flag` every minute. Settings > Connections > Fast song path has:
+
+| Setting | config.json `fast_path` | Default | |
+|---|---|---|---|
+| On/off | `enabled` | on | off removes the song redirect within a minute; listeners change nothing |
+| Public host name | `host` | empty = `duckdns.domain` in the Caddy folder | any dynamic DNS name, without `https://` or a port |
+| Caddy folder | `caddy_dir` | `C:\caddy` | where the Caddyfile, certificates and flag files live |
+| Caddy's port on this computer | `local_port` | 8443 | the internal port the router forwards to |
+
+The outside port (which the carrier may change) and the live checks are in **Listeners > Access > Fast song path**.
+Environment variables `SONO_FAST_ENABLED`, `SONO_FAST_HOST`, `SONO_FAST_CADDY_DIR` and `SONO_FAST_LOCAL_PORT` win over the file.
+
 ## Who can open the Admin tab
 
-The Admin tab follows `admin_web.access` in `dashboard/config.json` (7 Dec 2026):
+The Admin tab follows `admin_web.access` in `dashboard/config.json` (7 Dec 2026), also in Settings > Connections:
 
 | Value | Admin tab opens from |
 |---|---|

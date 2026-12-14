@@ -24,17 +24,16 @@ HOST = os.environ.get("LAPTOP_AGENT_HOST", __import__("sonopaths").LAPTOP_IP)
 
 
 def _configured_port(name):
+    # 14 Dec 2026 (item 37): the environment variable wins; else the port a paired Worker reported (config.json
+    # "laptop_agent_port", written by worker_pairing.py); else 8189.
     try:
-        port = int(os.environ.get(name, "8189"))
+        port = int(os.environ.get(name) or _sp.CFG.get("laptop_agent_port") or "8189")
     except (TypeError, ValueError):
         return 8189
     return port if 1024 <= port <= 65535 else 8189
 
 
 PORT = _configured_port("LAPTOP_AGENT_PORT")
-# 9 Dec 2026: the old v2 agent is retired (the Sonomill Worker does its jobs). Its port is asked only when
-# LAPTOP_GIT_AGENT_PORT is set on purpose; otherwise it is the Worker's port, so nothing waits on a dead port.
-LEGACY_PORT = _configured_port("LAPTOP_GIT_AGENT_PORT") if os.environ.get("LAPTOP_GIT_AGENT_PORT") else PORT
 
 
 def _enabled():

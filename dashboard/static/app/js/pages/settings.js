@@ -1,7 +1,7 @@
-// settings.js - Settings: All settings (an index of every setting, 9 Dec 2026), Appearance, Covers, Worker, Services & keys (pages/keys.js), Access & devices, Data sources.
+// settings.js - Settings: All settings (an index of every setting, 9 Dec 2026), Appearance, Covers, Worker, Schedule, Services & keys (pages/keys.js), Updates, Access & devices, Data sources.
 // Redesign (21 Nov 2026): panels are data sources now. Data sources lists each one, where the app shows it and how fresh it is;
 // it no longer draws unplaced panels as live cards (those are in Project, Lab).
-import { esc, age, classicLink } from '../util.js';
+import { esc, age } from '../util.js';
 import { store, ls, prefs } from '../store.js';
 import { icon } from '../ui/icon.js';
 import { statusPill } from '../ui/pill.js';
@@ -13,6 +13,9 @@ import { toast } from '../ui/toast.js';
 import { mount as coverSettings } from './coversettings.js';
 import { mount as workerSettings } from './workersettings.js';
 import { mount as lyricsSettings } from './lyricssettings.js';
+import { mount as exposureSettings } from './exposuresettings.js';
+import { mount as alertSettings } from './alertsettings.js';
+import { mount as updateSettings } from './updatesettings.js';
 
 // 9 Dec 2026: All settings. One list of every setting in the dashboard, grouped the way an admin thinks about them, with the page
 // it lives on. Settings that belong beside their work (activity tags, request limits, backups) stay where they are and are linked
@@ -32,11 +35,15 @@ export const SETTINGS_INDEX = [
     { page: 'listeners', tab: 'access', icon: 'lock', name: 'Who can sign in', desc: 'Multi-user switch and the devices allowed in.' },
   ] },
   { title: 'Server', items: [
+    { page: 'settings', tab: 'connect', icon: 'network', name: 'Connections', desc: 'How listeners reach this server (home network, Tailscale, Funnel or your own domain), who can open the Admin tab, and the fast song path.' },
     { page: 'settings', tab: 'worker', icon: 'bot', name: 'Worker', desc: 'The helper on another computer: when it may run, pause, and what falls back to the server.' },
+    { page: 'settings', tab: 'schedule', icon: 'clock', name: 'Job times', desc: 'When the nightly digest, AI covers, backup and the other jobs run, or switch one off.' },
+    { page: 'settings', tab: 'alerts', icon: 'bell', name: 'Alerts', desc: 'Which problems reach your phone, how often you are reminded, a test message and the ntfy setup.' },
     { page: 'settings', tab: 'keys', icon: 'lock', name: 'Services and keys', desc: 'Your own API keys and contact details for MusicBrainz, Last.fm and AI services.' },
     { page: 'settings', tab: 'server', icon: 'clock', name: 'Time zone', desc: 'When a day starts for plays per day, streaks and listening hours.' },
     { page: 'settings', tab: 'server', icon: 'file-text', name: 'Server config', desc: 'Everything else in config.json: paths, sources, player switches, networking, AI, the Ask box.' },
     { page: 'system', tab: 'backups', icon: 'hard-drive', name: 'Backups', desc: 'What is backed up, where to, and when.' },
+    { page: 'settings', tab: 'updates', icon: 'refresh-cw', name: 'Updates', desc: 'Whether Sonomill checks GitHub for a newer version each week, and the Stable or Beta channel.' },
   ] },
   { title: 'This dashboard', items: [
     { page: 'settings', tab: 'config', icon: 'sliders', name: 'Appearance', desc: 'Theme, wallpaper, glass, text size, start page and the Today sections. Saved in this browser.' },
@@ -98,7 +105,6 @@ function access(root) {
     <span>Dashboard version</span><b>${esc(info.version || 'unknown')}</b>
     <span>Prompt-box token in this browser</span><b>${token ? 'Saved' : 'Not saved'}</b>
     <span>Who can use this dashboard</span><a class="btn sm" href="#/listeners/access">Listeners, Access</a>
-    <span>${esc(classicLink().label)}</span><a class="btn sm" href="${classicLink().href}">${esc(classicLink().text)}</a>
     <span>Cover review page</span><a class="btn sm" href="review">Open /review</a></div></section>`;
   return () => {};
 }
@@ -126,14 +132,14 @@ function config(root) {
   extra.innerHTML = '<div class="switchrow"><div><b>Theme</b><div class="muted">Choose light, dark, or follow this device.</div></div><select class="inp" id="ui-theme" aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>' +
     '<div class="switchrow"><div><b>Density</b><div class="muted">Tighter cards and spacing show more at once.</div></div><select class="inp" id="ui-density" aria-label="Dashboard density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div>' +
     '<div class="switchrow"><div><b>Text size</b><div class="muted">Increase default text size.</div></div><select class="inp" id="ui-text-size" aria-label="Text size"><option value="normal">Normal</option><option value="large">Large</option></select></div>' +
-    '<div class="switchrow"><div><b>Start page</b><div class="muted">Used when opening the dashboard without a page link.</div></div><select class="inp" id="ui-home" aria-label="Start page"><option value="overview">Home, Today</option><option value="todo">Home, To do</option><option value="listening">Listening</option><option value="library">Library</option><option value="photos">Photos</option><option value="system">System</option><option value="project">Project</option></select></div>' +
+    '<div class="switchrow"><div><b>Start page</b><div class="muted">Used when opening the dashboard without a page link.</div></div><select class="inp" id="ui-home" aria-label="Start page"><option value="overview">Home, Today</option><option value="listening">Listening</option><option value="library">Library</option><option value="system">System</option><option value="project">Project</option></select></div>' +
     '<fieldset class="ovprefs"><legend>Today sections</legend><label><input type="checkbox" data-overview="needs"> Needs you</label><label><input type="checkbox" data-overview="safety"> Safety</label><label><input type="checkbox" data-overview="music"> Music</label><label><input type="checkbox" data-overview="server"> Server</label><label><input type="checkbox" data-overview="running"> Running now</label></fieldset>';
   root.querySelector('.card').appendChild(extra);
   extra.querySelector('#ui-theme').value = prefs.theme();
   extra.querySelector('#ui-density').value = prefs.density();
   extra.querySelector('#ui-text-size').value = prefs.textSize();
   const home = ls.get('navdash.ui.home', 'overview');
-  extra.querySelector('#ui-home').value = ['overview', 'todo', 'listening', 'library', 'photos', 'system', 'project'].includes(home) ? home : 'overview';
+  extra.querySelector('#ui-home').value = ['overview', 'listening', 'library', 'system', 'project'].includes(home) ? home : 'overview';
   const overviewPrefs = prefs.overview();
   extra.querySelectorAll('[data-overview]').forEach(x => { x.checked = overviewPrefs[x.dataset.overview] !== false; });
   const click = e => {
@@ -209,10 +215,18 @@ export function mount(root, ctx) {
   if (t === 'all') return settingsIndex(root);
   if (t === 'covers') return coverSettings(root);       // 2 Dec 2026: Settings > Covers (pages/coversettings.js)
   if (t === 'worker') return workerSettings(root);      // 7 Dec 2026: Settings > Worker (pages/workersettings.js)
+  if (t === 'connect') return exposureSettings(root);  // 10 Dec 2026: Settings > Connections (pages/exposuresettings.js)
   if (t === 'lyrics') return lyricsSettings(root);      // 9 Dec 2026: Settings > Lyrics (pages/lyricssettings.js, roadmap 16)
+  if (t === 'alerts') return alertSettings(root);       // 14 Dec 2026: Settings > Alerts (pages/alertsettings.js, roadmap 39)
+  if (t === 'updates') return updateSettings(root);    // 14 Dec 2026: Settings > Updates (pages/updatesettings.js, roadmap 29)
   if (t === 'server') {
     let dispose = null, gone = false;
     import('./serverconfig.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
+    return () => { gone = true; if (dispose) dispose(); };
+  }
+  if (t === 'schedule') {                   // 14 Dec 2026: Settings > Schedule, the job times (pages/schedulesettings.js, roadmap 41a)
+    let dispose = null, gone = false;
+    import('./schedulesettings.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
     return () => { gone = true; if (dispose) dispose(); };
   }
   if (t === 'keys') {                       // 2 Dec 2026: Services and keys (pages/keys.js, loaded only when opened)

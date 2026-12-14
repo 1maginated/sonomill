@@ -34,8 +34,8 @@ class _RootedLoader(importlib.machinery.SourceFileLoader):
 
 
 def load_rooted(filename, modname):
-    """Like load_script, for scripts that load other scripts by absolute C:\\navidrome paths at import time (artist-tagger.py loads
-    artist-tier-v2.py, which loads artist-web-test.py). Every spec_from_file_location made during the import is redirected too."""
+    """Like load_script, for scripts that load other scripts by absolute C:\\navidrome paths at import time (older scripts did this
+    at import time). Every spec_from_file_location made during the import is redirected too."""
     real = importlib.util.spec_from_file_location
     def rooted(name, location=None, *a, **k):
         loc = str(location)

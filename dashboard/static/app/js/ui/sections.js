@@ -37,7 +37,7 @@ export const metaOf = (root, id) => root.querySelector('#sx-' + id + '-m');
 // one of a panel's own blocks, drawn as a component inside a designed section. Panels still return blocks; a fixed page picks the
 // ones it wants by type (and title when there are several). Returns '' when the panel no longer sends that block.
 export function pick(res, type, title) {
-  const bs = (res && Array.isArray(res.blocks) ? res.blocks : []).filter(b => b && b.type === type && !b.legacy);
+  const bs = (res && Array.isArray(res.blocks) ? res.blocks : []).filter(b => b && b.type === type);
   if (title === undefined) return bs[0] || null;
   return bs.find(b => (b.title || '') === title) || bs.find(b => String(b.title || '').toLowerCase().startsWith(String(title).toLowerCase())) || null;
 }

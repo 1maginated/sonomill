@@ -41,9 +41,7 @@ KEYS = ("TPE1", "TPE2", "TPE4", "UPLOADER")
 KEEP = ("TIT2", "TALB", "TDRC")
 BAD = {"unknown", "unknownartist", "various", "variousartists", "va", "none", "n/a", "na"}
 
-spec = importlib.util.spec_from_file_location("atv", P("artist-tier-v2.py"))
-atv = importlib.util.module_from_spec(spec); spec.loader.exec_module(atv)
-fold, same = atv.fold, atv.same
+from artist_names import fold, same
 
 
 # ----------------------------------------------------------------------------- decisions

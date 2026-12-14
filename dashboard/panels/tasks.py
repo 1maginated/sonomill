@@ -11,8 +11,8 @@ PAGE, TAB, SLOT, ICON = "tasks", "scheduled", "main", "clock"
 
 # Add task names here as the project grows.
 NAMES = ["YT Playlist Sync", "Artist Lookup", "Artist Recover", "Library Digest",
-         "Now Playing Capture", "Drive Parity", "Boot Check", "Project Watch", "C to E Sync",
-         "Navidrome Now Playing Poll", "YouTube Listen Receiver", "Doc Maintenance", "Morning Check"]
+         "Now Playing Capture", "Drive Parity", "Boot Check",
+         "Navidrome Now Playing Poll", "YouTube Listen Receiver", "Morning Check"]
 
 NEVER = 267011   # task has not run yet
 RUNNING = 267009  # task is currently running

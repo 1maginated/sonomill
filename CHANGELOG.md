@@ -10,6 +10,38 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Settings > Connections: choose how people reach your server (this computer, home network, Tailscale, Tailscale
+  Funnel or your own domain), follow that route's steps, and edit the public address, the Admin tab's reach and
+  sign-in limits without editing files. "Check my connection" says whether your internet provider uses CGNAT, and
+  "Test public address" checks that your link answers. The fast song path can now be switched off and pointed at your
+  own host name and Caddy folder.
+- Settings > Alerts: pick which problems reach your phone, one check at a time (warnings and problems, problems
+  only, or off), how often a lasting problem is repeated, and a "Send a test" button. The page also walks you
+  through setting up the free ntfy app. The "drive nearly full" message follows its own row there.
+- Pair a Worker with a code: Settings > Worker shows a one-time code, and `worker/install.ps1 -Server <dashboard
+  address>` asks for it, sets up the token, this computer's address and port, the firewall rule for the server only (when
+  run as administrator) and ComfyUI when it is in its usual folder. Copying the token file by hand still works.
+- Settings > Schedule: switch each timed job on or off and choose how often it runs (every few minutes or hours, daily,
+  or on chosen days) and at what time, with its next run and usual time shown. Saves to `schedule.json` after a
+  confirm; heavy jobs such as the nightly digest, AI covers and the backup can't be set within 20 minutes of each other.
+- "Forgot password?" on the listener sign-in page. The listener asks for a reset, an admin gets an alert and approves
+  it with one tap on Listeners > People, and the listener picks a new password on the same browser, within 24 hours.
+  Nobody has to pass a password around. If they're signed in somewhere else, that device asks "Did you ask to reset
+  your password?", and No cancels the request. Requests expire after 7 days. Admin accounts can't be reset this way.
+  The `listener_dashboard.password_reset` setting turns it off.
+- Songs found under "On this server" on the Find page (and in genre lists) have an "Add to" button: put the song in
+  your liked songs, one of your own playlists, or a new playlist. It uses your own music server login. Lists Sonomill
+  makes for you (Daily mixes, Discovery and the like) aren't offered, because their next run would replace them.
+
+- Updates install from the dashboard: Admin > Settings > Updates has Install, and can install updates by themselves in a
+  maintenance window you pick (patch updates on Stable, minor ones too if you allow them, test versions on Beta). A
+  separate updater does the work every 15 minutes: it backs up first, checks that the dashboard and listener page come
+  back, goes back to the old version by itself if they don't, and messages you either way. Set it up once with
+  `contrib/windows/Register-UpdaterTask.ps1` (Windows) or a cron line ([docs/UPDATING.md](docs/UPDATING.md)).
+- Sonomill now tells you when a newer version is out: once a week it checks GitHub's release list, then shows a row on
+  System > Health, a one-time popup in the dashboard and, if you set up ntfy or an alert webhook, one message per
+  version. The new Admin > Settings > Updates page shows your version, checks on demand, switches the check off and picks
+  the Stable or Beta channel (Beta also lists test versions, for beta testers).
 - Slowed, Sped Up and Nightcore songs now also get a measured tier in the Genre field, such as "Slowed (Heavy)",
   from how much they are really slowed or sped up, not from what the uploader wrote. Songs not measured yet keep only
   "Slowed". An Admin checkbox turns it off.
@@ -28,6 +60,29 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   one genre you played a lot lately taking the whole top of the list. Nothing is dropped; a song may just move a little
   further down. `python brain.py --calibration-preview` shows the change on your library without saving anything, and
   `BRAIN_CALIBRATE=0` turns it off.
+
+### Removed
+
+- The dashboard's Git sync card (Commit now, Pull now) and the Project > Git tab are gone. They ran the owner's
+  own git scripts and were never part of Sonomill. The Sonomill Worker no longer runs git pulls, so drop
+  `-GitPullScript` from any saved install command; `LAPTOP_GIT_AGENT_PORT` is no longer read.
+- The dashboard's Photos page and its Immich panel. They watched the original server's own photo app and were never part
+  of Sonomill. The dashboard also stops checking port 2283 every minute. To keep watching Immich in System > Health, add
+  it to `health_services` in `config.json` (the example in `config.example.json` shows how).
+- The classic dashboard page (`/legacy`) is gone; the dashboard at `/` does everything it did. Its links in the
+  menus and in Settings are gone too, and a page that fails to load now offers Home instead.
+- The Home page's To do tab and the "Your move" list on Today are gone. They showed the owner's own development
+  backlog, which no other install has. Old `#/todo` links open Home.
+- Project > Map and the owner's own leftovers: the project overview (`project_state.py`), the Immich restart in
+  `boot-check.ps1`, the classic page's `POST /api/laptop` and `/api/brain/*` routes (the panels' own buttons do the same),
+  and the Project Watch, C to E Sync and Doc Maintenance jobs in System > Jobs and the morning check.
+- The MyAnimeList anime and manga imports in the nightly digest, the small taste bonus they gave anime openings and
+  endings, the "Anime themes for you" brain list, and the Google Takeout fallback in Discovery. They read the original
+  server's own files and were never set up on another install, so fresh installs no longer log a failed anime step
+  every night. Listener settings no longer show the Anime and YouTube Takeout switches. Opt-in taste connectors may
+  come back later (roadmap item 42).
+- The Google Drive for Desktop upload check and the Tavily API key setting are gone. Both served only the original
+  server or a finished experiment; built-in backups have their own alerts.
 
 ## [0.2.0] - 2026-12-11
 

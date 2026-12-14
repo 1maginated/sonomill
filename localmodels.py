@@ -68,7 +68,7 @@ DENSE27 = ARTIST   # the original server's name for the artist-lookup model; kep
 # Live files whose quoted model ids are checked (missing ones are skipped). One-off test and benchmark scripts are left out
 # on purpose: their ids are answer keys in finished result files.
 LIVE_FILES = ["covers-new.py", "covers_vlm.py", "covers_vision.py", "servercomfy.py", "curator.py", "playlistbox.py",
-              "project-watch.py", "run-artist-web.ps1", "dashboard/agent-presets.json"]
+              "run-artist-web.ps1", "dashboard/agent-presets.json"]
 _ID = re.compile(r"""["']((?:[a-z0-9_.-]+/)?(?:qwen|gemma|ornith|llama|mistral|meta-llama|nemotron|gpt-oss|inkling|glm|phi|granite|minicpm)[a-z0-9_.@/-]*)["']""", re.I)
 # Lines naming these go to an external provider (FreeLLMAPI or Gemini), not to the local AI server.
 _EXTERNAL_KEYS = ("freellm", "gemini", "nemotron", "gpt-oss")

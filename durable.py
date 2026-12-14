@@ -7,7 +7,7 @@ r"""durable.py - small helpers so the artist scripts survive power cuts, restart
   Heartbeat                             : background thread that touches a flag file every minute while the process lives (the pipeline gate reads its age)
   wait_until                            : poll a check (network up, LM Studio up) for at most N seconds
 """
-import os, io, csv, errno, json, shutil, time, atexit, threading, subprocess, urllib.request, socket
+import os, io, csv, errno, json, shutil, time, atexit, threading, subprocess, urllib.request
 
 try:
     import psutil
@@ -171,9 +171,3 @@ def url_up(url, timeout=8):
     except Exception:
         return False
 
-
-def host_up(host="api.tavily.com", port=443, timeout=6):
-    try:
-        socket.create_connection((host, port), timeout=timeout).close(); return True
-    except Exception:
-        return False

@@ -87,6 +87,9 @@
     const pvs = $$(".pv", preview);
     const show = i => { items.forEach((li, j) => li.classList.toggle("on", j === i)); pvs.forEach((p, j) => p.classList.toggle("on", j === i)); };
     show(0);
+    // the panel is as tall as its tallest card, so short cards don't sit in an empty box
+    const fit = () => { const h = Math.max(...pvs.map(p => p.offsetHeight)); if (h) preview.style.setProperty("--pvh", (h + 28) + "px"); };
+    fit(); addEventListener("resize", fit); if (document.fonts) document.fonts.ready.then(fit);
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) show(items.indexOf(e.target)); }),
       { rootMargin: "-45% 0px -45% 0px" });
     items.forEach(li => io.observe(li));

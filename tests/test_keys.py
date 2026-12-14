@@ -71,7 +71,7 @@ class Store(_Tmp):
 
     def test_status_hides_owner_only_rows(self):
         ids = {r["id"] for r in K.status(include_local=False)}
-        self.assertNotIn("immich_api_key", ids)
+        self.assertNotIn("freellm_key", ids)
         self.assertIn("lastfm_api_key", ids)
 
     def test_validation(self):
@@ -140,9 +140,8 @@ class Panel(_Tmp):
         code, res = self.P.act("clear", {"id": "lastfm_api_key", "confirmed": True}, owner)
         self.assertEqual((code, res["row"]["set"]), (200, False))
 
-    def test_admin_only_kept_from_immich(self):
-        # 13 Dec 2026 (roadmap item 18): admins are owners. Cookies and the formerly owner-only keys are theirs to change;
-        # Immich stays hidden until the owner decides (tests/test_admins_are_owners.py covers the alerts).
+    def test_immich_key_is_gone_and_admins_set_the_rest(self):
+        # 13 Dec 2026 (roadmap item 18): admins are owners. 14 Dec 2026 (item 35): the Immich key went with the Photos page.
         admin = _Ctx(True)
         self.assertEqual(self.P.act("set", {"id": "immich_api_key", "value": SECRET}, admin)[0], 400)
         code, res = self.P.act("list", {}, admin)

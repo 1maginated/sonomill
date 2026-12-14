@@ -61,7 +61,7 @@ class PlanCase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         (self.tmp / "lib").mkdir()
         for name, value in (("DIGEST_DIR", self.tmp / "digest"), ("CANDIDATES_TSV", self.tmp / "live.tsv"),
-                            ("TAKEOUT_TSV", self.tmp / "takeout.tsv"), ("LIBRARY_DIR", self.tmp / "lib"), ("WEEKLY_CAP", 20)):
+                            ("LIBRARY_DIR", self.tmp / "lib"), ("WEEKLY_CAP", 20)):
             p = mock.patch.object(d, name, value)
             p.start()
             self.addCleanup(p.stop)
@@ -103,8 +103,7 @@ class SeedLadder(PlanCase):
         self.assertTrue(all(r == "playlist" for _s, _w, r in seeds))
 
     def test_empty_ladder_plans_from_fallbacks_without_crashing(self):
-        (self.tmp / "takeout.tsv").write_text("artist\ttitle\tplays\tdays\tfirst\tlast\turl\nTake Artist\tTake Song\t5\t3\t2026-10-01\t2026-11-20\thttps://youtu.be/%s\n" % vid(40), encoding="utf-8")
-        yt = FakeYtdlp(lookups={"https://youtu.be/%s" % vid(40): [(vid(40), 200, "Take Artist - Topic", "Take Song")]})
+        yt = FakeYtdlp(lookups={})
         rc, _eng = self.run_plan(yt, seeds=[])
         self.assertEqual(rc, 0)
 
