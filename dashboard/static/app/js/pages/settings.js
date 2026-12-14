@@ -44,6 +44,7 @@ export const SETTINGS_INDEX = [
     { page: 'settings', tab: 'server', icon: 'file-text', name: 'Server config', desc: 'Everything else in config.json: paths, sources, player switches, networking, AI, the Ask box.' },
     { page: 'system', tab: 'backups', icon: 'hard-drive', name: 'Backups', desc: 'What is backed up, where to, and when.' },
     { page: 'settings', tab: 'updates', icon: 'refresh-cw', name: 'Updates', desc: 'Whether Sonomill checks GitHub for a newer version each week, and the Stable or Beta channel.' },
+    { page: 'settings', tab: 'models', icon: 'cpu', name: 'AI models', desc: 'Standard or light models, and which suits this computer\'s memory and graphics card.' },
   ] },
   { title: 'This dashboard', items: [
     { page: 'settings', tab: 'config', icon: 'sliders', name: 'Appearance', desc: 'Theme, wallpaper, glass, text size, start page and the Today sections. Saved in this browser.' },
@@ -222,6 +223,11 @@ export function mount(root, ctx) {
   if (t === 'server') {
     let dispose = null, gone = false;
     import('./serverconfig.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
+    return () => { gone = true; if (dispose) dispose(); };
+  }
+  if (t === 'models') {                     // 14 Dec 2026: Settings > AI models, the light preset (pages/modelsettings.js, roadmap 38)
+    let dispose = null, gone = false;
+    import('./modelsettings.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
     return () => { gone = true; if (dispose) dispose(); };
   }
   if (t === 'schedule') {                   // 14 Dec 2026: Settings > Schedule, the job times (pages/schedulesettings.js, roadmap 41a)
