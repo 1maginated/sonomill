@@ -124,14 +124,14 @@ function config(root) {
   extra.innerHTML = '<div class="switchrow"><div><b>Theme</b><div class="muted">Choose light, dark, or follow this device.</div></div><select class="inp" id="ui-theme" aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>' +
     '<div class="switchrow"><div><b>Density</b><div class="muted">Tighter cards and spacing show more at once.</div></div><select class="inp" id="ui-density" aria-label="Dashboard density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div>' +
     '<div class="switchrow"><div><b>Text size</b><div class="muted">Increase default text size.</div></div><select class="inp" id="ui-text-size" aria-label="Text size"><option value="normal">Normal</option><option value="large">Large</option></select></div>' +
-    '<div class="switchrow"><div><b>Start page</b><div class="muted">Used when opening the dashboard without a page link.</div></div><select class="inp" id="ui-home" aria-label="Start page"><option value="overview">Home, Today</option><option value="listening">Listening</option><option value="library">Library</option><option value="photos">Photos</option><option value="system">System</option><option value="project">Project</option></select></div>' +
+    '<div class="switchrow"><div><b>Start page</b><div class="muted">Used when opening the dashboard without a page link.</div></div><select class="inp" id="ui-home" aria-label="Start page"><option value="overview">Home, Today</option><option value="listening">Listening</option><option value="library">Library</option><option value="system">System</option><option value="project">Project</option></select></div>' +
     '<fieldset class="ovprefs"><legend>Today sections</legend><label><input type="checkbox" data-overview="needs"> Needs you</label><label><input type="checkbox" data-overview="safety"> Safety</label><label><input type="checkbox" data-overview="music"> Music</label><label><input type="checkbox" data-overview="server"> Server</label><label><input type="checkbox" data-overview="running"> Running now</label></fieldset>';
   root.querySelector('.card').appendChild(extra);
   extra.querySelector('#ui-theme').value = prefs.theme();
   extra.querySelector('#ui-density').value = prefs.density();
   extra.querySelector('#ui-text-size').value = prefs.textSize();
   const home = ls.get('navdash.ui.home', 'overview');
-  extra.querySelector('#ui-home').value = ['overview', 'listening', 'library', 'photos', 'system', 'project'].includes(home) ? home : 'overview';
+  extra.querySelector('#ui-home').value = ['overview', 'listening', 'library', 'system', 'project'].includes(home) ? home : 'overview';
   const overviewPrefs = prefs.overview();
   extra.querySelectorAll('[data-overview]').forEach(x => { x.checked = overviewPrefs[x.dataset.overview] !== false; });
   const click = e => {

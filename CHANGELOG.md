@@ -31,6 +31,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Removed
 
+- The dashboard's Photos page and its Immich panel. They watched the original server's own photo app and were never part
+  of Sonomill. The dashboard also stops checking port 2283 every minute. To keep watching Immich in System > Health, add
+  it to `health_services` in `config.json` (the example in `config.example.json` shows how).
 - The classic dashboard page (`/legacy`) is gone; the dashboard at `/` does everything it did. Its links in the
   menus and in Settings are gone too, and a page that fails to load now offers Home instead.
 - The Home page's To do tab and the "Your move" list on Today are gone. They showed the owner's own development

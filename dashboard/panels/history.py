@@ -73,7 +73,7 @@ def get():
         c.stat("Laptop up", "n/a" if _pct_on(rows) is None else f"{_pct_on(rows):.0f}%", sub="of samples, 24 h"),
     ]}]
     # UI redesign phase 5: the new app draws lines with a 24 h, 7 d and 14 d range from /api/history (histutil). This panel owns the server
-    # series; Navidrome latency and Immich queue depth are drawn by the navidrome and immich panels (plan 10.1, rule D6).
+    # series; Navidrome latency is drawn by the navidrome panel (plan 10.1, rule D6).
     rng = ["24h", "7d", "14d"]
     blocks.append({"type": "line", "title": "CPU and RAM", "source": {"history": ["cpu", "ram_pct"], "ranges": rng}, "names": {"cpu": "CPU", "ram_pct": "RAM"}, "unit": "%"})
     blocks.append({"type": "line", "title": "Free disk space", "source": {"history": ["c_free_gb", "d_free_gb"], "ranges": rng},

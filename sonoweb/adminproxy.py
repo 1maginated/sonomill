@@ -6,7 +6,7 @@ tab, which is the existing dashboard (dashboard\server.py, port 4540) served at 
   * only a signed-in session whose Navidrome account is an admin gets through (else: sign-in page or 403);
   * every request goes to 127.0.0.1:<dashboard port> with X-Sonomill-Proxy: <dashboard\proxy.token> and the admin's
     login name, so the dashboard knows it is a proxied admin and never "this PC": require_local() actions fail, and the
-    owner-only areas (Photos, the to-do list and the classic page) are refused or hidden there (13 Dec 2026: admins are owners);
+    owner-only areas (the to-do list and the classic page; Photos was removed 14 Dec 2026) are refused or hidden there (13 Dec 2026: admins are owners);
   * POSTs must carry X-Dash: 1 (the dashboard's own pages send it; a page on another site cannot add it without CORS);
   * HTML, JavaScript and CSS have their absolute /api/ and /app/ addresses rewritten to /sonomill/admin/..., because on the
     public address "/" is Navidrome.
@@ -23,7 +23,7 @@ from sonoweb import settings as S
 
 MOUNT = "/admin"                  # under the page prefix: /sonomill/admin/
 TOKEN_FILE = S.CONFIG.parent / "proxy.token"
-HIDE = {"hidePages": ["photos"],
+HIDE = {"hidePages": [],
         "hideTabs": {}}
 PASS_REQ = ("Content-Type", "Range", "If-None-Match", "If-Range", "Accept")
 PASS_RESP = ("Content-Type", "ETag", "Content-Range", "Accept-Ranges", "Last-Modified")

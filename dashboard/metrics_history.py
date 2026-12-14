@@ -2,7 +2,7 @@ r"""metrics_history.py (26 Oct 2026): once a minute, append one line of server n
 Runs as a daemon thread inside the dashboard (server.py starts it) so no scheduled task is needed. It is the ONLY thing the dashboard writes,
 and it writes only that one file. Cheap on purpose: no PowerShell, no docker, no model calls; a failed probe is stored as null and never raises.
 Kept: the last 14 days (about 20,000 lines, 4 MB). Standard library only.
-Row: {"t": unix s, "cpu": %, "ram_pct": %, "c_free_gb": n, "d_free_gb": n, "nav_ms": n, "immich_ms": n, "immich_jobs": active+waiting, "laptop": "on"|"off", "laptop_ms": n}
+Row: {"t": unix s, "cpu": %, "ram_pct": %, "c_free_gb": n, "d_free_gb": n, "nav_ms": n, "laptop": "on"|"off", "laptop_ms": n}
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -88,35 +88,15 @@ def _laptop_on():
         return True
 
 
-def _immich_jobs():
-    try:
-        import sonokeys                                  # 2 Dec 2026: Settings > Services and keys, or the older immich.key
-        key = sonokeys.get("immich_api_key")
-        if not key:
-            return None
-        ms, body = _http_ms("http://127.0.0.1:2283/api/jobs", {"x-api-key": key}, 6)
-        if body is None:
-            return None
-        n = 0
-        for q in json.loads(body).values():
-            jc = q.get("jobCounts", {}) if isinstance(q, dict) else {}
-            n += int(jc.get("active", 0) or 0) + int(jc.get("waiting", 0) or 0)
-        return n
-    except Exception:
-        return None
-
-
 def sample():
     row = {"t": int(time.time()), "cpu": None, "ram_pct": None, "c_free_gb": None, "d_free_gb": None,
-           "nav_ms": None, "immich_ms": None, "immich_jobs": None, "laptop": "off", "laptop_ms": None}
+           "nav_ms": None, "laptop": "off", "laptop_ms": None}
     for k, fn in (("cpu", cpu_pct), ("ram_pct", ram_pct), ("c_free_gb", lambda: _free("C:\\")), ("d_free_gb", lambda: _free("D:\\"))):
         try:
             row[k] = fn()
         except Exception:
             pass
     row["nav_ms"] = _http_ms(_sp.NAVIDROME_URL + "/ping")[0]
-    row["immich_ms"] = _http_ms("http://127.0.0.1:2283/api/server/ping")[0]
-    row["immich_jobs"] = _immich_jobs()
     if _laptop_on():          # switched off: not one connection to the laptop
         row["laptop"] = "on"
         row["laptop_ms"] = _tcp_ms(LAPTOP, 8188)

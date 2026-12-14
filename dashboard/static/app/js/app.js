@@ -75,7 +75,6 @@ function navEnd(id, f) {
   if (id === 'overview') return badge(m && m.waiting_you);   // what waits for you lives on Home > To do
   if (id === 'system' && bad(h.state)) return dot(h.state, 'System: ' + (h.sentence || 'needs a look'));
   if (id === 'library' && bad(b.navidrome)) return dot(b.navidrome, 'Navidrome needs a look');
-  if (id === 'photos' && bad(b.immich)) return dot(b.immich, 'Immich needs a look');
   return '';
 }
 

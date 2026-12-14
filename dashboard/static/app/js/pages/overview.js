@@ -116,7 +116,6 @@ function serverHtml(f) {
   const downs = svc.filter(s => s.state !== 'up');
   const ct = metric(f, 'containers') || {};
   const cpu = metric(f, 'cpu_pct'), ram = metric(f, 'ram_pct'), t = metric(f, 'temp_max_c'), w = metric(f, 'cpu_package_w');
-  const q = metric(f, 'immich_queue') || {}, busy = (q.active || 0) + (q.waiting || 0);
   const lsState = metric(f, 'laptop_state');
   const svcLine = downs.length
     ? `<div class="svc-bad">${downs.map(s => `<span class="pill bad">${icon('triangle-alert')}${esc(s.name)} ${esc(s.state)}</span>`).join('')}</div>`
@@ -125,11 +124,9 @@ function serverHtml(f) {
     cpu != null ? `CPU ${Math.round(cpu)}%` : '', ram != null ? `RAM ${Math.round(ram)}%` : '',
     t != null ? `hottest ${Math.round(t)}°C` : '', w != null ? `${Math.round(w)} W` : '',
   ].filter(Boolean).map(x => `<span class="chip">${esc(x)}</span>`).join('');
-  // 8 Dec 2026 (PRE-12/PRE-13): no Immich or no Worker set up on this install: say nothing about them
-  const imm = metric(f, 'immich_up') == null ? '' : metric(f, 'immich_up') === false ? '<span class="pill bad">Immich down</span>'
-    : `<a class="sub-line" href="#/photos">${icon('image')}<span>Immich: ${num(metric(f, 'immich_photos'))} photos · ${busy ? busy + ' jobs queued' : 'queues idle'}${q.failed ? ' · ' + q.failed + ' failed' : ''}</span></a>`;
+  // 8 Dec 2026 (PRE-12): no Worker set up on this install: say nothing about it (the Immich line went with the Photos page, 14 Dec)
   const lap = lsState && lsState !== 'none' ? `<span class="muted sub-line">${icon('laptop')}Laptop ${esc(lsState === 'on' ? 'on' : lsState === 'off' ? 'switched off' : 'not reachable')}</span>` : '';
-  return `${svcLine}<div class="chips">${chips}</div>${imm}${lap}`;
+  return `${svcLine}<div class="chips">${chips}</div>${lap}`;
 }
 
 /* ---------- running ---------- */
