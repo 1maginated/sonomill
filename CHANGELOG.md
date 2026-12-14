@@ -10,6 +10,10 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Songs found under "On this server" on the Find page (and in genre lists) have an "Add to" button: put the song in
+  your liked songs, one of your own playlists, or a new playlist. It uses your own music server login. Lists Sonomill
+  makes for you (Daily mixes, Discovery and the like) aren't offered, because their next run would replace them.
+
 - Slowed, Sped Up and Nightcore songs now also get a measured tier in the Genre field, such as "Slowed (Heavy)",
   from how much they are really slowed or sped up, not from what the uploader wrote. Songs not measured yet keep only
   "Slowed". An Admin checkbox turns it off.
