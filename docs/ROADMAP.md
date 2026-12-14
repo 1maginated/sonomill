@@ -254,6 +254,8 @@ with any check still to run on the server named.
          saving to `schedule.json`. Heavy jobs are refused within 20 minutes of each other. When the Sonomill scheduler
          isn't running (a Windows install still on scheduled tasks), the page says so; those tasks keep their own times.
     41b. Settings > Worker: the idle-unload minutes from item 33 and the pairing from item 37. (Should)
+         *Built 14 Dec:* pairing was already there (item 37); "Free its memory" now sets the idle-unload minutes
+         (0 = unload only on a pause). PR open; needs a browser check **[PC]**.
     41c. Settings > Storage and backups: music, backup and cache folders, the storage guard limits (item 20) and the
          backup time and how many to keep. Folder moves are checked and never move files by themselves. (Should)
          Built 14 Dec 2026: folders shown read only with free space (moving the music folder stays in Server config
