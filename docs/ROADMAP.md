@@ -202,7 +202,8 @@ with any check still to run on the server named.
     docs/designs/forgot-password-27.md, A1). Sonoweb never holds Navidrome admin rights. (Should; built 14 Dec, PR open)
 40. Find page: an "Add to" button on "On this server" results (owner, 14 Dec, with a screenshot): add the song to one of
     the listener's playlists, a new playlist, or their liked songs. Uses the listener's own Navidrome rights, like the
-    playlist box. Needs a browser check at phone and desktop size, light and dark. (Should)
+    playlist box. Needs a browser check at phone and desktop size, light and dark. (Should; built 14 Dec, PR open:
+    Sonomill's own made lists are left out of the picker, since their next run would overwrite a hand-added song)
 28. Mixes made useful on the listener page: tracklist, keep a copy, more or less like this, refresh, play in Navidrome.
     Shares the playlist picker with item 40. (Should)
 26. Wallpapers per account, opt-in, with a separate mobile picture and the wallpaper colours used as tokens (bug 2).

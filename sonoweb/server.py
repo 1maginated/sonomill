@@ -1005,6 +1005,9 @@ class Handler(BaseHTTPRequestHandler):
                 return {"server": songsearch.server_songs(ndclient.Subsonic(s["user"]), term)}
             except ndclient.NDError:
                 raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+        if path == "/api/playlists/mine":                             # 14 Dec 2026 (item 40): Find's "Add to" picker
+            from sonoweb import playlistweb
+            return playlistweb.mine(self._session(), ApiError)
         if path == "/api/genres":                                     # 30 Nov 2026: browse your library by genre
             s = self._session()
             try:
@@ -1075,6 +1078,10 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/box/"):                              # describe-a-playlist box (sonoweb/boxweb.py)
             from sonoweb import boxweb
             return boxweb.route_post(self, path, body, ApiError)
+        if path in ("/api/playlists/add", "/api/playlists/new"):     # 14 Dec 2026 (item 40): Find's "Add to", own login
+            from sonoweb import playlistweb
+            fn = playlistweb.add if path.endswith("add") else playlistweb.new
+            return fn(self._session(), body, ApiError, log)
         if path.startswith("/api/home/"):                            # 30 Nov 2026 (#17): always the session's own uid
             s = self._session(listener=True)
             if not S.dash()["enabled"]:
