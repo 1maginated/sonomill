@@ -61,6 +61,12 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   further down. `python brain.py --calibration-preview` shows the change on your library without saving anything, and
   `BRAIN_CALIBRATE=0` turns it off.
 
+### Fixed
+
+- Updates from Settings > Updates no longer stop with "files tracked by git were edited here" after the Worker has
+  loaded a model. The file that remembers loaded models (`worker-loaded.json`) is no longer part of the download.
+- Windows servers that use scheduled tasks can add the nightly backup with `contrib\windows\Register-BackupTask.ps1`.
+
 ### Removed
 
 - The dashboard's Git sync card (Commit now, Pull now) and the Project > Git tab are gone. They ran the owner's
