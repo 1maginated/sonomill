@@ -84,6 +84,26 @@ LAPTOP_COMFY = "http://%s:8188" % LAPTOP_IP
 NAVIDROME_URL = os.environ.get("SONO_NAVIDROME_URL") or CFG.get("navidrome_url") or "http://127.0.0.1:4533"   # Docker: http://navidrome:4533
 
 
+# 10 Dec 2026 (borrowed from navidrome-stat, which has a time zone setting): the zone Sonomill counts days and hours in
+# ("today", plays per day, plays by hour, Discovery's trial days). It was UTC-4 (Trinidad) in five files, so an install
+# anywhere else got the wrong "today". config.json "timezone" (or SONO_TZ) is an IANA name such as "Europe/London"; empty
+# or unknown = this computer's own zone (Docker: the TZ variable in docker-compose.yml). Admin > Settings > Server.
+def time_zone(name=None):
+    from datetime import datetime
+    name = (os.environ.get("SONO_TZ") or CFG.get("timezone") or "") if name is None else name
+    name = str(name or "").strip()
+    if name:
+        try:
+            from zoneinfo import ZoneInfo
+            return ZoneInfo(name)
+        except Exception:                      # unknown name, or Windows without the tzdata package
+            pass
+    return datetime.now().astimezone().tzinfo
+
+
+TZ = time_zone()
+
+
 # 9 Dec 2026 (first-install rough edges): the owner's main playlist, folder and list file used to be "FULL PLAYLIST V2" in
 # about fifteen files. config.json "main_playlist" (or SONO_MAIN_PLAYLIST) names it; with no setting, an install that already
 # has library/FULL PLAYLIST V2 keeps that name, and a new install gets "Main Playlist". It is a folder and a file name, so

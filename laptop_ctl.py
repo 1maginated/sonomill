@@ -24,8 +24,10 @@ HOST = os.environ.get("LAPTOP_AGENT_HOST", __import__("sonopaths").LAPTOP_IP)
 
 
 def _configured_port(name):
+    # 14 Dec 2026 (item 37): the environment variable wins; else the port a paired Worker reported (config.json
+    # "laptop_agent_port", written by worker_pairing.py); else 8189.
     try:
-        port = int(os.environ.get(name, "8189"))
+        port = int(os.environ.get(name) or _sp.CFG.get("laptop_agent_port") or "8189")
     except (TypeError, ValueError):
         return 8189
     return port if 1024 <= port <= 65535 else 8189

@@ -28,7 +28,7 @@ export const PAGES = {
     title: 'Settings', icon: 'settings', load: () => import('./pages/settings.js'),
     // 9 Dec 2026 (owner: "some settings are hidden, I had to search for covers"): the first tab is an index of every setting,
     // wherever it lives, so nothing is reachable only through the command bar.
-    tabs: [{ id: 'all', title: 'All settings' }, { id: 'config', title: 'Appearance' }, { id: 'server', title: 'Server config' }, { id: 'covers', title: 'Covers' }, { id: 'worker', title: 'Worker' }, { id: 'lyrics', title: 'Lyrics' }, { id: 'keys', title: 'Services & keys' }, { id: 'access', title: 'Access & devices' }, { id: 'modules', title: 'Data sources' }],
+    tabs: [{ id: 'all', title: 'All settings' }, { id: 'config', title: 'Appearance' }, { id: 'server', title: 'Server config' }, { id: 'covers', title: 'Covers' }, { id: 'worker', title: 'Worker' }, { id: 'schedule', title: 'Schedule' }, { id: 'lyrics', title: 'Lyrics' }, { id: 'connect', title: 'Connections' }, { id: 'alerts', title: 'Alerts' }, { id: 'keys', title: 'Services & keys' }, { id: 'updates', title: 'Updates' }, { id: 'models', title: 'AI models' }, { id: 'access', title: 'Access & devices' }, { id: 'modules', title: 'Data sources' }],
   },
 };
 
@@ -88,13 +88,17 @@ export const isLab = p => !!p && (p.page === 'workbench' || p.page === 'lab' || 
 // where a data source is shown, for Settings > Data sources and search
 const SHOWN = {
   review: ['#/library/covers', 'Library, Covers'], covers: ['#/library/covers', 'Library, Covers'],
-  cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'],
+  cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'], exposure: ['#/settings/connect', 'Settings, Connections'],
   serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'],
   server_storage: ['#/system/machines', 'System, Machines'],
   navidrome: ['#/library/navidrome', 'Library, Navidrome'], tasks: ['#/system/jobs', 'System, Jobs'],
   server_power: ['#/system/machines', 'System, Machines'], pipeline: ['#/library', 'Library, Tagging'], listening_now: ['#/listening', 'Listening'], activity: ['#/library/tags', 'Library, Activity tags'],
   listening: ['#/listening', 'Listening'], brain_slate: ['#/listening', 'Listening'], laptop: ['#/system/machines', 'System, Machines'],
   laptop_power: ['#/system/machines', 'System, Machines'], listeners: ['#/listeners', 'Listeners'],
+  schedule: ['#/settings/schedule', 'Settings, Schedule'],
+  alert_settings: ['#/settings/alerts', 'Settings, Alerts'],
+  updates: ['#/settings/updates', 'Settings, Updates'],
+  model_presets: ['#/settings/models', 'Settings, AI models'],
 };
 export function shownAt(p) {
   if (SHOWN[p.id]) return { href: SHOWN[p.id][0], label: SHOWN[p.id][1] };

@@ -1,4 +1,4 @@
-// settings.js - Settings: All settings (an index of every setting, 9 Dec 2026), Appearance, Covers, Worker, Services & keys (pages/keys.js), Access & devices, Data sources.
+// settings.js - Settings: All settings (an index of every setting, 9 Dec 2026), Appearance, Covers, Worker, Schedule, Services & keys (pages/keys.js), Updates, Access & devices, Data sources.
 // Redesign (21 Nov 2026): panels are data sources now. Data sources lists each one, where the app shows it and how fresh it is;
 // it no longer draws unplaced panels as live cards (those are in Project, Lab).
 import { esc, age } from '../util.js';
@@ -13,6 +13,9 @@ import { toast } from '../ui/toast.js';
 import { mount as coverSettings } from './coversettings.js';
 import { mount as workerSettings } from './workersettings.js';
 import { mount as lyricsSettings } from './lyricssettings.js';
+import { mount as exposureSettings } from './exposuresettings.js';
+import { mount as alertSettings } from './alertsettings.js';
+import { mount as updateSettings } from './updatesettings.js';
 
 // 9 Dec 2026: All settings. One list of every setting in the dashboard, grouped the way an admin thinks about them, with the page
 // it lives on. Settings that belong beside their work (activity tags, request limits, backups) stay where they are and are linked
@@ -32,10 +35,16 @@ export const SETTINGS_INDEX = [
     { page: 'listeners', tab: 'access', icon: 'lock', name: 'Who can sign in', desc: 'Multi-user switch and the devices allowed in.' },
   ] },
   { title: 'Server', items: [
+    { page: 'settings', tab: 'connect', icon: 'network', name: 'Connections', desc: 'How listeners reach this server (home network, Tailscale, Funnel or your own domain), who can open the Admin tab, and the fast song path.' },
     { page: 'settings', tab: 'worker', icon: 'bot', name: 'Worker', desc: 'The helper on another computer: when it may run, pause, and what falls back to the server.' },
+    { page: 'settings', tab: 'schedule', icon: 'clock', name: 'Job times', desc: 'When the nightly digest, AI covers, backup and the other jobs run, or switch one off.' },
+    { page: 'settings', tab: 'alerts', icon: 'bell', name: 'Alerts', desc: 'Which problems reach your phone, how often you are reminded, a test message and the ntfy setup.' },
     { page: 'settings', tab: 'keys', icon: 'lock', name: 'Services and keys', desc: 'Your own API keys and contact details for MusicBrainz, Last.fm and AI services.' },
+    { page: 'settings', tab: 'server', icon: 'clock', name: 'Time zone', desc: 'When a day starts for plays per day, streaks and listening hours.' },
     { page: 'settings', tab: 'server', icon: 'file-text', name: 'Server config', desc: 'Everything else in config.json: paths, sources, player switches, networking, AI, the Ask box.' },
     { page: 'system', tab: 'backups', icon: 'hard-drive', name: 'Backups', desc: 'What is backed up, where to, and when.' },
+    { page: 'settings', tab: 'updates', icon: 'refresh-cw', name: 'Updates', desc: 'Whether Sonomill checks GitHub for a newer version each week, and the Stable or Beta channel.' },
+    { page: 'settings', tab: 'models', icon: 'cpu', name: 'AI models', desc: 'Standard or light models, and which suits this computer\'s memory and graphics card.' },
   ] },
   { title: 'This dashboard', items: [
     { page: 'settings', tab: 'config', icon: 'sliders', name: 'Appearance', desc: 'Theme, wallpaper, glass, text size, start page and the Today sections. Saved in this browser.' },
@@ -207,10 +216,23 @@ export function mount(root, ctx) {
   if (t === 'all') return settingsIndex(root);
   if (t === 'covers') return coverSettings(root);       // 2 Dec 2026: Settings > Covers (pages/coversettings.js)
   if (t === 'worker') return workerSettings(root);      // 7 Dec 2026: Settings > Worker (pages/workersettings.js)
+  if (t === 'connect') return exposureSettings(root);  // 10 Dec 2026: Settings > Connections (pages/exposuresettings.js)
   if (t === 'lyrics') return lyricsSettings(root);      // 9 Dec 2026: Settings > Lyrics (pages/lyricssettings.js, roadmap 16)
+  if (t === 'alerts') return alertSettings(root);       // 14 Dec 2026: Settings > Alerts (pages/alertsettings.js, roadmap 39)
+  if (t === 'updates') return updateSettings(root);    // 14 Dec 2026: Settings > Updates (pages/updatesettings.js, roadmap 29)
   if (t === 'server') {
     let dispose = null, gone = false;
     import('./serverconfig.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
+    return () => { gone = true; if (dispose) dispose(); };
+  }
+  if (t === 'models') {                     // 14 Dec 2026: Settings > AI models, the light preset (pages/modelsettings.js, roadmap 38)
+    let dispose = null, gone = false;
+    import('./modelsettings.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
+    return () => { gone = true; if (dispose) dispose(); };
+  }
+  if (t === 'schedule') {                   // 14 Dec 2026: Settings > Schedule, the job times (pages/schedulesettings.js, roadmap 41a)
+    let dispose = null, gone = false;
+    import('./schedulesettings.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
     return () => { gone = true; if (dispose) dispose(); };
   }
   if (t === 'keys') {                       // 2 Dec 2026: Services and keys (pages/keys.js, loaded only when opened)

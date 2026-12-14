@@ -321,5 +321,7 @@ async function boot() {
   }
   startRouter(onRoute);
   feedControl = startFeed((d, err) => { if (d) { store.set('feed', d); store.set('feedErr', null); } else store.set('feedErr', err); renderChrome(); });
+  // 14 Dec 2026 (roadmap 29): once per version, a popup when a newer Sonomill is out (updatepopup.js)
+  setTimeout(() => import('./updatepopup.js').then(m => m.maybeShowUpdate()).catch(() => {}), 2500);
 }
 boot();

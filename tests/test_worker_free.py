@@ -236,5 +236,18 @@ class CoverRunTest(Base):
         self.assertEqual(self.posts[-1][0], LAPTOP + "/free")
 
 
+class StateFileStaysOutOfGit(unittest.TestCase):
+    """14 Dec 2026: worker-loaded.json is rewritten at run time. While git tracked it, the first job that marked a model
+    made the checkout "edited", and updater.py refused every update."""
+
+    def test_ignored_and_not_shipped(self):
+        root = Path(__file__).resolve().parent.parent
+        self.assertIn("worker-loaded.json", (root / ".gitignore").read_text(encoding="utf-8").splitlines())
+        if (root / ".git").exists():
+            import subprocess
+            out = subprocess.run(["git", "-C", str(root), "ls-files", "worker-loaded.json"], capture_output=True, text=True)
+            self.assertEqual(out.stdout.strip(), "")
+
+
 if __name__ == "__main__":
     unittest.main()

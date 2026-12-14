@@ -26,6 +26,10 @@ async function act(action, body) {
 }
 
 const when = t => (t ? ago(Date.now() / 1000 - t) : 'never');
+// 10 Dec 2026: what this install has (panels\listeners.py _setup), so boxes that cannot apply stay hidden. An older server sends
+// no "setup": fall back to the fields it does send.
+const setupOf = d => d.setup || { tailscale: !!d.tailscale, public_link: !!d.public_url, shared_in: (d.tailnet || []).filter(t => !t.mine).length,
+  fast_path: !!d.direct, grant: !!d.tailscale && (!d.public_url || (d.tailnet || []).some(t => !t.mine)) };
 const outBox = lines => (lines && lines.length ? `<pre class="logview lx-out">${esc(lines.join('\n'))}</pre>` : '');
 const toggle = (label, attr, on) => `<div class="toggle" role="group" aria-label="${esc(label)}"><button type="button" ${attr}="1" aria-pressed="${!!on}">On</button><button type="button" ${attr}="0" aria-pressed="${!on}">Off</button></div>`;
 
@@ -109,7 +113,7 @@ function people(root, d) {
   const on = d.multiuser, others = d.people.filter(p => !p.owner);
   const head = `<div class="kpis"><div class="kpi"${on ? '' : ' data-tone="warn"'}><b>${on ? 'On' : 'Off'}</b><span>multi-user</span><i>${on ? 'loops run for everyone enabled' : 'only you; nothing runs for others'}</i></div>
     <div class="kpi"><b>${others.length}</b><span>other listeners</span><i>${others.filter(p => p.enabled).length} active</i></div>
-    <div class="kpi"><b>${d.devices.length || (d.tailscale ? 'any' : 'n/a')}</b><span>dashboard devices</span><i>${d.devices.length ? (d.enforcing ? 'enforced' : 'needs a dashboard restart') : (d.tailscale ? 'any tailnet device' : 'no Tailscale here')}</i></div>
+    ${d.tailscale || d.devices.length ? `<div class="kpi"><b>${d.devices.length || 'any'}</b><span>dashboard devices</span><i>${d.devices.length ? (d.enforcing ? 'enforced' : 'needs a dashboard restart') : 'any tailnet device'}</i></div>` : ''}
     <div class="kpi"><b>${d.pool_rule ? 'On' : 'Off'}</b><span>your music kept separate</span><i>smart-list folder rule</i></div></div>
     ${d.load_error ? `<div class="calm bad lx-gap">${icon('triangle-alert')}<span><b>users.json was ignored.</b> ${esc(d.load_error)}</span></div>` : ''}
     ${d.nd_error ? `<p class="calm-line lx-gap">${icon('info')}Navidrome snapshot unavailable: ${esc(d.nd_error)}</p>` : ''}
@@ -119,8 +123,22 @@ function people(root, d) {
     ${!others.length ? `<p class="calm-line lx-gap">${icon('info')}No other listeners yet. <a href="#/listeners/add">Add someone</a>: Sonomill makes their Navidrome account for you.</p>` : ''}
     ${on ? `<div class="switchrow lx-gap"><div><b>Pause everyone</b><div class="muted">Stops every sync, mix, digest and Discovery run for other listeners at once (multi-user off). Your own runs carry on exactly as before. Their songs, lists and accounts stay; they can still log in and play. Turn it back on under Access.</div></div>
       <button type="button" class="btn" data-do="pauseall">Pause everyone</button></div><div class="lx-res" aria-live="polite"></div>` : ''}`;
-  return section({ id: 'sum', ic: 'users', title: 'Listeners', sub: on ? 'multi-user is on' : 'multi-user is off', cls: 'full', body: head }) +
+  return resetCard(d) + section({ id: 'sum', ic: 'users', title: 'Listeners', sub: on ? 'multi-user is on' : 'multi-user is off', cls: 'full', body: head }) +
     d.people.map(p => personCard(p, d)).join('');
+}
+
+// 14 Dec 2026 (item 27): "Forgot password?" requests from the sign-in page. Approve only if you know it was them; that browser
+// then sets the new password itself within 24 hours. No link or code is ever sent anywhere.
+function resetCard(d) {
+  const rows = d.resets || [];
+  if (!rows.length) return '';
+  const when = t => new Date(t * 1000).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const body = rows.map(r => `<div class="switchrow lx-gap"><div><b>${esc(r.login)}</b> asked ${esc(when(r.created))}
+      <div class="muted">From ${esc(r.device)}.${r.other_device === 'yes' ? ' Their signed-in device said it was them.' : ''}</div></div>
+      <div class="lx-btns"><button type="button" class="btn pri" data-do="reset_approve" data-rid="${esc(r.id)}">Approve</button>
+      <button type="button" class="btn" data-do="reset_deny" data-rid="${esc(r.id)}">Deny</button></div></div>`).join('') +
+    '<div class="lx-res" aria-live="polite"></div>';
+  return section({ id: 'resets', ic: 'lock', title: 'Password resets', sub: `${rows.length} waiting`, cls: 'full', body });
 }
 
 function collect(card) {
@@ -181,8 +199,11 @@ function addTab(d, st) {
     ? `<p class="muted lx-gap"><b>How they connect:</b> no VPN needed. In any Subsonic player app (or a browser) the server is <code>${esc(d.public_url)}</code> with their own login. <button type="button" class="btn sm" data-copyurl="${esc(d.public_url)}">Copy link</button></p>` +
       // 24 Nov 2026 (MU-08): no direct link to copy any more. Songs from this address already go the fast way (Access tab, Fast song path).
       (d.direct ? `<p class="muted lx-gap"><b>Fast songs:</b> give them only this link. Songs from it are sent the fast direct way by themselves whenever that path is up (Access tab, Fast song path).</p>` : '')
-    : `<p class="calm-line lx-gap">${icon('triangle-alert')}The public link is off, so they need Tailscale: first lock it down (Access tab, Tailscale grant), then share only this PC with them.</p>`;
-  const extras = `<p class="muted lx-gap"><b>Optional, later:</b> more YouTube playlists on their card; <b>Show listen token</b> for Web Scrobbler browser listens (custom ListenBrainz URL <code>http://${esc(d.server_ip)}:8766/</code>, works only for someone on Tailscale).</p>`;
+    : setupOf(d).tailscale
+      ? `<p class="calm-line lx-gap">${icon('triangle-alert')}The public link is off, so they need Tailscale: first lock it down (Access tab, Tailscale grant), then share only this PC with them.</p>`
+      : `<p class="calm-line lx-gap">${icon('info')}They reach Navidrome the way you set it up: your LAN address, or your own domain if you added one. <a href="https://github.com/1maginated/sonomill/blob/main/docs/EXPOSURE.md" target="_blank" rel="noopener">Ways to reach it</a>.</p>`;
+  const extras = `<p class="muted lx-gap"><b>Optional, later:</b> more YouTube playlists on their card; <b>Show listen token</b> for Web Scrobbler browser listens${setupOf(d).tailscale
+    ? ` (custom ListenBrainz URL <code>http://${esc(d.server_ip)}:8766/</code>, works only for someone on Tailscale)` : ' (the token card shows the address to use)'}.</p>`;
   const modeSw = `<div class="switchrow"><div><b>Their Navidrome account</b><div class="muted">${create
       ? 'Sonomill makes it for you, signed in as the service admin.' : 'Pick an account you already made in Navidrome.'}</div></div>
     <div class="toggle" role="group" aria-label="Their Navidrome account"><button type="button" data-mode="create" aria-pressed="${create}">Make it for me</button><button type="button" data-mode="existing" aria-pressed="${!create}">They already have one</button></div></div>`;
@@ -231,6 +252,7 @@ function fastPath(d) {
 }
 
 function accessTab(d) {
+  const setup = setupOf(d);
   const allow = new Set(d.devices);
   const seen = new Set(d.tailnet.map(t => t.ip));
   const rows = d.tailnet.map(t => `<label class="lx-feat${t.mine ? '' : ' lock'}"><input type="checkbox" data-ip="${esc(t.ip)}" ${allow.has(t.ip) ? 'checked' : ''} ${t.mine ? '' : 'disabled'}>
@@ -246,15 +268,15 @@ function accessTab(d) {
     <p class="muted lx-gap">Test from their device: <code>Test-NetConnection ${esc(d.server_ip)} -Port 4533</code> and <code>-Port 8766</code> must work; 4540, 2283, 22, 445, 3389 and 8085 must fail. Steps: ${esc(RUNBOOK)}, step A.</p>`;
   return section({ id: 'sw', ic: 'power', title: 'Switches', sub: 'each one asks before it changes anything', cls: 'full', body: sw + '<div class="lx-res" aria-live="polite"></div>' }) +
     fastPath(d) +
-    // 9 Dec 2026: without Tailscale there is no tailnet to pick devices from; say who can open the dashboard instead
-    (!d.tailscale && !d.devices.length
-      ? section({ id: 'dev', ic: 'lock', title: 'Your devices', sub: 'not needed without Tailscale', cls: 'full',
-          body: `<p class="muted">Only this computer and Navidrome admins (through the Admin tab) can open the dashboard. If you set up Tailscale later, pick your own devices here.</p>` })
+    // 9 Dec 2026: without Tailscale there is no tailnet to pick devices from. 10 Dec 2026: the box is left out then (the
+    // checklist's "Dashboard limited to your devices" row says who can open the dashboard); it comes back with Tailscale.
+    (!d.tailscale && !d.devices.length ? ''
       : section({ id: 'dev', ic: 'lock', title: 'Your devices', sub: d.devices.length ? `${d.devices.length} allowed; ${d.enforcing ? 'enforced' : 'saved, enforced after a dashboard restart'}` : 'none set: every device on your tailnet can open it', cls: 'full',
       body: `<p class="muted">Only ticked devices (and this PC) can use the dashboard.</p><div class="lx-feats lx-gap">${rows || unavailable('tailscale status did not answer.')}</div>
         <div class="lx-btns"><button type="button" class="btn pri" data-do="devices">Save devices</button></div><div class="lx-res" aria-live="polite"></div>` })) +
     section({ id: 'chk', ic: 'shield', title: 'Security checklist', sub: 'before you share this PC', cls: 'full', body: `<div class="cks">${checks}</div>` }) +
-    section({ id: 'grant', ic: 'network', title: 'Tailscale grant', sub: 'only Navidrome and the listen receiver for shared-in people', cls: 'full', body: grant });
+    // 10 Dec 2026: only when guests come in over Tailscale (no public link) or someone from another tailnet is shared in already
+    (setup.grant ? section({ id: 'grant', ic: 'network', title: 'Tailscale grant', sub: setup.shared_in ? `${setup.shared_in} shared-in device(s); only Navidrome and the listen receiver for them` : 'only Navidrome and the listen receiver for shared-in people', cls: 'full', body: grant }) : '');
 }
 
 // ---------------------------------------------------------------- page
@@ -364,6 +386,7 @@ export function mount(root, ctx) {
       return;
     }
     if (k === 'pauseall') { if (await run(b, 'switch', { key: 'multiuser', on: false })) again(); return; }
+    if (k === 'reset_approve' || k === 'reset_deny') { if (await run(b, k, { id: b.dataset.rid })) again(); return; }
     if (k === 'log') {
       const r = await run(b, 'log', { uid, log: b.dataset.log });
       if (r) {                                                  // keep it on screen through the 30 s refresh, until Hide

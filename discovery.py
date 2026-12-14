@@ -33,7 +33,6 @@ REPORT_FILE = DIGEST_DIR / "discovery-report.md"
 DB_PATH = _sp.NDB
 DB_COPY = BASE_DIR / "navidrome_read.db"
 CANDIDATES_TSV = _users.state_dir() / "yt-discovery-candidates.tsv"
-TAKEOUT_TSV = _users.state_dir() / "yt-takeout-candidates.tsv"  # from takeout_candidates.py (Google Takeout watch history)
 NOWPLAYING_JSONL = BASE_DIR / "digest" / "nowplaying.jsonl"
 STREAMS_JSONL = BASE_DIR / "digest" / "streams.jsonl"
 LASTFM_KEY_FILE = BASE_DIR / "lastfm.key"          # older place for the key; sonokeys still reads it
@@ -54,7 +53,7 @@ STOP_FILE = SHARED_DIR / "STOP"
 ID_LOCK_TTL = 2 * 60 * 60
 STATE_LOCK_FILE = DIGEST_DIR / "state-write.lock"
 
-TZ_OFFSET = datetime.timezone(datetime.timedelta(hours=-4))
+TZ_OFFSET = _sp.TZ          # 10 Dec 2026: config "timezone" (was a fixed UTC-4, Trinidad)
 # Trial songs per week: the owner's 20 (decision 15 Nov 2026); another user's budget from users.json (default 10).
 WEEKLY_CAP = int(_users.get(_users.current())["budgets"].get("trial_per_week") or 20)
 # 24 Nov 2026 (DSC-03 b): the judge read a hardcoded 14 days and ignored the Listeners card's "Trial length (days)".
@@ -637,15 +636,14 @@ class DiscoveryEngine:
 # playlists. Browser listens are a bonus (repeated ones go first; matched ones already count as plays), never required, so a
 # listener whose app sends no plays still gets seeds. Each Mix row is checked (duration, AMV, owned, held, same song) and, when the
 # model Python and memory allow, heard: a 45 s preview is fingerprinted like the library and scored against the seeds. Slots are
-# filled by role (matches, fresh channels, other versions of songs you have) with at most 3 picks per seed. Takeout (played in
-# the last 90 days) and Last.fm similar artists only fill what is left. The old Last.fm "frontier" tag picks are gone.
+# filled by role (matches, fresh channels, other versions of songs you have) with at most 3 picks per seed. Last.fm similar
+# artists only fill what is left (14 Dec 2026: the owner's Google Takeout fallback was removed). The old Last.fm "frontier" tag picks are gone.
 # Plain `plan` previews and writes nothing; `plan --apply` writes state, plan-<cohort>.tsv and plan-<cohort>-skipped.tsv.
 MIX_SEEDS = 12                 # seed songs per listener (radio.N_SEEDS)
 MIX_DEPTH = 25                 # first entries read from each seed's YouTube Mix
 PER_SEED_CAP = 3               # eng review R2: one seed's Mix supplies at most 3 picks
 FRESH_SHARE = 0.2              # a fifth of the weekly cap for channels the listener has no song from (4 at 20, 2 at 10)
 VERSION_SHARE = 0.1            # a tenth for other versions (slowed, sped up ...) of songs the listener has (2 at 20)
-TAKEOUT_MAX_AGE_DAYS = 90
 SEARCH_BAD_WORDS = ["1 hour", "mix", "playlist", "full album", "mashup", "nightcore", "8d", "reaction"]  # ytsearch results only (R4)
 YT_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 AI_PY = _sp.AI / "venv" / "Scripts" / "python.exe"      # torch and transformers live here (embed-songs.py)
@@ -1189,20 +1187,7 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
             continue
         put(e, "match")
 
-    # 3. Only if the week is still short: Takeout songs played in the last 90 days, then Last.fm similar artists.
-    if len(planned) < cap_left:
-        cut = (now - datetime.timedelta(days=TAKEOUT_MAX_AGE_DAYS)).date().isoformat()
-        for d in _read_tsv(TAKEOUT_TSV):
-            if len(planned) >= cap_left:
-                break
-            if not d.get("title"):
-                continue
-            if (d.get("last") or "") < cut:
-                skip("", d.get("artist"), d.get("title"), "takeout", f"last played before {cut}")
-                continue
-            r = resolve(d.get("artist", ""), d["title"], d.get("url"), "takeout")
-            if r:
-                take(r[0], r[1], r[2], "takeout", "fallback", {"channel": r[3]})
+    # 3. Only if the week is still short: Last.fm similar artists (14 Dec 2026: the owner's Takeout fallback was removed).
     if len(planned) < cap_left and engine.lfm:
         artist_counts = collections.Counter(r[0] for r in lib)
         for artist, _n in artist_counts.most_common(10):

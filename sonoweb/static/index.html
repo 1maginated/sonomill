@@ -43,7 +43,13 @@
       <button class="primary" type="submit">Sign in</button>
       <p class="err" id="loginErr" role="alert"></p>
     </form>
+    <div class="row end"><button class="linkbtn" type="button" id="forgotBtn">Forgot password?</button></div>
+    <div id="resetBox" hidden></div>
   </section>
+
+  <section id="resetAsk" class="card glass thick narrow" hidden aria-live="polite"></section>
+  <dialog id="addDlg" class="glass thick addsheet" aria-labelledby="addDlgT"></dialog>
+  <dialog id="mixDlg" class="glass thick addsheet mixsheet" aria-labelledby="mixDlgT"></dialog>
 
   <section id="onb" class="card glass thick" hidden>
     <ol class="steps" id="onbSteps"><li>Genres</li><li>Artists</li><li>Keep or skip</li><li>Done</li></ol>
@@ -102,6 +108,9 @@
 <script src="static/app.js"></script>
 <script src="static/box.js"></script>
 <script src="static/account.js"></script>
+<script src="static/reset.js"></script>
+<script src="static/addto.js"></script>
+<script src="static/mixes.js"></script>
 <script src="static/home.js"></script>
 </body>
 </html>

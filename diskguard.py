@@ -135,6 +135,8 @@ def _write_status(st):
 
 def _alert(title, text, level):
     from sonomill.ops import health_alerts
+    if not health_alerts.allowed("disk:guard", level):    # Settings > Alerts (roadmap item 39): the owner may switch it off
+        return
     health_alerts.send(health_alerts.targets(), title, text, level)
 
 

@@ -117,6 +117,8 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .wk-why { margin: 0; font-size: var(--fs-lead); line-height: var(--lh-lead); font-weight: var(--fw-strong); text-wrap: balance; min-width: 0; overflow-wrap: anywhere; }
 .wk-now .muted { margin: 0; }
 .wk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-top: var(--s4); }
+.wk-code { margin: var(--s3) 0; font-size: var(--fs-lead); line-height: var(--lh-lead); font-weight: var(--fw-strong); letter-spacing: .12em; }
+.wk-cmd { margin: var(--s2) 0; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-row); overflow-x: auto; white-space: pre; }
 .wk-actions .btn .i { width: 1em; height: 1em; }
 .wk-pause { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .wk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s3) var(--s5); margin-top: var(--s3); }
@@ -132,6 +134,21 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .wk-more > summary::before { content: "+"; width: 1em; color: var(--text-2); }
 .wk-more[open] > summary::before { content: "\2212"; }
 @media (pointer: coarse), (max-width: 767px) { .wk-actions .btn, .wk .inp, .wk-more > summary { min-height: 44px; } .wk-inline input.inp:not([type="number"]) { max-width: none; } }
+
+/* ---------- Updates: Settings > Updates (14 Dec 2026, pages/updatesettings.js; roadmap 29; shares the .cs form pieces) ---------- */
+.up-lead { margin: 0; font-size: var(--fs-lead); line-height: var(--lh-lead); text-wrap: pretty; overflow-wrap: anywhere; }
+.up-need, .up-how { margin: var(--s3) 0 0; overflow-wrap: anywhere; }
+.up-sub { display: grid; gap: var(--s3); margin: var(--s3) 0 0 var(--s5); }
+.up-win { display: grid; gap: var(--s1); max-width: 22rem; }
+.up-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-top: var(--s4); }
+@media (pointer: coarse), (max-width: 767px) { .up-row .btn, .up-how .btn, .up-win .inp { min-height: 44px; } .up-sub { margin-left: 0; } }
+
+/* ---------- AI models: Settings > AI models (14 Dec 2026, pages/modelsettings.js; roadmap 38; shares .cs-check and .up-*) ---------- */
+.md-set { border: 0; margin: 0; padding: 0; display: grid; gap: var(--s4); }
+.md-row b { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.md-row small + small { margin-top: var(--s1); }
+.md-row code { overflow-wrap: anywhere; }
+@media (pointer: coarse), (max-width: 767px) { .md-row { min-height: 44px; } }
 
 /* ---------- Lyrics: Settings > Lyrics (9 Dec 2026, pages/lyricssettings.js; roadmap 16; shares the .cs and .wk form pieces) ---------- */
 .ly-lead { margin: 0; font-size: var(--fs-lead); line-height: var(--lh-lead); text-wrap: pretty; overflow-wrap: anywhere; }
@@ -261,3 +278,47 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 }
 @media (pointer: coarse), (max-width: 767px) { .crv-acts .btn, .crv-tools .btn, .crv-bar .btn, .crv-undo .btn, .crv .seg [role="radio"], .crv-sel select.inp { min-height: 44px; } .crv-chk { width: 44px; height: 44px; margin: -10px; } }
 @media (prefers-reduced-motion: reduce) { .crv-card { transition: none; } }
+
+/* ---------- Connections: Settings > Connections (10 Dec 2026, pages/exposuresettings.js; shares .cs, .cs-check, .ly-sub) ----------
+   The route list is the page's one strong element: each route is a row with what it reaches and two plain facts (HTTPS, CGNAT);
+   the chosen row gets an ink rule on its left, never the brand colour. */
+.cx-routes { border: 0; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.cx-route { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s1) var(--s3); align-items: center;
+  padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r-row); cursor: pointer;
+  box-shadow: inset 0 0 0 0 var(--ink); transition: box-shadow .15s ease, border-color .15s ease; }
+.cx-route:hover { border-color: var(--line-strong); }
+.cx-route.on { border-color: var(--line-strong); box-shadow: inset 4px 0 0 0 var(--ink); }
+.cx-route:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.cx-route input { margin: 0; accent-color: var(--ink); }
+.cx-route input:focus-visible { outline: none; box-shadow: none; }
+.cx-rt { display: grid; min-width: 0; }
+.cx-rt .muted { overflow-wrap: anywhere; }
+.cx-facts { display: grid; justify-items: end; color: var(--text-2); font-size: var(--fs-caption); line-height: var(--lh-caption); white-space: nowrap; }
+.cx-checks { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; margin-top: var(--s4); }
+.cx-out { flex: 1 1 100%; margin: 0; min-height: 1em; overflow-wrap: anywhere; }
+.cx-out:empty { display: none; }
+.cx-out.bad { color: var(--text); font-weight: var(--fw-strong); }
+.cx-steps { margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.cx-steps h4 { margin: 0 0 var(--s2); font-size: var(--fs-body); font-weight: var(--fw-heading); }
+.cx-steps ol { list-style: decimal; margin: 0; padding-left: 1.4em; display: grid; gap: var(--s2); max-width: 72ch; }
+.cx-steps li { padding-left: var(--s1); }
+.cx-steps li::marker { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.cx-steps li, .cx code { overflow-wrap: anywhere; }
+.cx-sugg { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; margin: var(--s3) 0 0; }
+.cx-sugg .muted { flex: 1 1 18em; }
+.cx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s4) var(--s5); }
+.cx-field { display: grid; gap: var(--s1); align-content: start; }
+.cx-field small, .cx-lock { color: var(--text-2); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.cx-field input.inp { width: 100%; }
+.cx-field input:disabled { opacity: .6; }
+.cx-lock { display: block; }
+.cx-tag { color: var(--text-2); font-size: var(--fs-caption); font-weight: normal; }
+.cx-fast { margin: 0; }
+.cx .ly-sub .cs-check { margin-top: var(--s1); }
+@media (prefers-reduced-motion: reduce) { .cx-route { transition: none; } }
+@media (max-width: 767px) {
+  .cx-route { grid-template-columns: auto minmax(0, 1fr); }
+  .cx-facts { grid-column: 2; justify-items: start; grid-auto-flow: column; gap: var(--s3); white-space: normal; }
+  .cx-checks .btn, .cx-sugg .btn, .cx .inp { min-height: 44px; }
+  .cx-checks .btn { flex: 1 1 auto; }
+}

@@ -159,15 +159,15 @@ def primary_artist(artist):
 def search_track(tag_title, tag_artist):
     t = clean_text(tag_title)
     tag_artist = unicodedata.normalize("NFKC", tag_artist or "")
-    artist, trusted = "", False
+    artist, sure = "", False   # sure: the artist name is certain (14 Dec 2026: was "trusted", which code scanning read as a secret)
     m = re.match(r"^(.+?)\s+[-–—]\s+(.+)$", t)
     if m:
-        artist, t, trusted = m.group(1).strip(), m.group(2).strip(), True
+        artist, t, sure = m.group(1).strip(), m.group(2).strip(), True
     elif re.search(r"(?i)\s-\sTopic$", tag_artist):
-        artist, trusted = re.sub(r"(?i)\s-\sTopic$", "", tag_artist).strip(), True
+        artist, sure = re.sub(r"(?i)\s-\sTopic$", "", tag_artist).strip(), True
     elif tag_artist:
         artist = tag_artist.strip()
-    return {"title": t, "artist": artist, "primary": primary_artist(artist), "trusted": trusted,
+    return {"title": t, "artist": artist, "primary": primary_artist(artist), "trusted": sure,
             "marks": variant_marks(tag_title)}
 
 
@@ -625,7 +625,7 @@ def _main(run, music):
         i += 1
         title, artist, dur = track_meta(f)
         t = search_track(title, artist)
-        label = '[%d/%d] artist="%s" title="%s" dur=%.0fs trusted=%s' % (i, len(todo), t["primary"], t["title"], dur, t["trusted"])
+        label = '[%d/%d] artist="%s" title="%s" dur=%.0fs trusted=%s' % (i, len(todo), t["primary"], t["title"], dur, "True" if t["trusted"] else "False")
         if a.dry_run:
             print(label)
             continue

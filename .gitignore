@@ -26,6 +26,7 @@ digest/
 *.lock
 *.err
 *-state.json
+worker-loaded.json
 *-cache.json
 *.npz
 __pycache__/

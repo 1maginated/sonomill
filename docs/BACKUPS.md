@@ -69,6 +69,9 @@ sonomill script backup.py snapshots       # list snapshots
 sonomill script backup.py check           # verify the repository (the nightly job also does this every Sunday)
 ```
 
+The built-in scheduler runs the backup every night. A server that uses Windows scheduled tasks instead needs its own task,
+once: `powershell -ExecutionPolicy Bypass -File contrib\windows\Register-BackupTask.ps1` (2:30 AM).
+
 With Docker, put `docker compose exec scheduler` in front. Running from a copy of the repository without pipx, use
 `python -m sonomill.ops.backup` in place of `sonomill script backup.py` (the backup code moved into the sonomill package;
 the old name keeps working through `sonomill script` and the scheduler).

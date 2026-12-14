@@ -682,6 +682,22 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return body if isinstance(body, dict) else None
 
+    def _worker_pair(self):
+        """14 Dec 2026 (item 37): a Worker's installer sends the pairing code from Settings > Worker (worker_pairing.py).
+        Not an owner device and not signed in, so the code is the check: single use, 10 minutes, 5 wrong tries, rate
+        limited, private addresses only. Never through the listener page's proxy."""
+        if self.headers.get("X-Sonomill-Proxy") or not host_allowed(self.headers.get("Host")):
+            self.close_connection = True
+            return self._send(403, {"error": "Pair from the Worker computer, using this server's address."})
+        body = self._json(2048)
+        if body is None:
+            return self._send(400, {"error": "bad json"})
+        import worker_pairing
+        code, out = worker_pairing.redeem(body.get("code"), self.client_address[0], body.get("port"),
+                                          body.get("name"), body.get("profile"), body.get("address"))
+        log("worker pairing from %s: %s" % (self.client_address[0], "paired" if code == 200 else code))
+        return self._send(code, out)
+
     def _ask(self):
         """Ask box (askbox.py, 7 Dec 2026): read-only questions about the dashboard's own data. This PC, the tailnet or a Navidrome
         admin through the listener page (whose answers never include hidden panels or owner-only names), POST with X-Dash."""
@@ -867,11 +883,37 @@ class Handler(BaseHTTPRequestHandler):
         log("action %s/%s from %s -> %s" % (pid, act, self.client_address[0], code))
         return self._send(code, res)
 
+    def _reset(self, route):
+        """POST /api/reset/<op> (14 Dec 2026, item 27 forgot password; dashboard/resetapi.py). Only the listener page calls it: a
+        valid proxy token (checked in parse_request) plus X-Sonomill-Reset: 1, which the Admin tab's proxy never passes on, so
+        neither a browser nor an admin page can reach these. Everything else gets a plain 404."""
+        if not getattr(self, "_proxied", False) or self.headers.get("X-Sonomill-Reset") != "1":
+            return self._send(404, {"error": "not found"})
+        op = route[len("/api/reset/"):]
+        if not re.fullmatch(r"[a-z_]{1,20}", op):
+            return self._send(404, {"error": "not found"})
+        body = self._json(8192)
+        if body is None:
+            return self._send(400, {"error": "bad json"})
+        import resetapi
+        try:
+            code, res = resetapi.handle(op, body, log)
+        except Exception:
+            log("reset %s error: %s" % (op, traceback.format_exc().splitlines()[-1]))
+            return self._send(500, {"error": "reset failed"})
+        if code == 200 and op in ("finish", "answer"):
+            _results.pop("listeners", None)
+        return self._send(code, res)
+
     def do_POST(self):
         try:
             route = self.path.split("?")[0]
+            if route == "/api/worker/pair":
+                return self._worker_pair()
             if route.startswith("/api/action/"):
                 return self._action(route)
+            if route.startswith("/api/reset/"):
+                return self._reset(route)
             if route.startswith("/api/review/"):
                 return self._review("POST", route, {})
             if route.startswith("/api/cover-audit/"):
@@ -1119,6 +1161,21 @@ if __name__ == "__main__":
             log("worker model watcher started")
         except Exception:
             log("worker model watcher failed: " + traceback.format_exc().splitlines()[-1])
+        try:                                                # 14 Dec 2026 (roadmap 29): weekly check for a newer release
+            import updatecheck
+            updatecheck.start(log=log)
+            log("update check started")
+        except Exception:
+            log("update check failed to start: " + traceback.format_exc().splitlines()[-1])
+    def _reset_sweep():                                 # 14 Dec 2026 (item 27): expiry and the 24-hour reminder for reset requests
+        import resetapi
+        while True:
+            time.sleep(600)
+            try:
+                resetapi.admin_rows()
+            except Exception:
+                log("reset sweep failed: " + traceback.format_exc().splitlines()[-1])
+    threading.Thread(target=_reset_sweep, daemon=True).start()
     bind = os.environ.get("DASH_HOST", "127.0.0.1")       # 30 Nov 2026: Docker sets 0.0.0.0 (the published port limits access)
     # 1 Dec 2026 (owner: no raw dashboard in public installs): the dashboard has no login of its own, so it no longer binds the
     # Tailscale address by itself. Admins use the listener page's Admin tab. The original server opts back in with

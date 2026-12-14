@@ -372,13 +372,14 @@ def trusted_nets():
     items = tuple(S.web()["trusted_proxies"])
     if _NETS["key"] != items:
         nets = []
-        for it in items:
+        for n, it in enumerate(items):
             word = it.lower()
             for x in (_WORDS["loopback"] + _local_subnets()) if word == "local" else _WORDS.get(word, (it,)):
                 try:
                     nets.append(ipaddress.ip_network(x, strict=False))
                 except ValueError:
-                    log("listener_web.trusted_proxies: ignored %r (not an address or range)" % x[:60])
+                    # 14 Dec 2026 (code scanning): the entry's number, not its text, so no setting value lands in the log
+                    log("listener_web.trusted_proxies: ignored entry %d (not an address or range)" % (n + 1))
         _NETS.update(key=items, nets=tuple(nets))
     return _NETS["nets"]
 
@@ -771,6 +772,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._login(body)
             if path == "/api/me/password":
                 return self._password(body)
+            if path in ("/api/reset/request", "/api/reset/finish"):      # 14 Dec 2026 (item 27): forgot password
+                from sonoweb import resetweb
+                fn = resetweb.request if path.endswith("request") else resetweb.finish
+                res, extra = fn(self, sys.modules[__name__], body, ApiError)
+                return self._send(200, res, extra=extra)
+            if path == "/api/me/reset/answer":
+                from sonoweb import resetweb
+                return self._send(200, resetweb.answer(self, sys.modules[__name__], self._session(), body, ApiError))
             if path == "/api/logout":
                 drop_session(self._sid())
                 return self._send(200, {"ok": True}, extra={"Set-Cookie": "%s=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict%s" % (
@@ -939,6 +948,12 @@ class Handler(BaseHTTPRequestHandler):
             return direct_route(self.headers.get("Host") or "")
         if path == "/api/ping":                                       # the probe from the Funnel page (CORS for that page only)
             raise _Ping()
+        if path == "/api/reset/status":                               # 14 Dec 2026 (item 27): no sign-in needed
+            from sonoweb import resetweb
+            return resetweb.status(self, sys.modules[__name__], ApiError)
+        if path == "/api/me/reset":
+            from sonoweb import resetweb
+            return resetweb.mine(self, sys.modules[__name__], self._session(), ApiError)
         if path == "/api/home":                                       # 30 Nov 2026 (#17): the listener's own dashboard
             s = self._session(listener=True)
             if not S.dash()["enabled"]:
@@ -991,6 +1006,12 @@ class Handler(BaseHTTPRequestHandler):
                 return {"server": songsearch.server_songs(ndclient.Subsonic(s["user"]), term)}
             except ndclient.NDError:
                 raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+        if path == "/api/playlists/mine":                             # 14 Dec 2026 (item 40): Find's "Add to" picker
+            from sonoweb import playlistweb
+            return playlistweb.mine(self._session(), ApiError)
+        if path == "/api/playlists/tracks":                           # 14 Dec 2026 (item 28): a mix's tracklist, own login
+            from sonoweb import playlistweb
+            return playlistweb.tracks(self._session(), one("id"), ApiError)
         if path == "/api/genres":                                     # 30 Nov 2026: browse your library by genre
             s = self._session()
             try:
@@ -1061,6 +1082,16 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/box/"):                              # describe-a-playlist box (sonoweb/boxweb.py)
             from sonoweb import boxweb
             return boxweb.route_post(self, path, body, ApiError)
+        if path in ("/api/playlists/add", "/api/playlists/new"):     # 14 Dec 2026 (item 40): Find's "Add to", own login
+            from sonoweb import playlistweb
+            fn = playlistweb.add if path.endswith("add") else playlistweb.new
+            return fn(self._session(), body, ApiError, log)
+        if path == "/api/playlists/copy":                             # 14 Dec 2026 (item 28): "Keep a copy" of a mix, own login
+            from sonoweb import playlistweb
+            return playlistweb.copy(self._session(), body, ApiError, log)
+        if path == "/api/playlists/feedback":                         # 14 Dec 2026 (item 28b): more or less like this mix
+            from sonoweb import playlistweb
+            return playlistweb.feedback(self._session(), body, ApiError, log)
         if path.startswith("/api/home/"):                            # 30 Nov 2026 (#17): always the session's own uid
             s = self._session(listener=True)
             if not S.dash()["enabled"]:

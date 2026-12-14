@@ -7,6 +7,8 @@
   "laptop_ip": "",
   "_main_playlist_note": "The name of your main playlist: its folder in the library, its list file and the playlist your app shows. Empty: an install that already has a 'FULL PLAYLIST V2' folder keeps that name, a new one uses 'Main Playlist'. Renaming later does not move songs: rename the folder and the .m3u8 file to match, then let Navidrome rescan.",
   "main_playlist": "",
+  "_timezone_note": "The time zone days and hours are counted in (plays per day, streaks, 'today', listening hours, Discovery's trial days). An IANA name such as 'Europe/London' or 'America/Port_of_Spain'. Empty: this computer's own zone (Docker: the TZ variable). Admin > Settings > Server.",
+  "timezone": "",
   "_clean_tags_note": "New YouTube downloads get Artist and Title split from the video title ('Artist - Song (Official Video)' becomes Artist 'Artist', Title 'Song'); the full title and the channel stay in SONOMILL_ORIGINAL_TITLE and SONOMILL_UPLOADER. false keeps yt-dlp's raw tags (channel as Artist, whole video title as Title).",
   "clean_tags": true,
   "players": {
@@ -68,6 +70,8 @@
   "listener_web": {
     "_note": "Sonomill listener page (sonoweb, 30 Nov 2026): sign in with the Navidrome login; onboarding, search and song requests. Private by default; publish behind HTTPS or Tailscale.",
     "enabled": true,
+    "_setup_note": "Admin > Settings > Connections edits this block, admin_web and fast_path. setup is the route picked there: local, lan, tailscale, funnel or domain (guidance only).",
+    "setup": "",
     "host": "127.0.0.1",
     "port": 4541,
     "_exposure": "How it is reached from other devices: docs/EXPOSURE.md. base_path is the path it is published under ('/' = its own host name); trusted_proxies are the reverse proxies whose X-Forwarded-For is believed; public_url is the address listeners are told.",
@@ -124,6 +128,15 @@
     "allow_ranges": [],
     "recheck_minutes": 10
   },
+  "fast_path": {
+    "_note": "Optional, Windows + Caddy: send songs from a Funnel address to a forwarded port (docs/EXPOSURE.md, Fast song path). Empty host = duckdns.domain in caddy_dir; empty caddy_dir = C:\\caddy.",
+    "enabled": true,
+    "host": "",
+    "caddy_dir": "",
+    "local_port": 8443
+  },
+  "_model_preset_note": "standard or light. Set it in Settings > AI models or with python model_presets.py --apply light, which also fills local_models, playlist_box model, assistant model and cover_processing ai_where, and keeps the old values in model_preset_prev for switching back.",
+  "model_preset": "standard",
   "local_models": {
     "_note": "Exact model ids for localmodels.py (python localmodels.py checks they are all on your AI server). Empty keeps the default: small is the Qwen3.5 4B, tagger follows small, big/artist/laptop_big are unused. A 32 GB CPU server might set big and tagger to a 35B-A3B MoE; laptop_big is a model on laptop_ip.",
     "big": "",

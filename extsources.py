@@ -1053,7 +1053,8 @@ def promote(which, apply=False, log=print, cfg=None, refresh_lists=True):
             log("  would move %s -> %s (MusicBrainz %s)" % (r["file"], dest, (r.get("musicbrainz") or {}).get("status")))
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
-        src.replace(dest)
+        import durable                            # 10 Dec 2026: whole file in one step, also when the quarantine is on another drive
+        durable.move_into_place(src, dest)
         (qdir / "promoted").mkdir(exist_ok=True)
         r["promoted"] = int(time.time())
         (qdir / "promoted" / (r["key"] + ".source.json")).write_text(json.dumps(r, ensure_ascii=False, indent=1),

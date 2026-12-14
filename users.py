@@ -47,7 +47,7 @@ PER_USER_STATE = [
     "brain-naming-last.txt", "curator-apply.log", "curator-rebuild.log",
     "recommendation-dry-run.json", "recommendation-dry-run.md", "playlist-snapshots/*.json",
     "digest.json", "digest-report.md", "history/*.json",
-    "yt-discovery-candidates.tsv", "yt-takeout-candidates.tsv",
+    "yt-discovery-candidates.tsv",
 ]
 # Owner state that lives outside digest\ today: {rel under state_dir(): legacy path}
 PER_USER_LEGACY = {"daily-mixes-state.json": str(_sp.MUSIC / r"daily-mixes-state.json")}
@@ -55,7 +55,7 @@ OWNER_UID = "u1"
 UID_RE = re.compile(r"^[a-z][a-z0-9]{0,15}$")
 
 FEATURES = ("mixes", "brain", "discovery", "recommend", "radio", "digest", "receiver",
-            "brain_radio", "anime", "takeout", "dashboard")   # "immich" removed 14 Dec 2026 (item 35)
+            "brain_radio", "dashboard")   # 14 Dec 2026: "immich" (item 35), "anime" and "takeout" removed (owner's decision)
 # Plan 7 q1 (owner-approved default, 21 Nov 2026): what a new listener gets. The rest stays the owner's.
 NEW_USER_FEATURES = {f: f in ("mixes", "brain", "discovery", "recommend", "radio", "digest", "receiver") for f in FEATURES}
 # Today's values (21 Nov 2026): brainreg.CAP 30, Discovery 20 a week for 14 days, sync.ps1 $GymCap 6. None = no per-user cap.

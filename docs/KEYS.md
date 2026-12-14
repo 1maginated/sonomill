@@ -13,8 +13,7 @@ images and upgrades, readable only by its owner on Linux and macOS).
 **Or with environment variables** (Docker: in `.env`, see `.env.example`). An environment variable wins over a key saved in
 the dashboard, and the dashboard then shows "Set by an environment variable".
 
-Installs from before December 2026 keep working: an older key file next to Sonomill (`lastfm.key`, `freellm.key`,
-`tavily-key.txt`) is still read, and Settings shows it as "From an older key file".
+Installs from before December 2026 keep working: an older key file next to Sonomill (`lastfm.key`, `freellm.key`) is still read, and Settings shows it as "From an older key file".
 
 ## Services
 
