@@ -38,6 +38,7 @@ export const SETTINGS_INDEX = [
     { page: 'settings', tab: 'connect', icon: 'network', name: 'Connections', desc: 'How listeners reach this server (home network, Tailscale, Funnel or your own domain), who can open the Admin tab, and the fast song path.' },
     { page: 'settings', tab: 'worker', icon: 'bot', name: 'Worker', desc: 'The helper on another computer: when it may run, pause, and what falls back to the server.' },
     { page: 'settings', tab: 'schedule', icon: 'clock', name: 'Job times', desc: 'When the nightly digest, AI covers, backup and the other jobs run, or switch one off.' },
+    { page: 'settings', tab: 'storage', icon: 'hard-drive', name: 'Storage and backups', desc: 'Where music, data and backups live, the free space that stops jobs, and how many backups are kept.' },
     { page: 'settings', tab: 'alerts', icon: 'bell', name: 'Alerts', desc: 'Which problems reach your phone, how often you are reminded, a test message and the ntfy setup.' },
     { page: 'settings', tab: 'keys', icon: 'lock', name: 'Services and keys', desc: 'Your own API keys and contact details for MusicBrainz, Last.fm and AI services.' },
     { page: 'settings', tab: 'server', icon: 'clock', name: 'Time zone', desc: 'When a day starts for plays per day, streaks and listening hours.' },
@@ -222,6 +223,11 @@ export function mount(root, ctx) {
   if (t === 'server') {
     let dispose = null, gone = false;
     import('./serverconfig.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
+    return () => { gone = true; if (dispose) dispose(); };
+  }
+  if (t === 'storage') {                    // 14 Dec 2026: Settings > Storage and backups (pages/storagesettings.js, roadmap 41c)
+    let dispose = null, gone = false;
+    import('./storagesettings.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
     return () => { gone = true; if (dispose) dispose(); };
   }
   if (t === 'schedule') {                   // 14 Dec 2026: Settings > Schedule, the job times (pages/schedulesettings.js, roadmap 41a)

@@ -10,6 +10,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Settings > Storage and backups: see where music, Sonomill's data and the backups live with the free space left, set
+  the free space at which the storage guard warns, holds jobs and lets them run again, and choose what goes into the
+  nightly backup and how many daily, weekly and monthly backups are kept. Every change asks first.
 - Settings > Connections: choose how people reach your server (this computer, home network, Tailscale, Tailscale
   Funnel or your own domain), follow that route's steps, and edit the public address, the Admin tab's reach and
   sign-in limits without editing files. "Check my connection" says whether your internet provider uses CGNAT, and

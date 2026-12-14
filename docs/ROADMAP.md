@@ -245,6 +245,9 @@ with any check still to run on the server named.
     41b. Settings > Worker: the idle-unload minutes from item 33 and the pairing from item 37. (Should)
     41c. Settings > Storage and backups: music, backup and cache folders, the storage guard limits (item 20) and the
          backup time and how many to keep. Folder moves are checked and never move files by themselves. (Should)
+         Built 14 Dec 2026: folders shown read only with free space (moving the music folder stays in Server config
+         and the guide, since Navidrome's mount changes with it); guard levels, backup contents, how many to keep and
+         the weekly check day are editable; the backup time links to Settings > Schedule.
     41d. "How people reach Sonomill": a read-only page that shows how the server is reachable now (home network only,
          Tailscale, a reverse proxy) and links the guide for changing it. Sonomill does not open router ports itself.
          (Could)

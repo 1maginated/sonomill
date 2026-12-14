@@ -315,3 +315,13 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
   .cx-checks .btn, .cx-sugg .btn, .cx .inp { min-height: 44px; }
   .cx-checks .btn { flex: 1 1 auto; }
 }
+
+/* Settings > Storage and backups (14 Dec 2026, roadmap item 41c): the folder list. Tokens only. */
+.st-folders { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+.st-folders li { display: grid; grid-template-columns: minmax(8em, auto) minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline; }
+.st-path { overflow-wrap: anywhere; color: var(--text-2); }
+@media (max-width: 767px) {
+  .st-folders li { grid-template-columns: minmax(0, 1fr) auto; }
+  .st-path { grid-column: 1 / -1; grid-row: 2; }
+  .st .inp, .st .btn { min-height: 44px; }
+}
