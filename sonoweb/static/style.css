@@ -257,6 +257,19 @@ table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); } td,
 .cols .col { flex: 1 1 0; min-width: 2px; background: var(--accent); border-radius: 4px 4px 0 0; cursor: default; transform-origin: bottom; }
 .cols .col.zero { background: var(--line); }
 .cols .col:hover, .spark i:hover { opacity: .7; }
+/* 10 Dec 2026 (idea from navidrome-stat): weekday x hour heatmap and the month card on Home */
+.hm, .hm-axis { display: grid; grid-template-columns: 2.6em repeat(24, minmax(0, 1fr)); gap: 3px; }
+.hm-day { font-size: var(--fs-caption); color: var(--muted); align-self: center; }
+.hm-c { aspect-ratio: 1; min-height: 8px; border-radius: 3px; background: color-mix(in oklch, var(--chart-1) calc(var(--a) * 100%), transparent); cursor: default; }
+.hm-c.zero { background: var(--chip); }
+.hm-c:hover { outline: 2px solid var(--text); outline-offset: 1px; }
+.hm-axis { margin-top: 6px; font-size: var(--fs-caption); color: var(--muted); font-variant-numeric: tabular-nums; }
+.hm-axis span { white-space: nowrap; }
+.hm-peak { margin: 0 0 10px; color: var(--text-2); text-wrap: balance; }
+.hm-tw { overflow-x: auto; }
+.mo-h { font-size: var(--fs-body); font-weight: var(--fw-heading); margin: 14px 0 2px; }
+#hMonth .facts { margin-top: 12px; }
+@media (max-width: 480px) { .hm, .hm-axis { gap: 2px; grid-template-columns: 2.2em repeat(24, minmax(0, 1fr)); } .hm-c { border-radius: 2px; min-height: 6px; } }
 .axis { display: flex; justify-content: space-between; font-size: var(--fs-caption); color: var(--muted); margin-top: 4px; }
 .tableview { margin-top: 6px; font-size: var(--fs-body); } .tableview summary, details summary { cursor: pointer; color: var(--muted); min-height: 32px; }
 .tableview table { margin-top: 6px; }
