@@ -144,7 +144,7 @@ function formHtml(d, draft) {
   return `
     <div class="cs-block"><h4>Addresses</h4>
       <div class="cx-grid">
-        ${textRow(d, draft, 'listener_web.public_url', { ph: 'https://music.example.com/sonomill/' })}
+        ${textRow(d, draft, 'listener_web.public_url', { ph: 'e.g. https://music.example.com/sonomill/' })}
         ${textRow(d, draft, 'listener_web.base_path', { ph: '/sonomill' })}
         ${d.docker ? '' : textRow(d, draft, 'listener_web.host', { ph: '127.0.0.1' })}
         ${d.docker ? '' : textRow(d, draft, 'listener_web.port', { num: true })}
@@ -154,13 +154,13 @@ function formHtml(d, draft) {
     <div class="cs-block"><h4>Admin tab</h4>
       <div class="switchrow"><div><b>${esc(field(d, 'admin_web.access').label)}</b><div class="muted">${esc(ACCESS_SUB[acc] || '')}</div>${lockNote(d, 'admin_web.access')}</div>
         ${d.locked['admin_web.access'] ? '' : seg('Who can open the Admin tab', ACCESS, acc, 'acc')}</div>
-      ${textRow(d, draft, 'admin_web.allow_ranges', { ph: '192.168.1.0/24' })}
+      ${textRow(d, draft, 'admin_web.allow_ranges', { ph: 'e.g. 192.168.1.0/24' })}
       <p class="sx-foot">The dashboard itself (port 4540) is never published. Admins always reach it through this Admin tab.</p>
     </div>
     <div class="cs-block"><h4>Sign-in safety</h4>
       <div class="cx-grid">
-        ${textRow(d, draft, 'listener_web.trusted_proxies', { ph: 'loopback' })}
-        ${textRow(d, draft, 'listener_web.blocked_logins', { ph: 'none' })}
+        ${textRow(d, draft, 'listener_web.trusted_proxies', {})}
+        ${textRow(d, draft, 'listener_web.blocked_logins', {})}
         ${textRow(d, draft, 'listener_web.session_hours', { num: true })}
         ${textRow(d, draft, 'listener_web.login_fails_per_10min', { num: true })}
       </div>
@@ -172,8 +172,8 @@ function formHtml(d, draft) {
         : 'Off: songs always go through the listener address. Nothing else changes for listeners.')}
       <div class="ly-sub" ${fastOn ? '' : 'hidden'}>
         <div class="cx-grid">
-          ${textRow(d, draft, 'fast_path.host', { ph: 'myname.duckdns.org' })}
-          ${textRow(d, draft, 'fast_path.caddy_dir', { ph: 'C:\\caddy' })}
+          ${textRow(d, draft, 'fast_path.host', { ph: 'e.g. myname.duckdns.org' })}
+          ${textRow(d, draft, 'fast_path.caddy_dir', { ph: 'C:\\caddy (default)' })}
           ${textRow(d, draft, 'fast_path.local_port', { num: true })}
         </div>
         ${checkRow(d, draft, 'listener_web.direct_page')}

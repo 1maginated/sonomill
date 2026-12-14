@@ -293,7 +293,9 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .cx-out.bad { color: var(--text); font-weight: var(--fw-strong); }
 .cx-steps { margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line); }
 .cx-steps h4 { margin: 0 0 var(--s2); font-size: var(--fs-body); font-weight: var(--fw-heading); }
-.cx-steps ol { margin: 0; padding-left: 1.4em; display: grid; gap: var(--s2); max-width: 72ch; }
+.cx-steps ol { list-style: decimal; margin: 0; padding-left: 1.4em; display: grid; gap: var(--s2); max-width: 72ch; }
+.cx-steps li { padding-left: var(--s1); }
+.cx-steps li::marker { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .cx-steps li, .cx code { overflow-wrap: anywhere; }
 .cx-sugg { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; margin: var(--s3) 0 0; }
 .cx-sugg .muted { flex: 1 1 18em; }
