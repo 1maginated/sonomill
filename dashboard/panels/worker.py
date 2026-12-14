@@ -2,7 +2,8 @@
 
 Data and rules live in worker_settings.py (the "worker" block of config.json) and worker_rules.py; laptop_llm.py does the
 live check. Shown on the Admin tab too (Navidrome admins), so nothing here is owner-only. docs/WORKER.md explains it.
-Actions: check {} (one live check, about 2 s); pause {minutes|null}; resume {}; save {changes} (asks first).
+Actions: check {} (one live check, about 2 s); pause {minutes|null} (also unloads Sonomill's models there); resume {};
+save {changes} (asks first).
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -75,6 +76,11 @@ def act(action, body, ctx):
         cfg = WS.pause(m)
         why = WS.paused(cfg, datetime.now())
         ctx.log("worker paused (%s)" % why)
+        try:                                    # 14 Dec 2026: a pause also unloads the models Sonomill loaded there, at once
+            import worker_free
+            worker_free.free_async([why], log=ctx.log)
+        except Exception:
+            pass
         return 200, {"ok": True, "message": why[0].upper() + why[1:] + "."}
     if action == "resume":
         WS.resume()

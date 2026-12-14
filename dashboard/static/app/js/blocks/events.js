@@ -11,7 +11,7 @@ export const TIER = {
   attention: ['Worth a look', 'Nothing is down'],
   tooling: ['Dashboard and Lab', "The dashboard's own wiring and experiments; never counted in the headline"],
 };
-const SHORT = { serverhealth: 'Server', tasks: 'Scheduled tasks', pipeline: 'Tagging', next: 'Backlog', navidrome: 'Navidrome', immich: 'Immich',
+const SHORT = { serverhealth: 'Server', tasks: 'Scheduled tasks', pipeline: 'Tagging', next: 'Backlog', navidrome: 'Navidrome',
   model_bench: 'Lab: model bench', design_lab: 'Lab: design', covers: 'Covers', review: 'Cover review', listening: 'Listening' };
 const DEST = { pipeline: '#/library', tasks: '#/system/jobs', design_lab: '#/project/lab', model_bench: '#/project/lab', next: '#/overview/todo',
   covers: '#/library/covers', review: '#/library/covers', listening: '#/listening' };

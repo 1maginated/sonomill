@@ -243,7 +243,7 @@ class PanelTest(Base):
 
     def test_not_hidden_from_admin_tab(self):
         src = (ROOT / "dashboard" / "server.py").read_text(encoding="utf-8")
-        self.assertNotIn('"cover_settings"', src.split("PROXY_HIDDEN", 1)[1].split("}", 1)[0])
+        self.assertNotIn('"cover_settings"', src.split("\nPROXY_HIDDEN = ", 1)[1].split("\n", 1)[0])
 
 
 if __name__ == "__main__":

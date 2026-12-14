@@ -85,7 +85,13 @@ class ProxyScrub(unittest.TestCase):
     def test_proxied_logs_answer_has_no_immich_but_local_keeps_it(self):
         tmp = Path(tempfile.mkdtemp(prefix="dashscrub-"))
         (tmp / "proxy.token").write_text("T" * 43, encoding="ascii")
-        with mock.patch.object(self.server, "PROXY_TOKEN", tmp / "proxy.token"):
+        # 14 Dec 2026: the Photos page and Immich panel are gone (roadmap item 35), but an install may still list Immich
+        # in its own logs.json or health_services; the scrub keeps it out of proxied answers.
+        cfg = tmp / "logs.json"
+        cfg.write_text(json.dumps({"scopes": ["Navidrome", "Immich", "Server"], "empty_scopes": {"Immich": "no log"}, "logs": []}),
+                       encoding="utf-8")
+        import events_journal
+        with mock.patch.object(self.server, "PROXY_TOKEN", tmp / "proxy.token"), mock.patch.object(events_journal, "LOGS_JSON", str(cfg)):
             self.server._ptok.update(mt=None, v=None)
             httpd = ThreadingHTTPServer(("127.0.0.1", 0), self.server.Handler)
             threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -100,7 +106,7 @@ class ProxyScrub(unittest.TestCase):
                 self.assertNotIn("immich", body.lower())
                 st, local = get({})
                 self.assertEqual(st, 200)
-                self.assertIn("Immich", json.loads(local).get("scopes", []))
+                self.assertIn("Immich", json.loads(local).get("scopes", []))   # the owner's own copy is unchanged
             finally:
                 httpd.shutdown(); httpd.server_close()
 

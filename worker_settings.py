@@ -35,12 +35,14 @@ PROFILES = {
                 "gpu_temp_max_c": 83, "running_ram_free_min_gb": 1.5, "running_gpu_temp_max_c": 88},
 }
 OTHER = {"profile": "laptop", "block_fullscreen": True, "blocked_programs": [], "active_hours": "",
-         "fallback": ["server", "cloud"], "wait_sec": 0, "server_task": "private", "cloud_task": "quick", "paused_until": ""}
+         "fallback": ["server", "cloud"], "wait_sec": 0, "server_task": "private", "cloud_task": "quick", "paused_until": "",
+         "unload_idle_min": 15}   # 14 Dec 2026: worker_free.py unloads Sonomill's models after this many unused minutes (0 = only on pause)
 DEFAULTS = dict(OTHER, **PROFILES["laptop"])
 EDITABLE = tuple(k for k in DEFAULTS if k != "paused_until")
 TARGETS = ("server", "cloud")
 LIMITS = {"cpu_max_pct": (1, 100), "gpu_util_max_pct": (1, 100), "ram_free_min_gb": (0, 512), "vram_free_min_gb": (0, 256),
-          "gpu_temp_max_c": (40, 110), "running_ram_free_min_gb": (0, 512), "running_gpu_temp_max_c": (40, 110), "wait_sec": (0, 86400)}
+          "gpu_temp_max_c": (40, 110), "running_ram_free_min_gb": (0, 512), "running_gpu_temp_max_c": (40, 110), "wait_sec": (0, 86400),
+          "unload_idle_min": (0, 1440)}
 _HOURS = re.compile(r"^\s*([01]\d|2[0-3]):([0-5]\d)\s*-\s*([01]\d|2[0-3]):([0-5]\d)\s*$")
 _cache = {"t": 0.0, "mt": None, "v": None}
 

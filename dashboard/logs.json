@@ -1,6 +1,6 @@
 {
-  "scopes": ["Navidrome", "Immich", "Server", "Project"],
-  "empty_scopes": {"Immich": "Immich writes no log file this dashboard can read. Its containers are in the Docker table on Server, Services and storage."},
+  "scopes": ["Navidrome", "Server", "Project"],
+  "empty_scopes": {},
   "logs": [
     {"id": "lyrics-sync", "label": "Lyrics sync", "scope": "Navidrome", "path": "C:\\navidrome\\lyrics-sync.log"},
     {"id": "genre-tagger", "label": "Genre tagger", "scope": "Navidrome", "path": "C:\\navidrome\\genre-tagger.log"},

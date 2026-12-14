@@ -5,8 +5,8 @@ import { arr } from './shared.js';
 import { icon } from '../ui/icon.js';
 import { statusPill } from '../ui/pill.js';
 
-const ICONS = { navidrome: 'music', immich: 'image', server: 'server', project: 'layers' };
-export const SOURCES = { navidrome: 'Navidrome', immich: 'Immich', server: 'Server', project: 'Project' };
+const ICONS = { navidrome: 'music', server: 'server', project: 'layers' };
+export const SOURCES = { navidrome: 'Navidrome', server: 'Server', project: 'Project' };
 const STATE = { running: ['run', 'Running'], waiting: ['info', 'Waiting'], stale: ['warn', 'Stale'], done: ['ok', 'Finished'] };
 
 export const srcLabel = s => SOURCES[s] || String(s || '');

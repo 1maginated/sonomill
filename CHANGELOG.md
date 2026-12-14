@@ -34,6 +34,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 - The dashboard's Git sync card (Commit now, Pull now) and the Project > Git tab are gone. They ran the owner's
   own git scripts and were never part of Sonomill. The Sonomill Worker no longer runs git pulls, so drop
   `-GitPullScript` from any saved install command; `LAPTOP_GIT_AGENT_PORT` is no longer read.
+- The dashboard's Photos page and its Immich panel. They watched the original server's own photo app and were never part
+  of Sonomill. The dashboard also stops checking port 2283 every minute. To keep watching Immich in System > Health, add
+  it to `health_services` in `config.json` (the example in `config.example.json` shows how).
 
 ## [0.2.0] - 2026-12-11
 

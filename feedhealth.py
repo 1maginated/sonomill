@@ -194,6 +194,9 @@ def check():
         elif (ds["pending_ops"] or 0) > 0 and st and age is not None and age > 12:
             out.append({"key": "feed:drive-upload", "name": "Google Drive uploads", "level": "warn",
                         "text": "%d Drive changes still waiting to upload %s after the last backup" % (ds["pending_ops"], _fmt_h(age))})
+        elif ds["pending_ops"] is not None:                       # 14 Dec 2026: an ok row, so the alert can say "Fixed"
+            out.append({"key": "feed:drive-upload", "name": "Google Drive uploads", "level": "ok",
+                        "text": "Google Drive for Desktop is running and keeping up"})
     except Exception:
         pass
     try:

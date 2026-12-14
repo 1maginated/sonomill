@@ -39,11 +39,10 @@ import users as _users   # multi-user slice 3: per-user state; the owner's paths
 OUT = _users.state_dir()
 REPORT = OUT / "recommendation-dry-run.md"
 DATA = OUT / "recommendation-dry-run.json"
-# anime/manga and Immich are owner-only features (plan 7 q1): other users point at their own (absent) copies, i.e. none
+# anime/manga are owner-only features (plan 7 q1): other users point at their own (absent) copies, i.e. none
 _ANIME = (HERE / "digest") if _users.has(_users.current(), "anime") else OUT
 ANIME_LIST = _ANIME / "anime" / "anime.json"
 ANIME_THEMES = _ANIME / "anime" / "anime-themes.json"
-IMMICH = ((HERE / "digest") if _users.has(_users.current(), "immich") else OUT) / "immich.json"
 TZ = digest.TZ
 RECENT_DAYS = 14
 RECENT_HALF_LIFE = 3.0
@@ -114,32 +113,6 @@ def anime_signals(songs):
             if value > out.get(sid, (0, ""))[0]:
                 out[sid] = (value, label, status == 1)
     return out, {"available": True, "active_matches": len(out), "reason": "high-confidence library theme matches only"}
-
-
-def immich_signal(now):
-    """Use only a well-supported active travel context; normal daily photos do not imply a music mood."""
-    data = read_json(IMMICH)
-    if not data:
-        return {}, {"available": False, "active": False, "reason": "Immich digest unavailable"}
-    today = datetime.fromtimestamp(now, TZ).date().isoformat()
-    current = next((d for d in (data.get("music_link") or {}).get("days", []) if d.get("date") == today), None)
-    # This is intentionally a narrow gate.  The digest contains no reliable mood/activity label, so photo volume,
-    # home location and metadata alone must not change music.  A current trip can become a small genre nudge only
-    # after this history has supplied enough prior abroad listening evidence.
-    if not current or not current.get("abroad"):
-        return {}, {"available": True, "active": False, "reason": "no active trip context; Immich stays neutral"}
-    abroad = [d for d in (data.get("music_link") or {}).get("days", []) if d.get("abroad") and d.get("top_genres")]
-    if sum(int(d.get("plays") or 0) for d in abroad) < 20:
-        return {}, {"available": True, "active": False, "reason": "active trip has too little prior trip-listening evidence"}
-    strength = Counter()
-    for day in abroad:
-        for rank, genre in enumerate(day.get("top_genres") or []):
-            strength[genre] += (3 - rank) * min(1.0, int(day.get("plays") or 0) / 20.0)
-    top = dict(strength.most_common(5))
-    denom = max(top.values(), default=1)
-    return {genre: 0.04 * value / denom for genre, value in top.items()}, {
-        "available": True, "active": True, "reason": "active trip context with prior trip listening", "genres": list(top),
-    }
 
 
 def weighted_plays(plays, now, days, half_life):
@@ -328,7 +301,6 @@ def analyse(now, count, keep_all=False, uid=None):
     skip_events, skip_counts = build_skip_evidence(db, nd2vid, server_plays, now)
     dislike = skipdata.dislikes(now, uid=uid)
     anime, anime_info = anime_signals(songs)
-    immich_genres, immich_info = immich_signal(now)
     total_plays = Counter(sid for _t, sid in taste_plays)
     recent_ids = {sid for t, sid in taste_plays if now - t <= EXCLUDE_RECENT_DAYS * 86400}
     gap_info = {"plays": 0, "songs": 0}
@@ -413,7 +385,6 @@ def analyse(now, count, keep_all=False, uid=None):
         cluster = cluster_of[sid]
         gp = [genre_pref.get(g, 1.0) for g in (song["genres"] or ["(no genre)"])]
         genre_score = sum(gp) / len(gp)
-        immich_bonus = max((immich_genres.get(g, 0.0) for g in (song["genres"] or [])), default=0.0)
         fresh_score, fresh_weight = library_freshness(song)
         anime_bonus, anime_label, anime_current = anime.get(sid, (0.0, "", False))
         nplay = total_plays.get(sid, 0)
@@ -430,7 +401,7 @@ def analyse(now, count, keep_all=False, uid=None):
         # Familiarity is deliberately small: the goal is recommendation, not a Top 100 clone.
         score = (0.38 * affinity[sid] + 0.22 * pref + 0.15 * genre_component +
                  0.15 * novelty + 0.05 * context_component + 0.05 * replay + explicit +
-                 0.05 * fresh_score + anime_bonus + immich_bonus)
+                 0.05 * fresh_score + anime_bonus)
         # Negative seeds make close neighbours less likely.  This is capped at a nudge, not a hard genre ban.
         score -= 0.12 * negative_affinity[sid]
         if RATING_RULES and rated in (1, 2):
@@ -455,8 +426,6 @@ def analyse(now, count, keep_all=False, uid=None):
             reasons.append("%s has positive listening lift" % preferred_genres[0])
         if fresh_score >= 0.80:
             reasons.append("recent library addition")
-        if immich_bonus:
-            reasons.append("active-trip context")
         if net > 0:
             reasons.append("skip caution %.2f" % net)
         rows.append({
@@ -465,7 +434,7 @@ def analyse(now, count, keep_all=False, uid=None):
             "affinity": round(affinity[sid], 4), "plays": nplay, "completed": completed, "skipped": skipped,
             "skip_penalty": round(net, 3), "negative_affinity": round(negative_affinity[sid], 4),
             "freshness": round(fresh_weight, 4), "anime_bonus": round(anime_bonus, 4),
-            "immich_bonus": round(immich_bonus, 4), "unplayed": not nplay, "seed": seed,
+            "unplayed": not nplay, "seed": seed,
             "taste_fit": round(taste_fit.get(sid, 0.0), 4),
             "feat": {"pref": round(pref, 4), "genre": round(genre_component, 4), "novelty": novelty, "replay": round(replay, 4), "context": round(context_component, 4), "explicit": round(explicit, 4), "fresh": round(fresh_score, 4)},
             "reasons": reasons,
@@ -506,7 +475,7 @@ def analyse(now, count, keep_all=False, uid=None):
                     "navidrome_plays": len(server_plays),
                     "youtube_plays": {"plays": len(youtube_plays), "songs": len({sid for _t, sid in youtube_plays})},
                     "gap_plays": gap_info, "lyrics": lyrics_info},
-        "context": {"anime": anime_info, "immich": immich_info,
+        "context": {"anime": anime_info,
                     "freshness": "new additions receive a small boost; older songs are not penalised"},
         "method": {
             "recent_window_days": RECENT_DAYS, "recent_exclude_days": EXCLUDE_RECENT_DAYS,
@@ -534,7 +503,7 @@ def render(data):
              "CLAP/MERT similarity connects candidates "
              "to recent music; genre/cluster, library freshness, MAL theme matches and current daypart only nudge the score. "
              "Songs heard in the last 3 days are excluded. Repeated quick skips lower a song's score or remove it; one skip "
-             "remains weak evidence. Immich stays neutral unless a current trip has enough prior trip-listening evidence. Artist, "
+             "remains weak evidence. Artist, "
              "cluster and near-duplicate caps preserve variety. The lanes below are disjoint.", "",
              "## Recommendations", ""]
     names = (("For you now", "for_you_now", "Current taste, with a mix of familiar and not-overplayed tracks."),
@@ -566,10 +535,8 @@ def render(data):
              "Skip evidence: %d starts, %d completed, %d judged skips. %s."
              % (sources["skip_events"]["starts"], sources["skip_events"]["completed"], sources["skip_events"]["skipped"],
                 sources["vector_note"]), "",
-             "Additional context: freshness gives only a small new-arrival boost; MAL has %d eligible theme matches (%s); "
-             "Immich: %s."
-             % (data["context"]["anime"]["active_matches"], data["context"]["anime"]["reason"],
-                data["context"]["immich"]["reason"]), "",
+             "Additional context: freshness gives only a small new-arrival boost; MAL has %d eligible theme matches (%s)."
+             % (data["context"]["anime"]["active_matches"], data["context"]["anime"]["reason"]), "",
              "## Review before any apply", "",
              "Check whether the reasons are believable and whether the three lanes feel balanced. Corrections such as "
              "‘more like this’, ‘less like this’, or ‘this was an interruption rather than a dislike’ should change the "
