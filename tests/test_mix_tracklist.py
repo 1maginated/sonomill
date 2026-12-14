@@ -152,7 +152,7 @@ class ClientWiring(unittest.TestCase):
         js = (self.STATIC / "home.js").read_text(encoding="utf-8")
         self.assertIn("data-mix=", js)
         mx = (self.STATIC / "mixes.js").read_text(encoding="utf-8")
-        for bit in ("/api/playlists/tracks?id=", "/api/playlists/copy", "data-addto=", "X-Sonomill"):
+        for bit in ("/api/playlists/tracks?id=", "/api/playlists/copy", "/api/playlists/feedback", "data-addto=", "X-Sonomill"):
             self.assertIn(bit, mx)
         self.assertNotIn("style=", mx)
 

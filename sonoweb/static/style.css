@@ -404,5 +404,7 @@ dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
 .mixsongs .what b, .mixsongs .what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mixsongs .what span { color: var(--text-2); font-size: var(--fs-small); }
 .mixsongs button.addto { min-height: var(--hit); padding: 6px 14px; flex: none; }
+.mixvote { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
 @media (max-width: 520px) { dialog.mixsheet { width: 100vw; } }
 

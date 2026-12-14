@@ -10,6 +10,8 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Listener page: "More like this" and "Less like this" on the mixes Sonomill makes for you. Your next mixes lean
+  that way for a few weeks, then your listening takes over again. Tap the same button again to take it back.
 - Listener page: tap a mix to see its songs, add any of them to your own playlists, or keep a copy of the whole mix
   as a playlist of your own that Sonomill's next run won't replace. Where Navidrome shares the page's address, an
   "Open in Navidrome" button opens the mix there.

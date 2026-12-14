@@ -14,6 +14,9 @@ itself decides what they may change; nothing here uses admin rights.
                                                  suggested name for a copy
   POST /api/playlists/copy {playlist, name}      "Keep a copy": a new private playlist with the same songs, so the next
                                                  nightly run can't replace them
+Second part (28b):
+  POST /api/playlists/feedback {playlist, vote}  "More like this" / "Less like this" on a mix Sonomill made for them
+                                                 (vote "more", "less" or "none" to take it back; sonoweb/mixfeedback.py)
 """
 import time
 import re
@@ -165,7 +168,12 @@ def tracks(s, pid, err):
     name = str(p.get("name") or "")
     songs = [{"id": str(e.get("id") or ""), "title": str(e.get("title") or ""), "artist": str(e.get("artist") or ""),
               "duration": int(e.get("duration") or 0)} for e in _entries(sub, pid, err)[:MAX_SONGS] if e.get("id")]
-    return {"id": pid, "name": name, "kind": _kind(name), "songs": songs, "copy_name": copy_name(name)}
+    kind = _kind(name)
+    vote = ""
+    if kind != "other":
+        from sonoweb import mixfeedback
+        vote = mixfeedback.vote_of(user, pid)
+    return {"id": pid, "name": name, "kind": kind, "songs": songs, "copy_name": copy_name(name), "vote": vote}
 
 
 def copy(s, body, err, log=lambda m: None):
@@ -200,3 +208,46 @@ def copy(s, body, err, log=lambda m: None):
         raise _down(err)
     log("kept a copy of a mix (%d songs) for %s" % (len(ids), user["username"]))
     return {"ok": True, "id": new_id, "message": "Kept %d songs from %s as %s." % (len(ids), src.get("name") or "the mix", name)}
+
+
+FEEDBACK_SAID = {
+    "more": "Got it. Your next mixes lean towards songs like %s.",
+    "less": "Got it. Your next mixes play fewer songs like %s.",
+    "none": "Taken back. %s no longer steers your mixes.",
+}
+
+
+def feedback(s, body, err, log=lambda m: None):
+    """28b: "More / Less like this" on one of the mixes Sonomill made for this listener."""
+    from sonoweb import mixfeedback
+    pid = str(body.get("playlist") or "")
+    vote = str(body.get("vote") or "")
+    if not LIST_RE.match(pid):
+        raise err(400, "Pick a playlist.")
+    if vote not in ("more", "less", "none"):
+        raise err(400, "Pick more or less like this.")
+    user = s["user"]
+    if not user.get("uid"):
+        raise err(400, "Your taste isn't tracked on this login, so there's nothing to steer.")
+    sub = ndclient.Subsonic(user)
+    p = _own_any(user, sub, pid, err)
+    name = str(p.get("name") or "")
+    if _kind(name) == "other":
+        raise err(400, "This works on the mixes Sonomill makes for you, not on your own playlists.")
+    ids = [str(e.get("id")) for e in _entries(sub, pid, err)[:MAX_SONGS] if e.get("id")] if vote != "none" else []
+    if vote != "none" and not ids:
+        raise err(400, "That mix has no songs right now.")
+    n = mixfeedback.record(user, pid, name, vote, ids)
+    log("mix vote %s on a %s list (%d songs) for %s" % (vote, _kind(name), n, user["username"]))
+    msg = FEEDBACK_SAID[vote] % ("the ones in " + name if vote != "none" else name)
+    if vote != "none" and not _taste_on():
+        msg += " It starts counting once the owner switches on taste learning."
+    return {"ok": True, "vote": "" if vote == "none" else vote, "message": msg}
+
+
+def _taste_on():
+    try:
+        import taste
+        return bool(taste.enabled())
+    except Exception:
+        return True
