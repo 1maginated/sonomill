@@ -117,6 +117,7 @@ def setup(home, quiet=False):
         log("  3. Settings > Server config: set your folders and Navidrome URL, then run  sonomill script set-nd-login.py.")
         log("  4. Listeners > People: add your main playlist.")
         log("  5. Stop the dashboard, run  sonomill now library-sync  for the first sync, then  sonomill run  to keep it running.")
+        log("  6. Optional AI: run  sonomill script model_presets.py  to see whether the light models suit this computer.")
         log("  Full guide: INSTALL.md (pipx section).")
     return st
 

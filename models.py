@@ -7,6 +7,8 @@ Switches live in config.json "extras" (or SONO_EXTRAS_<NAME>=1), all off on a ne
     python models.py list     every extra, whether it is on, and the model it needs
     python models.py sync     download the models of the extras that are on (the scheduler runs this a minute after start)
 
+With the light model preset (model_presets.py --apply light) both extras use one 2 B model instead.
+
 With ai_backend "ollama" the model is pulled through Ollama's own API (POST /api/pull), so nothing is downloaded by hand.
 With LM Studio (or the laptop, or any other server) Sonomill cannot download for you: sync prints which model to load there.
 Models are never deleted here; switching an extra off just stops using it (remove it with `ollama rm <model>`).
@@ -25,6 +27,22 @@ EXTRAS = {
     "chat": {"what": "the dashboard Ask box and the brain's playlist names",
              "ollama": "qwen3:8b", "lmstudio": "qwen/qwen3.5-9b"},
 }
+
+
+def model_for(name, backend, preset=None):
+    """The model an extra needs on this backend. 14 Dec 2026 (roadmap item 38): the light preset (model_presets.py) swaps
+    both extras for one 2 B model."""
+    if preset is None:
+        try:
+            import model_presets
+            preset = model_presets.current()
+        except Exception:
+            preset = "standard"
+    key = "ollama" if backend == "ollama" else "lmstudio"
+    if preset == "light":
+        import model_presets
+        return model_presets.LIGHT_MODEL[key]
+    return EXTRAS[name][key]
 
 
 def enabled(name):
@@ -70,7 +88,7 @@ def main(argv=None):
     if a.cmd == "list":
         print("ai_backend: %s (%s)" % (backend, sonopaths.LLM_BASE or "off"))
         for n, e in EXTRAS.items():
-            print("  %-8s %-4s %-12s %s" % (n, "on" if enabled(n) else "off", e.get("ollama" if backend == "ollama" else "lmstudio"),
+            print("  %-8s %-4s %-12s %s" % (n, "on" if enabled(n) else "off", model_for(n, backend),
                                             e["what"]))
         return 0
     on = [n for n in EXTRAS if enabled(n)]
@@ -83,7 +101,7 @@ def main(argv=None):
     bad = 0
     for n in on:
         if backend == "ollama":
-            m = EXTRAS[n]["ollama"]
+            m = model_for(n, "ollama")
             if have_ollama(m):
                 print("%s: %s already there" % (n, m))
                 continue
@@ -96,7 +114,7 @@ def main(argv=None):
                 bad += 1
         else:
             print("%s: load %s in %s yourself (%s); Sonomill only downloads models through Ollama"
-                  % (n, EXTRAS[n]["lmstudio"], backend, sonopaths.LLM_BASE))
+                  % (n, model_for(n, backend), backend, sonopaths.LLM_BASE))
     return 1 if bad else 0
 
 
