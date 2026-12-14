@@ -1,4 +1,4 @@
-// settings.js - Settings: All settings (an index of every setting, 9 Dec 2026), Appearance, Covers, Worker, Schedule, Services & keys (pages/keys.js), Access & devices, Data sources.
+// settings.js - Settings: All settings (an index of every setting, 9 Dec 2026), Appearance, Covers, Worker, Schedule, Services & keys (pages/keys.js), Updates, Access & devices, Data sources.
 // Redesign (21 Nov 2026): panels are data sources now. Data sources lists each one, where the app shows it and how fresh it is;
 // it no longer draws unplaced panels as live cards (those are in Project, Lab).
 import { esc, age } from '../util.js';
@@ -13,6 +13,7 @@ import { toast } from '../ui/toast.js';
 import { mount as coverSettings } from './coversettings.js';
 import { mount as workerSettings } from './workersettings.js';
 import { mount as lyricsSettings } from './lyricssettings.js';
+import { mount as updateSettings } from './updatesettings.js';
 
 // 9 Dec 2026: All settings. One list of every setting in the dashboard, grouped the way an admin thinks about them, with the page
 // it lives on. Settings that belong beside their work (activity tags, request limits, backups) stay where they are and are linked
@@ -37,6 +38,7 @@ export const SETTINGS_INDEX = [
     { page: 'settings', tab: 'keys', icon: 'lock', name: 'Services and keys', desc: 'Your own API keys and contact details for MusicBrainz, Last.fm and AI services.' },
     { page: 'settings', tab: 'server', icon: 'file-text', name: 'Server config', desc: 'Everything else in config.json: paths, sources, player switches, networking, AI, the Ask box.' },
     { page: 'system', tab: 'backups', icon: 'hard-drive', name: 'Backups', desc: 'What is backed up, where to, and when.' },
+    { page: 'settings', tab: 'updates', icon: 'refresh-cw', name: 'Updates', desc: 'Whether Sonomill checks GitHub for a newer version each week, and the Stable or Beta channel.' },
   ] },
   { title: 'This dashboard', items: [
     { page: 'settings', tab: 'config', icon: 'sliders', name: 'Appearance', desc: 'Theme, wallpaper, glass, text size, start page and the Today sections. Saved in this browser.' },
@@ -209,6 +211,7 @@ export function mount(root, ctx) {
   if (t === 'covers') return coverSettings(root);       // 2 Dec 2026: Settings > Covers (pages/coversettings.js)
   if (t === 'worker') return workerSettings(root);      // 7 Dec 2026: Settings > Worker (pages/workersettings.js)
   if (t === 'lyrics') return lyricsSettings(root);      // 9 Dec 2026: Settings > Lyrics (pages/lyricssettings.js, roadmap 16)
+  if (t === 'updates') return updateSettings(root);    // 14 Dec 2026: Settings > Updates (pages/updatesettings.js, roadmap 29)
   if (t === 'server') {
     let dispose = null, gone = false;
     import('./serverconfig.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });

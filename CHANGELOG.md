@@ -18,7 +18,19 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   Nobody has to pass a password around. If they're signed in somewhere else, that device asks "Did you ask to reset
   your password?", and No cancels the request. Requests expire after 7 days. Admin accounts can't be reset this way.
   The `listener_dashboard.password_reset` setting turns it off.
+- Songs found under "On this server" on the Find page (and in genre lists) have an "Add to" button: put the song in
+  your liked songs, one of your own playlists, or a new playlist. It uses your own music server login. Lists Sonomill
+  makes for you (Daily mixes, Discovery and the like) aren't offered, because their next run would replace them.
 
+- Updates install from the dashboard: Admin > Settings > Updates has Install, and can install updates by themselves in a
+  maintenance window you pick (patch updates on Stable, minor ones too if you allow them, test versions on Beta). A
+  separate updater does the work every 15 minutes: it backs up first, checks that the dashboard and listener page come
+  back, goes back to the old version by itself if they don't, and messages you either way. Set it up once with
+  `contrib/windows/Register-UpdaterTask.ps1` (Windows) or a cron line ([docs/UPDATING.md](docs/UPDATING.md)).
+- Sonomill now tells you when a newer version is out: once a week it checks GitHub's release list, then shows a row on
+  System > Health, a one-time popup in the dashboard and, if you set up ntfy or an alert webhook, one message per
+  version. The new Admin > Settings > Updates page shows your version, checks on demand, switches the check off and picks
+  the Stable or Beta channel (Beta also lists test versions, for beta testers).
 - Slowed, Sped Up and Nightcore songs now also get a measured tier in the Genre field, such as "Slowed (Heavy)",
   from how much they are really slowed or sped up, not from what the uploader wrote. Songs not measured yet keep only
   "Slowed". An Admin checkbox turns it off.

@@ -1143,6 +1143,12 @@ if __name__ == "__main__":
             log("worker model watcher started")
         except Exception:
             log("worker model watcher failed: " + traceback.format_exc().splitlines()[-1])
+        try:                                                # 14 Dec 2026 (roadmap 29): weekly check for a newer release
+            import updatecheck
+            updatecheck.start(log=log)
+            log("update check started")
+        except Exception:
+            log("update check failed to start: " + traceback.format_exc().splitlines()[-1])
     def _reset_sweep():                                 # 14 Dec 2026 (item 27): expiry and the 24-hour reminder for reset requests
         import resetapi
         while True:
