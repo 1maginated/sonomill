@@ -12,7 +12,7 @@ from pathlib import Path
 
 PATH = Path(str(_sp.NAV / "digest/metrics-history.jsonl"))
 RANGES = {"24h": 86400, "7d": 7 * 86400, "14d": 14 * 86400}
-NAMES = ("cpu", "ram_pct", "c_free_gb", "d_free_gb", "nav_ms", "immich_ms", "immich_jobs", "laptop", "laptop_ms")
+NAMES = ("cpu", "ram_pct", "c_free_gb", "d_free_gb", "nav_ms", "laptop", "laptop_ms")
 MAX_POINTS = 300
 _cache = {}
 

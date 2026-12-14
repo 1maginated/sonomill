@@ -14,7 +14,6 @@ export const PAGES = {
     title: 'Library', icon: 'disc-3', load: () => import('./pages/library.js'),
     tabs: [{ id: 'tagging', title: 'Tagging' }, { id: 'covers', title: 'Covers' }, { id: 'review', title: 'Cover review' }, { id: 'navidrome', title: 'Navidrome' }, { id: 'talk', title: 'Talk' }, { id: 'playlist', title: 'Playlist box' }, { id: 'tags', title: 'Activity tags' }],
   },
-  photos: { title: 'Photos', icon: 'image', load: () => import('./pages/photos.js') },
   system: {
     title: 'System', icon: 'server', load: () => import('./pages/system.js'),
     tabs: [{ id: 'health', title: 'Health' }, { id: 'ask', title: 'Ask' }, { id: 'jobs', title: 'Jobs' }, { id: 'machines', title: 'Machines' }, { id: 'backups', title: 'Backups' },
@@ -40,7 +39,7 @@ export const GROUPS = [
   // 25 Nov 2026 (owner, UI-01 brief question 1): Listening sits in the main group, right under Overview.
   // 8 Dec 2026 ("Today refined"): fewer, plainer groups. The first group has no heading; Settings stays at the foot of the sidebar.
   { id: 'home', title: '', pages: ['overview', 'listening'] },
-  { id: 'music', title: 'Music', pages: ['library', 'photos'] },
+  { id: 'music', title: 'Music', pages: ['library'] },
   { id: 'people', title: 'People', pages: ['listeners'] },
   { id: 'server', title: 'Server', pages: ['system', 'project'] },
 ];
@@ -52,7 +51,8 @@ const ALIASES = {
   server: { '': ['system', 'machines'] },
   navidrome: { '': ['library', 'navidrome'], listening: ['listening', ''] },
   covers: { '': ['library', 'covers'] },
-  immich: { '': ['photos', ''] },
+  immich: { '': ['overview', ''] },   // 14 Dec 2026: the Photos page was removed (roadmap item 35); old links open Today
+  photos: { '': ['overview', ''] },
   workbench: { '': ['project', 'lab'] },
   todo: { '': ['overview', 'todo'] },
   next: { '': ['overview', 'todo'] },
@@ -85,7 +85,7 @@ export const navGroups = () => GROUPS.map(g => ({ ...g, pages: g.pages.filter(p 
 export const tabsFor = id => ((PAGES[id] && PAGES[id].tabs) || []).slice();
 
 // Lab panels: trial panels (PAGE "workbench" or "lab") and any panel that names no page this app knows
-const KNOWN = new Set(['tasks', 'listening', 'library', 'covers', 'navidrome', 'immich', 'server', 'project', 'events', 'overview', 'listeners', 'settings']);
+const KNOWN = new Set(['tasks', 'listening', 'library', 'covers', 'navidrome', 'server', 'project', 'events', 'overview', 'listeners', 'settings']);
 export const isLab = p => !!p && (p.page === 'workbench' || p.page === 'lab' || !p.page || !KNOWN.has(p.page));
 
 // where a data source is shown, for Settings > Data sources and search
@@ -94,7 +94,7 @@ const SHOWN = {
   cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'],
   serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'],
   server_storage: ['#/system/machines', 'System, Machines'], git_sync: ['#/project/git', 'Project, Git'],
-  immich: ['#/photos', 'Photos'], navidrome: ['#/library/navidrome', 'Library, Navidrome'], tasks: ['#/system/jobs', 'System, Jobs'],
+  navidrome: ['#/library/navidrome', 'Library, Navidrome'], tasks: ['#/system/jobs', 'System, Jobs'],
   server_power: ['#/system/machines', 'System, Machines'], pipeline: ['#/library', 'Library, Tagging'], listening_now: ['#/listening', 'Listening'], activity: ['#/library/tags', 'Library, Activity tags'],
   listening: ['#/listening', 'Listening'], brain_slate: ['#/listening', 'Listening'], laptop: ['#/system/machines', 'System, Machines'],
   laptop_power: ['#/system/machines', 'System, Machines'], listeners: ['#/listeners', 'Listeners'],

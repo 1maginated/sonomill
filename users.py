@@ -55,7 +55,7 @@ OWNER_UID = "u1"
 UID_RE = re.compile(r"^[a-z][a-z0-9]{0,15}$")
 
 FEATURES = ("mixes", "brain", "discovery", "recommend", "radio", "digest", "receiver",
-            "brain_radio", "anime", "takeout", "immich", "dashboard")
+            "brain_radio", "anime", "takeout", "dashboard")   # "immich" removed 14 Dec 2026 (item 35)
 # Plan 7 q1 (owner-approved default, 21 Nov 2026): what a new listener gets. The rest stays the owner's.
 NEW_USER_FEATURES = {f: f in ("mixes", "brain", "discovery", "recommend", "radio", "digest", "receiver") for f in FEATURES}
 # Today's values (21 Nov 2026): brainreg.CAP 30, Discovery 20 a week for 14 days, sync.ps1 $GymCap 6. None = no per-user cap.

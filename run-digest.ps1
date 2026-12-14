@@ -32,9 +32,9 @@ for ($try = 1; $try -le 2; $try++) {
 try { & $py ($Nav + '\runlog.py') record --name 'nightly digest' --exit $code --msg ($line.Substring(0, [Math]::Min(300, $line.Length))) 2>$null | Out-Null } catch { }
 
 # --- Extra read-only digests (added 22 Oct): run after digest.py, each with its own time limit; a failure is logged and does not stop the others.
-# Immich life-context digest (reads timeline metadata through docker exec psql), then the MyAnimeList list import, then the AnimeThemes
-# opening/ending songs matched against the library (only needs the import's anime.json; its own cache keeps nightly runs short).
-# Nothing here writes to the music library, Immich or MyAnimeList; outputs go to C:\navidrome\digest\ and digest\anime\.
+# The MyAnimeList list import, then the AnimeThemes opening/ending songs matched against the library (only needs the import's
+# anime.json; its own cache keeps nightly runs short). 14 Dec 2026: the Immich life-context step was removed (roadmap item 35).
+# Nothing here writes to the music library or MyAnimeList; outputs go to C:\navidrome\digest\ and digest\anime\.
 function Invoke-Extra([string]$name, [string]$script, [int]$limitSec, [string]$extraArgs = '') {
   # 22 Nov 2026 (multi-user readiness): a listener step is named like "digest[u2]", and PowerShell reads [ ] in a path as a
   # wildcard, so Start-Process could not open the redirect file and every listener step failed in 0 s with no output
@@ -65,7 +65,6 @@ function Invoke-Extra([string]$name, [string]$script, [int]$limitSec, [string]$e
 }
 $extraFail = 0
 & {
-  $c1 = Invoke-Extra 'immich' ($Nav + '\immich-digest.py') 180
   $c2 = Invoke-Extra 'anime-import' ($Nav + '\anime-import.py') 300
   # Added 15 Nov: manga list import (read-only, writes digest\manga\). Its result is NOT part of the digest's exit code.
   $null = Invoke-Extra 'manga-import' ($Nav + '\manga-import.py') 120
@@ -117,7 +116,7 @@ $extraFail = 0
   $c6 = Invoke-Extra 'curator' ($Nav + '\curator.py') 300
 # Added 31 Oct (brain stage 3, phase 4): turns the slate into real Navidrome playlists. Exits quietly (nothing written) until set-nd-login.ps1 has been run; since 20 Nov it uses every brain slot the cap leaves.
 $c7 = Invoke-Extra 'curator-apply' ($Nav + '\curator_apply.py') 300 '--apply --if-login'
-  foreach ($x in @($c1, $c2, $c3, $c4, $c5, $c5b, $c5c, $c6, $c7)) { if ($x -ne 0 -and $extraFail -eq 0) { $extraFail = $x } }
+  foreach ($x in @($c2, $c3, $c4, $c5, $c5b, $c5c, $c6, $c7)) { if ($x -ne 0 -and $extraFail -eq 0) { $extraFail = $x } }
 }
 if ($code -eq 0 -and $extraFail -ne 0) { $code = $extraFail }
 

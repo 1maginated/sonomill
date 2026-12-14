@@ -25,7 +25,7 @@ TIERS = ("data", "down", "attention", "tooling")
 TIER_RANK = {t: i for i, t in enumerate(TIERS)}
 DATA_KEYS = {"stability", "feed:nd-backup", "feed:cloud-backup", "feed:drive-upload"}
 DATA_PREFIX = ("disk-low:",)
-DOWN_KEYS = {"nav-down", "immich-down", "docker-unavailable", "feed:receiver", "feed:poller"}
+DOWN_KEYS = {"nav-down", "docker-unavailable", "feed:receiver", "feed:poller"}
 DOWN_PREFIX = ("svc-down:", "container-down:", "container-unhealthy:", "task-missing:")
 TOOLING_KEYS = {"feed:error", "feed:deps"}
 TOOLING_PREFIX = ("panel-error:",)
@@ -213,7 +213,7 @@ def _compute():
                        "tiers": tiers, "tooling": tiers["tooling"]},
             "badges": {"tasks": sum(1 for t in tasks if t.get("state") in ("running", "waiting")),
                        "stuck": sum(1 for t in tasks if t.get("state") == "stale"),
-                       "events": bad + warn, "navidrome": worst("navidrome"), "immich": worst("immich"),
+                       "events": bad + warn, "navidrome": worst("navidrome"),
                        "server": worst("serverhealth", "laptop", "server_power")},
             "services": services, "tasks": tasks, "events": ev, "metrics": metrics,
             "metric_conflicts": conflicts, "quick": quick, "panels": pinfo}
