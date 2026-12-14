@@ -117,6 +117,8 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .wk-why { margin: 0; font-size: var(--fs-lead); line-height: var(--lh-lead); font-weight: var(--fw-strong); text-wrap: balance; min-width: 0; overflow-wrap: anywhere; }
 .wk-now .muted { margin: 0; }
 .wk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-top: var(--s4); }
+.wk-code { margin: var(--s3) 0; font-size: var(--fs-lead); line-height: var(--lh-lead); font-weight: var(--fw-strong); letter-spacing: .12em; }
+.wk-cmd { margin: var(--s2) 0; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-row); overflow-x: auto; white-space: pre; }
 .wk-actions .btn .i { width: 1em; height: 1em; }
 .wk-pause { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .wk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s3) var(--s5); margin-top: var(--s3); }
