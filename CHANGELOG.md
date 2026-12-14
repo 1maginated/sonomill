@@ -13,6 +13,11 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 - Settings > Storage and backups: see where music, Sonomill's data and the backups live with the free space left, set
   the free space at which the storage guard warns, holds jobs and lets them run again, and choose what goes into the
   nightly backup and how many daily, weekly and monthly backups are kept. Every change asks first.
+- Listener page: "More like this" and "Less like this" on the mixes Sonomill makes for you. Your next mixes lean
+  that way for a few weeks, then your listening takes over again. Tap the same button again to take it back.
+- Listener page: tap a mix to see its songs, add any of them to your own playlists, or keep a copy of the whole mix
+  as a playlist of your own that Sonomill's next run won't replace. Where Navidrome shares the page's address, an
+  "Open in Navidrome" button opens the mix there.
 - Settings > AI models: a light preset for computers with 8 GB of RAM or few cores. It uses one small model (Qwen3.5
   2B) for genre tagging, the playlist box and the Ask box, and turns cover AI off. The page reads your memory, cores
   and graphics card and suggests a preset; playlist answers are weaker on the light models, and switching back to

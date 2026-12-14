@@ -227,14 +227,20 @@
     </article>`;
   }
 
+  // 14 Dec 2026 (item 28a): a mix with an id opens its songs (static/mixes.js); without one it stays a plain card
+  function mixCard(p, cls, meta) {
+    const inner = `${art(p.cover, "mixart")}<b>${h(p.name)}</b><span class="muted small">${meta}</span>`;
+    return p.id ? `<button type="button" class="${cls}" data-mix="${h(p.id)}" data-name="${h(p.name)}" aria-label="${h(p.name)}: see its songs">${inner}</button>`
+                : `<article class="${cls}">${inner}</article>`;
+  }
+
   function shelf(m) {
     if (!m || m.error) return `<section class="shelfwrap rise">${unavailable(m)}</section>`;
     if (!m.length) return `<section class="shelfwrap rise"><div class="sect"><h2>Made for you</h2></div><p class="calm onwall">Your Daily mixes appear after your first few days of listening.</p></section>`;
     const pick = m.filter((p) => p.kind !== "other").concat(m.filter((p) => p.kind === "other")).slice(0, 10);
     return `<section class="shelfwrap rise" aria-labelledby="hShelfT">
-      <div class="sect"><h2 id="hShelfT">Made for you</h2><span class="muted small">open them in your music app</span><button class="linkbtn" data-go="mixes">All mixes ${ICON.arrow}</button></div>
-      <div class="shelf" tabindex="0" aria-label="Your mixes">${pick.map((p) => `<article class="mix glass">${art(p.cover, "mixart")}
-        <b>${h(p.name)}</b><span class="muted small">${h(KIND[p.kind])} · ${nf(p.songs)} songs</span></article>`).join("")}</div>
+      <div class="sect"><h2 id="hShelfT">Made for you</h2><span class="muted small">tap one to see its songs</span><button class="linkbtn" data-go="mixes">All mixes ${ICON.arrow}</button></div>
+      <div class="shelf" tabindex="0" aria-label="Your mixes">${pick.map((p) => mixCard(p, "mix glass", `${h(KIND[p.kind])} · ${nf(p.songs)} songs`)).join("")}</div>
     </section>`;
   }
 
@@ -250,9 +256,8 @@
     let grid;
     if (!m || m.error) grid = unavailable(m);
     else if (!m.length) grid = `<p class="calm">No playlists yet. Your Daily mixes appear after your first few days of listening.</p>`;
-    else grid = `<div class="mixgrid">${m.map((p) => `<article class="mix">${art(p.cover, "mixart")}
-        <b>${h(p.name)}</b><span class="muted small">${h(KIND[p.kind])} · ${nf(p.songs)} songs${p.changed ? " · " + h(day(p.changed)) : ""}</span></article>`).join("")}</div>`;
-    return `<section class="glass thick panel rise" aria-labelledby="hMixT"><div class="hhead"><h2 id="hMixT">Your mixes</h2><span class="muted small">open them in your music app</span></div>${grid}</section>
+    else grid = `<div class="mixgrid">${m.map((p) => mixCard(p, "mix", `${h(KIND[p.kind])} · ${nf(p.songs)} songs${p.changed ? " · " + h(day(p.changed)) : ""}`)).join("")}</div>`;
+    return `<section class="glass thick panel rise" aria-labelledby="hMixT"><div class="hhead"><h2 id="hMixT">Your mixes</h2><span class="muted small">tap one to see its songs or keep a copy</span></div>${grid}</section>
       <div class="pair">${discoveryCard(disc)}${tasteCard(taste)}</div>`;
   }
 
