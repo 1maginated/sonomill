@@ -1,10 +1,41 @@
 # Updating Sonomill by hand
 
 How to move a running Sonomill to a newer version, how to back up first, and how to go back if something breaks. There are
-three layouts; use the one your server runs. An automatic updater (roadmap item 30) will do the same steps for you later.
+three layouts; use the one your server runs. The updater below does the same steps for you, with a backup, a health check
+and automatic rollback.
 
 Your settings, data and logs are never replaced by an update. Files you edited yourself are kept, with the new version
 saved next to them as `<name>.new`.
+
+## The updater (since 14 Dec 2026)
+
+`updater.py` installs a release for you. It runs as its own scheduled job, never inside the dashboard:
+
+- **Windows:** run `contrib\windows\Register-UpdaterTask.ps1` once. It adds the task "Sonomill Updater", which runs
+  `python updater.py tick` every 15 minutes.
+- **Docker, on the host:** add a cron line in the folder that holds `docker-compose.yml`:
+  `*/15 * * * * cd /path/to/sonomill && python3 updater.py tick` and set `"updates": {"layout": "docker"}` in
+  `dashboard/config.json`. The updater can't update the containers from inside one.
+- **pipx:** not covered; use `pipx upgrade sonomill`.
+
+Then Admin > Settings > Updates has **Install now**. With **Install by itself** on, the updater also installs inside the
+maintenance window you pick: patch updates (0.2.0 to 0.2.1) on Stable, minor ones too when you allow them, and every
+pre-release on Beta. A new major version is never installed this way; read its notes and run
+`python updater.py run --target vX.Y.Z --major` yourself.
+
+Each install, in order:
+
+1. Checks that the folder is a clean checkout of this repository and that the release tag exists. Edited tracked files
+   stop the update before anything changes.
+2. Backs up: `backup.py run` when backups are set up, and always a copy of the settings files in
+   `local/update-backups/<time>/`.
+3. Notes which of the dashboard and the listener page answer.
+4. Stops the services, checks out the release, runs `pip install -r requirements.txt`, starts the services again.
+5. Waits up to 3 minutes for everything from step 3 to answer again.
+6. If step 4 or 5 fails, it goes back to the commit from before the same way.
+
+You get one ntfy (or webhook) message either way. A version that had to be rolled back isn't tried again by itself.
+`python updater.py status` shows the last run; `python updater.py rollback` goes back to the commit from before it.
 
 ## Before any update: back up
 

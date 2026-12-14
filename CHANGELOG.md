@@ -19,6 +19,11 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   your liked songs, one of your own playlists, or a new playlist. It uses your own music server login. Lists Sonomill
   makes for you (Daily mixes, Discovery and the like) aren't offered, because their next run would replace them.
 
+- Updates install from the dashboard: Admin > Settings > Updates has Install, and can install updates by themselves in a
+  maintenance window you pick (patch updates on Stable, minor ones too if you allow them, test versions on Beta). A
+  separate updater does the work every 15 minutes: it backs up first, checks that the dashboard and listener page come
+  back, goes back to the old version by itself if they don't, and messages you either way. Set it up once with
+  `contrib/windows/Register-UpdaterTask.ps1` (Windows) or a cron line ([docs/UPDATING.md](docs/UPDATING.md)).
 - Sonomill now tells you when a newer version is out: once a week it checks GitHub's release list, then shows a row on
   System > Health, a one-time popup in the dashboard and, if you set up ntfy or an alert webhook, one message per
   version. The new Admin > Settings > Updates page shows your version, checks on demand, switches the check off and picks

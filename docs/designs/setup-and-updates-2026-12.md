@@ -82,3 +82,17 @@ change.
 
 Risk: a beta build can be broken in a way the health check misses (a page that loads but does the wrong thing). That is
 why Beta is off by default, the setting says so, and switching back to Stable installs the last stable release.
+
+### As built (14 Dec 2026)
+
+- `updatecheck.py` (item 29) asks GitHub weekly and keeps the channel's newest releases; `allowed()` holds the rules:
+  never a new major version from the dashboard, Beta versions only on Beta, minor updates by themselves only with
+  "Also minor updates" on Stable.
+- `updater.py` (item 30) is the separate updater. The dashboard only writes `update-request.json`; the updater's
+  scheduled `tick` (every 15 minutes) installs it, or the newest allowed release inside the window when "Install
+  updates by themselves" is on. Health is "whatever answered before answers again within 3 minutes", so a server
+  without the listener page isn't failed for it.
+- A version that rolled back is not tried again by itself. Install now still offers it.
+- Not built yet: automatic pre-releases from `main` for Beta (needs a workflow change and the owner's yes), and
+  switching Beta back to Stable by itself (a downgrade can meet a Navidrome database that has moved on).
+

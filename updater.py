@@ -1,0 +1,438 @@
+r"""updater.py (14 Dec 2026, roadmap item 30): install a newer Sonomill release, safely, as its own program.
+
+The dashboard never installs anything itself. It writes a request (Admin > Settings > Updates > Install now) and this
+updater, run every 15 minutes by the server's scheduler, picks it up:
+    Windows  contrib\windows\Register-UpdaterTask.ps1 registers "Sonomill Updater" (python updater.py tick)
+    Linux    a cron line or systemd timer:  */15 * * * *  cd /path/to/sonomill && python3 updater.py tick
+With "auto" on (Settings > Updates) a tick also installs by itself inside the maintenance window, within the channel's
+rules (updatecheck.allowed): Stable takes patch updates (0.2.0 -> 0.2.1), and minor ones only when you allow them;
+Beta also takes pre-releases. A new major version is never installed this way.
+
+One install, in order. Any failure before the switch stops with nothing changed; any failure after it rolls back.
+  1. checks   this folder is a git checkout of 1maginated/sonomill with no edited tracked files; the release tag exists
+  2. backup   python backup.py run when backups are set up (restic installed and run once), and always a copy of the settings files in
+              local/update-backups/<time>/ (local/ is git-ignored)
+  3. probe    which of the dashboard (4540 /healthz) and the listener page (4541 /api/ping) answer now
+  4. switch   stop the services, git checkout <tag>, pip install -r requirements.txt, start the services
+  5. health   everything that answered in step 3 must answer again within 3 minutes
+  6. back     when 4 or 5 fails: checkout the commit from before, pip install, start, check again
+ntfy (or the alert webhook) gets one message either way. Everything is written to <Sonomill folder>\update-run.json
+(the dashboard shows it) and update-run.log.
+
+Layouts ("updates": {"layout": ...} in config.json, or --layout; "auto" picks):
+  windows  scheduled tasks 'Navidrome Dashboard' and 'Sonomill Listener Page' are stopped and started
+  docker   on the host, next to docker-compose.yml: after the checkout, docker compose up -d --build
+  git      a plain checkout run some other way: the files and packages are switched, restart Sonomill yourself
+Inside a container or a pipx install this updater refuses: update the host checkout, or `pipx upgrade sonomill`.
+
+    python updater.py status | tick | run [--target v0.2.1] [--major] [--layout L] | rollback | request v0.2.1 | cancel
+Standard library only.
+"""
+import sys as _sys
+from pathlib import Path as _P
+if str(_P(__file__).resolve().parents[0]) not in _sys.path:
+    _sys.path.append(str(_P(__file__).resolve().parents[0]))
+import argparse, json, os, shutil, subprocess, sys, time, urllib.request
+
+import updatecheck as UC
+
+ROOT = _P(__file__).resolve().parent
+REPO_SLUG = "1maginated/sonomill"
+TASKS = ("Navidrome Dashboard", "Sonomill Listener Page")
+PROBES = {"dashboard": ["http://127.0.0.1:%s/healthz" % os.environ.get("DASH_PORT", "4540")],
+          "listener page": ["http://127.0.0.1:4541/sonomill/api/ping", "http://127.0.0.1:4541/api/ping"]}
+HEALTH_WAIT_S = 180
+REQUEST_MAX_AGE_S = 24 * 3600
+LAYOUTS = ("windows", "docker", "git")
+SETTINGS_FILES = ("dashboard/config.json", "users.json", "users.secrets.json", "dashboard/keys.secrets.json",
+                  "schedule.json", "dashboard/proxy.token")
+
+try:
+    import sonopaths as _sp
+    _NAV = _P(_sp.NAV)
+except Exception:
+    _NAV = ROOT
+STATE = str(_NAV / "update-run.json")
+REQUEST = str(_NAV / "update-request.json")
+LOCK = str(_NAV / "update-run.lock")
+LOG = str(_NAV / "update-run.log")
+
+
+class Stop(Exception):
+    """A step failed before anything changed: nothing to undo."""
+
+
+# ---- seams (replaced in tests) ---------------------------------------------------------------------------------------
+def _run(cmd, timeout=900):
+    """-> (exit code, last lines of output). cmd is a list; never a shell string."""
+    try:
+        p = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=timeout,
+                           encoding="utf-8", errors="replace")
+        return p.returncode, ((p.stdout or "") + (p.stderr or ""))[-2000:]
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, type(e).__name__
+
+
+def _probe(url):
+    try:
+        with urllib.request.urlopen(url, timeout=5) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def _sleep(s):
+    time.sleep(s)
+
+
+def _notify(title, text, level):
+    try:
+        import health_alerts
+        health_alerts.send(health_alerts.targets(), title, text, level)
+    except Exception:
+        pass
+
+
+def _backup_tool():
+    """Run backup.py when backups are set up. -> (ran, ok)."""
+    code, out = _run([sys.executable, "backup.py", "status", "--json"], timeout=60)
+    try:
+        st = json.loads(out[out.index("{"):]) if code == 0 else {}
+    except ValueError:
+        st = {}
+    if not (st.get("restic") and st.get("password_set")):    # restic missing or never run: the settings copy stands in
+        return False, True
+    code, _ = _run([sys.executable, "backup.py", "run"], timeout=3600)
+    return True, code == 0
+
+
+
+# ---- small files -----------------------------------------------------------------------------------------------------
+def _read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write(path, d):
+    tmp = path + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(d, f, indent=1)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def load():
+    return _read(STATE)
+
+
+def _log(msg):
+    try:
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write("%s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), msg))
+    except OSError:
+        pass
+
+
+def _lock():
+    """One install at a time. A lock older than 2 hours is from a crashed run and is taken over."""
+    try:
+        if os.path.exists(LOCK) and time.time() - os.path.getmtime(LOCK) > 7200:
+            os.remove(LOCK)
+        fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        os.write(fd, str(os.getpid()).encode())
+        os.close(fd)
+        return True
+    except OSError:
+        return False
+
+
+def _unlock():
+    try:
+        os.remove(LOCK)
+    except OSError:
+        pass
+
+
+# ---- requests from the dashboard -------------------------------------------------------------------------------------
+def request(tag, by="", now=None):
+    """Ask the updater to install `tag` at its next tick (Install now). -> error text or None."""
+    if not UC.vkey(tag):
+        return "not a version"
+    _write(REQUEST, {"tag": tag, "by": str(by)[:60], "at": time.time() if now is None else now})
+    return None
+
+
+def pending():
+    r = _read(REQUEST)
+    return r if r.get("tag") else None
+
+
+def cancel():
+    try:
+        os.remove(REQUEST)
+        return True
+    except OSError:
+        return False
+
+
+# ---- layout ----------------------------------------------------------------------------------------------------------
+def layout(arg=None):
+    v = arg or os.environ.get("SONO_UPDATE_LAYOUT") or ((UC._read_config().get("updates") or {}).get("layout")
+                                                         if isinstance(UC._read_config().get("updates"), dict) else None)
+    if v in LAYOUTS + ("container", "pipx"):
+        return v
+    if os.path.exists("/.dockerenv") or os.environ.get("SONO_IN_DOCKER"):
+        return "container"
+    if not (ROOT / ".git").exists():
+        return "pipx"
+    return "windows" if os.name == "nt" else "git"
+
+
+def _ps(verb):
+    return [["powershell", "-NoProfile", "-NonInteractive", "-Command", "%s-ScheduledTask -TaskName '%s'" % (verb, t)]
+            for t in TASKS]
+
+
+def _stop(lay):
+    for cmd in (_ps("Stop") if lay == "windows" else []):
+        _run(cmd, timeout=120)                    # a task that is not running is fine
+
+
+def _start(lay):
+    if lay == "windows":
+        return all(_run(cmd, timeout=120)[0] == 0 for cmd in _ps("Start"))
+    if lay == "docker":
+        return _run(["docker", "compose", "up", "-d", "--build"], timeout=3600)[0] == 0
+    return True
+
+
+def _pip():
+    return _run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "-q", "-r", "requirements.txt"],
+                timeout=1800)[0] == 0
+
+
+def _answering():
+    return sorted(name for name, urls in PROBES.items() if any(_probe(u) for u in urls))
+
+
+def _healthy(expected, wait=HEALTH_WAIT_S):
+    """Everything in `expected` answers within `wait` seconds. -> (ok, [names still down])."""
+    waited, step = 0, 10
+    while True:
+        up = set(_answering())
+        down = [n for n in expected if n not in up]
+        if not down:
+            return True, []
+        if waited >= wait:
+            return False, down
+        _sleep(step)
+        waited += step
+
+
+# ---- the install -----------------------------------------------------------------------------------------------------
+def _checks(tag):
+    code, url = _run(["git", "remote", "get-url", "origin"], timeout=30)
+    if code != 0 or REPO_SLUG not in url:
+        raise Stop("this folder is not a checkout of %s" % REPO_SLUG)
+    code, dirty = _run(["git", "status", "--porcelain", "--untracked-files=no"], timeout=60)
+    if code != 0:
+        raise Stop("git status failed")
+    if dirty.strip():
+        raise Stop("files tracked by git were edited here, so an update could lose them (git status lists them)")
+    if _run(["git", "fetch", "--quiet", "--tags", "origin"], timeout=300)[0] != 0:
+        raise Stop("could not fetch from GitHub")
+    code, sha = _run(["git", "rev-parse", "-q", "--verify", "refs/tags/%s^{commit}" % tag], timeout=30)
+    if code != 0 or not sha.strip():
+        raise Stop("the release tag %s is not on GitHub" % tag)
+    code, head = _run(["git", "rev-parse", "HEAD"], timeout=30)
+    if code != 0 or not head.strip():
+        raise Stop("could not read the current commit")
+    return head.strip().splitlines()[-1], sha.strip().splitlines()[-1]
+
+
+def _backup(stamp):
+    dest = ROOT / "local" / "update-backups" / stamp
+    copied = []
+    try:
+        dest.mkdir(parents=True, exist_ok=True)
+        for rel in SETTINGS_FILES:
+            src = ROOT / rel
+            if src.is_file():
+                (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dest / rel)
+                copied.append(rel)
+    except OSError as e:
+        raise Stop("could not copy the settings files (%s)" % type(e).__name__)
+    ran, ok = _backup_tool()
+    if not ok:
+        raise Stop("the backup failed, so nothing was installed (python backup.py status)")
+    return {"copy": str(dest.relative_to(ROOT)), "files": copied, "restic": ran}
+
+
+def _switch(lay, ref):
+    _stop(lay)
+    if _run(["git", "-c", "advice.detachedHead=false", "checkout", "--quiet", ref], timeout=300)[0] != 0:
+        return "git checkout failed"
+    if not _pip():
+        return "pip install failed"
+    if not _start(lay):
+        return "the services did not start"
+    return None
+
+
+def install(tag, lay=None, reason="", major=False, now=None):
+    """Install release `tag`. -> the run record (also saved to update-run.json)."""
+    lay = layout(lay)
+    have = UC.installed()
+    target = UC.norm(tag)
+    rec = {"tag": tag, "from_version": have, "to_version": target, "layout": lay, "reason": reason,
+           "started_at": time.time() if now is None else now, "result": "running", "steps": []}
+
+    def step(name, ok=True, detail=""):
+        rec["steps"].append({"step": name, "ok": ok, "detail": detail[:300]})
+        _log("%s %s %s %s" % (tag, name, "ok" if ok else "FAILED", detail))
+        _write(STATE, dict(load(), last=rec))
+
+    def finish(result, msg, level):
+        rec["result"], rec["message"], rec["ended_at"] = result, msg, time.time()
+        _write(STATE, dict(load(), last=rec))
+        _notify({"done": "Sonomill updated to %s" % target, "rolled_back": "Sonomill update rolled back",
+                 "stopped": "Sonomill update stopped", "failed": "Sonomill update FAILED"}[result], msg, level)
+        return rec
+
+    if lay not in LAYOUTS:
+        return finish("stopped", "This install is a %s; update it as docs/UPDATING.md says." % lay, "warn")
+    if not major:
+        ok, why = UC.allowed(have, target, "beta", allow_minor=True, manual=True)
+        if not ok:
+            return finish("stopped", "Not installing %s: %s." % (tag, why), "warn")
+    if not _lock():
+        return finish("stopped", "Another update is running.", "warn")
+    try:
+        try:
+            before, _sha = _checks(tag)
+            rec["from_commit"] = before
+            step("checks", detail="from %s" % before[:12])
+            rec["backup"] = _backup(time.strftime("%Y%m%d-%H%M%S", time.localtime(rec["started_at"])))
+            step("backup", detail=rec["backup"]["copy"])
+            expected = _answering()
+            rec["expected"] = expected
+            step("probe", detail=", ".join(expected) or "nothing answered before the update")
+        except Stop as e:
+            step("checks", False, str(e))
+            return finish("stopped", "Nothing changed: %s." % e, "warn")
+        err = _switch(lay, tag)
+        step("switch", err is None, err or "now on %s" % tag)
+        if err is None:
+            ok, down = _healthy(expected)
+            step("health", ok, "" if ok else "not answering: " + ", ".join(down))
+            if ok:
+                return finish("done", "Sonomill %s is installed (was %s)." % (target, have), "ok")
+            err = "after the update the %s did not answer" % ", ".join(down)
+        # roll back
+        back = _switch(lay, before)
+        ok, down = (False, []) if back else _healthy(expected)
+        step("rollback", back is None and ok, back or ("" if ok else "not answering: " + ", ".join(down)))
+        if back is None and ok:
+            return finish("rolled_back", "Sonomill %s did not work (%s), so it went back to %s." % (target, err, have), "warn")
+        return finish("failed", "Sonomill %s did not work (%s) and going back failed too (%s). Your settings are in %s; "
+                      "see docs/UPDATING.md, \"Rolling back\"." % (target, err, back or "not answering", rec["backup"]["copy"]), "bad")
+    finally:
+        _unlock()
+
+
+def rollback(lay=None):
+    """Go back to the commit from before the last install."""
+    last = load().get("last") or {}
+    if not last.get("from_commit"):
+        return "no earlier install to go back to"
+    lay = layout(lay)
+    if lay not in LAYOUTS:
+        return "this install is a %s" % lay
+    if not _lock():
+        return "another update is running"
+    try:
+        err = _switch(lay, last["from_commit"])
+        _log("manual rollback to %s: %s" % (last["from_commit"][:12], err or "ok"))
+        return err
+    finally:
+        _unlock()
+
+
+def tick(now=None):
+    """Run by the scheduler every 15 minutes: a dashboard request first, else an automatic install in the window."""
+    now = time.time() if now is None else now
+    _write(STATE, dict(load(), seen_at=now, layout=layout()))
+    req = pending()
+    if req:
+        cancel()
+        if now - float(req.get("at") or 0) > REQUEST_MAX_AGE_S:
+            _log("request for %s was older than a day; ignored" % req.get("tag"))
+            return None
+        return install(req["tag"], reason="Install now%s" % (" by " + req["by"] if req.get("by") else ""), now=now)
+    cfg = UC.settings()
+    if not (cfg["check"] and cfg["auto"] and UC.in_window(cfg["window"], now)):
+        return None
+    st = UC.check(now=now)
+    target = UC.best_allowed(UC.load(), st["installed"], cfg["channel"], cfg["allow_minor"])
+    last = load().get("last") or {}
+    if not target or (last.get("tag") == target["tag"] and last.get("result") in ("rolled_back", "failed")):
+        return None                                   # a version that failed here is not retried by itself
+    return install(target["tag"], reason="automatic, in the %s window" % cfg["window"], now=now)
+
+
+def status():
+    return {"layout": layout(), "state": load(), "request": pending(), "check": UC.status()}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Install a newer Sonomill release (docs/UPDATING.md).")
+    sub = ap.add_subparsers(dest="cmd")
+    sub.add_parser("status")
+    sub.add_parser("tick")
+    r = sub.add_parser("run")
+    r.add_argument("--target", help="a release tag such as v0.2.1 (default: the newest on your channel)")
+    r.add_argument("--major", action="store_true", help="also allow a new major version")
+    r.add_argument("--layout", choices=LAYOUTS)
+    rb = sub.add_parser("rollback")
+    rb.add_argument("--layout", choices=LAYOUTS)
+    rq = sub.add_parser("request")
+    rq.add_argument("tag")
+    sub.add_parser("cancel")
+    a = ap.parse_args(argv)
+    if a.cmd == "tick":
+        res = tick()
+    elif a.cmd == "run":
+        tag = a.target
+        if not tag:
+            latest = UC.check(force=True).get("latest") or {}
+            tag = latest.get("tag")
+            if not tag:
+                print("No release found on your channel.")
+                return 1
+        res = install(tag, lay=a.layout, reason="by hand", major=a.major)
+    elif a.cmd == "rollback":
+        err = rollback(a.layout)
+        print(err or "Went back.")
+        return 1 if err else 0
+    elif a.cmd == "request":
+        err = request(a.tag, by="command line")
+        print(err or "Requested; the next tick installs it.")
+        return 1 if err else 0
+    elif a.cmd == "cancel":
+        print("Cancelled." if cancel() else "Nothing was requested.")
+        return 0
+    else:
+        res = status()
+    print(json.dumps(res, indent=1))
+    return 0 if not isinstance(res, dict) or res.get("result") in (None, "done") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
