@@ -10,6 +10,8 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Settings > Worker: "Free its memory" sets how many unused minutes pass before the Worker unloads Sonomill's
+  ComfyUI and LM Studio models (15 by default, 0 for only when it pauses), without editing config.json.
 - Settings > Connections: choose how people reach your server (this computer, home network, Tailscale, Tailscale
   Funnel or your own domain), follow that route's steps, and edit the public address, the Admin tab's reach and
   sign-in limits without editing files. "Check my connection" says whether your internet provider uses CGNAT, and
