@@ -14,6 +14,8 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   follow the account to another browser or phone. It is off until the listener switches it on. You can also pick a
   different picture for your phone, and the wallpaper's colours now tint the glass edges, the focus ring and the
   cards. Pictures are re-encoded with no location or camera details, and each account gets 4 MB (Admin tab, Listeners > Requests > My music).
+- Settings > Worker: "Free its memory" sets how many unused minutes pass before the Worker unloads Sonomill's
+  ComfyUI and LM Studio models (15 by default, 0 for only when it pauses), without editing config.json.
 - Listener page: "More like this" and "Less like this" on the mixes Sonomill makes for you. Your next mixes lean
   that way for a few weeks, then your listening takes over again. Tap the same button again to take it back.
 - Listener page: tap a mix to see its songs, add any of them to your own playlists, or keep a copy of the whole mix
