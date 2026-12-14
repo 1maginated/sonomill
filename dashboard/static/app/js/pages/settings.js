@@ -13,6 +13,7 @@ import { toast } from '../ui/toast.js';
 import { mount as coverSettings } from './coversettings.js';
 import { mount as workerSettings } from './workersettings.js';
 import { mount as lyricsSettings } from './lyricssettings.js';
+import { mount as alertSettings } from './alertsettings.js';
 import { mount as updateSettings } from './updatesettings.js';
 
 // 9 Dec 2026: All settings. One list of every setting in the dashboard, grouped the way an admin thinks about them, with the page
@@ -35,6 +36,7 @@ export const SETTINGS_INDEX = [
   { title: 'Server', items: [
     { page: 'settings', tab: 'worker', icon: 'bot', name: 'Worker', desc: 'The helper on another computer: when it may run, pause, and what falls back to the server.' },
     { page: 'settings', tab: 'schedule', icon: 'clock', name: 'Job times', desc: 'When the nightly digest, AI covers, backup and the other jobs run, or switch one off.' },
+    { page: 'settings', tab: 'alerts', icon: 'bell', name: 'Alerts', desc: 'Which problems reach your phone, how often you are reminded, a test message and the ntfy setup.' },
     { page: 'settings', tab: 'keys', icon: 'lock', name: 'Services and keys', desc: 'Your own API keys and contact details for MusicBrainz, Last.fm and AI services.' },
     { page: 'settings', tab: 'server', icon: 'file-text', name: 'Server config', desc: 'Everything else in config.json: paths, sources, player switches, networking, AI, the Ask box.' },
     { page: 'system', tab: 'backups', icon: 'hard-drive', name: 'Backups', desc: 'What is backed up, where to, and when.' },
@@ -211,6 +213,7 @@ export function mount(root, ctx) {
   if (t === 'covers') return coverSettings(root);       // 2 Dec 2026: Settings > Covers (pages/coversettings.js)
   if (t === 'worker') return workerSettings(root);      // 7 Dec 2026: Settings > Worker (pages/workersettings.js)
   if (t === 'lyrics') return lyricsSettings(root);      // 9 Dec 2026: Settings > Lyrics (pages/lyricssettings.js, roadmap 16)
+  if (t === 'alerts') return alertSettings(root);       // 14 Dec 2026: Settings > Alerts (pages/alertsettings.js, roadmap 39)
   if (t === 'updates') return updateSettings(root);    // 14 Dec 2026: Settings > Updates (pages/updatesettings.js, roadmap 29)
   if (t === 'server') {
     let dispose = null, gone = false;

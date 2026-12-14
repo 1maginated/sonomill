@@ -179,6 +179,8 @@ with any check still to run on the server named.
     minutes, which likely explains much of the week of ntfy alerts). PR #144. (Must)
 39. Choose which alerts reach the phone: per-check on/off and level in Settings, a test button for the ntfy topic, and
     a short guide to setting up ntfy on a phone. Uses what the separate server check of the ntfy alerts finds. (Should)
+    *Built 14 Dec: Settings > Alerts (panels/alert_settings.py, config.json "alerts.checks"). Every check is on by
+    default until the server check reports which ones are noisy; then those get "off" or "problems only" by default.*
 
 **Theme D. Personal features out of the repo** (owner, 14 Dec: high priority)
 

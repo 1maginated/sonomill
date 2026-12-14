@@ -10,6 +10,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Settings > Alerts: pick which problems reach your phone, one check at a time (warnings and problems, problems
+  only, or off), how often a lasting problem is repeated, and a "Send a test" button. The page also walks you
+  through setting up the free ntfy app. The "drive nearly full" message follows its own row there.
 - Pair a Worker with a code: Settings > Worker shows a one-time code, and `worker/install.ps1 -Server <dashboard
   address>` asks for it, sets up the token, this computer's address and port, the firewall rule for the server only (when
   run as administrator) and ComfyUI when it is in its usual folder. Copying the token file by hand still works.
