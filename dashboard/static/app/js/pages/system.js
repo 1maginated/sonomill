@@ -167,7 +167,7 @@ function sonoBackup(b) {
   const size = n => n == null ? 'n/a' : n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : (n / 1e6).toFixed(1) + ' MB';
   const items = [
     { label: 'Last run', value: b.ok ? 'OK' : 'Failed', sub: (b.ts || '').replace('T', ' ') + (b.ok ? '' : ': ' + (b.message || '')) },
-    { label: 'Snapshots kept', value: b.snapshots == null ? 'n/a' : String(b.snapshots), sub: '7 daily, 4 weekly, 6 monthly' },
+    { label: 'Snapshots kept', value: b.snapshots == null ? 'n/a' : String(b.snapshots), sub: 'how many: Settings, Storage and backups' },
     { label: 'Size of the last run', value: size(b.total_bytes), sub: (b.files == null ? '' : num(b.files) + ' files, ') + size(b.added_bytes) + ' new' },
     { label: 'What is saved', value: ['settings and logins', 'play history', 'Navidrome database'].concat(b.covers ? ['covers'] : [], b.music ? ['music'] : []).join(', ') },
   ];

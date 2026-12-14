@@ -1,0 +1,115 @@
+// storagesettings.js - Settings > Storage and backups (14 Dec 2026, roadmap item 41c). Where music, Sonomill's data and
+// the backups live with their free space (read only), the storage guard's levels (users.json "storage_guard") and what the
+// backup keeps (config.json "backup"). Data and actions: panels/storage_settings.py (save asks first). The backup's time
+// is the "backup" job in Settings > Schedule; its location and password are in Services & keys.
+import { esc } from '../util.js';
+import { getJSON, post } from '../api.js';
+import { toast } from '../ui/toast.js';
+import { confirmDialog } from '../ui/confirm.js';
+import { section, bodyOf, waiting, tickWaits, unavailable } from '../ui/sections.js';
+
+const URL_ACT = a => '/api/action/storage_settings/' + a;
+const DAYS = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']];
+const AREAS = [['library', 'Music drive'], ['data', "Sonomill's data drive"]];
+const LEVELS = [['warn', 'Show a warning below'], ['stop', 'Hold jobs that write there below'], ['resume', 'Let them run again above']];
+const KEEP = [['daily', 'Daily', 1, 60], ['weekly', 'Weekly', 0, 52], ['monthly', 'Monthly', 0, 60]];
+const gb = v => (v == null ? 'unknown' : `${Number(v).toLocaleString()} GB free`);
+
+function foldersHtml(list) {
+  return `<ul class="st-folders">${list.map(f => `<li>
+      <b>${esc(f.name)}</b>
+      <span class="num st-path">${esc(f.path)}</span>
+      <span class="muted">${f.offsite ? 'set in Services &amp; keys' : esc(gb(f.free_gb))}</span></li>`).join('')}</ul>
+    <p class="sx-foot">Sonomill never moves files by itself. To move the music folder, change it in <a href="#/settings/server">Server config</a>
+      and in Navidrome's own settings together (INSTALL.md shows how). The backup location and password are in
+      <a href="#/settings/keys">Services &amp; keys</a>.</p>`;
+}
+
+function guardHtml(g) {
+  return `<label class="cs-check"><input type="checkbox" id="st-guard-on" ${g.enabled ? 'checked' : ''}>
+      <span><b>Watch free space</b><small>Jobs that write to a drive wait while it's too full, and you get an alert. Nothing is deleted.</small></span></label>
+    ${AREAS.map(([a, name]) => `<div class="cs-block"><h4>${esc(name)}</h4><div class="wk-grid">${LEVELS.map(([k, label]) =>
+      `<label for="st-${a}-${k}"><span>${esc(label)}</span><span class="wk-num"><input class="inp plain" id="st-${a}-${k}" type="number"
+        inputmode="decimal" min="0.5" max="100000" step="0.5" value="${esc(g[a][k])}" data-area="${a}" data-level="${k}"><span class="faint">GB free</span></span></label>`).join('')}
+      </div></div>`).join('')}
+    <div class="cs-actions"><button type="button" class="btn pri" data-save="guard">Save the storage guard</button></div>`;
+}
+
+function backupHtml(b) {
+  return `<label class="cs-check"><input type="checkbox" id="st-bk-on" ${b.enabled ? 'checked' : ''}>
+      <span><b>Back up every night</b><small>Settings, logins, play history and taste. The time is the backup job in <a href="#/settings/schedule">Schedule</a>.</small></span></label>
+    <label class="cs-check"><input type="checkbox" id="st-bk-covers" ${b.covers ? 'checked' : ''}>
+      <span><b>Include covers</b><small>Your cover art, with the originals that Redo covers rebuilds from.</small></span></label>
+    <label class="cs-check"><input type="checkbox" id="st-bk-music" ${b.music ? 'checked' : ''}>
+      <span><b>Include the music files</b><small>Most songs can be downloaded again from their playlists, so this is off unless the backup location has room.</small></span></label>
+    <div class="cs-block"><h4>How many to keep</h4><div class="wk-grid">${KEEP.map(([k, label, lo, hi]) =>
+      `<label for="st-keep-${k}"><span>${esc(label)}</span><span class="wk-num"><input class="inp plain" id="st-keep-${k}" type="number" inputmode="numeric"
+        min="${lo}" max="${hi}" step="1" value="${esc(b.keep[k])}" data-keep="${k}"><span class="faint">backups</span></span></label>`).join('')}</div>
+      <p class="sx-foot">Backups only store what changed, so keeping more costs little space.</p></div>
+    <label class="wk-inline" for="st-check"><span>Check the backup is readable every</span>
+      <select class="inp plain" id="st-check">${DAYS.map(([v, t]) => `<option value="${v}"${v === b.check_day ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+    <div class="cs-actions"><button type="button" class="btn pri" data-save="backup">Save backups</button></div>`;
+}
+
+export function mount(root) {
+  root.innerHTML = `<div class="cs st sys-grid">
+    ${section({ id: 'st-folders', ic: 'folder', title: 'Folders', sub: 'where things live, and the room left', cls: 'full', body: waiting('Loading') })}
+    ${section({ id: 'st-guard', ic: 'hard-drive', title: 'Storage guard', sub: 'keeps jobs from filling a drive', cls: 'full', body: waiting('Loading') })}
+    ${section({ id: 'st-backup', ic: 'shield', title: 'Backups', sub: 'what goes in, and how many are kept', cls: 'full', body: waiting('Loading') })}
+  </div>`;
+  tickWaits(root);
+  let gone = false;
+
+  const draw = d => {
+    bodyOf(root, 'st-folders').innerHTML = foldersHtml(d.folders);
+    bodyOf(root, 'st-guard').innerHTML = guardHtml(d.guard);
+    bodyOf(root, 'st-backup').innerHTML = backupHtml(d.backup);
+  };
+  const load = async () => {
+    try {
+      const res = await getJSON('/api/panel/storage_settings?fresh=1');
+      if (gone) return;
+      if (!res.data) throw new Error(res.summary || 'no data');
+      draw(res.data);
+    } catch (e) {
+      if (gone) return;
+      for (const id of ['st-folders', 'st-guard', 'st-backup']) bodyOf(root, id).innerHTML = unavailable(e);
+    }
+  };
+
+  const readGuard = () => {
+    const g = { enabled: root.querySelector('#st-guard-on').checked };
+    root.querySelectorAll('[data-area]').forEach(i => { (g[i.dataset.area] = g[i.dataset.area] || {})[i.dataset.level] = Number(i.value); });
+    return g;
+  };
+  const readBackup = () => {
+    const keep = {};
+    root.querySelectorAll('[data-keep]').forEach(i => { keep[i.dataset.keep] = parseInt(i.value, 10); });
+    return { enabled: root.querySelector('#st-bk-on').checked, covers: root.querySelector('#st-bk-covers').checked,
+             music: root.querySelector('#st-bk-music').checked, keep, check_day: root.querySelector('#st-check').value };
+  };
+
+  const save = async (payload, title) => {
+    try {
+      const r = await post(URL_ACT('save'), payload);
+      toast(r.message || 'Saved');
+      if (r.data && !gone) draw(r.data);
+    } catch (e) {
+      if (e.status === 409 && e.data && e.data.needs_confirm) {
+        if (!await confirmDialog({ title, message: e.data.needs_confirm, confirmLabel: 'Save' })) return;
+        return save(Object.assign({}, payload, { confirmed: true }), title);
+      }
+      toast(e.message || 'Not saved');
+    }
+  };
+
+  const onClick = ev => {
+    const b = ev.target.closest('[data-save]');
+    if (!b || b.disabled) return;
+    if (b.dataset.save === 'guard') save({ guard: readGuard() }, 'Change the storage guard?');
+    else save({ backup: readBackup() }, 'Change the backups?');
+  };
+  root.addEventListener('click', onClick);
+  load();
+  return () => { gone = true; root.removeEventListener('click', onClick); };
+}
