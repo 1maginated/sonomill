@@ -71,7 +71,7 @@ class Store(_Tmp):
 
     def test_status_hides_owner_only_rows(self):
         ids = {r["id"] for r in K.status(include_local=False)}
-        self.assertNotIn("immich_api_key", ids)
+        self.assertNotIn("freellm_key", ids)
         self.assertIn("lastfm_api_key", ids)
 
     def test_validation(self):
@@ -102,6 +102,7 @@ class Store(_Tmp):
 class _Ctx:
     def __init__(self, proxied):
         self.proxied, self.user, self.logs = proxied, "admin2" if proxied else "owner", []
+        self.is_local = not proxied                              # the owner here is on the server PC
 
     def need_confirm(self, body, sentence):
         if body.get("confirmed") is not True:
@@ -139,14 +140,13 @@ class Panel(_Tmp):
         code, res = self.P.act("clear", {"id": "lastfm_api_key", "confirmed": True}, owner)
         self.assertEqual((code, res["row"]["set"]), (200, False))
 
-    def test_admin_cannot_touch_owner_only_or_cookies(self):
+    def test_immich_key_is_gone_and_admins_set_the_rest(self):
+        # 13 Dec 2026 (roadmap item 18): admins are owners. 14 Dec 2026 (item 35): the Immich key went with the Photos page.
         admin = _Ctx(True)
         self.assertEqual(self.P.act("set", {"id": "immich_api_key", "value": SECRET}, admin)[0], 400)
-        self.assertEqual(self.P.act("cookie", {"id": "ytdlp_cookies", "value": "/etc/passwd"}, admin)[0], 400)
         code, res = self.P.act("list", {}, admin)
-        self.assertFalse(res["owner"])
         self.assertNotIn("immich_api_key", {r["id"] for r in res["rows"]})
-        self.assertTrue(all("value" not in r for r in res["cookies"]))
+        self.assertNotIn(SECRET, json.dumps(res))
         self.assertEqual(self.P.act("set", {"id": "lastfm_api_key", "value": SECRET}, admin)[0], 200)
 
     def test_env_wins_and_is_not_overwritten(self):

@@ -19,27 +19,64 @@ docker compose exec scheduler python feedhealth.py      # pipx: sonomill script 
 docker compose ps                                       # each container healthy?
 ```
 
+## When a disk fills up
+
+Sonomill's storage guard (`diskguard.py`) watches two drives: the one with your music (library) and the one with
+Sonomill's own folder (data). Each has two floors:
+
+| Drive | Shown as low below | Jobs held back below | Held jobs run again from |
+|---|---|---|---|
+| Library | 50 GB | 10 GB | 15 GB |
+| Data | 15 GB | 5 GB | 10 GB |
+
+Below the second floor, the jobs that write to that drive (playlist sync, discovery, cover AI, tempo tiers, backup,
+model downloads) wait instead of running half-way, and you get one alert, then a reminder every 6 hours while it lasts.
+System > Jobs shows them as "held: disk nearly full". They run again by themselves at their next time once the drive is back
+above the last column (so a drive hovering at the floor doesn't switch them on and off), and you get one more alert then. The guard never deletes anything. The dashboard, the
+listener page and the alerts keep running.
+
+Change the floors, or switch the guard off, in `users.json`:
+
+```json
+"storage_guard": {"enabled": true, "library": {"warn": 50, "stop": 10, "resume": 15}, "data": {"warn": 15, "stop": 5, "resume": 10}}
+```
+
+The older `"min_free_gb"` setting still works and sets the library's second floor.
+
 ## Getting alerts on your phone
 
 The `health-alerts` job runs every 10 minutes. It sends one message when a check turns bad, a reminder after 24 hours if it
-is still bad, and a "Fixed" message when it recovers. Set any of these under **Admin > Settings > Services & keys** (or in
+is still bad, and a "Fixed" message when it recovers. Set any of these under **Settings > Services & keys** (or in
 `.env`):
 
-**ntfy (recommended, free, no account).** Install the ntfy app ([Android](https://play.google.com/store/apps/details?id=io.heckel.ntfy),
-[iPhone](https://apps.apple.com/app/ntfy/id1625396347)), subscribe to a topic with a long random name, and paste
-`https://ntfy.sh/<that name>` as **Phone alerts (ntfy)**. Anyone who knows the topic name can read the alerts, so make it
-hard to guess, or run your own ntfy server.
+**ntfy (recommended, free, no account).** On your phone:
+
+1. Install the ntfy app ([Android](https://play.google.com/store/apps/details?id=io.heckel.ntfy),
+   [iPhone](https://apps.apple.com/app/ntfy/id1625396347)).
+2. Tap **+** and subscribe to a topic with a long random name, for example `sonomill-` and twenty random letters. Anyone who
+   knows the topic name can read the alerts, so make it hard to guess, or run your own ntfy server.
+3. Paste `https://ntfy.sh/<that name>` as **Phone alerts (ntfy)** in **Settings > Services & keys**.
+4. Open **Settings > Alerts** and press **Send a test**.
 
 **Discord, Slack or anything else:** paste an incoming webhook address as **Alert webhook**.
 
-Test it:
+Test it from a terminal too:
 
 ```sh
 docker compose exec scheduler python health_alerts.py --test
 ```
 
-Fine-tune in `dashboard/config.json`: `{"alerts": {"min_level": "bad", "repeat_hours": 12, "quiet": ["feed:deps"]}}`
-(`min_level` "warn" also sends warnings; `quiet` lists check keys never sent; `"enabled": false` turns alerts off).
+### Choosing which alerts you get
+
+**Settings > Alerts** (14 Dec 2026) lists every check that can send a push. For each one pick **Warnings and problems**,
+**Problems only**, **Off**, or **Usual**, which follows the usual level set at the top of the page. There you also switch
+alerts off altogether and set how often a lasting problem is repeated (24 hours unless you change it). The next run, within
+10 minutes, uses the new choices. The storage guard's "drive nearly full" message follows its own row. Security changes and
+password reset requests always reach you and aren't listed.
+
+The page saves into `dashboard/config.json`, which you can also edit by hand:
+`{"alerts": {"min_level": "bad", "repeat_hours": 12, "checks": {"feed:deps": "off", "users:*": "bad"}}}`.
+`users:*` covers the row for each listener. The older `"quiet": ["feed:deps"]` list still works and means "off".
 
 ## When the whole machine is down
 

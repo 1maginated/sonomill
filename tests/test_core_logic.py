@@ -11,7 +11,6 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "dashboard"))
 
 import songid                                  # noqa: E402
-import project_state                           # noqa: E402
 
 
 def _lib(rows):
@@ -111,34 +110,6 @@ class SongIdentity(unittest.TestCase):
         self.assertFalse(songid.brackets_balanced("MONTAGEM FEARLESS (Ultra Slowed) X ISAGI YOICHI (Blue Lock manga"))
         self.assertFalse(songid.brackets_balanced("anime edit)"))
         self.assertTrue(songid.brackets_balanced("Hollaback Girl (Slowed + Reverb)"))
-
-
-class BacklogParser(unittest.TestCase):
-    """docs/BACKLOG.md summary table -> dashboard items (review item 9)."""
-
-    def test_status_words(self):
-        f = project_state.backlog_status
-        self.assertEqual(f("done 20 Nov (boot race fixed)"), "done")
-        self.assertEqual(f("waiting-you (hardware checks)"), "waiting-you")
-        self.assertEqual(f("implemented 20 Nov"), "waiting-time")
-        self.assertEqual(f("registered; first run 21 Nov"), "waiting-time")
-        self.assertEqual(f("idea (parked)"), "backlog")
-        self.assertEqual(f("pinned 20 Nov (low)"), "backlog")
-        self.assertEqual(f("needs a decision"), "ready")
-        self.assertEqual(f("delivered"), "ready")          # word boundaries: 'live' inside 'delivered' must not count
-
-    def test_table_rows(self):
-        md = ("# Backlog\n\n## Summary table\n\n| ID | Title | Source | Status | Pri | Effort | Tracker id |\n|---|---|---|---|---|---|---|\n"
-              "| NET-01 | Bind it | audit | done 20 Nov | 1 | S | net-bind |\n"
-              "| OPS-02 | Roll report | audit | waiting-time | x | S | (none) |\n"
-              "| (existing) | a, b, c | existing | unchanged | - | - | - |\n"
-              "| NET-01 | Duplicate row | audit | ready | 1 | S | net-bind |\n\n## Status update\n| LST-03 | x | y | z | 1 | S | lst |\n")
-        with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "BACKLOG.md"; p.write_text(md, encoding="utf-8")
-            items = project_state.backlog_md_items(p)
-        self.assertEqual([i["id"] for i in items], ["net-bind", "ops-02"])
-        self.assertEqual(items[0]["status"], "done")
-        self.assertEqual(items[1]["priority"], 5)          # bad number -> default
 
 
 class Config(unittest.TestCase):

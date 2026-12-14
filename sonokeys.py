@@ -7,7 +7,7 @@ Where a value comes from (first match wins):
   1. an environment variable  SONO_<ID>          e.g. SONO_LASTFM_API_KEY, SONO_MUSICBRAINZ_CONTACT (Docker: put it in .env)
   2. dashboard\keys.secrets.json                 written by the dashboard's Settings > Services and keys (git-ignored,
                                                  never exported, never copied over by an upgrade; 0600 on Linux/macOS)
-  3. an older key file next to the project       lastfm.key, freellm.key, immich.key, tavily-key.txt (installs from
+  3. an older key file next to the project       lastfm.key, freellm.key, tavily-key.txt (installs from
                                                  before this file keep working; Settings shows "older key file")
   4. for the MusicBrainz contact only: config.json "sources" "musicbrainz_contact"
 
@@ -52,7 +52,7 @@ SERVICES = {
         "label": "MusicBrainz contact", "kind": "contact",
         "what": "Your e-mail or web address. Sent in the User-Agent of every MusicBrainz, Cover Art Archive, LRCLIB and Wikipedia "
                 "request, as those services ask, so they can reach you instead of blocking every Sonomill install.",
-        "used_by": "Matching songs to MusicBrainz (extsources.py, singles-mb-check.py), album covers, lyrics, the playlist box",
+        "used_by": "Matching songs to MusicBrainz (extsources.py), album covers, lyrics, the playlist box",
         "get_url": "https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting#Provide_meaningful_User-Agent_strings",
         "get_hint": "No account needed. Use an address you read.",
         "placeholder": "you@example.com", "legacy": None},
@@ -73,11 +73,6 @@ SERVICES = {
         "what": "Only if you run a FreeLLMAPI gateway on this PC (port 31415): cloud fallback models for playlist names.",
         "used_by": "curator.py", "get_url": "", "get_hint": "The key your FreeLLMAPI gateway prints.",
         "placeholder": "", "legacy": "freellm.key"},
-    "immich_api_key": {
-        "label": "Immich API key", "kind": "secret", "local_only": True,
-        "what": "Only if you run Immich (photos) on this PC: the Photos page and health checks.",
-        "used_by": "Photos page, system history", "get_url": "",
-        "get_hint": "Immich: Account settings, API keys.", "placeholder": "", "legacy": "immich.key"},
     "tavily_api_key": {
         "label": "Tavily API key", "kind": "secret", "local_only": True,
         "what": "Only for the artist-web-test.py experiment (web search evidence). Nothing scheduled uses it.",

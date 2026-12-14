@@ -69,6 +69,18 @@ def assistant_model():
     return m.strip() if isinstance(m, str) else ""
 
 
+def assistant_wake():
+    """13 Dec 2026 (roadmap item 24): may the Ask box start LM Studio on this PC and load its model when it isn't ready?
+    Config "assistant": {"wake": true} (the default); false only reports what's missing. -> (on, idle minutes before the
+    model it loaded unloads itself, "wake_idle_min", default 30, 5 to 1440)."""
+    blk = _assistant_block()
+    try:
+        mins = int(blk.get("wake_idle_min", 30))
+    except (TypeError, ValueError):
+        mins = 30
+    return _sp._as_bool(blk.get("wake", True), True), max(5, min(mins, 1440))
+
+
 def _stat(p):
     try:
         s = os.stat(p)

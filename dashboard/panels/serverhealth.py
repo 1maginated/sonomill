@@ -253,8 +253,6 @@ def feed():
             if s["name"] == "Navidrome":
                 alerts.append({"key": "nav-down", "level": "bad", "link": "#/navidrome",
                                "text": "Navidrome does not answer at %s:%s" % (s.get("host") or "127.0.0.1", s["port"])})
-            elif s["name"] == "Immich":
-                alerts.append({"key": "immich-down", "level": "bad", "text": "Immich does not answer on port 2283", "link": "#/immich"})
             else:
                 alerts.append({"key": "svc-down:" + s["name"], "level": s["level"], "text": "%s port %s closed" % (s["name"], s["port"]), "link": "#/server/services"})
         services.append({"name": s["name"], "port": s["port"], "state": state, "tone": tone, "ms": s["ms"], "path": None})

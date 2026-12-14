@@ -14,7 +14,7 @@ SNAP = {
     "health": {"state": "warn", "bad": 0, "warn": 2, "sentence": "2 things need attention."},
     "events": [
         {"key": "feed:nd-backup", "level": "warn", "source": "serverhealth", "text": "Navidrome skipped its nightly backup", "tier": "data"},
-        {"key": "cam", "level": "warn", "source": "camera", "text": "Camera offline", "tier": "down"},
+        {"key": "pho", "level": "warn", "source": "immich", "text": "Photo sync offline", "tier": "down"},
         {"key": "imm", "level": "warn", "source": "serverhealth", "text": "Immich container restarted", "tier": "down"},
     ],
     "services": [{"name": "Navidrome", "state": "up", "source": "navidrome"}, {"name": "LM Studio", "state": "down", "source": "serverhealth"}],
@@ -23,7 +23,7 @@ SNAP = {
     "metrics": {"disk_music_free_gb": {"value": 412, "owner": "server_storage"}},
 }
 PANELS = [{"id": "serverhealth", "title": "Server health"}, {"id": "server_storage", "title": "Storage"},
-          {"id": "listening", "title": "Listening"}, {"id": "camera", "title": "Camera"}, {"id": "tasks", "title": "Scheduled tasks"},
+          {"id": "listening", "title": "Listening"}, {"id": "immich", "title": "Photos"}, {"id": "tasks", "title": "Scheduled tasks"},
           {"id": "pipeline", "title": "Library pipeline"}]
 RESULTS = {
     "serverhealth": {"status": "warn", "summary": "CPU 12%, 2 warnings", "blocks": [{"type": "stats", "items": [{"label": "CPU", "value": "12%"}]}]},
@@ -32,7 +32,7 @@ RESULTS = {
     "listening": {"status": "ok", "summary": "311 plays this week", "blocks": [
         {"type": "table", "title": "Top artists", "cols": ["Artist", "Plays"], "rows": [["Nujabes", 40], ["Burial", 22]]},
         {"type": "kv", "items": [["Listeners", 3]]}, {"type": "text", "text": "Skips are down this week."}]},
-    "camera": {"status": "warn", "summary": "front door offline", "blocks": []},
+    "immich": {"status": "warn", "summary": "phone upload paused", "blocks": []},
     "tasks": {"status": "ok", "summary": "14 tasks, none failed", "blocks": []},
     "pipeline": {"status": "ok", "summary": "18 new songs today", "blocks": [{"type": "stats", "items": [{"label": "Quarantine", "value": 2}]}]},
 }
@@ -112,13 +112,13 @@ class Facts(unittest.TestCase):
         self.assertIn("not answering", text)
 
     def test_hidden_panels_never_reach_the_facts(self):
-        text = flat(askbox.build_facts("is the camera ok? listening?", ctx(hidden={"camera"})))
-        self.assertNotIn("Camera offline", text)
-        self.assertNotIn("front door", text)
+        text = flat(askbox.build_facts("are the photos ok? listening?", ctx(hidden={"immich"})))
+        self.assertNotIn("Photo sync offline", text)
+        self.assertNotIn("phone upload", text)
         self.assertIn("311 plays", text)
 
     def test_owner_only_names_are_scrubbed_for_admins(self):
-        text = flat(askbox.build_facts("anything wrong?", ctx(hidden={"camera"})))
+        text = flat(askbox.build_facts("anything wrong?", ctx(hidden={"immich"})))
         self.assertNotIn("Immich", text)
         text = flat(askbox.build_facts("anything wrong?", ctx()))
         self.assertIn("Immich", text)           # the owner's own dashboard is unchanged
@@ -281,7 +281,7 @@ class OldPromptBoxIsGone(unittest.TestCase):
 
     def test_ask_panel_is_not_hidden_from_admins(self):
         src = (ROOT / "dashboard" / "server.py").read_text(encoding="utf-8")
-        hidden = src.split("PROXY_HIDDEN = {", 1)[1].split("}", 1)[0]
+        hidden = src.split("\nPROXY_HIDDEN = ", 1)[1].split("\n", 1)[0]
         self.assertNotIn('"ask"', hidden)
 
 
@@ -297,12 +297,15 @@ class AskRoute(unittest.TestCase):
         (self.tmp / "proxy.token").write_text("T" * 43, encoding="ascii")
         self.patches = [mock.patch.object(server, "PROXY_TOKEN", self.tmp / "proxy.token"),
                         mock.patch.object(server.feedlib, "snapshot", lambda: json.loads(json.dumps(SNAP))),
+                        # 14 Dec 2026: no real panel is hidden by name any more (Immich was removed, item 35); the
+                        # made-up "immich" panel here stands for any private panel, so the mechanism stays tested
+                        mock.patch.object(server, "PROXY_HIDDEN", {"immich"}),
                         mock.patch.object(server, "load_panels", lambda: PANELS),
                         mock.patch.object(server, "run_panel", lambda pid, fresh=False: RESULTS.get(pid)),
                         mock.patch.object(server, "_cached_panel", lambda pid: RESULTS.get(pid)),
                         mock.patch.object(server, "_last_runs", lambda: RUNS),
                         mock.patch.object(server, "_ai_state", lambda: {"off": True, "reachable": False, "loaded": []}),
-                        mock.patch.object(server, "_ask_llm", lambda proxied=False: None),
+                        mock.patch.object(server, "_ask_llm", lambda proxied=False: (None, None)),
                         mock.patch.object(common, "assistant_enabled", lambda: True)]
         for p in self.patches:
             p.start()
@@ -327,16 +330,16 @@ class AskRoute(unittest.TestCase):
         self.assertEqual(self.post({"q": "anything wrong?"}, {})[0], 403)
 
     def test_local_owner_gets_every_card(self):
-        st, d = self.post({"q": "is the camera ok?"}, {"X-Dash": "1"})
+        st, d = self.post({"q": "are the photos ok?"}, {"X-Dash": "1"})
         self.assertEqual(st, 200, d)
         self.assertEqual(d["mode"], "facts")
-        self.assertIn("front door offline", d["facts"])
+        self.assertIn("phone upload paused", d["facts"])
 
     def test_admin_tab_never_sees_hidden_panels(self):
-        st, d = self.post({"q": "is the camera ok? anything wrong?"}, {"X-Dash": "1", "X-Sonomill-Proxy": "T" * 43, "X-Sonomill-User": "boss"})
+        st, d = self.post({"q": "are the photos ok? anything wrong?"}, {"X-Dash": "1", "X-Sonomill-Proxy": "T" * 43, "X-Sonomill-User": "boss"})
         self.assertEqual(st, 200, d)
-        self.assertNotIn("front door", json.dumps(d))
-        self.assertNotIn("Camera offline", json.dumps(d))
+        self.assertNotIn("phone upload", json.dumps(d))
+        self.assertNotIn("Photo sync offline", json.dumps(d))
         self.assertNotIn("Immich", json.dumps(d))
 
     def test_bad_question(self):

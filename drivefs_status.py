@@ -24,7 +24,8 @@ def status():
     if not dbs:
         out["error"] = "no Drive account database found"
         return out
-    tmp = tempfile.mktemp(prefix="drivefs-", suffix=".db")
+    fd, tmp = tempfile.mkstemp(prefix="drivefs-", suffix=".db")   # 11 Dec 2026 (code scanning alert 7): was mktemp, a name only
+    os.close(fd)
     try:
         import dbsnap
         dbsnap.snapshot(max(dbs, key=os.path.getmtime), tmp)

@@ -12,7 +12,9 @@ Every run (the scheduler's "health-alerts" job, every 10 minutes):
      Slack or other JSON webhook ("Alert webhook"). With neither set, only the check-in runs.
 
 Settings (config.json "alerts", all optional): {"enabled": true, "min_level": "warn" | "bad", "repeat_hours": 24,
-"quiet": ["feed:deps"]} - "quiet" lists check keys never sent.
+"quiet": ["feed:deps"], "checks": {"feed:deps": "off", "feed:tasks": "warn", "users:*": "bad"}} - "quiet" lists check keys
+never sent (older setting, still read); "checks" (14 Dec 2026, roadmap item 39) sets each check on its own: "off", "warn"
+(warnings and problems) or "bad" (problems only). A check left out follows "min_level". Settings > Alerts edits all of this.
   python health_alerts.py            one run (what the scheduler does)
   python health_alerts.py --test     send a test message to every target
   python health_alerts.py --dry-run  show what would be sent, send nothing, keep the state
@@ -28,6 +30,7 @@ import sonopaths  # noqa: E402
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -36,7 +39,33 @@ from pathlib import Path
 
 HERE = Path(str(sonopaths.NAV))
 STATE = HERE / "digest" / "alerts-state.json"
-DEFAULTS = {"enabled": True, "min_level": "warn", "repeat_hours": 24, "quiet": []}
+DEFAULTS = {"enabled": True, "min_level": "warn", "repeat_hours": 24, "quiet": [], "checks": {}}
+CHOICES = ("off", "warn", "bad")
+# Every check that can send a push, for Settings > Alerts (key, name, what it watches). A key ending in "*" covers every
+# check whose key starts with the part before it and that has no entry of its own (users:* = one row per listener).
+CATALOG = [
+    ("feed:tasks", "Scheduled jobs", "A job failed, or the scheduler stopped writing its heartbeat."),
+    ("feed:backup", "Sonomill backup", "Sonomill's own nightly backup is missing, old or failed its check."),
+    ("feed:nd-backup", "Navidrome database backup", "Navidrome's own database backup is older than 26 hours."),
+    ("feed:cloud-backup", "Google Drive backup", "The copy to Google Drive hasn't run or is old."),
+    ("feed:drive-upload", "Google Drive uploads", "Changes are waiting a long time to upload to Google Drive."),
+    ("feed:system-disk", "System drive space", "The drive Windows or the system runs from is getting full."),
+    ("disk:guard", "Storage guard", "A drive fell under its floor, so jobs that write there are held back."),
+    ("feed:receiver", "Browser listens", "The listen receiver doesn't answer, so YouTube listens are lost."),
+    ("feed:poller", "Player starts", "The Now Playing poll stopped, so song starts aren't recorded."),
+    ("feed:plugin", "Navidrome plugin", "No song start from the Navidrome plugin for a while."),
+    ("feed:discovery", "Discovery", "The weekly Discovery run failed or found nothing."),
+    ("feed:deps", "Dependencies", "A program Sonomill needs is missing or not at the pinned version."),
+    ("feed:public", "Public link", "The public Navidrome link (Tailscale Funnel) is down."),
+    ("feed:direct", "Direct link", "The direct listener link (router, DuckDNS, Caddy) is down."),
+    ("users:isolation", "Listener libraries", "Listeners' libraries are not kept apart as they should be."),
+    ("users:dashboard", "Dashboard access", "Multi-user is on but no owner device is set."),
+    ("users:space", "Listener downloads", "Listeners' download space is running out."),
+    ("users:registry", "Listener list", "The listener list can't be read."),
+    ("users:*", "Each listener", "A listener's own feeds or playlists stopped working."),
+    ("alerts:checks", "The health checks themselves", "The health checks crashed, so nothing else could be checked."),
+]
+_NAMED = {k for k, _n, _w in CATALOG if not k.endswith("*")}
 RANK = {"ok": 0, "info": 0, "warn": 1, "bad": 2}
 UA = "Sonomill-alerts/0.1"
 
@@ -48,6 +77,106 @@ def settings():
     except (OSError, ValueError, AttributeError):
         a = {}
     return dict(DEFAULTS, **{k: v for k, v in a.items() if k in DEFAULTS})
+
+
+def choice(key, cfg):
+    """What the owner chose for one check: "off", "warn" or "bad". Order: the check's own entry in "checks", then "quiet"
+    (off), then a "prefix*" entry (only for checks with no catalog row of their own), then "min_level"."""
+    checks = cfg.get("checks") if isinstance(cfg.get("checks"), dict) else {}
+    own = checks.get(key)
+    if own in CHOICES:
+        return own
+    if key in set(cfg.get("quiet") or []):
+        return "off"
+    if key not in _NAMED:
+        best = None
+        for pat, v in checks.items():
+            if pat.endswith("*") and key.startswith(pat[:-1]) and v in CHOICES and (best is None or len(pat) > len(best[0])):
+                best = (pat, v)
+        if best:
+            return best[1]
+    return "bad" if cfg.get("min_level") == "bad" else "warn"
+
+
+def allowed(key, level, cfg=None):
+    """True when a push for check `key` at `level` should go out. An "ok" (fixed) message goes out whenever the check is on.
+    For alerts sent outside the health-alerts run (the storage guard), so they follow the same choices."""
+    cfg = settings() if cfg is None else cfg
+    if not cfg.get("enabled", True):
+        return False
+    c = choice(key, cfg)
+    if c == "off":
+        return False
+    return level == "ok" or RANK.get(level, 0) >= RANK[c]
+
+
+def check_choices(changes):
+    """(clean, checks, errors) for a Settings > Alerts change. changes may hold "enabled" (bool), "min_level" ("warn" or
+    "bad"), "repeat_hours" (1 to 168) and "checks" ({key: "off" | "warn" | "bad" | "default"}); "default" removes the
+    check's own entry (and takes it out of "quiet"). Writes nothing."""
+    errors, clean = [], {}
+    if "enabled" in changes:
+        if not isinstance(changes["enabled"], bool):
+            errors.append("enabled must be true or false.")
+        clean["enabled"] = changes["enabled"]
+    if "min_level" in changes:
+        if changes["min_level"] not in ("warn", "bad"):
+            errors.append("The usual level must be warn or bad.")
+        clean["min_level"] = changes["min_level"]
+    if "repeat_hours" in changes:
+        try:
+            h = float(changes["repeat_hours"])
+            if not 1 <= h <= 168:
+                raise ValueError
+            clean["repeat_hours"] = int(h) if h == int(h) else h
+        except (TypeError, ValueError):
+            errors.append("Reminders must come every 1 to 168 hours.")
+    checks = changes.get("checks") or {}
+    if not isinstance(checks, dict):
+        errors.append("checks must be a list of check choices.")
+        checks = {}
+    keys = {k for k, _n, _w in CATALOG}
+    for k, v in checks.items():
+        if k not in keys and not any(p.endswith("*") and k.startswith(p[:-1]) for p in keys):
+            errors.append("%s is not a check." % k)
+        elif v not in CHOICES + ("default",):
+            errors.append("%s: choose off, warn, bad or default." % k)
+    for k in changes:
+        if k not in ("enabled", "min_level", "repeat_hours", "checks"):
+            errors.append("%s can't be changed here." % k)
+    return clean, checks, errors
+
+
+def save_choices(changes, path=None):
+    """Write a Settings > Alerts change into config.json "alerts" (see check_choices). Returns a list of errors; nothing is
+    written when there are any."""
+    clean, checks, errors = check_choices(changes)
+    if errors:
+        return errors
+    from config_lock import lock_config, read_text_retry
+    path = Path(path or sonopaths.CONFIG_FILE)
+    with lock_config(path):
+        try:
+            cfg = json.loads(read_text_retry(path) or "{}")
+        except FileNotFoundError:
+            cfg = {}
+        a = cfg.get("alerts") if isinstance(cfg.get("alerts"), dict) else {}
+        a.update(clean)
+        own = a.get("checks") if isinstance(a.get("checks"), dict) else {}
+        quiet = [q for q in (a.get("quiet") or []) if q not in checks]
+        for k, v in checks.items():
+            if v == "default":
+                own.pop(k, None)
+            else:
+                own[k] = v
+        a["checks"] = own
+        if quiet or "quiet" in a:
+            a["quiet"] = quiet
+        cfg["alerts"] = a
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(str(tmp), str(path))
+    return []
 
 
 def targets():
@@ -62,11 +191,18 @@ def _post(url, data, headers, timeout=15):
         return r.status
 
 
+def host_is(url, *domains):
+    """True when url's host is one of domains or a subdomain of one. 11 Dec 2026 (code scanning alerts 22-25): was a plain
+    "contains" / "ends with" test, so evildiscord.com or https://example.com/?x=hc-ping.com matched too."""
+    host = (urllib.parse.urlparse(url or "").hostname or "").lower().rstrip(".")
+    return any(host == d or host.endswith("." + d) for d in domains)
+
+
 def heartbeat(url, fail=False):
     """GET the check-in address. healthchecks.io takes <url>/fail to mark a run failed; others just get the plain address."""
     if not url:
         return None
-    u = url.rstrip("/") + "/fail" if fail and "hc-ping.com" in url else url
+    u = url.rstrip("/") + "/fail" if fail and host_is(url, "hc-ping.com") else url
     try:
         with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA}), timeout=10) as r:
             return r.status
@@ -87,10 +223,9 @@ def send(t, title, text, level="warn"):
         except Exception as e:
             print("ntfy failed: %s" % type(e).__name__, file=sys.stderr)
     if t.get("webhook"):
-        host = urllib.parse.urlparse(t["webhook"]).hostname or ""
-        if host.endswith("discord.com") or host.endswith("discordapp.com"):
+        if host_is(t["webhook"], "discord.com", "discordapp.com"):
             body = {"content": ("**%s**\n%s" % (title, text))[:1900]}
-        elif host.endswith("slack.com"):
+        elif host_is(t["webhook"], "slack.com"):
             body = {"text": "*%s*\n%s" % (title, text)}
         else:
             body = {"title": title, "text": text, "level": level, "source": "sonomill"}
@@ -116,30 +251,48 @@ def _save_state(st):
     os.replace(str(tmp), str(STATE))
 
 
+def _sig(lvl, r):
+    """What makes a problem "the same problem". 14 Dec 2026: numbers are left out of the text, because a line such as
+    "12 Drive changes still waiting to upload 13 h after the last backup" changes every run, which re-sent the same warning
+    every 10 minutes. A check that names its own sig ("sig") keeps it as given."""
+    if r.get("sig"):
+        return "%s|%s" % (lvl, r["sig"])
+    return "%s|%s" % (lvl, re.sub(r"\d+(?:[.,]\d+)?", "#", r.get("text", ""))[:80])
+
+
 def plan(rows, state, cfg, now=None):
-    """(messages, new_state). A message is (title, text, level). Pure: tests drive it with made-up rows."""
+    """(messages, new_state). A message is (title, text, level). Pure: tests drive it with made-up rows.
+    14 Dec 2026: a check that only shows up while something is wrong (Google Drive uploads, backup, dependencies...) used
+    to vanish when it cleared, so no "Fixed" message was ever sent and its state was dropped; the next blip then alerted as
+    brand new. Now a check that was alerted and is gone sends one "Fixed" message (unless it is in "quiet")."""
     now = time.time() if now is None else now
-    floor = RANK.get(cfg.get("min_level"), 1)
-    quiet = set(cfg.get("quiet") or [])
     repeat = float(cfg.get("repeat_hours") or 24) * 3600
-    msgs, new = [], {}
+    msgs, new, seen = [], {}, set()
     for r in rows:
         key = r.get("key") or r.get("name")
-        if not key or key in quiet:
+        if not key:
             continue
+        c = choice(key, cfg)
+        if c == "off":                                            # switched off: no message, and nothing remembered
+            continue
+        seen.add(key)
         lvl = r.get("level")
-        if RANK.get(lvl, 0) < floor:
-            if key in state:                                      # it was alerted before: say it is fixed
+        if RANK.get(lvl, 0) < RANK[c]:
+            # Alerted before and now fine: say it is fixed. A warning under a "problems only" choice isn't fixed, just quiet.
+            if key in state and RANK.get(lvl, 0) == 0:
                 msgs.append(("Fixed: %s" % r.get("name", key), r.get("text", ""), "ok"))
             continue
-        sig = "%s|%s" % (lvl, r.get("sig") or r.get("text", "")[:80])
+        sig = _sig(lvl, r)
         old = state.get(key) or {}
         if old.get("sig") != sig or now - float(old.get("sent", 0)) >= repeat:
             msgs.append(("%s: %s" % ("Problem" if lvl == "bad" else "Check", r.get("name", key)), r.get("text", ""), lvl))
-            new[key] = {"sig": sig, "sent": now}
+            new[key] = {"sig": sig, "sent": now, "name": r.get("name", key)}
         else:
-            new[key] = old
-    return msgs, new                                              # a check that vanished (switched off) is simply dropped
+            new[key] = dict(old, name=r.get("name", key))
+    for key, old in state.items():
+        if key not in seen and choice(key, cfg) != "off":       # alerted before and no longer reported: it cleared
+            msgs.append(("Fixed: %s" % (old.get("name") or key), "This check no longer reports a problem.", "ok"))
+    return msgs, new
 
 
 def checks():

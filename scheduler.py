@@ -83,6 +83,12 @@ def load_jobs(default_file=None, user_file=None):
     return jobs
 
 
+def _writes(d):
+    """The storage areas a job or step writes to: "writes": "library" or ["library", "data"]."""
+    w = d.get("writes") or []
+    return [w] if isinstance(w, str) else list(w)
+
+
 def validate(j):
     name = j.get("name")
     if not name or not re.match(r"^[a-z0-9][a-z0-9-]*$", name):
@@ -90,6 +96,10 @@ def validate(j):
     trig = [k for k in TRIGGER_KEYS if j.get(k) not in (None, False, "")]
     if len(trig) != 1:
         raise ValueError("job %s needs exactly one trigger of %s, has %s" % (name, TRIGGER_KEYS, trig or "none"))
+    for w in [j] + list(j.get("steps") or []):
+        bad = [a for a in _writes(w) if a not in ("library", "data")]
+        if bad:
+            raise ValueError("job %s: \"writes\" takes library and/or data, not %s" % (name, ", ".join(map(str, bad))))
     make_trigger(j)              # parses the trigger, raises on a bad one
     steps = j.get("steps") or []
     if not steps:
@@ -352,6 +362,17 @@ def run_job(job, dry=False, echo=False, stop=None, runner=None):
             log("%s: skipped (%s is not installed)" % (name, step["run"]))
             results.append({"step": name, "state": "not installed"})
             continue
+        areas = list(dict.fromkeys(_writes(job) + _writes(step)))
+        if areas:
+            # 13 Dec 2026 (roadmap item 20): the storage guard. Below a drive's stop floor the step is held, not run and not
+            # counted as a failure; steps that need it are skipped. The guard alerts the owner and never deletes anything.
+            import diskguard
+            why = diskguard.would_hold(areas) if dry else diskguard.gate(job["name"], areas)
+            if why:
+                log("%s: held back (%s)" % (name, why))
+                results.append({"step": name, "state": "held", "why": why})
+                done[name] = None
+                continue
         extra = []
         for cond, a in (step.get("args_if") or {}).items():
             if condition(cond):

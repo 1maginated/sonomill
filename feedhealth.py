@@ -194,6 +194,9 @@ def check():
         elif (ds["pending_ops"] or 0) > 0 and st and age is not None and age > 12:
             out.append({"key": "feed:drive-upload", "name": "Google Drive uploads", "level": "warn",
                         "text": "%d Drive changes still waiting to upload %s after the last backup" % (ds["pending_ops"], _fmt_h(age))})
+        elif ds["pending_ops"] is not None:                       # 14 Dec 2026: an ok row, so the alert can say "Fixed"
+            out.append({"key": "feed:drive-upload", "name": "Google Drive uploads", "level": "ok",
+                        "text": "Google Drive for Desktop is running and keeping up"})
     except Exception:
         pass
     try:
@@ -339,7 +342,7 @@ def _user_checks():
         raw = _j.loads((users.CONFIG).read_text(encoding="utf-8-sig"))
         if not raw.get("owner_device_ips"):
             out.append({"key": "users:dashboard", "name": "dashboard access", "level": "warn",
-                        "text": "Multi-user is on but users.json has no owner_device_ips: the dashboard and camera still trust every tailnet device"})
+                        "text": "Multi-user is on but users.json has no owner_device_ips: the dashboard still trusts every tailnet device"})
     except Exception:
         pass
     try:
@@ -474,7 +477,6 @@ _TASK_LIVE_CHECKED = {"Navidrome Now Playing Poll", "YouTube Listen Receiver"}
 _task_cache = {"t": 0, "rows": None}
 # 24 Nov 2026 (DX check-back): where to look when one of these fails (shown in the row, so the phone alert says it)
 _TASK_HINT = {
-    "Git Auto Sync": "see git-autosync.log (ABORTED = a big or secret file: git-ignore it, or delete a stray file)",
     "DuckDNS Update": r"no DuckDNS success for 40 min, see C:\caddy\logs\duckdns-status.json",
     "Direct Flag Sync": r"see C:\caddy\logs\direct-flag.log",
 }

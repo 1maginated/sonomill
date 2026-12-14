@@ -39,11 +39,8 @@ import users as _users   # multi-user slice 3: per-user state; the owner's paths
 OUT = _users.state_dir()
 REPORT = OUT / "recommendation-dry-run.md"
 DATA = OUT / "recommendation-dry-run.json"
-# anime/manga and Immich are owner-only features (plan 7 q1): other users point at their own (absent) copies, i.e. none
-_ANIME = (HERE / "digest") if _users.has(_users.current(), "anime") else OUT
-ANIME_LIST = _ANIME / "anime" / "anime.json"
-ANIME_THEMES = _ANIME / "anime" / "anime-themes.json"
-IMMICH = ((HERE / "digest") if _users.has(_users.current(), "immich") else OUT) / "immich.json"
+# 14 Dec 2026: the owner's MyAnimeList theme bonus was removed (owner's decision). Taste connectors like it may come back as
+# opt-in sources any listener can connect (docs/ROADMAP.md, item 42).
 TZ = digest.TZ
 RECENT_DAYS = 14
 RECENT_HALF_LIFE = 3.0
@@ -86,60 +83,6 @@ def library_freshness(song):
     pos = song.get("pos")
     newness = 0.75 if pos is None else 0.60 + 0.40 * 0.5 ** (float(pos) * 2292 / 600.0)
     return clamp((newness - 0.60) / 0.40), newness
-
-
-def anime_signals(songs):
-    """Small boosts only for existing high-confidence theme matches to highly scored/current MAL shows."""
-    listing, themes = read_json(ANIME_LIST), read_json(ANIME_THEMES)
-    if not listing or not themes:
-        return {}, {"available": False, "active_matches": 0, "reason": "anime digest or theme matches unavailable"}
-    shows = {int(t["id"]): t for t in listing.get("titles", []) if t.get("id") is not None}
-    out = {}
-    for hit in themes.get("hits", []):
-        show = shows.get(int(hit.get("mal", -1)))
-        if not show:
-            continue
-        score, status = int(show.get("score") or 0), int(show.get("status") or 0)
-        # MAL status 1 means currently watching.  A scored favourite still matters, but less.
-        base = 0.06 if status == 1 and score >= 7 else 0.035 if score >= 9 else 0.015 if score >= 8 else 0.0
-        if not base:
-            continue
-        label = show.get("title_en") or show.get("title") or hit.get("show") or "a MAL show"
-        for match in hit.get("library", []):
-            sid = match.get("vid")
-            if sid not in songs:
-                continue
-            confidence = 1.0 if match.get("conf") == "high" else 0.45 if match.get("conf") == "medium" else 0.0
-            value = base * confidence
-            if value > out.get(sid, (0, ""))[0]:
-                out[sid] = (value, label, status == 1)
-    return out, {"available": True, "active_matches": len(out), "reason": "high-confidence library theme matches only"}
-
-
-def immich_signal(now):
-    """Use only a well-supported active travel context; normal daily photos do not imply a music mood."""
-    data = read_json(IMMICH)
-    if not data:
-        return {}, {"available": False, "active": False, "reason": "Immich digest unavailable"}
-    today = datetime.fromtimestamp(now, TZ).date().isoformat()
-    current = next((d for d in (data.get("music_link") or {}).get("days", []) if d.get("date") == today), None)
-    # This is intentionally a narrow gate.  The digest contains no reliable mood/activity label, so photo volume,
-    # home location and metadata alone must not change music.  A current trip can become a small genre nudge only
-    # after this history has supplied enough prior abroad listening evidence.
-    if not current or not current.get("abroad"):
-        return {}, {"available": True, "active": False, "reason": "no active trip context; Immich stays neutral"}
-    abroad = [d for d in (data.get("music_link") or {}).get("days", []) if d.get("abroad") and d.get("top_genres")]
-    if sum(int(d.get("plays") or 0) for d in abroad) < 20:
-        return {}, {"available": True, "active": False, "reason": "active trip has too little prior trip-listening evidence"}
-    strength = Counter()
-    for day in abroad:
-        for rank, genre in enumerate(day.get("top_genres") or []):
-            strength[genre] += (3 - rank) * min(1.0, int(day.get("plays") or 0) / 20.0)
-    top = dict(strength.most_common(5))
-    denom = max(top.values(), default=1)
-    return {genre: 0.04 * value / denom for genre, value in top.items()}, {
-        "available": True, "active": True, "reason": "active trip context with prior trip listening", "genres": list(top),
-    }
 
 
 def weighted_plays(plays, now, days, half_life):
@@ -294,6 +237,18 @@ def analyse(now, count, keep_all=False, uid=None):
         raise NoHistoryYet("no matched Navidrome or YouTube listening history exists yet")
     annotations = {nd2vid[mid]: {"plays": int(pc or 0), "starred": bool(st), "rating": int(rate or 0)}
                    for mid, pc, st, rate in db["ann"] if mid in nd2vid}
+    # 11 Dec 2026 (versions linked to originals, songid.py): a starred slowed, sped-up or nightcore version also stars its
+    # original here, and the lanes hold one version of a song. No songid data = exactly the old behaviour.
+    families, carried = {}, set()
+    try:
+        import songid
+        families = songid.family_map(uid)
+        starred = {sid for sid, a in annotations.items() if a["starred"]}
+        carried = songid.carry_likes(starred, songid.original_map(uid)) - starred
+        for sid in carried:
+            annotations.setdefault(sid, {"plays": 0, "starred": False, "rating": 0})["starred"] = True
+    except Exception:
+        families, carried = {}, set()
     cluster_of, cluster_info = cluster_data(taste_plays, songs, now)
     ids, index, matrix, vector_weights, vector_note = vector_data()
     current, cluster_pref, genre_pref, context_pref, daypart = lifts(taste_plays, songs, cluster_of, now)
@@ -315,8 +270,6 @@ def analyse(now, count, keep_all=False, uid=None):
     # Skip classification stays tied to Navidrome starts/scrobbles; YouTube's receiver stores completed listens only.
     skip_events, skip_counts = build_skip_evidence(db, nd2vid, server_plays, now)
     dislike = skipdata.dislikes(now, uid=uid)
-    anime, anime_info = anime_signals(songs)
-    immich_genres, immich_info = immich_signal(now)
     total_plays = Counter(sid for _t, sid in taste_plays)
     recent_ids = {sid for t, sid in taste_plays if now - t <= EXCLUDE_RECENT_DAYS * 86400}
     gap_info = {"plays": 0, "songs": 0}
@@ -401,9 +354,7 @@ def analyse(now, count, keep_all=False, uid=None):
         cluster = cluster_of[sid]
         gp = [genre_pref.get(g, 1.0) for g in (song["genres"] or ["(no genre)"])]
         genre_score = sum(gp) / len(gp)
-        immich_bonus = max((immich_genres.get(g, 0.0) for g in (song["genres"] or [])), default=0.0)
         fresh_score, fresh_weight = library_freshness(song)
-        anime_bonus, anime_label, anime_current = anime.get(sid, (0.0, "", False))
         nplay = total_plays.get(sid, 0)
         novelty = 1.0 if not nplay else 0.62 if nplay == 1 else 0.34 if nplay <= 3 else 0.15
         replay = clamp(math.log1p(nplay) / math.log(8), 0.0, 1.0)
@@ -418,7 +369,7 @@ def analyse(now, count, keep_all=False, uid=None):
         # Familiarity is deliberately small: the goal is recommendation, not a Top 100 clone.
         score = (0.38 * affinity[sid] + 0.22 * pref + 0.15 * genre_component +
                  0.15 * novelty + 0.05 * context_component + 0.05 * replay + explicit +
-                 0.05 * fresh_score + anime_bonus + immich_bonus)
+                 0.05 * fresh_score)
         # Negative seeds make close neighbours less likely.  This is capped at a nudge, not a hard genre ban.
         score -= 0.12 * negative_affinity[sid]
         if RATING_RULES and rated in (1, 2):
@@ -431,8 +382,6 @@ def analyse(now, count, keep_all=False, uid=None):
         preferred_genres = sorted((song["genres"] or ["(no genre)"]), key=lambda g: -genre_pref.get(g, 1.0))[:2]
         reasons = []
         reasons.append("unplayed library match" if not nplay else "%d earlier completed play%s" % (nplay, "s" if nplay != 1 else ""))
-        if anime_bonus:
-            reasons.append("%s theme from %s" % ("current" if anime_current else "high-rated", digest.short(anime_label, 38)))
         reasons.append("sounds close to %s" % song_name(songs[seed], 42))
         if cluster_pref.get(cluster, 1.0) >= 1.08:
             reasons.append("%s is currently favoured" % cluster)
@@ -443,8 +392,6 @@ def analyse(now, count, keep_all=False, uid=None):
             reasons.append("%s has positive listening lift" % preferred_genres[0])
         if fresh_score >= 0.80:
             reasons.append("recent library addition")
-        if immich_bonus:
-            reasons.append("active-trip context")
         if net > 0:
             reasons.append("skip caution %.2f" % net)
         rows.append({
@@ -452,8 +399,8 @@ def analyse(now, count, keep_all=False, uid=None):
             "genres": song["genres"], "cluster": cluster, "score": round(score, 4),
             "affinity": round(affinity[sid], 4), "plays": nplay, "completed": completed, "skipped": skipped,
             "skip_penalty": round(net, 3), "negative_affinity": round(negative_affinity[sid], 4),
-            "freshness": round(fresh_weight, 4), "anime_bonus": round(anime_bonus, 4),
-            "immich_bonus": round(immich_bonus, 4), "unplayed": not nplay, "seed": seed,
+            "freshness": round(fresh_weight, 4),
+            "unplayed": not nplay, "seed": seed,
             "taste_fit": round(taste_fit.get(sid, 0.0), 4),
             "feat": {"pref": round(pref, 4), "genre": round(genre_component, 4), "novelty": novelty, "replay": round(replay, 4), "context": round(context_component, 4), "explicit": round(explicit, 4), "fresh": round(fresh_score, 4)},
             "reasons": reasons,
@@ -464,19 +411,25 @@ def analyse(now, count, keep_all=False, uid=None):
     familiar_n = max(6, round(count * 0.50))
     hidden_n = max(4, round(count * 0.35))
     explore_n = max(2, count - familiar_n - hidden_n)
-    familiar = choose(rows, familiar_n, [], index, matrix, max(3, familiar_n // 2))
+    picks = rows
+    if families:   # rows are best first, so each song keeps its best-scored version
+        import songid
+        picks = songid.one_per_family(rows, families, key=lambda r: r["id"])
+    familiar = choose(picks, familiar_n, [], index, matrix, max(3, familiar_n // 2))
     used = {r["id"] for r in familiar}
-    hidden_pool = [r for r in rows if r["unplayed"] and r["id"] not in used]
+    # An unplayed version of a song you already play is not hidden in your library (as in curator.py since 20 Nov 2026).
+    hidden_pool = [r for r in picks if r["unplayed"] and r["id"] not in used
+                   and not any(total_plays.get(m, 0) for m in (families.get(r["id"]) or (0, 0, []))[2])]
     hidden = choose(hidden_pool, hidden_n, familiar, index, matrix, max(3, hidden_n // 2))
     used.update(r["id"] for r in hidden)
     # Explore only slightly outside the strongest clusters, but retain a clear audio connection to recent taste.
-    edge_pool = [r for r in rows if r["id"] not in used and r["affinity"] >= 0.53 and
+    edge_pool = [r for r in picks if r["id"] not in used and r["affinity"] >= 0.53 and
                  cluster_pref.get(r["cluster"], 1.0) <= 1.05]
     exploration = choose(edge_pool, explore_n, familiar + hidden, index, matrix, max(2, explore_n))
     # A small library can exhaust a lane after diversity filtering; fill from the best remaining eligible rows.
     all_selected = familiar + hidden + exploration
     if len(all_selected) < count:
-        fill = choose([r for r in rows if r["id"] not in {x["id"] for x in all_selected}],
+        fill = choose([r for r in picks if r["id"] not in {x["id"] for x in all_selected}],
                       count - len(all_selected), all_selected, index, matrix, max(3, count // 2))
         exploration += fill
 
@@ -488,8 +441,7 @@ def analyse(now, count, keep_all=False, uid=None):
                     "navidrome_plays": len(server_plays),
                     "youtube_plays": {"plays": len(youtube_plays), "songs": len({sid for _t, sid in youtube_plays})},
                     "gap_plays": gap_info, "lyrics": lyrics_info},
-        "context": {"anime": anime_info, "immich": immich_info,
-                    "freshness": "new additions receive a small boost; older songs are not penalised"},
+        "context": {"freshness": "new additions receive a small boost; older songs are not penalised"},
         "method": {
             "recent_window_days": RECENT_DAYS, "recent_exclude_days": EXCLUDE_RECENT_DAYS,
             "lanes": {"for_you": len(familiar), "hidden": len(hidden), "exploration": len(exploration)},
@@ -514,9 +466,9 @@ def render(data):
              "## How these were chosen", "",
              "Recent and long-term completed plays from Navidrome and matched laptop YouTube listens build taste signals; "
              "CLAP/MERT similarity connects candidates "
-             "to recent music; genre/cluster, library freshness, MAL theme matches and current daypart only nudge the score. "
+             "to recent music; genre/cluster, library freshness and current daypart only nudge the score. "
              "Songs heard in the last 3 days are excluded. Repeated quick skips lower a song's score or remove it; one skip "
-             "remains weak evidence. Immich stays neutral unless a current trip has enough prior trip-listening evidence. Artist, "
+             "remains weak evidence. Artist, "
              "cluster and near-duplicate caps preserve variety. The lanes below are disjoint.", "",
              "## Recommendations", ""]
     names = (("For you now", "for_you_now", "Current taste, with a mix of familiar and not-overplayed tracks."),
@@ -548,10 +500,7 @@ def render(data):
              "Skip evidence: %d starts, %d completed, %d judged skips. %s."
              % (sources["skip_events"]["starts"], sources["skip_events"]["completed"], sources["skip_events"]["skipped"],
                 sources["vector_note"]), "",
-             "Additional context: freshness gives only a small new-arrival boost; MAL has %d eligible theme matches (%s); "
-             "Immich: %s."
-             % (data["context"]["anime"]["active_matches"], data["context"]["anime"]["reason"],
-                data["context"]["immich"]["reason"]), "",
+             "Additional context: freshness gives only a small new-arrival boost.", "",
              "## Review before any apply", "",
              "Check whether the reasons are believable and whether the three lanes feel balanced. Corrections such as "
              "‘more like this’, ‘less like this’, or ‘this was an interruption rather than a dislike’ should change the "

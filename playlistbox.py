@@ -406,6 +406,18 @@ def keyword_intent(request, genres):
             "avoid_genres": [], "unknown_names": [], "source": "keywords"}
 
 
+def _mark_worker(url, model):
+    """14 Dec 2026: the laptop's LM Studio loads the bigger model on demand; note it so worker_free.py unloads it when the
+    laptop is paused, busy or unused. Only for the Worker computer's address. Never raises."""
+    try:
+        import laptop_switch as LS
+        import worker_free
+        if LS.configured() and LS.is_laptop(url):
+            worker_free.mark("lms", name=model, url=url)
+    except Exception:
+        pass
+
+
 def make_intent(request, genres, cfg, chat=chat_json, wiki=wikipedia_context, log=lambda s: None):
     """Request -> repaired recipe dict (+ "context": the background used). Two model calls at most: the second only when
     there are names to look up. Never raises."""
@@ -425,6 +437,8 @@ def make_intent(request, genres, cfg, chat=chat_json, wiki=wikipedia_context, lo
         return chat(u, m, system, bg + "Request: " + request, INTENT_SCHEMA, cfg["model_timeout"])
 
     raw = ask(url, model, context)
+    if (url, model) == (cfg["big_model_url"], cfg["big_model"]):
+        _mark_worker(url, model)
     if raw is None and (url, model) != (cfg["model_url"], cfg["model"]):
         log("bigger model did not answer; using the everyday model")
         raw = ask(cfg["model_url"], cfg["model"], context)

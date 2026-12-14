@@ -1,7 +1,7 @@
 # Launch post drafts
 
-Drafts for the places in [LAUNCH.md](../LAUNCH.md), written 9 Dec 2026 for a launch around mid-February 2027. The
-maintainer posts every one personally, from their own account.
+Drafts for the places in [LAUNCH.md](../LAUNCH.md), written 9 Dec 2026 for a launch around mid-February 2027 and
+refreshed 11 Dec 2026 for v0.2.0. The maintainer posts every one personally, from their own account.
 
 **Rewrite these in your own words before posting.** Self-hosting communities, Hacker News and several subreddits now
 remove or ban posts and comments that read as AI-written, and r/opensource bans AI-assisted projects outright (October
@@ -12,7 +12,9 @@ On the day, before each post:
 1. Reread the community's rules and sidebar (they change), and check the current megathread or flair.
 2. Make sure the links work: repo, website, the latest release, INSTALL.md.
 3. Have an hour free right after posting (see [REPLY-PLAN.md](REPLY-PLAN.md)).
-4. Swap the `[numbers]` for current ones: test count (CI's last run on main), release version.
+4. Swap the `[numbers]` for current ones: test count (CI's last run on main; 1,300 on 11 Dec), release version
+   (v0.2.0 on 11 Dec).
+5. Check each feature line against the CHANGELOG: say only what a fresh install does.
 
 Media to attach: `docs/media/sonomill-hero.gif` (800 px, about 1.2 MB). Reddit and Lemmy take a GIF directly; for the
 promo video's 15 second loop, use that instead once it exists (LAUNCH.md, "The promo video").
@@ -30,11 +32,13 @@ Standalone project posts get removed there; the weekly New Project Megathread is
 >
 > Other bits: daily mixes built from what you actually play (it leaves out hour-long mixes and podcasts), a separate
 > library for each Navidrome user, SoundCloud and Bandcamp links, nightly restic backups, phone alerts through ntfy, and a
-> small admin page. The AI extras (genre tagging with a local model, a describe-a-playlist box) are off by default and run
+> small admin page. Slowed, sped-up and nightcore uploads get a tag, and the tag says how slowed a song really is,
+> measured against the original, because one uploader's "ultra slowed" is another's "slowed". The AI extras (genre
+> tagging with a local model, a describe-a-playlist box, lyrics for songs that have none) are off by default and run
 > on a CPU if you turn them on.
 >
 > - Docker Compose, or pipx if you don't want Docker. Windows, Linux or a NAS. 2 cores and 4 GB of RAM without the AI parts.
-> - MIT licensed, v[0.1.x], no telemetry.
+> - MIT licensed, v[0.2.x], no telemetry. What it does send to music services is listed in docs/PRIVACY.md.
 > - I built it with a lot of help from Claude (an AI coding assistant). Every change goes through a pull request that I
 >   read and merge, with [number] tests running in CI. Happy to talk about how that went.
 > - It's meant for your own playlists on your own server. The README has a legal notice.
@@ -62,9 +66,12 @@ library with nothing private in view).
 > - An optional Navidrome plugin (Sonomill Bridge) records exact plays and skips from every client, which feed the daily
 >   mixes.
 > - Daily mixes are written as normal Navidrome playlists, so they show up in AmpSonic, Symfonium, Feishin and the rest.
+>   They hold one version of a song, so the original and two slowed copies of it don't all land in the same mix.
+> - Slowed, Sped Up and Nightcore go into the Genre field with a measured tier, like "Slowed (Heavy)", so any player
+>   can filter them.
 > - Anything that changes your files or Navidrome's data runs as a dry run first and keeps a backup.
 >
-> It runs next to Navidrome with Docker Compose (the compose file starts both) or with pipx. MIT, v[0.1.x], no
+> It runs next to Navidrome with Docker Compose (the compose file starts both) or with pipx. MIT, v[0.2.x], no
 > telemetry. I built it with a lot of help from Claude, and I review and merge every change myself.
 >
 > Repo: https://github.com/1maginated/sonomill
@@ -107,8 +114,9 @@ Notes for your first comment, posted right after:
   on disk.
 - What it does in one paragraph: sync, MusicBrainz tags, lyrics, covers, Navidrome, daily mixes from real plays.
 - One technical detail people will find interesting. Candidates: how songs are matched to MusicBrainz, how mixes leave
-  out long mixes and podcasts, or how a playlist's removals flow back into the library safely (dry run, backup,
-  rollback).
+  out long mixes and podcasts, how a playlist's removals flow back into the library safely (dry run, backup,
+  rollback), or how slowed songs are tiered by measuring their speed against the original (or its 30-second store
+  preview) instead of trusting "ultra slowed" in the title.
 - AI disclosure, plainly: built with Claude, every change reviewed and merged by you through PRs, [number] tests in CI.
 - What you want: install feedback and bug reports.
 

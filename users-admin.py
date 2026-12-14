@@ -234,10 +234,12 @@ def create_account(api, login, name, password):
     return nd, sorted(int(l["id"]) for l in (got.get("libraries") or []))
 
 
-def set_password(api, nd, password):
-    """A new password for a listener's account (an admin may set another user's; their libraries stay: sandbox, 22 Nov 2026)."""
-    if len(password or "") < MIN_PASSWORD:
-        raise SystemExit("the password must be at least %d characters (the login page is public)" % MIN_PASSWORD)
+def set_password(api, nd, password, min_len=MIN_PASSWORD):
+    """A new password for a listener's account (an admin may set another user's; their libraries stay: sandbox, 22 Nov 2026).
+    `min_len`: the listener page's own rule when a listener picks it themselves (forgot password, item 27); the default stays
+    12 for passwords the owner sets from the command line."""
+    if len(password or "") < min_len:
+        raise SystemExit("the password must be at least %d characters (the login page is public)" % min_len)
     cur = api._raw("GET", "/api/user/%s" % nd)
     if cur.get("isAdmin"):
         raise SystemExit("that account is an admin; change its password in Navidrome yourself")

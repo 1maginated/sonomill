@@ -34,7 +34,7 @@ PAGE, TAB, SLOT, ICON = "listeners", "people", "main", "users"
 NO_WIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PY = str(Path(sys.executable).with_name("python.exe")) if Path(sys.executable).with_name("python.exe").exists() else sys.executable
 YT_RE = re.compile(r"^https://(www\.|m\.|music\.)?youtube\.com/playlist\?list=[A-Za-z0-9_-]{10,64}(&[A-Za-z0-9_=&-]*)?$")
-OWNER_ONLY = ("brain_radio", "anime", "takeout", "immich", "dashboard")     # plan 7 q1; guarded in code as well
+OWNER_ONLY = ("brain_radio", "dashboard")     # plan 7 q1; guarded in code as well
 
 
 def _list_id(link):
@@ -54,8 +54,7 @@ FEATURE_INFO = {
     "radio": ("Radio", "Radio draws from their plays."),
     "digest": ("Nightly digest", "Their listening digest, which the brain and curator read."),
     "receiver": ("Browser listens", "Web Scrobbler sends browser listens to the receiver on port 8766; each listener has a separate token."),
-    "brain_radio": ("Brain Radio", "Owner only."), "anime": ("Anime, manga, MAL vibe", "Owner only."),
-    "takeout": ("YouTube Takeout", "Owner only."), "immich": ("Immich photos", "Owner only."),
+    "brain_radio": ("Brain Radio", "Owner only."),
     "dashboard": ("Dashboard", "Owner only."),
 }
 BUDGET_INFO = {   # key: (label, help, min, max)
@@ -420,9 +419,14 @@ def get():
             m = S.meta(uid, s["id"]) if S else {}
             ids = S.membership(uid, s["id"]) if S else []
             held.update(ids)
+            # 13 Dec 2026 (roadmap item 21): the owner's main and Gym counts come from the main sync, like the listener page;
+            # a source never read shows no count instead of 0
+            oc = S.owner_counts().get(s.get("role")) if S and owner and s.get("role") in ("main", "gym") and hasattr(S, "owner_counts") else None
+            if oc:
+                m = {"accepted": oc.get("read"), "count": oc.get("count")}
             srcs.append({"id": s["id"], "role": s.get("role"), "platform": s.get("platform"), "name": s.get("name") or "",
                          "has_link": bool(U.source_url(uid, s["id"])), "cookies": bool(s.get("cookies")) and owner,
-                         "accepted": m.get("accepted"), "count": m.get("count", len(ids)),
+                         "accepted": m.get("accepted"), "count": m.get("count", len(ids) or None),
                          # the owner's main and Gym are read by sync.ps1; everything else (owner extras too) by sources.py
                          "managed": (not S.managed(uid, s)) if S and hasattr(S, "managed") else owner})
         tokfile = U.dir(uid) / "receiver-token.txt" if not owner else None
@@ -489,11 +493,46 @@ def get():
         # 22 Nov 2026 (one-step onboarding): the settings a listener turns on in AmpSonic, from users-admin.AMPSONIC
         "ampsonic": [{"setting": s, "value": v, "why": w, "must": m} for s, v, w, m in getattr(_adm(), "AMPSONIC", [])],
         "min_password": getattr(_adm(), "MIN_PASSWORD", 12),
+        # 14 Dec 2026 (item 27): waiting "Forgot password?" requests, approved or denied on Listeners > People
+        "resets": _resets(),
     }
     alerts = [{"level": "warn", "text": "users.json was ignored: %s" % err}] if err else []
     return {"status": status, "summary": summary, "alerts": alerts, "data": data,
             "blocks": [{"type": "kv", "items": [["Multi-user", "on" if on else "off"], ["Other listeners", str(n_other)],
                                                  ["Dashboard devices", str(len(devices))]]}]}
+
+
+def _resets():
+    try:
+        import resetapi
+        return resetapi.admin_rows()
+    except Exception:
+        return []
+
+
+def _reset_act(action, body, ctx):
+    """reset_approve / reset_deny {id}: a listener's "Forgot password?" request (item 27, dashboard/resetapi.py). Approving lets
+    the browser that asked set a new password within 24 hours; nothing changes in Navidrome until it does."""
+    import resetapi
+    import resetreq as R
+    rid = str(body.get("id") or "")
+    row = next((r for r in resetapi.admin_rows() if r["id"] == rid), None)
+    if not row:
+        raise _Bad("that request is no longer waiting")
+    when = time.strftime("%a %d %b %H:%M", time.localtime(row["created"]))
+    other = {"yes": " Their signed-in device said it was them.", "no": ""}.get(row.get("other_device") or "", "")
+    if action == "reset_approve":
+        ctx.need_confirm(body, "Approve the password reset for %s? It was asked on %s from %s.%s Only that browser can then set a "
+                               "new password, within 24 hours; their other sessions on the listener page end when it does. "
+                               "Approve only if you know it was them." % (row["login"], when, row["device"], other))
+        R.approve(rid, ctx.user)
+        ctx.log("users: password reset approved for %s by %s" % (row["login"], ctx.user))
+        return 200, {"ok": True, "message": "Approved. %s can now set a new password on the browser they asked from." % row["login"]}
+    ctx.need_confirm(body, "Deny the password reset for %s (asked on %s from %s)? Their password stays as it is." % (
+        row["login"], when, row["device"]))
+    R.deny(rid, ctx.user)
+    ctx.log("users: password reset denied for %s by %s" % (row["login"], ctx.user))
+    return 200, {"ok": True, "message": "Denied. Nothing changed for %s." % row["login"]}
 
 
 # ------------------------------------------------------------------------------------------------------------ actions
@@ -595,6 +634,14 @@ def _add_create(body, ctx):
 
 
 def _act(action, body, ctx):
+    if action in ("reset_approve", "reset_deny"):
+        import resetreq as R
+        try:
+            return _reset_act(action, body, ctx)
+        except R.ResetError:
+            raise _Bad("that request is no longer waiting")
+        except ImportError:
+            raise _Bad("forgot password isn't available on this dashboard")
     if action == "switch":
         key, on = body.get("key"), bool(body.get("on"))
         if key not in ("multiuser", "owner_pool_rule", "new_listener_ramp"):
@@ -652,7 +699,7 @@ def _act(action, body, ctx):
             raise _Bad("not tailnet addresses: %s" % ", ".join(bad))
         if ips and ctx.is_tailnet and not ctx.is_local and ctx.client not in ips:
             raise _Bad("The device you are using (%s) is not in the list; saving would lock you out of the dashboard." % ctx.client)
-        ctx.need_confirm(body, ("Allow only these %d device(s) to use the dashboard and camera? This PC always works." % len(ips))
+        ctx.need_confirm(body, ("Allow only these %d device(s) to use the dashboard? This PC always works." % len(ips))
                          if ips else "Trust every device on the tailnet again (anyone you share this PC with included, unless Tailscale blocks the port)?")
         cfg = _raw()
         cfg["owner_device_ips"] = ips

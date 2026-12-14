@@ -371,8 +371,28 @@ def fresh_note(name, tracks, universe):
         return ""
 
 
-def pick_tracks(name, pool, count, cooldown, today, state, force, title):
-    """Return (tracks, title, is_new). Same day = same list; new day = fresh seeded draw."""
+_FAMILIES = None
+
+
+def song_families():
+    """songid.family_map() for this run's user: {file stem: (key, plays, members)}, read once. {} when songid.py or the
+    Navidrome database cannot be read, so the mixes then draw exactly as before."""
+    global _FAMILIES
+    if _FAMILIES is None:
+        try:
+            if str(_sp.NAV) not in sys.path:
+                sys.path.insert(0, str(_sp.NAV))
+            import songid
+            _FAMILIES = songid.family_map()
+        except Exception:
+            _FAMILIES = {}
+    return _FAMILIES
+
+
+def pick_tracks(name, pool, count, cooldown, today, state, force, title, families=None):
+    """Return (tracks, title, is_new). Same day = same list; new day = fresh seeded draw.
+    11 Dec 2026 (versions linked to originals): one version of a song per mix. Of a song and its slowed, sped-up,
+    nightcore or remix versions only the first in the draw order goes in (families: songid.family_map())."""
     day = today.isoformat()
     cur = state["mixes"].get(name)
     if cur and cur.get("day") == day and not force:
@@ -393,7 +413,12 @@ def pick_tracks(name, pool, count, cooldown, today, state, force, title):
     stale = [t for t in pool if t in recent]
     fresh = fresh_shuffle(fresh, rng, name)
     stale = fresh_shuffle(stale, rng, name)
-    chosen = (fresh + stale)[:count]
+    order = fresh + stale
+    fam = song_families() if families is None else families
+    if fam:
+        import songid
+        order = songid.one_per_family(order, fam)
+    chosen = order[:count]
     rng.shuffle(chosen)
     POOL_REF[name] = pool
 

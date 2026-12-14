@@ -1,0 +1,139 @@
+# Updating Sonomill by hand
+
+How to move a running Sonomill to a newer version, how to back up first, and how to go back if something breaks. There are
+three layouts; use the one your server runs. The updater below does the same steps for you, with a backup, a health check
+and automatic rollback.
+
+Your settings, data and logs are never replaced by an update. Files you edited yourself are kept, with the new version
+saved next to them as `<name>.new`.
+
+## The updater (since 14 Dec 2026)
+
+`updater.py` installs a release for you. It runs as its own scheduled job, never inside the dashboard:
+
+- **Windows:** run `contrib\windows\Register-UpdaterTask.ps1` once. It adds the task "Sonomill Updater", which runs
+  `python updater.py tick` every 15 minutes.
+- **Docker, on the host:** add a cron line in the folder that holds `docker-compose.yml`:
+  `*/15 * * * * cd /path/to/sonomill && python3 updater.py tick` and set `"updates": {"layout": "docker"}` in
+  `dashboard/config.json`. The updater can't update the containers from inside one.
+- **pipx:** not covered; use `pipx upgrade sonomill`.
+
+Then Admin > Settings > Updates has **Install now**. With **Install by itself** on, the updater also installs inside the
+maintenance window you pick: patch updates (0.2.0 to 0.2.1) on Stable, minor ones too when you allow them, and every
+pre-release on Beta. A new major version is never installed this way; read its notes and run
+`python updater.py run --target vX.Y.Z --major` yourself.
+
+Each install, in order:
+
+1. Checks that the folder is a clean checkout of this repository and that the release tag exists. Edited tracked files
+   stop the update before anything changes.
+2. Backs up: `backup.py run` when backups are set up, and always a copy of the settings files in
+   `local/update-backups/<time>/`.
+3. Notes which of the dashboard and the listener page answer.
+4. Stops the services, checks out the release, runs `pip install -r requirements.txt`, starts the services again.
+5. Waits up to 3 minutes for everything from step 3 to answer again.
+6. If step 4 or 5 fails, it goes back to the commit from before the same way.
+
+You get one ntfy (or webhook) message either way. A version that had to be rolled back isn't tried again by itself.
+`python updater.py status` shows the last run; `python updater.py rollback` goes back to the commit from before it.
+
+## Before any update: back up
+
+```sh
+python backup.py run          # Docker: docker compose exec scheduler python backup.py run
+python backup.py status       # check the new snapshot is listed
+```
+
+That backup holds your settings, users, keys and a copy of Navidrome's database (see [BACKUPS.md](BACKUPS.md)). If
+backups aren't set up yet, copy these by hand instead: `dashboard/config.json`, `users.json`, `users.secrets.json`,
+`dashboard/keys.secrets.json`, and Navidrome's `navidrome.db` (stop Navidrome first so the copy is consistent).
+
+Then read the release notes in [CHANGELOG.md](../CHANGELOG.md) for anything marked as needing a step from you.
+
+## A. Docker (most installs): 3 steps
+
+```sh
+cd sonomill
+git rev-parse HEAD > ../sonomill-before-update.txt     # remember where you were
+git pull --ff-only
+docker compose up -d --build
+```
+
+Check: Admin > System shows no new red rows, the listener page signs in, and `docker compose ps` shows every service
+running.
+
+Rolling back:
+
+```sh
+git checkout "$(cat ../sonomill-before-update.txt)"
+docker compose up -d --build
+```
+
+If the update also moved Navidrome to a newer version (the `navidrome` image tag in `docker-compose.yml`), Navidrome may
+have upgraded its database. Going back to the older Navidrome then needs the database from the backup
+([BACKUPS.md](BACKUPS.md), "Restoring").
+
+## B. pipx (no Docker): 2 steps
+
+```sh
+pipx upgrade sonomill
+sonomill upgrade
+```
+
+Rolling back: `pipx install --force git+https://github.com/1maginated/sonomill@<old tag>` then `sonomill upgrade`.
+
+## C. Windows with scheduled tasks (the original server layout)
+
+This layout runs Sonomill from a folder such as `C:\navidrome` with Windows scheduled tasks
+([contrib/windows](../contrib/windows/README.md)). It is only as easy as below when that folder is a plain git checkout
+of this repository with no local edits. Check with:
+
+```powershell
+cd C:\navidrome
+git remote -v      # should show https://github.com/1maginated/sonomill
+git status         # should say "nothing to commit, working tree clean"
+```
+
+If either is not true (the folder has its own history, or files differ from the repository), don't copy the new
+version over it: files you changed on the server would be lost. Bring the folder in line with the repository once
+first, and keep server-only scripts in `local/` (git-ignored). After that, an update is these 4 steps:
+
+```powershell
+cd C:\navidrome
+python backup.py run
+git rev-parse HEAD | Out-File ..\sonomill-before-update.txt
+
+# 1. Stop the long-running tasks
+Stop-ScheduledTask 'Navidrome Dashboard'; Stop-ScheduledTask 'Sonomill Listener Page'
+
+# 2. Get the new version
+git pull --ff-only
+
+# 3. New or newer Python packages, then a check
+py -3.13 -m pip install -r requirements.txt
+python deps-check.py
+
+# 4. Start the tasks again
+Start-ScheduledTask 'Navidrome Dashboard'; Start-ScheduledTask 'Sonomill Listener Page'
+```
+
+The nightly jobs pick up the new files on their next run. Services that run in Docker Desktop (Navidrome, Ollama,
+AudioMuse) update separately: change the image tag, then `docker compose up -d <service>` in the folder that holds their
+compose file.
+
+Rolling back:
+
+```powershell
+cd C:\navidrome
+Stop-ScheduledTask 'Navidrome Dashboard'; Stop-ScheduledTask 'Sonomill Listener Page'
+git checkout (Get-Content ..\sonomill-before-update.txt)
+py -3.13 -m pip install -r requirements.txt
+Start-ScheduledTask 'Navidrome Dashboard'; Start-ScheduledTask 'Sonomill Listener Page'
+```
+
+Go back to the main branch with `git checkout main` once the fix is out.
+
+## Keeping yt-dlp current
+
+YouTube breaks old yt-dlp versions often. Docker updates it each time the scheduler starts. On Windows:
+`winget upgrade yt-dlp.yt-dlp`. With pipx: `pipx upgrade yt-dlp` if you installed it that way.

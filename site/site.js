@@ -12,7 +12,15 @@
   // leaning headings: skew each word on its own baseline, so wrapped lines stay aligned
   $$(".lean").forEach(el => {
     if (el.children.length) return;
-    el.innerHTML = el.textContent.split(/(\s+)/).map(t => /^\s+$/.test(t) ? t : `<span class="w">${t}</span>`).join("");
+    // 11 Dec 2026 (code scanning alert 6): built from text nodes, so a heading's text is never read back as HTML
+    const parts = el.textContent.split(/(\s+)/).filter(t => t !== "");
+    el.replaceChildren(...parts.map(t => {
+      if (/^\s+$/.test(t)) return document.createTextNode(t);
+      const w = document.createElement("span");
+      w.className = "w";
+      w.textContent = t;
+      return w;
+    }));
   });
 
   // switches: the Admin tab's list, as a new install starts (one source of truth for the rows)

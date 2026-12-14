@@ -179,25 +179,20 @@ class ListenerPage(unittest.TestCase):
 
 class AdminTab(unittest.TestCase):
     def test_today_skips_the_hidden_to_do_source(self):
-        # PRE-10: through the Admin tab the To do tab is hidden, but Today still asked for its data (403 every minute)
-        # and linked to the hidden tab
+        # PRE-10: through the Admin tab the To do tab was hidden, but Today still asked for its data (403 every minute).
+        # 14 Dec 2026: the To do tab and its "next" panel are removed, so Today never asks for it or links to it.
         js = read("dashboard/static/app/js/pages/overview.js")
-        self.assertIn("tabsFor('overview')", js)
-        self.assertRegex(js, r"hasTodo\s*\?\s*watchPanel\(bodyOf\(root, 'needs'\), 'next'")
+        self.assertNotIn("'next'", js)
+        self.assertNotIn("#/overview/todo", js)
+        self.assertFalse((ROOT / "dashboard" / "panels" / "next.py").exists())
 
 
 class OwnerOnlyAlerts(unittest.TestCase):
     """Fresh installs (pipx, Docker) opened on alerts about things they never set up."""
 
-    def test_no_immich_key_means_no_immich_alert(self):
-        # PRE-13: "Immich API not answering on 127.0.0.1:2283" on every install without Immich
-        import immich as IM
-        import feedkit as fk
-        with mock.patch.object(IM, "_get_key", return_value=None), \
-             mock.patch.object(fk, "bg", side_effect=AssertionError("Immich must not be probed without a key")):
-            out = IM.feed()
-        self.assertEqual(out.get("alerts", []), [])
-        self.assertIsNone(out["metrics"]["immich_up"])
+    def test_immich_panel_is_gone(self):
+        # PRE-13 alerted on Immich on every install; 14 Dec 2026 (roadmap item 35) the panel itself was removed.
+        self.assertFalse((ROOT / "dashboard" / "panels" / "immich.py").exists())
 
     def test_docker_not_installed_is_not_a_warning(self):
         # PRE-14: pipx installs and the dashboard container have no docker command; that is not "Docker not available"

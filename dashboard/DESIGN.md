@@ -91,11 +91,11 @@ Registered in `static/app/js/pages.js`. Each page module exports `mount(root, ct
 | Music | Library | Tagging, Covers, Cover review, Navidrome, Talk, Playlist box, Activity tags |
 | Music | Photos | |
 | People | Listeners | People, Requests, Add someone, Access |
-| Server | System | Health, Ask, Jobs, Machines, Backups, Logs, Camera |
+| Server | System | Health, Ask, Jobs, Machines, Backups, Logs |
 | Server | Project | Git, Lab, Map |
 | (own link under the groups) | Settings | Appearance, Server config, Covers, Worker, Lyrics, Services & keys, Access & devices, Data sources |
 
-Old addresses still work through `ALIASES` in `pages.js` (`#/todo` opens Home > To do).
+Old addresses still work through `ALIASES` in `pages.js` (`#/todo` opens Home; the To do tab was removed on 14 Dec 2026).
 
 "Today refined" shell (8 Dec 2026, owner's pick from the dashboard mockups):
 - One command bar in the header (Ctrl K or /) finds pages, tabs, panels and alerts and runs the quick actions. There is no separate Search or Quick actions button.

@@ -9,6 +9,7 @@ from pathlib import Path as _P
 if str(_P(__file__).resolve().parents[1]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[1]))
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
+import safepath as _safe  # 11 Dec 2026 (code scanning alerts 26-31): every path built from an id goes through safepath.inside
 import io, json, os, re, subprocess, sys, threading, time
 from datetime import datetime
 
@@ -20,8 +21,8 @@ LIB2 = str(_sp.LIB / r"Discovery Trial")   # 15 Nov 2026: songs added by the dis
 
 def _mp3(v):
     """Path of <id>.mp3 in the main library folder, else in Discovery Trial (covers-apply.py already searches the whole library)."""
-    p = f"{LIB}\\{v}.mp3"
-    return p if os.path.exists(p) else f"{LIB2}\\{v}.mp3"
+    p = _safe.inside(LIB, f"{v}.mp3")
+    return p if p and os.path.exists(p) else _safe.inside(LIB2, f"{v}.mp3")
 IDS = COVERS + r"\sheets\new-ids.txt"
 DEC = COVERS + r"\review-decisions.json"
 CACHE = COVERS + r"\review-cache"
@@ -64,7 +65,7 @@ def _ids():
                     continue
                 i = r.get("id")
                 if (r.get("event") == "done" and (r.get("ts") or "") >= FIRST_BATCH_END and isinstance(i, str)
-                        and i not in seen and _ID_RE.match(i) and os.path.exists(f"{OUT}\\{i}.png")):
+                        and i not in seen and _ID_RE.match(i) and os.path.exists(_safe.inside(OUT, f"{i}.png") or "")):
                     seen.add(i); extra.append(i)
     except OSError:
         pass
@@ -112,7 +113,7 @@ def _meta(v):
     except Exception:
         pass
     try:
-        m["backend"] = str(json.load(open(f"{OUT}\\{v}.json", encoding="utf-8")).get("backend") or "")
+        m["backend"] = str(json.load(open(_safe.inside(OUT, f"{v}.json") or "", encoding="utf-8")).get("backend") or "")
     except Exception:
         pass
     _META[v] = m
@@ -192,12 +193,14 @@ def image(v, which):
     except Exception:
         return None
     os.makedirs(CACHE, exist_ok=True)
-    src = f"{OUT}\\{v}.png" if which == "new" else _mp3(v)
+    src = _safe.inside(OUT, f"{v}.png") if which == "new" else _mp3(v)
+    cp = _safe.inside(CACHE, f"{v}-{which}.jpg")
+    if not src or not cp:
+        return None
     try:
         st = os.path.getmtime(src)
     except OSError:
         return None
-    cp = f"{CACHE}\\{v}-{which}.jpg"
     try:
         if os.path.exists(cp) and os.path.getmtime(cp) >= st:
             return open(cp, "rb").read()

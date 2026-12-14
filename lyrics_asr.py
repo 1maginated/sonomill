@@ -214,13 +214,26 @@ class WhisperEngine:
         return texts, language
 
 
+def _loads(module):
+    """True when the module is installed AND imports. An installed package can still fail to import when another
+    package moved a shared library (10 Dec: transformers 5 broke qwen-asr, which pins 4.57.6)."""
+    if not _have(module):
+        return False
+    try:
+        __import__(module)
+        return True
+    except Exception as e:                           # noqa: BLE001 - any import failure means "not usable here"
+        print("  %s is installed but does not load (%s: %s)" % (module, type(e).__name__, str(e)[:160]))
+        return False
+
+
 def make_engine(settings):
-    """The engine the settings ask for, else the other one when only that is installed."""
+    """The engine the settings ask for, else the other one when only that one works."""
     want = settings.get("engine", "qwen")
     device = settings.get("device", "auto")
-    have_qwen, have_whisper = _have("qwen_asr"), _have("stable_whisper")
+    have_qwen, have_whisper = _loads("qwen_asr"), _loads("stable_whisper")
     if want == "qwen" and have_qwen or want == "whisper" and not have_whisper and have_qwen:
         return QwenEngine(settings.get("qwen_model") or "Qwen/Qwen3-ASR-1.7B", device)
     if have_whisper:
         return WhisperEngine(settings.get("whisper_model") or "large-v3", device)
-    raise EngineMissing("no transcription engine installed: pip install qwen-asr (recommended) or pip install stable-ts")
+    raise EngineMissing("no transcription engine works: pip install qwen-asr (recommended, best in its own venv, see docs/LYRICS.md) or pip install stable-ts")

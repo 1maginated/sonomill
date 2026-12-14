@@ -6,7 +6,38 @@ Until 7 Dec 2026 this was called the laptop helper and lived in `laptop-helper/`
 
 The Worker lets an existing Sonomill server check whether a Windows laptop is free, read its basic power and hardware state, and (when you configure commands) start or stop LM Studio or ComfyUI there. It is optional; Sonomill and its local AI options work without it. The agent uses only Python's standard library and listens on one chosen IPv4 address.
 
-## Short setup path
+## Setup with a pairing code (since 14 Dec 2026)
+
+The quickest way, with no file to copy:
+
+1. On the Sonomill dashboard, open **Settings > Worker** and press **Pair a Worker**. You get a code such as `K7QM-3XRD`
+   that works once, for 10 minutes.
+2. On the Worker computer, install Python 3.11 or newer, extract the repository's `worker` folder, and run PowerShell **as
+   administrator** in that folder:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope Process Bypass -Force
+   ./install.ps1 -Server <the address you open the dashboard with, such as 100.x.y.z:4540> -RegisterTask
+   ```
+
+3. Type the code when it asks.
+
+The installer then picks this computer's address on the way to the server, sends the code, stores the token it gets back
+(never shown), adds the firewall rule for the server's address only, and finds ComfyUI in its usual folders (the portable
+build or a git install with a `venv`). The server remembers the Worker's address and port in `config.json`
+(`laptop_ip`, `laptop_agent_port`) and its profile. Then turn the laptop switch on in System > Machines.
+
+- Without an administrator window the installer prints the one firewall command to run. `-NoFirewall` skips it.
+- `-BindAddress` and `-Port` still choose the address and port by hand; `-PairCode` passes the code without asking.
+- The code is checked on the server: one use, 10 minutes, 5 wrong tries, private (LAN or Tailscale) addresses only. Only
+  its hash is stored. The token travels over the dashboard's own connection, which Tailscale encrypts; on a plain home LAN
+  it is plain HTTP like the rest of the dashboard, so prefer the Tailscale address.
+- The dashboard must be reachable from the Worker on that address (it listens on this PC's Tailscale address by default).
+- The ComfyUI start command listens on `127.0.0.1` and the Worker's address; check `services.json` after installing.
+
+The older path below, with a copied token file, still works.
+
+## Short setup path (copied token)
 
 For basic monitoring and LM Studio control, the minimum setup is:
 
@@ -24,7 +55,7 @@ Use a Tailscale address or a private LAN address. Do not expose the agent port t
 
 Port 8189 is the default. If another laptop helper or service already uses it, leave that service in place and install this helper on a free port such as 8190. The installer checks the selected port before it copies files or changes its scheduled task; the two helpers can then run side by side.
 
-The dashboard's Git sync and power readings use this helper's port (`LAPTOP_AGENT_PORT`). Only if an old v2 laptop agent still runs on another port, set `LAPTOP_GIT_AGENT_PORT` to that port: the dashboard then asks it too, and the power panel prefers its readings.
+The dashboard's power readings use this helper's port (`LAPTOP_AGENT_PORT`).
 
 The installer does not create a firewall rule. Add one only for the server's private address, for example in an elevated PowerShell window on the laptop:
 
@@ -120,15 +151,11 @@ On the laptop, run:
 
 This unregisters the Sonomill logon task and preserves the local files and token. After checking the folder, pass `-RemoveFiles` to remove the default install folder. If you suspect the token was copied somewhere unintended, rotate it on the Sonomill server and reinstall the new token on the laptop.
 
-## Laptop or desktop, and Pull now
+## Laptop or desktop
 
 `-WorkerProfile laptop` or `-WorkerProfile desktop` records what kind of computer this is; without it the installer asks
 (a computer with a battery is offered "laptop"). The rules themselves live on the server: choose the same profile in
 **Settings > Worker** there, as the installer reminds you.
-
-The dashboard's **Pull now** button can update a Sonomill clone on the Worker. Pass `-GitPullScript <full path to a .ps1>`
-and the agent's `POST /git/pull` runs exactly that script with `-Force`, one pull at a time, for at most 120 seconds.
-Nothing from the request reaches the command line. Without it the route answers "not set up".
 
 ## Moving from the laptop helper
 
@@ -138,6 +165,6 @@ Nothing from the request reaches the command line. Without it the route answers 
   "Sonomill Laptop Agent" task, keeps your `services.json`, starts "Sonomill Worker" and removes the old task.
   Remove the old folder afterwards with `./uninstall.ps1 -Legacy -RemoveFiles`.
 - The older v2 agent is retired (9 Dec 2026): the Worker's `/stats` gives GPU watts, clocks, fan, P-state and throttle
-  reasons, and **Pull now** uses the Worker's `-GitPullScript`. If an old v2 agent still runs, the dashboard asks it only
-  when `LAPTOP_GIT_AGENT_PORT` names its port.
+  reasons. The dashboard no longer asks a v2 agent at all (14 Dec 2026), and the Worker no longer runs git pulls:
+  `-GitPullScript` is gone, so drop it from any saved install command.
 

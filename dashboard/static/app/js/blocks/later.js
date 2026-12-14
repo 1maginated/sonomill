@@ -7,17 +7,16 @@ import { post } from '../api.js';
 import { confirmDialog, promptDialog } from '../ui/confirm.js';
 import { toast } from '../ui/toast.js';
 
-const note = (title, text, extra = '') =>
-  `<div class="empty later">${icon('monitor', 'lg')}<div><b>${esc(title)}</b><br>${esc(text)}<div class="acts"><a class="btn sm" href="/legacy">Open the classic dashboard</a>${extra}</div></div></div>`;
+const note = (title, text) =>
+  `<div class="empty later">${icon('monitor', 'lg')}<div><b>${esc(title)}</b><br>${esc(text)}</div></div>`;
 
-const NAMES = { camera: 'Security camera', covreview: 'Cover review' };
+const NAMES = { covreview: 'Cover review' };
 
-// camera, covreview and the generic {type:'widget', name} block
+// covreview and the generic {type:'widget', name} block
 export const widget = b => {
   const name = b.name || b.type;
-  if (name === 'covreview' || name === 'camera') return `<div data-widget="${name}"></div>`;   // mounted once by blocks/hydrate.js (Phase 8b, 8c)
-  const extra = '';
-  return note(NAMES[name] || 'Interactive module', 'This runs in the classic dashboard until Phase 8.', extra);
+  if (name === 'covreview') return `<div data-widget="${name}"></div>`;   // mounted once by blocks/hydrate.js (Phase 8b, 8c)
+  return note(NAMES[name] || 'Interactive module', 'This module is not available in this version of the dashboard.');
 };
 
 // playlist brain: the table is shown, with the Keep / Drop / Rename buttons fully wired up

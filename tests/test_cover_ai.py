@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -77,14 +77,14 @@ class QueueTest(Base):
         self.assertFalse(A.in_window("22:00-06:00", datetime(2026, 1, 1, 12, 0)))
 
     def test_run_paints_and_holds_for_review(self):
-        S.save({"preset": "best", "ai_where": "remote", "ai_per_night": 2})
+        S.save({"preset": "best", "ai_where": "remote", "ai_per_night": 2, "ai_edge": "keep_original"})
         fake = FakeComfy()
         res = A.run(self.cov, log=lambda *_: None, now=NIGHT, comfy=fake)
         self.assertEqual(res["done"], 2)                       # ai_per_night caps it
         self.assertEqual(A.status(self.cov), {"waiting": 1, "review": 2})
         out = Image.open(self.cov / "ai-out" / "a1.png")
         self.assertEqual(out.size, (A.SIDE, A.SIDE))
-        # the real picture stays: the middle row is not the fake's red
+        # with keep_original the real picture stays: the middle row is not the fake's red (the default, repaint, is EdgeTest's)
         mid = np.asarray(out)[A.SIDE // 2, A.SIDE // 2]
         self.assertFalse(tuple(mid) == (255, 0, 0))
         top = np.asarray(out)[2, A.SIDE // 2]
@@ -173,6 +173,61 @@ class QueueTest(Base):
         bk.assert_called_once()
         emb.assert_called_once()
         self.assertEqual(A.load_state(self.cov)["a1"]["status"], "applied")
+
+
+class EdgeTest(Base):
+    """Roadmap item 19 (bug 7): the seam where the original was pasted back over the AI picture. "ai_edge" picks how the
+    kept picture meets the painted part: repaint (default: the model's picture as it is), keep_original (the old
+    paste-back) or blend (wider, colour-matched transition)."""
+
+    def shapes(self):
+        side = 512
+        out = Image.new("RGB", (side, side), (200, 60, 60))           # the model's picture
+        base = Image.new("RGB", (side, side), (40, 40, 160))          # the kept original
+        mask = Image.new("L", (side, side), 255)
+        mask.paste(Image.new("L", (320, 320), 0), (96, 96))
+        mask = mask.filter(ImageFilter.GaussianBlur(A.FEATHER / 2))
+        return out, base, mask
+
+    def row(self, img):
+        a = np.asarray(img).astype(int)
+        return a[256, :, :]
+
+    def test_default_is_repaint(self):
+        self.assertEqual(S.load(True)["ai_edge"], "repaint")
+        self.assertEqual(S.clean({"ai_edge": "glue"})["ai_edge"], "repaint")
+        self.assertEqual(S.clean({"ai_edge": "blend"})["ai_edge"], "blend")
+
+    def test_repaint_keeps_the_model_picture(self):
+        out, base, mask = self.shapes()
+        self.assertEqual(A.finish(out, base, mask, "repaint").tobytes(), out.tobytes())
+
+    def test_keep_original_pastes_back(self):
+        out, base, mask = self.shapes()
+        r = A.finish(out, base, mask, "keep_original")
+        self.assertEqual(r.getpixel((256, 256)), (40, 40, 160))
+        self.assertEqual(r.getpixel((2, 2)), (200, 60, 60))
+
+    def test_blend_is_softer_than_paste_back(self):
+        out, base, mask = self.shapes()
+        hard = np.abs(np.diff(self.row(A.finish(out, base, mask, "keep_original")), axis=0)).max()
+        soft = np.abs(np.diff(self.row(A.finish(out, base, mask, "blend")), axis=0)).max()
+        self.assertLess(soft, hard)
+        r = A.finish(out, base, mask, "blend")
+        self.assertEqual(r.getpixel((2, 2)), (200, 60, 60), "the painted border stays the model's")
+        c = r.getpixel((256, 256))
+        self.assertTrue(all(abs(a - b) <= 30 for a, b in zip(c, (40, 40, 160))), c)   # the middle stays close to the original
+
+    def test_unknown_edge_falls_back_to_repaint(self):
+        out, base, mask = self.shapes()
+        self.assertEqual(A.finish(out, base, mask, "nonsense").tobytes(), out.tobytes())
+
+    def test_paint_uses_the_setting(self):
+        row = {"method": "ai_outpaint", "shape": "wide_title"}
+        p = A.paint("a1", row, S.clean({}), FakeComfy(), self.cov)
+        self.assertEqual(Image.open(p).convert("RGB").getpixel((A.SIDE // 2, A.SIDE // 2)), (255, 0, 0))
+        p = A.paint("a1", row, S.clean({"ai_edge": "keep_original"}), FakeComfy(), self.cov)
+        self.assertNotEqual(Image.open(p).convert("RGB").getpixel((A.SIDE // 2, A.SIDE // 2)), (255, 0, 0))
 
 
 class SmartCropTest(unittest.TestCase):

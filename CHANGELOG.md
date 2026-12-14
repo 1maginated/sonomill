@@ -9,6 +9,89 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 ## [Unreleased]
 
 ### Added
+
+- Settings > Alerts: pick which problems reach your phone, one check at a time (warnings and problems, problems
+  only, or off), how often a lasting problem is repeated, and a "Send a test" button. The page also walks you
+  through setting up the free ntfy app. The "drive nearly full" message follows its own row there.
+- Pair a Worker with a code: Settings > Worker shows a one-time code, and `worker/install.ps1 -Server <dashboard
+  address>` asks for it, sets up the token, this computer's address and port, the firewall rule for the server only (when
+  run as administrator) and ComfyUI when it is in its usual folder. Copying the token file by hand still works.
+- Settings > Schedule: switch each timed job on or off and choose how often it runs (every few minutes or hours, daily,
+  or on chosen days) and at what time, with its next run and usual time shown. Saves to `schedule.json` after a
+  confirm; heavy jobs such as the nightly digest, AI covers and the backup can't be set within 20 minutes of each other.
+- "Forgot password?" on the listener sign-in page. The listener asks for a reset, an admin gets an alert and approves
+  it with one tap on Listeners > People, and the listener picks a new password on the same browser, within 24 hours.
+  Nobody has to pass a password around. If they're signed in somewhere else, that device asks "Did you ask to reset
+  your password?", and No cancels the request. Requests expire after 7 days. Admin accounts can't be reset this way.
+  The `listener_dashboard.password_reset` setting turns it off.
+- Songs found under "On this server" on the Find page (and in genre lists) have an "Add to" button: put the song in
+  your liked songs, one of your own playlists, or a new playlist. It uses your own music server login. Lists Sonomill
+  makes for you (Daily mixes, Discovery and the like) aren't offered, because their next run would replace them.
+
+- Updates install from the dashboard: Admin > Settings > Updates has Install, and can install updates by themselves in a
+  maintenance window you pick (patch updates on Stable, minor ones too if you allow them, test versions on Beta). A
+  separate updater does the work every 15 minutes: it backs up first, checks that the dashboard and listener page come
+  back, goes back to the old version by itself if they don't, and messages you either way. Set it up once with
+  `contrib/windows/Register-UpdaterTask.ps1` (Windows) or a cron line ([docs/UPDATING.md](docs/UPDATING.md)).
+- Sonomill now tells you when a newer version is out: once a week it checks GitHub's release list, then shows a row on
+  System > Health, a one-time popup in the dashboard and, if you set up ntfy or an alert webhook, one message per
+  version. The new Admin > Settings > Updates page shows your version, checks on demand, switches the check off and picks
+  the Stable or Beta channel (Beta also lists test versions, for beta testers).
+- Slowed, Sped Up and Nightcore songs now also get a measured tier in the Genre field, such as "Slowed (Heavy)",
+  from how much they are really slowed or sped up, not from what the uploader wrote. Songs not measured yet keep only
+  "Slowed". An Admin checkbox turns it off.
+- Many more slowed and sped-up songs get a measured tier: when the original isn't in your library, the weekly job
+  measures the song against the original's 30-second preview clip from Deezer or iTunes, then deletes the clip.
+- Each slowed, sped-up or nightcore song is now linked to its original when the original is in your library. Daily
+  mixes, Radio and recommendations hold one version of a song instead of stacking the original and its slowed
+  copies, and starring a slowed version also counts as liking the original. `python songid.py --links` lists
+  the links.
+- Slowed, sped-up and nightcore copies uploaded by a channel that only posts such versions (a "slowed + reverb"
+  channel, say) now link to their original too, when exactly one original in your library has the same title.
+
+### Changed
+
+- Daily mixes: the songs Sonomill rates best for you now keep the same mix of genres you play over time, instead of
+  one genre you played a lot lately taking the whole top of the list. Nothing is dropped; a song may just move a little
+  further down. `python brain.py --calibration-preview` shows the change on your library without saving anything, and
+  `BRAIN_CALIBRATE=0` turns it off.
+
+### Removed
+
+- The dashboard's Git sync card (Commit now, Pull now) and the Project > Git tab are gone. They ran the owner's
+  own git scripts and were never part of Sonomill. The Sonomill Worker no longer runs git pulls, so drop
+  `-GitPullScript` from any saved install command; `LAPTOP_GIT_AGENT_PORT` is no longer read.
+- The dashboard's Photos page and its Immich panel. They watched the original server's own photo app and were never part
+  of Sonomill. The dashboard also stops checking port 2283 every minute. To keep watching Immich in System > Health, add
+  it to `health_services` in `config.json` (the example in `config.example.json` shows how).
+- The classic dashboard page (`/legacy`) is gone; the dashboard at `/` does everything it did. Its links in the
+  menus and in Settings are gone too, and a page that fails to load now offers Home instead.
+- The Home page's To do tab and the "Your move" list on Today are gone. They showed the owner's own development
+  backlog, which no other install has. Old `#/todo` links open Home.
+- Project > Map and the owner's own leftovers: the project overview (`project_state.py`), the Immich restart in
+  `boot-check.ps1`, the classic page's `POST /api/laptop` and `/api/brain/*` routes (the panels' own buttons do the same),
+  and the Project Watch, C to E Sync and Doc Maintenance jobs in System > Jobs and the morning check.
+- The MyAnimeList anime and manga imports in the nightly digest, the small taste bonus they gave anime openings and
+  endings, the "Anime themes for you" brain list, and the Google Takeout fallback in Discovery. They read the original
+  server's own files and were never set up on another install, so fresh installs no longer log a failed anime step
+  every night. Listener settings no longer show the Anime and YouTube Takeout switches. Opt-in taste connectors may
+  come back later (roadmap item 42).
+
+## [0.2.0] - 2026-12-11
+
+Lyrics for songs that have none, Slowed, Sped Up and Nightcore tags, a fast Cover review page, listener passwords,
+your own activity tags, and a round of fixes that make a brand-new Docker or Linux install start cleanly.
+
+**Already running Sonomill:** update as usual (`git pull && docker compose up -d --build`, or
+`pipx upgrade sonomill && sonomill upgrade`). No setting has to change. The new AI lyrics and lyrics timing stay off
+until you switch them on. Slowed, Sped Up and Nightcore tags are written each night from song titles; preview them or
+turn them off under Library > Activity tags. An install that already uses the Gym tag keeps it as it was
+(see [docs/ACTIVITY-TAGS.md](docs/ACTIVITY-TAGS.md)), and an install that already has a FULL PLAYLIST V2 folder keeps
+that name.
+
+### Added
+- Listener page: cards show grey placeholder bars while they load, and deleting a box playlist now shows an
+  Undo button on the message for six seconds instead of asking you to tap twice.
 - Lyrics for songs that have none: switch on Settings > Lyrics and each night Sonomill writes the words from the singing
   itself (Qwen3-ASR, Whisper as fallback). AI lyrics are clearly marked, never replace real lyrics, are swapped out when
   real ones turn up, and can be removed per song. Once you edit one, it counts as yours.
@@ -29,8 +112,24 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   Listeners > Requests > My music.
 - "Run checks" on the Cover review page looks for visible seams and new text in AI covers, then asks your vision model
   about the flagged ones. A model's verdict only counts as a problem when the check agrees, otherwise it says "unsure".
+- The README opens with a short animation of what Sonomill does, and [docs/FAQ.md](docs/FAQ.md) answers the questions
+  people ask most: legality, AI help, hardware, telemetry, other tools, Raspberry Pi.
+- Optional lyrics timing (`"extras": {"lyrics_align": true}`, off by default): a nightly step moves each song's synced
+  lyrics to where the singing starts in your own file, using stable-ts on the CPU. Originals are kept and `--undo` restores them.
+- Library > Activity tags in the Admin tab: make tags like Gym, Study or Run, point each one at a Navidrome playlist or
+  about ten songs that fit, and the nightly run finds songs that sound alike and writes the tag into the Genre field.
+  Each tag shows how much of the library it covers and stays under a limit (25% by default). Preview shows what would
+  change before anything is written.
+- `skew-report.py`: shows how much your plays, the brain, each daily mix, Radio and (with `--box`) the playlist box
+  lean toward any genre compared with your library.
 
 ### Changed
+- The optional Windows scheduled-task scripts (`Register-*.ps1`) and their guide moved to `contrib/windows/`, marked as
+  legacy. The built-in scheduler is the supported way to run Sonomill. Developer-only scripts in `tools/` are no longer
+  copied into installs.
+- Your own dashboard panels can live in `local/panels/` next to the app. Git ignores that folder, the dashboard loads it
+  like its own panels, and an admin on the listener page never sees them. The owner's old cover experiments, model
+  bench and design lab left the public dashboard this way.
 - A new install's main playlist is called "Main Playlist" instead of "FULL PLAYLIST V2". Set your own name with
   `config.json` "main_playlist"; an install that already has a FULL PLAYLIST V2 folder keeps that name.
 - New YouTube downloads get proper Artist and Title tags: "Kordhell - Murder In My Mind (Official Music Video)" from a
@@ -61,19 +160,11 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 - The playlist box's hidden instructions no longer use a phonk example, which small models copied into unrelated
   requests.
 
-### Added
-- The README opens with a short animation of what Sonomill does, and [docs/FAQ.md](docs/FAQ.md) answers the questions
-  people ask most: legality, AI help, hardware, telemetry, other tools, Raspberry Pi.
-- Optional lyrics timing (`"extras": {"lyrics_align": true}`, off by default): a nightly step moves each song's synced
-  lyrics to where the singing starts in your own file, using stable-ts on the CPU. Originals are kept and `--undo` restores them.
-- Library > Activity tags in the Admin tab: make tags like Gym, Study or Run, point each one at a Navidrome playlist or
-  about ten songs that fit, and the nightly run finds songs that sound alike and writes the tag into the Genre field.
-  Each tag shows how much of the library it covers and stays under a limit (25% by default). Preview shows what would
-  change before anything is written.
-- `skew-report.py`: shows how much your plays, the brain, each daily mix, Radio and (with `--box`) the playlist box
-  lean toward any genre compared with your library.
-
 ### Fixed
+- The admin's "Slowed and sped-up versions" card counts every spelling of a tag. A song still tagged
+  "Slowed + Reverb" showed as untagged, so the card read Slowed 0 while hundreds of songs carried an older spelling.
+  The card also says the strip is what is tagged now, shows what a preview would leave after writing, and says
+  "not written yet" instead of "not run yet" when only a preview has run.
 - A brand-new Docker install on Linux starts. Docker Engine created the missing `sonomill-home`, music and backup
   folders as root, so the Sonomill containers restarted in a loop with a message about an "older Sonomill". A new
   one-time step hands new, empty folders to `PUID:PGID` first; folders that already hold files are left alone.
@@ -93,6 +184,12 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   `artist-write-tiers.default.txt`, and a copy of your own always wins.
 - The dashboard no longer waits on the retired v2 laptop agent's port before asking the Sonomill Worker, so the laptop
   power panel and Git sync answer faster.
+
+### Security
+- Fixes from GitHub's code scanning: the admin dashboard's Open in Explorer button can no longer be given extra
+  Explorer switches by a file name; alert webhooks only use the Discord or Slack format for the real Discord and Slack
+  sites; every file path built from a request is checked against its folder in one place; and no response header can
+  carry a line break from a request.
 
 ## [0.1.0] - 2026-12-08
 
