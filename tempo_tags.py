@@ -7,7 +7,10 @@ Roadmap item 15 / TODO-02. Owner decisions of 9 Dec 2026 (docs/TEMPO-TAGS.md):
     Where the title says nothing, a tempo value already in the file (an AI genre guess) is removed (owner, 10 Dec 2026);
     "title_only": false keeps it under the new name instead;
   * a file carries at most ONE tempo value; every other Genre value stays where it was;
-  * speed tiers (light / heavy / extreme) stay out of the Genre field; songid.py keeps them for matching.
+  * owner, 11 Dec 2026 (replaces the 9 Dec "tiers stay out" rule): a song whose speed was MEASURED against its original
+    also gets its tier next to the family value, "Slowed" and "Slowed (Heavy)", so a filter on either finds it. The
+    tier comes from the measured speed (digest\song-tiers.json, songid.TIER_BANDS), never from words like "ultra" in
+    the title. No measurement, or measured at normal speed: no tier. "tiers": false keeps tiers out (and removes them).
 
 Safety:
   * Dry run unless --apply. The switch ("enabled": false) makes every run do nothing.
@@ -39,7 +42,9 @@ FAMILIES = ("slowed", "sped", "nightcore")
 DEFAULT_NAMES = {"slowed": "Slowed", "sped": "Sped Up", "nightcore": "Nightcore"}
 MIX_MODES = ("mixed", "fewer", "none")
 DEFAULTS = {"enabled": True, "names": DEFAULT_NAMES, "mixes": "mixed", "fewer_share": 0.25, "own_mix": False,
-            "title_only": True}
+            "title_only": True, "tiers": True}
+# songid.TIER_BANDS names ("slowed, heavy") to the word in the Genre value ("Slowed (Heavy)"). "normal speed" has none.
+TIER_WORDS = {"light": "Light", "heavy": "Heavy", "extreme": "Extreme"}
 # Values earlier tools wrote (genre-tagger.py STYLE_ALIASES) or people typed, by family. Lower case.
 LEGACY = {"slowed + reverb": "slowed", "slowed & reverb": "slowed", "slowed and reverb": "slowed",
           "slowed reverb": "slowed", "slowed": "slowed", "ultra slowed": "slowed", "super slowed": "slowed",
@@ -73,14 +78,37 @@ def settings(cfg):
         share = DEFAULTS["fewer_share"]
     return {"enabled": bool(raw.get("enabled", True)), "names": names, "mixes": mode if mode in MIX_MODES else "mixed",
             "fewer_share": share, "own_mix": bool(raw.get("own_mix", False)),
-            "title_only": bool(raw.get("title_only", True))}
+            "title_only": bool(raw.get("title_only", True)), "tiers": bool(raw.get("tiers", True))}
 
 
 def tempo_values(st):
     """{lower-case Genre value: family} for every value this tool owns: the configured names and the legacy spellings."""
     out = dict(LEGACY)
     out.update({v.casefold(): fam for fam, v in st["names"].items()})
+    # tier values under the configured names and the default ones, so renaming a family also renames its tiers
+    for names in (DEFAULT_NAMES, st["names"]):
+        out.update({tier_value(v, w).casefold(): fam for fam, v in names.items() for w in TIER_WORDS.values()})
     return out
+
+
+def tier_value(name, word):
+    """The Genre value for a tier: tier_value("Slowed", "Heavy") -> "Slowed (Heavy)"."""
+    return "%s (%s)" % (name, word)
+
+
+def tier_for(stem, fam, tiers):
+    """'Light' | 'Heavy' | 'Extreme' | '' for a song (file stem) whose title says family fam, from the measured speeds
+    in tiers ({stem: {"speed", "family"}}, songid.load_tiers()). Only a measurement of the same family counts."""
+    import songid
+    t = (tiers or {}).get(stem) or {}
+    if not fam or t.get("family") != fam:
+        return ""
+    try:
+        speed = float(t.get("speed"))
+    except (TypeError, ValueError):
+        return ""
+    band = songid.tempo_tier(fam, speed)
+    return TIER_WORDS.get(band.split(", ")[-1], "") if ", " in band else ""
 
 
 def is_tagged(genres, st):
@@ -109,15 +137,19 @@ def _plain(s):
     return _SPACED.sub(lambda m: m.group(0).replace(" ", ""), s)
 
 
-def target_genres(genres, fam, st):
-    """The Genre list this song should have: other values untouched, then one tempo value from the title, or none.
+def target_genres(genres, fam, st, tier=""):
+    """The Genre list this song should have: other values untouched, then one tempo value from the title, or none,
+    then its measured tier ("Slowed (Heavy)") when there is one and "tiers" is on.
     "title_only": false keeps the family of the first tempo value already in the file when the title says nothing
     (owner, 10 Dec 2026: default true, because those were mostly wrong AI guesses)."""
     vals = tempo_values(st)
     rest = [g for g in genres if str(g).casefold() not in vals]
     if fam is None and not st.get("title_only", True):
         fam = next((vals[str(g).casefold()] for g in genres if str(g).casefold() in vals), None)
-    return rest + ([st["names"][fam]] if fam else [])
+    if not fam:
+        return rest
+    tier = tier if st.get("tiers", True) and tier in TIER_WORDS.values() else ""
+    return rest + [st["names"][fam]] + ([tier_value(st["names"][fam], tier)] if tier else [])
 
 
 # ---------------------------------------------------------------- tags
@@ -140,25 +172,33 @@ def write_genres(path, genres):
 
 
 # ---------------------------------------------------------------- whole run
-def plan(files, st):
-    """files: [mp3 paths] -> (changes [{id, file, title, before, after, why}], counts {name: songs}, renamed n)."""
+def plan(files, st, tiers=None):
+    """files: [mp3 paths] -> (changes [{id, file, title, before, after, why}], counts {name: songs}, renamed n,
+    tier counts {"Slowed (Heavy)": songs}). tiers: measured speeds by file stem (songid.load_tiers())."""
     vals = tempo_values(st)
-    changes, counts, renamed = [], {v: 0 for v in st["names"].values()}, 0
+    changes, counts, renamed, tier_counts = [], {v: 0 for v in st["names"].values()}, 0, {}
     for path in files:
         try:
             t = read_tags(path)
         except Exception:
             continue
         fam = family(t["title"], t["artist"])
-        want = target_genres(t["genre"], fam, st)
+        tier = tier_for(Path(path).stem, fam, tiers)
+        want = target_genres(t["genre"], fam, st, tier)
         name = next((g for g in want if g in counts), None)
         if name:
             counts[name] += 1
+            tv = want[-1] if want[-1] != name else None
+            if tv:
+                tier_counts[tv] = tier_counts.get(tv, 0) + 1
         if want == t["genre"]:
             continue
         had = [vals[g.casefold()] for g in t["genre"] if g.casefold() in vals]
         if fam is None and not name:
             why = "not in the title"
+        elif name and name in t["genre"] and [g for g in want if g not in t["genre"]] and \
+                all(vals.get(g.casefold()) == fam for g in t["genre"] if g.casefold() in vals):
+            why = "measured tier"
         elif fam is None or (had and had[0] == fam):
             why = "renamed"
             renamed += 1
@@ -168,7 +208,7 @@ def plan(files, st):
             why = "added from title"
         changes.append({"id": Path(path).stem, "file": str(path), "title": t["title"], "before": t["genre"],
                         "after": want, "why": why})
-    return changes, counts, renamed
+    return changes, counts, renamed, tier_counts
 
 
 def _undo(folder, log):
@@ -198,8 +238,9 @@ def _undo(folder, log):
     return done
 
 
-def _run(cfg, lib, folder, apply, undo, log):
-    """-> the report dict (also written to preview.json / last-run.json). lib: the library folder."""
+def _run(cfg, lib, folder, apply, undo, log, tiers=None):
+    """-> the report dict (also written to preview.json / last-run.json). lib: the library folder.
+    tiers: measured speeds by file stem; None reads digest\song-tiers.json (songid.load_tiers())."""
     folder = Path(folder)
     if undo:
         folder.mkdir(parents=True, exist_ok=True)
@@ -209,7 +250,14 @@ def _run(cfg, lib, folder, apply, undo, log):
     if not st["enabled"]:
         log("tempo tags are off (Admin > Library > Activity tags); nothing changed")
         return {"time": int(time.time()), "enabled": False, "applied": False, "library": len(files), "changes": 0}
-    changes, counts, renamed = plan(files, st)
+    if tiers is None and st["tiers"]:
+        try:
+            import songid
+            tiers = songid.load_tiers()
+        except Exception as e:
+            log("measured tiers not read (%s); songs get no tier this run" % e)
+            tiers = {}
+    changes, counts, renamed, tier_counts = plan(files, st, tiers)
     written = []
     if apply:
         for ch in changes:
@@ -233,7 +281,8 @@ def _run(cfg, lib, folder, apply, undo, log):
     for ch in changes:
         why[ch["why"]] = why.get(ch["why"], 0) + 1
     rep = {"time": int(time.time()), "enabled": True, "applied": bool(apply), "library": len(files),
-           "changes": len(written) if apply else len(changes), "counts": counts, "renamed": renamed, "why": why,
+           "changes": len(written) if apply else len(changes), "counts": counts, "tiers": tier_counts,
+           "renamed": renamed, "why": why,
            "examples": examples}
     try:
         import durable

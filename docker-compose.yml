@@ -99,7 +99,7 @@ services:
         exit 0
 
   navidrome:
-    image: deluan/navidrome:0.64.2
+    image: deluan/navidrome:0.65.0
     container_name: ${SONO_ND_CONTAINER:-navidrome}   # another name if a container called navidrome already runs here
     restart: unless-stopped
     depends_on:
@@ -170,7 +170,6 @@ services:
       # 1 Dec 2026: the dashboard listens on 127.0.0.1 INSIDE this container and its port is not published. Admins reach it
       # only through the listener page's Admin tab (/sonomill/admin, Navidrome admin login), which runs in this container.
       DASH_HOST: 127.0.0.1
-      DASH_NO_CAMERA: "1"
       # 1 Dec 2026 (exposure, docs/EXPOSURE.md): how the listener page is published. Empty = the "listener_web" block of
       # sonomill-home/dashboard/config.json decides (base_path "/sonomill" unless changed there).
       SONO_WEB_BASE_PATH: ${SONO_BASE_PATH:-}
@@ -200,7 +199,7 @@ services:
       start_period: 30s
 
   ollama:
-    image: ollama/ollama:0.13.0
+    image: ollama/ollama:0.40.21
     profiles: ["ollama"]
     restart: unless-stopped
     volumes:
@@ -210,7 +209,7 @@ services:
         aliases: ["ollama"]
 
   ollama-gpu:
-    image: ollama/ollama:0.13.0
+    image: ollama/ollama:0.40.21
     profiles: ["gpu"]
     restart: unless-stopped
     volumes:

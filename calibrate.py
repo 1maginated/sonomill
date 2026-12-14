@@ -94,6 +94,26 @@ def pick(ranked, genres_of, cap, count):
     return chosen, skipped
 
 
+def order(ranked, genres_of, tgt, block, slack=SLACK, explore=EXPLORE):
+    """A whole ranking reordered so every block of `block` songs keeps the target mix (11 Dec 2026, brain.py).
+
+    Each block is filled best first under the caps for a list of `block` songs; songs a cap holds back stay in line for
+    the next block, so nothing is dropped and songs of one genre keep their order. When the caps cannot fill a block
+    (near the end only one genre may be left), the rest of it takes the best songs left, whatever their genre."""
+    left = list(ranked)
+    out = []
+    cap = caps(tgt, block, slack, explore)
+    while left:
+        chosen, _ = pick(left, genres_of, cap, block)
+        if len(chosen) < block:
+            taken = set(chosen)
+            chosen += [s for s in left if s not in taken][: block - len(chosen)]
+        taken = set(chosen)
+        out += [s for s in left if s in taken]   # ranked order inside the block
+        left = [s for s in left if s not in taken]
+    return out
+
+
 def library_genres(cache_path):
     """{song id: [genres]} from daily-mixes-cache.json ({relative path: [mtime, size, genres]}); {} when unreadable."""
     import json

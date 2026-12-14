@@ -18,4 +18,4 @@ the Internet Archive (CC BY, CC BY-SA, CC0 and the Public Domain Mark), each sho
 from the repo root to fetch and redraw them (needs Pillow).
 
 The older invented covers live in `design-system/brand/invented-covers/` (`site_covers.py`, needs Pillow and fontTools).
-The social card and the README hero still use them.
+The README hero still uses them.

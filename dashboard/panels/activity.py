@@ -17,7 +17,7 @@ Actions (the dashboard gate runs in server.py first):
 
 Slowed and sped-up versions (roadmap item 15, 9 Dec 2026; tempo_tags.py, config.json "tempo_tags"):
   tempo         {}                            -> {settings, counts, library, last_run, preview, running, can_undo, defaults}
-  tempo_save    {enabled, names, mixes, fewer_share, own_mix, title_only}   -> {settings}
+  tempo_save    {enabled, names, mixes, fewer_share, own_mix, title_only, tiers}   -> {settings}
   tempo_preview {}                            -> {}          dry run in the background (tempo\preview.json)
   tempo_undo    {confirmed}                   -> {}          switch off, then put back what the runs changed (tempo\changes.jsonl)
 """
@@ -90,11 +90,16 @@ def _raw_rows(cfg):
 
 
 # ---- what the page shows ---------------------------------------------------------------------------------------------
-def _library_counts(names):
-    """{tag lower: songs carrying it now} and the library size, from daily-mixes-cache.json (the Genre field as last read)."""
+def _library_genres():
+    """{song id: [Genre values]} from daily-mixes-cache.json (the Genre field as the last Daily mixes run read it)."""
     import calibrate
     import sonopaths
-    genres = calibrate.library_genres(sonopaths.MUSIC / "daily-mixes-cache.json")
+    return calibrate.library_genres(sonopaths.MUSIC / "daily-mixes-cache.json")
+
+
+def _library_counts(names):
+    """{tag lower: songs carrying it now} and the library size, from daily-mixes-cache.json (the Genre field as last read)."""
+    genres = _library_genres()
     want = {n.casefold() for n in names}
     counts = dict.fromkeys(want, 0)
     for gs in genres.values():
@@ -440,17 +445,28 @@ def _start_tempo(*args):
                          stdin=subprocess.DEVNULL, creationflags=flags)
 
 
+def _tempo_counts(st, vals, genres):
+    """({tag name: songs tagged now}, library size). Every spelling of a family counts under its name, so a song still
+    carrying "Slowed + Reverb" (which the next write renames) shows under Slowed, as tempo_tags.plan counts it."""
+    counts = {fam: 0 for fam in st["names"]}
+    for gs in genres.values():
+        fam = next((vals[g] for g in (str(x).casefold() for x in gs or ()) if g in vals), None)
+        if fam in counts:
+            counts[fam] += 1
+    return {st["names"][fam]: n for fam, n in counts.items()}, len(genres)
+
+
 def _tempo_view():
     tt = _tt()
     st = tt.settings(_read_cfg())
     names = list(st["names"].values())
     try:
-        counts, size = _library_counts(names)
+        counts, size = _tempo_counts(st, tt.tempo_values(st), _library_genres())
     except Exception:
-        counts, size = {}, 0
+        counts, size = {n: None for n in names}, 0
     f = _tempo_folder()
     rep = lambda n: (lambda r: r if isinstance(r, dict) else None)(c.read_json(f / n, None))
-    return {"settings": st, "counts": {n: counts.get(n.casefold()) for n in names}, "library": size,
+    return {"settings": st, "counts": counts, "library": size,
             "last_run": rep("last-run.json"), "preview": rep("preview.json"), "running": _tempo_running(),
             "can_undo": (f / "changes.jsonl").exists(), "defaults": tt.DEFAULTS}
 
@@ -477,6 +493,8 @@ def _tempo_save(body, ctx):
             raw["own_mix"] = bool(body["own_mix"])
         if "title_only" in body:
             raw["title_only"] = bool(body["title_only"])
+        if "tiers" in body:
+            raw["tiers"] = bool(body["tiers"])
         if "names" in body:
             names = dict(cur["names"])
             got = body.get("names") if isinstance(body.get("names"), dict) else {}

@@ -10,6 +10,7 @@ The scheduler (scheduler.py, job "library-sync") runs it every 8 minutes, like t
      reconciles digest/discovery/state.json
   3. downloads what is new, one song at a time with a per-id lock (3 tries, then gives up; "dead" videos at once),
      at most GYM_CAP Gym-only songs per run, and stops cleanly when the time budget is used up
+  3b. saves the song counts of both reads in music/owner-playlist-counts.json (the listener page's main and Gym cards)
   4. rewrites "FULL PLAYLIST V2.m3u8" in YouTube's order when anything arrived (refusing a list 20% and 25+ tracks shorter)
 
     python sync.py [--dry-run] [--budget SECONDS]
@@ -271,6 +272,10 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
         finally:
             _unlock(lk)
     log("Downloaded %d of %d." % (ok, len(todo)))
+    # 13 Dec 2026 (roadmap item 21): the listener page's count for the owner's main and Gym cards (it showed 0 before)
+    # "downloaded" = in the archive (yt-dlp writes it) or already an .mp3 in the folder
+    got = sources._have() | have | {f.stem for f in FOLDER.glob("*.mp3")}
+    sources.save_owner_counts({"main": ids, "gym": gym_ids}, got, MUSIC / sources.OWNER_COUNTS.name)
     if ok or promoted:
         write_playlist(order)
     return 0

@@ -49,9 +49,10 @@ with what happened. The playlist box needs AudioMuse-AI, which needs an x86 CPU 
 
 ## Does it phone home?
 
-No. There is no telemetry and no analytics. Sonomill talks only to the services it uses for your library: YouTube,
-SoundCloud or Bandcamp for the songs you added, MusicBrainz and Wikipedia for tags, LRCLIB for lyrics, and whatever you set up yourself
-(backups, alerts, a Last.fm key). Each one is listed in [KEYS.md](KEYS.md).
+No. There is no telemetry and no analytics, and it never contacts the project. Sonomill talks only to the services it
+uses for your library: YouTube, SoundCloud or Bandcamp for the songs you added, MusicBrainz for tags, LRCLIB for lyrics,
+Deezer and iTunes for how slowed a song is, and whatever you set up yourself (backups, alerts, a Last.fm key).
+[PRIVACY.md](PRIVACY.md) lists what each one sees.
 
 ## Can it import Spotify playlists?
 
@@ -72,6 +73,12 @@ a dry run first, and every tag writer keeps a backup and a rollback.
 Yes. Each person gets their own Navidrome login, their own library and their own playlists, and nobody sees anyone
 else's songs or plays. Sonomill warns before you add a second listener, because sharing music with other people is
 where copyright law starts to matter.
+
+## Can it count what we play on YouTube in a browser?
+
+Yes, with the free Web Scrobbler browser add-on. Each listener pastes an address and their own token into it once, and
+their YouTube plays then count toward their Home tab and mixes. The steps, for listeners and for the admin, are in
+[BROWSER-LISTENS.md](BROWSER-LISTENS.md).
 
 ## Something broke. Where do I report it?
 

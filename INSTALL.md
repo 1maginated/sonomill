@@ -27,7 +27,7 @@ your first playlist takes to download.
 | Installs | Navidrome and Sonomill together, with health checks and restic/rclone for backups | Sonomill only; you run Navidrome yourself |
 | Updates | `git pull && docker compose up -d --build` | `pipx upgrade sonomill && sonomill upgrade` |
 
-(The original server's layout with about 19 Windows scheduled tasks is in [docs/WINDOWS-TASKS.md](docs/WINDOWS-TASKS.md).)
+(The original server's layout with about 19 Windows scheduled tasks is in [contrib/windows/README.md](contrib/windows/README.md).)
 
 ### Hardware
 
@@ -197,8 +197,9 @@ Do these once. Each takes a few minutes and they are what keep a server safe for
    `listen-receiver.token` in the Sonomill home folder; run `sonomill home` to find it with pipx, or look under
    `SONO_HOME_DIR` (default `sonomill-home`) with Docker. For a browser on another device, use the server's reachable
    LAN or Tailscale address instead and follow [Browser scrobbling from another device](docs/EXPOSURE.md#browser-scrobbling-from-another-device).
-   Each additional listener needs their own token from **Admin > Listeners > People > Show listen token**. Sonomill stores
-   listens locally and does not forward them to ListenBrainz.
+   Each additional listener needs their own token from **Admin > Listeners > People > Show listen token**, which also
+   copies a plain setup message for them. Sonomill stores listens locally and does not forward them to ListenBrainz.
+   Full steps, including listeners outside your home: [docs/BROWSER-LISTENS.md](docs/BROWSER-LISTENS.md).
 6. **Check it.** Admin > System > Backups lists every safety check. After the first night, everything there should be green.
 
 ## Extras
@@ -313,7 +314,8 @@ Restart it to update (`docker compose restart scheduler`); set `SONO_YTDLP_UPDAT
 
 On start, the new app files are copied into the home folder. Your settings, data and logs are never touched, and a file you
 edited yourself is kept, with the new version next to it as `<name>.new`. A backup before a big upgrade never hurts:
-`python backup.py run`.
+`python backup.py run`. Full steps, including how to roll back and the Windows scheduled-task layout:
+[docs/UPDATING.md](docs/UPDATING.md).
 
 ## Changing job times
 

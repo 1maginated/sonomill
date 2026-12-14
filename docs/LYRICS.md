@@ -1,7 +1,7 @@
 # Lyrics: AI transcription and lyrics in recommendations
 
 Two optional extras, both off on a new install, both set in the Admin dashboard under **Settings > Lyrics**
-(`#/settings/lyrics`). Nothing downloads until a switch is on. Design and research: [the design spec](superpowers/specs/2026-12-09-lyrics-transcription-design.md).
+(`#/settings/lyrics`). Nothing downloads until a switch is on.
 
 ## 1. Write lyrics for songs that have none (`"extras": {"lyrics_transcribe": true}`)
 
@@ -23,6 +23,20 @@ songs that still have no lyrics file and writes words from the singing itself.
 - **A broken engine is not the songs' fault.** When three songs in a row fail (no GPU memory, a model download cut
   off, ffmpeg missing), the run stops and records nothing, so those songs are tried again the next night. GPU runs also
   stop as soon as the quiet hours begin.
+
+### Its own Python (recommended for Qwen3-ASR)
+
+`qwen-asr` needs exactly transformers 4.57.6, while `sentence-transformers` 6 (lyrics vectors without LM Studio) needs
+transformers 5. Installed in the same Python, one of them stops working. So give transcription its own Python: when a
+`lyrics-venv` folder exists in the AI folder, `lyrics-transcribe.py` runs itself again inside it.
+
+```
+python -m venv <AI folder>/lyrics-venv
+<AI folder>/lyrics-venv/Scripts/pip install qwen-asr stable-ts mutagen psutil     # bin/pip on Linux and macOS
+```
+
+Add `demucs` there too for voice separation. With no venv, Qwen3-ASR that installed but fails to load is skipped and
+Whisper is used instead.
 
 ### How AI lyrics are marked, and why they never overwrite real ones
 

@@ -20,7 +20,7 @@ const MODE_HINT = {
   none: 'Kept out of the genre, mood, Wild Card and Radio mixes. Tempo Warp and the Slowed mix still play them.',
 };
 const WHY = { 'added from title': 'tagged from the title', 'renamed': 'renamed', 'title disagrees': 'corrected to match the title',
-  'not in the title': 'untagged because the title does not say so' };
+  'not in the title': 'untagged because the title does not say so', 'measured tier': 'given their measured tier' };
 const toggle = (label, on) => `<div class="toggle" role="group" aria-label="${esc(label)}"><button type="button" data-on="1" aria-pressed="${!!on}">On</button><button type="button" data-on="0" aria-pressed="${!on}">Off</button></div>`;
 
 export function tempoSection() {
@@ -37,7 +37,7 @@ function strip(d) {
   const label = parts.map(p => `${p.n} ${num(p.c)}`).join(', ') + `, of ${num(lib)} songs`;
   return `<div class="tt-strip" role="img" aria-label="${esc(label)}">${parts.map(p => p.c ? `<span class="${p.cls}" style="width:${(100 * p.c / lib).toFixed(2)}%"></span>` : '').join('')}</div>
     <ul class="tt-legend">${parts.map(p => `<li><span class="tt-key ${p.cls}" aria-hidden="true"></span>${esc(p.n)} <b class="num">${num(p.c)}</b></li>`).join('')}
-      <li class="faint">${Math.round(100 * tot / lib)}% of ${num(lib)} songs</li></ul>`;
+      <li class="faint">${Math.round(100 * tot / lib)}% of ${num(lib)} songs tagged now, as the last Daily mixes run read them</li></ul>`;
 }
 
 function runText(r, would) {
@@ -47,6 +47,14 @@ function runText(r, would) {
   if (!n) return would ? 'No songs would change.' : 'No songs changed.';
   const parts = Object.entries(r.why || {}).map(([k, v]) => `${num(v)} ${WHY[k] || k}`);
   return `${would ? 'Would change' : 'Changed'} ${num(n)} ${plural(n, 'song', 'songs')}${parts.length ? ': ' + parts.join(', ') : ''}.`;
+}
+
+// What the Genre field would hold after this preview is written (tempo_tags.plan counts), so the strip's "now" is not
+// read as the result (11 Dec 2026).
+function afterText(r) {
+  const c = r && r.enabled !== false && r.counts;
+  if (!c || !Object.keys(c).length) return '';
+  return ' After writing: ' + Object.entries(c).map(([n, v]) => `${n} ${num(v)}`).join(', ') + '.';
 }
 
 function examples(r) {
@@ -76,7 +84,8 @@ export function mountTempo(root) {
 
   function draw() {
     const d = data, s = d.settings, lr = d.last_run, pv = d.preview;
-    meta.textContent = lr && lr.time ? 'last run ' + ago(Date.now() / 1000 - lr.time) : 'not run yet';
+    meta.textContent = lr && lr.time ? 'last written ' + ago(Date.now() / 1000 - lr.time)
+      : pv && pv.time ? 'previewed ' + ago(Date.now() / 1000 - pv.time) + ', not written yet' : 'not written yet';
     const freshPv = pv && pv.time > ((lr && lr.time) || 0) ? pv : null;
     const hint = typeof MODE_HINT[mode] === 'function' ? MODE_HINT[mode](s.fewer_share) : MODE_HINT[mode];
     body.innerHTML = `${strip(d)}
@@ -85,6 +94,8 @@ export function mountTempo(root) {
         <div class="tt-field"><span class="kx-lab" id="tt-mx-l">In daily mixes, by default</span>${seg('In daily mixes', MODES, mode, 'ttmx')}
           <p class="sx-foot tt-hint">${esc(hint)} Each listener can change this for their own mixes on their Home page.</p></div>
         <label class="at-check"><input type="checkbox" name="own_mix" ${s.own_mix ? 'checked' : ''}> <span>Make a Daily - ${esc(s.names.slowed)} mix</span></label>
+        <label class="at-check"><input type="checkbox" name="tiers" ${s.tiers ? 'checked' : ''}> <span>Add the measured tier, such as ${esc(s.names.slowed)} (Heavy)</span></label>
+        <p class="sx-foot">Light, Heavy or Extreme, from how much the song is really slowed or sped up against its original. Songs not measured yet get only ${esc(s.names.slowed)}.</p>
         <details class="at-more"><summary>Tag names and the Fewer share</summary>
           <div class="tt-names">${FAM.map(([f, l]) => `<div class="at-field"><label class="kx-lab" for="tt-n-${f}">${esc(l)}</label>
             <input class="inp plain" id="tt-n-${f}" name="n_${f}" maxlength="40" required value="${esc(s.names[f])}"></div>`).join('')}
@@ -100,7 +111,7 @@ export function mountTempo(root) {
           ${d.running ? '<span class="at-pv" role="status"><span class="spin" aria-hidden="true"></span> Running. A preview changes no files.</span>' : ''}</div>
       </form>
       ${lr ? `<p class="at-run"><span class="faint">Last run:</span> ${esc(runText(lr, false))}</p>${examples(lr)}` : ''}
-      ${freshPv ? `<p class="at-run"><span class="faint">Preview ${esc(ago(Date.now() / 1000 - freshPv.time))}:</span> ${esc(runText(freshPv, true))}</p>${examples(freshPv)}` : ''}
+      ${freshPv ? `<p class="at-run"><span class="faint">Preview ${esc(ago(Date.now() / 1000 - freshPv.time))}:</span> ${esc(runText(freshPv, true))}${esc(afterText(freshPv))}</p>${examples(freshPv)}` : ''}
       ${d.can_undo ? `<div class="at-foot tt-undo"><button type="button" class="btn sm" data-ttundo>Put back the old values</button>
         <span class="sx-foot">Turns tagging off and restores what earlier runs changed.</span></div>` : ''}`;
     wireSeg(body.querySelector('.seg'), 'ttmx', v => {
@@ -114,7 +125,7 @@ export function mountTempo(root) {
     const names = Object.fromEntries(FAM.map(([k]) => [k, String(fd.get('n_' + k) || '').trim()]));
     if (Object.values(names).some(v => !v)) { err.textContent = 'Give each of the three tags a name.'; err.hidden = false; return; }
     try {
-      const r = await post(URL_ACT('tempo_save'), { enabled, mixes: mode, own_mix: !!fd.get('own_mix'), title_only: !fd.get('keep_unbacked'), names,
+      const r = await post(URL_ACT('tempo_save'), { enabled, mixes: mode, own_mix: !!fd.get('own_mix'), tiers: !!fd.get('tiers'), title_only: !fd.get('keep_unbacked'), names,
         fewer_share: Number(fd.get('fewer_share')) / 100 });
       toast(r.message || 'Saved', 6000);
       await load();

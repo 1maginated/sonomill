@@ -1,5 +1,7 @@
 # Design: real song titles and albums (SNG-02)
 
+> The one-off scripts named below (`singles-mb-check.py`, `sng02-preview.py`, `sng02-apply.py`) finished their runs and were removed in the Dec 2026 cleanup. They are still in the git history.
+
 26 Nov 2026. Backlog SNG-02, split off from PL-03 on 25 Nov. Status: design and a read-only dry run. Nothing has been written to a tag.
 
 ## Problem

@@ -62,11 +62,18 @@ def _post(url, data, headers, timeout=15):
         return r.status
 
 
+def host_is(url, *domains):
+    """True when url's host is one of domains or a subdomain of one. 11 Dec 2026 (code scanning alerts 22-25): was a plain
+    "contains" / "ends with" test, so evildiscord.com or https://example.com/?x=hc-ping.com matched too."""
+    host = (urllib.parse.urlparse(url or "").hostname or "").lower().rstrip(".")
+    return any(host == d or host.endswith("." + d) for d in domains)
+
+
 def heartbeat(url, fail=False):
     """GET the check-in address. healthchecks.io takes <url>/fail to mark a run failed; others just get the plain address."""
     if not url:
         return None
-    u = url.rstrip("/") + "/fail" if fail and "hc-ping.com" in url else url
+    u = url.rstrip("/") + "/fail" if fail and host_is(url, "hc-ping.com") else url
     try:
         with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA}), timeout=10) as r:
             return r.status
@@ -87,10 +94,9 @@ def send(t, title, text, level="warn"):
         except Exception as e:
             print("ntfy failed: %s" % type(e).__name__, file=sys.stderr)
     if t.get("webhook"):
-        host = urllib.parse.urlparse(t["webhook"]).hostname or ""
-        if host.endswith("discord.com") or host.endswith("discordapp.com"):
+        if host_is(t["webhook"], "discord.com", "discordapp.com"):
             body = {"content": ("**%s**\n%s" % (title, text))[:1900]}
-        elif host.endswith("slack.com"):
+        elif host_is(t["webhook"], "slack.com"):
             body = {"text": "*%s*\n%s" % (title, text)}
         else:
             body = {"title": title, "text": text, "level": level, "source": "sonomill"}

@@ -20,12 +20,12 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 | TODO-06 Generalize playlist prompt examples | Already Done | PR #21: placeholders are now "high-energy music for a 30-minute run..." and "rainy night drive...", with "Be as specific as you like..." hint (`sonoweb/static/box.js`, `dashboard/.../playlistbox.js`). Blue Lock only remains in tests. Leftover: the hidden LLM prompt examples (see TODO-04). | done | - |
 | TODO-07 Cover audit + flagging page | Done (AI covers) | PR #23: `/cover-audit` on the local dashboard (`dashboard/cover_audit.py`, `static/cover-audit.html`): every cover, filter, flag with issue type (crop, text/logo, wrong subject, low quality), export. **Gaps:** shows only embedded/folder/missing state, not processing/outpainting state or the original; no vision-model review of flags. BUG-10 (PR #30) bounded its flag backups. **9 Dec:** the AI-cover gaps are closed by cover review v2 (item 14); `/cover-audit` stays the read-only whole-library inventory. | 4 | Should |
 | TODO-08 Helper in repo + installer flow | Mostly done 7 Dec (W1/W2/W6: `worker/` agent gains the v2 jobs (Pull now, GPU stats), rename, installer asks laptop or desktop; v2 retires once the laptop reinstalls) | PR #25: `laptop-helper/` (agent, install.ps1, create-token.py, uninstall) + `docs/LAPTOP_HELPER.md`. **But** the owner's live helper is the older `laptop-agent-v2` on port 8189, which is not in the repo, nor are `power-sync.ps1` and `register-lhm-task.ps1` that `dashboard/DEVELOPMENT.md` names. Two agents now exist side by side. | 2 | Must |
-| TODO-09 Rename + scheduling controls | In progress (7 Dec: rules in config, pause, active hours and server/cloud fallback in `worker_settings.py`, `docs/WORKER.md`; Settings > Worker screen added; rename and installer next) | Gate rules exist but are laptop-shaped and hardcoded in `laptop_llm.py` (AC only, no game, CPU <50%, GPU <30%, 12 GB RAM, 3 GB VRAM free). No active hours, no pause/resume, no "always-on desktop" profile. New name: **Sonomill Worker** (approved with this roadmap). | 2 | Should |
+| TODO-09 Rename + scheduling controls | Done 7 Dec (rules in config, pause, active hours and server/cloud fallback in `worker_settings.py`, `docs/WORKER.md`; Settings > Worker screen; rename and installer profile in PR #57) | Gate rules exist but are laptop-shaped and hardcoded in `laptop_llm.py` (AC only, no game, CPU <50%, GPU <30%, 12 GB RAM, 3 GB VRAM free). No active hours, no pause/resume, no "always-on desktop" profile. New name: **Sonomill Worker** (approved with this roadmap). | 2 | Should |
 | TODO-10 Hardware requirements | Done 9 Dec (INSTALL.md#hardware + site #hardware, numbers from the 8 Dec model audit) | `INSTALL.md` says 2 cores / 4 GB for core features; nothing for AI tiers, GPU/VRAM, storage per 1,000 songs, or worker specs. Needs a tiered table, fed by the Workstream C model audit. | 2 | Must |
 | TODO-11 GitHub Community Standards | Partly Done | GitHub community profile is **71%**. Present: README, LICENSE (MIT), CONTRIBUTING, SECURITY, description, homepage, 9 topics. Missing: CODE_OF_CONDUCT, issue templates, PR template (also no SUPPORT.md, discussions off). | 1 | Must (quick win) |
-| TODO-12 Model upgrades via Hugging Face | Merged Into Active Audit | Workstream C in "Audit the design system and promo videos". Keep the memory rule: artist lookup stays on the 27B. | 2 | - |
+| TODO-12 Model upgrades via Hugging Face | Done 7 Dec (model picks updated from the 5-7 Dec audit, PR #52) | Workstream C in "Audit the design system and promo videos". Keep the memory rule: artist lookup stays on the 27B. | 2 | - |
 | TODO-13 Palette, Liquid Glass, logo | Merged Into Active Audit | Workstream A. Note: PR #22 already replaced the record-disc logo with a waveform "S" mark and moved to "Seal red" `#ff2b4b` with Night Port/Salt/Clay/Kiln, but it is still a bright red, so the "too close to YouTube" concern stands. BUG-13 (PR #30) put app surfaces back to neutral greys with Seal as brand-only. The owner rejected the first 5 new brand directions as too similar; 10 directions are now being compared and the pick is pending. Pinterest run (89% mono/muted, minimal, few red accents) is an input. Liquid Glass spec located (below). | 3 | - |
-| TODO-14 Website overhaul | Partly Done + Net-New | PR #22 added 4 cover examples and feature sections to `site/index.html`. Still missing: before/after slider, tag enrichment, lyrics, daily mixes, dashboards. Rebuild after TODO-13 lands. | 3 | Should |
+| TODO-14 Website overhaul | Done 8 to 10 Dec (Oto Press Glass site, PR #67, then the listener design and real covers) | PR #22 added 4 cover examples and feature sections to `site/index.html`. Still missing: before/after slider, tag enrichment, lyrics, daily mixes, dashboards. Rebuild after TODO-13 lands. | 3 | Should |
 | TODO-15 Promo video | Merged Into Active Audit | Workstream A covers the Codex promo videos; watching the reference video with the video skill and the saas-animation plan happen there. Blender on the laptop is available if needed. | 3 | Could |
 
 ## Direct answers
@@ -50,14 +50,20 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 4b. ~~Repo hooks (VAULT-02).~~ Done: PR #51 (`.claude/hooks/guard.py`).
 
 **Phase 2: Model upgrades and offload worker (Next)**
-5. Model audit results (TODO-12, Workstream C).
+5. ~~Model audit results (TODO-12, Workstream C).~~ Done 7 Dec: the server's 5-7 Dec audit updated the local model picks
+   (PR #52); its speed and memory numbers feed the hardware table.
 6. ~~Commit or retire `laptop-agent-v2`; one helper only (TODO-08).~~ Done: retired 8 Dec (the Worker does its jobs); 9 Dec the dashboard stopped asking its port unless `LAPTOP_GIT_AGENT_PORT` is set, and the docs were updated. (Must)
-7. Rename to Sonomill Worker + configurable rules: profiles (laptop / always-on desktop), AC and battery, CPU/GPU/VRAM thresholds, active hours, pause/resume in Admin > Settings (TODO-09). (Should)
-8. Hardware requirements table: core, AI on CPU, AI on GPU, worker (TODO-10). (Must)
+7. ~~Rename to Sonomill Worker + configurable rules: profiles (laptop / always-on desktop), AC and battery, CPU/GPU/VRAM thresholds, active hours, pause/resume in Admin > Settings (TODO-09).~~ Done 7 Dec: PR #57
+   (one agent, rename, installer profile) and `docs/WORKER.md` (rules, pause, active hours, Settings > Worker); shipped in v0.1.0. (Should)
+8. ~~Hardware requirements table: core, AI on CPU, AI on GPU, worker (TODO-10).~~ Done 9 Dec: `INSTALL.md#hardware` and the
+   site's hardware section. (Must)
 
 **Phase 3: Design system, website and promo (Next)**
 9. Brand pick: **Oto Press** picked by the owner (7 Dec; worked on in its own thread). Then palette, logo and Liquid Glass formalised in `design-system/` (TODO-13, Workstream A).
-10. Website showcase rebuild (TODO-14). (Should)
+10. ~~Website showcase rebuild (TODO-14).~~ Done 8 to 10 Dec: Oto Press Glass redesign (PR #67) and the new listener design
+    with freely licensed covers; the site uses the `design-system/` tokens. It shows how it works, features, mixes, lyrics,
+    screens, install, switches and hardware. Not built: a draggable before/after slider (How it works shows the change
+    instead). (Should)
 11. Promo video (TODO-15, Workstream A). (Could)
 11a. ~~Brand-neutral UI quality pass on the dashboard, listener page and Admin tab (VAULT-03).~~ Done: PR #51.
 11b. ~~Copy pass on README, INSTALL, docs and site text (VAULT-04).~~ Done: PR #51.
@@ -98,7 +104,9 @@ G5. *Proposed (9 Dec):* first two weeks after launch. (Should)
 
 **Phase 4: New features (Later)**
 12. Diagnose and fix phonk/funk skew + generic activity tags and config-driven mixes (TODO-04 + TODO-05). (Should)
-13. Synced-lyrics lag fix after diagnosis (TODO-03). (Should)
+13. Synced-lyrics lag fix after diagnosis (TODO-03). (Should) *Built 9 Dec, shipped in 0.2.0:* `lyrics-align.py` (off by
+    default, `extras.lyrics_align`) moves each song's .lrc by one measured offset, since the cause is a YouTube upload's
+    intro being longer or shorter than the copy LRCLIB timed against.
 14. Cover review UI v2: processing/outpaint state, original vs result, vision review of flags (TODO-07). (Should)
     *Built 9 Dec:* Library > Cover review (`#/library/review`): every AI cover by state (ready, waiting with its queue
     place, failed, written, skipped), original next to the result, a split-slider compare view, filters by kind, flag and
@@ -106,10 +114,73 @@ G5. *Proposed (9 Dec):* first two weeks after launch. (Should)
     CPU seam and new-text check on every cover, then the vision model on flagged ones, verified by the check).
 15. ~~Slowed tier as a visible tag and mix input (TODO-02).~~ Done 9 Dec: `tempo_tags.py` writes Slowed / Sped Up /
     Nightcore from the title (owner: tiers stay out of the Genre field), mixes take an admin default and a listener
-    choice (mixed / fewer / none), docs/TEMPO-TAGS.md. (Could)
-16. Lyrics transcription and lyrics as a similarity signal (TODO-01). (Could) **Built 10 Dec, in review:** Qwen3-ASR with
+    choice (mixed / fewer / none), docs/TEMPO-TAGS.md. (Could) 11 Dec: owner moved the measured tier into Genre next to
+    the family value ("Slowed (Heavy)"). Measuring against preview clips added the same
+    day (`speed-tiers.py --previews`). Versions linked to their originals the same day (`songid.version_links`):
+    one version of a song per daily mix, Radio list and recommendation lane, and a liked version also likes its original.
+16. Lyrics transcription and lyrics as a similarity signal (TODO-01). (Could) **Built 10 Dec, merged (PR #101, fix #108):** Qwen3-ASR with
     Whisper fallback, marked AI files that real lyrics replace, lyrics vectors blended into recommendations at share 0
-    until `lyrics-eval.py` shows a gain, Settings > Lyrics. See `docs/LYRICS.md`.
+    until `lyrics-eval.py` shows a gain, Settings > Lyrics. See `docs/LYRICS.md`. Still open: run `lyrics-eval.py` on the
+    server's real plays for the measured gain (the done-when test below) before the share goes above 0.
+
+**Phase 5: Fixes and features from the 13 Dec review (Now)**
+
+Added 13 Dec 2026 from the owner's 7 bugs, 5 features and Lemmy feedback, the read-only diagnosis and the 12-13 Dec
+security and dependency audits. Decisions, designs and the reasoning behind the order:
+[designs/review-2026-12.md](designs/review-2026-12.md). Built in order, one item at a time, each on its own PR with tests
+(owner, 13 Dec: no go needed per item; the owner merges every PR). **[server]** = needs the owner's server (reachable after 13 Dec, 11 PM); **[owner]** = needs the owner.
+
+17. Bring the server up to `main` **[server] [owner]**. Fixes bug 3b (Cover review link) and bug 6 (Cover review "only
+    opens on the server PC") with no new code, closes SEC-12, runs the Docker test of the merged Navidrome 0.65 /
+    Ollama 0.40 / ffmpeg 9.1 updates and cleanup stage 4 (draft PR #116), and confirms bug 4 and the Mixes counts.
+    Afterwards: a list of server-only scripts to commit or retire. (Must)
+18. SEC-13 rework: **admins are owners** (owner's decision, 13 Dec: no permission tiers). The owner-only patch is dropped;
+    instead the config editor also accepts the owner's tailnet devices, every save logs who changed which keys (names
+    only), changes to the guard settings send an ntfy alert, editor backups are capped at about 10, and the other
+    owner-only gates are opened to admins except actions on the server PC's own desktop. (Must)
+19. Cover seam (bug 7): paste-back of the original becomes a setting, default off; a better blend tried as a third
+    choice; A/B on covers the owner flags **[server for the A/B]**. (Should)
+20. Storage guard for every disk-writing job and the worker, with ntfy alerts; replaces the hard-coded `LOW_GB`; never
+    deletes by itself. Final check **[server]**. (Must)
+21. Source song counts (bug 1): `sync.ps1` saves the main playlist ids, "not read yet" instead of 0, one count source per
+    card. Mix counts checked **[server]**. (Should)
+22. Play counts (bug 5): label the two definitions on the listener and admin pages instead of merging them. (Should)
+23. Admin footer (bug 3a): "Classic dashboard" becomes a "Navidrome" link; a local-only link to the classic dashboard
+    stays if still wanted. (Could)
+24. Ask box (bug 4): Sonomill starts LM Studio (`lms daemon up`, falling back to `lms server start`) and loads the chosen
+    model (`POST /api/v1/models/load`, idle unload after 30 min) when they are on the same machine, with one clear message
+    per case. Built and tested with a fake `lms`; final check **[server]**. (Should)
+25. Small security and dependency items.
+    25a. Repo only: librosa, numpy, scikit-learn and ruff pins (DEP-06), `setuptools>=84.1` (DEP-09), Actions pinned to
+         commit SHAs (DEP-10). (Should)
+    25b. **[server]**: pin the MERT model revision (SEC-14), pin the AudioMuse image (SEC-15 = DEP-04), Debian 13 base
+         image test (DEP-02), Python 3.13 and yt-dlp updates on Windows (DEP-03, DEP-05), image and plugin bumps with
+         the next Docker test (DEP-07, DEP-08). (Should)
+    25c. **[owner]**: turn on Dependabot alerts (DEP-01, repo settings); decide on the six old Navidrome database copies
+         (SEC-11; deleting can't be undone). (Should)
+26. Wallpapers per account, opt-in, with a separate mobile picture and the wallpaper colours used as tokens (bug 2).
+    Needs the owner's yes on opt-in and a PRIVACY.md update. (Could)
+27. Forgot password: approved self-reset on the listener's own device (request, one-tap approval by an admin or by the
+    listener's other signed-in device, new password on the same device; survives a closed tab; 7-day expiry, 24-hour
+    reminder, 24 hours to finish after approval). Sonoweb never holds Navidrome admin rights. (Should)
+28. Mixes made useful on the listener page: tracklist, keep a copy, more or less like this, refresh, play in Navidrome.
+    (Should)
+29. Update notifications (weekly GitHub Releases check, dashboard row, ntfy) and versioned images on GHCR. (Should)
+30. Auto-update toggle in the admin dashboard (approved by the owner 13 Dec): follows tagged releases (patch only by
+    default), backup first, maintenance window, health check, automatic rollback, ntfy either way; a separate updater
+    does the work, never the web app. Moves the owner's server from `main` to releases. Needs 29 and one patch release
+    first. (Could)
+31. Brand review and repo-root cleanup **[owner]**: lead with the result, keep one "built on yt-dlp" line, AI-help note
+    near the top of the README, scripts out of the root. Before the relaunch post (G4). (Should)
+32. Cleanup sweep: remove leftover features that aren't part of Sonomill (owner, 13 Dec: the repo is being cleaned up, so
+    unneeded things are removed, not switched off). Each removal goes on its own cleanup PR that lists what
+    went and why; anything that may still be used on the server, or that may not be Sonomill's, is listed as a question
+    for the owner instead of removed. The security camera was the first, removed with item 18 (PR #131). Open questions
+    so far: the classic `/legacy` dashboard page (see item 23), the owner's To do tab, and the Photos page with its Immich
+    phone-upload panel. Built after item 20. (Should)
+    **13 Dec sweep:** nothing else outside music serving, discovery, covers, listening and the admin tools was found. Three
+    dead leftovers went in their own PR: an old copy of the cover review (`dashboard/coverreview.py`,
+    `static/covers-review.html`, replaced by `/review`) and the UI redesign's placeholder page (`pages/stub.js`).
 
 **Ideas (not scheduled)**
 
@@ -170,21 +241,39 @@ use. Security items from the same vault are tracked in the 7 Dec security audit 
 
 | Item | How it is built | Done when |
 |---|---|---|
-| 9 Design system (TODO-13) | Brand work stays in its own thread (Oto Press). This roadmap only asks that the result is written as `design-system/DESIGN.md` in the DESIGN.md format (Colors, Type, Spacing, Radius, Shadow, Components; TOOL-03), colours defined in OKLCH, and that the existing Liquid Glass rules are kept and limited to cards, nav bars and buttons (S2). | any agent can be told "use `design-system/DESIGN.md`" |
+| 9 Design system (TODO-13) | Brand work stays in its own thread (Oto Press). This roadmap only asks that the result is written as `design-system/DESIGN.md` in the DESIGN.md format (Colors, Type, Spacing, Radius, Shadow, Components; TOOL-03), colours defined in OKLCH, and that the existing Liquid Glass rules are kept and limited to cards, nav bars and buttons (S2). | any agent can be told "use `design-system/DESIGN.md`". **Written 11 Dec:** `design-system/DESIGN.md` from the current tokens (front matter with OKLCH colours, type, radius and spacing; `tests/test_design_md.py` fails on drift). The Oto Press palette change, when it lands, updates `tokens.css` and this file together. |
 | 10 Website rebuild (TODO-14) | Taste Skill dials, then build: giant-type hero and a bento grid of features (S2), a draggable before/after cover slider, tag chips with tabular counts, a karaoke-style lyrics line, a masked-edge carousel of daily mixes (V06), real screenshots only (V29). Motion with GSAP + ScrollTrigger via the repo's `gsap-skills`, reveals run once, `prefers-reduced-motion` honoured. Pre-launch gate (playbook 2.7): privacy note, custom 404, alt text, contrast, load-speed check, one call to action ("Install on your server"). Audit: unslop, Impeccable `/audit`, `web-design-guidelines`. | gate list ticked in the PR with screenshots |
 | 11 Promo video (TODO-15) | `saas-animation` brief, numbered storyboard table (V16) for owner approval, beats modelled on V28 (messy rip, cover before/after, tags fill in, lyrics, mixes, dashboard, logo), built in HyperFrames, rendered on the laptop, checked with `video-perception`. Cut-downs from the same edit: the 15 second loop and the README GIF with `social-media-skills:short-form-video-script` and `youtube-shorts` (hook in the first 2 seconds, readable without sound). | owner approves the storyboard, then the cut and its two cut-downs |
-| 11a VAULT-03 UI quality pass (*proposed*) | Brand-neutral, so it can start now. Run unslop + Impeccable `/audit` + `web-design-guidelines` on the dashboard, listener page (`sonoweb/static`) and Admin tab, then fix layout and detail findings only (no colour or logo changes). Known from a 7 Dec scan: the listener page has no skeleton loaders, no undo toasts, no `100dvh`, no `text-wrap: balance`; `dashboard/static/cover-audit.html` uses `100vh`; six test pages (`dashboard/static/app/_check*.html`, `_mock-ui01.html`) are committed and served (old pages, hole 13). | before/after screenshots at 375 px and desktop, both themes. **First pass built (VAULT-03 PR):** six test pages no longer committed or served, `100dvh` in cover-audit, balanced headings on site, listener page and dashboard, 44 px tap targets for site nav (touch) and the cover-audit filter. Still open: skeleton loaders and undo toasts on the listener page, Impeccable `/audit` + `web-design-guidelines` run on the server. |
+| 11a VAULT-03 UI quality pass (*proposed*) | Brand-neutral, so it can start now. Run unslop + Impeccable `/audit` + `web-design-guidelines` on the dashboard, listener page (`sonoweb/static`) and Admin tab, then fix layout and detail findings only (no colour or logo changes). Known from a 7 Dec scan: the listener page has no skeleton loaders, no undo toasts, no `100dvh`, no `text-wrap: balance`; `dashboard/static/cover-audit.html` uses `100vh`; six test pages (`dashboard/static/app/_check*.html`, `_mock-ui01.html`) are committed and served (old pages, hole 13). | before/after screenshots at 375 px and desktop, both themes. **First pass built (VAULT-03 PR):** six test pages no longer committed or served, `100dvh` in cover-audit, balanced headings on site, listener page and dashboard, 44 px tap targets for site nav (touch) and the cover-audit filter. **11 Dec:** skeleton loaders on Home, Mixes, You and genre lists, and an Undo toast for deleting a box playlist (listener PR). Still open: Impeccable `/audit` + `web-design-guidelines` run on the server. |
 | 11b VAULT-04 Copy pass (*proposed*) | unslop and `humanizer` on README, INSTALL, `docs/`, site text and Admin help text; plain words, no filler. | diff reviewed by owner. **Done 7 Dec (VAULT-04 PR):** README, INSTALL, CONTRIBUTING, SECURITY, `docs/*.md` and site text checked with `humanizer` plus a word-list scan. They were already plain: no em dashes, none of the AI word list, no filler. One site heading changed ("A dashboard you can trust" became "Health checks and dry runs"). Recheck new text as it is written. |
 
 ### Phase 4
 
 | Item | How it is built | Done when |
 |---|---|---|
-| 12 Phonk/funk skew + activity tags (TODO-04, TODO-05) | Measure first: 20 fixed playlist-box prompts plus one week of daily mixes, record genre share; change one thing at a time (the "aggressive phonk... cowbell" example, hardcoded phonk mixes, history weight); re-measure. Activity tags get a spec, a clarify batch and `grill-me` on the data model before code; mixes become config, Gym is one preset. Admin UI for tags follows the UI rules (undo toast on delete, optimistic updates). | genre share before and after in the PR. **First PR (9 Dec):** measured with `skew-report.py`; playlist-box example made genre-neutral; mixes moved to config (`mixplan.py`, auto genre mixes, neutral themes); Gym is an admin activity tag in config; Radio calibrated to 90-day taste (`calibrate.py`). Owner's answers and the learning step for any tag: [ACTIVITY-TAGS.md](ACTIVITY-TAGS.md). **Second PR (9 Dec):** any tag learns from a playlist or seed songs (`activity_tags.py`, nightly, Genre field, share limit) and Library > Activity tags in the Admin tab. Still open: the box's 20-prompt run (needs the box model loaded), brain top-of-list concentration. |
+| 12 Phonk/funk skew + activity tags (TODO-04, TODO-05) | Measure first: 20 fixed playlist-box prompts plus one week of daily mixes, record genre share; change one thing at a time (the "aggressive phonk... cowbell" example, hardcoded phonk mixes, history weight); re-measure. Activity tags get a spec, a clarify batch and `grill-me` on the data model before code; mixes become config, Gym is one preset. Admin UI for tags follows the UI rules (undo toast on delete, optimistic updates). | genre share before and after in the PR. **First PR (9 Dec):** measured with `skew-report.py`; playlist-box example made genre-neutral; mixes moved to config (`mixplan.py`, auto genre mixes, neutral themes); Gym is an admin activity tag in config; Radio calibrated to 90-day taste (`calibrate.py`). Owner's answers and the learning step for any tag: [ACTIVITY-TAGS.md](ACTIVITY-TAGS.md). **Second PR (9 Dec):** any tag learns from a playlist or seed songs (`activity_tags.py`, nightly, Genre field, share limit) and Library > Activity tags in the Admin tab. **Third PR (11 Dec):** the brain's ranking is calibrated in blocks of 5% (`calibrate.order`), so its top 10% keeps the long-term genre mix; `brain.py --calibration-preview` prints before and after on a real library, read-only. Still open: the box's 20-prompt run (needs the box model loaded) and the preview numbers from the server. |
 | 13 Synced-lyrics lag (TODO-03) | `systematic-debugging`: reproduce on 5 known songs, compare AmpSonic and Feishin, find the cause before fixing. If a UI fix is needed, use interruptible line transitions (V18). | cause named and a test for it |
-| 14 Cover review UI v2 (TODO-07) | V18 details: skeleton or BlurHash placeholders, optimistic flag with undo toast, keyboard hints (J/K to move, F to flag), tabular counts, before/after slider (original vs processed), `100dvh`. Vision review of flags uses "big model judges, check verifies". Impeccable `/audit` before the PR. | flagging 20 covers by keyboard only works |
+| 14 Cover review UI v2 (TODO-07) | V18 details: skeleton or BlurHash placeholders, optimistic flag with undo toast, keyboard hints (J/K to move, F to flag), tabular counts, before/after slider (original vs processed), `100dvh`. Vision review of flags uses "big model judges, check verifies". Impeccable `/audit` before the PR. | flagging 20 covers by keyboard only works. Checked by `tests/test_cover_review_keyboard.py` (headless browser, keys only; skips without Playwright and Chromium). |
 | 15 Slowed tier tag (TODO-02) | Tests first for tag writing; tier shown as a chip in the UI, not colour alone. | tag visible in Navidrome and the listener page |
 | 16 Lyrics as a signal (TODO-01) | Research free tools first (Whisper variants), measure on a fixed set, model downloads only when its switch is on, CPU-only path still works. | measured gain in the PR |
+
+### Phase 5
+
+| Item | How it is built | Done when |
+|---|---|---|
+| 17 Server catch-up | Port `main` to the server with the owner, then the Docker stack test of the merged updates; record what was server-only. | bugs 3b and 6 gone on the server, update test passed, server-only script list written |
+| 18 SEC-13 rework | `tdd`: tests for a tailnet owner device save, a proxied admin save of a guard key (allowed, logged, alert sent), key names only in the log, backup cap. | tests pass; finding closed as accepted in `SECURITY.md` notes |
+| 19 Cover seam | Setting first (tests), then the blend experiment measured with `cover_vision.py`'s seam check on the same covers. | seam score before and after in the PR; owner's A/B pick |
+| 20 Storage guard | Plan first (touches sources, worker, scheduler, cover AI); `grill-me` on stop and resume levels; tests with a fake disk. | a job below the floor is skipped with a reason and an alert; worker refuses jobs |
+| 21-23 Counts, labels, footer | Failing test first for each; UI checked at 375 px and desktop, light and dark. | counts match the saved membership; "not read yet" shown; labels name their source |
+| 24 Ask box | Fake `lms` + fake LM Studio server tests (pattern of `tests/test_lmroom.py`); `ux-writing` for the messages. | every case gives its own message; a stopped LM Studio starts and answers on the server |
+| 25 Security and dependencies | One PR per group; CI runs the suite; server items with the owner. | pins bumped, tests green; SEC-14/15 pinned to tested versions |
+| 26 Wallpapers | Spec, privacy note, re-encode tests, design skill for the swatch tokens. | wallpaper follows the account on a second browser; mobile picture on a phone |
+| 27 Forgot password | Spec and `adversarial-review` before code (security); OWASP checklist; tests for expiry, single use, decoy requests, rate limits, session end. | a listener resets on their own device after one admin tap, with no password passed by the admin |
+| 28 Mixes | Spec, then one PR per step (tracklist first). | tapping a mix shows its tracks; a kept copy survives the next refresh |
+| 29-30 Updates | 29 first; 30 gets a plan with `adversarial-review`, a fake release feed and a forced bad release in tests. | a broken release rolls back by itself and alerts the owner |
+| 32 Cleanup sweep | Search the repo for features outside music serving, discovery, covers, listening and the admin tools; one PR per removal with its tests and docs; questions to the owner for anything unclear. | nothing left that the owner calls "not Sonomill"; suite green after each PR |
+| 31 Brand and root | With the owner; copy through `humanizer`; file moves keep `tests/` green. | owner approves the README top and site title; root holds only docs and entry points |
 
 ### Changes this update (7 Dec 2026)
 
@@ -214,10 +303,33 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   (see LAUNCH.md), and work other threads already own (scheduled scripts, lyrics timing, CodeQL, the hardware table,
   the recommendation skew).
 
+### Changes this update (11 Dec 2026)
+
+- Statuses caught up: items 5 (model audit), 7 (Sonomill Worker), 8 (hardware table) and 10 (website rebuild) were
+  done 7 to 10 Dec but still read as open. The triage table rows for TODO-09, TODO-12 and TODO-14 now say so too.
+
+### Changes this update (13 Dec 2026)
+
+- Added Phase 5 (items 17 to 31) from the 13 Dec review; details in [designs/review-2026-12.md](designs/review-2026-12.md).
+- Owner's decisions recorded: no permission tiers, admins are owners (SEC-13 reworked, patch dropped); Sonomill should
+  start LM Studio and load the model itself; password reset without relaying anything; auto-update approved with tagged
+  releases, health check and automatic rollback.
+- Bugs 3b and 6 are already fixed on `main` (`66229b7`); the server is behind (item 17).
+- G4 (launch) now also waits for item 31: the Lemmy post was removed under that community's disclosure rules, and the
+  comments read Sonomill as a yt-dlp wrapper.
+- Added item 32 (cleanup sweep), built after item 20. The security camera is removed (PR #131), not switched off.
+- Statuses: item 18 is PR #131 (with the cookie-path limit as PR #132), item 24 is PR #133, and the manual update guide
+  is PR #130.
+- Statuses: item 14's keyboard test merged in PR #128 and still needs one run with a browser; item 16's measured gain
+  and item 12's runs still need the server.
+
 ## Risks and dependencies
 - Phase 2 hardware table depends on Workstream C model picks.
 - Website (TODO-14) and the promo video (TODO-15) wait for the TODO-13 brand pick.
 - TODO-04 and TODO-05 share code (`daily-mixes.py`, genre tags), so do them together (BUG-02 is fixed).
 - The server copy follows GitHub main; Phase 1 item 3 must also be ported to C:\navidrome.
+- 13 Dec: the server fell behind `main` (bugs 3b and 6, SEC-12). Item 17 catches it up; item 30 moves it to tagged releases.
+- Items 29 and 30 need GHCR images and at least one patch release before any automatic install.
+- With admins as owners, every admin password guards the whole server; item 18's alert is how the owner hears of changes.
 - r/selfhosted takes new projects only while they are under about 3 months old (Sonomill went public 1 Dec 2026), so
   the gate should finish by mid-February 2027 or the launch goes ahead without it (see LAUNCH.md).

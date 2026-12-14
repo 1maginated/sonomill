@@ -38,7 +38,7 @@ export function mountCovReview(el) {
   <button type="button" class="btn pri" data-cvapply disabled>Apply approved</button>
   <button type="button" class="btn" data-cvundo hidden>Undo last apply</button>
   <button type="button" class="btn" data-cvbulk>Approve all undecided shown</button>
-  <a class="btn" href="/review" target="_blank" rel="noopener">Big page</a>
+  <a class="btn" href="review" target="_blank" rel="noopener">Big page</a>
   <span class="meta" data-cvst style="align-self:center"></span>
 </div>
 <div class="errstate" data-cvmsg hidden style="margin-bottom:var(--s3)"><div></div></div>

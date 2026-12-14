@@ -44,7 +44,7 @@ function personCard(p, d) {
     a.found === false ? '<span class="tag solid">No Navidrome account</span>' : '', !p.owner && a.admin ? '<span class="tag solid">Admin: make them a normal user</span>' : ''].join(' ');
   const kpis = `<div class="kpis">
     <div class="kpi"><b>${p.owner ? 'all' : p.songs_on_disk != null ? num(p.songs_on_disk) : num(p.songs)}</b><span>${p.owner || p.songs_on_disk == null ? 'songs held' : 'songs on disk'}</span><i>${p.owner ? 'your folders' : (p.songs_on_disk != null && p.songs > p.songs_on_disk ? num(p.songs - p.songs_on_disk) + ' waiting · ' : '') + (cap ? 'cap ' + num(cap) : 'no cap')}</i></div>
-    <div class="kpi"><b>${num(a.plays14)}</b><span>plays, 14 days</span><i>${a.plays_all != null ? num(a.plays_all) + ' all time · ' : ''}last ${esc(when(a.last_play))}</i></div>
+    <div class="kpi"><b>${num(a.plays14)}</b><span>Navidrome plays, last 14 × 24 h</span><i>${a.plays_all != null ? num(a.plays_all) + ' all time · ' : ''}last ${esc(when(a.last_play))}</i></div>
     <div class="kpi"><b>${num(a.playlists)}</b><span>playlists</span><i>${p.owner ? 'brain cap ' + num(b.playlist_cap) : 'given to them'}</i></div>
     <div class="kpi"><b>${p.sources.filter(s => s.has_link).length}/${p.sources.length}</b><span>sources linked</span><i>${p.owner ? 'read with your cookies' : 'no cookies'}</i></div></div>`;
   const health = p.health ? `<p class="calm-line lx-gap">${icon(p.health.level === 'warn' ? 'triangle-alert' : 'info')}${esc(p.health.text)}</p>` : '';
@@ -251,7 +251,7 @@ function accessTab(d) {
       ? section({ id: 'dev', ic: 'lock', title: 'Your devices', sub: 'not needed without Tailscale', cls: 'full',
           body: `<p class="muted">Only this computer and Navidrome admins (through the Admin tab) can open the dashboard. If you set up Tailscale later, pick your own devices here.</p>` })
       : section({ id: 'dev', ic: 'lock', title: 'Your devices', sub: d.devices.length ? `${d.devices.length} allowed; ${d.enforcing ? 'enforced' : 'saved, enforced after a dashboard restart'}` : 'none set: every device on your tailnet can open it', cls: 'full',
-      body: `<p class="muted">Only ticked devices (and this PC) can use the dashboard and the camera.</p><div class="lx-feats lx-gap">${rows || unavailable('tailscale status did not answer.')}</div>
+      body: `<p class="muted">Only ticked devices (and this PC) can use the dashboard.</p><div class="lx-feats lx-gap">${rows || unavailable('tailscale status did not answer.')}</div>
         <div class="lx-btns"><button type="button" class="btn pri" data-do="devices">Save devices</button></div><div class="lx-res" aria-live="polite"></div>` })) +
     section({ id: 'chk', ic: 'shield', title: 'Security checklist', sub: 'before you share this PC', cls: 'full', body: `<div class="cks">${checks}</div>` }) +
     section({ id: 'grant', ic: 'network', title: 'Tailscale grant', sub: 'only Navidrome and the listen receiver for shared-in people', cls: 'full', body: grant });
@@ -308,6 +308,21 @@ export function mount(root, ctx) {
     if (e.target.id === 'lx-disp') { const lg = grid.querySelector('input#lx-login'); if (lg && !lg.dataset.typed) lg.value = loginFrom(e.target.value); }
     if (e.target.id === 'lx-login' && e.type === 'input') e.target.dataset.typed = '1';
   };
+  // 10 Dec 2026: the browser-listens steps for a listener who isn't technical, with their API URL and token filled in
+  // (docs/BROWSER-LISTENS.md#for-listeners). Copied only; never logged or saved.
+  const listenMessage = r => [
+    'To count the songs you play on YouTube in your browser:',
+    '',
+    '1. Install Web Scrobbler in Chrome, Edge, Firefox, Brave or Opera: https://github.com/web-scrobbler/web-scrobbler#installation',
+    '2. Open Web Scrobbler\'s settings (puzzle-piece icon next to the address bar, then Web Scrobbler, then the gear) and go to Accounts.',
+    '3. Under ListenBrainz choose "Use local instance". You do not need a ListenBrainz account.',
+    '4. Paste these two and save:',
+    '   API URL: ' + r.url,
+    '   Token: ' + r.token,
+    '5. Play a song on YouTube or YouTube Music past the halfway point. Your plays show in Home on the listener page the next morning.',
+    '',
+    'Keep the token to yourself. Help: https://github.com/1maginated/sonomill/blob/main/docs/BROWSER-LISTENS.md#for-listeners',
+  ].join('\n');
   const showWelcome = (card, r) => {                   // keep it on screen through the 30 s refresh, until Hide
     const sx = card.closest('.sx'); sx.classList.add('lx-dirty');
     const box = card.querySelector('.lx-res');
@@ -390,9 +405,9 @@ export function mount(root, ctx) {
       if (r && r.token) {
         const box = card.querySelector('.lx-res');
         card.closest('.sx').classList.add('lx-dirty');          // keep it on screen until Hide
-        box.innerHTML = `<div class="lx-gap"><p><b>Connect Web Scrobbler.</b> Install <a href="https://github.com/web-scrobbler/web-scrobbler#installation" target="_blank" rel="noopener">Web Scrobbler</a> in that browser, then open its account settings and choose <b>ListenBrainz &gt; Use local instance</b>. Paste the API URL and token below. A browser on another computer needs an address that can reach port 8766 over your LAN or tailnet. <a href="https://github.com/1maginated/sonomill/blob/main/docs/EXPOSURE.md#browser-scrobbling-from-another-device" target="_blank" rel="noopener">Connection guide</a>. Keep this token private.</p></div>
+        box.innerHTML = `<div class="lx-gap"><p><b>Connect Web Scrobbler.</b> Install <a href="https://github.com/web-scrobbler/web-scrobbler#installation" target="_blank" rel="noopener">Web Scrobbler</a> in that browser, then open its account settings and choose <b>ListenBrainz &gt; Use local instance</b>. Paste the API URL and token below. Check that the API URL works from where they listen (home Wi-Fi, tailnet or HTTPS <code>/listen/</code>): <a href="https://github.com/1maginated/sonomill/blob/main/docs/BROWSER-LISTENS.md#2-make-sure-their-browser-can-reach-the-server" target="_blank" rel="noopener">browser listens guide</a>. <b>Copy setup message</b> gives them plain steps with both filled in; send it privately.</p></div>
           <div class="kvgrid lx-gap"><span>API URL</span><b><code>${esc(r.url)}</code></b><span>Token</span><b><code>${esc(r.token)}</code></b></div>
-          <div class="lx-btns"><button type="button" class="btn" data-copy="${esc(r.url)}" data-what="API URL">Copy API URL</button><button type="button" class="btn" data-copy="${esc(r.token)}">Copy token</button><button type="button" class="btn" data-hide>Hide</button></div>`;
+          <div class="lx-btns"><button type="button" class="btn pri" data-copymsg="${esc(listenMessage(r))}">Copy setup message</button><button type="button" class="btn" data-copy="${esc(r.url)}" data-what="API URL">Copy API URL</button><button type="button" class="btn" data-copy="${esc(r.token)}">Copy token</button><button type="button" class="btn" data-hide>Hide</button></div>`;
       }
       return;
     }

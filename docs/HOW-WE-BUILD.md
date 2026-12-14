@@ -1,11 +1,11 @@
 # How we build Sonomill
 
 The working rules every Claude thread, Codex run or human contributor follows when changing Sonomill. They turn the
-Claude-tips vault ([`research/claude-tiktok-vault/`](research/claude-tiktok-vault/01-categorized-playbook.md), PR #33)
+Claude-tips vault (PR #33; kept outside the public repo since the Dec 2026 cleanup)
 into day-to-day practice for **design, development, AI work, docs and ops**, not only security. Where each rule
 lands on the roadmap is in [`ROADMAP.md`](ROADMAP.md#vault-practices-by-phase).
 
-Vault item ids (V06, S2, TOOL-01...) point to the source tip in the research folder.
+Vault item ids (V06, S2, TOOL-01...) point to the source tip in that vault, which is in the git history before the cleanup.
 
 ## Where the tools live
 

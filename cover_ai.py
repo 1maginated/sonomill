@@ -25,7 +25,7 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageFilter, ImageStat
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -310,13 +310,41 @@ def paint(vid, row, cfg, comfy, covers):
     out = comfy.run(workflow_graph(img_name, mask_name, random.randint(1, 2 ** 31), prompt=PROMPTS.get(shape), shape=shape))
     if out.size != base.size:
         out = out.resize(base.size, Image.LANCZOS)
-    # keep the real picture pixel-for-pixel where the mask says "keep"
-    out = Image.composite(out, base, mask)
+    out = finish(out, base, mask, cfg.get("ai_edge"))
     d = covers / "ai-out"
     d.mkdir(parents=True, exist_ok=True)
     p = d / (vid + ".png")
     out.save(p)
     return p
+
+
+BLEND_PX = 64                    # "blend": how far the transition reaches into the kept picture
+BLEND_SHIFT_MAX = 24             # "blend": the most the kept picture's colour is shifted near the edge, per channel
+
+
+def finish(out, base, mask, edge="repaint"):
+    """How the kept picture meets the painted part (cover setting "ai_edge", roadmap item 19, bug 7).
+    repaint        the model's picture as it is. The workflow already repaints only the white of the mask, so there is no
+                   seam; the kept part has been through the model once and may be a little softer.
+    keep_original  the original pasted back through the 24 px feather (the behaviour before 13 Dec): sharpest kept part,
+                   but the upscaled original meets the sharper painted part in a visible edge.
+    blend          the original kept in the middle, with a transition about 64 px wide, and the original's colour nudged
+                   towards the painted part near the edge only (at most 24 levels per channel).
+    Anything else counts as repaint."""
+    if edge == "keep_original":
+        return Image.composite(out, base, mask)
+    if edge != "blend":
+        return out
+    # the transition: blur the mask so white reaches further in, then steepen it so the middle stays the original
+    wide = mask.filter(ImageFilter.GaussianBlur(BLEND_PX / 2)).point(lambda v: min(255, v * 2))
+    band = mask.point(lambda v: 255 if 24 < v < 232 else 0)       # where the two meet
+    if band.getbbox():
+        so, sb = ImageStat.Stat(out, band).mean, ImageStat.Stat(base, band).mean
+        shift = [max(-BLEND_SHIFT_MAX, min(BLEND_SHIFT_MAX, round(a - b))) for a, b in zip(so, sb)]
+        moved = Image.merge("RGB", [ch.point(lambda v, d=d: max(0, min(255, v + d))) for ch, d in zip(base.split(), shift)])
+        near = wide.filter(ImageFilter.GaussianBlur(BLEND_PX / 2))    # the colour shift fades out towards the middle
+        base = Image.composite(moved, base, near)
+    return Image.composite(out, base, wide)
 
 
 def _find_mp3(vid, lib=None):

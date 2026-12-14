@@ -137,7 +137,7 @@ def pick_seeds(plays, now, uid=None):
     top = sorted(weight.items(), key=lambda kv: -kv[1])[:N_SEEDS]
     # 20 Nov 2026 (song families): a song played recently also rests its other versions (slowed, sped up, remix ...).
     try:
-        fam = __import__("songid").family_map()
+        fam = __import__("songid").family_map(uid)
         recent = recent | {m for s in list(recent) if s in fam for m in fam[s][2]}
     except Exception:
         pass
@@ -256,6 +256,11 @@ def draw(day, recent_radio=(), count=40, model="auto", weight=0.5, now=None, det
     except Exception:
         pass
     ranked = sorted(score.items(), key=lambda kv: -kv[1])
+    try:  # 11 Dec 2026: one version of a song per Radio list (the best-scored one), songid.family_map()
+        sid_mod = __import__("songid")
+        ranked = sid_mod.one_per_family(ranked, sid_mod.family_map(uid), key=lambda kv: kv[0])
+    except Exception:
+        pass
     res = similar.read_jsonl(similar.RESULTS)
     # 9 Dec 2026 (roadmap item 12, calibrate.py): no genre may take more of Radio than its long-term share of your plays
     # (blended with the library) plus 10 points, so a few days of one genre cannot snowball. RADIO_CALIBRATE=0 = as before.

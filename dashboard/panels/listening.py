@@ -8,6 +8,12 @@ ORDER = 40
 TTL = 60
 # UI placement (UI redesign phase 3): where the new app at /next shows this panel
 PAGE, TAB, SLOT, ICON = "navidrome", "listening", "hero", "headphones"
+# 13 Dec 2026 (roadmap item 22, bug 5): two play counts exist and both stay, each with its own label, so nobody compares
+# them as if they were one number. This one is the nightly digest: all listening, browser plays included, counted when
+# the digest last ran (with server-off estimates: the last 7 calendar days). The listener page's big number is Navidrome's
+# own plays over the 7 x 24 hours up to now.
+LAST7 = "Last 7 days, all listening"
+LAST7_SUB = "counted last night, browser plays included"
 
 
 def get():
@@ -49,10 +55,10 @@ def get():
     if est_plays:
         plays_stat = c.stat("Plays", real_plays + est_plays,
                             f"{real_text} + about {est_plays} estimated (server off, see note)")
-        last7_stat = c.stat("Last 7 days", last7, f"about {round((real_plays + est_plays) / max(active_all, 1), 1)} per active day (includes estimates)")
+        last7_stat = c.stat(LAST7, last7, f"7 calendar days, browser plays and estimates included; about {round((real_plays + est_plays) / max(active_all, 1), 1)} per active day")
     else:
         plays_stat = c.stat("Plays", real_plays, f"{h.get('first')} to {h.get('last')}" + (f" ({real_text})" if browser_plays else ""))
-        last7_stat = c.stat("Last 7 days", h.get("plays_last_7d"), f"{h.get('plays_per_active_day')} per active day")
+        last7_stat = c.stat(LAST7, h.get("plays_last_7d"), f"{LAST7_SUB}; {h.get('plays_per_active_day')} per active day")
     blocks.append({"type": "stats", "items": [
         plays_stat,
         c.stat("Distinct songs", h.get("distinct_songs")),

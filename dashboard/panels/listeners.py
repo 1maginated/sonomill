@@ -420,9 +420,14 @@ def get():
             m = S.meta(uid, s["id"]) if S else {}
             ids = S.membership(uid, s["id"]) if S else []
             held.update(ids)
+            # 13 Dec 2026 (roadmap item 21): the owner's main and Gym counts come from the main sync, like the listener page;
+            # a source never read shows no count instead of 0
+            oc = S.owner_counts().get(s.get("role")) if S and owner and s.get("role") in ("main", "gym") and hasattr(S, "owner_counts") else None
+            if oc:
+                m = {"accepted": oc.get("read"), "count": oc.get("count")}
             srcs.append({"id": s["id"], "role": s.get("role"), "platform": s.get("platform"), "name": s.get("name") or "",
                          "has_link": bool(U.source_url(uid, s["id"])), "cookies": bool(s.get("cookies")) and owner,
-                         "accepted": m.get("accepted"), "count": m.get("count", len(ids)),
+                         "accepted": m.get("accepted"), "count": m.get("count", len(ids) or None),
                          # the owner's main and Gym are read by sync.ps1; everything else (owner extras too) by sources.py
                          "managed": (not S.managed(uid, s)) if S and hasattr(S, "managed") else owner})
         tokfile = U.dir(uid) / "receiver-token.txt" if not owner else None
@@ -652,7 +657,7 @@ def _act(action, body, ctx):
             raise _Bad("not tailnet addresses: %s" % ", ".join(bad))
         if ips and ctx.is_tailnet and not ctx.is_local and ctx.client not in ips:
             raise _Bad("The device you are using (%s) is not in the list; saving would lock you out of the dashboard." % ctx.client)
-        ctx.need_confirm(body, ("Allow only these %d device(s) to use the dashboard and camera? This PC always works." % len(ips))
+        ctx.need_confirm(body, ("Allow only these %d device(s) to use the dashboard? This PC always works." % len(ips))
                          if ips else "Trust every device on the tailnet again (anyone you share this PC with included, unless Tailscale blocks the port)?")
         cfg = _raw()
         cfg["owner_device_ips"] = ips

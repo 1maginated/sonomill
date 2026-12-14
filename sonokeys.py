@@ -52,7 +52,7 @@ SERVICES = {
         "label": "MusicBrainz contact", "kind": "contact",
         "what": "Your e-mail or web address. Sent in the User-Agent of every MusicBrainz, Cover Art Archive, LRCLIB and Wikipedia "
                 "request, as those services ask, so they can reach you instead of blocking every Sonomill install.",
-        "used_by": "Matching songs to MusicBrainz (extsources.py, singles-mb-check.py), album covers, lyrics, the playlist box",
+        "used_by": "Matching songs to MusicBrainz (extsources.py), album covers, lyrics, the playlist box",
         "get_url": "https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting#Provide_meaningful_User-Agent_strings",
         "get_hint": "No account needed. Use an address you read.",
         "placeholder": "you@example.com", "legacy": None},

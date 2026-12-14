@@ -13,6 +13,7 @@ PORT = int(os.environ.get("DASH_PORT", "4540"))
 LOG = HERE / "dashboard.log"
 sys.path.insert(0, str(HERE))
 import common  # noqa: E402
+import safepath  # noqa: E402  (11 Dec 2026: common put the repo folder on sys.path)
 
 START = time.time()
 STATE = {"tailscale": None, "bound": [], "names": frozenset()}   # names: this PC's MagicDNS names (NET-03 Host allowlist)
@@ -65,11 +66,21 @@ def safe_path(raw):
     """Resolve raw to a real path inside ROOTS, or None."""
     if not raw or "\x00" in raw or not os.path.isabs(raw):      # relative paths would resolve against the server's working folder
         return None
-    try:
-        p = os.path.realpath(os.path.normpath(raw))
-    except (OSError, ValueError):
+    for r in ROOTS:                                             # 11 Dec 2026 (code scanning): one checked helper, safepath.inside
+        p = safepath.inside(r, raw)
+        if p:
+            return p
+    return None
+
+
+def explorer_command(p, is_dir):
+    """Argument list that opens p in Windows Explorer (or selects the file), or None for a path Explorer could read as a switch.
+    11 Dec 2026 (code scanning alerts 20, 21): was one command string with p pasted in, so a name with a quote could add
+    switches. Now p is its own argument and never starts with "/" or holds a quote or a line break."""
+    p = str(p)
+    if not p or p.startswith("/") or any(c in p for c in '"\r\n'):
         return None
-    return p if any(_under(p, r) for r in ROOTS) else None
+    return ["explorer.exe", p] if is_dir else ["explorer.exe", "/select,", p]
 
 
 def file_kind(p, name):
@@ -227,30 +238,45 @@ _results = {}
 _locks = {}
 
 
+# The owner's own panels (lab pages, experiments) live in a private folder that the repo ignores. They load like
+# any other panel, and they never show to an admin who comes through the listener page (hidden_panels()).
+LOCAL_PANELS = Path(os.environ.get("SONOMILL_LOCAL_PANELS") or (common.NAV / "local" / "panels"))
+
+
+def _panel_files():
+    """(cache key, path, local?) for every panel file: the shipped folder first, then the private one."""
+    out = []
+    for folder, local in ((HERE / "panels", False), (LOCAL_PANELS, True)):
+        try:
+            files = sorted(folder.glob("*.py")) if folder.is_dir() else []
+        except OSError:
+            files = []
+        out += [(("local/" if local else "") + f.name, f, local) for f in files if not f.name.startswith("_")]
+    return out
+
+
 def load_panels():
     found = {}
-    for f in sorted((HERE / "panels").glob("*.py")):
-        if f.name.startswith("_"):
-            continue
+    for key, f, local in _panel_files():
         mt = f.stat().st_mtime
-        cur = _mods.get(f.name)
+        cur = _mods.get(key)
         if not cur or cur[0] != mt:
             try:
-                spec = importlib.util.spec_from_file_location("panel_" + f.stem, f)
+                spec = importlib.util.spec_from_file_location(("panel_local_" if local else "panel_") + f.stem, f)
                 mod = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(mod)
-                cur = (mt, mod, None)
+                cur = (mt, mod, None, local)
                 _results.pop(getattr(mod, "ID", f.stem), None)
             except Exception:
-                cur = (mt, None, traceback.format_exc())
-                log("panel load failed: " + f.name)
-            _mods[f.name] = cur
-        found[f.name] = cur
+                cur = (mt, None, traceback.format_exc(), local)
+                log("panel load failed: " + key)
+            _mods[key] = cur
+        found[key] = cur
     for name in list(_mods):
         if name not in found:
             del _mods[name]
     panels = []
-    for name, (mt, mod, err) in found.items():
+    for name, (mt, mod, err, local) in found.items():
         pid = getattr(mod, "ID", Path(name).stem) if mod else Path(name).stem
         panels.append({"id": pid, "title": getattr(mod, "TITLE", pid) if mod else name,
                        "order": getattr(mod, "ORDER", 100) if mod else 999,
@@ -261,7 +287,7 @@ def load_panels():
                        "icon": getattr(mod, "ICON", None) if mod else None, "wide": bool(getattr(mod, "WIDE", False)) if mod else False,
                        "has_feed": callable(getattr(mod, "feed", None)) if mod else False,
                        "has_act": callable(getattr(mod, "act", None)) if mod else False,
-                       "mtime": int(mt or 0)})   # UI-01 phase 2 (20 Nov 2026): the Workbench marks panels whose file has not changed for 14 days
+                       "mtime": int(mt or 0), "local": local})   # UI-01 phase 2 (20 Nov 2026): the Workbench marks panels whose file has not changed for 14 days
     panels.sort(key=lambda p: (p["order"], p["id"]))
     return panels
 
@@ -363,16 +389,27 @@ def _ai_state():
 
 
 def _ask_llm(proxied=False):
-    """The model call for the Ask box, or None (no backend, nothing loaded and no model named): it then lists the facts."""
+    """(model call, note) for the Ask box. The call is None when no model can answer now; the note then says why. 13 Dec 2026
+    (roadmap item 24, lmwake.py): when LM Studio isn't running on this PC or the named model isn't loaded, that is started in
+    the background (config "assistant": {"wake": true}, the default) and this question gets the facts with "Starting the AI
+    model"; the next one gets the model."""
     import askbox, sonopaths, sonokeys
     base = sonopaths.llm_base()
     if not base:
-        return None
+        return None, None
     model = common.assistant_model() or sonopaths.LLM_MODEL
+    if str(HERE.parent) not in sys.path:
+        sys.path.append(str(HERE.parent))
+    import lmwake
+    wake, idle_min = common.assistant_wake()
+    ready, note = lmwake.prepare(base, model, sonokeys.llm_headers(base + "/models"), sonopaths.AI_BACKEND, wake=wake,
+                                 ttl_s=idle_min * 60, on_done=lambda res: _ai_cache.update(v=None))
+    if not ready:
+        return None, note
     if not model:
         st = _ai_state()
         model = (st.get("loaded") or [""])[0] if st.get("reachable") else ""
-    return askbox.make_llm(base, model, sonokeys.llm_headers(base + "/chat/completions"), timeout=askbox.timeout_for(proxied))
+    return askbox.make_llm(base, model, sonokeys.llm_headers(base + "/chat/completions"), timeout=askbox.timeout_for(proxied)), None
 
 
 # ---- Dashboard app: static files, action dispatcher, feed ------------------------------
@@ -397,9 +434,8 @@ def static_file(rel):
     ext = os.path.splitext(rel)[1].lower()
     if ext not in STATIC_MIME:
         return None
-    base = os.path.realpath(str(STATIC_APP))
-    p = os.path.realpath(os.path.join(base, *rel.split("/")))
-    if not _under(p, base) or not os.path.isfile(p):
+    p = safepath.inside(STATIC_APP, *rel.split("/"))
+    if not p or not os.path.isfile(p):
         return None
     return p, STATIC_MIME[ext]
 
@@ -409,11 +445,14 @@ def static_file(rel):
 # X-Sonomill-Proxy: <the secret in dashboard/proxy.token>. Such a request is never "this PC": require_local() actions fail, the
 # owner-only areas below are refused, and the hidden panels never appear in /api/panels, /api/feed or /api/panel/<id>.
 PROXY_TOKEN = HERE / "proxy.token"
-PROXY_DENY = ("/api/camera/", "/api/agent/", "/api/pair", "/api/browse", "/api/img", "/api/text", "/api/open", "/legacy",
-              "/api/laptop", "/review", "/api/review/", "/cover-audit", "/api/cover-audit/",
-              "/api/git/")      # 7 Dec 2026 (SEC-04): Commit now / Pull now belong to the hidden git_sync panel
-PROXY_HIDDEN = {"review", "agent", "camera", "immich", "laptop", "laptop_power", "git_sync", "overview", "next", "design_lab",
-                "model_bench", "covers_rect", "covers_redo", "covers_v7", "inset_rest"}
+# 13 Dec 2026 (roadmap item 18, owner's decision: admins are owners): admins reach everything the owner does, except the
+# classic page and Immich (the owner's 1 Dec privacy ask). The security camera was removed on 13 Dec 2026 (not part of Sonomill).
+PROXY_DENY = ("/legacy",)
+# 10 Dec 2026: cover review (/review, /api/review/*, panel "review") is open to the Admin tab. The owner runs the server only
+# through it now, and Navidrome admins are Sonomill admins; ids are checked against the cover list and posts need X-Dash.
+# Panels from the private folder (LOCAL_PANELS) are hidden too, without being named here. The cover experiments, model
+# bench and design lab stay named until every server has moved its copies into local/panels.
+PROXY_HIDDEN = {"immich"}
 _ptok = {"mt": None, "v": None}
 
 
@@ -468,17 +507,27 @@ def scrub_owner_only(obj):
     return obj
 
 
-def strip_hidden(obj):
-    """Drop every feed or panel entry that comes from a hidden panel (dicts with source/id in PROXY_HIDDEN)."""
+def hidden_panels():
+    """Panel ids an admin on the listener page never sees: PROXY_HIDDEN plus every panel from the private folder."""
+    try:
+        return PROXY_HIDDEN | {p["id"] for p in load_panels() if p.get("local")}
+    except Exception:
+        return set(PROXY_HIDDEN)
+
+
+def strip_hidden(obj, _hide=None):
+    """Drop every feed or panel entry that comes from a hidden panel (dicts with source/id in hidden_panels())."""
+    hide = hidden_panels() if _hide is None else _hide
+
     def hidden(x):
         if not isinstance(x, dict):
             return False
         tags = (x.get("source"), x.get("id"), x.get("owner"), x.get("panel"), str(x.get("name") or "").lower())
-        return any(t in PROXY_HIDDEN for t in tags if isinstance(t, str))
+        return any(t in hide for t in tags if isinstance(t, str))
     if isinstance(obj, list):
-        return [strip_hidden(x) for x in obj if not hidden(x)]
+        return [strip_hidden(x, hide) for x in obj if not hidden(x)]
     if isinstance(obj, dict):
-        return {k: strip_hidden(v) for k, v in obj.items() if k not in PROXY_HIDDEN and not hidden(v)}
+        return {k: strip_hidden(v, hide) for k, v in obj.items() if k not in hide and not hidden(v)}
     return obj
 
 
@@ -552,7 +601,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 self._send(403, {"error": "bad proxy token"})
                 return False
-            if path.startswith(PROXY_DENY) or pid in PROXY_HIDDEN:
+            if path.startswith(PROXY_DENY) or pid in hidden_panels():
                 self._send(403, {"error": "This part of the dashboard only opens on the server PC itself."})
                 return False
             self._proxied = True
@@ -608,7 +657,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _is_tailnet(self):
         """A tailnet device the dashboard trusts. 21 Nov 2026 (multi-user slice 8, docs/MULTI_USER_PLAN.md 5.8): once other
-        listeners can reach this PC, only the owner's own devices may use the dashboard and camera. users.json
+        listeners can reach this PC, only the owner's own devices may use the dashboard. users.json
         "owner_device_ips": [...] lists them; while that list is empty or missing, any 100.64.0.0/10 address is trusted,
         exactly as before (feedhealth.py warns about that while multi-user is on)."""
         if getattr(self, "_proxied", False):          # the listener page checked the Navidrome admin login
@@ -645,9 +694,10 @@ class Handler(BaseHTTPRequestHandler):
         import askbox
         hist = body.get("history") if isinstance(body.get("history"), list) else []
         ctx = askbox.Context(snapshot=feedlib.snapshot, panels=load_panels, panel=run_panel, cached=_cached_panel,
-                             hidden=PROXY_HIDDEN if self._proxied else (), runs=_last_runs, models=_ai_state)
+                             hidden=hidden_panels() if self._proxied else (), runs=_last_runs, models=_ai_state)
         try:
-            res = askbox.ask_once(body.get("q"), hist, ctx, llm=_ask_llm(self._proxied))
+            llm, note = _ask_llm(self._proxied)
+            res = askbox.ask_once(body.get("q"), hist, ctx, llm=llm, note=note)
         except askbox.Busy as e:
             return self._send(429, {"error": str(e)})
         except ValueError as e:
@@ -655,47 +705,10 @@ class Handler(BaseHTTPRequestHandler):
         log("ask from %s (%s, %ss)" % ("admin " + str(self.headers.get("X-Sonomill-User") or "?")[:40] if self._proxied else self.client_address[0], res["mode"], res["secs"]))
         return self._send(200, res)
 
-    def _camera(self, method, route, q):
-        """Security camera API (camwatch.py): this PC or a tailnet device (the tailnet is only the owner's) plus the X-Dash header. No token (owner's choice, 26 Oct).
-        Anything outside this PC and the tailnet gets 403, and the dashboard is not bound to the LAN at all."""
-        if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
-            return self._send(403, {"error": "The camera only works from this PC or your Tailscale devices."})
-        try:
-            import camwatch
-        except Exception as e:
-            return self._send(503, {"error": "camera module not loaded: %s" % type(e).__name__})
-        W = camwatch.get()
-        if method == "GET":
-            if route == "/api/camera/status":
-                return self._send(200, W.status())
-            if route == "/api/camera/snapshot":
-                jpg = W.snapshot()
-                return self._send(200, jpg, "image/jpeg") if jpg else self._send(503, {"error": W.err or "no picture from the camera"})
-            if route == "/api/camera/events":
-                return self._send(200, W.events())
-            if route in ("/api/camera/clip", "/api/camera/thumb"):
-                p = W.media_path((q.get("id") or [""])[0], "clip" if route.endswith("clip") else "thumb")
-                if not p or os.path.getsize(p) > 150_000_000:
-                    return self._send(404, {"error": "no such clip"})
-                with open(p, "rb") as f:
-                    return self._send(200, f.read(), "video/mp4" if route.endswith("clip") else "image/jpeg")
-            return self._send(404, {"error": "not found"})
-        body = self._json(1024)
-        if body is None:
-            return self._send(400, {"error": "bad json"})
-        if route == "/api/camera/arm":
-            if not isinstance(body.get("armed"), bool):
-                return self._send(400, {"error": "send {\"armed\": true|false}"})
-            W.set_armed(body["armed"], "dashboard " + self.client_address[0])
-            _results.clear()
-            log("camera " + ("ARMED" if body["armed"] else "disarmed") + " from " + self.client_address[0])
-            return self._send(200, W.status())
-        if route == "/api/camera/test":
-            return self._send(200, {"sent": bool(W.test_alert()), "error": W.err if W.err.startswith("ntfy") else ""})
-        return self._send(404, {"error": "not found"})
 
     def _review(self, method, route, q):
-        """Cover approve/skip page (cover_review.py): this PC or the tailnet only. It only records decisions under D:/Music/covers; no music file is touched."""
+        """Cover approve/skip page (cover_review.py): this PC, the tailnet or the Admin tab (Navidrome admins). Decisions are
+        recorded under the covers folder; Apply writes approved covers into the MP3s (old pictures saved first, Undo restores)."""
         if not (self._is_local() or self._is_tailnet()):
             return self._send(403, {"error": "The cover review only works from this PC or your Tailscale devices."})
         import cover_review as CR
@@ -921,8 +934,10 @@ class Handler(BaseHTTPRequestHandler):
                 import base64
                 if body.get("clear") is True:
                     for e in ("jpg", "mp4", "webm"):
+                        old = safepath.inside(STATIC_APP, "%s.%s" % (stem, e))
                         try:
-                            (STATIC_APP / ("%s.%s" % (stem, e))).unlink()
+                            if old:
+                                os.unlink(old)
                         except FileNotFoundError:
                             pass
                     log("wallpaper cleared from " + self.client_address[0])
@@ -946,20 +961,23 @@ class Handler(BaseHTTPRequestHandler):
                 valid = valid or (kind == "webm" and len(raw) <= 24_000_000 and raw[:4] == b"\x1a\x45\xdf\xa3")
                 if not valid:
                     return self._send(400, {"error": "unsupported or invalid wallpaper (JPEG 3 MB, MP4/WebM 24 MB max)"})
-                dest = STATIC_APP / ("%s.%s" % (stem, ext))
-                tmp = dest.with_name(dest.stem + ".tmp" + dest.suffix)
-                tmp.write_bytes(raw)
-                os.replace(str(tmp), str(dest))
+                dest_s = safepath.inside(STATIC_APP, "%s.%s" % (stem, ext))
+                tmp_s = safepath.inside(STATIC_APP, "%s.tmp.%s" % (stem, ext))
+                if not dest_s or not tmp_s:
+                    return self._send(400, {"error": "bad wallpaper name"})
+                dest = Path(dest_s)
+                with open(tmp_s, "wb") as fh:
+                    fh.write(raw)
+                os.replace(tmp_s, dest_s)
                 for other in ("jpg", "mp4", "webm"):
-                    if other != ext:
-                        try:
-                            (STATIC_APP / ("%s.%s" % (stem, other))).unlink()
-                        except FileNotFoundError:
-                            pass
+                    old = safepath.inside(STATIC_APP, "%s.%s" % (stem, other)) if other != ext else None
+                    try:
+                        if old:
+                            os.unlink(old)
+                    except FileNotFoundError:
+                        pass
                 log("wallpaper uploaded from %s (%d KB)" % (self.client_address[0], len(raw) // 1024))
                 return self._send(200, {"url": "/app/%s.%s?v=%d" % (stem, ext, dest.stat().st_mtime_ns)})
-            if route.startswith("/api/camera/"):
-                return self._camera("POST", route, {})
             if route == "/api/ask":
                 return self._ask()
             if route != "/api/open":
@@ -972,10 +990,10 @@ class Handler(BaseHTTPRequestHandler):
             p = safe_path(body.get("path"))
             if not p or not os.path.exists(p):
                 return self._send(404, {"error": "no such path"})
-            if os.path.isdir(p):
-                subprocess.Popen('explorer.exe "%s"' % p)
-            else:
-                subprocess.Popen('explorer.exe /select,"%s"' % p)
+            cmd = explorer_command(p, os.path.isdir(p))
+            if not cmd:
+                return self._send(400, {"error": "Explorer can't open that name."})
+            subprocess.Popen(cmd)
             log("opened in Explorer: " + p)
             return self._send(200, {"ok": True})
         except ConnectionError:                 # client went away (reset, aborted, broken pipe): not an error worth logging
@@ -992,8 +1010,6 @@ class Handler(BaseHTTPRequestHandler):
             path = self.path.split("?")[0]
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             qp = (q.get("path") or [""])[0]
-            if path.startswith("/api/camera/"):
-                return self._camera("GET", path, q)
             # ---- Main app at /; /next stays as an alias, classic page at /legacy ----
             if path.startswith("/app/"):
                 sf = static_file(path[len("/app/"):])
@@ -1064,8 +1080,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/healthz":
                 return self._send(200, {"ok": True, "uptime": int(time.time() - START), "bound": STATE["bound"]})
             if path == "/api/panels":
+                hide = hidden_panels() if self._proxied else ()
                 return self._send(200, [{k: p[k] for k in ("id", "title", "order", "ttl") + PANEL_META} for p in load_panels()
-                                        if not (self._proxied and p["id"] in PROXY_HIDDEN)])
+                                        if p["id"] not in hide])
             if path.startswith("/api/panel/"):
                 res = run_panel(path[len("/api/panel/"):], fresh=(q.get("fresh") or ["0"])[0] == "1")
                 return self._send(200 if res else 404, res or {"error": "no such panel"})
@@ -1135,13 +1152,6 @@ if __name__ == "__main__":
             log("events journal started")
         except Exception:
             log("events journal failed: " + traceback.format_exc().splitlines()[-1])
-    if os.environ.get("DASH_NO_SAMPLER") != "1" and os.environ.get("DASH_NO_CAMERA") != "1":   # test servers must not open the camera
-        try:
-            import camwatch
-            camwatch.start(lambda: ("http://%s:%d/" % (STATE["tailscale"], PORT)) if STATE.get("tailscale") else "")
-            log("camera watcher started (the camera itself stays off until armed or previewed)")
-        except Exception:
-            log("camera watcher failed: " + traceback.format_exc().splitlines()[-1])
     bind = os.environ.get("DASH_HOST", "127.0.0.1")       # 30 Nov 2026: Docker sets 0.0.0.0 (the published port limits access)
     # 1 Dec 2026 (owner: no raw dashboard in public installs): the dashboard has no login of its own, so it no longer binds the
     # Tailscale address by itself. Admins use the listener page's Admin tab. The original server opts back in with

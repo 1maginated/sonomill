@@ -274,7 +274,7 @@ def _history(hist):
     return msgs
 
 
-def ask(question, history, ctx, llm=None):
+def ask(question, history, ctx, llm=None, note=None):
     """{"answer", "mode": "model"|"facts", "note", "sources": [{"title", "href"}], "facts", "secs"}. ValueError on a bad question.
     llm(messages) -> text, or None when there is no model."""
     q = re.sub(r"\s+", " ", str(question or "")).strip()
@@ -301,7 +301,7 @@ def ask(question, history, ctx, llm=None):
         except Exception as e:
             out["note"] = "The model did not answer (%s), so here are the facts." % _s(type(e).__name__ + ": " + str(e), 140)
     else:
-        out["note"] = "No AI model is available right now (none set up, loaded or answering), so here are the facts."
+        out["note"] = note or "No AI model is available right now (none set up, loaded or answering), so here are the facts."
     if out["mode"] == "facts":                  # a person reads this one: no raw metric names, just the sections that fit
         shown = [f for f in facts if f in used or f["id"] in ("now", "alerts")] if matched else facts
         shown = [dict(f, lines=[ln for ln in f["lines"] if " = " not in ln]) if f["id"] == "now" else f for f in shown]
@@ -328,12 +328,12 @@ def tidy(text):
 _one = threading.Lock()
 
 
-def ask_once(question, history, ctx, llm=None):
+def ask_once(question, history, ctx, llm=None, note=None):
     """ask(), but one question at a time for the whole dashboard (a small model on CPU is slow; a queue helps nobody)."""
     if not _one.acquire(blocking=False):
         raise Busy("Another question is being answered. Try again in a moment.")
     try:
-        return ask(question, history, ctx, llm)
+        return ask(question, history, ctx, llm, note)
     finally:
         _one.release()
 

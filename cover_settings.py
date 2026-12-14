@@ -78,6 +78,10 @@ DEFAULTS = {
     "ai_quiet_hours": "01:00-07:00",  # when the AI job may run (cover_ai.py), this computer's local time
     "ai_per_night": 50,
     "hold_ai_for_review": True,      # AI covers wait on the Covers page until an admin approves them
+    # 13 Dec 2026 (roadmap item 19, bug 7): how the kept picture meets the painted part. repaint = the model's picture as it
+    # is (no seam; the kept part may be a little softer); keep_original = paste the original back (sharpest kept part, but a
+    # visible edge where it meets the painted part); blend = a wider, colour-matched transition between the two
+    "ai_edge": "repaint",
 }
 CHOICES = {
     "preset": tuple(PRESET_LABEL),
@@ -85,6 +89,7 @@ CHOICES = {
     "fill": ("blur", "mirror"),
     "ai_where": ("off", "local", "remote"),
     "ai_model": ("flux2_klein_4b", "sdxl_controlnet"),
+    "ai_edge": ("repaint", "keep_original", "blend"),
 }
 EDITABLE = tuple(DEFAULTS)
 
