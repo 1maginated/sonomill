@@ -205,7 +205,8 @@ with any check still to run on the server named.
     docs/designs/forgot-password-27.md, A1). Sonoweb never holds Navidrome admin rights. (Should; built 14 Dec, PR open)
 40. Find page: an "Add to" button on "On this server" results (owner, 14 Dec, with a screenshot): add the song to one of
     the listener's playlists, a new playlist, or their liked songs. Uses the listener's own Navidrome rights, like the
-    playlist box. Needs a browser check at phone and desktop size, light and dark. (Should)
+    playlist box. Needs a browser check at phone and desktop size, light and dark. (Should; built 14 Dec, PR open:
+    Sonomill's own made lists are left out of the picker, since their next run would overwrite a hand-added song)
 28. Mixes made useful on the listener page: tracklist, keep a copy, more or less like this, refresh, play in Navidrome.
     Shares the playlist picker with item 40. (Should)
 26. Wallpapers per account, opt-in, with a separate mobile picture and the wallpaper colours used as tokens (bug 2).
@@ -231,12 +232,17 @@ with any check still to run on the server named.
 **Theme G. Updates and releases**
 
 29. Update notifications (weekly GitHub Releases check, dashboard row and popup, ntfy) and versioned images on GHCR.
-    (Should)
+    (Should) **Notifications built** (14 Dec, `updatecheck.py`, Settings > Updates with the Stable or Beta channel).
+    Versioned images on GHCR wait for the owner's yes, because they publish images in public.
 30. Auto-update in the admin dashboard (approved by the owner 13 Dec), now with **two channels** (owner, 14 Dec): Stable
     follows tagged releases (patch only by default); Beta follows pre-releases cut from `main` for people who want every
     change early. Both take a backup first, run in a maintenance window, check health afterwards and roll back by
     themselves, with an ntfy message either way. A separate updater does the work, never the web app. Moves the owner's
     server from `main` to a channel. Needs 29 and one patch release first. (Should, raised from Could)
+    **Built** (14 Dec, `updater.py`, `contrib/windows/Register-UpdaterTask.ps1`, Settings > Updates). Still to do: the
+    owner registers the updater task on the server [PC], cuts the first patch release, and moves the server's folder
+    from `main` onto a release tag; Beta pre-releases cut automatically from `main` (a release workflow change) wait
+    for the owner's yes; going back from Beta to Stable is a downgrade and stays a manual step for now.
 
 **Theme H. Security and dependencies**
 
