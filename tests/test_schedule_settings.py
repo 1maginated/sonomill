@@ -19,7 +19,7 @@ P = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(P)
 
 DEFAULT = {"jobs": [
-    {"name": "library-sync", "title": "Sync", "writes": ["library"], "every": "8m", "steps": [{"name": "a", "args": ["x"]}]},
+    {"name": "library-sync", "title": "Sync", "writes": ["library"], "every": "8m", "steps": [{"name": "a", "run": "sync.py", "args": ["x"]}]},
     {"name": "nightly-digest", "title": "Nightly digest", "daily": "03:30"},
     {"name": "cover-ai", "title": "AI covers", "writes": ["library"], "daily": "01:30"},
     {"name": "discovery-weekly", "title": "Weekly discovery", "writes": ["library"], "weekly": "mon 03:05"},
@@ -29,6 +29,8 @@ DEFAULT = {"jobs": [
     {"name": "models", "title": "Models", "at_start": "1m"},
     {"name": "dashboard", "title": "Dashboard", "service": True},
 ]}
+for _j in DEFAULT["jobs"]:                       # scheduler.validate wants at least one step with a name and run
+    _j.setdefault("steps", [{"name": "s", "run": "x.py"}])
 
 
 class _Confirm(Exception):
