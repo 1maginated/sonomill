@@ -30,7 +30,6 @@ export const hasBlock = type => Object.prototype.hasOwnProperty.call(R, type);
 
 export function renderBlock(b) {
   if (!b || typeof b !== 'object') return '';
-  if (b.legacy) return '';   // kept in the data only for the old page, which cannot draw the newer block types (plan 12.6)
   const f = hasBlock(b.type) ? R[b.type] : null;
   let inner;
   try {

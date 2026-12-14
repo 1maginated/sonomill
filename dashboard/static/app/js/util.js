@@ -1,11 +1,6 @@
 // util.js - the one escape helper (plan X12), small DOM and format helpers, copy with a no-secure-context fallback (13.5)
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = (sel, root = document) => root.querySelector(sel);
-// 13 Dec 2026 (roadmap item 23, bug 3a): /legacy, the classic dashboard, only works on the dashboard itself. Through the
-// listener page's Admin tab the proxy refuses it and the address lands on Navidrome, so there the link says Navidrome.
-export const classicLink = () => (globalThis.SONO_ADMIN
-  ? { label: 'Navidrome', href: '/', text: 'Open Navidrome' }
-  : { label: 'Classic dashboard', href: '/legacy', text: 'Open the classic dashboard' });
 export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
 export function copyText(text) {
