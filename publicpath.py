@@ -7,6 +7,10 @@ C:\caddy\Caddyfile) that serves Navidrome and sends songs, downloads and covers 
 the ISP picks the outside port (it ignores the requested 8443); it lives in C:\caddy\public-port.txt. Listeners never see
 it, so a port change needs no listener change. Design: docs/designs/public-access-without-funnel.md.
 
+10 Dec 2026: optional and switchable for other installs. config.json "fast_path" (Admin dashboard: Settings > Connections)
+sets enabled, host (any dynamic DNS name), caddy_dir and local_port; the defaults are the layout above. It needs Windows,
+the Caddy service and a port the router forwards (or maps through CGNAT) to this PC. docs/EXPOSURE.md, "Fast song path".
+
   status()       dict of every check: configured, service, ddns_task, dns_ok, https_ok, cert_days, error, lan
   health_row()   one feedhealth row, key feed:direct (health-notify.py turns warn/bad into a phone alert, hourly)
   sync_flag()    turn the song redirect on/off (C:\caddy\direct-on.flag) from a quick public HTTPS check
@@ -35,18 +39,76 @@ import time
 import urllib.request
 from pathlib import Path
 
-CADDY = Path(r"C:\caddy")
-DOMAIN_FILE = CADDY / "duckdns.domain"
-DDNS_STATUS = CADDY / "logs" / "duckdns-status.json"
-LOCAL_PORT = 8443            # Caddy listens here; the PCP row's internal port
-# 24 Nov 2026: the ISP's CGNAT stopped granting external 8443 (each re-request got a random port: 24589, 54029, 54075,
-# 59917) while the mapping itself worked. The outside port the router shows lives in C:\caddy\public-port.txt.
-PORT_FILE = CADDY / "public-port.txt"
+# 10 Dec 2026 (connections settings): the folder, host name, local port and an on/off switch come from config.json
+# "fast_path" (Admin dashboard: Settings > Connections; exposure_settings.py), env SONO_FAST_<KEY> winning. Empty values
+# keep the original layout: C:\caddy, the name in C:\caddy\duckdns.domain, port 8443, on. _configure() sets the paths
+# below from it; _refresh() re-reads it when config.json changes, so a long-running importer follows an edit.
+DEFAULT_CADDY = r"C:\caddy"
+CONFIG = Path(os.environ.get("SONO_CONFIG") or Path(__file__).resolve().parent / "dashboard" / "config.json")
+_cfg_seen = {"mtime": "never read"}
+
+
+def _fast_cfg():
+    try:
+        raw = json.loads(CONFIG.read_text(encoding="utf-8-sig"))
+        blk = raw.get("fast_path") if isinstance(raw, dict) and isinstance(raw.get("fast_path"), dict) else {}
+    except (OSError, ValueError):
+        blk = {}
+    out = {}
+    for k in ("enabled", "host", "caddy_dir", "local_port"):
+        e = os.environ.get("SONO_FAST_" + k.upper())
+        out[k] = e if e is not None and e.strip() else blk.get(k)
+    en = out["enabled"]
+    out["enabled"] = not (en is False or str(en).strip().lower() in ("0", "false", "off", "no"))
+    try:
+        out["local_port"] = int(out["local_port"]) if out["local_port"] not in (None, "") else 8443
+    except (TypeError, ValueError):
+        out["local_port"] = 8443
+    out["host"] = str(out["host"] or "").strip().lower()
+    out["caddy_dir"] = str(out["caddy_dir"] or "").strip() or DEFAULT_CADDY
+    return out
+
+
+def _configure():
+    global CADDY, DOMAIN_FILE, DDNS_STATUS, LOCAL_PORT, PORT_FILE, FAILOVER_STATE, CERT_DIR, FLAG, FLAG_OFF, FLAG_LOG, \
+        FLAG_STATE, ENABLED, HOST_NAME
+    f = _fast_cfg()
+    ENABLED, HOST_NAME = f["enabled"], f["host"]
+    CADDY = Path(f["caddy_dir"])
+    DOMAIN_FILE = CADDY / "duckdns.domain"
+    DDNS_STATUS = CADDY / "logs" / "duckdns-status.json"
+    LOCAL_PORT = f["local_port"]     # Caddy listens here; the PCP row's internal port
+    # 24 Nov 2026: the ISP's CGNAT stopped granting external 8443 (each re-request got a random port: 24589, 54029, 54075,
+    # 59917) while the mapping itself worked. The outside port the router shows lives in <Caddy folder>\public-port.txt.
+    PORT_FILE = CADDY / "public-port.txt"
+    FAILOVER_STATE = CADDY / "logs" / "lan-failover.json"   # 24 Nov 2026: lan-failover.ps1 (SYSTEM task "LAN Failover")
+    # 24 Nov 2026 (security review): the public HTTPS check only passes when the name answers with Caddy's OWN certificate
+    # (the leaf in Caddy's storage). A valid certificate alone is not enough: anyone holding the DNS token can point the
+    # name at their server and get one, and the song redirect would then hand that server every listener's Subsonic u/t/s.
+    CERT_DIR = CADDY / "data" / "certificates"
+    FLAG = CADDY / "direct-on.flag"
+    FLAG_OFF = CADDY / "direct-off.flag"
+    FLAG_LOG = CADDY / "logs" / "direct-flag.log"
+    FLAG_STATE = CADDY / "logs" / "direct-flag.json"    # every sync run: {t, on, port, error}; health_row reads its age
+
+
+def _refresh():
+    """Re-read config.json's "fast_path" block when the file changed since the last look."""
+    try:
+        mt = CONFIG.stat().st_mtime
+    except OSError:
+        mt = None
+    if mt != _cfg_seen["mtime"]:
+        _cfg_seen["mtime"] = mt
+        _configure()
+
+
+_refresh()
+
 FRONT = ("127.0.0.1", 4534)  # the Caddy front site Funnel points at
 CERT_WARN_DAYS = 14          # Caddy renews 30 days before expiry, so under 14 means renewals are failing
 DDNS_STALE_MIN = 40          # the DuckDNS Update task runs every 10 min
 DDNS_QUIET_MIN = 24 * 60     # DuckDNS failing while the name still matches the outside IP: no warning for this long
-FAILOVER_STATE = CADDY / "logs" / "lan-failover.json"   # 24 Nov 2026: C:\caddy\lan-failover.ps1 (SYSTEM task "LAN Failover")
 FAILOVER_STALE_MIN = 10      # that task runs every minute
 SYNC_STALE_MIN = 15          # the redirect sync runs every minute (Direct Flag Sync) and every 10 min (DuckDNS Update)
 NO_WIN = 0x08000000 if sys.platform == "win32" else 0
@@ -55,10 +117,6 @@ NO_WIN = 0x08000000 if sys.platform == "win32" else 0
 _SYS32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
 SC = str(_SYS32 / "sc.exe")
 ICACLS = str(_SYS32 / "icacls.exe")
-# 24 Nov 2026 (security review): the public HTTPS check only passes when the name answers with Caddy's OWN certificate
-# (the leaf in Caddy's storage). A valid certificate alone is not enough: anyone holding the DuckDNS token can point the
-# name at their server and get one, and the song redirect would then hand that server every listener's Subsonic u/t/s.
-CERT_DIR = CADDY / "data" / "certificates"
 CERT_MISMATCH = "not this server's certificate"
 SET_PORT_HOW = "dashboard Listeners > Access > Fast song path, or python publicpath.py --set-port <port>"
 
@@ -76,6 +134,13 @@ PORT = port()                # old name, read once at import; new code calls por
 
 
 def _host():
+    """The public name: config.json fast_path.host, else <Caddy folder>\\duckdns.domain + ".duckdns.org". None when the
+    fast path is switched off (fast_path.enabled false) or no name is set."""
+    _refresh()
+    if not ENABLED:
+        return None
+    if HOST_NAME:
+        return HOST_NAME
     try:
         sub = DOMAIN_FILE.read_text(encoding="utf-8").strip()
     except OSError:
@@ -92,6 +157,8 @@ def _service_running():
 
 
 def _ddns_task():
+    if HOST_NAME and not HOST_NAME.endswith(".duckdns.org") and not DDNS_STATUS.exists():
+        return None                          # 10 Dec 2026: another dynamic DNS service keeps the name; nothing to watch here
     try:
         d = json.loads(DDNS_STATUS.read_text(encoding="utf-8-sig"))
         age_min = (time.time() - DDNS_STATUS.stat().st_mtime) / 60
@@ -199,8 +266,9 @@ def front_probe(timeout=5.0):
 
 
 def status():
+    _refresh()
     v = {"configured": False, "service": False, "ddns_task": None, "dns_ok": None, "https_ok": False,
-         "cert_days": None, "error": None, "port": port()}
+         "cert_days": None, "error": None, "port": port(), "enabled": ENABLED}
     host = _host()
     if not host or not (CADDY / "Caddyfile").exists():
         return v
@@ -218,10 +286,6 @@ def status():
     return v
 
 
-FLAG = CADDY / "direct-on.flag"
-FLAG_OFF = CADDY / "direct-off.flag"
-FLAG_LOG = CADDY / "logs" / "direct-flag.log"
-FLAG_STATE = CADDY / "logs" / "direct-flag.json"    # every sync run: {t, on, port, error}; health_row reads its age
 
 
 def _flag_log(line):
@@ -254,7 +318,7 @@ def sync_flag(dry=False):
     service = configured and _service_running()
     ok, _, err = _https(host, p=p) if service else (False, None, None)
     on = bool(configured and service and ok)
-    err = None if on else (err or ("Caddy down" if configured else "not configured"))
+    err = None if on else (err or ("Caddy down" if configured else "not configured" if ENABLED else "switched off"))
     was = FLAG.exists()
     res = {"on": on, "was": was, "port": p, "error": err, "changed": on != was}
     if dry:
@@ -305,7 +369,10 @@ def set_port(new, dry=False):
     old = port() if PORT_FILE.exists() else None
     host = _host()
     if not host:
-        return {"ok": False, "message": "direct path not set up on this PC (no C:\\caddy\\duckdns.domain)"}
+        if not ENABLED:
+            return {"ok": False, "message": "the fast song path is switched off (Settings > Connections)"}
+        return {"ok": False, "message": "direct path not set up on this PC (no host name in Settings > Connections and no "
+                                        "duckdns.domain in %s)" % CADDY}
     if dry:
         ok, _, err = _https(host, p=n)
         return {"ok": True, "port": n, "old": old, "saved": False, "https_ok": ok,
