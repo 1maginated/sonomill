@@ -188,7 +188,10 @@ with any check still to run on the server named.
     (as administrator) and finds ComfyUI; the server stores the address and port (`worker_pairing.py`,
     POST `/api/worker/pair`). Needs a run on a real Windows Worker **[PC]**.
 38. Smaller models for lower-spec PCs: a "light" preset (a 1 to 2 B chat model, the tagger on CPU, cover AI off) and a
-    suggestion based on the machine's memory and GPU at setup. See answer 5. (Should)
+    suggestion based on the machine's memory and GPU at setup. See answer 5. (Should) *Built 14 Dec:* `model_presets.py` and
+    Settings > AI models: Standard or Light (Qwen3.5 2B for tagging, the playlist box and the Ask box; no large model;
+    cover AI off), switching back restores the earlier choices, and a suggestion from RAM, cores and an NVIDIA card
+    (setup's next steps point to it). Load the 2B in LM Studio and time a tagging run on a small PC **[PC]**.
 
 **Theme C. Alerts and health**
 
@@ -227,6 +230,10 @@ with any check still to run on the server named.
     the listener's playlists, a new playlist, or their liked songs. Uses the listener's own Navidrome rights, like the
     playlist box. Needs a browser check at phone and desktop size, light and dark. (Should; built 14 Dec, PR open:
     Sonomill's own made lists are left out of the picker, since their next run would overwrite a hand-added song)
+43. Browser songs show under Now playing as soon as they start (bug, owner 14 Dec): Web Scrobbler's "playing now" ping is
+    ignored today, so a browser song appears only after the listen is sent, about halfway through. Also check on the
+    server that the listen receiver runs and Web Scrobbler's token still matches after the 14 Dec folder switch **[PC]**.
+    (Should)
 28. Mixes made useful on the listener page: tracklist, keep a copy, more or less like this, refresh, play in Navidrome.
     Shares the playlist picker with item 40. (Should; 28a built 14 Dec, PR open: tap a mix to see its songs, "Add to"
     per song, "Keep a copy" as a playlist of your own, "Open in Navidrome" where Navidrome shares the page's host name.

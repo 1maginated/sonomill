@@ -15,6 +15,10 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 - Listener page: tap a mix to see its songs, add any of them to your own playlists, or keep a copy of the whole mix
   as a playlist of your own that Sonomill's next run won't replace. Where Navidrome shares the page's address, an
   "Open in Navidrome" button opens the mix there.
+- Settings > AI models: a light preset for computers with 8 GB of RAM or few cores. It uses one small model (Qwen3.5
+  2B) for genre tagging, the playlist box and the Ask box, and turns cover AI off. The page reads your memory, cores
+  and graphics card and suggests a preset; playlist answers are weaker on the light models, and switching back to
+  Standard restores what you had. `python model_presets.py` does the same from a terminal.
 - Settings > Connections: choose how people reach your server (this computer, home network, Tailscale, Tailscale
   Funnel or your own domain), follow that route's steps, and edit the public address, the Admin tab's reach and
   sign-in limits without editing files. "Check my connection" says whether your internet provider uses CGNAT, and
