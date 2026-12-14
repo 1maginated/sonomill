@@ -83,7 +83,9 @@ class GitSyncGoneTest(unittest.TestCase):
         self.assertFalse((ROOT / "dashboard" / "gitsync.py").exists())
         self.assertFalse((ROOT / "dashboard" / "panels" / "git_sync.py").exists())
         self.assertNotIn("/api/git/", (ROOT / "dashboard" / "server.py").read_text(encoding="utf-8"))
-        self.assertNotIn("/api/git/", (ROOT / "dashboard" / "static" / "index.html").read_text(encoding="utf-8"))
+        classic = ROOT / "dashboard" / "static" / "index.html"        # the classic page itself may be gone too (PR 148)
+        if classic.exists():
+            self.assertNotIn("/api/git/", classic.read_text(encoding="utf-8"))
         js = ROOT / "dashboard" / "static" / "app" / "js"
         for f in js.rglob("*.js"):
             self.assertNotIn("git_sync", f.read_text(encoding="utf-8"), f.name)
