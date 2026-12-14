@@ -132,6 +132,7 @@ function start() {
   $("#adminTab").hidden = !ME.user.is_admin || !!ME.admin_dashboard;
   $("#homeTab").hidden = !ME.user.listener;        // 30 Nov 2026 (#17): the listener's own dashboard is the first page
   $("#mixesTab").hidden = !ME.user.listener;
+  if (window.SonoReset) window.SonoReset.signedIn();   // 14 Dec 2026 (item 27): "Was it you?" for an open reset request
   if (ME.user.listener && ME.onboarding.enabled && !ME.onboarding.done) return onbStart();
   show(ME.user.listener ? "home" : (ME.user.is_admin ? "admin" : "me"), { focus: false });
 }

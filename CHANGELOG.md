@@ -10,6 +10,12 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- "Forgot password?" on the listener sign-in page. The listener asks for a reset, an admin gets an alert and approves
+  it with one tap on Listeners > People, and the listener picks a new password on the same browser, within 24 hours.
+  Nobody has to pass a password around. If they're signed in somewhere else, that device asks "Did you ask to reset
+  your password?", and No cancels the request. Requests expire after 7 days. Admin accounts can't be reset this way.
+  The `listener_dashboard.password_reset` setting turns it off.
+
 - Sonomill now tells you when a newer version is out: once a week it checks GitHub's release list, then shows a row on
   System > Health, a one-time popup in the dashboard and, if you set up ntfy or an alert webhook, one message per
   version. The new Admin > Settings > Updates page shows your version, checks on demand, switches the check off and picks
