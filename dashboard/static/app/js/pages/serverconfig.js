@@ -30,7 +30,7 @@ function zoneCard(tz) {
   const names = tz.saved && !list.includes(tz.saved) ? [tz.saved, ...list] : list;
   return `<section class="card" aria-labelledby="tz-h"><div class="chead"><div class="ct"><h3 id="tz-h">Time zone</h3>
     <div class="sum">Decides when a day starts for plays per day, streaks, “today” and the hours on the listening charts.</div></div></div>
-    <div class="switchrow"><div><label for="tz-pick"><b>Count days in</b></label><div class="muted" id="tz-now">${esc(tz.saved ? `${tz.saved}, ${offsetText(tz.offset)}. ` : `This computer's zone, ${offsetText(tz.own_offset)}. `)}Server time now: <span class="num">${esc(tz.now)}</span></div></div>
+    <div class="switchrow"><div><label for="tz-pick"><b>Count days in</b></label><div class="muted" id="tz-now">${esc(tz.saved ? `${tz.saved.replace(/_/g, " ")}, ${offsetText(tz.offset)}. ` : `This computer's zone, ${offsetText(tz.own_offset)}. `)}Server time now: <span class="num">${esc(tz.now)}</span></div></div>
     <select class="inp" id="tz-pick" aria-describedby="tz-now"><option value="">This computer's zone (${esc(offsetText(tz.own_offset))})</option>${names.map(n => `<option value="${esc(n)}"${n === tz.saved ? ' selected' : ''}>${esc(n.replace(/_/g, ' '))}${n === here ? ' (this browser)' : ''}</option>`).join('')}</select></div>
     ${tz.env ? '<p class="muted">The SONO_TZ environment variable is set on this server and wins over this setting.</p>' : ''}
     <div class="lx-btns" style="margin-top:12px"><button type="button" class="btn pri" id="tz-save" disabled>Save time zone</button><span id="tz-status" class="muted" role="status" aria-live="polite"></span></div></section>`;

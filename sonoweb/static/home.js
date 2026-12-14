@@ -52,6 +52,8 @@
   function applySizes(root) {
     qa("[data-v]", root).forEach((el, i) => { el.style.height = Math.max(2, Math.round(+el.dataset.v * 100)) + "%"; el.style.setProperty("--n", [...el.parentNode.children].indexOf(el)); });
     qa("[data-w]", root).forEach((el) => { el.style.width = Math.max(2, Math.round(+el.dataset.w * 100)) + "%"; });
+    qa("[data-a]", root).forEach((el) => { el.style.setProperty("--a", el.dataset.a); });            // heatmap shade
+    qa("[data-col]", root).forEach((el) => { el.style.gridColumn = el.dataset.col + " / span 6"; });  // heatmap hour labels
   }
   const tip = document.createElement("div");
   tip.id = "htip"; tip.setAttribute("role", "tooltip"); tip.hidden = true;
@@ -305,12 +307,12 @@
     g.forEach((r, d) => r.forEach((v, hr) => { if (v > g[best[0]][best[1]]) best = [d, hr]; }));
     const peak = g[best[0]][best[1]] ? `Most plays on ${WEEKDAYS_LONG[best[0]]}s around ${hourName(best[1])}` : "No plays yet";
     const rows = g.map((r, d) => `<span class="hm-day" aria-hidden="true">${h(WEEKDAYS[d])}</span>${r.map((v, hr) =>
-      `<i class="hm-c${v ? "" : " zero"}" style="--a:${(0.12 + 0.88 * v / max).toFixed(2)}" data-tip="${h(WEEKDAYS[d])} ${h(hourName(hr))}: ${nf(v)} plays"></i>`).join("")}`).join("");
+      `<i class="hm-c${v ? "" : " zero"}" data-a="${(0.12 + 0.88 * v / max).toFixed(2)}" data-tip="${h(WEEKDAYS[d])} ${h(hourName(hr))}: ${nf(v)} plays"></i>`).join("")}`).join("");
     const table = `<details class="tableview"><summary>Show as a table</summary><div class="hm-tw"><table><tr><th>Day</th>${[0, 6, 12, 18].map((hr) => `<th>${h(hourName(hr))}–</th>`).join("")}</tr>
       ${g.map((r, d) => `<tr><td>${h(WEEKDAYS[d])}</td>${[0, 6, 12, 18].map((a) => `<td class="num">${nf(r.slice(a, a + 6).reduce((x, y) => x + y, 0))}</td>`).join("")}</tr>`).join("")}</table></div></details>`;
     return `<p class="hm-peak">${h(peak)}</p>
       <div class="hm" role="img" aria-label="${h(peak)}">${rows}</div>
-      <div class="hm-axis" aria-hidden="true"><span></span>${[0, 6, 12, 18].map((hr) => `<span style="grid-column:${hr + 2} / span 6">${h(hourName(hr))}</span>`).join("")}</div>${table}`;
+      <div class="hm-axis" aria-hidden="true"><span></span>${[0, 6, 12, 18].map((hr) => `<span data-col="${hr + 2}">${h(hourName(hr))}</span>`).join("")}</div>${table}`;
   }
   function monthCard(r) {
     if (!r) return "";
@@ -321,7 +323,7 @@
     const facts = [[hrs(r.minutes || 0), "of music so far"]];
     if (r.new_songs) facts.push([nf(r.new_songs), r.new_songs === 1 ? "song you played for the first time" : "songs you played for the first time"]);
     if (r.comebacks) facts.push([nf(r.comebacks), r.comebacks === 1 ? "song back after 3 months or more" : "songs back after 3 months or more"]);
-    if (r.climber) facts.push([r.climber.artist, `climbed most: ${nf(r.climber.plays)} plays, up from ${nf(r.climber.before)}`]);
+    if (r.climber) facts.push([r.climber.artist, `climbed most: ${nf(r.climber.plays)} plays, up from ${nf(r.climber.before)} by this day last month`]);
     const list = (title, items) => items.length ? `<h3 class="mo-h">${h(title)}</h3><ol class="ranked">${items.map((x) => `<li><span>${h(x.title)}</span><span class="muted small">${h(x.artist)}</span></li>`).join("")}</ol>` : "";
     return card("hMonth", `${name(r.month)} so far`, `${nf(r.day)} ${r.day === 1 ? "day" : "days"} in · as of last night`,
       `<div class="weekbig"><b class="big" data-count="${r.plays}">${nf(r.plays)}</b><span class="muted">plays,<br>${h(cmp)}</span></div>

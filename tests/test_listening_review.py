@@ -87,6 +87,12 @@ class MonthReview(unittest.TestCase):
         self.assertEqual((r["comebacks"], r["comeback_top"][0]["title"]), (1, "Back Again"))
         self.assertEqual(r["climber"], {"artist": "Band C", "plays": 3, "before": 0, "gain": 3})
 
+    def test_climber_is_measured_against_the_same_days_last_month(self):
+        plays = [(ts(2026, 11, 2), "steady"), (ts(2026, 11, 25), "steady"), (ts(2026, 11, 26), "steady"),   # late November ignored
+                 (ts(2026, 12, 2), "steady"), (ts(2026, 12, 3), "old"), (ts(2026, 12, 4), "steady")]
+        c = digest.sec_review(plays, self.S, ts(2026, 12, 10))["climber"]
+        self.assertEqual((c["artist"], c["plays"], c["before"]), ("Band A", 3, 1))
+
     def test_recent_repeat_is_not_a_comeback(self):
         plays = [(ts(2026, 11, 20), "old"), (ts(2026, 12, 2), "old")]
         self.assertEqual(digest.sec_review(plays, self.S, ts(2026, 12, 10))["comebacks"], 0)

@@ -307,11 +307,11 @@ def _month_start(d, back=0):
 def sec_review(plays, S, now, keep=5):
     """10 Dec 2026 (idea from navidrome-stat's Listening Review): this month so far against last month. Plays and listening
     minutes for both; songs played for the first time this month; songs back after COMEBACK_DAYS or more; the artist among
-    this month's top 10 whose plays grew most. Minutes use each song's length (a skipped play counts in full)."""
+    this month's top 10 whose plays grew most against the same days of last month. Minutes use each song's length (a skipped play counts in full)."""
     today = datetime.fromtimestamp(now, TZ).date()
     m0, m1 = _month_start(today), _month_start(today, 1)
     first, last_seen = {}, {}
-    cur, prev = [], []
+    cur, prev, prev_same = [], [], []
     new, back = [], []
     for t, v in plays:
         d = datetime.fromtimestamp(t, TZ).date()
@@ -323,6 +323,8 @@ def sec_review(plays, S, now, keep=5):
                 back.append(v)
         elif d >= m1:
             prev.append(v)
+            if d.day <= today.day:
+                prev_same.append(v)
         first.setdefault(v, d)
         last_seen[v] = d
 
@@ -332,7 +334,7 @@ def sec_review(plays, S, now, keep=5):
     def song(v):
         return {"id": v, "title": short(S[v]["title"], 60), "artist": short(S[v]["artist"], 30)}
     a_cur = Counter(S[v]["artist"] or "" for v in cur)
-    a_prev = Counter(S[v]["artist"] or "" for v in prev)
+    a_prev = Counter(S[v]["artist"] or "" for v in prev_same)   # the same days of last month, so it is fair mid-month
     climb = None
     for a, k in a_cur.most_common(10):
         gain = k - a_prev.get(a, 0)
