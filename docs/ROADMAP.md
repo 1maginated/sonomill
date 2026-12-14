@@ -250,6 +250,9 @@ with any check still to run on the server named.
          (Could)
     41e. A small Worker window on the laptop: status, pause or resume, open Settings. Control stays in Settings on the
          server. (Could)
+         Built 14 Dec 2026: worker/worker-window.pyw (tkinter, Start menu shortcut from install.ps1) asks the server at
+         POST /api/worker/self with the Worker token (worker_self.py; private addresses only, rate limited). [PC] check
+         the window on Windows.
 20, 23, 18, 19. **Built:** storage guard (PR #135), Admin footer link to Navidrome (PR #141), admins are owners
     (PR #131, cookie path PR #136), cover seam setting (PR #137).
 

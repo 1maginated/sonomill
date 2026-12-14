@@ -10,6 +10,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Worker: a small **Sonomill Worker** window in the Start menu of the Worker computer shows whether the server may send
+  it jobs, pauses it for an hour or until you resume, and opens Settings > Worker. Re-run the installer with `-Server`
+  to get it.
 - Settings > Connections: choose how people reach your server (this computer, home network, Tailscale, Tailscale
   Funnel or your own domain), follow that route's steps, and edit the public address, the Admin tab's reach and
   sign-in limits without editing files. "Check my connection" says whether your internet provider uses CGNAT, and

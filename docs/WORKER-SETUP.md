@@ -109,6 +109,16 @@ The installer creates `%LOCALAPPDATA%\SonomillWorker\services.json`. Changes to 
 
 Replace example values with commands you have verified locally. A service with an empty or invalid command is unavailable to Sonomill. The agent probes the configured local port and will not kill arbitrary processes; choose a stop command that only stops the service you intend. If you do not need remote start/stop, leave both services unconfigured.
 
+## The Worker window (since 14 Dec 2026)
+
+When you paired with a code (`install.ps1 -Server ... -RegisterTask`), the Start menu gets **Sonomill Worker**. It opens a
+small window that says whether the server may send this computer jobs right now (ready, paused, outside its hours or
+switched off), with three buttons: **Pause for an hour**, **Pause until I resume** (it becomes **Resume** while paused) and
+**Open Settings**, which opens Settings > Worker on the server. A pause also frees the memory of the models Sonomill loaded
+here. The rules themselves stay in Settings > Worker on the server; the window only asks the server, using this Worker's
+token, and refreshes every 30 seconds. Installs that used a copied token have no server address saved, so re-run the
+installer with `-Server` to get the window.
+
 ## Configure the Sonomill server
 
 Keep the dashboard laptop switch off while setting up. In `dashboard/config.json`, set `laptop_ip` to the laptop's private or Tailscale IPv4 address. Alternatively, set the `SONO_LAPTOP_IP` environment variable for the Sonomill server. This address is used for the laptop's LM Studio and ComfyUI endpoints and the agent. The server uses port 8189 by default; if you chose another port, set `LAPTOP_AGENT_PORT` to that port in the Sonomill server environment (Docker users can set it in `.env`) and set `agent_url` to the same port below. Restart the Sonomill server process after changing the environment value.
