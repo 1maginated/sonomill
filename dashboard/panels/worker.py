@@ -58,6 +58,9 @@ def _pack(v):
             "age": v.get("age"), "active": v.get("active", 0), "fallback_words": _fallback_words(cfg["fallback"])}
 
 
+NAMES = {"unload_idle_min": "unload after unused minutes"}     # 14 Dec 2026 (item 41b): readable names in the save question
+
+
 def get():
     d = _pack(_view(False))
     st = {"free": "ok", "busy": "info", "unknown": "info", "paused": "warn", "outside": "info", "off": "idle"}[d["state"]]
@@ -100,7 +103,7 @@ def act(action, body, ctx):
         diff = sorted(k for k in WS.EDITABLE if k in changes and probe[k] != cur[k])
         if not diff:
             return 200, {"ok": True, "message": "Nothing changed."}
-        ctx.need_confirm(body, "Save the Worker rules (%s)? Jobs use them from the next check." % ", ".join(d.replace("_", " ") for d in diff))
+        ctx.need_confirm(body, "Save the Worker rules (%s)? Jobs use them from the next check." % ", ".join(NAMES.get(d, d.replace("_", " ")) for d in diff))
         _, diff = WS.save({k: changes[k] for k in diff})
         ctx.log("worker settings: %s" % ", ".join(diff))
         return 200, {"ok": True, "message": "Saved."}
