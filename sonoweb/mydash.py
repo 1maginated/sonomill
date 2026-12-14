@@ -52,6 +52,12 @@ def _state(uid):
     return Path(str(_users().state_dir(uid)))
 
 
+def _today():
+    """Today in the install's time zone (config "timezone"), the same zone digest.py counts plays per day in."""
+    import sonopaths
+    return datetime.now(sonopaths.TZ).date()
+
+
 def _age(p):
     try:
         return max(0, int(time.time() - Path(p).stat().st_mtime))
@@ -68,7 +74,7 @@ def stats(uid, today=None):
         return {"ready": False, "note": "Your first listening summary is made overnight, after you've played a few songs."}
     h, lib, sk = d.get("history") or {}, d.get("library") or {}, d.get("skips") or {}
     byday = {str(k): int(v or 0) for k, v in (h.get("plays_by_day") or {}).items()}
-    today = today or date.today()
+    today = today or _today()
     days = [(today - timedelta(days=i)).isoformat() for i in range(29, -1, -1)]
     plays, browser = int(h.get("plays") or 0), int(h.get("plays_browser") or 0)
     gl = sorted((d.get("genres") or {}).get("genres") or [], key=lambda g: -(g.get("plays") or 0))[:8]
@@ -89,7 +95,42 @@ def stats(uid, today=None):
         "genres": [{"genre": g.get("genre"), "plays": g.get("plays") or 0, "lift": g.get("lift")} for g in gl if g.get("genre")],
         "artists": [{"artist": a.get("artist"), "plays": a.get("plays") or 0, "songs": a.get("songs_played") or 0}
                     for a in arts if a.get("artist")],
+        # 10 Dec 2026 (ideas from navidrome-stat): streaks, the weekday x hour grid and this month against last month
+        "streak": _streak(h, byday, today),
+        "week_hours": _grid(h.get("by_weekday_hour")),
+        "review": _review(d.get("review"), today),
     }
+
+
+def _streak(h, byday, today):
+    """Current and longest run of days with a play. The digest is made overnight, so a play today (counted in plays_by_day
+    only after the next run) is not known; the current run is checked back from yesterday when today has none."""
+    if h.get("streak_longest") is None:
+        return None
+    cur, d = 0, today if byday.get(today.isoformat()) else today - timedelta(days=1)
+    while byday.get(d.isoformat()):
+        cur += 1
+        d -= timedelta(days=1)
+    return {"current": cur, "longest": int(h.get("streak_longest") or 0), "longest_end": h.get("streak_longest_end")}
+
+
+def _grid(g):
+    if not isinstance(g, list) or len(g) != 7 or not all(isinstance(r, list) and len(r) == 24 for r in g):
+        return None
+    return [[int(x or 0) for x in r] for r in g]
+
+
+def _review(r, today):
+    """This month against last month, from the digest. Dropped when it is for an earlier month (no run since the 1st)."""
+    if not isinstance(r, dict) or r.get("month") != today.strftime("%Y-%m"):
+        return None
+    keep = ("month", "prev_month", "day", "plays", "prev_plays", "minutes", "prev_minutes", "new_songs", "comebacks")
+    out = {k: r.get(k) for k in keep}
+    out["new_top"] = [{"title": x.get("title"), "artist": x.get("artist"), "plays": x.get("plays")} for x in (r.get("new_top") or [])[:5]]
+    out["comeback_top"] = [{"title": x.get("title"), "artist": x.get("artist")} for x in (r.get("comeback_top") or [])[:5]]
+    c = r.get("climber")
+    out["climber"] = {"artist": c.get("artist"), "plays": c.get("plays"), "before": c.get("before")} if isinstance(c, dict) else None
+    return out
 
 
 def numbers(uid):

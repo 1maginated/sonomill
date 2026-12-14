@@ -15,6 +15,7 @@ scipy==1.18.1
 smartcrop==0.6.0        # 2 Dec 2026: covers smart crop (sonomill_cover, MIT)
 apscheduler==3.11.3   # 30 Nov 2026 (packaging): scheduler.py, the built-in replacement for the Windows scheduled tasks
 ytmusicapi==1.12.4      # 30 Nov 2026: listener page search (MIT); optional, search falls back to yt-dlp
+tzdata==2026.6          # 10 Dec 2026: time zone names on Windows (config "timezone"); Linux uses the system list
 # yt-dlp (discovery.py, the YouTube scripts) is NOT a pip package here: it is installed with winget (yt-dlp.yt-dlp), version
 # 2026.08.19 on 21 Nov 2026. YouTube breaks old versions; upgrade on purpose with  winget upgrade yt-dlp.yt-dlp  and update this line.
 # deps-check.py reports the installed version.

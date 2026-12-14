@@ -47,7 +47,8 @@ def get():
     real_plays = h.get("plays") or 0
     browser_plays = h.get("plays_browser") or 0   # 30 Nov 2026: digest.py counts matched browser plays (Web Scrobbler) too
     real_text = f"{h.get('plays_navidrome', real_plays - browser_plays)} in Navidrome + {browser_plays} in the browser" if browser_plays else f"{real_plays} scrobbled"
-    today = datetime.now().date()
+    import sonopaths                      # 10 Dec 2026: the install's time zone, as digest.py counts days
+    today = datetime.now(sonopaths.TZ).date()
     last7 = sum(byday.get((today - timedelta(days=i)).isoformat(), 0) for i in range(7))
     active_real = h.get("active_days") or 0
     active_all = active_real + sum(1 for v in est_days.values() if v > 0)

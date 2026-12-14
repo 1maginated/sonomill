@@ -1,12 +1,13 @@
 r"""durable.py - small helpers so the artist scripts survive power cuts, restarts, crashes and a model that unloads mid-run (19 Oct).
   atomic_write_text / atomic_write_json : write to NAME.tmp, fsync, then os.replace - the old file is whole or the new one is, never half
   replace_retry                         : os.replace that waits out a short "file in use" (Windows, Navidrome or an antivirus scan has it open)
+  move_into_place                       : move a finished song into the library in one step, also across drives (copy to a hidden .part, then os.replace)
   append_line                           : append one line to a .jsonl file, fsync it, and first repair a last line that a power cut left without its newline
   take_lock / lock_live                 : PID lock that also compares the process start time, so a reused PID after a restart is not mistaken for a live run
   Heartbeat                             : background thread that touches a flag file every minute while the process lives (the pipeline gate reads its age)
   wait_until                            : poll a check (network up, LM Studio up) for at most N seconds
 """
-import os, io, csv, json, time, atexit, threading, subprocess, urllib.request
+import os, io, csv, errno, json, shutil, time, atexit, threading, subprocess, urllib.request
 
 try:
     import psutil
@@ -21,6 +22,35 @@ def replace_retry(src, dst, tries=8):
         except PermissionError:
             if i == tries - 1: raise
             time.sleep(0.5 * (i + 1))
+
+
+def _other_drive(e):
+    return getattr(e, "errno", None) == errno.EXDEV or getattr(e, "winerror", None) == 17   # 17 = ERROR_NOT_SAME_DEVICE
+
+
+def move_into_place(src, dst):
+    """10 Dec 2026 (borrowed from musikat): a song appears in the library whole or not at all, so Navidrome never scans half a
+    file. Same drive: one os.replace. Another drive (a quarantine or Docker volume elsewhere): copy to a hidden ".<name>.part"
+    beside the target (Navidrome skips dot files), then os.replace, then remove the source. Overwrites dst, like os.replace."""
+    src, dst = os.fspath(src), os.fspath(dst)
+    try:
+        replace_retry(src, dst)
+        return
+    except OSError as e:
+        if not _other_drive(e):
+            raise
+    head, name = os.path.split(dst)
+    part = os.path.join(head, "." + name + ".part")
+    try:
+        shutil.copy2(src, part)
+        replace_retry(part, dst)
+    except BaseException:
+        try:
+            os.remove(part)
+        except OSError:
+            pass
+        raise
+    os.remove(src)
 
 
 def atomic_write_text(path, text, encoding="utf-8"):

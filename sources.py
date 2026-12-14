@@ -153,34 +153,111 @@ class YouTubePlaylist:
         return all_ids, playable, ("ok" if all_ids else "no ids (exit %s)" % r.returncode)
 
     def download(self, vid, dest_dir, timeout=300):
-        """Same audio and cover settings as sync.ps1. -> (ok, error text)."""
+        """Same audio and cover settings as sync.ps1. -> (ok, error text).
+
+        10 Dec 2026 (borrowed from musikat): yt-dlp, the tag clean-up and the cover all work on a copy in a hidden staging
+        folder (staging_dir), and only the finished file is moved into dest_dir, in one step. Before, Navidrome could scan
+        a half-written mp3 or catch the raw "(Official Video)" tags between the steps. The id goes into archive.txt only once the song is in the library (publish), so a crash
+        between download and move never marks a song as done that is not there."""
+        dest_dir = Path(dest_dir)
+        stage = staging_dir(dest_dir)
+        staged, final = stage / (vid + ".mp3"), dest_dir / (vid + ".mp3")
+        try:                                       # a copy left by a killed run may be half written: start again
+            staged.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            return False, "staging copy in use: %s" % type(e).__name__
         args = ["--encoding", "utf-8", "-x", "--audio-format", "mp3", "--audio-quality", "0",
-               "--embed-metadata", "--embed-thumbnail", "--convert-thumbnails", "jpg",
-               "--ppa", "ThumbnailsConvertor+FFmpeg_o:-c:v mjpeg -vf crop=ih:ih", "--sleep-requests", "1.5",
-               "--download-archive", str(ARCHIVE),
-               "--parse-metadata", "title:%(album)s", "--parse-metadata", "uploader:%(artist)s",
-               "-o", str(Path(dest_dir) / "%(id)s.%(ext)s"), "https://www.youtube.com/watch?v=" + vid]
+                "--embed-metadata", "--embed-thumbnail", "--convert-thumbnails", "jpg",
+                "--ppa", "ThumbnailsConvertor+FFmpeg_o:-c:v mjpeg -vf crop=ih:ih", "--sleep-requests", "1.5",
+                "--parse-metadata", "title:%(album)s", "--parse-metadata", "uploader:%(artist)s",
+                "-o", str(stage / "%(id)s.%(ext)s"), "https://www.youtube.com/watch?v=" + vid]
         if self.cookies:
             args[0:0] = sonopaths.ytdlp_cookie_args()   # 30 Nov 2026: config "ytdlp_cookies" (Firefox, a cookies.txt, or none)
         cmd = _cmd(args)
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         except (OSError, subprocess.TimeoutExpired) as e:
+            try:
+                staged.unlink()                    # never finish a copy whose download was cut off
+            except OSError:
+                pass
             return False, type(e).__name__
-        if (Path(dest_dir) / (vid + ".mp3")).exists():
+        if staged.exists():
             try:                                   # 9 Dec 2026: "Artist - Song (Official Video)" by a channel -> Artist / Song
                 import tagclean
-                tagclean.clean_youtube_tags(Path(dest_dir) / (vid + ".mp3"))
+                tagclean.clean_youtube_tags(staged)
             except Exception:
                 pass
             try:                                   # 2 Dec 2026: keep the original thumbnail, then the admin's cover settings
                 import cover_router
-                cover_router.apply_new_cover(vid, Path(dest_dir) / (vid + ".mp3"), log=lambda *_: None)
+                cover_router.apply_new_cover(vid, staged, log=lambda *_: None)
             except Exception:
                 pass
-            return True, ""
+            return publish(staged, final)
         errs = re.findall(r"ERROR:[^\r\n]*", r.stdout + r.stderr)   # 30 Nov 2026: every ERROR line, so sync.py's "dead" check sees all
         return False, " | ".join(errs) if errs else "no file (exit %s)" % r.returncode
+
+
+STAGING = ".sonomill-staging"
+STAGING_KEEP_S = 2 * 86400
+NDIGNORE = "# Sonomill: songs still being downloaded and tagged. Navidrome skips this folder.\n*\n"
+
+
+def staging_dir(dest_dir):
+    """The hidden folder inside dest_dir where a song is downloaded and tagged before it joins the library. Inside dest_dir so
+    the last move is one os.replace on the same drive; a dot name plus a .ndignore file so Navidrome never lists it.
+    Leftovers older than STAGING_KEEP_S (a crash, a song later dropped from the playlist) are cleared; they were never put
+    in archive.txt, so a song that is still wanted is simply downloaded again."""
+    d = Path(dest_dir) / STAGING
+    d.mkdir(parents=True, exist_ok=True)
+    old = time.time() - STAGING_KEEP_S
+    for f in d.iterdir():
+        try:
+            if f.is_file() and f.name != ".ndignore" and f.stat().st_mtime < old:
+                f.unlink()
+        except OSError:
+            pass
+    ign = d / ".ndignore"
+    if not ign.exists():
+        try:
+            ign.write_text(NDIGNORE, encoding="utf-8")
+        except OSError:
+            pass
+    return d
+
+
+def publish(staged, final):
+    """Move a finished song from staging into the library in one step, then clear what yt-dlp left beside it.
+    Never overwrites a song already there. -> (ok, error text)."""
+    import durable
+    staged, final = Path(staged), Path(final)
+    try:
+        if final.exists():
+            staged.unlink()
+        else:
+            durable.move_into_place(staged, final)
+    except OSError as e:
+        return False, "could not move into the library: %s" % type(e).__name__
+    for left in staged.parent.glob(staged.stem + ".*"):    # thumbnails or .part files of this song only
+        try:
+            left.unlink()
+        except OSError:
+            pass
+    archive_add(final.stem)
+    return True, ""
+
+
+def archive_add(vid):
+    """Record a finished song in archive.txt, the same "youtube <id>" line yt-dlp writes, once."""
+    if vid in _have():
+        return
+    try:
+        with open(ARCHIVE, "a", encoding="ascii") as f:
+            f.write("youtube %s\n" % vid)
+    except OSError:
+        pass
 
 
 PLATFORMS = {"youtube": YouTubePlaylist}     # a new platform adds a class with read() and download()

@@ -52,6 +52,8 @@
   function applySizes(root) {
     qa("[data-v]", root).forEach((el, i) => { el.style.height = Math.max(2, Math.round(+el.dataset.v * 100)) + "%"; el.style.setProperty("--n", [...el.parentNode.children].indexOf(el)); });
     qa("[data-w]", root).forEach((el) => { el.style.width = Math.max(2, Math.round(+el.dataset.w * 100)) + "%"; });
+    qa("[data-a]", root).forEach((el) => { el.style.setProperty("--a", el.dataset.a); });            // heatmap shade
+    qa("[data-col]", root).forEach((el) => { el.style.gridColumn = el.dataset.col + " / span 6"; });  // heatmap hour labels
   }
   const tip = document.createElement("div");
   tip.id = "htip"; tip.setAttribute("role", "tooltip"); tip.hidden = true;
@@ -211,6 +213,10 @@
       const left = n.in_sources != null && n.on_disk != null ? Math.max(0, n.in_sources - n.on_disk) : 0;
       rows.push([nf(n.library_songs), `songs in your library${left ? `, ${nf(left)} still downloading` : ""}`]);
     }
+    const st = sr && sr.streak;   // 10 Dec 2026 (idea from navidrome-stat): days in a row with music
+    if (st && st.longest) rows.push([st.current === 1 ? "1 day" : `${nf(st.current)} days`, st.current
+      ? `in a row with music${st.longest > st.current ? `, your best is ${nf(st.longest)}` : ", your best yet"}`
+      : `since your last listen; your best run is ${nf(st.longest)} ${st.longest === 1 ? "day" : "days"}`]);
     if (sr && sr.skip_rate != null) rows.push([pct(sr.skip_rate), "of songs skipped, as of last night"]);
     if (sr && (sr.artists || []).length) rows.push([sr.artists[0].artist, `your most played artist, ${nf(sr.artists[0].plays)} plays`]);
     return `<article class="weekcard glass rise" aria-labelledby="hWeekT">
@@ -291,6 +297,40 @@
     });
   }
 
+  // 10 Dec 2026 (ideas from navidrome-stat): weekday x hour heatmap and this month against last month
+  const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].map((i) => new Date(2024, 0, i).toLocaleDateString(undefined, { weekday: "short" }));   // 1 Jan 2024 was a Monday
+  const WEEKDAYS_LONG = [1, 2, 3, 4, 5, 6, 7].map((i) => new Date(2024, 0, i).toLocaleDateString(undefined, { weekday: "long" }));
+  const hourName = (hr) => new Date(2024, 0, 1, hr).toLocaleTimeString(undefined, { hour: "numeric" });
+  function heatmap(g) {
+    const max = Math.max(1, ...g.flat());
+    let best = [0, 0];
+    g.forEach((r, d) => r.forEach((v, hr) => { if (v > g[best[0]][best[1]]) best = [d, hr]; }));
+    const peak = g[best[0]][best[1]] ? `Most plays on ${WEEKDAYS_LONG[best[0]]}s around ${hourName(best[1])}` : "No plays yet";
+    const rows = g.map((r, d) => `<span class="hm-day" aria-hidden="true">${h(WEEKDAYS[d])}</span>${r.map((v, hr) =>
+      `<i class="hm-c${v ? "" : " zero"}" data-a="${(0.12 + 0.88 * v / max).toFixed(2)}" data-tip="${h(WEEKDAYS[d])} ${h(hourName(hr))}: ${nf(v)} plays"></i>`).join("")}`).join("");
+    const table = `<details class="tableview"><summary>Show as a table</summary><div class="hm-tw"><table><tr><th>Day</th>${[0, 6, 12, 18].map((hr) => `<th>${h(hourName(hr))}–</th>`).join("")}</tr>
+      ${g.map((r, d) => `<tr><td>${h(WEEKDAYS[d])}</td>${[0, 6, 12, 18].map((a) => `<td class="num">${nf(r.slice(a, a + 6).reduce((x, y) => x + y, 0))}</td>`).join("")}</tr>`).join("")}</table></div></details>`;
+    return `<p class="hm-peak">${h(peak)}</p>
+      <div class="hm" role="img" aria-label="${h(peak)}">${rows}</div>
+      <div class="hm-axis" aria-hidden="true"><span></span>${[0, 6, 12, 18].map((hr) => `<span data-col="${hr + 2}">${h(hourName(hr))}</span>`).join("")}</div>${table}`;
+  }
+  function monthCard(r) {
+    if (!r) return "";
+    const name = (ym) => new Date(ym + "-15T12:00").toLocaleDateString(undefined, { month: "long" });
+    const diff = r.plays - r.prev_plays;
+    const cmp = !r.prev_plays ? `no plays in ${name(r.prev_month)}` : diff === 0 ? `the same as all of ${name(r.prev_month)}` : `${nf(Math.abs(diff))} ${diff > 0 ? "more" : "fewer"} than all of ${name(r.prev_month)}`;
+    const hrs = (m) => (m >= 90 ? `${nf(Math.round(m / 60))} hours` : `${nf(m)} minutes`);
+    const facts = [[hrs(r.minutes || 0), "of music so far"]];
+    if (r.new_songs) facts.push([nf(r.new_songs), r.new_songs === 1 ? "song you played for the first time" : "songs you played for the first time"]);
+    if (r.comebacks) facts.push([nf(r.comebacks), r.comebacks === 1 ? "song back after 3 months or more" : "songs back after 3 months or more"]);
+    if (r.climber) facts.push([r.climber.artist, `climbed most: ${nf(r.climber.plays)} plays, up from ${nf(r.climber.before)} by this day last month`]);
+    const list = (title, items) => items.length ? `<h3 class="mo-h">${h(title)}</h3><ol class="ranked">${items.map((x) => `<li><span>${h(x.title)}</span><span class="muted small">${h(x.artist)}</span></li>`).join("")}</ol>` : "";
+    return card("hMonth", `${name(r.month)} so far`, `${nf(r.day)} ${r.day === 1 ? "day" : "days"} in · as of last night`,
+      `<div class="weekbig"><b class="big" data-count="${r.plays}">${nf(r.plays)}</b><span class="muted">plays,<br>${h(cmp)}</span></div>
+      <dl class="facts">${facts.map(([k, v]) => `<dt>${h(k)}</dt><dd>${h(v)}</dd>`).join("")}</dl>
+      ${list("New to you", r.new_top || [])}${list("Back in rotation", r.comeback_top || [])}`);
+  }
+
   function detailCards(s) {
     if (!s || s.error || !s.ready) return "";
     const days = s.days || [];
@@ -298,14 +338,15 @@
     const perDay = card("hDays", "Plays per day", "last 30 days · as of last night, browser plays included",
       columns("cDays", dayLabels, days.map((d) => d[1]), "plays", [dayLabels[0] || "", dayLabels[15] || "", "today"]), "wide");
     const hrs = s.by_hour || [];
-    const perHour = hrs.length ? card("hHours", "When you listen", "plays by hour of day · all time",
-      columns("cHours", hrs.map((_, i) => String(i).padStart(2, "0") + ":00"), hrs, "plays", ["0h", "6h", "12h", "18h", "23h"])) : "";
+    const perHour = s.week_hours ? card("hHours", "When you listen", "plays by weekday and hour · all time", heatmap(s.week_hours), "wide")
+      : hrs.length ? card("hHours", "When you listen", "plays by hour of day · all time",
+        columns("cHours", hrs.map((_, i) => String(i).padStart(2, "0") + ":00"), hrs, "plays", ["0h", "6h", "12h", "18h", "23h"])) : "";
     const genres = (s.genres || []).length ? card("hGenres", "Top genres", "plays, all time; × = compared with your library",
       hbars(s.genres, (g) => g.genre, (g) => g.plays, (g) => `${nf(g.plays)}${g.lift ? "  ×" + g.lift : ""}`)) : "";
     const arts = (s.artists || []).length ? card("hArtists", "Top artists", "plays, all time",
       `<ol class="ranked">${s.artists.map((a) => `<li><span>${h(a.artist)}</span><span class="muted small">${nf(a.plays)} plays</span></li>`).join("")}</ol>`) : "";
     return `<div class="sect rise"><h2>More about your listening</h2><span class="muted small">charts updated ${s.age_s != null ? ago(s.age_s) : "nightly"}</span></div>
-      <div class="detail">${perDay}${perHour}${arts}${genres}</div>`;
+      <div class="detail">${perDay}${monthCard(s.review)}${arts}${perHour}${genres}</div>`;
   }
 
   function render(d) {

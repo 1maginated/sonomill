@@ -50,7 +50,7 @@ META = HERE / "genre-meta.jsonl"
 EVIDENCE = HERE / "artist-evidence.jsonl"
 MODELS = ("clap_general", "mert95m")
 
-TZ = timezone(timedelta(hours=-4))        # Trinidad and Tobago, no daylight saving
+TZ = _sp.TZ                               # 10 Dec 2026: config "timezone" (was a fixed UTC-4, Trinidad)
 SESSION_GAP = 30 * 60                     # seconds of silence that end a listening session
 READY = {"plays": 500, "active_days": 21, "distinct_songs": 250}   # "enough for a first model pass"
 SIGNAL_Z = 3.0
@@ -267,7 +267,86 @@ def sec_history(plays, now):
     hours = Counter(datetime.fromtimestamp(t, TZ).hour for t in ts)
     out["by_hour"] = [hours.get(h, 0) for h in range(24)]
     out["by_weekday"] = [sum(1 for d in day_of if d.weekday() == w) for w in range(7)]
+    # 10 Dec 2026 (ideas from navidrome-stat): weekday x hour grid (Monday first) and listening streaks
+    grid = [[0] * 24 for _ in range(7)]
+    for t in ts:
+        dt = datetime.fromtimestamp(t, TZ)
+        grid[dt.weekday()][dt.hour] += 1
+    out["by_weekday_hour"] = grid
+    out.update(streaks(days, datetime.fromtimestamp(now, TZ).date()))
     return out
+
+
+def streaks(days, today):
+    """Days in a row with at least one play. The current streak still counts when today has no play yet (it runs to
+    yesterday), so it does not read 0 every morning. -> {streak_current, streak_longest, streak_longest_end}"""
+    active = sorted(set(days))
+    longest, end, run = 0, None, 0
+    for i, d in enumerate(active):
+        run = run + 1 if i and (d - active[i - 1]).days == 1 else 1
+        if run > longest:
+            longest, end = run, d
+    current, d = 0, today if today in days else today - timedelta(days=1)
+    have = set(active)
+    while d in have:
+        current += 1
+        d -= timedelta(days=1)
+    return {"streak_current": current, "streak_longest": longest, "streak_longest_end": str(end) if end else None}
+
+
+COMEBACK_DAYS = 90       # navidrome-stat's "recorded again after a gap of at least 90 days"
+
+
+def _month_start(d, back=0):
+    y, m = d.year, d.month - back
+    while m < 1:
+        y, m = y - 1, m + 12
+    return d.replace(year=y, month=m, day=1)
+
+
+def sec_review(plays, S, now, keep=5):
+    """10 Dec 2026 (idea from navidrome-stat's Listening Review): this month so far against last month. Plays and listening
+    minutes for both; songs played for the first time this month; songs back after COMEBACK_DAYS or more; the artist among
+    this month's top 10 whose plays grew most against the same days of last month. Minutes use each song's length (a skipped play counts in full)."""
+    today = datetime.fromtimestamp(now, TZ).date()
+    m0, m1 = _month_start(today), _month_start(today, 1)
+    first, last_seen = {}, {}
+    cur, prev, prev_same = [], [], []
+    new, back = [], []
+    for t, v in plays:
+        d = datetime.fromtimestamp(t, TZ).date()
+        if d >= m0:
+            cur.append(v)
+            if v not in first:
+                new.append(v)
+            elif v not in back and (d - last_seen[v]).days >= COMEBACK_DAYS:
+                back.append(v)
+        elif d >= m1:
+            prev.append(v)
+            if d.day <= today.day:
+                prev_same.append(v)
+        first.setdefault(v, d)
+        last_seen[v] = d
+
+    def mins(vs):
+        return int(round(sum(S[v]["duration"] or 0 for v in vs) / 60.0))
+
+    def song(v):
+        return {"id": v, "title": short(S[v]["title"], 60), "artist": short(S[v]["artist"], 30)}
+    a_cur = Counter(S[v]["artist"] or "" for v in cur)
+    a_prev = Counter(S[v]["artist"] or "" for v in prev_same)   # the same days of last month, so it is fair mid-month
+    climb = None
+    for a, k in a_cur.most_common(10):
+        gain = k - a_prev.get(a, 0)
+        if a and gain > 0 and (climb is None or gain > climb["gain"]):
+            climb = {"artist": a, "plays": k, "before": a_prev.get(a, 0), "gain": gain}
+    new_set = set(new)
+    plays_new = Counter(v for v in cur if v in new_set)
+    return {"month": m0.strftime("%Y-%m"), "prev_month": m1.strftime("%Y-%m"), "day": today.day,
+            "plays": len(cur), "prev_plays": len(prev), "minutes": mins(cur), "prev_minutes": mins(prev),
+            "new_songs": len(new), "new_top": [dict(song(v), plays=plays_new[v]) for v in sorted(new, key=lambda v: -plays_new[v])[:keep]],
+            "comebacks": len(back), "comeback_top": [song(v) for v in back[:keep]],
+            "climber": climb}
 
 
 def sec_repeats(plays, S, annot):
@@ -812,6 +891,7 @@ def main():
         D["skips"] = {"starts": 0, "error": str(e)}
     if plays:
         D["repeats"] = sec_repeats(plays, S, annot)
+        D["review"] = sec_review(plays, S, now)
         D["genres"] = sec_genres(plays, S, cp)
         D["artists"] = sec_artists(plays, S)
         D["audio"] = sec_audio(plays, S, cp)
