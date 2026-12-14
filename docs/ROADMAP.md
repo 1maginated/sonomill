@@ -165,7 +165,10 @@ with any check still to run on the server named.
 24. **Built:** Ask box starts LM Studio and loads the model itself (PR #133). Server check in 36e.
 37. Worker setup without hand steps: a pairing code instead of copying a token, the firewall rule added by the
     installer, the server finding the Worker, and ComfyUI found or set up without editing `services.json`. See answer 1
-    in the design note. (Should)
+    in the design note. (Should) *Built 14 Dec:* Settings > Worker > Pair a Worker gives a one-time code;
+    `install.ps1 -Server <dashboard address>` asks for it, picks its own address, gets the token, adds the firewall rule
+    (as administrator) and finds ComfyUI; the server stores the address and port (`worker_pairing.py`,
+    POST `/api/worker/pair`). Needs a run on a real Windows Worker **[PC]**.
 38. Smaller models for lower-spec PCs: a "light" preset (a 1 to 2 B chat model, the tagger on CPU, cover AI off) and a
     suggestion based on the machine's memory and GPU at setup. See answer 5. (Should)
 
@@ -217,6 +220,10 @@ with any check still to run on the server named.
 41. Settings screens for what today needs a file edit, one PR each, in this order (answers 2 to 4 in the design note):
     41a. Settings > Schedule: every nightly job's time, how often (daily, weekly, every few hours, off), with the next
          run shown. The scheduler already reads `schedule.json`; only the screen is missing. (Should)
+         *Built 14 Dec:* Settings > Schedule (`#/settings/schedule`, `schedule_settings.py`, `panels/schedule.py`): each
+         timed job's switch, every / daily / chosen days and time, next run and its usual time, with a confirm before
+         saving to `schedule.json`. Heavy jobs are refused within 20 minutes of each other. When the Sonomill scheduler
+         isn't running (a Windows install still on scheduled tasks), the page says so; those tasks keep their own times.
     41b. Settings > Worker: the idle-unload minutes from item 33 and the pairing from item 37. (Should)
     41c. Settings > Storage and backups: music, backup and cache folders, the storage guard limits (item 20) and the
          backup time and how many to keep. Folder moves are checked and never move files by themselves. (Should)

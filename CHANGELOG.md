@@ -13,7 +13,12 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 - Settings > Alerts: pick which problems reach your phone, one check at a time (warnings and problems, problems
   only, or off), how often a lasting problem is repeated, and a "Send a test" button. The page also walks you
   through setting up the free ntfy app. The "drive nearly full" message follows its own row there.
-
+- Pair a Worker with a code: Settings > Worker shows a one-time code, and `worker/install.ps1 -Server <dashboard
+  address>` asks for it, sets up the token, this computer's address and port, the firewall rule for the server only (when
+  run as administrator) and ComfyUI when it is in its usual folder. Copying the token file by hand still works.
+- Settings > Schedule: switch each timed job on or off and choose how often it runs (every few minutes or hours, daily,
+  or on chosen days) and at what time, with its next run and usual time shown. Saves to `schedule.json` after a
+  confirm; heavy jobs such as the nightly digest, AI covers and the backup can't be set within 20 minutes of each other.
 - "Forgot password?" on the listener sign-in page. The listener asks for a reset, an admin gets an alert and approves
   it with one tap on Listeners > People, and the listener picks a new password on the same browser, within 24 hours.
   Nobody has to pass a password around. If they're signed in somewhere else, that device asks "Did you ask to reset

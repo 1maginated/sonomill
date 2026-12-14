@@ -682,6 +682,22 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return body if isinstance(body, dict) else None
 
+    def _worker_pair(self):
+        """14 Dec 2026 (item 37): a Worker's installer sends the pairing code from Settings > Worker (worker_pairing.py).
+        Not an owner device and not signed in, so the code is the check: single use, 10 minutes, 5 wrong tries, rate
+        limited, private addresses only. Never through the listener page's proxy."""
+        if self.headers.get("X-Sonomill-Proxy") or not host_allowed(self.headers.get("Host")):
+            self.close_connection = True
+            return self._send(403, {"error": "Pair from the Worker computer, using this server's address."})
+        body = self._json(2048)
+        if body is None:
+            return self._send(400, {"error": "bad json"})
+        import worker_pairing
+        code, out = worker_pairing.redeem(body.get("code"), self.client_address[0], body.get("port"),
+                                          body.get("name"), body.get("profile"), body.get("address"))
+        log("worker pairing from %s: %s" % (self.client_address[0], "paired" if code == 200 else code))
+        return self._send(code, out)
+
     def _ask(self):
         """Ask box (askbox.py, 7 Dec 2026): read-only questions about the dashboard's own data. This PC, the tailnet or a Navidrome
         admin through the listener page (whose answers never include hidden panels or owner-only names), POST with X-Dash."""
@@ -892,6 +908,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             route = self.path.split("?")[0]
+            if route == "/api/worker/pair":
+                return self._worker_pair()
             if route.startswith("/api/action/"):
                 return self._action(route)
             if route.startswith("/api/reset/"):
