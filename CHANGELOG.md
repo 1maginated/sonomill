@@ -29,6 +29,12 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   further down. `python brain.py --calibration-preview` shows the change on your library without saving anything, and
   `BRAIN_CALIBRATE=0` turns it off.
 
+### Removed
+
+- The dashboard's Photos page and its Immich panel. They watched the original server's own photo app and were never part
+  of Sonomill. The dashboard also stops checking port 2283 every minute. To keep watching Immich in System > Health, add
+  it to `health_services` in `config.json` (the example in `config.example.json` shows how).
+
 ## [0.2.0] - 2026-12-11
 
 Lyrics for songs that have none, Slowed, Sped Up and Nightcore tags, a fast Cover review page, listener passwords,
