@@ -25,6 +25,7 @@ import sonopaths  # noqa: E402
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -119,30 +120,46 @@ def _save_state(st):
     os.replace(str(tmp), str(STATE))
 
 
+def _sig(lvl, r):
+    """What makes a problem "the same problem". 14 Dec 2026: numbers are left out of the text, because a line such as
+    "12 Drive changes still waiting to upload 13 h after the last backup" changes every run, which re-sent the same warning
+    every 10 minutes. A check that names its own sig ("sig") keeps it as given."""
+    if r.get("sig"):
+        return "%s|%s" % (lvl, r["sig"])
+    return "%s|%s" % (lvl, re.sub(r"\d+(?:[.,]\d+)?", "#", r.get("text", ""))[:80])
+
+
 def plan(rows, state, cfg, now=None):
-    """(messages, new_state). A message is (title, text, level). Pure: tests drive it with made-up rows."""
+    """(messages, new_state). A message is (title, text, level). Pure: tests drive it with made-up rows.
+    14 Dec 2026: a check that only shows up while something is wrong (Google Drive uploads, backup, dependencies...) used
+    to vanish when it cleared, so no "Fixed" message was ever sent and its state was dropped; the next blip then alerted as
+    brand new. Now a check that was alerted and is gone sends one "Fixed" message (unless it is in "quiet")."""
     now = time.time() if now is None else now
     floor = RANK.get(cfg.get("min_level"), 1)
     quiet = set(cfg.get("quiet") or [])
     repeat = float(cfg.get("repeat_hours") or 24) * 3600
-    msgs, new = [], {}
+    msgs, new, seen = [], {}, set()
     for r in rows:
         key = r.get("key") or r.get("name")
         if not key or key in quiet:
             continue
+        seen.add(key)
         lvl = r.get("level")
         if RANK.get(lvl, 0) < floor:
             if key in state:                                      # it was alerted before: say it is fixed
                 msgs.append(("Fixed: %s" % r.get("name", key), r.get("text", ""), "ok"))
             continue
-        sig = "%s|%s" % (lvl, r.get("sig") or r.get("text", "")[:80])
+        sig = _sig(lvl, r)
         old = state.get(key) or {}
         if old.get("sig") != sig or now - float(old.get("sent", 0)) >= repeat:
             msgs.append(("%s: %s" % ("Problem" if lvl == "bad" else "Check", r.get("name", key)), r.get("text", ""), lvl))
-            new[key] = {"sig": sig, "sent": now}
+            new[key] = {"sig": sig, "sent": now, "name": r.get("name", key)}
         else:
-            new[key] = old
-    return msgs, new                                              # a check that vanished (switched off) is simply dropped
+            new[key] = dict(old, name=r.get("name", key))
+    for key, old in state.items():
+        if key not in seen and key not in quiet:                 # alerted before and no longer reported: it cleared
+            msgs.append(("Fixed: %s" % (old.get("name") or key), "This check no longer reports a problem.", "ok"))
+    return msgs, new
 
 
 def checks():

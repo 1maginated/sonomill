@@ -8,8 +8,14 @@ import time
 from datetime import datetime, timezone
 import common as c
 
-# free space below which a drive raises an alert (moved from the retired system panel; serverhealth owns the alert, plan 10.1)
-LOW_GB = {"C": 15, "D": 50}
+# free space below which a drive raises an alert (moved from the retired system panel; serverhealth owns the alert, plan 10.1).
+# 13 Dec 2026 (roadmap item 20): taken from the storage guard's warn floors (diskguard.py, users.json "storage_guard") instead
+# of being fixed; by default still C: 15 and D: 50.
+try:
+    import diskguard as _dg
+    LOW_GB = _dg.letter_warn_floors()
+except Exception:
+    LOW_GB = {"C": 15, "D": 50}
 
 # 8 Dec 2026 (pre-release audit PRE-01/PRE-02): the list used to be fixed to the owner's server: Navidrome on 127.0.0.1:4533
 # (in Docker it is the "navidrome" container, so every Docker install read "Music is down"), plus Immich, FreeLLMAPI and Caddy,

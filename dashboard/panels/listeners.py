@@ -34,7 +34,7 @@ PAGE, TAB, SLOT, ICON = "listeners", "people", "main", "users"
 NO_WIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PY = str(Path(sys.executable).with_name("python.exe")) if Path(sys.executable).with_name("python.exe").exists() else sys.executable
 YT_RE = re.compile(r"^https://(www\.|m\.|music\.)?youtube\.com/playlist\?list=[A-Za-z0-9_-]{10,64}(&[A-Za-z0-9_=&-]*)?$")
-OWNER_ONLY = ("brain_radio", "anime", "takeout", "immich", "dashboard")     # plan 7 q1; guarded in code as well
+OWNER_ONLY = ("brain_radio", "anime", "takeout", "dashboard")     # plan 7 q1; guarded in code as well
 
 
 def _list_id(link):
@@ -55,7 +55,7 @@ FEATURE_INFO = {
     "digest": ("Nightly digest", "Their listening digest, which the brain and curator read."),
     "receiver": ("Browser listens", "Web Scrobbler sends browser listens to the receiver on port 8766; each listener has a separate token."),
     "brain_radio": ("Brain Radio", "Owner only."), "anime": ("Anime, manga, MAL vibe", "Owner only."),
-    "takeout": ("YouTube Takeout", "Owner only."), "immich": ("Immich photos", "Owner only."),
+    "takeout": ("YouTube Takeout", "Owner only."),
     "dashboard": ("Dashboard", "Owner only."),
 }
 BUDGET_INFO = {   # key: (label, help, min, max)
@@ -420,9 +420,14 @@ def get():
             m = S.meta(uid, s["id"]) if S else {}
             ids = S.membership(uid, s["id"]) if S else []
             held.update(ids)
+            # 13 Dec 2026 (roadmap item 21): the owner's main and Gym counts come from the main sync, like the listener page;
+            # a source never read shows no count instead of 0
+            oc = S.owner_counts().get(s.get("role")) if S and owner and s.get("role") in ("main", "gym") and hasattr(S, "owner_counts") else None
+            if oc:
+                m = {"accepted": oc.get("read"), "count": oc.get("count")}
             srcs.append({"id": s["id"], "role": s.get("role"), "platform": s.get("platform"), "name": s.get("name") or "",
                          "has_link": bool(U.source_url(uid, s["id"])), "cookies": bool(s.get("cookies")) and owner,
-                         "accepted": m.get("accepted"), "count": m.get("count", len(ids)),
+                         "accepted": m.get("accepted"), "count": m.get("count", len(ids) or None),
                          # the owner's main and Gym are read by sync.ps1; everything else (owner extras too) by sources.py
                          "managed": (not S.managed(uid, s)) if S and hasattr(S, "managed") else owner})
         tokfile = U.dir(uid) / "receiver-token.txt" if not owner else None

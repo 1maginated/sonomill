@@ -1,7 +1,7 @@
 r"""Roadmap item 18 (13 Dec 2026): admins are owners. The SEC-13 owner-only patch is dropped; instead the config editor
 accepts the owner's tailnet devices too, every save logs which keys changed (names only), changes to the guard settings
 from anywhere but this PC alert the owner, and the editor keeps at most 10 backups. Admins can also set cookies and the
-keys that used to be owner-only, except Immich, which stays hidden from admins until the owner decides on it.
+keys that used to be owner-only. (Immich, the one exception, was removed with the Photos page on 14 Dec 2026, item 35.)
     python -m unittest tests.test_admins_are_owners -v
 """
 import hashlib, json, os, sys, tempfile, unittest
@@ -178,18 +178,59 @@ class KeysPanel(unittest.TestCase):
         self.assertEqual(len(_SyncThread.sent), 1)
         self.assertNotIn(SECRET, _SyncThread.sent[0][1])
 
-    def test_immich_stays_hidden_from_admins_for_now(self):
-        admin = Ctx(**ADMIN)
-        self.assertEqual(self.P.act("set", {"id": "immich_api_key", "value": SECRET}, admin)[0], 400)
-        code, res = self.P.act("list", {}, admin)
-        self.assertNotIn("immich_api_key", {r["id"] for r in res["rows"]})
-        code, res = self.P.act("list", {}, Ctx(**LOCAL))
-        self.assertIn("immich_api_key", {r["id"] for r in res["rows"]})
+    def test_immich_key_is_gone_for_everyone(self):
+        # 14 Dec 2026 (roadmap item 35): removed with the Photos page, not just hidden.
+        for ctx in (Ctx(**ADMIN), Ctx(**LOCAL)):
+            self.assertEqual(self.P.act("set", {"id": "immich_api_key", "value": SECRET}, ctx)[0], 400)
+            code, res = self.P.act("list", {}, ctx)
+            self.assertNotIn("immich_api_key", {r["id"] for r in res["rows"]})
 
     def test_shared_keys_from_this_pc_send_no_alert(self):
         self.assertEqual(self.P.act("set", {"id": "lastfm_api_key", "value": SECRET}, Ctx(**LOCAL))[0], 200)
         self.assertEqual(_SyncThread.sent, [])
 
+
+class CookiePaths(unittest.TestCase):
+    """Follow-up to item 18: yt-dlp writes its cookie jar back to the file it is given, so from anywhere but the server PC a
+    cookies setting must be a browser name or a .txt file inside Sonomill's folder."""
+
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.home = Path(td.name) / "sonomill"
+        self.home.mkdir()
+
+    def test_values(self):
+        ok = admin_alert.cookie_value_ok
+        for v in ("", "none", "firefox", "chrome:Profile 1", "cookies.txt", str(self.home / "c" / "yt.txt")):
+            self.assertTrue(ok(v, self.home), v)
+        for v in ("/etc/passwd", str(self.home / "config.json"), str(self.home.parent / "x.txt"), "../x.txt",
+                  str(self.home / ".." / "x.txt")):
+            self.assertFalse(ok(v, self.home), v)
+
+
+class CookiePathsInEditors(ConfigEditor):
+    def test_admin_cookie_outside_home_refused_in_config_editor(self):
+        with mock.patch.object(sonopaths, "NAV", self.path.parent):
+            code, res, _ = self.save({"music": "C:/Music", "listener_web": {"blocked_logins": [], "port": 4533},
+                                      "ytdlp_cookies": "/etc/passwd"}, ADMIN)
+            self.assertEqual(code, 400)
+            self.assertIn("ytdlp_cookies", res["error"])
+            code, _, _ = self.save({"music": "C:/Music", "listener_web": {"blocked_logins": [], "port": 4533},
+                                    "ytdlp_cookies": "/etc/passwd"}, LOCAL)
+            self.assertEqual(code, 200, "the owner on this PC can still point it anywhere")
+            code, res, _ = self.save({"music": "D:/Music", "listener_web": {"blocked_logins": [], "port": 4533},
+                                      "ytdlp_cookies": "/etc/passwd"}, ADMIN)
+            self.assertEqual(code, 200, "an unchanged owner setting doesn't block an admin's other edits")
+
+
+class CookiePathsInKeys(KeysPanel):
+    def test_admin_cookie_path_limited_owner_not(self):
+        import common
+        with mock.patch.object(common, "NAV", self.dir), mock.patch.object(self.P.c, "NAV", self.dir):
+            self.assertEqual(self.P.act("cookie", {"id": "ytdlp_cookies", "value": "/etc/passwd"}, Ctx(**ADMIN))[0], 400)
+            self.assertEqual(self.P.act("cookie", {"id": "ytdlp_cookies", "value": str(self.dir / "yt.txt")}, Ctx(**ADMIN))[0], 200)
+            self.assertEqual(self.P.act("cookie", {"id": "ytdlp_cookies", "value": "/home/me/yt.txt"}, Ctx(**LOCAL))[0], 200)
 
 
 if __name__ == "__main__":

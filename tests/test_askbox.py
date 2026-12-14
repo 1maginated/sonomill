@@ -281,7 +281,7 @@ class OldPromptBoxIsGone(unittest.TestCase):
 
     def test_ask_panel_is_not_hidden_from_admins(self):
         src = (ROOT / "dashboard" / "server.py").read_text(encoding="utf-8")
-        hidden = src.split("PROXY_HIDDEN = {", 1)[1].split("}", 1)[0]
+        hidden = src.split("\nPROXY_HIDDEN = ", 1)[1].split("\n", 1)[0]
         self.assertNotIn('"ask"', hidden)
 
 
@@ -297,6 +297,9 @@ class AskRoute(unittest.TestCase):
         (self.tmp / "proxy.token").write_text("T" * 43, encoding="ascii")
         self.patches = [mock.patch.object(server, "PROXY_TOKEN", self.tmp / "proxy.token"),
                         mock.patch.object(server.feedlib, "snapshot", lambda: json.loads(json.dumps(SNAP))),
+                        # 14 Dec 2026: no real panel is hidden by name any more (Immich was removed, item 35); the
+                        # made-up "immich" panel here stands for any private panel, so the mechanism stays tested
+                        mock.patch.object(server, "PROXY_HIDDEN", {"immich"}),
                         mock.patch.object(server, "load_panels", lambda: PANELS),
                         mock.patch.object(server, "run_panel", lambda pid, fresh=False: RESULTS.get(pid)),
                         mock.patch.object(server, "_cached_panel", lambda pid: RESULTS.get(pid)),

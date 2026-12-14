@@ -25,7 +25,7 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageFilter, ImageStat
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -310,13 +310,41 @@ def paint(vid, row, cfg, comfy, covers):
     out = comfy.run(workflow_graph(img_name, mask_name, random.randint(1, 2 ** 31), prompt=PROMPTS.get(shape), shape=shape))
     if out.size != base.size:
         out = out.resize(base.size, Image.LANCZOS)
-    # keep the real picture pixel-for-pixel where the mask says "keep"
-    out = Image.composite(out, base, mask)
+    out = finish(out, base, mask, cfg.get("ai_edge"))
     d = covers / "ai-out"
     d.mkdir(parents=True, exist_ok=True)
     p = d / (vid + ".png")
     out.save(p)
     return p
+
+
+BLEND_PX = 64                    # "blend": how far the transition reaches into the kept picture
+BLEND_SHIFT_MAX = 24             # "blend": the most the kept picture's colour is shifted near the edge, per channel
+
+
+def finish(out, base, mask, edge="repaint"):
+    """How the kept picture meets the painted part (cover setting "ai_edge", roadmap item 19, bug 7).
+    repaint        the model's picture as it is. The workflow already repaints only the white of the mask, so there is no
+                   seam; the kept part has been through the model once and may be a little softer.
+    keep_original  the original pasted back through the 24 px feather (the behaviour before 13 Dec): sharpest kept part,
+                   but the upscaled original meets the sharper painted part in a visible edge.
+    blend          the original kept in the middle, with a transition about 64 px wide, and the original's colour nudged
+                   towards the painted part near the edge only (at most 24 levels per channel).
+    Anything else counts as repaint."""
+    if edge == "keep_original":
+        return Image.composite(out, base, mask)
+    if edge != "blend":
+        return out
+    # the transition: blur the mask so white reaches further in, then steepen it so the middle stays the original
+    wide = mask.filter(ImageFilter.GaussianBlur(BLEND_PX / 2)).point(lambda v: min(255, v * 2))
+    band = mask.point(lambda v: 255 if 24 < v < 232 else 0)       # where the two meet
+    if band.getbbox():
+        so, sb = ImageStat.Stat(out, band).mean, ImageStat.Stat(base, band).mean
+        shift = [max(-BLEND_SHIFT_MAX, min(BLEND_SHIFT_MAX, round(a - b))) for a, b in zip(so, sb)]
+        moved = Image.merge("RGB", [ch.point(lambda v, d=d: max(0, min(255, v + d))) for ch, d in zip(base.split(), shift)])
+        near = wide.filter(ImageFilter.GaussianBlur(BLEND_PX / 2))    # the colour shift fades out towards the middle
+        base = Image.composite(moved, base, near)
+    return Image.composite(out, base, wide)
 
 
 def _find_mp3(vid, lib=None):
@@ -362,32 +390,99 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
         return {"done": 0, "would": len(todo)}
     url = comfy_url(cfg)
     comfy = comfy or Comfy(url)
+    worker = cfg["ai_where"] == "remote" and _on_worker(url)
+    if worker:
+        held = _worker_held(url)
+        if held:
+            log("the Worker is not free, so no cover was started: %s" % held)
+            return {"done": 0, "skipped": "worker busy"}
     if not comfy.alive():
         log("ComfyUI does not answer at %s" % url)
         return {"done": 0, "skipped": "comfyui down"}
     st = load_state(covers)
     done = failed = 0
-    for row in todo:
-        if cfg["ai_quiet_hours_only"] and not in_window(cfg.get("ai_quiet_hours", "01:00-07:00"), now):
-            log("quiet hours are over: stopping")
-            break
-        vid = row["id"]
-        try:
-            paint(vid, row, cfg, comfy, covers)
-            stat = "review"
-            if not cfg["hold_ai_for_review"]:
-                stat = "applied" if apply_one(vid, covers, lib) else "done"
-            st[vid] = {"status": stat, "t": int(time.time()), "method": row.get("method")}
-            update_state(covers, {vid: st[vid]})
-            done += 1
-            log("cover %s: %s" % (vid, stat))
-        except Exception as e:
-            n = (st.get(vid) or {}).get("fails", 0) + 1
-            st[vid] = {"status": "failed" if n >= 3 else "retry", "fails": n, "t": int(time.time()), "error": str(e)[:200]}
-            update_state(covers, {vid: st[vid]})
-            failed += 1
-            log("cover %s: failed (%s)" % (vid, e))
+    try:
+        for row in todo:
+            if cfg["ai_quiet_hours_only"] and not in_window(cfg.get("ai_quiet_hours", "01:00-07:00"), now):
+                log("quiet hours are over: stopping")
+                break
+            if worker:
+                why = _worker_guard(log)
+                if why:
+                    log("stopping, the Worker is not free: %s" % why)
+                    break
+            vid = row["id"]
+            try:
+                if cfg["ai_where"] == "remote":
+                    _mark(url, hold=PAINT_WAIT_S)
+                paint(vid, row, cfg, comfy, covers)
+                stat = "review"
+                if not cfg["hold_ai_for_review"]:
+                    stat = "applied" if apply_one(vid, covers, lib) else "done"
+                st[vid] = {"status": stat, "t": int(time.time()), "method": row.get("method")}
+                update_state(covers, {vid: st[vid]})
+                done += 1
+                log("cover %s: %s" % (vid, stat))
+            except Exception as e:
+                n = (st.get(vid) or {}).get("fails", 0) + 1
+                st[vid] = {"status": "failed" if n >= 3 else "retry", "fails": n, "t": int(time.time()), "error": str(e)[:200]}
+                update_state(covers, {vid: st[vid]})
+                failed += 1
+                log("cover %s: failed (%s)" % (vid, e))
+    finally:
+        if cfg["ai_where"] == "remote":
+            _unload(url, log)
     return {"done": done, "failed": failed}
+
+
+# 14 Dec 2026 (owner: ComfyUI models stayed loaded on the laptop and slowed it down). A remote ComfyUI is another computer
+# someone uses: the run respects the Worker rules there (laptop_llm.py, docs/WORKER.md), pauses or stops like any Worker job,
+# and unloads its models when it pauses, stops or ends (worker_free.py). A local ComfyUI (ai_where "local") is unchanged.
+PAINT_WAIT_S = 900
+
+
+def _on_worker(url):
+    try:
+        import laptop_switch as LS
+        return LS.configured() and LS.is_laptop(url)
+    except Exception:
+        return False
+
+
+def _worker_held(url):
+    """Reason the Worker may not take a cover now, or None. A ComfyUI that still holds our model is held to the "running" rules."""
+    try:
+        import laptop_llm as LL
+        import worker_free as WF
+        phase = "running" if WF.urls_marked("comfy", url) else "idle"
+        ok, bad = LL.check(phase, fresh=True)
+        return None if ok else "; ".join(bad)
+    except Exception as e:
+        return "the Worker check failed (%s)" % type(e).__name__
+
+
+def _worker_guard(log):
+    try:
+        import laptop_llm as LL
+        return LL.guard(note=log)
+    except Exception as e:
+        return "the Worker check failed (%s)" % type(e).__name__
+
+
+def _mark(url, hold=0):
+    try:
+        import worker_free as WF
+        WF.mark("comfy", url=url, hold=hold)
+    except Exception:
+        pass
+
+
+def _unload(url, log):
+    try:
+        import worker_free as WF
+        WF.free(["the cover run ended"], kinds=("comfy",), urls=[url], log=log)
+    except Exception:
+        pass
 
 
 def approve(which, covers=None, lib=None, log=print):

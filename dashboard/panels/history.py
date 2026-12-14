@@ -99,13 +99,12 @@ def get():
     ]}]
     for key, title, agg in (("cpu", "CPU % (30 min average)", "avg"), ("ram_pct", "RAM % (30 min average)", "avg"),
                             ("nav_ms", "Navidrome response ms (30 min max)", "max"),
-                            ("immich_jobs", "Immich jobs active+waiting (30 min max)", "max"),
                             ("d_free_gb", "D: free GB (30 min average)", "avg")):
         vals, labels = _series(rows, key, agg)
         if any(vals):
             blocks.append({"type": "spark", "title": title, "values": vals, "labels": labels, "legacy": True})   # the new app draws the line blocks below
     # UI redesign phase 5: the new app draws lines with a 24 h, 7 d and 14 d range from /api/history (histutil). This panel owns the server
-    # series; Navidrome latency and Immich queue depth are drawn by the navidrome and immich panels (plan 10.1, rule D6).
+    # series; Navidrome latency is drawn by the navidrome panel (plan 10.1, rule D6).
     rng = ["24h", "7d", "14d"]
     blocks.append({"type": "line", "title": "CPU and RAM", "source": {"history": ["cpu", "ram_pct"], "ranges": rng}, "names": {"cpu": "CPU", "ram_pct": "RAM"}, "unit": "%"})
     blocks.append({"type": "line", "title": "Free disk space", "source": {"history": ["c_free_gb", "d_free_gb"], "ranges": rng},

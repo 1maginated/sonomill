@@ -446,13 +446,13 @@ def static_file(rel):
 # owner-only areas below are refused, and the hidden panels never appear in /api/panels, /api/feed or /api/panel/<id>.
 PROXY_TOKEN = HERE / "proxy.token"
 # 13 Dec 2026 (roadmap item 18, owner's decision: admins are owners): admins reach everything the owner does, except the
-# classic page and Immich (the owner's 1 Dec privacy ask). The security camera was removed on 13 Dec 2026 (not part of Sonomill).
+# classic page. The security camera (13 Dec) and the Photos page with its Immich panel (14 Dec, item 35) were removed.
 PROXY_DENY = ("/legacy",)
 # 10 Dec 2026: cover review (/review, /api/review/*, panel "review") is open to the Admin tab. The owner runs the server only
 # through it now, and Navidrome admins are Sonomill admins; ids are checked against the cover list and posts need X-Dash.
 # Panels from the private folder (LOCAL_PANELS) are hidden too, without being named here. The cover experiments, model
 # bench and design lab stay named until every server has moved its copies into local/panels.
-PROXY_HIDDEN = {"immich"}
+PROXY_HIDDEN = set()
 _ptok = {"mt": None, "v": None}
 
 
@@ -482,7 +482,8 @@ def proxy_ok(client, header):
 
 
 # 1 Dec 2026 (owner ask): owner-only services are never named to a proxied admin. Immich (the owner's photo server) showed in
-# System > Logs (a scope), the Docker table, service rows, alerts and history series. Every JSON answer to a proxied request
+# System > Logs (a scope), the Docker table, service rows, alerts and history series. 14 Dec 2026: Sonomill no longer watches
+# Immich, but the owner's own Docker table and health_services may still name it, so the scrub stays. Every JSON answer to a proxied request
 # goes through scrub_owner_only(): list entries (rows, alerts, scopes, table rows) that name one are dropped, and so are dict
 # keys that name one (immich_ms, badges.immich, empty_scopes.Immich). The local dashboard on this PC is unchanged.
 PROXY_SCRUB = ("immich",)
@@ -1152,6 +1153,12 @@ if __name__ == "__main__":
             log("events journal started")
         except Exception:
             log("events journal failed: " + traceback.format_exc().splitlines()[-1])
+        try:                                                # 14 Dec 2026: unload Sonomill's models on the Worker when it is paused, busy or unused
+            import worker_free
+            worker_free.start(log=log)
+            log("worker model watcher started")
+        except Exception:
+            log("worker model watcher failed: " + traceback.format_exc().splitlines()[-1])
     bind = os.environ.get("DASH_HOST", "127.0.0.1")       # 30 Nov 2026: Docker sets 0.0.0.0 (the published port limits access)
     # 1 Dec 2026 (owner: no raw dashboard in public installs): the dashboard has no login of its own, so it no longer binds the
     # Tailscale address by itself. Admins use the listener page's Admin tab. The original server opts back in with

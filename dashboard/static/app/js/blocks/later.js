@@ -1,5 +1,5 @@
 // later.js - blocks whose real interface arrives in a later phase (plan 11.3), plus the brain-playlist table (Phase 7: its buttons use the dispatcher).
-import { esc } from '../util.js';
+import { esc, classicLink } from '../util.js';
 import { arr } from './shared.js';
 import { icon } from '../ui/icon.js';
 import { statusPill } from '../ui/pill.js';
@@ -8,7 +8,7 @@ import { confirmDialog, promptDialog } from '../ui/confirm.js';
 import { toast } from '../ui/toast.js';
 
 const note = (title, text, extra = '') =>
-  `<div class="empty later">${icon('monitor', 'lg')}<div><b>${esc(title)}</b><br>${esc(text)}<div class="acts"><a class="btn sm" href="/legacy">Open the classic dashboard</a>${extra}</div></div></div>`;
+  `<div class="empty later">${icon('monitor', 'lg')}<div><b>${esc(title)}</b><br>${esc(text)}<div class="acts"><a class="btn sm" href="${classicLink().href}">${esc(classicLink().text)}</a>${extra}</div></div></div>`;
 
 const NAMES = { covreview: 'Cover review' };
 
