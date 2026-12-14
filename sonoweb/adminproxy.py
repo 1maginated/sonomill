@@ -6,7 +6,7 @@ tab, which is the existing dashboard (dashboard\server.py, port 4540) served at 
   * only a signed-in session whose Navidrome account is an admin gets through (else: sign-in page or 403);
   * every request goes to 127.0.0.1:<dashboard port> with X-Sonomill-Proxy: <dashboard\proxy.token> and the admin's
     login name, so the dashboard knows it is a proxied admin and never "this PC": require_local() actions fail, and the
-    owner-only areas (Photos, the to-do list and the classic page) are refused or hidden there (13 Dec 2026: admins are owners);
+    owner-only areas (the to-do list and the classic page; Photos was removed 14 Dec 2026) are refused or hidden there (13 Dec 2026: admins are owners);
   * POSTs must carry X-Dash: 1 (the dashboard's own pages send it; a page on another site cannot add it without CORS);
   * HTML, JavaScript and CSS have their absolute /api/ and /app/ addresses rewritten to /sonomill/admin/..., because on the
     public address "/" is Navidrome.
@@ -23,8 +23,8 @@ from sonoweb import settings as S
 
 MOUNT = "/admin"                  # under the page prefix: /sonomill/admin/
 TOKEN_FILE = S.CONFIG.parent / "proxy.token"
-HIDE = {"hidePages": ["photos"],
-        "hideTabs": {"overview": ["todo"]}}
+HIDE = {"hidePages": [],
+        "hideTabs": {}}
 PASS_REQ = ("Content-Type", "Range", "If-None-Match", "If-Range", "Accept")
 PASS_RESP = ("Content-Type", "ETag", "Content-Range", "Accept-Ranges", "Last-Modified")
 TEXT = ("text/html", "text/javascript", "application/javascript", "text/css")
@@ -151,5 +151,34 @@ def forward(handler, method, sub, user, body=None, port=None, timeout=60):
             return handler._send_raw(r.status, data, ctype, extra)
         handler._send_raw(r.status, None, ctype, dict(extra, **{"Content-Length": r.getheader("Content-Length") or "0"}),
                           stream=r)
+    finally:
+        con.close()
+
+
+RESET_HEADER = "X-Sonomill-Reset"      # 14 Dec 2026 (item 27): never in PASS_REQ, so forward() can't carry it
+
+
+def call(op, payload, port=None, timeout=20):
+    """The listener page's own internal call to the dashboard's forgot-password routes (dashboard/resetapi.py), not a
+    browser request: POST /api/reset/<op> with the proxy token and X-Sonomill-Reset: 1. -> (status, dict).
+    (502, {...}) when the dashboard isn't running."""
+    import json
+    port = int(port or S.admin()["dashboard_port"])
+    data = json.dumps(payload).encode("utf-8")
+    headers = {"Host": "127.0.0.1:%d" % port, "X-Sonomill-Proxy": token(), RESET_HEADER: "1",
+               "Content-Type": "application/json", "Content-Length": str(len(data))}
+    con = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    try:
+        try:
+            con.request("POST", "/api/reset/" + op, body=data, headers=headers)
+            r = con.getresponse()
+            raw = r.read(65536)
+        except OSError:
+            return 502, {"error": "dashboard"}
+        try:
+            out = json.loads(raw or b"{}")
+        except ValueError:
+            out = {}
+        return r.status, out if isinstance(out, dict) else {}
     finally:
         con.close()

@@ -1,11 +1,16 @@
 # Sonomill Worker installer (was the laptop helper until 7 Dec 2026). Run on the second computer. docs/WORKER-SETUP.md.
+# 14 Dec 2026 (roadmap 37): pair with a code instead of copying the token. Run with -Server <the address you open the dashboard
+# with>; the installer asks for the code from Settings > Worker, picks this computer's address on the way to the server, gets
+# the token and adds a firewall rule for the server only (when run as administrator). -TokenFile still works as before.
 param(
-    [Parameter(Mandatory = $true)] [string] $BindAddress,
-    [Parameter(Mandatory = $true)] [string] $TokenFile,
+    [string] $BindAddress = '',
+    [string] $TokenFile = '',
+    [string] $Server = '',
+    [string] $PairCode = '',
+    [switch] $NoFirewall,
     [string] $InstallDir = (Join-Path $env:LOCALAPPDATA 'SonomillWorker'),
     [ValidateRange(1024, 65535)] [int] $Port = 8189,
     [ValidateSet('laptop', 'desktop', '')] [string] $WorkerProfile = '',
-    [string] $GitPullScript = '',                              # optional: the .ps1 the server's "Pull now" runs here (with -Force)
     [switch] $RegisterTask
 )
 
@@ -40,6 +45,25 @@ if ($RegisterTask -and $ownTask -and (@($ownTask.Actions | Where-Object { $_.Arg
     Start-Sleep -Seconds 2
 }
 
+if (-not $Server -and -not $TokenFile) { Fail 'Pass -Server <the Sonomill server address> to pair with a code, or -TokenFile with a copied token.' }
+$serverIp = $null; $serverPort = 4540; $serverHost = ''
+if ($Server) {
+    $serverHost = $Server.Trim() -replace '^https?://', '' -replace '/.*$', ''
+    if ($serverHost -match '^(.+):(\d+)$') { $serverHost = $Matches[1]; $serverPort = [int]$Matches[2] }
+    try {
+        $serverIp = @([System.Net.Dns]::GetHostAddresses($serverHost) | Where-Object { $_.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork })[0]
+    } catch { $serverIp = $null }
+    if (-not $serverIp) { Fail "Can't find the server '$serverHost'. Use the address you open the Sonomill dashboard with." }
+    if (-not $BindAddress) {
+        # This computer's own address on the way to the server (its Tailscale or LAN address).
+        $route = @(Find-NetRoute -RemoteIPAddress $serverIp.ToString() -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress } | Select-Object -First 1)
+        if (-not $route) { Fail "This computer has no route to $serverIp. Check that both are on the same network or Tailscale." }
+        $BindAddress = $route[0].IPAddress
+        Write-Output "Using this computer's address $BindAddress (the one it uses to reach the server)."
+    }
+}
+if (-not $BindAddress) { Fail 'Pass -BindAddress with this computer''s private LAN or Tailscale address.' }
+
 try { $ip = [System.Net.IPAddress]::Parse($BindAddress) } catch { Fail 'BindAddress must be an IPv4 address assigned to this laptop.' }
 if ($ip.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork -or
     [System.Net.IPAddress]::Any.Equals($ip) -or [System.Net.IPAddress]::Loopback.Equals($ip) -or
@@ -63,12 +87,30 @@ try {
 } finally {
     if ($portProbe) { $portProbe.Stop() }
 }
-if (-not (Test-Path -LiteralPath $TokenFile -PathType Leaf)) { Fail 'TokenFile does not exist.' }
-$token = (Get-Content -LiteralPath $TokenFile -Raw).Trim()
-if ($token.Length -lt 40) { Fail 'Token file looks too short; generate a new token on the Sonomill server.' }
-
 $sourceDir = $PSScriptRoot
 if (-not (Test-Path -LiteralPath (Join-Path $sourceDir 'worker-agent.py'))) { Fail 'Keep install.ps1 beside worker-agent.py.' }
+if ($Server -and -not $TokenFile) {
+    if (-not $PairCode) { $PairCode = Read-Host 'Pairing code from Settings > Worker on the server (such as K7QM-3XRD)' }
+    if (-not $PairCode.Trim()) { Fail 'No pairing code. Press "Pair a Worker" in Settings > Worker on the server, then run this again.' }
+    $pairBody = @{ code = $PairCode.Trim(); port = $Port; address = $BindAddress; name = $env:COMPUTERNAME; profile = $WorkerProfile } | ConvertTo-Json
+    $pairUrl = 'http://{0}:{1}/api/worker/pair' -f $serverHost, $serverPort
+    try {
+        $paired = Invoke-RestMethod -Method Post -Uri $pairUrl -Body $pairBody -ContentType 'application/json' -TimeoutSec 20
+    } catch {
+        $why = $_.ErrorDetails.Message
+        try { $why = ($why | ConvertFrom-Json).error } catch { }
+        if (-not $why) { $why = $_.Exception.Message }
+        Fail "Pairing didn't work: $why"
+    }
+    $token = [string]$paired.token
+    if ($token.Length -lt 40) { Fail 'The server sent no usable token. Make a new pairing code and try again.' }
+    Write-Output "Paired with the Sonomill server at $serverHost. It will reach this Worker at $BindAddress`:$Port."
+} else {
+    if (-not (Test-Path -LiteralPath $TokenFile -PathType Leaf)) { Fail 'TokenFile does not exist.' }
+    $token = (Get-Content -LiteralPath $TokenFile -Raw).Trim()
+    if ($token.Length -lt 40) { Fail 'Token file looks too short; generate a new token on the Sonomill server.' }
+}
+
 New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
 $agentPath = Join-Path $InstallDir 'worker-agent.py'
 $tokenDest = Join-Path $InstallDir 'worker.token'
@@ -77,7 +119,7 @@ $servicesPath = Join-Path $InstallDir 'services.json'
 Copy-Item -LiteralPath (Join-Path $sourceDir 'worker-agent.py') -Destination $agentPath -Force
 $restartPath = Join-Path $InstallDir 'restart.ps1'
 Copy-Item -LiteralPath (Join-Path $sourceDir 'restart.ps1') -Destination $restartPath -Force
-Copy-Item -LiteralPath $TokenFile -Destination $tokenDest -Force
+[System.IO.File]::WriteAllText($tokenDest, $token + "`n")          # written, never printed
 $oldServices = Join-Path $oldInstallDir 'services.json'
 if (-not (Test-Path -LiteralPath $servicesPath) -and (Test-Path -LiteralPath $oldServices)) {
     Copy-Item -LiteralPath $oldServices -Destination $servicesPath       # keep the LM Studio / ComfyUI commands you already set
@@ -102,13 +144,41 @@ if ($lms -and $services.lmstudio) {
         $services | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $servicesPath -Encoding utf8
     }
 }
-if ($GitPullScript) {
-    if (-not ([System.IO.Path]::IsPathRooted($GitPullScript)) -or -not $GitPullScript.ToLower().EndsWith('.ps1') -or -not (Test-Path -LiteralPath $GitPullScript -PathType Leaf)) {
-        Fail 'GitPullScript must be the full path of an existing .ps1 file.'
+# 14 Dec 2026 (roadmap 37): ComfyUI found in its usual folders (portable build or a git install with a venv). It listens on
+# this computer and on the Worker's address so the server can reach it; Stop ends only the program on ComfyUI's port.
+$comfyFound = $null
+if ($services.comfy -and -not $services.comfy.start) {
+    $roots = @("$env:USERPROFILE\ComfyUI_windows_portable", "$env:USERPROFILE\Desktop\ComfyUI_windows_portable",
+        "$env:USERPROFILE\Downloads\ComfyUI_windows_portable", 'C:\ComfyUI_windows_portable', 'D:\ComfyUI_windows_portable',
+        "$env:USERPROFILE\ComfyUI", "$env:USERPROFILE\Documents\ComfyUI", 'C:\ComfyUI', 'D:\ComfyUI')
+    foreach ($r in $roots) {
+        $portablePy = Join-Path $r 'python_embeded\python.exe'
+        if ((Test-Path -LiteralPath $portablePy) -and (Test-Path -LiteralPath (Join-Path $r 'ComfyUI\main.py'))) {
+            $comfyFound = $r
+            $services.comfy.start = @($portablePy, '-s', 'ComfyUI\main.py', '--windows-standalone-build', '--listen', "127.0.0.1,$BindAddress", '--port', '8188')
+            break
+        }
+        foreach ($venv in @('venv', '.venv')) {
+            $venvPy = Join-Path $r "$venv\Scripts\python.exe"
+            if ((Test-Path -LiteralPath $venvPy) -and (Test-Path -LiteralPath (Join-Path $r 'main.py'))) {
+                $comfyFound = $r
+                $services.comfy.start = @($venvPy, 'main.py', '--listen', "127.0.0.1,$BindAddress", '--port', '8188')
+                break
+            }
+        }
+        if ($comfyFound) { break }
     }
-    $GitPullScript = (Resolve-Path -LiteralPath $GitPullScript).Path
+    if ($comfyFound) {
+        $services.comfy.cwd = $comfyFound
+        if (-not $services.comfy.stop) {
+            $services.comfy.stop = @('powershell.exe', '-NoProfile', '-Command',
+                'Get-NetTCPConnection -LocalPort 8188 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ }')
+        }
+        $services | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $servicesPath -Encoding utf8
+    }
 }
-$config = [ordered]@{ bind_address = $BindAddress; port = $Port; token_file = $tokenDest; services_file = $servicesPath; profile = $WorkerProfile; git_pull_script = $GitPullScript }
+
+$config = [ordered]@{ bind_address = $BindAddress; port = $Port; token_file = $tokenDest; services_file = $servicesPath; profile = $WorkerProfile }
 $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding utf8
 
 # Restrict the token file to the current Windows account.
@@ -160,10 +230,31 @@ if ($RegisterTask) {
     }
 }
 
+# 14 Dec 2026 (roadmap 37): the firewall rule, for the server's address only. Needs an administrator window; otherwise the
+# exact command is printed. Skipped with -NoFirewall or when installing from a copied token file.
+if ($serverIp -and -not $NoFirewall) {
+    $ruleName = 'Sonomill Worker from server'
+    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    $sb = $serverIp.GetAddressBytes()
+    $fwProfile = if ($sb[0] -eq 100 -and $sb[1] -ge 64 -and $sb[1] -le 127) { 'Any' } else { 'Private' }
+    $fwCmd = "New-NetFirewallRule -DisplayName '$ruleName' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -RemoteAddress $serverIp -Profile $fwProfile"
+    if ($isAdmin) {
+        Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+        New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -RemoteAddress $serverIp.ToString() -Profile $fwProfile | Out-Null
+        Write-Output "Added the firewall rule '$ruleName': port $Port, from $serverIp only."
+    } else {
+        Write-Output "To let the server in, run this once in a PowerShell window opened as administrator:"
+        Write-Output "  $fwCmd"
+    }
+}
+
 Write-Output "Installed the Sonomill Worker ($WorkerProfile profile) in $InstallDir"
 Write-Output "It is bound only to $BindAddress`:$Port. Review services.json before using start/stop controls."
 if ($lms) { Write-Output 'LM Studio commands were found and added to services.json.' }
 else { Write-Output 'LM Studio was not found on PATH; configure its command in services.json if you want service controls.' }
+if ($comfyFound) { Write-Output "ComfyUI was found in $comfyFound and added to services.json." }
+elseif ($services.comfy -and -not $services.comfy.start) { Write-Output 'ComfyUI was not found in its usual folders; Sonomill leaves it off. Add its commands to services.json to use it.' }
+if (-not $Server) { Write-Output "On the Sonomill server, set laptop_ip to $BindAddress (Settings > Server config)." }
 Write-Output "On the Sonomill server, open Settings > Worker and choose '$(if ($WorkerProfile -eq 'desktop') { 'Always-on desktop' } else { 'Laptop' })' (or run: python worker_settings.py set profile=$WorkerProfile)."
 if ($oldTask -and -not $oldIsOurs) { Write-Output "A task named '$oldTaskName' that is not this helper's was left unchanged." }
 if (-not $RegisterTask) {

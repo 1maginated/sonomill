@@ -4,7 +4,7 @@ r"""brain.py - the library brain's say in the Daily mixes (31 Oct 2026).
 What it does
   Every night (run-digest.ps1, about 3:31 AM, before the 4 AM mix flip) `python brain.py --build` scores EVERY song in the library with
   the same evidence recommend.py uses (sound similarity to what you played lately via the CLAP+MERT vectors, long-term and recent
-  taste by cluster and genre, time-of-day context, skips, stars, freshness, anime and trip context) and saves a weight per song in
+  taste by cluster and genre, time-of-day context, skips, stars, freshness and trip context) and saves a weight per song in
   C:\navidrome\digest\brain-scores.json.  The weight is 0.45 for the lowest-scored song up to 1.75 for the highest (by rank, so the
   spread stays the same however the raw scores move).
 

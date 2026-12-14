@@ -55,7 +55,7 @@ export function mount(root, ctx) {
   const run = watchPanel(bodyOf(root, 'run'), 'covers', 30, r => {
     text(subOf(root, 'run'), (r && r.summary) || '');
     text(metaOf(root, 'run'), freshness(r));
-    const notes = (r.blocks || []).filter(b => b.type === 'text' && !b.legacy).map(b => `<p class="sx-foot">${esc(b.text)}</p>`).join('');
+    const notes = (r.blocks || []).filter(b => b.type === 'text').map(b => `<p class="sx-foot">${esc(b.text)}</p>`).join('');
     const ev = pick(r, 'table', 'Recent runner events');
     put(bodyOf(root, 'run'), block(pick(r, 'stats')) + block(pick(r, 'kv')) + notes + (ev ? `<details class="more-d"><summary>Recent runner events</summary>${block(ev)}</details>` : ''));
   }, () => put(bodyOf(root, 'run'), unavailable('The covers panel did not answer.')));

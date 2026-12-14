@@ -21,6 +21,24 @@ Every job notes where it ran and why, for example: "the Worker is not free (GPU 
 A job that is already running on the Worker stops at once when the switch goes off, the Worker goes on battery, the Worker
 is paused, or active hours end. If the Worker only gets busy, the job pauses for up to 10 minutes and then stops.
 
+## Models are unloaded when the Worker pauses
+
+Sonomill unloads the models it loaded on the Worker (ComfyUI's cover models, LM Studio models) as soon as:
+
+- you pause the Worker, active hours end, or the laptop switch goes off;
+- a rule that pauses a running job fails: a fullscreen game, a busy program, battery, low RAM or a hot GPU;
+- nobody has used them for `unload_idle_min` minutes (default 15; 0 means only on a pause);
+- a cover run ends.
+
+A model you loaded yourself is never touched, and while your own ComfyUI has a job queued, ComfyUI is left alone.
+Nothing has to be loaded by hand afterwards: ComfyUI loads its model again with the next cover, and LM Studio with the next
+request. The dashboard checks every 30 seconds, and only while Sonomill has something loaded there; a pause from
+Settings > Worker unloads at once. A cover run on the Worker computer follows the same rules: it does not start while the
+Worker is busy, and it pauses or stops like any other Worker job.
+
+From the command line on the server: `python worker_free.py status` (what Sonomill has loaded there) and
+`python worker_free.py free` (unload it now).
+
 ## Settings
 
 All settings live in the `worker` block of `dashboard/config.json`. Leave a key out to use the default.
@@ -42,6 +60,7 @@ Values in an older `covers-gate.json` `laptop_llm` block still count, but the `w
 | `active_hours` | "" | "" | e.g. `"22:00-07:00"`; empty means any time |
 | `fallback` | `["server", "cloud"]` | same | where a job goes when the Worker is not free |
 | `wait_sec` | 0 | 0 | with an empty `fallback`, how long a background job waits for the Worker |
+| `unload_idle_min` | 15 | 15 | unload Sonomill's models there after this many unused minutes; 0 = only on a pause |
 | `server_task`, `cloud_task` | `private`, `quick` | same | unused since the prompt box was removed (7 Dec 2026); kept so old configs still load |
 
 Example: the owner's setup. The laptop is used for other things, so it gets the laptop profile; when it is busy the server

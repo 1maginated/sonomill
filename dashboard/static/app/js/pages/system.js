@@ -128,18 +128,18 @@ function machines(root) {
     }, () => put(bodyOf(root, 'svc'), unavailable('The services check did not answer.'))),
     watchPanel(bodyOf(root, 'pwr'), 'server_power', 30, r => {
       text(subOf(root, 'pwr'), (r && r.summary) || '');
-      const st = (r.blocks || []).filter(b => b.type === 'stats' && !b.legacy).map(block).join('');
+      const st = (r.blocks || []).filter(b => b.type === 'stats').map(block).join('');
       const note = pick(r, 'text');
       put(bodyOf(root, 'pwr'), st + (note ? `<p class="sx-foot">${esc(note.text)}</p>` : ''));
     }, () => put(bodyOf(root, 'pwr'), unavailable('The power sensors did not answer.'))),
     watchPanel(bodyOf(root, 'lap'), 'laptop', 30, r => {
       text(subOf(root, 'lap'), (r && r.summary) || '');
       text(metaOf(root, 'lap'), freshness(r));
-      put(bodyOf(root, 'lap'), (r.blocks || []).filter(b => !b.legacy).map(blockTitled).join('') || unavailable('The laptop sent nothing.'));
+      put(bodyOf(root, 'lap'), (r.blocks || []).map(blockTitled).join('') || unavailable('The laptop sent nothing.'));
     }, e => put(bodyOf(root, 'lap'), unavailable('The laptop panel did not answer (' + (e.message || 'error') + '). If it says "failed to load", the dashboard needs a restart.'))),
     watchPanel(bodyOf(root, 'lpw'), 'laptop_power', 30, r => {
       text(subOf(root, 'lpw'), (r && r.summary) || '');
-      const bs = (r.blocks || []).filter(b => !b.legacy);
+      const bs = r.blocks || [];
       const main = bs.filter(b => b.type !== 'table').map(b => (b.type === 'text' ? `<p class="sx-foot">${esc(b.text)}</p>` : block(b))).join('');
       const tbl = bs.find(b => b.type === 'table');
       put(bodyOf(root, 'lpw'), (main || unavailable('No reading.')) + (tbl ? `<details class="more-d"><summary>All laptop sensors</summary>${block(tbl)}</details>` : ''));
@@ -155,9 +155,8 @@ function machines(root) {
 }
 
 /* ---------------- Backups ---------------- */
-// 2 Dec 2026: Sonomill's own backup (backup.py, restic) replaces the owner-only Google Drive notes. Git status shows only on the
-// server itself: the Admin tab (listener page) never has the git panel.
-const proxied = () => !!globalThis.SONO_ADMIN;
+// 2 Dec 2026: Sonomill's own backup (backup.py, restic) replaces the owner-only Google Drive notes. 14 Dec 2026: the owner's
+// personal git sync card was removed (it was never part of Sonomill).
 function sonoBackup(b) {
   if (!b) return waiting('Checking');
   if (b.error) return unavailable('The backup status could not be read: ' + b.error);
@@ -180,7 +179,6 @@ function backups(root) {
     ${section({ id: 'checks', ic: 'shield', title: 'Safety checks', sub: 'every check, passing ones included', cls: 'wide', body: waiting('Checking') })}
     ${section({ id: 'sono', ic: 'hard-drive', title: 'Sonomill backup', sub: 'settings, play history, database and covers, every night', body: waiting('Checking') })}
     ${section({ id: 'nd', ic: 'music', title: 'Music database', sub: "Navidrome's nightly copy", body: waiting('Checking') })}
-    ${proxied() ? '' : section({ id: 'git', ic: 'git-branch', title: 'Project files in git', sub: '', body: waiting('Checking') })}
     ${section({ id: 'restore', ic: 'file-text', title: 'How to restore', sub: '', cls: 'full', body: `<ol class="restore-steps">
       <li>List the backups: <code>python backup.py snapshots</code> (Docker: <code>docker compose exec scheduler python backup.py snapshots</code>).</li>
       <li>Restore one into an empty folder: <code>python backup.py restore latest --target /tmp/restore</code>. Nothing live is overwritten.</li>
@@ -202,11 +200,7 @@ function backups(root) {
     put(bodyOf(root, 'nd'), `<div class="kpis"><div class="kpi" data-tone="${age != null && age > 26 * 3600 ? 'warn' : ''}"><b>${age == null ? 'n/a' : esc(dur(age))}</b><span>since the newest copy</span><i>expected under 26 h</i></div>
       <div class="kpi"><b>${num(n)}</b><span>copies kept</span></div><div class="kpi"><b>${metric(f, 'nav_db_mb') == null ? 'n/a' : metric(f, 'nav_db_mb') + ' MB'}</b><span>database size</span></div></div>`);
   });
-  const w = proxied() ? { stop() {} } : watchPanel(bodyOf(root, 'git'), 'git_sync', 60, r => {
-    text(subOf(root, 'git'), (r && r.summary) || '');
-    put(bodyOf(root, 'git'), statList(pick(r, 'stats')) + `<a class="more" href="#/project/git">Commit or pull on Project, Git ${icon('arrow-right')}</a>`);
-  }, () => put(bodyOf(root, 'git'), unavailable('Git status did not answer.')));
-  return () => { stop(); stopW(); w.stop(); };
+  return () => { stop(); stopW(); };
 }
 
 /* ---------------- Ask ---------------- */

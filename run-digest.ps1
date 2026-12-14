@@ -32,9 +32,8 @@ for ($try = 1; $try -le 2; $try++) {
 try { & $py ($Nav + '\runlog.py') record --name 'nightly digest' --exit $code --msg ($line.Substring(0, [Math]::Min(300, $line.Length))) 2>$null | Out-Null } catch { }
 
 # --- Extra read-only digests (added 22 Oct): run after digest.py, each with its own time limit; a failure is logged and does not stop the others.
-# Immich life-context digest (reads timeline metadata through docker exec psql), then the MyAnimeList list import, then the AnimeThemes
-# opening/ending songs matched against the library (only needs the import's anime.json; its own cache keeps nightly runs short).
-# Nothing here writes to the music library, Immich or MyAnimeList; outputs go to C:\navidrome\digest\ and digest\anime\.
+# 14 Dec 2026 (owner's decision): the Immich life-context step and the MyAnimeList anime and manga imports (with the AnimeThemes
+# matching) were removed; they were the original server's own and their scripts were never in this repo. Outputs go to C:\navidrome\digest\.
 function Invoke-Extra([string]$name, [string]$script, [int]$limitSec, [string]$extraArgs = '') {
   # 22 Nov 2026 (multi-user readiness): a listener step is named like "digest[u2]", and PowerShell reads [ ] in a path as a
   # wildcard, so Start-Process could not open the redirect file and every listener step failed in 0 s with no output
@@ -65,14 +64,8 @@ function Invoke-Extra([string]$name, [string]$script, [int]$limitSec, [string]$e
 }
 $extraFail = 0
 & {
-  $c1 = Invoke-Extra 'immich' ($Nav + '\immich-digest.py') 180
-  $c2 = Invoke-Extra 'anime-import' ($Nav + '\anime-import.py') 300
-  # Added 15 Nov: manga list import (read-only, writes digest\manga\). Its result is NOT part of the digest's exit code.
-  $null = Invoke-Extra 'manga-import' ($Nav + '\manga-import.py') 120
   # Added 15 Nov: listening gap notice (read-only; writes digest\gap-notice.json and .md). Its result is NOT part of the digest's exit code.
   $null = Invoke-Extra 'gap-notice' ($Nav + '\gap-notice.py') 60
-  if ($c2 -eq 0) { $c3 = Invoke-Extra 'anime-themes' ($Nav + '\anime-themes.py') 600 }
-  else { Log 'anime-themes: skipped (the import failed)'; $c3 = 1 }
   # Added 24 Oct: ReplayGain for songs that arrived since the last run (writes REPLAYGAIN tags into new mp3 files), plus the repair pass
   # for silent or unreadable songs (repair-bad-audio.py: fresh download, up to 3 tries on different nights; the old file is kept in
   # D:\Music\bad-audio-quarantine). A song that stays bad is marked gave_up in replaygain-bad.json and logged.
@@ -117,13 +110,13 @@ $extraFail = 0
   $c6 = Invoke-Extra 'curator' ($Nav + '\curator.py') 300
 # Added 31 Oct (brain stage 3, phase 4): turns the slate into real Navidrome playlists. Exits quietly (nothing written) until set-nd-login.ps1 has been run; since 20 Nov it uses every brain slot the cap leaves.
 $c7 = Invoke-Extra 'curator-apply' ($Nav + '\curator_apply.py') 300 '--apply --if-login'
-  foreach ($x in @($c1, $c2, $c3, $c4, $c5, $c5b, $c5c, $c6, $c7)) { if ($x -ne 0 -and $extraFail -eq 0) { $extraFail = $x } }
+  foreach ($x in @($c4, $c5, $c5b, $c5c, $c6, $c7)) { if ($x -ne 0 -and $extraFail -eq 0) { $extraFail = $x } }
 }
 if ($code -eq 0 -and $extraFail -ne 0) { $code = $extraFail }
 
 # --- Other listeners (21 Nov 2026, multi-user slice 6, docs\MULTI_USER_PLAN.md 5.6): the per-user steps once per enabled user,
 # after the owner's, with SONO_UID set, so each reads only that user's plays and writes only digest\users\<uid>\. Owner-only steps
-# (Immich, anime, manga, gap notice) and song-level steps (ReplayGain, mix detection, lyrics) are not repeated. The lists are empty
+# (gap notice) and song-level steps (ReplayGain, mix detection, lyrics) are not repeated. The lists are empty
 # while users.json has "multiuser": false. Their results are logged but do not change the owner's exit code.
 foreach ($uid in @(& $py ($Nav + '\users.py') others digest 2>$null | Where-Object { $_ -match '^[a-z][a-z0-9]{0,15}$' })) {
   $env:SONO_UID = $uid

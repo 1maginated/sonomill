@@ -119,8 +119,22 @@ function people(root, d) {
     ${!others.length ? `<p class="calm-line lx-gap">${icon('info')}No other listeners yet. <a href="#/listeners/add">Add someone</a>: Sonomill makes their Navidrome account for you.</p>` : ''}
     ${on ? `<div class="switchrow lx-gap"><div><b>Pause everyone</b><div class="muted">Stops every sync, mix, digest and Discovery run for other listeners at once (multi-user off). Your own runs carry on exactly as before. Their songs, lists and accounts stay; they can still log in and play. Turn it back on under Access.</div></div>
       <button type="button" class="btn" data-do="pauseall">Pause everyone</button></div><div class="lx-res" aria-live="polite"></div>` : ''}`;
-  return section({ id: 'sum', ic: 'users', title: 'Listeners', sub: on ? 'multi-user is on' : 'multi-user is off', cls: 'full', body: head }) +
+  return resetCard(d) + section({ id: 'sum', ic: 'users', title: 'Listeners', sub: on ? 'multi-user is on' : 'multi-user is off', cls: 'full', body: head }) +
     d.people.map(p => personCard(p, d)).join('');
+}
+
+// 14 Dec 2026 (item 27): "Forgot password?" requests from the sign-in page. Approve only if you know it was them; that browser
+// then sets the new password itself within 24 hours. No link or code is ever sent anywhere.
+function resetCard(d) {
+  const rows = d.resets || [];
+  if (!rows.length) return '';
+  const when = t => new Date(t * 1000).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const body = rows.map(r => `<div class="switchrow lx-gap"><div><b>${esc(r.login)}</b> asked ${esc(when(r.created))}
+      <div class="muted">From ${esc(r.device)}.${r.other_device === 'yes' ? ' Their signed-in device said it was them.' : ''}</div></div>
+      <div class="lx-btns"><button type="button" class="btn pri" data-do="reset_approve" data-rid="${esc(r.id)}">Approve</button>
+      <button type="button" class="btn" data-do="reset_deny" data-rid="${esc(r.id)}">Deny</button></div></div>`).join('') +
+    '<div class="lx-res" aria-live="polite"></div>';
+  return section({ id: 'resets', ic: 'lock', title: 'Password resets', sub: `${rows.length} waiting`, cls: 'full', body });
 }
 
 function collect(card) {
@@ -364,6 +378,7 @@ export function mount(root, ctx) {
       return;
     }
     if (k === 'pauseall') { if (await run(b, 'switch', { key: 'multiuser', on: false })) again(); return; }
+    if (k === 'reset_approve' || k === 'reset_deny') { if (await run(b, k, { id: b.dataset.rid })) again(); return; }
     if (k === 'log') {
       const r = await run(b, 'log', { uid, log: b.dataset.log });
       if (r) {                                                  // keep it on screen through the 30 s refresh, until Hide

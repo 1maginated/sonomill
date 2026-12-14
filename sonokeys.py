@@ -7,7 +7,7 @@ Where a value comes from (first match wins):
   1. an environment variable  SONO_<ID>          e.g. SONO_LASTFM_API_KEY, SONO_MUSICBRAINZ_CONTACT (Docker: put it in .env)
   2. dashboard\keys.secrets.json                 written by the dashboard's Settings > Services and keys (git-ignored,
                                                  never exported, never copied over by an upgrade; 0600 on Linux/macOS)
-  3. an older key file next to the project       lastfm.key, freellm.key, immich.key (installs from
+  3. an older key file next to the project       lastfm.key, freellm.key (installs from
                                                  before this file keep working; Settings shows "older key file")
   4. for the MusicBrainz contact only: config.json "sources" "musicbrainz_contact"
 
@@ -73,11 +73,6 @@ SERVICES = {
         "what": "Only if you run a FreeLLMAPI gateway on this PC (port 31415): cloud fallback models for playlist names.",
         "used_by": "curator.py", "get_url": "", "get_hint": "The key your FreeLLMAPI gateway prints.",
         "placeholder": "", "legacy": "freellm.key"},
-    "immich_api_key": {
-        "label": "Immich API key", "kind": "secret", "local_only": True,
-        "what": "Only if you run Immich (photos) on this PC: the Photos page and health checks.",
-        "used_by": "Photos page, system history", "get_url": "",
-        "get_hint": "Immich: Account settings, API keys.", "placeholder": "", "legacy": "immich.key"},
     # 2 Dec 2026: backups (backup.py, docs/BACKUPS.md) and alerts (health_alerts.py, docs/HEALTH.md)
     "backup_repository": {
         "label": "Backup location", "kind": "secret",

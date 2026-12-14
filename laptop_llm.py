@@ -65,8 +65,9 @@ def _comfy_busy(url):
         return None
 
 
-def evaluate(phase):
-    """Return a list of failed rules as strings (empty list = the laptop is free). The limits are worker_settings.load()."""
+def evaluate(phase, net=True):
+    """Return a list of failed rules as strings (empty list = the laptop is free). The limits are worker_settings.load().
+    net=False skips the link speed test (worker_free.py's watcher: a slow link is no reason to unload a model)."""
     lap, llm = _cfg()
     rules = WS.load()
     if os.environ.get("LAPTOP_LLM_NO_RAM_FLOOR") == "1":    # the one-off benchmark switch above applies to the worker limits too
@@ -80,6 +81,8 @@ def evaluate(phase):
     bad = WR.evaluate(st, rules, phase, comfy_jobs=_comfy_busy(lap["comfy_url"]))
     if phase == "idle" and (st.get("idle_sec") or 0) < llm["min_idle_sec"]:
         bad.append("laptop in use (last input %d s ago, need %d s)" % (st.get("idle_sec") or 0, llm["min_idle_sec"]))
+    if not net:
+        return bad
     net = lap.get("net", {"min_mbps": 8, "max_rtt_ms": 250, "probe_kb": 1024})   # slow wifi: same limits as the cover gate
     try:
         _, rtt = _get(lap["agent_url"] + "/blob?kb=1", 5, headers=LC._headers())
@@ -120,8 +123,9 @@ def _is_hard(reasons):
     return any(str(r).startswith(HARD_PREFIX) for r in reasons)
 
 
-def check(phase="idle", fresh=False):
-    """(ok, [failed rules]). The switch is checked first and is never cached: OFF means no connection to the laptop is made."""
+def check(phase="idle", fresh=False, net=True):
+    """(ok, [failed rules]). The switch is checked first and is never cached: OFF means no connection to the laptop is made.
+    net=False (no link speed test) is never cached, so a job's own check always includes the link."""
     if not LS.enabled():
         return False, ["the laptop switch on the dashboard is OFF"]
     try:
@@ -137,14 +141,15 @@ def check(phase="idle", fresh=False):
         ttl = 20
     with _lock:
         c = _cache.get(phase)
-        if c and not fresh and now - c[0] < ttl:
+        if c and not fresh and net and now - c[0] < ttl:
             return c[1], list(c[2])
     try:
-        bad = evaluate(phase)
+        bad = evaluate(phase) if net else evaluate(phase, net=False)
     except Exception as e:
         bad = ["gate check failed (%s)" % type(e).__name__]
-    with _lock:
-        _cache[phase] = (time.time(), not bad, list(bad))
+    if net:
+        with _lock:
+            _cache[phase] = (time.time(), not bad, list(bad))
     return (not bad), bad
 
 
@@ -227,24 +232,46 @@ def acquire(cancelled=lambda: False, phase="idle"):
         return False, str(e)
 
 
-def guard(cancelled=lambda: False, note=lambda s: None):
+def _free(reasons, note):
+    """14 Dec 2026 (owner: models stayed loaded while paused): unload what Sonomill loaded on the Worker. Never raises."""
+    try:
+        import worker_free
+        return worker_free.free(reasons, log=note)
+    except Exception:
+        return []
+
+
+def guard(cancelled=lambda: False, note=lambda s: None, reload=None):
     """Call before EVERY model call of a laptop job. None = go ahead; a string = the reason the job must stop.
-    Switch OFF, battery or agent gone stop it at once; a busy laptop (game, ComfyUI job, slow link, low RAM) pauses it up to pause_max_sec."""
+    Switch OFF, battery or agent gone stop it at once; a busy laptop (game, ComfyUI job, slow link, low RAM) pauses it up to pause_max_sec.
+    14 Dec 2026: every pause and every stop first unloads the models Sonomill loaded there (worker_free.py), so a game gets the memory.
+    reload: optional callable run when a pause ends, to load the model again (lmgate.ensure); it returns (ok, why) or None.
+    Without it the next call loads lazily (ComfyUI and LM Studio both load on demand)."""
     t0, told = time.time(), False
     while True:
         ok, bad = check("running")
         if ok:
+            if told and reload is not None:
+                try:
+                    r = reload()
+                except Exception as e:
+                    r = (False, type(e).__name__)
+                if isinstance(r, tuple) and not r[0]:
+                    return "could not load the model again after the pause: %s" % (r[1] if len(r) > 1 else "")
             return None
         if _is_hard(bad):
+            _free(bad, note)
             return "; ".join(bad)
         try:
             limit, poll = _cfg()[1]["pause_max_sec"], _cfg()[1].get("pause_poll_sec", 20)
         except Exception:
             limit, poll = 600, 20
         if time.time() - t0 > limit:
+            _free(bad, note)
             return "the laptop was still not free after %d s: %s" % (limit, "; ".join(bad))
         if not told:
             note("paused, the laptop is busy: " + "; ".join(bad))
+            _free(bad, note)
             told = True
         t1 = time.time()
         while time.time() - t1 < poll:
