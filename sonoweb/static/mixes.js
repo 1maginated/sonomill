@@ -1,7 +1,8 @@
 // mixes.js - a mix's songs on the listener page (14 Dec 2026, roadmap item 28a; sonoweb/playlistweb.py).
 // Any button with data-mix="<playlist id>" (the mix cards on Home and Mixes) opens the dialog: the songs, an "Add to" button
 // per song (static/addto.js), "Keep a copy" (a playlist of your own that Sonomill's next run won't replace) and, where
-// Navidrome shares this page's host name, a link that opens the mix in Navidrome. Everything runs with your own login.
+// Navidrome shares this page's host name, a link that opens the mix in Navidrome. On Sonomill's own mixes, "More like
+// this" / "Less like this" steer the next mixes (item 28b, sonoweb/mixfeedback.py). Everything runs with your own login.
 "use strict";
 (() => {
   const url = (p) => (typeof U === "function" ? U(p) : p.replace(/^\//, ""));
@@ -51,6 +52,11 @@
         <button type="button" class="primary" data-keep aria-expanded="false" aria-controls="mixKeep">Keep a copy</button>
         ${nav ? `<a class="as-btn" href="${e2(nav)}" target="_blank" rel="noopener">Open in Navidrome</a>` : ""}
       </div>
+      ${m.kind !== "other" ? `<div class="mixvote"><span class="muted small">Steer your next mixes</span>
+        <div class="seg" role="group" aria-label="Steer your next mixes">
+          <button type="button" data-vote="more" aria-pressed="${m.vote === "more"}">More like this</button>
+          <button type="button" data-vote="less" aria-pressed="${m.vote === "less"}">Less like this</button>
+        </div></div>` : ""}
       <form id="mixKeep" class="mixkeep" hidden>
         <label>Name of your copy <input name="name" maxlength="60" autocomplete="off" required value="${e2(m.copy_name)}"></label>
         <p class="muted small">Sonomill rebuilds this mix on its next run. Your copy is a playlist of your own, so it stays as it is.</p>
@@ -64,6 +70,7 @@
       <div class="row end"><button type="button" data-close>Close</button></div>`;
     wireClose(d, opener);
     wireKeep(d, m);
+    wireVote(d, m);
     const first = d.querySelector("[data-keep]"); if (first) first.focus();
   }
 
@@ -90,6 +97,22 @@
       } catch (x) { err.textContent = x.message; }
       finally { btn.disabled = false; }
     });
+  }
+
+  // 28b: one vote per mix; tapping the pressed button again takes the vote back
+  function wireVote(d, m) {
+    const bs = [...d.querySelectorAll("[data-vote]")];
+    bs.forEach((b) => b.addEventListener("click", async () => {
+      const vote = b.getAttribute("aria-pressed") === "true" ? "none" : b.dataset.vote;
+      bs.forEach((x) => { x.disabled = true; });
+      try {
+        const r = await call("/api/playlists/feedback", { playlist: m.id, vote });
+        m.vote = r.vote || "";
+        bs.forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.vote === m.vote)));
+        say(r.message);
+      } catch (x) { say(x.message); }
+      finally { bs.forEach((x) => { x.disabled = false; }); }
+    }));
   }
 
   document.addEventListener("click", (ev) => {

@@ -237,7 +237,9 @@ with any check still to run on the server named.
 28. Mixes made useful on the listener page: tracklist, keep a copy, more or less like this, refresh, play in Navidrome.
     Shares the playlist picker with item 40. (Should; 28a built 14 Dec, PR open: tap a mix to see its songs, "Add to"
     per song, "Keep a copy" as a playlist of your own, "Open in Navidrome" where Navidrome shares the page's host name.
-    Still to do as 28b: more or less like this, into the taste layer, and "Refresh now")
+    28b built 14 Dec, PR open: "More like this" / "Less like this" on Sonomill's own mixes, as fading taste-layer events.
+    Left as 28c: "Refresh now". Daily mixes are one fixed list per day on purpose, so a re-roll needs a small design
+    first: a per-listener request the server's own schedule picks up, with a daily limit)
 26. Wallpapers per account, opt-in, with a separate mobile picture and the wallpaper colours used as tokens (bug 2).
     Needs the owner's yes on opt-in and a PRIVACY.md update **[owner]**. (Could)
 21, 22. **Built:** source song counts (PR #139) and labelled play counts (PR #140). Mix counts checked in 36e.
