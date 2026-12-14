@@ -5,12 +5,6 @@
     {"label": "Library", "path": "D:\\Music\\library"},
     {"label": "Digest", "path": "C:\\navidrome\\digest"}
   ],
-  "next": [
-    {"label": "Backlog (project-todo.json)", "path": "C:\\navidrome\\project-todo.json"},
-    {"label": "Auto status doc", "path": "C:\\navidrome\\digest\\PROJECT_AUTO.md"},
-    {"label": "Watcher log", "path": "C:\\navidrome\\digest\\project-watch.log"},
-    {"label": "Project report", "path": "C:\\navidrome\\Navidrome_Music_Server_Project_Report.md"}
-  ],
   "overview": [
     {"label": "Digest folder", "path": "C:\\navidrome\\digest"},
     {"label": "Auto status doc", "path": "C:\\navidrome\\digest\\PROJECT_AUTO.md"},

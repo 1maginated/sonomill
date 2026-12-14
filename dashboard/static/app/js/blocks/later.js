@@ -1,5 +1,5 @@
 // later.js - blocks whose real interface arrives in a later phase (plan 11.3), plus the brain-playlist table (Phase 7: its buttons use the dispatcher).
-import { esc, classicLink } from '../util.js';
+import { esc } from '../util.js';
 import { arr } from './shared.js';
 import { icon } from '../ui/icon.js';
 import { statusPill } from '../ui/pill.js';
@@ -7,8 +7,8 @@ import { post } from '../api.js';
 import { confirmDialog, promptDialog } from '../ui/confirm.js';
 import { toast } from '../ui/toast.js';
 
-const note = (title, text, extra = '') =>
-  `<div class="empty later">${icon('monitor', 'lg')}<div><b>${esc(title)}</b><br>${esc(text)}<div class="acts"><a class="btn sm" href="${classicLink().href}">${esc(classicLink().text)}</a>${extra}</div></div></div>`;
+const note = (title, text) =>
+  `<div class="empty later">${icon('monitor', 'lg')}<div><b>${esc(title)}</b><br>${esc(text)}</div></div>`;
 
 const NAMES = { covreview: 'Cover review' };
 
@@ -16,8 +16,7 @@ const NAMES = { covreview: 'Cover review' };
 export const widget = b => {
   const name = b.name || b.type;
   if (name === 'covreview') return `<div data-widget="${name}"></div>`;   // mounted once by blocks/hydrate.js (Phase 8b, 8c)
-  const extra = '';
-  return note(NAMES[name] || 'Interactive module', 'This runs in the classic dashboard until Phase 8.', extra);
+  return note(NAMES[name] || 'Interactive module', 'This module is not available in this version of the dashboard.');
 };
 
 // playlist brain: the table is shown, with the Keep / Drop / Rename buttons fully wired up

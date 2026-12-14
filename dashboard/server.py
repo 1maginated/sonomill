@@ -445,9 +445,10 @@ def static_file(rel):
 # X-Sonomill-Proxy: <the secret in dashboard/proxy.token>. Such a request is never "this PC": require_local() actions fail, the
 # owner-only areas below are refused, and the hidden panels never appear in /api/panels, /api/feed or /api/panel/<id>.
 PROXY_TOKEN = HERE / "proxy.token"
-# 13 Dec 2026 (roadmap item 18, owner's decision: admins are owners): admins reach everything the owner does, except the
-# classic page. The security camera (13 Dec) and the Photos page with its Immich panel (14 Dec, item 35) were removed.
-PROXY_DENY = ("/legacy",)
+# 13 Dec 2026 (roadmap item 18, owner's decision: admins are owners): admins reach everything the owner does. The security camera
+# (13 Dec), the Photos page with its Immich panel (14 Dec, item 35) and the classic /legacy page (14 Dec, owner's decision) were
+# removed, so nothing is denied by path now.
+PROXY_DENY = ()
 # 10 Dec 2026: cover review (/review, /api/review/*, panel "review") is open to the Admin tab. The owner runs the server only
 # through it now, and Navidrome admins are Sonomill admins; ids are checked against the cover list and posts need X-Dash.
 # Panels from the private folder (LOCAL_PANELS) are hidden too, without being named here. The cover experiments, model
@@ -1002,15 +1003,13 @@ class Handler(BaseHTTPRequestHandler):
             path = self.path.split("?")[0]
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             qp = (q.get("path") or [""])[0]
-            # ---- Main app at /; /next stays as an alias, classic page at /legacy ----
+            # ---- Main app at /; /next stays as an alias (the classic /legacy page was removed 14 Dec 2026) ----
             if path.startswith("/app/"):
                 sf = static_file(path[len("/app/"):])
                 return self._send_static(*sf) if sf else self._send(404, {"error": "not found"})
             if path in ("/", "/index.html", "/next", "/next/"):
                 sf = static_file("index.html")
                 return self._send_static(*sf) if sf else self._send(404, {"error": "the new app is not installed yet"})
-            if path == "/legacy":
-                return self._send(200, (HERE / "static" / "index.html").read_bytes(), "text/html; charset=utf-8")
             if path.startswith("/api/action/"):
                 return self._send(405, {"error": "POST only"})
             if path == "/api/feed":

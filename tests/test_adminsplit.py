@@ -101,7 +101,7 @@ class AdminProxyTest(HomeServerTest):
         self.assertNotIn("Cookie", sent)                                           # the listener page session stays here
         st, js, _ = self.raw("GET", "/sonomill/admin/_sono.js", ck)
         self.assertIn(b"SONO_ADMIN", js)
-        self.assertIn(b'"todo"', js)                                            # the owner's To do tab stays hidden
+        self.assertIn(b'"hideTabs": {}', js)                                    # 14 Dec 2026: the To do tab is gone, nothing to hide
 
     def test_posts_need_the_dashboard_header(self):
         ck, _ = self.login("boss")
@@ -145,10 +145,10 @@ class DashboardProxyGate(unittest.TestCase):
     def test_token_and_deny_list(self):
         self.assertEqual(self.get("/app/nope.js", "wrong"), 403)
         self.assertEqual(self.get("/app/nope.js", "T" * 43), 404)                 # through the gate, then simply not found
-        self.assertEqual(self.get("/legacy", "T" * 43), 403)
+        self.assertEqual(self.get("/legacy", "T" * 43), 404)            # 14 Dec 2026: the classic page is gone
         self.assertEqual(self.get("/api/panel/immich", "T" * 43), 404)            # 14 Dec 2026: the panel is gone (item 35)
         # 13 Dec 2026 (roadmap item 18, admins are owners): the rest of the owner's areas open to admins
-        self.assertEqual(self.server.PROXY_DENY, ("/legacy",))
+        self.assertEqual(self.server.PROXY_DENY, ())
         self.assertEqual(self.server.PROXY_HIDDEN, set())
 
     def test_cover_review_opens_in_the_admin_tab(self):
@@ -161,8 +161,7 @@ class DashboardProxyGate(unittest.TestCase):
             for p in ("/api/review/list", "/api/review/apply-status", "/review"):
                 self.assertEqual(self.get(p, "T" * 43), 200, p)
         self.assertNotIn("review", self.server.PROXY_HIDDEN)
-        for p in ("/legacy",):
-            self.assertEqual(self.get(p, "T" * 43), 403, p)
+        self.assertEqual(self.get("/api/panel/immich", "T" * 43), 404)      # 14 Dec 2026: the Photos panel is gone (item 35)
 
     def test_proxied_is_never_local_and_hidden_entries_drop(self):
         h = self.server.Handler.__new__(self.server.Handler)
