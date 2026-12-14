@@ -44,6 +44,11 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 - Project > Map and the owner's own leftovers: the project overview (`project_state.py`), the Immich restart in
   `boot-check.ps1`, the classic page's `POST /api/laptop` and `/api/brain/*` routes (the panels' own buttons do the same),
   and the Project Watch, C to E Sync and Doc Maintenance jobs in System > Jobs and the morning check.
+- The MyAnimeList anime and manga imports in the nightly digest, the small taste bonus they gave anime openings and
+  endings, the "Anime themes for you" brain list, and the Google Takeout fallback in Discovery. They read the original
+  server's own files and were never set up on another install, so fresh installs no longer log a failed anime step
+  every night. Listener settings no longer show the Anime and YouTube Takeout switches. Opt-in taste connectors may
+  come back later (roadmap item 42).
 
 ## [0.2.0] - 2026-12-11
 

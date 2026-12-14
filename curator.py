@@ -3,7 +3,7 @@ r"""curator.py - brain stage 3, phase 0: the SHADOW SLATE (31 Oct 2026).  Plan: 
 
 Each run looks at the listening evidence and proposes which playlists to make today, not just new songs for fixed boxes:
   generators  artist core, sound cluster, genre now, locked-in sessions, late night, played-then-forgotten, new arrivals,
-              anime themes, unheard picks, and one "just outside your lane" wildcard
+              unheard picks, and one "just outside your lane" wildcard
   scoring     sound coherence of the songs, fit to current taste (brain scores), strength of the evidence, skip risk
   slate       best concepts first, no two lists sharing more than 35% of their songs, at most 2 of a kind, up to 10 lists
 Phase 1: a model names each list, writes a one-line reason and may doubt a set (a doubted list is dropped only if it is also
@@ -56,7 +56,7 @@ DUP_SIM = 0.965        # near-identical neighbours (remix, slowed copy of the sa
 MAX_OVERLAP = 0.35
 MAX_PER_TYPE = 2
 SLOT = {"rotation": "staple", "sound": "staple", "genre": "staple", "unheard": "staple", "fresh": "staple", "artist": "experiment", "session": "experiment",
-        "late": "experiment", "forgotten": "experiment", "anime": "experiment", "edge": "wildcard"}
+        "late": "experiment", "forgotten": "experiment", "edge": "wildcard"}
 C = {}
 
 
@@ -315,15 +315,6 @@ def gen_fresh():
                     pick(by_score(cand)), min(1.0, len(cand) / 60.0), {"candidates": len(cand)})]
 
 
-def gen_anime():
-    cand = [r["id"] for r in C["rows"].values() if r["anime_bonus"] > 0]
-    if len(cand) < 8:
-        return []
-    return [concept("anime", "anime", "Anime themes for you",
-                    "%d songs are openings or endings of anime you rated highly or are watching now (high-confidence matches only)." % len(cand),
-                    pick(by_score(cand)), min(1.0, len(cand) / 20.0), {"candidates": len(cand)})]
-
-
 def gen_unheard():
     cand = [r["id"] for r in C["rows"].values() if r["unplayed"]]
     # 20 Nov 2026 (song families, docs/SONG_IDENTITY.md): an unplayed slowed / sped-up / remix version of a song you already play
@@ -371,8 +362,8 @@ def clean_name(n):
     return "".join(ch for ch in str(n) if ch not in BAD_CHARS).strip()[:30]
 
 
-GENERATORS = (gen_rotation, gen_artist, gen_sound, gen_genre, gen_session, gen_late, gen_forgotten, gen_fresh, gen_anime, gen_unheard, gen_edge)
-MIN_FOR = {"anime": 8, "rotation": 10}
+GENERATORS = (gen_rotation, gen_artist, gen_sound, gen_genre, gen_session, gen_late, gen_forgotten, gen_fresh, gen_unheard, gen_edge)
+MIN_FOR = {"rotation": 10}
 
 
 # ----------------------------------------------------------------------------------------------- scoring and slate
