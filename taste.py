@@ -15,6 +15,8 @@ What it adds
     skips           exact stop points from the Sonomill Bridge plugin (digest\playback-events.jsonl, "ended" with skipped),
                     then skipdata.py's judged skips for anything the plugin did not see; under 30 s counts -0.5, later +0.3
     likes / bans    a star counts as a like (+3), a 1-star rating as a ban (-5)
+    mix votes       "More / Less like this" on a mix (sonoweb/mixfeedback.py): each of its songs +0.6 or -0.6, fading
+                    with a 21-day half-life (14 Dec 2026, item 28b)
 
   Outputs (per user, in users.state_dir()):  taste-profile.json (read by recommend.py, radio.py and curator.py),
   taste-state.json (cluster centres and burst timers kept between nights) and taste-report.md (what it saw, for people).
@@ -265,9 +267,11 @@ def collect(now, uid=None):
     events, counts = gather_events(scrobbles, browser, gap, judged, stops, stars, bans, now,
                                    merge=lambda a, b: digest.merge_browser_plays(a, b, songs))
     picks = onboarding_events(uid, now, tracks)
-    if picks:
-        events = sorted(list(events) + picks, key=lambda e: (e.ts, e.track_id))
+    votes = mix_events(uid, now, tracks, nd2vid)
+    if picks or votes:
+        events = sorted(list(events) + picks + votes, key=lambda e: (e.ts, e.track_id))
     counts["onboarding_picks"] = len(picks)
+    counts["mix_votes"] = len(votes)
     counts["vectors"] = vnote
     counts["library_tracks"] = len(tracks)
     return events, tracks, counts, {"songs": songs, "ids": ids, "index": index, "matrix": matrix}
@@ -282,6 +286,22 @@ def onboarding_events(uid, now, tracks):
     except Exception:
         return []
     return [Event(sid, float(t), "pick", None, float(w), float(hl)) for sid, t, w, hl in rows if sid in tracks]
+
+
+def mix_events(uid, now, tracks, nd2vid):
+    """14 Dec 2026 (item 28b): "More / Less like this" on a mix (sonoweb/mixfeedback.py) as "pick" Events, one per song,
+    with their own weight and half-life, for songs in this library only. [] when never used or anything fails."""
+    try:
+        from sonoweb import mixfeedback
+        rows = mixfeedback.taste_events(uid, now)
+    except Exception:
+        return []
+    out = []
+    for nd_id, t, w, hl in rows:
+        sid = nd2vid.get(nd_id)
+        if sid in tracks:
+            out.append(Event(sid, float(t), "pick", None, float(w), float(hl)))
+    return out
 
 
 def _stars_and_bans(uid, nd2vid, db):
