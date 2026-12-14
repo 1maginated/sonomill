@@ -771,6 +771,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._login(body)
             if path == "/api/me/password":
                 return self._password(body)
+            if path in ("/api/reset/request", "/api/reset/finish"):      # 14 Dec 2026 (item 27): forgot password
+                from sonoweb import resetweb
+                fn = resetweb.request if path.endswith("request") else resetweb.finish
+                res, extra = fn(self, sys.modules[__name__], body, ApiError)
+                return self._send(200, res, extra=extra)
+            if path == "/api/me/reset/answer":
+                from sonoweb import resetweb
+                return self._send(200, resetweb.answer(self, sys.modules[__name__], self._session(), body, ApiError))
             if path == "/api/logout":
                 drop_session(self._sid())
                 return self._send(200, {"ok": True}, extra={"Set-Cookie": "%s=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict%s" % (
@@ -939,6 +947,12 @@ class Handler(BaseHTTPRequestHandler):
             return direct_route(self.headers.get("Host") or "")
         if path == "/api/ping":                                       # the probe from the Funnel page (CORS for that page only)
             raise _Ping()
+        if path == "/api/reset/status":                               # 14 Dec 2026 (item 27): no sign-in needed
+            from sonoweb import resetweb
+            return resetweb.status(self, sys.modules[__name__], ApiError)
+        if path == "/api/me/reset":
+            from sonoweb import resetweb
+            return resetweb.mine(self, sys.modules[__name__], self._session(), ApiError)
         if path == "/api/home":                                       # 30 Nov 2026 (#17): the listener's own dashboard
             s = self._session(listener=True)
             if not S.dash()["enabled"]:

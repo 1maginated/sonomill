@@ -153,3 +153,32 @@ def forward(handler, method, sub, user, body=None, port=None, timeout=60):
                           stream=r)
     finally:
         con.close()
+
+
+RESET_HEADER = "X-Sonomill-Reset"      # 14 Dec 2026 (item 27): never in PASS_REQ, so forward() can't carry it
+
+
+def call(op, payload, port=None, timeout=20):
+    """The listener page's own internal call to the dashboard's forgot-password routes (dashboard/resetapi.py), not a
+    browser request: POST /api/reset/<op> with the proxy token and X-Sonomill-Reset: 1. -> (status, dict).
+    (502, {...}) when the dashboard isn't running."""
+    import json
+    port = int(port or S.admin()["dashboard_port"])
+    data = json.dumps(payload).encode("utf-8")
+    headers = {"Host": "127.0.0.1:%d" % port, "X-Sonomill-Proxy": token(), RESET_HEADER: "1",
+               "Content-Type": "application/json", "Content-Length": str(len(data))}
+    con = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    try:
+        try:
+            con.request("POST", "/api/reset/" + op, body=data, headers=headers)
+            r = con.getresponse()
+            raw = r.read(65536)
+        except OSError:
+            return 502, {"error": "dashboard"}
+        try:
+            out = json.loads(raw or b"{}")
+        except ValueError:
+            out = {}
+        return r.status, out if isinstance(out, dict) else {}
+    finally:
+        con.close()

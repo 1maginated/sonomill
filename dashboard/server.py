@@ -867,11 +867,35 @@ class Handler(BaseHTTPRequestHandler):
         log("action %s/%s from %s -> %s" % (pid, act, self.client_address[0], code))
         return self._send(code, res)
 
+    def _reset(self, route):
+        """POST /api/reset/<op> (14 Dec 2026, item 27 forgot password; dashboard/resetapi.py). Only the listener page calls it: a
+        valid proxy token (checked in parse_request) plus X-Sonomill-Reset: 1, which the Admin tab's proxy never passes on, so
+        neither a browser nor an admin page can reach these. Everything else gets a plain 404."""
+        if not getattr(self, "_proxied", False) or self.headers.get("X-Sonomill-Reset") != "1":
+            return self._send(404, {"error": "not found"})
+        op = route[len("/api/reset/"):]
+        if not re.fullmatch(r"[a-z_]{1,20}", op):
+            return self._send(404, {"error": "not found"})
+        body = self._json(8192)
+        if body is None:
+            return self._send(400, {"error": "bad json"})
+        import resetapi
+        try:
+            code, res = resetapi.handle(op, body, log)
+        except Exception:
+            log("reset %s error: %s" % (op, traceback.format_exc().splitlines()[-1]))
+            return self._send(500, {"error": "reset failed"})
+        if code == 200 and op in ("finish", "answer"):
+            _results.pop("listeners", None)
+        return self._send(code, res)
+
     def do_POST(self):
         try:
             route = self.path.split("?")[0]
             if route.startswith("/api/action/"):
                 return self._action(route)
+            if route.startswith("/api/reset/"):
+                return self._reset(route)
             if route.startswith("/api/review/"):
                 return self._review("POST", route, {})
             if route.startswith("/api/cover-audit/"):
@@ -1119,6 +1143,15 @@ if __name__ == "__main__":
             log("worker model watcher started")
         except Exception:
             log("worker model watcher failed: " + traceback.format_exc().splitlines()[-1])
+    def _reset_sweep():                                 # 14 Dec 2026 (item 27): expiry and the 24-hour reminder for reset requests
+        import resetapi
+        while True:
+            time.sleep(600)
+            try:
+                resetapi.admin_rows()
+            except Exception:
+                log("reset sweep failed: " + traceback.format_exc().splitlines()[-1])
+    threading.Thread(target=_reset_sweep, daemon=True).start()
     bind = os.environ.get("DASH_HOST", "127.0.0.1")       # 30 Nov 2026: Docker sets 0.0.0.0 (the published port limits access)
     # 1 Dec 2026 (owner: no raw dashboard in public installs): the dashboard has no login of its own, so it no longer binds the
     # Tailscale address by itself. Admins use the listener page's Admin tab. The original server opts back in with

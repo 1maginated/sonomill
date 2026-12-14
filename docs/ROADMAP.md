@@ -195,10 +195,11 @@ with any check still to run on the server named.
 
 **Theme E. Listener accounts and the listener page**
 
-27. Forgot password: approved self-reset on the listener's own device (request, one-tap approval by an admin or by the
-    listener's other signed-in device, new password on the same device; survives a closed tab; 7-day expiry, 24-hour
-    reminder, 24 hours to finish after approval). Sonoweb never holds Navidrome admin rights. (Should, next in the queue
-    after item 35)
+27. Forgot password: approved self-reset on the listener's own device (request, one-tap approval by an admin, new
+    password on the same device; survives a closed tab; 7-day expiry, 24-hour reminder, 24 hours to finish after
+    approval). The listener's other signed-in device only answers "Was it you?": No denies the request, Yes is shown to
+    the admin, and it never approves on its own, because a stolen phone could then take the account over (spec
+    docs/designs/forgot-password-27.md, A1). Sonoweb never holds Navidrome admin rights. (Should; built 14 Dec, PR open)
 40. Find page: an "Add to" button on "On this server" results (owner, 14 Dec, with a screenshot): add the song to one of
     the listener's playlists, a new playlist, or their liked songs. Uses the listener's own Navidrome rights, like the
     playlist box. Needs a browser check at phone and desktop size, light and dark. (Should; built 14 Dec, PR open:

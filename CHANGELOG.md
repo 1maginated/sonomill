@@ -10,6 +10,11 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- "Forgot password?" on the listener sign-in page. The listener asks for a reset, an admin gets an alert and approves
+  it with one tap on Listeners > People, and the listener picks a new password on the same browser, within 24 hours.
+  Nobody has to pass a password around. If they're signed in somewhere else, that device asks "Did you ask to reset
+  your password?", and No cancels the request. Requests expire after 7 days. Admin accounts can't be reset this way.
+  The `listener_dashboard.password_reset` setting turns it off.
 - Songs found under "On this server" on the Find page (and in genre lists) have an "Add to" button: put the song in
   your liked songs, one of your own playlists, or a new playlist. It uses your own music server login. Lists Sonomill
   makes for you (Daily mixes, Discovery and the like) aren't offered, because their next run would replace them.
