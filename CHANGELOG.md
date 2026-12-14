@@ -13,6 +13,10 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 - Settings > Storage and backups: see where music, Sonomill's data and the backups live with the free space left, set
   the free space at which the storage guard warns, holds jobs and lets them run again, and choose what goes into the
   nightly backup and how many daily, weekly and monthly backups are kept. Every change asks first.
+- Settings > AI models: a light preset for computers with 8 GB of RAM or few cores. It uses one small model (Qwen3.5
+  2B) for genre tagging, the playlist box and the Ask box, and turns cover AI off. The page reads your memory, cores
+  and graphics card and suggests a preset; playlist answers are weaker on the light models, and switching back to
+  Standard restores what you had. `python model_presets.py` does the same from a terminal.
 - Settings > Connections: choose how people reach your server (this computer, home network, Tailscale, Tailscale
   Funnel or your own domain), follow that route's steps, and edit the public address, the Admin tab's reach and
   sign-in limits without editing files. "Check my connection" says whether your internet provider uses CGNAT, and
