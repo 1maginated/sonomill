@@ -65,7 +65,7 @@ services:
   # loop. This one-shot step runs first and gives such new, empty folders to PUID:PGID. A folder that already holds a file
   # is never changed (an older root install keeps the chown advice in INSTALL.md, Upgrading). Docker Desktop: a no-op.
   init-folders:
-    image: busybox:1.37
+    image: busybox:1.38
     profiles: ["sonomill"]
     restart: "no"
     user: "0:0"
