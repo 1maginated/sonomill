@@ -1,6 +1,7 @@
 // workersettings.js - Settings > Worker (#/settings/worker), 7 Dec 2026. Data and actions: panels\worker.py,
 // rules: worker_settings.py and worker_rules.py (docs/WORKER.md). The second machine that takes heavy jobs: is it free now
 // and which rule stops it, Pause / Resume, and its rules (profile, where a job goes when it is busy, active hours, limits).
+// 14 Dec 2026 (roadmap 37): Pair a Worker, a one-time code the Worker's installer asks for (worker_pairing.py).
 // Built from the shared pieces (section, seg, switchrow, .inp, .btn, confirmDialog, toast); styles in pages.css "Worker".
 import { esc, age } from '../util.js';
 import { getJSON, post } from '../api.js';
@@ -112,13 +113,35 @@ function formHtml(d, draft) {
       <button type="button" class="btn" id="wk-reset" ${changed ? '' : 'disabled'}>Undo changes</button></div>`;
 }
 
+function pairHtml(p, fresh) {
+  const last = p && p.last;
+  const lastLine = last ? `Last paired: <b>${esc(last.name || 'a Worker')}</b> at <span class="num">${esc(last.address)}:${esc(last.port)}</span>, ${esc(age(Date.now() / 1000 - last.at))} ago.`
+    : 'No Worker has been paired with a code yet. A Worker set up with a copied token keeps working.';
+  const host = location.port === '4540' ? location.host : '<this server>:4540';
+  if (fresh) {
+    const until = new Date(fresh.expires * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    return `<p class="muted">${lastLine}</p>
+      <p class="wk-code num" aria-label="Pairing code">${esc(fresh.code)}</p>
+      <p class="muted">Works once, until ${esc(until)}. On the Worker computer, in PowerShell in the <code>worker</code> folder, run:</p>
+      <pre class="wk-cmd"><code>./install.ps1 -Server ${esc(host)} -RegisterTask</code></pre>
+      <p class="sx-foot">It asks for this code, then sets up the token, this server's address and the Worker's port. Run it as administrator to add the firewall rule too; otherwise it prints the one command to run.</p>
+      <div class="wk-actions"><button type="button" class="btn" id="wk-pair-cancel">Cancel the code</button></div>`;
+  }
+  return `<p class="muted">${lastLine}</p>
+    ${p && p.waiting ? '<p class="muted">A pairing code is waiting. Make a new one to see it again; the old one stops working.</p>' : ''}
+    <div class="wk-actions"><button type="button" class="btn pri" id="wk-pair">${p && p.waiting ? 'New pairing code' : 'Pair a Worker'}</button>
+      ${p && p.waiting ? '<button type="button" class="btn" id="wk-pair-cancel">Cancel the code</button>' : ''}</div>`;
+}
+
 export function mount(root) {
   root.innerHTML = `<div class="cs wk sys-grid">
     ${section({ id: 'wk-now', ic: 'laptop', title: 'Worker now', sub: 'the second computer that runs heavy jobs', cls: 'full', body: waiting('Loading the Worker') })}
+    ${section({ id: 'wk-pair', ic: 'plus', title: 'Pair a Worker', sub: 'set up a new Worker with a short code instead of copying a file', cls: 'full', body: waiting('Loading') })}
     ${section({ id: 'wk-rules', ic: 'sliders', title: 'Worker rules', sub: 'when it may be used, and what happens when it is busy', cls: 'full', body: waiting('Loading') })}
   </div>`;
   tickWaits(root);
-  let d = null, draft = null, gone = false, checking = false;
+  let d = null, draft = null, gone = false, checking = false, pairFresh = null;
+  const drawPair = () => { bodyOf(root, 'wk-pair').innerHTML = pairHtml(d.pairing, pairFresh); };
 
   const drawNow = () => {
     bodyOf(root, 'wk-now').innerHTML = statusHtml(d, checking);
@@ -143,10 +166,11 @@ export function mount(root) {
       d = res.data;
       if (!d) throw new Error(res.summary || 'no data');
       if (!draft || same(draft, d.settings)) draft = JSON.parse(JSON.stringify(d.settings));
-      drawNow(); drawRules();
+      drawNow(); drawPair(); drawRules();
     } catch (e) {
       bodyOf(root, 'wk-now').innerHTML = unavailable('the Worker (' + (e.message || e) + ')');
       bodyOf(root, 'wk-rules').innerHTML = '';
+      bodyOf(root, 'wk-pair').innerHTML = '';
     }
   };
 
@@ -180,6 +204,14 @@ export function mount(root) {
         b.disabled = true;
         const r = await post(URL_ACT('resume'), {});
         toast(r.message || 'Resumed'); await load();
+      } else if (b.id === 'wk-pair') {
+        b.disabled = true;
+        pairFresh = await post(URL_ACT('pair_start'), {});
+        await load();
+      } else if (b.id === 'wk-pair-cancel') {
+        b.disabled = true;
+        const r = await post(URL_ACT('pair_cancel'), {});
+        pairFresh = null; toast(r.message || 'Cancelled'); await load();
       } else if (b.id === 'wk-reset') { draft = JSON.parse(JSON.stringify(d.settings)); drawRules(); }
       else if (b.id === 'wk-save') {
         b.disabled = true;

@@ -6,7 +6,38 @@ Until 7 Dec 2026 this was called the laptop helper and lived in `laptop-helper/`
 
 The Worker lets an existing Sonomill server check whether a Windows laptop is free, read its basic power and hardware state, and (when you configure commands) start or stop LM Studio or ComfyUI there. It is optional; Sonomill and its local AI options work without it. The agent uses only Python's standard library and listens on one chosen IPv4 address.
 
-## Short setup path
+## Setup with a pairing code (since 14 Dec 2026)
+
+The quickest way, with no file to copy:
+
+1. On the Sonomill dashboard, open **Settings > Worker** and press **Pair a Worker**. You get a code such as `K7QM-3XRD`
+   that works once, for 10 minutes.
+2. On the Worker computer, install Python 3.11 or newer, extract the repository's `worker` folder, and run PowerShell **as
+   administrator** in that folder:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope Process Bypass -Force
+   ./install.ps1 -Server <the address you open the dashboard with, such as 100.x.y.z:4540> -RegisterTask
+   ```
+
+3. Type the code when it asks.
+
+The installer then picks this computer's address on the way to the server, sends the code, stores the token it gets back
+(never shown), adds the firewall rule for the server's address only, and finds ComfyUI in its usual folders (the portable
+build or a git install with a `venv`). The server remembers the Worker's address and port in `config.json`
+(`laptop_ip`, `laptop_agent_port`) and its profile. Then turn the laptop switch on in System > Machines.
+
+- Without an administrator window the installer prints the one firewall command to run. `-NoFirewall` skips it.
+- `-BindAddress` and `-Port` still choose the address and port by hand; `-PairCode` passes the code without asking.
+- The code is checked on the server: one use, 10 minutes, 5 wrong tries, private (LAN or Tailscale) addresses only. Only
+  its hash is stored. The token travels over the dashboard's own connection, which Tailscale encrypts; on a plain home LAN
+  it is plain HTTP like the rest of the dashboard, so prefer the Tailscale address.
+- The dashboard must be reachable from the Worker on that address (it listens on this PC's Tailscale address by default).
+- The ComfyUI start command listens on `127.0.0.1` and the Worker's address; check `services.json` after installing.
+
+The older path below, with a copied token file, still works.
+
+## Short setup path (copied token)
 
 For basic monitoring and LM Studio control, the minimum setup is:
 

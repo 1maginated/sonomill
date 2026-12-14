@@ -10,6 +10,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Pair a Worker with a code: Settings > Worker shows a one-time code, and `worker/install.ps1 -Server <dashboard
+  address>` asks for it, sets up the token, this computer's address and port, the firewall rule for the server only (when
+  run as administrator) and ComfyUI when it is in its usual folder. Copying the token file by hand still works.
 - Settings > Schedule: switch each timed job on or off and choose how often it runs (every few minutes or hours, daily,
   or on chosen days) and at what time, with its next run and usual time shown. Saves to `schedule.json` after a
   confirm; heavy jobs such as the nightly digest, AI covers and the backup can't be set within 20 minutes of each other.
