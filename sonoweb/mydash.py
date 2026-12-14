@@ -225,7 +225,7 @@ def mixes(user, sub):
         if str(p.get("owner") or "") != user["username"]:
             continue
         name = str(p.get("name") or "")
-        out.append({"name": name, "songs": int(p.get("songCount") or 0), "kind": _kind(name),
+        out.append({"id": str(p.get("id") or ""), "name": name, "songs": int(p.get("songCount") or 0), "kind": _kind(name),
                     "changed": str(p.get("changed") or "")[:10], "cover": p.get("coverArt") or None})
     order = {"rotation": 0, "daily": 1, "discovery": 2, "sonomill": 3, "box": 4, "other": 5}
     out.sort(key=lambda p: (order[p["kind"]], p["name"].lower()))

@@ -8,7 +8,14 @@ itself decides what they may change; nothing here uses admin rights.
                                                  out: the next run would overwrite a hand-added song)
   POST /api/playlists/add {song, playlist}       playlist: an id from the list above, or "liked"
   POST /api/playlists/new {song, name}           a new private playlist holding that song
+
+14 Dec 2026, roadmap item 28 (mixes on the listener page), first part:
+  GET  /api/playlists/tracks?id=<playlist>       the songs of one of their own playlists (mixes included), with a
+                                                 suggested name for a copy
+  POST /api/playlists/copy {playlist, name}      "Keep a copy": a new private playlist with the same songs, so the next
+                                                 nightly run can't replace them
 """
+import time
 import re
 
 from sonoweb import ndclient
@@ -17,6 +24,8 @@ SONG_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 LIST_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 NAME_MAX = 60
 MAX_LISTS = 200
+CHUNK = 100          # song ids per Subsonic call: keeps each request URL a few KB long, under proxy limits
+MAX_SONGS = 2000
 
 
 def _kind(name):
@@ -112,3 +121,82 @@ def new(s, body, err, log=lambda m: None):
         raise _down(err)
     log("new playlist from Find by %s" % user["username"])
     return {"ok": True, "message": "Made %s with %s in it." % (name, song.get("title") or "the song")}
+
+
+# ---- item 28: tracklist and "Keep a copy" ----------------------------------------------------------------------------
+def _own_any(user, sub, pid, err):
+    """One of this login's own playlists, Sonomill's mixes included. 404 for anything else (someone else's list or a
+    missing id look the same)."""
+    try:
+        for p in sub.playlists():
+            if str(p.get("id") or "") == pid and str(p.get("owner") or "") == user["username"]:
+                return p
+    except ndclient.NDError:
+        raise _down(err)
+    raise err(404, "That playlist isn't one of yours.")
+
+
+def _entries(sub, pid, err):
+    try:
+        return (sub.call("getPlaylist.view", id=pid).get("playlist") or {}).get("entry") or []
+    except ndclient.NDError as e:
+        if e.code in (70, "70"):
+            raise err(404, "That playlist isn't one of yours.")
+        raise _down(err)
+
+
+def copy_name(name, today=None):
+    """A name for the copy that Sonomill never remakes (so _kind says "other"), at most NAME_MAX characters."""
+    day = today or time.strftime("%d %b").lstrip("0")
+    for cand in ("%s, kept %s" % (name, day), "My copy of %s" % name):
+        cand = cand[:NAME_MAX].strip()
+        if _kind(cand) == "other":
+            return cand
+    return "Kept mix, %s" % day
+
+
+def tracks(s, pid, err):
+    pid = str(pid or "")
+    if not LIST_RE.match(pid):
+        raise err(400, "Pick a playlist.")
+    user = s["user"]
+    sub = ndclient.Subsonic(user)
+    p = _own_any(user, sub, pid, err)
+    name = str(p.get("name") or "")
+    songs = [{"id": str(e.get("id") or ""), "title": str(e.get("title") or ""), "artist": str(e.get("artist") or ""),
+              "duration": int(e.get("duration") or 0)} for e in _entries(sub, pid, err)[:MAX_SONGS] if e.get("id")]
+    return {"id": pid, "name": name, "kind": _kind(name), "songs": songs, "copy_name": copy_name(name)}
+
+
+def copy(s, body, err, log=lambda m: None):
+    pid = str(body.get("playlist") or "")
+    name = re.sub(r"\s+", " ", str(body.get("name") or "")).strip()
+    if not LIST_RE.match(pid):
+        raise err(400, "Pick a playlist.")
+    if not name:
+        raise err(400, "Give the copy a name.")
+    if len(name) > NAME_MAX:
+        raise err(400, "Keep the name under %d characters." % NAME_MAX)
+    if _kind(name) != "other":
+        raise err(400, "Sonomill uses names like that for the lists it makes. Pick another name.")
+    user = s["user"]
+    sub = ndclient.Subsonic(user)
+    src = _own_any(user, sub, pid, err)
+    ids = [str(e.get("id")) for e in _entries(sub, pid, err)[:MAX_SONGS] if e.get("id")]
+    if not ids:
+        raise err(400, "That playlist has no songs to keep.")
+    try:
+        if any(p["name"].lower() == name.lower() for p in own_lists(user, sub)):
+            raise err(409, "You already have a playlist called %s. Pick another name." % name)
+        made = (sub.call("createPlaylist.view", name=name, songId=ids[:CHUNK]).get("playlist") or {})
+        new_id = str(made.get("id") or "")
+        if not new_id:          # older servers answer with no body: find the list just made by its name
+            new_id = next((p["id"] for p in own_lists(user, sub) if p["name"] == name), "")
+        for i in range(CHUNK, len(ids), CHUNK):
+            if not new_id:
+                raise err(502, "Made %s, but couldn't add all its songs. Try again." % name)
+            sub.call("updatePlaylist.view", playlistId=new_id, songIdToAdd=ids[i:i + CHUNK])
+    except ndclient.NDError:
+        raise _down(err)
+    log("kept a copy of a mix (%d songs) for %s" % (len(ids), user["username"]))
+    return {"ok": True, "id": new_id, "message": "Kept %d songs from %s as %s." % (len(ids), src.get("name") or "the mix", name)}
