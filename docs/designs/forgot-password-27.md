@@ -75,3 +75,17 @@ address; no password or secret in any log line.
 
 Sign-in page states (link, waiting, set new password, success, denied, expired) at 375 px and desktop, light and dark;
 the admin card on Listeners > People.
+
+## As built (14 Dec 2026)
+
+- `dashboard/resetreq.py` (store), `dashboard/resetapi.py` (lookup, password write, alerts), `sonoweb/resetweb.py`
+  (listener routes), `sonoweb/static/reset.js` (sign-in page and "Was it you?"), and the Password resets card on
+  Listeners > People. Internal calls go through `sonoweb/adminproxy.call` with the proxy token and `X-Sonomill-Reset: 1`,
+  which `adminproxy.forward` never passes on.
+- The dashboard sweeps every 10 minutes (expiry and the one reminder), not in the health alert pass.
+- Not built: `seen_device` and the "new device" flag. The listener page can't tell a new browser from one whose session
+  ran out without keeping a long-lived marker cookie, so the alert and the confirm name the browser, system and network
+  kind (server network, Tailscale or the internet) instead. Can be added later if wanted.
+- `set_password` gained `min_len`, so the listener page's own rule (`password_min_length`, default 8) applies to a
+  password the listener picks; the owner's command line keeps 12.
+

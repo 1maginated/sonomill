@@ -494,11 +494,46 @@ def get():
         # 22 Nov 2026 (one-step onboarding): the settings a listener turns on in AmpSonic, from users-admin.AMPSONIC
         "ampsonic": [{"setting": s, "value": v, "why": w, "must": m} for s, v, w, m in getattr(_adm(), "AMPSONIC", [])],
         "min_password": getattr(_adm(), "MIN_PASSWORD", 12),
+        # 14 Dec 2026 (item 27): waiting "Forgot password?" requests, approved or denied on Listeners > People
+        "resets": _resets(),
     }
     alerts = [{"level": "warn", "text": "users.json was ignored: %s" % err}] if err else []
     return {"status": status, "summary": summary, "alerts": alerts, "data": data,
             "blocks": [{"type": "kv", "items": [["Multi-user", "on" if on else "off"], ["Other listeners", str(n_other)],
                                                  ["Dashboard devices", str(len(devices))]]}]}
+
+
+def _resets():
+    try:
+        import resetapi
+        return resetapi.admin_rows()
+    except Exception:
+        return []
+
+
+def _reset_act(action, body, ctx):
+    """reset_approve / reset_deny {id}: a listener's "Forgot password?" request (item 27, dashboard/resetapi.py). Approving lets
+    the browser that asked set a new password within 24 hours; nothing changes in Navidrome until it does."""
+    import resetapi
+    import resetreq as R
+    rid = str(body.get("id") or "")
+    row = next((r for r in resetapi.admin_rows() if r["id"] == rid), None)
+    if not row:
+        raise _Bad("that request is no longer waiting")
+    when = time.strftime("%a %d %b %H:%M", time.localtime(row["created"]))
+    other = {"yes": " Their signed-in device said it was them.", "no": ""}.get(row.get("other_device") or "", "")
+    if action == "reset_approve":
+        ctx.need_confirm(body, "Approve the password reset for %s? It was asked on %s from %s.%s Only that browser can then set a "
+                               "new password, within 24 hours; their other sessions on the listener page end when it does. "
+                               "Approve only if you know it was them." % (row["login"], when, row["device"], other))
+        R.approve(rid, ctx.user)
+        ctx.log("users: password reset approved for %s by %s" % (row["login"], ctx.user))
+        return 200, {"ok": True, "message": "Approved. %s can now set a new password on the browser they asked from." % row["login"]}
+    ctx.need_confirm(body, "Deny the password reset for %s (asked on %s from %s)? Their password stays as it is." % (
+        row["login"], when, row["device"]))
+    R.deny(rid, ctx.user)
+    ctx.log("users: password reset denied for %s by %s" % (row["login"], ctx.user))
+    return 200, {"ok": True, "message": "Denied. Nothing changed for %s." % row["login"]}
 
 
 # ------------------------------------------------------------------------------------------------------------ actions
@@ -600,6 +635,14 @@ def _add_create(body, ctx):
 
 
 def _act(action, body, ctx):
+    if action in ("reset_approve", "reset_deny"):
+        import resetreq as R
+        try:
+            return _reset_act(action, body, ctx)
+        except R.ResetError:
+            raise _Bad("that request is no longer waiting")
+        except ImportError:
+            raise _Bad("forgot password isn't available on this dashboard")
     if action == "switch":
         key, on = body.get("key"), bool(body.get("on"))
         if key not in ("multiuser", "owner_pool_rule", "new_listener_ramp"):
