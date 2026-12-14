@@ -10,6 +10,10 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Look: "Keep my look on my account" keeps a listener's theme, wallpaper and own pictures on the server, so they
+  follow the account to another browser or phone. It is off until the listener switches it on. You can also pick a
+  different picture for your phone, and the wallpaper's colours now tint the glass edges, the focus ring and the
+  cards. Pictures are re-encoded with no location or camera details, and each account gets 4 MB (Admin > Settings).
 - Settings > AI models: a light preset for computers with 8 GB of RAM or few cores. It uses one small model (Qwen3.5
   2B) for genre tagging, the playlist box and the Ask box, and turns cover AI off. The page reads your memory, cores
   and graphics card and suggests a preset; playlist answers are weaker on the light models, and switching back to

@@ -767,6 +767,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._admin_proxy("POST", path, data)
             if self.headers.get("X-Sonomill") != "1":
                 raise ApiError(403, "Missing header.")
+            if path.startswith("/api/me/look/picture/") and not path.endswith("/remove"):
+                return self._send(200, self._look_upload(path))       # 14 Dec 2026 (item 26): raw picture bytes, not JSON
             body = self._body()
             if path == "/api/login":
                 return self._login(body)
@@ -920,6 +922,47 @@ class Handler(BaseHTTPRequestHandler):
             " You were signed out on %d other device%s." % (others, "" if others == 1 else "s") if others else "")
         return self._send(200, {"ok": True, "signed_out": others, "message": msg}, extra={"Set-Cookie": cookie})
 
+    def _look_upload(self, path):
+        """14 Dec 2026 (item 26): POST /api/me/look/picture/<desktop|mobile> with the picture's bytes as the body. The
+        session's own account only; lookweb re-encodes it (no EXIF or GPS kept) and enforces the per-account cap."""
+        from sonoweb import lookweb
+        s = self._session()
+        n = self._content_length(lookweb.MAX_UPLOAD)
+        raw = self.rfile.read(n) if n else b""
+        if len(raw) != n:
+            raise ApiError(400, "Bad request.")
+        try:
+            v = lookweb.put_picture(s["user"], path.rsplit("/", 1)[1], raw, S.dash())
+        except lookweb.LookError as e:
+            raise ApiError(e.code, e.msg)
+        log("wallpaper kept on the account of %s (%d KB sent)" % (s["user"].get("username"), n // 1000))
+        return {"ok": True, "version": v}
+
+    def _look(self, method, path, body=None):
+        """14 Dec 2026 (item 26): the look kept on the account (sonoweb/lookweb.py)."""
+        from sonoweb import lookweb
+        s = self._session()
+        try:
+            if path == "/api/me/look":
+                return lookweb.get(s["user"], S.dash()) if method == "GET" else lookweb.save(s["user"], body, S.dash())
+            which = path[len("/api/me/look/picture/"):]
+            if method == "POST" and which.endswith("/remove"):
+                lookweb.remove_picture(s["user"], which[:-len("/remove")])
+                return lookweb.get(s["user"], S.dash())
+            p = lookweb.picture_path(s["user"], which) if method == "GET" else None
+        except lookweb.LookError as e:
+            raise ApiError(e.code, e.msg)
+        if not p:
+            raise ApiError(404, "Not found.")
+        data = p.read_bytes()
+        etag = '"%s"' % hashlib.sha1(data).hexdigest()[:20]
+        cache = {"Cache-Control": "private, no-cache", "ETag": etag}
+        if etag in (self.headers.get("If-None-Match") or ""):
+            self._not_modified(cache)
+        else:
+            self._send(200, data, "image/jpeg", extra=cache)
+        raise _Streamed()
+
     def _me(self, s):
         u = s["user"]
         st = onboarding.state(u) if u.get("uid") else {"done": True, "picks": {}}
@@ -962,6 +1005,8 @@ class Handler(BaseHTTPRequestHandler):
             return dict(mydash.overview(s["user"], ndclient.Subsonic(s["user"])), enabled=True)
         if path == "/api/me":
             return self._me(self._session())
+        if path == "/api/me/look" or path.startswith("/api/me/look/picture/"):     # 14 Dec 2026 (item 26)
+            return self._look("GET", path)
         if path == "/api/onboarding/genres":
             s = self._session(listener=True)
             return onboarding.genres(s["user"])
@@ -1076,6 +1121,8 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------------------------------------------------------------------------------- POST routes
     def route_post(self, path, body):
+        if path == "/api/me/look" or (path.startswith("/api/me/look/picture/") and path.endswith("/remove")):  # item 26
+            return self._look("POST", path, body)
         if path.startswith("/api/box/"):                              # describe-a-playlist box (sonoweb/boxweb.py)
             from sonoweb import boxweb
             return boxweb.route_post(self, path, body, ApiError)

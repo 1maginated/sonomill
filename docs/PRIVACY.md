@@ -1,7 +1,7 @@
 # Privacy: what Sonomill sends, and to whom
 
 Read this to know which outside services a Sonomill install talks to and what each one sees. Checked against the code
-on 11 Dec 2026 (v0.2.0 plus the work after it).
+on 11 Dec 2026, wallpapers on 14 Dec 2026 (v0.2.0 plus the work after it).
 
 **Short version.** Sonomill has no telemetry, no analytics and no account. It never contacts the project or its author;
 the one thing it asks GitHub is the list of Sonomill releases, once a week (below).
@@ -40,6 +40,24 @@ when you set none ([KEYS.md](KEYS.md)).
 - The taste profile, mixes and recommendations, which are built on your server from the data above.
 
 Each listener's plays stay in their own data: one listener's history never shapes another's mixes.
+
+### Wallpapers kept on an account (since 14 Dec 2026)
+
+A listener's look (theme, wallpaper, glass, text size, motion) and their own wallpaper pictures live in that browser
+only, until they switch on **Keep my look on my account** under Look. Then the server keeps them, so they follow the
+account to another browser or phone:
+
+- Pictures are stored on your server only, in `digest/looks/`, one folder per account named by a one-way hash of the
+  account id. Nothing is sent anywhere else.
+- Every picture is re-encoded on the server as a new JPEG. Location (GPS), camera make and model, comments, the colour
+  profile and every other piece of metadata are dropped; only the pixels are kept, shrunk to at most 2560 px wide
+  (1440 x 3200 for the phone picture).
+- Each account has a cap for its pictures, 4 MB by default, set under Admin > Settings (`listener_dashboard.wallpaper_mb`).
+- Anyone who can open the server's files, such as the server's owner, can see these pictures. Listeners who don't want
+  that can leave the switch off; their pictures then never leave their browser.
+- Switching it off copies the pictures back to that browser and deletes the server's copy and folder right away. The
+  owner can switch the feature off for everyone (`listener_dashboard.wallpaper_account`); listeners can still switch
+  their own copy off and have it deleted.
 
 ## The website
 

@@ -1,8 +1,8 @@
 /* Listener page, "Front room" (8 Dec 2026, owner pick from the dashboard mockups).
    VOICE    a calm music room: what you play first, then what was made for you, then what is arriving.
    SYSTEM   tokens.css (design-system copy) for colour, type, space and shape; glass.css (design-system copy) for the Liquid
-            Glass material. App chrome stays monochrome. The only colour comes from the listener's wallpaper (--tint, picked
-            from the picture by look.js) and from the cover art. The brand red never appears here.
+            Glass material. App chrome stays monochrome. The only colour comes from the listener's wallpaper (--tint and the
+            tones --tone-1..5, picked from the picture by look.js) and from the cover art. The brand red never appears here.
    TYPE     Manrope for reading, Oswald for page titles, the song title and big numbers.
    MOTION   one entrance per view (.rise), a sliding pill under the current tab, view transitions between places, bars
             that grow, numbers that count up, a pulsing equaliser only while something plays. Calm motion (You > Appearance)
@@ -37,6 +37,16 @@ body { margin: 0; color: var(--text); font-size: var(--page-text); line-height: 
 /* the wallpaper: the listener's own picture, a built-in one, or the neutral backdrop */
 .wall { position: fixed; inset: 0; z-index: -1; background: var(--backdrop); }
 :root[data-wall] .wall { background: var(--scrim), var(--wall) center / cover no-repeat, var(--shell-solid); }
+/* 14 Dec 2026 (item 26): a phone picture of its own, chosen by screen width (look.js sets --wall-m and data-wall-m) */
+@media (max-width: 720px) { :root[data-wall-m] .wall { background: var(--scrim), var(--wall-m) center / cover no-repeat, var(--shell-solid); } }
+/* The wallpaper's colours as tokens (bug 2): look.js sets --tone-1 .. --tone-5 and data-tones from the picture. They tint three
+   things only: the glass edge, the keyboard focus ring (mostly ink, so it keeps its contrast) and a light wash on cards. Text,
+   buttons, the tab pill and status colours stay monochrome, and the brand red never comes in this way. */
+:root[data-tones] .glass { border-color: color-mix(in srgb, var(--tone-1) 40%, var(--g-edge)); }
+:root[data-tones] :focus-visible, :root[data-tones] .drop:focus-within { outline-color: color-mix(in oklab, var(--tone-2) 35%, var(--ink)); }
+:root[data-tones] .glass.thick { background-image: radial-gradient(120% 90% at var(--mx, 0%) var(--my, 0%), var(--g-sheen), transparent 55%),
+                                   linear-gradient(160deg, color-mix(in srgb, var(--tone-3) 9%, transparent), transparent 62%); }
+:root[data-tones][data-calm] .glass.thick { background-image: linear-gradient(160deg, color-mix(in srgb, var(--tone-3) 9%, transparent), transparent 62%); }
 .glass { border-radius: var(--r-card); }
 .glass.thick { background-color: var(--g-fill-2); }
 :root[data-calm] .glass { background-image: none; }
