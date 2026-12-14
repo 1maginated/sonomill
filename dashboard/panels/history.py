@@ -18,7 +18,6 @@ PAGE, TAB, SLOT, ICON = "server", "performance", "main", "activity"
 
 PATH = str(_sp.NAV / "digest/metrics-history.jsonl")
 HOURS = 24
-BUCKETS = 48          # 30-minute buckets
 _cache = {"ts": 0.0, "rows": []}
 
 
@@ -48,30 +47,6 @@ def _rows():
     return rows
 
 
-def _series(rows, key, agg="avg"):
-    """Return (values, labels) over BUCKETS equal time slices ending now; empty slices are 0."""
-    end = time.time()
-    span = HOURS * 3600 / BUCKETS
-    start = end - HOURS * 3600
-    acc = [[] for _ in range(BUCKETS)]
-    for r in rows:
-        v = r.get(key)
-        if v is None:
-            continue
-        i = min(BUCKETS - 1, max(0, int((r["t"] - start) // span)))
-        acc[i].append(v)
-    vals = []
-    for a in acc:
-        if not a:
-            vals.append(0)
-        elif agg == "max":
-            vals.append(round(max(a), 1))
-        else:
-            vals.append(round(sum(a) / len(a), 1))
-    labels = [time.strftime("%a %H:%M", time.localtime(start + i * span)) for i in range(BUCKETS)]
-    return vals, labels
-
-
 def _pct_on(rows):
     laps = [r for r in rows if r.get("laptop") in ("on", "off")]
     if not laps:
@@ -97,12 +72,6 @@ def get():
         c.stat("RAM now", "n/a" if last.get("ram_pct") is None else f"{last['ram_pct']:.0f}%"),
         c.stat("Laptop up", "n/a" if _pct_on(rows) is None else f"{_pct_on(rows):.0f}%", sub="of samples, 24 h"),
     ]}]
-    for key, title, agg in (("cpu", "CPU % (30 min average)", "avg"), ("ram_pct", "RAM % (30 min average)", "avg"),
-                            ("nav_ms", "Navidrome response ms (30 min max)", "max"),
-                            ("d_free_gb", "D: free GB (30 min average)", "avg")):
-        vals, labels = _series(rows, key, agg)
-        if any(vals):
-            blocks.append({"type": "spark", "title": title, "values": vals, "labels": labels, "legacy": True})   # the new app draws the line blocks below
     # UI redesign phase 5: the new app draws lines with a 24 h, 7 d and 14 d range from /api/history (histutil). This panel owns the server
     # series; Navidrome latency is drawn by the navidrome panel (plan 10.1, rule D6).
     rng = ["24h", "7d", "14d"]

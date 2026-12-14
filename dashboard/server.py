@@ -445,9 +445,10 @@ def static_file(rel):
 # X-Sonomill-Proxy: <the secret in dashboard/proxy.token>. Such a request is never "this PC": require_local() actions fail, the
 # owner-only areas below are refused, and the hidden panels never appear in /api/panels, /api/feed or /api/panel/<id>.
 PROXY_TOKEN = HERE / "proxy.token"
-# 13 Dec 2026 (roadmap item 18, owner's decision: admins are owners): admins reach everything the owner does, except the
-# classic page. The security camera (13 Dec) and the Photos page with its Immich panel (14 Dec, item 35) were removed.
-PROXY_DENY = ("/legacy",)
+# 13 Dec 2026 (roadmap item 18, owner's decision: admins are owners): admins reach everything the owner does. The security camera
+# (13 Dec), the Photos page with its Immich panel (14 Dec, item 35) and the classic /legacy page (14 Dec, owner's decision) were
+# removed, so nothing is denied by path now.
+PROXY_DENY = ()
 # 10 Dec 2026: cover review (/review, /api/review/*, panel "review") is open to the Admin tab. The owner runs the server only
 # through it now, and Navidrome admins are Sonomill admins; ids are checked against the cover list and posts need X-Dash.
 # Panels from the private folder (LOCAL_PANELS) are hidden too, without being named here. The cover experiments, model
@@ -875,47 +876,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._review("POST", route, {})
             if route.startswith("/api/cover-audit/"):
                 return self._cover_audit("POST", route, {})
-            if route == "/api/laptop":
-                # The laptop switch may be flipped from this PC or from any device on the tailnet (100.64.0.0/10), never from elsewhere.
-                if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
-                    return self._send(403, {"error": "The laptop switch only works from this PC or your Tailscale devices."})
-                body = self._json(1024)
-                if body is None:
-                    return self._send(400, {"error": "bad json"})
-                if not isinstance(body.get("enabled"), bool):
-                    return self._send(400, {"error": "send {\"enabled\": true|false}"})
-                if str(HERE.parent) not in sys.path:
-                    sys.path.append(str(HERE.parent))
-                import laptop_switch as LS
-                st = LS.set_enabled(body["enabled"], "dashboard " + self.client_address[0])
-                _results.clear()               # next panel fetch recomputes instead of serving the cached old state
-                log("laptop switch -> " + ("ON" if st["enabled"] else "OFF") + " from " + self.client_address[0])
-                return self._send(200, st)
-            if route in ("/api/git/commit", "/api/git/pull"):
-                # Commit now (this PC) and Pull now (the laptop, through its agent): this PC or the tailnet only, X-Dash header, like the laptop switch.
-                if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
-                    return self._send(403, {"error": "The git buttons only work from this PC or your Tailscale devices."})
-                import gitsync
-                code, res = gitsync.commit() if route.endswith("commit") else gitsync.pull()
-                _results.clear()
-                log("git %s from %s -> %s" % (route.rsplit("/", 1)[1], self.client_address[0], res.get("message", "")[:150]))
-                return self._send(code, res)
-            if route.startswith("/api/brain/"):
-                # Keep / Drop / Rename / Freeze / Rebuild for the brain's playlists: this PC or the tailnet only, X-Dash header. Writes only
-                # digest\brain-playlists.json (brainreg.act); nothing reaches Navidrome.
-                if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
-                    return self._send(403, {"error": "The brain buttons only work from this PC or your Tailscale devices."})
-                body = self._json(4096)
-                if body is None:
-                    return self._send(400, {"error": "bad json"})
-                if str(HERE.parent) not in sys.path:
-                    sys.path.append(str(HERE.parent))
-                import brainreg
-                action = route.rsplit("/", 1)[1]
-                code, res = brainreg.act(action, body)
-                _results.clear()
-                log("brain %s from %s -> %s" % (action, self.client_address[0], str(res.get("message", ""))[:150]))
-                return self._send(code, res)
+            # 14 Dec 2026: POST /api/laptop and /api/brain/* were removed with the classic page, their only caller. The laptop switch
+            # and the brain playlist buttons are panel actions now (laptop_power, brain_slate).
             if route == "/api/backdrop":
                 # Wallpaper upload (Settings > Configuration): local PC or tailnet only, X-Dash header.
                 # 2 Dec 2026: admins on the listener page's Admin tab may upload too, each into a file of their own
@@ -1011,15 +973,13 @@ class Handler(BaseHTTPRequestHandler):
             path = self.path.split("?")[0]
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             qp = (q.get("path") or [""])[0]
-            # ---- Main app at /; /next stays as an alias, classic page at /legacy ----
+            # ---- Main app at /; /next stays as an alias (the classic /legacy page was removed 14 Dec 2026) ----
             if path.startswith("/app/"):
                 sf = static_file(path[len("/app/"):])
                 return self._send_static(*sf) if sf else self._send(404, {"error": "not found"})
             if path in ("/", "/index.html", "/next", "/next/"):
                 sf = static_file("index.html")
                 return self._send_static(*sf) if sf else self._send(404, {"error": "the new app is not installed yet"})
-            if path == "/legacy":
-                return self._send(200, (HERE / "static" / "index.html").read_bytes(), "text/html; charset=utf-8")
             if path.startswith("/api/action/"):
                 return self._send(405, {"error": "POST only"})
             if path == "/api/feed":

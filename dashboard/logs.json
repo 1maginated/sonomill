@@ -16,8 +16,6 @@
     {"id": "digest-run", "label": "Library digest run", "scope": "Navidrome", "path": "C:\\navidrome\\digest\\digest-run.log"},
     {"id": "dashboard", "label": "Dashboard", "scope": "Server", "path": "C:\\navidrome\\dashboard\\dashboard.log"},
     {"id": "boot-check", "label": "Boot check", "scope": "Server", "path": "C:\\navidrome\\digest\\boot-check.log"},
-    {"id": "laptop-agent", "label": "Laptop status agent", "scope": "Server", "path": "C:\\navidrome\\laptop-helper\\laptop-agent.log"},
-    {"id": "git-autosync", "label": "Git sync", "scope": "Project", "path": "C:\\navidrome\\git-autosync.log"},
-    {"id": "project-watch", "label": "Project watcher", "scope": "Project", "path": "C:\\navidrome\\digest\\project-watch.log"}
+    {"id": "laptop-agent", "label": "Laptop status agent", "scope": "Server", "path": "C:\\navidrome\\laptop-helper\\laptop-agent.log"}
   ]
 }

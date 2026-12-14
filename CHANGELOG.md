@@ -35,9 +35,19 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Removed
 
+- The dashboard's Git sync card (Commit now, Pull now) and the Project > Git tab are gone. They ran the owner's
+  own git scripts and were never part of Sonomill. The Sonomill Worker no longer runs git pulls, so drop
+  `-GitPullScript` from any saved install command; `LAPTOP_GIT_AGENT_PORT` is no longer read.
 - The dashboard's Photos page and its Immich panel. They watched the original server's own photo app and were never part
   of Sonomill. The dashboard also stops checking port 2283 every minute. To keep watching Immich in System > Health, add
   it to `health_services` in `config.json` (the example in `config.example.json` shows how).
+- The classic dashboard page (`/legacy`) is gone; the dashboard at `/` does everything it did. Its links in the
+  menus and in Settings are gone too, and a page that fails to load now offers Home instead.
+- The Home page's To do tab and the "Your move" list on Today are gone. They showed the owner's own development
+  backlog, which no other install has. Old `#/todo` links open Home.
+- Project > Map and the owner's own leftovers: the project overview (`project_state.py`), the Immich restart in
+  `boot-check.ps1`, the classic page's `POST /api/laptop` and `/api/brain/*` routes (the panels' own buttons do the same),
+  and the Project Watch, C to E Sync and Doc Maintenance jobs in System > Jobs and the morning check.
 
 ## [0.2.0] - 2026-12-11
 

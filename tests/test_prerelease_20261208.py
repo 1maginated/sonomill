@@ -179,11 +179,12 @@ class ListenerPage(unittest.TestCase):
 
 class AdminTab(unittest.TestCase):
     def test_today_skips_the_hidden_to_do_source(self):
-        # PRE-10: through the Admin tab the To do tab is hidden, but Today still asked for its data (403 every minute)
-        # and linked to the hidden tab
+        # PRE-10: through the Admin tab the To do tab was hidden, but Today still asked for its data (403 every minute).
+        # 14 Dec 2026: the To do tab and its "next" panel are removed, so Today never asks for it or links to it.
         js = read("dashboard/static/app/js/pages/overview.js")
-        self.assertIn("tabsFor('overview')", js)
-        self.assertRegex(js, r"hasTodo\s*\?\s*watchPanel\(bodyOf\(root, 'needs'\), 'next'")
+        self.assertNotIn("'next'", js)
+        self.assertNotIn("#/overview/todo", js)
+        self.assertFalse((ROOT / "dashboard" / "panels" / "next.py").exists())
 
 
 class OwnerOnlyAlerts(unittest.TestCase):

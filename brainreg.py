@@ -7,7 +7,7 @@ after 3 days on the slate, so the assortment changes).
 
 Used by
   curator.py            reads pins, drops, rests and the Freeze switch; writes the registry after each build (after_build)
-  dashboard\server.py   POST /api/brain/<action> calls act()  (actions: keep, unkeep, drop, undrop, rename, freeze, rebuild)
+  dashboard\panels\brain_slate.py   its Keep / Drop / Rename / Freeze / Rebuild actions call act() (keep, unkeep, drop, undrop, rename, freeze, rebuild)
 
 SAFETY: this module touches only digest\brain-playlists.json (atomic replace) and starts curator.py for "rebuild".  It writes nothing to
 Navidrome and has no login.  Nothing takes a path or a command from a request: a key must already exist in the registry, a name is

@@ -34,11 +34,6 @@ def _fetch():
     """Returns (data, problem). problem is None, 'old' (agent has no /stats yet) or a short reason."""
     try:
         import laptop_ctl as LC
-        # Keep using richer readings from the legacy agent when it remains on its own port.
-        if LC.LEGACY_PORT != LC.PORT:
-            legacy_code, legacy_data = LC._req("GET", "/stats", timeout=4, port=LC.LEGACY_PORT)
-            if legacy_code == 200 and isinstance(legacy_data, dict):
-                return legacy_data, None
         code, data = LC._req("GET", "/stats", timeout=4)
         if code == 200 and isinstance(data, dict):
             return data, None

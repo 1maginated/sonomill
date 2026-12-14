@@ -8,7 +8,7 @@ Checks, each as ok / CHECK with the evidence:
   4. Boot Check: the last result line in digest\boot-check.log and the 7-day stability counts
   5. Second lyrics source: lines in lyrics-second.tsv written since yesterday
   6. Now Playing poll: starts recorded in the last 24 h
-  7. Doc Maintenance: today's report in digest\doc-maint\ (added 21 Nov 2026)
+  7. (Doc Maintenance, the owner's own task, was removed on 14 Dec 2026)
   8. Feeds from feedhealth.py: listen receiver up, Now Playing poll running, Navidrome DB backup under 26 h (21 Nov 2026),
      and (multi-user) one "listener <uid>" line per other listener plus "public link" (Funnel, failed logins)
 Writes nothing except its own report digest\morning-check.md.
@@ -95,10 +95,6 @@ def main(argv=None):
         cut = time.time() - 86400
         n_np = sum(1 for l in npf.read_text(encoding="utf-8").splitlines() if l.strip() and json.loads(l).get("t", 0) >= cut)
     res.append(("Now Playing poll recorded starts", n_np > 0, "%d starts in 24 h (0 is fine if nothing was played)" % n_np))
-    # 7 Doc Maintenance (first run 21 Nov 5:40 AM): today's report in digest\doc-maint\
-    dm = sorted((HERE / "digest" / "doc-maint").glob("%s-*.md" % today.replace("-", ""))) if (HERE / "digest" / "doc-maint").exists() else []
-    if (HERE / "digest" / "doc-maint").exists() or _sp.SCHEDULER == "windows":   # 30 Nov 2026: an owner-only task
-        res.append(("Doc Maintenance wrote today's report", bool(dm), dm[-1].name if dm else "no digest\\doc-maint\\%s-*.md" % today.replace("-", "")))
     # 8 feeds (21 Nov 2026): listen receiver, Now Playing poll, Navidrome DB backup; same rules as the Server health card
     try:
         import feedhealth

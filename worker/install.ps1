@@ -5,7 +5,6 @@ param(
     [string] $InstallDir = (Join-Path $env:LOCALAPPDATA 'SonomillWorker'),
     [ValidateRange(1024, 65535)] [int] $Port = 8189,
     [ValidateSet('laptop', 'desktop', '')] [string] $WorkerProfile = '',
-    [string] $GitPullScript = '',                              # optional: the .ps1 the server's "Pull now" runs here (with -Force)
     [switch] $RegisterTask
 )
 
@@ -102,13 +101,7 @@ if ($lms -and $services.lmstudio) {
         $services | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $servicesPath -Encoding utf8
     }
 }
-if ($GitPullScript) {
-    if (-not ([System.IO.Path]::IsPathRooted($GitPullScript)) -or -not $GitPullScript.ToLower().EndsWith('.ps1') -or -not (Test-Path -LiteralPath $GitPullScript -PathType Leaf)) {
-        Fail 'GitPullScript must be the full path of an existing .ps1 file.'
-    }
-    $GitPullScript = (Resolve-Path -LiteralPath $GitPullScript).Path
-}
-$config = [ordered]@{ bind_address = $BindAddress; port = $Port; token_file = $tokenDest; services_file = $servicesPath; profile = $WorkerProfile; git_pull_script = $GitPullScript }
+$config = [ordered]@{ bind_address = $BindAddress; port = $Port; token_file = $tokenDest; services_file = $servicesPath; profile = $WorkerProfile }
 $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding utf8
 
 # Restrict the token file to the current Windows account.
