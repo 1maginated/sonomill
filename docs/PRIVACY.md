@@ -52,7 +52,7 @@ account to another browser or phone:
 - Every picture is re-encoded on the server as a new JPEG. Location (GPS), camera make and model, comments, the colour
   profile and every other piece of metadata are dropped; only the pixels are kept, shrunk to at most 2560 px wide
   (1440 x 3200 for the phone picture).
-- Each account has a cap for its pictures, 4 MB by default, set under Admin > Settings (`listener_dashboard.wallpaper_mb`).
+- Each account has a cap for its pictures, 4 MB by default, set in the Admin tab under Listeners > Requests > My music (`listener_dashboard.wallpaper_mb`).
 - Anyone who can open the server's files, such as the server's owner, can see these pictures. Listeners who don't want
   that can leave the switch off; their pictures then never leave their browser.
 - Switching it off copies the pictures back to that browser and deletes the server's copy and folder right away. The
