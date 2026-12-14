@@ -26,7 +26,8 @@ THEMES = ("auto", "light", "dark")
 BOX = {"desktop": (2560, 2560), "mobile": (1440, 3200)}
 MAX_UPLOAD = 15_000_000          # bytes sent; the page shrinks a picture before sending, so this is generous
 MAX_PIXELS = 60_000_000
-FILES = ("look.json",) + tuple(w + ".jpg" for w in WHICH)
+PIC = {"desktop": "desktop.jpg", "mobile": "mobile.jpg"}  # fixed file names: the request only picks one of these
+FILES = ("look.json", "desktop.jpg", "mobile.jpg")
 
 
 class LookError(Exception):
@@ -47,7 +48,24 @@ def _folder(user):
     nd = str((user or {}).get("id") or "")
     if not nd:
         raise LookError(400, "This login has no account to keep a look on.")
-    return root() / hashlib.sha256(("sonomill-look:" + nd).encode("utf-8")).hexdigest()[:32]
+    return _inside(hashlib.sha256(("sonomill-look:" + nd).encode("utf-8")).hexdigest()[:32])
+
+
+def _inside(*parts):
+    """A path under root(), checked: the folder name is the account hash and file names come from FILES, so this only
+    guards against a bug, never against a listener's input."""
+    base = os.path.normpath(os.path.abspath(str(root())))
+    full = os.path.normpath(os.path.join(base, *parts))
+    if not full.startswith(base + os.sep):
+        raise LookError(400, "Bad request.")
+    return Path(full)
+
+
+def _pic(f, which):
+    name = PIC.get(which)
+    if not name:
+        raise LookError(400, "Bad request.")
+    return _inside(f.name, name)
 
 
 def enabled(cfg):
@@ -81,7 +99,7 @@ def clean(look):
 
 def _read(folder):
     try:
-        d = json.loads((folder / "look.json").read_text(encoding="utf-8"))
+        d = json.loads(_inside(folder.name, "look.json").read_text(encoding="utf-8"))
         return d if isinstance(d, dict) and d.get("keep") is True else None
     except (OSError, ValueError):
         return None
@@ -104,8 +122,8 @@ def _version(p):
 def get(user, cfg):
     f = _folder(user)
     d = _read(f)
-    pics = {w: (_version(f / (w + ".jpg")) if d else None) for w in WHICH}
-    used = sum((f / (w + ".jpg")).stat().st_size for w in WHICH if pics[w])
+    pics = {w: (_version(_pic(f, w)) if d else None) for w in WHICH}
+    used = sum(_pic(f, w).stat().st_size for w in WHICH if pics[w])
     return {"enabled": enabled(cfg), "keep": bool(d), "look": clean(d.get("look")) if d else None,
             "pictures": pics, "cap_mb": cap_bytes(cfg) / 1_000_000, "used_kb": used // 1000}
 
@@ -120,7 +138,7 @@ def save(user, body, cfg):
     if not body["keep"]:
         for name in FILES:
             try:
-                (f / name).unlink()
+                _inside(f.name, name).unlink()
             except FileNotFoundError:
                 pass
         shutil.rmtree(f, ignore_errors=True)
@@ -129,7 +147,7 @@ def save(user, body, cfg):
         raise LookError(403, "Keeping your look on your account is switched off on this server.")
     old = _read(f) or {}
     look = clean(dict(old.get("look") or {}, **(body.get("look") or {})))
-    _write(f / "look.json", json.dumps({"keep": True, "look": look, "updated": int(time.time())}).encode("utf-8"))
+    _write(_inside(f.name, "look.json"), json.dumps({"keep": True, "look": look, "updated": int(time.time())}).encode("utf-8"))
     return get(user, cfg)
 
 
@@ -138,7 +156,7 @@ def picture_path(user, which):
     if which not in WHICH:
         return None
     f = _folder(user)
-    p = f / (which + ".jpg")
+    p = _pic(f, which)
     return p if _read(f) and p.is_file() else None
 
 
@@ -146,7 +164,7 @@ def remove_picture(user, which):
     if which not in WHICH:
         raise LookError(400, "Bad request.")
     try:
-        (_folder(user) / (which + ".jpg")).unlink()
+        _pic(_folder(user), which).unlink()
     except FileNotFoundError:
         pass
 
@@ -208,9 +226,10 @@ def put_picture(user, which, raw, cfg):
         raise LookError(409, "Turn on Keep my look on my account first.")
     if len(raw) > MAX_UPLOAD:
         raise LookError(413, "That picture is over 15 MB. Choose a smaller one.")
-    other_p = f / ((set(WHICH) - {which}).pop() + ".jpg")
+    other_p = _pic(f, "mobile" if which == "desktop" else "desktop")
     other = other_p.stat().st_size if other_p.is_file() else 0
     im, Image = _decode(raw)
     data = _encode(im, Image, which, cap_bytes(cfg) - other, cfg, other)
-    _write(f / (which + ".jpg"), data)
-    return _version(f / (which + ".jpg"))
+    dest = _pic(f, which)
+    _write(dest, data)
+    return _version(dest)
