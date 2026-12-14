@@ -34,7 +34,7 @@ PAGE, TAB, SLOT, ICON = "listeners", "people", "main", "users"
 NO_WIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PY = str(Path(sys.executable).with_name("python.exe")) if Path(sys.executable).with_name("python.exe").exists() else sys.executable
 YT_RE = re.compile(r"^https://(www\.|m\.|music\.)?youtube\.com/playlist\?list=[A-Za-z0-9_-]{10,64}(&[A-Za-z0-9_=&-]*)?$")
-OWNER_ONLY = ("brain_radio", "anime", "takeout", "dashboard")     # plan 7 q1; guarded in code as well
+OWNER_ONLY = ("brain_radio", "dashboard")     # plan 7 q1; guarded in code as well
 
 
 def _list_id(link):
@@ -54,8 +54,7 @@ FEATURE_INFO = {
     "radio": ("Radio", "Radio draws from their plays."),
     "digest": ("Nightly digest", "Their listening digest, which the brain and curator read."),
     "receiver": ("Browser listens", "Web Scrobbler sends browser listens to the receiver on port 8766; each listener has a separate token."),
-    "brain_radio": ("Brain Radio", "Owner only."), "anime": ("Anime, manga, MAL vibe", "Owner only."),
-    "takeout": ("YouTube Takeout", "Owner only."),
+    "brain_radio": ("Brain Radio", "Owner only."),
     "dashboard": ("Dashboard", "Owner only."),
 }
 BUDGET_INFO = {   # key: (label, help, min, max)

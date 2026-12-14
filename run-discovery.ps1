@@ -43,7 +43,7 @@ function Step($name, $argList, [int]$TimeoutSec = 0) {
     [System.IO.File]::AppendAllText($log, ('[{0}] {1} exit {2}: {3}{4}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $name, $LASTEXITCODE, $o.Trim(), [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))
 }
 if (Test-Path ($Nav + '\digest\discovery\STOP')) { Step 'stopped' @('status'); exit 0 }
-# refresh the Takeout list is manual (needs a new export); judge first so rolled-off songs leave before new ones arrive
+# judge first so rolled-off songs leave before new ones arrive
 if (Test-Path $flag) { Step 'judge --apply' @('judge', '--apply') } else { Step 'judge (dry run)' @('judge') }
 $ytOut = Invoke-Py @("$dir\ytlistens.py")
 $ytCode = $LASTEXITCODE

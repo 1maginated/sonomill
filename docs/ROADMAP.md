@@ -179,12 +179,19 @@ with any check still to run on the server named.
 
 **Theme D. Personal features out of the repo** (owner, 14 Dec: high priority)
 
-35. Remove what was only for the owner's own setup, each removal listed with why, on its own cleanup PR: the Photos page
-    and its Immich phone-upload panel, the automatic git sync to the laptop (the Worker's pull job, the dashboard's
-    "Pull now" and git sync settings) and any other personal-only parts found in the sweep. Anything the server may still
-    use is a question first. (Must)
-32. Cleanup sweep, continued. **Built** 13 Dec: the security camera (PR #131) and three dead leftovers (PR #138). Still a
-    question **[owner]**: the classic `/legacy` dashboard page and the owner's To do tab.
+35. Remove what was only for the owner's own setup, each removal listed with why, on its own cleanup PR. **Built** 14 Dec:
+    the Photos page and Immich (PR #146), git sync (PR #147), the classic `/legacy` page and the To do tab (PR #148), the
+    Immich heal, the classic page's routes, Project > Map and the owner's own jobs (PR #149), and the MyAnimeList anime
+    and manga imports with their taste bonus and the Google Takeout fallback in Discovery (PR #150). Server copies of
+    these (scheduled tasks, `C:\navidrome` files) are retired during the PC work (item 36). (Must)
+32. Cleanup sweep, continued. **Built** 13 Dec: the security camera (PR #131) and three dead leftovers (PR #138). The
+    classic page and the To do tab went with item 35.
+42. Taste connectors, opt-in (owner, 14 Dec: "we may bring back taste impacting connectors like MAL or others in the
+    future"). The removed MyAnimeList bonus and Takeout fallback were wired to the owner's own files. If they come back,
+    they come back as connectors any listener can turn on for themselves: their own account or export, their own
+    consent, a clear note in the listener's settings of what it reads and how much it moves their lists, and off by
+    default. Candidates: MyAnimeList, Google Takeout watch history, Last.fm history import. Not before item 30. (Could,
+    later)
 
 **Theme E. Listener accounts and the listener page**
 
@@ -395,6 +402,8 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   features removed (high priority), 36 server repairs from the 14 Dec server check, 37 Worker pairing, 38 light model
   preset, 39 alert choices, 40 Find page "Add to", 41 settings screens.
 - Item 30 gains Stable and Beta channels and moves up to Should.
+- Item 35 built (PRs #146 to #150). New item 42: opt-in taste connectors (MyAnimeList, Takeout and others) may come
+  back later, per listener and off by default.
 - New design note [designs/setup-and-updates-2026-12.md](designs/setup-and-updates-2026-12.md): the five
   configurability answers and the update channels.
 
