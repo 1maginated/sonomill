@@ -206,7 +206,8 @@ class Pictures(Base):
         raw = buf.getvalue()
         lookweb.put_picture(ALICE, "desktop", raw, dict(CFG, wallpaper_mb=1))
         self.assertLessEqual(lookweb.picture_path(ALICE, "desktop").stat().st_size, 1_000_000)
-        # the phone picture has to fit beside the desktop one; noise this big can't fit in what is left
+        # the phone picture has to fit beside the desktop one: leave it about 10 KB, which no shrink of this noise fits
+        lookweb.picture_path(ALICE, "desktop").write_bytes(b"x" * 990_000)
         with self.assertRaises(lookweb.LookError) as e:
             lookweb.put_picture(ALICE, "mobile", raw, dict(CFG, wallpaper_mb=1))
         self.assertIn("1 MB", e.exception.msg)
