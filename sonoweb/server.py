@@ -372,13 +372,14 @@ def trusted_nets():
     items = tuple(S.web()["trusted_proxies"])
     if _NETS["key"] != items:
         nets = []
-        for it in items:
+        for n, it in enumerate(items):
             word = it.lower()
             for x in (_WORDS["loopback"] + _local_subnets()) if word == "local" else _WORDS.get(word, (it,)):
                 try:
                     nets.append(ipaddress.ip_network(x, strict=False))
                 except ValueError:
-                    log("listener_web.trusted_proxies: ignored %r (not an address or range)" % x[:60])
+                    # 14 Dec 2026 (code scanning): the entry's number, not its text, so no setting value lands in the log
+                    log("listener_web.trusted_proxies: ignored entry %d (not an address or range)" % (n + 1))
         _NETS.update(key=items, nets=tuple(nets))
     return _NETS["nets"]
 
