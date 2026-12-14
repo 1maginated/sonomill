@@ -5,12 +5,15 @@ no account, no key). When one is newer than the installed version (sonomill/__in
   - System > Health gets an "Update available" row (dashboard/panels/updates.py), and Settings > Updates shows it;
   - the dashboard shows a popup once per version (static/app/js/updatepopup.js);
   - ntfy / the alert webhook get one message per version (health_alerts.py), when you set them up.
-Nothing is downloaded or installed here; installing is roadmap item 30.
+Nothing is downloaded or installed here; updater.py installs (roadmap item 30).
 
 Settings, in dashboard/config.json (Admin > Settings > Updates edits them):
-    "updates": {"check": true, "channel": "stable"}
-  check    false = never contact GitHub for this (SONO_UPDATE_CHECK=0 does the same and wins)
-  channel  "stable" (releases only) or "beta" (also pre-releases, for beta testers)
+    "updates": {"check": true, "channel": "stable", "auto": false, "window": "03:00-05:00", "allow_minor": false}
+  check        false = never contact GitHub for this (SONO_UPDATE_CHECK=0 does the same and wins)
+  channel      "stable" (releases only) or "beta" (also pre-releases, for beta testers)
+  auto         install by itself inside the window (updater.py, roadmap item 30); off = only when you press Install now
+  window       "HH:MM-HH:MM" in the server's time; may cross midnight
+  allow_minor  Stable only: also install 0.x -> 0.y by itself (patch updates only by default)
 GitHub sees your server's IP address and that something asked for the release list, nothing else (docs/PRIVACY.md).
 
 The answer is kept in <Sonomill folder>\update-check.json. A failed check tries again after 6 hours, not a week.
@@ -32,7 +35,8 @@ WEEK_S = 7 * 24 * 3600
 RETRY_S = 6 * 3600
 LOOP_S = 3600
 CHANNELS = ("stable", "beta")
-DEFAULTS = {"check": True, "channel": "stable"}
+DEFAULTS = {"check": True, "channel": "stable", "auto": False, "window": "03:00-05:00", "allow_minor": False}
+_WINDOW = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$")
 _TAG = re.compile(r"^v?(\d{1,4})\.(\d{1,4})\.(\d{1,4})(?:-([0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*))?$")
 _HERE = _P(__file__).resolve().parent
 
@@ -99,6 +103,26 @@ def pick(releases, channel):
     return best[1] if best else None
 
 
+def usable(releases, channel, keep=15):
+    """The newest `keep` releases for the channel, newest first: [{version, tag, prerelease}]."""
+    out = []
+    for r in releases if isinstance(releases, list) else []:
+        if isinstance(r, dict) and not r.get("draft") and vkey(r.get("tag_name")) and (channel == "beta" or not r.get("prerelease")):
+            out.append({"version": norm(r["tag_name"]), "tag": str(r["tag_name"]), "prerelease": bool(r.get("prerelease"))})
+    out.sort(key=lambda x: vkey(x["version"]), reverse=True)
+    return out[:keep]
+
+
+def best_allowed(st, have, channel, allow_minor=False):
+    """The newest release in the saved check that the updater may install by itself, or None."""
+    if st.get("channel") != channel:
+        return None
+    for r in st.get("releases") or []:
+        if isinstance(r, dict) and allowed(have, r.get("version"), channel, allow_minor)[0]:
+            return r
+    return None
+
+
 # ---- settings --------------------------------------------------------------------------------------------------------
 def _read_config():
     try:
@@ -116,7 +140,8 @@ def settings():
     if env:
         on = env in ("1", "true", "yes", "on")
     ch = blk.get("channel") if blk.get("channel") in CHANNELS else DEFAULTS["channel"]
-    return {"check": on, "channel": ch}
+    win = blk.get("window") if isinstance(blk.get("window"), str) and _WINDOW.match(blk["window"]) else DEFAULTS["window"]
+    return {"check": on, "channel": ch, "auto": blk.get("auto") is True, "window": win, "allow_minor": blk.get("allow_minor") is True}
 
 
 def validate(changes):
@@ -125,8 +150,10 @@ def validate(changes):
         return {}, "nothing to change"
     clean = {}
     for k, v in changes.items():
-        if k == "check" and isinstance(v, bool):
+        if k in ("check", "auto", "allow_minor") and isinstance(v, bool):
             clean[k] = v
+        elif k == "window" and isinstance(v, str) and _WINDOW.match(v.replace(" ", "")):
+            clean[k] = v.replace(" ", "")
         elif k == "channel" and v in CHANNELS:
             clean[k] = v
         else:
@@ -230,7 +257,8 @@ def check(now=None, force=False, log=None):
             st["tried_at"] = now
             try:
                 rels = _fetch()
-                st.update(latest=pick(rels, cfg["channel"]), channel=cfg["channel"], checked_at=now, error=None)
+                st.update(latest=pick(rels, cfg["channel"]), releases=usable(rels, cfg["channel"]), channel=cfg["channel"],
+                          checked_at=now, error=None)
             except Exception as e:
                 st["error"] = "could not reach GitHub"
                 if log:
@@ -283,3 +311,31 @@ if __name__ == "__main__":
         print(json.dumps(check(force="--force" in args, log=print), indent=1))
     else:
         print(json.dumps(status(), indent=1))
+
+
+def in_window(window, now=None):
+    """True when the local time is inside "HH:MM-HH:MM" (which may cross midnight)."""
+    m = _WINDOW.match(str(window or ""))
+    if not m:
+        return False
+    t = time.localtime(time.time() if now is None else now)
+    cur = t.tm_hour * 60 + t.tm_min
+    a, b = int(m.group(1)) * 60 + int(m.group(2)), int(m.group(3)) * 60 + int(m.group(4))
+    return a <= cur < b if a <= b else (cur >= a or cur < b)
+
+
+def allowed(have, target, channel, allow_minor=False, manual=False):
+    """May the updater move from `have` to `target` by itself (manual=False) or on Install now (manual=True)?
+    -> (ok, reason). A new major version is never installed from the dashboard: it can need steps from you."""
+    kh, kt = vkey(have), vkey(target)
+    if not kh or not kt:
+        return False, "not a version"
+    if not kt > kh:
+        return False, "not newer"
+    if kt[0] != kh[0]:
+        return False, "a new major version: read its notes and update by hand (docs/UPDATING.md)"
+    if kt[3] == 0 and channel != "beta":
+        return False, "a Beta version and this server is on Stable"
+    if kt[1] != kh[1] and channel == "stable" and not allow_minor and not manual:
+        return False, "a minor update and only patch updates install by themselves on Stable"
+    return True, ""

@@ -136,8 +136,10 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 /* ---------- Updates: Settings > Updates (14 Dec 2026, pages/updatesettings.js; roadmap 29; shares the .cs form pieces) ---------- */
 .up-lead { margin: 0; font-size: var(--fs-lead); line-height: var(--lh-lead); text-wrap: pretty; overflow-wrap: anywhere; }
 .up-need, .up-how { margin: var(--s3) 0 0; overflow-wrap: anywhere; }
+.up-sub { display: grid; gap: var(--s3); margin: var(--s3) 0 0 var(--s5); }
+.up-win { display: grid; gap: var(--s1); max-width: 22rem; }
 .up-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-top: var(--s4); }
-@media (pointer: coarse), (max-width: 767px) { .up-row .btn { min-height: 44px; } }
+@media (pointer: coarse), (max-width: 767px) { .up-row .btn, .up-how .btn, .up-win .inp { min-height: 44px; } .up-sub { margin-left: 0; } }
 
 /* ---------- Lyrics: Settings > Lyrics (9 Dec 2026, pages/lyricssettings.js; roadmap 16; shares the .cs and .wk form pieces) ---------- */
 .ly-lead { margin: 0; font-size: var(--fs-lead); line-height: var(--lh-lead); text-wrap: pretty; overflow-wrap: anywhere; }

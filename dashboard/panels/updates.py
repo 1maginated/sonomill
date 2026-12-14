@@ -1,15 +1,18 @@
 """Updates (14 Dec 2026, roadmap item 29): is a newer Sonomill out? Data from updatecheck.py; shown on Settings > Updates,
 with an "Update available" row on System > Health and a once-per-version popup (static/app/js/updatepopup.js).
 
-Actions: check (ask GitHub now), save {changes: {check, channel}}. Both only from the server, its tailnet or the listener
-page's Admin tab.
+Actions: check (ask GitHub now), save {changes: {check, channel, auto, window, allow_minor}}, install (ask updater.py to
+install the newest release at its next tick, roadmap item 30; this panel never installs anything), cancel. All only from
+the server, its tailnet or the listener page's Admin tab.
 """
 import sys as _sys
 from pathlib import Path as _P
 _ROOT = str(_P(__file__).resolve().parents[2])
 if _ROOT not in _sys.path:
     _sys.path.append(_ROOT)
+import time
 import updatecheck
+import updater
 
 ID = "updates"
 TITLE = "Updates"
@@ -22,8 +25,24 @@ def _allowed(ctx):
     return bool(getattr(ctx, "is_local", False) or getattr(ctx, "is_tailnet", False) or getattr(ctx, "proxied", False))
 
 
+SEEN_S = 3600      # a tick runs every 15 minutes; an hour without one means the updater is not set up (or stopped)
+
+
+def _updater(s):
+    st = updater.load()
+    seen = st.get("seen_at")
+    lay = st.get("layout") or updater.layout()
+    ok, why = (False, "")
+    if s["latest"]:
+        ok, why = updatecheck.allowed(s["installed"], s["latest"]["version"], s["channel"], manual=True)
+    return {"layout": lay, "seen_at": seen, "running": bool(seen and time.time() - seen < SEEN_S),
+            "last": st.get("last"), "request": updater.pending(), "can_install": ok, "why_not": why}
+
+
 def get():
     s = updatecheck.status()
+    s["settings"] = updatecheck.settings()
+    s["updater"] = _updater(s)
     alerts = []
     if s["newer"]:
         alerts.append({"key": "update-available", "level": "info", "tier": "attention", "link": "#/settings/updates",
@@ -43,17 +62,36 @@ def act(action, body, ctx):
     if not _allowed(ctx):
         return 403, {"error": "Update settings can only be changed from the server, its tailnet or the listener page's Admin tab."}
     if action == "check":
-        s = updatecheck.check(force=True, log=ctx.log)
+        updatecheck.check(force=True, log=ctx.log)
+        s = get()["data"]
         if not s["enabled"]:
             return 200, {"ok": True, "message": "The update check is off.", "data": s}
         if s["error"]:
             return 200, {"ok": False, "message": "GitHub did not answer. Try again later.", "data": s}
         msg = ("Sonomill %s is out." % s["latest"]["version"]) if s["newer"] else "You have the newest version."
         return 200, {"ok": True, "message": msg, "data": s}
+    if action == "install":
+        s = updatecheck.status()
+        tag = str((body or {}).get("tag") or "")
+        if not s["latest"] or tag != s["latest"]["tag"]:
+            return 400, {"error": "That isn't the newest release any more. Reload the page."}
+        ok, why = updatecheck.allowed(s["installed"], s["latest"]["version"], s["channel"], manual=True)
+        if not ok:
+            return 400, {"error": "Not installing %s: %s." % (tag, why)}
+        ctx.need_confirm(body, "Install Sonomill %s? The updater backs up first, then stops the dashboard and the listener "
+                               "page for a few minutes, and goes back by itself if they don't come back." % s["latest"]["version"])
+        err = updater.request(tag, by=getattr(ctx, "user", "") or "")
+        if err:
+            return 400, {"error": err}
+        ctx.log("update %s requested" % tag)
+        return 200, {"ok": True, "message": "Asked the updater to install %s." % s["latest"]["version"]}
+    if action == "cancel":
+        updater.cancel()
+        return 200, {"ok": True, "message": "Cancelled."}
     if action == "save":
         settings, err = updatecheck.save((body or {}).get("changes"))
         if err:
             return 400, {"error": err}
         ctx.log("update settings: %s" % ", ".join("%s=%s" % kv for kv in sorted(settings.items())))
-        return 200, {"ok": True, "message": "Saved.", "data": updatecheck.status()}
+        return 200, {"ok": True, "message": "Saved.", "data": get()["data"]}
     return 400, {"error": "unknown action"}

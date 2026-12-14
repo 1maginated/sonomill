@@ -235,6 +235,10 @@ with any check still to run on the server named.
     change early. Both take a backup first, run in a maintenance window, check health afterwards and roll back by
     themselves, with an ntfy message either way. A separate updater does the work, never the web app. Moves the owner's
     server from `main` to a channel. Needs 29 and one patch release first. (Should, raised from Could)
+    **Built** (14 Dec, `updater.py`, `contrib/windows/Register-UpdaterTask.ps1`, Settings > Updates). Still to do: the
+    owner registers the updater task on the server [PC], cuts the first patch release, and moves the server's folder
+    from `main` onto a release tag; Beta pre-releases cut automatically from `main` (a release workflow change) wait
+    for the owner's yes; going back from Beta to Stable is a downgrade and stays a manual step for now.
 
 **Theme H. Security and dependencies**
 
