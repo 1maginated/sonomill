@@ -258,9 +258,15 @@ with any check still to run on the server named.
          (0 = unload only on a pause). PR open; needs a browser check **[PC]**.
     41c. Settings > Storage and backups: music, backup and cache folders, the storage guard limits (item 20) and the
          backup time and how many to keep. Folder moves are checked and never move files by themselves. (Should)
+         Built 14 Dec 2026: folders shown read only with free space (moving the music folder stays in Server config
+         and the guide, since Navidrome's mount changes with it); guard levels, backup contents, how many to keep and
+         the weekly check day are editable; the backup time links to Settings > Schedule.
     41d. "How people reach Sonomill": a read-only page that shows how the server is reachable now (home network only,
          Tailscale, a reverse proxy) and links the guide for changing it. Sonomill does not open router ports itself.
          (Could)
+         Covered 14 Dec 2026 by Settings > Connections (10 Dec): it shows the route in use and the address listeners
+         use, checks the outside address and whether a link answers, gives each route's steps and links
+         docs/EXPOSURE.md. Sonomill still never opens router ports. No separate page.
     41e. A small Worker window on the laptop: status, pause or resume, open Settings. Control stays in Settings on the
          server. (Could)
          Built 14 Dec 2026: worker/worker-window.pyw (tkinter, Start menu shortcut from install.ps1) asks the server at
