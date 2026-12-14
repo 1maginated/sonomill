@@ -143,6 +143,13 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .up-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-top: var(--s4); }
 @media (pointer: coarse), (max-width: 767px) { .up-row .btn, .up-how .btn, .up-win .inp { min-height: 44px; } .up-sub { margin-left: 0; } }
 
+/* ---------- AI models: Settings > AI models (14 Dec 2026, pages/modelsettings.js; roadmap 38; shares .cs-check and .up-*) ---------- */
+.md-set { border: 0; margin: 0; padding: 0; display: grid; gap: var(--s4); }
+.md-row b { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.md-row small + small { margin-top: var(--s1); }
+.md-row code { overflow-wrap: anywhere; }
+@media (pointer: coarse), (max-width: 767px) { .md-row { min-height: 44px; } }
+
 /* ---------- Lyrics: Settings > Lyrics (9 Dec 2026, pages/lyricssettings.js; roadmap 16; shares the .cs and .wk form pieces) ---------- */
 .ly-lead { margin: 0; font-size: var(--fs-lead); line-height: var(--lh-lead); text-wrap: pretty; overflow-wrap: anywhere; }
 .ly-need { margin: var(--s3) 0 0; overflow-wrap: anywhere; }
