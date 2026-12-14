@@ -1152,6 +1152,12 @@ if __name__ == "__main__":
             log("events journal started")
         except Exception:
             log("events journal failed: " + traceback.format_exc().splitlines()[-1])
+        try:                                                # 14 Dec 2026: unload Sonomill's models on the Worker when it is paused, busy or unused
+            import worker_free
+            worker_free.start(log=log)
+            log("worker model watcher started")
+        except Exception:
+            log("worker model watcher failed: " + traceback.format_exc().splitlines()[-1])
     bind = os.environ.get("DASH_HOST", "127.0.0.1")       # 30 Nov 2026: Docker sets 0.0.0.0 (the published port limits access)
     # 1 Dec 2026 (owner: no raw dashboard in public installs): the dashboard has no login of its own, so it no longer binds the
     # Tailscale address by itself. Admins use the listener page's Admin tab. The original server opts back in with

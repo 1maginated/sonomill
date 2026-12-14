@@ -2,7 +2,8 @@
 State file: C:\navidrome\laptop-switch.json  {"enabled": true|false, "changed": "<iso time>", "by": "<who>"}.
 A missing or unreadable file means ON (the old behaviour), but only once laptop_ip names a Worker computer (8 Dec 2026). The dashboard (Server and machines card) flips it; covers_gate.py, covers_vlm.py and
 the dashboard/status probes read it. When OFF nothing on this PC opens a connection to the laptop (ComfyUI 8188, agent LAPTOP_AGENT_PORT, default 8189, LM Studio 1234).
-The laptop's own agent keeps running; it is simply not called. Standard library only.
+The laptop's own agent keeps running; it is simply not called. Two things still go through with the switch OFF, because they only
+free the laptop: stopping an LM Studio Sonomill started (laptop_ctl.act force) and unloading models Sonomill loaded (worker_free.py, 14 Dec 2026). Standard library only.
 """
 import sys as _sys
 from pathlib import Path as _P
