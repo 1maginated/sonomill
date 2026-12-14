@@ -10,6 +10,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Settings > Schedule: switch each timed job on or off and choose how often it runs (every few minutes or hours, daily,
+  or on chosen days) and at what time, with its next run and usual time shown. Saves to `schedule.json` after a
+  confirm; heavy jobs such as the nightly digest, AI covers and the backup can't be set within 20 minutes of each other.
 - "Forgot password?" on the listener sign-in page. The listener asks for a reset, an admin gets an alert and approves
   it with one tap on Listeners > People, and the listener picks a new password on the same browser, within 24 hours.
   Nobody has to pass a password around. If they're signed in somewhere else, that device asks "Did you ask to reset

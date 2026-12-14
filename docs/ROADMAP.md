@@ -215,6 +215,10 @@ with any check still to run on the server named.
 41. Settings screens for what today needs a file edit, one PR each, in this order (answers 2 to 4 in the design note):
     41a. Settings > Schedule: every nightly job's time, how often (daily, weekly, every few hours, off), with the next
          run shown. The scheduler already reads `schedule.json`; only the screen is missing. (Should)
+         *Built 14 Dec:* Settings > Schedule (`#/settings/schedule`, `schedule_settings.py`, `panels/schedule.py`): each
+         timed job's switch, every / daily / chosen days and time, next run and its usual time, with a confirm before
+         saving to `schedule.json`. Heavy jobs are refused within 20 minutes of each other. When the Sonomill scheduler
+         isn't running (a Windows install still on scheduled tasks), the page says so; those tasks keep their own times.
     41b. Settings > Worker: the idle-unload minutes from item 33 and the pairing from item 37. (Should)
     41c. Settings > Storage and backups: music, backup and cache folders, the storage guard limits (item 20) and the
          backup time and how many to keep. Folder moves are checked and never move files by themselves. (Should)
