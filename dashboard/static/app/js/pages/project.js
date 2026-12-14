@@ -1,14 +1,14 @@
 // project.js - Project (dashboard redesign, 21 Nov 2026): working on Sonomill itself.
 //   Lab         the ONLY place that still draws raw panel cards: trial panels (PAGE "workbench") and any panel that names no page this
 //               app knows. A Lab panel gets a designed section elsewhere only when the owner promotes it (DEVELOPMENT.md, "Lab").
-//   Map         every area of the project at a glance, the activity chart and the latest report updates
+//   (Map, the owner's project overview, was removed on 14 Dec 2026.)
 import { esc } from '../util.js';
 import { store, ls } from '../store.js';
 import { icon } from '../ui/icon.js';
 import { mountCard } from '../ui/card.js';
 import { hydrate } from '../blocks/hydrate.js';
 import { isLab } from '../pages.js';
-import { section, bodyOf, subOf, metaOf, put, text, unavailable, pick, block, blockTitled, statList, watchPanel, seg, wireSeg, freshness, tickWaits, waiting } from '../ui/sections.js';
+import { section, seg, wireSeg } from '../ui/sections.js';
 
 const STALE_DAYS = 14;
 function lab(root) {
@@ -44,24 +44,6 @@ function lab(root) {
   return () => cards.forEach(c => c.stop());
 }
 
-function map(root) {
-  root.innerHTML = `<div class="sys-grid">
-    ${section({ id: 'areas', ic: 'map', title: 'Every area, live', sub: '', cls: 'full', body: waiting('Reading the project') })}
-    ${section({ id: 'act', ic: 'activity', title: 'Project activity', sub: 'scripts and docs touched per day', cls: 'wide', body: waiting('Loading') })}
-    ${section({ id: 'self', ic: 'file-text', title: 'Self-documentation', sub: '', body: waiting('Loading') })}
-    ${section({ id: 'tl', ic: 'clock', title: 'Latest report updates', sub: 'from the project report', cls: 'full', body: waiting('Loading') })}</div>`;
-  const stopW = tickWaits(root);
-  const w = watchPanel(root, 'overview', 120, r => {
-    text(subOf(root, 'areas'), (r && r.summary) || '');
-    put(bodyOf(root, 'areas'), block(pick(r, 'tiles')) || unavailable('No area tiles.'));
-    put(bodyOf(root, 'act'), block(pick(r, 'spark')) || unavailable('No activity data.'));
-    put(bodyOf(root, 'self'), block(pick(r, 'kv')) || unavailable('No data.'));
-    put(bodyOf(root, 'tl'), block(pick(r, 'timeline')) || unavailable('No report updates found.'));
-  }, () => put(bodyOf(root, 'areas'), unavailable('The project map did not answer.')));
-  return () => { w.stop(); stopW(); };
-}
-
 export function mount(root, { tab }) {
-  const views = { lab, map };
-  return (views[tab] || lab)(root);
+  return lab(root);
 }

@@ -18,7 +18,7 @@ export const PAGES = {
   },
   project: {
     title: 'Project', icon: 'layers', load: () => import('./pages/project.js'),
-    tabs: [{ id: 'lab', title: 'Lab' }, { id: 'map', title: 'Map' }],
+    tabs: [{ id: 'lab', title: 'Lab' }],   // 14 Dec 2026: the Map tab (the owner's project overview) was removed
   },
   listeners: {
     title: 'Listeners', icon: 'users', load: () => import('./pages/listeners.js'),
@@ -53,7 +53,7 @@ const ALIASES = {
   workbench: { '': ['project', 'lab'] },
   todo: { '': ['overview', ''] },
   next: { '': ['overview', ''] },
-  project: { next: ['overview', ''], models: ['project', 'lab'], prompt: ['system', 'ask'], git: ['project', 'lab'] },   // 7 Dec 2026: the prompt box became System > Ask; 14 Dec 2026: the Git tab was removed
+  project: { next: ['overview', ''], models: ['project', 'lab'], prompt: ['system', 'ask'], git: ['project', 'lab'], map: ['project', 'lab'] },   // 7 Dec 2026: the prompt box became System > Ask; 14 Dec 2026: the Git and Map tabs were removed
 };
 
 // the canonical page and tab for any address, old or new
@@ -87,7 +87,7 @@ export const isLab = p => !!p && (p.page === 'workbench' || p.page === 'lab' || 
 
 // where a data source is shown, for Settings > Data sources and search
 const SHOWN = {
-  overview: ['#/project/map', 'Project, Map'], review: ['#/library/covers', 'Library, Covers'], covers: ['#/library/covers', 'Library, Covers'],
+  review: ['#/library/covers', 'Library, Covers'], covers: ['#/library/covers', 'Library, Covers'],
   cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'],
   serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'],
   server_storage: ['#/system/machines', 'System, Machines'],
