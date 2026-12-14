@@ -165,14 +165,6 @@ class VersionWords(unittest.TestCase):
         self.assertLess(time.monotonic() - t0, 2.0)
 
 
-class TempFile(unittest.TestCase):
-    """drivefs_status.py: the database copy goes into a file made safely, not a guessed name (alert 7)."""
-
-    def test_no_mktemp(self):
-        src = (ROOT / "drivefs_status.py").read_text(encoding="utf-8")
-        self.assertNotIn("tempfile.mktemp(", src)
-
-
 class TlsFloor(unittest.TestCase):
     """publicpath.py: the certificate check never speaks anything older than TLS 1.2 (alert 54)."""
 

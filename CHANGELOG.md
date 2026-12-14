@@ -76,6 +76,8 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   server's own files and were never set up on another install, so fresh installs no longer log a failed anime step
   every night. Listener settings no longer show the Anime and YouTube Takeout switches. Opt-in taste connectors may
   come back later (roadmap item 42).
+- The Google Drive for Desktop upload check and the Tavily API key setting are gone. Both served only the original
+  server or a finished experiment; built-in backups have their own alerts.
 
 ## [0.2.0] - 2026-12-11
 

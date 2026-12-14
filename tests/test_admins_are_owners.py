@@ -169,10 +169,10 @@ class KeysPanel(unittest.TestCase):
 
     def test_admin_sees_and_sets_former_owner_only_keys(self):
         admin = Ctx(**ADMIN)
-        self.assertEqual(self.P.act("set", {"id": "tavily_api_key", "value": SECRET}, admin)[0], 200)
+        self.assertEqual(self.P.act("set", {"id": "freellm_key", "value": SECRET}, admin)[0], 200)
         code, res = self.P.act("list", {}, admin)
         ids = {r["id"] for r in res["rows"]}
-        self.assertIn("tavily_api_key", ids)
+        self.assertIn("freellm_key", ids)
         self.assertTrue(res["owner"])
         self.assertNotIn(SECRET, json.dumps(res))
         self.assertEqual(len(_SyncThread.sent), 1)
