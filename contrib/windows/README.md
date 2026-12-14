@@ -98,6 +98,7 @@ Each `Register-*.ps1` script registers one Windows scheduled task. Start with th
 ```powershell
 powershell -ExecutionPolicy Bypass -File contrib\windows\Register-BootCheckTask.ps1
 powershell -ExecutionPolicy Bypass -File contrib\windows\Register-DigestTask.ps1
+powershell -ExecutionPolicy Bypass -File contrib\windows\Register-BackupTask.ps1
 ```
 
 Then open the listener page at `http://localhost:4541/sonomill/` and sign in with a Navidrome admin login; the dashboard

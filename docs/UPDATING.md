@@ -37,6 +37,21 @@ Each install, in order:
 You get one ntfy (or webhook) message either way. A version that had to be rolled back isn't tried again by itself.
 `python updater.py status` shows the last run; `python updater.py rollback` goes back to the commit from before it.
 
+### A server whose folder isn't a checkout yet
+
+The updater needs a checkout of this repository. To turn an older, hand-copied folder into one, with a backup made first:
+
+1. Pause the sync job and stop the dashboard and listener page. Compare the folder with `main` and write down what you
+   changed on purpose.
+2. Keep your own git history, if there is one, by copying its `.git` somewhere else. Then put a fresh clone's `.git` in
+   its place and run `git reset --hard origin/main`. Files git doesn't know stay where they are; never run `git clean`.
+3. Keep your own files **untracked, not ignored**: git refuses to overwrite an untracked file, but replaces an ignored one
+   without asking. `git config status.showUntrackedFiles no` keeps `git status` readable.
+4. Personal dashboard panels go to `local/panels/`. Docker changes go to `docker-compose.override.yml`, for example a
+   second address for Navidrome. If your containers were made under another project name, set `COMPOSE_PROJECT_NAME` in
+   `.env`, or Docker tries to make a second container with the same name.
+5. Run `pip install -r requirements.txt`, `python deps-check.py` and `python updater.py status`, then start everything.
+
 ## Before any update: back up
 
 ```sh

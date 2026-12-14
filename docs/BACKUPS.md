@@ -69,6 +69,9 @@ python backup.py snapshots       # list snapshots
 python backup.py check           # verify the repository (the nightly job also does this every Sunday)
 ```
 
+The built-in scheduler runs the backup every night. A server that uses Windows scheduled tasks instead needs its own task,
+once: `powershell -ExecutionPolicy Bypass -File contrib\windows\Register-BackupTask.ps1` (2:30 AM).
+
 With Docker, put `docker compose exec scheduler` in front; with pipx, `sonomill script` instead of `python`.
 
 ## Restoring

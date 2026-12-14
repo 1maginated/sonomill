@@ -145,14 +145,29 @@ with any check still to run on the server named.
     not a copy. Closes bugs 3b and 6 and SEC-12, runs the Docker test of the merged Navidrome 0.65 / Ollama 0.40 /
     ffmpeg 9.1 updates and cleanup stage 4 (draft PR #116), and produces the list of server-only scripts to commit or
     retire. (Must)
+    *Done 14 Dec:* the live folder is now a checkout of `main` (PR #157) and Navidrome runs 0.65.0. Old files were moved
+    aside, nothing was deleted; the steps are in [UPDATING.md](UPDATING.md). The first playlist sync on the new code
+    passed every step. Still open: the Docker test of Ollama 0.40 and ffmpeg 9.1, cleanup stage 4, a look at the
+    dashboard pages in a browser, and the list of server-only scripts.
 36. Server repairs found on 14 Dec **[PC]**, done in the same session as item 17 (owner, 14 Dec: "bring the server back to
     fully functional and working"):
     36a. A nightly Sonomill backup task (2:30 AM, to the backup drive). None exists; the last backup was 9 Dec. (Must)
+         *Done 14 Dec:* `contrib/windows/Register-BackupTask.ps1`; the first run worked.
     36b. Pillow 12.3.0 is installed, `requirements.txt` pins 13.0.0; install the pinned version. (Must)
+         *Done 14 Dec:* the cover tests pass and 128 test covers came out pixel-identical. The optional lyrics
+         transcription package (`qwen-asr`, through gradio) asks for Pillow below 13: test it before switching it on.
     36c. Curated playlists failed on 12 and 13 Dec with "only 1 lists qualified". Find out in the cloud first whether the
          threshold or the data is wrong, then check on the server. (Should)
+         *Cause found 14 Dec:* neither the data nor the songs. The playlist limit (`playlist_cap`, 30) left room for one
+         brain list, and `curator.py` refuses fewer than three for the owner, so it failed every night from 30 Nov. The
+         server's limit is now 33 and a dry run gives 4 lists. Still to fix in the code (tests first): the minimum must
+         be `min(3, limit)` and the message must name the limit; `gen_session` and `gen_late` stop with a KeyError for
+         songs that are in the sound index but not in the curator's song list, so those two lists are never made.
     36d. Docker stalled from 04:01 to 05:23 on 13 and 14 Dec, the nightly window. Read the logs for that window and
          check whether a nightly job starves it. (Should)
+         *Cause found 14 Dec:* a full Microsoft Defender scan on 13 Dec (03:57 to 06:06) kept the processor at 100%
+         during the cloud backup. Navidrome kept answering; only the watchdog's Docker check timed out. The log shows
+         no stall on 14 Dec. Nothing to fix.
     36e. The server checks left over from built items: item 19's A/B on covers the owner flags, item 20's storage guard,
          item 21's mix counts, item 24's Ask box with the real `lms`, item 16's `lyrics-eval.py` run and item 12's runs.
 
@@ -420,6 +435,7 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - Item 30 gains Stable and Beta channels and moves up to Should.
 - Item 35 built (PRs #146 to #150). New item 42: opt-in taste connectors (MyAnimeList, Takeout and others) may come
   back later, per listener and off by default.
+- Item 17 done and 36a to 36d done or explained on the server (see the items); what is left of 36c is a code fix.
 - New design note [designs/setup-and-updates-2026-12.md](designs/setup-and-updates-2026-12.md): the five
   configurability answers and the update channels.
 
