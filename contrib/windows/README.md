@@ -93,7 +93,7 @@ The first run downloads the whole playlist and can take a while. Navidrome picks
 
 ## 7. Schedule it
 
-Each `Register-*.ps1` script registers one Windows scheduled task. Start with the nightly digest and the boot check. The dashboard has its own script, `contrib\windows\Register-DashboardTask.ps1`. (The playlist sync is a scheduled task on the original server too, but it doesn't have a `Register-*.ps1` script yet. Adding one is on the release plan.)
+Each `Register-*.ps1` script registers one Windows scheduled task. Start with the nightly digest and the boot check. The dashboard has its own script, `contrib\windows\Register-DashboardTask.ps1`. Updates from Admin > Settings > Updates need `Register-UpdaterTask.ps1` ([UPDATING.md](../../docs/UPDATING.md)). (The playlist sync is a scheduled task on the original server too, but it doesn't have a `Register-*.ps1` script yet. Adding one is on the release plan.)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File contrib\windows\Register-BootCheckTask.ps1

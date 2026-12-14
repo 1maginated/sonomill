@@ -264,8 +264,10 @@ async function runSearch(q, now) {
   onlineTimer = setTimeout(() => online(q, src, seq), now ? 0 : 400);
 }
 function serverRow(s) {
+  // 14 Dec 2026 (item 40): "Add to" one of your playlists, a new one or your liked songs (static/addto.js)
   return `<li>${s.cover ? `<img class="cover" alt="" src="${U("/api/cover/")}${encodeURIComponent(s.cover)}">` : '<span class="cover"></span>'}
-    <div class="what"><b>${esc(s.title)}</b><span>${esc(s.artist)}${s.album ? " · " + esc(s.album) : ""}</span></div><span class="muted small">${fmtTime(s.duration)}</span></li>`;
+    <div class="what"><b>${esc(s.title)}</b><span>${esc(s.artist)}${s.album ? " · " + esc(s.album) : ""}</span></div><span class="muted small">${fmtTime(s.duration)}</span>
+    ${s.id ? `<button type="button" class="addto" data-addto="${esc(s.id)}" data-title="${esc(s.title)}" aria-label="Add ${esc(s.title)} to a playlist">Add to</button>` : ""}</li>`;
 }
 function onlineRow(r) {
   const long = r.duration > ME.requests.max_minutes * 60;
