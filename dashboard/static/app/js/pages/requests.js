@@ -5,21 +5,22 @@ import { esc } from '../util.js';
 import { getJSON, post } from '../api.js';
 import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/confirm.js';
+import { section } from '../ui/sections.js';
 
+// 10 Dec 2026 (owner: "this one isn't frosted, readability sucks"): the tab used its own card on a --card token that
+// never existed, so a 8% grey showed and text sat straight on the wallpaper. It now draws the same frosted section cards
+// (ui/sections.js, glass.css) and form rows (.lx-feat, .lx-num) as Listeners > People; only the request list is its own.
 const CSS = `
-.rq { display: grid; gap: 16px; }
-.rq-card { padding: 16px; border-radius: 16px; background: var(--card, rgba(127,127,127,.08)); }
-.rq-card h3 { margin: 0 0 8px; font-size: var(--fs-title); line-height: var(--lh-title); font-weight: var(--fw-heading); }
-.rq-stats { display: flex; flex-wrap: wrap; gap: 18px; margin: 4px 0; }
-.rq-stats div { display: grid; } .rq-stats b { font-size: var(--fs-figure); line-height: var(--lh-figure); font-family: var(--display); font-weight: var(--fw-press); font-variant-numeric: tabular-nums; } .rq-stats span { opacity: .75; font-size: var(--fs-small); line-height: var(--lh-small); }
 .rq-list { list-style: none; margin: 0; padding: 0; }
-.rq-list li { display: flex; gap: 10px; align-items: center; padding: 8px 2px; border-bottom: 1px solid var(--line, rgba(127,127,127,.18)); }
-.rq-list .t { flex: 1; min-width: 0; } .rq-list .t span { display: block; opacity: .7; font-size: var(--fs-small); line-height: var(--lh-small); }
-.rq-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 18px; }
-.rq-form label { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
-.rq-form input.inp, .rq-form select.inp { width: 11em; }
-.rq-seg { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-@media (max-width: 767px) { .rq-list li { flex-wrap: wrap; } .rq-list .btn { min-height: 44px; } }
+.rq-list li { display: flex; gap: var(--s3); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+.rq-list li:last-child { border-bottom: 0; }
+.rq-list .t { flex: 1; min-width: 0; overflow-wrap: anywhere; } .rq-list .t span { display: block; color: var(--text-2); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.rq-list .empty { color: var(--text-2); font-size: var(--fs-small); }
+.rq-block + .rq-block { border-top: 1px solid var(--line); padding-top: var(--s2); }
+.rq-block .lx-h { margin-top: var(--s3); }
+.rq .toggle { align-self: flex-start; }
+.rq .lx-num { justify-content: space-between; }
+@media (max-width: 767px) { .rq-list li { flex-wrap: wrap; } .rq-list .t { flex-basis: 100%; } .rq-list .btn { min-height: 44px; flex: 1; } }
 `;
 function styleOnce() {
   if (document.getElementById('rq-css')) return;
@@ -50,39 +51,48 @@ async function write(action, body) {
 }
 
 function field(block, k, v) {
-  const id = `rq-${block}-${k}`;
+  const id = `rq-${block}-${k}`, label = esc(LABEL[k] || k);
+  if (typeof v === 'boolean') return `<label class="lx-feat" for="${id}"><input id="${id}" type="checkbox" data-b="${block}" data-k="${k}" ${v ? 'checked' : ''}><span><b>${label}</b></span></label>`;
   let input;
-  if (typeof v === 'boolean') input = `<input id="${id}" type="checkbox" data-b="${block}" data-k="${k}" ${v ? 'checked' : ''}>`;
-  else if (k === 'who') input = `<select class="inp" id="${id}" data-b="${block}" data-k="${k}">${[['off', 'Admins only'], ['approval', 'Everyone, admin approves'], ['trusted', 'Trusted skip approval']].map(([o, t]) => `<option value="${o}" ${o === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  if (k === 'who') input = `<select class="inp" id="${id}" data-b="${block}" data-k="${k}">${[['off', 'Admins only'], ['approval', 'Everyone, admin approves'], ['trusted', 'Trusted skip approval']].map(([o, t]) => `<option value="${o}" ${o === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   else if (k === 'pool') input = `<select class="inp" id="${id}" data-b="${block}" data-k="${k}"><option value="shared" ${v === 'shared' ? 'selected' : ''}>Whole server</option><option value="own" ${v === 'own' ? 'selected' : ''}>Their own library</option></select>`;
-  else input = `<input class="inp" id="${id}" data-b="${block}" data-k="${k}" value="${esc(Array.isArray(v) ? v.join(', ') : v)}">`;
-  return `<label for="${id}">${esc(LABEL[k] || k)}${input}</label>`;
+  else input = `<input class="inp plain" id="${id}" data-b="${block}" data-k="${k}" ${typeof v === 'number' ? 'inputmode="numeric" ' : ''}autocomplete="off" value="${esc(Array.isArray(v) ? v.join(', ') : v)}"${Array.isArray(v) ? ' placeholder="none"' : ''}>`;
+  return `<label class="lx-num" for="${id}"><span><b>${label}</b>${Array.isArray(v) ? '<small>Separate with commas.</small>' : ''}</span>${input}</label>`;
 }
 
 export function mount(root, ctx) {
   styleOnce();
   let dead = false, show = 'waiting';
-  root.innerHTML = '<div class="rq"><p class="muted">Loading requests...</p></div>';
+  const grid = (inner) => `<div class="sys-grid lx rq">${inner}</div>`;
+  const msg = (title, body) => grid(section({ id: 'rq', ic: 'music', title, cls: 'full', body }));
+  root.innerHTML = msg('Song requests', '<p class="calm-line">Loading requests...</p>');
   async function load() {
     let res;
     try { res = await getJSON('/api/panel/song_requests?fresh=1'); }
-    catch (e) { if (!dead) root.innerHTML = `<div class="rq"><p class="err">${esc(e.message)}</p></div>`; return; }
+    catch (e) { if (!dead) root.innerHTML = msg('Song requests', `<p class="calm-line">${esc(e.message)}</p>`); return; }
     if (dead) return;
     const d = res.data;
-    if (!d) { root.innerHTML = `<div class="rq"><div class="rq-card"><p>${esc(res.summary || 'No requests yet.')}</p></div></div>`; return; }
+    if (!d) { root.innerHTML = msg('Song requests', `<p class="calm-line">${esc(res.summary || 'No requests yet.')}</p>`); return; }
     const n = d.counts;
     const rows = show === 'waiting' ? d.waiting : d.recent;
-    root.innerHTML = `<div class="rq">
-      <div class="rq-card"><h3>Song requests</h3>
-        <div class="rq-stats"><div><b>${n.waiting}</b><span>waiting for OK</span></div><div><b>${n.queued + n.downloading}</b><span>in progress</span></div>
-        <div><b>${n.ready}</b><span>ready</span></div><div><b>${d.last_hour} / ${d.per_hour_server}</b><span>downloads this hour</span></div>
-        <div><b>${d.storage_gb} / ${d.storage_cap_gb} GB</b><span>requested music</span></div></div></div>
-      <div class="rq-card"><div class="rq-seg"><button class="btn ${show === 'waiting' ? 'pri' : ''}" data-show="waiting">Waiting (${d.waiting.length})</button><button class="btn ${show === 'recent' ? 'pri' : ''}" data-show="recent">Recent</button></div>
-        <ul class="rq-list">${rows.map(r => `<li><div class="t"><b>${esc(r.artist)} - ${esc(r.title)}</b><span>${esc(r.who || '')} · ${esc(r.source || '')} · ${esc(when(r.created))}${r.reason ? ' · ' + esc(r.reason) : ''}</span></div>
-          ${r.state === 'waiting' ? `<button class="btn" data-deny="${r.id}">Deny</button><button class="btn pri" data-ok="${r.id}">Approve</button>` : `<span class="muted">${esc(STATE[r.state] || r.state)}</span>`}</li>`).join('') || '<li class="muted">Nothing here.</li>'}</ul></div>
-      <div class="rq-card"><h3>Limits</h3><p class="muted">For every listener. Saving asks you to confirm.</p>
-        ${BLOCKS.map(([b, t]) => d.settings[b] ? `<h4>${t}</h4><div class="rq-form">${Object.entries(d.settings[b]).map(([k, v]) => field(b, k, v)).join('')}</div>
-          <p><button class="btn pri" data-save="${b}">Save ${t.toLowerCase()} settings</button></p>` : '').join('')}</div></div>`;
+    const kpi = (b, s) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`;
+    const stats = `<div class="kpis">${kpi(n.waiting, 'waiting for OK')}${kpi(n.queued + n.downloading, 'in progress')}${kpi(n.ready, 'ready')}
+      ${kpi(`${d.last_hour} / ${d.per_hour_server}`, 'downloads this hour')}${kpi(`${d.storage_gb} / ${d.storage_cap_gb} GB`, 'requested music')}</div>`;
+    const seg = `<div class="toggle" role="group" aria-label="Which requests"><button type="button" data-show="waiting" aria-pressed="${show === 'waiting'}">Waiting (${d.waiting.length})</button><button type="button" data-show="recent" aria-pressed="${show === 'recent'}">Recent</button></div>`;
+    const list = `<ul class="rq-list">${rows.map(r => `<li><div class="t"><b>${esc(r.artist)} - ${esc(r.title)}</b><span>${esc(r.who || '')} · ${esc(r.source || '')} · ${esc(when(r.created))}${r.reason ? ' · ' + esc(r.reason) : ''}</span></div>
+          ${r.state === 'waiting' ? `<button type="button" class="btn" data-deny="${r.id}">Deny</button><button type="button" class="btn pri" data-ok="${r.id}">Approve</button>` : `<span class="muted">${esc(STATE[r.state] || r.state)}</span>`}</li>`).join('')
+          || `<li class="empty">${show === 'waiting' ? 'Nothing is waiting for your OK.' : 'No requests yet.'}</li>`}</ul>`;
+    const blocks = BLOCKS.map(([b, t]) => {
+      const e = Object.entries(d.settings[b] || {}); if (!e.length) return '';
+      const nums = e.filter(([, v]) => typeof v !== 'boolean'), sw = e.filter(([, v]) => typeof v === 'boolean');
+      return `<div class="rq-block"><h4 class="lx-h">${t}</h4>${sw.length ? `<div class="lx-feats">${sw.map(([k, v]) => field(b, k, v)).join('')}</div>` : ''}
+        ${nums.length ? `<div class="lx-nums lx-gap">${nums.map(([k, v]) => field(b, k, v)).join('')}</div>` : ''}
+        <div class="lx-btns"><button type="button" class="btn pri" data-save="${b}">Save ${t.toLowerCase()} settings</button></div></div>`;
+    }).join('');
+    root.innerHTML = grid(
+      section({ id: 'rq', ic: 'music', title: 'Song requests', sub: 'from the listener page', cls: 'full', body: stats }) +
+      section({ id: 'rqlist', ic: 'list-checks', title: show === 'waiting' ? 'Waiting for your OK' : 'Recent requests', sub: 'approve or deny each one', cls: 'full', body: seg + list }) +
+      section({ id: 'rqlim', ic: 'sliders', title: 'Limits', sub: 'for every listener; saving asks you to confirm', cls: 'full', body: blocks }));
     root.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => { show = b.dataset.show; load(); }));
     root.querySelectorAll('[data-ok],[data-deny]').forEach(b => b.addEventListener('click', async () => {
       b.disabled = true;
