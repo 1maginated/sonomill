@@ -890,15 +890,6 @@ class Handler(BaseHTTPRequestHandler):
                 _results.clear()               # next panel fetch recomputes instead of serving the cached old state
                 log("laptop switch -> " + ("ON" if st["enabled"] else "OFF") + " from " + self.client_address[0])
                 return self._send(200, st)
-            if route in ("/api/git/commit", "/api/git/pull"):
-                # Commit now (this PC) and Pull now (the laptop, through its agent): this PC or the tailnet only, X-Dash header, like the laptop switch.
-                if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
-                    return self._send(403, {"error": "The git buttons only work from this PC or your Tailscale devices."})
-                import gitsync
-                code, res = gitsync.commit() if route.endswith("commit") else gitsync.pull()
-                _results.clear()
-                log("git %s from %s -> %s" % (route.rsplit("/", 1)[1], self.client_address[0], res.get("message", "")[:150]))
-                return self._send(code, res)
             if route.startswith("/api/brain/"):
                 # Keep / Drop / Rename / Freeze / Rebuild for the brain's playlists: this PC or the tailnet only, X-Dash header. Writes only
                 # digest\brain-playlists.json (brainreg.act); nothing reaches Navidrome.

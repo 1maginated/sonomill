@@ -474,7 +474,6 @@ _TASK_LIVE_CHECKED = {"Navidrome Now Playing Poll", "YouTube Listen Receiver"}
 _task_cache = {"t": 0, "rows": None}
 # 24 Nov 2026 (DX check-back): where to look when one of these fails (shown in the row, so the phone alert says it)
 _TASK_HINT = {
-    "Git Auto Sync": "see git-autosync.log (ABORTED = a big or secret file: git-ignore it, or delete a stray file)",
     "DuckDNS Update": r"no DuckDNS success for 40 min, see C:\caddy\logs\duckdns-status.json",
     "Direct Flag Sync": r"see C:\caddy\logs\direct-flag.log",
 }

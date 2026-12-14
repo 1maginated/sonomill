@@ -29,6 +29,12 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   further down. `python brain.py --calibration-preview` shows the change on your library without saving anything, and
   `BRAIN_CALIBRATE=0` turns it off.
 
+### Removed
+
+- The dashboard's Git sync card (Commit now, Pull now) and the Project > Git tab are gone. They ran the owner's
+  own git scripts and were never part of Sonomill. The Sonomill Worker no longer runs git pulls, so drop
+  `-GitPullScript` from any saved install command; `LAPTOP_GIT_AGENT_PORT` is no longer read.
+
 ## [0.2.0] - 2026-12-11
 
 Lyrics for songs that have none, Slowed, Sped Up and Nightcore tags, a fast Cover review page, listener passwords,

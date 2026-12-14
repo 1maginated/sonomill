@@ -1,6 +1,7 @@
-r"""Sonomill Worker agent W1 (7 Dec 2026): the jobs the old laptop-agent-v2 did that the repo agent lacked: a fixed git pull and
-fuller GPU readings in /stats. No Windows, no network: subprocess is faked. python -m unittest tests.test_worker_agent -v"""
-import importlib.util, json, os, subprocess, sys, tempfile, threading, unittest
+r"""Sonomill Worker agent W1 (7 Dec 2026): fuller GPU readings in /stats. 14 Dec 2026 (roadmap item 35): the owner's personal git
+pull (POST /git/pull, -GitPullScript) and the retired v2 agent's port were removed. No Windows, no network.
+python -m unittest tests.test_worker_agent -v"""
+import importlib.util, json, os, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -25,54 +26,26 @@ class ConfigTest(unittest.TestCase):
         p.write_text(json.dumps(c), encoding="utf-8")
         return WA._read_config(p)
 
-    def test_no_git_script_by_default(self):
-        self.assertIsNone(self.cfg()["git_pull_script"])
-
-    def test_git_script_must_be_an_existing_ps1(self):
+    def test_old_git_pull_script_key_is_ignored(self):
+        # an agent.json written before 14 Dec 2026 may still name a pull script: it loads, and nothing keeps it
         s = self.d / "pull.ps1"
         s.write_text("Write-Output ok", encoding="utf-8")
-        self.assertEqual(self.cfg(git_pull_script=str(s))["git_pull_script"], str(s.resolve()))
-        self.assertIsNone(self.cfg(git_pull_script=str(self.d / "missing.ps1"))["git_pull_script"])
-        (self.d / "pull.bat").write_text("x", encoding="utf-8")
-        self.assertIsNone(self.cfg(git_pull_script=str(self.d / "pull.bat"))["git_pull_script"])
-        self.assertIsNone(self.cfg(git_pull_script="pull.ps1")["git_pull_script"])          # relative paths are refused
+        cfg = self.cfg(git_pull_script=str(s))
+        self.assertNotIn("git_pull_script", cfg)
+        self.assertEqual(cfg["port"], 8190)
 
 
-class GitPullTest(unittest.TestCase):
-    SCRIPT = r"C:\Users\x\navidrome-clone\pull.ps1"
+class GitPullGoneTest(unittest.TestCase):
+    def test_no_git_pull_code(self):
+        for name in ("_git_pull", "_git_script", "_git_lock", "GIT_PULL_TIMEOUT"):
+            self.assertFalse(hasattr(WA, name), name)
+        src = (ROOT / "worker" / "worker-agent.py").read_text(encoding="utf-8")
+        self.assertNotIn('"git", "pull"', src)
 
-    def run_ok(self, *a, **k):
-        return subprocess.CompletedProcess(a[0], 0, stdout="fetching\nup to date: abc123\n", stderr="")
-
-    def test_not_set_up(self):
-        code, out = WA._git_pull({"git_pull_script": None})
-        self.assertEqual(code, 404)
-        self.assertIn("not set up", out["error"])
-
-    def test_runs_only_the_fixed_command(self):
-        with mock.patch.object(WA.subprocess, "run", side_effect=self.run_ok) as run:
-            code, out = WA._git_pull({"git_pull_script": self.SCRIPT})
-        self.assertEqual((code, out["ok"], out["note"]), (200, True, "up to date: abc123"))
-        args = run.call_args[0][0]
-        self.assertEqual(args, ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", self.SCRIPT, "-Force"])
-        self.assertEqual(run.call_args[1]["timeout"], WA.GIT_PULL_TIMEOUT)
-
-    def test_failure_and_timeout(self):
-        bad = subprocess.CompletedProcess([], 1, stdout="", stderr="fatal: not a git repository\n")
-        with mock.patch.object(WA.subprocess, "run", return_value=bad):
-            code, out = WA._git_pull({"git_pull_script": self.SCRIPT})
-        self.assertEqual((code, out["ok"]), (502, False))
-        self.assertIn("not a git repository", out["note"])
-        with mock.patch.object(WA.subprocess, "run", side_effect=subprocess.TimeoutExpired("x", 120)):
-            self.assertEqual(WA._git_pull({"git_pull_script": self.SCRIPT})[0], 504)
-
-    def test_one_pull_at_a_time(self):
-        WA._git_lock.acquire()
-        try:
-            code, out = WA._git_pull({"git_pull_script": self.SCRIPT})
-        finally:
-            WA._git_lock.release()
-        self.assertEqual(code, 409)
+    def test_installer_has_no_git_pull_script(self):
+        src = (ROOT / "worker" / "install.ps1").read_text(encoding="utf-8")
+        self.assertNotIn("GitPullScript", src)
+        self.assertNotIn("git_pull_script", src)
 
 
 class StatsTest(unittest.TestCase):
@@ -93,76 +66,24 @@ class StatsTest(unittest.TestCase):
 
 
 class LegacyPortTest(unittest.TestCase):
-    """9 Dec 2026: the retired v2 agent's port is asked only when LAPTOP_GIT_AGENT_PORT is set on purpose."""
-    def _load(self, env):
+    """14 Dec 2026: the retired v2 agent's port is gone; LAPTOP_GIT_AGENT_PORT no longer changes anything."""
+    def test_no_legacy_port(self):
         import importlib
         import laptop_ctl
-        with mock.patch.dict(os.environ, env, clear=False):
-            for k in ("LAPTOP_AGENT_PORT", "LAPTOP_GIT_AGENT_PORT"):
-                if k not in env:
-                    os.environ.pop(k, None)
+        with mock.patch.dict(os.environ, {"LAPTOP_AGENT_PORT": "8190", "LAPTOP_GIT_AGENT_PORT": "8189"}, clear=False):
             mod = importlib.reload(laptop_ctl)
         self.addCleanup(importlib.reload, laptop_ctl)
-        return mod
-
-    def test_no_legacy_probe_by_default(self):
-        mod = self._load({"LAPTOP_AGENT_PORT": "8190"})
-        self.assertEqual((mod.PORT, mod.LEGACY_PORT), (8190, 8190))
-
-    def test_legacy_port_when_asked(self):
-        mod = self._load({"LAPTOP_AGENT_PORT": "8190", "LAPTOP_GIT_AGENT_PORT": "8189"})
-        self.assertEqual((mod.PORT, mod.LEGACY_PORT), (8190, 8189))
+        self.assertEqual(mod.PORT, 8190)
+        self.assertFalse(hasattr(mod, "LEGACY_PORT"))
 
 
-class GitSyncPortTest(unittest.TestCase):
-    """The dashboard's Pull now asks the Worker first and falls back to the old v2 agent while that one still runs."""
-    def setUp(self):
-        sys.path.insert(0, str(ROOT / "dashboard"))
-        import gitsync
-        import laptop_ctl
-        self.G, self.LC = gitsync, laptop_ctl
-        for p in (mock.patch.object(laptop_ctl, "_enabled", return_value=True), mock.patch.object(laptop_ctl, "PORT", 8190),
-                  mock.patch.object(laptop_ctl, "LEGACY_PORT", 8189), mock.patch.object(gitsync, "_done", side_effect=lambda a, c, ok, m: (c, {"ok": ok, "message": m}))):
-            p.start()
-            self.addCleanup(p.stop)
-
-    def test_worker_answers(self):
-        with mock.patch.object(self.LC, "_req", return_value=(200, {"ok": True, "note": "up to date"})) as req:
-            code, out = self.G.pull()
-        self.assertEqual(code, 200)
-        self.assertEqual(req.call_args[1]["port"], 8190)
-
-    def test_falls_back_to_old_agent(self):
-        answers = [(404, {"ok": False, "error": "git pull is not set up on this Worker"}), (200, {"ok": True, "note": "pulled"})]
-        with mock.patch.object(self.LC, "_req", side_effect=answers) as req:
-            code, out = self.G.pull()
-        self.assertEqual(code, 200)
-        self.assertEqual([c[1]["port"] for c in req.call_args_list], [8190, 8189])
-
-    def _status(self, answers):
-        self.G._st[0], self.G._st[1] = 0, None
-        with mock.patch.object(self.G, "_git", return_value=(0, "")), mock.patch.object(self.G, "_unpushed", return_value=0), \
-                mock.patch.object(self.LC, "_req", side_effect=answers) as req:
-            return self.G.status(), [c[1]["port"] for c in req.call_args_list]
-
-    def test_status_asks_the_worker_first(self):
-        out, ports = self._status([(200, {"gpu": {}, "cpu": {}})])
-        self.assertEqual(ports, [8190])
-        self.assertTrue(out["agent"])
-        self.assertTrue(out["pull_ready"])
-        self.assertEqual(out["agent_ver"], "Worker")
-
-    def test_status_falls_back_to_old_agent(self):
-        out, ports = self._status([(None, None), (200, {"agent": "2.2"})])
-        self.assertEqual(ports, [8190, 8189])
-        self.assertTrue(out["pull_ready"])
-        self.assertEqual(out["agent_ver"], "2.2")
-
-    def test_status_nothing_answers(self):
-        out, ports = self._status([(None, None), (None, None)])
-        self.assertFalse(out["agent"])
-        self.assertFalse(out["pull_ready"])
-
-
-if __name__ == "__main__":
-    unittest.main()
+class GitSyncGoneTest(unittest.TestCase):
+    """14 Dec 2026: the dashboard's Commit now / Pull now (the owner's personal git sync) are removed, not switched off."""
+    def test_files_and_routes_are_gone(self):
+        self.assertFalse((ROOT / "dashboard" / "gitsync.py").exists())
+        self.assertFalse((ROOT / "dashboard" / "panels" / "git_sync.py").exists())
+        self.assertNotIn("/api/git/", (ROOT / "dashboard" / "server.py").read_text(encoding="utf-8"))
+        self.assertNotIn("/api/git/", (ROOT / "dashboard" / "static" / "index.html").read_text(encoding="utf-8"))
+        js = ROOT / "dashboard" / "static" / "app" / "js"
+        for f in js.rglob("*.js"):
+            self.assertNotIn("git_sync", f.read_text(encoding="utf-8"), f.name)

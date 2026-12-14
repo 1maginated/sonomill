@@ -24,7 +24,7 @@ Use a Tailscale address or a private LAN address. Do not expose the agent port t
 
 Port 8189 is the default. If another laptop helper or service already uses it, leave that service in place and install this helper on a free port such as 8190. The installer checks the selected port before it copies files or changes its scheduled task; the two helpers can then run side by side.
 
-The dashboard's Git sync and power readings use this helper's port (`LAPTOP_AGENT_PORT`). Only if an old v2 laptop agent still runs on another port, set `LAPTOP_GIT_AGENT_PORT` to that port: the dashboard then asks it too, and the power panel prefers its readings.
+The dashboard's power readings use this helper's port (`LAPTOP_AGENT_PORT`).
 
 The installer does not create a firewall rule. Add one only for the server's private address, for example in an elevated PowerShell window on the laptop:
 
@@ -120,15 +120,11 @@ On the laptop, run:
 
 This unregisters the Sonomill logon task and preserves the local files and token. After checking the folder, pass `-RemoveFiles` to remove the default install folder. If you suspect the token was copied somewhere unintended, rotate it on the Sonomill server and reinstall the new token on the laptop.
 
-## Laptop or desktop, and Pull now
+## Laptop or desktop
 
 `-WorkerProfile laptop` or `-WorkerProfile desktop` records what kind of computer this is; without it the installer asks
 (a computer with a battery is offered "laptop"). The rules themselves live on the server: choose the same profile in
 **Settings > Worker** there, as the installer reminds you.
-
-The dashboard's **Pull now** button can update a Sonomill clone on the Worker. Pass `-GitPullScript <full path to a .ps1>`
-and the agent's `POST /git/pull` runs exactly that script with `-Force`, one pull at a time, for at most 120 seconds.
-Nothing from the request reaches the command line. Without it the route answers "not set up".
 
 ## Moving from the laptop helper
 
@@ -138,6 +134,6 @@ Nothing from the request reaches the command line. Without it the route answers 
   "Sonomill Laptop Agent" task, keeps your `services.json`, starts "Sonomill Worker" and removes the old task.
   Remove the old folder afterwards with `./uninstall.ps1 -Legacy -RemoveFiles`.
 - The older v2 agent is retired (9 Dec 2026): the Worker's `/stats` gives GPU watts, clocks, fan, P-state and throttle
-  reasons, and **Pull now** uses the Worker's `-GitPullScript`. If an old v2 agent still runs, the dashboard asks it only
-  when `LAPTOP_GIT_AGENT_PORT` names its port.
+  reasons. The dashboard no longer asks a v2 agent at all (14 Dec 2026), and the Worker no longer runs git pulls:
+  `-GitPullScript` is gone, so drop it from any saved install command.
 

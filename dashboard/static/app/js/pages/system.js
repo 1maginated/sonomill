@@ -155,9 +155,8 @@ function machines(root) {
 }
 
 /* ---------------- Backups ---------------- */
-// 2 Dec 2026: Sonomill's own backup (backup.py, restic) replaces the owner-only Google Drive notes. Git status shows only on the
-// server itself: the Admin tab (listener page) never has the git panel.
-const proxied = () => !!globalThis.SONO_ADMIN;
+// 2 Dec 2026: Sonomill's own backup (backup.py, restic) replaces the owner-only Google Drive notes. 14 Dec 2026: the owner's
+// personal git sync card was removed (it was never part of Sonomill).
 function sonoBackup(b) {
   if (!b) return waiting('Checking');
   if (b.error) return unavailable('The backup status could not be read: ' + b.error);
@@ -180,7 +179,6 @@ function backups(root) {
     ${section({ id: 'checks', ic: 'shield', title: 'Safety checks', sub: 'every check, passing ones included', cls: 'wide', body: waiting('Checking') })}
     ${section({ id: 'sono', ic: 'hard-drive', title: 'Sonomill backup', sub: 'settings, play history, database and covers, every night', body: waiting('Checking') })}
     ${section({ id: 'nd', ic: 'music', title: 'Music database', sub: "Navidrome's nightly copy", body: waiting('Checking') })}
-    ${proxied() ? '' : section({ id: 'git', ic: 'git-branch', title: 'Project files in git', sub: '', body: waiting('Checking') })}
     ${section({ id: 'restore', ic: 'file-text', title: 'How to restore', sub: '', cls: 'full', body: `<ol class="restore-steps">
       <li>List the backups: <code>python backup.py snapshots</code> (Docker: <code>docker compose exec scheduler python backup.py snapshots</code>).</li>
       <li>Restore one into an empty folder: <code>python backup.py restore latest --target /tmp/restore</code>. Nothing live is overwritten.</li>
@@ -202,11 +200,7 @@ function backups(root) {
     put(bodyOf(root, 'nd'), `<div class="kpis"><div class="kpi" data-tone="${age != null && age > 26 * 3600 ? 'warn' : ''}"><b>${age == null ? 'n/a' : esc(dur(age))}</b><span>since the newest copy</span><i>expected under 26 h</i></div>
       <div class="kpi"><b>${num(n)}</b><span>copies kept</span></div><div class="kpi"><b>${metric(f, 'nav_db_mb') == null ? 'n/a' : metric(f, 'nav_db_mb') + ' MB'}</b><span>database size</span></div></div>`);
   });
-  const w = proxied() ? { stop() {} } : watchPanel(bodyOf(root, 'git'), 'git_sync', 60, r => {
-    text(subOf(root, 'git'), (r && r.summary) || '');
-    put(bodyOf(root, 'git'), statList(pick(r, 'stats')) + `<a class="more" href="#/project/git">Commit or pull on Project, Git ${icon('arrow-right')}</a>`);
-  }, () => put(bodyOf(root, 'git'), unavailable('Git status did not answer.')));
-  return () => { stop(); stopW(); w.stop(); };
+  return () => { stop(); stopW(); };
 }
 
 /* ---------------- Ask ---------------- */
