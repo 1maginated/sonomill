@@ -163,6 +163,9 @@ with any check still to run on the server named.
          server's limit is now 33 and a dry run gives 4 lists. Still to fix in the code (tests first): the minimum must
          be `min(3, limit)` and the message must name the limit; `gen_session` and `gen_late` stop with a KeyError for
          songs that are in the sound index but not in the curator's song list, so those two lists are never made.
+         *Code fix built 14 Dec* (`curator.min_lists`, `curator.bpm`, tests in `tests/test_curator_floor.py`): the
+         floor is `min(3, slate limit)`, the failure names the limit and where to raise it, and unknown songs count as
+         songs with no BPM. Check the next nightly run's log on the server **[PC]**.
     36d. Docker stalled from 04:01 to 05:23 on 13 and 14 Dec, the nightly window. Read the logs for that window and
          check whether a nightly job starves it. (Should)
          *Cause found 14 Dec:* a full Microsoft Defender scan on 13 Dec (03:57 to 06:06) kept the processor at 100%

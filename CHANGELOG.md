@@ -66,6 +66,10 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 - Dashboard panels stay readable with liquid glass turned up. At the top of the slider the panels lost almost all their
   backing and blur, so text sat straight on the wallpaper; the glass still gets clearer as you raise it, but keeps
   enough tint and blur to read.
+- Curated playlists are made again when your playlist limit only has room for one or two of them. Before, the nightly
+  run needed three and gave up with "only 1 lists qualified"; when too few qualify, the message now says what your limit
+  is and where to raise it. "Locked in" and "After dark" are no longer skipped when a song is in the sound index but no
+  longer in the library.
 - Updates from Settings > Updates no longer stop with "files tracked by git were edited here" after the Worker has
   loaded a model. The file that remembers loaded models (`worker-loaded.json`) is no longer part of the download.
 - Windows servers that use scheduled tasks can add the nightly backup with `contrib\windows\Register-BackupTask.ps1`.
