@@ -389,3 +389,22 @@ dialog.addsheet form { display: grid; gap: 8px; margin-top: 8px; }
   dialog.addsheet { margin: auto auto 0; width: 100vw; max-width: 100vw; border-radius: var(--r-card) var(--r-card) 0 0; }
 }
 
+/* 14 Dec 2026 (item 28a): mix cards open their songs (static/mixes.js); the dialog reuses the "Add to" sheet */
+button.mix { align-items: stretch; justify-content: flex-start; text-align: left; width: 100%; min-height: 0; border: 0;
+             border-radius: var(--r-card); font-weight: inherit; }
+button.mix:hover:not(:disabled) { transform: translateY(-4px); }
+.mixgrid button.mix, .mixgrid button.mix:hover:not(:disabled) { background: transparent; }
+dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
+.mixacts { gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
+.mixkeep { display: grid; gap: 8px; margin: 8px 0; padding: 12px; border-radius: var(--r-row); background: var(--surface-2); }
+.mixsongs { list-style: none; margin: 12px 0; padding: 0; display: grid; }
+.mixsongs li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.mixsongs li:first-child { border-top: 0; }
+.mixsongs .what { display: grid; min-width: 0; flex: 1; }
+.mixsongs .what b, .mixsongs .what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mixsongs .what span { color: var(--text-2); font-size: var(--fs-small); }
+.mixsongs button.addto { min-height: var(--hit); padding: 6px 14px; flex: none; }
+.mixvote { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+@media (max-width: 520px) { dialog.mixsheet { width: 100vw; } }
+

@@ -1009,6 +1009,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/playlists/mine":                             # 14 Dec 2026 (item 40): Find's "Add to" picker
             from sonoweb import playlistweb
             return playlistweb.mine(self._session(), ApiError)
+        if path == "/api/playlists/tracks":                           # 14 Dec 2026 (item 28): a mix's tracklist, own login
+            from sonoweb import playlistweb
+            return playlistweb.tracks(self._session(), one("id"), ApiError)
         if path == "/api/genres":                                     # 30 Nov 2026: browse your library by genre
             s = self._session()
             try:
@@ -1083,6 +1086,12 @@ class Handler(BaseHTTPRequestHandler):
             from sonoweb import playlistweb
             fn = playlistweb.add if path.endswith("add") else playlistweb.new
             return fn(self._session(), body, ApiError, log)
+        if path == "/api/playlists/copy":                             # 14 Dec 2026 (item 28): "Keep a copy" of a mix, own login
+            from sonoweb import playlistweb
+            return playlistweb.copy(self._session(), body, ApiError, log)
+        if path == "/api/playlists/feedback":                         # 14 Dec 2026 (item 28b): more or less like this mix
+            from sonoweb import playlistweb
+            return playlistweb.feedback(self._session(), body, ApiError, log)
         if path.startswith("/api/home/"):                            # 30 Nov 2026 (#17): always the session's own uid
             s = self._session(listener=True)
             if not S.dash()["enabled"]:
