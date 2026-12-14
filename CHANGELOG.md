@@ -10,6 +10,10 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Sonomill now tells you when a newer version is out: once a week it checks GitHub's release list, then shows a row on
+  System > Health, a one-time popup in the dashboard and, if you set up ntfy or an alert webhook, one message per
+  version. The new Admin > Settings > Updates page shows your version, checks on demand, switches the check off and picks
+  the Stable or Beta channel (Beta also lists test versions, for beta testers).
 - Slowed, Sped Up and Nightcore songs now also get a measured tier in the Genre field, such as "Slowed (Heavy)",
   from how much they are really slowed or sped up, not from what the uploader wrote. Songs not measured yet keep only
   "Slowed". An Admin checkbox turns it off.

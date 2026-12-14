@@ -1119,6 +1119,12 @@ if __name__ == "__main__":
             log("worker model watcher started")
         except Exception:
             log("worker model watcher failed: " + traceback.format_exc().splitlines()[-1])
+        try:                                                # 14 Dec 2026 (roadmap 29): weekly check for a newer release
+            import updatecheck
+            updatecheck.start(log=log)
+            log("update check started")
+        except Exception:
+            log("update check failed to start: " + traceback.format_exc().splitlines()[-1])
     bind = os.environ.get("DASH_HOST", "127.0.0.1")       # 30 Nov 2026: Docker sets 0.0.0.0 (the published port limits access)
     # 1 Dec 2026 (owner: no raw dashboard in public installs): the dashboard has no login of its own, so it no longer binds the
     # Tailscale address by itself. Admins use the listener page's Admin tab. The original server opts back in with
