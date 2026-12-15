@@ -210,6 +210,8 @@ def _kind(name):
         return "daily"
     if "discovery" in n or "trial" in n:
         return "discovery"
+    if n.startswith("daily - "):     # 15 Dec 2026: daily-mixes.py names its lists "Daily - <genre or mood>", "Daily - Wild Card"
+        return "daily"
     if n.startswith("[box]"):
         return "box"
     if n.startswith("sonomill - ") or n in ("starter mix", "new for you", "requested"):

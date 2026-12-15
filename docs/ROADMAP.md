@@ -248,9 +248,11 @@ with any check still to run on the server named.
     Shares the playlist picker with item 40. (Should; 28a built 14 Dec, PR open: tap a mix to see its songs, "Add to"
     per song, "Keep a copy" as a playlist of your own, "Open in Navidrome" where Navidrome shares the page's host name.
     28b built 14 Dec, PR open: "More like this" / "Less like this" on Sonomill's own mixes, as fading taste-layer events.
-    Left as 28c: "Refresh now". Daily mixes are one fixed list per day on purpose, so a re-roll needs a small design
-    first: a per-listener request the server's own schedule picks up, with a daily limit. 15 Dec bug, fixed: the songs
-    sheet and "Add to" now close when you click or tap the dimmed space around them, not only with Esc)
+    28c "Refresh now" built 15 Dec (cloud queue): on a Daily mix (genre, mood, Wild Card; not Radio or Discovery) the
+    listener asks for a new draw; the request goes in their own mix-refresh.json, daily-mixes.py redraws that mix on
+    its next run (every 8 minutes) with today's songs held back, 3 refreshes per listener per day (mixrefresh.py). Also
+    fixed: "Daily - ..." lists now count as Daily mixes on the listener page, so More/Less and Refresh show on them.
+    15 Dec bug, fixed: the songs sheet and "Add to" now close when you click or tap the dimmed space around them, not only with Esc)
 26. Wallpapers per account, opt-in, with a separate mobile picture and the wallpaper colours used as tokens (bug 2).
     Owner said yes 14 Dec. (Could; built 14 Dec, PR open: "Keep my look on my account" under Look, off by default;
     the server re-encodes every picture with no location or camera details, 4 MB per account; spec

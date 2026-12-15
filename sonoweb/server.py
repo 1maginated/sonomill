@@ -1145,6 +1145,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/playlists/feedback":                         # 14 Dec 2026 (item 28b): more or less like this mix
             from sonoweb import playlistweb
             return playlistweb.feedback(self._session(), body, ApiError, log)
+        if path == "/api/playlists/refresh":                          # 15 Dec 2026 (item 28c): Refresh now on a Daily mix
+            from sonoweb import playlistweb
+            return playlistweb.refresh(self._session(), body, ApiError, log)
         if path.startswith("/api/home/"):                            # 30 Nov 2026 (#17): always the session's own uid
             s = self._session(listener=True)
             if not S.dash()["enabled"]:

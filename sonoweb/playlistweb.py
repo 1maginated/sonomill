@@ -17,6 +17,9 @@ itself decides what they may change; nothing here uses admin rights.
 Second part (28b):
   POST /api/playlists/feedback {playlist, vote}  "More like this" / "Less like this" on a mix Sonomill made for them
                                                  (vote "more", "less" or "none" to take it back; sonoweb/mixfeedback.py)
+Third part (28c, 15 Dec 2026):
+  POST /api/playlists/refresh {playlist}         "Refresh now" on one of their Daily mixes: a request daily-mixes.py
+                                                 picks up on its next run (every 8 minutes); mixrefresh.LIMIT a day
 """
 import time
 import re
@@ -173,7 +176,41 @@ def tracks(s, pid, err):
     if kind != "other":
         from sonoweb import mixfeedback
         vote = mixfeedback.vote_of(user, pid)
-    return {"id": pid, "name": name, "kind": kind, "songs": songs, "copy_name": copy_name(name), "vote": vote}
+    return {"id": pid, "name": name, "kind": kind, "songs": songs, "copy_name": copy_name(name), "vote": vote,
+            "refresh": refresh_state(user, name)}
+
+
+def refresh_state(user, name):
+    """28c: can this listener refresh this mix now? -> None when the mix isn't one that can be refreshed, else
+    {left: refreshes left today, pending: a refresh is on its way}."""
+    import mixrefresh
+    if not user.get("uid") or not mixrefresh.refreshable(name):
+        return None
+    try:
+        return {"left": mixrefresh.left(user["uid"]),
+                "pending": name in mixrefresh.pending(user["uid"], mixrefresh.handled(user["uid"]))}
+    except Exception:
+        return None
+
+
+def refresh(s, body, err, log=lambda m: None):
+    """28c: "Refresh now" on one of the listener's Daily mixes."""
+    import mixrefresh
+    pid = str(body.get("playlist") or "")
+    if not LIST_RE.match(pid):
+        raise err(400, "Pick a playlist.")
+    user = s["user"]
+    if not user.get("uid"):
+        raise err(400, "Mixes aren't made for this login, so there's nothing to refresh.")
+    sub = ndclient.Subsonic(user)
+    name = str(_own_any(user, sub, pid, err).get("name") or "")
+    if not mixrefresh.refreshable(name):
+        raise err(400, "Only the Daily mixes can be refreshed. Radio and Discovery make their own lists.")
+    ok, msg, n = mixrefresh.request(user["uid"], name, handled=mixrefresh.handled(user["uid"]))
+    if not ok:
+        raise err(429 if n == 0 else 409, msg)
+    log("mix refresh asked for a daily list by %s (%d left today)" % (user["username"], n))
+    return {"ok": True, "message": msg, "left": n, "pending": True}
 
 
 def copy(s, body, err, log=lambda m: None):
