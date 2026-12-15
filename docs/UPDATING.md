@@ -148,6 +148,29 @@ Start-ScheduledTask 'Navidrome Dashboard'; Start-ScheduledTask 'Sonomill Listene
 
 Go back to the main branch with `git checkout main` once the fix is out.
 
+### If git stops on `password-resets.json`
+
+Releases before December 2026 tracked `password-resets.json` (the forgot-password requests) in git by mistake; newer
+ones don't. On the update that crosses that change, or a rollback back across it, git can stop with "Your local changes
+would be overwritten" or "untracked working tree files would be overwritten". Keep the live copy aside for that one
+step, then put it back:
+
+```powershell
+# Updating
+Copy-Item password-resets.json ..\password-resets.keep.json
+git checkout -- password-resets.json
+git pull --ff-only
+Copy-Item ..\password-resets.keep.json password-resets.json
+
+# Rolling back
+Move-Item password-resets.json ..\password-resets.keep.json
+git checkout (Get-Content ..\sonomill-before-update.txt)
+Copy-Item ..\password-resets.keep.json password-resets.json
+```
+
+`python updater.py` does this by itself. If the file is lost anyway, the app starts a new empty one; only requests
+waiting for approval (they expire after 7 days) would need to be sent again.
+
 ## Keeping yt-dlp current
 
 YouTube breaks old yt-dlp versions often. Docker updates it each time the scheduler starts. On Windows:

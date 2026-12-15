@@ -27,6 +27,7 @@ digest/
 *.err
 *-state.json
 worker-loaded.json
+password-resets.json
 *-cache.json
 *.npz
 __pycache__/
