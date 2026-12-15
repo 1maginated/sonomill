@@ -46,7 +46,8 @@ Sonomill's own log (same song within 10 minutes) are left out, so Sonomill plays
   kept. Searches, non-music videos and anything older than 90 days are dropped while reading.
 - **Disconnect and delete** removes that source's file and its entry at once; the next mixes run (within 8 minutes) and
   the next nightly ranking no longer use it. Removing a listener (Settings > Listeners) deletes their whole taste folder.
-- Not included in backups' export, never sent to another listener, never shown on the admin dashboard beyond the
+- Kept in the nightly backup like the rest of `digest/` (a delete also drops it from later backups; older backups age out
+  with the usual keep count). Never sent to another listener, never shown on the admin dashboard beyond the
   "connected" names. The only outside requests are the profile reads to Last.fm, MAL and AnimeThemes, which show those
   services that this server looked up that user name. PRIVACY.md gets a "Taste sources" section saying all of this.
 
