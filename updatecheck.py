@@ -75,14 +75,23 @@ def newer(a, b):
     return bool(ka and kb and ka > kb)
 
 
-def installed():
-    """The installed version, read from sonomill/__init__.py without importing the package."""
+def installed(root=None):
+    """The installed version, read without importing the package: sonomill/__init__.py in a git checkout, else the
+    version the last install wrote into .sonomill-manifest.json (15 Dec 2026, roadmap 45: a pipx or Docker home folder
+    never gets the sonomill/ folder, so it used to report 0.0.0 and every new install was told it was out of date)."""
+    root = _P(root) if root else _HERE
     try:
-        text = (_HERE / "sonomill" / "__init__.py").read_text(encoding="utf-8")
+        text = (root / "sonomill" / "__init__.py").read_text(encoding="utf-8")
         m = re.search(r'__version__\s*=\s*["\']([^"\']+)["\']', text)
-        return m.group(1) if m else "0.0.0"
+        if m:
+            return m.group(1)
     except OSError:
-        return "0.0.0"
+        pass
+    try:
+        v = str(json.loads((root / ".sonomill-manifest.json").read_text(encoding="utf-8-sig")).get("version") or "")
+    except (OSError, ValueError, AttributeError):
+        v = ""
+    return v if vkey(v) else "0.0.0"
 
 
 def pick(releases, channel):
