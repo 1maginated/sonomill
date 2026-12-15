@@ -43,6 +43,10 @@ PROBES = {"dashboard": ["http://127.0.0.1:%s/healthz" % os.environ.get("DASH_POR
           "listener page": ["http://127.0.0.1:4541/sonomill/api/ping", "http://127.0.0.1:4541/api/ping"]}
 HEALTH_WAIT_S = 180
 REQUEST_MAX_AGE_S = 24 * 3600
+TICK_S = 900                                  # the Sonomill Updater task runs a tick every 15 minutes
+UPDATER_TASK = "Sonomill Updater"             # contrib/windows/Register-UpdaterTask.ps1
+STARTING_S = 180                              # after Install now starts the task, it counts as starting this long
+RUNNING_MAX_S = 7200                          # a run record still "running" after 2 hours is from a crashed run
 LAYOUTS = ("windows", "docker", "git")
 SETTINGS_FILES = ("dashboard/config.json", "users.json", "users.secrets.json", "dashboard/keys.secrets.json",
                   "schedule.json", "dashboard/proxy.token")
@@ -70,7 +74,7 @@ def _run(cmd, timeout=900):
     """-> (exit code, last lines of output). cmd is a list; never a shell string."""
     try:
         p = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=timeout,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return p.returncode, ((p.stdout or "") + (p.stderr or ""))[-2000:]
     except (OSError, subprocess.TimeoutExpired) as e:
         return 1, type(e).__name__
@@ -182,6 +186,51 @@ def cancel():
         return True
     except OSError:
         return False
+
+
+def start_now(now=None):
+    """15 Dec 2026: Install now starts the Sonomill Updater task at once instead of waiting up to 15 minutes for its next
+    tick. Windows only: Task Scheduler runs the task on its own, as the same user, never inside the dashboard, so the
+    dashboard can be stopped while it works. -> True when the task was started; otherwise the next tick takes the
+    request as before."""
+    req = pending()
+    if not req or layout() != "windows":
+        return False
+    now = time.time() if now is None else now
+    _write(REQUEST, dict(req, kicked_at=now))
+    code, out = _run(["schtasks", "/Run", "/TN", UPDATER_TASK], timeout=30)
+    if code != 0:
+        _log("could not start the %s task: %s" % (UPDATER_TASK, out.strip()[-200:]))
+        again = pending()
+        if again and again.get("tag") == req["tag"]:
+            again.pop("kicked_at", None)
+            _write(REQUEST, again)
+        return False
+    return True
+
+
+def progress(now=None):
+    """Where an install stands, for Settings > Updates and the popup. -> {state: None | "queued" | "installing", tag,
+    version, step, starts_by, starting_now}. queued: Install now was pressed and the updater has not taken it yet;
+    starts_by is the next 15-minute tick when the updater ran in the last hour. installing: a run is under way."""
+    now = time.time() if now is None else now
+    st = load()
+    out = {"state": None, "tag": None, "version": None, "step": None, "starts_by": None, "starting_now": False}
+    last = st.get("last") if isinstance(st.get("last"), dict) else {}
+    started = float(last.get("started_at") or 0)
+    if last.get("result") == "running" and 0 <= now - started < RUNNING_MAX_S:
+        steps = last.get("steps") if isinstance(last.get("steps"), list) else []
+        out.update(state="installing", tag=last.get("tag"), version=last.get("to_version") or UC.norm(last.get("tag") or ""),
+                   step=(steps[-1] or {}).get("step") if steps and isinstance(steps[-1], dict) else None)
+        return out
+    req = pending()
+    if req:
+        seen = float(st.get("seen_at") or 0)
+        kicked = float(req.get("kicked_at") or 0)
+        out.update(state="queued", tag=req["tag"], version=UC.norm(req["tag"]),
+                   starting_now=bool(kicked and 0 <= now - kicked < STARTING_S),
+                   starts_by=(seen + TICK_S) if seen and 0 <= now - seen < 3600 else None)
+    return out
 
 
 # ---- layout ----------------------------------------------------------------------------------------------------------
@@ -349,8 +398,12 @@ def install(tag, lay=None, reason="", major=False, now=None):
         if not ok:
             return finish("stopped", "Not installing %s: %s." % (tag, why), "warn")
     if not _lock():
-        return finish("stopped", "Another update is running.", "warn")
+        # 15 Dec 2026: leave update-run.json alone, so the run that holds the lock still shows as Installing
+        rec["result"], rec["message"], rec["ended_at"] = "stopped", "Another update is running.", time.time()
+        _log("%s not started: another update is running" % tag)
+        return rec
     try:
+        _write(STATE, dict(load(), last=rec))       # shows as Installing from the first second (progress())
         try:
             before, _sha = _checks(tag)
             rec["from_commit"] = before
@@ -424,7 +477,7 @@ def tick(now=None):
 
 
 def status():
-    return {"layout": layout(), "state": load(), "request": pending(), "check": UC.status()}
+    return {"layout": layout(), "state": load(), "request": pending(), "progress": progress(), "check": UC.status()}
 
 
 def main(argv=None):

@@ -18,6 +18,8 @@ export async function maybeShowUpdate() {
   if (!d || !d.newer || !d.latest) return;
   // 15 Dec 2026 (Beta channel): a Beta the updater installs by itself in the window needs no popup; Settings > Updates still lists it
   if (d.auto && d.latest.prerelease) return;
+  // 15 Dec 2026: nothing to announce while Install now is queued or running (Settings > Updates shows its progress)
+  if (d.updater && d.updater.progress && d.updater.progress.state) return;
   const v = d.latest.version;
   if (ls.get(SEEN, '') === v) return;
   ls.set(SEEN, v);

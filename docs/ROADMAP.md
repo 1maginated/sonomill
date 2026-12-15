@@ -318,6 +318,10 @@ with any check still to run on the server named.
     install shows "Sonomill 0.2.0 is out. You have 0.0.0." on its first open. The owner's git checkout is not affected.
     Very easy and it makes a stranger's first screen wrong, so it goes first, on its own PR, tests first. (Must)
     **Built** (PR #185).
+47. Install now shows its progress (owner's first Install now, 15 Dec): the button only queued a request for the
+    updater's next 15-minute run, so after a reload the page still showed the old version and nothing said an install
+    was waiting. Now it starts the updater task at once on Windows, and Settings > Updates shows "queued, starts by" and
+    then "Installing" until the run ends; the popup stays away meanwhile. (Should) **Built** (15 Dec, cloud queue).
 46. `update-check.json` is tracked in git and copied into every new home (found 15 Dec, same kind as
     `password-resets.json`): untrack it, add it to `home.py`'s skip list, keep the server's own copy. (Should)
     **Built** (PR #186).

@@ -2,7 +2,8 @@
 with an "Update available" row on System > Health and a once-per-version popup (static/app/js/updatepopup.js).
 
 Actions: check (ask GitHub now), save {changes: {check, channel, auto, window, allow_minor}}, install (ask updater.py to
-install the newest release at its next tick, roadmap item 30; this panel never installs anything), cancel. All only from
+install the newest release, roadmap item 30; since 15 Dec it also starts the Sonomill Updater task at once on Windows, and
+data.updater.progress says whether it is queued or installing; this panel never installs anything itself), cancel. All only from
 the server, its tailnet or the listener page's Admin tab.
 """
 import sys as _sys
@@ -36,7 +37,8 @@ def _updater(s):
     if s["latest"]:
         ok, why = updatecheck.allowed(s["installed"], s["latest"]["version"], s["channel"], manual=True)
     return {"layout": lay, "seen_at": seen, "running": bool(seen and time.time() - seen < SEEN_S),
-            "last": st.get("last"), "request": updater.pending(), "can_install": ok, "why_not": why}
+            "last": st.get("last"), "request": updater.pending(), "progress": updater.progress(), "can_install": ok,
+            "why_not": why}
 
 
 def get():
@@ -44,10 +46,17 @@ def get():
     s["settings"] = updatecheck.settings()
     s["updater"] = _updater(s)
     alerts = []
-    if s["newer"]:
+    prog = s["updater"]["progress"]
+    if s["newer"] and prog["state"]:
+        alerts.append({"key": "update-available", "level": "info", "tier": "attention", "link": "#/settings/updates",
+                       "text": ("Installing Sonomill %s." if prog["state"] == "installing" else
+                                "Sonomill %s is queued to install.") % prog["version"]})
+    elif s["newer"]:
         alerts.append({"key": "update-available", "level": "info", "tier": "attention", "link": "#/settings/updates",
                        "text": "Sonomill %s is out (you have %s)." % (s["latest"]["version"], s["installed"])})
-    if not s["enabled"]:
+    if prog["state"]:
+        summary = "installing %s" % prog["version"] if prog["state"] == "installing" else "%s queued" % prog["version"]
+    elif not s["enabled"]:
         summary = "update check off"
     elif s["newer"]:
         summary = "%s is out" % s["latest"]["version"]
@@ -83,8 +92,13 @@ def act(action, body, ctx):
         err = updater.request(tag, by=getattr(ctx, "user", "") or "")
         if err:
             return 400, {"error": err}
-        ctx.log("update %s requested" % tag)
-        return 200, {"ok": True, "message": "Asked the updater to install %s." % s["latest"]["version"]}
+        started = updater.start_now()                 # 15 Dec 2026: starts the Sonomill Updater task now (Windows)
+        ctx.log("update %s requested%s" % (tag, ", updater started" if started else ""))
+        if started:
+            return 200, {"ok": True, "message": "Installing %s now. The dashboard goes away for a few minutes and comes "
+                                                "back by itself." % s["latest"]["version"]}
+        return 200, {"ok": True, "message": "Asked the updater to install %s. It starts at its next run, within 15 minutes."
+                                            % s["latest"]["version"]}
     if action == "cancel":
         updater.cancel()
         return 200, {"ok": True, "message": "Cancelled."}
