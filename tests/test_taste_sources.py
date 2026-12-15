@@ -273,6 +273,14 @@ class Web(Base):
         self.assertEqual(self.web.get(FakeHandler("u3"), FakeSettings(), FakeApiError)["sources"][0]["user"], "")
 
 
+class Paths(Base):
+    def test_only_known_sources_make_a_path(self):
+        self.assertEqual(TS.data_path("u2", "lastfm").name, "lastfm.json")
+        for bad in ("../x", "/etc/passwd", "lastfm/..", "", None):
+            with self.assertRaises(TS.TasteError):
+                TS.data_path("u2", bad)
+
+
 class Forget(Base):
     def test_forget_deletes_the_folder(self):
         self.connected()

@@ -38,7 +38,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import users as _users
+import safepath  # noqa: E402
+import users as _users  # noqa: E402
 
 SOURCES = ("lastfm",)                                  # 42b adds "takeout", 42c "mal"
 NAMES = {"lastfm": "Last.fm"}
@@ -68,10 +69,18 @@ def _index_path(uid=None):
     return folder(uid) / "sources.json"
 
 
+DATA_FILES = {"lastfm": "lastfm.json"}     # fixed names: a request only picks one of these, never builds a path
+
+
 def data_path(uid, source):
-    if source not in SOURCES:
+    name = DATA_FILES.get(source)
+    if not name:
         raise TasteError(400, "Unknown source.")
-    return folder(uid) / ("%s.json" % source)
+    base = folder(uid)
+    p = safepath.inside(base, name)              # code scanning: the path stays inside the listener's taste folder
+    if not p:
+        raise TasteError(400, "Unknown source.")
+    return Path(p)
 
 
 def _read(p, default):
