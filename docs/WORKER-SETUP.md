@@ -119,6 +119,15 @@ here. The rules themselves stay in Settings > Worker on the server; the window o
 token, and refreshes every 30 seconds. Installs that used a copied token have no server address saved, so re-run the
 installer with `-Server` to get the window.
 
+## Keeping the Worker up to date (since 15 Dec 2026)
+
+The Worker's files only change when you run `install.ps1` on it again, so after the server updates it can fall behind.
+The Worker now tells the server which files it runs, and Settings > Worker and System > Machines show **Worker files: Up
+to date** or **Update recommended**. To update, pull the new Sonomill on the Worker computer and run the installer again
+with the same switches you used before (for example `install.ps1 -Server <the server's address> -RegisterTask`). A Worker
+installed before 15 Dec can't report its files yet, so it shows **Update recommended** until you do this once; it keeps
+working meanwhile.
+
 ## Configure the Sonomill server
 
 Keep the dashboard laptop switch off while setting up. In `dashboard/config.json`, set `laptop_ip` to the laptop's private or Tailscale IPv4 address. Alternatively, set the `SONO_LAPTOP_IP` environment variable for the Sonomill server. This address is used for the laptop's LM Studio and ComfyUI endpoints and the agent. The server uses port 8189 by default; if you chose another port, set `LAPTOP_AGENT_PORT` to that port in the Sonomill server environment (Docker users can set it in `.env`) and set `agent_url` to the same port below. Restart the Sonomill server process after changing the environment value.

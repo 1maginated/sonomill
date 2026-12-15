@@ -71,6 +71,25 @@ def _ping():
         return None, None
 
 
+def _note_version(status):
+    """15 Dec 2026 (roadmap 37b): keep what the Worker says it runs (worker_version.py). Never raises."""
+    try:
+        import worker_version
+        worker_version.record(status)
+    except Exception:
+        pass
+
+
+def _version_stat():
+    """The Machines stat for the Worker's files: Up to date, Update recommended or Not checked yet."""
+    try:
+        import worker_version
+        v = worker_version.compare()
+    except Exception:
+        return None
+    return c.stat("Worker files", v["label"], v.get("version") and "Sonomill " + v["version"], None)
+
+
 def _gather():
     """Gather all laptop data, cached for 20 s."""
     now = time.time()
@@ -98,6 +117,7 @@ def _gather():
             code, data = LC._req("GET", "/status", timeout=5) if LC else (None, {})
             if code == 200 and isinstance(data, dict):
                 agent = data
+                _note_version(data)
         except Exception:
             agent = None
 
@@ -207,6 +227,9 @@ def get():
         if temp is not None and temp > 85:
             gpu_tone = "warn"
     items.append(c.stat("GPU", gpu_str, gpu_sub, gpu_tone))
+    vs = _version_stat() if agent else None
+    if vs:
+        items.append(vs)
 
     # KV block for ports
     kv_items = []

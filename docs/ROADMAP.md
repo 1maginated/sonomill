@@ -194,6 +194,10 @@ with any check still to run on the server named.
          version and time seen, and Settings > Worker and Machines say "Up to date" or "Older than the server: update
          the Worker", with a health warning after a day out of step. Updating the Worker itself stays a hand step until
          item 30's updater runs there too. (Should)
+         **Built** 15 Dec: the agent's /status says `{"agent": {"code", "version"}}` (a fingerprint of its files, and the
+         version install.ps1 wrote), `worker_version.py` compares it with the server's own worker/ folder, and Settings >
+         Worker and Machines show Up to date or Update recommended (an older Worker that can't say reads as the latter).
+         The health warning after a day out of step was left out: an out-of-date Worker still works.
 38. Smaller models for lower-spec PCs: a "light" preset (a 1 to 2 B chat model, the tagger on CPU, cover AI off) and a
     suggestion based on the machine's memory and GPU at setup. See answer 5. (Should) *Built 14 Dec:* `model_presets.py` and
     Settings > AI models: Standard or Light (Qwen3.5 2B for tagging, the playlist box and the Ask box; no large model;
@@ -225,6 +229,8 @@ with any check still to run on the server named.
     consent, a clear note in the listener's settings of what it reads and how much it moves their lists, and off by
     default. Candidates: MyAnimeList, Google Takeout watch history, Last.fm history import. Not before item 30. (Could,
     later)
+    Plan for approval, 15 Dec: [designs/taste-connectors-42.md](designs/taste-connectors-42.md) (public data or a file
+    only, no stored tokens, per-listener delete, capped at 10% or 20% of a song's score). Not built until approved.
 
 **Theme E. Listener accounts and the listener page**
 
