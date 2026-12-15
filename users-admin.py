@@ -482,7 +482,8 @@ def _leftovers(uid, rec):
             (src_root / uid, "their accepted playlist reads and failed-download counts"),
             (lib / "_playlists" / uid, "their playlist files (.m3u8)"),
             (lib / "_trials" / uid, "their Discovery trial songs"),
-            (users.USERS_DIR / uid, "their state; it can also hold their receiver token and welcome message"),
+            (users.USERS_DIR / uid, "their state; it can also hold their receiver token and welcome message, and their taste "
+                                    "sources (python taste_sources.py forget --uid %s deletes those)" % uid),
             (mus / ("daily-mixes-%s.log" % uid), "their Daily mixes log")):
         if p.is_dir():
             n = sum(len(f) for _r, _d, f in os.walk(p))

@@ -330,6 +330,17 @@ def analyse(now, count, keep_all=False, uid=None):
     except Exception as e:
         lyrics_info = {"used": False, "error": "%s: %s" % (type(e).__name__, e)}
 
+    # 15 Dec 2026 (roadmap 42a): opt-in taste sources the listener connected (taste_sources.py, Last.fm first). Their part of a
+    # song's score is capped at the listener's level (10% "a little", 20% "more"); nothing when none is connected.
+    taste_src, taste_share = {}, 0.0
+    try:
+        import taste_sources
+        taste_share = taste_sources.cap(uid or _users.current())
+        if taste_share:
+            taste_src = taste_sources.signals(uid or _users.current(), songs, server_plays)
+    except Exception as e:
+        print("Taste sources not used (%s: %s)" % (type(e).__name__, e))
+
     rows, excluded = [], Counter()
     for sid, song in songs.items():
         if sid not in index or sid not in cluster_of:
@@ -377,6 +388,9 @@ def analyse(now, count, keep_all=False, uid=None):
         score *= max(skipdata.FACTOR_FLOOR, 0.5 ** net) if net else 1.0
         if keep_all and artist_hard_skip:   # brain.py: a repeatedly skipped artist sinks to the bottom instead of being left out
             score *= 0.5
+        src_strength, src_why = taste_src.get(sid, (0.0, ""))
+        if src_strength:
+            score = taste_sources.boost(score, src_strength, taste_share)
         completed, skipped = skip_events.get(sid, (0, 0))
         seed = nearest_seed[sid]
         preferred_genres = sorted((song["genres"] or ["(no genre)"]), key=lambda g: -genre_pref.get(g, 1.0))[:2]
@@ -390,6 +404,8 @@ def analyse(now, count, keep_all=False, uid=None):
             reasons.append(("new in your rotation: %s" if trot else "fits your taste: %s (%.0f%%)") % ((tl,) if trot else (tl, 100 * tb)))
         if preferred_genres and genre_pref.get(preferred_genres[0], 1.0) >= 1.08:
             reasons.append("%s has positive listening lift" % preferred_genres[0])
+        if src_strength and src_why:
+            reasons.append(src_why)
         if fresh_score >= 0.80:
             reasons.append("recent library addition")
         if net > 0:
