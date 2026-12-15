@@ -91,6 +91,7 @@ DISCOVERY_STATE = str(_users.state_dir() / "discovery" / "state.json")
 # genres, and Gym is no longer built in; it is one admin-made activity tag. The original server keeps its old lists in its
 # own config.json. See mixplan.py for the format.
 import mixplan as _mixplan
+import mixrefresh as _mixrefresh      # 15 Dec 2026, roadmap 28c: "Refresh now" requests from the listener page
 
 # Wild Card: one theme per day. Every theme plays once per cycle, in a shuffled order that
 # changes each cycle. A theme with fewer than MIN_POOL matching songs is skipped automatically.
@@ -389,13 +390,22 @@ def song_families():
     return _FAMILIES
 
 
-def pick_tracks(name, pool, count, cooldown, today, state, force, title, families=None):
+def pick_tracks(name, pool, count, cooldown, today, state, force, title, families=None, refresh=None):
     """Return (tracks, title, is_new). Same day = same list; new day = fresh seeded draw.
     11 Dec 2026 (versions linked to originals): one version of a song per mix. Of a song and its slowed, sped-up,
-    nightcore or remix versions only the first in the draw order goes in (families: songid.family_map())."""
+    nightcore or remix versions only the first in the draw order goes in (families: songid.family_map()).
+    15 Dec 2026 (roadmap 28c, mixrefresh.py): refresh = {mix name: request time} from "Refresh now" on the listener page.
+    A request made today draws this mix again, with today's earlier songs held back like the cooldown's; it is noted
+    in state["refreshed"] so it is handled once."""
     day = today.isoformat()
     cur = state["mixes"].get(name)
-    if cur and cur.get("day") == day and not force:
+    req = (refresh or {}).get(name)
+    again = 0
+    if req:
+        state.setdefault("refreshed", {})[name] = req
+        if cur and cur.get("day") == day and _mixrefresh.day_of(req) == day:
+            again = int(cur.get("refreshes") or 0) + 1
+    if cur and cur.get("day") == day and not force and not again:
         return cur["tracks"], cur.get("title") or title, False
 
     hist = state["history"].setdefault(name, {})
@@ -405,10 +415,12 @@ def pick_tracks(name, pool, count, cooldown, today, state, force, title, familie
             age = (today - date.fromisoformat(d)).days
         except ValueError:
             continue
-        if 0 < age <= cooldown:
+        if 0 < age <= cooldown or (again and age == 0):
             recent.update(tracks)
+    if again:
+        recent.update(cur.get("tracks") or ())
 
-    rng = random.Random(f"{day}|{name}")
+    rng = random.Random(f"{day}|{name}" + (f"|r{again}" if again else ""))
     fresh = [t for t in pool if t not in recent]
     stale = [t for t in pool if t in recent]
     fresh = fresh_shuffle(fresh, rng, name)
@@ -423,7 +435,12 @@ def pick_tracks(name, pool, count, cooldown, today, state, force, title, familie
     POOL_REF[name] = pool
 
     state["mixes"][name] = {"day": day, "tracks": chosen, "title": title}
-    hist[day] = chosen
+    if again:
+        state["mixes"][name]["refreshes"] = again
+        chosen_set = set(chosen)
+        hist[day] = [t for t in hist.get(day) or [] if t not in chosen_set] + chosen   # both draws count for the cooldown
+    else:
+        hist[day] = chosen
     for d in list(hist):
         try:
             if (today - date.fromisoformat(d)).days > HISTORY_DAYS:
@@ -559,6 +576,9 @@ def main():
     state.setdefault("history", {})
     state.setdefault("warned", {})
     day = today.isoformat()
+    refresh = _mixrefresh.pending(handled=state.get("refreshed"))     # roadmap 28c; {} when nobody asked
+    if refresh:
+        print(f"{stamp()} refresh asked for: {', '.join(sorted(refresh))}")
     state_dirty = False
     if state.get("auto_genres") != mp["auto_genres"]:
         state["auto_genres"] = mp["auto_genres"]
@@ -671,7 +691,7 @@ def main():
             warn_once(mix["name"], f"{mix['name']} skipped: only {len(pool)} songs match {mix['genres']}")
             continue
         tracks, title, new = pick_tracks(mix["name"], pool, mix["count"], mix["cooldown"],
-                                         today, state, args.force, mix["name"])
+                                         today, state, args.force, mix["name"], refresh=refresh)
         emit(mix["name"], tracks, title, new, trials=True)
 
     # 1b. the dedicated trial list (written as it comes from discovery.py: exposure order, not flow-ordered)
@@ -697,7 +717,7 @@ def main():
         order = random.Random(f"themes|{ordinal // n}").sample(range(n), n)
         theme, pool = usable[order[ordinal % n]]
         tracks, title, new = pick_tracks(wc["name"], pool, wc["count"], wc["cooldown"], today, state,
-                                         args.force, f"{wc['name']} - {theme['name']}")
+                                         args.force, f"{wc['name']} - {theme['name']}", refresh=refresh)
         # Navidrome keeps the name a playlist had when it was first imported, so the file title stays fixed;
         # the day's theme is only in the log line.
         emit(wc["name"], tracks, wc["name"], new, label=title)
@@ -720,7 +740,7 @@ def main():
                 warn_once(mix["name"], f"{mix['name']} skipped: only {len(pool)} songs in that energy band")
                 continue
             tracks, title, new = pick_tracks(mix["name"], pool, mix["count"], mix["cooldown"],
-                                             today, state, args.force, mix["name"])
+                                             today, state, args.force, mix["name"], refresh=refresh)
             emit(mix["name"], tracks, title, new)
 
     # 5. radio - songs that sound like what you have been playing (radio.py reads Navidrome's own
@@ -787,6 +807,9 @@ def main():
             if write_if_changed(path, nsp_text(name, comment, genres, exclude, limit, pool_rule), args.dry_run):
                 print(f"{stamp()} smart playlist {path.name} updated" + (" (dry run)" if args.dry_run else ""))
 
+    if refresh:        # 28c: every request seen is handled once, also one for a mix that wasn't built this run
+        state.setdefault("refreshed", {}).update(refresh)
+        state_dirty = True
     if state_dirty and not args.dry_run:
         save_json(args.state, state)
 
