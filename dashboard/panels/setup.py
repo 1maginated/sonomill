@@ -37,8 +37,41 @@ def _mod():
     return admin_setup if hasattr(admin_setup, "status") else importlib.reload(admin_setup)
 
 
+WORKER = {"on": ("ok", "Connected"), "off": ("info", "Switched off"), "unreachable": ("warn", "Not reachable")}
+
+
+_LAP = {}
+
+
+def _worker_state():
+    """The second computer's live state from the laptop panel (on, off, unreachable, none), or None when it can't be read.
+    15 Dec 2026: Get started listed the Worker as a Later link with no word on whether it works. feed() reads the laptop
+    panel's shared 30 s background check (feedkit key "laptop.get"), the same one Home uses."""
+    try:
+        if "m" not in _LAP:
+            import importlib.util
+            from pathlib import Path
+            spec = importlib.util.spec_from_file_location("panel_setup_laptop", Path(__file__).with_name("laptop.py"))
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+            _LAP["m"] = m
+        return (_LAP["m"].feed().get("metrics") or {}).get("laptop_state")
+    except Exception:
+        return None
+
+
+def _with_worker(d, state):
+    """Put the Worker's state on its Later step as a short label ("Connected", "Not reachable", ...)."""
+    tone_label = WORKER.get(state)
+    if tone_label:
+        for st in d["steps"]:
+            if st["id"] == "worker":
+                st["badge"], st["tone"] = tone_label[1], tone_label[0]
+    return d
+
+
 def get():
-    d = _mod().status()
+    d = _with_worker(_mod().status(), _worker_state())
     sm = d["summary"]
     items = ["%s (%s): %s" % (s["title"], _LABEL.get(s["status"], s["status"]), s["text"])
              for s in d["steps"] if s["kind"] != "later"]
