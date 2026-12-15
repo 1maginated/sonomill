@@ -1,4 +1,4 @@
-﻿"""Shared helpers for the square-cover (outpainting) job. Read-only: touches no music file.
+"""sonomill/covers/common.py, was covers_common.py. Shared helpers for the square-cover (outpainting) job. Read-only: touches no music file.
 trim_bars(): find baked-in dark bars (letterbox / pillarbox) around a thumbnail.
 shape_class(): sort a trimmed thumbnail by shape (see the report, "Plan: square covers by outpainting").
 """

@@ -1,4 +1,4 @@
-r"""cover_ai_review.py (9 Dec 2026, cover review v2, roadmap item 14 / TODO-07): the data behind Library > Cover review.
+r"""sonomill/covers/ai_review.py, was cover_ai_review.py (9 Dec 2026, cover review v2, roadmap item 14 / TODO-07): the data behind Library > Cover review.
 
 Reads what the AI outpaint job (cover_ai.py) leaves in the covers folder and lets an admin decide on hundreds of covers fast:
   * every AI cover with its state: waiting in the queue, failed once (retries tonight), failed for good, ready for review,
@@ -19,8 +19,8 @@ import threading
 import time
 from pathlib import Path
 
-import cover_ai as A
-import cover_router as R
+from sonomill.covers import ai as A
+from sonomill.covers import router as R
 
 REVIEW_FILE = "ai-review.json"
 THUMBS = "review-thumbs"

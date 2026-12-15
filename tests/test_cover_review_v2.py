@@ -12,10 +12,10 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import cover_ai as A  # noqa: E402
-import cover_ai_review as V  # noqa: E402
-import cover_router as R  # noqa: E402
-import cover_vision as CV  # noqa: E402
+from sonomill.covers import ai as A  # noqa: E402
+from sonomill.covers import ai_review as V  # noqa: E402
+from sonomill.covers import router as R  # noqa: E402
+from sonomill.covers import vision as CV  # noqa: E402
 
 
 def jpeg(w, h, colour=(40, 90, 160), noise=True):
@@ -149,7 +149,7 @@ class DecideTest(Base):
         with mock.patch.object(A, "update_state", side_effect=lambda c, ch: calls.append(dict(ch)) or real(c, ch)):
             A.update_state(self.cov, {"x": {"status": "review"}})
         self.assertEqual(calls, [{"x": {"status": "review"}}])
-        src = (ROOT / "cover_ai.py").read_text(encoding="utf-8")
+        src = (ROOT / "sonomill" / "covers" / "ai.py").read_text(encoding="utf-8")
         run_src = src[src.index("def run("):src.index("def approve(")]
         self.assertNotIn("save_state(covers, st)", run_src)               # run() writes per cover through update_state
 
@@ -266,7 +266,7 @@ class PanelTest(Base):
         self.assertEqual(len(r["done"]) + len(r["not_waiting"]), self.P.BATCH_MAX)
 
     def test_get_summary(self):
-        with mock.patch("cover_vision.model_name", return_value=""):
+        with mock.patch("sonomill.covers.vision.model_name", return_value=""):
             g = self.P.get()
         self.assertIn("3 ready for review", g["summary"])
         self.assertEqual(g["data"]["counts"]["status"]["waiting"], 2)

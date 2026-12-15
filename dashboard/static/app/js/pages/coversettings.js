@@ -1,5 +1,5 @@
 // coversettings.js - Settings > Covers (#/settings/covers), 2 Dec 2026. Data and actions: panels\cover_settings.py,
-// rules: cover_settings.py. How Sonomill turns a thumbnail into a square cover: a preset (Light, Balanced, Best) or a method
+// rules: sonomill/covers/settings.py. How Sonomill turns a thumbnail into a square cover: a preset (Light, Balanced, Best) or a method
 // per shape (Custom), official album art, where AI outpaint runs, and Redo from the kept original thumbnails.
 // Built from the shared pieces (section, seg, switchrow, .inp, .btn, confirmDialog, toast); styles in pages.css "Cover settings".
 import { esc, age } from '../util.js';

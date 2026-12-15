@@ -18,6 +18,10 @@ MOVED = {
     "lyrics-second.py": "sonomill.lyrics.second",
     "lyrics-sync.py": "sonomill.lyrics.sync",
     "lyrics-transcribe.py": "sonomill.lyrics.transcribe",
+    # 15 Dec 2026, third area: covers (sonomill/covers/)
+    "cover_ai.py": "sonomill.covers.ai",
+    "cover_router.py": "sonomill.covers.router",
+    "cover_vision.py": "sonomill.covers.vision",
 }
 
 

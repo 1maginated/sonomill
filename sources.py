@@ -191,7 +191,7 @@ class YouTubePlaylist:
             except Exception:
                 pass
             try:                                   # 2 Dec 2026: keep the original thumbnail, then the admin's cover settings
-                import cover_router
+                from sonomill.covers import router as cover_router
                 cover_router.apply_new_cover(vid, staged, log=lambda *_: None)
             except Exception:
                 pass
