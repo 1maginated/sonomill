@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+from tests.repofiles import files, present  # noqa: E402  (live installs: only tracked files count)
 
 REMOVED = {
     # old copy of the cover review page; /review (cover_review.py, cover-review.html) replaced it
@@ -19,12 +20,12 @@ REMOVED = {
 class RemovedStaysRemoved(unittest.TestCase):
     def test_files_are_gone(self):
         for rel in REMOVED:
-            self.assertFalse((ROOT / rel).exists(), rel)
+            self.assertFalse(present(ROOT / rel), rel)
 
     def test_nothing_live_points_at_them(self):
         for rel, needle in REMOVED.items():
             hits = []
-            for p in ROOT.joinpath("dashboard").rglob("*"):
+            for p in files(ROOT / "dashboard", "*", recursive=True):
                 if p.suffix not in (".py", ".js", ".html") or "__pycache__" in p.parts:
                     continue
                 text = p.read_text(encoding="utf-8", errors="ignore")

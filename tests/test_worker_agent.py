@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
+from tests.repofiles import present  # noqa: E402  (live installs: only tracked files count)
 sys.path.insert(0, str(ROOT))
 _spec = importlib.util.spec_from_file_location("worker_agent", ROOT / "worker" / "worker-agent.py")
 WA = importlib.util.module_from_spec(_spec)
@@ -80,8 +81,8 @@ class LegacyPortTest(unittest.TestCase):
 class GitSyncGoneTest(unittest.TestCase):
     """14 Dec 2026: the dashboard's Commit now / Pull now (the owner's personal git sync) are removed, not switched off."""
     def test_files_and_routes_are_gone(self):
-        self.assertFalse((ROOT / "dashboard" / "gitsync.py").exists())
-        self.assertFalse((ROOT / "dashboard" / "panels" / "git_sync.py").exists())
+        self.assertFalse(present(ROOT / "dashboard" / "gitsync.py"))
+        self.assertFalse(present(ROOT / "dashboard" / "panels" / "git_sync.py"))
         self.assertNotIn("/api/git/", (ROOT / "dashboard" / "server.py").read_text(encoding="utf-8"))
         classic = ROOT / "dashboard" / "static" / "index.html"        # the classic page itself may be gone too (PR 148)
         if classic.exists():

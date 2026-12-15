@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+from tests.repofiles import present  # noqa: E402  (live installs: only tracked files count)
 
 
 def read(name):
@@ -43,7 +44,7 @@ class TasteConnectorsGone(unittest.TestCase):
         self.assertIsNone(re.search(r'"anime"\s*:', s))
 
     def test_discovery_has_no_takeout_fallback(self):
-        self.assertFalse((ROOT / "takeout_candidates.py").exists())
+        self.assertFalse(present(ROOT / "takeout_candidates.py"))
         s = read("discovery.py")
         self.assertNotIn("TAKEOUT_TSV", s)
         self.assertNotIn('"takeout"', s)
