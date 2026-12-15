@@ -54,7 +54,12 @@ def _pack(v):
         pairing = worker_pairing.status()
     except Exception:
         pairing = {"waiting": False, "expires": None, "last": None}
-    return {"pairing": pairing, "settings": cfg, "profiles": WS.PROFILES, "editable": list(WS.EDITABLE), "state": state, "why": why,
+    try:                                   # 15 Dec 2026 (roadmap 37b): does the Worker run this server's Worker files?
+        import worker_version
+        files = worker_version.compare()
+    except Exception:
+        files = None
+    return {"files": files, "pairing": pairing, "settings": cfg, "profiles": WS.PROFILES, "editable": list(WS.EDITABLE), "state": state, "why": why,
             "age": v.get("age"), "active": v.get("active", 0), "fallback_words": _fallback_words(cfg["fallback"])}
 
 

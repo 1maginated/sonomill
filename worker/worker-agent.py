@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import csv
 import ctypes
+import hashlib
 import hmac
 import ipaddress
 import json
@@ -32,6 +33,9 @@ SERVICE_NAMES = ("lmstudio", "comfy")
 _bad_tokens: dict[str, list[float]] = {}
 _lock_until: dict[str, float] = {}
 _auth_lock = threading.Lock()
+# 15 Dec 2026 (roadmap 37b): the files whose fingerprint /status reports, so the server can tell whether this Worker runs
+# the same files it would install (worker_version.py on the server computes the same fingerprint; keep the lists equal).
+AGENT_FILES = ("worker-agent.py", "worker-window.pyw", "restart.ps1")
 THROTTLE_BITS = ((0x1, "gpu_idle"), (0x2, "app_clocks"), (0x4, "sw_power_cap"), (0x8, "hw_slowdown"), (0x10, "sync_boost"),
                  (0x20, "sw_thermal"), (0x40, "hw_thermal"), (0x80, "hw_power_brake"), (0x100, "display_clocks"))
 
@@ -74,8 +78,34 @@ def _read_config(path: Path) -> dict:
         services = {}
     if not isinstance(services, dict):
         services = {}
+    version = value.get("version")
     return {"address": str(ip), "port": port, "token": token, "services": services,
-            "services_file": str(services_file)}
+            "services_file": str(services_file), "version": version if isinstance(version, str) else None}
+
+
+def _fingerprint(folder: Path) -> str | None:
+    """A short fingerprint of this Worker's own files, line endings ignored (the same as worker_version.fingerprint)."""
+    h = hashlib.sha256()
+    found = False
+    for name in AGENT_FILES:
+        try:
+            data = (folder / name).read_bytes()
+        except OSError:
+            continue
+        found = True
+        h.update(name.encode("utf-8") + b"\0" + data.replace(b"\r", b"") + b"\0")
+    return h.hexdigest()[:12] if found else None
+
+
+_identity_cache: dict = {}
+
+
+def _identity(settings: dict) -> dict:
+    """{"code", "version"} for /status. The fingerprint is worked out once: the files only change when install.ps1
+    copies new ones, and that restarts the agent."""
+    if "code" not in _identity_cache:
+        _identity_cache["code"] = _fingerprint(Path(__file__).resolve().parent)
+    return {"code": _identity_cache["code"], "version": settings.get("version")}
 
 
 def _power() -> tuple[bool | None, int | None]:
@@ -416,7 +446,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path.path == "/status":
             query = urllib.parse.parse_qs(path.query)
-            self._send_json(200, _status((query.get("watch") or [""])[0]))
+            self._send_json(200, dict(_status((query.get("watch") or [""])[0]), agent=_identity(self.settings)))
         elif path.path == "/stats":
             self._send_json(200, _stats())
         elif path.path == "/svc":
