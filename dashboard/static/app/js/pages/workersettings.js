@@ -57,6 +57,14 @@ async function act(action, body) {
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+// 15 Dec 2026 (roadmap 37b): whether the Worker runs this server's Worker files. An older Worker that can't say reads as
+// "Update recommended", never as an error. Nothing is shown before the server has heard from a Worker at all.
+const FILES_TONE = { current: 'ok', update: 'info', unknown: 'info' };
+export function filesHtml(f) {
+  if (!f || (f.state === 'unknown' && !f.seen_at)) return '';
+  return `<div class="wk-files">${statusPill(FILES_TONE[f.state] || 'info', 'Worker files: ' + f.label)}<p class="muted">${esc(f.text)}</p></div>`;
+}
+
 function statusHtml(d, busy) {
   const [tone, label, sub] = STATE[d.state] || STATE.unknown;
   const paused = d.state === 'paused';
@@ -64,6 +72,7 @@ function statusHtml(d, busy) {
   return `<div class="wk-now">
       <div class="wk-state">${statusPill(tone, label)}<p class="wk-why">${esc(d.why.charAt(0).toUpperCase() + d.why.slice(1))}.</p></div>
       <p class="muted">${checked}${esc(sub)}${d.active ? ` ${d.active} job${d.active === 1 ? '' : 's'} running there now.` : ''}</p>
+      ${filesHtml(d.files)}
     </div>
     <div class="wk-actions">
       <button type="button" class="btn" id="wk-check" ${busy ? 'disabled' : ''}>${icon('refresh-cw')}<span>${busy ? 'Checking…' : 'Check now'}</span></button>

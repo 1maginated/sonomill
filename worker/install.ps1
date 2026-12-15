@@ -181,6 +181,12 @@ if ($services.comfy -and -not $services.comfy.start) {
 }
 
 $config = [ordered]@{ bind_address = $BindAddress; port = $Port; token_file = $tokenDest; services_file = $servicesPath; profile = $WorkerProfile }
+# 15 Dec 2026 (roadmap 37b): the Sonomill version these files came from, so the server can show it (Settings > Worker).
+$initFile = Join-Path (Split-Path $sourceDir -Parent) 'sonomill\__init__.py'
+if (Test-Path -LiteralPath $initFile) {
+    $verMatch = [regex]::Match((Get-Content -LiteralPath $initFile -Raw), '__version__\s*=\s*["'']([^"'']+)["'']')
+    if ($verMatch.Success) { $config.version = $verMatch.Groups[1].Value }
+}
 # 14 Dec 2026 (roadmap 41e): the server's address, for the Worker window (worker-window.pyw) to ask how it stands.
 if ($serverHost) { $config.server = 'http://{0}:{1}' -f $serverHost, $serverPort }
 $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding utf8
