@@ -4,7 +4,7 @@ import os, sys, tempfile, unittest
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import lyrics_marks as M  # noqa: E402
+from sonomill.lyrics import marks as M  # noqa: E402
 
 SONG = ["I been walking down this road all night", "Looking for the light you left behind",
         "Every corner of this town remembers you", "And I keep on calling out your name",

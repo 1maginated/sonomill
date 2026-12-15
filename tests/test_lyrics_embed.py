@@ -7,9 +7,9 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _fixtures import load_script  # noqa: E402
-import lyrics_marks as M  # noqa: E402
+from sonomill.lyrics import marks as M  # noqa: E402
 
-E = load_script("lyrics-embed.py", "lyrics_embed_under_test")
+E = load_script("sonomill/lyrics/embed.py", "lyrics_embed_under_test")
 LONG = "\n".join(["line %d with some real words about love and rain" % k for k in range(6)])
 
 

@@ -191,7 +191,7 @@ class RepairTest(unittest.TestCase):
             self.assertIn("c.txt", RB.download_cmd("aaaaaaaaaaa", Path("tmp")))
 
     def test_no_hard_coded_server_paths(self):
-        for f in ("repair-bad-audio.py", "artist-evidence.py", "artist-new.py", "speed-tiers.py", "nowplaying-capture.py", "lyrics-sync.py"):
+        for f in ("repair-bad-audio.py", "artist-evidence.py", "artist-new.py", "speed-tiers.py", "nowplaying-capture.py", "sonomill/lyrics/sync.py"):
             src = (Path(REPO_DIR) / f).read_text(encoding="utf-8")
             for p in (r"D:\Music", r"C:\navidrome", r"D:\NavidromeData"):
                 self.assertNotIn(p, src, f)

@@ -1,4 +1,4 @@
-r"""lyrics_signal.py - lyrics as one more similarity signal next to the CLAP+MERT sound vectors (roadmap 16, 9 Dec 2026).
+r"""sonomill/lyrics/similarity.py, was lyrics_signal.py - lyrics as one more similarity signal next to the CLAP+MERT sound vectors (roadmap 16, 9 Dec 2026).
 
 recommend.py (and through it brain.py and the Daily mixes) blends a song's "sounds like what you played" affinity with a
 "its words are about what you played" affinity:  (1 - w) * sound + w * lyrics, only for songs that have lyrics vectors AND
@@ -6,13 +6,11 @@ when at least one recent seed has them. Songs without lyrics (instrumentals) kee
 never penalised for having no words. w is Settings > Lyrics "weight" (0 until measured, see lyrics-eval.py) and only counts
 while the "lyrics_similarity" switch is on.
 """
-import os
-import sys
 from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sonomill.lyrics  # noqa: F401,E402  (puts the app folder, where sonopaths lives, on the import path)
 
 
 def cache_path():
@@ -57,7 +55,7 @@ def blend(sound, lyric, weight):
 def weight_in_force():
     """Settings > Lyrics weight while the lyrics similarity switch is on, else 0."""
     try:
-        import lyrics_settings
+        from sonomill.lyrics import settings as lyrics_settings
         s = lyrics_settings.load()
         return float(s["weight"]) if s["similarity_on"] else 0.0
     except Exception:

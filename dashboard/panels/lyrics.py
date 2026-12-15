@@ -1,7 +1,7 @@
 """Settings > Lyrics (9 Dec 2026, roadmap 16): every option of lyrics transcription and the lyrics similarity signal, which
 engines are installed, what has been transcribed, and Undo for one transcription.
 
-Settings live in lyrics_settings.py (config.json "lyrics" block + the extras "lyrics_transcribe" and "lyrics_similarity");
+Settings live in sonomill/lyrics/settings.py (config.json "lyrics" block + the extras "lyrics_transcribe" and "lyrics_similarity");
 the transcriptions in lyrics-transcribed.tsv (lyrics_marks.Ledger). Shown on the Admin tab too (Navidrome admins), so
 nothing here is owner-only, and no file path leaves the server except the song's file name.
 Actions: save {changes} (asks first); undo {key} (asks first; only an unchanged transcription of ours; the song is then
@@ -15,8 +15,8 @@ import hashlib
 import importlib.util
 from pathlib import Path
 
-import lyrics_marks
-import lyrics_settings
+from sonomill.lyrics import marks as lyrics_marks
+from sonomill.lyrics import settings as lyrics_settings
 import sonopaths
 
 ID = "lyrics"
@@ -28,7 +28,7 @@ PAGE, TAB, SLOT, ICON = "settings", "lyrics", "main", "music"
 LEDGER = Path(sonopaths.NAV) / lyrics_marks.LEDGER_NAME
 STATE = Path(sonopaths.NAV) / "lyrics-transcribe.tsv"
 SET_ASIDE = Path(sonopaths.AI) / "lyrics-transcribe" / "undone"
-VENV = Path(sonopaths.AI) / "lyrics-venv"          # lyrics-transcribe.py re-runs itself there when it exists
+VENV = Path(sonopaths.AI) / "lyrics-venv"          # sonomill.lyrics.transcribe re-runs itself there when it exists
 RECENT = 50
 
 

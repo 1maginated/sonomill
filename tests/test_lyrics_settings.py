@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import lyrics_settings as S  # noqa: E402
+from sonomill.lyrics import settings as S  # noqa: E402
 
 
 class SettingsTest(unittest.TestCase):
@@ -57,7 +57,7 @@ class SettingsTest(unittest.TestCase):
 
     def test_budget_fits_inside_the_nightly_step_timeout(self):
         import json as _j
-        sched = _j.loads((Path(S.__file__).parent / "schedule.default.json").read_text(encoding="utf-8"))
+        sched = _j.loads((Path(__file__).resolve().parents[1] / "schedule.default.json").read_text(encoding="utf-8"))
         steps = sched if isinstance(sched, list) else sched.get("steps") or sched.get("jobs") or []
         text = _j.dumps(sched)
         self.assertIn("lyrics-transcribe", text)

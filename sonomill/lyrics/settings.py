@@ -1,4 +1,4 @@
-r"""lyrics_settings.py - settings for lyrics transcription and the lyrics similarity signal (roadmap 16, 9 Dec 2026).
+r"""sonomill/lyrics/settings.py, was lyrics_settings.py - settings for lyrics transcription and the lyrics similarity signal (roadmap 16, 9 Dec 2026).
 
 Lives in config.json: the "lyrics" block for the options, and the two heavy extras switches
 "extras": {"lyrics_transcribe": ..., "lyrics_similarity": ...} (off on a new install; models download only once on).
@@ -10,11 +10,10 @@ stored, so a later default change reaches installs that never touched that optio
 import json
 import os
 import re
-import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sonomill.lyrics  # noqa: F401,E402  (puts the app folder, where sonopaths lives, on the import path)
 from config_lock import lock_config  # noqa: E402
 
 BLOCK = "lyrics"

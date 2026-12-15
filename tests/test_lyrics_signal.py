@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import lyrics_signal as L  # noqa: E402
+from sonomill.lyrics import similarity as L  # noqa: E402
 
 
 def vecs():
