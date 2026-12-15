@@ -24,6 +24,7 @@ Safety:
 Run:  python tempo_tags.py              (dry run)
       python tempo_tags.py --apply      (scheduler: nightly, before the activity-tags step)
       python tempo_tags.py --undo       (put back what --apply changed)
+      python tempo_tags.py --nightly    (Windows run-digest.ps1: --apply once tempo\last-run.json exists, else a dry run)
 """
 from __future__ import annotations
 
@@ -296,10 +297,12 @@ def _run(cfg, lib, folder, apply, undo, log, tiers=None):
     return rep
 
 
-def run(apply=False, undo=False, as_json=False, log=print):
+def run(apply=False, undo=False, as_json=False, log=print, nightly=False):
     import activity_tags
     import mixplan
     import sonopaths as sp
+    if nightly:
+        apply = activity_tags.nightly_apply(sp.NAV / "tempo", "tempo tags", "python tempo_tags.py --apply", log)
     lock = sp.NAV / "genre-tagger.lock"
     writes = apply or undo
     if writes and not activity_tags.take_lock(lock, log=log):
@@ -322,6 +325,8 @@ def main(argv=None):
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--apply", action="store_true", help="write the Genre field (default: dry run)")
     g.add_argument("--undo", action="store_true", help="put back what --apply changed")
+    g.add_argument("--nightly", action="store_true",
+                   help="write only after one --apply by hand (tempo\\last-run.json); a dry run until then")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
@@ -329,7 +334,7 @@ def main(argv=None):
             stream.reconfigure(errors="replace")
         except (AttributeError, ValueError):
             pass
-    return run(a.apply, a.undo, a.json)
+    return run(a.apply, a.undo, a.json, nightly=a.nightly)
 
 
 if __name__ == "__main__":

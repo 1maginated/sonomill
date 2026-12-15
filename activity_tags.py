@@ -26,6 +26,7 @@ Safety:
 
 Run:  python activity_tags.py            (dry run: what would change, per tag)
       python activity_tags.py --apply    (write the Genre field; scheduler: nightly, holds genre-tagger.lock)
+      python activity_tags.py --nightly  (Windows run-digest.ps1: --apply once activity\last-run.json exists, else a dry run)
       python activity_tags.py --json     (the plan as JSON; the Admin tab's preview uses plan())
 """
 from __future__ import annotations
@@ -354,9 +355,22 @@ def take_lock(path, wait=600, log=print):
     return True
 
 
-def run(apply=False, as_json=False, log=print):
+def nightly_apply(folder, what, first_cmd, log=print):
+    """--nightly (Windows run-digest.ps1, 15 Dec 2026): write only once the owner has written for real once.
+    The first write on a library is a person's choice: until folder\\last-run.json exists the nightly run is a dry run that
+    refreshes the preview for the Admin tab and says how to make that first write. -> True when this run may write."""
+    if (Path(folder) / "last-run.json").exists():
+        return True
+    log("%s: dry run only. Nothing is written until the first write is made by hand once: %s (preview: Admin > Library > "
+        "Activity tags)" % (what, first_cmd))
+    return False
+
+
+def run(apply=False, as_json=False, log=print, nightly=False):
     import sonopaths as sp
     import mixplan
+    if nightly:
+        apply = nightly_apply(sp.NAV / "activity", "activity tags", "python activity_tags.py --apply", log)
     lock = sp.NAV / "genre-tagger.lock"
     if apply and not take_lock(lock, log=log):
         return 0
@@ -440,7 +454,10 @@ def gym_handed_over(cfg):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Learn activity tags and write them to the Genre field.")
-    ap.add_argument("--apply", action="store_true", help="write the Genre field (default: dry run)")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--apply", action="store_true", help="write the Genre field (default: dry run)")
+    g.add_argument("--nightly", action="store_true",
+                   help="write only after one --apply by hand (activity\\last-run.json); a dry run until then")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
@@ -448,7 +465,7 @@ def main(argv=None):
             stream.reconfigure(errors="replace")
         except (AttributeError, ValueError):
             pass
-    return run(a.apply, a.json)
+    return run(a.apply, a.json, nightly=a.nightly)
 
 
 if __name__ == "__main__":
