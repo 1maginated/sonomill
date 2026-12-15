@@ -118,6 +118,11 @@ def _drop_own_copies():
         _remove_copy(p)                             # a copy still open here is left for the next sweep
 
 
+class NoDatabase(RuntimeError):
+    """15 Dec 2026 (roadmap 44d): Navidrome hasn't made its database yet (a new install before Navidrome's first start). Panels
+    showed dbsnap's "SQLite backup failed after 3 attempts; refusing an unsafe sidecar copy: unable to open database file"."""
+
+
 def snapshot_path(max_age=DEFAULT_MAX_AGE, src=None):
     """Path of a consistent snapshot of the live navidrome.db no older than max_age seconds."""
     src = Path(src or sonopaths.NDB)
@@ -125,6 +130,9 @@ def snapshot_path(max_age=DEFAULT_MAX_AGE, src=None):
     age = _age(SHARED)
     if age is not None and age <= max_age and src == sonopaths.NDB:
         return SHARED
+    if not src.exists():
+        raise NoDatabase("Navidrome hasn't made its database yet (%s). It appears once Navidrome has started; on a new install "
+                         "that takes a minute." % src.name)
     if src == sonopaths.NDB:
         _housekeep()                                # a test or one-off source never sweeps the real cache folder
     fd, tmp = tempfile.mkstemp(prefix="nd-", suffix=".db", dir=str(CACHE_DIR))
