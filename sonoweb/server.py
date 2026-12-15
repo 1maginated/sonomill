@@ -775,6 +775,9 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(403, "Missing header.")
             if path.startswith("/api/me/look/picture/") and not path.endswith("/remove"):
                 return self._send(200, self._look_upload(path))       # 14 Dec 2026 (item 26): raw picture bytes, not JSON
+            if path == "/api/me/taste/youtube":                       # 15 Dec 2026 (item 42b): up to 1 MB, its own limit
+                from sonoweb import tasteweb
+                return self._send(200, tasteweb.upload_youtube(self, S, ApiError, log))
             body = self._body()
             if path == "/api/login":
                 return self._login(body)

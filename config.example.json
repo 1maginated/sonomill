@@ -90,7 +90,7 @@
     "half_life_days": 14.0
   },
   "listener_dashboard": {
-    "_note": "The listener's own Home, Mixes and You pages (sonoweb/mydash.py). password_* (10 Dec 2026): listeners change their own Navidrome password under You; Navidrome's EnableUserEditing must stay on (its default). wallpaper_* (14 Dec 2026): listeners may keep their look and wallpaper pictures on the server (opt-in, re-encoded, wallpaper_mb per account, 1-20). taste_lastfm (15 Dec 2026, roadmap 42a): listeners may connect their own public Last.fm under You > Taste sources. Editable in the Admin tab, Listeners > Requests > My music.",
+    "_note": "The listener's own Home, Mixes and You pages (sonoweb/mydash.py). password_* (10 Dec 2026): listeners change their own Navidrome password under You; Navidrome's EnableUserEditing must stay on (its default). wallpaper_* (14 Dec 2026): listeners may keep their look and wallpaper pictures on the server (opt-in, re-encoded, wallpaper_mb per account, 1-20). taste_lastfm (15 Dec 2026, roadmap 42a): listeners may connect their own public Last.fm under You > Taste sources; taste_youtube (42b): they may upload their YouTube history from a Google Takeout export. Editable in the Admin tab, Listeners > Requests > My music.",
     "enabled": true,
     "self_sources": true,
     "max_sources": 6,
@@ -100,7 +100,8 @@
     "password_tries_per_10min": 5,
     "wallpaper_account": true,
     "wallpaper_mb": 4,
-    "taste_lastfm": true
+    "taste_lastfm": true,
+    "taste_youtube": true
   },
   "requests": {
     "_note": "Song requests (sonoweb/reqqueue.py). who: off | approval | trusted. Admins = Navidrome admins and the owner, no quota.",

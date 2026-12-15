@@ -1,4 +1,4 @@
-"""Roadmap 42a (15 Dec 2026): opt-in taste sources, Last.fm first (taste_sources.py, docs/designs/taste-connectors-42.md)."""
+"""Roadmap 42a and 42b (15 Dec 2026): opt-in taste sources, Last.fm and YouTube history (taste_sources.py, docs/designs/taste-connectors-42.md)."""
 import json
 import shutil
 import sys
@@ -189,8 +189,8 @@ class Discovery(Base):
         self.connected()
         owned = {TS.norm("Blue Hour")}
         picks = TS.discovery_picks("u2", lambda a, t: TS.norm(t) in owned, limit=5)
-        self.assertEqual(picks[0], ("Stranger", "Not Owned", "loved on Last.fm"))
-        self.assertNotIn("Blue Hour", [t for _a, t, _w in picks])
+        self.assertEqual(picks[0], ("Stranger", "Not Owned", "loved on Last.fm", "lastfm"))
+        self.assertNotIn("Blue Hour", [t for _a, t, _w, _s in picks])
         self.assertEqual(len(TS.discovery_picks("u2", lambda a, t: False, limit=1)), 1)
         self.assertEqual(TS.discovery_limit(20), 5)
 
@@ -207,6 +207,80 @@ class View(Base):
         row = v["sources"][0]
         self.assertEqual((row["id"], row["user"], row["connected"]), ("lastfm", "ana", True))
         self.assertNotIn("Blue Hour", json.dumps(v))
+
+
+DAY = 86400
+
+
+def yt_rows(now=NOW):
+    """What the listener page sends from watch-history.json: one line per video, counted."""
+    return [
+        {"title": "Watched Blue Hour", "channel": "Tide - Topic", "count": 3, "last": now - DAY},
+        {"title": "Moth & Co - Far Out (Official Video)", "channel": "Moth & Co", "count": 1, "last": now - 2 * DAY},
+        {"title": "Watched Northern Song", "channel": "Aurora Band", "count": 4, "last": now - 3 * DAY, "music": True},
+        {"title": "Big Hit - Clip", "channel": "SomeVEVO", "count": 2, "last": now - 3 * DAY},
+        {"title": "How to fix a sink", "channel": "Home Help", "count": 5, "last": now - DAY},     # not music
+        {"title": "Reaction - Blue Hour", "channel": "Reacts Daily", "count": 2, "last": now - DAY},  # dash, other channel
+        {"title": "Watched Old Song", "channel": "Tide - Topic", "count": 9, "last": now - 120 * DAY},  # too old
+        {"title": "Watched Blue Hour", "channel": "Tide - Topic", "count": 2, "last": now - 5 * DAY},    # same song again
+        "junk", {"title": "x", "channel": "y - Topic", "count": "many", "last": now},
+    ]
+
+
+class YouTube(Base):
+    def test_only_recent_music_is_kept(self):
+        d = TS.parse_youtube(yt_rows(), NOW)
+        got = {(r["artist"], r["title"]): r["count"] for r in d["songs"]}
+        self.assertEqual(got[("Tide", "Blue Hour")], 5)
+        self.assertIn(("Moth & Co", "Far Out (Official Video)"), got)
+        self.assertIn(("Aurora Band", "Northern Song"), got)
+        self.assertIn(("Big Hit", "Clip"), got)                     # VEVO: artist from the title
+        titles = json.dumps(d)
+        for gone in ("sink", "Reaction", "Old Song", "titleUrl"):
+            self.assertNotIn(gone, titles)
+        self.assertEqual(d["songs"][0]["title"], "Blue Hour")            # most watched first
+
+    def test_import_connects_and_feeds_ranking_and_discovery(self):
+        TS.import_youtube("u2", yt_rows(), NOW)
+        v = TS.view("u2", cfg={})
+        row = next(r for r in v["sources"] if r["id"] == "youtube")
+        self.assertEqual((row["connected"], row["kind"], row["matched"]), (True, "file", 4))
+        self.assertNotIn("Northern", json.dumps(v))
+        sig = TS.signals("u2", {"s1": {"artist": "Tide", "title": "Blue Hour"}, "s2": {"artist": "Aurora Band", "title": "Other"}})
+        self.assertEqual(sig["s1"][1], "you watch this on YouTube")
+        self.assertIn("on YouTube", sig["s2"][1])
+        picks = TS.discovery_picks("u2", lambda a, t: False, 10)
+        self.assertEqual({p[3] for p in picks}, {"youtube"})
+        self.assertNotIn("Far Out (Official Video)", [p[1] for p in picks])  # watched once: not a Discovery pick
+        self.assertEqual(picks[0][:2], ("Tide", "Blue Hour"))
+
+    def test_an_upload_replaces_the_last_and_disconnect_deletes(self):
+        TS.import_youtube("u2", yt_rows(), NOW)
+        TS.import_youtube("u2", [{"title": "Watched New One", "channel": "Fresh - Topic", "count": 1, "last": NOW}], NOW)
+        self.assertEqual([r["title"] for r in json.loads(TS.data_path("u2", "youtube").read_text())["songs"]], ["New One"])
+        TS.disconnect("u2", "youtube")
+        self.assertFalse(TS.data_path("u2", "youtube").exists())
+
+    def test_nothing_musical_or_bad_shape_is_refused(self):
+        for bad in ([{"title": "How to fix a sink", "channel": "Home Help", "count": 1, "last": NOW}], {"rows": 1}, None):
+            with self.assertRaises(TS.TasteError):
+                TS.import_youtube("u2", bad, NOW)
+        self.assertNotIn("youtube", TS.load("u2")["sources"])
+
+    def test_never_read_on_a_schedule_or_by_name(self):
+        TS.import_youtube("u2", yt_rows(), NOW)
+        self.assertFalse(TS.due(TS.load("u2")["sources"]["youtube"], NOW + 30 * DAY, "youtube"))
+        with self.assertRaises(TS.TasteError):
+            TS.ask_update("u2", "youtube")
+        with self.assertRaises(TS.TasteError):
+            TS.connect("u2", "youtube", "ana")
+
+    def test_both_sources_together(self):
+        self.connected()
+        TS.import_youtube("u2", yt_rows(), NOW)
+        tracks, artists = TS.taste_counts("u2")
+        self.assertEqual(tracks[("tide", "blue hour")][1], "one of your top songs on Last.fm")   # the stronger reason wins
+        self.assertIn(("aurora band", "northern song"), tracks)
 
 
 class FakeApiError(Exception):
@@ -289,6 +363,32 @@ class Forget(Base):
         self.assertFalse((self.tmp / "u2").exists())
 
 
+class UploadHandler(FakeHandler):
+    def __init__(self, uid, raw, limit_hit=False):
+        super().__init__(uid)
+        import io
+        self.rfile, self.raw = io.BytesIO(raw), raw
+
+    def _content_length(self, limit):
+        if len(self.raw) > limit:
+            raise FakeApiError(413, "Too much data.")
+        return len(self.raw)
+
+
+class WebUpload(Base):
+    def test_upload_keeps_only_reduced_rows(self):
+        from sonoweb import tasteweb
+        raw = json.dumps({"rows": yt_rows(now=__import__("time").time())}).encode()
+        v = tasteweb.upload_youtube(UploadHandler("u2", raw), FakeSettings(), FakeApiError)
+        self.assertTrue(next(r for r in v["sources"] if r["id"] == "youtube")["connected"])
+        with self.assertRaises(FakeApiError) as e:
+            tasteweb.upload_youtube(UploadHandler("u2", b"{not json"), FakeSettings(), FakeApiError)
+        self.assertEqual(e.exception.code, 400)
+        with self.assertRaises(FakeApiError) as e:
+            tasteweb.upload_youtube(UploadHandler("u2", b"x" * (TS.YT_MAX_BYTES + 1)), FakeSettings(), FakeApiError)
+        self.assertEqual(e.exception.code, 413)
+
+
 class Wiring(unittest.TestCase):
     ROOT = Path(__file__).resolve().parents[1]
 
@@ -301,6 +401,7 @@ class Wiring(unittest.TestCase):
     def test_admin_switch_and_page(self):
         from sonoweb import settings as S
         self.assertIn("taste_lastfm", S.EDITABLE["listener_dashboard"])
+        self.assertIn("taste_youtube", S.EDITABLE["listener_dashboard"])
         self.assertTrue(S.DASH_DEFAULTS["taste_lastfm"])
         html = (self.ROOT / "sonoweb" / "static" / "index.html").read_text(encoding="utf-8")
         self.assertIn("static/taste.js", html)
