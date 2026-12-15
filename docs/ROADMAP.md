@@ -233,7 +233,8 @@ with any check still to run on the server named.
 43. Browser songs show under Now playing as soon as they start (bug, owner 14 Dec): Web Scrobbler's "playing now" ping is
     ignored today, so a browser song appears only after the listen is sent, about halfway through. Also check on the
     server that the listen receiver runs and Web Scrobbler's token still matches after the 14 Dec folder switch **[PC]**.
-    (Should)
+    (Should) **Built** (15 Dec, from the cloud queue): the receiver keeps each listener's latest "playing now" ping, and
+    Now playing and Recently listened show it while the song plays. The [PC] receiver check is still the owner's.
 28. Mixes made useful on the listener page: tracklist, keep a copy, more or less like this, refresh, play in Navidrome.
     Shares the playlist picker with item 40. (Should; 28a built 14 Dec, PR open: tap a mix to see its songs, "Add to"
     per song, "Keep a copy" as a playlist of your own, "Open in Navidrome" where Navidrome shares the page's host name.
@@ -301,8 +302,9 @@ with any check still to run on the server named.
     server from `main` to a channel. Needs 29 and one patch release first. (Should, raised from Could)
     **Built** (14 Dec, `updater.py`, `contrib/windows/Register-UpdaterTask.ps1`, Settings > Updates). Still to do: the
     owner registers the updater task on the server [PC], cuts the first patch release, and moves the server's folder
-    from `main` onto a release tag; Beta pre-releases cut automatically from `main` (a release workflow change) wait
-    for the owner's yes; going back from Beta to Stable is a downgrade and stays a manual step for now.
+    from `main` onto a release tag; going back from Beta to Stable is a downgrade and stays a manual step for now.
+    **Done 15 Dec:** v0.3.0 released (PR #195); Beta pre-releases cut from every green merge to `main` and installed by
+    the updater in its window (PR #196, owner's yes); the owner's server runs v0.3.0 on Beta with auto-install.
 
 45. Packaged installs report version 0.0.0 (bug, found 15 Dec by the item 44 fresh install): `updatecheck.installed()`
     reads `sonomill/__init__.py`, which `sonomill/home.py` never copies into the home folder, so every Docker and pipx
@@ -311,7 +313,7 @@ with any check still to run on the server named.
     **Built** (PR #185).
 46. `update-check.json` is tracked in git and copied into every new home (found 15 Dec, same kind as
     `password-resets.json`): untrack it, add it to `home.py`'s skip list, keep the server's own copy. (Should)
-    In review (PR #186, from the cloud queue).
+    **Built** (PR #186).
 
 **Theme H. Security and dependencies**
 
