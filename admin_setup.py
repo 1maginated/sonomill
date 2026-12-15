@@ -1,0 +1,304 @@
+r"""admin_setup.py (15 Dec 2026, roadmap 44a): the checks behind the admin's Get started guide.
+
+The plan is docs/designs/admin-onboarding.md. Each step has a check that runs by itself; the guide only shows the result and
+links the screen that already does the step. Standard library only.
+
+    facts()            reads this install once: Owner's link, the scripts' login, the music folder, the main playlist,
+                       songs on disk, backups, alerts, the MusicBrainz contact, plays from a phone. Any read that fails
+                       gives None ("can't tell"), never an exception.
+    evaluate(f, st)    pure: the steps with done / todo / skipped / unknown and one plain line each.
+    summary(steps)     pure: how many required steps are done, the next one, and whether setup is done.
+    is_new(f, st)      pure: should the guide open by itself? Only on a new install (the listener setup's rule: an
+                       existing install is never pushed into it, and anything unclear counts as not new).
+    read_state() / change(action, step)
+                       the guide's own state in <home>\admin-setup.json, shared by every admin (owner's pick, 15 Dec):
+                       {"skipped": [...], "later": t, "hidden": t, "kept_password": t, "alert_seen": t, "done_at": t}.
+
+Owner's picks on 15 Dec: backups are recommended with a clear same-disk warning, not required; one shared state.
+"""
+import json
+import os
+import shutil
+import time
+from pathlib import Path
+
+import sonopaths
+
+STATE_FILE = Path(os.environ.get("SONO_ADMIN_SETUP") or (sonopaths.NAV / "admin-setup.json"))
+AUDIO = (".mp3", ".m4a", ".opus", ".ogg", ".flac", ".webm", ".aac", ".wav")
+REQUIRED, RECOMMENDED, LATER = "required", "recommended", "later"
+
+# id, kind, title, why (one plain sentence), where (the dashboard route that already does it, "" = docs only)
+STEPS = [
+    ("me", REQUIRED, "This is me",
+     "Sonomill needs to know which Navidrome account is yours, and a login its own jobs can use.", "listeners/people"),
+    ("music", REQUIRED, "Music folder",
+     "Sonomill puts songs here and Navidrome plays them from here, so both must use the same folder.", "settings/storage"),
+    ("playlist", REQUIRED, "Your first playlist",
+     "This is the playlist Sonomill keeps in sync with your library.", "listeners/people"),
+    ("sync", REQUIRED, "First sync",
+     "The first sync downloads your playlist. After that it runs by itself every few minutes.", "settings/schedule"),
+    ("backups", RECOMMENDED, "Backups",
+     "A nightly backup keeps your settings, play history and Navidrome's database safe. Best on another disk.",
+     "settings/storage"),
+    ("alerts", RECOMMENDED, "Phone alerts",
+     "Sonomill tells your phone when something breaks, so you hear about it before your listeners do.", "settings/alerts"),
+    ("contact", RECOMMENDED, "MusicBrainz contact",
+     "The tag services ask every app for a contact e-mail; without one they may slow Sonomill down.", "settings/keys"),
+    ("phone", RECOMMENDED, "Your phone",
+     "Add the server to a Subsonic app and turn on \"report plays\", so Sonomill learns from what you play.",
+     "settings/connect"),
+    ("reach", LATER, "Listen away from home", "Pick a safe way for phones to reach Sonomill outside your home.",
+     "settings/connect"),
+    ("ai", LATER, "AI extras", "Genre tags, the playlist box and AI covers. Off until you switch them on.", "settings/models"),
+    ("worker", LATER, "A second computer", "Let a laptop or desktop do the AI work when it is idle.", "settings/worker"),
+    ("updates", LATER, "Updates", "Stable is the default. Beta gets every change first.", "settings/updates"),
+    ("listeners", LATER, "Invite listeners", "Give friends and family their own library and mixes.", "listeners/add"),
+]
+KINDS = {s[0]: s[1] for s in STEPS}
+ACTIONS = ("skip", "unskip", "later", "hide", "show", "kept_password", "alert_seen")
+
+
+# ---- reading the install ---------------------------------------------------------------------------------------------
+def _try(fn, default=None):
+    try:
+        return fn()
+    except Exception:
+        return default
+
+
+def _has_audio(root, limit=1):
+    """True once `limit` audio files are found under root (stops early: a big library is not walked)."""
+    n = 0
+    for _dir, dirs, files in os.walk(str(root)):
+        dirs[:] = [d for d in dirs if not d.startswith((".", "_"))]
+        n += sum(1 for f in files if f.lower().endswith(AUDIO))
+        if n >= limit:
+            return True
+    return False
+
+
+def _device(path):
+    """st_dev of the path, or of its nearest existing parent (a backup folder may not exist before the first run)."""
+    p = Path(path)
+    for q in [p] + list(p.parents):
+        try:
+            return os.stat(str(q)).st_dev
+        except OSError:
+            continue
+    return None
+
+
+def _linked(nd_id):
+    nd_id = str(nd_id or "").strip()
+    return bool(nd_id) and not nd_id.upper().startswith("PASTE")
+
+
+def _owner_plays():
+    import users
+    d = json.loads((Path(str(users.state_dir(users.OWNER_UID))) / "digest.json").read_text(encoding="utf-8-sig"))
+    return int(((d.get("history") or {}).get("plays")) or 0)
+
+
+def _phone_seen():
+    p = sonopaths.DIGEST / "nowplaying-api.jsonl"
+    return (p.is_file() and p.stat().st_size > 0) or (_try(_owner_plays, 0) or 0) > 0
+
+
+def _backup_facts():
+    import backup
+    repo, local = backup.repository()
+    st = backup.read_status() or {}
+    same = None
+    if local:
+        a, b = _device(repo), _device(sonopaths.LIB)
+        same = (a == b) if a is not None and b is not None else None
+    return {"backup_local": local, "backup_same_disk": same, "backup_ok": bool(st.get("ok")) and not st.get("off"),
+            "backup_off": bool(st.get("off")) or not backup.settings().get("enabled", True),
+            "restic": bool(_try(backup.restic_bin))}
+
+
+def _stop_gb():
+    import diskguard
+    return float(((diskguard.settings() or {}).get("library") or {}).get("stop") or 10)
+
+
+def facts():
+    """One read of this install. Every value can be None: that check then shows "can't tell" instead of failing."""
+    import users
+    f = {}
+    owner = _try(users.owner, {}) or {}
+    f["owner_linked"] = _linked(owner.get("nd_user_id")) if owner else None
+    f["scripts_login"] = any((sonopaths.NAV / n).is_file() for n in ("navidrome-login.key", "navidrome-service.key"))
+    lib = sonopaths.LIB
+    f["music_exists"] = lib.is_dir()
+    f["music_writable"] = bool(f["music_exists"] and os.access(str(lib), os.W_OK))
+    f["music_free_gb"] = _try(lambda: round(shutil.disk_usage(str(lib)).free / 1e9, 1)) if f["music_exists"] else None
+    f["music_stop_gb"] = _try(_stop_gb, 10.0)
+    f["main_link"] = _try(lambda: bool(users.source_url(users.OWNER_UID, "main")))
+    f["songs"] = _try(lambda: _has_audio(lib)) if f["music_exists"] else False
+    f.update(_try(_backup_facts, {}) or {})
+    f["alerts"] = _try(lambda: bool(__import__("health_alerts").targets().get("ntfy")
+                                    or __import__("health_alerts").targets().get("webhook")))
+    f["contact"] = _try(lambda: bool(__import__("sonokeys").get("musicbrainz_contact")))
+    f["phone"] = _try(_phone_seen)
+    return f
+
+
+# ---- pure parts ------------------------------------------------------------------------------------------------------
+def _step(sid, status, text):
+    kind = KINDS[sid]
+    meta = next(s for s in STEPS if s[0] == sid)
+    return {"id": sid, "kind": kind, "title": meta[2], "why": meta[3], "where": meta[4], "status": status, "text": text}
+
+
+def _check(sid, f, st):
+    """(status, text) for one step from the facts. status: done | todo | unknown."""
+    if sid == "me":
+        if f.get("owner_linked") is None:
+            return "unknown", "Can't read users.json."
+        if f.get("owner_linked") and f.get("scripts_login"):
+            return "done", "Your account is linked and Sonomill's jobs can sign in."
+        if f.get("owner_linked"):
+            return "todo", "Your account is linked. Sonomill's jobs still need a login to sign in with."
+        return "todo", "Not linked yet."
+    if sid == "music":
+        if not f.get("music_exists"):
+            return "todo", "The music folder doesn't exist yet."
+        if not f.get("music_writable"):
+            return "todo", "Sonomill can't write to the music folder."
+        free, stop = f.get("music_free_gb"), f.get("music_stop_gb") or 10
+        if free is not None and free < stop:
+            return "todo", "Only %.0f GB free; downloads stop under %.0f GB." % (free, stop)
+        return "done", ("%.0f GB free." % free) if free is not None else "The folder is ready."
+    if sid == "playlist":
+        if f.get("main_link") is None:
+            return "unknown", "Can't read the playlist link."
+        return ("done", "Your playlist is saved.") if f["main_link"] else ("todo", "No playlist link yet.")
+    if sid == "sync":
+        if f.get("songs"):
+            return "done", "Songs are in your library."
+        return "todo", "No songs downloaded yet." if f.get("main_link") else "Add your playlist first."
+    if sid == "backups":
+        if f.get("backup_off"):
+            return "todo", "Backups are switched off."
+        if f.get("backup_same_disk"):
+            return "todo", "Backups go to the same disk as your music, so one broken disk loses both."
+        if not f.get("restic") and f.get("restic") is not None:
+            return "todo", "The backup program (restic) isn't installed."
+        if not f.get("backup_ok"):
+            return "todo", "No backup has finished yet."
+        if not st.get("kept_password"):
+            return "todo", "Write down the backup password; without it a backup can't be restored."
+        return "done", "Backed up%s." % ("" if f.get("backup_local") is False else " on another disk")
+    if sid == "alerts":
+        if not f.get("alerts"):
+            return "todo", "No phone alert topic yet."
+        return ("done", "Alerts reach your phone.") if st.get("alert_seen") else ("todo", "Send a test and say when it arrives.")
+    if sid == "contact":
+        if f.get("contact") is None:
+            return "unknown", "Can't read Services & keys."
+        return ("done", "Contact saved.") if f["contact"] else ("todo", "No contact e-mail yet.")
+    if sid == "phone":
+        return ("done", "A phone app has played a song.") if f.get("phone") else ("todo", "No plays from a phone app yet.")
+    return "todo", ""
+
+
+def evaluate(f, st):
+    st = st or {}
+    skipped = set(st.get("skipped") or [])
+    out = []
+    for sid, kind, *_rest in STEPS:
+        if kind == LATER:
+            out.append(_step(sid, "skipped" if sid in skipped else "later", ""))
+            continue
+        status, text = _check(sid, f or {}, st)
+        if status != "done" and kind != REQUIRED and sid in skipped:
+            status = "skipped"
+        out.append(_step(sid, status, text))
+    return out
+
+
+def summary(steps):
+    req = [s for s in steps if s["kind"] == REQUIRED]
+    done = sum(1 for s in req if s["status"] == "done")
+    nxt = next((s for s in steps if s["kind"] != LATER and s["status"] in ("todo", "unknown")), None)
+    return {"required_done": done, "required_total": len(req), "done": done == len(req),
+            "next": {"id": nxt["id"], "title": nxt["title"]} if nxt else None}
+
+
+def is_new(f, st):
+    """Open the guide by itself? Only on a new install: no playlist link, no songs, no backup, and never dismissed or
+    finished. A fact that can't be read (None) counts as "not new", so an existing install is never pushed into it."""
+    st = st or {}
+    if st.get("done_at") or st.get("later") or st.get("hidden"):
+        return False
+    f = f or {}
+    for k in ("main_link", "songs", "backup_ok"):
+        if f.get(k) is None or f.get(k):
+            return False
+    return True
+
+
+# ---- the guide's own state -------------------------------------------------------------------------------------------
+def read_state(path=None):
+    try:
+        d = json.loads(Path(path or STATE_FILE).read_text(encoding="utf-8-sig"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write_state(st, path=None):
+    p = Path(path or STATE_FILE)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(p.name + ".tmp")
+    tmp.write_text(json.dumps(st, indent=1, ensure_ascii=False), encoding="utf-8")
+    os.replace(str(tmp), str(p))
+
+
+def apply(st, action, step=None, now=None):
+    """Pure: the new state after one action. Raises ValueError for a step that can't take it."""
+    st = dict(st or {})
+    now = now or time.time()
+    if action not in ACTIONS:
+        raise ValueError("unknown action")
+    if action in ("skip", "unskip"):
+        if step not in KINDS:
+            raise ValueError("unknown step")
+        if KINDS[step] == REQUIRED:
+            raise ValueError("A required step can't be skipped. \"I'll do this later\" closes the whole guide instead.")
+        sk = [s for s in (st.get("skipped") or []) if s != step]
+        st["skipped"] = sk + [step] if action == "skip" else sk
+    elif action == "show":
+        st.pop("hidden", None)
+        st.pop("later", None)
+    else:
+        st[action] = now
+    return st
+
+
+def change(action, step=None, path=None):
+    st = apply(read_state(path), action, step)
+    write_state(st, path)
+    return st
+
+
+def status(f=None, st=None, path=None):
+    """Everything the guide shows. Records done_at the first time every required step is done."""
+    st = read_state(path) if st is None else st
+    f = facts() if f is None else f
+    steps = evaluate(f, st)
+    sm = summary(steps)
+    if sm["done"] and not st.get("done_at"):
+        st = dict(st, done_at=time.time())
+        _try(lambda: write_state(st, path))
+    return {"steps": steps, "summary": sm, "new_install": is_new(f, st), "state": {
+        k: st.get(k) for k in ("later", "hidden", "done_at", "kept_password", "alert_seen")}}
+
+
+if __name__ == "__main__":
+    s = status()
+    print("Setup: %(required_done)d of %(required_total)d required steps done" % s["summary"])
+    for x in s["steps"]:
+        print("  %-8s %-11s %-22s %s" % (x["status"], x["kind"], x["title"], x["text"]))
