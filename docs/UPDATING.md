@@ -148,12 +148,13 @@ Start-ScheduledTask 'Navidrome Dashboard'; Start-ScheduledTask 'Sonomill Listene
 
 Go back to the main branch with `git checkout main` once the fix is out.
 
-### If git stops on `password-resets.json`
+### If git stops on `password-resets.json` or `update-check.json`
 
-Releases before December 2026 tracked `password-resets.json` (the forgot-password requests) in git by mistake; newer
-ones don't. On the update that crosses that change, or a rollback back across it, git can stop with "Your local changes
-would be overwritten" or "untracked working tree files would be overwritten". Keep the live copy aside for that one
-step, then put it back:
+Releases before December 2026 tracked two files the app rewrites, `password-resets.json` (forgot-password requests)
+and `update-check.json` (the weekly update check), in git by mistake; newer ones don't. On the update that crosses that
+change, or a rollback back across it, git can stop with "Your local changes would be overwritten" or "untracked working
+tree files would be overwritten". Keep the live copy of the file git names aside for that one step, then put it back
+(shown for `password-resets.json`; the same works for `update-check.json`):
 
 ```powershell
 # Updating
@@ -168,8 +169,9 @@ git checkout (Get-Content ..\sonomill-before-update.txt)
 Copy-Item ..\password-resets.keep.json password-resets.json
 ```
 
-`python updater.py` does this by itself. If the file is lost anyway, the app starts a new empty one; only requests
-waiting for approval (they expire after 7 days) would need to be sent again.
+`python updater.py` does this by itself. If a file is lost anyway, the app starts a new one: for `password-resets.json`
+only requests waiting for approval (they expire after 7 days) would need to be sent again, and `update-check.json` is
+simply checked again.
 
 ## Keeping yt-dlp current
 

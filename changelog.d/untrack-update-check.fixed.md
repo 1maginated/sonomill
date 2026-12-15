@@ -1,0 +1,1 @@
+- `update-check.json` (the weekly update check's answer) is no longer tracked by git either, so the weekly check no longer blocks `git pull` or the updater. The updater keeps the live file through an update and a rollback.

@@ -141,6 +141,14 @@ class Install(Base):
         self.f.dirty = " M password-resets.json"
         self.assertEqual(UP.install("v0.2.1", lay="git")["result"], "done")
 
+    def test_edited_update_check_file_does_not_stop(self):
+        self.f.dirty = " M update-check.json\n M password-resets.json"
+        self.assertEqual(UP.install("v0.2.1", lay="git")["result"], "done")
+
+    def test_other_edits_still_stop_beside_a_runtime_file(self):
+        self.f.dirty = " M update-check.json\n M updater.py"
+        self.assertEqual(UP.install("v0.2.1", lay="git")["result"], "stopped")
+
     def test_runtime_file_is_in_the_update_backup(self):
         (self.d / "password-resets.json").write_text('{"requests": [1]}', encoding="utf-8")
         rec = UP.install("v0.2.1", lay="git")
@@ -392,12 +400,13 @@ class RealGit(unittest.TestCase):
         self.assertFalse(UP._checkout("no-such-ref"))
         self.assertEqual(self.live(), '{"requests": ["live"]}')
 
-    def test_repository_no_longer_tracks_it(self):
-        p = subprocess.run(["git", "ls-files", "--", "password-resets.json"], cwd=str(ROOT), capture_output=True,
-                           text=True)
-        if p.returncode == 0:
-            self.assertEqual(p.stdout.strip(), "")
-        self.assertIn("password-resets.json", (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines())
+    def test_repository_no_longer_tracks_them(self):
+        ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        for rel in UP.RUNTIME_FILES:
+            p = subprocess.run(["git", "ls-files", "--", rel], cwd=str(ROOT), capture_output=True, text=True)
+            if p.returncode == 0:
+                self.assertEqual(p.stdout.strip(), "", rel)
+            self.assertIn(rel, ignored)
 
 
 class Docs(unittest.TestCase):
