@@ -1,7 +1,8 @@
 r"""Get started (15 Dec 2026, roadmap 44a): the admin's first-run guide, data and small actions.
 
-The checks live in admin_setup.py (plan: docs/designs/admin-onboarding.md). This panel only reports them; the page, the
-Overview card and opening by itself on a new install come with 44c. Until then the panel shows on the Workbench.
+The checks live in admin_setup.py (plan: docs/designs/admin-onboarding.md). This panel only reports them. The page that draws
+them is Settings > Get started (static/app/js/pages/setupguide.js, 44c); the Home card and opening by itself on a new install
+read the same data.
 
 Actions (the dashboard gate runs in server.py first; every admin is an owner, so any admin may use them):
   status        {}             -> the same data as get()
@@ -25,7 +26,7 @@ ID = "setup"
 TITLE = "Get started"
 ORDER = 5
 TTL = 30
-PAGE, TAB, SLOT, ICON = "setup", "main", "main", "check-circle"
+PAGE, TAB, SLOT, ICON = "settings", "setup", "main", "circle-check"
 
 _LABEL = {"done": "done", "todo": "to do", "unknown": "can't tell", "skipped": "skipped", "later": "later"}
 
@@ -41,7 +42,7 @@ def get():
     sm = d["summary"]
     items = ["%s (%s): %s" % (s["title"], _LABEL.get(s["status"], s["status"]), s["text"])
              for s in d["steps"] if s["kind"] != "later"]
-    # No alert yet: the Overview card and its link come with the page (44c).
+    # No alert: the Home card (pages/overview.js) is the reminder, and it goes away with "Don't show this again".
     return {"status": "ok" if sm["done"] else "info",
             "summary": "Setup done" if sm["done"] else "Setup: %d of %d required steps done" % (sm["required_done"], sm["required_total"]),
             "blocks": [{"type": "list", "title": "Steps", "items": items}], "alerts": [], "data": d}

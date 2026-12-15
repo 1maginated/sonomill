@@ -152,9 +152,18 @@ function runningHtml(f) {
 }
 
 /* ---------- page ---------- */
+export function setupCard(d) {
+  if (!d || !d.summary || d.summary.done || (d.state && d.state.hidden)) return '';
+  const sm = d.summary;
+  return `<div><p><b>Setup: ${sm.required_done} of ${sm.required_total} done.</b>${sm.next ? ' Next: ' + esc(sm.next.title) + '.' : ''}</p>
+      <p class="sx-foot">Some checks below stay red until the first sync and the first night's backup.</p></div>
+    <a class="btn pri sm" href="#/settings/setup">Open Get started</a>`;
+}
+
 export function mount(root, ctx = {}) {
   const spec = { source: { history: ['cpu', 'ram_pct'], ranges: ['24h', '7d'] }, names: { cpu: 'CPU', ram_pct: 'RAM' }, unit: '%' };
   root.innerHTML = `<div class="td-verdict" id="td-v" data-s="off" aria-live="polite"><h2 id="td-line">Checking status...</h2><p class="td-facts" id="td-facts"></p><span class="td-meta" id="td-meta"></span></div>
+    <section class="card td-setup" id="td-setup" aria-label="Setup" hidden></section>
     <div class="td">
       ${section({ id: 'needs', ic: 'bell', title: 'Needs you', sub: 'alerts by consequence', cls: 'a-needs', body: waiting('Checking status') })}
       ${section({ id: 'safety', ic: 'shield', title: 'Safety', sub: 'backups, disks, hardware', cls: 'a-safety', body: waiting('Checking') })}
@@ -204,5 +213,8 @@ export function mount(root, ctx = {}) {
   draw();
   const stopWaits = tickWaits(root);
   const off = [store.on('feed', draw), store.on('feedErr', draw)];
+  // 15 Dec 2026 (roadmap 44c): while setup isn't done, one slim card above the sections opens Settings > Get started. It stays
+  // after "I'll do this later" and goes with "Don't show this again" or once the four needed steps are done.
+  getJSON('/api/panel/setup').then(r => { const el = $('td-setup'); if (el) { el.innerHTML = setupCard(r && r.data); el.hidden = !el.innerHTML; } }).catch(() => {});
   return () => { off.forEach(x => x()); watchers.forEach(w => w && w.stop()); stopWaits(); };
 }

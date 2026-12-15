@@ -109,8 +109,14 @@ docker compose ps        # wait until navidrome, scheduler, dashboard and receiv
 
 The first start builds the image, which takes a few minutes.
 
-**4. Create the Navidrome admin.** Open `http://localhost:4533` and create the first account; it is the server's admin. Then
-save a login for Sonomill's scripts:
+**4. Create the Navidrome admin.** Open `http://localhost:4533` and create the first account; it is the server's admin.
+
+> **Easier from here:** open `http://localhost:4541/sonomill/`, sign in with that account and open the **Admin** tab.
+> **Settings > Get started** opens by itself on a new install. It links your account and saves the scripts' login, takes
+> your playlist link, starts the first sync, and then checks backups and alerts, so steps 4 to 7 below can be done there.
+> The commands stay here for anyone who prefers them.
+
+To save a login for Sonomill's scripts from the command line:
 
 ```sh
 docker compose exec -it scheduler python set-nd-login.py            # your listening account
@@ -179,7 +185,8 @@ With pipx, every `docker compose exec scheduler python X` in these docs becomes 
 
 ## After installing: the checklist
 
-Do these once. Each takes a few minutes and they are what keep a server safe for years.
+Do these once. Each takes a few minutes and they are what keep a server safe for years. **Admin > Settings > Get started**
+checks the first three for you and shows which are still open.
 
 1. **Your contact and keys.** Admin > Settings > **Services & keys**: put your e-mail as the MusicBrainz contact (services
    ask every app for one). A free Last.fm key improves discovery. Every service is explained in [docs/KEYS.md](docs/KEYS.md).
