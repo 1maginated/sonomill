@@ -1193,12 +1193,12 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
     try:
         import taste_sources
         room = min(cap_left - len(planned), taste_sources.discovery_limit(WEEKLY_CAP))
-        for art, tit, why in taste_sources.discovery_picks(engine.uid, lambda a, t: bool(known_song(a, t)), room):
+        for art, tit, why, src in taste_sources.discovery_picks(engine.uid, lambda a, t: bool(known_song(a, t)), room):
             if len(planned) >= cap_left:
                 break
-            r = resolve(art, tit, None, "taste-lastfm", strict=_same_song(art, tit))
+            r = resolve(art, tit, None, "taste-" + src, strict=_same_song(art, tit))
             if r:
-                take(r[0], r[1], r[2], "taste-lastfm", "fallback", {"channel": r[3], "why": why})
+                take(r[0], r[1], r[2], "taste-" + src, "fallback", {"channel": r[3], "why": why})
     except Exception as e:
         print(f"Taste sources not used for Discovery ({type(e).__name__}: {e})")
     if len(planned) < cap_left and engine.lfm:
