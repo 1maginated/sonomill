@@ -225,6 +225,8 @@ with any check still to run on the server named.
     consent, a clear note in the listener's settings of what it reads and how much it moves their lists, and off by
     default. Candidates: MyAnimeList, Google Takeout watch history, Last.fm history import. Not before item 30. (Could,
     later)
+    Plan for approval, 15 Dec: [designs/taste-connectors-42.md](designs/taste-connectors-42.md) (public data or a file
+    only, no stored tokens, per-listener delete, capped at 10% or 20% of a song's score). Not built until approved.
 
 **Theme E. Listener accounts and the listener page**
 
