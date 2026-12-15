@@ -193,7 +193,9 @@ class CoverRunTest(Base):
     """cover_ai.run on the Worker's ComfyUI: obeys the Worker rules and unloads at the end."""
     def setUp(self):
         super().setUp()
-        import cover_ai as A, cover_router as R, cover_settings as S
+        from sonomill.covers import ai as A
+        from sonomill.covers import router as R
+        from sonomill.covers import settings as S
         from tests.test_cover_ai import FakeComfy, jpeg, NIGHT
         self.A, self.S, self.FakeComfy, self.NIGHT = A, S, FakeComfy, NIGHT
         cfg = Path(self.tmp.name) / "config.json"

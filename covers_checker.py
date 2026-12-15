@@ -14,7 +14,7 @@ import numpy as np
 import cv2
 from PIL import Image
 sys.path.insert(0, str(_sp.NAV))
-import covers_common as CC
+from sonomill.covers import common as CC
 import covers_precheck as PRE
 
 COVERS = str(_sp.COVERS)

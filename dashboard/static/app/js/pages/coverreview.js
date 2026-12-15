@@ -1,8 +1,8 @@
 // coverreview.js - Library > Cover review (#/library/review), 9 Dec 2026 (roadmap item 14, TODO-07: cover review UI v2).
 // Built for going through hundreds of AI covers after a night run: every card shows the original thumbnail next to the AI
 // cover, filters by state, kind, flag and vision verdict, batch use / skip / flag, undo, a compare view with a split slider,
-// and keys for all of it (press ? on the page). Data and actions: panels\cover_review_ai.py; rules: cover_ai_review.py and
-// cover_vision.py. Pictures: GET /api/cover-review/img. Styles: pages.css "Cover review".
+// and keys for all of it (press ? on the page). Data and actions: panels\cover_review_ai.py; rules: sonomill/covers/ai_review.py and
+// sonomill/covers/vision.py. Pictures: GET /api/cover-review/img. Styles: pages.css "Cover review".
 // Decisions are optimistic: the card leaves at once and an Undo bar stays for 8 s. Writing into songs is undoable too
 // (the old cover is restored from the backup), so only a batch "Use" of more than one cover asks first.
 import { esc, age } from '../util.js';

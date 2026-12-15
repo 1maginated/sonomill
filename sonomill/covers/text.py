@@ -1,4 +1,4 @@
-"""cover_text.py (2 Dec 2026): a small vision check for lettering in a thumbnail, so the cover router can tell a text-only
+"""sonomill/covers/text.py, was cover_text.py (2 Dec 2026): a small vision check for lettering in a thumbnail, so the cover router can tell a text-only
 lyric card or a big-title thumbnail from a plain picture.
 
 It uses PP-OCRv3's text *detector* (PaddleOCR, Apache-2.0; 2.4 MB ONNX from the OpenCV model zoo) through OpenCV's

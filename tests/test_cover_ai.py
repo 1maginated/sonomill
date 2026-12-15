@@ -12,9 +12,9 @@ from PIL import Image, ImageFilter
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import cover_ai as A  # noqa: E402
-import cover_router as R  # noqa: E402
-import cover_settings as S  # noqa: E402
+from sonomill.covers import ai as A  # noqa: E402
+from sonomill.covers import router as R  # noqa: E402
+from sonomill.covers import settings as S  # noqa: E402
 
 NIGHT = datetime(2026, 12, 2, 2, 0)
 NOON = datetime(2026, 12, 2, 12, 0)

@@ -1,4 +1,4 @@
-r"""Cover processing settings (2 Dec 2026): how Sonomill turns a thumbnail into a square cover, chosen by an admin.
+r"""sonomill/covers/settings.py, was cover_settings.py. Cover processing settings (2 Dec 2026): how Sonomill turns a thumbnail into a square cover, chosen by an admin.
 
 Lives in the "cover_processing" block of dashboard\config.json (the existing "covers" key is the covers *folder*).
 The Admin tab shows it under Settings > Covers (dashboard/panels/cover_settings.py, static/app/js/pages/settings.js).
@@ -17,9 +17,10 @@ CPU-only install works with any preset and downloads no model.
 """
 import json, os, re, time
 from pathlib import Path
-from config_lock import lock_config
+import sonomill.covers  # noqa: E402  (puts the app folder, where config_lock lives, on the import path)
+from config_lock import lock_config  # noqa: E402
 
-CONFIG = Path(os.environ.get("SONO_CONFIG") or Path(__file__).resolve().parent / "dashboard" / "config.json")
+CONFIG = Path(os.environ.get("SONO_CONFIG") or sonomill.covers.app_folder() / "dashboard" / "config.json")
 BLOCK = "cover_processing"
 
 SHAPES = ("square", "wide", "wide_title", "inset_rect", "text_card")

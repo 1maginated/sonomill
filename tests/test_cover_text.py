@@ -11,8 +11,8 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import cover_text as T  # noqa: E402
-import cover_router as R  # noqa: E402
+from sonomill.covers import text as T  # noqa: E402
+from sonomill.covers import router as R  # noqa: E402
 
 
 def busy(w=1280, h=720, seed=0):
@@ -59,7 +59,7 @@ class RouterTest(unittest.TestCase):
             cov = Path(d)
             (cov / "orig").mkdir()
             busy().save(cov / "orig" / "abc.jpg")
-            import cover_settings as S
+            from sonomill.covers import settings as S
             cfg = S.clean({"preset": "light"})
             with mock.patch.object(T, "text_hints", return_value={"has_title": True, "text_only": True}):
                 plan, img = R.render("abc", cfg, cov)

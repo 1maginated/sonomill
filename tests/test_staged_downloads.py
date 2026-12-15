@@ -44,7 +44,7 @@ class Staged(unittest.TestCase):
 
     def _download(self, **kw):
         with mock.patch.object(sources.subprocess, "run", self._fake_run(**kw)), \
-                mock.patch.dict(sys.modules, {"cover_router": mock.MagicMock()}):
+                mock.patch("sonomill.covers.router.apply_new_cover"):
             return sources.YouTubePlaylist("", cookies=False).download(VID, self.lib)
 
     def test_downloads_into_staging_then_moves_in(self):
@@ -61,7 +61,7 @@ class Staged(unittest.TestCase):
         def run(cmd, **kw):
             calls.append(cmd)
             return self._fake_run()(cmd, **kw)
-        with mock.patch.object(sources.subprocess, "run", run), mock.patch.dict(sys.modules, {"cover_router": mock.MagicMock()}):
+        with mock.patch.object(sources.subprocess, "run", run), mock.patch("sonomill.covers.router.apply_new_cover"):
             sources.YouTubePlaylist("", cookies=False).download(VID, self.lib)
         self.assertNotIn("--download-archive", calls[0])
 

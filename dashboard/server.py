@@ -1094,7 +1094,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/cover-review/img":           # 9 Dec 2026 (cover review v2): previews for Library > Cover review
                 if not (self._is_local() or self._is_tailnet()):
                     return self._send(403, {"error": "Cover previews only open from this PC, your Tailscale devices or the Admin tab."})
-                import cover_ai_review as CAR
+                from sonomill.covers import ai_review as CAR
                 try:
                     size = int((q.get("s") or ["512"])[0])
                 except ValueError:

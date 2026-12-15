@@ -41,9 +41,9 @@ def _browser_ok():
 class KeyboardFlagging(unittest.TestCase):
     def setUp(self):
         from PIL import Image
-        import cover_ai as A
-        import cover_ai_review as V
-        import cover_router as R
+        from sonomill.covers import ai as A
+        from sonomill.covers import ai_review as V
+        from sonomill.covers import router as R
         import sonopaths
         import server
         self.V = V

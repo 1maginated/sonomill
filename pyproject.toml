@@ -39,7 +39,7 @@ sonomill = "sonomill.cli:main"
 Homepage = "https://github.com/1maginated/sonomill"
 
 [tool.setuptools]
-packages = ["sonomill", "sonomill.ops", "sonomill.lyrics"]
+packages = ["sonomill", "sonomill.ops", "sonomill.lyrics", "sonomill.covers"]
 
 [tool.setuptools.dynamic]
 version = {attr = "sonomill.__version__"}
