@@ -3,13 +3,26 @@
 What changed in each Sonomill release, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and versions follow [Semantic Versioning](https://semver.org/). How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 
-Add a line under **Unreleased** in every PR that changes what an installer or listener sees. Write it for them, not for
-developers: "Covers: AI-grown edges no longer show a white border", not "fix cover_ai.py pad bug".
+Since 15 Dec 2026 a PR adds its line as a new file in [changelog.d/](changelog.d/README.md), not here, so open PRs stop
+conflicting; the files are folded in when a release is prepared. Write it for installers, not for developers:
+"Covers: AI-grown edges no longer show a white border", not "fix cover_ai.py pad bug".
 
 ## [Unreleased]
 
 ### Added
 
+- Look: "Keep my look on my account" keeps a listener's theme, wallpaper and own pictures on the server, so they
+  follow the account to another browser or phone. It is off until the listener switches it on. You can also pick a
+  different picture for your phone, and the wallpaper's colours now tint the glass edges, the focus ring and the
+  cards. Pictures are re-encoded with no location or camera details, and each account gets 4 MB (Admin tab, Listeners > Requests > My music).
+- Worker: a small **Sonomill Worker** window in the Start menu of the Worker computer shows whether the server may send
+  it jobs, pauses it for an hour or until you resume, and opens Settings > Worker. Re-run the installer with `-Server`
+  to get it.
+- Settings > Storage and backups: see where music, Sonomill's data and the backups live with the free space left, set
+  the free space at which the storage guard warns, holds jobs and lets them run again, and choose what goes into the
+  nightly backup and how many daily, weekly and monthly backups are kept. Every change asks first.
+- Settings > Worker: "Free its memory" sets how many unused minutes pass before the Worker unloads Sonomill's
+  ComfyUI and LM Studio models (15 by default, 0 for only when it pauses), without editing config.json.
 - Listener page: "More like this" and "Less like this" on the mixes Sonomill makes for you. Your next mixes lean
   that way for a few weeks, then your listening takes over again. Tap the same button again to take it back.
 - Listener page: tap a mix to see its songs, add any of them to your own playlists, or keep a copy of the whole mix

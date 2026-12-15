@@ -20,5 +20,6 @@
 - [ ] GPL tools run only as separate programs, never imported or copied in
 - [ ] No secrets or personal values in the diff (passwords, tokens, cookies, `.env`, playlist ids, real addresses)
 - [ ] The docs (README, INSTALL.md or `site/`) say what changed for users
+- [ ] Anything users see has its own file in `changelog.d/` (not an edit to `CHANGELOG.md`; see changelog.d/README.md)
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for the full ground rules.

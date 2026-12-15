@@ -241,7 +241,9 @@ with any check still to run on the server named.
     Left as 28c: "Refresh now". Daily mixes are one fixed list per day on purpose, so a re-roll needs a small design
     first: a per-listener request the server's own schedule picks up, with a daily limit)
 26. Wallpapers per account, opt-in, with a separate mobile picture and the wallpaper colours used as tokens (bug 2).
-    Needs the owner's yes on opt-in and a PRIVACY.md update **[owner]**. (Could)
+    Owner said yes 14 Dec. (Could; built 14 Dec, PR open: "Keep my look on my account" under Look, off by default;
+    the server re-encodes every picture with no location or camera details, 4 MB per account; spec
+    docs/designs/wallpapers-26.md, PRIVACY.md updated. Browser check at phone and desktop, light and dark **[PC]**)
 21, 22. **Built:** source song counts (PR #139) and labelled play counts (PR #140). Mix counts checked in 36e.
 
 **Theme F. Setup and settings** (owner, 14 Dec: "most things should be configurable")
@@ -254,13 +256,24 @@ with any check still to run on the server named.
          saving to `schedule.json`. Heavy jobs are refused within 20 minutes of each other. When the Sonomill scheduler
          isn't running (a Windows install still on scheduled tasks), the page says so; those tasks keep their own times.
     41b. Settings > Worker: the idle-unload minutes from item 33 and the pairing from item 37. (Should)
+         *Built 14 Dec:* pairing was already there (item 37); "Free its memory" now sets the idle-unload minutes
+         (0 = unload only on a pause). PR open; needs a browser check **[PC]**.
     41c. Settings > Storage and backups: music, backup and cache folders, the storage guard limits (item 20) and the
          backup time and how many to keep. Folder moves are checked and never move files by themselves. (Should)
+         Built 14 Dec 2026: folders shown read only with free space (moving the music folder stays in Server config
+         and the guide, since Navidrome's mount changes with it); guard levels, backup contents, how many to keep and
+         the weekly check day are editable; the backup time links to Settings > Schedule.
     41d. "How people reach Sonomill": a read-only page that shows how the server is reachable now (home network only,
          Tailscale, a reverse proxy) and links the guide for changing it. Sonomill does not open router ports itself.
          (Could)
+         Covered 14 Dec 2026 by Settings > Connections (10 Dec): it shows the route in use and the address listeners
+         use, checks the outside address and whether a link answers, gives each route's steps and links
+         docs/EXPOSURE.md. Sonomill still never opens router ports. No separate page.
     41e. A small Worker window on the laptop: status, pause or resume, open Settings. Control stays in Settings on the
          server. (Could)
+         Built 14 Dec 2026: worker/worker-window.pyw (tkinter, Start menu shortcut from install.ps1) asks the server at
+         POST /api/worker/self with the Worker token (worker_self.py; private addresses only, rate limited). [PC] check
+         the window on Windows.
 20, 23, 18, 19. **Built:** storage guard (PR #135), Admin footer link to Navidrome (PR #141), admins are owners
     (PR #131, cookie path PR #136), cover seam setting (PR #137).
 
@@ -281,7 +294,7 @@ with any check still to run on the server named.
 
 **Theme H. Security and dependencies**
 
-25. 25a **Built** (PR #142), except Actions pinned to commit SHAs (DEP-10), still to do in the cloud.
+25. 25a **Built** (PR #142); Actions pinned to commit SHAs with their versions as comments (DEP-10) on 14 Dec 2026.
     25b. **[PC]**: pin the MERT model revision (SEC-14), pin the AudioMuse image (SEC-15 = DEP-04), Debian 13 base image
          test (DEP-02), Python 3.13 and yt-dlp updates on Windows (DEP-03, DEP-05), image and plugin bumps with the next
          Docker test (DEP-07, DEP-08). (Should)

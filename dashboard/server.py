@@ -698,6 +698,21 @@ class Handler(BaseHTTPRequestHandler):
         log("worker pairing from %s: %s" % (self.client_address[0], "paired" if code == 200 else code))
         return self._send(code, out)
 
+    def _worker_self(self):
+        """14 Dec 2026 (item 41e): the Worker computer's own window asks how it stands, or pauses or resumes it (worker_self.py).
+        The Worker token is the check; private addresses only, rate limited, never through the listener page's proxy."""
+        if self.headers.get("X-Sonomill-Proxy") or not host_allowed(self.headers.get("Host")):
+            self.close_connection = True
+            return self._send(403, {"error": "Ask from the Worker computer, using this server's address."})
+        body = self._json(1024)
+        if body is None:
+            return self._send(400, {"error": "bad json"})
+        import worker_self
+        code, out = worker_self.handle(body, self.headers.get("Authorization"), self.client_address[0], log)
+        if code != 200:
+            log("worker window from %s: %s" % (self.client_address[0], code))
+        return self._send(code, out)
+
     def _ask(self):
         """Ask box (askbox.py, 7 Dec 2026): read-only questions about the dashboard's own data. This PC, the tailnet or a Navidrome
         admin through the listener page (whose answers never include hidden panels or owner-only names), POST with X-Dash."""
@@ -910,6 +925,8 @@ class Handler(BaseHTTPRequestHandler):
             route = self.path.split("?")[0]
             if route == "/api/worker/pair":
                 return self._worker_pair()
+            if route == "/api/worker/self":
+                return self._worker_self()
             if route.startswith("/api/action/"):
                 return self._action(route)
             if route.startswith("/api/reset/"):
