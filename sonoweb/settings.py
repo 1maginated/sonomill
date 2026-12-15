@@ -69,6 +69,10 @@ DASH_DEFAULTS = {                 # 30 Nov 2026 (#17): the listener's own Home t
     # 14 Dec 2026 (item 27): "Forgot password?" on the sign-in page. An admin approves on Listeners > People, then the
     # listener sets the new password on the same browser (sonoweb/resetweb.py, dashboard/resetapi.py).
     "password_reset": True,
+    # 14 Dec 2026 (item 26): "Keep my look on my account" under You > Appearance (sonoweb/lookweb.py). Off hides the switch
+    # and refuses uploads; pictures already kept stay until removed. wallpaper_mb caps one account's two pictures together.
+    "wallpaper_account": True,
+    "wallpaper_mb": 4,            # 1..20
 }
 
 ADMIN_DEFAULTS = {                # 30 Nov 2026 (admin split): the owner's dashboard behind this page's login, admins only
@@ -196,6 +200,10 @@ def dash(refresh=False):
     d = _block("listener_dashboard", DASH_DEFAULTS, "SONO_DASH_", refresh)
     d["password_min_length"] = min(64, max(6, d["password_min_length"]))
     d["password_tries_per_10min"] = min(20, max(1, d["password_tries_per_10min"]))
+    try:
+        d["wallpaper_mb"] = min(20, max(1, float(d["wallpaper_mb"])))
+    except (TypeError, ValueError):
+        d["wallpaper_mb"] = 4
     return d
 
 
@@ -224,7 +232,8 @@ EDITABLE = {
                  "blocked_terms"),
     "onboarding": ("enabled", "pool", "previews", "starter_size", "popular_row"),
     "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week", "password_change",
-                           "password_min_length", "password_tries_per_10min", "password_reset"),
+                           "password_min_length", "password_tries_per_10min", "password_reset",
+                           "wallpaper_account", "wallpaper_mb"),
 }
 _DEFAULTS_FOR = {"requests": REQ_DEFAULTS, "onboarding": ONB_DEFAULTS, "listener_dashboard": DASH_DEFAULTS}
 

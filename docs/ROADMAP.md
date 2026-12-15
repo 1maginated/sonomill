@@ -241,7 +241,9 @@ with any check still to run on the server named.
     Left as 28c: "Refresh now". Daily mixes are one fixed list per day on purpose, so a re-roll needs a small design
     first: a per-listener request the server's own schedule picks up, with a daily limit)
 26. Wallpapers per account, opt-in, with a separate mobile picture and the wallpaper colours used as tokens (bug 2).
-    Needs the owner's yes on opt-in and a PRIVACY.md update **[owner]**. (Could)
+    Owner said yes 14 Dec. (Could; built 14 Dec, PR open: "Keep my look on my account" under Look, off by default;
+    the server re-encodes every picture with no location or camera details, 4 MB per account; spec
+    docs/designs/wallpapers-26.md, PRIVACY.md updated. Browser check at phone and desktop, light and dark **[PC]**)
 21, 22. **Built:** source song counts (PR #139) and labelled play counts (PR #140). Mix counts checked in 36e.
 
 **Theme F. Setup and settings** (owner, 14 Dec: "most things should be configurable")

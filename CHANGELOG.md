@@ -10,6 +10,10 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Look: "Keep my look on my account" keeps a listener's theme, wallpaper and own pictures on the server, so they
+  follow the account to another browser or phone. It is off until the listener switches it on. You can also pick a
+  different picture for your phone, and the wallpaper's colours now tint the glass edges, the focus ring and the
+  cards. Pictures are re-encoded with no location or camera details, and each account gets 4 MB (Admin tab, Listeners > Requests > My music).
 - Worker: a small **Sonomill Worker** window in the Start menu of the Worker computer shows whether the server may send
   it jobs, pauses it for an hour or until you resume, and opens Settings > Worker. Re-run the installer with `-Server`
   to get it.
