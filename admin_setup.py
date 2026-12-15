@@ -140,6 +140,7 @@ def facts():
     f.update(_try(_backup_facts, {}) or {})
     f["alerts"] = _try(lambda: bool(__import__("health_alerts").targets().get("ntfy")
                                     or __import__("health_alerts").targets().get("webhook")))
+    f["alerts_failing"] = _try(lambda: [k for k, _a, _w in __import__("health_alerts").failing() if k != "heartbeat"], [])
     f["contact"] = _try(lambda: bool(__import__("sonokeys").get("musicbrainz_contact")))
     f["phone"] = _try(_phone_seen)
     return f
@@ -194,6 +195,8 @@ def _check(sid, f, st):
     if sid == "alerts":
         if not f.get("alerts"):
             return "todo", "No phone alert topic yet."
+        if f.get("alerts_failing"):
+            return "todo", "The last alert didn't go through. Check the topic, then send a test."
         return ("done", "Alerts reach your phone.") if st.get("alert_seen") else ("todo", "Send a test and say when it arrives.")
     if sid == "contact":
         if f.get("contact") is None:
