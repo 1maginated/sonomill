@@ -322,6 +322,8 @@ with any check still to run on the server named.
     **Built** (14 Dec, `updater.py`, `contrib/windows/Register-UpdaterTask.ps1`, Settings > Updates). Still to do: the
     owner registers the updater task on the server [PC], cuts the first patch release, and moves the server's folder
     from `main` onto a release tag; going back from Beta to Stable is a downgrade and stays a manual step for now.
+    15 Dec: switching to Stable keeps the Beta until the matching release comes out, and Settings > Updates now names that
+    release; no automatic downgrade, since an older version may not read what a newer one changed.
     **Done 15 Dec:** v0.3.0 released (PR #195); Beta pre-releases cut from every green merge to `main` and installed by
     the updater in its window (PR #196, owner's yes); the owner's server runs v0.3.0 on Beta with auto-install.
 
