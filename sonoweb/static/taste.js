@@ -1,4 +1,4 @@
-// taste.js - the Taste sources card on the You page (15 Dec 2026, roadmap 42a and 42b; plan docs/designs/taste-connectors-42.md).
+// taste.js - the Taste sources card on the You page (15 Dec 2026, roadmap 42a to 42c; plan docs/designs/taste-connectors-42.md).
 // GET/POST /api/me/taste (sonoweb/tasteweb.py). A listener connects their public Last.fm name; Sonomill reads their top,
 // loved and recent songs once a week (or on "Update now") and lets them nudge mixes a little or more. The page only ever
 // gets counts and times, never the songs read. No inline styles (CSP style-src 'self').
@@ -13,6 +13,7 @@
   const LEVEL = { off: "Off", little: "A little", more: "More" };
   const WHAT = {
     lastfm: "Your public Last.fm profile: your top songs of the last six months, your loved songs and the last 90 days of scrobbles. Nothing is posted to Last.fm and no password is needed.",
+    mal: "Your public MyAnimeList anime list: shows you're watching or scored 8 or more. Sonomill looks up their openings and endings on AnimeThemes; nothing else from your list is kept.",
     youtube: "Music you watched on YouTube and YouTube Music in the last 90 days, from your Google Takeout file. Your browser picks out the songs; searches and other videos stay on your device.",
   };
   const HOWTO = `At takeout.google.com, pick only "YouTube and YouTube Music", set its format to JSON and include history. Unzip the export and choose watch-history.json from the history folder.`;
@@ -87,7 +88,7 @@
     if (!s.connected) {
       return `<li class="taste-src"><div class="what"><b>${h(s.name)}</b><span>${h(WHAT[s.id] || "")}</span></div>
         <form class="srcform" data-connect="${h(s.id)}">
-          <label>Your ${h(s.name)} user name <input name="user" maxlength="15" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+          <label>Your ${h(s.name)} user name <input name="user" maxlength="${s.id === "mal" ? 16 : 15}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
           <div class="row end"><button class="primary" type="submit">Connect ${h(s.name)}</button></div>
         </form></li>`;
     }
@@ -105,7 +106,7 @@
     const any = srcs.some((s) => s.connected);
     const levels = (d.levels || []).map((l) => `<button type="button" role="radio" data-level="${h(l.id)}" aria-checked="${l.id === d.level}">${h(LEVEL[l.id] || l.id)}</button>`).join("");
     el.innerHTML = `<div class="hhead"><h2 id="tasteT">Taste sources</h2><span class="muted small">what you listen to elsewhere</span></div>
-      <p class="small muted">Connect a service you use and Sonomill leans your mixes toward what you play there. Songs you already played here aren't counted twice. Last.fm is read again once a week; YouTube history changes only when you upload a newer file.</p>
+      <p class="small muted">Connect a service you use and Sonomill leans your mixes toward what you play there. Songs you already played here aren't counted twice. Last.fm and MyAnimeList are read again once a week; YouTube history changes only when you upload a newer file.</p>
       <ul class="list compact wrap">${srcs.map(row).join("")}</ul>
       ${any ? `<div class="lk"><span class="lbl">How much it counts <span class="muted small">at most ${Math.round(((d.levels || []).find((l) => l.id === "more") || { share: 0.2 }).share * 100)}% of a song's score</span></span>
         <div class="seg" role="radiogroup" aria-label="How much taste sources count">${levels}</div></div>` : ""}
