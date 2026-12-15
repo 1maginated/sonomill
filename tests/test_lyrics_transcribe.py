@@ -67,8 +67,11 @@ class RunTest(unittest.TestCase):
 
     def go(self, *extra, engine=None, now=None):
         self.engine = engine or FakeEngine()
+        now = now or datetime(2026, 12, 9, 14, 0)
+        # 15 Dec 2026: the run also checks the clock between songs; a fixed clock keeps these tests from failing when
+        # they run between 1 and 3 AM, inside the GPU quiet hours.
         return T.main(["--music-dir", str(self.lib)] + list(extra), engine=self.engine, settings=self.settings,
-                      loader=self.loader, busy=lambda: False, now=now or datetime(2026, 12, 9, 14, 0))
+                      loader=self.loader, busy=lambda: False, now=now, clock=lambda: now)
 
     def ledger(self):
         return M.Ledger(T.LEDGER_FILE)
