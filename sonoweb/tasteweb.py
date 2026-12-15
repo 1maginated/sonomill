@@ -1,7 +1,7 @@
 """Taste sources on the listener page (15 Dec 2026, roadmap 42a and 42b; plan docs/designs/taste-connectors-42.md).
 
 GET  /api/me/taste   what the You > Taste sources card shows: each source's state, counts and times, never the data.
-POST /api/me/taste   {"action": "connect", "source": "lastfm", "user": "<public name>"}
+POST /api/me/taste   {"action": "connect", "source": "lastfm" | "mal", "user": "<public name>"}
                      {"action": "update" | "disconnect", "source": "lastfm"}
                      {"action": "level", "level": "off" | "little" | "more"}
 POST /api/me/taste/youtube   {"rows": [{title, channel, count, last, music}, ...]}: 42b, the music lines the page took

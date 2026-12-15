@@ -233,7 +233,8 @@ with any check still to run on the server named.
     only, no stored tokens, per-listener delete, capped at 10% or 20% of a song's score). Approved 15 Dec (order
     Last.fm, Takeout, MAL; "A little" 10%, "More" 20%; Discovery up to a quarter of the weekly trial songs).
     42a Last.fm **built** 15 Dec (PR #204; taste_sources.py, You > Taste sources). 42b YouTube history from a Takeout
-    export **built** 15 Dec (the browser picks out the music lines; only those reach the server). Next 42c MyAnimeList.
+    export **built** 15 Dec (the browser picks out the music lines; only those reach the server). 42c MyAnimeList **built**
+    15 Dec (openings and endings of watched or 8+ shows, via AnimeThemes; needs a MyAnimeList Client ID in Services and keys).
 
 **Theme E. Listener accounts and the listener page**
 

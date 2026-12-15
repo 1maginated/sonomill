@@ -1,4 +1,4 @@
-"""Roadmap 42a and 42b (15 Dec 2026): opt-in taste sources, Last.fm and YouTube history (taste_sources.py, docs/designs/taste-connectors-42.md)."""
+"""Roadmap 42a to 42c (15 Dec 2026): opt-in taste sources, Last.fm, YouTube history and MyAnimeList (taste_sources.py, docs/designs/taste-connectors-42.md)."""
 import json
 import shutil
 import sys
@@ -389,6 +389,111 @@ class WebUpload(Base):
         self.assertEqual(e.exception.code, 413)
 
 
+def mal_get(calls=None, pages=1):
+    """A fake MyAnimeList plus AnimeThemes. Show 1 is being watched, 2 scored 9, 3 scored 6 (left out), 4 dropped."""
+    import urllib.parse as up
+
+    def get(url, headers):
+        if calls is not None:
+            calls.append((url, dict(headers)))
+        u = up.urlparse(url)
+        q = dict(up.parse_qsl(u.query))
+        if u.netloc == "api.myanimelist.net":
+            name = up.unquote(u.path.split("/")[3])
+            if name == "ghost":
+                return 404, None
+            if name == "shy":
+                return 403, None
+            off = int(q["offset"])
+            if off == 0:
+                rows = [{"node": {"id": 1, "title": "Sky Run"}, "list_status": {"status": "watching", "score": 0}},
+                        {"node": {"id": 2, "title": "Iron Bloom"}, "list_status": {"status": "completed", "score": 9}},
+                        {"node": {"id": 3, "title": "Meh"}, "list_status": {"status": "completed", "score": 6}},
+                        {"node": {"id": 4, "title": "Gone"}, "list_status": {"status": "dropped", "score": 0}}]
+                return 200, {"data": rows, "paging": {"next": "more"} if pages > 1 else {}}
+            return 200, {"data": [], "paging": {}}
+        if u.netloc == "api.animethemes.moe":
+            ids = q["filter[external_id]"].split(",")
+            anime = []
+            if "1" in ids:
+                anime.append({"resources": [{"site": "MyAnimeList", "external_id": 1}], "animethemes": [
+                    {"type": "OP", "song": {"title": "Blue Hour", "artists": [{"name": "Tide"}, {"name": "Guest"}]}},
+                    {"type": "IN", "song": {"title": "Insert", "artists": [{"name": "Tide"}]}}]})
+            if "2" in ids:
+                anime.append({"resources": [{"site": "AniList", "external_id": 2}, {"site": "MyAnimeList", "external_id": 2}],
+                              "animethemes": [{"type": "ED", "song": {"title": "Rust", "artists": [{"name": "Stranger"}]}},
+                                              {"type": "OP", "song": {"title": "No Artist", "artists": []}}]})
+            anime.append({"resources": [{"site": "MyAnimeList", "external_id": 999}],
+                          "animethemes": [{"type": "OP", "song": {"title": "Not Asked", "artists": [{"name": "X"}]}}]})
+            return 200, {"anime": anime}
+        raise AssertionError(url)
+    return get
+
+
+class MyAnimeList(Base):
+    def test_keeps_only_openings_and_endings_of_watched_or_8_plus_shows(self):
+        calls = []
+        d = TS.fetch_mal("ana", NOW, "cid", get=mal_get(calls))
+        self.assertEqual(d["shows"], 2)
+        self.assertEqual([(t["artist"], t["title"], t["show"], t["kind"]) for t in d["themes"]],
+                         [("Tide", "Blue Hour", "Sky Run", "OP"), ("Stranger", "Rust", "Iron Bloom", "ED")])
+        self.assertEqual(d["themes"][0]["artists"], "Tide, Guest")
+        mal_call = [c for c in calls if "myanimelist" in c[0]]
+        self.assertEqual(mal_call[0][1], {"X-MAL-CLIENT-ID": "cid"})
+        for url, headers in calls:
+            if "animethemes" in url:
+                self.assertEqual(headers, {})             # AnimeThemes never gets the key or the user name
+                self.assertNotIn("ana", url)
+        self.assertNotIn("Meh", json.dumps(d))           # the rest of the list isn't kept
+
+    def test_pages_stop_when_the_list_ends(self):
+        calls = []
+        with mock.patch.object(TS, "MAL_PAGE", 4):          # a full page asks for the next one
+            TS.fetch_mal("ana", NOW, "cid", get=mal_get(calls, pages=2))
+        self.assertEqual(len([c for c in calls if "myanimelist" in c[0]]), 2)
+
+    def test_plain_errors(self):
+        for name, words in (("ghost", "no user called ghost"), ("shy", "isn't public")):
+            with self.assertRaises(TS.TasteError) as e:
+                TS.fetch_mal(name, NOW, "cid", get=mal_get())
+            self.assertIn(words, e.exception.msg)
+        with self.assertRaises(TS.TasteError) as e:
+            TS.fetch_mal("ana", NOW, "", get=mal_get())
+        self.assertIn("no MyAnimeList Client ID", e.exception.msg)
+
+    def test_names(self):
+        self.assertRaises(TS.TasteError, TS.connect, "u2", "mal", "a b", NOW)
+        TS.connect("u2", "mal", "1_anime-fan", now=NOW)   # MyAnimeList names may start with a digit
+        self.assertRaises(TS.TasteError, TS.connect, "u2", "lastfm", "1_anime-fan", NOW)
+
+    def test_update_feeds_ranking_and_discovery_with_reasons(self):
+        TS.connect("u2", "mal", "ana", now=NOW - 10)
+        TS.update("u2", "mal", now=NOW, fetch=lambda n, now, key: TS.fetch_mal(n, now, key, get=mal_get()), key="cid")
+        e = TS.load("u2")["sources"]["mal"]
+        self.assertEqual((e["error"], e["matched"]), ("", 2))
+        sig = TS.signals("u2", SONGS, [])
+        self.assertIn("a", sig)
+        self.assertEqual(sig["a"][1], "the opening of Sky Run, which you're watching on MyAnimeList")
+        picks = TS.discovery_picks("u2", lambda a, t: (a, t) == ("Tide", "Blue Hour"), 5)
+        self.assertEqual(picks, [("Stranger", "Rust", "the ending of Iron Bloom, which you scored 9 on MyAnimeList", "mal")])
+        self.assertTrue(TS.due(e, NOW + TS.WEEK_S, "mal"))
+
+    def test_update_errors_name_the_service(self):
+        TS.connect("u2", "mal", "ana", now=NOW - 10)
+
+        def down(n, now, key):
+            raise OSError("down")
+        TS.update("u2", "mal", now=NOW, fetch=down, key="cid")
+        self.assertIn("MyAnimeList couldn't be reached", TS.load("u2")["sources"]["mal"]["error"])
+        TS.update("u2", "mal", now=NOW + 1, fetch=lambda n, now, key: TS.fetch_mal(n, now, key, get=mal_get()), key="")
+        self.assertIn("Client ID", TS.load("u2")["sources"]["mal"]["error"])
+
+    def test_key_is_registered(self):
+        import sonokeys
+        self.assertEqual(sonokeys.SERVICES["mal_client_id"]["kind"], "secret")
+        self.assertIn("taste_sources.py", sonokeys.SERVICES["mal_client_id"]["used_by"])
+
+
 class Wiring(unittest.TestCase):
     ROOT = Path(__file__).resolve().parents[1]
 
@@ -402,6 +507,8 @@ class Wiring(unittest.TestCase):
         from sonoweb import settings as S
         self.assertIn("taste_lastfm", S.EDITABLE["listener_dashboard"])
         self.assertIn("taste_youtube", S.EDITABLE["listener_dashboard"])
+        self.assertIn("taste_mal", S.EDITABLE["listener_dashboard"])
+        self.assertTrue(S.DASH_DEFAULTS["taste_mal"])
         self.assertTrue(S.DASH_DEFAULTS["taste_lastfm"])
         html = (self.ROOT / "sonoweb" / "static" / "index.html").read_text(encoding="utf-8")
         self.assertIn("static/taste.js", html)
