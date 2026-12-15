@@ -97,7 +97,7 @@ class MovedOpsTest(unittest.TestCase):
                 continue
             src = path.read_text(encoding="utf-8", errors="replace")
             for name in ("runlog", "backup", "health_alerts", "morning_check"):
-                self.assertNotRegex(src, r"(?m)^\s*import %s\b|^\s*from %s import" % (name, name), rel)
+                self.assertNotRegex(src, r"(?m)^\s*import %s\b|^\s*from %s import|__import__\(.%s.\)" % (name, name, name), rel)
         self.assertNotIn("\\runlog.py", (REPO / "run-digest.ps1").read_text(encoding="utf-8"))
 
 
