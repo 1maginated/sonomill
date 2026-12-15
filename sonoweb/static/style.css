@@ -418,3 +418,9 @@ dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
 @media (max-width: 520px) { dialog.mixsheet { width: 100vw; } }
 
+/* 15 Dec 2026 (item 42a): Taste sources card (taste.js) */
+.tastecard .taste-src { flex-wrap: wrap; align-items: flex-start; }
+.tastecard .taste-src .srcform { flex: 1 1 260px; margin-top: 0; }
+.tastecard .what .err { color: var(--bad); display: inline; }
+.tastecard .what .muted { display: inline; }
+.tastecard .lk { margin-top: 14px; }

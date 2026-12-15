@@ -28,6 +28,7 @@ when you set none ([KEYS.md](KEYS.md)).
 | Service | What it sees |
 |---|---|
 | Last.fm (your API key) | Artist names, to find similar artists for discovery |
+| Last.fm, for a listener who connects it (since 15 Dec 2026) | The public Last.fm user name that listener typed, read with your API key about once a week. Nothing is posted to Last.fm. |
 | Your backup storage (restic: a folder, rclone, SFTP, S3, B2) | Your library and settings, encrypted with a password made on your server ([BACKUPS.md](BACKUPS.md)) |
 | ntfy, a Discord or Slack webhook, healthchecks.io or Uptime Kuma | The text of an alert (which job or check failed) or a bare check-in ping |
 | A hosted AI service (`SONO_AI_URL`) | The prompts of the AI features you switched on, which can include song titles and your playlist box text. Local LM Studio and Ollama keep this on your own machines. |
@@ -58,6 +59,24 @@ account to another browser or phone:
 - Switching it off copies the pictures back to that browser and deletes the server's copy and folder right away. The
   owner can switch the feature off for everyone (`listener_dashboard.wallpaper_account`); listeners can still switch
   their own copy off and have it deleted.
+
+### Taste sources (since 15 Dec 2026)
+
+A listener can connect their own public Last.fm profile under You > Taste sources, and Sonomill leans their mixes
+toward what they play there. It is off until that listener connects it, and the owner can switch it off for everyone in
+the Admin tab under Listeners > Requests > My music (`listener_dashboard.taste_lastfm`).
+
+- Only public data is read, by user name: their top songs of the last six months, their loved songs and the last 90
+  days of scrobbles. No Last.fm password or sign-in is asked for or kept.
+- What is kept is reduced to artist, title, play counts and dates, in that listener's own state folder
+  (`digest/users/<uid>/taste/`, the owner's in `digest/taste/`). It is never shown to another listener; the listener
+  page shows only counts and times.
+- It can move a song's score by at most 10% ("A little", the default) or 20% ("More"), or not at all ("Off"), and it
+  may add a few new songs to Discovery, at most a quarter of that listener's weekly trial songs.
+- **Disconnect and delete** removes everything read from Last.fm for that listener right away. When a listener is
+  removed with `users-admin.py remove`, their taste folder is listed with what is left behind;
+  `python taste_sources.py forget --uid <uid>` deletes it. It is in the nightly backup like the rest of `digest/`, and
+  older backups age out with the usual keep count.
 
 ## The website
 

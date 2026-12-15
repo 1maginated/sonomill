@@ -230,7 +230,9 @@ with any check still to run on the server named.
     default. Candidates: MyAnimeList, Google Takeout watch history, Last.fm history import. Not before item 30. (Could,
     later)
     Plan for approval, 15 Dec: [designs/taste-connectors-42.md](designs/taste-connectors-42.md) (public data or a file
-    only, no stored tokens, per-listener delete, capped at 10% or 20% of a song's score). Not built until approved.
+    only, no stored tokens, per-listener delete, capped at 10% or 20% of a song's score). Approved 15 Dec (order
+    Last.fm, Takeout, MAL; "A little" 10%, "More" 20%; Discovery up to a quarter of the weekly trial songs).
+    42a Last.fm **built** 15 Dec (taste_sources.py, You > Taste sources). Next 42b Takeout, then 42c MyAnimeList.
 
 **Theme E. Listener accounts and the listener page**
 

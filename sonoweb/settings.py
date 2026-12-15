@@ -73,6 +73,9 @@ DASH_DEFAULTS = {                 # 30 Nov 2026 (#17): the listener's own Home t
     # and refuses uploads; pictures already kept stay until removed. wallpaper_mb caps one account's two pictures together.
     "wallpaper_account": True,
     "wallpaper_mb": 4,            # 1..20
+    # 15 Dec 2026 (roadmap 42a): listeners may connect their own Last.fm under You > Taste sources (taste_sources.py). Off hides
+    # the row and stops reading; what was read stays until the listener disconnects or is removed.
+    "taste_lastfm": True,
 }
 
 ADMIN_DEFAULTS = {                # 30 Nov 2026 (admin split): the owner's dashboard behind this page's login, admins only
@@ -233,7 +236,7 @@ EDITABLE = {
     "onboarding": ("enabled", "pool", "previews", "starter_size", "popular_row"),
     "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week", "password_change",
                            "password_min_length", "password_tries_per_10min", "password_reset",
-                           "wallpaper_account", "wallpaper_mb"),
+                           "wallpaper_account", "wallpaper_mb", "taste_lastfm"),
 }
 _DEFAULTS_FOR = {"requests": REQ_DEFAULTS, "onboarding": ONB_DEFAULTS, "listener_dashboard": DASH_DEFAULTS}
 
