@@ -239,7 +239,8 @@ with any check still to run on the server named.
     per song, "Keep a copy" as a playlist of your own, "Open in Navidrome" where Navidrome shares the page's host name.
     28b built 14 Dec, PR open: "More like this" / "Less like this" on Sonomill's own mixes, as fading taste-layer events.
     Left as 28c: "Refresh now". Daily mixes are one fixed list per day on purpose, so a re-roll needs a small design
-    first: a per-listener request the server's own schedule picks up, with a daily limit)
+    first: a per-listener request the server's own schedule picks up, with a daily limit. 15 Dec bug, fixed: the songs
+    sheet and "Add to" now close when you click or tap the dimmed space around them, not only with Esc)
 26. Wallpapers per account, opt-in, with a separate mobile picture and the wallpaper colours used as tokens (bug 2).
     Owner said yes 14 Dec. (Could; built 14 Dec, PR open: "Keep my look on my account" under Look, off by default;
     the server re-encodes every picture with no location or camera details, 4 MB per account; spec
