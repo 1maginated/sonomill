@@ -50,7 +50,8 @@ class LiveInstall(unittest.TestCase):
     def test_outside_a_checkout_every_file_counts(self):
         self.leftovers()
         self.assertTrue(RF.present(self.d / "project_state.py", root=self.d))
-        self.assertEqual([p.name for p in RF.files(self.d / "old", root=self.d)], ["README.md", "notes.txt"])
+        # Windows sorts paths without regard to case, so compare the names, not their order
+        self.assertCountEqual([p.name for p in RF.files(self.d / "old", root=self.d)], ["README.md", "notes.txt"])
 
 
 if __name__ == "__main__":
