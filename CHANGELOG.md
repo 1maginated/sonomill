@@ -10,6 +10,9 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
 
 ### Added
 
+- Worker: a small **Sonomill Worker** window in the Start menu of the Worker computer shows whether the server may send
+  it jobs, pauses it for an hour or until you resume, and opens Settings > Worker. Re-run the installer with `-Server`
+  to get it.
 - Settings > Storage and backups: see where music, Sonomill's data and the backups live with the free space left, set
   the free space at which the storage guard warns, holds jobs and lets them run again, and choose what goes into the
   nightly backup and how many daily, weekly and monthly backups are kept. Every change asks first.

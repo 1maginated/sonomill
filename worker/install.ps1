@@ -117,6 +117,8 @@ $tokenDest = Join-Path $InstallDir 'worker.token'
 $configPath = Join-Path $InstallDir 'agent.json'
 $servicesPath = Join-Path $InstallDir 'services.json'
 Copy-Item -LiteralPath (Join-Path $sourceDir 'worker-agent.py') -Destination $agentPath -Force
+$windowPath = Join-Path $InstallDir 'worker-window.pyw'
+Copy-Item -LiteralPath (Join-Path $sourceDir 'worker-window.pyw') -Destination $windowPath -Force
 $restartPath = Join-Path $InstallDir 'restart.ps1'
 Copy-Item -LiteralPath (Join-Path $sourceDir 'restart.ps1') -Destination $restartPath -Force
 [System.IO.File]::WriteAllText($tokenDest, $token + "`n")          # written, never printed
@@ -179,6 +181,8 @@ if ($services.comfy -and -not $services.comfy.start) {
 }
 
 $config = [ordered]@{ bind_address = $BindAddress; port = $Port; token_file = $tokenDest; services_file = $servicesPath; profile = $WorkerProfile }
+# 14 Dec 2026 (roadmap 41e): the server's address, for the Worker window (worker-window.pyw) to ask how it stands.
+if ($serverHost) { $config.server = 'http://{0}:{1}' -f $serverHost, $serverPort }
 $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding utf8
 
 # Restrict the token file to the current Windows account.
@@ -227,6 +231,18 @@ if ($RegisterTask) {
         $lnk.Description = 'Restart the Sonomill Worker'
         $lnk.Save()
         Write-Output "Added a 'Restart Sonomill Worker' shortcut to the desktop."
+    }
+    # 14 Dec 2026 (roadmap 41e): the Worker window in the Start menu: status, pause or resume, open Settings on the server.
+    $programs = [Environment]::GetFolderPath('Programs')
+    if ($programs -and $serverHost) {
+        $shell = New-Object -ComObject WScript.Shell
+        $win = $shell.CreateShortcut((Join-Path $programs 'Sonomill Worker.lnk'))
+        $win.TargetPath = $taskPython
+        $win.Arguments = '"{0}"' -f $windowPath
+        $win.WorkingDirectory = $InstallDir
+        $win.Description = 'Sonomill Worker: status, pause or resume'
+        $win.Save()
+        Write-Output "Added 'Sonomill Worker' to the Start menu: it shows whether the server may send jobs here, and pauses or resumes it."
     }
 }
 
