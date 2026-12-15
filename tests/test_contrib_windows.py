@@ -8,7 +8,8 @@ ROOT = Path(__file__).resolve().parent.parent
 CONTRIB = ROOT / "contrib" / "windows"
 REGISTER = ("Register-BootCheckTask.ps1", "Register-DigestTask.ps1", "Register-DiscoveryTask.ps1",
             "Register-MorningCheckTask.ps1", "Register-NowPlayingPollTask.ps1", "Register-SonowebTask.ps1",
-            "Register-DashboardTask.ps1", "Register-HwMonitorTask.ps1", "Register-BackupTask.ps1")
+            "Register-DashboardTask.ps1", "Register-HwMonitorTask.ps1", "Register-BackupTask.ps1",
+            "Register-TempoTiersTask.ps1")
 
 
 class ContribWindows(unittest.TestCase):
@@ -40,6 +41,33 @@ class ContribWindows(unittest.TestCase):
         self.assertNotRegex(src, r"(?i)c:\\(users|navidrome)")
         docs = (ROOT / "docs" / "BACKUPS.md").read_text(encoding="utf-8")
         self.assertIn(r"contrib\windows\Register-BackupTask.ps1", docs)
+
+    def test_tempo_tiers_task_runs_the_weekly_job(self):
+        """15 Dec 2026: the built-in scheduler's weekly tempo-tiers job, as a Windows task (the server had none)."""
+        import json
+        src = (CONTRIB / "Register-TempoTiersTask.ps1").read_text(encoding="utf-8")
+        job = next(j for j in json.loads((ROOT / "schedule.default.json").read_text(encoding="utf-8"))["jobs"]
+                   if j["name"] == "tempo-tiers")
+        pos = []
+        for step in job["steps"]:
+            arg = "'%s %s'" % (step["run"], " ".join(step.get("args", [])))
+            self.assertIn(arg, src)
+            pos.append(src.index(arg))
+        self.assertEqual(pos, sorted(pos), "speeds are measured before the tiers are built")
+        self.assertIn("-Weekly -DaysOfWeek Wednesday -At 4:10AM", src)
+        self.assertIn("-WorkingDirectory $Nav", src)
+        self.assertNotRegex(src, r"(?i)c:\\(users|navidrome)")
+
+    def test_nightly_digest_runs_the_tag_steps_dry_until_the_first_write(self):
+        """15 Dec 2026: run-digest.ps1 runs the Genre tag steps the built-in scheduler runs, with --nightly (a dry run until
+        the owner writes once by hand), after taste and before the brain, like schedule.default.json."""
+        src = (ROOT / "run-digest.ps1").read_text(encoding="utf-8")
+        tempo = src.index("Invoke-Extra 'tempo-tags' ($Nav + '\\tempo_tags.py') 300 '--nightly'")
+        activity = src.index("Invoke-Extra 'activity-tags' ($Nav + '\\activity_tags.py') 300 '--nightly'")
+        self.assertLess(src.index("Invoke-Extra 'taste'"), tempo)
+        self.assertLess(tempo, activity)
+        self.assertLess(activity, src.index("Invoke-Extra 'brain'"))
+        self.assertNotIn("tempo_tags.py') 300 '--apply'", src)
 
     def test_hardware_monitor_hint_names_the_new_path(self):
         src = (ROOT / "dashboard" / "panels" / "server_power.py").read_text(encoding="utf-8")

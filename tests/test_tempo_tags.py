@@ -287,3 +287,24 @@ class RunWithTiers(TempCase):
         self.assertEqual(rep["counts"]["Slowed"], 3)
         tt._run({}, Path(self.t("library")), self.folder, False, True, lambda m: None)
         self.assertEqual(self.genres("bbbbbbbbbb1"), ["Phonk", "Slowed"])
+
+
+class Nightly(unittest.TestCase):
+    """15 Dec 2026: run-digest.ps1 calls tempo_tags.py --nightly; it writes only after one --apply by hand."""
+    def test_cli_passes_nightly(self):
+        from unittest import mock
+        with mock.patch.object(tt, "run", return_value=0) as run:
+            tt.main(["--nightly"])
+        self.assertEqual(run.call_args.kwargs.get("nightly"), True)
+        self.assertEqual(run.call_args.args[:2], (False, False))
+        with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
+            tt.main(["--nightly", "--undo"])
+
+    def test_nightly_uses_the_tempo_folder_gate(self):
+        from unittest import mock
+        import activity_tags
+        with mock.patch.object(activity_tags, "nightly_apply", return_value=False) as gate, \
+                mock.patch.object(tt, "_run", return_value={}) as inner:
+            tt.run(nightly=True, log=lambda m: None)
+        self.assertEqual(Path(gate.call_args.args[0]).name, "tempo")
+        self.assertFalse(inner.call_args.args[3])           # apply stays off: a dry run

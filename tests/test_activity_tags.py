@@ -268,3 +268,26 @@ class WholeRun(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Nightly(TempCase):
+    """15 Dec 2026: the Windows nightly run (run-digest.ps1) calls --nightly. The first write on a library is the owner's:
+    until a by-hand --apply has left last-run.json, the nightly run is a dry run and says how to make that first write."""
+    def test_dry_run_until_the_first_write_by_hand(self):
+        folder = Path(self.t("activity"))
+        msgs = []
+        self.assertFalse(at.nightly_apply(folder, "activity tags", "python activity_tags.py --apply", msgs.append))
+        self.assertTrue(any("dry run only" in m and "python activity_tags.py --apply" in m for m in msgs))
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "last-run.json").write_text("{}", encoding="utf-8")
+        msgs = []
+        self.assertTrue(at.nightly_apply(folder, "activity tags", "python activity_tags.py --apply", msgs.append))
+        self.assertEqual(msgs, [])
+
+    def test_cli_passes_nightly_and_keeps_it_apart_from_apply(self):
+        with mock.patch.object(at, "run", return_value=0) as run:
+            at.main(["--nightly"])
+        self.assertEqual(run.call_args.kwargs.get("nightly"), True)
+        self.assertFalse(run.call_args.args[0])
+        with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
+            at.main(["--nightly", "--apply"])
