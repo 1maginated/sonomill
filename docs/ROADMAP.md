@@ -282,7 +282,7 @@ with any check still to run on the server named.
     screens. Replaces the two terminal steps (`set-nd-login.py`, the first sync) with buttons. **Approved 15 Dec** with
     two picks: backups are recommended with a clear same-disk warning, not required; one shared setup state for all
     admins. 44a checks and state **built** (PR #187); 44b "This is me" and the first sync request (PR #188); 44d small
-    first-run fixes (this PR). Still to do: 44c the page, the Overview card and the auto-open, then one real fresh
+    first-run fixes (PR #189). Still to do: 44c the page, the Overview card and the auto-open, then one real fresh
     install **[PC]**. (Should)
 20, 23, 18, 19. **Built:** storage guard (PR #135), Admin footer link to Navidrome (PR #141), admins are owners
     (PR #131, cookie path PR #136), cover seam setting (PR #137).
