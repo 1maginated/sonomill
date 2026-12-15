@@ -1,0 +1,1 @@
+- `password-resets.json` (forgot-password requests) is no longer tracked by git, so a server with pending requests no longer blocks `git pull` or the updater. The updater keeps the live file through an update and a rollback; for a manual update across this change, see "If git stops on `password-resets.json`" in docs/UPDATING.md.
