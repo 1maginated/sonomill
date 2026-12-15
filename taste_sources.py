@@ -486,18 +486,45 @@ def _theme_strength(r):
 
 
 # ------------------------------------------------------------------------------------------------ matching
-_BRACKET = re.compile(r"[\(\[][^\)\]]*[\)\]]")
-_FEAT = re.compile(r"\s+(feat\.?|ft\.?|featuring|with)\s.*$", re.I)
+# 15 Dec 2026 (code scanning alert 82): names come from a listener's own Last.fm, YouTube or MyAnimeList data, so every
+# pattern here runs in linear time: text is cut to MAX_NAME characters, whitespace is collapsed first, brackets are removed
+# by one left-to-right pass, and no pattern starts with an open-ended \s* or \s+ that a long run of spaces could backtrack over.
+MAX_NAME = 300
+_FEAT = re.compile(r" (?:feat\.?|ft\.?|featuring|with) .*$")
+_ARTIST_SPLIT = re.compile(r",|&|\bx\b|\band\b|\u2022")
+
+
+def _drop_brackets(s):
+    """'Song (Live) [2019]' -> 'Song   ': each ( or [ up to the first ) or ] after it becomes one space, as before."""
+    out, i, n = [], 0, len(s)
+    while i < n:
+        ch = s[i]
+        if ch in "([":
+            ends = [j for j in (s.find(")", i + 1), s.find("]", i + 1)) if j >= 0]
+            if not ends:                 # no closer after this one, so none after any later opener either
+                out.append(s[i:])
+                break
+            out.append(" ")
+            i = min(ends) + 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _clean(s):
+    s = unicodedata.normalize("NFKD", str(s or "")[:MAX_NAME]).encode("ascii", "ignore").decode().lower()
+    return " ".join(s.split())
 
 
 def norm(s):
-    s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().lower()
-    s = _FEAT.sub("", _BRACKET.sub(" ", s))
+    s = " ".join(_drop_brackets(_clean(s)).split())
+    s = _FEAT.sub("", s)
     return " ".join(re.sub(r"[^a-z0-9]+", " ", s).split())
 
 
 def norm_artist(s):
-    s = re.split(r"\s*(?:,|&|\bx\b|\band\b|•)\s*", str(s or ""), maxsplit=1)[0]
+    s = _ARTIST_SPLIT.split(str(s or "")[:MAX_NAME], maxsplit=1)[0]     # on the text as given: "X" is not the "x" of "A x B"
     return norm(s)
 
 
