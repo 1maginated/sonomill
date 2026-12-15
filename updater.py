@@ -46,6 +46,9 @@ REQUEST_MAX_AGE_S = 24 * 3600
 LAYOUTS = ("windows", "docker", "git")
 SETTINGS_FILES = ("dashboard/config.json", "users.json", "users.secrets.json", "dashboard/keys.secrets.json",
                   "schedule.json", "dashboard/proxy.token")
+# State the app rewrites while it runs. Git does not track these (an old release did track both), so an
+# edited copy never blocks an update, and _checkout keeps the live copy when git would remove or overwrite it.
+RUNTIME_FILES = ("password-resets.json", "update-check.json")
 
 try:
     import sonopaths as _sp
@@ -243,7 +246,8 @@ def _checks(tag):
     code, dirty = _run(["git", "status", "--porcelain", "--untracked-files=no"], timeout=60)
     if code != 0:
         raise Stop("git status failed")
-    if dirty.strip():
+    dirty = [ln for ln in dirty.splitlines() if ln.strip() and ln[3:].strip().strip('"') not in RUNTIME_FILES]
+    if dirty:
         raise Stop("files tracked by git were edited here, so an update could lose them (git status lists them)")
     if _run(["git", "fetch", "--quiet", "--tags", "origin"], timeout=300)[0] != 0:
         raise Stop("could not fetch from GitHub")
@@ -261,7 +265,7 @@ def _backup(stamp):
     copied = []
     try:
         dest.mkdir(parents=True, exist_ok=True)
-        for rel in SETTINGS_FILES:
+        for rel in SETTINGS_FILES + RUNTIME_FILES:
             src = ROOT / rel
             if src.is_file():
                 (dest / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -275,9 +279,41 @@ def _backup(stamp):
     return {"copy": str(dest.relative_to(ROOT)), "files": copied, "restic": ran}
 
 
+def _checkout(ref):
+    """git checkout `ref`, keeping RUNTIME_FILES as they are. -> True when the checkout worked.
+
+    A release that tracks one of them would make git refuse to switch (or delete it on the way to a release that does
+    not), so each live copy is read first, put back to what git expects, and written back after the switch either way."""
+    kept = {}
+    for rel in RUNTIME_FILES:
+        path = ROOT / rel
+        try:
+            kept[rel] = path.read_bytes()
+        except OSError:
+            continue
+        code, out = _run(["git", "ls-files", "--", rel], timeout=30)
+        if code == 0 and out.strip():
+            _run(["git", "checkout", "--quiet", "--", rel], timeout=30)  # tracked here: back to this commit's copy
+        else:
+            try:
+                path.unlink()  # untracked here: out of the way of a release that tracks it
+            except OSError:
+                pass
+    ok = _run(["git", "-c", "advice.detachedHead=false", "checkout", "--quiet", ref], timeout=300)[0] == 0
+    for rel, data in kept.items():
+        path = ROOT / rel
+        tmp = path.with_name(path.name + ".tmp")
+        try:
+            tmp.write_bytes(data)
+            os.replace(tmp, path)
+        except OSError as e:
+            _log("could not put back %s (%s); the copy is in the update backup" % (rel, type(e).__name__))
+    return ok
+
+
 def _switch(lay, ref):
     _stop(lay)
-    if _run(["git", "-c", "advice.detachedHead=false", "checkout", "--quiet", ref], timeout=300)[0] != 0:
+    if not _checkout(ref):
         return "git checkout failed"
     if not _pip():
         return "pip install failed"

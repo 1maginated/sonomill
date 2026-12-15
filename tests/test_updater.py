@@ -1,5 +1,7 @@
 """Roadmap item 30: updater.py installs a release with a backup, a health check and rollback. Every command is faked."""
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,6 +12,8 @@ sys.path.insert(0, str(ROOT))
 
 import updatecheck as UC  # noqa: E402
 import updater as UP  # noqa: E402
+
+UP_RUN = UP._run
 
 
 class Fake:
@@ -132,6 +136,24 @@ class Install(Base):
         rec = UP.install("v0.2.1", lay="git")
         self.assertEqual(rec["result"], "stopped")
         self.assertFalse(any("checkout" in c or "sonomill.ops.backup run" in c for c in self.cmd_text()))
+
+    def test_edited_runtime_file_does_not_stop(self):
+        self.f.dirty = " M password-resets.json"
+        self.assertEqual(UP.install("v0.2.1", lay="git")["result"], "done")
+
+    def test_edited_update_check_file_does_not_stop(self):
+        self.f.dirty = " M update-check.json\n M password-resets.json"
+        self.assertEqual(UP.install("v0.2.1", lay="git")["result"], "done")
+
+    def test_other_edits_still_stop_beside_a_runtime_file(self):
+        self.f.dirty = " M update-check.json\n M updater.py"
+        self.assertEqual(UP.install("v0.2.1", lay="git")["result"], "stopped")
+
+    def test_runtime_file_is_in_the_update_backup(self):
+        (self.d / "password-resets.json").write_text('{"requests": [1]}', encoding="utf-8")
+        rec = UP.install("v0.2.1", lay="git")
+        self.assertIn("password-resets.json", rec["backup"]["files"])
+        self.assertEqual((self.d / "password-resets.json").read_text(encoding="utf-8"), '{"requests": [1]}')
 
     def test_wrong_remote_stops(self):
         self.f.remote = "https://github.com/someone/fork.git"
@@ -321,6 +343,70 @@ class Panel(Base):
         u = self.P.get()["data"]["updater"]
         self.assertTrue(u["running"])
         self.assertTrue(u["can_install"])
+
+
+@unittest.skipUnless(shutil.which("git"), "needs git")
+class RealGit(unittest.TestCase):
+    """_checkout with real git: the live password-resets.json survives the release that stops tracking it, and the
+    rollback to a release that still tracks it."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = Path(self.tmp.name)
+        self.old = (UP.ROOT, UP._run, UP.LOG)
+        UP.ROOT, UP._run, UP.LOG = self.d, UP_RUN, str(self.d / "run.log")
+        self.git("init", "-q")
+        (self.d / "password-resets.json").write_text('{"requests": []}', encoding="utf-8")
+        (self.d / "app.py").write_text("v1", encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "tracks it")
+        self.old_commit = self.git("rev-parse", "HEAD").strip()
+        self.git("rm", "-q", "--cached", "password-resets.json")
+        (self.d / ".gitignore").write_text("password-resets.json\n", encoding="utf-8")
+        (self.d / "app.py").write_text("v2", encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "untracks it")
+        self.new_commit = self.git("rev-parse", "HEAD").strip()
+        self.git("checkout", "-q", self.old_commit)
+
+    def tearDown(self):
+        UP.ROOT, UP._run, UP.LOG = self.old
+        self.tmp.cleanup()
+
+    def git(self, *args):
+        p = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "advice.detachedHead=false",
+                            *args], cwd=str(self.d), capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return p.stdout
+
+    def live(self):
+        return (self.d / "password-resets.json").read_text(encoding="utf-8")
+
+    def test_edited_copy_survives_the_update_and_the_rollback(self):
+        (self.d / "password-resets.json").write_text('{"requests": ["live"]}', encoding="utf-8")
+        self.assertTrue(UP._checkout(self.new_commit))
+        self.assertEqual((self.d / "app.py").read_text(encoding="utf-8"), "v2")
+        self.assertEqual(self.live(), '{"requests": ["live"]}')
+        self.assertEqual(self.git("status", "--porcelain", "--untracked-files=no").strip(), "")
+        self.assertTrue(UP._checkout(self.old_commit))
+        self.assertEqual((self.d / "app.py").read_text(encoding="utf-8"), "v1")
+        self.assertEqual(self.live(), '{"requests": ["live"]}')
+
+    def test_unedited_copy_is_not_deleted(self):
+        self.assertTrue(UP._checkout(self.new_commit))
+        self.assertEqual(self.live(), '{"requests": []}')
+
+    def test_failed_checkout_still_puts_it_back(self):
+        (self.d / "password-resets.json").write_text('{"requests": ["live"]}', encoding="utf-8")
+        self.assertFalse(UP._checkout("no-such-ref"))
+        self.assertEqual(self.live(), '{"requests": ["live"]}')
+
+    def test_repository_no_longer_tracks_them(self):
+        ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        for rel in UP.RUNTIME_FILES:
+            p = subprocess.run(["git", "ls-files", "--", rel], cwd=str(ROOT), capture_output=True, text=True)
+            if p.returncode == 0:
+                self.assertEqual(p.stdout.strip(), "", rel)
+            self.assertIn(rel, ignored)
 
 
 class Docs(unittest.TestCase):

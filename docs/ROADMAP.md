@@ -274,6 +274,13 @@ with any check still to run on the server named.
          Built 14 Dec 2026: worker/worker-window.pyw (tkinter, Start menu shortcut from install.ps1) asks the server at
          POST /api/worker/self with the Worker token (worker_self.py; private addresses only, rate limited). [PC] check
          the window on Windows.
+44. Admin first-run setup guide (owner, 15 Dec: "very simple onboarding for admins ... when the admin opens the admin
+    dashboard for the first time"). Plan in [designs/admin-onboarding.md](designs/admin-onboarding.md), found by running a
+    fresh install: a Get started page and Overview card that open by themselves only on a new install, with five required
+    steps checked automatically (this is me, music folder, first playlist, first sync, backups), three recommended
+    (phone alerts, MusicBrainz contact, your phone) and a "later" list that links the existing Settings screens. Replaces
+    the two terminal steps (`set-nd-login.py`, the first sync) with buttons. Built as 44a to 44d after 45 and 46, then one
+    real fresh install **[PC]**. **Waiting for the owner's yes on the plan.** (Should)
 20, 23, 18, 19. **Built:** storage guard (PR #135), Admin footer link to Navidrome (PR #141), admins are owners
     (PR #131, cookie path PR #136), cover seam setting (PR #137).
 
@@ -292,6 +299,13 @@ with any check still to run on the server named.
     from `main` onto a release tag; Beta pre-releases cut automatically from `main` (a release workflow change) wait
     for the owner's yes; going back from Beta to Stable is a downgrade and stays a manual step for now.
 
+45. Packaged installs report version 0.0.0 (bug, found 15 Dec by the item 44 fresh install): `updatecheck.installed()`
+    reads `sonomill/__init__.py`, which `sonomill/home.py` never copies into the home folder, so every Docker and pipx
+    install shows "Sonomill 0.2.0 is out. You have 0.0.0." on its first open. The owner's git checkout is not affected.
+    Very easy and it makes a stranger's first screen wrong, so it goes first, on its own PR, tests first. (Must)
+46. `update-check.json` is tracked in git and copied into every new home (found 15 Dec, same kind as
+    `password-resets.json`): untrack it, add it to `home.py`'s skip list, keep the server's own copy. (Should)
+
 **Theme H. Security and dependencies**
 
 25. 25a **Built** (PR #142); Actions pinned to commit SHAs with their versions as comments (DEP-10) on 14 Dec 2026.
@@ -309,7 +323,8 @@ with any check still to run on the server named.
 
 **Cloud queue, in order (14 Dec):** 35 personal removal, 27 forgot password, 40 Find page "Add to", 29 update
 notifications, 30 auto-update with channels, 41a schedule screen, 37 Worker pairing, 39 alert choices, 38 light preset,
-28 mixes, 41b to 41e, 25a's SHA pins, 26 (after the owner's yes). Theme A runs whenever the owner's PC is free.
+28 mixes, 41b to 41e, 25a's SHA pins, 26 (after the owner's yes). Added 15 Dec: 45, 46, then 44a to 44d once the owner
+says yes to the plan. Theme A runs whenever the owner's PC is free.
 
 **Ideas (not scheduled)**
 
@@ -465,6 +480,12 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - Item 17 done and 36a to 36d done or explained on the server (see the items); what is left of 36c is a code fix.
 - New design note [designs/setup-and-updates-2026-12.md](designs/setup-and-updates-2026-12.md): the five
   configurability answers and the update channels.
+
+### Changes this update (15 Dec 2026)
+
+- New item 44, the admin first-run setup guide (plan only, waiting for the owner's yes), with the design note
+  [designs/admin-onboarding.md](designs/admin-onboarding.md). New bugs from its fresh install: 45 (version 0.0.0 in
+  packaged installs) and 46 (`update-check.json` shipped in the repo).
 
 ## Risks and dependencies
 - Phase 2 hardware table depends on Workstream C model picks.
