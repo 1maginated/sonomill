@@ -62,6 +62,13 @@ SERVICES = {
         "used_by": "discovery.py", "get_url": "https://www.last.fm/api/account/create",
         "get_hint": "Free. Create an API account on Last.fm and paste the API key (not the shared secret).",
         "placeholder": "32 letters and digits", "legacy": "lastfm.key"},
+    "mal_client_id": {
+        "label": "MyAnimeList Client ID", "kind": "secret",
+        "what": "Lets listeners connect their public MyAnimeList anime list on the You page, so openings and endings of the shows "
+                "they watch count toward their mixes and discovery. Sent only to MyAnimeList.",
+        "used_by": "taste_sources.py", "get_url": "https://myanimelist.net/apiconfig",
+        "get_hint": "Free. Create an API client on MyAnimeList (App Type: other) and paste its Client ID (not the secret).",
+        "placeholder": "32 letters and digits", "legacy": None},
     "ai_api_key": {
         "label": "Hosted AI key", "kind": "secret",
         "what": "Only for ai_backend \"openai\": a hosted OpenAI-style service at ai_url (OpenRouter, Google AI Studio's OpenAI "

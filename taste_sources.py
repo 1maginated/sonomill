@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-r"""taste_sources.py (15 Dec 2026, roadmap items 42a and 42b): opt-in taste sources a listener connects for themselves.
+r"""taste_sources.py (15 Dec 2026, roadmap items 42a to 42c): opt-in taste sources a listener connects for themselves.
 
 Plan: docs/designs/taste-connectors-42.md (approved by the owner on 15 Dec). 42a: the shared frame and Last.fm. 42b: YouTube
-history from a Google Takeout export (uploaded, see "YouTube history" below). MyAnimeList (42c) comes on its own PR.
+history from a Google Takeout export (uploaded, see "YouTube history" below). 42c: MyAnimeList, whose shows' openings and
+endings (from AnimeThemes) count.
 
 What it does
 - A listener connects Last.fm on the listener page (You > Taste sources) by typing their Last.fm user name. Nothing is read
@@ -31,6 +32,7 @@ import sys
 import tempfile
 import time
 import unicodedata
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -41,9 +43,9 @@ sys.path.insert(0, str(HERE))
 import safepath  # noqa: E402
 import users as _users  # noqa: E402
 
-SOURCES = ("lastfm", "youtube")                        # 42c adds "mal"
-NAMES = {"lastfm": "Last.fm", "youtube": "YouTube history"}
-KIND = {"lastfm": "name", "youtube": "file"}           # connected by a public user name, or by uploading an export file
+SOURCES = ("lastfm", "youtube", "mal")
+NAMES = {"lastfm": "Last.fm", "youtube": "YouTube history", "mal": "MyAnimeList"}
+KIND = {"lastfm": "name", "youtube": "file", "mal": "name"}           # connected by a public user name, or by uploading an export file
 LEVELS = {"off": 0.0, "little": 0.10, "more": 0.20}   # most of a song's score the sources together can make up
 DEFAULT_LEVEL = "little"
 DISCOVERY_SHARE = 0.25                                 # at most a quarter of a listener's weekly trial songs
@@ -52,6 +54,7 @@ RECENT_DAYS = 90
 SAME_PLAY_S = 600                                      # a scrobble this close to a Sonomill play of the same song is ours
 TOP_LIMIT, LOVED_LIMIT, RECENT_PAGES = 200, 200, 5     # Last.fm pages of 200; 1000 recent scrobbles at most
 USER_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{1,14}$")  # Last.fm user names: 2 to 15, letter first
+NAME_RE = {"lastfm": USER_RE, "mal": re.compile(r"^[A-Za-z0-9_-]{2,16}$")}   # MyAnimeList: 2 to 16
 API = "https://ws.audioscrobbler.com/2.0/"
 
 
@@ -70,7 +73,7 @@ def _index_path(uid=None):
     return folder(uid) / "sources.json"
 
 
-DATA_FILES = {"lastfm": "lastfm.json", "youtube": "youtube.json"}     # fixed names: a request only picks one of these, never builds a path
+DATA_FILES = {"lastfm": "lastfm.json", "youtube": "youtube.json", "mal": "mal.json"}     # fixed names: a request only picks one of these, never builds a path
 
 
 def data_path(uid, source):
@@ -140,7 +143,7 @@ def connect(uid, source, name, now=None, cfg=None):
     if not allowed(source, cfg):
         raise TasteError(403, "%s is switched off on this server." % NAMES[source])
     name = str(name or "").strip()
-    if not USER_RE.match(name):
+    if not NAME_RE[source].match(name):
         raise TasteError(400, "That doesn't look like a %s user name." % NAMES[source])
     now = now or time.time()
     d = load(uid)
@@ -380,6 +383,108 @@ def import_youtube(uid, rows, now=None, cfg=None):
     return d
 
 
+# ------------------------------------------------------------------------------------------------ MyAnimeList (42c)
+# The listener types their MyAnimeList user name. Their PUBLIC anime list is read with the Client ID the admin adds once in
+# Settings > Services and keys (mal_client_id; no listener login). Shows they are watching, or scored 8 or more, are looked up
+# on AnimeThemes (public, no key) for their openings and endings; only those songs are kept: artist, title, show, OP or ED.
+MAL_API = "https://api.myanimelist.net/v2/users/%s/animelist"
+THEMES_API = "https://api.animethemes.moe/anime"
+MAL_PAGES, MAL_PAGE = 5, 1000                          # 5000 list entries at most
+MAL_SHOWS, THEMES_BATCH = 300, 25                      # shows looked up, and per AnimeThemes request
+MAL_GOOD = 8                                           # a score of 8 or more counts, as does "watching"
+
+
+def _mal_key():
+    try:
+        import sonokeys
+        return sonokeys.get("mal_client_id") or ""
+    except Exception:
+        return ""
+
+
+def _get_json(url, headers=None, opener=None):
+    """(status, json or None). HTTP errors come back as their status, never raised."""
+    req = urllib.request.Request(url, headers=dict(headers or {}, **{"User-Agent": _ua(), "Accept": "application/json"}))
+    try:
+        with (opener or urllib.request.urlopen)(req, timeout=20) as r:
+            return r.status if hasattr(r, "status") else 200, json.load(r)
+    except urllib.error.HTTPError as e:
+        return e.code, None
+
+
+def _mal_list(name, key, get):
+    shows = []
+    for page in range(MAL_PAGES):
+        q = urllib.parse.urlencode({"fields": "list_status", "limit": MAL_PAGE, "offset": page * MAL_PAGE, "nsfw": "true"})
+        status, d = get(MAL_API % urllib.parse.quote(name, safe="") + "?" + q, {"X-MAL-CLIENT-ID": key})
+        if status == 404:
+            raise TasteError(404, "MyAnimeList has no user called %s." % name)
+        if status in (401, 403):
+            raise TasteError(403, "%s's anime list on MyAnimeList isn't public. Make it public in MyAnimeList's list "
+                                  "settings, or disconnect it here." % name)
+        if status != 200 or not isinstance(d, dict):
+            raise TasteError(502, "MyAnimeList didn't answer properly (%s). It will try again later." % status)
+        rows = d.get("data") or []
+        for r in rows:
+            node, ls = r.get("node") or {}, r.get("list_status") or {}
+            try:
+                sid, score = int(node.get("id")), int(ls.get("score") or 0)
+            except (TypeError, ValueError):
+                continue
+            st = str(ls.get("status") or "")
+            if st == "watching" or score >= MAL_GOOD:
+                shows.append({"id": sid, "show": str(node.get("title") or "")[:200], "status": st, "score": score})
+        if len(rows) < MAL_PAGE or not (d.get("paging") or {}).get("next"):
+            break
+    shows.sort(key=lambda x: (x["status"] != "watching", -x["score"]))
+    return shows[:MAL_SHOWS]
+
+
+def _themes(shows, get):
+    by_id, out = {s["id"]: s for s in shows}, []
+    ids = list(by_id)
+    for i in range(0, len(ids), THEMES_BATCH):
+        q = urllib.parse.urlencode({"filter[has]": "resources", "filter[site]": "MyAnimeList",
+                                    "filter[external_id]": ",".join(str(x) for x in ids[i:i + THEMES_BATCH]),
+                                    "include": "resources,animethemes.song.artists", "page[size]": 100})
+        status, d = get(THEMES_API + "?" + q, {})
+        if status != 200 or not isinstance(d, dict):
+            raise TasteError(502, "AnimeThemes didn't answer properly (%s). It will try again later." % status)
+        for a in d.get("anime") or []:
+            mal = next((r.get("external_id") for r in a.get("resources") or [] if r.get("site") == "MyAnimeList"), None)
+            show = by_id.get(mal) if isinstance(mal, int) else None
+            if not show:
+                continue
+            for t in a.get("animethemes") or []:
+                song = t.get("song") or {}
+                arts = [str(x.get("name") or "") for x in song.get("artists") or [] if x.get("name")]
+                kind = str(t.get("type") or "")
+                if song.get("title") and arts and kind in ("OP", "ED"):
+                    out.append({"artist": arts[0][:200], "artists": ", ".join(arts)[:300], "title": str(song["title"])[:200], "show": show["show"],
+                                "kind": kind, "status": show["status"], "score": show["score"]})
+    return out
+
+
+def fetch_mal(name, now, key, get=None):
+    """The public anime list's watching and 8+ shows, and their openings and endings from AnimeThemes, reduced."""
+    if not key:
+        raise TasteError(503, "This server has no MyAnimeList Client ID yet. Ask the admin to add one in Settings > "
+                              "Services and keys.")
+    get = get or _get_json
+    shows = _mal_list(name, key, get)
+    return {"user": name, "fetched_at": now, "shows": len(shows), "themes": _themes(shows, get) if shows else []}
+
+
+def _theme_why(r):
+    what = "opening" if r.get("kind") == "OP" else "ending"
+    how = "which you're watching" if r.get("status") == "watching" else "which you scored %s" % r.get("score")
+    return "the %s of %s, %s on MyAnimeList" % (what, r.get("show") or "a show", how)
+
+
+def _theme_strength(r):
+    return 0.7 if r.get("status") == "watching" else min(0.8, 0.55 + 0.1 * (int(r.get("score") or 8) - MAL_GOOD))
+
+
 # ------------------------------------------------------------------------------------------------ matching
 _BRACKET = re.compile(r"[\(\[][^\)\]]*[\)\]]")
 _FEAT = re.compile(r"\s+(feat\.?|ft\.?|featuring|with)\s.*$", re.I)
@@ -454,6 +559,9 @@ def taste_counts(uid, songs=None, sonomill_plays=None):
             put(tracks, k, min(0.8, 0.3 + 0.1 * n), "you watch this on YouTube")
             acounts[k[0]] = acounts.get(k[0], 0) + n
         artist_strengths(acounts, "on YouTube")
+    if "mal" in d["sources"] and allowed("mal"):
+        for r in _read(data_path(uid, "mal"), {}).get("themes") or []:
+            put(tracks, (norm_artist(r["artist"]), norm(r["title"])), _theme_strength(r), _theme_why(r))
     return tracks, artists
 
 
@@ -502,6 +610,9 @@ def discovery_picks(uid, known, limit):
         # only songs watched at least twice: one view is often an autoplay or a link someone sent
         rows += [(r, min(0.85, 0.4 + 0.1 * int(r.get("count") or 1)), "watched %d times on YouTube" % int(r.get("count") or 1),
                   "youtube") for r in data.get("songs") or [] if int(r.get("count") or 1) >= 2]
+    if "mal" in d["sources"] and allowed("mal"):
+        rows += [(r, _theme_strength(r) - 0.1, _theme_why(r), "mal")
+                 for r in _read(data_path(uid, "mal"), {}).get("themes") or []]
     rows.sort(key=lambda x: -x[1])
     out, seen = [], set()
     for r, _v, why, src in rows:
@@ -538,13 +649,16 @@ def update(uid, source, now=None, fetch=None, key=None):
     if not allowed(source) or KIND.get(source) != "name":
         return s
     try:
-        data = (fetch or fetch_lastfm)(s["user"], now, key if key is not None else _lfm_key())
+        fetch = fetch or (fetch_mal if source == "mal" else fetch_lastfm)
+        data = fetch(s["user"], now, key if key is not None else (_mal_key() if source == "mal" else _lfm_key()))
         _write(data_path(uid, source), data)
-        s.update(updated_at=now, error="", matched=len(data.get("top", [])) + len(data.get("loved", [])) + len(data.get("recent", [])))
+        n = len(data.get("themes", [])) if source == "mal" else \
+            len(data.get("top", [])) + len(data.get("loved", [])) + len(data.get("recent", []))
+        s.update(updated_at=now, error="", matched=n)
     except TasteError as e:
         s.update(updated_at=now, error=e.msg)
     except Exception as e:
-        s.update(updated_at=now, error="Last.fm couldn't be reached (%s). It will try again later." % type(e).__name__)
+        s.update(updated_at=now, error="%s couldn't be reached (%s). It will try again later." % (NAMES[source], type(e).__name__))
     d = dict(load(uid))                                     # the listener may have changed something meanwhile
     if source in d["sources"] and d["sources"][source].get("user") == s["user"]:
         d["sources"][source].update({k: s[k] for k in ("updated_at", "error", "matched")})

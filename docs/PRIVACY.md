@@ -29,6 +29,8 @@ when you set none ([KEYS.md](KEYS.md)).
 |---|---|
 | Last.fm (your API key) | Artist names, to find similar artists for discovery |
 | Last.fm, for a listener who connects it (since 15 Dec 2026) | The public Last.fm user name that listener typed, read with your API key about once a week. Nothing is posted to Last.fm. |
+| MyAnimeList, for a listener who connects it (since 15 Dec 2026) | The public MyAnimeList user name that listener typed, with your MyAnimeList Client ID, about once a week. Nothing is posted to MyAnimeList. |
+| AnimeThemes, for a listener who connects MyAnimeList | The MyAnimeList numbers of the shows that listener is watching or scored 8 or more, to look up their openings and endings. No key and no user name are sent. |
 | Your backup storage (restic: a folder, rclone, SFTP, S3, B2) | Your library and settings, encrypted with a password made on your server ([BACKUPS.md](BACKUPS.md)) |
 | ntfy, a Discord or Slack webhook, healthchecks.io or Uptime Kuma | The text of an alert (which job or check failed) or a bare check-in ping |
 | A hosted AI service (`SONO_AI_URL`) | The prompts of the AI features you switched on, which can include song titles and your playlist box text. Local LM Studio and Ollama keep this on your own machines. |
@@ -64,7 +66,7 @@ account to another browser or phone:
 
 A listener can connect taste sources under You > Taste sources, and Sonomill leans their mixes toward what they play
 there. Each is off until that listener connects it, and the owner can switch each off for everyone in the Admin tab under
-Listeners > Requests > My music (`listener_dashboard.taste_lastfm`, `listener_dashboard.taste_youtube`).
+Listeners > Requests > My music (`listener_dashboard.taste_lastfm`, `listener_dashboard.taste_youtube`, `listener_dashboard.taste_mal`).
 
 - **Last.fm**: only public data is read, by the user name the listener typed: their top songs of the last six months,
   their loved songs and the last 90 days of scrobbles. No Last.fm password or sign-in is asked for or kept.
@@ -72,6 +74,9 @@ Listeners > Requests > My music (`listener_dashboard.taste_lastfm`, `listener_da
   browser reads the file and sends only the lines that look like music from the last 90 days (video title, channel, how
   often, when last). Searches, ads, other videos and anything older stay on their device. The server checks those lines
   again and keeps songs only. Nothing is sent to Google; a newer upload replaces the last one.
+- **MyAnimeList**: only the public anime list is read, by the user name the listener typed (no MyAnimeList password or
+  sign-in). Shows they are watching or scored 8 or more are looked up on AnimeThemes; Sonomill keeps only those shows'
+  openings and endings (artist, title, show name, opening or ending, watching or the score). The rest of the list is not kept.
 - What is kept is reduced to artist, title, play or watch counts and dates, in that listener's own state folder
   (`digest/users/<uid>/taste/`, the owner's in `digest/taste/`). It is never shown to another listener; the listener
   page shows only counts and times.
