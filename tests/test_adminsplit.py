@@ -151,16 +151,11 @@ class DashboardProxyGate(unittest.TestCase):
         self.assertEqual(self.server.PROXY_DENY, ())
         self.assertEqual(self.server.PROXY_HIDDEN, set())
 
-    def test_cover_review_opens_in_the_admin_tab(self):
-        """10 Dec 2026: the owner only uses the Admin tab now. Library > Covers > Review and apply (panel review,
-        /api/review/*, the /review big page) must reach Navidrome admins; the owner-only areas stay refused."""
-        import cover_review as CR
-        with mock.patch.object(CR, "listing", return_value={"items": [], "approved": 0, "skipped": 0, "total": 0,
-                                                             "undecided": 0}), \
-             mock.patch.object(CR, "apply_status", return_value={"pending": 0}):
-            for p in ("/api/review/list", "/api/review/apply-status", "/review"):
-                self.assertEqual(self.get(p, "T" * 43), 200, p)
-        self.assertNotIn("review", self.server.PROXY_HIDDEN)
+    def test_classic_cover_review_is_gone(self):
+        """15 Dec 2026 (owner's decision): the classic cover review (/review, /api/review/*, panel review) was removed;
+        Library > Cover review is the only one. The owner-only areas stay refused."""
+        for p in ("/api/review/list", "/api/review/apply-status", "/review", "/api/panel/review"):
+            self.assertEqual(self.get(p, "T" * 43), 404, p)
         self.assertEqual(self.get("/api/panel/immich", "T" * 43), 404)      # 14 Dec 2026: the Photos panel is gone (item 35)
 
     def test_proxied_is_never_local_and_hidden_entries_drop(self):
