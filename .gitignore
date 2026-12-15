@@ -28,6 +28,7 @@ digest/
 *-state.json
 worker-loaded.json
 password-resets.json
+update-check.json
 *-cache.json
 *.npz
 __pycache__/

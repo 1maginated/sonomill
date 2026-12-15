@@ -46,9 +46,9 @@ REQUEST_MAX_AGE_S = 24 * 3600
 LAYOUTS = ("windows", "docker", "git")
 SETTINGS_FILES = ("dashboard/config.json", "users.json", "users.secrets.json", "dashboard/keys.secrets.json",
                   "schedule.json", "dashboard/proxy.token")
-# State the app rewrites while it runs. Git does not track these (an old release did track password-resets.json), so an
+# State the app rewrites while it runs. Git does not track these (an old release did track both), so an
 # edited copy never blocks an update, and _checkout keeps the live copy when git would remove or overwrite it.
-RUNTIME_FILES = ("password-resets.json",)
+RUNTIME_FILES = ("password-resets.json", "update-check.json")
 
 try:
     import sonopaths as _sp
