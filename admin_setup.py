@@ -106,7 +106,7 @@ def _phone_seen():
 
 
 def _backup_facts():
-    import backup
+    from sonomill.ops import backup
     repo, local = backup.repository()
     st = backup.read_status() or {}
     same = None

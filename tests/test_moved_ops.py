@@ -89,10 +89,15 @@ class MovedOpsTest(unittest.TestCase):
         self.assertIn('"sonomill.ops"', text)
 
     def test_callers_use_the_package(self):
-        for f in ("scheduler.py", "feedhealth.py", "dashboard/server.py", "dashboard/panels/serverhealth.py"):
-            src = (REPO / f).read_text(encoding="utf-8")
-            for name in ("runlog", "backup", "health_alerts"):
-                self.assertNotRegex(src, r"(?m)^\s*import %s\b" % name, f)
+        # 15 Dec 2026: every Python file, so new code (storage_settings.py, admin_setup.py) can't import a forwarding file.
+        skip = {"backup.py", "health_alerts.py", "runlog.py", "morning-check.py"}
+        for path in REPO.rglob("*.py"):
+            rel = path.relative_to(REPO).as_posix()
+            if rel in skip or rel.startswith((".git/", ".venv/", "venv/", "node_modules/")):
+                continue
+            src = path.read_text(encoding="utf-8", errors="replace")
+            for name in ("runlog", "backup", "health_alerts", "morning_check"):
+                self.assertNotRegex(src, r"(?m)^\s*import %s\b|^\s*from %s import" % (name, name), rel)
         self.assertNotIn("\\runlog.py", (REPO / "run-digest.ps1").read_text(encoding="utf-8"))
 
 
