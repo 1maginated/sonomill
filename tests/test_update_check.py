@@ -188,6 +188,17 @@ class Check(Base):
         U.installed = lambda: "0.2.1"
         self.assertFalse(U.status(now=1001)["newer"])
 
+    def test_a_beta_install_says_which_release_stable_waits_for(self):
+        self.assertFalse(U.status(now=1000)["installed_beta"])
+        U.installed = lambda: "0.3.1-beta.4"
+        s = U.status(now=1000)
+        self.assertTrue(s["installed_beta"])
+        self.assertEqual(s["stable_from"], "0.3.1")              # a release sorts after its betas
+        self.assertFalse(U.allowed("0.3.1-beta.4", "0.3.0", "stable")[0])   # never back down by itself
+        self.assertTrue(U.allowed("0.3.1-beta.4", "0.3.1", "stable")[0])
+        js = (Path(__file__).resolve().parents[1] / "dashboard/static/app/js/pages/updatesettings.js").read_text(encoding="utf-8")
+        self.assertIn("installed_beta", js)
+
     def test_status_never_fetches(self):
         s = U.status(now=1000)
         self.assertEqual(self.calls, [])
