@@ -18,7 +18,9 @@ saved next to them as `<name>.new`.
   `dashboard/config.json`. The updater can't update the containers from inside one.
 - **pipx:** not covered; use `pipx upgrade sonomill`.
 
-Then Admin > Settings > Updates has **Install now**. With **Install by itself** on, the updater also installs inside the
+Then Admin > Settings > Updates has **Install now**. On Windows it starts the Sonomill Updater task at once (since
+15 Dec 2026); elsewhere the install waits for the next tick, at most 15 minutes. Until the run ends the page says
+"queued, starts by" a time and then "Installing", and checks again by itself while the dashboard restarts. With **Install by itself** on, the updater also installs inside the
 maintenance window you pick: patch updates (0.2.0 to 0.2.1) on Stable, minor ones too when you allow them, and every
 pre-release on Beta. A new major version is never installed this way; read its notes and run
 `python updater.py run --target vX.Y.Z --major` yourself.

@@ -187,6 +187,13 @@ with any check still to run on the server named.
     `install.ps1 -Server <dashboard address>` asks for it, picks its own address, gets the token, adds the firewall rule
     (as administrator) and finds ComfyUI; the server stores the address and port (`worker_pairing.py`,
     POST `/api/worker/pair`). Needs a run on a real Windows Worker **[PC]**.
+    37b. The Worker reports which Sonomill version it runs (owner's question, 15 Dec: "the worker is synced shows up where
+         necessary in the dash right?"). Today the dashboard shows only whether the Worker answers (Home, System >
+         Machines, and since 15 Dec Get started), not whether its code matches the server's. Plan: `worker-agent.py`
+         sends its version with each `/api/worker/self` check-in and on its status reply, the server keeps the last
+         version and time seen, and Settings > Worker and Machines say "Up to date" or "Older than the server: update
+         the Worker", with a health warning after a day out of step. Updating the Worker itself stays a hand step until
+         item 30's updater runs there too. (Should)
 38. Smaller models for lower-spec PCs: a "light" preset (a 1 to 2 B chat model, the tagger on CPU, cover AI off) and a
     suggestion based on the machine's memory and GPU at setup. See answer 5. (Should) *Built 14 Dec:* `model_presets.py` and
     Settings > AI models: Standard or Light (Qwen3.5 2B for tagging, the playlist box and the Ask box; no large model;
@@ -311,6 +318,10 @@ with any check still to run on the server named.
     install shows "Sonomill 0.2.0 is out. You have 0.0.0." on its first open. The owner's git checkout is not affected.
     Very easy and it makes a stranger's first screen wrong, so it goes first, on its own PR, tests first. (Must)
     **Built** (PR #185).
+47. Install now shows its progress (owner's first Install now, 15 Dec): the button only queued a request for the
+    updater's next 15-minute run, so after a reload the page still showed the old version and nothing said an install
+    was waiting. Now it starts the updater task at once on Windows, and Settings > Updates shows "queued, starts by" and
+    then "Installing" until the run ends; the popup stays away meanwhile. (Should) **Built** (15 Dec, cloud queue).
 46. `update-check.json` is tracked in git and copied into every new home (found 15 Dec, same kind as
     `password-resets.json`): untrack it, add it to `home.py`'s skip list, keep the server's own copy. (Should)
     **Built** (PR #186).
@@ -495,6 +506,8 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - New item 44, the admin first-run setup guide (plan only, waiting for the owner's yes), with the design note
   [designs/admin-onboarding.md](designs/admin-onboarding.md). New bugs from its fresh install: 45 (version 0.0.0 in
   packaged installs) and 46 (`update-check.json` shipped in the repo).
+- New item 37b: the Worker reports its version so the dashboard can say whether it's in step with the server. Alerts
+  now record whether they reached ntfy (PR #198), and Get started shows whether the Worker is connected.
 
 ## Risks and dependencies
 - Phase 2 hardware table depends on Workstream C model picks.
