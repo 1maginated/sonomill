@@ -16,6 +16,8 @@ export async function maybeShowUpdate() {
   let d;
   try { d = (await getJSON('/api/panel/updates')).data; } catch { return; }
   if (!d || !d.newer || !d.latest) return;
+  // 15 Dec 2026 (Beta channel): a Beta the updater installs by itself in the window needs no popup; Settings > Updates still lists it
+  if (d.auto && d.latest.prerelease) return;
   const v = d.latest.version;
   if (ls.get(SEEN, '') === v) return;
   ls.set(SEEN, v);

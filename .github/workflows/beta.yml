@@ -1,0 +1,57 @@
+# Beta channel (15 Dec 2026): after every merge to main whose tests pass, publish a Beta pre-release like v0.3.1-beta.4.
+# Servers on the Beta channel with auto-install on (Admin > Settings > Updates) install it in their update window, with
+# the usual backup, health check and rollback (updater.py). Stable servers never see it.
+# One Beta per green merge, not a nightly batch: each tag is one tested commit, so a Beta that goes wrong points at one
+# merge. The server still batches by itself, because it installs only the newest Beta when its window opens.
+# Skipped when main has moved on since (that newer commit gets its own Beta), when the commit is a release (the Release
+# workflow tags it) or when it is tagged already. Tag and notes: .github/scripts/beta_tag.py.
+name: Beta
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: beta
+  cancel-in-progress: false
+jobs:
+  beta:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Pick the Beta tag
+        id: tag
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          git fetch --quiet origin main
+          if [ "$(git rev-parse origin/main)" != "$SHA" ]; then
+            echo "main has moved on since this run; the newer commit gets its own Beta."
+            exit 0
+          fi
+          tag="$(python .github/scripts/beta_tag.py --notes notes.md)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Publish the Beta
+        if: steps.tag.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          gh release create "$TAG" --prerelease --target "$SHA" --title "Sonomill ${TAG#v}" --notes-file notes.md
