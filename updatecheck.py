@@ -272,7 +272,12 @@ def status(now=None, st=None, cfg=None):
     have = installed()
     latest = st.get("latest") if isinstance(st.get("latest"), dict) and st.get("channel") == cfg["channel"] else None
     is_newer = bool(cfg["check"] and latest and newer(latest.get("version"), have))
-    return {"enabled": cfg["check"], "channel": cfg["channel"], "installed": have, "latest": latest, "newer": is_newer,
+    k = vkey(have)
+    # 15 Dec 2026 (item 30): a server moved from Beta back to Stable stays on its Beta until a newer release comes out;
+    # the page says which release that is (0.3.1-beta.4 waits for 0.3.1)
+    beta = bool(k and k[3] == 0)
+    return {"installed_beta": beta, "stable_from": "%d.%d.%d" % k[:3] if beta else None,
+            "enabled": cfg["check"], "channel": cfg["channel"], "installed": have, "latest": latest, "newer": is_newer,
             # the updater will install it by itself in the window (Settings > Updates > auto)
             "auto": bool(is_newer and cfg.get("auto") and allowed(have, latest.get("version"), cfg["channel"],
                                                                    cfg.get("allow_minor"))[0]),

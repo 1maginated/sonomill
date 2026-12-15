@@ -7,7 +7,12 @@
 
 <p align="center"><img src="docs/media/sonomill-hero.gif" width="800" alt="Four messy YouTube video titles become tagged songs with title, artist, album, year, genre and a square cover, then appear as albums in a music app on a phone."></p>
 
-**Sonomill is a free, self-hosted add-on for [Navidrome](https://www.navidrome.org/).** It downloads the songs in the YouTube, SoundCloud and Bandcamp playlists you choose (with yt-dlp), tags them properly, gives them clean square covers and builds daily mixes from what you actually play. You listen in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer and others), offline included, and a small dashboard shows what's going on.
+**Sonomill turns the playlists you already keep on YouTube, SoundCloud and Bandcamp into a music library of your own:** every song properly tagged, with a clean square cover and lyrics, and fresh daily mixes built from what you actually play. It's a free, self-hosted add-on for [Navidrome](https://www.navidrome.org/). You listen in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer and others), offline included, and each person in your home gets their own account, library and mixes.
+
+Sonomill is built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), which fetches the audio. Everything after that is Sonomill: matching each song to MusicBrainz, the tags, covers and lyrics, the mixes, the listener page and the dashboard.
+
+> Built with a lot of help from Claude, an AI coding assistant. Every change goes in as a pull request that the author
+> reads and merges, with the test suite run on Windows and Linux each time. See [Status and contributing](#status-and-contributing).
 
 > Runs on Windows, Linux and a NAS: with Docker, or with pipx where Docker is not wanted. CPU only is fine; a GPU or a second
 > computer for the AI extras is optional. Website: https://1maginated.github.io/sonomill/
@@ -19,7 +24,7 @@ New to this? The guides explain the whole route, with or without Sonomill:
 
 ## What it does
 
-- **Playlist sync.** Add a YouTube playlist, and new songs in it are downloaded as MP3s (with yt-dlp) on a schedule. Songs you remove from the playlist leave your library.
+- **Playlist sync.** Add a YouTube playlist, and new songs in it are downloaded as MP3s on a schedule. Songs you remove from the playlist leave your library.
 - **SoundCloud and Bandcamp.** Links from both work too. New songs wait in a quarantine folder until you promote them
   (`python extsources.py promote <key|all> --apply`), or the nightly run promotes them for you when `sources.auto_promote`
   is `"matched"` (a confident MusicBrainz match) or `"all"`.
@@ -108,8 +113,8 @@ Sonomill is a personal project that grew into something shareable. Expect rough 
 something breaks. Common questions (legality, hardware, other tools, telemetry) are answered in [docs/FAQ.md](docs/FAQ.md), and
 [docs/PRIVACY.md](docs/PRIVACY.md) lists what each outside service sees.
 
-Sonomill was built with a lot of help from Claude, an AI coding assistant. Every change goes in through a pull request
-that its author reads and merges, and the test suite runs on each one. Its author reviews and merges every change for now; see [CONTRIBUTING.md](CONTRIBUTING.md). Design rules, the logo and brand assets live in [design-system/](design-system/README.md).
+Sonomill was built with a lot of help from Claude, an AI coding assistant. The author reads and merges every pull
+request, and the test suite (about 2,000 tests) runs on Windows and Linux for each one; see [CONTRIBUTING.md](CONTRIBUTING.md). Design rules, the logo and brand assets live in [design-system/](design-system/README.md).
 Security problems: [SECURITY.md](SECURITY.md).
 
 ## License

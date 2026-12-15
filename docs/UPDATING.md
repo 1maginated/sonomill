@@ -56,7 +56,9 @@ back isn't tried again; the next one is. There is no popup or "is out" message f
 the "Sonomill updated to ..." message after it. A checkout sitting on a Beta tag reports that Beta as its version.
 
 Switching back to Stable never goes backwards by itself: the server stays where it is until a release newer than its
-Beta comes out (after `0.3.1-beta.4` that is `0.3.1` or `0.4.0`). `python updater.py rollback` goes back one install.
+Beta comes out (after `0.3.1-beta.4` that is `0.3.1` or `0.4.0`). Settings > Updates says so and names that release.
+Going back further is left out on purpose: an older version may not read settings or data a newer one already changed.
+`python updater.py rollback` goes back one install, to the version you had just before.
 
 ### A server whose folder isn't a checkout yet
 
