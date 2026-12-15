@@ -74,7 +74,7 @@ function bars14(days) {
     `<i style="--k:${k};height:${Math.max(4, Math.round((100 * (n || 0)) / max))}%"${est ? ' data-est="1"' : ''} title="${esc(day)}: ${n}${est ? ' (estimate, server was off)' : ''}"></i>`).join('')}</div>`;
 }
 function musicHtml(m) {
-  const L = m.listening, N = m.now, P = m.pipeline, R = m.review, C = m.covers;
+  const L = m.listening, N = m.now, P = m.pipeline, C = m.covers;
   if (!L && !N && !P) return waiting('Loading listening and library');
   const parts = [];
   if (N && N.now && N.now.title) {
@@ -98,7 +98,6 @@ function musicHtml(m) {
     prog.push(['Loudness measured', P.rg_measured, P.library, 'pipeline.data.rg_measured']);
   }
   if (C && C.made != null) prog.push(['Square covers made', C.made, (C.made || 0) + (C.to_outpaint || 0), 'covers.data.made']);
-  if (R && R.applied != null && R.approved) prog.push(['Covers in the MP3s', R.applied, R.approved, 'review.data.applied']);
   if (prog.length) {
     parts.push(`<div class="mini-h"><span>Library work</span><a class="more" href="#/library">Open Library ${icon('arrow-right')}</a></div><div class="progs">${prog.map(([l, a, b, s]) => {
       const p = b ? Math.min(100, Math.round((100 * (a || 0)) / b)) : 0;
@@ -176,7 +175,7 @@ export function mount(root, ctx = {}) {
   const hidden = prefs.overview();
   ['needs', 'safety', 'music', 'server', 'running'].forEach(k => { const s = root.querySelector('#sx-' + k); if (s) s.hidden = hidden[k] === false; });
   const $ = id => root.querySelector('#' + id);
-  const music = { listening: null, now: null, pipeline: null, review: null, covers: null };
+  const music = { listening: null, now: null, pipeline: null, covers: null };
 
   function draw() {
     const f = store.get('feed'), err = store.get('feedErr');
@@ -201,13 +200,12 @@ export function mount(root, ctx = {}) {
     const tool = (f.health || {}).tooling || 0;
     put($('td-tool'), tool ? `<a href="#/system/health">${icon('flask-conical')}${tool} dashboard and Lab ${plural(tool, 'notice', 'notices')}</a> <span>kept out of the count above</span>` : '');
   }
-  const drawMusic = () => put(bodyOf(root, 'music'), musicHtml({ listening: music.listening, now: music.now, pipeline: music.pipeline, review: music.review, covers: music.covers }));
+  const drawMusic = () => put(bodyOf(root, 'music'), musicHtml({ listening: music.listening, now: music.now, pipeline: music.pipeline, covers: music.covers }));
 
   const watchers = [
     watchPanel(bodyOf(root, 'music'), 'listening', 120, r => { music.listening = r && r.data; drawMusic(); }),
     watchPanel(bodyOf(root, 'music'), 'listening_now', 30, r => { music.now = r && r.data; drawMusic(); }),
     watchPanel(bodyOf(root, 'music'), 'pipeline', 300, r => { music.pipeline = r && r.data; drawMusic(); }),
-    watchPanel(bodyOf(root, 'music'), 'review', 120, r => { music.review = r && r.data; drawMusic(); }),
     watchPanel(bodyOf(root, 'music'), 'covers', 300, r => { music.covers = r && r.data; drawMusic(); }),
   ];
   draw();

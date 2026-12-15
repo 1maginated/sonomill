@@ -449,8 +449,8 @@ PROXY_TOKEN = HERE / "proxy.token"
 # (13 Dec), the Photos page with its Immich panel (14 Dec, item 35) and the classic /legacy page (14 Dec, owner's decision) were
 # removed, so nothing is denied by path now.
 PROXY_DENY = ()
-# 10 Dec 2026: cover review (/review, /api/review/*, panel "review") is open to the Admin tab. The owner runs the server only
-# through it now, and Navidrome admins are Sonomill admins; ids are checked against the cover list and posts need X-Dash.
+# 15 Dec 2026 (owner's decision): the classic cover review (/review, /api/review/*, panel "review") was removed; Library > Cover
+# review (/api/cover-review/*, panel cover_review_ai) is the only one and is open to the Admin tab.
 # Panels from the private folder (LOCAL_PANELS) are hidden too, without being named here. The cover experiments, model
 # bench and design lab stay named until every server has moved its copies into local/panels.
 PROXY_HIDDEN = set()
@@ -766,37 +766,6 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, res)
 
 
-    def _review(self, method, route, q):
-        """Cover approve/skip page (cover_review.py): this PC, the tailnet or the Admin tab (Navidrome admins). Decisions are
-        recorded under the covers folder; Apply writes approved covers into the MP3s (old pictures saved first, Undo restores)."""
-        if not (self._is_local() or self._is_tailnet()):
-            return self._send(403, {"error": "The cover review only works from this PC or your Tailscale devices."})
-        import cover_review as CR
-        if method == "GET":
-            if route == "/api/review/list":
-                return self._send(200, CR.listing())
-            if route == "/api/review/img":
-                data = CR.image((q.get("id") or [""])[0], (q.get("w") or [""])[0])
-                return self._send(200, data, "image/jpeg") if data else self._send(404, {"error": "no such picture"})
-            if route == "/api/review/apply-status":
-                return self._send(200, CR.apply_status())
-            return self._send(404, {"error": "not found"})
-        if self.headers.get("X-Dash") != "1":
-            return self._send(403, {"error": "missing X-Dash header"})
-        body = self._json(1024)
-        if body is None:
-            return self._send(400, {"error": "bad json"})
-        if route == "/api/review/set":
-            ok, msg = CR.set_decision(str(body.get("id") or ""), str(body.get("d") or ""))
-            if ok:
-                log("cover review %s -> %s from %s" % (body.get("id"), body.get("d") or "cleared", self.client_address[0]))
-            return self._send(200 if ok else 400, {"ok": ok, "error": "" if ok else msg})
-        if route in ("/api/review/apply", "/api/review/undo"):
-            ok, msg = CR.apply_start() if route.endswith("apply") else CR.apply_undo()
-            log("cover review %s from %s: %s" % (route.rsplit("/", 1)[1], self.client_address[0], msg))
-            return self._send(200 if ok else 409, {"ok": ok, "error": "" if ok else msg})
-        return self._send(404, {"error": "not found"})
-
     def _cover_audit(self, method, route, q):
         """Local-only library artwork inventory. It reads audio and writes only review flags, never music files or tags."""
         if not self._is_loopback():
@@ -958,8 +927,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self._action(route)
             if route.startswith("/api/reset/"):
                 return self._reset(route)
-            if route.startswith("/api/review/"):
-                return self._review("POST", route, {})
             if route.startswith("/api/cover-audit/"):
                 return self._cover_audit("POST", route, {})
             # 14 Dec 2026: POST /api/laptop and /api/brain/* were removed with the classic page, their only caller. The laptop switch
@@ -1087,10 +1054,6 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/logs":                         # Phase 6 (S7): the registry only; file contents still come from /api/text (roots and deny list unchanged)
                 import events_journal
                 return self._send(200, events_journal.logs(lambda p: bool(safe_path(p)) and file_kind(p, os.path.basename(p)) == "text"))
-            if path == "/review":
-                return self._send(200, (HERE / "static" / "cover-review.html").read_bytes(), "text/html; charset=utf-8")
-            if path.startswith("/api/review/"):
-                return self._review("GET", path, q)
             if path == "/api/cover-review/img":           # 9 Dec 2026 (cover review v2): previews for Library > Cover review
                 if not (self._is_local() or self._is_tailnet()):
                     return self._send(403, {"error": "Cover previews only open from this PC, your Tailscale devices or the Admin tab."})

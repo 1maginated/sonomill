@@ -6,7 +6,6 @@
     {"id": "genre-tagger", "label": "Genre tagger", "scope": "Navidrome", "path": "C:\\navidrome\\genre-tagger.log"},
     {"id": "artist-maint", "label": "Artist maintenance", "scope": "Navidrome", "path": "C:\\navidrome\\artist-maint.log"},
     {"id": "repair-bad-audio", "label": "Repair bad audio", "scope": "Navidrome", "path": "C:\\navidrome\\repair-bad-audio.log"},
-    {"id": "covers-checker", "label": "Covers checker", "scope": "Navidrome", "path": "C:\\navidrome\\covers_checker.log"},
     {"id": "covers-run-log", "label": "Cover runner events", "scope": "Navidrome", "path": "D:\\Music\\covers\\run-log.jsonl"},
     {"id": "inset-vlm-run", "label": "Inset picture checks", "scope": "Navidrome", "path": "C:\\navidrome\\inset-vlm-run.log"},
     {"id": "inset-detect-rest", "label": "Inset detection (rest)", "scope": "Navidrome", "path": "C:\\navidrome\\digest\\inset-detect-rest.log"},
