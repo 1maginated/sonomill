@@ -62,18 +62,22 @@ account to another browser or phone:
 
 ### Taste sources (since 15 Dec 2026)
 
-A listener can connect their own public Last.fm profile under You > Taste sources, and Sonomill leans their mixes
-toward what they play there. It is off until that listener connects it, and the owner can switch it off for everyone in
-the Admin tab under Listeners > Requests > My music (`listener_dashboard.taste_lastfm`).
+A listener can connect taste sources under You > Taste sources, and Sonomill leans their mixes toward what they play
+there. Each is off until that listener connects it, and the owner can switch each off for everyone in the Admin tab under
+Listeners > Requests > My music (`listener_dashboard.taste_lastfm`, `listener_dashboard.taste_youtube`).
 
-- Only public data is read, by user name: their top songs of the last six months, their loved songs and the last 90
-  days of scrobbles. No Last.fm password or sign-in is asked for or kept.
-- What is kept is reduced to artist, title, play counts and dates, in that listener's own state folder
+- **Last.fm**: only public data is read, by the user name the listener typed: their top songs of the last six months,
+  their loved songs and the last 90 days of scrobbles. No Last.fm password or sign-in is asked for or kept.
+- **YouTube history** (a Google Takeout export): the listener chooses `watch-history.json` on the listener page. Their
+  browser reads the file and sends only the lines that look like music from the last 90 days (video title, channel, how
+  often, when last). Searches, ads, other videos and anything older stay on their device. The server checks those lines
+  again and keeps songs only. Nothing is sent to Google; a newer upload replaces the last one.
+- What is kept is reduced to artist, title, play or watch counts and dates, in that listener's own state folder
   (`digest/users/<uid>/taste/`, the owner's in `digest/taste/`). It is never shown to another listener; the listener
   page shows only counts and times.
-- It can move a song's score by at most 10% ("A little", the default) or 20% ("More"), or not at all ("Off"), and it
-  may add a few new songs to Discovery, at most a quarter of that listener's weekly trial songs.
-- **Disconnect and delete** removes everything read from Last.fm for that listener right away. When a listener is
+- Together the sources can move a song's score by at most 10% ("A little", the default) or 20% ("More"), or not at all
+  ("Off"), and they may add a few new songs to Discovery, at most a quarter of that listener's weekly trial songs.
+- **Disconnect and delete** removes everything kept from that source for that listener right away. When a listener is
   removed with `users-admin.py remove`, their taste folder is listed with what is left behind;
   `python taste_sources.py forget --uid <uid>` deletes it. It is in the nightly backup like the rest of `digest/`, and
   older backups age out with the usual keep count.

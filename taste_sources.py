@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-r"""taste_sources.py (15 Dec 2026, roadmap item 42a): opt-in taste sources a listener connects for themselves.
+r"""taste_sources.py (15 Dec 2026, roadmap items 42a and 42b): opt-in taste sources a listener connects for themselves.
 
-Plan: docs/designs/taste-connectors-42.md (approved by the owner on 15 Dec). This first part is the shared frame and
-Last.fm; Google Takeout (42b) and MyAnimeList (42c) come on their own PRs.
+Plan: docs/designs/taste-connectors-42.md (approved by the owner on 15 Dec). 42a: the shared frame and Last.fm. 42b: YouTube
+history from a Google Takeout export (uploaded, see "YouTube history" below). MyAnimeList (42c) comes on its own PR.
 
 What it does
 - A listener connects Last.fm on the listener page (You > Taste sources) by typing their Last.fm user name. Nothing is read
@@ -41,8 +41,9 @@ sys.path.insert(0, str(HERE))
 import safepath  # noqa: E402
 import users as _users  # noqa: E402
 
-SOURCES = ("lastfm",)                                  # 42b adds "takeout", 42c "mal"
-NAMES = {"lastfm": "Last.fm"}
+SOURCES = ("lastfm", "youtube")                        # 42c adds "mal"
+NAMES = {"lastfm": "Last.fm", "youtube": "YouTube history"}
+KIND = {"lastfm": "name", "youtube": "file"}           # connected by a public user name, or by uploading an export file
 LEVELS = {"off": 0.0, "little": 0.10, "more": 0.20}   # most of a song's score the sources together can make up
 DEFAULT_LEVEL = "little"
 DISCOVERY_SHARE = 0.25                                 # at most a quarter of a listener's weekly trial songs
@@ -69,7 +70,7 @@ def _index_path(uid=None):
     return folder(uid) / "sources.json"
 
 
-DATA_FILES = {"lastfm": "lastfm.json"}     # fixed names: a request only picks one of these, never builds a path
+DATA_FILES = {"lastfm": "lastfm.json", "youtube": "youtube.json"}     # fixed names: a request only picks one of these, never builds a path
 
 
 def data_path(uid, source):
@@ -134,6 +135,8 @@ def connect(uid, source, name, now=None, cfg=None):
     """Connect a source by its public user name. The first read happens on the next scheduler run (within 8 minutes)."""
     if source not in SOURCES:
         raise TasteError(400, "Unknown source.")
+    if KIND[source] != "name":
+        raise TasteError(400, "Connect %s by uploading its file." % NAMES[source])
     if not allowed(source, cfg):
         raise TasteError(403, "%s is switched off on this server." % NAMES[source])
     name = str(name or "").strip()
@@ -173,6 +176,8 @@ def ask_update(uid, source, now=None):
     s = d["sources"].get(source)
     if not s:
         raise TasteError(404, "%s isn't connected." % NAMES.get(source, "That source"))
+    if KIND.get(source) != "name":
+        raise TasteError(400, "Upload a new %s file to update it." % NAMES[source])
     s["wanted_at"] = now or time.time()
     _save(uid, d)
     return d
@@ -292,6 +297,89 @@ def fetch_lastfm(name, now, key, http=None):
     return {"user": name, "fetched_at": now, "top": top, "loved": loved, "recent": recent}
 
 
+# ------------------------------------------------------------------------------------------------ YouTube history (42b)
+# The listener picks watch-history.json from a Google Takeout export ("YouTube and YouTube Music", history, JSON format).
+# The listener page reads the file in the browser and sends only the lines that can be music from the last 90 days, counted
+# per video ({title, channel, count, last, music}); the full history never leaves their device. parse_youtube() checks and
+# reduces those lines again here, so the server never relies on the page: only artist, title, a count and a date are kept.
+YT_MAX_ROWS = 4000
+YT_MAX_BYTES = 1_000_000                               # what the upload route accepts (the page sends far less)
+_WATCHED = re.compile(r"^(?:Watched|Vu|A regardé|Visto|Has visto|Assistiu a|Angesehen:?|Bekeken|Guardato|Obejrzano)\s+", re.I)
+_VEVO = re.compile(r"VEVO$")
+_DASH = re.compile(r" [-\u2013\u2014] ")              # on whitespace already collapsed to single spaces (linear time)
+
+
+def _one_space(s):
+    return " ".join(str(s or "").split())
+
+
+def _yt_song(title, channel, music):
+    """(artist, title) when a watched video is a song, else None. Songs are: YouTube Music plays, "Artist - Topic" channels
+    (YouTube's own song uploads), VEVO channels, and "Artist - Title" videos posted by that artist's channel."""
+    title = _WATCHED.sub("", _one_space(str(title or "")[:400]))[:300]
+    channel = _one_space(str(channel or "")[:300])[:200]
+    if not title or not channel or title.startswith("http"):
+        return None
+    if channel.lower().endswith(" - topic") and len(channel) > 8:
+        return channel[:-8], title
+    parts = _DASH.split(title, maxsplit=1)
+    if len(parts) == 2 and parts[0] and parts[1]:
+        left = norm_artist(parts[0])
+        chan = norm(_VEVO.sub("", channel))
+        if left and (left == chan or chan.startswith(left) or left.startswith(chan) or music or _VEVO.search(channel)):
+            return parts[0], parts[1]
+    if music or _VEVO.search(channel):
+        return _VEVO.sub("", channel).strip() or channel, title
+    return None
+
+
+def parse_youtube(rows, now):
+    """The page's lines -> {"songs": [{artist, title, count, last}]}, music from the last 90 days only, most watched first."""
+    if not isinstance(rows, list):
+        raise TasteError(400, "That file couldn't be read. Pick watch-history.json from your Takeout export.")
+    since, out = now - RECENT_DAYS * 86400, {}
+    for r in rows[:YT_MAX_ROWS]:
+        if not isinstance(r, dict):
+            continue
+        try:
+            last, n = float(r.get("last")), int(r.get("count") or 1)
+        except (TypeError, ValueError):
+            continue
+        if last < since or last > now + 86400 or n < 1:
+            continue
+        song = _yt_song(r.get("title"), r.get("channel"), bool(r.get("music")))
+        if not song:
+            continue
+        art, tit = song[0][:200], song[1][:200]
+        k = (norm_artist(art), norm(tit))
+        if not k[0] or not k[1]:
+            continue
+        o = out.setdefault(k, {"artist": art, "title": tit, "count": 0, "last": 0})
+        o["count"] += min(n, 500)
+        o["last"] = max(o["last"], int(last))
+    songs = sorted(out.values(), key=lambda x: (-x["count"], -x["last"]))
+    return {"songs": songs}
+
+
+def import_youtube(uid, rows, now=None, cfg=None):
+    """Connect (or refresh) the YouTube source from an upload. Replaces what an earlier upload kept."""
+    if not allowed("youtube", cfg):
+        raise TasteError(403, "%s is switched off on this server." % NAMES["youtube"])
+    now = now or time.time()
+    data = parse_youtube(rows, now)
+    if not data["songs"]:
+        raise TasteError(400, "No music from the last 90 days was found in that file. Pick watch-history.json from a "
+                              "Takeout export of \"YouTube and YouTube Music\" history, in JSON format.")
+    data["fetched_at"] = now
+    _write(data_path(uid, "youtube"), data)
+    d = load(uid)
+    old = d["sources"].get("youtube") or {}
+    d["sources"]["youtube"] = {"user": "", "connected_at": old.get("connected_at") or now, "updated_at": now,
+                               "wanted_at": None, "matched": len(data["songs"]), "error": ""}
+    _save(uid, d)
+    return d
+
+
 # ------------------------------------------------------------------------------------------------ matching
 _BRACKET = re.compile(r"[\(\[][^\)\]]*[\)\]]")
 _FEAT = re.compile(r"\s+(feat\.?|ft\.?|featuring|with)\s.*$", re.I)
@@ -323,36 +411,49 @@ def _ours(row, played):
 
 
 def taste_counts(uid, songs=None, sonomill_plays=None):
-    """{(artist, title): (strength 0..1, reason)} and {artist: strength} from every connected source."""
+    """({(artist, title): (strength 0..1, reason)}, {artist: (strength 0..1, reason)}) from every connected source."""
     d = load(uid)
     tracks, artists = {}, {}
+
+    def put(table, key, v, why):
+        if key and v > table.get(key, (0, ""))[0]:
+            table[key] = (v, why)
+
+    def artist_strengths(counts, why):
+        top_n = max(counts.values()) if counts else 0
+        for a, n in counts.items():
+            if a and top_n:
+                put(artists, a, 0.15 + 0.25 * n / top_n, why)
+
     if "lastfm" in d["sources"] and allowed("lastfm"):
         data = _read(data_path(uid, "lastfm"), {})
         played = _plays_index(songs or {}, sonomill_plays)
-
-        def put(key, v, why):
-            if v > tracks.get(key, (0, ""))[0]:
-                tracks[key] = (v, why)
-
         for r in data.get("loved") or []:
-            put((norm_artist(r["artist"]), norm(r["title"])), 1.0, "you loved this on Last.fm")
+            put(tracks, (norm_artist(r["artist"]), norm(r["title"])), 1.0, "you loved this on Last.fm")
         top = data.get("top") or []
         for i, r in enumerate(top):
-            put((norm_artist(r["artist"]), norm(r["title"])), 0.9 - 0.5 * i / max(1, len(top)), "one of your top songs on Last.fm")
+            put(tracks, (norm_artist(r["artist"]), norm(r["title"])), 0.9 - 0.5 * i / max(1, len(top)), "one of your top songs on Last.fm")
         recent = [r for r in data.get("recent") or [] if not _ours(r, played)]
-        counts = {}
+        counts, acounts = {}, {}
         for r in recent:
             k = (norm_artist(r["artist"]), norm(r["title"]))
             counts[k] = counts.get(k, 0) + 1
-            a = norm_artist(r["artist"])
-            artists[a] = artists.get(a, 0) + 1
+            acounts[k[0]] = acounts.get(k[0], 0) + 1
         for k, n in counts.items():
-            put(k, min(0.8, 0.3 + 0.1 * n), "you play this on Last.fm")
+            put(tracks, k, min(0.8, 0.3 + 0.1 * n), "you play this on Last.fm")
         for r in top:
             a = norm_artist(r["artist"])
-            artists[a] = artists.get(a, 0) + int(r.get("count") or 1)
-        top_artist = max(artists.values()) if artists else 0
-        artists = {a: 0.15 + 0.25 * n / top_artist for a, n in artists.items() if a} if top_artist else {}
+            acounts[a] = acounts.get(a, 0) + int(r.get("count") or 1)
+        artist_strengths(acounts, "on Last.fm")
+    if "youtube" in d["sources"] and allowed("youtube"):
+        data = _read(data_path(uid, "youtube"), {})
+        acounts = {}
+        for r in data.get("songs") or []:
+            k = (norm_artist(r["artist"]), norm(r["title"]))
+            n = int(r.get("count") or 1)
+            put(tracks, k, min(0.8, 0.3 + 0.1 * n), "you watch this on YouTube")
+            acounts[k[0]] = acounts.get(k[0], 0) + n
+        artist_strengths(acounts, "on YouTube")
     return tracks, artists
 
 
@@ -370,7 +471,8 @@ def signals(uid, songs, sonomill_plays=None):
         if hit:
             out[sid] = hit
         elif a in artists:
-            out[sid] = (artists[a], "you play %s on Last.fm" % (s.get("artist") or "this artist"))
+            v, where = artists[a]
+            out[sid] = (v, "you play %s %s" % (s.get("artist") or "this artist", where))
     return out
 
 
@@ -384,25 +486,30 @@ def boost(score, strength, share):
 
 
 def discovery_picks(uid, known, limit):
-    """Songs the listener plays elsewhere and doesn't have: [(artist, title, reason)], strongest first. `known(artist,
-    title)` says whether a song is already in the library, on trial or cooling down."""
+    """Songs the listener plays elsewhere and doesn't have: [(artist, title, reason, source)], strongest first.
+    `known(artist, title)` says whether a song is already in the library, on trial or cooling down."""
     if limit <= 0 or not cap(uid):
         return []
     d = load(uid)
-    if "lastfm" not in d["sources"] or not allowed("lastfm"):
-        return []
-    data = _read(data_path(uid, "lastfm"), {})
-    rows = [(r, 1.0, "loved on Last.fm") for r in data.get("loved") or []]
-    top = data.get("top") or []
-    rows += [(r, 0.9 - 0.5 * i / max(1, len(top)), "top song on Last.fm") for i, r in enumerate(top)]
+    rows = []
+    if "lastfm" in d["sources"] and allowed("lastfm"):
+        data = _read(data_path(uid, "lastfm"), {})
+        rows += [(r, 1.0, "loved on Last.fm", "lastfm") for r in data.get("loved") or []]
+        top = data.get("top") or []
+        rows += [(r, 0.9 - 0.5 * i / max(1, len(top)), "top song on Last.fm", "lastfm") for i, r in enumerate(top)]
+    if "youtube" in d["sources"] and allowed("youtube"):
+        data = _read(data_path(uid, "youtube"), {})
+        # only songs watched at least twice: one view is often an autoplay or a link someone sent
+        rows += [(r, min(0.85, 0.4 + 0.1 * int(r.get("count") or 1)), "watched %d times on YouTube" % int(r.get("count") or 1),
+                  "youtube") for r in data.get("songs") or [] if int(r.get("count") or 1) >= 2]
     rows.sort(key=lambda x: -x[1])
     out, seen = [], set()
-    for r, _v, why in rows:
+    for r, _v, why, src in rows:
         k = (norm_artist(r["artist"]), norm(r["title"]))
         if k in seen or known(r["artist"], r["title"]):
             continue
         seen.add(k)
-        out.append((r["artist"], r["title"], why))
+        out.append((r["artist"], r["title"], why, src))
         if len(out) >= limit:
             break
     return out
@@ -413,8 +520,8 @@ def discovery_limit(weekly_cap):
 
 
 # ------------------------------------------------------------------------------------------------ updates
-def due(entry, now):
-    if not entry:
+def due(entry, now, source="lastfm"):
+    if not entry or KIND.get(source) != "name":        # an uploaded file is only replaced by a new upload
         return False
     if entry.get("wanted_at") and (not entry.get("updated_at") or entry["wanted_at"] > entry["updated_at"]):
         return True
@@ -428,7 +535,7 @@ def update(uid, source, now=None, fetch=None, key=None):
     s = d["sources"].get(source)
     if not s:
         return None
-    if not allowed(source):
+    if not allowed(source) or KIND.get(source) != "name":
         return s
     try:
         data = (fetch or fetch_lastfm)(s["user"], now, key if key is not None else _lfm_key())
@@ -450,7 +557,7 @@ def update_due(now=None, uids=None):
     done = 0
     for uid in uids if uids is not None else [u["uid"] for u in _users.all()]:
         for source, entry in load(uid)["sources"].items():
-            if due(entry, now) and allowed(source):
+            if due(entry, now, source) and allowed(source):
                 r = update(uid, source, now)
                 done += 1
                 print("%s %s: %s" % (uid, source, r.get("error") or "ok, %d rows" % r.get("matched", 0)))
@@ -463,7 +570,7 @@ def view(uid, cfg=None):
     rows = []
     for source in SOURCES:
         s = d["sources"].get(source)
-        rows.append({"id": source, "name": NAMES[source], "allowed": allowed(source, cfg), "connected": bool(s),
+        rows.append({"id": source, "name": NAMES[source], "kind": KIND[source], "allowed": allowed(source, cfg), "connected": bool(s),
                      "user": (s or {}).get("user", ""), "updated_at": (s or {}).get("updated_at"),
                      "pending": bool(s and (s.get("wanted_at") or 0) > (s.get("updated_at") or 0)),
                      "matched": (s or {}).get("matched", 0), "error": (s or {}).get("error", "")})
