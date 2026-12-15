@@ -326,7 +326,8 @@ class Panel(Base):
         self.assertEqual(len(c.asked), 1)
         self.assertEqual(UP.pending()["tag"], "v0.3.0")
         self.assertEqual(UP.pending()["by"], "milique")
-        self.assertEqual(self.f.cmds, [], "the dashboard never runs the install itself")
+        # the dashboard never runs the install itself; on Windows it only starts the Sonomill Updater task (15 Dec 2026)
+        self.assertEqual([c for c in self.f.cmds if c[:2] != ["schtasks", "/Run"]], [])
 
     def test_install_only_the_newest(self):
         code, _ = self.P.act("install", {"tag": "v0.2.1"}, Ctx())
