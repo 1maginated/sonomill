@@ -129,7 +129,7 @@ class ConfigEditor(unittest.TestCase):
 
 class Send(unittest.TestCase):
     def test_send_failure_is_swallowed(self):
-        with mock.patch.dict(sys.modules, {"health_alerts": None}):
+        with mock.patch.dict(sys.modules, {"health_alerts": None, "sonomill.ops.health_alerts": None}):
             admin_alert._send("t", "x")                       # ImportError inside: must not raise
 
 

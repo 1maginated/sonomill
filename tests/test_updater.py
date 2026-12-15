@@ -42,7 +42,7 @@ class Fake:
         if "checkout" in s:
             self.switched = "a" * 40 not in s
             return 0, ""
-        if "backup.py status" in s:
+        if "sonomill.ops.backup status" in s:
             return 0, json.dumps(self.backup_json)
         return 0, ""
 
@@ -90,7 +90,7 @@ class Install(Base):
         steps = [s["step"] for s in rec["steps"]]
         self.assertEqual(steps, ["checks", "backup", "probe", "switch", "health"])
         cmds = self.cmd_text()
-        i_backup = next(i for i, c in enumerate(cmds) if "backup.py run" in c)
+        i_backup = next(i for i, c in enumerate(cmds) if "sonomill.ops.backup run" in c)
         i_stop = next(i for i, c in enumerate(cmds) if "Stop-ScheduledTask" in c)
         i_co = next(i for i, c in enumerate(cmds) if "checkout" in c)
         i_pip = next(i for i, c in enumerate(cmds) if "pip install" in c)
@@ -135,7 +135,7 @@ class Install(Base):
         self.f.dirty = " M dashboard/server.py"
         rec = UP.install("v0.2.1", lay="git")
         self.assertEqual(rec["result"], "stopped")
-        self.assertFalse(any("checkout" in c or "backup.py run" in c for c in self.cmd_text()))
+        self.assertFalse(any("checkout" in c or "sonomill.ops.backup run" in c for c in self.cmd_text()))
 
     def test_edited_runtime_file_does_not_stop(self):
         self.f.dirty = " M password-resets.json"
@@ -166,7 +166,7 @@ class Install(Base):
         self.assertIn("v0.2.1", rec["message"])
 
     def test_failed_backup_stops(self):
-        self.f.fail.add("backup.py run")
+        self.f.fail.add("sonomill.ops.backup run")
         rec = UP.install("v0.2.1", lay="git")
         self.assertEqual(rec["result"], "stopped")
         self.assertFalse(any("checkout" in c for c in self.cmd_text()))
@@ -176,7 +176,7 @@ class Install(Base):
         rec = UP.install("v0.2.1", lay="git")
         self.assertEqual(rec["result"], "done")
         self.assertFalse(rec["backup"]["restic"])
-        self.assertFalse(any("backup.py run" in c for c in self.cmd_text()))
+        self.assertFalse(any("sonomill.ops.backup run" in c for c in self.cmd_text()))
 
     def test_major_and_older_versions_are_refused(self):
         self.assertEqual(UP.install("v1.0.0", lay="git")["result"], "stopped")

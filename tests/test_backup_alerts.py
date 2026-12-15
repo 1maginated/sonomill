@@ -12,8 +12,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import backup  # noqa: E402
-import health_alerts  # noqa: E402
+from sonomill.ops import backup  # noqa: E402
+from sonomill.ops import health_alerts  # noqa: E402
 
 FAKE_RESTIC = r'''#!/usr/bin/env python3
 import json, os, sys

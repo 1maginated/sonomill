@@ -106,7 +106,7 @@ def _phone_seen():
 
 
 def _backup_facts():
-    import backup
+    from sonomill.ops import backup
     repo, local = backup.repository()
     st = backup.read_status() or {}
     same = None
@@ -116,6 +116,17 @@ def _backup_facts():
     return {"backup_local": local, "backup_same_disk": same, "backup_ok": bool(st.get("ok")) and not st.get("off"),
             "backup_off": bool(st.get("off")) or not backup.settings().get("enabled", True),
             "restic": bool(_try(backup.restic_bin))}
+
+
+def _alerts_set():
+    from sonomill.ops import health_alerts
+    t = health_alerts.targets()
+    return bool(t.get("ntfy") or t.get("webhook"))
+
+
+def _alerts_failing():
+    from sonomill.ops import health_alerts
+    return [k for k, _a, _w in health_alerts.failing() if k != "heartbeat"]
 
 
 def _stop_gb():
@@ -138,9 +149,8 @@ def facts():
     f["main_link"] = _try(lambda: bool(users.source_url(users.OWNER_UID, "main")))
     f["songs"] = _try(lambda: _has_audio(lib)) if f["music_exists"] else False
     f.update(_try(_backup_facts, {}) or {})
-    f["alerts"] = _try(lambda: bool(__import__("health_alerts").targets().get("ntfy")
-                                    or __import__("health_alerts").targets().get("webhook")))
-    f["alerts_failing"] = _try(lambda: [k for k, _a, _w in __import__("health_alerts").failing() if k != "heartbeat"], [])
+    f["alerts"] = _try(_alerts_set)
+    f["alerts_failing"] = _try(_alerts_failing, [])
     f["contact"] = _try(lambda: bool(__import__("sonokeys").get("musicbrainz_contact")))
     f["phone"] = _try(_phone_seen)
     return f

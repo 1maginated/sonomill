@@ -96,6 +96,10 @@ Before you update: if you run Sonomill from a git checkout and `git pull` stops 
   `CHANGELOG.md`, so open pull requests no longer conflict with each other when one merges. `python tools/changelog.py`
   shows the result, and the release step folds the files in.
 
+- Backups, health alerts, the morning check and the run log moved into the sonomill package (`sonomill/ops/`), the
+  first step of the package move. Their old names still work in the scheduler, in your own `schedule.json` and with
+  `sonomill script backup.py ...`. Running from a copy of the repository, use `python -m sonomill.ops.backup ...`.
+
 ### Fixed
 
 - Dashboard panels stay readable with liquid glass turned up. At the top of the slider the panels lost almost all their

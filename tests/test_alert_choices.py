@@ -11,7 +11,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import health_alerts as H  # noqa: E402
+from sonomill.ops import health_alerts as H  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("panel_alert_settings_test", ROOT / "dashboard" / "panels" / "alert_settings.py")
 P = importlib.util.module_from_spec(_spec)
@@ -75,7 +75,7 @@ class ChoiceTest(unittest.TestCase):
     def test_every_feedhealth_key_has_a_row(self):
         import re
         keys = set()
-        for f in ("feedhealth.py", "backup.py", "listener_library.py", "funnelstat.py", "publicpath.py"):
+        for f in ("feedhealth.py", "sonomill/ops/backup.py", "listener_library.py", "funnelstat.py", "publicpath.py"):
             p = ROOT / f
             if p.exists():
                 keys |= set(re.findall(r'"key": "([a-z]+:[a-z-]+)"', p.read_text(encoding="utf-8")))

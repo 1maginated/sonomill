@@ -29,7 +29,7 @@ Each install, in order:
 
 1. Checks that the folder is a clean checkout of this repository and that the release tag exists. Edited tracked files
    stop the update before anything changes.
-2. Backs up: `backup.py run` when backups are set up, and always a copy of the settings files in
+2. Backs up: `sonomill script backup.py run` when backups are set up, and always a copy of the settings files in
    `local/update-backups/<time>/`.
 3. Notes which of the dashboard and the listener page answer.
 4. Stops the services, checks out the release, runs `pip install -r requirements.txt`, starts the services again.
@@ -78,8 +78,9 @@ The updater needs a checkout of this repository. To turn an older, hand-copied f
 ## Before any update: back up
 
 ```sh
-python backup.py run          # Docker: docker compose exec scheduler python backup.py run
-python backup.py status       # check the new snapshot is listed
+sonomill script backup.py run      # Docker: docker compose exec scheduler sonomill script backup.py run
+sonomill script backup.py status   # check the new snapshot is listed
+# From a copy of the repository: python -m sonomill.ops.backup run (and status)
 ```
 
 That backup holds your settings, users, keys and a copy of Navidrome's database (see [BACKUPS.md](BACKUPS.md)). If
@@ -138,7 +139,7 @@ first, and keep server-only scripts in `local/` (git-ignored). After that, an up
 
 ```powershell
 cd C:\navidrome
-python backup.py run
+python -m sonomill.ops.backup run
 git rev-parse HEAD | Out-File ..\sonomill-before-update.txt
 
 # 1. Stop the long-running tasks

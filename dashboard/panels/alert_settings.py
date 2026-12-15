@@ -22,7 +22,7 @@ WORDS = {"off": "off", "warn": "warnings and problems", "bad": "problems only"}
 
 
 def _targets():
-    import health_alerts as H
+    from sonomill.ops import health_alerts as H
     try:
         t = H.targets()
     except Exception:
@@ -31,7 +31,7 @@ def _targets():
 
 
 def _last_state():
-    import health_alerts as H
+    from sonomill.ops import health_alerts as H
     try:
         return H._load_state()
     except Exception:
@@ -43,7 +43,7 @@ NAMES = {"ntfy": "ntfy", "webhook": "the webhook", "heartbeat": "the check-in ad
 
 def _delivery(t):
     """What happened to the last message each configured target was sent (15 Dec 2026). Times and a short reason only."""
-    import health_alerts as H
+    from sonomill.ops import health_alerts as H
     try:
         d = H.delivery()
     except Exception:
@@ -58,7 +58,7 @@ def _delivery(t):
 
 def delivery_alerts(t=None, d=None):
     """One warning per configured target whose last message failed. Shared with admin_setup's alerts step."""
-    import health_alerts as H
+    from sonomill.ops import health_alerts as H
     try:
         bad = H.failing(d, t)
     except Exception:
@@ -73,7 +73,7 @@ def delivery_alerts(t=None, d=None):
 
 
 def get():
-    import health_alerts as H
+    from sonomill.ops import health_alerts as H
     cfg = H.settings()
     own = cfg.get("checks") if isinstance(cfg.get("checks"), dict) else {}
     quiet = set(cfg.get("quiet") or [])
@@ -97,7 +97,7 @@ def get():
 
 
 def _describe(changes, cfg):
-    import health_alerts as H
+    from sonomill.ops import health_alerts as H
     names = {k: n for k, n, _w in H.CATALOG}
     out = []
     if "enabled" in changes and bool(changes["enabled"]) != bool(cfg.get("enabled", True)):
@@ -115,7 +115,7 @@ def _describe(changes, cfg):
 
 
 def act(action, body, ctx):
-    import health_alerts as H
+    from sonomill.ops import health_alerts as H
     if action == "list":
         return 200, get()["data"]
     if action == "save":

@@ -253,14 +253,14 @@ def _fetch():
 
 def _targets():
     try:
-        import health_alerts
+        from sonomill.ops import health_alerts
         return {k: v for k, v in health_alerts.targets().items() if v and k != "heartbeat"}
     except Exception:
         return {}
 
 
 def _send(title, text):
-    import health_alerts
+    from sonomill.ops import health_alerts
     return health_alerts.send(health_alerts.targets(), title, text, "info")
 
 

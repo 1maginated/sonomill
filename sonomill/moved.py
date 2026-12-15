@@ -1,0 +1,22 @@
+"""Old file names of scripts that moved into the sonomill package (cleanup plan, stage 4).
+
+A user's own schedule.json, the docs they followed and their habits name scripts by file, like "backup.py". When a script
+moves into sonomill/<area>/, its old name goes here, and the scheduler and `sonomill script` run the module instead
+(python -m sonomill.<area>.<name>) with the app folder as the working folder. Only plain names in the app folder are
+looked up: an absolute path, or a file in another folder, is someone's own script and runs as it is.
+"""
+MOVED = {
+    # 11 Dec 2026, first area: Sonomill's own upkeep (sonomill/ops/)
+    "backup.py": "sonomill.ops.backup",
+    "health_alerts.py": "sonomill.ops.health_alerts",
+    "morning-check.py": "sonomill.ops.morning_check",
+    "runlog.py": "sonomill.ops.runlog",
+}
+
+
+def module_for(name):
+    """The module that replaced this script name, or None."""
+    n = str(name).replace("\\", "/")
+    while n.startswith("./"):
+        n = n[2:]
+    return MOVED.get(n)

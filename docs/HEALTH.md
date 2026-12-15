@@ -63,7 +63,7 @@ is still bad, and a "Fixed" message when it recovers. Set any of these under **S
 Test it from a terminal too:
 
 ```sh
-docker compose exec scheduler python health_alerts.py --test
+docker compose exec scheduler sonomill script health_alerts.py --test
 ```
 
 ### Choosing which alerts you get

@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 
 import admin_setup  # noqa: E402
 import feedhealth  # noqa: E402
-import health_alerts as H  # noqa: E402
+from sonomill.ops import health_alerts as H  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("panel_alert_settings_delivery", ROOT / "dashboard" / "panels" / "alert_settings.py")
 P = importlib.util.module_from_spec(_spec)

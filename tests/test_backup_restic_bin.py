@@ -14,7 +14,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import backup  # noqa: E402
+from sonomill.ops import backup  # noqa: E402
 
 
 def _touch(p):

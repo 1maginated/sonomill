@@ -12,7 +12,7 @@ TITLE = "Sonomill security setting changed"
 
 def _send(title, text):
     try:
-        import health_alerts
+        from sonomill.ops import health_alerts
         health_alerts.send(health_alerts.targets(), title, text, "warn")
     except Exception:                                          # no targets, offline, or an older health_alerts: never fail a save
         pass

@@ -170,7 +170,7 @@ function sonoBackup(b) {
   if (b.error) return unavailable('The backup status could not be read: ' + b.error);
   const where = `<p class="muted">Saved to ${esc(b.repository || 'not set')}.${b.local_only ? ' That copy is on this computer only, so it does not survive a dead disk: add an off-site location under Settings, Services &amp; keys, Backup location.' : ''}</p>`;
   if (!b.restic) return `<div class="calm bad">${icon('triangle-alert', 'lg')}<span><b>restic is not installed.</b> Backups cannot run until it is (Windows: winget install restic.restic).</span></div>` + where;
-  if (!b.ran) return `<div class="calm">${icon('clock', 'lg')}<span><b>No backup yet.</b> The first one runs tonight at 05:15, or now with <code>python backup.py run</code>.</span></div>` + where;
+  if (!b.ran) return `<div class="calm">${icon('clock', 'lg')}<span><b>No backup yet.</b> The first one runs tonight at 05:15, or now with <code>sonomill script backup.py run</code>.</span></div>` + where;
   if (b.off) return `<div class="calm bad">${icon('triangle-alert', 'lg')}<span><b>Backups are switched off</b> in config.json (backup.enabled).</span></div>`;
   const size = n => n == null ? 'n/a' : n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : (n / 1e6).toFixed(1) + ' MB';
   const items = [
@@ -188,10 +188,10 @@ function backups(root) {
     ${section({ id: 'sono', ic: 'hard-drive', title: 'Sonomill backup', sub: 'settings, play history, database and covers, every night', body: waiting('Checking') })}
     ${section({ id: 'nd', ic: 'music', title: 'Music database', sub: "Navidrome's nightly copy", body: waiting('Checking') })}
     ${section({ id: 'restore', ic: 'file-text', title: 'How to restore', sub: '', cls: 'full', body: `<ol class="restore-steps">
-      <li>List the backups: <code>python backup.py snapshots</code> (Docker: <code>docker compose exec scheduler python backup.py snapshots</code>).</li>
-      <li>Restore one into an empty folder: <code>python backup.py restore latest --target /tmp/restore</code>. Nothing live is overwritten.</li>
-      <li>Stop Sonomill, copy back the files you need, and start it again. On a new machine, first type in the old password with <code>python backup.py password --set</code>.</li></ol>
-      <p class="muted">Step by step, including a whole new machine: docs/BACKUPS.md in the Sonomill repository. Keep the backup password (<code>python backup.py password</code>) somewhere off this machine.</p>` })}</div>`;
+      <li>List the backups: <code>sonomill script backup.py snapshots</code> (Docker: <code>docker compose exec scheduler sonomill script backup.py snapshots</code>).</li>
+      <li>Restore one into an empty folder: <code>sonomill script backup.py restore latest --target /tmp/restore</code>. Nothing live is overwritten.</li>
+      <li>Stop Sonomill, copy back the files you need, and start it again. On a new machine, first type in the old password with <code>sonomill script backup.py password --set</code>.</li></ol>
+      <p class="muted">Step by step, including a whole new machine: docs/BACKUPS.md in the Sonomill repository. Keep the backup password (<code>sonomill script backup.py password</code>) somewhere off this machine.</p>` })}</div>`;
   const stopW = tickWaits(root);
   const stop = feedWatch(() => {
     const f = store.get('feed');

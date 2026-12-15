@@ -10,7 +10,7 @@ Beta also takes pre-releases. A new major version is never installed this way.
 
 One install, in order. Any failure before the switch stops with nothing changed; any failure after it rolls back.
   1. checks   this folder is a git checkout of 1maginated/sonomill with no edited tracked files; the release tag exists
-  2. backup   python backup.py run when backups are set up (restic installed and run once), and always a copy of the settings files in
+  2. backup   python -m sonomill.ops.backup run when backups are set up (restic installed and run once), and always a copy of the settings files in
               local/update-backups/<time>/ (local/ is git-ignored)
   3. probe    which of the dashboard (4540 /healthz) and the listener page (4541 /api/ping) answer now
   4. switch   stop the services, git checkout <tag>, pip install -r requirements.txt, start the services
@@ -94,22 +94,22 @@ def _sleep(s):
 
 def _notify(title, text, level):
     try:
-        import health_alerts
+        from sonomill.ops import health_alerts
         health_alerts.send(health_alerts.targets(), title, text, level)
     except Exception:
         pass
 
 
 def _backup_tool():
-    """Run backup.py when backups are set up. -> (ran, ok)."""
-    code, out = _run([sys.executable, "backup.py", "status", "--json"], timeout=60)
+    """Run the backup (sonomill.ops.backup) when backups are set up. -> (ran, ok)."""
+    code, out = _run([sys.executable, "-m", "sonomill.ops.backup", "status", "--json"], timeout=60)
     try:
         st = json.loads(out[out.index("{"):]) if code == 0 else {}
     except ValueError:
         st = {}
     if not (st.get("restic") and st.get("password_set")):    # restic missing or never run: the settings copy stands in
         return False, True
-    code, _ = _run([sys.executable, "backup.py", "run"], timeout=3600)
+    code, _ = _run([sys.executable, "-m", "sonomill.ops.backup", "run"], timeout=3600)
     return True, code == 0
 
 
@@ -324,7 +324,7 @@ def _backup(stamp):
         raise Stop("could not copy the settings files (%s)" % type(e).__name__)
     ran, ok = _backup_tool()
     if not ok:
-        raise Stop("the backup failed, so nothing was installed (python backup.py status)")
+        raise Stop("the backup failed, so nothing was installed (sonomill script backup.py status)")
     return {"copy": str(dest.relative_to(ROOT)), "files": copied, "restic": ran}
 
 

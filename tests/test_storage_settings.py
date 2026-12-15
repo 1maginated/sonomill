@@ -16,7 +16,7 @@ for p in (ROOT, ROOT / "dashboard"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import backup                      # noqa: E402
+from sonomill.ops import backup     # noqa: E402
 import diskguard                   # noqa: E402
 import sonopaths                   # noqa: E402
 import storage_settings as S       # noqa: E402
