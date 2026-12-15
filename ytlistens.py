@@ -34,7 +34,7 @@ OUT = _users.state_dir() / "yt-discovery-candidates.tsv"
 NDB = str(_sp.NDB)
 ENABLED = os.environ.get("YT_PLAYS", "1") != "0"
 MIN_PLAYS, MIN_DAYS = 3, 2
-TT = timezone(timedelta(hours=-4))
+TT = _sp.TZ                  # 10 Dec 2026: config "timezone" (was a fixed UTC-4)
 NOISE = re.compile(r"\b(official|music video|mv|lyric video|lyrics|audio|video|hd|4k|visualizer|topic)\b")
 VID = re.compile(r"(?:[?&]v=|youtu\.be/|/shorts/|/embed/)([A-Za-z0-9_-]{11})")
 

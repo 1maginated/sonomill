@@ -93,12 +93,19 @@ The first run downloads the whole playlist and can take a while. Navidrome picks
 
 ## 7. Schedule it
 
-Each `Register-*.ps1` script registers one Windows scheduled task. Start with the nightly digest and the boot check. The dashboard has its own script, `contrib\windows\Register-DashboardTask.ps1`. (The playlist sync is a scheduled task on the original server too, but it doesn't have a `Register-*.ps1` script yet. Adding one is on the release plan.)
+Each `Register-*.ps1` script registers one Windows scheduled task. Start with the nightly digest and the boot check. The dashboard has its own script, `contrib\windows\Register-DashboardTask.ps1`. Updates from Admin > Settings > Updates need `Register-UpdaterTask.ps1` ([UPDATING.md](../../docs/UPDATING.md)). (The playlist sync is a scheduled task on the original server too, but it doesn't have a `Register-*.ps1` script yet. Adding one is on the release plan.)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File contrib\windows\Register-BootCheckTask.ps1
 powershell -ExecutionPolicy Bypass -File contrib\windows\Register-DigestTask.ps1
+powershell -ExecutionPolicy Bypass -File contrib\windows\Register-BackupTask.ps1
+powershell -ExecutionPolicy Bypass -File contrib\windows\Register-TempoTiersTask.ps1
 ```
+
+The nightly digest also writes Slowed / Sped Up / Nightcore and your activity tags into the Genre field, but only after you
+have written them once by hand (`python tempo_tags.py --apply`, then `python activity_tags.py --apply`). Until then each night
+is a dry run that refreshes the preview in Library > Activity tags. `Register-TempoTiersTask.ps1` adds the weekly speed
+measuring that gives slowed songs their tier ([TEMPO-TAGS.md](../../docs/TEMPO-TAGS.md)).
 
 Then open the listener page at `http://localhost:4541/sonomill/` and sign in with a Navidrome admin login; the dashboard
 is its Admin tab (on the server itself it also opens at `http://localhost:4540`).

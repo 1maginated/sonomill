@@ -32,8 +32,6 @@ SERVICE_NAMES = ("lmstudio", "comfy")
 _bad_tokens: dict[str, list[float]] = {}
 _lock_until: dict[str, float] = {}
 _auth_lock = threading.Lock()
-_git_lock = threading.Lock()
-GIT_PULL_TIMEOUT = 120
 THROTTLE_BITS = ((0x1, "gpu_idle"), (0x2, "app_clocks"), (0x4, "sw_power_cap"), (0x8, "hw_slowdown"), (0x10, "sync_boost"),
                  (0x20, "sw_thermal"), (0x40, "hw_thermal"), (0x80, "hw_power_brake"), (0x100, "display_clocks"))
 
@@ -77,41 +75,7 @@ def _read_config(path: Path) -> dict:
     if not isinstance(services, dict):
         services = {}
     return {"address": str(ip), "port": port, "token": token, "services": services,
-            "services_file": str(services_file), "git_pull_script": _git_script(value.get("git_pull_script"))}
-
-
-def _git_script(raw) -> str | None:
-    """W1 (7 Dec 2026): the one script POST /git/pull may run, set by the computer's owner in agent.json. Only an absolute
-    path to an existing .ps1 file counts; anything else turns the route off."""
-    if not isinstance(raw, str) or not raw.strip():
-        return None
-    p = Path(raw.strip())
-    if not p.is_absolute() or p.suffix.lower() != ".ps1" or not p.is_file():
-        return None
-    return str(p.resolve())
-
-
-def _git_pull(settings: dict) -> tuple[int, dict]:
-    """Run the configured pull script with -Force (the server's "Pull now"). Nothing from the request reaches the command line.
-    One pull at a time; 120 s limit. -> (http code, {ok, note} or {ok, error})."""
-    script = settings.get("git_pull_script")
-    if not script:
-        return 404, {"ok": False, "error": "git pull is not set up on this Worker"}
-    if not _git_lock.acquire(blocking=False):
-        return 409, {"ok": False, "error": "a pull is already running"}
-    try:
-        run = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-Force"],
-                             capture_output=True, text=True, timeout=GIT_PULL_TIMEOUT,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except subprocess.TimeoutExpired:
-        return 504, {"ok": False, "error": "the pull took longer than %d s" % GIT_PULL_TIMEOUT}
-    except (OSError, subprocess.SubprocessError) as exc:
-        return 502, {"ok": False, "error": "could not run the pull script (%s)" % type(exc).__name__}
-    finally:
-        _git_lock.release()
-    lines = [x.strip() for x in ((run.stdout or "") + "\n" + (run.stderr or "")).splitlines() if x.strip()]
-    note = (lines[-1] if lines else "no output")[:300]
-    return (200 if run.returncode == 0 else 502), {"ok": run.returncode == 0, "note": note}
+            "services_file": str(services_file)}
 
 
 def _power() -> tuple[bool | None, int | None]:
@@ -487,12 +451,6 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802 - stdlib HTTP handler API
         parts = urllib.parse.urlsplit(self.path).path.strip("/").split("/")
-        if parts == ["git", "pull"]:
-            if not self._authorize():
-                return
-            code, result = _git_pull(self.settings)
-            self._send_json(code, result)
-            return
         if len(parts) != 3 or parts[0] != "svc" or parts[1] not in SERVICE_NAMES or parts[2] not in ("start", "stop"):
             self._send_json(404, {"ok": False, "error": "not found"})
             return

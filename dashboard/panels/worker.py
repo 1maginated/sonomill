@@ -2,7 +2,8 @@
 
 Data and rules live in worker_settings.py (the "worker" block of config.json) and worker_rules.py; laptop_llm.py does the
 live check. Shown on the Admin tab too (Navidrome admins), so nothing here is owner-only. docs/WORKER.md explains it.
-Actions: check {} (one live check, about 2 s); pause {minutes|null}; resume {}; save {changes} (asks first).
+Actions: check {} (one live check, about 2 s); pause {minutes|null} (also unloads Sonomill's models there); resume {};
+save {changes} (asks first); pair_start {} (a one-time pairing code for a new Worker, item 37); pair_cancel {}.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -48,8 +49,16 @@ def _pack(v):
     import worker_settings as WS
     cfg = WS.load(refresh=True)
     state, why = _state(cfg, v)
-    return {"settings": cfg, "profiles": WS.PROFILES, "editable": list(WS.EDITABLE), "state": state, "why": why,
+    try:
+        import worker_pairing
+        pairing = worker_pairing.status()
+    except Exception:
+        pairing = {"waiting": False, "expires": None, "last": None}
+    return {"pairing": pairing, "settings": cfg, "profiles": WS.PROFILES, "editable": list(WS.EDITABLE), "state": state, "why": why,
             "age": v.get("age"), "active": v.get("active", 0), "fallback_words": _fallback_words(cfg["fallback"])}
+
+
+NAMES = {"unload_idle_min": "unload after unused minutes"}     # 14 Dec 2026 (item 41b): readable names in the save question
 
 
 def get():
@@ -75,6 +84,11 @@ def act(action, body, ctx):
         cfg = WS.pause(m)
         why = WS.paused(cfg, datetime.now())
         ctx.log("worker paused (%s)" % why)
+        try:                                    # 14 Dec 2026: a pause also unloads the models Sonomill loaded there, at once
+            import worker_free
+            worker_free.free_async([why], log=ctx.log)
+        except Exception:
+            pass
         return 200, {"ok": True, "message": why[0].upper() + why[1:] + "."}
     if action == "resume":
         WS.resume()
@@ -89,8 +103,18 @@ def act(action, body, ctx):
         diff = sorted(k for k in WS.EDITABLE if k in changes and probe[k] != cur[k])
         if not diff:
             return 200, {"ok": True, "message": "Nothing changed."}
-        ctx.need_confirm(body, "Save the Worker rules (%s)? Jobs use them from the next check." % ", ".join(d.replace("_", " ") for d in diff))
+        ctx.need_confirm(body, "Save the Worker rules (%s)? Jobs use them from the next check." % ", ".join(NAMES.get(d, d.replace("_", " ")) for d in diff))
         _, diff = WS.save({k: changes[k] for k in diff})
         ctx.log("worker settings: %s" % ", ".join(diff))
         return 200, {"ok": True, "message": "Saved."}
+    if action == "pair_start":                  # 14 Dec 2026 (item 37): the code is shown once, here; only its hash is kept
+        import worker_pairing
+        code, expires = worker_pairing.start()
+        ctx.log("worker pairing code made")
+        return 200, {"ok": True, "code": code, "expires": expires, "minutes": worker_pairing.TTL // 60}
+    if action == "pair_cancel":
+        import worker_pairing
+        worker_pairing.cancel()
+        ctx.log("worker pairing code cancelled")
+        return 200, {"ok": True, "message": "The pairing code no longer works."}
     return 400, {"error": "unknown action"}

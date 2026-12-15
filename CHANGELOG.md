@@ -3,13 +3,73 @@
 What changed in each Sonomill release, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and versions follow [Semantic Versioning](https://semver.org/). How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 
-Add a line under **Unreleased** in every PR that changes what an installer or listener sees. Write it for them, not for
-developers: "Covers: AI-grown edges no longer show a white border", not "fix cover_ai.py pad bug".
+Since 15 Dec 2026 a PR adds its line as a new file in [changelog.d/](changelog.d/README.md), not here, so open PRs stop
+conflicting; the files are folded in when a release is prepared. Write it for installers, not for developers:
+"Covers: AI-grown edges no longer show a white border", not "fix cover_ai.py pad bug".
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
+Before you update: if you run Sonomill from a git checkout and `git pull` stops on `password-resets.json` or
+`update-check.json`, follow "If git stops on `password-resets.json` or `update-check.json`" in
+[docs/UPDATING.md](docs/UPDATING.md). `python updater.py` handles it by itself.
+
 ### Added
 
+- Look: "Keep my look on my account" keeps a listener's theme, wallpaper and own pictures on the server, so they
+  follow the account to another browser or phone. It is off until the listener switches it on. You can also pick a
+  different picture for your phone, and the wallpaper's colours now tint the glass edges, the focus ring and the
+  cards. Pictures are re-encoded with no location or camera details, and each account gets 4 MB (Admin tab, Listeners > Requests > My music).
+- Worker: a small **Sonomill Worker** window in the Start menu of the Worker computer shows whether the server may send
+  it jobs, pauses it for an hour or until you resume, and opens Settings > Worker. Re-run the installer with `-Server`
+  to get it.
+- Settings > Storage and backups: see where music, Sonomill's data and the backups live with the free space left, set
+  the free space at which the storage guard warns, holds jobs and lets them run again, and choose what goes into the
+  nightly backup and how many daily, weekly and monthly backups are kept. Every change asks first.
+- Settings > Worker: "Free its memory" sets how many unused minutes pass before the Worker unloads Sonomill's
+  ComfyUI and LM Studio models (15 by default, 0 for only when it pauses), without editing config.json.
+- Listener page: "More like this" and "Less like this" on the mixes Sonomill makes for you. Your next mixes lean
+  that way for a few weeks, then your listening takes over again. Tap the same button again to take it back.
+- Listener page: tap a mix to see its songs, add any of them to your own playlists, or keep a copy of the whole mix
+  as a playlist of your own that Sonomill's next run won't replace. Where Navidrome shares the page's address, an
+  "Open in Navidrome" button opens the mix there.
+- Settings > AI models: a light preset for computers with 8 GB of RAM or few cores. It uses one small model (Qwen3.5
+  2B) for genre tagging, the playlist box and the Ask box, and turns cover AI off. The page reads your memory, cores
+  and graphics card and suggests a preset; playlist answers are weaker on the light models, and switching back to
+  Standard restores what you had. `python model_presets.py` does the same from a terminal.
+- Settings > Connections: choose how people reach your server (this computer, home network, Tailscale, Tailscale
+  Funnel or your own domain), follow that route's steps, and edit the public address, the Admin tab's reach and
+  sign-in limits without editing files. "Check my connection" says whether your internet provider uses CGNAT, and
+  "Test public address" checks that your link answers. The fast song path can now be switched off and pointed at your
+  own host name and Caddy folder.
+- Settings > Alerts: pick which problems reach your phone, one check at a time (warnings and problems, problems
+  only, or off), how often a lasting problem is repeated, and a "Send a test" button. The page also walks you
+  through setting up the free ntfy app. The "drive nearly full" message follows its own row there.
+- Pair a Worker with a code: Settings > Worker shows a one-time code, and `worker/install.ps1 -Server <dashboard
+  address>` asks for it, sets up the token, this computer's address and port, the firewall rule for the server only (when
+  run as administrator) and ComfyUI when it is in its usual folder. Copying the token file by hand still works.
+- Settings > Schedule: switch each timed job on or off and choose how often it runs (every few minutes or hours, daily,
+  or on chosen days) and at what time, with its next run and usual time shown. Saves to `schedule.json` after a
+  confirm; heavy jobs such as the nightly digest, AI covers and the backup can't be set within 20 minutes of each other.
+- "Forgot password?" on the listener sign-in page. The listener asks for a reset, an admin gets an alert and approves
+  it with one tap on Listeners > People, and the listener picks a new password on the same browser, within 24 hours.
+  Nobody has to pass a password around. If they're signed in somewhere else, that device asks "Did you ask to reset
+  your password?", and No cancels the request. Requests expire after 7 days. Admin accounts can't be reset this way.
+  The `listener_dashboard.password_reset` setting turns it off.
+- Songs found under "On this server" on the Find page (and in genre lists) have an "Add to" button: put the song in
+  your liked songs, one of your own playlists, or a new playlist. It uses your own music server login. Lists Sonomill
+  makes for you (Daily mixes, Discovery and the like) aren't offered, because their next run would replace them.
+
+- Updates install from the dashboard: Admin > Settings > Updates has Install, and can install updates by themselves in a
+  maintenance window you pick (patch updates on Stable, minor ones too if you allow them, test versions on Beta). A
+  separate updater does the work every 15 minutes: it backs up first, checks that the dashboard and listener page come
+  back, goes back to the old version by itself if they don't, and messages you either way. Set it up once with
+  `contrib/windows/Register-UpdaterTask.ps1` (Windows) or a cron line ([docs/UPDATING.md](docs/UPDATING.md)).
+- Sonomill now tells you when a newer version is out: once a week it checks GitHub's release list, then shows a row on
+  System > Health, a one-time popup in the dashboard and, if you set up ntfy or an alert webhook, one message per
+  version. The new Admin > Settings > Updates page shows your version, checks on demand, switches the check off and picks
+  the Stable or Beta channel (Beta also lists test versions, for beta testers).
 - Slowed, Sped Up and Nightcore songs now also get a measured tier in the Genre field, such as "Slowed (Heavy)",
   from how much they are really slowed or sped up, not from what the uploader wrote. Songs not measured yet keep only
   "Slowed". An Admin checkbox turns it off.
@@ -21,6 +81,10 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   the links.
 - Slowed, sped-up and nightcore copies uploaded by a channel that only posts such versions (a "slowed + reverb"
   channel, say) now link to their original too, when exactly one original in your library has the same title.
+- A new "Get started" panel checks the first-run steps an admin needs (link your account, music folder, first playlist, first sync) and the recommended ones (backups on another disk, alerts, contact email, phone). For now it shows on the Workbench; its own page comes next.
+- The dashboard can now do the two first-run steps that needed a terminal: link the Navidrome admin who is signed in to Owner and save the login Sonomill's own jobs use (what `set-nd-login.py` does), and start the first library sync right away instead of waiting up to 8 minutes. The Get started page will use both; an admin who links their login no longer has to sign out and back in to become a listener.
+- Settings > Get started: the admin's first-run guide. It checks the four needed steps (your account, the music folder, your first playlist, the first sync) and four recommended ones (backups, phone alerts, MusicBrainz contact, your phone), signs your account in and starts the first sync right there, and opens the screen for everything else. It opens by itself on a new install, a card on Home shows what's left until setup is done, and the update popup waits while the guide is open.
+- Home and System > Health say which checks are expected to stay red on a new install until the first sync and the first night's backup.
 - Support: the repository, README and website now have a GitHub Sponsors link for anyone who wants to thank the author.
 
 ### Changed
@@ -29,6 +93,58 @@ developers: "Covers: AI-grown edges no longer show a white border", not "fix cov
   one genre you played a lot lately taking the whole top of the list. Nothing is dropped; a song may just move a little
   further down. `python brain.py --calibration-preview` shows the change on your library without saving anything, and
   `BRAIN_CALIBRATE=0` turns it off.
+- For contributors: each pull request now adds its changelog line as its own file in `changelog.d/` instead of editing
+  `CHANGELOG.md`, so open pull requests no longer conflict with each other when one merges. `python tools/changelog.py`
+  shows the result, and the release step folds the files in.
+
+### Fixed
+
+- Dashboard panels stay readable with liquid glass turned up. At the top of the slider the panels lost almost all their
+  backing and blur, so text sat straight on the wallpaper; the glass still gets clearer as you raise it, but keeps
+  enough tint and blur to read.
+- Curated playlists are made again when your playlist limit only has room for one or two of them. Before, the nightly
+  run needed three and gave up with "only 1 lists qualified"; when too few qualify, the message now says what your limit
+  is and where to raise it. "Locked in" and "After dark" are no longer skipped when a song is in the sound index but no
+  longer in the library.
+- Updates from Settings > Updates no longer stop with "files tracked by git were edited here" after the Worker has
+  loaded a model. The file that remembers loaded models (`worker-loaded.json`) is no longer part of the download.
+- Windows servers that use scheduled tasks can add the nightly backup with `contrib\windows\Register-BackupTask.ps1`.
+- A new Docker or pipx install no longer says it is version 0.0.0, so the dashboard stops telling a brand-new install
+  that an update is out.
+- `password-resets.json` (forgot-password requests) is no longer tracked by git, so a server with pending requests no longer blocks `git pull` or the updater. The updater keeps the live file through an update and a rollback; for a manual update across this change, see "If git stops on `password-resets.json`" in docs/UPDATING.md.
+- `update-check.json` (the weekly update check's answer) is no longer tracked by git either, so the weekly check no longer blocks `git pull` or the updater. The updater keeps the live file through an update and a rollback.
+- Windows servers that use scheduled tasks now tag Slowed, Sped Up and Nightcore songs, and your activity tags, each
+  night. `run-digest.ps1` never ran these two steps, so the library kept the old AI genre guesses. Nothing is written
+  until you write once by hand (`python tempo_tags.py --apply`, then `python activity_tags.py --apply`); until then
+  each night only refreshes the preview in Library > Activity tags.
+- Windows servers can add the weekly speed measuring that gives slowed songs their tier ("Slowed (Heavy)") with
+  `contrib\windows\Register-TempoTiersTask.ps1` (Wednesdays at 4:10 AM).
+- A new install's first look is calmer. The starter `users.json` no longer has a switched-off "Friend" listener, Server health's third ring shows the disk your music is on (it said "D: drive" and stayed empty off Windows), and before Navidrome has started, panels say it hasn't made its database yet instead of "SQLite backup failed ... refusing an unsafe sidecar copy". Existing `users.json` files are not touched.
+- The dashboard reads what is left of a request body before it answers, so a refused request gets its 403 on Windows instead of "connection aborted" (fixes an occasional failure of the Ask box test on the Windows CI runner).
+- On the listener page, a mix's songs and the "Add to" picker now close when you click or tap the dimmed space around them, as well as with Esc or Close.
+
+### Removed
+
+- The dashboard's Git sync card (Commit now, Pull now) and the Project > Git tab are gone. They ran the owner's
+  own git scripts and were never part of Sonomill. The Sonomill Worker no longer runs git pulls, so drop
+  `-GitPullScript` from any saved install command; `LAPTOP_GIT_AGENT_PORT` is no longer read.
+- The dashboard's Photos page and its Immich panel. They watched the original server's own photo app and were never part
+  of Sonomill. The dashboard also stops checking port 2283 every minute. To keep watching Immich in System > Health, add
+  it to `health_services` in `config.json` (the example in `config.example.json` shows how).
+- The classic dashboard page (`/legacy`) is gone; the dashboard at `/` does everything it did. Its links in the
+  menus and in Settings are gone too, and a page that fails to load now offers Home instead.
+- The Home page's To do tab and the "Your move" list on Today are gone. They showed the owner's own development
+  backlog, which no other install has. Old `#/todo` links open Home.
+- Project > Map and the owner's own leftovers: the project overview (`project_state.py`), the Immich restart in
+  `boot-check.ps1`, the classic page's `POST /api/laptop` and `/api/brain/*` routes (the panels' own buttons do the same),
+  and the Project Watch, C to E Sync and Doc Maintenance jobs in System > Jobs and the morning check.
+- The MyAnimeList anime and manga imports in the nightly digest, the small taste bonus they gave anime openings and
+  endings, the "Anime themes for you" brain list, and the Google Takeout fallback in Discovery. They read the original
+  server's own files and were never set up on another install, so fresh installs no longer log a failed anime step
+  every night. Listener settings no longer show the Anime and YouTube Takeout switches. Opt-in taste connectors may
+  come back later (roadmap item 42).
+- The Google Drive for Desktop upload check and the Tavily API key setting are gone. Both served only the original
+  server or a finished experiment; built-in backups have their own alerts.
 
 ## [0.2.0] - 2026-12-11
 

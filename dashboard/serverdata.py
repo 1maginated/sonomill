@@ -128,6 +128,7 @@ def gather():
         "docker_ok": True,
         "services": [],
         "disks": [],
+        "music_disk": None,
     }
 
     # 1. CPU load percent
@@ -234,6 +235,28 @@ def gather():
         except OSError:
             pass
 
+    data["music_disk"] = music_disk()
+
     _cache["ts"] = now
     _cache["data"] = data
     return data
+
+
+def music_disk(path=None):
+    """15 Dec 2026 (roadmap 44d): the disk the music library is on, on any OS ({"path", "total", "used", "free"}, or None).
+    Server health's third ring used the D: drive, which only the original Windows server has; on Linux and in Docker it was
+    always empty. A library folder that doesn't exist yet counts as the disk of its nearest existing parent."""
+    try:
+        if path is None:
+            import sonopaths
+            path = sonopaths.LIB
+        p = os.path.abspath(str(path))
+        while not os.path.exists(p):
+            parent = os.path.dirname(p)
+            if parent == p:
+                return None
+            p = parent
+        u = shutil.disk_usage(p)
+        return {"path": str(path), "total": u.total, "used": u.used, "free": u.free}
+    except Exception:
+        return None

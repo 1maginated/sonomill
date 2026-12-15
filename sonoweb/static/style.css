@@ -1,8 +1,8 @@
 /* Listener page, "Front room" (8 Dec 2026, owner pick from the dashboard mockups).
    VOICE    a calm music room: what you play first, then what was made for you, then what is arriving.
    SYSTEM   tokens.css (design-system copy) for colour, type, space and shape; glass.css (design-system copy) for the Liquid
-            Glass material. App chrome stays monochrome. The only colour comes from the listener's wallpaper (--tint, picked
-            from the picture by look.js) and from the cover art. The brand red never appears here.
+            Glass material. App chrome stays monochrome. The only colour comes from the listener's wallpaper (--tint and the
+            tones --tone-1..5, picked from the picture by look.js) and from the cover art. The brand red never appears here.
    TYPE     Manrope for reading, Oswald for page titles, the song title and big numbers.
    MOTION   one entrance per view (.rise), a sliding pill under the current tab, view transitions between places, bars
             that grow, numbers that count up, a pulsing equaliser only while something plays. Calm motion (You > Appearance)
@@ -37,6 +37,16 @@ body { margin: 0; color: var(--text); font-size: var(--page-text); line-height: 
 /* the wallpaper: the listener's own picture, a built-in one, or the neutral backdrop */
 .wall { position: fixed; inset: 0; z-index: -1; background: var(--backdrop); }
 :root[data-wall] .wall { background: var(--scrim), var(--wall) center / cover no-repeat, var(--shell-solid); }
+/* 14 Dec 2026 (item 26): a phone picture of its own, chosen by screen width (look.js sets --wall-m and data-wall-m) */
+@media (max-width: 720px) { :root[data-wall-m] .wall { background: var(--scrim), var(--wall-m) center / cover no-repeat, var(--shell-solid); } }
+/* The wallpaper's colours as tokens (bug 2): look.js sets --tone-1 .. --tone-5 and data-tones from the picture. They tint three
+   things only: the glass edge, the keyboard focus ring (mostly ink, so it keeps its contrast) and a light wash on cards. Text,
+   buttons, the tab pill and status colours stay monochrome, and the brand red never comes in this way. */
+:root[data-tones] .glass { border-color: color-mix(in srgb, var(--tone-1) 40%, var(--g-edge)); }
+:root[data-tones] :focus-visible, :root[data-tones] .drop:focus-within { outline-color: color-mix(in oklab, var(--tone-2) 35%, var(--ink)); }
+:root[data-tones] .glass.thick { background-image: radial-gradient(120% 90% at var(--mx, 0%) var(--my, 0%), var(--g-sheen), transparent 55%),
+                                   linear-gradient(160deg, color-mix(in srgb, var(--tone-3) 9%, transparent), transparent 62%); }
+:root[data-tones][data-calm] .glass.thick { background-image: linear-gradient(160deg, color-mix(in srgb, var(--tone-3) 9%, transparent), transparent 62%); }
 .glass { border-radius: var(--r-card); }
 .glass.thick { background-color: var(--g-fill-2); }
 :root[data-calm] .glass { background-image: none; }
@@ -257,6 +267,19 @@ table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); } td,
 .cols .col { flex: 1 1 0; min-width: 2px; background: var(--accent); border-radius: 4px 4px 0 0; cursor: default; transform-origin: bottom; }
 .cols .col.zero { background: var(--line); }
 .cols .col:hover, .spark i:hover { opacity: .7; }
+/* 10 Dec 2026 (idea from navidrome-stat): weekday x hour heatmap and the month card on Home */
+.hm, .hm-axis { display: grid; grid-template-columns: 2.6em repeat(24, minmax(0, 1fr)); gap: 3px; }
+.hm-day { font-size: var(--fs-caption); line-height: 1; color: var(--muted); align-self: center; }
+.hm-c { height: clamp(10px, 2.4vw, 22px); border-radius: 3px; background: color-mix(in oklch, var(--chart-1) calc(var(--a) * 100%), transparent); cursor: default; }
+.hm-c.zero { background: var(--chip); }
+.hm-c:hover { outline: 2px solid var(--text); outline-offset: 1px; }
+.hm-axis { margin-top: 6px; font-size: var(--fs-caption); color: var(--muted); font-variant-numeric: tabular-nums; }
+.hm-axis span { white-space: nowrap; }
+.hm-peak { margin: 0 0 10px; color: var(--text-2); text-wrap: balance; }
+.hm-tw { overflow-x: auto; }
+.mo-h { font-size: var(--fs-body); font-weight: var(--fw-heading); margin: 14px 0 2px; }
+#hMonth .facts { margin-top: 12px; }
+@media (max-width: 480px) { .hm, .hm-axis { gap: 2px; grid-template-columns: 2.2em repeat(24, minmax(0, 1fr)); } .hm-c { border-radius: 2px; } }
 .axis { display: flex; justify-content: space-between; font-size: var(--fs-caption); color: var(--muted); margin-top: 4px; }
 .tableview { margin-top: 6px; font-size: var(--fs-body); } .tableview summary, details summary { cursor: pointer; color: var(--muted); min-height: 32px; }
 .tableview table { margin-top: 6px; }
@@ -362,3 +385,36 @@ table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); } td,
 #toast .toast-act:focus-visible { outline: 2px solid var(--on-ink); outline-offset: 2px; border-radius: var(--r-row); }
 @media (prefers-reduced-motion: reduce) { .skel-bars i { animation: none; background-image: none; } }
 :root[data-calm] .skel-bars i { animation: none; background-image: none; }
+
+/* 14 Dec 2026 (item 40): Find's "Add to" button and its picker (static/addto.js) */
+.list li button.addto { min-height: var(--hit); padding: 6px 14px; flex: none; }
+dialog.addsheet { width: min(420px, calc(100vw - 24px)); max-height: min(80vh, 640px); padding: var(--pad); border: 1px solid var(--line);
+                  color: var(--text); box-shadow: var(--shadow-pop); overflow: auto; }
+dialog.addsheet::backdrop { background: var(--scrim); }
+dialog.addsheet h2 { margin: 0 0 4px; font-size: var(--fs-title); }
+dialog.addsheet .picks { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
+dialog.addsheet .picks button { width: 100%; justify-content: space-between; text-align: left; }
+dialog.addsheet form { display: grid; gap: 8px; margin-top: 8px; }
+@media (max-width: 520px) {
+  dialog.addsheet { margin: auto auto 0; width: 100vw; max-width: 100vw; border-radius: var(--r-card) var(--r-card) 0 0; }
+}
+
+/* 14 Dec 2026 (item 28a): mix cards open their songs (static/mixes.js); the dialog reuses the "Add to" sheet */
+button.mix { align-items: stretch; justify-content: flex-start; text-align: left; width: 100%; min-height: 0; border: 0;
+             border-radius: var(--r-card); font-weight: inherit; }
+button.mix:hover:not(:disabled) { transform: translateY(-4px); }
+.mixgrid button.mix, .mixgrid button.mix:hover:not(:disabled) { background: transparent; }
+dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
+.mixacts { gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
+.mixkeep { display: grid; gap: 8px; margin: 8px 0; padding: 12px; border-radius: var(--r-row); background: var(--surface-2); }
+.mixsongs { list-style: none; margin: 12px 0; padding: 0; display: grid; }
+.mixsongs li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.mixsongs li:first-child { border-top: 0; }
+.mixsongs .what { display: grid; min-width: 0; flex: 1; }
+.mixsongs .what b, .mixsongs .what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mixsongs .what span { color: var(--text-2); font-size: var(--fs-small); }
+.mixsongs button.addto { min-height: var(--hit); padding: 6px 14px; flex: none; }
+.mixvote { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+@media (max-width: 520px) { dialog.mixsheet { width: 100vw; } }
+

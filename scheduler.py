@@ -42,6 +42,11 @@ import sonopaths
 DEFAULT_FILE = HERE / "schedule.default.json"
 USER_FILE = Path(os.environ.get("SONO_SCHEDULE") or (HERE / "schedule.json"))
 STATUS_FILE = sonopaths.DIGEST / "scheduler-status.json"
+# 15 Dec 2026 (roadmap 44b): "Start it now" from the dashboard (Get started's first sync). The dashboard only writes this file;
+# the running scheduler picks it up within a minute (_reload) and moves the job's next run to now. Only jobs listed in
+# RUN_NOW may be asked for, so a written file can never start anything else.
+REQUEST_FILE = sonopaths.DIGEST / "job-request.json"
+RUN_NOW = ("library-sync",)
 LOG_DIR = sonopaths.DIGEST / "scheduler"
 IS_WIN = os.name == "nt"
 MISFIRE_GRACE = 3600
@@ -449,6 +454,37 @@ def set_status(name, **kw):
             pass
 
 
+def request_run(name, path=None):
+    """Ask the running scheduler to start `name` now (dashboard side). Raises ValueError for a job not in RUN_NOW."""
+    if name not in RUN_NOW:
+        raise ValueError("only %s can be started from the dashboard" % ", ".join(RUN_NOW))
+    f = Path(path) if path else REQUEST_FILE
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(json.dumps({"job": name, "at": _now()}), encoding="utf-8")
+    tmp.replace(f)
+    return f
+
+
+def take_request(path=None):
+    """The job a request file asks for (scheduler side), or None. The file is removed either way, so a bad or refused
+    request is not read again every minute."""
+    f = Path(path) if path else REQUEST_FILE
+    try:
+        raw = f.read_text(encoding="utf-8-sig")
+    except OSError:
+        return None
+    try:
+        f.unlink()
+    except OSError:
+        pass
+    try:
+        name = json.loads(raw).get("job")
+    except (ValueError, AttributeError):
+        return None
+    return name if name in RUN_NOW else None
+
+
 def read_status():
     try:
         return json.loads(STATUS_FILE.read_text(encoding="utf-8"))
@@ -616,8 +652,31 @@ class Scheduler:
                        title=j.get("title", name), trigger=trigger_text(j), enabled=True)
         self._sync_services()
 
+    def _run_requested(self):
+        """15 Dec 2026 (roadmap 44b): start a job the dashboard asked for (REQUEST_FILE) by moving its next run to now."""
+        name = take_request()
+        if not name:
+            return None
+        j = self.jobs.get(name)
+        aj = self.sched.get_job(name) if self.timed else None
+        if not j or not j.get("enabled", True) or aj is None:
+            set_status(name, requested=_now(), request_result="not scheduled here")
+            print("scheduler: a run of %s was asked for, but it isn't scheduled here" % name, flush=True)
+            return False
+        if _status["jobs"].get(name, {}).get("state") == "running":
+            set_status(name, requested=_now(), request_result="already running")
+            return False
+        aj.modify(next_run_time=_dt.datetime.now(aj.next_run_time.tzinfo if aj.next_run_time else None))
+        set_status(name, requested=_now(), request_result="started")
+        print("scheduler: starting %s now (asked for from the dashboard)" % name, flush=True)
+        return True
+
     def _reload(self):
         set_status("_scheduler", state="running", heartbeat=_now())     # the health check reads this
+        try:
+            self._run_requested()
+        except Exception as e:
+            print("scheduler: a run asked for from the dashboard failed to start: %s" % e, flush=True)
         if self._mt() != self.mtimes:
             try:
                 self.apply()

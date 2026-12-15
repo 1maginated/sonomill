@@ -125,9 +125,12 @@ def ensure(model, context=8192):
         st, _ = placement(model)
         if st == "local":
             return False, "%s is already loaded on the SERVER; unload it first (lms unload %s)" % (model, model)
-        if st != "laptop":
+        loaded_here = st != "laptop"
+        if loaded_here:
             _lms("load", model, "-y", "-c", str(context), timeout=900)
         st, why = placement(model)
+        if st == "laptop" and loaded_here:
+            _mark(model)        # 14 Dec 2026: worker_free.py unloads it again when the laptop is paused, busy or unused
         return (st == "laptop"), ("" if st == "laptop" else "after load the model is %s (%s)" % (st, why))
     except Exception as e:
         return False, "%s: %s" % (type(e).__name__, str(e)[:160])
@@ -146,9 +149,22 @@ def chat(model, messages, max_tokens=2500, temperature=0.2, timeout=420):
         return "", type(e).__name__
 
 
+def _mark(model):
+    try:
+        import worker_free
+        worker_free.mark("link", name=model)
+    except Exception:
+        pass
+
+
 def release(model):
     try:
         _lms("unload", model, timeout=60)
+    except Exception:
+        pass
+    try:
+        import worker_free
+        worker_free.forget("link", name=model)
     except Exception:
         pass
 

@@ -3,7 +3,7 @@ r"""curator.py - brain stage 3, phase 0: the SHADOW SLATE (31 Oct 2026).  Plan: 
 
 Each run looks at the listening evidence and proposes which playlists to make today, not just new songs for fixed boxes:
   generators  artist core, sound cluster, genre now, locked-in sessions, late night, played-then-forgotten, new arrivals,
-              anime themes, unheard picks, and one "just outside your lane" wildcard
+              unheard picks, and one "just outside your lane" wildcard
   scoring     sound coherence of the songs, fit to current taste (brain scores), strength of the evidence, skip risk
   slate       best concepts first, no two lists sharing more than 35% of their songs, at most 2 of a kind, up to 10 lists
 Phase 1: a model names each list, writes a one-line reason and may doubt a set (a doubted list is dropped only if it is also
@@ -56,7 +56,7 @@ DUP_SIM = 0.965        # near-identical neighbours (remix, slowed copy of the sa
 MAX_OVERLAP = 0.35
 MAX_PER_TYPE = 2
 SLOT = {"rotation": "staple", "sound": "staple", "genre": "staple", "unheard": "staple", "fresh": "staple", "artist": "experiment", "session": "experiment",
-        "late": "experiment", "forgotten": "experiment", "anime": "experiment", "edge": "wildcard"}
+        "late": "experiment", "forgotten": "experiment", "edge": "wildcard"}
 C = {}
 
 
@@ -93,7 +93,15 @@ def build_context(now):
 
 def song_label(sid):
     r = C["rows"].get(sid) or {}
-    return r.get("title") or C["songs"][sid]["title"], r.get("artist") or C["songs"][sid]["artist"]
+    s = C["songs"].get(sid) or {}
+    return r.get("title") or s.get("title") or sid, r.get("artist") or s.get("artist") or ""
+
+
+def bpm(sid):
+    """The song's BPM, or 0 when unknown. 14 Dec 2026 (item 36c): the sound index can hold songs the curator's song list
+    doesn't (removed from Navidrome, or not in this digest yet); C["songs"][sid] raised KeyError for them and stopped
+    gen_session and gen_late every night. They are treated like songs with no BPM tag."""
+    return (C["songs"].get(sid) or {}).get("bpm") or 0
 
 
 def pick(ranked, n=TARGET, artist_cap=MAX_PER_ARTIST):
@@ -268,9 +276,9 @@ def gen_session():
     vec = centroid(good)
     if vec is None:
         return []
-    bpms = [C["songs"][s]["bpm"] for s in good if C["songs"][s]["bpm"]]
+    bpms = [bpm(s) for s in good if bpm(s)]
     med = float(np.median(bpms)) if bpms else 0.0
-    ranked = [s for s in neighbours(vec) if not med or not C["songs"][s]["bpm"] or abs(C["songs"][s]["bpm"] - med) <= 30]
+    ranked = [s for s in neighbours(vec) if not med or not bpm(s) or abs(bpm(s) - med) <= 30]
     start_h = int(np.median([datetime.fromtimestamp(x[0][0], TZ).hour for x in long]))
     reason = ("%d long sessions (10+ songs in a row) in the last 14 days, usually starting around %02d:00; the songs you play then sound "
               "centred near %d BPM, so this is their closest neighbours." % (len(long), start_h, med))
@@ -285,9 +293,9 @@ def gen_late():
     if len(late) < 15 or len(sids) < 10:
         return []
     vec = centroid(sids)
-    bpms = [C["songs"][s]["bpm"] for s in sids if C["songs"][s]["bpm"]]
+    bpms = [bpm(s) for s in sids if bpm(s)]
     med = float(np.median(bpms)) if bpms else 0.0
-    ranked = [s for s in neighbours(vec) if not med or not C["songs"][s]["bpm"] or C["songs"][s]["bpm"] <= med + 20]
+    ranked = [s for s in neighbours(vec) if not med or not bpm(s) or bpm(s) <= med + 20]
     reason = ("%d plays between 22:00 and 06:00 in the last 30 days (%d different songs); their sound is centred near %d BPM, so these "
               "are the closest songs at that pace or slower." % (len(late), len(sids), med))
     return [concept("late", "late", "After dark", reason, pick(ranked), len(late) / 60.0,
@@ -313,15 +321,6 @@ def gen_fresh():
     return [concept("fresh", "fresh", "Fresh in the library",
                     "%d of the newest additions you have not played yet, ranked by how well they fit your current taste." % len(cand),
                     pick(by_score(cand)), min(1.0, len(cand) / 60.0), {"candidates": len(cand)})]
-
-
-def gen_anime():
-    cand = [r["id"] for r in C["rows"].values() if r["anime_bonus"] > 0]
-    if len(cand) < 8:
-        return []
-    return [concept("anime", "anime", "Anime themes for you",
-                    "%d songs are openings or endings of anime you rated highly or are watching now (high-confidence matches only)." % len(cand),
-                    pick(by_score(cand)), min(1.0, len(cand) / 20.0), {"candidates": len(cand)})]
 
 
 def gen_unheard():
@@ -371,8 +370,8 @@ def clean_name(n):
     return "".join(ch for ch in str(n) if ch not in BAD_CHARS).strip()[:30]
 
 
-GENERATORS = (gen_rotation, gen_artist, gen_sound, gen_genre, gen_session, gen_late, gen_forgotten, gen_fresh, gen_anime, gen_unheard, gen_edge)
-MIN_FOR = {"anime": 8, "rotation": 10}
+GENERATORS = (gen_rotation, gen_artist, gen_sound, gen_genre, gen_session, gen_late, gen_forgotten, gen_fresh, gen_unheard, gen_edge)
+MIN_FOR = {"rotation": 10}
 
 
 # ----------------------------------------------------------------------------------------------- scoring and slate
@@ -794,6 +793,21 @@ def build(now=None, debug=False, use_llm=True, local_only=True):
     return doc
 
 
+def min_lists(owner, limit):
+    """Fewest lists a slate needs before it replaces the old one: 3 for the owner, 1 for listeners, never more than the slate
+    limit. 14 Dec 2026 (item 36c): the owner's playlist limit left room for one brain list from 30 Nov, the floor stayed at 3,
+    and every night failed with "only 1 lists qualified"."""
+    return min(3, max(1, int(limit or 1))) if owner else 1
+
+
+def too_few_message(n, floor, slots, limit):
+    """Why the slate was not saved, naming the limit so the fix (Listeners > Playlist cap) is findable."""
+    return ("only %d list%s qualified, %d needed; the previous slate was kept. Your playlist limit %s leaves room for %d brain "
+            "list%s (%s fixed and %s adopted playlists count against it); raise 'Playlist cap' on the Listeners page for more."
+            % (n, "" if n == 1 else "s", floor, slots.get("cap", "?"), limit, "" if limit == 1 else "s",
+               slots.get("fixed", "?"), slots.get("adopted", "?")))
+
+
 def save(doc):
     OUT.mkdir(parents=True, exist_ok=True)
     digest.atomic_write(SLATE_JSON, json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
@@ -836,12 +850,15 @@ def main():
         return
     # 24 Nov 2026: a listener with a small library (u2: 78 songs) only ever qualified 2 lists, so every night exited 1 and
     # u2 never got a slate. Listeners now get whatever qualifies (1 or more); the owner keeps the 3-list floor.
-    floor = 3 if _users.current() == _users.OWNER_UID else 1
+    # 14 Dec 2026 (item 36c): ...but never more than the playlist limit leaves room for (min_lists).
+    owner = _users.current() == _users.OWNER_UID
+    limit = C.get("limit", MAX_LISTS)
+    floor = min_lists(owner, limit)
     if len(doc["slate"]) < floor:
-        if _users.current() != _users.OWNER_UID:
+        if not owner:
             print("curator [%s]: no list qualified yet; the previous slate was kept" % _users.current())
             return
-        sys.exit("only %d lists qualified; the previous slate was kept" % len(doc["slate"]))
+        sys.exit(too_few_message(len(doc["slate"]), floor, doc.get("slots") or {}, limit))
     save(doc)
     try:                                                      # remember what was proposed and judge older slates; never stops the run
         try:

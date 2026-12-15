@@ -7,8 +7,8 @@ Rules:
   * A full secret is never sent to a browser, logged or kept in this panel's cache. The page sees "set", where it comes from
     and at most the last 4 characters.
   * 13 Dec 2026 (roadmap item 18, owner's decision: admins are owners): admins who come through the listener page can
-    set every key and the cookie files too. The one exception is Immich (photos), which stays hidden from admins until
-    the owner decides on the 1 Dec privacy ask (ADMIN_HIDDEN). A change to a cookie file or a formerly owner-only key
+    set every key and the cookie files too. (Immich, the one exception, was removed on 14 Dec 2026 with the Photos page,
+    roadmap item 35; ADMIN_HIDDEN stays for any later owner-only key.) A change to a cookie file or a formerly owner-only key
     from anywhere but this PC alerts the owner (admin_alert.py), naming the setting, never the value.
   * get() is cached and does not know who is asking, so it carries only counts. The rows come from the "list" action.
 
@@ -37,8 +37,8 @@ TTL = 60
 PAGE, TAB, SLOT, ICON = "settings", "keys", "main", "lock"
 
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
-# Hidden from admins on the listener page: the owner's 1 Dec privacy ask (photos), kept until they decide (roadmap item 18).
-ADMIN_HIDDEN = {"immich_api_key"}
+# Keys hidden from admins on the listener page. Empty since 14 Dec 2026: the Immich key went with the Photos page (item 35).
+ADMIN_HIDDEN = set()
 
 
 class _Bad(Exception):

@@ -104,13 +104,14 @@ def get():
     items.append(c.stat("Containers", f"{n_up} of {n_total}"))
 
     # Rings (phase 5): the three gauges of Server > Performance. The services, containers and disk tables moved to server_storage.
-    dd = next((d for d in data["disks"] if d["drive"][0] == "D"), None)
+    # 15 Dec 2026 (roadmap 44d): the third ring is the music library's disk, on every OS (it was the D: drive, empty off Windows).
+    dd = data.get("music_disk") or next((d for d in data["disks"] if d["drive"][0] == "D"), None)
     d_pct = (100.0 * dd["used"] / dd["total"]) if dd and dd["total"] else None
     rings = [
         {"label": "CPU", "value": cpu, "max": 100, "text": f"{cpu:.0f}%" if cpu is not None else None},
         {"label": "RAM", "value": ram_used_pct, "max": 100, "text": f"{ram_used_pct:.0f}%" if ram_used_pct is not None else None,
          "sub": f"{ram_used_gb:.1f} of {ram_total_gb:.1f} GB" if ram_total_gb else ""},
-        {"label": "D: drive", "value": d_pct, "max": 100, "text": f"{d_pct:.0f}%" if d_pct is not None else None,
+        {"label": "Music disk", "value": d_pct, "max": 100, "text": f"{d_pct:.0f}%" if d_pct is not None else None,
          "sub": f"{(dd['free'] / 1e9):.0f} GB free" if dd else ""},
     ]
     blocks = [
@@ -253,8 +254,6 @@ def feed():
             if s["name"] == "Navidrome":
                 alerts.append({"key": "nav-down", "level": "bad", "link": "#/navidrome",
                                "text": "Navidrome does not answer at %s:%s" % (s.get("host") or "127.0.0.1", s["port"])})
-            elif s["name"] == "Immich":
-                alerts.append({"key": "immich-down", "level": "bad", "text": "Immich does not answer on port 2283", "link": "#/immich"})
             else:
                 alerts.append({"key": "svc-down:" + s["name"], "level": s["level"], "text": "%s port %s closed" % (s["name"], s["port"]), "link": "#/server/services"})
         services.append({"name": s["name"], "port": s["port"], "state": state, "tone": tone, "ms": s["ms"], "path": None})

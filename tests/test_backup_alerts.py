@@ -152,6 +152,32 @@ class AlertsPlanTest(unittest.TestCase):
         self.assertEqual(msgs[0][0], "Fixed: Sonomill backup")
         self.assertEqual(st3, {})
 
+    def test_changing_numbers_are_the_same_problem(self):
+        row = {"key": "feed:drive-upload", "name": "Google Drive uploads", "level": "warn",
+               "text": "12 Drive changes still waiting to upload 13 h after the last backup"}
+        msgs, st = health_alerts.plan([row], {}, self.CFG, now=1000)
+        self.assertEqual(len(msgs), 1)
+        row = dict(row, text="15 Drive changes still waiting to upload 13.5 h after the last backup")
+        msgs, _ = health_alerts.plan([row], st, self.CFG, now=1600)
+        self.assertEqual(msgs, [])                                 # only the numbers moved: no second alert
+
+    def test_a_check_that_disappears_sends_fixed_once(self):
+        row = {"key": "feed:drive-upload", "name": "Google Drive uploads", "level": "warn", "text": "waiting"}
+        _, st = health_alerts.plan([row], {}, self.CFG, now=1000)
+        msgs, st2 = health_alerts.plan([], st, self.CFG, now=1600)
+        self.assertEqual([m[0] for m in msgs], ["Fixed: Google Drive uploads"])
+        self.assertEqual(msgs[0][2], "ok")
+        self.assertEqual(st2, {})
+        self.assertEqual(health_alerts.plan([], st2, self.CFG, now=2200)[0], [])   # and only once
+
+    def test_old_state_without_a_name_still_says_fixed(self):
+        msgs, _ = health_alerts.plan([], {"feed:deps": {"sig": "warn|x", "sent": 1}}, self.CFG, now=1000)
+        self.assertEqual(msgs[0][0], "Fixed: feed:deps")
+
+    def test_quiet_key_that_disappears_stays_quiet(self):
+        msgs, _ = health_alerts.plan([], {"feed:deps": {"sig": "warn|x", "sent": 1}}, dict(self.CFG, quiet=["feed:deps"]))
+        self.assertEqual(msgs, [])
+
     def test_quiet_keys_and_min_level(self):
         rows = [{"key": "feed:deps", "name": "dependencies", "level": "warn", "text": "x"}]
         self.assertEqual(health_alerts.plan(rows, {}, dict(self.CFG, quiet=["feed:deps"]))[0], [])

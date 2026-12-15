@@ -182,20 +182,6 @@ def check():
     else:
         out.append({"key": "feed:cloud-backup", "name": "Google Drive backup", "level": "ok",
                     "text": "Cloud backup %s ago: %s" % (_fmt_h(age), re.sub(r"^snapshot [0-9a-f]{12,}:\s*", "", str(st.get("message")))[:120])})   # 21 Nov 2026: the 64-character id filled the line
-    # 21 Nov 2026: the repo sits in the Drive for Desktop folder, so "backup ok" only means written locally; check the upload side too.
-    try:
-        if not personal:
-            raise RuntimeError("no Drive backup on this install")
-        import drivefs_status
-        ds = drivefs_status.status()
-        if not ds["running"]:
-            out.append({"key": "feed:drive-upload", "name": "Google Drive uploads", "level": "warn",
-                        "text": "Google Drive for Desktop is not running: backups are not reaching the cloud"})
-        elif (ds["pending_ops"] or 0) > 0 and st and age is not None and age > 12:
-            out.append({"key": "feed:drive-upload", "name": "Google Drive uploads", "level": "warn",
-                        "text": "%d Drive changes still waiting to upload %s after the last backup" % (ds["pending_ops"], _fmt_h(age))})
-    except Exception:
-        pass
     try:
         dc = json.loads((DIGEST / "deps-check.json").read_text(encoding="utf-8"))
         if dc.get("problems"):
@@ -474,7 +460,6 @@ _TASK_LIVE_CHECKED = {"Navidrome Now Playing Poll", "YouTube Listen Receiver"}
 _task_cache = {"t": 0, "rows": None}
 # 24 Nov 2026 (DX check-back): where to look when one of these fails (shown in the row, so the phone alert says it)
 _TASK_HINT = {
-    "Git Auto Sync": "see git-autosync.log (ABORTED = a big or secret file: git-ignore it, or delete a stray file)",
     "DuckDNS Update": r"no DuckDNS success for 40 min, see C:\caddy\logs\duckdns-status.json",
     "Direct Flag Sync": r"see C:\caddy\logs\direct-flag.log",
 }

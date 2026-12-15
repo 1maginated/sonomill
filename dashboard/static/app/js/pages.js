@@ -4,17 +4,13 @@
 // Old addresses (#/events, #/server/..., #/navidrome, #/workbench/... and so on) still work: ALIASES sends them to their new home.
 // `load` imports the page module lazily so the first paint needs only the shell. A page module exports mount(root, ctx) -> dispose().
 export const PAGES = {
-  // 8 Dec 2026 (owner pick "Today refined"): Today and To do are one Home page with two tabs. #/todo still works (ALIASES).
-  overview: {
-    title: 'Home', icon: 'layout-dashboard', load: () => import('./pages/overview.js'),
-    tabs: [{ id: 'today', title: 'Today' }, { id: 'todo', title: 'To do' }],
-  },
+  // 14 Dec 2026: the To do tab (the owner's own backlog) was removed; Home is one page again. #/todo lands on Home (ALIASES).
+  overview: { title: 'Home', icon: 'layout-dashboard', load: () => import('./pages/overview.js') },
   listening: { title: 'Listening', icon: 'headphones', load: () => import('./pages/listening.js') },
   library: {
     title: 'Library', icon: 'disc-3', load: () => import('./pages/library.js'),
     tabs: [{ id: 'tagging', title: 'Tagging' }, { id: 'covers', title: 'Covers' }, { id: 'review', title: 'Cover review' }, { id: 'navidrome', title: 'Navidrome' }, { id: 'talk', title: 'Talk' }, { id: 'playlist', title: 'Playlist box' }, { id: 'tags', title: 'Activity tags' }],
   },
-  photos: { title: 'Photos', icon: 'image', load: () => import('./pages/photos.js') },
   system: {
     title: 'System', icon: 'server', load: () => import('./pages/system.js'),
     tabs: [{ id: 'health', title: 'Health' }, { id: 'ask', title: 'Ask' }, { id: 'jobs', title: 'Jobs' }, { id: 'machines', title: 'Machines' }, { id: 'backups', title: 'Backups' },
@@ -22,7 +18,7 @@ export const PAGES = {
   },
   project: {
     title: 'Project', icon: 'layers', load: () => import('./pages/project.js'),
-    tabs: [{ id: 'git', title: 'Git' }, { id: 'lab', title: 'Lab' }, { id: 'map', title: 'Map' }],
+    tabs: [{ id: 'lab', title: 'Lab' }],   // 14 Dec 2026: the Map tab (the owner's project overview) was removed
   },
   listeners: {
     title: 'Listeners', icon: 'users', load: () => import('./pages/listeners.js'),
@@ -32,7 +28,7 @@ export const PAGES = {
     title: 'Settings', icon: 'settings', load: () => import('./pages/settings.js'),
     // 9 Dec 2026 (owner: "some settings are hidden, I had to search for covers"): the first tab is an index of every setting,
     // wherever it lives, so nothing is reachable only through the command bar.
-    tabs: [{ id: 'all', title: 'All settings' }, { id: 'config', title: 'Appearance' }, { id: 'server', title: 'Server config' }, { id: 'covers', title: 'Covers' }, { id: 'worker', title: 'Worker' }, { id: 'lyrics', title: 'Lyrics' }, { id: 'keys', title: 'Services & keys' }, { id: 'access', title: 'Access & devices' }, { id: 'modules', title: 'Data sources' }],
+    tabs: [{ id: 'all', title: 'All settings' }, { id: 'setup', title: 'Get started' }, { id: 'config', title: 'Appearance' }, { id: 'server', title: 'Server config' }, { id: 'covers', title: 'Covers' }, { id: 'worker', title: 'Worker' }, { id: 'schedule', title: 'Schedule' }, { id: 'storage', title: 'Storage & backups' }, { id: 'lyrics', title: 'Lyrics' }, { id: 'connect', title: 'Connections' }, { id: 'alerts', title: 'Alerts' }, { id: 'keys', title: 'Services & keys' }, { id: 'updates', title: 'Updates' }, { id: 'models', title: 'AI models' }, { id: 'access', title: 'Access & devices' }, { id: 'modules', title: 'Data sources' }],
   },
 };
 
@@ -40,7 +36,7 @@ export const GROUPS = [
   // 25 Nov 2026 (owner, UI-01 brief question 1): Listening sits in the main group, right under Overview.
   // 8 Dec 2026 ("Today refined"): fewer, plainer groups. The first group has no heading; Settings stays at the foot of the sidebar.
   { id: 'home', title: '', pages: ['overview', 'listening'] },
-  { id: 'music', title: 'Music', pages: ['library', 'photos'] },
+  { id: 'music', title: 'Music', pages: ['library'] },
   { id: 'people', title: 'People', pages: ['listeners'] },
   { id: 'server', title: 'Server', pages: ['system', 'project'] },
 ];
@@ -52,11 +48,13 @@ const ALIASES = {
   server: { '': ['system', 'machines'] },
   navidrome: { '': ['library', 'navidrome'], listening: ['listening', ''] },
   covers: { '': ['library', 'covers'] },
-  immich: { '': ['photos', ''] },
+  immich: { '': ['overview', ''] },   // 14 Dec 2026: the Photos page was removed (roadmap item 35); old links open Today
+  photos: { '': ['overview', ''] },
   workbench: { '': ['project', 'lab'] },
-  todo: { '': ['overview', 'todo'] },
-  next: { '': ['overview', 'todo'] },
-  project: { next: ['overview', 'todo'], models: ['project', 'lab'], prompt: ['system', 'ask'] },   // 7 Dec 2026: the prompt box became System > Ask
+  todo: { '': ['overview', ''] },
+  setup: { '': ['settings', 'setup'] },   // 15 Dec 2026 (roadmap 44c): the admin's first-run guide is Settings > Get started
+  next: { '': ['overview', ''] },
+  project: { next: ['overview', ''], models: ['project', 'lab'], prompt: ['system', 'ask'], git: ['project', 'lab'], map: ['project', 'lab'] },   // 7 Dec 2026: the prompt box became System > Ask; 14 Dec 2026: the Git and Map tabs were removed
 };
 
 // the canonical page and tab for any address, old or new
@@ -76,7 +74,7 @@ export const pageDef = id => (PAGES[id] ? { id, ...PAGES[id] } : null);
 const SA = globalThis.SONO_ADMIN;
 if (SA) {
   for (const p of SA.hidePages || []) {
-    if (p === 'todo') { PAGES.overview.tabs = PAGES.overview.tabs.filter(x => x.id !== 'todo'); continue; }   // older proxies still name the old page
+    if (p === 'todo') continue;   // older proxies still name the To do page, removed 14 Dec 2026
     delete PAGES[p];
   }
   for (const [p, t] of Object.entries(SA.hideTabs || {})) if (PAGES[p] && PAGES[p].tabs) PAGES[p].tabs = PAGES[p].tabs.filter(x => !t.includes(x.id));
@@ -85,19 +83,25 @@ export const navGroups = () => GROUPS.map(g => ({ ...g, pages: g.pages.filter(p 
 export const tabsFor = id => ((PAGES[id] && PAGES[id].tabs) || []).slice();
 
 // Lab panels: trial panels (PAGE "workbench" or "lab") and any panel that names no page this app knows
-const KNOWN = new Set(['tasks', 'listening', 'library', 'covers', 'navidrome', 'immich', 'server', 'project', 'events', 'overview', 'listeners', 'settings']);
+const KNOWN = new Set(['tasks', 'listening', 'library', 'covers', 'navidrome', 'server', 'project', 'events', 'overview', 'listeners', 'settings']);
 export const isLab = p => !!p && (p.page === 'workbench' || p.page === 'lab' || !p.page || !KNOWN.has(p.page));
 
 // where a data source is shown, for Settings > Data sources and search
 const SHOWN = {
-  next: ['#/overview/todo', 'Home, To do'], overview: ['#/project/map', 'Project, Map'], review: ['#/library/covers', 'Library, Covers'], covers: ['#/library/covers', 'Library, Covers'],
-  cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'],
+  review: ['#/library/covers', 'Library, Covers'], covers: ['#/library/covers', 'Library, Covers'],
+  cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'], exposure: ['#/settings/connect', 'Settings, Connections'],
   serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'],
-  server_storage: ['#/system/machines', 'System, Machines'], git_sync: ['#/project/git', 'Project, Git'],
-  immich: ['#/photos', 'Photos'], navidrome: ['#/library/navidrome', 'Library, Navidrome'], tasks: ['#/system/jobs', 'System, Jobs'],
+  server_storage: ['#/system/machines', 'System, Machines'],
+  navidrome: ['#/library/navidrome', 'Library, Navidrome'], tasks: ['#/system/jobs', 'System, Jobs'],
   server_power: ['#/system/machines', 'System, Machines'], pipeline: ['#/library', 'Library, Tagging'], listening_now: ['#/listening', 'Listening'], activity: ['#/library/tags', 'Library, Activity tags'],
   listening: ['#/listening', 'Listening'], brain_slate: ['#/listening', 'Listening'], laptop: ['#/system/machines', 'System, Machines'],
   laptop_power: ['#/system/machines', 'System, Machines'], listeners: ['#/listeners', 'Listeners'],
+  schedule: ['#/settings/schedule', 'Settings, Schedule'],
+  alert_settings: ['#/settings/alerts', 'Settings, Alerts'],
+  updates: ['#/settings/updates', 'Settings, Updates'],
+  setup: ['#/settings/setup', 'Settings, Get started'],
+  storage_settings: ['#/settings/storage', 'Settings, Storage and backups'],
+  model_presets: ['#/settings/models', 'Settings, AI models'],
 };
 export function shownAt(p) {
   if (SHOWN[p.id]) return { href: SHOWN[p.id][0], label: SHOWN[p.id][1] };

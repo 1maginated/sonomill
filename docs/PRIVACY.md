@@ -1,9 +1,10 @@
 # Privacy: what Sonomill sends, and to whom
 
 Read this to know which outside services a Sonomill install talks to and what each one sees. Checked against the code
-on 11 Dec 2026 (v0.2.0 plus the work after it).
+on 11 Dec 2026, wallpapers on 14 Dec 2026 (v0.2.0 plus the work after it).
 
-**Short version.** Sonomill has no telemetry, no analytics and no account. It never contacts the project or its author.
+**Short version.** Sonomill has no telemetry, no analytics and no account. It never contacts the project or its author;
+the one thing it asks GitHub is the list of Sonomill releases, once a week (below).
 Everything it learns about your listening stays on your server. It does talk to the services it uses to build your
 library, and each of those sees your server's IP address and the song or artist names it is asked about.
 
@@ -15,6 +16,7 @@ library, and each of those sees your server's IP address and the song or artist 
 | MusicBrainz and Cover Art Archive | Tagging new songs, finding covers | Song titles, artist names and release ids |
 | LRCLIB and lyrics.ovh | Finding lyrics | Song title and artist |
 | Deezer and iTunes search | The weekly speed-tier job | Title words of slowed, sped-up and nightcore songs, to find the original's length. Since 11 Dec 2026 it also downloads the original's 30-second preview clip, measures it on your server and deletes it right away. |
+| GitHub (`api.github.com`) | Once a week, the update check (since 14 Dec 2026) | Your server's IP address and that it asked for Sonomill's release list. Nothing about your library, listeners or settings is sent. |
 | Wikipedia | The playlist box, when its knowledge setting is "wikipedia" (the default) | Artist or genre names from your request |
 
 Every request to MusicBrainz, Cover Art Archive, LRCLIB and Wikipedia carries a contact in its User-Agent, because those
@@ -39,6 +41,24 @@ when you set none ([KEYS.md](KEYS.md)).
 
 Each listener's plays stay in their own data: one listener's history never shapes another's mixes.
 
+### Wallpapers kept on an account (since 14 Dec 2026)
+
+A listener's look (theme, wallpaper, glass, text size, motion) and their own wallpaper pictures live in that browser
+only, until they switch on **Keep my look on my account** under Look. Then the server keeps them, so they follow the
+account to another browser or phone:
+
+- Pictures are stored on your server only, in `digest/looks/`, one folder per account named by a one-way hash of the
+  account id. Nothing is sent anywhere else.
+- Every picture is re-encoded on the server as a new JPEG. Location (GPS), camera make and model, comments, the colour
+  profile and every other piece of metadata are dropped; only the pixels are kept, shrunk to at most 2560 px wide
+  (1440 x 3200 for the phone picture).
+- Each account has a cap for its pictures, 4 MB by default, set in the Admin tab under Listeners > Requests > My music (`listener_dashboard.wallpaper_mb`).
+- Anyone who can open the server's files, such as the server's owner, can see these pictures. Listeners who don't want
+  that can leave the switch off; their pictures then never leave their browser.
+- Switching it off copies the pictures back to that browser and deletes the server's copy and folder right away. The
+  owner can switch the feature off for everyone (`listener_dashboard.wallpaper_account`); listeners can still switch
+  their own copy off and have it deleted.
+
 ## The website
 
 The project site (1maginated.github.io/sonomill) sets no cookies and has no analytics or trackers. GitHub Pages hosts it
@@ -49,3 +69,6 @@ and keeps its own server logs.
 Each scheduled job can be switched off in `schedule.json` (see the note at the top of `schedule.default.json`), and the
 AI extras are off until you switch them on. To stop the preview clips, remove `--previews` from the speed-tiers step;
 the tiers then come from song lengths only.
+
+To stop the update check, switch it off under Admin > Settings > Updates, which writes `"updates": {"check": false}` in
+`dashboard/config.json` (or set `SONO_UPDATE_CHECK=0`). Sonomill then never asks GitHub for new versions.

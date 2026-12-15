@@ -3,7 +3,8 @@
 Used by .github/workflows/release.yml, and handy by hand:
     python .github/scripts/release_notes.py 0.1.0 > notes.md
 It fails (exit 1, reason on stderr) when the version is not semver (1.2.3), does not match
-sonomill/__init__.py, or has no "## [1.2.3] - YYYY-MM-DD" section with text in CHANGELOG.md.
+sonomill/__init__.py, has no "## [1.2.3] - YYYY-MM-DD" section with text in CHANGELOG.md, or changelog.d/ still has
+fragments that were not folded in (15 Dec 2026).
 """
 import re
 import sys
@@ -51,6 +52,10 @@ def check(version, repo=REPO):
     pv = package_version(repo)
     if pv != version:
         return None, "sonomill/__init__.py says %s, not %s: bump __version__ first" % (pv, version)
+    left = sorted(p.name for p in (repo / "changelog.d").glob("*.md") if p.name != "README.md") \
+        if (repo / "changelog.d").is_dir() else []
+    if left:
+        return None, "changelog.d/ still has %s: run python tools/changelog.py --collect first" % ", ".join(left)
     notes = section((repo / "CHANGELOG.md").read_text(encoding="utf-8"), version)
     if not notes:
         return None, "CHANGELOG.md has no '## [%s] - YYYY-MM-DD' section with notes" % version

@@ -1,7 +1,7 @@
 r"""Roadmap item 18 (13 Dec 2026): admins are owners. The SEC-13 owner-only patch is dropped; instead the config editor
 accepts the owner's tailnet devices too, every save logs which keys changed (names only), changes to the guard settings
 from anywhere but this PC alert the owner, and the editor keeps at most 10 backups. Admins can also set cookies and the
-keys that used to be owner-only, except Immich, which stays hidden from admins until the owner decides on it.
+keys that used to be owner-only. (Immich, the one exception, was removed with the Photos page on 14 Dec 2026, item 35.)
     python -m unittest tests.test_admins_are_owners -v
 """
 import hashlib, json, os, sys, tempfile, unittest
@@ -169,22 +169,21 @@ class KeysPanel(unittest.TestCase):
 
     def test_admin_sees_and_sets_former_owner_only_keys(self):
         admin = Ctx(**ADMIN)
-        self.assertEqual(self.P.act("set", {"id": "tavily_api_key", "value": SECRET}, admin)[0], 200)
+        self.assertEqual(self.P.act("set", {"id": "freellm_key", "value": SECRET}, admin)[0], 200)
         code, res = self.P.act("list", {}, admin)
         ids = {r["id"] for r in res["rows"]}
-        self.assertIn("tavily_api_key", ids)
+        self.assertIn("freellm_key", ids)
         self.assertTrue(res["owner"])
         self.assertNotIn(SECRET, json.dumps(res))
         self.assertEqual(len(_SyncThread.sent), 1)
         self.assertNotIn(SECRET, _SyncThread.sent[0][1])
 
-    def test_immich_stays_hidden_from_admins_for_now(self):
-        admin = Ctx(**ADMIN)
-        self.assertEqual(self.P.act("set", {"id": "immich_api_key", "value": SECRET}, admin)[0], 400)
-        code, res = self.P.act("list", {}, admin)
-        self.assertNotIn("immich_api_key", {r["id"] for r in res["rows"]})
-        code, res = self.P.act("list", {}, Ctx(**LOCAL))
-        self.assertIn("immich_api_key", {r["id"] for r in res["rows"]})
+    def test_immich_key_is_gone_for_everyone(self):
+        # 14 Dec 2026 (roadmap item 35): removed with the Photos page, not just hidden.
+        for ctx in (Ctx(**ADMIN), Ctx(**LOCAL)):
+            self.assertEqual(self.P.act("set", {"id": "immich_api_key", "value": SECRET}, ctx)[0], 400)
+            code, res = self.P.act("list", {}, ctx)
+            self.assertNotIn("immich_api_key", {r["id"] for r in res["rows"]})
 
     def test_shared_keys_from_this_pc_send_no_alert(self):
         self.assertEqual(self.P.act("set", {"id": "lastfm_api_key", "value": SECRET}, Ctx(**LOCAL))[0], 200)

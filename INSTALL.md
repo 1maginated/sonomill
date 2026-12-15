@@ -38,6 +38,7 @@ a 6-core Ryzen 5 PRO 4650G, 32 GB of DDR4 and no graphics card, and a laptop wit
 | Setup | CPU | RAM | Graphics card | What it gives you |
 |---|---|---|---|---|
 | **Core only** | 2 cores | 4 GB | none | Downloads, MusicBrainz tags, covers (Light preset), lyrics, daily mixes, the listener page, backups |
+| **AI on the CPU, light models** (light preset) | 4 cores | 8 GB | none | Genre tagging, the playlist box and the Ask box with Qwen3.5 2B. Answers are weaker than the 4B's; not measured on Sonomill's jobs yet. Switch in Settings > AI models or with `python model_presets.py --apply light`, which also suggests a preset for your computer |
 | **AI on the CPU, small models** (repo defaults) | 4 cores | 16 GB | none | Genre tagging with Qwen3.5 4B (4.7 GB loaded, about 17 s a song) and the Ask box with a 9B |
 | **AI on the CPU, large models** (the project's server) | 6 cores | 32 GB | none | Tagging with Qwen3.6 35B-A3B (19.2 GB, about 22 s a song), artist lookup with a 27B (18.9 GB, about 95 s an artist, at night), playlist box recipes with MiniCPM5 15B (9.2 GB, about 10 s). One large model is loaded at a time |
 | **Playlist box** (adds AudioMuse-AI) | x86 with AVX2 (Intel 4th gen, AMD Zen or newer) or ARM64 | 4 GB more | none | Describe-a-playlist and sound search. Uses up to 6 cores (`AUDIOMUSE_WORKER_CPUS`); the first scan of a large library takes hours |
@@ -108,8 +109,14 @@ docker compose ps        # wait until navidrome, scheduler, dashboard and receiv
 
 The first start builds the image, which takes a few minutes.
 
-**4. Create the Navidrome admin.** Open `http://localhost:4533` and create the first account; it is the server's admin. Then
-save a login for Sonomill's scripts:
+**4. Create the Navidrome admin.** Open `http://localhost:4533` and create the first account; it is the server's admin.
+
+> **Easier from here:** open `http://localhost:4541/sonomill/`, sign in with that account and open the **Admin** tab.
+> **Settings > Get started** opens by itself on a new install. It links your account and saves the scripts' login, takes
+> your playlist link, starts the first sync, and then checks backups and alerts, so steps 4 to 7 below can be done there.
+> The commands stay here for anyone who prefers them.
+
+To save a login for Sonomill's scripts from the command line:
 
 ```sh
 docker compose exec -it scheduler python set-nd-login.py            # your listening account
@@ -178,7 +185,8 @@ With pipx, every `docker compose exec scheduler python X` in these docs becomes 
 
 ## After installing: the checklist
 
-Do these once. Each takes a few minutes and they are what keep a server safe for years.
+Do these once. Each takes a few minutes and they are what keep a server safe for years. **Admin > Settings > Get started**
+checks the first three for you and shows which are still open.
 
 1. **Your contact and keys.** Admin > Settings > **Services & keys**: put your e-mail as the MusicBrainz contact (services
    ask every app for one). A free Last.fm key improves discovery. Every service is explained in [docs/KEYS.md](docs/KEYS.md).

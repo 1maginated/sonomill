@@ -34,7 +34,7 @@ PAGE, TAB, SLOT, ICON = "listeners", "people", "main", "users"
 NO_WIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PY = str(Path(sys.executable).with_name("python.exe")) if Path(sys.executable).with_name("python.exe").exists() else sys.executable
 YT_RE = re.compile(r"^https://(www\.|m\.|music\.)?youtube\.com/playlist\?list=[A-Za-z0-9_-]{10,64}(&[A-Za-z0-9_=&-]*)?$")
-OWNER_ONLY = ("brain_radio", "anime", "takeout", "immich", "dashboard")     # plan 7 q1; guarded in code as well
+OWNER_ONLY = ("brain_radio", "dashboard")     # plan 7 q1; guarded in code as well
 
 
 def _list_id(link):
@@ -54,8 +54,7 @@ FEATURE_INFO = {
     "radio": ("Radio", "Radio draws from their plays."),
     "digest": ("Nightly digest", "Their listening digest, which the brain and curator read."),
     "receiver": ("Browser listens", "Web Scrobbler sends browser listens to the receiver on port 8766; each listener has a separate token."),
-    "brain_radio": ("Brain Radio", "Owner only."), "anime": ("Anime, manga, MAL vibe", "Owner only."),
-    "takeout": ("YouTube Takeout", "Owner only."), "immich": ("Immich photos", "Owner only."),
+    "brain_radio": ("Brain Radio", "Owner only."),
     "dashboard": ("Dashboard", "Owner only."),
 }
 BUDGET_INFO = {   # key: (label, help, min, max)
@@ -154,6 +153,41 @@ def _devices_check(devices, enforcing, has_tailscale):
                 "text": "not needed: Tailscale isn't set up, so only this computer and Navidrome admins (Admin tab) can open it"}
     return {"id": "devices", "level": "warn", "name": "Dashboard limited to your devices",
             "text": "every device on your tailnet can open it; add your own devices below"}
+
+
+def _funnel_row(fun, has_tailscale):
+    """The checklist row "Public Navidrome link". 10 Dec 2026: an install without Tailscale is told plainly that it has no
+    Funnel link, instead of "guests need Tailscale" (it may well serve Navidrome on the LAN or its own domain)."""
+    if fun.get("extra"):
+        return {"id": "funnel", "level": "warn", "name": "Public Navidrome link",
+                "text": "ALSO PUBLIC: %s (only Navidrome should be)" % "; ".join(fun["extra"])}
+    if fun.get("on"):
+        return {"id": "funnel", "level": "ok", "name": "Public Navidrome link",
+                "text": "%s (Tailscale Funnel; only Navidrome is public%s)" % (fun.get("url"), ", plus browser listens at /listen/" if fun.get("listen") else "")}
+    return {"id": "funnel", "level": "info", "name": "Public Navidrome link",
+            "text": "off: guests need Tailscale" if has_tailscale
+            else "no Tailscale Funnel on this PC; listeners use your LAN address or your own domain (docs/EXPOSURE.md)"}
+
+
+def _setup(ts, fun, direct):
+    """What this install actually has (10 Dec 2026, owner: settings shift with each install's needs), so the Access tab shows
+    only the boxes that apply. grant: the Tailscale grant matters only with Tailscale, and only while guests have to come in
+    over it (no public Funnel link) or someone from another tailnet is already shared in."""
+    others = sum(1 for d in ts or [] if not d.get("mine"))
+    has_ts, public = bool(ts), bool((fun or {}).get("on"))
+    return {"tailscale": has_ts, "public_link": public, "shared_in": others,
+            "fast_path": bool((direct or {}).get("configured")), "grant": has_ts and (not public or others > 0)}
+
+
+def _for_setup(checks, setup):
+    """Drop the checklist rows that cannot apply to this install: Tailscale sharing without a grant to make, and the fast song
+    path where it was never set up (its own box is hidden then too)."""
+    drop = set()
+    if not setup["grant"]:
+        drop.add("tailscale")
+    if not setup["fast_path"]:
+        drop.add("direct")
+    return [c for c in checks if c.get("id") not in drop]
 
 
 _fun = {"t": 0.0, "v": None}
@@ -453,10 +487,7 @@ def get():
     fun = _funnel()
     direct = _direct()
     checks = [
-        {"id": "funnel", "level": "warn" if fun["extra"] else ("ok" if fun["on"] else "info"), "name": "Public Navidrome link",
-         "text": ("ALSO PUBLIC: %s (only Navidrome should be)" % "; ".join(fun["extra"])) if fun["extra"]
-         else ("%s (Tailscale Funnel; only Navidrome is public%s)" % (fun["url"], ", plus browser listens at /listen/" if fun.get("listen") else ""))
-         if fun["on"] else "off: guests need Tailscale"},
+        _funnel_row(fun, has_tailscale=bool(ts)),
         _direct_row(direct),
         _failed_row(fun),
         {"id": "tailscale", "level": "info", "name": "Tailscale grant and share",
@@ -470,6 +501,8 @@ def get():
         {"id": "admins", "level": "ok" if sum(1 for v in nd.values() if v["admin"]) == 1 else "warn", "name": "One Navidrome admin",
          "text": "%d admin account(s)" % sum(1 for v in nd.values() if v["admin"])},
     ]
+    setup = _setup(ts, fun, direct)
+    checks = _for_setup(checks, setup)
     n_other = sum(1 for p in people if not p["owner"])
     status = "warn" if err or any(x["level"] in ("warn", "bad") for x in checks if x["id"] != "pool") and on else "ok"
     summary = ("multi-user ON, " if on else "multi-user off, ") + "%d other listener(s)" % n_other
@@ -482,7 +515,7 @@ def get():
         "features": [{"id": f, "label": FEATURE_INFO[f][0], "help": FEATURE_INFO[f][1], "owner_only": f in OWNER_ONLY} for f in U.FEATURES],
         "budgets": [{"id": k, "label": v[0], "help": v[1], "min": v[2], "max": v[3]} for k, v in BUDGET_INFO.items()],
         "new_user": {"features": U.NEW_USER_FEATURES, "budgets": U.NEW_USER_BUDGETS},
-        "checks": checks, "grant": GRANT % U.sonopaths.TAILSCALE_IP, "public_url": fun["url"],
+        "checks": checks, "grant": GRANT % U.sonopaths.TAILSCALE_IP, "public_url": fun["url"], "setup": setup,
         # 24 Nov 2026 (MU-08 DX check-back): the fast song path for the Access tab's "Fast song path" box (port editable there).
         # No URL is sent: listeners use the Funnel address only.
         "direct": None if not direct.get("configured") else {
@@ -494,11 +527,46 @@ def get():
         # 22 Nov 2026 (one-step onboarding): the settings a listener turns on in AmpSonic, from users-admin.AMPSONIC
         "ampsonic": [{"setting": s, "value": v, "why": w, "must": m} for s, v, w, m in getattr(_adm(), "AMPSONIC", [])],
         "min_password": getattr(_adm(), "MIN_PASSWORD", 12),
+        # 14 Dec 2026 (item 27): waiting "Forgot password?" requests, approved or denied on Listeners > People
+        "resets": _resets(),
     }
     alerts = [{"level": "warn", "text": "users.json was ignored: %s" % err}] if err else []
     return {"status": status, "summary": summary, "alerts": alerts, "data": data,
             "blocks": [{"type": "kv", "items": [["Multi-user", "on" if on else "off"], ["Other listeners", str(n_other)],
                                                  ["Dashboard devices", str(len(devices))]]}]}
+
+
+def _resets():
+    try:
+        import resetapi
+        return resetapi.admin_rows()
+    except Exception:
+        return []
+
+
+def _reset_act(action, body, ctx):
+    """reset_approve / reset_deny {id}: a listener's "Forgot password?" request (item 27, dashboard/resetapi.py). Approving lets
+    the browser that asked set a new password within 24 hours; nothing changes in Navidrome until it does."""
+    import resetapi
+    import resetreq as R
+    rid = str(body.get("id") or "")
+    row = next((r for r in resetapi.admin_rows() if r["id"] == rid), None)
+    if not row:
+        raise _Bad("that request is no longer waiting")
+    when = time.strftime("%a %d %b %H:%M", time.localtime(row["created"]))
+    other = {"yes": " Their signed-in device said it was them.", "no": ""}.get(row.get("other_device") or "", "")
+    if action == "reset_approve":
+        ctx.need_confirm(body, "Approve the password reset for %s? It was asked on %s from %s.%s Only that browser can then set a "
+                               "new password, within 24 hours; their other sessions on the listener page end when it does. "
+                               "Approve only if you know it was them." % (row["login"], when, row["device"], other))
+        R.approve(rid, ctx.user)
+        ctx.log("users: password reset approved for %s by %s" % (row["login"], ctx.user))
+        return 200, {"ok": True, "message": "Approved. %s can now set a new password on the browser they asked from." % row["login"]}
+    ctx.need_confirm(body, "Deny the password reset for %s (asked on %s from %s)? Their password stays as it is." % (
+        row["login"], when, row["device"]))
+    R.deny(rid, ctx.user)
+    ctx.log("users: password reset denied for %s by %s" % (row["login"], ctx.user))
+    return 200, {"ok": True, "message": "Denied. Nothing changed for %s." % row["login"]}
 
 
 # ------------------------------------------------------------------------------------------------------------ actions
@@ -599,7 +667,59 @@ def _add_create(body, ctx):
             disp, "" if not libs else " (Navidrome had granted the new account library %s; setup replaced that)" % libs)))
 
 
+def _link_me(body, ctx):
+    """15 Dec 2026 (roadmap 44b, Get started step 1 "This is me"): link the Navidrome admin who is signed in to Owner (u1) and
+    save that login for Sonomill's own jobs (navidrome-login.key), what set-nd-login.py does from a terminal. Through the
+    Admin tab the account is always the signed-in one; only the dashboard on the server PC itself may name another. The
+    password is checked against Navidrome first, never logged and never sent back. An Owner already linked to a different
+    account is refused, so a second admin can't take Owner over."""
+    import ndlogin as N
+    login = ctx.user if getattr(ctx, "proxied", False) else str(body.get("username") or "").strip()
+    password = body.get("password")
+    if not login or not isinstance(password, str) or not password:
+        raise _Bad("type the password of your Navidrome account" if login else "type your Navidrome user name and password")
+    url = U.sonopaths.NAVIDROME_URL
+    state, acct = N.sign_in(url, login, password)
+    if state == "down":
+        raise _Bad("couldn't reach Navidrome at %s, so nothing was saved. Check that it is running." % url)
+    if state != "ok":
+        raise _Bad("Navidrome refused that password for %s, so nothing was saved." % login)
+    nd = str(acct.get("id") or "")
+    if not acct.get("isAdmin"):
+        raise _Bad("%s isn't a Navidrome admin. Owner has to be the admin account you made first." % login)
+    cfg = _raw()
+    if not cfg:
+        raise _Bad("users.json is missing or can't be read. Run `sonomill setup` again (or restart the Docker containers).")
+    rec = _find(cfg, U.OWNER_UID)
+    cur = str(rec.get("nd_user_id") or "")
+    if cur and not cur.startswith("PASTE-") and cur != nd:
+        raise _Bad("Owner is already linked to another Navidrome account, so nothing changed. Sign in with that account "
+                   "to update the jobs' login.")
+    other = next((r.get("uid") for r in cfg.get("users", []) if r.get("uid") != U.OWNER_UID and r.get("nd_user_id") == nd), None)
+    if other:
+        raise _Bad("%s is already the Navidrome account of listener %s, so it can't also be Owner." % (login, other))
+    ctx.need_confirm(body, "Make %s the Owner and save its login for Sonomill's own jobs (syncing, playlists and the nightly "
+                           "run)? The password is kept only in navidrome-login.key on this server." % login)
+    N.save_key(login, password)
+    if cur != nd:
+        rec["nd_user_id"] = nd
+        _save_cfg(cfg, "owner linked to %s (dashboard)" % login)
+    ctx.log("users: owner linked to the Navidrome admin %s" % login)
+    return 200, {"ok": True, "linked": True, "jobs_login": True,
+                 "message": "Done. %s is the Owner, and Sonomill's jobs now sign in as %s." % (login, login)}
+
+
 def _act(action, body, ctx):
+    if action == "link_me":
+        return _link_me(body, ctx)
+    if action in ("reset_approve", "reset_deny"):
+        import resetreq as R
+        try:
+            return _reset_act(action, body, ctx)
+        except R.ResetError:
+            raise _Bad("that request is no longer waiting")
+        except ImportError:
+            raise _Bad("forgot password isn't available on this dashboard")
     if action == "switch":
         key, on = body.get("key"), bool(body.get("on"))
         if key not in ("multiuser", "owner_pool_rule", "new_listener_ramp"):

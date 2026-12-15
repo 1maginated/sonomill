@@ -390,32 +390,99 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
         return {"done": 0, "would": len(todo)}
     url = comfy_url(cfg)
     comfy = comfy or Comfy(url)
+    worker = cfg["ai_where"] == "remote" and _on_worker(url)
+    if worker:
+        held = _worker_held(url)
+        if held:
+            log("the Worker is not free, so no cover was started: %s" % held)
+            return {"done": 0, "skipped": "worker busy"}
     if not comfy.alive():
         log("ComfyUI does not answer at %s" % url)
         return {"done": 0, "skipped": "comfyui down"}
     st = load_state(covers)
     done = failed = 0
-    for row in todo:
-        if cfg["ai_quiet_hours_only"] and not in_window(cfg.get("ai_quiet_hours", "01:00-07:00"), now):
-            log("quiet hours are over: stopping")
-            break
-        vid = row["id"]
-        try:
-            paint(vid, row, cfg, comfy, covers)
-            stat = "review"
-            if not cfg["hold_ai_for_review"]:
-                stat = "applied" if apply_one(vid, covers, lib) else "done"
-            st[vid] = {"status": stat, "t": int(time.time()), "method": row.get("method")}
-            update_state(covers, {vid: st[vid]})
-            done += 1
-            log("cover %s: %s" % (vid, stat))
-        except Exception as e:
-            n = (st.get(vid) or {}).get("fails", 0) + 1
-            st[vid] = {"status": "failed" if n >= 3 else "retry", "fails": n, "t": int(time.time()), "error": str(e)[:200]}
-            update_state(covers, {vid: st[vid]})
-            failed += 1
-            log("cover %s: failed (%s)" % (vid, e))
+    try:
+        for row in todo:
+            if cfg["ai_quiet_hours_only"] and not in_window(cfg.get("ai_quiet_hours", "01:00-07:00"), now):
+                log("quiet hours are over: stopping")
+                break
+            if worker:
+                why = _worker_guard(log)
+                if why:
+                    log("stopping, the Worker is not free: %s" % why)
+                    break
+            vid = row["id"]
+            try:
+                if cfg["ai_where"] == "remote":
+                    _mark(url, hold=PAINT_WAIT_S)
+                paint(vid, row, cfg, comfy, covers)
+                stat = "review"
+                if not cfg["hold_ai_for_review"]:
+                    stat = "applied" if apply_one(vid, covers, lib) else "done"
+                st[vid] = {"status": stat, "t": int(time.time()), "method": row.get("method")}
+                update_state(covers, {vid: st[vid]})
+                done += 1
+                log("cover %s: %s" % (vid, stat))
+            except Exception as e:
+                n = (st.get(vid) or {}).get("fails", 0) + 1
+                st[vid] = {"status": "failed" if n >= 3 else "retry", "fails": n, "t": int(time.time()), "error": str(e)[:200]}
+                update_state(covers, {vid: st[vid]})
+                failed += 1
+                log("cover %s: failed (%s)" % (vid, e))
+    finally:
+        if cfg["ai_where"] == "remote":
+            _unload(url, log)
     return {"done": done, "failed": failed}
+
+
+# 14 Dec 2026 (owner: ComfyUI models stayed loaded on the laptop and slowed it down). A remote ComfyUI is another computer
+# someone uses: the run respects the Worker rules there (laptop_llm.py, docs/WORKER.md), pauses or stops like any Worker job,
+# and unloads its models when it pauses, stops or ends (worker_free.py). A local ComfyUI (ai_where "local") is unchanged.
+PAINT_WAIT_S = 900
+
+
+def _on_worker(url):
+    try:
+        import laptop_switch as LS
+        return LS.configured() and LS.is_laptop(url)
+    except Exception:
+        return False
+
+
+def _worker_held(url):
+    """Reason the Worker may not take a cover now, or None. A ComfyUI that still holds our model is held to the "running" rules."""
+    try:
+        import laptop_llm as LL
+        import worker_free as WF
+        phase = "running" if WF.urls_marked("comfy", url) else "idle"
+        ok, bad = LL.check(phase, fresh=True)
+        return None if ok else "; ".join(bad)
+    except Exception as e:
+        return "the Worker check failed (%s)" % type(e).__name__
+
+
+def _worker_guard(log):
+    try:
+        import laptop_llm as LL
+        return LL.guard(note=log)
+    except Exception as e:
+        return "the Worker check failed (%s)" % type(e).__name__
+
+
+def _mark(url, hold=0):
+    try:
+        import worker_free as WF
+        WF.mark("comfy", url=url, hold=hold)
+    except Exception:
+        pass
+
+
+def _unload(url, log):
+    try:
+        import worker_free as WF
+        WF.free(["the cover run ended"], kinds=("comfy",), urls=[url], log=log)
+    except Exception:
+        pass
 
 
 def approve(which, covers=None, lib=None, log=print):

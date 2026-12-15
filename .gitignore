@@ -26,6 +26,9 @@ digest/
 *.lock
 *.err
 *-state.json
+worker-loaded.json
+password-resets.json
+update-check.json
 *-cache.json
 *.npz
 __pycache__/
@@ -93,3 +96,6 @@ embed-compare/
 
 # --- the owner's own dashboard panels and scripts (cleanup stage 2) ---
 /local/
+
+# --- admin Get started guide state (admin_setup.py, roadmap 44, 15 Dec 2026): per install, never shipped ---
+admin-setup.json

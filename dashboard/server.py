@@ -445,14 +445,15 @@ def static_file(rel):
 # X-Sonomill-Proxy: <the secret in dashboard/proxy.token>. Such a request is never "this PC": require_local() actions fail, the
 # owner-only areas below are refused, and the hidden panels never appear in /api/panels, /api/feed or /api/panel/<id>.
 PROXY_TOKEN = HERE / "proxy.token"
-# 13 Dec 2026 (roadmap item 18, owner's decision: admins are owners): admins reach everything the owner does, except the
-# classic page and Immich (the owner's 1 Dec privacy ask). The security camera was removed on 13 Dec 2026 (not part of Sonomill).
-PROXY_DENY = ("/legacy",)
+# 13 Dec 2026 (roadmap item 18, owner's decision: admins are owners): admins reach everything the owner does. The security camera
+# (13 Dec), the Photos page with its Immich panel (14 Dec, item 35) and the classic /legacy page (14 Dec, owner's decision) were
+# removed, so nothing is denied by path now.
+PROXY_DENY = ()
 # 10 Dec 2026: cover review (/review, /api/review/*, panel "review") is open to the Admin tab. The owner runs the server only
 # through it now, and Navidrome admins are Sonomill admins; ids are checked against the cover list and posts need X-Dash.
 # Panels from the private folder (LOCAL_PANELS) are hidden too, without being named here. The cover experiments, model
 # bench and design lab stay named until every server has moved its copies into local/panels.
-PROXY_HIDDEN = {"immich"}
+PROXY_HIDDEN = set()
 _ptok = {"mt": None, "v": None}
 
 
@@ -482,7 +483,8 @@ def proxy_ok(client, header):
 
 
 # 1 Dec 2026 (owner ask): owner-only services are never named to a proxied admin. Immich (the owner's photo server) showed in
-# System > Logs (a scope), the Docker table, service rows, alerts and history series. Every JSON answer to a proxied request
+# System > Logs (a scope), the Docker table, service rows, alerts and history series. 14 Dec 2026: Sonomill no longer watches
+# Immich, but the owner's own Docker table and health_services may still name it, so the scrub stays. Every JSON answer to a proxied request
 # goes through scrub_owner_only(): list entries (rows, alerts, scopes, table rows) that name one are dropped, and so are dict
 # keys that name one (immich_ms, badges.immich, empty_scopes.Immich). The local dashboard on this PC is unchanged.
 PROXY_SCRUB = ("immich",)
@@ -617,6 +619,7 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def _send(self, code, body, ctype="application/json; charset=utf-8"):
+        self._drain()
         if isinstance(body, (dict, list)) and getattr(self, "_proxied", False):
             body = scrub_owner_only(body)
         if isinstance(body, (dict, list)):
@@ -671,14 +674,71 @@ class Handler(BaseHTTPRequestHandler):
         allow = _owner_device_ips()
         return not allow or self.client_address[0] in allow
 
+    def _drain(self, cap=65536):
+        """15 Dec 2026: read what is left of a request body before answering. A POST refused before its body is read (a missing
+        X-Dash header, a wrong address) left the body unread; Windows then resets the connection when it closes, and the
+        client sees "connection aborted" instead of the 403 (the test_askbox flake on CI). A body over `cap` is not read:
+        the connection is closed after the answer instead."""
+        # one handler serves every request on a kept-alive connection, so the marks name this request's headers
+        if getattr(self, "_drained", None) is self.headers or self.command not in ("POST", "PUT", "PATCH"):
+            return
+        self._drained = self.headers
+        done = self._body_read[1] if getattr(self, "_body_read", (None,))[0] is self.headers else 0
+        try:
+            left = int(self.headers.get("Content-Length") or 0) - done
+        except (ValueError, TypeError):
+            left = 0
+        if left <= 0:
+            return
+        if left > cap:
+            self.close_connection = True
+            return
+        try:
+            self.rfile.read(left)
+        except OSError:
+            self.close_connection = True
+
     def _json(self, cap):
         """Read a small JSON object body; None when the length or the JSON is bad."""
         try:
             n = max(0, min(int(self.headers.get("Content-Length") or 0), cap))
-            body = json.loads(self.rfile.read(n) or b"{}")
+            raw = self.rfile.read(n)
+            self._body_read = (self.headers, len(raw))
+            body = json.loads(raw or b"{}")
         except (ValueError, TypeError):
             return None
         return body if isinstance(body, dict) else None
+
+    def _worker_pair(self):
+        """14 Dec 2026 (item 37): a Worker's installer sends the pairing code from Settings > Worker (worker_pairing.py).
+        Not an owner device and not signed in, so the code is the check: single use, 10 minutes, 5 wrong tries, rate
+        limited, private addresses only. Never through the listener page's proxy."""
+        if self.headers.get("X-Sonomill-Proxy") or not host_allowed(self.headers.get("Host")):
+            self.close_connection = True
+            return self._send(403, {"error": "Pair from the Worker computer, using this server's address."})
+        body = self._json(2048)
+        if body is None:
+            return self._send(400, {"error": "bad json"})
+        import worker_pairing
+        code, out = worker_pairing.redeem(body.get("code"), self.client_address[0], body.get("port"),
+                                          body.get("name"), body.get("profile"), body.get("address"))
+        log("worker pairing from %s: %s" % (self.client_address[0], "paired" if code == 200 else code))
+        return self._send(code, out)
+
+    def _worker_self(self):
+        """14 Dec 2026 (item 41e): the Worker computer's own window asks how it stands, or pauses or resumes it (worker_self.py).
+        The Worker token is the check; private addresses only, rate limited, never through the listener page's proxy."""
+        if self.headers.get("X-Sonomill-Proxy") or not host_allowed(self.headers.get("Host")):
+            self.close_connection = True
+            return self._send(403, {"error": "Ask from the Worker computer, using this server's address."})
+        body = self._json(1024)
+        if body is None:
+            return self._send(400, {"error": "bad json"})
+        import worker_self
+        code, out = worker_self.handle(body, self.headers.get("Authorization"), self.client_address[0], log)
+        if code != 200:
+            log("worker window from %s: %s" % (self.client_address[0], code))
+        return self._send(code, out)
 
     def _ask(self):
         """Ask box (askbox.py, 7 Dec 2026): read-only questions about the dashboard's own data. This PC, the tailnet or a Navidrome
@@ -865,56 +925,45 @@ class Handler(BaseHTTPRequestHandler):
         log("action %s/%s from %s -> %s" % (pid, act, self.client_address[0], code))
         return self._send(code, res)
 
+    def _reset(self, route):
+        """POST /api/reset/<op> (14 Dec 2026, item 27 forgot password; dashboard/resetapi.py). Only the listener page calls it: a
+        valid proxy token (checked in parse_request) plus X-Sonomill-Reset: 1, which the Admin tab's proxy never passes on, so
+        neither a browser nor an admin page can reach these. Everything else gets a plain 404."""
+        if not getattr(self, "_proxied", False) or self.headers.get("X-Sonomill-Reset") != "1":
+            return self._send(404, {"error": "not found"})
+        op = route[len("/api/reset/"):]
+        if not re.fullmatch(r"[a-z_]{1,20}", op):
+            return self._send(404, {"error": "not found"})
+        body = self._json(8192)
+        if body is None:
+            return self._send(400, {"error": "bad json"})
+        import resetapi
+        try:
+            code, res = resetapi.handle(op, body, log)
+        except Exception:
+            log("reset %s error: %s" % (op, traceback.format_exc().splitlines()[-1]))
+            return self._send(500, {"error": "reset failed"})
+        if code == 200 and op in ("finish", "answer"):
+            _results.pop("listeners", None)
+        return self._send(code, res)
+
     def do_POST(self):
         try:
             route = self.path.split("?")[0]
+            if route == "/api/worker/pair":
+                return self._worker_pair()
+            if route == "/api/worker/self":
+                return self._worker_self()
             if route.startswith("/api/action/"):
                 return self._action(route)
+            if route.startswith("/api/reset/"):
+                return self._reset(route)
             if route.startswith("/api/review/"):
                 return self._review("POST", route, {})
             if route.startswith("/api/cover-audit/"):
                 return self._cover_audit("POST", route, {})
-            if route == "/api/laptop":
-                # The laptop switch may be flipped from this PC or from any device on the tailnet (100.64.0.0/10), never from elsewhere.
-                if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
-                    return self._send(403, {"error": "The laptop switch only works from this PC or your Tailscale devices."})
-                body = self._json(1024)
-                if body is None:
-                    return self._send(400, {"error": "bad json"})
-                if not isinstance(body.get("enabled"), bool):
-                    return self._send(400, {"error": "send {\"enabled\": true|false}"})
-                if str(HERE.parent) not in sys.path:
-                    sys.path.append(str(HERE.parent))
-                import laptop_switch as LS
-                st = LS.set_enabled(body["enabled"], "dashboard " + self.client_address[0])
-                _results.clear()               # next panel fetch recomputes instead of serving the cached old state
-                log("laptop switch -> " + ("ON" if st["enabled"] else "OFF") + " from " + self.client_address[0])
-                return self._send(200, st)
-            if route in ("/api/git/commit", "/api/git/pull"):
-                # Commit now (this PC) and Pull now (the laptop, through its agent): this PC or the tailnet only, X-Dash header, like the laptop switch.
-                if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
-                    return self._send(403, {"error": "The git buttons only work from this PC or your Tailscale devices."})
-                import gitsync
-                code, res = gitsync.commit() if route.endswith("commit") else gitsync.pull()
-                _results.clear()
-                log("git %s from %s -> %s" % (route.rsplit("/", 1)[1], self.client_address[0], res.get("message", "")[:150]))
-                return self._send(code, res)
-            if route.startswith("/api/brain/"):
-                # Keep / Drop / Rename / Freeze / Rebuild for the brain's playlists: this PC or the tailnet only, X-Dash header. Writes only
-                # digest\brain-playlists.json (brainreg.act); nothing reaches Navidrome.
-                if not (self._is_local() or self._is_tailnet()) or self.headers.get("X-Dash") != "1":
-                    return self._send(403, {"error": "The brain buttons only work from this PC or your Tailscale devices."})
-                body = self._json(4096)
-                if body is None:
-                    return self._send(400, {"error": "bad json"})
-                if str(HERE.parent) not in sys.path:
-                    sys.path.append(str(HERE.parent))
-                import brainreg
-                action = route.rsplit("/", 1)[1]
-                code, res = brainreg.act(action, body)
-                _results.clear()
-                log("brain %s from %s -> %s" % (action, self.client_address[0], str(res.get("message", ""))[:150]))
-                return self._send(code, res)
+            # 14 Dec 2026: POST /api/laptop and /api/brain/* were removed with the classic page, their only caller. The laptop switch
+            # and the brain playlist buttons are panel actions now (laptop_power, brain_slate).
             if route == "/api/backdrop":
                 # Wallpaper upload (Settings > Configuration): local PC or tailnet only, X-Dash header.
                 # 2 Dec 2026: admins on the listener page's Admin tab may upload too, each into a file of their own
@@ -1010,15 +1059,13 @@ class Handler(BaseHTTPRequestHandler):
             path = self.path.split("?")[0]
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             qp = (q.get("path") or [""])[0]
-            # ---- Main app at /; /next stays as an alias, classic page at /legacy ----
+            # ---- Main app at /; /next stays as an alias (the classic /legacy page was removed 14 Dec 2026) ----
             if path.startswith("/app/"):
                 sf = static_file(path[len("/app/"):])
                 return self._send_static(*sf) if sf else self._send(404, {"error": "not found"})
             if path in ("/", "/index.html", "/next", "/next/"):
                 sf = static_file("index.html")
                 return self._send_static(*sf) if sf else self._send(404, {"error": "the new app is not installed yet"})
-            if path == "/legacy":
-                return self._send(200, (HERE / "static" / "index.html").read_bytes(), "text/html; charset=utf-8")
             if path.startswith("/api/action/"):
                 return self._send(405, {"error": "POST only"})
             if path == "/api/feed":
@@ -1152,6 +1199,27 @@ if __name__ == "__main__":
             log("events journal started")
         except Exception:
             log("events journal failed: " + traceback.format_exc().splitlines()[-1])
+        try:                                                # 14 Dec 2026: unload Sonomill's models on the Worker when it is paused, busy or unused
+            import worker_free
+            worker_free.start(log=log)
+            log("worker model watcher started")
+        except Exception:
+            log("worker model watcher failed: " + traceback.format_exc().splitlines()[-1])
+        try:                                                # 14 Dec 2026 (roadmap 29): weekly check for a newer release
+            import updatecheck
+            updatecheck.start(log=log)
+            log("update check started")
+        except Exception:
+            log("update check failed to start: " + traceback.format_exc().splitlines()[-1])
+    def _reset_sweep():                                 # 14 Dec 2026 (item 27): expiry and the 24-hour reminder for reset requests
+        import resetapi
+        while True:
+            time.sleep(600)
+            try:
+                resetapi.admin_rows()
+            except Exception:
+                log("reset sweep failed: " + traceback.format_exc().splitlines()[-1])
+    threading.Thread(target=_reset_sweep, daemon=True).start()
     bind = os.environ.get("DASH_HOST", "127.0.0.1")       # 30 Nov 2026: Docker sets 0.0.0.0 (the published port limits access)
     # 1 Dec 2026 (owner: no raw dashboard in public installs): the dashboard has no login of its own, so it no longer binds the
     # Tailscale address by itself. Admins use the listener page's Admin tab. The original server opts back in with

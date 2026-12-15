@@ -10,10 +10,13 @@ from pathlib import Path
 from config_lock import lock_config, read_text_retry
 
 HERE = Path(__file__).resolve().parent
-CONFIG = Path(os.environ.get("SONO_DASH_CONFIG") or HERE.parent / "dashboard" / "config.json")   # tests point this elsewhere
+CONFIG = Path(os.environ.get("SONO_DASH_CONFIG") or os.environ.get("SONO_CONFIG") or HERE.parent / "dashboard" / "config.json")   # tests point this elsewhere
 
 WEB_DEFAULTS = {
     "enabled": True,              # the listener page itself
+    # 10 Dec 2026: the route the admin picked in Settings > Connections ("", local, lan, tailscale, funnel, domain). It only
+    # steers that page's guidance and checks; the settings below do the work. exposure_settings.py edits this whole block.
+    "setup": "",
     "host": "127.0.0.1",          # private by default; put it behind HTTPS (Caddy) or Tailscale to reach it from phones
     "port": 4541,
     "public_url": "",             # how listeners reach it (shown in welcome texts); empty = not published
@@ -63,6 +66,13 @@ DASH_DEFAULTS = {                 # 30 Nov 2026 (#17): the listener's own Home t
     "password_change": True,
     "password_min_length": 8,     # 6..64
     "password_tries_per_10min": 5,  # wrong current passwords per login (1..20); each also counts on the address's sign-in limit
+    # 14 Dec 2026 (item 27): "Forgot password?" on the sign-in page. An admin approves on Listeners > People, then the
+    # listener sets the new password on the same browser (sonoweb/resetweb.py, dashboard/resetapi.py).
+    "password_reset": True,
+    # 14 Dec 2026 (item 26): "Keep my look on my account" under You > Appearance (sonoweb/lookweb.py). Off hides the switch
+    # and refuses uploads; pictures already kept stay until removed. wallpaper_mb caps one account's two pictures together.
+    "wallpaper_account": True,
+    "wallpaper_mb": 4,            # 1..20
 }
 
 ADMIN_DEFAULTS = {                # 30 Nov 2026 (admin split): the owner's dashboard behind this page's login, admins only
@@ -190,6 +200,10 @@ def dash(refresh=False):
     d = _block("listener_dashboard", DASH_DEFAULTS, "SONO_DASH_", refresh)
     d["password_min_length"] = min(64, max(6, d["password_min_length"]))
     d["password_tries_per_10min"] = min(20, max(1, d["password_tries_per_10min"]))
+    try:
+        d["wallpaper_mb"] = min(20, max(1, float(d["wallpaper_mb"])))
+    except (TypeError, ValueError):
+        d["wallpaper_mb"] = 4
     return d
 
 
@@ -218,7 +232,8 @@ EDITABLE = {
                  "blocked_terms"),
     "onboarding": ("enabled", "pool", "previews", "starter_size", "popular_row"),
     "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week", "password_change",
-                           "password_min_length", "password_tries_per_10min"),
+                           "password_min_length", "password_tries_per_10min", "password_reset",
+                           "wallpaper_account", "wallpaper_mb"),
 }
 _DEFAULTS_FOR = {"requests": REQ_DEFAULTS, "onboarding": ONB_DEFAULTS, "listener_dashboard": DASH_DEFAULTS}
 

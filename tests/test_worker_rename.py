@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import laptop_ctl as LC  # noqa: E402
+from tests.repofiles import files  # noqa: E402  (live installs: only tracked files count)
 
 
 class TokenTest(unittest.TestCase):
@@ -46,7 +47,7 @@ class LayoutTest(unittest.TestCase):
 
     def test_old_folder_only_points_to_the_new_one(self):
         old = ROOT / "laptop-helper"
-        self.assertEqual(sorted(p.name for p in old.iterdir()), ["README.md"])
+        self.assertEqual(sorted(p.name for p in files(old)), ["README.md"])
         self.assertIn("worker/", (old / "README.md").read_text(encoding="utf-8"))
 
     def test_installer_names(self):

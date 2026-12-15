@@ -12,15 +12,18 @@
 
 html[data-glass] {
   /* tuning knobs, all driven by --lg */
-  --gl-blur: calc(2px + (1 - var(--lg)) * 22px);
+  /* 14 Dec 2026 (owner's bug report): at the top of the slider the blur fell to 2px and the panels to about 30% (light) or 58%
+     (dark) tint, so text sat almost straight on a busy wallpaper. The slider still makes the glass clearer, but never below a
+     readable floor: at least 10px of blur and a tint that keeps body text legible. */
+  --gl-blur: calc(10px + (1 - var(--lg)) * 14px);
   --gl-sat: calc(1.1 + var(--lg) * .7);
   --gl-bright: calc(1 + var(--lg) * .05);
 
   /* Light glass surfaces become translucent as the slider rises. */
-  --surface: rgb(255 255 255 / calc(1 - var(--lg) * .70));
-  --side: rgb(255 255 255 / calc(.99 - var(--lg) * .68));
-  --surface-2: rgb(255 255 255 / calc(.96 - var(--lg) * .58));
-  --surface-3: rgb(255 255 255 / calc(.92 - var(--lg) * .40));
+  --surface: rgb(255 255 255 / calc(1 - var(--lg) * .42));
+  --side: rgb(255 255 255 / calc(.99 - var(--lg) * .41));
+  --surface-2: rgb(255 255 255 / calc(.96 - var(--lg) * .36));
+  --surface-3: rgb(255 255 255 / calc(.92 - var(--lg) * .30));
   --glass-sheen: rgb(255 255 255 / calc(var(--lg) * var(--lg-reflect, .58) * var(--glass-hover, 1) * .22));
   --glass-sheen-soft: rgb(255 255 255 / calc(var(--lg) * var(--lg-reflect, .58) * .045));
   --glass-sheen-tail: rgb(255 255 255 / calc(var(--lg) * var(--lg-reflect, .58) * .07));
@@ -44,10 +47,10 @@ html[data-glass] {
 
 /* Dark glass stays smoke-tinted while revealing more of the backdrop at higher settings. */
 html[data-theme="dark"][data-glass] {
-  --surface: rgb(28 30 34 / calc(1 - var(--lg) * .42));
-  --side: rgb(24 26 30 / calc(.99 - var(--lg) * .40));
-  --surface-2: rgb(34 36 40 / calc(.96 - var(--lg) * .34));
-  --surface-3: rgb(44 46 51 / calc(.92 - var(--lg) * .26));
+  --surface: rgb(28 30 34 / calc(1 - var(--lg) * .28));
+  --side: rgb(24 26 30 / calc(.99 - var(--lg) * .27));
+  --surface-2: rgb(34 36 40 / calc(.96 - var(--lg) * .24));
+  --surface-3: rgb(44 46 51 / calc(.92 - var(--lg) * .20));
   --shell: rgb(16 18 21 / calc(.78 - var(--lg) * .24));
   --shell-edge: rgb(255 255 255 / calc(.12 + var(--lg) * .12));
   --shadow-shell: 0 30px 80px rgb(0 0 0 / .42), inset 0 1px 0 rgb(255 255 255 / calc(.08 + var(--lg) * .10));
