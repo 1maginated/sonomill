@@ -67,15 +67,26 @@ class KeyFile(Temp):
     def test_no_key_reads_empty(self):
         self.assertEqual(ndlogin.key_user(self.tmp / "none.key"), "")
 
-    def test_account_reads_navidrome_sign_in(self):
+    def test_sign_in_reads_navidrome_and_drops_its_tokens(self):
         resp = mock.MagicMock()
         resp.__enter__.return_value.read.return_value = json.dumps(
             {"id": "nd1", "username": "boss", "isAdmin": True, "token": "jwt", "subsonicToken": "t"}).encode()
-        with mock.patch.object(ndlogin.urllib.request, "urlopen", return_value=resp):
-            a = ndlogin.account("http://nd", "boss", "pw")
-        self.assertEqual(a, {"id": "nd1", "name": None, "username": "boss", "isAdmin": True})   # tokens never kept
+        with mock.patch.object(ndlogin.urllib.request, "urlopen", return_value=resp) as op:
+            self.assertEqual(ndlogin.sign_in("http://nd", "boss", "pw"),
+                             ("ok", {"id": "nd1", "name": None, "username": "boss", "isAdmin": True}))
+        req = op.call_args.args[0]
+        self.assertNotIn("pw", req.full_url)                 # the password is in the POST body only
+        self.assertEqual(req.get_method(), "POST")
+
+    def test_sign_in_wrong_password_and_down(self):
+        bad = ndlogin.urllib.error.HTTPError("http://nd/auth/login", 401, "Unauthorized", {}, None)
+        with mock.patch.object(ndlogin.urllib.request, "urlopen", side_effect=bad):
+            self.assertEqual(ndlogin.sign_in("http://nd", "boss", "pw"), ("refused", {}))
         with mock.patch.object(ndlogin.urllib.request, "urlopen", side_effect=OSError("down")):
-            self.assertEqual(ndlogin.account("http://nd", "boss", "pw"), {})
+            self.assertEqual(ndlogin.sign_in("http://nd", "boss", "pw"), ("down", {}))
+
+    def test_no_md5_of_the_password(self):
+        self.assertNotIn("hashlib", (ROOT / "ndlogin.py").read_text(encoding="utf-8"))   # code scanning: no weak hash of a password
 
 
 START = {"version": 1, "multiuser": False, "users": [
@@ -93,12 +104,10 @@ class LinkMe(Temp):
         self.cfg = self.tmp / "users.json"
         self.key = self.tmp / "navidrome-login.key"
         self.write(START)
-        self.ping = mock.Mock(return_value=(True, ""))
-        self.acct = mock.Mock(return_value={"id": "nd-boss", "username": "boss", "isAdmin": True})
+        self.sign = mock.Mock(return_value=("ok", {"id": "nd-boss", "username": "boss", "isAdmin": True}))
         for p in (mock.patch.object(users, "CONFIG", self.cfg),
                   mock.patch.object(ndlogin, "KEY_FILE", self.key),
-                  mock.patch.object(ndlogin, "ping", self.ping),
-                  mock.patch.object(ndlogin, "account", self.acct)):
+                  mock.patch.object(ndlogin, "sign_in", self.sign)):
             p.start()
             self.addCleanup(p.stop)
 
@@ -126,7 +135,7 @@ class LinkMe(Temp):
     def test_through_the_admin_tab_it_is_always_the_signed_in_account(self):
         code, _ = self.act({"username": "someone-else", "password": "pw", "confirmed": True}, Ctx(user="boss"))
         self.assertEqual(code, 200)
-        self.ping.assert_called_with(mock.ANY, "boss", "pw")
+        self.sign.assert_called_with(mock.ANY, "boss", "pw")
         self.assertEqual(ndlogin.key_user(self.key), "boss")
 
     def test_on_the_server_pc_the_name_is_typed(self):
@@ -135,7 +144,7 @@ class LinkMe(Temp):
         self.assertEqual(self.act({"password": "pw", "confirmed": True}, Ctx(user="owner", proxied=False))[0], 400)
 
     def test_wrong_password_saves_nothing(self):
-        self.ping.return_value = (False, "Wrong username or password")
+        self.sign.return_value = ("refused", {})
         code, d = self.act({"password": "nope", "confirmed": True})
         self.assertEqual(code, 400)
         self.assertIn("refused", d["error"])
@@ -143,20 +152,20 @@ class LinkMe(Temp):
         self.assertEqual(self.owner_id(), "PASTE-YOUR-NAVIDROME-USER-ID")
 
     def test_navidrome_down_saves_nothing(self):
-        self.ping.side_effect = OSError("refused")
+        self.sign.return_value = ("down", {})
         code, d = self.act({"password": "pw", "confirmed": True})
         self.assertEqual(code, 400)
         self.assertIn("couldn't reach Navidrome", d["error"])
         self.assertFalse(self.key.exists())
 
     def test_not_an_admin(self):
-        self.acct.return_value = {"id": "nd-boss", "isAdmin": False}
+        self.sign.return_value = ("ok", {"id": "nd-boss", "isAdmin": False})
         self.assertEqual(self.act({"password": "pw", "confirmed": True})[0], 400)
         self.assertFalse(self.key.exists())
 
     def test_no_password(self):
         self.assertEqual(self.act({"confirmed": True})[0], 400)
-        self.ping.assert_not_called()
+        self.sign.assert_not_called()
 
     def test_owner_linked_to_someone_else_is_never_taken_over(self):
         cfg = json.loads(json.dumps(START))
@@ -180,7 +189,7 @@ class LinkMe(Temp):
         self.assertEqual(self.key.read_text(encoding="utf-8"), "boss\nnew-pw\n")
 
     def test_a_listeners_account_cannot_become_owner(self):
-        self.acct.return_value = {"id": "nd-friend", "isAdmin": True}
+        self.sign.return_value = ("ok", {"id": "nd-friend", "isAdmin": True})
         self.assertEqual(self.act({"password": "pw", "confirmed": True})[0], 400)
         self.assertEqual(self.owner_id(), "PASTE-YOUR-NAVIDROME-USER-ID")
 

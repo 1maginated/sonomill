@@ -679,16 +679,12 @@ def _link_me(body, ctx):
     if not login or not isinstance(password, str) or not password:
         raise _Bad("type the password of your Navidrome account" if login else "type your Navidrome user name and password")
     url = U.sonopaths.NAVIDROME_URL
-    try:
-        ok, _why = N.ping(url, login, password)
-    except Exception:
+    state, acct = N.sign_in(url, login, password)
+    if state == "down":
         raise _Bad("couldn't reach Navidrome at %s, so nothing was saved. Check that it is running." % url)
-    if not ok:
+    if state != "ok":
         raise _Bad("Navidrome refused that password for %s, so nothing was saved." % login)
-    acct = N.account(url, login, password)
     nd = str(acct.get("id") or "")
-    if not nd:
-        raise _Bad("Navidrome didn't say which account %s is, so nothing was saved. Try again in a minute." % login)
     if not acct.get("isAdmin"):
         raise _Bad("%s isn't a Navidrome admin. Owner has to be the admin account you made first." % login)
     cfg = _raw()
