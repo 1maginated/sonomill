@@ -67,6 +67,7 @@ function nowHtml(d) {
   if (!d.enabled) lead = 'The weekly check is off, so Sonomill does not look for new versions.';
   else if (d.updater && d.updater.progress && d.updater.progress.state === 'installing') lead = `Installing Sonomill ${d.updater.progress.version}. You have ${d.installed} until it finishes.`;
   else if (d.newer) lead = `Sonomill ${l.version} is out. You have ${d.installed}.`;
+  else if (d.channel === 'stable' && d.installed_beta) lead = `You have the Beta ${d.installed}. On Stable it stays on this version until ${d.stable_from} or newer is released, then updates as usual.`;
   else if (d.checked_at) lead = `You have the newest ${d.channel === 'beta' ? 'version on the Beta channel' : 'version'}, ${d.installed}.`;
   else lead = `You have ${d.installed}. Sonomill has not checked for a newer version yet.`;
   const when = d.checked_at ? `Last checked ${ago(Date.now() / 1000 - d.checked_at)}.` : '';
