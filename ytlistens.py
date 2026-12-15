@@ -29,6 +29,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "digest" / "youtube-listens.jsonl"
+PLAYING = HERE / "digest" / "browser-nowplaying.json"   # 15 Dec 2026 (roadmap 43): listen_receiver.py's "playing now" pings
 import users as _users   # multi-user slice 3: candidates are per user; the owner's path is unchanged
 OUT = _users.state_dir() / "yt-discovery-candidates.tsv"
 NDB = str(_sp.NDB)
@@ -70,6 +71,25 @@ def read_listens(path=DATA, uid=None):
         except ValueError:
             pass
     return sorted(rows, key=lambda r: r["listened_at"])
+
+
+def now_playing(uid=None, path=PLAYING):
+    """The song an account's browser started last (Web Scrobbler's "playing now" ping, kept by listen_receiver.py):
+    {title, artist, duration_ms, music_service, origin_url, at} or None. uid None = the owner. Not a play: the listen
+    itself still arrives later in youtube-listens.jsonl."""
+    try:
+        import users
+        uid = uid or users.OWNER_UID
+    except Exception:
+        uid = uid or "u1"
+    try:
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    r = d.get(uid) if isinstance(d, dict) else None
+    if not isinstance(r, dict) or not r.get("title") or not isinstance(r.get("at"), (int, float)):
+        return None
+    return r
 
 
 def library(db=NDB):
