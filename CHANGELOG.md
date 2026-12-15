@@ -3,8 +3,9 @@
 What changed in each Sonomill release, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and versions follow [Semantic Versioning](https://semver.org/). How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 
-Add a line under **Unreleased** in every PR that changes what an installer or listener sees. Write it for them, not for
-developers: "Covers: AI-grown edges no longer show a white border", not "fix cover_ai.py pad bug".
+Since 15 Dec 2026 a PR adds its line as a new file in [changelog.d/](changelog.d/README.md), not here, so open PRs stop
+conflicting; the files are folded in when a release is prepared. Write it for installers, not for developers:
+"Covers: AI-grown edges no longer show a white border", not "fix cover_ai.py pad bug".
 
 ## [Unreleased]
 

@@ -14,7 +14,8 @@ is on `main` today". A release says "this exact code was tested together, here i
     hand fixes.
 - **Tag** (`v0.1.0`). A git label pinned to one commit. It never moves.
 - **Changelog** ([`CHANGELOG.md`](../CHANGELOG.md)). The running list of changes, written for installers. Every PR that
-  changes what someone sees adds a line under **Unreleased**.
+  changes what someone sees adds one small file in [`changelog.d/`](../changelog.d/README.md); the release PR folds
+  them into **Unreleased**.
 - **Release notes**. The changelog section for one version. They appear on the GitHub Releases page, with GitHub's own
   list of merged PRs added below.
 - **GitHub Release**. The page at `github.com/1maginated/sonomill/releases` that shows the tag, the notes and the
@@ -31,13 +32,16 @@ is on `main` today". A release says "this exact code was tested together, here i
 1. **Prepare** (or ask a Claude thread: "prepare release 0.1.0"). One PR that:
    - sets `__version__` in `sonomill/__init__.py` to the new number;
    - sets `softwareVersion` in the website's structured data (`site/index.html`) to the same number (a test checks it);
+   - runs `python tools/changelog.py --collect`, which moves every file in `changelog.d/` into **Unreleased** in
+     `CHANGELOG.md` and deletes them (read the result and tidy the wording if needed);
    - renames `## [Unreleased]` in `CHANGELOG.md` to `## [0.1.0] - YYYY-MM-DD` (today's date), and adds a new empty
      `## [Unreleased]` above it;
    - lists anything an upgrader must do (a new setting, a changed port) at the top of that section.
 2. **Merge** that PR when its tests pass.
 3. **Run the release**: on GitHub open **Actions > Release > Run workflow**, keep the branch on `main`, type the version
    (`0.1.0`, no `v`), press **Run workflow**.
-4. The workflow checks the number matches `sonomill/__init__.py` and the changelog, runs the full test suite on Ubuntu
+4. The workflow checks the number matches `sonomill/__init__.py` and the changelog, that no file is left in
+   `changelog.d/`, runs the full test suite on Ubuntu
    and Windows, builds the pip package, then creates tag `v0.1.0` and the Release page. If any check fails, nothing is
    created; fix it and run it again.
 5. **After**: read the Release page once, and copy the new code to the server as usual (GitHub to `C:\navidrome`).
