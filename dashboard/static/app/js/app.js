@@ -315,7 +315,8 @@ async function boot() {
   }
   buildShell();
   renderChrome();
-  if (!location.hash || location.hash === '#/' || location.hash === '#') {
+  const landed = !location.hash || location.hash === '#/' || location.hash === '#';   // opened without a deep link
+  if (landed) {
     const home = resolve(ls.get('navdash.ui.home', 'overview'), '');
     if (pageDef(home.page)) history.replaceState(null, '', location.pathname + location.search + hrefFor(home.page, home.tab));
   }
@@ -323,5 +324,9 @@ async function boot() {
   feedControl = startFeed((d, err) => { if (d) { store.set('feed', d); store.set('feedErr', null); } else store.set('feedErr', err); renderChrome(); });
   // 14 Dec 2026 (roadmap 29): once per version, a popup when a newer Sonomill is out (updatepopup.js)
   setTimeout(() => import('./updatepopup.js').then(m => m.maybeShowUpdate()).catch(() => {}), 2500);
+  // 15 Dec 2026 (roadmap 44c): on a new install the first-run guide (Settings > Get started) opens by itself, but only when the
+  // dashboard was opened without a deep link, so a link to another page still lands there. admin_setup.is_new decides "new";
+  // a read error counts as "not new", and "I'll do this later", "Don't show this again" or a finished setup stop it for good.
+  if (landed) getJSON('/api/panel/setup').then(r => { if (r && r.data && r.data.new_install) go('settings', 'setup', true); }).catch(() => {});
 }
 boot();
