@@ -1013,6 +1013,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._me(self._session())
         if path == "/api/me/look" or path.startswith("/api/me/look/picture/"):     # 14 Dec 2026 (item 26)
             return self._look("GET", path)
+        if path == "/api/me/taste":                                   # 15 Dec 2026 (item 42a): taste sources
+            from sonoweb import tasteweb
+            return tasteweb.get(self, S, ApiError)
         if path == "/api/onboarding/genres":
             s = self._session(listener=True)
             return onboarding.genres(s["user"])
@@ -1132,6 +1135,9 @@ class Handler(BaseHTTPRequestHandler):
     def route_post(self, path, body):
         if path == "/api/me/look" or (path.startswith("/api/me/look/picture/") and path.endswith("/remove")):  # item 26
             return self._look("POST", path, body)
+        if path == "/api/me/taste":                                   # 15 Dec 2026 (item 42a): taste sources
+            from sonoweb import tasteweb
+            return tasteweb.post(self, body, S, ApiError, log)
         if path.startswith("/api/box/"):                              # describe-a-playlist box (sonoweb/boxweb.py)
             from sonoweb import boxweb
             return boxweb.route_post(self, path, body, ApiError)

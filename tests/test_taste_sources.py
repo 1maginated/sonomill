@@ -1,0 +1,312 @@
+"""Roadmap 42a (15 Dec 2026): opt-in taste sources, Last.fm first (taste_sources.py, docs/designs/taste-connectors-42.md)."""
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import taste_sources as TS  # noqa: E402
+
+NOW = 1_800_000_000.0
+
+
+def lfm_pages(name="ana"):
+    """A fake Last.fm: two top tracks, one loved, three recent scrobbles (one is a Sonomill play)."""
+    def http(params, key):
+        m = params["method"]
+        if params["user"] == "ghost":
+            return {"error": 6, "message": "User not found"}
+        if params["user"] == "shy":
+            return {"error": 17, "message": "Login: User required to be logged in"}
+        if m == "user.gettoptracks":
+            return {"toptracks": {"track": [
+                {"name": "Blue Hour", "playcount": "40", "artist": {"name": "Tide"}},
+                {"name": "Far Out (Remastered 2011)", "playcount": "12", "artist": {"name": "Moth & Co"}}]}}
+        if m == "user.getlovedtracks":
+            return {"lovedtracks": {"track": {"name": "Not Owned", "artist": {"name": "Stranger"}, "date": {"uts": "1799000000"}}}}
+        if m == "user.getrecenttracks":
+            return {"recenttracks": {"@attr": {"totalPages": "1"}, "track": [
+                {"name": "Low Tide", "artist": {"#text": "Tide"}, "date": {"uts": str(int(NOW) - 3600)}},
+                {"name": "Played Here", "artist": {"#text": "Echo"}, "date": {"uts": str(int(NOW) - 7200)}},
+                {"name": "Now", "artist": {"#text": "Tide"}, "@attr": {"nowplaying": "true"}}]}}
+        raise AssertionError(m)
+    return http
+
+
+SONGS = {
+    "a": {"artist": "Tide", "title": "Blue Hour"},
+    "b": {"artist": "Moth", "title": "Far Out"},
+    "c": {"artist": "Tide", "title": "Something Else"},
+    "d": {"artist": "Echo", "title": "Played Here"},
+    "e": {"artist": "Nobody", "title": "Quiet"},
+}
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        for m in (mock.patch.object(TS, "folder", lambda uid=None: self.tmp / (uid or "u1")),
+                  mock.patch.object(TS, "allowed", lambda source, cfg=None: self.on)):
+            m.start()
+            self.addCleanup(m.stop)
+        self.on = True
+
+    def connected(self, uid="u2"):
+        TS.connect(uid, "lastfm", "ana", now=NOW - 10)
+        TS.update(uid, "lastfm", now=NOW, fetch=lambda n, now, key: TS.fetch_lastfm(n, now, "k", http=lfm_pages()), key="k")
+
+
+class Connect(Base):
+    def test_nothing_is_connected_by_default(self):
+        self.assertEqual(TS.load("u2")["sources"], {})
+        self.assertEqual(TS.cap("u2"), 0.0)
+        self.assertEqual(TS.signals("u2", SONGS), {})
+
+    def test_connect_checks_the_name_and_the_admin_switch(self):
+        with self.assertRaises(TS.TasteError):
+            TS.connect("u2", "lastfm", "no spaces allowed")
+        with self.assertRaises(TS.TasteError):
+            TS.connect("u2", "spotify", "ana")
+        self.on = False
+        with self.assertRaises(TS.TasteError) as e:
+            TS.connect("u2", "lastfm", "ana")
+        self.assertEqual(e.exception.code, 403)
+
+    def test_connect_asks_for_a_read_and_keeps_listeners_apart(self):
+        TS.connect("u2", "lastfm", "ana", now=NOW)
+        e = TS.load("u2")["sources"]["lastfm"]
+        self.assertEqual(e["user"], "ana")
+        self.assertTrue(TS.due(e, NOW))
+        self.assertEqual(TS.load("u3")["sources"], {})
+        self.assertTrue(TS.view("u2")["sources"][0]["pending"])
+
+    def test_disconnect_deletes_the_data_at_once(self):
+        self.connected()
+        self.assertTrue(TS.data_path("u2", "lastfm").exists())
+        TS.disconnect("u2", "lastfm")
+        self.assertFalse(TS.data_path("u2", "lastfm").exists())
+        self.assertEqual(TS.load("u2")["sources"], {})
+        self.assertEqual(TS.signals("u2", SONGS), {})
+
+    def test_a_new_user_name_drops_the_old_data(self):
+        self.connected()
+        TS.connect("u2", "lastfm", "bea", now=NOW + 5)
+        self.assertFalse(TS.data_path("u2", "lastfm").exists())
+
+    def test_levels(self):
+        self.connected()
+        self.assertEqual(TS.cap("u2"), 0.10)
+        TS.set_level("u2", "more")
+        self.assertEqual(TS.cap("u2"), 0.20)
+        TS.set_level("u2", "off")
+        self.assertEqual(TS.cap("u2"), 0.0)
+        self.assertEqual(TS.signals("u2", SONGS), {})
+        with self.assertRaises(TS.TasteError):
+            TS.set_level("u2", "max")
+
+
+class Fetch(Base):
+    def test_keeps_only_artist_title_and_counts_or_dates(self):
+        d = TS.fetch_lastfm("ana", NOW, "k", http=lfm_pages())
+        self.assertEqual(d["top"][0], {"artist": "Tide", "title": "Blue Hour", "count": 40})
+        self.assertEqual(d["loved"], [{"artist": "Stranger", "title": "Not Owned", "uts": 1799000000}])
+        self.assertEqual(len(d["recent"]), 2)          # the "now playing" row is left out
+        for r in d["recent"]:
+            self.assertEqual(set(r), {"artist", "title", "uts"})
+
+    def test_plain_errors(self):
+        with self.assertRaises(TS.TasteError) as e:
+            TS.fetch_lastfm("ghost", NOW, "k", http=lfm_pages())
+        self.assertIn("no user called ghost", e.exception.msg)
+        with self.assertRaises(TS.TasteError) as e:
+            TS.fetch_lastfm("shy", NOW, "k", http=lfm_pages())
+        self.assertIn("private", e.exception.msg)
+        with self.assertRaises(TS.TasteError) as e:
+            TS.fetch_lastfm("ana", NOW, "", http=lfm_pages())
+        self.assertIn("no Last.fm key", e.exception.msg)
+
+    def test_errors_are_shown_and_old_data_stays(self):
+        self.connected()
+        before = TS.data_path("u2", "lastfm").read_text()
+        TS.ask_update("u2", "lastfm", now=NOW + 1)
+
+        def down(n, now, key):
+            raise OSError("down")
+        TS.update("u2", "lastfm", now=NOW + 2, fetch=down, key="k")
+        self.assertIn("couldn't be reached", TS.load("u2")["sources"]["lastfm"]["error"])
+        self.assertEqual(TS.data_path("u2", "lastfm").read_text(), before)
+
+    def test_due_after_a_week_or_on_request(self):
+        e = {"user": "ana", "updated_at": NOW, "wanted_at": NOW - 5}
+        self.assertFalse(TS.due(e, NOW + 60))
+        self.assertTrue(TS.due(e, NOW + TS.WEEK_S))
+        e["wanted_at"] = NOW + 1
+        self.assertTrue(TS.due(e, NOW + 60))
+
+    def test_update_due_reads_only_what_is_due(self):
+        self.connected("u2")
+        calls = []
+        with mock.patch.object(TS, "update", lambda uid, source, now=None: calls.append(uid) or {"matched": 1}):
+            TS.update_due(now=NOW + 60, uids=["u2", "u3"])
+        self.assertEqual(calls, [])
+
+
+class Signals(Base):
+    def test_song_and_artist_matches_with_reasons(self):
+        self.connected()
+        sig = TS.signals("u2", SONGS)
+        self.assertEqual(sig["a"][1], "one of your top songs on Last.fm")
+        self.assertIn("b", sig)                        # "Moth & Co" / "(Remastered 2011)" still match
+        self.assertIn("you play Tide on Last.fm", sig["c"][1])
+        self.assertNotIn("e", sig)
+        for v, _why in sig.values():
+            self.assertTrue(0 < v <= 1)
+
+    def test_sonomill_own_plays_are_not_counted_twice(self):
+        self.connected()
+        mine = TS.signals("u2", SONGS, sonomill_plays=[(NOW - 7200 + 30, "d")])
+        theirs = TS.signals("u2", SONGS)
+        self.assertIn("d", theirs)
+        self.assertNotIn("d", mine)
+
+    def test_boost_is_capped_at_the_share(self):
+        for share in (0.10, 0.20):
+            for base in (0.05, 0.4, 1.2):
+                out = TS.boost(base, 1.0, share)
+                self.assertAlmostEqual((out - base) / out, share)
+                self.assertLess((TS.boost(base, 0.5, share) - base) / TS.boost(base, 0.5, share), share)
+        self.assertEqual(TS.boost(-0.1, 1.0, 0.2), -0.1)
+        self.assertEqual(TS.boost(0.3, 1.0, 0.0), 0.3)
+
+
+class Discovery(Base):
+    def test_picks_songs_not_owned_up_to_the_limit(self):
+        self.connected()
+        owned = {TS.norm("Blue Hour")}
+        picks = TS.discovery_picks("u2", lambda a, t: TS.norm(t) in owned, limit=5)
+        self.assertEqual(picks[0], ("Stranger", "Not Owned", "loved on Last.fm"))
+        self.assertNotIn("Blue Hour", [t for _a, t, _w in picks])
+        self.assertEqual(len(TS.discovery_picks("u2", lambda a, t: False, limit=1)), 1)
+        self.assertEqual(TS.discovery_limit(20), 5)
+
+    def test_nothing_when_off(self):
+        self.connected()
+        TS.set_level("u2", "off")
+        self.assertEqual(TS.discovery_picks("u2", lambda a, t: False, limit=5), [])
+
+
+class View(Base):
+    def test_view_shows_counts_never_the_data(self):
+        self.connected()
+        v = TS.view("u2", cfg={})
+        row = v["sources"][0]
+        self.assertEqual((row["id"], row["user"], row["connected"]), ("lastfm", "ana", True))
+        self.assertNotIn("Blue Hour", json.dumps(v))
+
+
+class FakeApiError(Exception):
+    def __init__(self, code, msg):
+        super().__init__(msg)
+        self.code, self.msg = code, msg
+
+
+class FakeSettings:
+    def __init__(self, on=True):
+        self.on = on
+
+    def dash(self):
+        return {"taste_lastfm": self.on}
+
+
+class FakeHandler:
+    def __init__(self, uid):
+        self.uid = uid
+
+    def _session(self, listener=False):
+        assert listener, "taste routes must ask for a listener session"
+        return {"user": {"uid": self.uid, "username": "x"}}
+
+
+class Web(Base):
+    """sonoweb/tasteweb.py: the uid comes from the session; the request can't pick another listener."""
+    def setUp(self):
+        super().setUp()
+        from sonoweb import tasteweb
+        self.web = tasteweb
+
+    def post(self, body, uid="u2", on=True):
+        return self.web.post(FakeHandler(uid), body, FakeSettings(on), FakeApiError)
+
+    def test_connect_level_disconnect(self):
+        v = self.post({"action": "connect", "source": "lastfm", "user": "ana", "uid": "u3"})
+        self.assertTrue(v["sources"][0]["connected"] and v["sources"][0]["pending"])
+        self.assertEqual(TS.load("u3")["sources"], {})                    # "uid" in the body is ignored
+        self.assertEqual(self.post({"action": "level", "level": "more"})["level"], "more")
+        self.assertEqual([lv["id"] for lv in v["levels"]], ["off", "little", "more"])
+        v = self.post({"action": "disconnect", "source": "lastfm"})
+        self.assertFalse(v["sources"][0]["connected"])
+
+    def test_errors_become_api_errors(self):
+        with self.assertRaises(FakeApiError) as e:
+            self.post({"action": "connect", "source": "lastfm", "user": "no spaces allowed"})
+        self.assertEqual(e.exception.code, 400)
+        with self.assertRaises(FakeApiError) as e:
+            self.post({"action": "update", "source": "lastfm"})
+        self.assertEqual(e.exception.code, 404)
+        with self.assertRaises(FakeApiError):
+            self.post({"action": "explode"})
+
+    def test_admin_switch_off(self):
+        self.on = False
+        with self.assertRaises(FakeApiError) as e:
+            self.post({"action": "connect", "source": "lastfm", "user": "ana"}, on=False)
+        self.assertEqual(e.exception.code, 403)
+
+    def test_get_shows_own_view(self):
+        self.post({"action": "connect", "source": "lastfm", "user": "ana"})
+        self.assertEqual(self.web.get(FakeHandler("u2"), FakeSettings(), FakeApiError)["sources"][0]["user"], "ana")
+        self.assertEqual(self.web.get(FakeHandler("u3"), FakeSettings(), FakeApiError)["sources"][0]["user"], "")
+
+
+class Paths(Base):
+    def test_only_known_sources_make_a_path(self):
+        self.assertEqual(TS.data_path("u2", "lastfm").name, "lastfm.json")
+        for bad in ("../x", "/etc/passwd", "lastfm/..", "", None):
+            with self.assertRaises(TS.TasteError):
+                TS.data_path("u2", bad)
+
+
+class Forget(Base):
+    def test_forget_deletes_the_folder(self):
+        self.connected()
+        self.assertTrue((self.tmp / "u2").is_dir())
+        TS.main(["forget", "--uid", "u2"])
+        self.assertFalse((self.tmp / "u2").exists())
+
+
+class Wiring(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parents[1]
+
+    def test_scheduler_and_server_task_read_due_sources(self):
+        sched = json.loads((self.ROOT / "schedule.default.json").read_text(encoding="utf-8"))
+        steps = json.dumps(sched)
+        self.assertIn("taste_sources.py", steps)
+        self.assertIn("taste_sources.py", (self.ROOT / "task-wrapper.ps1").read_text(encoding="ascii"))
+
+    def test_admin_switch_and_page(self):
+        from sonoweb import settings as S
+        self.assertIn("taste_lastfm", S.EDITABLE["listener_dashboard"])
+        self.assertTrue(S.DASH_DEFAULTS["taste_lastfm"])
+        html = (self.ROOT / "sonoweb" / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("static/taste.js", html)
+        js = (self.ROOT / "sonoweb" / "static" / "taste.js").read_text(encoding="utf-8")
+        self.assertNotIn("style=", js)                                   # CSP style-src 'self'
+
+
+if __name__ == "__main__":
+    unittest.main()

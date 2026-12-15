@@ -1187,7 +1187,20 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
             continue
         put(e, "match")
 
-    # 3. Only if the week is still short: Last.fm similar artists (14 Dec 2026: the owner's Takeout fallback was removed).
+    # 3. Only if the week is still short: songs the listener plays elsewhere and doesn't have, from the taste sources they
+    # connected themselves (15 Dec 2026, roadmap 42a, taste_sources.py), at most a quarter of the weekly trial songs; then
+    # Last.fm similar artists (14 Dec 2026: the owner's Takeout fallback was removed).
+    try:
+        import taste_sources
+        room = min(cap_left - len(planned), taste_sources.discovery_limit(WEEKLY_CAP))
+        for art, tit, why in taste_sources.discovery_picks(engine.uid, lambda a, t: bool(known_song(a, t)), room):
+            if len(planned) >= cap_left:
+                break
+            r = resolve(art, tit, None, "taste-lastfm", strict=_same_song(art, tit))
+            if r:
+                take(r[0], r[1], r[2], "taste-lastfm", "fallback", {"channel": r[3], "why": why})
+    except Exception as e:
+        print(f"Taste sources not used for Discovery ({type(e).__name__}: {e})")
     if len(planned) < cap_left and engine.lfm:
         artist_counts = collections.Counter(r[0] for r in lib)
         for artist, _n in artist_counts.most_common(10):
