@@ -283,6 +283,38 @@ class YouTube(Base):
         self.assertIn(("aurora band", "northern song"), tracks)
 
 
+class Matching(unittest.TestCase):
+    """15 Dec 2026 (code scanning alert 82): artist and title matching runs on a listener's own data, so a hostile name
+    (thousands of spaces or brackets) must not stall it. Before the fix, 20,000 spaces took about 17 seconds."""
+
+    def test_same_answers_as_before(self):
+        cases = {"Blue Hour (Live) [2019]": "blue hour", "Song feat. Someone": "song", "Song ft Someone": "song",
+                 "Song  with  You": "song", "H\u00e9llo W\u00f6rld": "hello world", "A (b [c) d] e": "a d e",
+                 "Song (unclosed": "song unclosed", "Withheld": "withheld", "Song\tfeat.\tX": "song", "": "", None: ""}
+        for raw, want in cases.items():
+            self.assertEqual(TS.norm(raw), want, raw)
+        artists = {"Drake, Future": "drake", "Tyler x Kali": "tyler", "Tyler X Kali": "tyler x kali",
+                   "Simon and Garfunkel": "simon", "Hall & Oates": "hall", "A \u2022 B": "a", "Song\tfeat.\tX": "song"}
+        for raw, want in artists.items():
+            self.assertEqual(TS.norm_artist(raw), want, raw)
+
+    def test_hostile_names_are_fast(self):
+        import time
+        for s in (" " * 50000 + "x", "(" * 50000, "a" + " " * 50000 + "b", "[a" * 25000, " feat" * 10000, " x" * 25000,
+                  "," * 50000, "\t" * 50000 + "feat"):
+            t = time.perf_counter()
+            TS.norm(s)
+            TS.norm_artist(s)
+            self.assertLess(time.perf_counter() - t, 0.5, repr(s[:20]))
+
+    def test_no_open_ended_whitespace_pattern(self):
+        src = (Path(TS.__file__)).read_text(encoding="utf-8")
+        start = src.index("# 15 Dec 2026 (code scanning alert 82)")
+        block = src[start:src.index("def _plays_index(")]
+        self.assertNotIn('r"\\s*', block)
+        self.assertNotIn('r"\\s+', block)
+
+
 class FakeApiError(Exception):
     def __init__(self, code, msg):
         super().__init__(msg)
