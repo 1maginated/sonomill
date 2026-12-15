@@ -28,7 +28,7 @@ export const PAGES = {
     title: 'Settings', icon: 'settings', load: () => import('./pages/settings.js'),
     // 9 Dec 2026 (owner: "some settings are hidden, I had to search for covers"): the first tab is an index of every setting,
     // wherever it lives, so nothing is reachable only through the command bar.
-    tabs: [{ id: 'all', title: 'All settings' }, { id: 'config', title: 'Appearance' }, { id: 'server', title: 'Server config' }, { id: 'covers', title: 'Covers' }, { id: 'worker', title: 'Worker' }, { id: 'schedule', title: 'Schedule' }, { id: 'storage', title: 'Storage & backups' }, { id: 'lyrics', title: 'Lyrics' }, { id: 'connect', title: 'Connections' }, { id: 'alerts', title: 'Alerts' }, { id: 'keys', title: 'Services & keys' }, { id: 'updates', title: 'Updates' }, { id: 'models', title: 'AI models' }, { id: 'access', title: 'Access & devices' }, { id: 'modules', title: 'Data sources' }],
+    tabs: [{ id: 'all', title: 'All settings' }, { id: 'setup', title: 'Get started' }, { id: 'config', title: 'Appearance' }, { id: 'server', title: 'Server config' }, { id: 'covers', title: 'Covers' }, { id: 'worker', title: 'Worker' }, { id: 'schedule', title: 'Schedule' }, { id: 'storage', title: 'Storage & backups' }, { id: 'lyrics', title: 'Lyrics' }, { id: 'connect', title: 'Connections' }, { id: 'alerts', title: 'Alerts' }, { id: 'keys', title: 'Services & keys' }, { id: 'updates', title: 'Updates' }, { id: 'models', title: 'AI models' }, { id: 'access', title: 'Access & devices' }, { id: 'modules', title: 'Data sources' }],
   },
 };
 
@@ -52,6 +52,7 @@ const ALIASES = {
   photos: { '': ['overview', ''] },
   workbench: { '': ['project', 'lab'] },
   todo: { '': ['overview', ''] },
+  setup: { '': ['settings', 'setup'] },   // 15 Dec 2026 (roadmap 44c): the admin's first-run guide is Settings > Get started
   next: { '': ['overview', ''] },
   project: { next: ['overview', ''], models: ['project', 'lab'], prompt: ['system', 'ask'], git: ['project', 'lab'], map: ['project', 'lab'] },   // 7 Dec 2026: the prompt box became System > Ask; 14 Dec 2026: the Git and Map tabs were removed
 };
@@ -98,6 +99,7 @@ const SHOWN = {
   schedule: ['#/settings/schedule', 'Settings, Schedule'],
   alert_settings: ['#/settings/alerts', 'Settings, Alerts'],
   updates: ['#/settings/updates', 'Settings, Updates'],
+  setup: ['#/settings/setup', 'Settings, Get started'],
   storage_settings: ['#/settings/storage', 'Settings, Storage and backups'],
   model_presets: ['#/settings/models', 'Settings, AI models'],
 };

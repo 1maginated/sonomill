@@ -114,6 +114,7 @@ def setup(home, quiet=False):
         log("  1. For a new Navidrome, point its music folder at Sonomill's library. If Navidrome already uses your library, "
             "keep that folder and set Sonomill to the same path.")
         log("  2. Start only the dashboard with  sonomill dashboard  and open http://127.0.0.1:4540 on this computer.")
+        log("     Settings > Get started opens there by itself and checks each step below as you go.")
         log("  3. Settings > Server config: set your folders and Navidrome URL, then run  sonomill script set-nd-login.py.")
         log("  4. Listeners > People: add your main playlist.")
         log("  5. Stop the dashboard, run  sonomill now library-sync  for the first sync, then  sonomill run  to keep it running.")

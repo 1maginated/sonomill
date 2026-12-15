@@ -2,7 +2,9 @@
 
 The owner asked on 15 Dec for "very simple onboarding for admins", like the one listeners already get, shown the first time
 an admin opens the Admin tab, and said they were not sure what the setup steps really are. This note finds the real steps
-by running a fresh install, says which are required, and proposes the guide. **Plan only: nothing is built until the owner
+by running a fresh install, says which are required, and proposes the guide. **Approved by the owner on 15 Dec 2026, with
+two picks: backups are recommended (with a clear warning when they're on the same disk), not required; and one shared setup
+state for all admins.** Where this plan still says backups are required, the pick wins. The original note: **Plan only: nothing is built until the owner
 says yes.** The roadmap item is 44 in [../ROADMAP.md](../ROADMAP.md), Theme F.
 
 ## How the steps were found
@@ -35,7 +37,7 @@ After that, what Sonomill needs. **Required** means Sonomill doesn't do its main
 | 2 | Music folder | Required | Sonomill's `library` and Navidrome's music folder are the same folder, with free space | `.env` (Docker) or Settings > Server config (pipx) |
 | 3 | First playlist | Required | A link on Owner's main source | Listeners > People > Change link |
 | 4 | First sync | Required | The scheduler running; one `library-sync` | Terminal: `scheduler.py now library-sync`, then `sonomill run` |
-| 5 | Backups | Required | restic, a backup folder (best on another disk), the password kept somewhere safe, one run | Settings > Storage and backups, terminal `backup.py password` |
+| 5 | Backups | Recommended (owner, 15 Dec) | restic, a backup folder (best on another disk), the password kept somewhere safe, one run | Settings > Storage and backups, terminal `backup.py password` |
 | 6 | Phone alerts | Recommended | An ntfy topic, a test message; a check-in address is optional | Settings > Alerts |
 | 7 | MusicBrainz contact | Recommended | An e-mail in Services & keys (services ask every app for one) | Settings > Services & keys |
 | 8 | Your phone | Recommended | A Subsonic app with "report plays" on | Docs only |
@@ -122,7 +124,7 @@ red for a reason the guide doesn't cover is shown as usual.
 - Each recommended and optional step has "Skip". Required steps can't be skipped one by one.
 - The whole guide has "I'll do this later": it closes and the Overview card stays. "Don't show this again" hides the
   card too; the page stays under Settings > Get started.
-- **Done** = steps 1 to 5 green. Then the page says "You're set" with the later list, the card goes away, and the
+- **Done** = steps 1 to 4 green (backups are recommended, owner's pick on 15 Dec). Then the page says "You're set" with the later list, the card goes away, and the
   page stays reachable from Settings and the Admin footer.
 - State is kept on the server in `admin-setup.json` in the home folder (not in the browser), so it is the same for
   every admin and every device. That file is added to `home.py`'s skip list and `.gitignore` so it is never shipped
@@ -154,7 +156,7 @@ the same rules. It doesn't reuse the listener setup's screens, because those pic
   plus a stand-in Navidrome ping, Owner's link, library songs, backup log, ntfy topic, contact).
 - New-install rule: a home with a main link, songs or a backup is "not new" and the guide never auto-opens; a read error
   counts as not new.
-- State: skip, later, don't show again and done survive a restart; done needs steps 1 to 5; a required step can't be
+- State: skip, later, don't show again and done survive a restart; done needs steps 1 to 4; a required step can't be
   skipped; the file is never written into a served folder.
 - "This is me": only a signed-in Navidrome admin can link Owner; a wrong password saves nothing; the password never
   appears in a log, a command line or an answer; linking an account that is already another listener is refused.
@@ -167,7 +169,7 @@ the same rules. It doesn't reuse the listener setup's screens, because those pic
 
 ## Open questions for the owner
 
-- Should step 5 (backups) be required, or recommended? It is required here because a home server without a backup is
+- **Answered 15 Dec: recommended, with a clear same-disk warning.** Should step 5 (backups) be required, or recommended? It is required here because a home server without a backup is
   the one mistake that can't be undone later.
-- Should the auto-open happen for every admin who hasn't seen it, or only the first admin? Proposed: one shared state,
+- **Answered 15 Dec: one shared state.** Should the auto-open happen for every admin who hasn't seen it, or only the first admin? Proposed: one shared state,
   so a second admin sees it only if setup still isn't done.

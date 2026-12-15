@@ -15,18 +15,6 @@
       "sources": [
         {"platform": "youtube", "id": "main", "role": "main", "name": "My playlist"}
       ]
-    },
-    {
-      "uid": "u2",
-      "display": "Friend",
-      "role": "user",
-      "enabled": false,
-      "nd_user_id": "PASTE-THEIR-NAVIDROME-USER-ID",
-      "delivery": "files",
-      "sources": [
-        {"platform": "youtube", "id": "main", "role": "main", "name": "Their playlist", "cookies": false}
-      ],
-      "budgets": {"playlist_cap": 30, "trial_per_week": 10, "trial_days": 14, "gym_per_run": 0, "downloads_per_run": 10, "max_songs": 3000}
     }
   ]
 }

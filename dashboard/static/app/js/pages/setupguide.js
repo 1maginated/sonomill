@@ -1,0 +1,153 @@
+// setupguide.js - Settings > Get started (15 Dec 2026, roadmap 44c): the admin's first-run guide.
+// The checks run on the server (admin_setup.py, read through the "setup" panel); this page only draws them and sends the guide's
+// own small actions (skip, later, hide, "I've kept the password", "I got it"). Two steps act right here: "This is me" signs in
+// to Navidrome once (listeners panel, link_me) and "First sync" asks the scheduler to start the sync now (tasks panel, run_now).
+// Every other step opens the screen that already does it. Plan: docs/designs/admin-onboarding.md.
+import { esc } from '../util.js';
+import { getJSON, post } from '../api.js';
+import { icon } from '../ui/icon.js';
+import { toast } from '../ui/toast.js';
+import { confirmDialog } from '../ui/confirm.js';
+import { pageDef, tabsFor } from '../pages.js';
+import { hrefFor, go } from '../router.js';
+
+const WORD = { done: 'Done', todo: 'Not yet', unknown: "Can't tell", skipped: 'Skipped', later: 'Later' };
+const OPEN = {   // the button that opens a step's own screen
+  me: 'Open People', music: 'Open Storage', playlist: 'Add the link', sync: 'Open Schedule', backups: 'Open Storage and backups',
+  alerts: 'Open Alerts', contact: 'Open Services and keys', phone: 'Open Connections',
+};
+
+// '#/listeners/people' for a step's "where", or '' when that screen is hidden here (the /sonomill/admin proxy hides some)
+export function whereHref(where) {
+  const [page, tab = ''] = String(where || '').split('/');
+  if (!page || !pageDef(page)) return '';
+  if (tab && !tabsFor(page).some(t => t.id === tab)) return '';
+  return hrefFor(page, tab);
+}
+
+const mark = (s, n) => s.status === 'done'
+  ? `<span class="sg-mark" data-s="done" aria-hidden="true">${icon('check')}</span>`
+  : `<span class="sg-mark" data-s="${esc(s.status)}" aria-hidden="true">${n}</span>`;
+
+function meForm() {
+  const proxied = !!globalThis.SONO_ADMIN;   // through the listener page, the server already knows who is signed in
+  return `<form class="sg-form" data-me>
+      ${proxied ? '' : '<label class="sg-lab" for="sg-user">Your Navidrome user name</label><input class="inp plain" id="sg-user" name="username" autocomplete="username" required>'}
+      <label class="sg-lab" for="sg-pass">Your Navidrome password</label>
+      <input class="inp plain" id="sg-pass" name="password" type="password" autocomplete="current-password" required>
+      <p class="sx-foot">Sonomill checks it with Navidrome and keeps it in a file only this computer's account can read, for its
+        own jobs. It's never shown again or sent anywhere else.</p>
+      <div class="sg-acts"><button type="submit" class="btn pri sm">This is me</button></div></form>`;
+}
+
+function stepHtml(s, n, st) {
+  const href = whereHref(s.where), open = !(s.status === 'done' || s.status === 'skipped');
+  const acts = [];
+  if (s.id === 'sync' && open) acts.push('<button type="button" class="btn pri sm" data-run-sync>Start it now</button>');
+  if (s.id === 'backups' && open && !st.kept_password) acts.push('<button type="button" class="btn sm" data-do="kept_password">I\'ve kept the password</button>');
+  if (s.id === 'alerts' && open && !st.alert_seen) acts.push('<button type="button" class="btn sm" data-do="alert_seen">I got the test</button>');
+  if (href && open && s.id !== 'me') acts.push(`<a class="btn sm" href="${esc(href)}">${esc(OPEN[s.id] || 'Open')}</a>`);
+  if (s.kind === 'recommended' && s.status === 'skipped') acts.push(`<button type="button" class="btn sm" data-do="unskip" data-step="${esc(s.id)}">Undo skip</button>`);
+  else if (s.kind === 'recommended' && open) acts.push(`<button type="button" class="btn sm sg-quiet" data-do="skip" data-step="${esc(s.id)}">Skip</button>`);
+  return `<li class="sg-step" data-s="${esc(s.status)}" id="sg-${esc(s.id)}">
+      ${mark(s, n)}
+      <div class="sg-main">
+        <div class="sg-top"><h4 class="sg-t">${esc(s.title)}</h4><span class="sg-word">${esc(WORD[s.status] || s.status)}</span></div>
+        ${open ? `<p class="sg-why">${esc(s.why)}</p>` : ''}
+        ${s.text ? `<p class="sg-now">${esc(s.text)}</p>` : ''}
+        ${s.id === 'me' && open ? meForm() : ''}
+        ${acts.length ? `<div class="sg-acts">${acts.join('')}</div>` : ''}
+        <p class="sg-msg" data-msg="${esc(s.id)}" role="status" hidden></p>
+      </div></li>`;
+}
+
+function laterHtml(s) {
+  const href = whereHref(s.where);
+  return `<li class="sg-later"><div><b>${esc(s.title)}</b><span>${esc(s.why)}</span></div>
+    ${href ? `<a class="ib flat" href="${esc(href)}" aria-label="Open ${esc(s.title)}">${icon('arrow-right')}</a>` : ''}</li>`;
+}
+
+export function guideHtml(d) {
+  const sm = d.summary, st = d.state || {};
+  const req = d.steps.filter(s => s.kind === 'required'), rec = d.steps.filter(s => s.kind === 'recommended');
+  const later = d.steps.filter(s => s.kind === 'later');
+  const track = req.map(s => `<span class="sg-seg" data-on="${s.status === 'done' ? 1 : 0}"></span>`).join('');
+  const head = sm.done
+    ? `<div class="sg-head"><div class="sg-fig">You're set</div><p class="sg-lede">Sonomill has your account, your music folder, your playlist and its first sync.
+        What's below is up to you.</p></div>`
+    : `<div class="sg-head"><div class="sg-fig" aria-label="${sm.required_done} of ${sm.required_total} required steps done">${sm.required_done}<span> of ${sm.required_total}</span></div>
+        <div class="sg-track" aria-hidden="true">${track}</div>
+        <p class="sg-lede">Four steps get Sonomill playing. ${sm.next ? 'Next: ' + esc(sm.next.title) + '.' : ''}</p>
+        <p class="sx-foot">New install: some checks on Home and System &gt; Health stay red until the first sync and the first night's backup.
+          They turn green by themselves once these steps are done.</p></div>`;
+  const dismiss = sm.done ? '' : (st.hidden || st.later
+    ? '<button type="button" class="btn sm sg-quiet" data-do="show">Show it on Home again</button>'
+    : '<button type="button" class="btn sm" data-do="later">I\'ll do this later</button><button type="button" class="btn sm sg-quiet" data-do="hide">Don\'t show this again</button>');
+  return `${head}
+    <h3 class="sg-h">Needed</h3><ol class="sg-list">${req.map((s, i) => stepHtml(s, i + 1, st)).join('')}</ol>
+    <h3 class="sg-h">Recommended</h3><ol class="sg-list" start="5">${rec.map((s, i) => stepHtml(s, i + 1 + req.length, st)).join('')}</ol>
+    <h3 class="sg-h">Later, when you want</h3><ul class="sg-laters">${later.map(laterHtml).join('')}</ul>
+    ${dismiss ? `<div class="sg-acts sg-foot">${dismiss}</div>` : ''}`;
+}
+
+export function mount(root) {
+  let alive = true;
+  root.innerHTML = `<section class="card sg" aria-labelledby="sg-title"><div class="chead"><span class="ico">${icon('circle-check')}</span><div class="ct">
+      <h3 id="sg-title">Get started</h3><div class="sum">The steps a new Sonomill needs, checked by themselves each time you open this.</div></div></div>
+    <div id="sg-body"><p class="calm">Checking your setup…</p></div></section>`;
+  const body = root.querySelector('#sg-body');
+  const draw = d => { if (alive && d && d.steps) body.innerHTML = guideHtml(d); };
+  const say = (id, msg) => { const p = body.querySelector(`[data-msg="${id}"]`); if (p) { p.textContent = msg; p.hidden = !msg; } };
+
+  async function load() {
+    try { draw((await getJSON('/api/panel/setup?fresh=1')).data); }
+    catch (e) { if (alive) body.innerHTML = `<p class="calm">Unavailable: ${esc(e.message || e)}</p>`; }
+  }
+
+  async function guide(action, step) {
+    try {
+      draw(await post('/api/action/setup/' + action, step ? { step } : {}));
+      if (action === 'later' || action === 'hide') { toast(action === 'later' ? 'The guide stays on Home until setup is done.' : 'Hidden. It stays here under Settings.'); go('overview', ''); }
+    } catch (e) { toast(e.message || 'Not saved'); }
+  }
+
+  async function linkMe(form, confirmed) {
+    const payload = { password: form.password.value };
+    if (form.username) payload.username = form.username.value.trim();
+    if (confirmed) payload.confirmed = true;
+    const btn = form.querySelector('[type=submit]');
+    btn.disabled = true;
+    say('me', 'Checking with Navidrome…');
+    try {
+      const r = await post('/api/action/listeners/link_me', payload);
+      form.password.value = '';
+      say('me', r.message || 'Saved.');
+      load();
+    } catch (e) {
+      if (e.status === 409 && e.data && e.data.needs_confirm) {
+        say('me', '');
+        if (await confirmDialog({ title: 'Is this your account?', message: e.data.needs_confirm, confirmLabel: 'This is me' })) return linkMe(form, true);
+      } else say('me', e.message || 'Not saved');
+    } finally { btn.disabled = false; }
+  }
+
+  async function runSync(btn) {
+    btn.disabled = true;
+    try { say('sync', (await post('/api/action/tasks/run_now', { job: 'library-sync' })).message || 'Started.'); }
+    catch (e) { say('sync', e.message || 'The sync did not start.'); }
+    finally { btn.disabled = false; }
+  }
+
+  const onClick = ev => {
+    const b = ev.target.closest('button');
+    if (!b || !body.contains(b)) return;
+    if (b.dataset.do) guide(b.dataset.do, b.dataset.step);
+    else if (b.hasAttribute('data-run-sync')) runSync(b);
+  };
+  const onSubmit = ev => { const f = ev.target.closest('form[data-me]'); if (f) { ev.preventDefault(); linkMe(f, false); } };
+  root.addEventListener('click', onClick);
+  root.addEventListener('submit', onSubmit);
+  document.body.dataset.setupGuide = 'open';   // updatepopup.js waits while this is set
+  load();
+  return () => { alive = false; delete document.body.dataset.setupGuide; root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit); };
+}

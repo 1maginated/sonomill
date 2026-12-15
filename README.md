@@ -60,8 +60,9 @@ See [INSTALL.md](INSTALL.md). The latest release and its notes are on the
 1. Clone this repository, copy `.env.example` to `.env` and set your folders in it.
 2. `docker compose up -d` starts Navidrome, the Sonomill scheduler, the listener page (`http://localhost:4541/sonomill/`) and
    the listen receiver. Navidrome admins find the dashboard in the listener page's Admin tab.
-3. Create your Navidrome account at `http://localhost:4533`, then save its login for Sonomill:
-   `docker compose exec -it scheduler python set-nd-login.py`.
+3. Create your Navidrome account at `http://localhost:4533`, then sign in to the listener page and open **Admin**.
+   **Settings > Get started** opens by itself on a new install and walks you through the rest. The command-line way:
+   save the login with `docker compose exec -it scheduler python set-nd-login.py`.
 4. Put your playlist link in `sonomill-home/users.secrets.json` and your Navidrome user id in `sonomill-home/users.json`.
    The playlist syncs every 8 minutes; `docker compose exec scheduler python scheduler.py now library-sync` starts one now.
 5. Add your own MusicBrainz contact and (optional) Last.fm key under Admin > Settings > Services & keys. Nothing is preset;
