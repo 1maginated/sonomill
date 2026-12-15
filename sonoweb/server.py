@@ -717,6 +717,12 @@ class Handler(BaseHTTPRequestHandler):
         if not s:
             raise ApiError(401, "Please sign in.")
         u = s["user"]
+        if not u.get("uid") and u.get("id"):
+            # 15 Dec 2026 (roadmap 44b): an admin who links their login to Owner from the Admin tab's Get started is a listener
+            # from their next request, without signing out and back in. uid_for() reads users.json (cached by its mtime).
+            uid = uid_for(u["id"])
+            if uid:
+                u["uid"] = uid
         if admin and (reqqueue.role(u) != "admin" or not still_admin(s)):
             raise ApiError(403, "Only admins can do that.")
         if listener and not u.get("uid"):

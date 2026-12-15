@@ -667,7 +667,55 @@ def _add_create(body, ctx):
             disp, "" if not libs else " (Navidrome had granted the new account library %s; setup replaced that)" % libs)))
 
 
+def _link_me(body, ctx):
+    """15 Dec 2026 (roadmap 44b, Get started step 1 "This is me"): link the Navidrome admin who is signed in to Owner (u1) and
+    save that login for Sonomill's own jobs (navidrome-login.key), what set-nd-login.py does from a terminal. Through the
+    Admin tab the account is always the signed-in one; only the dashboard on the server PC itself may name another. The
+    password is checked against Navidrome first, never logged and never sent back. An Owner already linked to a different
+    account is refused, so a second admin can't take Owner over."""
+    import ndlogin as N
+    login = ctx.user if getattr(ctx, "proxied", False) else str(body.get("username") or "").strip()
+    password = body.get("password")
+    if not login or not isinstance(password, str) or not password:
+        raise _Bad("type the password of your Navidrome account" if login else "type your Navidrome user name and password")
+    url = U.sonopaths.NAVIDROME_URL
+    try:
+        ok, _why = N.ping(url, login, password)
+    except Exception:
+        raise _Bad("couldn't reach Navidrome at %s, so nothing was saved. Check that it is running." % url)
+    if not ok:
+        raise _Bad("Navidrome refused that password for %s, so nothing was saved." % login)
+    acct = N.account(url, login, password)
+    nd = str(acct.get("id") or "")
+    if not nd:
+        raise _Bad("Navidrome didn't say which account %s is, so nothing was saved. Try again in a minute." % login)
+    if not acct.get("isAdmin"):
+        raise _Bad("%s isn't a Navidrome admin. Owner has to be the admin account you made first." % login)
+    cfg = _raw()
+    if not cfg:
+        raise _Bad("users.json is missing or can't be read. Run `sonomill setup` again (or restart the Docker containers).")
+    rec = _find(cfg, U.OWNER_UID)
+    cur = str(rec.get("nd_user_id") or "")
+    if cur and not cur.startswith("PASTE-") and cur != nd:
+        raise _Bad("Owner is already linked to another Navidrome account, so nothing changed. Sign in with that account "
+                   "to update the jobs' login.")
+    other = next((r.get("uid") for r in cfg.get("users", []) if r.get("uid") != U.OWNER_UID and r.get("nd_user_id") == nd), None)
+    if other:
+        raise _Bad("%s is already the Navidrome account of listener %s, so it can't also be Owner." % (login, other))
+    ctx.need_confirm(body, "Make %s the Owner and save its login for Sonomill's own jobs (syncing, playlists and the nightly "
+                           "run)? The password is kept only in navidrome-login.key on this server." % login)
+    N.save_key(login, password)
+    if cur != nd:
+        rec["nd_user_id"] = nd
+        _save_cfg(cfg, "owner linked to %s (dashboard)" % login)
+    ctx.log("users: owner linked to the Navidrome admin %s" % login)
+    return 200, {"ok": True, "linked": True, "jobs_login": True,
+                 "message": "Done. %s is the Owner, and Sonomill's jobs now sign in as %s." % (login, login)}
+
+
 def _act(action, body, ctx):
+    if action == "link_me":
+        return _link_me(body, ctx)
     if action in ("reset_approve", "reset_deny"):
         import resetreq as R
         try:
