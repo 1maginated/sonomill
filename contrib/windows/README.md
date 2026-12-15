@@ -99,7 +99,13 @@ Each `Register-*.ps1` script registers one Windows scheduled task. Start with th
 powershell -ExecutionPolicy Bypass -File contrib\windows\Register-BootCheckTask.ps1
 powershell -ExecutionPolicy Bypass -File contrib\windows\Register-DigestTask.ps1
 powershell -ExecutionPolicy Bypass -File contrib\windows\Register-BackupTask.ps1
+powershell -ExecutionPolicy Bypass -File contrib\windows\Register-TempoTiersTask.ps1
 ```
+
+The nightly digest also writes Slowed / Sped Up / Nightcore and your activity tags into the Genre field, but only after you
+have written them once by hand (`python tempo_tags.py --apply`, then `python activity_tags.py --apply`). Until then each night
+is a dry run that refreshes the preview in Library > Activity tags. `Register-TempoTiersTask.ps1` adds the weekly speed
+measuring that gives slowed songs their tier ([TEMPO-TAGS.md](../../docs/TEMPO-TAGS.md)).
 
 Then open the listener page at `http://localhost:4541/sonomill/` and sign in with a Navidrome admin login; the dashboard
 is its Admin tab (on the server itself it also opens at `http://localhost:4540`).

@@ -73,6 +73,12 @@ $extraFail = 0
   # Added 30 Nov (section B): the per-user taste layer (taste.py; short + long fading memories, New in your rotation). It runs
   # before the brain, which reads its profile. Does nothing while dashboard\config.json "taste" "enabled" is false; not part of the exit code.
   $null = Invoke-Extra 'taste' ($Nav + '\taste.py') 180
+  # 15 Dec 2026: Slowed / Sped Up / Nightcore (tempo_tags.py) and the admin's activity tags (activity_tags.py) in the Genre field.
+  # The built-in scheduler runs both here (schedule.default.json); this Windows script never did, so the server's library kept
+  # the old AI guesses. --nightly is a dry run (the preview in Admin > Library > Activity tags) until the owner makes the first
+  # write by hand once (python tempo_tags.py --apply); from then on each night writes. Not part of the digest's exit code.
+  $null = Invoke-Extra 'tempo-tags' ($Nav + '\tempo_tags.py') 300 '--nightly'
+  $null = Invoke-Extra 'activity-tags' ($Nav + '\activity_tags.py') 300 '--nightly'
   # Added 30 Nov (listener page): nightly "growing your library": a few new songs per listener who finished onboarding, from their
   # top artists, as requests into their "New for you" playlist (sonoweb\grow.py). Quiet while requests.grow_enabled is false; not part of the exit code.
   $null = Invoke-Extra 'grow' ($Nav + '\sonoweb\grow.py') 300
