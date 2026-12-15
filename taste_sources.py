@@ -305,20 +305,23 @@ def fetch_lastfm(name, now, key, http=None):
 YT_MAX_ROWS = 4000
 YT_MAX_BYTES = 1_000_000                               # what the upload route accepts (the page sends far less)
 _WATCHED = re.compile(r"^(?:Watched|Vu|A regardé|Visto|Has visto|Assistiu a|Angesehen:?|Bekeken|Guardato|Obejrzano)\s+", re.I)
-_TOPIC = re.compile(r"\s+-\s+Topic$", re.I)
 _VEVO = re.compile(r"VEVO$")
-_DASH = re.compile(r"\s+[-\u2013\u2014]\s+")
+_DASH = re.compile(r" [-\u2013\u2014] ")              # on whitespace already collapsed to single spaces (linear time)
+
+
+def _one_space(s):
+    return " ".join(str(s or "").split())
 
 
 def _yt_song(title, channel, music):
     """(artist, title) when a watched video is a song, else None. Songs are: YouTube Music plays, "Artist - Topic" channels
     (YouTube's own song uploads), VEVO channels, and "Artist - Title" videos posted by that artist's channel."""
-    title = _WATCHED.sub("", str(title or "").strip())[:300]
-    channel = str(channel or "").strip()[:200]
+    title = _WATCHED.sub("", _one_space(str(title or "")[:400]))[:300]
+    channel = _one_space(str(channel or "")[:300])[:200]
     if not title or not channel or title.startswith("http"):
         return None
-    if _TOPIC.search(channel):
-        return _TOPIC.sub("", channel), title
+    if channel.lower().endswith(" - topic") and len(channel) > 8:
+        return channel[:-8], title
     parts = _DASH.split(title, maxsplit=1)
     if len(parts) == 2 and parts[0] and parts[1]:
         left = norm_artist(parts[0])
