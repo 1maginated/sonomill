@@ -19,6 +19,8 @@ if ($task) {
         Write-Output "Removed the $taskName logon task."
         $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Restart Sonomill Worker.lnk'
         if (-not $Legacy -and (Test-Path -LiteralPath $lnk)) { Remove-Item -LiteralPath $lnk -Force; Write-Output 'Removed the Restart Sonomill Worker shortcut.' }
+        $win = Join-Path ([Environment]::GetFolderPath('Programs')) 'Sonomill Worker.lnk'
+        if (-not $Legacy -and (Test-Path -LiteralPath $win)) { Remove-Item -LiteralPath $win -Force; Write-Output 'Removed the Sonomill Worker window from the Start menu.' }
     } else {
         Write-Output "A different task named $taskName was left unchanged."
     }
