@@ -37,6 +37,25 @@ Each install, in order:
 You get one ntfy (or webhook) message either way. A version that had to be rolled back isn't tried again by itself.
 `python updater.py status` shows the last run; `python updater.py rollback` goes back to the commit from before it.
 
+### The Beta channel (since 15 Dec 2026)
+
+After every merge to `main` whose tests pass on Ubuntu and Windows, GitHub publishes a Beta pre-release such as
+`v0.3.1-beta.4` ([.github/workflows/beta.yml](../.github/workflows/beta.yml)). Its notes are the changelog lines waiting
+for the next release. Servers on Stable never see a Beta.
+
+To get each Beta installed by itself, set Admin > Settings > Updates to channel **Beta**, switch **Install by itself**
+on and pick the window. On Beta the server asks GitHub every hour instead of every week, and when the window opens it
+installs the newest Beta, so several merges in one day arrive together. Each install restarts the dashboard and the
+listener page for about a minute, so pick hours when nobody is listening; a wider window gets merges onto the server
+sooner.
+
+A Beta goes through the same steps as any install: backup, health check and rollback. A Beta that had to be rolled
+back isn't tried again; the next one is. There is no popup or "is out" message for a Beta the updater will install, only
+the "Sonomill updated to ..." message after it. A checkout sitting on a Beta tag reports that Beta as its version.
+
+Switching back to Stable never goes backwards by itself: the server stays where it is until a release newer than its
+Beta comes out (after `0.3.1-beta.4` that is `0.3.1` or `0.4.0`). `python updater.py rollback` goes back one install.
+
 ### A server whose folder isn't a checkout yet
 
 The updater needs a checkout of this repository. To turn an older, hand-copied folder into one, with a backup made first:

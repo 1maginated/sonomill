@@ -9,6 +9,12 @@ conflicting; the files are folded in when a release is prepared. Write it for in
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
+Before you update: if you run Sonomill from a git checkout and `git pull` stops on `password-resets.json` or
+`update-check.json`, follow "If git stops on `password-resets.json` or `update-check.json`" in
+[docs/UPDATING.md](docs/UPDATING.md). `python updater.py` handles it by itself.
+
 ### Added
 
 - Look: "Keep my look on my account" keeps a listener's theme, wallpaper and own pictures on the server, so they
@@ -75,6 +81,10 @@ conflicting; the files are folded in when a release is prepared. Write it for in
   the links.
 - Slowed, sped-up and nightcore copies uploaded by a channel that only posts such versions (a "slowed + reverb"
   channel, say) now link to their original too, when exactly one original in your library has the same title.
+- A new "Get started" panel checks the first-run steps an admin needs (link your account, music folder, first playlist, first sync) and the recommended ones (backups on another disk, alerts, contact email, phone). For now it shows on the Workbench; its own page comes next.
+- The dashboard can now do the two first-run steps that needed a terminal: link the Navidrome admin who is signed in to Owner and save the login Sonomill's own jobs use (what `set-nd-login.py` does), and start the first library sync right away instead of waiting up to 8 minutes. The Get started page will use both; an admin who links their login no longer has to sign out and back in to become a listener.
+- Settings > Get started: the admin's first-run guide. It checks the four needed steps (your account, the music folder, your first playlist, the first sync) and four recommended ones (backups, phone alerts, MusicBrainz contact, your phone), signs your account in and starts the first sync right there, and opens the screen for everything else. It opens by itself on a new install, a card on Home shows what's left until setup is done, and the update popup waits while the guide is open.
+- Home and System > Health say which checks are expected to stay red on a new install until the first sync and the first night's backup.
 
 ### Changed
 
@@ -82,6 +92,9 @@ conflicting; the files are folded in when a release is prepared. Write it for in
   one genre you played a lot lately taking the whole top of the list. Nothing is dropped; a song may just move a little
   further down. `python brain.py --calibration-preview` shows the change on your library without saving anything, and
   `BRAIN_CALIBRATE=0` turns it off.
+- For contributors: each pull request now adds its changelog line as its own file in `changelog.d/` instead of editing
+  `CHANGELOG.md`, so open pull requests no longer conflict with each other when one merges. `python tools/changelog.py`
+  shows the result, and the release step folds the files in.
 
 - Backups, health alerts, the morning check and the run log moved into the sonomill package (`sonomill/ops/`), the
   first step of the package move. Their old names still work in the scheduler, in your own `schedule.json` and with
@@ -99,6 +112,19 @@ conflicting; the files are folded in when a release is prepared. Write it for in
 - Updates from Settings > Updates no longer stop with "files tracked by git were edited here" after the Worker has
   loaded a model. The file that remembers loaded models (`worker-loaded.json`) is no longer part of the download.
 - Windows servers that use scheduled tasks can add the nightly backup with `contrib\windows\Register-BackupTask.ps1`.
+- A new Docker or pipx install no longer says it is version 0.0.0, so the dashboard stops telling a brand-new install
+  that an update is out.
+- `password-resets.json` (forgot-password requests) is no longer tracked by git, so a server with pending requests no longer blocks `git pull` or the updater. The updater keeps the live file through an update and a rollback; for a manual update across this change, see "If git stops on `password-resets.json`" in docs/UPDATING.md.
+- `update-check.json` (the weekly update check's answer) is no longer tracked by git either, so the weekly check no longer blocks `git pull` or the updater. The updater keeps the live file through an update and a rollback.
+- Windows servers that use scheduled tasks now tag Slowed, Sped Up and Nightcore songs, and your activity tags, each
+  night. `run-digest.ps1` never ran these two steps, so the library kept the old AI genre guesses. Nothing is written
+  until you write once by hand (`python tempo_tags.py --apply`, then `python activity_tags.py --apply`); until then
+  each night only refreshes the preview in Library > Activity tags.
+- Windows servers can add the weekly speed measuring that gives slowed songs their tier ("Slowed (Heavy)") with
+  `contrib\windows\Register-TempoTiersTask.ps1` (Wednesdays at 4:10 AM).
+- A new install's first look is calmer. The starter `users.json` no longer has a switched-off "Friend" listener, Server health's third ring shows the disk your music is on (it said "D: drive" and stayed empty off Windows), and before Navidrome has started, panels say it hasn't made its database yet instead of "SQLite backup failed ... refusing an unsafe sidecar copy". Existing `users.json` files are not touched.
+- The dashboard reads what is left of a request body before it answers, so a refused request gets its 403 on Windows instead of "connection aborted" (fixes an occasional failure of the Ask box test on the Windows CI runner).
+- On the listener page, a mix's songs and the "Add to" picker now close when you click or tap the dimmed space around them, as well as with Esc or Close.
 
 ### Removed
 

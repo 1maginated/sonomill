@@ -8,6 +8,8 @@ import re
 import unittest
 from pathlib import Path
 
+from tests.repofiles import files, present  # noqa: E402  (live installs: only tracked files count)
+
 ROOT = Path(__file__).resolve().parent.parent
 DASH = ROOT / "dashboard"
 
@@ -32,8 +34,8 @@ class OwnerLeftoversGone(unittest.TestCase):
         self.assertNotIn("import brainreg", s)
 
     def test_project_map_and_project_state_are_gone(self):
-        self.assertFalse((ROOT / "project_state.py").exists())
-        self.assertFalse((DASH / "panels" / "overview.py").exists())
+        self.assertFalse(present(ROOT / "project_state.py"))
+        self.assertFalse(present(DASH / "panels" / "overview.py"))
         pages = read(DASH / "static" / "app" / "js" / "pages.js")
         self.assertNotIn("{ id: 'map'", pages)
         self.assertNotIn("#/project/map", pages)
@@ -42,7 +44,7 @@ class OwnerLeftoversGone(unittest.TestCase):
         self.assertNotIn("function map(", proj)
         self.assertNotIn("project-watch", read(DASH / "logs.json"))
         self.assertNotIn('"overview"', read(DASH / "folders.json"))
-        for f in list(ROOT.glob("*.py")) + list((DASH / "panels").glob("*.py")):
+        for f in files(ROOT, "*.py") + files(DASH / "panels", "*.py"):
             self.assertIsNone(re.search(r"^\s*(import|from)\s+project_state\b", read(f), re.M), f.name)
 
     def test_owner_jobs_are_not_listed(self):

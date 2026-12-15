@@ -51,3 +51,13 @@ is on `main` today". A release says "this exact code was tested together, here i
 - After a batch of features, or when a fix matters to people already running it. There is no fixed schedule.
 - Not in the middle of a half-finished feature: a release must install cleanly on its own.
 - A security fix gets a PATCH release straight away.
+
+## Betas (since 15 Dec 2026)
+
+Nobody cuts a Beta by hand. After every merge to `main` whose Tests run passes, the Beta workflow
+([`.github/workflows/beta.yml`](../.github/workflows/beta.yml)) publishes a pre-release numbered after the last release:
+`0.3.0` is followed by `v0.3.1-beta.1`, `v0.3.1-beta.2` and so on. Its notes are the `changelog.d/` files waiting for the
+next release. It makes no Beta when main has already moved on (the newer merge gets its own), for a release PR's commit
+(step 3 above tags that one) or for a commit that is tagged already. Servers on the Beta channel install it by
+themselves when auto-install is on ([UPDATING.md](UPDATING.md), "The Beta channel"). Betas never get the pip package or
+a changelog section of their own, and the next release still collects every line.

@@ -124,6 +124,11 @@ def _alerts_set():
     return bool(t.get("ntfy") or t.get("webhook"))
 
 
+def _alerts_failing():
+    from sonomill.ops import health_alerts
+    return [k for k, _a, _w in health_alerts.failing() if k != "heartbeat"]
+
+
 def _stop_gb():
     import diskguard
     return float(((diskguard.settings() or {}).get("library") or {}).get("stop") or 10)
@@ -145,6 +150,7 @@ def facts():
     f["songs"] = _try(lambda: _has_audio(lib)) if f["music_exists"] else False
     f.update(_try(_backup_facts, {}) or {})
     f["alerts"] = _try(_alerts_set)
+    f["alerts_failing"] = _try(_alerts_failing, [])
     f["contact"] = _try(lambda: bool(__import__("sonokeys").get("musicbrainz_contact")))
     f["phone"] = _try(_phone_seen)
     return f
@@ -199,6 +205,8 @@ def _check(sid, f, st):
     if sid == "alerts":
         if not f.get("alerts"):
             return "todo", "No phone alert topic yet."
+        if f.get("alerts_failing"):
+            return "todo", "The last alert didn't go through. Check the topic, then send a test."
         return ("done", "Alerts reach your phone.") if st.get("alert_seen") else ("todo", "Send a test and say when it arrives.")
     if sid == "contact":
         if f.get("contact") is None:

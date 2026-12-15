@@ -6,7 +6,10 @@ digest\youtube-listens.jsonl (private; digest\ is kept out of git). Nothing is f
 the library or any tag. ytlistens.py reads the file.
 
 Speaks just enough of the ListenBrainz API:  GET /1/validate-token   and   POST / or /1/submit-listens (listen_type single,
-import, playing_now). 'playing_now' is acknowledged and ignored. Every submit request needs the header  Authorization: Token <token>.
+import, playing_now). Every submit request needs the header  Authorization: Token <token>.
+'playing_now' (15 Dec 2026, roadmap 43) is not a listen: the song the browser just started is kept per account in
+digest\browser-nowplaying.json (one small file, replaced each time), so the dashboard's Now playing shows it at once
+instead of about halfway through, when Web Scrobbler sends the listen. ytlistens.now_playing() reads it.
 The token is generated on first start and kept in listen-receiver.token (ASCII, next to this file); enter it in the extension.
 
 NETWORK EXPOSURE: by default it listens on 127.0.0.1 ONLY (this PC itself). To let the laptop reach it, the owner chooses the
@@ -37,6 +40,7 @@ TOKEN_FILE = HERE / "listen-receiver.token"
 PLUGIN_TOKEN_FILE = HERE / "listen-receiver-plugin.token"
 PLUGIN_STARTS = HERE / "digest" / "nowplaying-plugin.jsonl"
 PLUGIN_EVENTS = HERE / "digest" / "playback-events.jsonl"
+PLAYING = HERE / "digest" / "browser-nowplaying.json"
 PLUGIN_SOURCE = "sonomill-navidrome-plugin"
 MAX_BODY = 500_000
 LOCK = threading.Lock()
@@ -49,7 +53,7 @@ try:                                               # 23 Nov 2026 (multi-user cle
     from users import OWNER_UID
 except Exception:                                  # the receiver still works without users.py (or a broken registry)
     OWNER_UID = "u1"
-STATE = {"token": "", "tokens": {}, "tokens_t": 0.0, "data": DATA, "by_user": {}, "stats": {"single": 0, "import": 0, "playing_now": 0, "dupes": 0, "rejected": 0, "post_requests": 0, "options": 0, "not_found": 0},
+STATE = {"token": "", "tokens": {}, "tokens_t": 0.0, "data": DATA, "playing": PLAYING, "by_user": {}, "stats": {"single": 0, "import": 0, "playing_now": 0, "dupes": 0, "rejected": 0, "post_requests": 0, "options": 0, "not_found": 0},
          "plugin_token": "", "plugin_starts": PLUGIN_STARTS, "plugin_events": PLUGIN_EVENTS, "plugin_last": {},
          "plugin_stats": {"events": 0, "starts": 0, "skips": 0, "ignored": 0, "last": 0}}
 
@@ -95,6 +99,36 @@ def extract(item):
             "album": tm.get("release_name") or "", "duration_ms": dur, "origin_url": info.get("origin_url") or "",
             "music_service": info.get("music_service") or info.get("music_service_name") or "",
             "client": info.get("submission_client") or ""}
+
+
+PLAYING_KEEP_S = 86400   # entries older than a day are dropped when the file is written
+
+
+def save_playing(path, who, item, now=None):
+    """Keep the song an account's browser just started (a Web Scrobbler 'playing_now' item) in the small JSON file
+    {uid: {title, artist, duration_ms, music_service, origin_url, at}}. Written whole, through a temp file. -> the row or None."""
+    now = int(time.time() if now is None else now)
+    r = extract(item if isinstance(item, dict) else {})
+    if not r["title"]:
+        return None
+    row = {"title": r["title"], "artist": r["artist"], "duration_ms": r["duration_ms"], "music_service": r["music_service"],
+           "origin_url": r["origin_url"], "at": now}
+    path = Path(path)
+    try:
+        old = json.loads(path.read_text(encoding="utf-8"))
+        old = old if isinstance(old, dict) else {}
+    except (OSError, ValueError):
+        old = {}
+    keep = {k: v for k, v in old.items() if isinstance(v, dict) and now - int(v.get("at") or 0) < PLAYING_KEEP_S}
+    keep[who] = row
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(keep, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        return None
+    return row
 
 
 # ------------------------------------------------------------------------------------------- Navidrome plugin events
@@ -310,6 +344,9 @@ class H(BaseHTTPRequestHandler):
             return self._send(400, {"code": 400, "error": "bad request: %s" % e})
         if kind == "playing_now":
             STATE["stats"]["playing_now"] += 1
+            with LOCK:
+                if payload:
+                    save_playing(STATE["playing"], who, payload[0])
             return self._send(200, {"status": "ok"})
         rows = []
         with LOCK:

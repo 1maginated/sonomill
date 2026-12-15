@@ -8,6 +8,7 @@ import { icon } from '../ui/icon.js';
 import { statusPill } from '../ui/pill.js';
 import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/confirm.js';
+import { ago } from '../ui/sections.js';
 
 const URL_ACT = a => '/api/action/alert_settings/' + a;
 const WORDS = { warn: 'Warnings and problems', bad: 'Problems only', off: 'Off' };
@@ -16,6 +17,26 @@ function when(t) {
   if (!t) return '';
   const d = new Date(t * 1000);
   return isNaN(d) ? '' : d.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+const NAMES = { ntfy: 'ntfy', webhook: 'Webhook', heartbeat: 'Check-in' };
+const TO = { ntfy: 'ntfy', webhook: 'the webhook', heartbeat: 'the check-in address' };
+const failed = r => !!(r && r.fail_at && r.fail_at >= (r.ok_at || 0));
+
+// 15 Dec 2026: what happened to the last message each address was sent, not only whether an address is set.
+export function targetPill(kind, r, now = Date.now() / 1000) {
+  const n = NAMES[kind];
+  if (failed(r)) return statusPill('warn', n + ': last send failed');
+  if (r && r.ok_at) return statusPill('ok', n + ': last one went through ' + ago(Math.max(0, now - r.ok_at)));
+  return statusPill('info', n + ' set, nothing sent yet');
+}
+
+export function failNote(delivery) {
+  const bad = Object.entries(delivery || {}).filter(([, r]) => failed(r));
+  if (!bad.length) return '';
+  const lines = bad.map(([k, r]) => `The last message to ${esc(TO[k])} failed on ${esc(when(r.fail_at))}: ${esc(r.why || 'sending failed')}.`).join(' ');
+  return `<p class="sx-foot al-fail" role="status">${lines} Check the address in <a href="#/settings/keys">Services &amp; keys</a>,
+    then send a test.</p>`;
 }
 
 function checkRow(c, usual) {
@@ -53,12 +74,13 @@ export function mount(root) {
   const body = root.querySelector('#al-body');
 
   function draw(d) {
-    const t = d.targets;
-    const where = [t.ntfy && 'ntfy', t.webhook && 'webhook'].filter(Boolean).join(' and ');
+    const t = d.targets, dl = d.delivery || {};
+    const where = t.ntfy || t.webhook;
+    const pills = ['ntfy', 'webhook', 'heartbeat'].filter(k => t[k]).map(k => targetPill(k, dl[k])).join('');
     body.innerHTML = `
-      <div class="al-where">${where ? statusPill('ok', 'Sending to ' + where) : statusPill('info', 'No phone alerts set up')}
-        ${t.heartbeat ? statusPill('ok', 'Check-in set') : ''}
+      <div class="al-where">${where ? pills : statusPill('info', 'No phone alerts set up') + (t.heartbeat ? targetPill('heartbeat', dl.heartbeat) : '')}
         <button type="button" class="btn sm" data-test${where ? '' : ' disabled'}>Send a test</button></div>
+      ${failNote(dl)}
       ${guide(t)}
       <div class="al-main">
         <label class="al-on"><input type="checkbox" data-f="enabled"${d.enabled ? ' checked' : ''}> <b>Send alerts</b></label>
@@ -116,6 +138,7 @@ export function mount(root) {
         return act(name, Object.assign({}, payload, { confirmed: true }));
       }
       toast(e.message || 'Not saved');
+      if (name === 'test' && alive) load();     // a failed test is recorded too, so show it
     }
   }
 

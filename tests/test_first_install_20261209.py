@@ -18,6 +18,7 @@ from unittest import mock
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "dashboard"))
+from tests.repofiles import files  # noqa: E402  (live installs: only tracked files count)
 
 import sonopaths  # noqa: E402
 
@@ -63,7 +64,7 @@ class MainPlaylistName(Temp):
     def test_no_code_spells_the_old_name(self):
         """String constants (not comments or docstrings) in shipped Python must use sonopaths.MAIN_NAME."""
         hits = []
-        for p in REPO.rglob("*.py"):
+        for p in files(REPO, "*.py", recursive=True):
             rel = p.relative_to(REPO).as_posix()
             if rel.startswith(("tests/", "build/", ".git/", "docs/", "site/")) or "/." in "/" + rel:
                 continue

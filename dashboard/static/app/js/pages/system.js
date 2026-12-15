@@ -7,6 +7,7 @@
 //   Logs     the log registry and viewer (unchanged from the Events page)
 // Replaces the Server, Tasks and Events pages. Figures come from /api/feed and the owning panels; the page computes nothing new.
 import { esc } from '../util.js';
+import { getJSON } from '../api.js';
 import { store, ls } from '../store.js';
 import { icon } from '../ui/icon.js';
 import { lineHtml } from '../blocks/line.js';
@@ -23,7 +24,14 @@ const noFeed = () => (store.get('feedErr') ? unavailable('The status feed did no
 /* ---------------- Health ---------------- */
 function health(root) {
   let view = ls.get('navdash.ui.health.view', 'now');
-  root.innerHTML = `<div class="tkbar"><div class="tabs" id="hv"></div><span class="meta" id="h-meta" aria-live="polite"></span></div><div id="h-body"></div>`;
+  root.innerHTML = `<div class="tkbar"><div class="tabs" id="hv"></div><span class="meta" id="h-meta" aria-live="polite"></span></div><div id="h-setup"></div><div id="h-body"></div>`;
+  // 15 Dec 2026 (roadmap 44c, "red at the start"): while setup isn't done, say that some checks are expected to be red for now
+  getJSON('/api/panel/setup').then(r => {
+    const d = r && r.data, el = root.querySelector('#h-setup');
+    if (el && d && d.summary && !d.summary.done && !(d.state && d.state.hidden)) {
+      el.innerHTML = `<p class="calm h-setup">${icon('info')}<span>New install: some checks stay red until the first sync and the first night's backup. <a href="#/settings/setup">Get started</a> shows what's left.</span></p>`;
+    }
+  }).catch(() => {});
   const bar = root.querySelector('#hv'), body = root.querySelector('#h-body'), meta = root.querySelector('#h-meta');
   bar.innerHTML = seg('View', [['now', 'Open now'], ['history', 'History']], view, 'hv');
   let stop = null;

@@ -619,6 +619,7 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def _send(self, code, body, ctype="application/json; charset=utf-8"):
+        self._drain()
         if isinstance(body, (dict, list)) and getattr(self, "_proxied", False):
             body = scrub_owner_only(body)
         if isinstance(body, (dict, list)):
@@ -673,11 +674,37 @@ class Handler(BaseHTTPRequestHandler):
         allow = _owner_device_ips()
         return not allow or self.client_address[0] in allow
 
+    def _drain(self, cap=65536):
+        """15 Dec 2026: read what is left of a request body before answering. A POST refused before its body is read (a missing
+        X-Dash header, a wrong address) left the body unread; Windows then resets the connection when it closes, and the
+        client sees "connection aborted" instead of the 403 (the test_askbox flake on CI). A body over `cap` is not read:
+        the connection is closed after the answer instead."""
+        # one handler serves every request on a kept-alive connection, so the marks name this request's headers
+        if getattr(self, "_drained", None) is self.headers or self.command not in ("POST", "PUT", "PATCH"):
+            return
+        self._drained = self.headers
+        done = self._body_read[1] if getattr(self, "_body_read", (None,))[0] is self.headers else 0
+        try:
+            left = int(self.headers.get("Content-Length") or 0) - done
+        except (ValueError, TypeError):
+            left = 0
+        if left <= 0:
+            return
+        if left > cap:
+            self.close_connection = True
+            return
+        try:
+            self.rfile.read(left)
+        except OSError:
+            self.close_connection = True
+
     def _json(self, cap):
         """Read a small JSON object body; None when the length or the JSON is bad."""
         try:
             n = max(0, min(int(self.headers.get("Content-Length") or 0), cap))
-            body = json.loads(self.rfile.read(n) or b"{}")
+            raw = self.rfile.read(n)
+            self._body_read = (self.headers, len(raw))
+            body = json.loads(raw or b"{}")
         except (ValueError, TypeError):
             return None
         return body if isinstance(body, dict) else None

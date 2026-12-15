@@ -174,7 +174,13 @@ class NeverShipped(unittest.TestCase):
     def test_state_file_is_not_copied_into_a_home_or_committed(self):
         self.assertIn("admin-setup.json", H.SKIP_NAMES)
         self.assertIn("admin-setup.json", (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines())
-        self.assertFalse((ROOT / "admin-setup.json").exists())
+        # A running server has a real admin-setup.json in its folder, so the test asks git whether the file is tracked
+        # instead of whether it exists (15 Dec 2026: the old check failed on every live server).
+        import shutil
+        import subprocess
+        if shutil.which("git") and (ROOT / ".git").exists():
+            out = subprocess.run(["git", "ls-files", "--", "admin-setup.json"], cwd=str(ROOT), capture_output=True, text=True)
+            self.assertEqual(out.stdout.strip(), "")
 
 
 class Panel(unittest.TestCase):

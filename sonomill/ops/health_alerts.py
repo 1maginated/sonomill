@@ -30,12 +30,16 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
 HERE = Path(str(sonopaths.NAV))
 STATE = HERE / "digest" / "alerts-state.json"
+# 15 Dec 2026: what happened to the last message each target was sent, so the dashboard can say "the last alert reached ntfy
+# 2 h ago" or "the last one failed" instead of only "an address is set". Its own file, because main() rewrites STATE whole.
+DELIVERY = HERE / "digest" / "alerts-delivery.json"
 DEFAULTS = {"enabled": True, "min_level": "warn", "repeat_hours": 24, "quiet": [], "checks": {}}
 CHOICES = ("off", "warn", "bad")
 # Every check that can send a push, for Settings > Alerts (key, name, what it watches). A key ending in "*" covers every
@@ -51,6 +55,7 @@ CATALOG = [
     ("feed:receiver", "Browser listens", "The listen receiver doesn't answer, so YouTube listens are lost."),
     ("feed:poller", "Player starts", "The Now Playing poll stopped, so song starts aren't recorded."),
     ("feed:plugin", "Navidrome plugin", "No song start from the Navidrome plugin for a while."),
+    ("feed:alerts", "Alert delivery", "The last alert or check-in didn't go through. It's retried with the next reminder."),
     ("feed:discovery", "Discovery", "The weekly Discovery run failed or found nothing."),
     ("feed:deps", "Dependencies", "A program Sonomill needs is missing or not at the pinned version."),
     ("feed:public", "Public link", "The public Navidrome link (Tailscale Funnel) is down."),
@@ -202,10 +207,13 @@ def heartbeat(url, fail=False):
     u = url.rstrip("/") + "/fail" if fail and host_is(url, "hc-ping.com") else url
     try:
         with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA}), timeout=10) as r:
-            return r.status
+            status = r.status
     except Exception as e:
         print("check-in failed: %s" % type(e).__name__, file=sys.stderr)
+        _record("heartbeat", e)
         return None
+    _record("heartbeat")
+    return status
 
 
 def send(t, title, text, level="warn"):
@@ -217,8 +225,10 @@ def send(t, title, text, level="warn"):
         try:
             _post(t["ntfy"], text.encode("utf-8"), {"Title": title.encode("ascii", "replace").decode(), "Priority": prio, "Tags": tags})
             ok += 1
+            _record("ntfy")
         except Exception as e:
             print("ntfy failed: %s" % type(e).__name__, file=sys.stderr)
+            _record("ntfy", e)
     if t.get("webhook"):
         if host_is(t["webhook"], "discord.com", "discordapp.com"):
             body = {"content": ("**%s**\n%s" % (title, text))[:1900]}
@@ -229,9 +239,68 @@ def send(t, title, text, level="warn"):
         try:
             _post(t["webhook"], json.dumps(body).encode("utf-8"), {"Content-Type": "application/json"})
             ok += 1
+            _record("webhook")
         except Exception as e:
             print("webhook failed: %s" % type(e).__name__, file=sys.stderr)
+            _record("webhook", e)
     return ok
+
+
+def _why(e):
+    """A short, address-free reason for a failed send, for the dashboard."""
+    code = getattr(e, "code", None)
+    if isinstance(code, int):
+        return {401: "it refused the sign-in", 403: "it refused the message", 404: "the address wasn't found",
+                429: "it said too many messages were sent"}.get(code, "it answered with error %d" % code)
+    if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError):
+        return "it didn't answer in time"
+    if isinstance(e, urllib.error.URLError):
+        return "it couldn't be reached"
+    return "sending failed (%s)" % type(e).__name__
+
+
+def _record(kind, err=None, now=None):
+    """Note whether the last message to one target (ntfy, webhook, heartbeat) went through. Never raises: a full disk or a
+    locked file mustn't stop an alert from being sent."""
+    try:
+        d = delivery()
+        r = d.get(kind) if isinstance(d.get(kind), dict) else {}
+        t = int(now if now is not None else time.time())
+        if err is None:
+            r.update(ok_at=t)
+        else:
+            r.update(fail_at=t, why=_why(err))
+        d[kind] = r
+        DELIVERY.parent.mkdir(parents=True, exist_ok=True)
+        tmp = DELIVERY.with_name(DELIVERY.name + ".tmp")
+        tmp.write_text(json.dumps(d, indent=1), encoding="utf-8")
+        os.replace(str(tmp), str(DELIVERY))
+    except Exception as e:  # noqa: BLE001
+        print("couldn't note the delivery: %s" % type(e).__name__, file=sys.stderr)
+
+
+def delivery():
+    """{kind: {"ok_at": t, "fail_at": t, "why": "..."}} for ntfy, webhook and heartbeat; {} when nothing was sent yet."""
+    try:
+        d = json.loads(DELIVERY.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def failing(d=None, t=None):
+    """The configured targets whose last message failed: [(kind, fail_at, why)]. A target that worked since doesn't count,
+    nor does one that has no address any more."""
+    d = delivery() if d is None else d
+    t = targets() if t is None else t
+    out = []
+    for kind in ("ntfy", "webhook", "heartbeat"):
+        r = d.get(kind)
+        if not t.get(kind) or not isinstance(r, dict) or not r.get("fail_at"):
+            continue
+        if r["fail_at"] >= (r.get("ok_at") or 0):
+            out.append((kind, r["fail_at"], r.get("why") or "sending failed"))
+    return out
 
 
 def _load_state():

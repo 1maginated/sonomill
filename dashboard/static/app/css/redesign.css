@@ -254,6 +254,7 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 /* 14 Dec 2026: Settings > Alerts (js/pages/alertsettings.js, roadmap item 39). One row per check, split by hairlines like Services
    and keys: the name and what it watches on the left, the level picker on the right; stacked on phones. */
 .al-where, .al-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-bottom: var(--s3); }
+.al-fail { margin: 0 0 var(--s3); }
 .al-field { display: inline-flex; align-items: center; gap: var(--s2); }
 .al-lab { font-size: var(--fs-caption); font-weight: 600; color: var(--text-2); }
 .al-short { width: 6em; border: 1px solid var(--line); }

@@ -233,13 +233,15 @@ with any check still to run on the server named.
 43. Browser songs show under Now playing as soon as they start (bug, owner 14 Dec): Web Scrobbler's "playing now" ping is
     ignored today, so a browser song appears only after the listen is sent, about halfway through. Also check on the
     server that the listen receiver runs and Web Scrobbler's token still matches after the 14 Dec folder switch **[PC]**.
-    (Should)
+    (Should) **Built** (15 Dec, from the cloud queue): the receiver keeps each listener's latest "playing now" ping, and
+    Now playing and Recently listened show it while the song plays. The [PC] receiver check is still the owner's.
 28. Mixes made useful on the listener page: tracklist, keep a copy, more or less like this, refresh, play in Navidrome.
     Shares the playlist picker with item 40. (Should; 28a built 14 Dec, PR open: tap a mix to see its songs, "Add to"
     per song, "Keep a copy" as a playlist of your own, "Open in Navidrome" where Navidrome shares the page's host name.
     28b built 14 Dec, PR open: "More like this" / "Less like this" on Sonomill's own mixes, as fading taste-layer events.
     Left as 28c: "Refresh now". Daily mixes are one fixed list per day on purpose, so a re-roll needs a small design
-    first: a per-listener request the server's own schedule picks up, with a daily limit)
+    first: a per-listener request the server's own schedule picks up, with a daily limit. 15 Dec bug, fixed: the songs
+    sheet and "Add to" now close when you click or tap the dimmed space around them, not only with Esc)
 26. Wallpapers per account, opt-in, with a separate mobile picture and the wallpaper colours used as tokens (bug 2).
     Owner said yes 14 Dec. (Could; built 14 Dec, PR open: "Keep my look on my account" under Look, off by default;
     the server re-encodes every picture with no location or camera details, 4 MB per account; spec
@@ -276,11 +278,15 @@ with any check still to run on the server named.
          the window on Windows.
 44. Admin first-run setup guide (owner, 15 Dec: "very simple onboarding for admins ... when the admin opens the admin
     dashboard for the first time"). Plan in [designs/admin-onboarding.md](designs/admin-onboarding.md), found by running a
-    fresh install: a Get started page and Overview card that open by themselves only on a new install, with five required
-    steps checked automatically (this is me, music folder, first playlist, first sync, backups), three recommended
-    (phone alerts, MusicBrainz contact, your phone) and a "later" list that links the existing Settings screens. Replaces
-    the two terminal steps (`set-nd-login.py`, the first sync) with buttons. Built as 44a to 44d after 45 and 46, then one
-    real fresh install **[PC]**. **Waiting for the owner's yes on the plan.** (Should)
+    fresh install: a Get started page and Overview card that open by themselves only on a new install, with four required
+    steps checked automatically (this is me, music folder, first playlist, first sync), four recommended (backups on
+    another disk, phone alerts, MusicBrainz contact, your phone) and a "later" list that links the existing Settings
+    screens. Replaces the two terminal steps (`set-nd-login.py`, the first sync) with buttons. **Approved 15 Dec** with
+    two picks: backups are recommended with a clear same-disk warning, not required; one shared setup state for all
+    admins. **Built** 15 Dec: 44a checks and state (PR #187), 44b "This is me" and the first sync request (PR #188),
+    44d small first-run fixes (PR #189), 44c Settings > Get started, the Home card and the auto-open (PR #191). Still
+    to do **[PC]**: look at Get started on a phone and a PC in light and dark (`node dashboard\_dev\ui_check.mjs`; the
+    cloud had no browser), then one real fresh install. (Should)
 20, 23, 18, 19. **Built:** storage guard (PR #135), Admin footer link to Navidrome (PR #141), admins are owners
     (PR #131, cookie path PR #136), cover seam setting (PR #137).
 
@@ -296,15 +302,18 @@ with any check still to run on the server named.
     server from `main` to a channel. Needs 29 and one patch release first. (Should, raised from Could)
     **Built** (14 Dec, `updater.py`, `contrib/windows/Register-UpdaterTask.ps1`, Settings > Updates). Still to do: the
     owner registers the updater task on the server [PC], cuts the first patch release, and moves the server's folder
-    from `main` onto a release tag; Beta pre-releases cut automatically from `main` (a release workflow change) wait
-    for the owner's yes; going back from Beta to Stable is a downgrade and stays a manual step for now.
+    from `main` onto a release tag; going back from Beta to Stable is a downgrade and stays a manual step for now.
+    **Done 15 Dec:** v0.3.0 released (PR #195); Beta pre-releases cut from every green merge to `main` and installed by
+    the updater in its window (PR #196, owner's yes); the owner's server runs v0.3.0 on Beta with auto-install.
 
 45. Packaged installs report version 0.0.0 (bug, found 15 Dec by the item 44 fresh install): `updatecheck.installed()`
     reads `sonomill/__init__.py`, which `sonomill/home.py` never copies into the home folder, so every Docker and pipx
     install shows "Sonomill 0.2.0 is out. You have 0.0.0." on its first open. The owner's git checkout is not affected.
     Very easy and it makes a stranger's first screen wrong, so it goes first, on its own PR, tests first. (Must)
+    **Built** (PR #185).
 46. `update-check.json` is tracked in git and copied into every new home (found 15 Dec, same kind as
     `password-resets.json`): untrack it, add it to `home.py`'s skip list, keep the server's own copy. (Should)
+    **Built** (PR #186).
 
 **Theme H. Security and dependencies**
 
@@ -323,8 +332,8 @@ with any check still to run on the server named.
 
 **Cloud queue, in order (14 Dec):** 35 personal removal, 27 forgot password, 40 Find page "Add to", 29 update
 notifications, 30 auto-update with channels, 41a schedule screen, 37 Worker pairing, 39 alert choices, 38 light preset,
-28 mixes, 41b to 41e, 25a's SHA pins, 26 (after the owner's yes). Added 15 Dec: 45, 46, then 44a to 44d once the owner
-says yes to the plan. Theme A runs whenever the owner's PC is free.
+28 mixes, 41b to 41e, 25a's SHA pins, 26 (after the owner's yes). Added 15 Dec: 45, 46, then 44a to 44d (the owner said yes to
+the plan on 15 Dec). Theme A runs whenever the owner's PC is free.
 
 **Ideas (not scheduled)**
 

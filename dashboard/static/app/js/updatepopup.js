@@ -11,9 +11,13 @@ import { go } from './router.js';
 const SEEN = 'navdash.update.seen';
 
 export async function maybeShowUpdate() {
+  // 15 Dec 2026 (roadmap 44c): wait while the first-run guide is open (pages/setupguide.js sets this), then ask as usual
+  if (document.body.dataset.setupGuide) { setTimeout(maybeShowUpdate, 5000); return; }
   let d;
   try { d = (await getJSON('/api/panel/updates')).data; } catch { return; }
   if (!d || !d.newer || !d.latest) return;
+  // 15 Dec 2026 (Beta channel): a Beta the updater installs by itself in the window needs no popup; Settings > Updates still lists it
+  if (d.auto && d.latest.prerelease) return;
   const v = d.latest.version;
   if (ls.get(SEEN, '') === v) return;
   ls.set(SEEN, v);
