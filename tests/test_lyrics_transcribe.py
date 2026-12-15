@@ -9,10 +9,10 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _fixtures import load_script  # noqa: E402
-import lyrics_marks as M  # noqa: E402
-import lyrics_settings  # noqa: E402
+from sonomill.lyrics import marks as M  # noqa: E402
+from sonomill.lyrics import settings as lyrics_settings  # noqa: E402
 
-T = load_script("lyrics-transcribe.py", "lyrics_transcribe_under_test")
+T = load_script("sonomill/lyrics/transcribe.py", "lyrics_transcribe_under_test")
 SR = 16000
 WORDS = ["I been walking down this road all night", "Looking for the light you left behind",
          "Every corner of this town remembers you", "And I keep on calling out your name",

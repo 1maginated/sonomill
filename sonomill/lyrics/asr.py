@@ -1,4 +1,4 @@
-r"""lyrics_asr.py - turn a song's audio into timed lyric lines (roadmap 16, 9 Dec 2026). Used by lyrics-transcribe.py.
+r"""sonomill/lyrics/asr.py, was lyrics_asr.py - turn a song's audio into timed lyric lines (roadmap 16, 9 Dec 2026). Used by lyrics-transcribe.py.
 
 Steps:
   1. load_audio(): ffmpeg decodes any file to 16 kHz mono floats.

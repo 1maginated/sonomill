@@ -5,7 +5,7 @@ Two optional extras, both off on a new install, both set in the Admin dashboard 
 
 ## 1. Write lyrics for songs that have none (`"extras": {"lyrics_transcribe": true}`)
 
-Each night after the normal lyrics steps (LRCLIB, the second lyrics source, lyrics timing), `lyrics-transcribe.py` takes
+Each night after the normal lyrics steps (LRCLIB, the second lyrics source, lyrics timing), `sonomill.lyrics.transcribe` (the `lyrics-transcribe` step) takes
 songs that still have no lyrics file and writes words from the singing itself.
 
 - **Engine.** Qwen3-ASR 1.7B (Apache-2.0, `pip install qwen-asr`) is the default: it was the strongest open model on
@@ -28,7 +28,7 @@ songs that still have no lyrics file and writes words from the singing itself.
 
 `qwen-asr` needs exactly transformers 4.57.6, while `sentence-transformers` 6 (lyrics vectors without LM Studio) needs
 transformers 5. Installed in the same Python, one of them stops working. So give transcription its own Python: when a
-`lyrics-venv` folder exists in the AI folder, `lyrics-transcribe.py` runs itself again inside it.
+`lyrics-venv` folder exists in the AI folder, `sonomill.lyrics.transcribe` runs itself again inside it.
 
 ```
 python -m venv <AI folder>/lyrics-venv
@@ -48,13 +48,13 @@ Whisper is used instead.
   the AI folder (`lyrics-transcribe/replaced`) and the real one takes its place. Lyrics timing never shifts AI files, and
   the second lyrics source never copies them to other versions of the song.
 - A song that already has any lyrics file is never transcribed.
-- **Undo:** the Remove button next to a song in Settings > Lyrics removes one; `python lyrics-transcribe.py --undo`
+- **Undo:** the Remove button next to a song in Settings > Lyrics removes one; `python -m sonomill.lyrics.transcribe --undo`
   removes every AI file that is still unchanged. Files are moved to `lyrics-transcribe/undone` in the AI folder, not
   deleted, and the song is marked `removed` so it is never transcribed again (real lyrics can still arrive).
 
 ## 2. Lyrics in recommendations (`"extras": {"lyrics_similarity": true}`)
 
-`lyrics-embed.py` turns every song's lyrics (real or AI) into a vector for what the words are about, with
+`sonomill.lyrics.embed` (the `lyrics-embed` step) turns every song's lyrics (real or AI) into a vector for what the words are about, with
 Qwen3-Embedding 0.6B through your LM Studio, or `sentence-transformers` on the server when LM Studio is not there. Only
 changed lyrics are redone each night; the vectors live in `embed-cache/full-lyrics.npz` next to the sound vectors.
 
@@ -62,7 +62,7 @@ changed lyrics are redone each night; the vectors live in `embed-cache/full-lyri
   It ships at **0**: the vectors are made but not used until you choose a share. Songs without lyrics are never pushed
   down, they simply keep their sound score.
 - `python similar.py --model lyrics "<song>"` lists songs whose words are closest.
-- `python lyrics-eval.py` measures it on your own listening: for each of the last 28 days it ranks your library from the
+- `python -m sonomill.lyrics.evaluate` measures it on your own listening: for each of the last 28 days it ranks your library from the
   days before and checks how many of the next day's songs land in the top 50, for several shares. Raise the share only
   if it beats 0.
 

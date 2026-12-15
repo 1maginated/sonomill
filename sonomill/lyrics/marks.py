@@ -1,4 +1,4 @@
-r"""lyrics_marks.py - how Sonomill judges, marks, writes and later recognises lyrics it transcribed (roadmap 16, 9 Dec 2026).
+r"""sonomill/lyrics/marks.py, was lyrics_marks.py - how Sonomill judges, marks, writes and later recognises lyrics it transcribed (roadmap 16, 9 Dec 2026).
 
 Shared by lyrics-transcribe.py (writes them), lyrics-sync.py and lyrics-second.py (let real lyrics replace them) and
 lyrics-embed.py (reads every song's words for the lyrics vector).
