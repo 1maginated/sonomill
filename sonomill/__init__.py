@@ -1,2 +1,2 @@
 """Sonomill launcher: installs the app into a home folder and runs it (pipx install, Docker entrypoint)."""
-__version__ = "0.2.0"
+__version__ = "0.3.0"
