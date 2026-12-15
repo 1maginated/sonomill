@@ -60,6 +60,7 @@ New pull requests start from this list ([`.github/pull_request_template.md`](.gi
 - [ ] New jobs are in `schedule.default.json` (and work when their script is missing)
 - [ ] No secrets or personal values in the diff
 - [ ] The docs (README, INSTALL.md or `site/`) say what changed for users
+- [ ] Anything users see has its own file in `changelog.d/` (not an edit to `CHANGELOG.md`; see changelog.d/README.md)
 
 ## Reporting bugs
 
