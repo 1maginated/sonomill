@@ -292,7 +292,7 @@ with any check still to run on the server named.
 
 **Theme H. Security and dependencies**
 
-25. 25a **Built** (PR #142), except Actions pinned to commit SHAs (DEP-10), still to do in the cloud.
+25. 25a **Built** (PR #142); Actions pinned to commit SHAs with their versions as comments (DEP-10) on 14 Dec 2026.
     25b. **[PC]**: pin the MERT model revision (SEC-14), pin the AudioMuse image (SEC-15 = DEP-04), Debian 13 base image
          test (DEP-02), Python 3.13 and yt-dlp updates on Windows (DEP-03, DEP-05), image and plugin bumps with the next
          Docker test (DEP-07, DEP-08). (Should)
