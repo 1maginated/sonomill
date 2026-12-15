@@ -7,14 +7,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from tests.repofiles import files, present  # noqa: E402  (live installs: only tracked files count)
+
 
 class Removed(unittest.TestCase):
     def test_files_are_gone(self):
         for name in ("drivefs_status.py", "artist-web-test.py", "artist-tier-v2.py"):
-            self.assertFalse((ROOT / name).exists(), name)
+            self.assertFalse(present(ROOT / name), name)
 
     def test_nothing_refers_to_them(self):
-        for f in list(ROOT.glob("*.py")) + list((ROOT / "dashboard").rglob("*.py")):
+        for f in files(ROOT, "*.py") + files(ROOT / "dashboard", "*.py", recursive=True):
             src = f.read_text(encoding="utf-8", errors="ignore")
             for name in ("drivefs_status", "artist-web-test", "artist-tier-v2"):
                 self.assertNotIn(name, src, f"{f.name} still names {name}")

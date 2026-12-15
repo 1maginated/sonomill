@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
+from tests.repofiles import present  # noqa: E402  (live installs: only tracked files count)
 sys.path.insert(0, str(ROOT))
 for p in (ROOT / "dashboard", ROOT / "dashboard" / "panels"):
     if str(p) not in sys.path:
@@ -184,7 +185,7 @@ class AdminTab(unittest.TestCase):
         js = read("dashboard/static/app/js/pages/overview.js")
         self.assertNotIn("'next'", js)
         self.assertNotIn("#/overview/todo", js)
-        self.assertFalse((ROOT / "dashboard" / "panels" / "next.py").exists())
+        self.assertFalse(present(ROOT / "dashboard" / "panels" / "next.py"))
 
 
 class OwnerOnlyAlerts(unittest.TestCase):
@@ -192,7 +193,7 @@ class OwnerOnlyAlerts(unittest.TestCase):
 
     def test_immich_panel_is_gone(self):
         # PRE-13 alerted on Immich on every install; 14 Dec 2026 (roadmap item 35) the panel itself was removed.
-        self.assertFalse((ROOT / "dashboard" / "panels" / "immich.py").exists())
+        self.assertFalse(present(ROOT / "dashboard" / "panels" / "immich.py"))
 
     def test_docker_not_installed_is_not_a_warning(self):
         # PRE-14: pipx installs and the dashboard container have no docker command; that is not "Docker not available"

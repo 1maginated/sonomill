@@ -9,13 +9,14 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+from tests.repofiles import present  # noqa: E402  (live installs: only tracked files count)
 JS = ROOT / "dashboard" / "static" / "app" / "js"
 sys.path.insert(0, str(ROOT))
 
 
 class ClassicPageGoneTest(unittest.TestCase):
     def test_no_file_and_no_route(self):
-        self.assertFalse((ROOT / "dashboard" / "static" / "index.html").exists())
+        self.assertFalse(present(ROOT / "dashboard" / "static" / "index.html"))
         self.assertNotIn('"/legacy"', (ROOT / "dashboard" / "server.py").read_text(encoding="utf-8"))
 
     def test_no_link_in_the_app(self):
@@ -36,7 +37,7 @@ class ClassicPageGoneTest(unittest.TestCase):
 class ToDoGoneTest(unittest.TestCase):
     def test_tab_page_and_panel_are_gone(self):
         self.assertFalse((JS / "pages" / "todo.js").exists())
-        self.assertFalse((ROOT / "dashboard" / "panels" / "next.py").exists())
+        self.assertFalse(present(ROOT / "dashboard" / "panels" / "next.py"))
         pages = (JS / "pages.js").read_text(encoding="utf-8")
         self.assertNotIn("title: 'To do'", pages)
         self.assertNotIn("#/overview/todo", pages)
