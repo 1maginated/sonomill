@@ -71,7 +71,7 @@ def _free(path):
 
 
 def folders():
-    import backup
+    from sonomill.ops import backup
     out = [{"key": "library", "name": "Music", "path": str(sonopaths.LIB), "free_gb": _free(sonopaths.LIB)},
            {"key": "data", "name": "Sonomill's data", "path": str(sonopaths.NAV), "free_gb": _free(sonopaths.NAV)}]
     try:
@@ -89,7 +89,7 @@ def guard():
 
 
 def backup_settings():
-    import backup
+    from sonomill.ops import backup
     b = backup.settings()
     return {"enabled": bool(b["enabled"]), "covers": bool(b["covers"]), "music": bool(b["music"]),
             "keep": {k: int(b["keep"].get(k, 0)) for k in KEEP_LIMITS}, "check_day": str(b.get("check_day") or "sun")}
