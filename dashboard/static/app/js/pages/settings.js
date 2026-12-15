@@ -16,6 +16,7 @@ import { mount as lyricsSettings } from './lyricssettings.js';
 import { mount as exposureSettings } from './exposuresettings.js';
 import { mount as alertSettings } from './alertsettings.js';
 import { mount as updateSettings } from './updatesettings.js';
+import { mount as setupGuide } from './setupguide.js';
 
 // 9 Dec 2026: All settings. One list of every setting in the dashboard, grouped the way an admin thinks about them, with the page
 // it lives on. Settings that belong beside their work (activity tags, request limits, backups) stay where they are and are linked
@@ -48,6 +49,7 @@ export const SETTINGS_INDEX = [
     { page: 'settings', tab: 'models', icon: 'cpu', name: 'AI models', desc: 'Standard or light models, and which suits this computer\'s memory and graphics card.' },
   ] },
   { title: 'This dashboard', items: [
+    { page: 'settings', tab: 'setup', icon: 'circle-check', name: 'Get started', desc: 'The steps a new Sonomill needs: your account, the music folder, your playlist, the first sync, backups and alerts.' },
     { page: 'settings', tab: 'config', icon: 'sliders', name: 'Appearance', desc: 'Theme, wallpaper, glass, text size, start page and the Today sections. Saved in this browser.' },
     { page: 'settings', tab: 'access', icon: 'shield', name: 'Access and devices', desc: 'Which device you are viewing from and the dashboard version.' },
     { page: 'settings', tab: 'modules', icon: 'puzzle', name: 'Data sources', desc: 'Every panel feeding the pages, where it shows and whether it loads.' },
@@ -220,6 +222,7 @@ export function mount(root, ctx) {
   if (t === 'connect') return exposureSettings(root);  // 10 Dec 2026: Settings > Connections (pages/exposuresettings.js)
   if (t === 'lyrics') return lyricsSettings(root);      // 9 Dec 2026: Settings > Lyrics (pages/lyricssettings.js, roadmap 16)
   if (t === 'alerts') return alertSettings(root);       // 14 Dec 2026: Settings > Alerts (pages/alertsettings.js, roadmap 39)
+  if (t === 'setup') return setupGuide(root);          // 15 Dec 2026: Settings > Get started (pages/setupguide.js, roadmap 44c)
   if (t === 'updates') return updateSettings(root);    // 14 Dec 2026: Settings > Updates (pages/updatesettings.js, roadmap 29)
   if (t === 'server') {
     let dispose = null, gone = false;
