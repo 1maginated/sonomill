@@ -83,6 +83,8 @@ Before you update: if you run Sonomill from a git checkout and `git pull` stops 
   channel, say) now link to their original too, when exactly one original in your library has the same title.
 - A new "Get started" panel checks the first-run steps an admin needs (link your account, music folder, first playlist, first sync) and the recommended ones (backups on another disk, alerts, contact email, phone). For now it shows on the Workbench; its own page comes next.
 - The dashboard can now do the two first-run steps that needed a terminal: link the Navidrome admin who is signed in to Owner and save the login Sonomill's own jobs use (what `set-nd-login.py` does), and start the first library sync right away instead of waiting up to 8 minutes. The Get started page will use both; an admin who links their login no longer has to sign out and back in to become a listener.
+- Settings > Get started: the admin's first-run guide. It checks the four needed steps (your account, the music folder, your first playlist, the first sync) and four recommended ones (backups, phone alerts, MusicBrainz contact, your phone), signs your account in and starts the first sync right there, and opens the screen for everything else. It opens by itself on a new install, a card on Home shows what's left until setup is done, and the update popup waits while the guide is open.
+- Home and System > Health say which checks are expected to stay red on a new install until the first sync and the first night's backup.
 
 ### Changed
 
@@ -116,6 +118,9 @@ Before you update: if you run Sonomill from a git checkout and `git pull` stops 
   each night only refreshes the preview in Library > Activity tags.
 - Windows servers can add the weekly speed measuring that gives slowed songs their tier ("Slowed (Heavy)") with
   `contrib\windows\Register-TempoTiersTask.ps1` (Wednesdays at 4:10 AM).
+- A new install's first look is calmer. The starter `users.json` no longer has a switched-off "Friend" listener, Server health's third ring shows the disk your music is on (it said "D: drive" and stayed empty off Windows), and before Navidrome has started, panels say it hasn't made its database yet instead of "SQLite backup failed ... refusing an unsafe sidecar copy". Existing `users.json` files are not touched.
+- The dashboard reads what is left of a request body before it answers, so a refused request gets its 403 on Windows instead of "connection aborted" (fixes an occasional failure of the Ask box test on the Windows CI runner).
+- On the listener page, a mix's songs and the "Add to" picker now close when you click or tap the dimmed space around them, as well as with Esc or Close.
 
 ### Removed
 
