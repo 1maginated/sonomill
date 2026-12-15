@@ -224,7 +224,7 @@ Heavy features are off until you switch them on; models download only then.
 else's copy of a song, so on a YouTube upload they can run a second early or late. With this extra on, the nightly
 `lyrics-align.py` step listens to your own file with a small Whisper model (CPU is fine; `pip install stable-ts`, about
 140 MB of model on first use) and moves each song's lyrics by one offset, only when most lines agree. Originals are kept
-in the AI folder; `python lyrics-align.py --undo` puts them back.
+in the AI folder; `python -m sonomill.lyrics.align --undo` puts them back.
 
 **AI lyrics and lyrics in recommendations (optional, `"lyrics_transcribe"` and `"lyrics_similarity"` extras).** Songs
 with no lyrics anywhere can get words from the singing itself (Qwen3-ASR, `pip install qwen-asr`, about 4 GB of model on

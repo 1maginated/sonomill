@@ -321,11 +321,11 @@ def analyse(now, count, keep_all=False, uid=None):
         else:
             negative_affinity[sid] = 0.0
 
-    # 9 Dec 2026 (roadmap 16, lyrics_signal.py): blend in "the words are about what you played" for songs with lyrics vectors.
+    # 9 Dec 2026 (roadmap 16, sonomill/lyrics/similarity.py): blend in "the words are about what you played" for songs with lyrics vectors.
     # Weight 0 or switch off (the defaults) = exactly the sound affinity, so nothing changes until it is turned on.
     lyrics_info = {"used": False}
     try:
-        import lyrics_signal
+        from sonomill.lyrics import similarity as lyrics_signal
         affinity, lyrics_info = lyrics_signal.apply(affinity, seeds)
     except Exception as e:
         lyrics_info = {"used": False, "error": "%s: %s" % (type(e).__name__, e)}

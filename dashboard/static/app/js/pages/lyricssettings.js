@@ -101,7 +101,7 @@ function formHtml(d, draft) {
             inputmode="decimal" min="0" max="0.6" step="0.05" value="${esc(draft.weight)}"><span class="faint">0 to 0.6</span></span></label>
           <label class="wk-inline" for="ly-embed"><span>${esc(field(d, 'embed_model').label)}</span><input class="inp plain" id="ly-embed" value="${esc(draft.embed_model)}" spellcheck="false" autocapitalize="off"></label>
         </div>
-        <p class="sx-foot">At 0 the vectors are made but not used. Run <code>python lyrics-eval.py</code> to see which share predicts your next day's songs best before raising it. Songs without lyrics are never pushed down.</p>
+        <p class="sx-foot">At 0 the vectors are made but not used. Run <code>python -m sonomill.lyrics.evaluate</code> to see which share predicts your next day's songs best before raising it. Songs without lyrics are never pushed down.</p>
       </div>
     </div>
     <div class="cs-actions"><button type="button" class="btn pri" id="ly-save" ${changed ? '' : 'disabled'}>Save</button>

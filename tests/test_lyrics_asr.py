@@ -6,7 +6,7 @@ from unittest import mock
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import lyrics_asr as A  # noqa: E402
+from sonomill.lyrics import asr as A  # noqa: E402
 
 SR = 16000
 

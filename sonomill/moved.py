@@ -11,6 +11,13 @@ MOVED = {
     "health_alerts.py": "sonomill.ops.health_alerts",
     "morning-check.py": "sonomill.ops.morning_check",
     "runlog.py": "sonomill.ops.runlog",
+    # 15 Dec 2026, second area: lyrics (sonomill/lyrics/)
+    "lyrics-align.py": "sonomill.lyrics.align",
+    "lyrics-embed.py": "sonomill.lyrics.embed",
+    "lyrics-eval.py": "sonomill.lyrics.evaluate",
+    "lyrics-second.py": "sonomill.lyrics.second",
+    "lyrics-sync.py": "sonomill.lyrics.sync",
+    "lyrics-transcribe.py": "sonomill.lyrics.transcribe",
 }
 
 

@@ -7,7 +7,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _fixtures import load_script  # noqa: E402
 
-A = load_script("lyrics-align.py", "lyrics_align_under_test")
+A = load_script("sonomill/lyrics/align.py", "lyrics_align_under_test")
 LRC = "[ar:Someone]\n[00:12.29] one\n[00:15.00] two\n[00:18.50]\n[00:20.00] three\n[00:24.00][01:00.00] four\n" \
       "[00:28.00] <00:28.00>five <00:28.50>words\n[00:31.00] six\n"
 
@@ -92,7 +92,7 @@ class RunTest(unittest.TestCase):
 
     def test_our_own_transcriptions_are_left_alone(self):
         # roadmap 16: a transcription is already timed against our audio; shifting it would also make it look hand-edited
-        import lyrics_marks
+        from sonomill.lyrics import marks as lyrics_marks
         (self.music / "Song.lrc").unlink()
         led = lyrics_marks.Ledger(self.tmp / "lyrics-transcribed.tsv")
         ours = lyrics_marks.write_new(self.music / "Song.mp3", ".lrc", LRC, led)
