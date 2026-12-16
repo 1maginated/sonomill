@@ -135,6 +135,10 @@ with the same switches you used before (for example `install.ps1 -Server <the se
 installed before 15 Dec can't report its files yet, so it shows **Update recommended** until you do this once; it keeps
 working meanwhile.
 
+If the old Worker is still running when you install again, the installer stops it first (since 16 Dec 2026), whatever
+folder it ran from. If another program holds the Worker's port, the installer names it and its process number instead;
+close that program or pick another port with `-Port`.
+
 ## Configure the Sonomill server
 
 Keep the dashboard laptop switch off while setting up. In `dashboard/config.json`, set `laptop_ip` to the laptop's private or Tailscale IPv4 address. Alternatively, set the `SONO_LAPTOP_IP` environment variable for the Sonomill server. This address is used for the laptop's LM Studio and ComfyUI endpoints and the agent. The server uses port 8189 by default; if you chose another port, set `LAPTOP_AGENT_PORT` to that port in the Sonomill server environment (Docker users can set it in `.env`) and set `agent_url` to the same port below. Restart the Sonomill server process after changing the environment value.

@@ -88,12 +88,31 @@ $isPrivate = ($octets[0] -eq 10) -or
 if (-not $isPrivate) { Fail 'Use an RFC1918 LAN address or a Tailscale 100.64.0.0/10 address.' }
 $localAddresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { $_.IPAddress })
 if ($BindAddress -notin $localAddresses) { Fail 'BindAddress is not assigned to this laptop. Use its Tailscale IPv4 address or a private LAN address.' }
+# 16 Dec 2026 (owner's real run): a reinstall over an older Worker failed with "port 8189 is unavailable", because that
+# Worker still ran (its task was not recognised as ours, or it ran outside the task). Whatever holds the port is looked at:
+# our own Worker (worker-agent.py, or laptop-agent.py before the rename) is stopped, anything else is named.
+$holders = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+    Select-Object -ExpandProperty OwningProcess -Unique)
+foreach ($holder in $holders) {
+    $proc = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $holder" -ErrorAction SilentlyContinue
+    $cmdLine = if ($proc) { [string]$proc.CommandLine } else { '' }
+    if ($cmdLine -match '(worker-agent|laptop-agent)\.py') {
+        Stop-Process -Id $holder -Force -ErrorAction SilentlyContinue
+        Write-Output "Stopped the Sonomill Worker that was already running (process $holder), so the new one can use port $Port."
+        Start-Sleep -Seconds 2
+    } elseif ($proc) {
+        Fail ("TCP port $Port is used by $($proc.Name) (process $holder), which is not a Sonomill Worker. Close that " +
+              "program, or choose another port with -Port.")
+    }
+}
 $portProbe = $null
 try {
     $portProbe = [System.Net.Sockets.TcpListener]::new($ip, $Port)
     $portProbe.Start()
 } catch {
-    Fail "TCP port $Port is unavailable on $BindAddress. Choose a free port with -Port before installing."
+    Fail ("TCP port $Port is unavailable on $BindAddress. If an older Sonomill Worker is still running, stop it with " +
+          "Stop-Process -Id (Get-NetTCPConnection -LocalPort $Port -State Listen).OwningProcess and run this again, " +
+          "or choose another port with -Port.")
 } finally {
     if ($portProbe) { $portProbe.Stop() }
 }
