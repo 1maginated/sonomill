@@ -1,6 +1,6 @@
 """Settings > Connections (10 Dec 2026): how listeners reach this server, who may open the Admin tab, and the fast song path.
 
-Every option is editable here, on the Admin tab too (owner rule, 9 Dec 2026), through exposure_settings.py; the options
+Every option is editable here, on the Admin tab too (owner rule, 9 Dec 2026), through sonomill/settings/exposure.py; the options
 stay in the blocks the programs read (listener_web, admin_web, fast_path in config.json). Values an environment variable
 sets (Docker: .env) are shown as locked with the variable's name. Guide: docs/EXPOSURE.md.
 Actions: save {changes} (asks first; warns when the change can close the Admin tab for the person saving);
@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-import exposure_settings as X
+from sonomill.settings import exposure as X
 
 ID = "exposure"
 TITLE = "Connections"

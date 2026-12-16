@@ -1,4 +1,4 @@
-r"""schedule_settings.py (14 Dec 2026, roadmap item 41a): read and change when Sonomill's jobs run, for Settings > Schedule.
+r"""sonomill/settings/schedule.py, was schedule_settings.py (14 Dec 2026, roadmap item 41a): read and change when Sonomill's jobs run, for Settings > Schedule.
 
 The jobs come from schedule.default.json (shipped, replaced on upgrade) with your changes from schedule.json merged in, the
 same way scheduler.py merges them. This module only edits schedule.json's "jobs" overrides for the trigger and the on/off
@@ -16,13 +16,12 @@ start within 20 minutes of each other on the same day, so a change that stacks t
 
 Standard library only (no APScheduler needed to check a change).
 """
-import sys as _sys
 from pathlib import Path as _P
-if str(_P(__file__).resolve().parents[0]) not in _sys.path:
-    _sys.path.append(str(_P(__file__).resolve().parents[0]))
 import copy, datetime as _dt, json, os, re
 
-HERE = _P(__file__).resolve().parent
+import sonomill.settings   # puts the app folder (schedule.default.json, schedule.json) on the import path
+
+HERE = sonomill.settings.app_folder()
 DEFAULT_FILE = HERE / "schedule.default.json"
 USER_FILE = _P(os.environ.get("SONO_SCHEDULE") or (HERE / "schedule.json"))
 TRIGGERS = ("every", "daily", "weekly", "cron", "service", "at_start")

@@ -22,6 +22,8 @@ MOVED = {
     "cover_ai.py": "sonomill.covers.ai",
     "cover_router.py": "sonomill.covers.router",
     "cover_vision.py": "sonomill.covers.vision",
+    # 15 Dec 2026, fourth area: settings (sonomill/settings/)
+    "exposure_settings.py": "sonomill.settings.exposure",
 }
 
 

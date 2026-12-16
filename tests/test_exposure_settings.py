@@ -1,5 +1,5 @@
 r"""Settings > Connections (10 Dec 2026): every option that decides how listeners connect, who may open the Admin tab and the
-fast song path is editable in the Admin dashboard (exposure_settings.py, dashboard/panels/exposure.py), and the fast song
+fast song path is editable in the Admin dashboard (sonomill/settings/exposure.py, dashboard/panels/exposure.py), and the fast song
 path follows config.json "fast_path" (publicpath.py). Temporary config files only; no network."""
 import json
 import os
@@ -12,7 +12,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "dashboard"))
-import exposure_settings as X  # noqa: E402
+from sonomill.settings import exposure as X  # noqa: E402
 import publicpath  # noqa: E402
 import sonopaths  # noqa: E402
 from panels import exposure as P  # noqa: E402
