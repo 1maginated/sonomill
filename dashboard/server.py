@@ -518,6 +518,16 @@ def hidden_panels():
         return set(PROXY_HIDDEN)
 
 
+def installed_version():
+    """The Sonomill version on disk now (updatecheck.installed: its git tag lookup is kept for a minute), or "" when it
+    can't be read. Sent with every status feed (16 Dec 2026) so an admin page loaded before an update says to reload."""
+    try:
+        import updatecheck
+        return updatecheck.installed()
+    except Exception:
+        return ""
+
+
 def strip_hidden(obj, _hide=None):
     """Drop every feed or panel entry that comes from a hidden panel (dicts with source/id in hidden_panels())."""
     hide = hidden_panels() if _hide is None else _hide
@@ -1056,7 +1066,8 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/action/"):
                 return self._send(405, {"error": "POST only"})
             if path == "/api/feed":
-                snap = feedlib.snapshot()
+                # 16 Dec 2026: plus the installed version, so an admin page opened before an update offers a reload
+                snap = dict(feedlib.snapshot(), sonomill=installed_version())
                 return self._send(200, strip_hidden(snap) if self._proxied else snap)
             if path == "/api/history":
                 import histutil
