@@ -1,0 +1,1 @@
+- The website is reorganised around everything Sonomill does: a "Bring your music" section with two paths (your own folder, or playlists you follow) that links the guide for existing libraries, a feature map in four groups, and an "Every setting in one place" section that mirrors the admin Settings page. The FAQ answers whether Sonomill works with a library you already have.
