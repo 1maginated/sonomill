@@ -53,7 +53,7 @@ except Exception:
 
 
 def load_tagger():
-    spec = importlib.util.spec_from_file_location("gt", HERE / "genre-tagger.py")
+    spec = importlib.util.spec_from_file_location("gt", HERE / "sonomill" / "tags" / "genre_tagger.py")   # moved 16 Dec 2026
     gt = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gt)
     return gt

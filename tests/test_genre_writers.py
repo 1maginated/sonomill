@@ -29,7 +29,7 @@ class GenreApiApplyTest(TempCase):
         with open(self.t("proposals.tsv"), "w", encoding="utf-8") as f:
             f.write("id\tartist\ttitle\tcurrent_genres\tadded\n")
             for i, (_, artist, cur, added) in SONGS.items(): f.write("%s\t%s\tSong\t%s\t%s\n" % (i, artist, cur, added))
-        m = load_rooted("genre-api-apply.py", "genre_api_apply_under_test")
+        m = load_rooted("sonomill/tags/genre_api_apply.py", "genre_api_apply_under_test")
         for i, (g, *_r) in SONGS.items(): m.write_genres(self.files[i], g)
         m.PROPOSALS, m.FINAL, m.BACKUP, m.LOGF, m.LOCK = (self.t("proposals.tsv"), self.t("final.tsv"), self.t("backup.jsonl"),
                                                           self.t("log.jsonl"), self.t("apply.lock"))
@@ -107,7 +107,7 @@ class GenreTaggerWriterTest(TempCase):
     """genre-tagger.py's own TCON writer (used by the nightly genre pass)."""
     def setUp(self):
         super().setUp()
-        self.gt = load_script("genre-tagger.py", "genre_tagger_under_test")
+        self.gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_under_test")
         self.f = make_mp3(self.t("song.mp3"), dict(BASE, TCON="Old"), PIC)
         self.before = (tags(self.f), audio_digest(self.f))
 
@@ -138,7 +138,7 @@ class GymRedecideTest(TempCase):
         super().setUp()
         import argparse
         from pathlib import Path
-        self.gt = gt = load_script("genre-tagger.py", "genre_tagger_b2_under_test")
+        self.gt = gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_b2_under_test")
         lib = Path(self.t("library")); lib.mkdir()
         self.vids = ["seed0000001", "plst0000001", "othr0000001"]
         for v in self.vids:

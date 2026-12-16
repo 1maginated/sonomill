@@ -24,6 +24,15 @@ MOVED = {
     "cover_vision.py": "sonomill.covers.vision",
     # 15 Dec 2026, fourth area: settings (sonomill/settings/)
     "exposure_settings.py": "sonomill.settings.exposure",
+    # 16 Dec 2026, fifth area: tags (sonomill/tags/)
+    "albums-apply.py": "sonomill.tags.albums_apply",
+    "artist-evidence.py": "sonomill.tags.artist_evidence",
+    "artist-new.py": "sonomill.tags.artist_new",
+    "artist-tagger.py": "sonomill.tags.artist_tagger",
+    "genre-api-apply.py": "sonomill.tags.genre_api_apply",
+    "genre-tagger.py": "sonomill.tags.genre_tagger",
+    "gym-classify.py": "sonomill.tags.gym_classify",
+    "tagclean.py": "sonomill.tags.tagclean",
 }
 
 

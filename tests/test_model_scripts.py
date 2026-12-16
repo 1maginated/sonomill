@@ -134,7 +134,7 @@ class LocalModelCheck(unittest.TestCase):
 
 class GenreTaggerUsesTagger(unittest.TestCase):
     def test_pick_model_prefers_localmodels_tagger(self):
-        gt = load_script("genre-tagger.py", "genre_tagger_pick_model_test")
+        gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_pick_model_test")
         import localmodels
         calls = []
 

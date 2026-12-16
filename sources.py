@@ -186,7 +186,7 @@ class YouTubePlaylist:
             return False, type(e).__name__
         if staged.exists():
             try:                                   # 9 Dec 2026: "Artist - Song (Official Video)" by a channel -> Artist / Song
-                import tagclean
+                from sonomill.tags import tagclean
                 tagclean.clean_youtube_tags(staged)
             except Exception:
                 pass
