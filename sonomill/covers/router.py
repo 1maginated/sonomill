@@ -1,7 +1,7 @@
 r"""sonomill/covers/router.py, was cover_router.py (2 Dec 2026): sort a thumbnail into one of cover_settings.SHAPES and make the CPU covers.
 
 Read-only on the library: it takes a picture and returns a picture. Nothing here touches an MP3 or the live covers
-pipeline; covers-apply.py still writes covers, after review. Only numpy and Pillow are needed.
+pipeline; covers are written into the MP3s after review (sonomill/covers/ai_review.py). Only numpy and Pillow are needed.
 
     shape, info = classify(img, has_title=None, text_only=None)
     out = make_cpu_cover(img, "blur_fill", info, size=1000)          # None for AI methods (they go to the AI queue)

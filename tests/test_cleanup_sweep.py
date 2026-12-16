@@ -12,6 +12,15 @@ REMOVED = {
     # old copy of the cover review page; /review (cover_review.py, cover-review.html) replaced it
     "dashboard/coverreview.py": "coverreview",
     "dashboard/static/covers-review.html": "covers-review",
+    # 15 Dec 2026 (owner's decision): the classic cover review and its tools; Library > Cover review replaced them
+    "dashboard/cover_review.py": "cover_review as",
+    "dashboard/static/cover-review.html": "cover-review.html",
+    "dashboard/panels/review.py": "panel/review'",
+    "dashboard/static/app/js/widgets/covreview.js": "covreview",
+    "covers-apply.py": "covers-apply.py",
+    "covers_checker.py": "import covers_checker",
+    "covers_checker_score.py": "covers_checker_score",
+    "covers_precheck.py": "covers_precheck",
     # placeholder page from the UI redesign; every page it stood in for is built
     "dashboard/static/app/js/pages/stub.js": "stub.js",
 }

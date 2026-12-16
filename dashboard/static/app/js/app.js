@@ -162,7 +162,7 @@ function pageMenu(anchor) {
 function identMenu(anchor) {
   const info = store.get('info') || {};
   openMenu(anchor, [{ header: 'Viewing from ' + (info.viewer || 'unknown') }, { label: 'Access & devices', icon: 'shield', href: '#/settings/access' },
-    { label: 'Cover review page', icon: 'image', href: 'review' }], { alignLeft: true });
+    { label: 'Cover review', icon: 'image', href: '#/library/review' }], { alignLeft: true });
 }
 
 function searchIndex() {

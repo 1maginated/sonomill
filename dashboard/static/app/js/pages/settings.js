@@ -109,7 +109,7 @@ function access(root) {
     <span>Dashboard version</span><b>${esc(info.version || 'unknown')}</b>
     <span>Prompt-box token in this browser</span><b>${token ? 'Saved' : 'Not saved'}</b>
     <span>Who can use this dashboard</span><a class="btn sm" href="#/listeners/access">Listeners, Access</a>
-    <span>Cover review page</span><a class="btn sm" href="review">Open /review</a></div></section>`;
+    <span>Cover review</span><a class="btn sm" href="#/library/review">Library, Cover review</a></div></section>`;
   return () => {};
 }
 

@@ -10,14 +10,8 @@ import { toast } from '../ui/toast.js';
 const note = (title, text) =>
   `<div class="empty later">${icon('monitor', 'lg')}<div><b>${esc(title)}</b><br>${esc(text)}</div></div>`;
 
-const NAMES = { covreview: 'Cover review' };
-
-// covreview and the generic {type:'widget', name} block
-export const widget = b => {
-  const name = b.name || b.type;
-  if (name === 'covreview') return `<div data-widget="${name}"></div>`;   // mounted once by blocks/hydrate.js (Phase 8b, 8c)
-  return note(NAMES[name] || 'Interactive module', 'This module is not available in this version of the dashboard.');
-};
+// the generic {type:'widget', name} block (15 Dec 2026: the classic cover review widget was removed)
+export const widget = () => note('Interactive module', 'This module is not available in this version of the dashboard.');
 
 // playlist brain: the table is shown, with the Keep / Drop / Rename buttons fully wired up
 export const brainlists = b => {

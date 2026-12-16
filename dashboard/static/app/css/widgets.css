@@ -35,43 +35,6 @@ pre.wb-log { margin: 0; font: var(--fs-caption)/var(--lh-small) var(--mono); whi
   .wb-grid { grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
 }
 
-/* ---------- Cover review (Phase 8b) ---------- */
-.cvr { display: flex; flex-direction: column; min-width: 0; }
-.cvg { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--s3); max-height: 72vh; overflow-y: auto; padding-right: 2px; }
-.cvc { display: flex; flex-direction: column; gap: var(--s2); border: 1px solid var(--line); border-radius: var(--r-tile); padding: var(--s2); background: var(--surface-2); min-width: 0; transition: border-color var(--ease), opacity var(--ease); }
-.cvc.approve { border-color: var(--sig-ok); box-shadow: 0 0 0 1px var(--sig-ok); }
-.cvc.skip { border-color: var(--sig-bad); opacity: .62; }
-.cvp { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; cursor: zoom-in; }
-.cvp img { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--surface-3); display: block; border-radius: var(--r-row); }
-.cvm { font-family: var(--mono); font-size: var(--fs-caption); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cvm b { color: var(--text); }
-.cvb { display: flex; gap: 4px; }
-.cvb .btn { flex: 1; }
-.cvb .btn.on.a { background: var(--sig-ok); border-color: var(--sig-ok); color: var(--white); }
-.cvb .btn.on.s { background: var(--sig-bad); border-color: var(--sig-bad); color: var(--white); }
-.rk { display: inline-block; border-radius: var(--r-pill); padding: 0 6px; margin-right: 6px; font-size: var(--fs-caption); font-weight: 700; color: var(--white); }
-.rk.good { background: var(--surface-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--ink); }
-.rk.ok { background: var(--surface-3); color: var(--text); }
-.rk.mid { background: var(--text-2); color: var(--white); }
-.rk.bad { background: var(--ink); color: var(--white); }
-.rk.none { background: transparent; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
-
-/* large viewer */
-.cv-wrap { position: fixed; inset: 0; z-index: 105; background: var(--scrim); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3); padding: var(--s3); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
-.cv-wrap[hidden] { display: none !important; }
-.cv-big { display: flex; gap: var(--s3); max-width: 100%; max-height: 72vh; }
-.cv-big img { max-width: 46vw; max-height: 70vh; object-fit: contain; background: var(--ink); border-radius: var(--r-card); }
-.cv-cap { color: var(--text-2); font-family: var(--mono); font-size: var(--fs-caption); }
-.cv-wrap .cvb { width: min(520px, 92vw); }
-
-@media (max-width: 767px) {
-  .cvg { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }   /* 23 Nov 2026 (UI-05): 1fr kept each card's min-content width and overflowed 375 px by 19 px */
-  .cv-big { flex-direction: column; align-items: center; gap: var(--s2); max-height: none; flex: 1; min-height: 0; justify-content: center; width: 100%; }
-  .cv-big img { max-width: 90vw; max-height: 34vh; }
-  .cv-wrap .cvb { padding-bottom: env(safe-area-inset-bottom); margin-top: auto; }
-  .cv-wrap .cvb .btn { min-height: 56px; font-size: var(--fs-lead); }
-}
-
 /* ---------- Ask box (7 Dec 2026, widgets/ask.js): read-only questions answered from the dashboard's own data ---------- */
 /* stacking: confirmation dialogs and toasts sit above every widget overlay (folder browser, cover viewer are 105) */
 .modal-wrap { z-index: 120; }
@@ -124,7 +87,7 @@ pre.wb-log { margin: 0; font: var(--fs-caption)/var(--lh-small) var(--mono); whi
 /* ---------- the hidden attribute must win over the widgets' own display rules (found in the offline preview, 4 Nov 2026) ---------- */
 /* .btn and .errstate set display:flex / inline-flex, which beats the browser's [hidden] { display: none }: the token row, the laptop line,
    "Undo last apply", "Show more" and the empty error bar all showed when they should not */
-.wb-wrap [hidden], .cvr [hidden], .cv-wrap [hidden], .camw [hidden], .ask [hidden] { display: none !important; }
+.wb-wrap [hidden], .camw [hidden], .ask [hidden] { display: none !important; }
 
 @media (max-width: 767px) {
   /* the hint is for keyboards only; the form clears the phone's home bar */

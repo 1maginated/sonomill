@@ -1,7 +1,7 @@
 """15 Dec 2026, cleanup stage 4 (third area, covers): the cover pipeline lives in sonomill/covers/. cover_ai.py (a schedule step),
 cover_router.py and cover_vision.py keep their old file names as forwarders, and the scheduler and `sonomill script` run the
 module instead. cover_ai_review, cover_settings, cover_text and covers_common were only ever imported, so their old files are
-gone. The classic review tools (covers-apply.py, covers_checker*.py, covers_precheck.py) stay where they are for now."""
+gone. The classic review tools (covers-apply.py, covers_checker*.py, covers_precheck.py) were removed on 15 Dec 2026."""
 import importlib, importlib.util, json, os, subprocess, sys, unittest
 from pathlib import Path
 
@@ -46,7 +46,6 @@ class MovedCoversTest(unittest.TestCase):
             self.assertEqual(moved.module_for(old), mod)
             self.assertEqual(moved.module_for("./" + old), mod)
         self.assertIsNone(moved.module_for("cover_settings.py"))    # a helper, never a step
-        self.assertIsNone(moved.module_for("covers-apply.py"))      # not moved
 
     def test_every_moved_module_imports(self):
         for mod in list(SCRIPTS.values()) + list(HELPERS.values()):
