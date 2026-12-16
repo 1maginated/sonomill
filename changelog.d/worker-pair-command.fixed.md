@@ -1,0 +1,1 @@
+- Settings > Worker > Pair a Worker now shows the install command with this server's address and dashboard port filled in, instead of `<this server>:4540`, so it can be pasted as it is.

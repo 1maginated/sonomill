@@ -20,6 +20,9 @@ The quickest way, with no file to copy:
    ./install.ps1 -Server <the address you open the dashboard with, such as 100.x.y.z:4540> -RegisterTask
    ```
 
+   Settings > Worker shows this command with the server's address and dashboard port already filled in, so you can
+   copy it as it is. Only when you opened the page on the server itself does it leave `<this server>` for you to fill in.
+
 3. Type the code when it asks.
 
 The installer then picks this computer's address on the way to the server, sends the code, stores the token it gets back

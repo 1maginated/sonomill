@@ -128,17 +128,29 @@ function formHtml(d, draft) {
       <button type="button" class="btn" id="wk-reset" ${changed ? '' : 'disabled'}>Undo changes</button></div>`;
 }
 
-function pairHtml(p, fresh) {
+// pairserver:start
+// 16 Dec 2026 (Milique): the -Server value for install.ps1. The installer talks to the dashboard port directly, so it is the
+// page's own host name with that port, whatever port the page itself came through (the https Tailscale address has none).
+// A loopback name is no use on another computer: null, and the page asks for this server's address instead.
+function pairServer(hostname, port) {
+  const h = String(hostname || '').toLowerCase();
+  if (!h || h === 'localhost' || h === '[::1]' || h === '::1' || /^127\./.test(h)) return null;
+  return h + ':' + (Number(port) || 4540);
+}
+// pairserver:end
+
+function pairHtml(p, fresh, port) {
   const last = p && p.last;
   const lastLine = last ? `Last paired: <b>${esc(last.name || 'a Worker')}</b> at <span class="num">${esc(last.address)}:${esc(last.port)}</span>, ${esc(age(Date.now() / 1000 - last.at))} ago.`
     : 'No Worker has been paired with a code yet. A Worker set up with a copied token keeps working.';
-  const host = location.port === '4540' ? location.host : '<this server>:4540';
+  const host = pairServer(location.hostname, port);
   if (fresh) {
     const until = new Date(fresh.expires * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
     return `<p class="muted">${lastLine}</p>
       <p class="wk-code num" aria-label="Pairing code">${esc(fresh.code)}</p>
       <p class="muted">Works once, until ${esc(until)}. On the Worker computer, in PowerShell in the <code>worker</code> folder, run:</p>
-      <pre class="wk-cmd"><code>./install.ps1 -Server ${esc(host)} -RegisterTask</code></pre>
+      <pre class="wk-cmd"><code>./install.ps1 -Server ${esc(host || `<this server>:${Number(port) || 4540}`)} -RegisterTask</code></pre>
+      ${host ? '' : '<p class="sx-foot">This page is open on this computer only, so put the address the Worker computer reaches this server with in place of &lt;this server&gt;.</p>'}
       <p class="sx-foot">It asks for this code, then sets up the token, this server's address and the Worker's port. Run it as administrator to add the firewall rule too; otherwise it prints the one command to run.</p>
       <div class="wk-actions"><button type="button" class="btn" id="wk-pair-cancel">Cancel the code</button></div>`;
   }
@@ -156,7 +168,7 @@ export function mount(root) {
   </div>`;
   tickWaits(root);
   let d = null, draft = null, gone = false, checking = false, pairFresh = null;
-  const drawPair = () => { bodyOf(root, 'wk-pair').innerHTML = pairHtml(d.pairing, pairFresh); };
+  const drawPair = () => { bodyOf(root, 'wk-pair').innerHTML = pairHtml(d.pairing, pairFresh, d.pair_port); };
 
   const drawNow = () => {
     bodyOf(root, 'wk-now').innerHTML = statusHtml(d, checking);

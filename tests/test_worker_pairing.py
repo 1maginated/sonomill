@@ -4,7 +4,9 @@ import http.client
 import importlib.util
 import json
 import os
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -172,6 +174,42 @@ class Panel(Base):
         self.assertTrue(W.status()["waiting"])
         self.assertEqual(self.P.act("pair_cancel", {}, Ctx())[0], 200)
         self.assertFalse(W.status()["waiting"])
+
+    def test_the_page_gets_the_dashboard_port(self):
+        """16 Dec 2026: the command on the page needs the port the installer talks to (DASH_PORT, else 4540)."""
+        with mock.patch.dict(os.environ, {"DASH_PORT": "4600"}):
+            self.assertEqual(self.P.pair_port(), 4600)
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("DASH_PORT", None)
+            self.assertEqual(self.P.pair_port(), 4540)
+        with mock.patch.dict(os.environ, {"DASH_PORT": "junk"}):
+            self.assertEqual(self.P.pair_port(), 4540)
+
+
+class PairCommand(unittest.TestCase):
+    """16 Dec 2026 (Milique): Pair a Worker showed "-Server <this server>:4540" whenever the page was not opened on port
+    4540, as through the https Tailscale address, so the copied command failed. Now it names the page's own address."""
+    JS = ROOT / "dashboard" / "static" / "app" / "js" / "pages" / "workersettings.js"
+
+    def test_no_placeholder_for_a_real_address(self):
+        js = self.JS.read_text(encoding="utf-8")
+        self.assertNotIn("'<this server>:4540'", js)
+        self.assertIn("pair_port", js)
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_helper_names_the_page_address_and_port(self):
+        js = self.JS.read_text(encoding="utf-8")
+        helper = re.search(r"// pairserver:start.*?// pairserver:end", js, re.S)
+        self.assertIsNotNone(helper, "workersettings.js marks the helper with // pairserver:start and // pairserver:end")
+        script = helper.group(0) + r"""
+console.log(JSON.stringify([
+  pairServer('desktop-b9654ov.tail288c26.ts.net', 4540), pairServer('192.168.1.5', 4600), pairServer('localhost', 4540),
+  pairServer('127.0.0.1', 4540), pairServer('[::1]', 4540), pairServer('', 4540), pairServer('box.lan', undefined)]));
+"""
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(json.loads(out.stdout), ["desktop-b9654ov.tail288c26.ts.net:4540", "192.168.1.5:4600", None, None,
+                                                  None, None, "box.lan:4540"])
 
 
 class Route(Base):
