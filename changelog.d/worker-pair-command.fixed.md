@@ -1,1 +1,2 @@
-- Settings > Worker > Pair a Worker now shows the install command with this server's address and dashboard port filled in, instead of `<this server>:4540`, so it can be pasted as it is.
+- Settings > Worker > Pair a Worker now shows the install command with this server's address filled in, instead of `<this server>:4540`, so it can be pasted as it is.
+- A Worker can now pair through the Sonomill page's own address (such as `https://your-pc.your-tailnet.ts.net/sonomill`), so pairing works when the dashboard only listens on the server PC. When the installer can't reach the server, it says so and what to check, instead of "The operation has timed out".
