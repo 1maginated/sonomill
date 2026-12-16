@@ -1,0 +1,1 @@
+- The skew report's "box songs" row counted 0 songs, because it read the playlist box's Navidrome song IDs as file names. It now looks the IDs up in Navidrome first.
