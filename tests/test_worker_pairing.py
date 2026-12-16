@@ -324,6 +324,31 @@ class Route(Base):
         self.assertNotIn("token", out)
 
 
+    def test_the_worker_window_is_passed_on_the_same_way(self):
+        """16 Dec 2026: the Worker window asks through the listener page too (adminproxy.worker_self): the Worker's own
+        token goes with it, and the dashboard sees the Worker's address, not the listener page's."""
+        tok = self._proxy_token()
+        from sonoweb import adminproxy
+        import worker_self
+        seen = {}
+
+        def fake(body, auth, client, log):
+            seen.update(body=body, auth=auth, client=client)
+            return 200, {"ok": True, "state": "free"}
+        with mock.patch.object(worker_self, "handle", fake), mock.patch.object(adminproxy, "token", lambda: tok):
+            st, out = adminproxy.worker_self({"op": "status"}, "100.73.221.87", "Bearer " + "w" * 43,
+                                             port=self.httpd.server_address[1])
+            self.assertEqual((st, out.get("state")), (200, "free"))
+            self.assertEqual(seen, {"body": {"op": "status"}, "auth": "Bearer " + "w" * 43, "client": "100.73.221.87"})
+        with mock.patch.object(worker_self, "handle", fake), mock.patch.object(adminproxy, "token", lambda: "Q" * 43):
+            st, _ = adminproxy.worker_self({"op": "status"}, LAN, "Bearer x", port=self.httpd.server_address[1])
+        self.assertEqual(st, 403)
+
+    def test_only_the_two_worker_routes_are_passed_on(self):
+        from sonoweb import adminproxy
+        with self.assertRaises(ValueError):
+            adminproxy.worker("/api/action/sync/run", {}, LAN)
+
 class Installer(unittest.TestCase):
     def test_installer_pairs_with_a_code_and_adds_the_firewall_rule(self):
         ps = (ROOT / "worker" / "install.ps1").read_text(encoding="utf-8")

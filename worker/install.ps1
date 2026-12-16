@@ -46,7 +46,7 @@ if ($RegisterTask -and $ownTask -and (@($ownTask.Actions | Where-Object { $_.Arg
 }
 
 if (-not $Server -and -not $TokenFile) { Fail 'Pass -Server <the Sonomill server address> to pair with a code, or -TokenFile with a copied token.' }
-$serverIp = $null; $serverPort = 4540; $serverHost = ''; $pairUrl = ''
+$serverIp = $null; $serverPort = 4540; $serverHost = ''; $pairUrl = ''; $base = ''
 if ($Server) {
     # 16 Dec 2026: -Server takes the address the Sonomill page opens with, such as https://your-pc.your-tailnet.ts.net/sonomill
     # (Settings > Worker shows it). Then the pairing goes through the listener page, which reaches the dashboard even when
@@ -204,7 +204,8 @@ if (Test-Path -LiteralPath $initFile) {
     if ($verMatch.Success) { $config.version = $verMatch.Groups[1].Value }
 }
 # 14 Dec 2026 (roadmap 41e): the server's address, for the Worker window (worker-window.pyw) to ask how it stands.
-if ($serverHost) { $config.server = 'http://{0}:{1}' -f $serverHost, $serverPort }
+# 16 Dec 2026: with the page's https address (Tailscale Serve), the window asks there too (the listener page passes it on).
+if ($base) { $config.server = $base } elseif ($serverHost) { $config.server = 'http://{0}:{1}' -f $serverHost, $serverPort }
 $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding utf8
 
 # Restrict the token file to the current Windows account.

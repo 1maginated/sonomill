@@ -648,6 +648,24 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(code, str(out.get("error") or "Pairing didn't work."))
         return self._send(200, out)
 
+    def _worker_self(self, body):
+        """16 Dec 2026: POST /api/worker/self from the Worker window (worker/worker-window.pyw), which now uses the address the
+        Worker was paired with, like this page's https address. The Worker's own token (Authorization) is the check, on the
+        dashboard as before; this page only passes it on with the Worker's address. Never over Funnel."""
+        from sonoweb import adminproxy
+        if self.headers.get("Tailscale-Funnel-Request") is not None:
+            raise ApiError(403, "The Worker window only works from a computer on your home network or Tailscale.")
+        auth = self.headers.get("Authorization") or ""
+        if not auth.startswith("Bearer ") or len(auth) > 512:
+            raise ApiError(401, "This Worker's token is missing. Pair it again from Settings > Worker on the server.")
+        if not isinstance(body, dict):
+            raise ApiError(400, "Bad request.")
+        keep = {k: body.get(k) for k in ("op", "minutes") if k in body}
+        code, out = adminproxy.worker_self(keep, self._ip(), auth)
+        if code != 200:
+            raise ApiError(code, str(out.get("error") or "The server said no."))
+        return self._send(200, out)
+
     def _admin_proxy(self, method, path, body=None):
         """/admin/...: the owner's dashboard for Navidrome admins (sonoweb/adminproxy.py)."""
         from sonoweb import adminproxy
@@ -801,6 +819,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._password(body)
             if path == "/api/worker/pair":                            # 16 Dec 2026: a Worker's installer, no login
                 return self._worker_pair(body)
+            if path == "/api/worker/self":                            # 16 Dec 2026: the Worker window, its own token
+                return self._worker_self(body)
             if path in ("/api/reset/request", "/api/reset/finish"):      # 14 Dec 2026 (item 27): forgot password
                 from sonoweb import resetweb
                 fn = resetweb.request if path.endswith("request") else resetweb.finish

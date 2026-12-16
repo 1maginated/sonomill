@@ -23,7 +23,7 @@ The quickest way, with no file to copy:
    Settings > Worker shows this command with the server's address already filled in, so you can copy it as it is.
    Opened through the Sonomill page's Admin tab, that is the address the page opens with, such as
    `https://your-pc.your-tailnet.ts.net/sonomill`: the installer then pairs through the Sonomill page, which works even
-   when the dashboard only listens on the server PC. Only when you opened the page on the server itself does it leave
+   when the dashboard only listens on the server PC, and the Worker window asks there too. Only when you opened the page on the server itself does it leave
    `<this server>` for you to fill in. If the installer says it couldn't reach the server, open that same address in a
    browser on the Worker computer first.
 

@@ -739,17 +739,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def _worker_self(self):
         """14 Dec 2026 (item 41e): the Worker computer's own window asks how it stands, or pauses or resumes it (worker_self.py).
-        The Worker token is the check; private addresses only, rate limited, never through the listener page's proxy."""
-        if self.headers.get("X-Sonomill-Proxy") or not host_allowed(self.headers.get("Host")):
+        The Worker token is the check; private addresses only, rate limited. Never through the Admin tab's proxy.
+        16 Dec 2026: the listener page passes the window's call on (sonoweb/server.py, adminproxy.worker_self) the same way
+        as a pairing: a valid proxy token plus X-Sonomill-Pair with the Worker's address as that page saw it."""
+        client = self.client_address[0]
+        if getattr(self, "_proxied", False) and self.headers.get(PAIR_HEADER):
+            try:
+                client = str(ipaddress.ip_address(self.headers.get(PAIR_HEADER).strip()))
+            except ValueError:
+                return self._send(400, {"error": "bad address"})
+        elif self.headers.get("X-Sonomill-Proxy") or not host_allowed(self.headers.get("Host")):
             self.close_connection = True
             return self._send(403, {"error": "Ask from the Worker computer, using this server's address."})
         body = self._json(1024)
         if body is None:
             return self._send(400, {"error": "bad json"})
         import worker_self
-        code, out = worker_self.handle(body, self.headers.get("Authorization"), self.client_address[0], log)
+        code, out = worker_self.handle(body, self.headers.get("Authorization"), client, log)
         if code != 200:
-            log("worker window from %s: %s" % (self.client_address[0], code))
+            log("worker window from %s: %s" % (client, code))
         return self._send(code, out)
 
     def _ask(self):

@@ -181,6 +181,27 @@ class Installer(unittest.TestCase):
         un = (ROOT / "worker" / "uninstall.ps1").read_text(encoding="utf-8")
         self.assertIn("'Sonomill Worker.lnk'", un)
 
+class WindowThroughThePage(unittest.TestCase):
+    """16 Dec 2026: a Worker paired with the page's https address asks there, and Open Settings opens the Admin tab."""
+    def test_settings_open_the_admin_tab_on_the_page_address(self):
+        self.assertEqual(WIN.settings_url("https://desktop-b9654ov.tail288c26.ts.net/sonomill"),
+                         "https://desktop-b9654ov.tail288c26.ts.net/sonomill/admin/#/settings/worker")
+        self.assertEqual(WIN.settings_url("http://192.168.1.5:4540"), "http://192.168.1.5:4540/#/settings/worker")
+
+    def test_the_window_sends_the_header_the_page_asks_for(self):
+        seen = {}
+
+        def opener(req, timeout):
+            seen.update(url=req.full_url, sono=req.get_header("X-sonomill"))
+            return _Resp(json.dumps({"ok": True, "state": "free", "text": "Free."}).encode())
+        WIN.ask("https://desktop-b9654ov.tail288c26.ts.net/sonomill", TOKEN, opener=opener)
+        self.assertEqual(seen, {"url": "https://desktop-b9654ov.tail288c26.ts.net/sonomill/api/worker/self", "sono": "1"})
+
+    def test_the_installer_saves_the_page_address_for_the_window(self):
+        ps = (ROOT / "worker" / "install.ps1").read_text(encoding="utf-8")
+        self.assertIn("if ($base) { $config.server = $base } elseif ($serverHost)", ps)
+        self.assertIn("$pairUrl = ''; $base = ''", ps)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -42,13 +42,13 @@ class ListenerPairRoute(Temp):
         p.start()
         self.addCleanup(p.stop)
 
-    def post(self, body, headers=None, sonomill=True):
+    def post(self, body, headers=None, sonomill=True, path="/api/worker/pair"):
         c = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1], timeout=10)
         h = {"Content-Type": "application/json"}
         if sonomill:
             h["X-Sonomill"] = "1"
         h.update(headers or {})
-        c.request("POST", "/api/worker/pair", body=json.dumps(body).encode(), headers=h)
+        c.request("POST", path, body=json.dumps(body).encode(), headers=h)
         r = c.getresponse()
         out = json.loads(r.read() or b"{}")
         c.close()
@@ -84,6 +84,51 @@ class ListenerPairRoute(Temp):
         st, out = self.post(self.BODY, self.SERVE)
         self.assertEqual(st, 502)
         self.assertIn("isn't running", out["error"])
+
+    def test_reached_under_the_sonomill_prefix_and_with_serve_stripping_it(self):
+        # install.ps1 posts to https://<pc>.ts.net/sonomill/api/worker/pair. Tailscale Serve (--set-path /sonomill) strips
+        # the prefix, so the page gets /api/worker/pair with a .ts.net Host; a proxy that keeps it sends /sonomill/...
+        served = dict(self.SERVE, Host="desktop-b9654ov.tail288c26.ts.net")
+        self.assertEqual(self.post(self.BODY, served)[0], 200)
+        self.assertEqual(self.post(self.BODY, self.SERVE, path="/sonomill/api/worker/pair")[0], 200)
+        self.assertEqual([c for _, c in self.seen], ["100.73.221.87", "100.73.221.87"])
+
+class ListenerWorkerWindowRoute(ListenerPairRoute):
+    """16 Dec 2026: the Worker window (worker-window.pyw) asks at the address the Worker was paired with."""
+    def setUp(self):
+        super().setUp()
+        self.window = []
+        self.window_answer = (200, {"ok": True, "state": "free", "text": "Every rule passes."})
+
+        def fake(payload, client, auth, port=None, timeout=20):
+            self.window.append((payload, client, auth))
+            return self.window_answer
+        p = mock.patch.object(adminproxy, "worker_self", fake)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def ask(self, body, headers=None, auth="Bearer " + "w" * 43):
+        h = dict(self.SERVE, Host="desktop-b9654ov.tail288c26.ts.net")
+        if auth:
+            h["Authorization"] = auth
+        h.update(headers or {})
+        return self.post(body, h, path="/api/worker/self")
+
+    def test_passes_the_window_on_with_its_token_and_address(self):
+        st, out = self.ask({"op": "pause", "minutes": 60, "extra": "dropped"})
+        self.assertEqual((st, out["state"]), (200, "free"))
+        self.assertEqual(self.window, [({"op": "pause", "minutes": 60}, "100.73.221.87", "Bearer " + "w" * 43)])
+
+    def test_needs_a_token_and_never_over_funnel(self):
+        self.assertEqual(self.ask({"op": "status"}, auth="")[0], 401)
+        self.assertEqual(self.ask({"op": "status"}, {"Tailscale-Funnel-Request": "?1"})[0], 403)
+        self.assertEqual(self.window, [])
+
+    def test_a_refusal_comes_back_as_it_is(self):
+        self.window_answer = (401, {"error": "This Worker's token isn't known here. Pair it again."})
+        st, out = self.ask({"op": "status"})
+        self.assertEqual(st, 401)
+        self.assertIn("Pair it again", out["error"])
 
 
 if __name__ == "__main__":
