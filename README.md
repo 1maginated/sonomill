@@ -5,7 +5,11 @@
 
 # Sonomill
 
-<p align="center"><img src="docs/media/sonomill-hero.gif" width="800" alt="Four messy YouTube video titles become tagged songs with title, artist, album, year, genre and a square cover, then appear as albums in a music app on a phone."></p>
+<p align="center">
+  <img src="site/img/dashboard-today.webp" width="560" alt="The Sonomill admin dashboard Today page with demo data: music is up and everything is safe, a Needs you list, and recent jobs with their health">
+  <img src="site/img/listener-home.webp" width="168" alt="The Sonomill listener page Home on a phone: the song playing now with its cover and a Your week card with plays per day">
+  <img src="site/img/listener-find.webp" width="168" alt="The Sonomill listener page Find on a phone: a search lists four songs on the server, each with its cover">
+</p>
 
 **Sonomill is the all-in-one companion for [Navidrome](https://www.navidrome.org/).** It builds daily mixes from what
 you actually play, gives everyone in your home their own account, library and home page, keeps your server healthy with a
@@ -23,7 +27,7 @@ Already have a music library? [docs/EXISTING-LIBRARY.md](docs/EXISTING-LIBRARY.m
 > Runs on Windows, Linux and a NAS: with Docker, or with pipx where Docker is not wanted. CPU only is fine; a GPU or a second
 > computer for the AI extras is optional. Website: https://1maginated.github.io/sonomill/
 
-New to this? The guides explain the whole route, with or without Sonomill:
+New to Navidrome playlists? These guides explain the whole route, with or without Sonomill:
 [YouTube playlist to Navidrome](https://1maginated.github.io/sonomill/guides/youtube-playlist-to-navidrome/),
 [yt-dlp for Navidrome](https://1maginated.github.io/sonomill/guides/yt-dlp-navidrome/) and
 [SoundCloud and Bandcamp to Navidrome](https://1maginated.github.io/sonomill/guides/soundcloud-bandcamp-to-navidrome/).
@@ -58,6 +62,10 @@ New to this? The guides explain the whole route, with or without Sonomill:
 - **Navidrome in Docker.** It serves the library to any Subsonic app, with lyrics, covers and play counts.
 - **Optional extras:** weekly Discovery picks from YouTube Mix radios, a talk-vs-music classifier that keeps podcasts out of mixes, a second lyrics source, and cover cropping.
 
+What playlist sync does to a song:
+
+<p align="center"><img src="docs/media/sonomill-hero.gif" width="800" alt="Four messy YouTube video titles become tagged songs with title, artist, album, year, genre and a square cover, then appear as albums in a music app on a phone."></p>
+
 ## Requirements
 
 - **Docker** (recommended): Docker Engine with Compose on Linux or a NAS, or Docker Desktop on Windows/macOS. Nothing else:
@@ -91,11 +99,14 @@ Without Docker: `pipx install git+https://github.com/1maginated/sonomill`, then 
 ## How it fits together
 
 ```
-YouTube playlists ──yt-dlp──> music library (MP3 + tags + lyrics) ──> Navidrome (Docker) ──> your phone
-                                      │                                      │
-                                      └── daily mixes, Discovery, talk ──────┘
-                                                     │
-                       listener page + Admin tab (http://localhost:4541/sonomill/)
+Your music folder ──────────────────┐
+                                    ├──> music library ──────> Navidrome ──> any Subsonic app
+Playlists you follow ──yt-dlp───────┘    (tags, covers,           ▲  │
+(YouTube, SoundCloud, Bandcamp)           lyrics)                 │  │ your plays
+                                                                  │  ▼
+                                     daily mixes, Discovery, stats, backups, updates
+                                                                  │
+                         listener page + Admin tab (http://localhost:4541/sonomill/)
 ```
 
 Sonomill's own scheduler (`scheduler.py`, times in `schedule.default.json`) runs the jobs: the playlist sync every 8 minutes,
