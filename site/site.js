@@ -159,9 +159,9 @@
     root.setAttribute("data-refract", "");
   }
 
-  // the demo player: play runs the progress bar and steps through the tags Sonomill filled in; the arrows step through them
+  // the demo player: play runs the progress bar and steps through what Sonomill did overnight; the arrows step through them
   const player = $("#player"), pp = $("#pp"), lineEl = $("#line"), tnow = $("#tnow");
-  const lines = [[62, "Artist: Callejas"], [66, "Genre: Dub techno"], [71, "Album: Páramo, 2021"], [77, "Cover: the release art, square"]];
+  const lines = [[62, "Daily Mix 2: 12 new songs"], [66, "Lyrics: synced for 38 songs"], [71, "Genre: Dub techno"], [77, "Backup: done at 2:30 AM"]];
   let cur = 1, timer = 0;
   const fmt = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
   const setLine = (i, sing) => {
