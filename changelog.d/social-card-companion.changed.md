@@ -1,0 +1,1 @@
+- The social card that shows when the website or the GitHub repository is shared now carries the companion message, "The all-in-one companion for Navidrome.", with the dashboard and the listener page floating over the red sun, in place of the playlist headline and music player. Its alt text on every page says the same.
