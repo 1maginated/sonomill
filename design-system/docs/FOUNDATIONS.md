@@ -22,13 +22,13 @@ Values live in [`../tokens/tokens.css`](../tokens/tokens.css). This page says wh
 | `--surface-2` | #f6f6f6 | #2a2c30 | Wells: inputs, calm lines, stats, chips |
 | `--surface-3` | #ececec | #33363b | The page ground behind cards, the segmented control track |
 | `--line`, `--line-strong` | 7% / 14% black | 9% / 18% white | Hairlines and control borders |
-| `--brand` | #ff2b4b | #ff2b4b | **Seal red. Brand only** (see BRAND.md); Night Port is its text colour |
+| `--brand` | #d02229 | #d02229 | **Seal red. Brand only** (see BRAND.md); Salt (paper) is its text colour |
 | `--sig-ok/warn/bad` | green / amber / red | same | Only on a status dot or an alert row's left edge, only when the owner turns hues on (`data-signal="hue"`) |
 | `--chart-1/2/3` | three greys | three greys | Data, strongest series first |
 
 The dashboard also has an opt-in glass shell (`--shell*`, `--backdrop`, `--blur`) for its frame; other surfaces use `--surface-3` as the ground. It respects the user's glass setting and system reduced-transparency preference. The shared glass material for floating panels (website, dashboard cards, listener page) is in `tokens/glass.css`; see BRAND.md, Glass.
 
-The supporting press palette is `--brand-night` #121212, `--brand-clay` #4A0A16, `--brand-kiln` #B3122E, `--brand-seal` #FF2B4B, `--brand-rose-300` #FF627A, `--brand-rose-200` #FF9AA9, `--brand-paper-100` #F7C4C9 and `--brand-salt` #EFEDE8. See [BRAND.md](BRAND.md) for roles.
+The supporting press palette is `--brand-night` #171616, `--brand-clay` #6E0B10, `--brand-kiln` #910E16, `--brand-seal` #D02229, `--brand-rose-300` #FF5157, `--brand-rose-200` #FF9C92, `--brand-paper-100` #F8C5BF and `--brand-salt` #F5F6F6 (the Oto Press colours, 16 Dec 2026). See [BRAND.md](BRAND.md) for roles.
 
 ## Type
 

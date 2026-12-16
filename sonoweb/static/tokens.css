@@ -31,18 +31,18 @@
   --on-ink: #ffffff;
   --on-ink-2: #a6a6a6;
   --white: #ffffff;
-  /* brand palette: named after the press. Use the bright seal sparingly; the rest are supporting surfaces and artwork. */
-  --brand-night: #121212;
-  --brand-clay: #4a0a16;
-  --brand-kiln: #b3122e;
-  --brand-seal: #ff2b4b;
-  --brand-rose-300: #ff627a;
-  --brand-rose-200: #ff9aa9;
-  --brand-paper-100: #f7c4c9;
-  --brand-salt: #efede8;
+  /* brand palette: Oto Press (owner pick, 7 Dec 2026), the same colours as the website and the logo. Use the seal sparingly; the rest are supporting surfaces and artwork. */
+  --brand-night: #171616;
+  --brand-clay: #6e0b10;
+  --brand-kiln: #910e16;
+  --brand-seal: #d02229;
+  --brand-rose-300: #ff5157;
+  --brand-rose-200: #ff9c92;
+  --brand-paper-100: #f8c5bf;
+  --brand-salt: #f5f6f6;
   --brand: var(--brand-seal);
   --brand-strong: var(--brand-kiln);
-  --on-brand: var(--brand-night);
+  --on-brand: var(--brand-salt);
   --brand-soft: var(--brand-paper-100);
   /* data visuals: three greys, strongest first */
   --chart-1: #0a0a0a;
@@ -124,7 +124,7 @@
   --line: rgba(255, 255, 255, .09); --line-strong: rgba(255, 255, 255, .18); --card-edge: rgba(255, 255, 255, .08); --scrim: rgba(0, 0, 0, .56);
   --ink: #f4f4f4; --ink-raised: #dedede; --ink-glow: rgba(255, 255, 255, .08);
   --text: #f1f1f1; --text-2: #c0c0c0; --text-3: #999da3; --on-ink: #121212; --on-ink-2: #555; --white: #fff;
-  --brand: var(--brand-seal); --brand-strong: var(--brand-rose-300); --on-brand: var(--brand-night); --brand-soft: var(--brand-clay);
+  --brand: var(--brand-seal); --brand-strong: var(--brand-rose-300); --on-brand: var(--brand-salt); --brand-soft: var(--brand-clay);
   --chart-1: #f1f1f1; --chart-2: #aaa; --chart-3: #555;
   --shadow-shell: 0 30px 80px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .1);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, .18), 0 8px 24px rgba(0, 0, 0, .2);
@@ -138,7 +138,7 @@
     --line: rgba(255, 255, 255, .09); --line-strong: rgba(255, 255, 255, .18); --card-edge: rgba(255, 255, 255, .08); --scrim: rgba(0, 0, 0, .56);
     --ink: #f4f4f4; --ink-raised: #dedede; --ink-glow: rgba(255, 255, 255, .08);
     --text: #f1f1f1; --text-2: #c0c0c0; --text-3: #999da3; --on-ink: #121212; --on-ink-2: #555; --white: #fff;
-    --brand: var(--brand-seal); --brand-strong: var(--brand-rose-300); --on-brand: var(--brand-night); --brand-soft: var(--brand-clay);
+    --brand: var(--brand-seal); --brand-strong: var(--brand-rose-300); --on-brand: var(--brand-salt); --brand-soft: var(--brand-clay);
     --chart-1: #f1f1f1; --chart-2: #aaa; --chart-3: #555;
     --shadow-shell: 0 30px 80px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .1);
     --shadow-card: 0 1px 2px rgba(0, 0, 0, .18), 0 8px 24px rgba(0, 0, 0, .2);

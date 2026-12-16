@@ -23,7 +23,7 @@ Picked by the maintainer on 7 Dec 2026 (the "orbit note" sketches, round 5), red
 
 **Wordmark.** SONOMILL in Oswald SemiBold capitals (SIL Open Font License, `fonts/Oswald-var.woff2`), leaning 9 degrees with the note. The foot of the last L runs out into a blade, the ring's motion leaving the word. It is outlined in the SVGs so it looks the same without the font. In running text the name is written Sonomill.
 
-**Colour.** Ink `#171616` (oklch 20.4% 0.003 17) for the note and ring, paper `#F5F6F6` on dark grounds, and seal red `#D02229` (oklch 55.3% 0.206 26) for the sparkle only. These are the Oto Press brand colours; the token palette below moves to them in the brand palette change. The React `<Mark>` and `<Logo>` take their colours from `--ink` and `--brand`, so they follow the tokens.
+**Colour.** Ink `#171616` (oklch 20.4% 0.003 17) for the note and ring, paper `#F5F6F6` on dark grounds, and seal red `#D02229` (oklch 55.3% 0.206 26) for the sparkle only. These are the Oto Press brand colours, and since 16 Dec 2026 the token palette below uses them too. The React `<Mark>` and `<Logo>` take their colours from `--ink` and `--brand`, so they follow the tokens.
 
 **Size and space.** Clear space at least the height of the sparkle (about a tenth of the mark's width) on every side. Full mark from 48 px tall; below that use the small cut (`<Mark>` switches by itself under 40 px). Lockup at least 96 px wide. Do not stretch, recolour the ring, add shadows or outlines, separate the sparkle from the note, or place the logo over busy art.
 
@@ -35,16 +35,16 @@ To redraw every SVG and the component art (`src/components/logoArt.js`), change 
 
 | Token | Colour | Role |
 |---|---|---|
-| `--brand-night` | `#121212` | Night Port: deepest ground and primary ink |
-| `--brand-clay` | `#4A0A16` | Clay: dark red support surface |
-| `--brand-kiln` | `#B3122E` | Kiln: deep red emphasis and hover state |
-| `--brand-seal` | `#FF2B4B` | Seal: live accent, mark seal, hero band and one brand action |
-| `--brand-rose-300` | `#FF627A` | Rose: accent on dark surfaces |
-| `--brand-rose-200` | `#FF9AA9` | Light Rose: quiet brand detail |
-| `--brand-paper-100` | `#F7C4C9` | Paper: soft highlight and tinted panel |
-| `--brand-salt` | `#EFEDE8` | Salt: warm light ground and reverse ink |
+| `--brand-night` | `#171616` | Night Port (ink): deepest ground and primary ink |
+| `--brand-clay` | `#6E0B10` | Clay: dark red support surface |
+| `--brand-kiln` | `#910E16` | Kiln: deep red emphasis and hover state |
+| `--brand-seal` | `#D02229` | Seal: live accent, mark seal, hero band and one brand action |
+| `--brand-rose-300` | `#FF5157` | Rose: accent on dark surfaces |
+| `--brand-rose-200` | `#FF9C92` | Light Rose: quiet brand detail |
+| `--brand-paper-100` | `#F8C5BF` | Paper: soft highlight and tinted panel |
+| `--brand-salt` | `#F5F6F6` | Salt (paper): light ground and reverse ink |
 
-The app interface (dashboard and listener page) stays monochrome: neutral greys for grounds, surfaces, glass shells and text (FOUNDATIONS.md), as the maintainer decided on 2 Dec 2026. Salt and Paper are brand colours for the website, social images and print, not app chrome. Seal is used sparingly, with Night Port text on it for contrast. Kiln, Clay and the rose tints are available for illustration, hover states, and focused brand moments.
+The app interface (dashboard and listener page) stays monochrome: neutral greys for grounds, surfaces, glass shells and text (FOUNDATIONS.md), as the maintainer decided on 2 Dec 2026. Salt and Paper are brand colours for the website, social images and print, not app chrome. Seal is used sparingly, with Salt (paper) text on it for contrast (4.9:1; Night Port on the darker Oto Press red would be 3.4:1). Kiln, Clay and the rose tints are available for illustration, hover states, and focused brand moments.
 
 Allowed: the mark's seal, the website's hero band ("the mill"), one brand call to action per screen on the website or in onboarding, social images and printed matter. Never use brand colours as status meaning, chart series, or body text. Keep dashboard and listener chrome neutral apart from clear focus and selected states.
 

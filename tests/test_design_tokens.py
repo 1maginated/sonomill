@@ -65,6 +65,34 @@ class DesignTokens(unittest.TestCase):
         self.assertIn("fonts/Oswald-var.woff2", site)
         self.assertTrue((ROOT / "site" / "fonts" / "Oswald-var.woff2").is_file())
 
+    def test_app_tokens_use_the_oto_press_colours(self):
+        # 16 Dec 2026: the app's press palette moves to the Oto Press colours the website and logo already use
+        # (BRAND.md: ink #171616, paper #F5F6F6, seal red #D02229), so the brand reads the same everywhere.
+        site = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        light = self.sync.block(self.css, ":root")
+        for token, site_var in (("brand-seal", "seal"), ("brand-night", "ink-0"), ("brand-salt", "paper-0"),
+                                ("brand-rose-300", "seal-hi"), ("brand-clay", "seal-lo")):
+            want = re.search(r"--%s:(#[0-9A-Fa-f]{6})" % site_var, site).group(1).lower()
+            self.assertEqual(light["brand-" + token[6:]].strip().lower(), want, token)
+
+    def test_text_on_the_seal_is_readable(self):
+        # Paper text on the darker Oto Press red; the old Night Port text would fall to 3.4:1.
+        def lum(h):
+            h = h.lstrip("#")
+            c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+            c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+        light = self.sync.block(self.css, ":root")
+        dark = self.sync.block(self.css, ':root[data-theme="dark"]')
+
+        def val(table, name):
+            v = (table.get(name) or light[name]).strip()
+            m = re.fullmatch(r"var\(--([\w-]+)\)", v)
+            return val(table, m.group(1)) if m else v
+        for table in (light, dark):
+            a, b = lum(val(table, "brand")), lum(val(table, "on-brand"))
+            self.assertGreaterEqual((max(a, b) + 0.05) / (min(a, b) + 0.05), 4.5)
+
     def test_website_loads_nothing_from_other_servers(self):
         # The privacy note promises fonts and scripts come from the site itself (8 Dec 2026 glass redesign keeps that).
         for name in ("index.html", "404.html", "site.js"):

@@ -29,14 +29,14 @@ colors:
   sig-warn: "oklch(66.8% 0.143 73)"
   sig-bad: "oklch(57.9% 0.206 23)"
   # Press palette (brand only). The same in both modes.
-  brand-night: "oklch(18.2% 0.000 0)"
-  brand-clay: "oklch(27.0% 0.093 16)"
-  brand-kiln: "oklch(49.1% 0.189 21)"
-  brand-seal: "oklch(64.7% 0.240 20)"
-  brand-rose-300: "oklch(70.4% 0.191 14)"
-  brand-rose-200: "oklch(79.4% 0.122 11)"
-  brand-paper-100: "oklch(86.7% 0.059 12)"
-  brand-salt: "oklch(94.6% 0.007 89)"
+  brand-night: "oklch(20.1% 0.002 0)"
+  brand-clay: "oklch(34.6% 0.131 26)"
+  brand-kiln: "oklch(42.0% 0.162 26)"
+  brand-seal: "oklch(55.3% 0.206 26)"
+  brand-rose-300: "oklch(67.8% 0.210 23)"
+  brand-rose-200: "oklch(79.2% 0.120 26)"
+  brand-paper-100: "oklch(86.7% 0.059 26)"
+  brand-salt: "oklch(97.2% 0.001 0)"
 typography:
   page-title: {fontFamily: Oswald, fontSize: 40px, lineHeight: 44px, fontWeight: 600}
   feature: {fontFamily: Oswald, fontSize: 56px, lineHeight: 56px, fontWeight: 600}
@@ -102,9 +102,9 @@ print. Light and dark values are in the front matter; dark mode is chosen by `da
 | `--line`, `--line-strong` | Hairlines and control borders (7% and 14% ink) |
 | `--chart-1` to `--chart-3` | Data series, strongest first. Three greys, never brand red |
 | `--sig-ok`, `--sig-warn`, `--sig-bad` | Only on a status dot or an alert row's left edge, and only when the owner turns hues on (`data-signal="hue"`) |
-| `--brand-seal` | Seal red. The mark's sparkle, the website's hero band, at most one brand call to action per screen on the website or in onboarding. Night Port text on it |
+| `--brand-seal` | Seal red. The mark's sparkle, the website's hero band, at most one brand call to action per screen on the website or in onboarding. Salt (paper) text on it |
 | `--brand-kiln`, `--brand-clay`, `--brand-rose-*`, `--brand-paper-100` | Illustration, website hover states and tinted brand panels |
-| `--brand-night`, `--brand-salt` | The website's ink and warm paper ground, social images, print |
+| `--brand-night`, `--brand-salt` | The website's ink and paper ground, social images, print |
 
 Never: brand colours as status, chart series or body text; brand red anywhere in dashboard or listener chrome (including
 mockups of the app on the website); raw hex outside `tokens.css`.
