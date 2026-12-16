@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _fixtures import TempCase, make_mp3, audio_digest  # noqa: E402
-import tempo_tags as tt  # noqa: E402
+from sonomill.audio import tempo_tags as tt  # noqa: E402
 
 ST = tt.settings({})
 

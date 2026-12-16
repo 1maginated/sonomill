@@ -416,7 +416,7 @@ def _preview(ctx):
 # ---- slowed and sped-up versions (tempo_tags.py) ---------------------------------------------------------------------
 def _tt():
     import importlib
-    import tempo_tags
+    from sonomill.audio import tempo_tags
     return tempo_tags if hasattr(tempo_tags, "settings") else importlib.reload(tempo_tags)
 
 
@@ -438,8 +438,8 @@ def _start_tempo(*args):
     marker = folder / "run.running"
     marker.write_text(str(int(time.time())), encoding="utf-8")
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    code = ("import subprocess, sys, pathlib; subprocess.run([sys.executable, %r] + %r); pathlib.Path(%r).write_text('done')"
-            % (str(c.NAV / "tempo_tags.py"), list(args), str(marker)))
+    code = ("import subprocess, sys, pathlib; subprocess.run([sys.executable, '-m', 'sonomill.audio.tempo_tags'] + %r); pathlib.Path(%r).write_text('done')"
+            % (list(args), str(marker)))
     with open(folder / "run.log", "w", encoding="utf-8") as log:
         subprocess.Popen([sys.executable, "-c", code], cwd=str(c.NAV), stdout=log, stderr=subprocess.STDOUT,
                          stdin=subprocess.DEVNULL, creationflags=flags)
