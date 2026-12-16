@@ -107,7 +107,9 @@ docker compose up -d
 docker compose ps        # wait until navidrome, scheduler, dashboard and receiver say "healthy" (a minute or two)
 ```
 
-The first start builds the image, which takes a few minutes.
+The first start builds the image, which takes a few minutes. To skip the build, pull the ready-made image instead: put
+`SONO_IMAGE=ghcr.io/1maginated/sonomill:latest` in `.env` (or `:beta` for the Beta channel, or a version like `:0.3.1`),
+then run `docker compose pull` before `docker compose up -d`. Images are published from 16 Dec 2026 onwards.
 
 **4. Create the Navidrome admin.** Open `http://localhost:4533` and create the first account; it is the server's admin.
 
@@ -307,6 +309,8 @@ of a large library takes hours. Then switch on `"playlist_box": {"enabled": true
 ```sh
 # Docker
 git pull && docker compose up -d --build
+# Docker with a ready-made image (SONO_IMAGE in .env)
+git pull && docker compose pull && docker compose up -d
 # pipx
 pipx upgrade sonomill && sonomill upgrade
 ```

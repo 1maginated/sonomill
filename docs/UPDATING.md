@@ -98,6 +98,9 @@ git pull --ff-only
 docker compose up -d --build
 ```
 
+With a ready-made image (`SONO_IMAGE=ghcr.io/1maginated/sonomill:...` in `.env`, since 16 Dec 2026), replace the last line
+with `docker compose pull && docker compose up -d`. With a version tag like `:0.3.1`, change it in `.env` first.
+
 Check: Admin > System shows no new red rows, the listener page signs in, and `docker compose ps` shows every service
 running.
 
