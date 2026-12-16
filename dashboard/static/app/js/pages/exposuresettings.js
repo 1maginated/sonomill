@@ -1,5 +1,5 @@
 // exposuresettings.js - Settings > Connections (#/settings/connect), 10 Dec 2026. Data and actions: panels\exposure.py;
-// settings: exposure_settings.py (config.json listener_web, admin_web, fast_path); guide: docs/EXPOSURE.md.
+// settings: sonomill/settings/exposure.py (config.json listener_web, admin_web, fast_path); guide: docs/EXPOSURE.md.
 // How people reach this server: pick a route (this computer, LAN, Tailscale, Funnel, your own domain), read its steps,
 // fill in the settings it needs, then edit every connection option: addresses, the Admin tab's reach, sign-in safety and the
 // fast song path. Values an environment variable sets (Docker: .env) show as locked. Shared pieces as Settings > Lyrics.

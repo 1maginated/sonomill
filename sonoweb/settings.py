@@ -15,7 +15,7 @@ CONFIG = Path(os.environ.get("SONO_DASH_CONFIG") or os.environ.get("SONO_CONFIG"
 WEB_DEFAULTS = {
     "enabled": True,              # the listener page itself
     # 10 Dec 2026: the route the admin picked in Settings > Connections ("", local, lan, tailscale, funnel, domain). It only
-    # steers that page's guidance and checks; the settings below do the work. exposure_settings.py edits this whole block.
+    # steers that page's guidance and checks; the settings below do the work. sonomill/settings/exposure.py edits this whole block.
     "setup": "",
     "host": "127.0.0.1",          # private by default; put it behind HTTPS (Caddy) or Tailscale to reach it from phones
     "port": 4541,

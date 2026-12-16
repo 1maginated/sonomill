@@ -1,4 +1,4 @@
-r"""storage_settings.py (14 Dec 2026, roadmap item 41c): what Settings > Storage and backups shows and saves.
+r"""sonomill/settings/storage.py, was storage_settings.py (14 Dec 2026, roadmap item 41c): what Settings > Storage and backups shows and saves.
 
   folders  where music, Sonomill's own data and the backups live, with free space. Read only here: moving the music
            folder also means changing Navidrome's own mount, so the path stays in Server config and the guide (and
@@ -16,6 +16,7 @@ import os
 import time
 from pathlib import Path
 
+import sonomill.settings  # noqa: F401  (puts the app folder, where config_lock.py and sonopaths.py live, on the import path)
 from config_lock import lock_config
 import sonopaths
 
