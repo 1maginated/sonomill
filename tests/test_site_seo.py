@@ -83,7 +83,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-GUIDES = ("existing-library", "youtube-playlist-to-navidrome", "yt-dlp-navidrome", "soundcloud-bandcamp-to-navidrome")
+GUIDES = ("existing-library", "back-up-navidrome", "youtube-playlist-to-navidrome", "yt-dlp-navidrome", "soundcloud-bandcamp-to-navidrome")
 
 
 class GuidePages(unittest.TestCase):
