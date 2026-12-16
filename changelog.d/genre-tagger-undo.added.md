@@ -1,0 +1,1 @@
+- The genre tagger now keeps a record of the Genre values each file had before it writes (`genre-changes.jsonl`), and `python genre-tagger.py --undo` puts them back: everything, one run (`--run`), or chosen songs. A file whose Genre changed again since is left alone.
