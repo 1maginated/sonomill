@@ -22,6 +22,11 @@ Examples
   python genre-tagger.py --apply                       # whole library (hours the first time)
   python genre-tagger.py --apply --limit 15            # what the scheduled task should run
   python genre-tagger.py --no-llm --no-youtube         # audio + keyword rules only
+  python genre-tagger.py --undo --run 20261216-033012   # put back what one --apply run changed
+  python genre-tagger.py --undo                        # put back every change still on record (or --undo ID1,ID2)
+
+Every --apply write first saves the file's old Genre values to genre-changes.jsonl (16 Dec 2026); --undo restores them,
+newest first, and leaves alone a file whose Genre changed again since.
 
 Needs:  pip install mutagen librosa numpy     and  ffmpeg + (optionally) yt-dlp on PATH.
 """
@@ -437,6 +442,68 @@ def write_genres(path, genres):
     t.save(str(path), v2_version=4)               # other frames (cover art etc.) are kept
 
 
+CHANGES = "genre-changes.jsonl"   # 16 Dec 2026: what every --apply write changed, so --undo can put it back
+
+
+def write_logged(path, vid, values, changes_f, run_id):
+    """write_genres, after the Genre values the file held are saved to genre-changes.jsonl and flushed to disk. A file whose
+    genres stay the same is written as before but not logged."""
+    before = read_tags(path)["genre"]
+    if list(before) != list(values):
+        with open(changes_f, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"time": int(time.time()), "run": run_id, "id": vid, "file": str(path),
+                                "before": list(before), "after": list(values)}, ensure_ascii=False) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+    write_genres(path, values)
+
+
+def undo(state, which="all", run_id=""):
+    """Put back the genres --apply replaced, newest change first. which: "all" or "ID1,ID2"; run_id narrows it to one run.
+    A file whose Genre changed again since (by hand or another tool) is left as it is. Undone rows move to
+    genre-changes-undone.jsonl, so nothing is put back twice. Returns how many files were put back."""
+    log_f = Path(state) / CHANGES
+    try:
+        rows = [json.loads(l) for l in log_f.read_text(encoding="utf-8").splitlines() if l.strip()]
+    except OSError:
+        log("Nothing to undo: no %s yet." % CHANGES)
+        return 0
+    want = None if which in (None, "", "all") else {x.strip() for x in str(which).split(",") if x.strip()}
+    picked = [i for i, r in enumerate(rows) if (want is None or r.get("id") in want) and (not run_id or r.get("run") == run_id)]
+    if not picked:
+        log("Nothing to undo for %s%s." % ("every song" if want is None else ", ".join(sorted(want)),
+                                         " in run %s" % run_id if run_id else ""))
+        return 0
+    done, undone = 0, set()
+    for i in reversed(picked):
+        r = rows[i]
+        try:
+            have = read_tags(r["file"])["genre"]
+        except Exception as e:
+            log("Could not read %s: %s" % (r.get("file"), e))
+            continue
+        if list(have) != list(r.get("after") or []):
+            log("%s: Genre changed since; left as it is" % r.get("id"))
+            undone.add(i)
+            continue
+        try:
+            write_genres(r["file"], r.get("before") or [])
+        except Exception as e:
+            log("Could not write %s: %s" % (r.get("file"), e))
+            continue
+        undone.add(i)
+        done += 1
+    keep = [r for i, r in enumerate(rows) if i not in undone]
+    with open(Path(state) / "genre-changes-undone.jsonl", "a", encoding="utf-8") as f:
+        for i in sorted(undone):
+            f.write(json.dumps(dict(rows[i], undone=int(time.time())), ensure_ascii=False) + "\n")
+    tmp = log_f.with_suffix(".tmp")
+    tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in keep), encoding="utf-8")
+    os.replace(tmp, log_f)
+    log("Undo: %d file(s) put back. A later genre pass tags a song again only when its verdict changes." % done)
+    return done
+
+
 def lyrics_snippet(path, n=350):
     for ext in SIDECARS:
         p = path.with_suffix(ext)
@@ -694,6 +761,9 @@ def main():
     ap.add_argument("--music-dir", default=str(_sp.LIB))
     ap.add_argument("--state-dir", default=None, help="where caches/logs live (default: next to this script)")
     ap.add_argument("--apply", action="store_true", help="write tags into the MP3 files")
+    ap.add_argument("--undo", nargs="?", const="all", default=None, metavar="all|ID1,ID2",
+                    help="put back the genres earlier --apply runs replaced (from genre-changes.jsonl)")
+    ap.add_argument("--run", default="", help="with --undo: only that run (its id is printed after each --apply)")
     ap.add_argument("--limit", type=int, default=0, help="classify at most N songs this run")
     ap.add_argument("--force", action="store_true", help="re-classify songs that already have a verdict")
     ap.add_argument("--upgrade", action="store_true",
@@ -730,6 +800,9 @@ def main():
     lock.write_text(str(os.getpid()))
     LOCK = lock
     try:
+        if args.undo is not None:
+            undo(STATE, args.undo, args.run)
+            return 0
         return run(args)
     finally:
         try:
@@ -793,6 +866,7 @@ def decide_gym(vid, score, is_seed, threshold, gym_enabled=False):
 
 def run(args):
     meta_f, audio_f = STATE / "genre-meta.jsonl", STATE / "genre-audio.jsonl"
+    changes_f, run_id = STATE / CHANGES, time.strftime("%Y%m%d-%H%M%S")
     res_f, review_f = STATE / "genre-results.jsonl", STATE / "genre-review.tsv"
     meta_c, audio_c, results = load_jsonl(meta_f), load_jsonl(audio_f), load_jsonl(res_f)
 
@@ -1071,7 +1145,7 @@ def run(args):
                 continue
             values = [g for g in values if g.lower() not in TEMPO_VALUES] + have_tempo[:1]
         try:
-            write_genres(files[vid], values)
+            write_logged(files[vid], vid, values, changes_f, run_id)
         except Exception as e:
             log("Could not tag %s: %s" % (vid, e))
             continue
@@ -1079,6 +1153,8 @@ def run(args):
         append_jsonl(res_f, rec)
         wrote += 1
     log("Wrote genre tags to %d file(s). Navidrome picks them up on its next scan." % wrote)
+    if wrote:
+        log("Undo this run with: python genre-tagger.py --undo --run %s" % run_id)
     return 0
 
 
