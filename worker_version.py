@@ -100,9 +100,12 @@ def compare(seen=None, exp=None):
         return dict(out, state="update", label="Update recommended",
                     text="This Worker was installed before it could report its version. It still works. " + UPDATE_HOW)
     if exp.get("code") and seen["code"] == exp["code"]:
-        return dict(out, state="current", label="Up to date",
+        # 16 Dec 2026: same files, so they are this server's version. The Worker's own label can lag behind: a Beta is
+        # only a tag, and a Worker installed from a main download reads the last release from sonomill/__init__.py.
+        version = exp.get("version") or seen.get("version")
+        return dict(out, version=version, state="current", label="Up to date",
                     text="The Worker runs the same files as this server%s." % (
-                        " (Sonomill %s)" % seen["version"] if seen.get("version") else ""))
+                        " (Sonomill %s)" % version if version else ""))
     if not exp.get("code"):
         return dict(out, state="unknown", label="Can't compare",
                     text="This server's own worker folder is missing, so there's nothing to compare with.")

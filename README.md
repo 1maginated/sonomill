@@ -7,9 +7,15 @@
 
 <p align="center"><img src="docs/media/sonomill-hero.gif" width="800" alt="Four messy YouTube video titles become tagged songs with title, artist, album, year, genre and a square cover, then appear as albums in a music app on a phone."></p>
 
-**Sonomill turns the playlists you already keep on YouTube, SoundCloud and Bandcamp into a music library of your own:** every song properly tagged, with a clean square cover and lyrics, and fresh daily mixes built from what you actually play. It's a free, self-hosted add-on for [Navidrome](https://www.navidrome.org/). You listen in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer and others), offline included, and each person in your home gets their own account, library and mixes.
+**Sonomill is the all-in-one companion for [Navidrome](https://www.navidrome.org/).** It builds daily mixes from what
+you actually play, gives everyone in your home their own account, library and home page, keeps your server healthy with a
+dashboard, nightly backups, alerts and automatic updates, and adds songs from the YouTube, SoundCloud and Bandcamp playlists
+you choose, each one properly tagged, with a clean square cover and lyrics. It's free and self-hosted, and you keep
+listening in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer and others), offline included.
 
-Sonomill is built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), which fetches the audio. Everything after that is Sonomill: matching each song to MusicBrainz, the tags, covers and lyrics, the mixes, the listener page and the dashboard.
+Playlist sync is built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), which fetches the audio. Everything after that is
+Sonomill: matching each song to MusicBrainz, the tags, covers and lyrics, the mixes, the listener page and the dashboard.
+Already have a music library? [docs/EXISTING-LIBRARY.md](docs/EXISTING-LIBRARY.md) shows how Sonomill fits next to it.
 
 > Built with a lot of help from Claude, an AI coding assistant. Every change goes in as a pull request that the author
 > reads and merges, with the test suite run on Windows and Linux each time. See [Status and contributing](#status-and-contributing).
@@ -24,26 +30,32 @@ New to this? The guides explain the whole route, with or without Sonomill:
 
 ## What it does
 
-- **Playlist sync.** Add a YouTube playlist, and new songs in it are downloaded as MP3s on a schedule. Songs you remove from the playlist leave your library.
-- **SoundCloud and Bandcamp.** Links from both work too. New songs wait in a quarantine folder until you promote them
-  (`python extsources.py promote <key|all> --apply`), or the nightly run promotes them for you when `sources.auto_promote`
-  is `"matched"` (a confident MusicBrainz match) or `"all"`.
-- **Navidrome in Docker.** It serves the library to any Subsonic app, with lyrics, covers and play counts.
-- **Several listeners.** Each person gets their own Navidrome account, their own library and their own playlists. Nobody sees anyone else's songs or plays.
 - **Daily mixes.** Playlists built every day from what you actually play, which leave out long mixes, loops and podcasts.
-- **Browser listening (optional).** [Web Scrobbler](https://github.com/web-scrobbler/web-scrobbler#installation) can send YouTube and YouTube Music listens to
-  Sonomill's private receiver, so browser plays can appear in listening history and inform the taste profile. See the
-  [browser listens guide](docs/BROWSER-LISTENS.md), with steps for listeners and admins.
 - **Taste layer** (switch `taste.enabled`). Weighs this week's listening against months of it, so a one-day binge gets its
   own "New in your rotation" mix the next morning without taking over your Daily Mixes.
+- **Several listeners.** Each person gets their own Navidrome account, their own library and their own playlists. Nobody sees anyone else's songs or plays.
 - **Listener page** (`:4541`). Everyone signs in with their Navidrome login: onboarding, song search and requests (admins
   approve them), and a Home tab with their own stats, mixes and Discovery. Navidrome admins also get the dashboard there.
-- **Playlist box** (off by default). Describe a playlist in words and get one from your own library, using AudioMuse-AI's
-  sound analysis as its own Docker service (`audiomuse/`).
 - **A dashboard.** It shows today's plays, the health of every scheduled job, backups, and the listeners. It works on a phone too.
 - **Backups and alerts.** A nightly encrypted backup (restic) of your settings, play history, Navidrome's database and covers, to
   another disk or a cloud drive ([docs/BACKUPS.md](docs/BACKUPS.md)), and phone alerts plus an outside check-in when something
   breaks ([docs/HEALTH.md](docs/HEALTH.md)).
+- **Automatic updates.** Stable or Beta channel, installed in a time window you pick, with a copy taken first and a rollback
+  if the health check fails ([docs/UPDATING.md](docs/UPDATING.md)).
+- **Tags, covers and lyrics.** Clean title and artist, MusicBrainz IDs only when the match is certain, genres, a square cover
+  you can redo, and synced lyrics saved beside the track.
+- **Playlist sync.** Add a YouTube playlist, and new songs in it are downloaded as MP3s on a schedule. Songs you remove from the playlist leave your library.
+- **SoundCloud and Bandcamp.** Links from both work too. New songs wait in a quarantine folder until you promote them
+  (`python extsources.py promote <key|all> --apply`), or the nightly run promotes them for you when `sources.auto_promote`
+  is `"matched"` (a confident MusicBrainz match) or `"all"`.
+- **Playlist box** (off by default). Describe a playlist in words and get one from your own library, using AudioMuse-AI's
+  sound analysis as its own Docker service (`audiomuse/`).
+- **A Worker computer** (optional). A second PC or laptop with a graphics card can take the AI jobs when it is free, and
+  waits while you're using it ([docs/WORKER-SETUP.md](docs/WORKER-SETUP.md)).
+- **Browser listening (optional).** [Web Scrobbler](https://github.com/web-scrobbler/web-scrobbler#installation) can send YouTube and YouTube Music listens to
+  Sonomill's private receiver, so browser plays can appear in listening history and inform the taste profile. See the
+  [browser listens guide](docs/BROWSER-LISTENS.md), with steps for listeners and admins.
+- **Navidrome in Docker.** It serves the library to any Subsonic app, with lyrics, covers and play counts.
 - **Optional extras:** weekly Discovery picks from YouTube Mix radios, a talk-vs-music classifier that keeps podcasts out of mixes, a second lyrics source, and cover cropping.
 
 ## Requirements

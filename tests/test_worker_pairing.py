@@ -369,7 +369,33 @@ class Installer(unittest.TestCase):
         self.assertIn("-replace '/admin(/.*)?$', ''", ps)
         self.assertIn("$pairUrl = $base + '/api/worker/pair'", ps)
         self.assertIn("'X-Sonomill' = '1'", ps)
-        self.assertIn("Couldn't reach the Sonomill server at $pairUrl", ps)
+        self.assertIn("Couldn't reach the Sonomill server at", ps)
+
+    def test_a_bare_host_falls_back_to_the_page_address(self):
+        """16 Dec 2026 (owner's run on beta.13): -Server host.ts.net:4540 timed out because the dashboard listens on the
+        server PC only. With no https:// given, the installer tries https://<host>/sonomill (Tailscale Serve) next, and a
+        Worker that pairs there keeps that address for its window."""
+        ps = (ROOT / "worker" / "install.ps1").read_text(encoding="utf-8")
+        self.assertIn("if (-not $base) { $tries += @{ url = ('https://{0}/sonomill/api/worker/pair' -f $serverHost)", ps)
+        self.assertIn("base = ('https://{0}/sonomill' -f $serverHost)", ps)
+        i = ps.index("foreach ($t in $tries)")
+        loop = ps[i:ps.index("$token = [string]$paired.token")]
+        self.assertIn("$base = $t.base", loop)
+        self.assertIn("continue", loop)                               # no answer at all: try the next address
+        self.assertIn("Fail \"Pairing didn't work: $why\"", loop)      # an answer from Sonomill (wrong code): stop there
+        self.assertIn("$unreached -join ' or '", ps)
+        self.assertLess(ps.index("$token = [string]$paired.token"), ps.index("if ($base) { $config.server = $base }"))
+
+    @unittest.skipUnless(shutil.which("pwsh") or shutil.which("powershell"), "needs PowerShell (runs on the Windows CI job)")
+    def test_worker_scripts_parse(self):
+        """The installer is only read as text on Linux; on Windows, PowerShell's own parser checks every Worker script."""
+        exe = shutil.which("pwsh") or shutil.which("powershell")
+        for path in sorted((ROOT / "worker").glob("*.ps1")):
+            cmd = ("$e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile('%s', [ref]$null, [ref]$e); "
+                   "if ($e.Count) { $e | ForEach-Object { $_.Message }; exit 1 }" % str(path).replace("'", "''"))
+            r = subprocess.run([exe, "-NoProfile", "-NonInteractive", "-Command", cmd],
+                               capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, path.name + ": " + r.stdout + r.stderr)
 
     def test_worker_page_has_the_pair_section(self):
         js = (ROOT / "dashboard" / "static" / "app" / "js" / "pages" / "workersettings.js").read_text(encoding="utf-8")

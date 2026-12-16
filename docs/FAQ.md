@@ -65,8 +65,10 @@ phone, and Feishin on a computer. Downloads for offline listening are done by th
 
 ## Can I use it with an existing music library?
 
-Yes. Point Sonomill's `library` setting at the folder Navidrome already uses. Nothing writes to your music files without
-a dry run first, and every tag writer keeps a backup and a rollback.
+Yes, with limits for now. Accounts, the dashboard, stats from plays, backups of Navidrome's database and updates work
+whatever the songs are. Lyrics, genres and mixes reach songs inside Sonomill's library folder (mixes only MP3 files), and
+the nightly jobs write tags into those MP3s. [docs/EXISTING-LIBRARY.md](EXISTING-LIBRARY.md) has the two ways to set it
+up and what each one does to your files.
 
 ## Can my family use it?
 
