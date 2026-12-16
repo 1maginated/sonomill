@@ -158,6 +158,55 @@ def forward(handler, method, sub, user, body=None, port=None, timeout=60):
 RESET_HEADER = "X-Sonomill-Reset"      # 14 Dec 2026 (item 27): never in PASS_REQ, so forward() can't carry it
 
 
+PAIR_HEADER = "X-Sonomill-Pair"        # 16 Dec 2026: never in PASS_REQ either, so the Admin tab can't send it
+
+
+WORKER_ROUTES = ("/api/worker/pair", "/api/worker/self")
+
+
+def worker(route, payload, client, auth=None, port=None, timeout=20):
+    """16 Dec 2026 (owner's real run): a Worker computer reaches the server through the listener page's address, which works
+    when the dashboard listens on this PC only (the owner opens Sonomill through Tailscale Serve). Passes its call on to
+    the dashboard (route: /api/worker/pair from the installer, /api/worker/self from the Worker window) with the proxy
+    token and X-Sonomill-Pair: <the Worker's address as this page saw it>, plus the Worker's own Authorization for the
+    window. -> (status, dict); (502, {...}) when the dashboard isn't running."""
+    import json
+    if route not in WORKER_ROUTES:
+        raise ValueError("not a Worker route: %r" % (route,))
+    port = int(port or S.admin()["dashboard_port"])
+    data = json.dumps(payload).encode("utf-8")
+    headers = {"Host": "127.0.0.1:%d" % port, "X-Sonomill-Proxy": token(), PAIR_HEADER: str(client),
+               "Content-Type": "application/json", "Content-Length": str(len(data))}
+    if auth:
+        headers["Authorization"] = str(auth)
+    con = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    try:
+        try:
+            con.request("POST", route, body=data, headers=headers)
+            r = con.getresponse()
+            raw = r.read(65536)
+        except OSError:
+            what = "pairing can't finish" if route.endswith("/pair") else "this Worker can't ask how it stands"
+            return 502, {"error": "The Sonomill dashboard isn't running on the server, so %s. Start it and try again." % what}
+        try:
+            out = json.loads(raw or b"{}")
+        except ValueError:
+            out = {}
+        return r.status, out if isinstance(out, dict) else {}
+    finally:
+        con.close()
+
+
+def pair(payload, client, port=None, timeout=20):
+    """A Worker's installer pairs through the listener page (worker() above)."""
+    return worker("/api/worker/pair", payload, client, port=port, timeout=timeout)
+
+
+def worker_self(payload, client, auth, port=None, timeout=20):
+    """The Worker window asks how it stands, or pauses or resumes, through the listener page (worker() above)."""
+    return worker("/api/worker/self", payload, client, auth=auth, port=port, timeout=timeout)
+
+
 def call(op, payload, port=None, timeout=20):
     """The listener page's own internal call to the dashboard's forgot-password routes (dashboard/resetapi.py), not a
     browser request: POST /api/reset/<op> with the proxy token and X-Sonomill-Reset: 1. -> (status, dict).

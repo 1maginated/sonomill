@@ -4,7 +4,7 @@
 Serves on the Tailscale address (found automatically, retried while it is missing) and on 127.0.0.1.
 Panels live in panels/*.py and are reloaded when the file changes. See README.md.
 """
-import importlib.util, json, os, re, subprocess, sys, threading, time, traceback, urllib.parse
+import importlib.util, ipaddress, json, os, re, subprocess, sys, threading, time, traceback, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -449,6 +449,7 @@ PROXY_TOKEN = HERE / "proxy.token"
 # (13 Dec), the Photos page with its Immich panel (14 Dec, item 35) and the classic /legacy page (14 Dec, owner's decision) were
 # removed, so nothing is denied by path now.
 PROXY_DENY = ()
+PAIR_HEADER = "X-Sonomill-Pair"   # 16 Dec 2026: a Worker pairing passed on by the listener page (adminproxy.pair)
 # 15 Dec 2026 (owner's decision): the classic cover review (/review, /api/review/*, panel "review") was removed; Library > Cover
 # review (/api/cover-review/*, panel cover_review_ai) is the only one and is open to the Admin tab.
 # Panels from the private folder (LOCAL_PANELS) are hidden too, without being named here. The cover experiments, model
@@ -712,32 +713,51 @@ class Handler(BaseHTTPRequestHandler):
     def _worker_pair(self):
         """14 Dec 2026 (item 37): a Worker's installer sends the pairing code from Settings > Worker (worker_pairing.py).
         Not an owner device and not signed in, so the code is the check: single use, 10 minutes, 5 wrong tries, rate
-        limited, private addresses only. Never through the listener page's proxy."""
-        if self.headers.get("X-Sonomill-Proxy") or not host_allowed(self.headers.get("Host")):
+        limited, private addresses only. Never through the listener page's Admin tab proxy.
+        16 Dec 2026 (owner's real run): the installer could not reach port 4540 when the dashboard listens on this PC only,
+        so the listener page now passes a pairing on (sonoweb/server.py, adminproxy.pair): a valid proxy token plus
+        X-Sonomill-Pair with the Worker's address as the listener page saw it. The Admin tab's proxy never passes that header
+        on, so a browser can't use it; the code and the private-address rule still decide."""
+        client = self.client_address[0]
+        if getattr(self, "_proxied", False) and self.headers.get(PAIR_HEADER):
+            try:
+                client = str(ipaddress.ip_address(self.headers.get(PAIR_HEADER).strip()))
+            except ValueError:
+                return self._send(400, {"error": "bad address"})
+        elif self.headers.get("X-Sonomill-Proxy") or not host_allowed(self.headers.get("Host")):
             self.close_connection = True
             return self._send(403, {"error": "Pair from the Worker computer, using this server's address."})
         body = self._json(2048)
         if body is None:
             return self._send(400, {"error": "bad json"})
         import worker_pairing
-        code, out = worker_pairing.redeem(body.get("code"), self.client_address[0], body.get("port"),
+        code, out = worker_pairing.redeem(body.get("code"), client, body.get("port"),
                                           body.get("name"), body.get("profile"), body.get("address"))
-        log("worker pairing from %s: %s" % (self.client_address[0], "paired" if code == 200 else code))
+        log("worker pairing from %s%s: %s" % (client, " via the listener page" if client != self.client_address[0] else "",
+                                             "paired" if code == 200 else code))
         return self._send(code, out)
 
     def _worker_self(self):
         """14 Dec 2026 (item 41e): the Worker computer's own window asks how it stands, or pauses or resumes it (worker_self.py).
-        The Worker token is the check; private addresses only, rate limited, never through the listener page's proxy."""
-        if self.headers.get("X-Sonomill-Proxy") or not host_allowed(self.headers.get("Host")):
+        The Worker token is the check; private addresses only, rate limited. Never through the Admin tab's proxy.
+        16 Dec 2026: the listener page passes the window's call on (sonoweb/server.py, adminproxy.worker_self) the same way
+        as a pairing: a valid proxy token plus X-Sonomill-Pair with the Worker's address as that page saw it."""
+        client = self.client_address[0]
+        if getattr(self, "_proxied", False) and self.headers.get(PAIR_HEADER):
+            try:
+                client = str(ipaddress.ip_address(self.headers.get(PAIR_HEADER).strip()))
+            except ValueError:
+                return self._send(400, {"error": "bad address"})
+        elif self.headers.get("X-Sonomill-Proxy") or not host_allowed(self.headers.get("Host")):
             self.close_connection = True
             return self._send(403, {"error": "Ask from the Worker computer, using this server's address."})
         body = self._json(1024)
         if body is None:
             return self._send(400, {"error": "bad json"})
         import worker_self
-        code, out = worker_self.handle(body, self.headers.get("Authorization"), self.client_address[0], log)
+        code, out = worker_self.handle(body, self.headers.get("Authorization"), client, log)
         if code != 200:
-            log("worker window from %s: %s" % (self.client_address[0], code))
+            log("worker window from %s: %s" % (client, code))
         return self._send(code, out)
 
     def _ask(self):
