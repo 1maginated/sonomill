@@ -125,9 +125,8 @@ footer a{display:inline-block;padding-block:8px}
 @media(max-width:699px){
   .top{border-radius:22px;padding:4px 6px 4px 14px}
   .theme{order:2}
-  .top nav{order:3;flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -6px 2px -14px;padding:0 6px 0 4px}
-  .top nav::-webkit-scrollbar{display:none}
-  .top nav a{white-space:nowrap;flex:none}
+  .top nav{order:3;flex:1 0 100%;flex-wrap:wrap;margin:0 -6px 2px -14px;padding:0 6px 0 4px}
+  .top nav a{white-space:nowrap;flex:none;padding:0 9px;font-size:14px}
   /* option tables read as a list: the option on top, the reason under it */
   .stack table{min-width:0}
   .stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sonomill with an existing Navidrome music library</title>
+<meta name="description" content="Already have music in Navidrome? What Sonomill does with songs it didn't add, which file types get lyrics, tags and daily mixes, and two ways to set it up.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://1maginated.github.io/sonomill/guides/existing-library/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="theme-color" content="#F5F6F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171616" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sonomill">
+<meta property="og:title" content="Sonomill with the music library you already have">
+<meta property="og:description" content="Already have music in Navidrome? What Sonomill does with songs it didn't add, which file types get lyrics, tags and daily mixes, and two ways to set it up.">
+<meta property="og:url" content="https://1maginated.github.io/sonomill/guides/existing-library/">
+<meta property="og:image" content="https://1maginated.github.io/sonomill/social-preview.png">
+<meta property="og:image:alt" content="The Sonomill orbit-note logo beside a glass music player over a red sun">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Sonomill","item":"https://1maginated.github.io/sonomill/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://1maginated.github.io/sonomill/guides/"},{"@type":"ListItem","position":3,"name":"Sonomill with an existing library","item":"https://1maginated.github.io/sonomill/guides/existing-library/"}]},{"@type":"TechArticle","@id":"https://1maginated.github.io/sonomill/guides/existing-library/#article","headline":"Sonomill with the music library you already have","description":"Already have music in Navidrome? What Sonomill does with songs it didn't add, which file types get lyrics, tags and daily mixes, and two ways to set it up.","inLanguage":"en","datePublished":"2026-12-16","dateModified":"2026-12-16","author":{"@type":"Person","name":"1maginated","url":"https://github.com/1maginated"},"publisher":{"@type":"Organization","name":"Sonomill","url":"https://1maginated.github.io/sonomill/"},"mainEntityOfPage":"https://1maginated.github.io/sonomill/guides/existing-library/","image":"https://1maginated.github.io/sonomill/social-preview.png","about":[{"@id":"https://1maginated.github.io/sonomill/#app"}]}]}</script>
+<link rel="preload" href="../../fonts/Oswald-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/Manrope-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../guides/guide.css">
+<script>try{const t=localStorage.getItem("sm-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top glass">
+  <a class="brand" href="../../" aria-label="Sonomill home">
+    <img class="lt" src="../../img/logo-color.svg" alt="" width="117" height="32">
+    <img class="dk" src="../../img/logo-color-dark.svg" alt="" width="117" height="32">
+  </a>
+  <nav aria-label="Guides"><a href="../../guides/existing-library/" aria-current="page">Existing library</a><a href="../../guides/youtube-playlist-to-navidrome/">YouTube playlist</a><a href="../../guides/yt-dlp-navidrome/">yt-dlp</a><a href="../../guides/soundcloud-bandcamp-to-navidrome/">SoundCloud and Bandcamp</a><a href="https://github.com/1maginated/sonomill">GitHub</a></nav>
+  <button class="theme" type="button" aria-label="Switch to dark theme" id="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+</header>
+<main id="main" class="page">
+<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Sonomill</a></li><li><a href="../../guides/">Guides</a></li><li aria-current="page">Sonomill with an existing library</li></ol></nav>
+<h1><span>Sonomill with</span> <span>the music you</span> <span>already have</span></h1>
+<p class="lede">Navidrome plays the audio files in its music folder, however they got there. Sonomill works around that folder, so you don't have to start over. This page shows what works with songs Sonomill didn't add, and two ways to set it up.</p>
+<p class="meta">Updated 16 December 2026. About 5 minutes to read.</p>
+
+<nav class="toc" aria-labelledby="toc-h">
+  <h2 id="toc-h">On this page</h2>
+  <ol>
+    <li><a href="#sources">Where Navidrome music usually comes from</a></li>
+    <li><a href="#works">What works with songs Sonomill didn't add</a></li>
+    <li><a href="#inside">Way 1: your music inside Sonomill's folder</a></li>
+    <li><a href="#separate">Way 2: a separate Navidrome library</a></li>
+    <li><a href="#undo">Undo the tags Sonomill writes</a></li>
+    <li><a href="#later">Not supported yet</a></li>
+  </ol>
+</nav>
+
+<h2 id="sources">Where Navidrome music usually comes from</h2>
+<ul>
+  <li><b>Your own files and CD rips,</b> made with a ripper such as Exact Audio Copy, XLD or fre:ac.</li>
+  <li><b>Downloads you bought</b> from stores that sell files you keep, such as Bandcamp, Qobuz, 7digital or HDtracks.</li>
+  <li><b>A collection manager</b> such as Lidarr, which looks after whole albums by artist.</li>
+  <li><b>A tagger</b> such as beets or MusicBrainz Picard, which names and tags files before they go into the folder.</li>
+</ul>
+<p>Sonomill can add one more source, the YouTube, SoundCloud and Bandcamp playlists you choose, but most of what it does is about the server and the people who listen on it.</p>
+
+<h2 id="works">What works with songs Sonomill didn't add</h2>
+<p>Sonomill was first built around songs it downloads itself, so not every part reaches the rest of a collection yet. This table was checked against the code in December 2026.</p>
+<div class="scroll stack"><table>
+  <thead><tr><th scope="col">Part of Sonomill</th><th scope="col">Your existing songs</th></tr></thead>
+  <tbody>
+    <tr><td>Listener accounts, home pages and stats</td><td>Yes, from what Navidrome plays</td></tr>
+    <tr><td>Dashboard, alerts, automatic updates, Worker computer</td><td>Yes, these are about the server</td></tr>
+    <tr><td>Nightly backup</td><td>Yes for Navidrome's database, play history and settings. Back up the music files themselves your own way</td></tr>
+    <tr><td>Playlist box (AudioMuse-AI)</td><td>Yes, it analyses what Navidrome serves</td></tr>
+    <tr><td>Synced lyrics</td><td>MP3, M4A, FLAC, Opus, Ogg and WAV in Sonomill's library folder, saved as a .lrc file beside the song</td></tr>
+    <tr><td>Genres</td><td>MP3 files in Sonomill's library folder that have no genre tag. A genre tag you set is left alone</td></tr>
+    <tr><td>Loudness (ReplayGain) and Slowed or Sped Up labels</td><td>MP3 files in Sonomill's library folder</td></tr>
+    <tr><td>Daily mixes and the taste layer</td><td>MP3 files in Sonomill's library folder. Plays are matched by file name, so two files with the same name in different album folders, such as 01 Intro.mp3, can be mixed up</td></tr>
+    <tr><td>Square covers</td><td>No, only songs Sonomill added</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="inside">Way 1: your music inside Sonomill's folder</h2>
+<p>This gives you the most features. Use it when you're the only listener, or when everyone may see the whole collection.</p>
+<ol>
+  <li>Back up your music first. Sonomill's nightly jobs write into MP3 files in this folder: genres where there are none, loudness and Slowed or Sped Up labels.</li>
+  <li>Copy or move your collection into its own subfolder of Sonomill's library folder, for example <code>library/Collection/</code>. With Docker this is the <code>SONO_LIBRARY</code> folder in <code>.env</code>.</li>
+  <li>Keep it out of the folders playlist sync uses (<code>FULL PLAYLIST V2</code>, <code>_store</code>, <code>_playlists</code> and <code>Discovery Trial</code>). Only those are ever pruned.</li>
+  <li>Navidrome finds the songs on its next scan, and Sonomill's lyrics, tag and mix jobs pick them up on their next runs.</li>
+</ol>
+<p>Those tag jobs run as steps of the regular playlist and nightly jobs, so there is no single switch for them yet. If nothing should write into your files, use the second way.</p>
+
+<h2 id="separate">Way 2: a separate Navidrome library</h2>
+<p>Navidrome 0.58 and newer can serve several folders as separate libraries. Add your collection there as its own library and leave Sonomill's folder to Sonomill. Sonomill never reads or writes your folder, so you get accounts, stats from plays, the dashboard, backups of Navidrome's database and updates, but no lyrics, tags or mixes for those songs.</p>
+<p>With more than one listener this needs care for now. Sonomill gives each listener their own library, so its listener check reports the extra library as a problem, and adding a listener in Sonomill sets that person back to their own library only. Give them your collection again in Navidrome afterwards.</p>
+
+<h2 id="undo">Undo the tags Sonomill writes</h2>
+<p>Each tag job that writes into your files keeps a record and can put the old values back:</p>
+<pre><code>docker compose exec scheduler python genre-tagger.py --undo      <span class="c"># genres</span>
+docker compose exec scheduler python replaygain-scan.py --rollback <span class="c"># loudness</span>
+docker compose exec scheduler python tempo_tags.py --undo         <span class="c"># Slowed and Sped Up labels</span></code></pre>
+<p>A backup of the music itself is still the safest way back.</p>
+
+<h2 id="later">Not supported yet</h2>
+<p>These are on the roadmap rather than promised here: mixes and tags for FLAC, M4A and Opus, matching songs by more than the file name, covers for songs Sonomill didn't add, and one shared library that every listener can see.</p>
+
+<section class="cta glass" aria-labelledby="cta-h">
+  <h2 id="cta-h">Try it next to your library</h2>
+  <p>Sonomill is free and open source. Install it, point Navidrome at your music, and see what it adds.</p>
+  <div class="actions"><a class="btn primary" href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">Read the install guide</a><a class="btn" href="../../#features">See every feature</a></div>
+</section>
+</main>
+<footer>
+  <span>Sonomill, MIT license. Not affiliated with YouTube, Google, SoundCloud, Bandcamp, Spotify or Navidrome. Not legal advice.</span>
+  <a href="../../guides/">All guides</a><a href="../../#install">Install Sonomill</a><a href="https://github.com/1maginated/sonomill">Source on GitHub</a>
+</footer>
+<script src="../../guides/guide.js" defer></script>
+</body>
+</html>
