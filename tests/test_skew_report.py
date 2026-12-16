@@ -3,7 +3,10 @@
 """
 import importlib.util
 import json
+import sqlite3
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -62,6 +65,39 @@ class SkewReport(unittest.TestCase):
         part = dict(sr.shares(["a", "b"], GENRES), note="x", lift={"phonk": 2.5, "funk": 0.0, "gym": 2.5})
         md = sr.render({"uid": "u1", "library": lib, "surfaces": {"plays 30d": part}})
         self.assertIn("| plays 30d | 2 |", md)
+
+
+class BoxSongs(unittest.TestCase):
+    """16 Dec 2026: the playlist box returns Navidrome song ids, not file names. The report treated them as file names,
+    found no genres for them, and the "box songs" row always said 0 songs. Now the ids are looked up in Navidrome."""
+    def setUp(self):
+        self.con = sqlite3.connect(":memory:")
+        self.con.execute("create table media_file (id text, path text)")
+        self.con.executemany("insert into media_file values (?, ?)",
+                             [("nd1", "FULL PLAYLIST V2/a.mp3"), ("nd2", "b.mp3"), ("nd3", "Music/d.mp3")])
+        self.old = sys.modules.get("playlistbox")
+        box = types.ModuleType("playlistbox")
+        box.plan = lambda p, uid, scope, n, log=None: {"intent": {"genres": [], "source": "words"},
+                                                       "songs": [{"id": "nd1"}, {"id": "nd2"}, {"id": "gone"}]}
+        sys.modules["playlistbox"] = box
+        self.addCleanup(self.con.close)
+
+    def tearDown(self):
+        if self.old is None:
+            sys.modules.pop("playlistbox", None)
+        else:
+            sys.modules["playlistbox"] = self.old
+
+    def test_song_ids_become_file_names(self):
+        self.assertEqual(sr.nd_stems(["nd1", "nd3", "gone"], self.con), {"nd1": "a", "nd3": "d"})
+
+    def test_box_rows_carry_file_names_the_genres_know(self):
+        rows = sr.run_box("u1", lambda s: None, con=self.con)
+        self.assertEqual(len(rows), len(sr.BOX_PROMPTS))
+        self.assertEqual(rows[0]["songs"], ["a", "b"])
+        part = sr.shares([x for r in rows for x in r["songs"]], GENRES)
+        self.assertGreater(part["n"], 0)
+        self.assertAlmostEqual(part["families"]["phonk"], 1.0)
 
 
 if __name__ == "__main__":
