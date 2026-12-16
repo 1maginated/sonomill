@@ -181,7 +181,7 @@ class GenreTaggerHandover(TempCase):
         import argparse
         from unittest import mock
         from _fixtures import load_script
-        gt = load_script("genre-tagger.py", "genre_tagger_tempo_handover")
+        gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_tempo_handover")
         gt.TEMPO_VALUES = set(tt.tempo_values(ST))
         try:
             self.assertEqual(gt.tag_values({"genres": ["Phonk"], "styles": ["Slowed + Reverb", "Drift Phonk"]}),

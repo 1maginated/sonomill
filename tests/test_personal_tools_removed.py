@@ -28,7 +28,7 @@ class Removed(unittest.TestCase):
 
 class ArtistNames(unittest.TestCase):
     def setUp(self):
-        import artist_names
+        from sonomill.tags import artist_names
         self.n = artist_names
 
     def test_fold_ignores_case_accents_and_punctuation(self):
