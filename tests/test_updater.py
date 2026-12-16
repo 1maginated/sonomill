@@ -1,5 +1,6 @@
 """Roadmap item 30: updater.py installs a release with a backup, a health check and rollback. Every command is faked."""
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -72,8 +73,17 @@ class Base(unittest.TestCase):
         UC._fetch = lambda: [{"tag_name": "v0.2.1"}, {"tag_name": "v0.3.0"}]
         UC._targets = lambda: {}
         self.d = d
+        # 16 Dec 2026: pin the install layout to the fake git checkout above. Inside a Docker container layout() saw
+        # /.dockerenv, said "container" and the updater stopped, so two tests failed only in the sonotest stack.
+        self._layout_env = {k: os.environ.get(k) for k in ("SONO_UPDATE_LAYOUT", "SONO_IN_DOCKER")}
+        os.environ["SONO_UPDATE_LAYOUT"] = "git"
 
     def tearDown(self):
+        for k, v in self._layout_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
         for k, v in self.old.items():
             setattr(UP, k, v)
         UC.CONFIG, UC.STATE, UC.installed, UC._fetch, UC._targets = self.old_uc
@@ -267,6 +277,26 @@ class Tick(Base):
         self.f.cmds.clear()
         self.assertIsNone(UP.tick())
         self.assertEqual([c for c in self.cmd_text() if "checkout" in c], [])
+
+
+class WhereTheTestsRun(Base):
+    """16 Dec 2026: the tests behave the same on a PC and inside the Docker sonotest stack."""
+    def test_the_tests_use_the_git_layout_even_in_docker(self):
+        os.environ["SONO_IN_DOCKER"] = "1"
+        self.assertEqual(UP.layout(), "git")
+
+    def test_a_rolled_back_version_is_not_retried_in_docker_either(self):
+        os.environ["SONO_IN_DOCKER"] = "1"
+        (self.d / "dashboard" / "config.json").write_text(json.dumps({"updates": {"auto": True, "window": "00:00-23:59"}}),
+                                                          encoding="utf-8")
+        self.f.up_after = set()
+        self.assertEqual(UP.tick()["result"], "rolled_back")
+        self.assertIsNone(UP.tick())
+
+    def test_without_the_pin_docker_is_still_detected(self):
+        os.environ.pop("SONO_UPDATE_LAYOUT", None)
+        os.environ["SONO_IN_DOCKER"] = "1"
+        self.assertEqual(UP.layout(), "container")
 
 
 class Policy(unittest.TestCase):
