@@ -32,7 +32,9 @@ The quickest way, with no file to copy:
 The installer then picks this computer's address on the way to the server, sends the code, stores the token it gets back
 (never shown), adds the firewall rule for the server's address only, and finds ComfyUI in its usual folders (the portable
 build or a git install with a `venv`). The server remembers the Worker's address and port in `config.json`
-(`laptop_ip`, `laptop_agent_port`) and its profile. Then turn the laptop switch on in System > Machines.
+(`laptop_ip`, `laptop_agent_port`) and its profile. Then turn the laptop switch on in System > Machines. The Worker
+check uses that paired address from the next check on, so an older `agent_url` in `covers-gate.json` (below) no longer
+matters once a Worker is paired; ComfyUI is looked for at the same address, on the port its `comfy_url` names.
 
 - Without an administrator window the installer prints the one firewall command to run. `-NoFirewall` skips it.
 - `-BindAddress` and `-Port` still choose the address and port by hand; `-PairCode` passes the code without asking.
@@ -156,7 +158,8 @@ Set the `laptop` object in `covers-gate.json` under the Sonomill home folder. Me
 }
 ```
 
-Use the same address you bound the laptop agent to. Add process image names such as `game.exe` to `blocked_processes` if those should prevent a laptop model job from starting. The Sonomill server reads the service token from `worker/worker.token`; do not copy a token from another installation.
+Use the same address you bound the laptop agent to. With a pairing code you can skip `agent_url`: a paired Worker is
+checked at its paired address. Add process image names such as `game.exe` to `blocked_processes` if those should prevent a laptop model job from starting. The Sonomill server reads the service token from `worker/worker.token`; do not copy a token from another installation.
 
 ## Check the connection
 

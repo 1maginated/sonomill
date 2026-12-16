@@ -93,6 +93,16 @@ class CompareTest(unittest.TestCase):
         self.assertEqual((r["state"], r["label"]), ("current", "Up to date"))
         self.assertIn("Sonomill 0.3.1", r["text"])
 
+    def test_matching_files_show_the_servers_beta_version(self):
+        # 16 Dec 2026: a Beta is only a tag, so a Worker installed from a main download says 0.3.0 while its files are
+        # the server's 0.3.1-beta.13 files. Same files means the server's version is the true one.
+        r = W.compare({"code": "abc123abc123", "version": "0.3.0", "seen_at": 5},
+                      {"code": "abc123abc123", "version": "0.3.1-beta.13"})
+        self.assertEqual(r["state"], "current")
+        self.assertEqual(r["version"], "0.3.1-beta.13")
+        self.assertIn("Sonomill 0.3.1-beta.13", r["text"])
+        self.assertNotIn("0.3.0", r["text"])
+
     def test_old_worker_is_update_recommended_not_an_error(self):
         r = W.compare({"code": None, "version": None, "seen_at": 5}, EXP)
         self.assertEqual((r["state"], r["label"]), ("update", "Update recommended"))
