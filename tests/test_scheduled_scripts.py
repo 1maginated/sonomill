@@ -137,7 +137,7 @@ class ArtistStepsTest(unittest.TestCase):
     """artist-new.py and artist-evidence.py on a fresh install: nothing signed off, no caches yet."""
 
     def test_artist_new_waits_for_sign_off(self):
-        AN = load_script("artist-new.py", "artist_new_under_test")
+        AN = load_script("sonomill/tags/artist_new.py", "artist_new_under_test")
         with mock.patch.object(AN, "APPROVED", str(Path(tempfile.mkdtemp()) / "none.json")), \
                 mock.patch.object(AN, "run", side_effect=AssertionError("must not run anything")):
             self.assertEqual(AN.main(), 0)
@@ -150,10 +150,10 @@ class ArtistStepsTest(unittest.TestCase):
     def test_own_tiers_file_wins_over_the_shipped_default(self):
         with tempfile.TemporaryDirectory() as d:
             with mock.patch("sonopaths.NAV", Path(d)):
-                AN = load_script("artist-new.py", "artist_new_tiers_default")
+                AN = load_script("sonomill/tags/artist_new.py", "artist_new_tiers_default")
                 self.assertEqual(Path(AN.TIERF), Path(REPO_DIR) / "artist-write-tiers.default.txt")
                 (Path(d) / "artist-write-tiers.txt").write_text("\ufeff# mine\nweb:likely2\n", encoding="utf-8")
-                AN = load_script("artist-new.py", "artist_new_tiers_own")
+                AN = load_script("sonomill/tags/artist_new.py", "artist_new_tiers_own")
                 self.assertEqual(Path(AN.TIERF), Path(d) / "artist-write-tiers.txt")
 
     @unittest.skipUnless(_have("mutagen"), "needs mutagen")
@@ -165,7 +165,7 @@ class ArtistStepsTest(unittest.TestCase):
         make_mp3(str(lib / "aaaaaaaaaaa.mp3"), {"TIT2": "Some Artist - Song", "TPE1": "Some Artist - Topic"})
         env = {"ARTIST_EVIDENCE_OUTDIR": str(tmp)}
         with mock.patch.dict(os.environ, env):
-            AE = load_script("artist-evidence.py", "artist_evidence_under_test")
+            AE = load_script("sonomill/tags/artist_evidence.py", "artist_evidence_under_test")
         for name in ("META", "RESULTS", "AI_REVIEW", "AI_MATCH", "NAMES"):
             setattr(AE, name, tmp / getattr(AE, name).name)
         AE.LIB = lib
@@ -177,7 +177,7 @@ class ArtistStepsTest(unittest.TestCase):
         self.assertEqual(AE.main(), 0)
 
     def test_protected_names_are_not_split(self):
-        AE = load_script("artist-evidence.py", "artist_evidence_split")
+        AE = load_script("sonomill/tags/artist_evidence.py", "artist_evidence_split")
         self.assertEqual(AE.split_names("Tyler, The Creator & Kali Uchis", AE.STARTER_PROTECTED), ["Tyler, The Creator", "Kali Uchis"])
 
 
@@ -191,7 +191,7 @@ class RepairTest(unittest.TestCase):
             self.assertIn("c.txt", RB.download_cmd("aaaaaaaaaaa", Path("tmp")))
 
     def test_no_hard_coded_server_paths(self):
-        for f in ("repair-bad-audio.py", "artist-evidence.py", "artist-new.py", "speed-tiers.py", "nowplaying-capture.py", "sonomill/lyrics/sync.py"):
+        for f in ("repair-bad-audio.py", "sonomill/tags/artist_evidence.py", "sonomill/tags/artist_new.py", "speed-tiers.py", "nowplaying-capture.py", "sonomill/lyrics/sync.py"):
             src = (Path(REPO_DIR) / f).read_text(encoding="utf-8")
             for p in (r"D:\Music", r"C:\navidrome", r"D:\NavidromeData"):
                 self.assertNotIn(p, src, f)

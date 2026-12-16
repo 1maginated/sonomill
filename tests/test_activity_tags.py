@@ -191,7 +191,7 @@ class GenreTaggerHandover(TempCase):
     """With a Gym source in config, genre-tagger.py neither adds nor removes Gym; it keeps the file's own value."""
     def setUp(self):
         super().setUp()
-        self.gt = load_script("genre-tagger.py", "genre_tagger_handover_under_test")
+        self.gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_handover_under_test")
 
     def test_tag_values(self):
         gt = self.gt
@@ -217,7 +217,7 @@ class GenreTaggerHandoverRun(TempCase):
     """genre-tagger.run() with Gym handed over: a genre rewrite keeps the file's Gym value and never adds one."""
     def test_write_phase(self):
         import argparse
-        gt = load_script("genre-tagger.py", "genre_tagger_handover_run")
+        gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_handover_run")
         lib = Path(self.t("library")); lib.mkdir()
         for v in ("keep0000001", "none0000001"):
             (lib / (v + ".mp3")).write_bytes(b"x")

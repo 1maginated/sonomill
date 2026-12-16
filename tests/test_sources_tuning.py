@@ -159,7 +159,7 @@ class NspPool(unittest.TestCase):
 
 class GenreTagger(unittest.TestCase):
     def test_page_genre_is_a_hint_and_no_youtube_lookup(self):
-        g = load_script("genre-tagger.py", "genre_tagger_under_test")
+        g = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_under_test")
         import extsources
         rec = {"key": "sc-1", "platform": "soundcloud", "title": "Song", "original_title": "Ann - Song (Free DL)",
                "artist": "Ann", "genre": "Hip-hop & Rap"}

@@ -119,7 +119,7 @@ def _frames(path):
 @unittest.skipUnless(HAVE_MUTAGEN, "mutagen not installed")
 class CleanTags(Temp):
     def test_artist_dash_title_video(self):
-        import tagclean
+        from sonomill.tags import tagclean
         p = self.tmp / "abcdefghijk.mp3"
         _mp3(p, "Kordhell - Murder In My Mind (Official Music Video)", "Phonk Uploads")
         self.assertTrue(tagclean.clean_youtube_tags(p))
@@ -130,7 +130,7 @@ class CleanTags(Temp):
         self.assertIsNone(f["UPLOADER"], "artist-tagger.py owns UPLOADER; writing it would stop its later pass")
 
     def test_topic_channel_names_the_artist(self):
-        import tagclean
+        from sonomill.tags import tagclean
         p = self.tmp / "abcdefghijl.mp3"
         _mp3(p, "Blinding Lights", "The Weeknd - Topic")
         tagclean.clean_youtube_tags(p)
@@ -138,7 +138,7 @@ class CleanTags(Temp):
         self.assertEqual((f["artist"], f["title"]), ("The Weeknd", "Blinding Lights"))
 
     def test_runs_once(self):
-        import tagclean
+        from sonomill.tags import tagclean
         p = self.tmp / "abcdefghijm.mp3"
         _mp3(p, "A - B", "Chan")
         self.assertTrue(tagclean.clean_youtube_tags(p))
@@ -146,7 +146,7 @@ class CleanTags(Temp):
         self.assertEqual(_frames(p)["orig"], "A - B")
 
     def test_dry_run_and_undo(self):
-        import tagclean
+        from sonomill.tags import tagclean
         p = self.tmp / "abcdefghijp.mp3"
         _mp3(p, "Kordhell - Murder In My Mind (Official Video)", "Phonk Uploads")
         tagclean.main(["--dry-run", str(p)])
@@ -157,7 +157,7 @@ class CleanTags(Temp):
         self.assertEqual((f["artist"], f["title"], f["orig"]), ("Phonk Uploads", "Kordhell - Murder In My Mind (Official Video)", None))
 
     def test_switch_off_keeps_raw_tags(self):
-        import tagclean
+        from sonomill.tags import tagclean
         p = self.tmp / "abcdefghijn.mp3"
         _mp3(p, "A - B", "Chan")
         with mock.patch.object(tagclean, "enabled", return_value=False):
@@ -165,7 +165,7 @@ class CleanTags(Temp):
         self.assertEqual(_frames(p)["artist"], "Chan")
 
     def test_artist_evidence_still_sees_the_channel(self):
-        import tagclean
+        from sonomill.tags import tagclean
         p = self.tmp / "abcdefghijo.mp3"
         _mp3(p, "Kordhell - Murder In My Mind", "Phonk Uploads")
         tagclean.clean_youtube_tags(p)

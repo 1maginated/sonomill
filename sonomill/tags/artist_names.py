@@ -9,7 +9,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sonomill.tags  # noqa: F401,E402  (puts the app folder, where sonopaths lives, on the import path)
 import sonopaths
 
 ALIASES_TSV = Path(sonopaths.NAV) / "artist-aliases.tsv"

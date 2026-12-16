@@ -27,7 +27,7 @@ class AlbumsApplyTest(TempCase):
             f.write("id\tvid\toutcome\tproposed_album\tartist\n")
             for vid, (o, alb, frames, _) in SONGS.items():
                 f.write("id-%s\t%s\t%s\t%s\t%s\n" % (vid, vid, o, alb, frames["TPE1"]))
-        m = load_script("albums-apply.py", "albums_apply_under_test")
+        m = load_script("sonomill/tags/albums_apply.py", "albums_apply_under_test")
         m.PLAN_TSV, m.BACKUP, m.LOGF, m.LOCK = plan, self.t("backup.jsonl"), self.t("log.jsonl"), self.t("apply.lock")
         m.NDB, m.LIB, m.ROOT = make_db(self.t("navidrome.db")), self.t("library"), self.tmp
         m.P = lambda n: os.path.join(self.tmp, n)

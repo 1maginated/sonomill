@@ -22,7 +22,7 @@ class ArtistTaggerTest(TempCase):
         super().setUp()
         lib = self.t("library"); os.makedirs(lib)
         self.files = {i: make_mp3(os.path.join(lib, i + ".mp3"), fr, PIC) for i, (fr, _) in SONGS.items()}
-        m = load_rooted("artist-tagger.py", "artist_tagger_under_test")
+        m = load_rooted("sonomill/tags/artist_tagger.py", "artist_tagger_under_test")
         m.set_frames(self.files["vid00000004"], {"UPLOADER": ["Original Uploader"]})
         with open(self.t("review.tsv"), "w", encoding="utf-8") as f:
             f.write("id\tcorrect artist (yours)\n" + "".join("%s\t%s\n" % (i, a) for i, (_, a) in SONGS.items()))
