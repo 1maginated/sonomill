@@ -122,20 +122,37 @@ if ($Server -and -not $TokenFile) {
     if (-not $PairCode) { $PairCode = Read-Host 'Pairing code from Settings > Worker on the server (such as K7QM-3XRD)' }
     if (-not $PairCode.Trim()) { Fail 'No pairing code. Press "Pair a Worker" in Settings > Worker on the server, then run this again.' }
     $pairBody = @{ code = $PairCode.Trim(); port = $Port; address = $BindAddress; name = $env:COMPUTERNAME; profile = $WorkerProfile } | ConvertTo-Json
-    try {
-        $paired = Invoke-RestMethod -Method Post -Uri $pairUrl -Body $pairBody -ContentType 'application/json' -TimeoutSec 20 `
-            -Headers @{ 'X-Sonomill' = '1' }
-    } catch {
-        $why = $_.ErrorDetails.Message
-        try { $why = ($why | ConvertFrom-Json).error } catch { }
-        if (-not $why -and -not $_.Exception.Response) {
-            # 16 Dec 2026: no answer at all (timed out or refused) means the address can't be reached from here.
-            Fail ("Couldn't reach the Sonomill server at $pairUrl. Copy the command from Settings > Worker again, which " +
-                  "shows the address that page opens with, and check that the page opens in a browser on this computer " +
-                  "(with Tailscale on, if you use it). ($($_.Exception.Message))")
+    # 16 Dec 2026 (owner's run on beta.13): a bare host:4540 times out when the dashboard listens on the server PC only.
+    # With no https:// given, try the address the Sonomill page usually opens with (Tailscale Serve: https://<host>/sonomill)
+    # before giving up. Only "no answer at all" moves on; an answer from Sonomill (a wrong code) stops at once.
+    $tries = @(@{ url = $pairUrl; base = $base })
+    if (-not $base) { $tries += @{ url = ('https://{0}/sonomill/api/worker/pair' -f $serverHost); base = ('https://{0}/sonomill' -f $serverHost) } }
+    $paired = $null; $unreached = @()
+    foreach ($t in $tries) {
+        try {
+            $paired = Invoke-RestMethod -Method Post -Uri $t.url -Body $pairBody -ContentType 'application/json' -TimeoutSec 20 `
+                -Headers @{ 'X-Sonomill' = '1' }
+            if ($t.base -and $t.base -ne $base) { Write-Output "Reached the server through $($t.base), the address the Sonomill page opens with." }
+            $base = $t.base; $pairUrl = $t.url
+            break
+        } catch {
+            $err = $_
+            $why = $err.ErrorDetails.Message
+            $fromSonomill = $false
+            try { $why = ($why | ConvertFrom-Json).error; $fromSonomill = [bool]$why } catch { }
+            if (-not $err.Exception.Response -or ($t.url -ne $tries[0].url -and -not $fromSonomill)) {
+                # no answer (timed out or refused), or the fallback reached something that isn't Sonomill
+                $unreached += "$($t.url) ($($err.Exception.Message))"
+                continue
+            }
+            if (-not $why) { $why = $err.Exception.Message }
+            Fail "Pairing didn't work: $why"
         }
-        if (-not $why) { $why = $_.Exception.Message }
-        Fail "Pairing didn't work: $why"
+    }
+    if (-not $paired) {
+        Fail ("Couldn't reach the Sonomill server at " + ($unreached -join ' or ') + ". Copy the command from " +
+              "Settings > Worker again, which shows the address that page opens with, and check that the page opens in a " +
+              "browser on this computer (with Tailscale on, if you use it).")
     }
     $token = [string]$paired.token
     if ($token.Length -lt 40) { Fail 'The server sent no usable token. Make a new pairing code and try again.' }
