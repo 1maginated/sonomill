@@ -329,7 +329,7 @@ def tempo_external():
     (decided by the title). -> the lower-case values this tagger then never writes and keeps as the file has them; empty = off."""
     try:
         import mixplan
-        import tempo_tags
+        from sonomill.audio import tempo_tags
         st = tempo_tags.settings(mixplan.read_config(_sp.CONFIG_FILE))
         return set(tempo_tags.tempo_values(st)) if st["enabled"] else set()
     except Exception:

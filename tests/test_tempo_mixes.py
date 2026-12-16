@@ -14,7 +14,7 @@ from _fixtures import TempCase, make_mp3  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-import tempo_tags as tt  # noqa: E402
+from sonomill.audio import tempo_tags as tt  # noqa: E402
 
 
 class DailyMixTempo(TempCase):

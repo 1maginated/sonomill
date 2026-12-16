@@ -33,6 +33,14 @@ MOVED = {
     "genre-tagger.py": "sonomill.tags.genre_tagger",
     "gym-classify.py": "sonomill.tags.gym_classify",
     "tagclean.py": "sonomill.tags.tagclean",
+    # 16 Dec 2026, sixth area: audio (sonomill/audio/)
+    "mix-detect.py": "sonomill.audio.mix_detect",
+    "repair-bad-audio.py": "sonomill.audio.repair_bad_audio",
+    "replaygain-scan.py": "sonomill.audio.replaygain_scan",
+    "speed-match.py": "sonomill.audio.speed_match",
+    "speed-tiers.py": "sonomill.audio.speed_tiers",
+    "talkclass.py": "sonomill.audio.talkclass",
+    "tempo_tags.py": "sonomill.audio.tempo_tags",
 }
 
 

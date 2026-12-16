@@ -29,7 +29,7 @@ import json
 import random
 import re
 
-import tempo_tags as _tempo
+from sonomill.audio import tempo_tags as _tempo
 
 AUTO_GENRE_MIXES = 5          # how many "Daily - <genre>" mixes auto mode makes
 AUTO_MIN_SONGS = 40           # a genre needs this many songs to get its own auto mix

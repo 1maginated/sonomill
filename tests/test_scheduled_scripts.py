@@ -9,8 +9,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _fixtures import load_script, REPO as REPO_DIR  # noqa: E402
 
 NP = load_script("nowplaying-capture.py", "nowplaying_capture_under_test")
-RG = load_script("replaygain-scan.py", "replaygain_scan_under_test")
-ST = load_script("speed-tiers.py", "speed_tiers_under_test")
+RG = load_script("sonomill/audio/replaygain_scan.py", "replaygain_scan_under_test")
+ST = load_script("sonomill/audio/speed_tiers.py", "speed_tiers_under_test")
 
 NOW_LINE = ('time="2026-11-15T04:27:00Z" level=info msg="Now Playing" artist="A \\"B\\"" player="AmpSonic" '
             'requestId=x title="Song" user=milo')
@@ -122,7 +122,7 @@ def _have(*mods):
 class SpeedMatchTest(unittest.TestCase):
     def test_measures_a_resampled_copy(self):
         import subprocess
-        SM = load_script("speed-match.py", "speed_match_under_test")
+        SM = load_script("sonomill/audio/speed_match.py", "speed_match_under_test")
         tmp = Path(tempfile.mkdtemp())
         o, e = str(tmp / "o.wav"), str(tmp / "e.wav")
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
@@ -183,7 +183,7 @@ class ArtistStepsTest(unittest.TestCase):
 
 class RepairTest(unittest.TestCase):
     def test_download_uses_the_cookie_setting(self):
-        RB = load_script("repair-bad-audio.py", "repair_bad_audio_under_test")
+        RB = load_script("sonomill/audio/repair_bad_audio.py", "repair_bad_audio_under_test")
         with mock.patch.object(RB.sonopaths, "ytdlp_cookie_args", return_value=[]):
             cmd = RB.download_cmd("aaaaaaaaaaa", Path("tmp"))
         self.assertNotIn("--cookies-from-browser", cmd)
@@ -191,7 +191,7 @@ class RepairTest(unittest.TestCase):
             self.assertIn("c.txt", RB.download_cmd("aaaaaaaaaaa", Path("tmp")))
 
     def test_no_hard_coded_server_paths(self):
-        for f in ("repair-bad-audio.py", "sonomill/tags/artist_evidence.py", "sonomill/tags/artist_new.py", "speed-tiers.py", "nowplaying-capture.py", "sonomill/lyrics/sync.py"):
+        for f in ("sonomill/audio/repair_bad_audio.py", "sonomill/tags/artist_evidence.py", "sonomill/tags/artist_new.py", "sonomill/audio/speed_tiers.py", "nowplaying-capture.py", "sonomill/lyrics/sync.py"):
             src = (Path(REPO_DIR) / f).read_text(encoding="utf-8")
             for p in (r"D:\Music", r"C:\navidrome", r"D:\NavidromeData"):
                 self.assertNotIn(p, src, f)

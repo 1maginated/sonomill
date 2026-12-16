@@ -485,7 +485,7 @@ def _tempo_prefs(uid):
     try:
         import mixplan
         import sonopaths
-        import tempo_tags
+        from sonomill.audio import tempo_tags
         st = tempo_tags.settings(mixplan.read_config(sonopaths.CONFIG_FILE))
     except Exception:
         st = {"enabled": True, "mixes": "mixed", "names": {"slowed": "Slowed"}, "fewer_share": 0.25}

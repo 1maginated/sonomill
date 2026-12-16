@@ -13,7 +13,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _fixtures import load_script  # noqa: E402
 
-ST = load_script("speed-tiers.py", "speed_tiers_previews_under_test")
+ST = load_script("sonomill/audio/speed_tiers.py", "speed_tiers_previews_under_test")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import songid  # noqa: E402
 
@@ -156,7 +156,7 @@ def _have(*mods):
 class RealClip(unittest.TestCase):
     def test_a_30_second_clip_from_mid_song_gives_the_speed(self):
         import subprocess
-        SM = load_script("speed-match.py", "speed_match_previews_under_test")
+        SM = load_script("sonomill/audio/speed_match.py", "speed_match_previews_under_test")
         tmp = Path(tempfile.mkdtemp())
         o, e, clip = str(tmp / "o.wav"), str(tmp / "e.wav"), str(tmp / "clip.wav")
         tone = "aevalsrc=0.4*sin(2*PI*(180+40*mod(floor(t/1.5)\\,7))*t)*(0.5+0.5*sin(2*PI*0.9*t)):s=44100:d=120"
