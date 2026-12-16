@@ -24,8 +24,9 @@ The quickest way, with no file to copy:
    Opened through the Sonomill page's Admin tab, that is the address the page opens with, such as
    `https://your-pc.your-tailnet.ts.net/sonomill`: the installer then pairs through the Sonomill page, which works even
    when the dashboard only listens on the server PC, and the Worker window asks there too. Only when you opened the page on the server itself does it leave
-   `<this server>` for you to fill in. If the installer says it couldn't reach the server, open that same address in a
-   browser on the Worker computer first.
+   `<this server>` for you to fill in. Given a bare address such as `your-pc.your-tailnet.ts.net:4540` that doesn't
+   answer, the installer tries `https://your-pc.your-tailnet.ts.net/sonomill` next before it gives up. If it still says
+   it couldn't reach the server, open the page's address in a browser on the Worker computer first.
 
 3. Type the code when it asks.
 
