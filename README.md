@@ -117,6 +117,8 @@ Sonomill was built with a lot of help from Claude, an AI coding assistant. The a
 request, and the test suite (about 2,000 tests) runs on Windows and Linux for each one; see [CONTRIBUTING.md](CONTRIBUTING.md). Design rules, the logo and brand assets live in [design-system/](design-system/README.md).
 Security problems: [SECURITY.md](SECURITY.md).
 
+Sonomill is free. If it saves you time and you want to say thanks, you can [sponsor its author on GitHub](https://github.com/sponsors/1maginated).
+
 ## License
 
 MIT. See [LICENSE](LICENSE). GPL and AGPL tools (for example AudioMuse-AI) run as separate programs that Sonomill talks to; none of their code is
