@@ -1,6 +1,6 @@
 # Sonomill image (30 Nov 2026, packaging). One image for every Sonomill container: the scheduler, the dashboard and the listen
 # receiver (docker-compose.yml). CPU only; the GPU work happens in the optional Ollama container (profile "gpu").
-#   docker compose build        (or pull ghcr.io/1maginated/sonomill once images are published)
+#   docker compose build        (or pull ghcr.io/1maginated/sonomill:latest, published by .github/workflows/images.yml)
 # ffmpeg and ffprobe as static binaries (yt-dlp's audio extraction, cover crops). A separate program, never linked (GPL).
 FROM mwader/static-ffmpeg:9.1 AS ffmpeg
 # restic (BSD-2) and rclone (MIT) for backup.py, as their official static binaries. Separate programs, only called.

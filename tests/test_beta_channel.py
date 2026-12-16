@@ -212,7 +212,7 @@ class Files(unittest.TestCase):
         self.assertIn("--prerelease", wf)
         self.assertIn("permissions:\n  contents: read", wf, "write access only inside the job")
         for line in wf.splitlines():
-            if "uses:" in line:
+            if "uses:" in line and "uses: ./" not in line:   # ./ = a workflow of this repository (images.yml)
                 self.assertRegex(line, r"@[0-9a-f]{40}", "actions are pinned to a commit")
 
     def test_docs_explain_the_beta_channel(self):
