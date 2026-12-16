@@ -46,10 +46,20 @@ if ($RegisterTask -and $ownTask -and (@($ownTask.Actions | Where-Object { $_.Arg
 }
 
 if (-not $Server -and -not $TokenFile) { Fail 'Pass -Server <the Sonomill server address> to pair with a code, or -TokenFile with a copied token.' }
-$serverIp = $null; $serverPort = 4540; $serverHost = ''
+$serverIp = $null; $serverPort = 4540; $serverHost = ''; $pairUrl = ''
 if ($Server) {
-    $serverHost = $Server.Trim() -replace '^https?://', '' -replace '/.*$', ''
+    # 16 Dec 2026: -Server takes the address the Sonomill page opens with, such as https://your-pc.your-tailnet.ts.net/sonomill
+    # (Settings > Worker shows it). Then the pairing goes through the listener page, which reaches the dashboard even when
+    # the dashboard listens on the server PC only. A bare host:port still pairs with the dashboard directly, as before.
+    $raw = $Server.Trim() -replace '#.*$', '' -replace '\?.*$', ''
+    $serverHost = $raw -replace '^https?://', '' -replace '/.*$', ''
     if ($serverHost -match '^(.+):(\d+)$') { $serverHost = $Matches[1]; $serverPort = [int]$Matches[2] }
+    if ($raw -match '^https?://') {
+        $base = ($raw -replace '/admin(/.*)?$', '').TrimEnd('/')
+        $pairUrl = $base + '/api/worker/pair'
+    } else {
+        $pairUrl = 'http://{0}:{1}/api/worker/pair' -f $serverHost, $serverPort
+    }
     try {
         $serverIp = @([System.Net.Dns]::GetHostAddresses($serverHost) | Where-Object { $_.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork })[0]
     } catch { $serverIp = $null }
@@ -93,12 +103,18 @@ if ($Server -and -not $TokenFile) {
     if (-not $PairCode) { $PairCode = Read-Host 'Pairing code from Settings > Worker on the server (such as K7QM-3XRD)' }
     if (-not $PairCode.Trim()) { Fail 'No pairing code. Press "Pair a Worker" in Settings > Worker on the server, then run this again.' }
     $pairBody = @{ code = $PairCode.Trim(); port = $Port; address = $BindAddress; name = $env:COMPUTERNAME; profile = $WorkerProfile } | ConvertTo-Json
-    $pairUrl = 'http://{0}:{1}/api/worker/pair' -f $serverHost, $serverPort
     try {
-        $paired = Invoke-RestMethod -Method Post -Uri $pairUrl -Body $pairBody -ContentType 'application/json' -TimeoutSec 20
+        $paired = Invoke-RestMethod -Method Post -Uri $pairUrl -Body $pairBody -ContentType 'application/json' -TimeoutSec 20 `
+            -Headers @{ 'X-Sonomill' = '1' }
     } catch {
         $why = $_.ErrorDetails.Message
         try { $why = ($why | ConvertFrom-Json).error } catch { }
+        if (-not $why -and -not $_.Exception.Response) {
+            # 16 Dec 2026: no answer at all (timed out or refused) means the address can't be reached from here.
+            Fail ("Couldn't reach the Sonomill server at $pairUrl. Copy the command from Settings > Worker again, which " +
+                  "shows the address that page opens with, and check that the page opens in a browser on this computer " +
+                  "(with Tailscale on, if you use it). ($($_.Exception.Message))")
+        }
         if (-not $why) { $why = $_.Exception.Message }
         Fail "Pairing didn't work: $why"
     }

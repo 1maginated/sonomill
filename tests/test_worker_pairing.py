@@ -204,12 +204,21 @@ class PairCommand(unittest.TestCase):
         script = helper.group(0) + r"""
 console.log(JSON.stringify([
   pairServer('desktop-b9654ov.tail288c26.ts.net', 4540), pairServer('192.168.1.5', 4600), pairServer('localhost', 4540),
-  pairServer('127.0.0.1', 4540), pairServer('[::1]', 4540), pairServer('', 4540), pairServer('box.lan', undefined)]));
+  pairServer('127.0.0.1', 4540), pairServer('[::1]', 4540), pairServer('', 4540), pairServer('box.lan', undefined),
+  pairServer('desktop-b9654ov.tail288c26.ts.net', 4540, 'https://desktop-b9654ov.tail288c26.ts.net', '/sonomill/'),
+  pairServer('100.70.113.119', 4540, 'http://100.70.113.119:8090', '/'),
+  pairServer('localhost', 4540, 'http://localhost:8090', '/sonomill/')]));
 """
         out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertEqual(json.loads(out.stdout), ["desktop-b9654ov.tail288c26.ts.net:4540", "192.168.1.5:4600", None, None,
-                                                  None, None, "box.lan:4540"])
+                                                  None, None, "box.lan:4540",
+                                                  "https://desktop-b9654ov.tail288c26.ts.net/sonomill",
+                                                  "http://100.70.113.119:8090", None])
+
+    def test_page_passes_the_admin_tab_address(self):
+        js = self.JS.read_text(encoding="utf-8")
+        self.assertIn("pairServer(location.hostname, port, location.origin, (globalThis.SONO_ADMIN || {}).home)", js)
 
 
 class Route(Base):
@@ -254,6 +263,60 @@ class Route(Base):
         self.assertEqual(st, 403)
         self.assertNotIn("token", out)
 
+    def _proxy_token(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        f = Path(tmp.name) / "proxy.token"
+        f.write_text("P" * 43, encoding="ascii")
+        patch = mock.patch.object(self.server, "PROXY_TOKEN", f)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.server._ptok.update(mt=None, v=None)
+        self.addCleanup(self.server._ptok.update, mt=None, v=None)
+        return "P" * 43
+
+    def test_the_listener_page_passes_a_pairing_on_with_the_workers_address(self):
+        """16 Dec 2026: the installer pairs through the listener page (adminproxy.pair) when port 4540 isn't reachable."""
+        tok = self._proxy_token()
+        seen = {}
+
+        def fake(code, ip, port, name, profile, address):
+            seen.update(ip=ip, code=code)
+            return 200, {"ok": True, "token": "t" * 43}
+        with mock.patch.object(W, "redeem", fake):
+            st, out = self.post({"code": "K7QM-3XRD", "port": 8190}, {"X-Sonomill-Proxy": tok, "X-Sonomill-Pair": "100.73.221.87"})
+        self.assertEqual(st, 200)
+        self.assertEqual(seen, {"ip": "100.73.221.87", "code": "K7QM-3XRD"})
+
+    def test_adminproxy_pair_reaches_the_dashboard(self):
+        tok = self._proxy_token()
+        from sonoweb import adminproxy
+        seen = {}
+
+        def fake(code, ip, port, name, profile, address):
+            seen.update(ip=ip, port=port, address=address)
+            return 200, {"ok": True, "token": "t" * 43}
+        with mock.patch.object(W, "redeem", fake), mock.patch.object(adminproxy, "token", lambda: tok):
+            st, out = adminproxy.pair({"code": "K7QM-3XRD", "port": 8190, "address": LAN}, "100.73.221.87",
+                                      port=self.httpd.server_address[1])
+        self.assertEqual((st, out.get("ok")), (200, True))
+        self.assertEqual(seen, {"ip": "100.73.221.87", "port": 8190, "address": LAN})
+
+    def test_a_pairing_header_needs_a_valid_token_and_an_address(self):
+        tok = self._proxy_token()
+        with mock.patch.object(W, "redeem", lambda *a: (200, {"token": "x"})):
+            st, out = self.post({"code": "K7QM-3XRD", "port": 8190}, {"X-Sonomill-Proxy": "Q" * 43, "X-Sonomill-Pair": LAN})
+            self.assertEqual(st, 403)
+            self.assertNotIn("token", out)
+            st, out = self.post({"code": "K7QM-3XRD", "port": 8190}, {"X-Sonomill-Proxy": tok, "X-Sonomill-Pair": "not-an-ip"})
+            self.assertEqual(st, 400)
+            self.assertNotIn("token", out)
+
+    def test_the_admin_tab_proxy_never_passes_the_pairing_header(self):
+        from sonoweb import adminproxy
+        self.assertNotIn(adminproxy.PAIR_HEADER, adminproxy.PASS_REQ)
+        self.assertEqual(adminproxy.PAIR_HEADER, self.server.PAIR_HEADER)
+
     def test_never_through_the_listener_proxy(self):
         with mock.patch.object(W, "redeem", lambda *a: (200, {"token": "x"})):
             st, out = self.post({"code": "K7QM-3XRD", "port": 8190}, {"X-Sonomill-Proxy": "T" * 43})
@@ -273,6 +336,15 @@ class Installer(unittest.TestCase):
         self.assertIn("python_embeded\\python.exe", ps)
         self.assertNotIn("Write-Output $token", ps)
         self.assertNotIn("Write-Output \"$token", ps)
+
+    def test_installer_takes_the_page_address_and_says_when_it_cant_reach_it(self):
+        """16 Dec 2026 (owner's real run): -Server https://host/sonomill pairs through the listener page; a timeout says what to check."""
+        ps = (ROOT / "worker" / "install.ps1").read_text(encoding="utf-8")
+        self.assertIn("if ($raw -match '^https?://')", ps)
+        self.assertIn("-replace '/admin(/.*)?$', ''", ps)
+        self.assertIn("$pairUrl = $base + '/api/worker/pair'", ps)
+        self.assertIn("'X-Sonomill' = '1'", ps)
+        self.assertIn("Couldn't reach the Sonomill server at $pairUrl", ps)
 
     def test_worker_page_has_the_pair_section(self):
         js = (ROOT / "dashboard" / "static" / "app" / "js" / "pages" / "workersettings.js").read_text(encoding="utf-8")

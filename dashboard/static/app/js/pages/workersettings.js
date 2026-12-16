@@ -129,12 +129,15 @@ function formHtml(d, draft) {
 }
 
 // pairserver:start
-// 16 Dec 2026 (Milique): the -Server value for install.ps1. The installer talks to the dashboard port directly, so it is the
-// page's own host name with that port, whatever port the page itself came through (the https Tailscale address has none).
-// A loopback name is no use on another computer: null, and the page asks for this server's address instead.
-function pairServer(hostname, port) {
+// 16 Dec 2026 (Milique): the -Server value for install.ps1. Opened through the Sonomill page's Admin tab (home is that
+// page's address, such as /sonomill/), it is the address this page opens with, and the installer pairs through the
+// listener page, which reaches the dashboard even when the dashboard listens on the server PC only. Opened on the
+// dashboard itself, it is the page's host name with the dashboard port. A loopback name is no use on another computer:
+// null, and the page asks for this server's address instead.
+function pairServer(hostname, port, origin, home) {
   const h = String(hostname || '').toLowerCase();
   if (!h || h === 'localhost' || h === '[::1]' || h === '::1' || /^127\./.test(h)) return null;
+  if (origin && typeof home === 'string' && home.startsWith('/')) return String(origin) + home.replace(/\/+$/, '');
   return h + ':' + (Number(port) || 4540);
 }
 // pairserver:end
@@ -143,7 +146,7 @@ function pairHtml(p, fresh, port) {
   const last = p && p.last;
   const lastLine = last ? `Last paired: <b>${esc(last.name || 'a Worker')}</b> at <span class="num">${esc(last.address)}:${esc(last.port)}</span>, ${esc(age(Date.now() / 1000 - last.at))} ago.`
     : 'No Worker has been paired with a code yet. A Worker set up with a copied token keeps working.';
-  const host = pairServer(location.hostname, port);
+  const host = pairServer(location.hostname, port, location.origin, (globalThis.SONO_ADMIN || {}).home);
   if (fresh) {
     const until = new Date(fresh.expires * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
     return `<p class="muted">${lastLine}</p>
