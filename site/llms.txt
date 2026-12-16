@@ -1,6 +1,6 @@
 # Sonomill
 
-> Sonomill is a free, open-source (MIT) add-on for Navidrome, the self-hosted music server. It turns the YouTube, SoundCloud and Bandcamp playlists you choose into a clean, tagged music library with synced lyrics, clean square covers and daily mixes, and you listen in any Subsonic app.
+> Sonomill is a free, open-source (MIT) all-in-one companion for Navidrome, the self-hosted music server. It builds daily mixes from what each listener plays, gives every listener an account and a home page, and keeps the server healthy with a dashboard, nightly backups, alerts and automatic updates. It also adds songs from the YouTube, SoundCloud and Bandcamp playlists you choose, with clean tags, square covers and synced lyrics. You listen in any Subsonic app.
 
 Sonomill runs on your own computer: Windows, Linux or a NAS, with Docker Compose, or with pipx on Windows without Docker. The core works on a 2-core CPU with 4 GB of memory; AI extras (genre tagging, playlist from a description, AI covers) are off until switched on, and a graphics card is optional. yt-dlp and other GPL tools run as separate programs. Sonomill has no analytics or telemetry and is not affiliated with YouTube, Google, SoundCloud, Bandcamp, Spotify or Navidrome.
 
