@@ -388,7 +388,8 @@ def heartbeat():
 
 
 def video_id(path):
-    return path.stem          # your files are named <youtube id>.mp3 (SoundCloud / Bandcamp songs: sc-/bc-<id>)
+    import songkey   # <youtube id>.mp3 or sc-/bc-<id>.mp3 keep their name; other files: songkey.py (48a)
+    return songkey.of(path)
 
 
 def _source_meta(vid):
