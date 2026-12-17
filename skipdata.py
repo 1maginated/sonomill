@@ -68,8 +68,8 @@ _cache = {"events": {}, "net": {}}   # per user (multi-user slice 2): {uid: valu
 
 
 def _stem(song):
-    s = str(song).replace("\\", "/").rsplit("/", 1)[-1]
-    return s[:-4] if s.lower().endswith(".mp3") else s
+    import songkey   # 17 Dec 2026 (48a): one key rule for every format
+    return songkey.of(song)
 
 
 # ------------------------------------------------------------------------------------------ judging

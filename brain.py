@@ -60,8 +60,8 @@ _cache = {"mtime": None, "weights": {}}
 
 def _stem(song):
     """'FULL PLAYLIST V2/abc.mp3' or 'abc.mp3' or 'abc' -> 'abc' (same rule as freshness.py)."""
-    s = str(song).replace("\\", "/").rsplit("/", 1)[-1]
-    return s[:-4] if s.lower().endswith(".mp3") else s
+    import songkey   # 17 Dec 2026 (48a): one key rule for every format
+    return songkey.of(song)
 
 
 def _load():
