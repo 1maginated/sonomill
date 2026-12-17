@@ -165,19 +165,20 @@ class DailyMixesTest(CollectionCase):
         super().setUp()
         self.rec = sc.add("Old country", str(self.src), listeners=["u1", "u2"], mix="like")
         sc.mirror(self.rec, apply=True, log=self.logs.append)
-        for p in (mock.patch.object(DM, "read_genres", lambda p: ["Country"]),
+        for p in (mock.patch.object(DM, "read_any_genres", lambda p: ["Country"]),
                   mock.patch.object(ndread, "collection_played_paths", lambda uid=None, con=None: set())):
             p.start(); self.addCleanup(p.stop)
         self.cache = self.t("dm-cache.json")
 
     def test_owner_lines_reach_the_listeners_mount(self):
         got = DM.collection_songs(self.lib, "u1", dry=False, cache_path=self.cache)
-        self.assertEqual(got, {"../listeners/_shared/old-country/Hank/1957/02 Other.mp3": ["Country"]},
-                         "MP3s only, as a path from /music")
+        self.assertEqual(got, {"../listeners/_shared/old-country/Hank/1957/01 Song.flac": ["Country"],
+                               "../listeners/_shared/old-country/Hank/1957/02 Other.mp3": ["Country"]},
+                         "every format Daily Mixes reads (48a), as a path from /music")
 
     def test_listener_lines_resolve_on_this_computer(self):
         got = DM.collection_songs(self.lib, "u2", dry=False, cache_path=self.cache)
-        (line,) = got
+        line = next(l for l in got if l.endswith(".mp3"))
         target = (self.lib / "_playlists" / "u2" / ("../../" + line)).resolve()
         self.assertTrue(target.samefile(sc.folder(self.rec) / "Hank/1957/02 Other.mp3"))
 

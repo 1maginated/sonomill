@@ -176,6 +176,50 @@ def write_if_changed(path: Path, text: str, dry: bool) -> bool:
     return True
 
 
+def _formats():
+    """sonomill/tags/formats.py (48b), or None on an install without it: then only MP3s are read, as before 48a."""
+    try:
+        from sonomill.tags import formats
+        return formats
+    except Exception:
+        return None
+
+
+def readable(path) -> bool:
+    """A song whose genres Daily Mixes can read: MP3, and since 17 Dec 2026 (roadmap 48a) FLAC, Ogg, Opus and M4A."""
+    ext = Path(path).suffix.lower()
+    if ext == ".mp3":
+        return True
+    f = _formats()
+    return bool(f and ext in f.EXTS)
+
+
+def song_key(rel) -> str:
+    """The key a song is known by elsewhere (plays, mix lists, versions): songkey.py, which gives every MP3 its file name
+    without .mp3 as before, and another file its Sonomill id or an "f-" key from its path."""
+    try:
+        import songkey
+        return songkey.of(rel)
+    except Exception:
+        return Path(rel).stem
+
+
+def read_any_genres(path: Path) -> list[str]:
+    """Genres of any readable song; an MP3 is read exactly as before. Only reads: nothing is written to the file."""
+    if Path(path).suffix.lower() == ".mp3":
+        return read_genres(path)
+    f = _formats()
+    try:
+        out = []
+        for g in (f.read_genres(path) if f else []):
+            g = str(g).strip()
+            if g and g not in out:
+                out.append(g)
+        return out
+    except Exception:
+        return []
+
+
 def read_genres(path: Path) -> list[str]:
     try:
         frame = ID3(path).get("TCON")
@@ -192,11 +236,14 @@ def read_genres(path: Path) -> list[str]:
 
 
 def scan(lib: Path, cache_path: str, dry: bool) -> dict[str, list[str]]:
-    """relative path -> genres, re-reading tags only for files that changed."""
+    """relative path -> genres, re-reading tags only for files that changed. Every readable format (readable()); the
+    cache keeps one entry per file, so an MP3's entry is the same as before."""
     cache = load_json(cache_path, {})
     songs, fresh_cache = {}, {}
     dirty = False
-    for p in lib.rglob("*.mp3"):
+    for p in sorted(lib.rglob("*")):
+        if not readable(p) or not p.is_file():
+            continue
         rel = p.relative_to(lib).as_posix()
         try:
             st = p.stat()
@@ -207,7 +254,7 @@ def scan(lib: Path, cache_path: str, dry: bool) -> dict[str, list[str]]:
         if hit and hit[:2] == sig:
             genres = hit[2]
         else:
-            genres = read_genres(p)
+            genres = read_any_genres(p)
             dirty = True
         songs[rel] = genres
         fresh_cache[rel] = sig + [genres]
@@ -228,6 +275,22 @@ def genre_index(songs):
     return counts, spelling
 
 
+def lrc_index(lib: Path) -> set:
+    """The synced lyrics files: each one's file name without .lrc (how an MP3 named by its id finds its lyrics, as
+    before) and its path inside the library without .lrc, in lower case (how any other song finds the one next to it)."""
+    out = set()
+    for p in lib.rglob("*.lrc"):
+        out.add(p.stem)
+        out.add(p.relative_to(lib).with_suffix("").as_posix().lower())
+    return out
+
+
+def has_lrc(rel, lrc) -> bool:
+    if rel.lower().endswith(".mp3"):
+        return Path(rel).stem in lrc
+    return rel.rsplit(".", 1)[0].lower() in lrc
+
+
 def theme_pool(t, songs, counts, ranks, lrc):
     """Songs matching a Wild Card theme, or None when the data it needs isn't available."""
     low = {rel: {g.lower() for g in gs} for rel, gs in songs.items()}
@@ -242,7 +305,7 @@ def theme_pool(t, songs, counts, ranks, lrc):
         exc = {g.lower() for g in t["exclude"]}
         pool = {r for r in pool if not (low[r] & exc)}
     if t.get("lyrics"):
-        pool = {r for r in pool if Path(r).stem in lrc}
+        pool = {r for r in pool if has_lrc(r, lrc)}
     if t.get("blend"):
         pool = {r for r in pool if len(low[r] - CONTEXT_TAGS) >= 2}
     if t.get("rare"):
@@ -282,7 +345,7 @@ def load_energy(audio_path: str, songs):
     p = Path(audio_path)
     if not p.exists():
         return None, f"audio features file not found ({audio_path})", None
-    stems = {Path(rel).stem: rel for rel in songs}
+    stems = {Path(rel).stem: rel for rel in songs if rel.lower().endswith(".mp3")}   # the features cover Sonomill's MP3s
     rows, seen_keys = {}, set()
     with p.open(encoding="utf-8", errors="replace") as f:
         for line in f:
@@ -472,7 +535,7 @@ def user_scope(songs, lib):
     mine = {v for v, h in sources.refs().items() if any(u == me for u, _r in h)}
     tp = f"_trials/{me}/"
     keep = {k: g for k, g in songs.items()
-            if (k.startswith((_sp.MAIN_PREFIX, "_store/")) and Path(k).stem in mine) or k.startswith(tp)}
+            if (k.startswith((_sp.MAIN_PREFIX, "_store/")) and song_key(k) in mine) or k.startswith(tp)}
     rec = _users.get(me)
     out = (lib / "_playlists" / me) if rec.get("delivery") == "files" else (_users.state_dir(me) / "mixes")
     return keep, tp, out, "../../"
@@ -498,7 +561,7 @@ def nsp_text(name, comment, genres, exclude, limit, pool=None) -> str:
 
 # ----------------------------------------------------------------------- main
 def collection_songs(lib, me, dry, cache_path=None):
-    """17 Dec 2026 (roadmap 48d step 2): the MP3s of the shared collections this user's admin let into their mixes
+    """17 Dec 2026 (roadmap 48d step 2): the songs of the shared collections this user's admin let into their mixes
     (shared_collections.py: "like" = all of them, "played" = the ones they played or liked). -> {list line: genres}.
     The owner's lists sit in the library root (/music in Navidrome), so their lines go up to /listeners; another
     listener's lists sit in library/_playlists/<uid>/ and listener_library.py rewrites the line for their own library.
@@ -520,7 +583,7 @@ def collection_songs(lib, me, dry, cache_path=None):
     cache, fresh, out = load_json(cache_path, {}), {}, {}
     owner = me == _users.OWNER_UID
     for p, c in files.items():
-        if p.suffix.lower() != ".mp3":          # Daily Mixes read MP3 genres today (48a widens it)
+        if not readable(p):                     # every format Daily Mixes reads (48a)
             continue
         if owner:
             nd = "%s/%s" % (sc.nd_path(c), p.relative_to(sc.folder(c)).as_posix())
@@ -535,7 +598,7 @@ def collection_songs(lib, me, dry, cache_path=None):
         except OSError:
             continue
         sig, hit = [int(st.st_mtime), st.st_size], cache.get(str(p))
-        genres = hit[2] if hit and hit[:2] == sig else read_genres(p)
+        genres = hit[2] if hit and hit[:2] == sig else read_any_genres(p)
         fresh[str(p)] = sig + [genres]
         out[line] = genres
     if fresh != cache and not dry:
@@ -574,13 +637,13 @@ def main():
     dstate = load_json(DISCOVERY_STATE, {})
     owner_kept = {vid for vid, t in (dstate.get("tracks") or {}).items()
                   if t.get("owner_playlist") and t.get("status") == "kept"}
-    full_ids = {Path(k).stem for k in songs if k.startswith(_sp.MAIN_PREFIX)}
+    full_ids = {song_key(k) for k in songs if k.startswith(_sp.MAIN_PREFIX)}
     trial_songs, normal_songs = {}, {}
     for k, genres in songs.items():
         if not k.startswith(TRIAL_PREFIX):
             normal_songs[k] = genres
             continue
-        vid = Path(k).stem
+        vid = song_key(k)
         if vid in owner_kept:
             if vid not in full_ids:
                 normal_songs[k] = genres
@@ -594,7 +657,7 @@ def main():
         import mixlist
         _mx = mixlist.stems()
         if _mx:
-            songs = {k: g for k, g in songs.items() if Path(k).stem not in _mx}
+            songs = {k: g for k, g in songs.items() if song_key(k) not in _mx}
     except Exception:
         pass
     counts, spelling = genre_index(songs)
@@ -751,7 +814,7 @@ def main():
 
     # 3. wild card - a different theme every day
     wc = WILD_CARD
-    lrc = {p.stem for p in lib.rglob("*.lrc")}
+    lrc = lrc_index(lib)
     usable = []
     for t in mp["themes"]:
         pool = theme_pool(t, songs, counts, ranks, lrc)

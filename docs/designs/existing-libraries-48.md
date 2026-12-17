@@ -36,6 +36,12 @@ version, and Sonomill's jobs also run on files Navidrome hasn't scanned yet.
 Tests: keys for each kind of name, the same name in two folders, Windows and POSIX paths giving the same key, and a
 check that every key in the owner-style fixtures is unchanged.
 
+Progress: `songkey.py` and its callers (PR #245). Daily Mixes read every format (17 Dec 2026): FLAC, Ogg, Opus and
+M4A genres through `sonomill/tags/formats.py`, read only; a song's lyrics are the `.lrc` next to it; MP3s unchanged.
+Still to switch: the writing jobs (genre tagger, ReplayGain, tempo and activity tags), which wait for the 48c switch
+so nothing writes into songs Sonomill didn't add before the owner can say no, and the readers that list `*.mp3`
+(similar.py, artist evidence, embeddings, Discovery).
+
 ## 48b. Other formats (built on its own PR)
 
 One module, `sonomill/tags/formats.py`, reads and writes the Genre field (and later the other fields the jobs use) for
