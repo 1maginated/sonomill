@@ -13,33 +13,20 @@
   $$(".lean").forEach(el => {
     if (el.children.length) return;
     // 11 Dec 2026 (code scanning alert 6): built from text nodes, so a heading's text is never read back as HTML
-    const parts = el.textContent.split(/(\s+)/).filter(t => t !== "");
-    el.replaceChildren(...parts.map(t => {
+    const text = el.textContent, parts = text.split(/(\s+)/).filter(t => t !== "");
+    // screen readers get the whole heading once, not word by word
+    const sr = document.createElement("span");
+    sr.className = "sr";
+    sr.textContent = text;
+    el.replaceChildren(sr, ...parts.map(t => {
       if (/^\s+$/.test(t)) return document.createTextNode(t);
       const w = document.createElement("span");
       w.className = "w";
+      w.setAttribute("aria-hidden", "true");
       w.textContent = t;
       return w;
     }));
   });
-
-  // switches: the Admin tab's list, as a new install starts (one source of truth for the rows)
-  const rows = [
-    ["Playlist sync", 1, "Nothing extra"],
-    ["Tag cleanup and covers", 1, "Nothing extra"],
-    ["Daily mixes", 1, "Listening history"],
-    ["Lyrics sidecars", 1, "LRCLIB and lyrics.ovh"],
-    ["Listener page and song requests", 1, "Navidrome logins"],
-    ["SoundCloud and Bandcamp sources", 1, "yt-dlp"],
-    ["Weekly Discovery", 1, "yt-dlp"],
-    ["Taste layer (short and long term)", 0, "A switch; nothing to download"],
-    ["Auto-promote out of quarantine", 0, "A switch: matched or all"],
-    ["Genre tagging and playlist names", 0, "A local model (LM Studio, Ollama, or a second PC)"],
-    ["Playlist box", 0, "AudioMuse-AI in Docker"],
-    ["Exact plays and skips", 0, "The Navidrome plugin"]];
-  const sw = $("#sw");
-  if (sw) sw.innerHTML = rows.map(([f, on, n], i) =>
-    `<label class="glass" for="sw${i}"><b>${f}</b><small>${on ? "On" : "Off"} at install. Needs: ${n}</small><input type="checkbox" role="switch" id="sw${i}"${on ? " checked" : ""}></label>`).join("");
 
   // install tabs (arrow keys move between tabs) and the copy button
   const tabs = $$("[role=tab]");
@@ -293,4 +280,5 @@
     if (el && getComputedStyle(el).opacity !== "1") gsap.to(el, { opacity: 1, y: 0, duration: .2, overwrite: true });
   });
   if (document.fonts) document.fonts.ready.then(() => ScrollTrigger.refresh());
+  $$("details").forEach(d => d.addEventListener("toggle", () => ScrollTrigger.refresh()));
 })();
