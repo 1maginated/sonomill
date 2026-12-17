@@ -74,14 +74,19 @@ and chooses whether it reaches their mixes. Three steps, one PR each:
    folder is never written to; a folder holding listeners' things (`_store`, `_playlists`, `_trials`, the listeners
    folder or the whole library) is refused. Code: `shared_collections.py`, `dashboard/panels/collections.py`,
    `pages/collections.js`; hooks in `listener_library.py` (setup and check) and `users-admin.py check`.
-2. **Mix choice per listener (next).** Never (default), Only what they play (songs they played or liked) or Like their
-   own music, with a default per collection. Done by widening `ndread.lib_sql` per person.
+2. **Mix choice per listener (built).** Each collection has a Mixes setting, and one person can have their own:
+   Never (the default), Only what they play (songs they played or liked) or Like their own music. `ndread.lib_sql`
+   widens each person's library by those choices, so the brain, Discovery, stats and recommendations see the same
+   songs (`own_only=True` keeps a count of songs they added, and their requests, to their own library). Daily Mixes
+   reads the mirrored MP3s of the same collections (`shared_collections.mix_files`); `listener_library.py` keeps such a
+   song in a listener's list as `../../../_shared/<slug>/<file>` instead of dropping it. Server check after 21 Dec:
+   Navidrome takes that line from a list in the listener's library and finds the song in the collection's library.
 3. **Optional playlist (later).** A playlist of the collection in each person's library.
 
 In a player the songs show up in Albums, Artists and Songs. A playlist alone isn't possible: Navidrome lists every
 song of a library a person is granted.
 
-## 48e. Covers for songs Sonomill didn't add (Could, later)
+## 48h. Covers for songs Sonomill didn't add (Could, later)
 
 Left for later: those songs usually come with proper album art, and the cover jobs are built around single uploads.
 
