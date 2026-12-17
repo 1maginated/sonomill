@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Add genre tags to an existing Navidrome library</title>
+<meta name="description" content="Fill in missing genres in a Navidrome library you already have: how Navidrome reads them, free tools that tag in bulk, slowed versions, and how to undo it all.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://1maginated.github.io/sonomill/guides/genre-tags-navidrome/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="theme-color" content="#F5F6F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171616" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sonomill">
+<meta property="og:title" content="Add genre tags to an existing Navidrome library, safely">
+<meta property="og:description" content="Fill in missing genres in a Navidrome library you already have: how Navidrome reads them, free tools that tag in bulk, slowed versions, and how to undo it all.">
+<meta property="og:url" content="https://1maginated.github.io/sonomill/guides/genre-tags-navidrome/">
+<meta property="og:image" content="https://1maginated.github.io/sonomill/social-preview.png">
+<meta property="og:image:alt" content="The Sonomill orbit-note logo beside a glass music player over a red sun">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Sonomill","item":"https://1maginated.github.io/sonomill/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://1maginated.github.io/sonomill/guides/"},{"@type":"ListItem","position":3,"name":"Genre tags for Navidrome","item":"https://1maginated.github.io/sonomill/guides/genre-tags-navidrome/"}]},{"@type":"TechArticle","@id":"https://1maginated.github.io/sonomill/guides/genre-tags-navidrome/#article","headline":"Add genre tags to an existing Navidrome library, safely","description":"Fill in missing genres in a Navidrome library you already have: how Navidrome reads them, free tools that tag in bulk, slowed versions, and how to undo it all.","inLanguage":"en","datePublished":"2026-12-17","dateModified":"2026-12-17","author":{"@type":"Person","name":"1maginated","url":"https://github.com/1maginated"},"publisher":{"@type":"Organization","name":"Sonomill","url":"https://1maginated.github.io/sonomill/"},"mainEntityOfPage":"https://1maginated.github.io/sonomill/guides/genre-tags-navidrome/","image":"https://1maginated.github.io/sonomill/social-preview.png","about":[{"@id":"https://1maginated.github.io/sonomill/#app"}]}]}</script>
+<link rel="preload" href="../../fonts/Oswald-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/Manrope-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../guides/guide.css">
+<script>try{const t=localStorage.getItem("sm-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top glass">
+  <a class="brand" href="../../" aria-label="Sonomill home">
+    <img class="lt" src="../../img/logo-color.svg" alt="" width="117" height="32">
+    <img class="dk" src="../../img/logo-color-dark.svg" alt="" width="117" height="32">
+  </a>
+  <nav aria-label="Site"><a href="../../guides/">All guides</a><a href="../../#features">Features</a><a href="../../#install">Install</a><a href="https://github.com/1maginated/sonomill">GitHub</a></nav>
+  <button class="theme" type="button" aria-label="Switch to dark theme" id="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+</header>
+<main id="main" class="page">
+<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Sonomill</a></li><li><a href="../../guides/">Guides</a></li><li aria-current="page">Genre tags for Navidrome</li></ol></nav>
+<h1><span>Genre</span> <span>tags</span> <span>for</span> <span>Navidrome</span></h1>
+<p class="lede">Navidrome builds its genre lists from the tags inside your music files, so songs without a genre tag never show up there. You can fill them in for a whole library at once, as long as you keep a way back. Here is how Navidrome reads genres, the free tools that add them, and what to do about slowed and sped-up versions.</p>
+<p class="meta">Updated 17 December 2026. About 5 minutes to read.</p>
+
+<section class="route glass" aria-labelledby="route-h">
+  <h2 id="route-h">The route a genre takes</h2>
+  <ol>
+    <li><b>Back up</b>the music before any tool writes to it</li>
+    <li><b>Tag</b>the songs that have no genre</li>
+    <li><b>Scan</b>so Navidrome reads the new tags</li>
+    <li><b>Browse</b>by genre or build playlists from it</li>
+  </ol>
+</section>
+
+<nav class="toc" aria-labelledby="toc-h">
+  <h2 id="toc-h">On this page</h2>
+  <ol>
+    <li><a href="#how">How Navidrome reads genres</a></li>
+    <li><a href="#first">Before any tool writes to your files</a></li>
+    <li><a href="#tools">Free tools that tag a whole library</a></li>
+    <li><a href="#tempo">Slowed and sped-up versions</a></li>
+    <li><a href="#sonomill">With Sonomill: genres for songs that have none</a></li>
+  </ol>
+</nav>
+
+<h2 id="how">How Navidrome reads genres</h2>
+<p>Navidrome reads the Genre tag of each file on its scan and lists every value it finds. A song can carry several genres: add them as separate values in your tag editor. If a file holds several genres in one value, such as <code>Rock; Pop</code>, the <code>Tags.Genre.Split</code> setting tells Navidrome where to cut it. Genres then show in the web player's genre list, in most Subsonic apps and in smart playlist rules.</p>
+
+<h2 id="first">Before any tool writes to your files</h2>
+<p>Tagging tools change the files themselves, and a bad match is easy to make across thousands of songs. Copy the music somewhere safe first, try the tool on one album, and check the result in Navidrome before you run it on everything. Prefer tools that only fill empty tags and keep a record of what they changed.</p>
+
+<h2 id="tools">Free tools that tag a whole library</h2>
+<ul>
+  <li><b><a href="https://picard.musicbrainz.org">MusicBrainz Picard</a>:</b> matches each file to a MusicBrainz release and can write genres from it. Switch on <b>Options &gt; Metadata &gt; Genres &gt; Use genres from MusicBrainz</b>, then save.</li>
+  <li><b><a href="https://beets.io">beets</a>:</b> a command-line library manager. Its <code>lastgenre</code> plugin picks genres from Last.fm for albums and songs.</li>
+</ul>
+<p>Both work best on albums with clean tags. Singles, remixes and uploads with messy titles often don't match anything, and those are the songs that stay without a genre.</p>
+
+<h2 id="tempo">Slowed and sped-up versions</h2>
+<p>A library that grew from online playlists tends to hold slowed, sped-up and nightcore edits of songs. A value like <b>Slowed</b> or <b>Sped Up</b> in the Genre field, next to the real genres, lets every player filter them in or out. Read it from the song's title rather than guess it from the sound: plenty of slow songs aren't slowed edits.</p>
+
+<h2 id="sonomill">With Sonomill: genres for songs that have none</h2>
+<p><a href="../../">Sonomill</a>, a free companion for Navidrome, tags new songs every night. On a library you bring with you, it is careful about what it touches, and it works on <b>MP3 files only</b> for now.</p>
+<ul>
+  <li><b>Only empty genres:</b> it fills songs that have no genre tag and leaves a real genre tag alone.</li>
+  <li><b>How it decides:</b> the song's title and upload details, keyword rules and how the audio sounds. An optional local AI model can help, and is told to say it doesn't recognise a song rather than guess.</li>
+  <li><b>Slowed, Sped Up and Nightcore:</b> read from the title, with the speed measured. Each listener chooses how many of these edits land in their mixes.</li>
+  <li><b>Undo:</b> every write records the old genres first. <code>genre-tagger.py --undo</code> and <code>tempo_tags.py --undo</code> put them back on files nobody has changed since.</li>
+</ul>
+<p>FLAC, M4A and Opus genres aren't written yet. The <a href="../existing-library/">existing library guide</a> lists what Sonomill does to each kind of file and the two ways to set it up.</p>
+
+<section class="cta glass" aria-labelledby="cta-h">
+  <h2 id="cta-h">Tags, covers and lyrics, every night</h2>
+  <p>Sonomill looks after a Navidrome server: genres, covers and synced lyrics, daily mixes, nightly backups and automatic updates. Free and open source.</p>
+  <div class="actions"><a class="btn primary" href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">Read the install guide</a><a class="btn" href="../../#features">See every feature</a></div>
+</section>
+</main>
+<footer>
+  <span>Sonomill, MIT license. Not affiliated with YouTube, Google, SoundCloud, Bandcamp, Spotify or Navidrome. Not legal advice.</span>
+  <a href="../../guides/">All guides</a><a href="../../#install">Install Sonomill</a><a href="https://github.com/1maginated/sonomill">Source on GitHub</a>
+</footer>
+<script src="../../guides/guide.js" defer></script>
+</body>
+</html>

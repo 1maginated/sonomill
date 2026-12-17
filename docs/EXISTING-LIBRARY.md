@@ -1,5 +1,7 @@
 # Already have a music library?
 
+This guide is also on the website: https://1maginated.github.io/sonomill/guides/existing-library/
+
 Most people who run Navidrome already have music: Sonomill doesn't need you to start over. This page explains how
 people usually fill a Navidrome library, what Sonomill does with songs it didn't add itself, and how to set it up next
 to the music you have.
@@ -28,7 +30,7 @@ reaches the rest of a collection yet.
 | Nightly backup | Yes for Navidrome's database, play history and settings. Back up the music files themselves your own way |
 | Playlist box (AudioMuse-AI) | Yes, it analyses what Navidrome serves |
 | Synced lyrics (LRCLIB) | Yes, for MP3, M4A, FLAC, Opus, Ogg and WAV inside Sonomill's library folder, read from the tags; saved as a `.lrc` file beside the song |
-| Genres | MP3 files inside Sonomill's library folder that have no genre tag. A real genre tag is left alone |
+| Genres | MP3 files inside Sonomill's library folder that have no genre tag. A real genre tag is left alone (undo: `genre-tagger.py --undo`) |
 | ReplayGain and Slowed/Sped Up labels | MP3 files inside Sonomill's library folder (each with a rollback: `replaygain-scan.py --rollback`, `tempo_tags.py --undo`) |
 | Daily mixes and the taste layer | MP3 files inside Sonomill's library folder. Plays are matched by file name, so two files with the same name in different album folders (`01 Intro.mp3`) can be mixed up |
 | Square covers | No: only songs Sonomill added get the cover treatment |
