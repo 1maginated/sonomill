@@ -61,12 +61,25 @@ into them. On: they are tagged like Sonomill's own songs, each write with its wa
 "Songs Sonomill added" means the songs in its own folders (the main playlist folder, `_store`, `_playlists` and
 `Discovery Trial`); everything else in the library folder is the person's own.
 
-## 48d. A shared library every listener sees
+## 48d. Shared collections (owner's design, 17 Dec 2026)
 
-Listeners > People gets **"Shared collection"**: pick one or more of Navidrome's libraries (Navidrome 0.58 and newer)
-that every listener gets on top of their own. The listener check then stops flagging those libraries, and adding a
-listener keeps them. Each listener's own library, playlists and mixes stay theirs. Mixes draw from the shared collection
-only when 48a and 48b have reached those files.
+The owner wanted this "highly configurable": an admin shares a big collection with **some** listeners, not everyone,
+and chooses whether it reaches their mixes. Three steps, one PR each:
+
+1. **Collections and switches (built).** Listeners > Collections: add a collection (a name and a folder you already
+   have). Sonomill mirrors the folder into `listeners\_shared\<name>\` with hard links (a copy across drives, shown
+   before you say yes), makes one Navidrome library for it and grants it only to the people switched on, next to their
+   own library. Each person has an On/Off switch per collection; "New listeners get it" decides for people added later
+   (all off by default). The isolation check accepts exactly those grants and still flags any other. The admin's
+   folder is never written to; a folder holding listeners' things (`_store`, `_playlists`, `_trials`, the listeners
+   folder or the whole library) is refused. Code: `shared_collections.py`, `dashboard/panels/collections.py`,
+   `pages/collections.js`; hooks in `listener_library.py` (setup and check) and `users-admin.py check`.
+2. **Mix choice per listener (next).** Never (default), Only what they play (songs they played or liked) or Like their
+   own music, with a default per collection. Done by widening `ndread.lib_sql` per person.
+3. **Optional playlist (later).** A playlist of the collection in each person's library.
+
+In a player the songs show up in Albums, Artists and Songs. A playlist alone isn't possible: Navidrome lists every
+song of a library a person is granted.
 
 ## 48e. Covers for songs Sonomill didn't add (Could, later)
 
@@ -75,6 +88,9 @@ Left for later: those songs usually come with proper album art, and the cover jo
 ## Order
 
 48b (its own PR, no approval needed because it changes nothing by itself), then 48a after the owner's yes, then 48c, then 48d. Each is its own PR with tests.
+
+The owner answered on 17 Dec: key by path yes; the 48c switch off by default and offered in Get started; 48d yes, as
+designed above.
 
 ## Questions for the owner
 

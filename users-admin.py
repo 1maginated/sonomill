@@ -407,7 +407,10 @@ def cmd_check(a):
         # /listeners/<uid>; checking every user in users.all() used to FAIL the owner and suggest setup for them.
         is_owner = a.uid == users.OWNER_UID
         own = ndread.OWNER_LIBRARY_PATH if is_owner else "/listeners/%s" % a.uid
-        good = libs == [own]
+        import shared_collections
+        made = set(path_of.values())                                     # 17 Dec 2026: plus their shared collections
+        want = sorted([own] + [p for p in shared_collections.wanted_paths(a.uid) if p in made])
+        good = libs == want
         fix = ("; any python listener_library.py setup <listener uid> --apply resets the owner to only %s" % own if is_owner
                else "; run python listener_library.py setup %s --apply" % a.uid)
         say(good, "account sees only their own library (granted: %s)%s" % (", ".join(libs) or "none",
