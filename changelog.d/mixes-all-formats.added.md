@@ -1,0 +1,1 @@
+- Daily Mixes now include FLAC, Ogg, Opus and M4A songs, using the genres already in their tags (nothing is written to those files), and a song's synced lyrics are found next to it. MP3s are picked exactly as before.
