@@ -216,6 +216,8 @@ def parse_args(argv=None):
     p.add_argument("--music-dir", default=str(sonopaths.LIB))
     p.add_argument("--limit", type=int, default=0, help="songs per run (0 = no limit)")
     p.add_argument("--budget", type=int, default=0, help="stop starting new songs after this many seconds (0 = setting)")
+    p.add_argument("--cap", type=int, default=0,
+                   help="never more than this many seconds, whatever the setting says (the nightly digest's time left; 0 = no cap)")
     p.add_argument("--engine", choices=("qwen", "whisper"), help="override the engine setting for this run")
     p.add_argument("--dry-run", action="store_true", help="transcribe and print, write nothing")
     p.add_argument("--force", action="store_true", help="run even when the extra is switched off (for a test)")
@@ -304,6 +306,8 @@ def _run(a, music, engine, settings, loader, now, clock):
     if a.limit:
         todo = todo[:a.limit]
     budget = a.budget or settings["budget_s"]
+    if a.cap > 0:
+        budget = min(budget, a.cap)      # 17 Dec 2026: run-digest.ps1 passes the night's time left, so the run ends inside its hour
     print("%d song(s) need lyrics; engine %s on %s; budget %d s" % (len(todo), engine.name, getattr(engine, "device", "?"), budget))
     led = lyrics_marks.Ledger(LEDGER_FILE)
     t0, n = time.monotonic(), {}

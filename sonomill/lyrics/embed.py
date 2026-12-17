@@ -11,6 +11,7 @@ their lyrics are dropped. Reads only; writes nothing but the cache file.
 
   python lyrics-embed.py            update the cache (a few minutes the first time, seconds after)
   python lyrics-embed.py --force    run even when the switch is off (for a test)
+  python lyrics-embed.py --budget 600   stop starting new songs after 10 minutes (default 780 s; 0 = no limit)
 Exit 0 = fine (including "switched off" and "no embedding model reachable").
 """
 import argparse
@@ -18,6 +19,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -38,6 +40,9 @@ AUDIO_EXTS = (".mp3", ".m4a", ".flac", ".opus", ".ogg", ".wav")
 MIN_WORDS = 20
 MAX_CHARS = 4000          # the first ~4000 characters say what a song is about; keeps requests small
 HF_MODEL = "Qwen/Qwen3-Embedding-0.6B"
+BATCH = 32
+BUDGET = 780              # seconds a night by default: inside the digest's 900 s limit for this step, with time to load the model
+SAVE_EVERY = 120          # seconds between saves while it works, so a stopped run keeps what it finished
 
 
 def collect(music):
@@ -64,10 +69,24 @@ def _hash(text):
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
 
 
-def update(music, cache, embed, model=""):
-    """Bring the cache in line with the lyrics on disk. -> (songs with vectors, newly embedded).
+def _save(cache, model, keep):
+    ids = sorted(keep)
+    Path(cache).parent.mkdir(parents=True, exist_ok=True)
+    tmp = Path(str(cache) + ".tmp.npz")
+    np.savez(tmp, model=np.array(model), ids=np.array(ids), hashes=np.array([keep[i][0] for i in ids]),
+             vecs=np.array([keep[i][1] for i in ids], dtype=np.float32) if ids else np.zeros((0, 0), dtype=np.float32))
+    os.replace(tmp, cache)
+    return len(ids)
+
+
+def update(music, cache, embed, model="", budget=0, save_every=SAVE_EVERY, clock=time.monotonic):
+    """Bring the cache in line with the lyrics on disk. -> (songs with vectors, newly embedded, songs left for the next run).
     model names what made the vectors; when it differs from the cache's, every song is embedded again, because
-    vectors from two models cannot be compared."""
+    vectors from two models cannot be compared.
+    budget (seconds, 0 = none): no new batch starts after it, and what is done is saved; the rest waits for the next run.
+    17 Dec 2026: the nightly digest stopped this step at its 900 s limit on 16 Dec, and since the cache was written
+    only at the very end, every song embedded that night was lost. Progress is now saved every save_every seconds too."""
+    t0 = clock()
     texts = collect(music)
     old = {}
     try:
@@ -84,18 +103,23 @@ def update(music, cache, embed, model=""):
             keep[sid] = (h, old[sid][1])
         else:
             todo.append((sid, h, text))
-    for k in range(0, len(todo), 32):
-        chunk = todo[k:k + 32]
+            if sid in old:
+                keep[sid] = old[sid]            # the old vector stays until the new one is made; its old hash marks it as due
+    done = 0
+    last_save = clock()
+    for k in range(0, len(todo), BATCH):
+        if budget and clock() - t0 > budget:
+            break
+        chunk = todo[k:k + BATCH]
         vecs = np.asarray(embed([t for _s, _h, t in chunk]), dtype=np.float32)
         for (sid, h, _t), v in zip(chunk, vecs):
             keep[sid] = (h, v)
-    ids = sorted(keep)
-    Path(cache).parent.mkdir(parents=True, exist_ok=True)
-    tmp = Path(str(cache) + ".tmp.npz")
-    np.savez(tmp, model=np.array(model), ids=np.array(ids), hashes=np.array([keep[i][0] for i in ids]),
-             vecs=np.array([keep[i][1] for i in ids], dtype=np.float32) if ids else np.zeros((0, 0), dtype=np.float32))
-    os.replace(tmp, cache)
-    return len(ids), len(todo)
+        done += len(chunk)
+        if save_every and clock() - last_save > save_every:
+            _save(cache, model, keep)
+            last_save = clock()
+    n = _save(cache, model, keep)
+    return n, done, len(todo) - done
 
 
 # ------------------------------------------------------------------------------------------------ embedding backends
@@ -134,6 +158,8 @@ def main(argv=None, embed=None, settings=None):
     p.add_argument("--music-dir", default=str(sonopaths.LIB))
     p.add_argument("--cache", default=str(CACHE))
     p.add_argument("--force", action="store_true")
+    p.add_argument("--budget", type=int, default=BUDGET,
+                   help="start no new batch after this many seconds; the rest waits for the next run (0 = no limit)")
     a = p.parse_args(argv)
     settings = settings or lyrics_settings.load()
     if not (a.force or settings.get("similarity_on")):
@@ -149,8 +175,10 @@ def main(argv=None, embed=None, settings=None):
             print("no embedding model: load %s in LM Studio or pip install sentence-transformers; nothing to do"
                   % (settings.get("embed_model") or lyrics_settings.DEFAULTS["embed_model"]))
             return 0
-    n, new = update(Path(a.music_dir), Path(a.cache), embed, model)
+    n, new, left = update(Path(a.music_dir), Path(a.cache), embed, model, budget=max(0, a.budget))
     print("lyrics vectors: %d songs (%d embedded this run) -> %s" % (n, new, a.cache))
+    if left:
+        print("time budget reached; %d song(s) wait for the next run" % left)
     return 0
 
 
