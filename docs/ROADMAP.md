@@ -235,6 +235,12 @@ with any check still to run on the server named.
     42a Last.fm **built** 15 Dec (PR #204; taste_sources.py, You > Taste sources). 42b YouTube history from a Takeout
     export **built** 15 Dec (the browser picks out the music lines; only those reach the server). 42c MyAnimeList **built**
     15 Dec (openings and endings of watched or 8+ shows, via AnimeThemes; needs a MyAnimeList Client ID in Services and keys).
+    42d. ListenBrainz both ways (added 17 Dec): send a listener's plays to ListenBrainz if they connect it, and bring its
+         recommendations and weekly playlists back in as mixes. Done when a connected listener sees ListenBrainz picks
+         under Mixes. (Could)
+    42e. Spotify listening history import (added 17 Dec): read the history file from Spotify's own data download, the
+         same way 42b reads a Takeout export. Off by default. Done when an imported history shapes that listener's
+         mixes. (Could)
 
 **Theme E. Listener accounts and the listener page**
 
@@ -247,6 +253,9 @@ with any check still to run on the server named.
     the listener's playlists, a new playlist, or their liked songs. Uses the listener's own Navidrome rights, like the
     playlist box. Needs a browser check at phone and desktop size, light and dark. (Should; built 14 Dec, PR open:
     Sonomill's own made lists are left out of the picker, since their next run would overwrite a hand-added song)
+40b. Request any album or artist in Find (added 17 Dec): Find also searches MusicBrainz for music that isn't on the
+     server. A listener asks for an album, an admin approves, and it arrives through the sources in 52 to 54. Done when
+     an approved request shows up in the library. (Could)
 43. Browser songs show under Now playing as soon as they start (bug, owner 14 Dec): Web Scrobbler's "playing now" ping is
     ignored today, so a browser song appears only after the listen is sent, about halfway through. Also check on the
     server that the listen receiver runs and Web Scrobbler's token still matches after the 14 Dec folder switch **[PC]**.
@@ -295,6 +304,9 @@ with any check still to run on the server named.
          Built 14 Dec 2026: worker/worker-window.pyw (tkinter, Start menu shortcut from install.ps1) asks the server at
          POST /api/worker/self with the Worker token (worker_self.py; private addresses only, rate limited). [PC] check
          the window on Windows.
+    41f. Build-your-own automations (added 17 Dec): simple when-this-then-that rules, for example "when a new album
+         arrives, tag it and add it to a playlist" or "when a followed playlist changes, sync it", built on the
+         scheduler behind Settings > Schedule. Done when an admin makes a rule without editing a file. (Could)
 44. Admin first-run setup guide (owner, 15 Dec: "very simple onboarding for admins ... when the admin opens the admin
     dashboard for the first time"). Plan in [designs/admin-onboarding.md](designs/admin-onboarding.md), found by running a
     fresh install: a Get started page and Overview card that open by themselves only on a new install, with four required
@@ -348,6 +360,8 @@ with any check still to run on the server named.
          Docker test (DEP-07, DEP-08). (Should)
     25c. **[owner]**: turn on Dependabot alerts (DEP-01, repo settings); decide on the six old Navidrome database copies
          (SEC-11; deleting can't be undone). (Should)
+56. Two-step sign-in (added 17 Dec): an optional second step at sign-in for admin and listener accounts. Done when an
+    admin can turn it on for their own account. (Could)
 
 **Theme I. Brand and launch**
 
@@ -359,6 +373,47 @@ with any check still to run on the server named.
     library. Plan for approval, 17 Dec: [designs/existing-libraries-48.md](designs/existing-libraries-48.md) (one song
     key for every file, all formats, an opt-in switch for writing tags into the owner's own files, a shared
     collection). 48b, per-format tag fields, is built first because it changes nothing by itself. (Should)
+    Owner's answers, 17 Dec: key songs by path (yes); the switch for writing tags into the owner's own files is off by
+    default and offered in Get started; shared collections are highly configurable (the admin picks people one by one
+    and chooses whether a collection reaches their mixes). **Built:** 48b tag formats (PR #243); 48a step 1, one song key
+    (PR #245), and 48d step 1, Listeners > Collections (PR #246). Still to build: 48d step 2 mix choice per listener, 48d
+    step 3 optional playlist, 48a file lists, 48c.
+    48e. Recognise songs by their sound (added 17 Dec): identify a song from its audio with AcoustID, as beets and
+         Picard do, then fill its tags from MusicBrainz. Helps most with brought-in libraries whose tags are wrong or
+         missing. Done when a song with no tags gets the right artist, title and album. (Should)
+    48f. Duplicates and library health report (added 17 Dec): one page listing the same song twice, missing covers,
+         broken files and songs with no genre, each with a fix or ignore. Uses 48a's path keys. Done when every
+         duplicate and broken file shows once, with a fix. (Should)
+    48g. Rename and sort files, opt-in (added 17 Dec): tidy folder and file names from the tags. Off by default, with a
+         preview first and an undo, offered in Get started next to the 48c switch. Done when the preview matches the
+         result and undo puts every name back. (Could)
+    48h. Covers for songs Sonomill didn't add (Could, later). Called 48e in the 17 Dec plan; renamed when 48e above was
+         added.
+51. Ship the Sonomill Bridge plugin (added 17 Dec): the Navidrome plugin prototype sends every player's plays to
+    Sonomill and fills Navidrome's Instant Mix with Sonomill's similar songs. Finish it, test it on Navidrome 0.64 and
+    up, and let the installer add it. Done when Instant Mix in any player uses Sonomill's picks. (Should)
+
+**Theme J. Nightly jobs**
+
+50. Nightly jobs that finish inside their hour (16 Dec: the Library Digest ran 70 minutes and Windows stopped it at its
+    60-minute limit). **Built** (PR #241): an overall time budget for the nightly run, and lyrics matching saves as it
+    goes. Raising the task's limit waits for the next server session **[PC]**. (Must)
+
+**Theme K. More sources** (added 17 Dec)
+
+52. Sync Spotify, Tidal, Apple Music and Deezer playlists: paste a playlist link; Sonomill reads only its track list,
+    through each service's own interface and within its terms, finds each song through today's sources and keeps it in
+    step like a YouTube playlist. Get started (44) offers it once built. Done when a Spotify playlist stays in step in
+    Navidrome. (Should)
+53. Follow an artist, get new releases: Sonomill checks MusicBrainz for new releases and fetches them, with an option to
+    fill in the whole discography. Done when a new album from a followed artist arrives by itself. (Should)
+54. Send album requests to Lidarr: for people who already run Lidarr, hand requests and followed artists to it instead
+    of downloading inside Sonomill. Done when a request made in Sonomill shows up in Lidarr. (Could)
+55. Quality upgrades: when a better copy of a song turns up (higher bitrate or lossless), swap it in and keep its play
+    counts, likes and playlists. Done when an upgraded song keeps its history. (Could)
+57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs
+    it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
+    (Navidrome's players already cover phones). The owner says keep out or plan it.
 
 **Cloud queue, in order (14 Dec):** 35 personal removal, 27 forgot password, 40 Find page "Add to", 29 update
 notifications, 30 auto-update with channels, 41a schedule screen, 37 Worker pairing, 39 alert choices, 38 light preset,
@@ -527,6 +582,13 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   packaged installs) and 46 (`update-check.json` shipped in the repo).
 - New item 37b: the Worker reports its version so the dashboard can say whether it's in step with the server. Alerts
   now record whether they reached ntfy (PR #198), and Get started shows whether the Worker is connected.
+
+### Changes this update (17 Dec 2026)
+
+- Item 48 answers and progress; new 48e (recognise songs by sound), 48f (duplicates and health report), 48g (rename
+  and sort, opt-in). The plan's old 48e (covers for songs Sonomill didn't add) is now 48h.
+- New items 40b, 41f, 42d, 42e, 51 and 56; Theme J (item 50, nightly jobs) and Theme K "More sources" (52 to 55, and
+  57, not planned without the owner's say). Queue order is unchanged.
 
 ## Risks and dependencies
 - Phase 2 hardware table depends on Workstream C model picks.
