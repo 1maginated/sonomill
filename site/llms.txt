@@ -21,6 +21,7 @@ Sonomill runs on your own computer: Windows, Linux or a NAS, with Docker Compose
 - [Guide: Daily mixes for Navidrome](https://1maginated.github.io/sonomill/guides/daily-mixes-navidrome/): a daily smart playlist, mix plugins, and Sonomill's per-listener mixes
 - [Guide: Navidrome for a family](https://1maginated.github.io/sonomill/guides/navidrome-for-family/): an account each, shared or separate libraries, apps and plays per person
 - [Guide: Synced lyrics in Navidrome](https://1maginated.github.io/sonomill/guides/synced-lyrics-navidrome/): .lrc files, the lyrics order, LRCLIB in bulk and timing fixes
+- [Guide: Genre tags for Navidrome](https://1maginated.github.io/sonomill/guides/genre-tags-navidrome/): filling missing genres in an existing library, slowed versions and undo (Sonomill: MP3 only for now)
 - [Guide: YouTube playlist to Navidrome](https://1maginated.github.io/sonomill/guides/youtube-playlist-to-navidrome/): download a YouTube or YouTube Music playlist into Navidrome and keep it synced
 - [Guide: yt-dlp for Navidrome](https://1maginated.github.io/sonomill/guides/yt-dlp-navidrome/): a yt-dlp command with tags, square covers and a download archive
 - [Guide: SoundCloud and Bandcamp to Navidrome](https://1maginated.github.io/sonomill/guides/soundcloud-bandcamp-to-navidrome/): purchases, free streams and Sonomill's quarantine inbox
