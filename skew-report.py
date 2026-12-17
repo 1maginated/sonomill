@@ -56,8 +56,8 @@ BOX_PROMPTS = [
 
 def stem(song):
     """'FULL PLAYLIST V2/abc.mp3', 'abc.mp3' or 'abc' -> 'abc' (same rule as brain.py and freshness.py)."""
-    s = str(song).replace("\\", "/").rsplit("/", 1)[-1]
-    return s[:-4] if s.lower().endswith(".mp3") else s
+    import songkey   # 17 Dec 2026 (48a): one key rule for every format
+    return songkey.of(song)
 
 
 def families_of(genres):

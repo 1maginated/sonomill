@@ -63,8 +63,8 @@ HISTORY_KEEP = 365                        # one snapshot per night, so about a y
 
 
 def vid_of(path):
-    p = str(path).replace("\\", "/").rsplit("/", 1)[-1]
-    return p[:-4] if p.lower().endswith(".mp3") else p
+    import songkey   # 17 Dec 2026 (48a): the file name without .mp3 for every MP3, as before; see songkey.py
+    return songkey.of(path)
 
 
 def read_last(path):
