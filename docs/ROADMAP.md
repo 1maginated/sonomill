@@ -354,6 +354,11 @@ with any check still to run on the server named.
 31. Brand review and repo-root cleanup **[owner]**: lead with the result, keep one "built on yt-dlp" line, AI-help note
     near the top of the README, scripts out of the root. Before the relaunch post (G4). (Should)
 11. Promo video, paused until about 19 Dec (PR #127). G4 launch waits for 31 and 11.
+48. Existing music libraries (owner, 16 Dec: "a section for users who already have music"). Today Mixes, genres and
+    the tag jobs read MP3s only, cover and tag jobs touch only songs Sonomill added, and listeners can't share one
+    library. Plan for approval, 17 Dec: [designs/existing-libraries-48.md](designs/existing-libraries-48.md) (one song
+    key for every file, all formats, an opt-in switch for writing tags into the owner's own files, a shared
+    collection). 48b, per-format tag fields, is built first because it changes nothing by itself. (Should)
 
 **Cloud queue, in order (14 Dec):** 35 personal removal, 27 forgot password, 40 Find page "Add to", 29 update
 notifications, 30 auto-update with channels, 41a schedule screen, 37 Worker pairing, 39 alert choices, 38 light preset,
