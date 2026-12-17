@@ -166,6 +166,12 @@ def _materialize(src, dst):
 def sync(apply=False, only=None, log=print):
     total = {"linked": 0, "relinked": 0, "lists": 0, "stale": 0, "missing": 0, "migrated": 0}
     ensure_ndignore(apply, log)
+    if not only:                                # 48d step 3: shared collections' playlists, before nd_admin.py claim runs
+        try:
+            import shared_collections as sc
+            sc.write_lists(apply, log)
+        except Exception as e:
+            log("shared collection playlists skipped (%s)" % type(e).__name__)
     for u in others():
         uid = u["uid"]
         if only and uid != only:
