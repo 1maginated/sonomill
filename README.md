@@ -79,19 +79,30 @@ What playlist sync does to a song:
 
 ## Quick start
 
-See [INSTALL.md](INSTALL.md). The latest release and its notes are on the
-[Releases page](https://github.com/1maginated/sonomill/releases). With Docker, in short:
+Docker is the quickest way in. You need Docker with Compose and a folder for the music.
 
-1. Clone this repository, copy `.env.example` to `.env` and set your folders in it.
-2. `docker compose up -d` starts Navidrome, the Sonomill scheduler, the listener page (`http://localhost:4541/sonomill/`) and
-   the listen receiver. Navidrome admins find the dashboard in the listener page's Admin tab.
-3. Create your Navidrome account at `http://localhost:4533`, then sign in to the listener page and open **Admin**.
-   **Settings > Get started** opens by itself on a new install and walks you through the rest. The command-line way:
-   save the login with `docker compose exec -it scheduler python set-nd-login.py`.
-4. Put your playlist link in `sonomill-home/users.secrets.json` and your Navidrome user id in `sonomill-home/users.json`.
-   The playlist syncs every 8 minutes; `docker compose exec scheduler python scheduler.py now library-sync` starts one now.
-5. Add your own MusicBrainz contact and (optional) Last.fm key under Admin > Settings > Services & keys. Nothing is preset;
-   [docs/KEYS.md](docs/KEYS.md) lists every service.
+```sh
+git clone https://github.com/1maginated/sonomill
+cd sonomill
+cp .env.example .env     # set SONO_MUSIC_DIR, SONO_BACKUP_DIR and TZ in it
+docker compose up -d     # the first start builds the image, a few minutes
+```
+
+To skip the build, set `SONO_IMAGE` in `.env` to a ready-made image from `ghcr.io/1maginated/sonomill` (`:latest` for
+the newest stable release, `:beta` for the Beta channel) and run `docker compose pull` first.
+
+Then, in a browser:
+
+1. Open `http://localhost:4533` and create the first Navidrome account. It is the server's admin.
+2. Open `http://localhost:4541/sonomill/`, sign in with that account and open **Admin**. **Settings > Get started** opens
+   by itself on a new install: it links your account, takes your playlist link, starts the first sync and checks backups
+   and alerts.
+3. Add your phone: any Subsonic app, pointed at the server with your Navidrome login, with "report plays" switched on.
+
+Already have a music library? Read
+[the guide for existing libraries](https://1maginated.github.io/sonomill/guides/existing-library/) first; it shows what
+Sonomill does to your files. [INSTALL.md](INSTALL.md) has every setting, phone access from outside your home, and each
+step as a command. Releases and their notes are on the [Releases page](https://github.com/1maginated/sonomill/releases).
 
 Without Docker: `pipx install git+https://github.com/1maginated/sonomill`, then `sonomill setup` and `sonomill run`
 (`sonomill service install` starts it at logon).
