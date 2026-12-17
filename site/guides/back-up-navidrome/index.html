@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How to back up Navidrome automatically</title>
+<meta name="description" content="Back up Navidrome's database of accounts, plays, stars and playlists every night, keep a copy off the machine, and restore it, with or without Sonomill.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://1maginated.github.io/sonomill/guides/back-up-navidrome/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="theme-color" content="#F5F6F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171616" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sonomill">
+<meta property="og:title" content="How to back up Navidrome automatically, and restore it">
+<meta property="og:description" content="Back up Navidrome's database of accounts, plays, stars and playlists every night, keep a copy off the machine, and restore it, with or without Sonomill.">
+<meta property="og:url" content="https://1maginated.github.io/sonomill/guides/back-up-navidrome/">
+<meta property="og:image" content="https://1maginated.github.io/sonomill/social-preview.png">
+<meta property="og:image:alt" content="The Sonomill orbit-note logo beside a glass music player over a red sun">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Sonomill","item":"https://1maginated.github.io/sonomill/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://1maginated.github.io/sonomill/guides/"},{"@type":"ListItem","position":3,"name":"Back up Navidrome","item":"https://1maginated.github.io/sonomill/guides/back-up-navidrome/"}]},{"@type":"TechArticle","@id":"https://1maginated.github.io/sonomill/guides/back-up-navidrome/#article","headline":"How to back up Navidrome automatically, and restore it","description":"Back up Navidrome's database of accounts, plays, stars and playlists every night, keep a copy off the machine, and restore it, with or without Sonomill.","inLanguage":"en","datePublished":"2026-12-16","dateModified":"2026-12-16","author":{"@type":"Person","name":"1maginated","url":"https://github.com/1maginated"},"publisher":{"@type":"Organization","name":"Sonomill","url":"https://1maginated.github.io/sonomill/"},"mainEntityOfPage":"https://1maginated.github.io/sonomill/guides/back-up-navidrome/","image":"https://1maginated.github.io/sonomill/social-preview.png","about":[{"@id":"https://1maginated.github.io/sonomill/#app"}]}]}</script>
+<link rel="preload" href="../../fonts/Oswald-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/Manrope-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../guides/guide.css">
+<script>try{const t=localStorage.getItem("sm-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top glass">
+  <a class="brand" href="../../" aria-label="Sonomill home">
+    <img class="lt" src="../../img/logo-color.svg" alt="" width="117" height="32">
+    <img class="dk" src="../../img/logo-color-dark.svg" alt="" width="117" height="32">
+  </a>
+  <nav aria-label="Site"><a href="../../guides/">All guides</a><a href="../../#features">Features</a><a href="../../#install">Install</a><a href="https://github.com/1maginated/sonomill">GitHub</a></nav>
+  <button class="theme" type="button" aria-label="Switch to dark theme" id="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+</header>
+<main id="main" class="page">
+<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Sonomill</a></li><li><a href="../../guides/">Guides</a></li><li aria-current="page">Back up Navidrome</li></ol></nav>
+<h1><span>Back up</span> <span>Navidrome</span> <span>automatically</span></h1>
+<p class="lede">Navidrome keeps every account, play count, star, rating and playlist in one database file. If that file is lost, the music is still there but the server forgets who played what. Here is how to keep copies every night, get them off the machine and put one back.</p>
+<p class="meta">Updated 16 December 2026. About 6 minutes to read.</p>
+
+<section class="route glass" aria-labelledby="route-h">
+  <h2 id="route-h">The route a backup takes</h2>
+  <ol>
+    <li><b>Copy</b>Navidrome's database, every night</li>
+    <li><b>Keep</b>a week or more of copies</li>
+    <li><b>Move</b>them to another disk or a cloud drive</li>
+    <li><b>Restore</b>one, once, to know it works</li>
+  </ol>
+</section>
+
+<nav class="toc" aria-labelledby="toc-h">
+  <h2 id="toc-h">On this page</h2>
+  <ol>
+    <li><a href="#what">What needs saving</a></li>
+    <li><a href="#builtin">Navidrome's own nightly backup</a></li>
+    <li><a href="#offsite">Get the copies off the machine</a></li>
+    <li><a href="#restore">Restore a backup</a></li>
+    <li><a href="#sonomill">With Sonomill: one encrypted backup every night</a></li>
+  </ol>
+</nav>
+
+<h2 id="what">What needs saving</h2>
+<div class="scroll stack"><table>
+  <thead><tr><th scope="col">What</th><th scope="col">How to keep it</th></tr></thead>
+  <tbody>
+    <tr><td>The database: accounts, play counts, stars, ratings, playlists</td><td>Navidrome's own backup, below</td></tr>
+    <tr><td>Your settings: <code>navidrome.toml</code> or the environment lines in your Compose file</td><td>Copy them yourself; Navidrome's backup leaves them out</td></tr>
+    <tr><td>The music</td><td>Your own way: another disk, a NAS or a cloud drive. Navidrome's backup leaves it out too</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="builtin">Navidrome's own nightly backup</h2>
+<p>Since version 0.54, Navidrome can copy its database on a schedule and keep a set number of copies. Add a <code>[Backup]</code> section to <code>navidrome.toml</code>:</p>
+<pre><code>[Backup]
+Path = "/backup"
+Count = 7
+Schedule = "0 3 * * *"   <span class="c"># every night at 3:00</span></code></pre>
+<p>With Docker, use the environment variables instead and give the folder its own volume:</p>
+<pre><code>services:
+  navidrome:
+    image: deluan/navidrome:latest
+    environment:
+      ND_BACKUP_PATH: /backup
+      ND_BACKUP_COUNT: 7
+      ND_BACKUP_SCHEDULE: "0 3 * * *"
+    volumes:
+      - ./data:/data
+      - ./backup:/backup
+      - /path/to/music:/music:ro</code></pre>
+<p><code>navidrome backup create</code> makes a copy now (with Docker: <code>docker compose run --rm navidrome backup create</code>). Old copies are pruned on the next scheduled run, or with <code>navidrome backup prune</code>.</p>
+
+<h2 id="offsite">Get the copies off the machine</h2>
+<p>A backup folder on the same disk helps with mistakes and a damaged database, but not with a dead disk, theft or fire. Copy the backup folder somewhere else. <a href="https://restic.net">restic</a> is a free tool that encrypts the copies and only stores what changed:</p>
+<pre><code>restic -r /mnt/usb/navidrome init                                 <span class="c"># once</span>
+restic -r /mnt/usb/navidrome backup ./backup ./docker-compose.yml <span class="c"># every night, after Navidrome's backup</span>
+restic -r /mnt/usb/navidrome forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune</code></pre>
+<p>Run those lines from cron or a scheduled task an hour after Navidrome's own backup. restic also writes straight to SFTP, Backblaze B2 and S3, and to about 70 cloud drives through <a href="https://rclone.org">rclone</a>. Keep the restic password somewhere other than the server: without it the backup can't be read.</p>
+
+<h2 id="restore">Restore a backup</h2>
+<p>A restore replaces the whole database, so stop Navidrome first. Navidrome asks you to type <code>YES</code> before it goes ahead.</p>
+<pre><code>docker compose stop navidrome
+docker compose run --rm navidrome backup restore --backup-file FILE_NAME
+docker compose start navidrome</code></pre>
+<p>The file name is one from the backup folder. On a new install, start Navidrome once so it makes its data folder, stop it, then restore. Try this once on a spare copy, so you know your backups work before you need them.</p>
+
+<h2 id="sonomill">With Sonomill: one encrypted backup every night</h2>
+<p><a href="../../">Sonomill</a>, a free companion for Navidrome, runs one restic backup every night that covers the newest copy of Navidrome's database, Sonomill's settings and months of listening history, and the covers. The Docker image already includes restic and rclone.</p>
+<ul>
+  <li><b>Where it goes:</b> another disk, a NAS share, a cloud drive through rclone, or another computer over SFTP. The dashboard warns while backups only live on the same computer.</li>
+  <li><b>What you see:</b> Admin &gt; System &gt; Backups shows where backups go, when the last one ran, its size and the copies kept.</li>
+  <li><b>How long copies stay:</b> 7 daily, 4 weekly and 6 monthly by default, with a check of the backup every Sunday.</li>
+  <li><b>Restores</b> always go into an empty folder, so nothing live is overwritten by mistake.</li>
+</ul>
+<pre><code>docker compose exec scheduler sonomill script backup.py password   <span class="c"># print the password once and keep it safe</span>
+docker compose exec scheduler sonomill script backup.py run        <span class="c"># back up now</span></code></pre>
+<p>The <a href="https://github.com/1maginated/sonomill/blob/main/docs/BACKUPS.md">backup guide on GitHub</a> has every setting and the restore steps. The music itself is off by default, because most of it can be downloaded again; switch it on if yours can't.</p>
+
+<section class="cta glass" aria-labelledby="cta-h">
+  <h2 id="cta-h">Backups, updates and alerts in one place</h2>
+  <p>Sonomill looks after a Navidrome server: nightly backups, automatic updates, phone alerts and daily mixes. Free and open source.</p>
+  <div class="actions"><a class="btn primary" href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">Read the install guide</a><a class="btn" href="../../#features">See every feature</a></div>
+</section>
+</main>
+<footer>
+  <span>Sonomill, MIT license. Not affiliated with YouTube, Google, SoundCloud, Bandcamp, Spotify or Navidrome. Not legal advice.</span>
+  <a href="../../guides/">All guides</a><a href="../../#install">Install Sonomill</a><a href="https://github.com/1maginated/sonomill">Source on GitHub</a>
+</footer>
+<script src="../../guides/guide.js" defer></script>
+</body>
+</html>
