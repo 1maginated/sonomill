@@ -22,7 +22,7 @@ export const PAGES = {
   },
   listeners: {
     title: 'Listeners', icon: 'users', load: () => import('./pages/listeners.js'),
-    tabs: [{ id: 'people', title: 'People' }, { id: 'requests', title: 'Requests' }, { id: 'add', title: 'Add someone' }, { id: 'access', title: 'Access' }],
+    tabs: [{ id: 'people', title: 'People' }, { id: 'requests', title: 'Requests' }, { id: 'collections', title: 'Collections' }, { id: 'add', title: 'Add someone' }, { id: 'access', title: 'Access' }],
   },
   settings: {
     title: 'Settings', icon: 'settings', load: () => import('./pages/settings.js'),

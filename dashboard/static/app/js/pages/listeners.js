@@ -1,7 +1,8 @@
 // listeners.js - Listeners (21 Nov 2026, multi-user): who uses Sonomill, what each person gets, and the switches that keep
 // your own music, dashboard and devices yours. Data and every write come from panels\listeners.py; each write asks first
 // (the server answers 409 with a sentence, this page shows it, then sends the same call with confirmed: true).
-// Tabs: People (each listener, their features and budgets), Add someone, Access (switches, your devices, security checklist).
+// Tabs: People (each listener, their features and budgets), Requests and Collections (own modules), Add someone, Access
+// (switches, your devices, security checklist).
 import { esc, copyText } from '../util.js';
 import { icon } from '../ui/icon.js';
 import { post } from '../api.js';
@@ -284,6 +285,8 @@ export function mount(root, ctx) {
   const tab = ctx.tab || 'people';
   // 30 Nov 2026 (admin split): song request approvals and limits live in their own module (pages/requests.js, panels\song_requests.py)
   if (tab === 'requests') { let d = null, dead = false; import('./requests.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
+  // 17 Dec 2026 (item 48d): shared collections have their own module (pages/collections.js, panels\collections.py)
+  if (tab === 'collections') { let d = null, dead = false; import('./collections.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   root.innerHTML = `<div class="sys-grid lx" id="lx">${section({ id: 'load', ic: 'users', title: 'Listeners', cls: 'full', body: waiting('Reading users.json') })}</div>`;
   const grid = root.querySelector('#lx');
   const stopW = tickWaits(root);
