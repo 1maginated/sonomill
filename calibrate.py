@@ -124,7 +124,7 @@ def library_genres(cache_path):
         return {}
     out = {}
     for rel, v in raw.items():
-        sid = str(rel).replace("\\", "/").rsplit("/", 1)[-1]
-        sid = sid[:-4] if sid.lower().endswith(".mp3") else sid
+        import songkey   # 17 Dec 2026 (48a)
+        sid = songkey.of(rel)
         out[sid] = list(v[2]) if isinstance(v, list) and len(v) > 2 else []
     return out

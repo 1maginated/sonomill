@@ -71,8 +71,8 @@ _plays = {"counts": {}}   # per user (multi-user slice 2): {uid: {song id: plays
 
 def _stem(song):
     """'FULL PLAYLIST V2/abc.mp3' or 'abc.mp3' or 'abc' -> 'abc'."""
-    s = str(song).replace("\\", "/").rsplit("/", 1)[-1]
-    return s[:-4] if s.lower().endswith(".mp3") else s
+    import songkey   # 17 Dec 2026 (48a): one key rule for every format
+    return songkey.of(song)
 
 
 def mode_of(mix):

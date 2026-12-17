@@ -88,8 +88,8 @@ def _num(v, default, lo, hi):
 
 
 def stem(path):
-    s = str(path).replace("\\", "/").rsplit("/", 1)[-1]
-    return s[:-4] if s.lower().endswith(".mp3") else s
+    import songkey   # 17 Dec 2026 (48a): one key rule for every format
+    return songkey.of(path)
 
 
 # ---------------------------------------------------------------- examples
