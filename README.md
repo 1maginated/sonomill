@@ -19,7 +19,7 @@ listening in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer and ot
 
 Playlist sync is built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), which fetches the audio. Everything after that is
 Sonomill: matching each song to MusicBrainz, the tags, covers and lyrics, the mixes, the listener page and the dashboard.
-Already have a music library? [docs/EXISTING-LIBRARY.md](docs/EXISTING-LIBRARY.md) shows how Sonomill fits next to it.
+Already have a music library? [The guide for existing libraries](https://1maginated.github.io/sonomill/guides/existing-library/) shows how Sonomill fits next to it.
 
 > Built with a lot of help from Claude, an AI coding assistant. Every change goes in as a pull request that the author
 > reads and merges, with the test suite run on Windows and Linux each time. See [Status and contributing](#status-and-contributing).
