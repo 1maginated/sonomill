@@ -156,8 +156,16 @@ def _count(source):
     return n, size, copy
 
 
+MIX_WORDS = {"never": "Their mixes stay as they are.",
+             "played": "Only the songs they play or like from it reach their mixes.",
+             "like": "Its songs reach their mixes like their own music."}
+MIX_LABEL = {"never": "never", "played": "only what they play", "like": "like their own music"}
+
+
 def act(action, body, ctx):
-    """add {name, source, listeners, new_listeners} · member {id, uid, on} · new_listeners {id, on} · update {id} · remove {id}.
+    """add {name, source, listeners, new_listeners, mix} · member {id, uid, on} · new_listeners {id, on}
+    · mix {id, mode, uid?} (no uid: the collection's choice; with uid: that person's, "same" to follow the collection)
+    · update {id} · remove {id}.
     Each asks first (ctx.need_confirm). ctx.user is the admin who acts (logged)."""
     sc = _sc()
     try:
@@ -169,16 +177,20 @@ def act(action, body, ctx):
                 raise sc.Refused("There is already a collection called %s." % name)
             src = sc.check_source(body.get("source"))
             who = [u for u in (body.get("listeners") or []) if isinstance(u, str)]
+            mix = str(body.get("mix") or "never")
+            if mix not in sc.MODES:
+                raise sc.Refused("Pick never, played or like.")
             n, size, copy = _count(src)
             if not n:
                 raise sc.Refused("%s holds no songs Sonomill can share." % src)
             ctx.need_confirm(body, "Share %s (%d songs from %s) with %s? Sonomill links the songs into Navidrome's listeners "
-                             "folder and makes a library for them; your folder isn't changed.%s Their mixes stay as they are." % (
+                             "folder and makes a library for them; your folder isn't changed.%s %s" % (
                                  name or "this collection", n, src, _names(who),
-                                 (" It's on another drive, so Sonomill copies %.1f GB." % (size / 1e9)) if copy else ""))
+                                 (" It's on another drive, so Sonomill copies %.1f GB." % (size / 1e9)) if copy else "",
+                                 MIX_WORDS[mix]))
             if _running():
                 raise _Busy()
-            rec = sc.add(name, str(src), who, bool(body.get("new_listeners")))
+            rec = sc.add(name, str(src), who, bool(body.get("new_listeners")), mix)
             _start(["sync", "--apply"], "add %s" % rec["name"], ctx)
             return 200, {"ok": True, "message": "Added %s. Linking its songs now; Navidrome shows them after its next scan." % rec["name"]}
         if action == "member":
@@ -188,7 +200,8 @@ def act(action, body, ctx):
             if (uid in col["listeners"]) == on:
                 return 200, {"ok": True, "message": "Nothing changed."}
             who = _names([uid])
-            ctx.need_confirm(body, ("Give %s %s? It shows up in their player's Albums, Artists and Songs; their mixes stay as they are."
+            ctx.need_confirm(body, ("Give %s %s? It shows up in their player's Albums, Artists and Songs. " +
+                                    MIX_WORDS[sc.mix_mode(col, uid)]
                                     if on else "Take %s away from %s? Their own music and mixes stay as they are.") % (
                                         (who, col["name"]) if on else (col["name"], who)))
             sc.set_member(col["id"], uid, on)
@@ -208,6 +221,36 @@ def act(action, body, ctx):
             sc.set_new_listeners(col["id"], on)
             ctx.log("shared collection %s: new listeners %s" % (col["id"], "on" if on else "off"))
             return 200, {"ok": True, "message": "Saved."}
+        if action == "mix":
+            data = sc.load()
+            col = sc.find(data, str(body.get("id") or ""))
+            mode = str(body.get("mode") or "")
+            uid = body.get("uid")
+            if uid is None:
+                if mode not in sc.MODES:
+                    raise sc.Refused("Pick never, played or like.")
+                if col["mix"] == mode:
+                    return 200, {"ok": True, "message": "Nothing changed."}
+                odd = [u for u in col["listeners"] if u in col["mixes"]]
+                ctx.need_confirm(body, "Mixes for %s: %s, for everyone who has it%s? %s" % (
+                    col["name"], MIX_LABEL[mode], (" except %s, who keep their own choice" % _names(odd)) if odd else "",
+                    MIX_WORDS[mode]))
+                sc.set_mix(col["id"], mode)
+                ctx.log("shared collection %s: mixes %s" % (col["id"], mode))
+            else:
+                uid = str(uid)
+                if mode != "same" and mode not in sc.MODES:
+                    raise sc.Refused("Pick same, never, played or like.")
+                now = col["mixes"].get(uid, "same")
+                if now == mode:
+                    return 200, {"ok": True, "message": "Nothing changed."}
+                after = col["mix"] if mode == "same" else mode
+                ctx.need_confirm(body, "Mixes for %s from %s: %s%s? %s" % (
+                    _names([uid]), col["name"], MIX_LABEL[after], " (the collection's choice)" if mode == "same" else "",
+                    MIX_WORDS[after]))
+                sc.set_mix(col["id"], mode, uid)
+                ctx.log("shared collection %s: mixes for %s %s" % (col["id"], uid, mode))
+            return 200, {"ok": True, "message": "Saved. Mixes change with the next nightly run."}
         if action == "update":
             col = sc.find(sc.load(), str(body.get("id") or ""))
             ctx.need_confirm(body, "Bring %s up to date with %s? New songs are linked in and songs gone from the folder leave "

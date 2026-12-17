@@ -65,6 +65,27 @@ def _same(a, b):
         return False
 
 
+def _shared_roots(uid):
+    """{mirror folder (resolved): slug} of the shared collections this listener is in and whose songs may reach their
+    mixes (shared_collections.mix_choices). {} on any problem: such lines are then dropped like any outside path."""
+    try:
+        import shared_collections as sc
+        return {sc.folder(c).resolve(): c["slug"] for c, _m in sc.mix_choices(uid)}
+    except Exception:
+        return {}
+
+
+def _shared_line(src, shared):
+    """The list line for a song inside one of those mirrors, relative to listeners/<uid>/_playlists/<uid>/; None otherwise."""
+    for root, slug in shared.items():
+        try:
+            rel = src.relative_to(root)
+        except ValueError:
+            continue
+        return "../../../_shared/%s/%s" % (slug, rel.as_posix()) if src.is_file() else None
+    return None
+
+
 def plan_user(uid):
     """What the listener's library should hold: {link path: source path}, {list path: text}, skipped entries."""
     src_dir = sonopaths.LIB / "_playlists" / uid
@@ -72,6 +93,7 @@ def plan_user(uid):
     songs, lists, missing = {}, {}, 0
     if not src_dir.is_dir():
         return songs, lists, missing
+    shared = _shared_roots(uid)
     for f in sorted(src_dir.iterdir()):
         if f.suffix.lower() not in LISTS or not f.is_file():
             continue
@@ -85,6 +107,10 @@ def plan_user(uid):
                 out.append(line)
                 continue
             src = (src_dir / s.replace("\\", "/")).resolve()
+            line = _shared_line(src, shared)            # 48d step 2: a shared collection's song the admin let into mixes
+            if line:
+                out.append(line)
+                continue
             try:
                 src.relative_to(sonopaths.LIB.resolve())
             except ValueError:

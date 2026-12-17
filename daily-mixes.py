@@ -497,6 +497,52 @@ def nsp_text(name, comment, genres, exclude, limit, pool=None) -> str:
 
 
 # ----------------------------------------------------------------------- main
+def collection_songs(lib, me, dry, cache_path=None):
+    """17 Dec 2026 (roadmap 48d step 2): the MP3s of the shared collections this user's admin let into their mixes
+    (shared_collections.py: "like" = all of them, "played" = the ones they played or liked). -> {list line: genres}.
+    The owner's lists sit in the library root (/music in Navidrome), so their lines go up to /listeners; another
+    listener's lists sit in library/_playlists/<uid>/ and listener_library.py rewrites the line for their own library.
+    {} when the user has none or anything fails: the mixes then stay as they were."""
+    try:
+        if str(_sp.NAV) not in sys.path:
+            sys.path.insert(0, str(_sp.NAV))
+        import posixpath
+        import ndread
+        import shared_collections as sc
+        if not sc.mix_choices(me):
+            return {}
+        played = ndread.collection_played_paths(me)
+        files = sc.mix_files(me, played)
+    except Exception as e:
+        print(f"{stamp()} shared collections left out of the mixes: {e}")
+        return {}
+    cache_path = cache_path or str(_users.state_path("daily-mixes-collections.json"))
+    cache, fresh, out = load_json(cache_path, {}), {}, {}
+    owner = me == _users.OWNER_UID
+    for p, c in files.items():
+        if p.suffix.lower() != ".mp3":          # Daily Mixes read MP3 genres today (48a widens it)
+            continue
+        if owner:
+            nd = "%s/%s" % (sc.nd_path(c), p.relative_to(sc.folder(c)).as_posix())
+            line = posixpath.relpath(nd, ndread.OWNER_LIBRARY_PATH)
+        else:
+            try:
+                line = Path(os.path.relpath(p, lib)).as_posix()
+            except ValueError:                  # another drive: no relative line can reach it
+                continue
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        sig, hit = [int(st.st_mtime), st.st_size], cache.get(str(p))
+        genres = hit[2] if hit and hit[:2] == sig else read_genres(p)
+        fresh[str(p)] = sig + [genres]
+        out[line] = genres
+    if fresh != cache and not dry:
+        save_json(cache_path, fresh)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--library", default=LIBRARY)
@@ -520,6 +566,7 @@ def main():
     songs = scan(lib, args.cache, args.dry_run)
     global TRIAL_PREFIX
     songs, TRIAL_PREFIX, out_dir, pfx = user_scope(songs, lib)   # multi-user slice 6; owner: unchanged
+    songs.update(collection_songs(lib, _users.current(), args.dry_run))   # 48d step 2: only where the admin allowed it
     is_owner = _users.current() == _users.OWNER_UID
     # Active trial songs stay out of normal pools. A track the owner manually keeps in a YouTube playlist
     # remains at the same path to preserve its Navidrome id; treat that one path as library music. If a Full

@@ -10,12 +10,16 @@ folder sits on another drive), keeping the folder tree, lyrics sidecars and cove
 original is gone. The admin's own folder is never written to. A folder that holds listeners' things (the whole library,
 library\_store, _playlists, _trials or the listeners folder) is refused, so a collection can never leak someone's songs.
 
-Mixes: step 1 keeps every collection out of every mix. ndread.lib_sql still reads only a person's own library, so the
-brain, Daily Mixes, Discovery and radio never pick a collection's songs. Per-listener mix choices are step 2.
+Mixes (step 2): each collection has a mix choice, and the admin can give one person a different one:
+  never   (the default) the songs are in the person's player, never in their mixes, stats or recommendations;
+  played  only the collection songs this person played or liked count, like songs of their own;
+  like    every song of the collection counts as if it were in their own library.
+ndread.lib_sql widens each person's library by their choices (mix_choices), and Daily Mixes reads the mirrored files of
+the same collections (mix_files). Anything unreadable falls back to the person's own library only.
 
 Saved in shared-collections.json next to users.json (SONO_COLLECTIONS points elsewhere):
   {"version": 1, "collections": [{"id", "name", "source", "slug", "listeners": [uid], "decided": [uid],
-                                  "new_listeners": false, "created": unix time}]}
+                                  "new_listeners": false, "mix": "never", "mixes": {uid: mode}, "created": unix time}]}
 "decided" names everyone whose switch already has a value. A listener added later is settled once, when their library is
 set up (listener_library.setup): on if the collection's "New listeners get it" switch is on, otherwise off.
 
@@ -36,6 +40,7 @@ AUDIO = {".mp3", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".mp4", ".aac", ".wav
          ".ape", ".wv", ".dsf", ".dff", ".mpc"}
 IMAGES = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_NAME = 60
+MODES = ("never", "played", "like")      # how a collection reaches a person's mixes (step 2); "never" is the default
 
 
 class Refused(ValueError):
@@ -59,6 +64,10 @@ def load():
         c.setdefault("listeners", [])
         c.setdefault("decided", list(c["listeners"]))
         c.setdefault("new_listeners", False)
+        if c.get("mix") not in MODES:
+            c["mix"] = "never"
+        if not isinstance(c.get("mixes"), dict):
+            c["mixes"] = {}
     return data
 
 
@@ -124,6 +133,44 @@ def wanted_paths(uid, data=None):
     return [nd_path(c) for c in member_of(uid, data)]
 
 
+def mix_mode(c, uid):
+    """This person's mix choice for the collection: their own setting, else the collection's."""
+    m = (c.get("mixes") or {}).get(uid)
+    return m if m in MODES else (c.get("mix") if c.get("mix") in MODES else "never")
+
+
+def mix_choices(uid, data=None):
+    """[(collection, "played" or "like")] for the collections this person is in that reach their mixes."""
+    out = []
+    for c in member_of(uid, data):
+        m = mix_mode(c, uid)
+        if m != "never":
+            out.append((c, m))
+    return out
+
+
+def mix_files(uid, played=None, data=None):
+    """{mirrored song path (host): collection} for Daily Mixes. played is the set of the collection songs this person
+    played or liked, as Navidrome library paths ("/listeners/_shared/<slug>/<file>"); needed for "played" collections,
+    which give nothing without it."""
+    out = {}
+    for c, m in mix_choices(uid, data):
+        root = folder(c)
+        if not root.is_dir():
+            continue
+        base = nd_path(c)
+        for d, dirs, files in os.walk(root):
+            dirs[:] = sorted(x for x in dirs if not x.startswith("."))
+            for f in sorted(files):
+                if f.startswith(".") or os.path.splitext(f)[1].lower() not in AUDIO:
+                    continue
+                p = Path(d) / f
+                if m == "played" and "%s/%s" % (base, p.relative_to(root).as_posix()) not in (played or ()):
+                    continue
+                out[p] = c
+    return out
+
+
 # ------------------------------------------------------------------------------------------------------------ changes
 def _slug(name, taken):
     base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40].strip("-") or "collection"
@@ -161,13 +208,15 @@ def check_source(source):
     return p
 
 
-def add(name, source, listeners=(), new_listeners=False):
+def add(name, source, listeners=(), new_listeners=False, mix="never"):
     """A new collection (nothing in Navidrome yet: sync() does that). Returns the saved record."""
     name = " ".join(str(name or "").split())
     if not name:
         raise Refused("Give the collection a name, like Old country.")
     if len(name) > MAX_NAME:
         raise Refused("Keep the name under %d characters." % MAX_NAME)
+    if mix not in MODES:
+        raise Refused("Pick never, played or like.")
     src = check_source(source)
     data = load()
     if any(c["name"].casefold() == name.casefold() for c in data["collections"]):
@@ -181,7 +230,7 @@ def add(name, source, listeners=(), new_listeners=False):
     slug = _slug(name, {c["slug"] for c in data["collections"]})
     rec = {"id": slug, "name": name, "source": str(src), "slug": slug,
            "listeners": [u for u in people if u in listeners], "decided": people,
-           "new_listeners": bool(new_listeners), "created": int(time.time())}
+           "new_listeners": bool(new_listeners), "mix": mix, "mixes": {}, "created": int(time.time())}
     data["collections"].append(rec)
     save(data)
     return rec
@@ -206,6 +255,27 @@ def set_new_listeners(cid, on):
     data = load()
     c = find(data, cid)
     c["new_listeners"] = bool(on)
+    save(data)
+    return c
+
+
+def set_mix(cid, mode, uid=None):
+    """The collection's mix choice (uid None), or one person's ("same" drops their own setting)."""
+    data = load()
+    c = find(data, cid)
+    if uid is None:
+        if mode not in MODES:
+            raise Refused("Pick never, played or like.")
+        c["mix"] = mode
+    else:
+        if uid not in everyone():
+            raise Refused("There is no person %r." % uid)
+        if mode == "same":
+            c["mixes"].pop(uid, None)
+        elif mode in MODES:
+            c["mixes"][uid] = mode
+        else:
+            raise Refused("Pick same, never, played or like.")
     save(data)
     return c
 
@@ -416,7 +486,8 @@ def summary(data=None):
         root = folder(c)
         out.append({"id": c["id"], "name": c["name"], "source": c["source"],
                     "listeners": [u for u in c["listeners"] if u in known],
-                    "new_listeners": bool(c["new_listeners"]), "source_ok": Path(c["source"]).is_dir(),
+                    "new_listeners": bool(c["new_listeners"]), "mix": c.get("mix", "never"),
+                    "mixes": {u: m for u, m in (c.get("mixes") or {}).items() if u in known}, "source_ok": Path(c["source"]).is_dir(),
                     "mirrored": root.is_dir(), "songs": sum(1 for p in root.rglob("*") if p.suffix.lower() in AUDIO)
                     if root.is_dir() else 0})
     return out

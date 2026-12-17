@@ -1393,7 +1393,7 @@ class Handler(BaseHTTPRequestHandler):
             import ndread
             con = ndread.connect(row_factory=None)
             try:
-                lib, args = ndread.lib_sql("", u["uid"], con)
+                lib, args = ndread.lib_sql("", u["uid"], con, own_only=True)   # their requests land in their own library
                 ids, done = [], []
                 for rid, f in pend:
                     name = Path(f).name

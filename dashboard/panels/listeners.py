@@ -317,7 +317,7 @@ def _activity(r, owner, ndid, held, con):
         try:
             since = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(time.time() - 7 * 86400))
             import ndread   # 21 Nov 2026 (listener isolation): count in this person's own library only
-            lib, lib_args = ndread.lib_sql("", uid, con)
+            lib, lib_args = ndread.lib_sql("", uid, con, own_only=True)   # shared collections are not songs they added
             paths = [str(p).replace("\\", "/") for (p,) in con.execute("select path from media_file where created_at > ? and" + lib,
                                                                          [since] + lib_args)]
             out["added7"] = sum(1 for p in paths if p.startswith(tuple(U.OWNER_FOLDERS))) if owner else len(paths)
