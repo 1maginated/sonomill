@@ -9,6 +9,13 @@ $PyDir = if ($PyCmd) { Split-Path -Parent $PyCmd.Source } else { Write-Warning '
 $py = Join-Path $PyDir 'python.exe'
 $log  = ($Nav + '\digest\digest-run.log')
 $utf8 = New-Object System.Text.UTF8Encoding($false)
+# 17 Dec 2026: the night's time. The "Library Digest" task stops this script after 60 minutes (Register-DigestTask.ps1). On 16 Dec
+# the run took 70 minutes because the lyrics writing and lyrics matching steps were switched on, so the task showed as stopped
+# (0x41306). The three lyrics steps now share what is left of 55 minutes, keeping 15 minutes for the steps after them
+# (the playlists and the other listeners). A lyrics step with too little time left is skipped and carries on the next night.
+$RunClock = [System.Diagnostics.Stopwatch]::StartNew()
+$NightLimitSec = 3300
+$AfterLyricsSec = 900
 $env:PYTHONIOENCODING = 'utf-8'   # 25 Nov 2026: every step's output is read back as UTF-8 (see Invoke-Extra)
 # 11 Dec 2026 (cleanup stage 4): runlog moved into the sonomill package; it runs as a module from this folder.
 function RunLog([string[]]$a) { Push-Location $Nav; try { & $py -m sonomill.ops.runlog @a 2>$null | Out-Null } catch { } finally { Pop-Location } }
@@ -64,6 +71,19 @@ function Invoke-Extra([string]$name, [string]$script, [int]$limitSec, [string]$e
   RunLog @('record', '--name', ("nightly " + $name), '--exit', "$c", '--msg', $l.Substring(0, [Math]::Min(300, $l.Length)))
   return $c
 }
+# 17 Dec 2026: a lyrics step gets the smaller of its own budget and the night's time left, plus $graceSec to load its model.
+# $argFmt holds {0} for the budget in seconds. The step's own result is still not part of the digest's exit code.
+function Invoke-Lyrics([string]$name, [string]$script, [int]$ownSec, [int]$graceSec, [string]$argFmt) {
+  $left = [int]($NightLimitSec - $AfterLyricsSec - $RunClock.Elapsed.TotalSeconds) - $graceSec
+  if ($left -lt 60) {
+    $m = ("skipped: no time left tonight ({0:n0} min into the run); it carries on the next night" -f $RunClock.Elapsed.TotalMinutes)
+    Log ("{0}: exit 0 in 0s: {1}" -f $name, $m)
+    RunLog @('record', '--name', ("nightly " + $name), '--exit', '0', '--msg', $m)
+    return 0
+  }
+  $b = [Math]::Min($ownSec, $left)
+  return (Invoke-Extra $name $script ($b + $graceSec) ($argFmt -f $b))
+}
 $extraFail = 0
 & {
   # Added 15 Nov: listening gap notice (read-only; writes digest\gap-notice.json and .md). Its result is NOT part of the digest's exit code.
@@ -108,12 +128,15 @@ $extraFail = 0
   $null = Invoke-Extra 'lyrics-second' ($Nav + '\lyrics-second.py') 300 '--budget 240'
   # Added 9 Dec 2026 (roadmap item 4): moves synced lyrics to where the singing starts in our own file (stable-ts, CPU).
   # Does nothing unless config.json "extras": {"lyrics_align": true}; originals kept, --undo restores. Not counted as a digest failure.
-  $null = Invoke-Extra 'lyrics-align' ($Nav + '\lyrics-align.py') 1200 '--budget 900'
-  # Added 9 Dec 2026 (roadmap 16): lyrics for songs that have none, from the singing (Qwen3-ASR / Whisper), marked as AI, never over
-  # real lyrics. Does nothing unless switched on in Admin > Settings > Lyrics; the time per night is a setting there.
-  $null = Invoke-Extra 'lyrics-transcribe' ($Nav + '\lyrics-transcribe.py') 2400
+  $null = Invoke-Lyrics 'lyrics-align' ($Nav + '\lyrics-align.py') 900 300 '--budget {0}'
   # Added 9 Dec 2026 (roadmap 16): a lyrics vector per song for the lyrics similarity signal. Does nothing unless switched on.
-  $null = Invoke-Extra 'lyrics-embed' ($Nav + '\lyrics-embed.py') 900
+  # 17 Dec 2026: it saves as it goes and stops starting new songs at its budget (780 s unless the night has less left). It now
+  # runs before lyrics writing, so a long writing night can't take all its time; new AI lyrics get their vector the next night.
+  $null = Invoke-Lyrics 'lyrics-embed' ($Nav + '\lyrics-embed.py') 780 120 '--budget {0}'
+  # Added 9 Dec 2026 (roadmap 16): lyrics for songs that have none, from the singing (Qwen3-ASR / Whisper), marked as AI, never over
+  # real lyrics. Does nothing unless switched on in Admin > Settings > Lyrics; the time per night is a setting there (at most
+  # 2100 s), and --cap lowers it to the night's time left.
+  $null = Invoke-Lyrics 'lyrics-transcribe' ($Nav + '\lyrics-transcribe.py') 2100 300 '--cap {0}'
   # Added 31 Oct (brain stage 3, phase 0): the shadow slate of playlists the brain would make today. READ-ONLY: writes only digest\brain-slate.* and digest\brain-slate-history\.
   $c6 = Invoke-Extra 'curator' ($Nav + '\curator.py') 300
 # Added 31 Oct (brain stage 3, phase 4): turns the slate into real Navidrome playlists. Exits quietly (nothing written) until set-nd-login.ps1 has been run; since 20 Nov it uses every brain slot the cap leaves.

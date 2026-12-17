@@ -238,7 +238,7 @@ def _undo(folder, log):
 
 def _run(cfg, lib, folder, apply, undo, log, tiers=None):
     """-> the report dict (also written to preview.json / last-run.json). lib: the library folder.
-    tiers: measured speeds by file stem; None reads digest\song-tiers.json (songid.load_tiers())."""
+    tiers: measured speeds by file stem; None reads digest\\song-tiers.json (songid.load_tiers())."""
     folder = Path(folder)
     if undo:
         folder.mkdir(parents=True, exist_ok=True)
