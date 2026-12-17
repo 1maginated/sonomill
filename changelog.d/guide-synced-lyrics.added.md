@@ -1,0 +1,1 @@
+- New site guide: synced lyrics in Navidrome, from where it looks for .lrc files to filling a whole library and fixing lines that run early.
