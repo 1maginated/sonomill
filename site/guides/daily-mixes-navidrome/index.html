@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily mixes for Navidrome from what you play</title>
+<meta name="description" content="Get daily mixes in Navidrome that change every morning: smart playlists you write yourself, plugins, or Sonomill's mixes built from what each listener plays.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://1maginated.github.io/sonomill/guides/daily-mixes-navidrome/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="theme-color" content="#F5F6F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171616" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sonomill">
+<meta property="og:title" content="Daily mixes for Navidrome, built from what you play">
+<meta property="og:description" content="Get daily mixes in Navidrome that change every morning: smart playlists you write yourself, plugins, or Sonomill's mixes built from what each listener plays.">
+<meta property="og:url" content="https://1maginated.github.io/sonomill/guides/daily-mixes-navidrome/">
+<meta property="og:image" content="https://1maginated.github.io/sonomill/social-preview.png">
+<meta property="og:image:alt" content="The Sonomill orbit-note logo beside a glass music player over a red sun">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Sonomill","item":"https://1maginated.github.io/sonomill/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://1maginated.github.io/sonomill/guides/"},{"@type":"ListItem","position":3,"name":"Daily mixes for Navidrome","item":"https://1maginated.github.io/sonomill/guides/daily-mixes-navidrome/"}]},{"@type":"TechArticle","@id":"https://1maginated.github.io/sonomill/guides/daily-mixes-navidrome/#article","headline":"Daily mixes for Navidrome, built from what you play","description":"Get daily mixes in Navidrome that change every morning: smart playlists you write yourself, plugins, or Sonomill's mixes built from what each listener plays.","inLanguage":"en","datePublished":"2026-12-17","dateModified":"2026-12-17","author":{"@type":"Person","name":"1maginated","url":"https://github.com/1maginated"},"publisher":{"@type":"Organization","name":"Sonomill","url":"https://1maginated.github.io/sonomill/"},"mainEntityOfPage":"https://1maginated.github.io/sonomill/guides/daily-mixes-navidrome/","image":"https://1maginated.github.io/sonomill/social-preview.png","about":[{"@id":"https://1maginated.github.io/sonomill/#app"}]}]}</script>
+<link rel="preload" href="../../fonts/Oswald-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/Manrope-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../guides/guide.css">
+<script>try{const t=localStorage.getItem("sm-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top glass">
+  <a class="brand" href="../../" aria-label="Sonomill home">
+    <img class="lt" src="../../img/logo-color.svg" alt="" width="117" height="32">
+    <img class="dk" src="../../img/logo-color-dark.svg" alt="" width="117" height="32">
+  </a>
+  <nav aria-label="Site"><a href="../../guides/">All guides</a><a href="../../#features">Features</a><a href="../../#install">Install</a><a href="https://github.com/1maginated/sonomill">GitHub</a></nav>
+  <button class="theme" type="button" aria-label="Switch to dark theme" id="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+</header>
+<main id="main" class="page">
+<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Sonomill</a></li><li><a href="../../guides/">Guides</a></li><li aria-current="page">Daily mixes for Navidrome</li></ol></nav>
+<h1><span>Daily</span> <span>mixes</span> <span>for</span> <span>Navidrome</span></h1>
+<p class="lede">Navidrome plays your music well, but it doesn't make you a fresh playlist each morning the way a streaming app does. There are three ways to get one: write a smart playlist yourself, add a community plugin, or let Sonomill build a set of mixes for every listener from what they play.</p>
+<p class="meta">Updated 17 December 2026. About 5 minutes to read.</p>
+
+<section class="route glass" aria-labelledby="route-h">
+  <h2 id="route-h">The route a daily mix takes</h2>
+  <ol>
+    <li><b>Count</b>what each person plays and skips</li>
+    <li><b>Pick</b>songs for each mix, once a day</li>
+    <li><b>Write</b>them as playlists Navidrome reads</li>
+    <li><b>Play</b>them in any Subsonic app</li>
+  </ol>
+</section>
+
+<nav class="toc" aria-labelledby="toc-h">
+  <h2 id="toc-h">On this page</h2>
+  <ol>
+    <li><a href="#plays">Plays come first</a></li>
+    <li><a href="#smart">A daily mix with a smart playlist</a></li>
+    <li><a href="#plugins">Plugins and other tools</a></li>
+    <li><a href="#sonomill">With Sonomill: a set of mixes for every listener</a></li>
+  </ol>
+</nav>
+
+<h2 id="plays">Plays come first</h2>
+<p>Every way below builds mixes from Navidrome's play counts, so they only get good once Navidrome knows what you play. Plays count when you listen in Navidrome's web player or in a Subsonic app that scrobbles, which most do. Give it a week or two of normal listening before you judge the mixes.</p>
+
+<h2 id="smart">A daily mix with a smart playlist</h2>
+<p>Navidrome's smart playlists, still marked beta, are small <code>.nsp</code> files with rules. Save this as <code>Daily Mix.nsp</code> in any folder inside your music library, and Navidrome imports it on its next scan:</p>
+<pre><code>{
+  "name": "Daily Mix",
+  "all": [{ "inTheLast": { "lastPlayed": 30 } }],
+  "sort": "random",
+  "limit": 20,
+  "refreshDelay": "1d"
+}</code></pre>
+<p>That picks 20 random songs you played in the last 30 days and keeps the same list for a day. Swap the rule for <code>{ "notInTheLast": { "lastPlayed": 90 } }</code> to get a mix of songs you haven't heard in three months, or <code>{ "is": { "loved": true } }</code> for a mix of starred songs.</p>
+<p>Two limits are worth knowing. A smart playlist only sorts and filters; it doesn't know which songs sound alike or what you skip. And playlists imported from files belong to the first admin, so play-based rules follow that one person's plays. Everyone else needs their own file and owner, or makes their own smart playlists in an app.</p>
+
+<h2 id="plugins">Plugins and other tools</h2>
+<p>Navidrome's <a href="https://www.navidrome.org/docs/usage/integration/discover-music/">discover music page</a> lists community options:</p>
+<ul>
+  <li><b>NaviBeat Mixes:</b> a plugin that builds per-listener mixes, such as a Daily Mix and Rediscover, from your own plays.</li>
+  <li><b>AudioMuse-AI:</b> a separate service that listens to the audio, for instant mixes and songs that sound alike.</li>
+  <li><b>ListenBrainz importer:</b> copies ListenBrainz's daily and weekly playlists into Navidrome, if you share your plays with ListenBrainz.</li>
+</ul>
+
+<h2 id="sonomill">With Sonomill: a set of mixes for every listener</h2>
+<p><a href="../../">Sonomill</a>, a free companion for Navidrome, builds a set of playlists for each listener from their own plays and skips, and writes them where Navidrome picks them up. They show in every Subsonic app as normal playlists.</p>
+<ul>
+  <li><b>Daily mixes:</b> about 40 songs each, a new list once a day at 4 AM so a late-night session keeps its mix. Songs rest for a few days before the same mix plays them again.</li>
+  <li><b>Hype, Steady and Calm:</b> sorted by how the songs sound, from their loudness and tempo.</li>
+  <li><b>Radio:</b> songs that sound like what you've been playing lately.</li>
+  <li><b>Wild Card:</b> a different theme every day, such as Sing-Along or Night Drive.</li>
+  <li><b>Discovery:</b> optional weekly picks of new songs, so the mixes don't only replay what you know.</li>
+</ul>
+<p>Long DJ mixes and loops stay out, and podcasts too once you switch on the optional talk check. With the taste setting on, a week-long binge on one album gets its own "New in your rotation" mix rather than taking over the rest. Each listener sees only their own mixes on the listener page, and a song they play in the browser can count too, through the free Web Scrobbler add-on.</p>
+<p>Mixes reach the songs in Sonomill's library folder, and for now only MP3 files. If you bring a library you already have, the <a href="../existing-library/">existing library guide</a> shows what Sonomill can and can't do with it.</p>
+
+<section class="cta glass" aria-labelledby="cta-h">
+  <h2 id="cta-h">Daily mixes, stats and backups in one place</h2>
+  <p>Sonomill looks after a Navidrome server: daily mixes for every listener, a listener page, nightly backups and automatic updates. Free and open source.</p>
+  <div class="actions"><a class="btn primary" href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">Read the install guide</a><a class="btn" href="../../#features">See every feature</a></div>
+</section>
+</main>
+<footer>
+  <span>Sonomill, MIT license. Not affiliated with YouTube, Google, SoundCloud, Bandcamp, Spotify or Navidrome. Not legal advice.</span>
+  <a href="../../guides/">All guides</a><a href="../../#install">Install Sonomill</a><a href="https://github.com/1maginated/sonomill">Source on GitHub</a>
+</footer>
+<script src="../../guides/guide.js" defer></script>
+</body>
+</html>
