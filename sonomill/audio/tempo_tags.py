@@ -152,16 +152,8 @@ def target_genres(genres, fam, st, tier=""):
 
 # ---------------------------------------------------------------- tags
 def read_tags(path):
-    from mutagen.id3 import ID3, ID3NoHeaderError
-    try:
-        t = ID3(str(path))
-    except ID3NoHeaderError:
-        return {"title": "", "artist": "", "genre": []}
-
-    def first(k):
-        return str(t[k].text[0]) if k in t and t[k].text else ""
-    return {"title": first("TIT2"), "artist": first("TPE1"),
-            "genre": [str(g) for g in t["TCON"].text] if "TCON" in t else []}
+    from sonomill.tags import formats   # 17 Dec 2026 (48b)
+    return formats.read(path)
 
 
 def write_genres(path, genres):

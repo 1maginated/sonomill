@@ -138,7 +138,7 @@ JUNK_GENRES = {"music", "entertainment", "people & blogs", "film & animation", "
                "sports", "news & politics", "science & technology", "travel & events",
                "nonprofits & activism", "shows", "trailers", "movies"}
 
-AUDIO_EXTS = {".mp3"}   # mutagen ID3 writer below only handles MP3
+AUDIO_EXTS = {".mp3"}   # MP3 only until roadmap 48a; sonomill/tags/formats.py already writes FLAC, Ogg, Opus and M4A
 SIDECARS = (".lrc", ".txt")
 FEATURES = ("rms_db", "centroid", "onset", "bass")
 ONE_SIDED = {"rms_db", "onset"}   # being *more* intense than the seeds is fine
@@ -419,27 +419,13 @@ def _platform_genre_only(vid, genres):
 
 # --------------------------------------------------------------------------- file tags
 def read_tags(path):
-    from mutagen.id3 import ID3, ID3NoHeaderError
-    try:
-        t = ID3(str(path))
-    except ID3NoHeaderError:
-        return {"title": "", "artist": "", "genre": []}
-    def first(k):
-        return str(t[k].text[0]) if k in t and t[k].text else ""
-    genre = [str(g) for g in t["TCON"].text] if "TCON" in t else []
-    return {"title": first("TIT2"), "artist": first("TPE1"), "genre": genre}
+    from sonomill.tags import formats   # 17 Dec 2026 (48b): one place for every format's fields
+    return formats.read(path)
 
 
 def write_genres(path, genres):
-    from mutagen.id3 import ID3, ID3NoHeaderError, TCON
-    try:
-        t = ID3(str(path))
-    except ID3NoHeaderError:
-        t = ID3()
-    t.delall("TCON")
-    if genres:                                    # an empty list removes the genre frame
-        t.add(TCON(encoding=3, text=list(genres)))   # multi-valued genre frame (ID3v2.4)
-    t.save(str(path), v2_version=4)               # other frames (cover art etc.) are kept
+    from sonomill.tags import formats
+    formats.write_genres(path, genres)   # MP3: one multi-valued TCON frame, other frames (cover art etc.) kept
 
 
 CHANGES = "genre-changes.jsonl"   # 16 Dec 2026: what every --apply write changed, so --undo can put it back

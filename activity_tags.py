@@ -221,25 +221,14 @@ def decide(tag, library, positives, probs):
 
 # ---------------------------------------------------------------- the Genre field
 def read_genres(path):
-    from mutagen.id3 import ID3, ID3NoHeaderError
-    try:
-        t = ID3(str(path))
-    except ID3NoHeaderError:
-        return []
-    return [str(g) for g in t["TCON"].text] if "TCON" in t else []
+    from sonomill.tags import formats   # 17 Dec 2026 (48b): every format's Genre field in one place
+    return formats.read_genres(path)
 
 
 def write_genres(path, genres):
-    """Same as genre-tagger.write_genres: one multi-valued TCON frame, other frames kept."""
-    from mutagen.id3 import ID3, ID3NoHeaderError, TCON
-    try:
-        t = ID3(str(path))
-    except ID3NoHeaderError:
-        t = ID3()
-    t.delall("TCON")
-    if genres:
-        t.add(TCON(encoding=3, text=list(genres)))
-    t.save(str(path), v2_version=4)
+    """Same as genre-tagger.write_genres: one multi-valued TCON frame in an MP3, other frames kept."""
+    from sonomill.tags import formats
+    formats.write_genres(path, genres)
 
 
 def with_tag(genres, tag, on):
