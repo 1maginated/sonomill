@@ -17,15 +17,24 @@ Mixes (step 2): each collection has a mix choice, and the admin can give one per
 ndread.lib_sql widens each person's library by their choices (mix_choices), and Daily Mixes reads the mirrored files of
 the same collections (mix_files). Anything unreadable falls back to the person's own library only.
 
+Playlist (step 3): a collection can also put one playlist of all its songs in each person's library (off by default),
+and one person can have it on or off whatever the collection says. The list is written inside the collection's own
+mirror, _shared\<slug>\_playlists\<uid>\<name>.m3u, so every line points at a song of the same library, and
+nd_admin.py claim hands it to that person (it matches _playlists/<uid>/ in the path) after Navidrome's scan. A list
+nobody should have any more is deleted, and so is its Navidrome playlist (prune_playlists). A top-level folder called
+_playlists in the admin's own folder is not mirrored, because Sonomill keeps these lists there.
+
 Saved in shared-collections.json next to users.json (SONO_COLLECTIONS points elsewhere):
   {"version": 1, "collections": [{"id", "name", "source", "slug", "listeners": [uid], "decided": [uid],
-                                  "new_listeners": false, "mix": "never", "mixes": {uid: mode}, "created": unix time}]}
+                                  "new_listeners": false, "mix": "never", "mixes": {uid: mode},
+                                  "playlist": false, "playlists": {uid: true|false}, "created": unix time}]}
 "decided" names everyone whose switch already has a value. A listener added later is settled once, when their library is
 set up (listener_library.setup): on if the collection's "New listeners get it" switch is on, otherwise off.
 
     python shared_collections.py list
     python shared_collections.py sync [--apply]      mirror each collection's folder, make its Navidrome library, set grants
     python shared_collections.py grant [--apply]     give every person exactly their own library plus their collections
+    python shared_collections.py lists [--apply]     write each person's collection playlists, drop the ones nobody should have
     python shared_collections.py remove <id> [--apply]   stop sharing: grants, its Navidrome library and the mirror go
 """
 import argparse, json, os, re, sys, time
@@ -41,6 +50,7 @@ AUDIO = {".mp3", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".mp4", ".aac", ".wav
 IMAGES = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_NAME = 60
 MODES = ("never", "played", "like")      # how a collection reaches a person's mixes (step 2); "never" is the default
+LISTS_DIR = "_playlists"                 # step 3: inside a collection's mirror, _playlists/<uid>/<name>.m3u
 
 
 class Refused(ValueError):
@@ -68,6 +78,9 @@ def load():
             c["mix"] = "never"
         if not isinstance(c.get("mixes"), dict):
             c["mixes"] = {}
+        c["playlist"] = bool(c.get("playlist", False))
+        if not isinstance(c.get("playlists"), dict):
+            c["playlists"] = {}
     return data
 
 
@@ -160,7 +173,7 @@ def mix_files(uid, played=None, data=None):
             continue
         base = nd_path(c)
         for d, dirs, files in os.walk(root):
-            dirs[:] = sorted(x for x in dirs if not x.startswith("."))
+            dirs[:] = sorted(x for x in dirs if not x.startswith(".") and not (Path(d) == root and x == LISTS_DIR))
             for f in sorted(files):
                 if f.startswith(".") or os.path.splitext(f)[1].lower() not in AUDIO:
                     continue
@@ -169,6 +182,105 @@ def mix_files(uid, played=None, data=None):
                     continue
                 out[p] = c
     return out
+
+
+def playlist_on(c, uid):
+    """Whether this person gets the collection's playlist: their own setting, else the collection's."""
+    own = (c.get("playlists") or {}).get(uid)
+    return own if isinstance(own, bool) else bool(c.get("playlist"))
+
+
+def songs_of(c):
+    """The collection's mirrored songs, relative to its mirror folder, in folder order (the lists folder left out)."""
+    root = folder(c)
+    out = []
+    if not root.is_dir():
+        return out
+    for d, dirs, files in os.walk(root):
+        dirs[:] = sorted(x for x in dirs if not x.startswith(".") and not (Path(d) == root and x == LISTS_DIR))
+        for f in sorted(files):
+            if not f.startswith(".") and os.path.splitext(f)[1].lower() in AUDIO:
+                out.append((Path(d) / f).relative_to(root).as_posix())
+    return out
+
+
+def list_name(c):
+    """The playlist's file name: the collection's name without characters Windows refuses in a file name."""
+    return (" ".join(re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", c["name"]).split()).strip(" .") or c["slug"]) + ".m3u"
+
+
+def plan_lists(data=None):
+    """{list path (host): text} for every person who should have a collection's playlist, plus the set of list files
+    found that nobody should have any more. A collection that is not mirrored yet gets no list."""
+    data = data or load()
+    known = set(everyone())
+    want, stale = {}, set()
+    for c in data["collections"]:
+        root = folder(c)
+        if not root.is_dir():
+            continue
+        songs = songs_of(c)
+        for uid in c.get("listeners", []):
+            if uid not in known or not playlist_on(c, uid) or not songs:
+                continue
+            text = "#EXTM3U\n#PLAYLIST:%s\n" % c["name"] + "".join("../../%s\n" % s for s in songs)
+            want[root / LISTS_DIR / uid / list_name(c)] = text
+        lists = root / LISTS_DIR
+        if lists.is_dir():
+            stale |= {p for p in lists.rglob("*") if p.is_file() and p not in want}
+    return want, stale
+
+
+def write_lists(apply=False, log=print, data=None):
+    """Write the playlists plan_lists asks for and delete the stale ones. Returns (written, removed)."""
+    want, stale = plan_lists(data)
+    written = 0
+    for dst, text in sorted(want.items()):
+        cur = dst.read_text(encoding="utf-8") if dst.is_file() else None
+        if cur == text:
+            continue
+        written += 1
+        if apply:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            tmp = dst.with_name(dst.name + ".tmp")
+            tmp.write_text(text, encoding="utf-8", newline="\n")
+            os.replace(tmp, dst)
+    for p in sorted(stale):
+        if apply:
+            p.unlink()
+            try:
+                p.parent.rmdir()                 # the person's folder, once it is empty
+            except OSError:
+                pass
+    if written or stale:
+        log("shared collection playlists: %d written, %d removed%s" % (written, len(stale), "" if apply else " (dry run)"))
+    return written, len(stale)
+
+
+def prune_playlists(api, con=None, apply=False, log=print, keep=None):
+    """Delete the Navidrome playlists imported from a collection's lists folder whose file is gone (or, with keep, every
+    one under a collection being removed: keep is then the set of collection slugs that stay). Returns the count."""
+    import listener_library, ndread
+    con = con or ndread.connect(row_factory=None)
+    base = "%s/%s/" % (listener_library.CONTAINER_ROOT, SHARED)
+    slugs = None if keep is None else set(keep)
+    gone = []
+    for pid, path in con.execute("select id, path from playlist where path like ?", (base + "%",)):
+        rel = str(path).replace("\\", "/")[len(base):].split("/")
+        if len(rel) < 4 or rel[1] != LISTS_DIR:
+            continue
+        if slugs is not None:
+            if rel[0] not in slugs:
+                gone.append(pid)
+            continue
+        host = listeners_root() / SHARED / Path(*rel)
+        if not host.is_file():
+            gone.append(pid)
+    for pid in gone:
+        log("Navidrome playlist %s: %s (its list is gone)" % (pid, "deleting" if apply else "would delete"))
+        if apply:
+            api._raw("DELETE", "/api/playlist/%s" % pid)
+    return len(gone)
 
 
 # ------------------------------------------------------------------------------------------------------------ changes
@@ -208,7 +320,7 @@ def check_source(source):
     return p
 
 
-def add(name, source, listeners=(), new_listeners=False, mix="never"):
+def add(name, source, listeners=(), new_listeners=False, mix="never", playlist=False):
     """A new collection (nothing in Navidrome yet: sync() does that). Returns the saved record."""
     name = " ".join(str(name or "").split())
     if not name:
@@ -230,7 +342,8 @@ def add(name, source, listeners=(), new_listeners=False, mix="never"):
     slug = _slug(name, {c["slug"] for c in data["collections"]})
     rec = {"id": slug, "name": name, "source": str(src), "slug": slug,
            "listeners": [u for u in people if u in listeners], "decided": people,
-           "new_listeners": bool(new_listeners), "mix": mix, "mixes": {}, "created": int(time.time())}
+           "new_listeners": bool(new_listeners), "mix": mix, "mixes": {}, "playlist": bool(playlist), "playlists": {},
+           "created": int(time.time())}
     data["collections"].append(rec)
     save(data)
     return rec
@@ -280,6 +393,28 @@ def set_mix(cid, mode, uid=None):
     return c
 
 
+def set_playlist(cid, value, uid=None):
+    """The collection's playlist switch (uid None, value True or False), or one person's (True, False, or "same" to
+    follow the collection)."""
+    data = load()
+    c = find(data, cid)
+    if uid is None:
+        if not isinstance(value, bool):
+            raise Refused("Pick on or off.")
+        c["playlist"] = value
+    else:
+        if uid not in everyone():
+            raise Refused("There is no person %r." % uid)
+        if value == "same":
+            c["playlists"].pop(uid, None)
+        elif isinstance(value, bool):
+            c["playlists"][uid] = value
+        else:
+            raise Refused("Pick same, on or off.")
+    save(data)
+    return c
+
+
 def forget(cid):
     data = load()
     c = find(data, cid)
@@ -319,7 +454,7 @@ def plan_mirror(c):
     root = folder(c)
     out = {}
     for d, dirs, files in os.walk(src):
-        dirs[:] = sorted(x for x in dirs if not x.startswith("."))
+        dirs[:] = sorted(x for x in dirs if not x.startswith(".") and not (Path(d) == src and x.casefold() == LISTS_DIR))
         for f in sorted(files):
             if f.startswith(".") or not _wanted_file(f):
                 continue
@@ -363,7 +498,10 @@ def mirror(c, apply=False, log=print):
         if apply:
             ll._materialize(src, dst)
     if root.is_dir():
+        lists = root / LISTS_DIR                    # step 3: the playlists Sonomill writes there are not part of the mirror
         for p in sorted(root.rglob("*"), reverse=True):
+            if p == lists or lists in p.parents:
+                continue
             if p.is_file() and p not in plan:
                 out["removed"] += 1
                 if apply:
@@ -453,6 +591,11 @@ def sync(apply=False, log=print, api=None):
         total["copy_mb"] += m["copy_mb"]
         ensure_library(api, c, apply, log)
     total["granted"] = grant_all(api, apply, log, data)
+    total["lists"], total["lists_removed"] = write_lists(apply, log, data)
+    try:
+        prune_playlists(api, apply=apply, log=log)
+    except Exception as e:                       # no database snapshot yet: the next run tries again
+        log("could not check old collection playlists (%s)" % type(e).__name__)
     return total
 
 
@@ -465,6 +608,10 @@ def remove(cid, apply=False, log=print, api=None):
     api = api or nd_admin.connect()
     rest = {"version": data.get("version", 1), "collections": [x for x in data["collections"] if x is not c]}
     grant_all(api, apply, log, rest)
+    try:
+        prune_playlists(api, apply=apply, log=log, keep={x["slug"] for x in rest["collections"]})
+    except Exception as e:
+        log("could not remove the collection's playlists (%s)" % type(e).__name__)
     delete_library(api, c, apply, log)
     root = folder(c)
     if root.is_dir() and root.resolve().parent == (listeners_root() / SHARED).resolve():
@@ -487,7 +634,9 @@ def summary(data=None):
         out.append({"id": c["id"], "name": c["name"], "source": c["source"],
                     "listeners": [u for u in c["listeners"] if u in known],
                     "new_listeners": bool(c["new_listeners"]), "mix": c.get("mix", "never"),
-                    "mixes": {u: m for u, m in (c.get("mixes") or {}).items() if u in known}, "source_ok": Path(c["source"]).is_dir(),
+                    "mixes": {u: m for u, m in (c.get("mixes") or {}).items() if u in known},
+                    "playlist": bool(c.get("playlist")),
+                    "playlists": {u: v for u, v in (c.get("playlists") or {}).items() if u in known}, "source_ok": Path(c["source"]).is_dir(),
                     "mirrored": root.is_dir(), "songs": sum(1 for p in root.rglob("*") if p.suffix.lower() in AUDIO)
                     if root.is_dir() else 0})
     return out
@@ -499,10 +648,11 @@ def main(argv=None):
     sub.add_parser("list")
     s = sub.add_parser("sync"); s.add_argument("--apply", action="store_true")
     g = sub.add_parser("grant"); g.add_argument("--apply", action="store_true")
+    l = sub.add_parser("lists"); l.add_argument("--apply", action="store_true")
     r = sub.add_parser("remove"); r.add_argument("id"); r.add_argument("--apply", action="store_true")
     a = ap.parse_args(argv)
     if not a.cmd:
-        ap.error("choose a command: list, sync or grant")
+        ap.error("choose a command: list, sync, grant, lists or remove")
     if a.cmd == "list":
         for c in summary():
             print("%s: %s, %d songs mirrored, shared with %s%s" % (
@@ -512,6 +662,14 @@ def main(argv=None):
     if a.cmd == "sync":
         sync(a.apply)
         print("done")
+        return 0
+    if a.cmd == "lists":
+        write_lists(a.apply)
+        try:
+            import nd_admin
+            prune_playlists(nd_admin.connect(), apply=a.apply)
+        except Exception as e:                   # no login or no snapshot: the lists are written, the old ones wait
+            print("could not check old collection playlists (%s)" % type(e).__name__)
         return 0
     if a.cmd == "remove":
         try:

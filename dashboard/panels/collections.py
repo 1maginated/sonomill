@@ -1,7 +1,8 @@
 """Shared collections (17 Dec 2026, roadmap item 48d step 1): Listeners > Collections (static/app/js/pages/collections.js).
 
 An admin shares a music folder with chosen listeners. Each collection is one Navidrome library that only the people
-switched on can see, next to their own library; their mixes keep to their own music. The work is done by
+switched on can see, next to their own library. Step 2 adds a Mixes choice per collection and per person, step 3 an
+optional playlist of the whole collection in each person's library (off by default). The work is done by
 shared_collections.py: mirroring a big folder can take minutes, so it runs as a child process and its last lines show here.
 Every change asks first; the admin's own folder is never written to.
 """
@@ -160,11 +161,31 @@ MIX_WORDS = {"never": "Their mixes stay as they are.",
              "played": "Only the songs they play or like from it reach their mixes.",
              "like": "Its songs reach their mixes like their own music."}
 MIX_LABEL = {"never": "never", "played": "only what they play", "like": "like their own music"}
+LIST_WORDS = {True: "A playlist with every song of it shows up in their library after Navidrome's next scan.",
+              False: "No playlist of it; its songs stay in Albums, Artists and Songs."}
+
+
+def _lists(ctx, what):
+    """Write the playlists now (quick) so the next Navidrome scan picks them up; the nightly run does it too."""
+    code, lines = _run(["lists", "--apply"])
+    ctx.log("shared collection %s" % what)
+    if code:
+        return 200, {"ok": False, "message": "Saved, but the playlists weren't written yet. The nightly run tries again.", "lines": lines}
+    return 200, {"ok": True, "message": "Saved. The playlist changes show up after Navidrome's next scan.", "lines": lines}
+
+
+def _onoff(v):
+    if v in (True, "on"):
+        return True
+    if v in (False, "off"):
+        return False
+    return "same" if v == "same" else None
 
 
 def act(action, body, ctx):
     """add {name, source, listeners, new_listeners, mix} · member {id, uid, on} · new_listeners {id, on}
     · mix {id, mode, uid?} (no uid: the collection's choice; with uid: that person's, "same" to follow the collection)
+    · playlist {id, value, uid?} (value on or off; with uid also "same")
     · update {id} · remove {id}.
     Each asks first (ctx.need_confirm). ctx.user is the admin who acts (logged)."""
     sc = _sc()
@@ -187,10 +208,10 @@ def act(action, body, ctx):
                              "folder and makes a library for them; your folder isn't changed.%s %s" % (
                                  name or "this collection", n, src, _names(who),
                                  (" It's on another drive, so Sonomill copies %.1f GB." % (size / 1e9)) if copy else "",
-                                 MIX_WORDS[mix]))
+                                 MIX_WORDS[mix] + (" " + LIST_WORDS[True] if body.get("playlist") else "")))
             if _running():
                 raise _Busy()
-            rec = sc.add(name, str(src), who, bool(body.get("new_listeners")), mix)
+            rec = sc.add(name, str(src), who, bool(body.get("new_listeners")), mix, bool(body.get("playlist")))
             _start(["sync", "--apply"], "add %s" % rec["name"], ctx)
             return 200, {"ok": True, "message": "Added %s. Linking its songs now; Navidrome shows them after its next scan." % rec["name"]}
         if action == "member":
@@ -251,6 +272,34 @@ def act(action, body, ctx):
                 sc.set_mix(col["id"], mode, uid)
                 ctx.log("shared collection %s: mixes for %s %s" % (col["id"], uid, mode))
             return 200, {"ok": True, "message": "Saved. Mixes change with the next nightly run."}
+        if action == "playlist":
+            data = sc.load()
+            col = sc.find(data, str(body.get("id") or ""))
+            value = _onoff(body.get("value"))
+            uid = body.get("uid")
+            if uid is None:
+                if not isinstance(value, bool):
+                    raise sc.Refused("Pick on or off.")
+                if col["playlist"] == value:
+                    return 200, {"ok": True, "message": "Nothing changed."}
+                odd = [u for u in col["listeners"] if u in col["playlists"]]
+                ctx.need_confirm(body, "Playlist of %s: %s, for everyone who has it%s? %s" % (
+                    col["name"], "on" if value else "off",
+                    (" except %s, who keep their own choice" % _names(odd)) if odd else "", LIST_WORDS[value]))
+                sc.set_playlist(col["id"], value)
+                return _lists(ctx, "%s: playlist %s" % (col["id"], "on" if value else "off"))
+            uid = str(uid)
+            if value is None:
+                raise sc.Refused("Pick same, on or off.")
+            now = col["playlists"].get(uid, "same")
+            if now == value:
+                return 200, {"ok": True, "message": "Nothing changed."}
+            after = col["playlist"] if value == "same" else value
+            ctx.need_confirm(body, "Playlist of %s for %s: %s%s? %s" % (
+                col["name"], _names([uid]), "on" if after else "off", " (the collection's choice)" if value == "same" else "",
+                LIST_WORDS[after]))
+            sc.set_playlist(col["id"], value, uid)
+            return _lists(ctx, "%s: playlist for %s %s" % (col["id"], uid, value if value == "same" else ("on" if value else "off")))
         if action == "update":
             col = sc.find(sc.load(), str(body.get("id") or ""))
             ctx.need_confirm(body, "Bring %s up to date with %s? New songs are linked in and songs gone from the folder leave "

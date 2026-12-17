@@ -81,7 +81,13 @@ and chooses whether it reaches their mixes. Three steps, one PR each:
    reads the mirrored MP3s of the same collections (`shared_collections.mix_files`); `listener_library.py` keeps such a
    song in a listener's list as `../../../_shared/<slug>/<file>` instead of dropping it. Server check after 21 Dec:
    Navidrome takes that line from a list in the listener's library and finds the song in the collection's library.
-3. **Optional playlist (later).** A playlist of the collection in each person's library.
+3. **Optional playlist (built).** A Playlist switch per collection (off by default), and one person can have it on
+   or off whatever the collection says. Sonomill writes the list inside the collection's own mirror,
+   `_shared\<slug>\_playlists\<uid>\<name>.m3u`, so every line points at a song of the same library (no
+   cross-library question here), and `nd_admin.py claim` hands it to that person after Navidrome's scan. Lists are
+   written by the nightly `listener_library.py sync` and right after a change on the page; a list nobody should have is
+   deleted with its Navidrome playlist (`prune_playlists`). A top-level `_playlists` folder in the admin's own folder
+   is not mirrored.
 
 In a player the songs show up in Albums, Artists and Songs. A playlist alone isn't possible: Navidrome lists every
 song of a library a person is granted.
