@@ -531,9 +531,23 @@ def get():
         "resets": _resets(),
     }
     alerts = [{"level": "warn", "text": "users.json was ignored: %s" % err}] if err else []
+    alerts += reset_alerts(data["resets"])
     return {"status": status, "summary": summary, "alerts": alerts, "data": data,
             "blocks": [{"type": "kv", "items": [["Multi-user", "on" if on else "off"], ["Other listeners", str(n_other)],
                                                  ["Dashboard devices", str(len(devices))]]}]}
+
+
+def reset_alerts(rows):
+    """18 Dec 2026: each waiting "Forgot password?" request is also a dashboard alert (the bell, Health and the search),
+    so it shows even when no phone alerts (ntfy, webhook) are set up. It goes away once approved, denied or expired."""
+    out = []
+    for r in rows or []:
+        if not r.get("id"):
+            continue
+        out.append({"key": "password-reset:%s" % r["id"], "level": "warn", "link": "#/listeners/people",
+                    "text": "%s asked to reset their password from %s. Approve or deny it on Listeners > People."
+                            % (r.get("login") or "A listener", r.get("device") or "a device")})
+    return out
 
 
 def _resets():
