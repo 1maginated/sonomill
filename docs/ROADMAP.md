@@ -424,6 +424,9 @@ with any check still to run on the server named.
          gaps when a mix has no chapters, to name songs whose chapter titles are vague. Keep the file whole by default.
          Done when a chaptered mix is labelled without anyone's help, shows in the mixes list, and each listener's
          choice decides whether it reaches their Daily mixes. (Should, after 48c and with 48e)
+         **Built:** step 1 (18 Dec): `formats.chapters()` reads ID3 CHAP frames, Vorbis CHAPTERnnn comments and MP4
+         chapters, and mix-detect classes any file of 6 min or more with 2 or more chapters as a mix (new chapters
+         column). Steps 2 to 4 next.
 51. Ship the Sonomill Bridge plugin (added 17 Dec): the Navidrome plugin prototype sends every player's plays to
     Sonomill and fills Navidrome's Instant Mix with Sonomill's similar songs. Finish it, test it on Navidrome 0.64 and
     up, and let the installer add it. Done when Instant Mix in any player uses Sonomill's picks. (Should)

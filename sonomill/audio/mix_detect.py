@@ -9,8 +9,13 @@ Why: the owner's idea 3 (docs/BACKLOG.md PL-02). Tracks of 10 minutes or more ar
 vector, skip count and play count describe many songs at once, which skews song-level features (recommend, radio, daily mixes).
 On 19 Nov the DB held 12 tracks of 10-20 minutes and 21 of 20 minutes or more, out of 2,372.
 
+18 Dec 2026 (roadmap 48i step 1): every track of 6 min or more also has its chapter marks read from its tags (ID3 CHAP
+frames, Vorbis CHAPTERnnn comments or MP4 chapters, through sonomill/tags/formats.py; reading only, any format). Two or
+more chapters is the strongest mix signal: one file, many songs, each named. The chapters column holds the count.
+
 Classes (first rule that fits wins; the reasons column says which signals fired):
-  mix         mix words in the title/album (mix, megamix, mixtape, compilation, playlist, nonstop, medley, full album, best of,
+  mix         2 or more chapters in the file's tags;
+              or mix words in the title/album (mix, megamix, mixtape, compilation, playlist, nonstop, medley, full album, best of,
               top N, songs, DJ set, live set, ...) on a track of 6 min or more;
               or, with --audio, 3 or more silence gaps of 1.5 s or more inside the track (song boundaries)
   likely_mix  20 min or more with no words and no gap check (a long real song such as a prog epic lands here too)
@@ -58,11 +63,30 @@ def db_copy(db):
 
 
 def library_index(lib):
+    """{file stem: path} for every song format Sonomill reads (the first path wins when two share a stem)."""
+    from sonomill.tags import formats
     idx = {}
-    for dp, _, fs in os.walk(lib):
-        for f in fs:
-            if f.lower().endswith(".mp3"): idx[os.path.splitext(f)[0]] = os.path.join(dp, f)
+    for p in formats.audio_files(lib):
+        idx.setdefault(p.stem, str(p))
     return idx
+
+
+def find_file(path, lib, index):
+    """The song file for a Navidrome path: as stored (absolute, or relative to the library), else by its file stem.
+    index is a one-item list holding library_index(lib), built on first need."""
+    if path:
+        for cand in (path, os.path.join(lib, path)):
+            if os.path.isabs(cand) and os.path.isfile(cand):
+                return cand
+    if index[0] is None:
+        index[0] = library_index(lib)
+    return index[0].get(os.path.splitext(os.path.basename(path or ""))[0])
+
+
+def chapter_count(path):
+    """How many chapter marks the file's tags hold (0 when none or unreadable)."""
+    from sonomill.tags import formats
+    return len(formats.chapters(path)) if path else 0
 
 
 def silence_gaps(path, min_gap=1.5, noise_db=-45):
@@ -80,16 +104,18 @@ def silence_gaps(path, min_gap=1.5, noise_db=-45):
     return [s for s in starts if s > 5 and (total is None or s < total - 5)]
 
 
-def classify(title, album, minutes, gaps, min_minutes):
+def classify(title, album, minutes, gaps, min_minutes, chapters=0):
     text = " ".join(x for x in (title, album) if x)
     clean = REMIX_ONLY.sub(" ", text)
     mixw = sorted({m.group(0).strip().lower() for m in MIX_WORDS.finditer(clean)})
     loopw = sorted({m.group(0).strip().lower() for m in LOOP_WORDS.finditer(text)})
     why = []
+    if chapters >= 2: why.append("%d chapters" % chapters)
     if mixw: why.append("mix words: " + ", ".join(mixw))
     if loopw: why.append("loop words: " + ", ".join(loopw))
     if gaps is not None and minutes >= 6: why.append("%d silence gaps" % len(gaps))
     many_gaps = gaps is not None and len(gaps) >= 3
+    if chapters >= 2: return "mix", why
     if mixw and minutes >= 6: return "mix", why
     if many_gaps and not loopw: return "mix", why
     if loopw and not mixw and minutes >= 6: return "loop", why
@@ -116,30 +142,35 @@ def main(argv=None):
     try: os.unlink(tmp); os.rmdir(os.path.dirname(tmp))
     except OSError: pass
 
-    idx = library_index(a.lib) if a.audio else {}
+    index = [None]
     found = []
+    chaptered = 0
     for mid, path, title, artist, album, dur in rows:
         minutes = (dur or 0) / 60.0
         gaps = None
-        if a.audio and minutes >= 6:
-            vid = os.path.splitext(os.path.basename(path or ""))[0]
-            f = idx.get(vid)
-            if f: gaps = silence_gaps(f)
-        cls, why = classify(title or "", album or "", minutes, gaps, a.min_minutes)
+        chapters = 0
+        if minutes >= 6:
+            f = find_file(path, a.lib, index)
+            chapters = chapter_count(f)
+            chaptered += chapters >= 2
+            if a.audio and f and chapters < 2: gaps = silence_gaps(f)
+        cls, why = classify(title or "", album or "", minutes, gaps, a.min_minutes, chapters)
         if cls:
             found.append({"class": cls, "minutes": round(minutes, 1), "artist": artist or "", "title": title or "",
-                          "album": album or "", "gaps": "" if gaps is None else len(gaps), "reasons": "; ".join(why), "id": mid})
+                          "album": album or "", "gaps": "" if gaps is None else len(gaps), "chapters": chapters,
+                          "reasons": "; ".join(why), "id": mid})
     order = {"mix": 0, "likely_mix": 1, "loop": 2, "long_song": 3, "short_mix_word": 4}
     found.sort(key=lambda r: (order[r["class"]], -r["minutes"]))
 
     OUT_TSV.parent.mkdir(exist_ok=True)
     with open(OUT_TSV, "w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["class", "minutes", "artist", "title", "album", "gaps", "reasons", "id"], delimiter="\t")
+        w = csv.DictWriter(f, fieldnames=["class", "minutes", "artist", "title", "album", "gaps", "chapters", "reasons", "id"], delimiter="\t")
         w.writeheader(); w.writerows(found)
     counts = {k: sum(1 for r in found if r["class"] == k) for k in order}
     long_total = sum(1 for _, _, _, _, _, d in rows if (d or 0) >= a.min_minutes * 60)
     lines = ["# Mix candidates (dry run), %s" % datetime.now().strftime("%Y-%m-%d %H:%M"), "",
-             "Library songs: %d; %d min or longer: %d. Audio gap check: %s." % (len(rows), a.min_minutes, long_total, "on" if a.audio else "off"),
+             "Library songs: %d; %d min or longer: %d. Audio gap check: %s. Files with 2 or more chapters: %d." % (
+                 len(rows), a.min_minutes, long_total, "on" if a.audio else "off", chaptered),
              "Classes: " + ", ".join("%s %d" % kv for kv in counts.items()) + ".", "",
              "Nothing was written to any tag, playlist or database. Review the list; the owner then picks how mixes are served",
              "(docs/BACKLOG.md PL-02: Genre `Mix`, Album `Mixes`, a `Mixes` playlist, or kept out of Daily mixes and Radio).", ""]
