@@ -248,6 +248,16 @@ def rollback():
     print(f"restored {len(first)} songs")
 
 
+def repair_installed():
+    """True when repair-bad-audio is part of this install. REPAIR is a module name since the audio jobs moved into
+    sonomill/audio (cleanup stage 4); the nightly run used to call .exists() on it and stopped (17 Dec 2026 digest log)."""
+    import importlib.util
+    try:
+        return importlib.util.find_spec(REPAIR) is not None
+    except (ImportError, ValueError):
+        return False
+
+
 def nightly(workers):
     """Scheduled pass: measure new songs, re-download silent or unreadable ones (when repair-bad-audio.py is installed), then
     write the tags."""
@@ -255,7 +265,7 @@ def nightly(workers):
         print("replaygain: ffmpeg not found, nothing measured (install ffmpeg; the Docker image has it)")
         return 0
     scan(song_files(), workers)
-    if REPAIR.exists():
+    if repair_installed():
         try:
             r = subprocess.run([sys.executable, "-m", REPAIR], cwd=str(sonomill.audio.app_folder()), capture_output=True, text=True, errors="replace", timeout=480)
             lines = [l for l in r.stdout.splitlines() if l.strip()]

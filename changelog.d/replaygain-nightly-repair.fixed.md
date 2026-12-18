@@ -1,0 +1,1 @@
+- ReplayGain's nightly pass stopped with "'str' object has no attribute 'exists'" since the audio jobs moved into sonomill/audio. It now finds the repair step again, so measuring, repairing and writing loudness tags run as before.
