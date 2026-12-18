@@ -21,10 +21,10 @@ SONGS = {   # id -> (genres in the file, proposal artist, current_genres in the 
 class GenreApiApplyTest(TempCase):
     def setUp(self):
         super().setUp()
-        lib = self.t("library"); os.makedirs(lib)
+        lib = self.t("library"); os.makedirs(os.path.join(lib, "FULL PLAYLIST V2"))   # Sonomill's folder (48c switch off)
         self.files = {}
         for i, (g, *_r) in SONGS.items():
-            p = make_mp3(os.path.join(lib, i + ".mp3"), BASE, PIC)
+            p = make_mp3(os.path.join(lib, "FULL PLAYLIST V2", i + ".mp3"), BASE, PIC)
             self.files[i] = p
         with open(self.t("proposals.tsv"), "w", encoding="utf-8") as f:
             f.write("id\tartist\ttitle\tcurrent_genres\tadded\n")

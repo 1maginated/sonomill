@@ -1,0 +1,1 @@
+- The artist, album and genre-lookup tag writers now follow the Library > Tagging switch too: while it's off, songs Sonomill didn't add are left alone and the plan lists them as skipped.

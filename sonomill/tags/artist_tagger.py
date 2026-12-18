@@ -250,6 +250,8 @@ def approved():
 def build_plan(lib, tiers=None, new_only=False):
     dec, skipped_answers = decisions()
     idx = index_library(lib)
+    from sonomill.tags import ownership   # roadmap 48c (18 Dec 2026): the switch covers the artist writer too
+    may_write = ownership.writable_filter(lib)
     plan, skips = [], {}
     order = {"review": 0, "evidence:verified": 1, "web:verified": 2, "evidence:likely2": 3, "web:likely2": 4}
     for i, d in sorted(dec.items(), key=lambda kv: (order.get(kv[1]["tier"], 9), kv[0])):
@@ -258,6 +260,7 @@ def build_plan(lib, tiers=None, new_only=False):
         if why: skips.setdefault(why.split(":")[0], []).append(i); continue
         path = idx.get(i)
         if not path: skips.setdefault("file not in library", []).append(i); continue
+        if not may_write(path): skips.setdefault("song Sonomill didn't add (Library > Tagging switch is off)", []).append(i); continue
         try: fr = read_frames(path)
         except Exception as e: skips.setdefault("unreadable file", []).append(i); continue
         if new_only and fr["UPLOADER"] is not None and d["tier"] != "review":
