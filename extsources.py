@@ -767,13 +767,15 @@ _clock = time.time
 _sleep = time.sleep
 
 
-def mb_get(path, params, cfg, retries=3):
-    """One MusicBrainz call through the machine-wide 1.1 s gate and the 30-day cache. -> parsed JSON or None."""
+def mb_get(path, params, cfg, retries=3, max_age=None):
+    """One MusicBrainz call through the machine-wide 1.1 s gate and the cache. -> parsed JSON or None.
+    max_age: seconds a cached answer stays good (default 30 days); new-release checks pass a day so they see news."""
     url = MB_API + path + "?" + urllib.parse.urlencode(dict(params, fmt="json"))
+    keep = MB_CACHE_DAYS * 86400 if max_age is None else max_age
     con = _mb_db()
     try:
         row = con.execute("SELECT t, body FROM cache WHERE url=?", (url,)).fetchone()
-        if row and _clock() - row[0] < MB_CACHE_DAYS * 86400:
+        if row and _clock() - row[0] < keep:
             return json.loads(row[1])
         ua = _user_agent(cfg)
         for attempt in range(retries):

@@ -1,0 +1,295 @@
+r"""follow.py - follow an artist, hear about their new releases (roadmap 53 step 1, 18 Dec 2026).
+
+The admin follows an artist by name; Sonomill finds them on MusicBrainz (the free, open music database) and keeps the
+artist's MusicBrainz id, so two artists with one name don't mix. A check looks at each followed artist's albums, EPs
+and singles and lists the ones that came out since the artist was followed and that Sonomill hasn't listed before. The
+list is digest\new-releases.json; step 2 shows it on the dashboard and runs the check nightly, step 3 fetches what the
+admin picks, and step 4 adds "fill in the whole discography".
+
+Nothing here downloads or changes the library. MusicBrainz asks for one request a second per server: every call goes
+through extsources' shared gate. Answers are kept a day, not the usual 30, so news shows up.
+
+Live recordings, compilations, remixes, DJ mixes and demos are left out by default (they swamp the list for most
+artists); the follow's "types" can add them back.
+
+  python -m sonomill.ops.follow find NAME           MusicBrainz artists with that name, best first
+  python -m sonomill.ops.follow add NAME [--id MBID] [--since YYYY-MM-DD]
+  python -m sonomill.ops.follow list                who is followed
+  python -m sonomill.ops.follow remove NAME|MBID
+  python -m sonomill.ops.follow check               look for new releases now
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import time
+import unicodedata
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import durable  # noqa: E402
+
+PRIMARY = ("Album", "EP", "Single")
+SKIP_SECONDARY = ("Live", "Compilation", "Remix", "DJ-mix", "Demo", "Mixtape/Street", "Interview", "Spokenword",
+                  "Audiobook", "Audio drama", "Field recording", "Soundtrack")
+DAY = 86400
+MAX_PAGES = 5            # 500 release groups is past any real artist's own albums, EPs and singles
+KEEP_SEEN = 2000
+MBID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+def _digest():
+    import sonopaths
+    return Path(sonopaths.DIGEST)
+
+
+def _lib():
+    import sonopaths
+    return Path(sonopaths.LIB)
+
+
+def follows_path(digest=None) -> Path:
+    return Path(digest or _digest()) / "follows.json"
+
+
+def report_path(digest=None) -> Path:
+    return Path(digest or _digest()) / "new-releases.json"
+
+
+def _mb_default(path, params, max_age=None):
+    import extsources
+    return extsources.mb_get(path, params, extsources.settings(), max_age=max_age)
+
+
+def fold(s) -> str:
+    """Lower case, accents and punctuation gone, "&" read as "and", so "Beyoncé" finds "beyonce" and "AC/DC" "ac dc"."""
+    s = unicodedata.normalize("NFKD", str(s or "")).replace("&", " and ")
+    s = "".join(c for c in s if not unicodedata.combining(c)).lower()
+    return " ".join(re.findall(r"\w+", s))
+
+
+def _today(clock):
+    return time.strftime("%Y-%m-%d", time.gmtime(clock()))
+
+
+# -------------------------------------------------------------------------------------------------------- the list
+def load(digest=None) -> dict:
+    try:
+        d = json.loads(follows_path(digest).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {}
+    if not isinstance(d, dict):
+        d = {}
+    arts = [a for a in (d.get("artists") or []) if isinstance(a, dict) and MBID_RE.match(str(a.get("id") or ""))]
+    return {"artists": arts}
+
+
+def save(data, digest=None):
+    durable.atomic_write_json(str(follows_path(digest)), {"artists": data["artists"]})
+
+
+def find(name, mb=_mb_default, limit=5) -> list:
+    """MusicBrainz artists called name, best match first: [{id, name, score, about}]. "about" is MusicBrainz's own note
+    that tells namesakes apart (country, type, "UK rapper")."""
+    name = (name or "").strip()
+    if not name:
+        return []
+    ans = mb("artist", {"query": 'artist:"%s"' % name.replace('"', ""), "limit": limit}) or {}
+    out = []
+    for a in ans.get("artists") or []:
+        if not MBID_RE.match(str(a.get("id") or "")):
+            continue
+        bits = [a.get("disambiguation"), a.get("type"), a.get("country")]
+        out.append({"id": a["id"], "name": a.get("name") or "", "score": int(a.get("score") or 0),
+                    "about": ", ".join(b for b in bits if b)})
+    out.sort(key=lambda a: (-(fold(a["name"]) == fold(name)), -a["score"]))
+    return out
+
+
+def add(name="", mbid="", since="", digest=None, mb=_mb_default, clock=time.time) -> dict:
+    """Follow an artist. With an id, that artist; else the one MusicBrainz artist whose name matches. Two or more
+    namesakes -> ValueError listing them, so the caller picks by id. since: releases out on or after this day count as
+    new (default today, so the back catalogue isn't news)."""
+    data = load(digest)
+    since = since or _today(clock)
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", since):
+        raise ValueError("since must look like 2026-12-18")
+    if mbid:
+        if not MBID_RE.match(mbid):
+            raise ValueError("that isn't a MusicBrainz artist id")
+        if not name:
+            got = mb("artist/" + mbid, {}) or {}
+            name = got.get("name") or ""
+            if not name:
+                raise ValueError("MusicBrainz doesn't know that artist id")
+        pick = {"id": mbid, "name": name, "about": ""}
+    else:
+        hits = [h for h in find(name, mb) if fold(h["name"]) == fold(name)]
+        if not hits:
+            raise ValueError("MusicBrainz has no artist called %s" % name)
+        if len(hits) > 1:
+            raise ValueError("more than one artist is called %s: %s" % (
+                name, "; ".join("%s (%s) id %s" % (h["name"], h["about"] or "no note", h["id"]) for h in hits)))
+        pick = hits[0]
+    for a in data["artists"]:
+        if a["id"] == pick["id"]:
+            return a
+    entry = {"id": pick["id"], "name": pick["name"], "about": pick.get("about", ""), "since": since,
+             "added": _today(clock), "types": list(PRIMARY), "seen": []}
+    data["artists"].append(entry)
+    save(data, digest)
+    return entry
+
+
+def remove(key, digest=None) -> bool:
+    data = load(digest)
+    k = fold(key)
+    keep = [a for a in data["artists"] if a["id"] != key and fold(a["name"]) != k]
+    if len(keep) == len(data["artists"]):
+        return False
+    data["artists"] = keep
+    save(data, digest)
+    return True
+
+
+# ------------------------------------------------------------------------------------------------------- the check
+def release_groups(mbid, mb=_mb_default) -> list | None:
+    """Every release group MusicBrainz lists for the artist (their own, not ones they only feature on), or None when
+    MusicBrainz didn't answer."""
+    out, offset = [], 0
+    for _ in range(MAX_PAGES):
+        ans = mb("release-group", {"artist": mbid, "limit": 100, "offset": offset}, max_age=DAY)
+        if not ans or ans.get("_error"):
+            return None if not out else out
+        page = ans.get("release-groups") or []
+        out.extend(page)
+        offset += len(page)
+        if not page or offset >= int(ans.get("release-group-count") or 0):
+            break
+    return out
+
+
+def _wanted(rg, types) -> bool:
+    if rg.get("primary-type") not in types:
+        return False
+    return not any(t in SKIP_SECONDARY and t not in types for t in (rg.get("secondary-types") or []))
+
+
+def _albums_on_disk(lib) -> dict:
+    """{folded artist folder: {folded album folder}} two levels down the library, the albumartist/album layout."""
+    out = {}
+    try:
+        for a in Path(lib).iterdir():
+            if a.is_dir() and not a.name.startswith(("_", ".")):
+                out.setdefault(fold(a.name), set()).update(fold(b.name) for b in a.iterdir() if b.is_dir())
+    except OSError:
+        pass
+    return out
+
+
+def _have(disk, artist, title) -> bool:
+    t = fold(title)
+    return bool(t) and any(t == alb or alb.startswith(t + " ") for alb in disk.get(fold(artist), ()))
+
+
+def check(digest=None, lib=None, mb=_mb_default, clock=time.time) -> dict:
+    """Look at every followed artist; new = out on or after their "since" day, not listed before. Writes the report and
+    marks the new ones seen. -> the report {at, checked, failed, items}; items stay on it until the admin clears them
+    (step 2), newest first."""
+    data = load(digest)
+    lib = lib or _lib()
+    disk = _albums_on_disk(lib)
+    old = load_report(digest)
+    items = list(old.get("items") or [])
+    known = {i.get("rg") for i in items}
+    failed = []
+    for a in data["artists"]:
+        rgs = release_groups(a["id"], mb)
+        if rgs is None:
+            failed.append(a["name"])
+            continue
+        seen = set(a.get("seen") or [])
+        types = a.get("types") or list(PRIMARY)
+        for rg in rgs:
+            rid = rg.get("id")
+            date = rg.get("first-release-date") or ""
+            if not rid or rid in seen or not date:       # no date yet: look again next time
+                continue
+            if date > _today(lambda: clock() + 400 * DAY):  # a placeholder date years out: look again later
+                continue
+            seen.add(rid)
+            if not _wanted(rg, types) or date < a["since"] or rid in known:
+                continue
+            items.append({"rg": rid, "artist": a["name"], "artist_id": a["id"], "title": rg.get("title") or "",
+                          "type": rg.get("primary-type"), "date": date, "found": _today(clock),
+                          "have": _have(disk, a["name"], rg.get("title")),
+                          "upcoming": date > _today(clock)})
+            known.add(rid)
+        a["seen"] = sorted(seen)[-KEEP_SEEN:] if len(seen) > KEEP_SEEN else sorted(seen)
+    for i in items:
+        i["upcoming"] = (i.get("date") or "") > _today(clock)
+    items.sort(key=lambda i: (i.get("date") or "", i.get("artist") or ""), reverse=True)
+    report = {"at": int(clock()), "checked": len(data["artists"]) - len(failed), "failed": failed, "items": items}
+    save(data, digest)
+    durable.atomic_write_json(str(report_path(digest)), report)
+    return report
+
+
+def load_report(digest=None) -> dict:
+    try:
+        d = json.loads(report_path(digest).read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+# ------------------------------------------------------------------------------------------------------------ CLI
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="python -m sonomill.ops.follow", description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    f = sub.add_parser("find")
+    f.add_argument("name")
+    a = sub.add_parser("add")
+    a.add_argument("name", nargs="?", default="")
+    a.add_argument("--id", default="")
+    a.add_argument("--since", default="")
+    sub.add_parser("list")
+    r = sub.add_parser("remove")
+    r.add_argument("key")
+    sub.add_parser("check")
+    ns = ap.parse_args(argv)
+    try:
+        if ns.cmd == "find":
+            for h in find(ns.name):
+                print("%-40s %-38s %s" % (h["name"], h["id"], h["about"]))
+        elif ns.cmd == "add":
+            e = add(ns.name, ns.id, ns.since)
+            print("Following %s (new releases from %s)." % (e["name"], e["since"]))
+        elif ns.cmd == "list":
+            for e in load()["artists"]:
+                print("%-40s since %s  %s" % (e["name"], e["since"], e["id"]))
+        elif ns.cmd == "remove":
+            print("Stopped following." if remove(ns.key) else "Not following that artist.")
+            return 0
+        elif ns.cmd == "check":
+            rep = check()
+            new = [i for i in rep["items"] if i.get("found") == _today(time.time)]
+            print("%d artists checked, %d new today." % (rep["checked"], len(new)))
+            for i in new:
+                print("  %s - %s (%s, %s)%s" % (i["artist"], i["title"], i["type"], i["date"],
+                                                " - already in the library" if i["have"] else ""))
+            if rep["failed"]:
+                print("MusicBrainz didn't answer for: " + ", ".join(rep["failed"]))
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
