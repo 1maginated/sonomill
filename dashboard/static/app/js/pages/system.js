@@ -1,5 +1,5 @@
 // system.js - System (dashboard redesign, 21 Nov 2026). One page for the machine and its upkeep, in tabs:
-//   Health   open alerts grouped by consequence (data at risk, not answering, worth a look; dashboard and Lab notices last), and history
+//   Health   open alerts grouped by consequence (data at risk, not answering, worth a look; dashboard notices last), and history
 //   Ask      read-only questions about all of the above, answered from the dashboard's own data (widgets/ask.js, askbox.py)
 //   Jobs     what is running, stuck or finished, with the time each one last reported, plus every scheduled task
 //   Machines the server (load, temperatures, power, disks, services, containers) and the laptop
@@ -42,7 +42,7 @@ function health(root) {
       const f = store.get('feed');
       if (!f) { put(box, noFeed()); return; }
       const ev = f.events || [], real = ev.filter(e => e.tier !== 'tooling'), tool = ev.filter(e => e.tier === 'tooling');
-      text(meta, real.length ? real.length + ' open · ' + tool.length + ' dashboard and Lab' : tool.length ? 'Nothing open · ' + tool.length + ' dashboard and Lab' : 'Nothing open');
+      text(meta, real.length ? real.length + ' open · ' + tool.length + ' dashboard' : tool.length ? 'Nothing open · ' + tool.length + ' dashboard' : 'Nothing open');
       const main = real.length ? tierList(ev) : `<div class="calm big">${icon('circle-check', 'lg')}<span><b>Nothing needs attention.</b> No data at risk, nothing down.</span></div>`;
       const tl = tool.length ? `<details class="tooling"${ls.get('navdash.ui.health.tool', false) ? ' open' : ''}><summary>${esc(TIER.tooling[0])} (${tool.length}) <span class="muted">${esc(TIER.tooling[1])}</span></summary>${tierList(ev, { tiers: ['tooling'] })}</details>` : '';
       put(box, `<section class="card sx">${main}${tl}<p class="sx-foot">One row per condition; the age is when it was first seen. When a condition clears it moves to History.</p></section>`);
@@ -83,7 +83,7 @@ function jobs(root) {
       + grp('Running', 'reporting normally', all.filter(t => t.state === 'running'))
       + grp('Queued', 'not started yet', all.filter(t => t.state === 'waiting'))
       + grp('Finished', 'in the last 24 hours', all.filter(t => t.state === 'done'))
-      + grp('Lab jobs not updating', 'experiments; not counted anywhere else', all.filter(t => t.state === 'stale' && isLabTask(t)));
+      + grp('Experiments not updating', 'trial jobs; not counted anywhere else', all.filter(t => t.state === 'stale' && isLabTask(t)));
     put(bodyOf(root, 'jobs'), html || `<p class="calm-line">${icon('circle-check')}Nothing running right now.</p>`);
     // 8 Dec 2026 (PRE-05): Docker, Linux and pipx installs use the built-in scheduler, not Windows Task Scheduler
     text(subOf(root, 'sched'), metric(f, 'scheduler_kind') === 'builtin' ? 'Sonomill scheduler (sonomill run)' : 'Windows Task Scheduler, project tasks only');

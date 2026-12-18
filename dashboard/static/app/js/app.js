@@ -3,7 +3,7 @@ import { esc } from './util.js';
 import { store, ls } from './store.js';
 import { getJSON, startFeed, post } from './api.js';
 import { start as startRouter, go, hrefFor } from './router.js';
-import { navGroups, pageDef, tabsFor, shownAt, resolve, isLab } from './pages.js';
+import { navGroups, pageDef, tabsFor, shownAt, resolve } from './pages.js';
 import { icon } from './ui/icon.js';
 import { dot, badge } from './ui/pill.js';
 import { tabsHtml, wireTabs } from './ui/tabs.js';
@@ -177,7 +177,7 @@ function searchIndex() {
     out.push({ label: d.title, sub: 'Page', href: hrefFor(id, '') });
     tabsFor(id).slice(1).forEach(t => out.push({ label: d.title + ' / ' + t.title, sub: 'Tab', href: hrefFor(id, t.id) }));
   });
-  panels.forEach(p => { const w = shownAt(p); out.push({ label: p.title || p.id, sub: isLab(p) ? 'Lab' : w.label, href: w.href, key: p.id }); });
+  panels.forEach(p => { const w = shownAt(p); out.push({ label: p.title || p.id, sub: w.label, href: w.href, key: p.id }); });
   const f = feedOf() || {};
   (f.quick || []).forEach((a, i) => out.push({ label: a.label || a.id, sub: 'Action', act: i, key: a.id + ' ' + (a.panel || '') + ' run do' }));
   (f.events || []).forEach(e => out.push({ label: e.text, sub: 'Alert', href: e.link || '#/events', key: e.source || '' }));

@@ -9,11 +9,11 @@ export const TIER = {
   data: ['Data at risk', 'Could lose music, plays or backups'],
   down: ['Not answering', 'A service or data feed is down'],
   attention: ['Worth a look', 'Nothing is down'],
-  tooling: ['Dashboard and Lab', "The dashboard's own wiring and experiments; never counted in the headline"],
+  tooling: ['Dashboard', "The dashboard's own wiring and experiments; never counted in the headline"],
 };
 const SHORT = { serverhealth: 'Server', tasks: 'Scheduled tasks', pipeline: 'Tagging', navidrome: 'Navidrome',
-  model_bench: 'Lab: model bench', design_lab: 'Lab: design', covers: 'Covers', review: 'Cover review', listening: 'Listening' };
-const DEST = { pipeline: '#/library', tasks: '#/system/jobs', design_lab: '#/project/lab', model_bench: '#/project/lab',
+  covers: 'Covers', review: 'Cover review', listening: 'Listening' };
+const DEST = { pipeline: '#/library', tasks: '#/system/jobs',
   covers: '#/library/covers', review: '#/library/covers', listening: '#/listening' };
 
 export function sourceTitle(id) {

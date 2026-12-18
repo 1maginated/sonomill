@@ -134,7 +134,7 @@ function runningHtml(f) {
   (metric(f, 'scheduled_tasks') || []).forEach(s => { sched[s.name] = s; });
   const all = f.tasks || [];
   const run = all.filter(t => t.state === 'running' || t.state === 'waiting');
-  const stuck = all.filter(t => t.state === 'stale' && !isLabTask(t)), labStuck = all.filter(t => t.state === 'stale' && isLabTask(t));
+  const stuck = all.filter(t => t.state === 'stale' && !isLabTask(t));
   const row = t => {
     const s = sched[t.title];
     // 23 Nov 2026 (UI-05): a long-running task (Now Playing poll, receiver) says how long its process has run, so it is not
@@ -146,8 +146,8 @@ function runningHtml(f) {
     return `<a class="job" href="${esc(t.link || '#/system/jobs')}" data-state="${esc(t.state)}"><span class="dot" data-s="${t.state === 'stale' ? 'warn' : 'run'}" aria-hidden="true"></span>
       <b>${esc(t.title)}</b>${prog}<span class="muted">${esc(beat)}</span>${t.state === 'stale' ? '<span class="tag">Stuck</span>' : ''}</a>`;
   };
-  if (!run.length && !stuck.length) return `<p class="calm-line">${icon('circle-check')}Nothing running right now.${labStuck.length ? ` <a href="#/project/lab">${labStuck.length} Lab ${plural(labStuck.length, 'job', 'jobs')} stuck</a>` : ''}</p>`;
-  return `<div class="jobs">${stuck.map(row).join('')}${run.map(row).join('')}</div>${labStuck.length ? `<p class="sx-foot"><a href="#/project/lab">${labStuck.length} Lab ${plural(labStuck.length, 'job has', 'jobs have')} stopped updating</a> (not counted above).</p>` : ''}`;
+  if (!run.length && !stuck.length) return `<p class="calm-line">${icon('circle-check')}Nothing running right now.</p>`;
+  return `<div class="jobs">${stuck.map(row).join('')}${run.map(row).join('')}</div>`;
 }
 
 /* ---------- page ---------- */
@@ -198,7 +198,7 @@ export function mount(root, ctx = {}) {
     const run = (f.tasks || []).filter(t => t.state === 'running').length;
     text(subOf(root, 'running'), run ? run + ' running' : '');
     const tool = (f.health || {}).tooling || 0;
-    put($('td-tool'), tool ? `<a href="#/system/health">${icon('flask-conical')}${tool} dashboard and Lab ${plural(tool, 'notice', 'notices')}</a> <span>kept out of the count above</span>` : '');
+    put($('td-tool'), tool ? `<a href="#/system/health">${icon('flask-conical')}${tool} dashboard ${plural(tool, 'notice', 'notices')}</a> <span>kept out of the count above</span>` : '');
   }
   const drawMusic = () => put(bodyOf(root, 'music'), musicHtml({ listening: music.listening, now: music.now, pipeline: music.pipeline, covers: music.covers }));
 
