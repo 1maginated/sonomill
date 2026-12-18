@@ -164,8 +164,12 @@ class TestPlan(_Lib):
 class TestOutput(_Lib):
     def test_markdown_lists_what_would_change(self):
         _song(self.lib, "old/x.flac")
-        _song(self.lib, "old/y|z.flac")
-        md = rp.markdown(_plan(self.lib, {"x.flac": {"artist": "A", "title": "X"}}))
+        _song(self.lib, "old/notags.flac")
+        rep = _plan(self.lib, {"x.flac": {"artist": "A", "title": "X"}})
+        # "|" can't be in a Windows file name, but Linux and macOS libraries can have it: the table must escape it.
+        rep["rows"].append({"status": "no_tags", "from": "old/y|z.flac", "to": "", "detail": "", "old_key": "",
+                            "new_key": "", "with": []})
+        md = rp.markdown(rep)
         self.assertIn("Nothing has moved", md)
         self.assertIn("- Would move: 1", md)
         self.assertIn("| move | old/x.flac | A/Singles/X.flac |", md)
