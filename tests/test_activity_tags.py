@@ -218,9 +218,9 @@ class GenreTaggerHandoverRun(TempCase):
     def test_write_phase(self):
         import argparse
         gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_handover_run")
-        lib = Path(self.t("library")); lib.mkdir()
+        lib = Path(self.t("library")); (lib / "FULL PLAYLIST V2").mkdir(parents=True)
         for v in ("keep0000001", "none0000001"):
-            (lib / (v + ".mp3")).write_bytes(b"x")
+            (lib / "FULL PLAYLIST V2" / (v + ".mp3")).write_bytes(b"x")
         gt.STATE, gt.LOG_FILE = Path(self.tmp), Path(self.t("log.txt"))
         with open(self.t("genre-results.jsonl"), "w", encoding="utf-8") as f:
             f.write(json.dumps({"id": "keep0000001", "gym": True, "genres": ["Rock"], "tagged": ["Pop", "Gym"]}) + "\n")

@@ -139,10 +139,10 @@ class GymRedecideTest(TempCase):
         import argparse
         from pathlib import Path
         self.gt = gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_b2_under_test")
-        lib = Path(self.t("library")); lib.mkdir()
+        lib = Path(self.t("library")); (lib / "FULL PLAYLIST V2").mkdir(parents=True)
         self.vids = ["seed0000001", "plst0000001", "othr0000001"]
         for v in self.vids:
-            (lib / (v + ".mp3")).write_bytes(b"x")
+            (lib / "FULL PLAYLIST V2" / (v + ".mp3")).write_bytes(b"x")
         gt.STATE = Path(self.tmp)
         gt.LOG_FILE = Path(self.t("log.txt"))
         recs = [{"id": "seed0000001", "seed": True, "gym": True, "gym_src": "seed", "score": 0.1, "genres": ["Pop"], "tagged": ["Pop", "Gym"]},

@@ -48,6 +48,9 @@ STEPS = [
     ("phone", RECOMMENDED, "Your phone",
      "Add the server to a Subsonic app and turn on \"report plays\", so Sonomill learns from what you play.",
      "settings/connect"),
+    ("own_songs", RECOMMENDED, "Songs you already have",
+     "If your music folder already holds songs, choose whether Sonomill may write tags into them. Off leaves them as they "
+     "are, and is the default.", "library/tagging"),
     ("reach", LATER, "Listen away from home", "Pick a safe way for phones to reach Sonomill outside your home.",
      "settings/connect"),
     ("ai", LATER, "AI extras", "Genre tags, the playlist box and AI covers. Off until you switch them on.", "settings/models"),
@@ -76,6 +79,31 @@ def _has_audio(root, limit=1):
         if n >= limit:
             return True
     return False
+
+
+OWN_CAP = 1000
+
+
+def _own_songs(root, cap=OWN_CAP):
+    """Audio files in the music folder outside Sonomill's own folders (roadmap 48c), counted up to cap."""
+    from sonomill.tags import ownership
+    mine, n = ownership.folders(), 0
+    for top in Path(root).iterdir():
+        if top.is_file():
+            n += top.name.lower().endswith(AUDIO)
+        elif top.is_dir() and top.name.lower() not in mine and not top.name.startswith("."):
+            for _dir, dirs, files in os.walk(str(top)):
+                dirs[:] = [d for d in dirs if not d.startswith(".")]
+                n += sum(1 for x in files if x.lower().endswith(AUDIO))
+                if n >= cap:
+                    return cap
+    return min(n, cap)
+
+
+def _tag_others():
+    """(chosen, on) for Library > Tagging's switch "Write tags into songs Sonomill didn't add"."""
+    from sonomill.tags import ownership
+    return ownership.KEY in ownership._read(ownership._config_file()), ownership.write_others()
 
 
 def _device(path):
@@ -153,6 +181,8 @@ def facts():
     f["alerts_failing"] = _try(_alerts_failing, [])
     f["contact"] = _try(lambda: bool(__import__("sonokeys").get("musicbrainz_contact")))
     f["phone"] = _try(_phone_seen)
+    f["own_songs"] = _try(lambda: _own_songs(lib)) if f["music_exists"] else 0
+    f["tag_others_chosen"], f["tag_others"] = _try(_tag_others, (None, None))
     return f
 
 
@@ -214,6 +244,17 @@ def _check(sid, f, st):
         return ("done", "Contact saved.") if f["contact"] else ("todo", "No contact e-mail yet.")
     if sid == "phone":
         return ("done", "A phone app has played a song.") if f.get("phone") else ("todo", "No plays from a phone app yet.")
+    if sid == "own_songs":
+        if f.get("tag_others_chosen"):
+            return "done", ("Sonomill writes tags into them too." if f.get("tag_others")
+                            else "Sonomill leaves them as they are.")
+        n = f.get("own_songs")
+        if n is None:
+            return "unknown", "Can't read the music folder."
+        if not n:
+            return "done", "No songs of your own in the music folder yet. Any you add stay as they are."
+        return "todo", "%s%d song%s Sonomill didn't add. Choose whether Sonomill may write tags into them." % (
+            "At least " if n >= OWN_CAP else "", n, "" if n == 1 else "s")
     return "todo", ""
 
 

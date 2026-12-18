@@ -863,6 +863,15 @@ def run(args):
         return 1
     files = {video_id(p): p for p in root.rglob("*") if p.suffix.lower() in AUDIO_EXTS}
     log("%d MP3 files found." % len(files))
+    # Roadmap 48c (18 Dec 2026): songs Sonomill didn't add are classified and written only when Library > Tagging's
+    # switch "Write tags into songs Sonomill didn't add" is on. --undo is not affected.
+    from sonomill.tags import ownership
+    may_write = ownership.writable_filter(root)
+    alone = [vid for vid, p in files.items() if not may_write(p)]
+    for vid in alone:
+        del files[vid]
+    if alone:
+        log(ownership.note(len(alone)))
 
     seed_ids, seed_err = fetch_seed_ids(args)
     seed_ids = {i for i in seed_ids if i in files}

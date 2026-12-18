@@ -191,7 +191,16 @@ def apply(limit, only, force):
         return 2
     cache = load_cache()
     gym = load_gym()
-    files = {p.stem: p for p in song_files()}
+    from sonomill.tags import ownership   # roadmap 48c: songs Sonomill didn't add are written only when the switch is on
+    may_write = ownership.writable_filter(LIB)
+    files, alone = {}, 0
+    for p in song_files():
+        if may_write(p):
+            files[p.stem] = p
+        elif p.stem in cache:
+            alone += 1
+    if alone:
+        print(ownership.note(alone))
     n = skipped = failed = 0
     with BACKUP.open("a", encoding="utf-8") as log:
         for sid, m in cache.items():

@@ -38,8 +38,8 @@ check that every key in the owner-style fixtures is unchanged.
 
 Progress: `songkey.py` and its callers (PR #245). Daily Mixes read every format (17 Dec 2026): FLAC, Ogg, Opus and
 M4A genres through `sonomill/tags/formats.py`, read only; a song's lyrics are the `.lrc` next to it; MP3s unchanged.
-Still to switch: the writing jobs (genre tagger, ReplayGain, tempo and activity tags), which wait for the 48c switch
-so nothing writes into songs Sonomill didn't add before the owner can say no, and the readers that list `*.mp3`
+The writing jobs (genre tagger, ReplayGain, tempo and activity tags) now honour the 48c switch (18 Dec 2026); still to
+switch: those jobs' file lists to every format, and the readers that list `*.mp3`
 (similar.py, artist evidence, embeddings, Discovery).
 
 ## 48b. Other formats (built on its own PR)
@@ -66,6 +66,23 @@ into them. On: they are tagged like Sonomill's own songs, each write with its wa
 
 "Songs Sonomill added" means the songs in its own folders (the main playlist folder, `_store`, `_playlists` and
 `Discovery Trial`); everything else in the library folder is the person's own.
+
+**Built (18 Dec 2026).** `sonomill/tags/ownership.py` decides, saved as config.json `"tag_others"` (off unless it is
+`true`; `SONO_TAG_OTHERS=1` turns it on for one run). Sonomill's own folders are the main playlist folder (and its old
+name `FULL PLAYLIST V2`), `_store`, `_playlists`, `_trials`, `_quarantine`, `Discovery Trial` and `Sources`, at the top
+of the library folder. While the switch is off:
+
+- the genre tagger leaves those songs out of its run (no guess, no write), so they keep the genres they came with;
+- ReplayGain, the tempo tags and the activity tags skip them when writing; a song the activity tags tagged earlier stays
+  in their state, so the tag can still come off once writing is allowed again;
+- each job prints one line saying how many songs it left as they are;
+- every undo (`--undo`, `--rollback`, the change logs) still works on any file it wrote before.
+
+Library > Tagging has a card, "Songs Sonomill didn't add", with the switch and how many such songs there are; turning it
+either way asks first. Get started has a recommended step, "Songs you already have": done once a choice is saved, or
+when the music folder has no songs of the person's own.
+
+Note for an existing server: songs outside those folders stop being tagged until the switch is turned on.
 
 ## 48d. Shared collections (owner's design, 17 Dec 2026)
 
