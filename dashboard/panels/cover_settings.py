@@ -104,6 +104,16 @@ def _previews(cov, limit=24):
     return out
 
 
+def _cloud(cov):
+    from sonomill.covers import cloud as C
+    out = {"label": C.SERVICE_LABEL, "key_set": C.configured(), "sent_today": 0, "stopped": None}
+    if cov:
+        u = C.load_usage(cov)
+        out["sent_today"] = C.sent_today(cov)
+        out["stopped"] = u.get("stopped")
+    return out
+
+
 def get():
     from sonomill.covers import settings as S
     cfg = S.load(True)
@@ -121,9 +131,12 @@ def get():
         "comfyui_url": S.comfyui_url(),
         "redo": _redo_state(cov),
         "ai": _ai_status(cov),
+        "cloud": _cloud(cov),
     }
     warn = summ["needs_ai"] and not summ["ai_on"]
     alerts = []
+    if (cfg["ai_where"] == "cloud" or (cfg["ai_cloud_fallback"] and cfg["ai_where"] != "off")) and not data["cloud"]["key_set"]:
+        alerts.append({"level": "warn", "text": "AI outpaint can use the cloud service, but no Cloudflare account ID and token are set (Settings > Services & keys)"})
     if cfg["ai_where"] == "remote" and not data["comfyui_url"]:
         alerts.append({"level": "warn", "text": "AI outpaint is set to another computer, but no ComfyUI address is set (config.json \"comfyui_url\")"})
     return {"data": data, "status": "warn" if alerts else "ok",

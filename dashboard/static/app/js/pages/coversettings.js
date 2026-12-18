@@ -16,7 +16,7 @@ const PRESET_SUB = {
   custom: 'Pick the method for each shape yourself.',
 };
 const OFFICIAL = [['off', 'Off'], ['official_uploads', 'Official uploads only'], ['all_matches', 'Every strict match']];
-const WHERE = [['off', 'Off'], ['local', 'This computer'], ['remote', 'Another computer']];
+const WHERE = [['off', 'Off'], ['local', 'This computer'], ['remote', 'Another computer'], ['cloud', 'Cloud service']];
 const EDGE = { repaint: 'Repaint the whole cover (no seam)', keep_original: 'Keep the original sharp (may show an edge)', blend: 'Blend the edge' };
 const MODEL = { flux2_klein_4b: 'FLUX.2 klein 4B (8.4 GB GPU)', sdxl_controlnet: 'SDXL + ControlNet (8 GB GPU)' };
 
@@ -50,6 +50,18 @@ function shapeRows(d, draft) {
   }).join('')}</ul>`;
 }
 
+// 18 Dec 2026 (roadmap 58): a hosted image service with the owner's own key, for a PC with no graphics card
+function cloudHtml(d, draft) {
+  const c = d.cloud || {};
+  const uses = draft.ai_where === 'cloud' || ((draft.ai_where === 'local' || draft.ai_where === 'remote') && draft.ai_cloud_fallback);
+  const fallback = (draft.ai_where === 'local' || draft.ai_where === 'remote')
+    ? `<label class="cs-check cs-gap"><input type="checkbox" id="cs-cloudfb" ${draft.ai_cloud_fallback ? 'checked' : ''}> <span><b>Use the cloud service when ComfyUI is down</b><small>ComfyUI stays first whenever it answers.</small></span></label>` : '';
+  if (!uses) return fallback;
+  return `${fallback}
+    <p class="muted cs-gap">${esc(c.label || 'The cloud service')} gets each cover's thumbnail and a fixed prompt, nothing else. ${c.key_set ? 'Your key is set.' : 'Add your Cloudflare account ID and token in <a href="#/settings/keys">Services &amp; keys</a> first.'} The free allowance resets each day at 00:00 UTC and can change without notice. Sent today: ${esc(c.sent_today || 0)}.${c.stopped ? ` Last stop: ${esc(c.stopped.why)}` : ''}</p>
+    <label class="cs-gap" for="cs-cloudday">Most cloud covers a day<input class="inp plain" id="cs-cloudday" type="number" min="0" max="10000" value="${esc(draft.ai_cloud_per_day)}"></label>`;
+}
+
 function formHtml(d, draft) {
   const ai = draft.ai_where !== 'off';
   return `
@@ -73,8 +85,9 @@ function formHtml(d, draft) {
       ${draft.preset === 'light' ? '<p class="muted">The Light preset never uses AI. Pick Balanced, Best or Custom to use it.</p>' : ''}
       <div class="switchrow"><div><b>Where it runs</b><div class="muted">The model downloads only when this is on.</div></div>${seg('Where AI outpaint runs', WHERE, draft.ai_where, 'where')}</div>
       ${draft.ai_where === 'remote' ? `<p class="muted cs-gap">ComfyUI address: <code>${esc(d.comfyui_url || 'not set')}</code>. Set it as "comfyui_url" in config.json.</p>` : ''}
+      ${cloudHtml(d, draft)}
       <div class="cs-grid" ${ai ? '' : 'hidden'}>
-        <label for="cs-model">Model<select class="inp plain" id="cs-model">${Object.entries(MODEL).map(([v, t]) => `<option value="${v}" ${draft.ai_model === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label for="cs-model" ${draft.ai_where === 'cloud' ? 'hidden' : ''}>Model<select class="inp plain" id="cs-model">${Object.entries(MODEL).map(([v, t]) => `<option value="${v}" ${draft.ai_model === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label for="cs-edge">Where the art meets the new edges<select class="inp plain" id="cs-edge">${Object.entries(EDGE).map(([v, t]) => `<option value="${v}" ${(draft.ai_edge || 'repaint') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label for="cs-night">Most AI covers a night<input class="inp plain" id="cs-night" type="number" min="0" max="10000" value="${esc(draft.ai_per_night)}"></label>
         <label class="cs-check"><input type="checkbox" id="cs-live" ${draft.ai_live_action ? 'checked' : ''}> <span><b>Also on live action</b><small>AI may draw odd faces at the edges of real people.</small></span></label>
@@ -152,6 +165,8 @@ export function mount(root) {
     else if (t.id === 'cs-hours') draft.ai_quiet_hours = t.value.trim();
     else if (t.id === 'cs-quiet') draft.ai_quiet_hours_only = t.checked;
     else if (t.id === 'cs-hold') draft.hold_ai_for_review = t.checked;
+    else if (t.id === 'cs-cloudfb') draft.ai_cloud_fallback = t.checked;
+    else if (t.id === 'cs-cloudday') draft.ai_cloud_per_day = Math.max(0, Math.min(10000, parseInt(t.value, 10) || 0));
     else return;
     draw();
   };

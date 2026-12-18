@@ -94,6 +94,21 @@ SERVICES = {
         "what": "Encrypts the backup. Made on the first run; print it with `sonomill script backup.py password` and keep it off this machine. "
                 "Change it only when restoring onto a new machine: a different password cannot open the existing backup.",
         "used_by": "backup.py", "get_url": "", "get_hint": "Made for you on the first backup.", "placeholder": "", "legacy": None},
+    # 18 Dec 2026 (roadmap 58): cover AI through Cloudflare Workers AI on a PC with no graphics card
+    "cloudflare_account_id": {
+        "label": "Cloudflare account ID", "kind": "secret",
+        "what": "Only for cover AI in the cloud (Settings > Covers > Where it runs > Cloud service). The ID shown on your "
+                "Cloudflare dashboard; it goes with the token below.",
+        "used_by": "sonomill/covers/cloud.py", "get_url": "https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/",
+        "get_hint": "Cloudflare dashboard > Workers AI > Use REST API shows the account ID.", "placeholder": "32 letters and numbers",
+        "legacy": None},
+    "cloudflare_ai_token": {
+        "label": "Cloudflare Workers AI token", "kind": "secret",
+        "what": "A Cloudflare API token with Workers AI permission. Each cover's thumbnail and a fixed prompt go to Cloudflare; "
+                "the free daily allowance covers about 70 covers, and Sonomill stops at the daily number you set.",
+        "used_by": "sonomill/covers/cloud.py", "get_url": "https://developers.cloudflare.com/workers-ai/get-started/rest-api/",
+        "get_hint": "Workers AI > Use REST API > Create a Workers AI API Token.", "placeholder": "40 letters, numbers, - and _",
+        "legacy": None},
     "ntfy_url": {
         "label": "Phone alerts (ntfy)", "kind": "secret",
         "what": "An ntfy topic address, e.g. https://ntfy.sh/sonomill-<something only you know>. Install the free ntfy app, "

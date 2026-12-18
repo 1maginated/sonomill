@@ -219,6 +219,11 @@ with any check still to run on the server named.
     terms rule out background services). Free tiers change without notice (Hugging Face dropped free monthly credits in
     2026), so the free path is a bonus and the docs say so. Done when a cover is outpainted on a PC with no graphics card
     and the nightly limit holds. (Could, after the 48 jobs)
+    **Step 1 built** (18 Dec): Cloudflare Workers AI (FLUX.2 klein 4B) as "Cloud service" under Settings > Covers > Where
+    it runs, or as the fallback on a night ComfyUI doesn't answer (`sonomill/covers/cloud.py`). A per-day number (70 by
+    default, under the free allowance), and a refused token or a used-up allowance stops the night. The kept original
+    goes back in the middle. Next: fal.ai with a monthly spend limit, the one alert on a stop, and a first real cover
+    with the owner's key **[owner]**.
 
 **Theme C. Alerts and health**
 
