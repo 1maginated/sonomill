@@ -39,13 +39,24 @@ class OwnerLeftoversGone(unittest.TestCase):
         pages = read(DASH / "static" / "app" / "js" / "pages.js")
         self.assertNotIn("{ id: 'map'", pages)
         self.assertNotIn("#/project/map", pages)
-        self.assertIn("map: ['project', 'lab']", pages)        # old Map links open the Lab
-        proj = read(DASH / "static" / "app" / "js" / "pages" / "project.js")
-        self.assertNotIn("function map(", proj)
+        self.assertFalse(present(DASH / "static" / "app" / "js" / "pages" / "project.js"))   # 18 Dec: the whole page went
         self.assertNotIn("project-watch", read(DASH / "logs.json"))
         self.assertNotIn('"overview"', read(DASH / "folders.json"))
         for f in files(ROOT, "*.py") + files(DASH / "panels", "*.py"):
             self.assertIsNone(re.search(r"^\s*(import|from)\s+project_state\b", read(f), re.M), f.name)
+
+    def test_project_page_and_lab_are_gone(self):
+        """18 Dec 2026 (owner's decision): the Project page and its Lab (the owner's workbench) are removed."""
+        js = DASH / "static" / "app" / "js"
+        pages = read(js / "pages.js")
+        self.assertNotIn("pages/project.js", pages)
+        self.assertNotIn("'project']", pages)                  # not in the sidebar
+        self.assertIn("workbench: { '': ['overview', ''] }", pages)   # old Lab links open Home
+        self.assertNotIn("isLab", pages)
+        for f in files(js, "*.js", recursive=True):
+            self.assertNotIn("#/project/lab", read(f), f.name)
+            self.assertNotIn("isLab(", read(f), f.name)
+        self.assertNotIn(".lab-intro", read(DASH / "static" / "app" / "css" / "redesign.css"))
 
     def test_owner_jobs_are_not_listed(self):
         tasks = read(DASH / "panels" / "tasks.py")

@@ -38,7 +38,7 @@ export function mount(root, ctx) {
     <div class="sys-grid cv-cards">
       ${section({ id: 'run', ic: 'sparkles', title: 'Outpaint run', sub: '', cls: 'full', panel: 'covers' })}
     </div>
-    <p class="ls-src ls-foot">Pilots and experiments (rect outpaints, v7, redo, inset pass) are in <a href="#/project/lab">Project, Lab</a>. Nothing on this page writes to music files; covers are written from <a href="#/library/review">Library, Cover review</a>.</p>`;
+    <p class="ls-src ls-foot">Nothing on this page writes to music files; covers are written from <a href="#/library/review">Library, Cover review</a>.</p>`;
   const flow = root.querySelector('#cv-flow');
   hydrate(root);
   // in-page jumps to the cards (the router owns the hash, so these links scroll instead of navigating)

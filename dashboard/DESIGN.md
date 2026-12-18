@@ -11,7 +11,7 @@ Related: [README.md](README.md) (what the dashboard is), [DEVELOPMENT.md](DEVELO
 1. **Monochrome first.** Ink on near-white (or near-white on charcoal in dark mode). Colour is never the only carrier of meaning. Status hues show only on a small dot and on the left edge of an alert row, and only when the owner turns them on (`data-signal="hue"`).
 2. **Honest states.** Every section says how old its data is (`freshness()`), counts while it waits (`waiting()` and `tickWaits()`), and says "Unavailable" with a reason instead of showing a blank or a zero.
 3. **Calm by default.** When nothing needs attention, a section shows one calm line (`.calm`), not an empty table.
-4. **Fixed pages, data-only panels.** Pages are hand-built. Panels (`dashboard/panels/*.py`) return data blocks and never create pages, tabs or cards. The one exception is Project > Lab, where trial panels are drawn as raw cards until they are promoted.
+4. **Fixed pages, data-only panels.** Pages are hand-built. Panels (`dashboard/panels/*.py`) return data blocks and never create pages, tabs or cards. (Project > Lab, which drew trial panels as raw cards, was removed on 18 Dec 2026.)
 5. **Phone is a first-class size.** Every page works at 375 px with no horizontal scroll.
 
 ## Tokens

@@ -1,11 +1,11 @@
 // settings.js - Settings: All settings (an index of every setting, 9 Dec 2026), Appearance, Covers, Worker, Schedule, Services & keys (pages/keys.js), Updates, Access & devices, Data sources.
 // Redesign (21 Nov 2026): panels are data sources now. Data sources lists each one, where the app shows it and how fresh it is;
-// it no longer draws unplaced panels as live cards (those are in Project, Lab).
+// it never draws panels as live cards; a panel that names no page is only listed here (18 Dec 2026).
 import { esc, age } from '../util.js';
 import { store, ls, prefs } from '../store.js';
 import { icon } from '../ui/icon.js';
 import { statusPill } from '../ui/pill.js';
-import { shownAt, isLab, pageDef, tabsFor } from '../pages.js';
+import { shownAt, isUnplaced, pageDef, tabsFor } from '../pages.js';
 import { hrefFor } from '../router.js';
 import { applyPrefs } from '../prefs.js';
 import { refractSupported } from '../refract.js';
@@ -78,10 +78,10 @@ function settingsIndex(root) {
 
 function modules(root) {
   const panels = store.get('panels') || [];
-  const lab = panels.filter(isLab).length;
+  const loose = panels.filter(isUnplaced).length;
   root.innerHTML = `<section class="card modtable" aria-labelledby="mt">
       <div class="chead"><span class="ico">${icon('puzzle')}</span><div class="ct"><h3 id="mt">Data sources</h3>
-      <div class="sum">${panels.length} Python panels in dashboard\\panels feed the pages; ${lab} ${lab === 1 ? 'is a trial' : 'are trials'} shown only in Project, Lab</div></div></div>
+      <div class="sum">${panels.length} Python panels in dashboard\\panels feed the pages${loose ? `; ${loose} ${loose === 1 ? 'names' : 'name'} no page and ${loose === 1 ? 'is' : 'are'} only listed here` : ''}</div></div></div>
       <div class="tw"><table><thead><tr><th>Source</th><th>Shown on</th><th>Kind</th><th>Status</th></tr></thead><tbody id="modrows"></tbody></table></div>
       <p class="sx-foot">A source that fails to load shows its error here and as a dashboard notice on System, Health; it never counts as a problem with the server. Most load errors clear after the Navidrome Dashboard task is restarted.</p></section>`;
   const body = root.querySelector('#modrows');
@@ -90,7 +90,7 @@ function modules(root) {
     const html = panels.map(p => {
       const f = fp[p.id], w = shownAt(p);
       const st = f ? (f.error ? statusPill('bad', 'Error') + `<br><span class="faint">${esc(f.error)}</span>` : `fresh, ${esc(age(f.age))} old`) : '<span class="faint">not read yet</span>';
-      return `<tr><td data-h="Source"><b>${esc(p.title || p.id)}</b><br><code>${esc(p.id)}</code></td><td data-h="Shown on"><a href="${esc(w.href)}">${esc(isLab(p) ? 'Project, Lab (trial)' : w.label)}</a></td>` +
+      return `<tr><td data-h="Source"><b>${esc(p.title || p.id)}</b><br><code>${esc(p.id)}</code></td><td data-h="Shown on"><a href="${esc(w.href)}">${esc(w.label)}</a></td>` +
         `<td data-h="Kind">${p.has_feed ? 'live summary' : 'on request'}${p.has_act ? ', has buttons' : ''}</td><td data-h="Status">${st}</td></tr>`;
     }).join('');
     if (body.__h !== html) { body.innerHTML = html; body.__h = html; }
@@ -136,14 +136,14 @@ function config(root) {
   extra.innerHTML = '<div class="switchrow"><div><b>Theme</b><div class="muted">Choose light, dark, or follow this device.</div></div><select class="inp" id="ui-theme" aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>' +
     '<div class="switchrow"><div><b>Density</b><div class="muted">Tighter cards and spacing show more at once.</div></div><select class="inp" id="ui-density" aria-label="Dashboard density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div>' +
     '<div class="switchrow"><div><b>Text size</b><div class="muted">Increase default text size.</div></div><select class="inp" id="ui-text-size" aria-label="Text size"><option value="normal">Normal</option><option value="large">Large</option></select></div>' +
-    '<div class="switchrow"><div><b>Start page</b><div class="muted">Used when opening the dashboard without a page link.</div></div><select class="inp" id="ui-home" aria-label="Start page"><option value="overview">Home, Today</option><option value="listening">Listening</option><option value="library">Library</option><option value="system">System</option><option value="project">Project</option></select></div>' +
+    '<div class="switchrow"><div><b>Start page</b><div class="muted">Used when opening the dashboard without a page link.</div></div><select class="inp" id="ui-home" aria-label="Start page"><option value="overview">Home, Today</option><option value="listening">Listening</option><option value="library">Library</option><option value="system">System</option></select></div>' +
     '<fieldset class="ovprefs"><legend>Today sections</legend><label><input type="checkbox" data-overview="needs"> Needs you</label><label><input type="checkbox" data-overview="safety"> Safety</label><label><input type="checkbox" data-overview="music"> Music</label><label><input type="checkbox" data-overview="server"> Server</label><label><input type="checkbox" data-overview="running"> Running now</label></fieldset>';
   root.querySelector('.card').appendChild(extra);
   extra.querySelector('#ui-theme').value = prefs.theme();
   extra.querySelector('#ui-density').value = prefs.density();
   extra.querySelector('#ui-text-size').value = prefs.textSize();
   const home = ls.get('navdash.ui.home', 'overview');
-  extra.querySelector('#ui-home').value = ['overview', 'listening', 'library', 'system', 'project'].includes(home) ? home : 'overview';
+  extra.querySelector('#ui-home').value = ['overview', 'listening', 'library', 'system'].includes(home) ? home : 'overview';
   const overviewPrefs = prefs.overview();
   extra.querySelectorAll('[data-overview]').forEach(x => { x.checked = overviewPrefs[x.dataset.overview] !== false; });
   const click = e => {

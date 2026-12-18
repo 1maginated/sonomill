@@ -139,8 +139,6 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 /* ---------- Listening profile, Lab ---------- */
 .prof { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s5) var(--s6); }
 .prof > div { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
-.lab-intro { display: flex; flex-direction: column; gap: var(--s3); margin-bottom: var(--gap); font-size: var(--fs-small); color: var(--text-2); }
-.lab-intro p { margin: 0; max-width: 80ch; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1279px) {
