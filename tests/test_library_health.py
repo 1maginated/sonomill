@@ -131,6 +131,7 @@ class IgnoreAndOutput(Health):
         self.put(MAIN + "/aaaaaaaaaa1.mp3", b"1" * 10, genre=())
         rep = self.run_scan(ignore={"no_genre:aaaaaaaaaa1"})
         self.assertEqual((rep["items"], rep["ignored"], rep["counts"]["no_genre"]), ([], 1, 0))
+        self.assertEqual([it["id"] for it in rep["ignored_items"]], ["no_genre:aaaaaaaaaa1"])
 
     def test_main_writes_json_and_markdown_only(self):
         self.put(MAIN + "/aaaaaaaaaa1.mp3", b"1" * 10, genre=())

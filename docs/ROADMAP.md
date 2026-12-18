@@ -402,7 +402,8 @@ with any check still to run on the server named.
          broken files and songs with no genre, each with a fix or ignore. Uses 48a's path keys. Done when every
          duplicate and broken file shows once, with a fix. (Should)
          **Built:** step 1 (18 Dec), the read-only report `sonomill/ops/library_health.py`
-         (docs/designs/library-health-48f.md). Next: the Library > Health page with Ignore, then fixes that ask first.
+         (docs/designs/library-health-48f.md). Step 2 (18 Dec): the Library > Health page, with Scan now, Ignore and
+         Show again; nothing on it changes a song. Next: fixes that ask first.
     48g. Rename and sort files, opt-in (added 17 Dec): tidy folder and file names from the tags. Off by default, with a
          preview first and an undo, offered in Get started next to the 48c switch. Done when the preview matches the
          result and undo puts every name back. (Could)
