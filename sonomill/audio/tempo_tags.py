@@ -161,9 +161,14 @@ def write_genres(path, genres):
     activity_tags.write_genres(path, genres)
 
 
+def _key(path):
+    import songkey   # an MP3 keeps its file name as before; other formats get songkey's key (48a)
+    return songkey.of(path)
+
+
 # ---------------------------------------------------------------- whole run
 def plan(files, st, tiers=None):
-    """files: [mp3 paths] -> (changes [{id, file, title, before, after, why}], counts {name: songs}, renamed n,
+    """files: [song paths] -> (changes [{id, file, title, before, after, why}], counts {name: songs}, renamed n,
     tier counts {"Slowed (Heavy)": songs}). tiers: measured speeds by file stem (songid.load_tiers())."""
     vals = tempo_values(st)
     changes, counts, renamed, tier_counts = [], {v: 0 for v in st["names"].values()}, 0, {}
@@ -173,7 +178,7 @@ def plan(files, st, tiers=None):
         except Exception:
             continue
         fam = family(t["title"], t["artist"])
-        tier = tier_for(Path(path).stem, fam, tiers)
+        tier = tier_for(_key(path), fam, tiers)
         want = target_genres(t["genre"], fam, st, tier)
         name = next((g for g in want if g in counts), None)
         if name:
@@ -196,7 +201,7 @@ def plan(files, st, tiers=None):
             why = "title disagrees"
         else:
             why = "added from title"
-        changes.append({"id": Path(path).stem, "file": str(path), "title": t["title"], "before": t["genre"],
+        changes.append({"id": _key(path), "file": str(path), "title": t["title"], "before": t["genre"],
                         "after": want, "why": why})
     return changes, counts, renamed, tier_counts
 
@@ -236,7 +241,8 @@ def _run(cfg, lib, folder, apply, undo, log, tiers=None):
         folder.mkdir(parents=True, exist_ok=True)
         return {"undone": _undo(folder, log)}
     st = settings(cfg)
-    files = sorted(Path(lib).rglob("*.mp3"))
+    from sonomill.tags import formats   # roadmap 48a (18 Dec 2026): every format, not only MP3
+    files = formats.audio_files(lib)
     if not st["enabled"]:
         log("tempo tags are off (Admin > Library > Activity tags); nothing changed")
         return {"time": int(time.time()), "enabled": False, "applied": False, "library": len(files), "changes": 0}

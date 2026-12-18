@@ -302,9 +302,11 @@ def apply_changes(files, plan_rows, state, apply, log, legacy_gym=False, change_
 
 # ---------------------------------------------------------------- whole run
 def library_files(root):
-    """{song id: [mp3 paths]} under the library folder (a song id can sit in two folders; both are tagged)."""
+    """{song id: [paths]} under the library folder (a song id can sit in two folders; both are tagged). Every format
+    sonomill/tags/formats.py writes (roadmap 48a, 18 Dec 2026), not only MP3."""
+    from sonomill.tags import formats
     out = {}
-    for p in Path(root).rglob("*.mp3"):
+    for p in formats.audio_files(root):
         out.setdefault(stem(p), []).append(p)
     return out
 
