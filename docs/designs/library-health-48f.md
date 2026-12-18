@@ -30,7 +30,10 @@ bytes differ (a re-encode).
 1. **Read-only report** (`sonomill/ops/library_health.py`): writes `digest/library-health.json` and `.md`, reads an
    ignore list (`digest/library-health-ignore.json`). Nothing in the library changes.
 2. **Library > Health page**: the counts and the list, a Scan now button, Ignore per item, and the scan in the
-   nightly run after its time is measured on the server.
+   nightly run after its time is measured on the server. Built 18 Dec (`dashboard/panels/library_health.py`,
+   `pages/libraryhealth.js`): Scan now, Ignore and Show again; ignored items stay in the report under
+   `ignored_items`, so Show again works before the next scan. The nightly step waits for the server measurement
+   after 21 Dec.
 3. **Fixes**, each asking first: keep one copy (the others move to the quarantine folder, with an undo), re-download,
    queue a cover, queue the genre tagger.
 
