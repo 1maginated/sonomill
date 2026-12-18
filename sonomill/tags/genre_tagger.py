@@ -138,7 +138,8 @@ JUNK_GENRES = {"music", "entertainment", "people & blogs", "film & animation", "
                "sports", "news & politics", "science & technology", "travel & events",
                "nonprofits & activism", "shows", "trailers", "movies"}
 
-AUDIO_EXTS = {".mp3"}   # MP3 only until roadmap 48a; sonomill/tags/formats.py already writes FLAC, Ogg, Opus and M4A
+# Roadmap 48a (18 Dec 2026): every format sonomill/tags/formats.py writes (MP3, FLAC, Ogg, Opus, M4A, MP4).
+from sonomill.tags.formats import EXTS as AUDIO_EXTS   # noqa: E402  (model-compare.py lists files with it too)
 SIDECARS = (".lrc", ".txt")
 FEATURES = ("rms_db", "centroid", "onset", "bass")
 ONE_SIDED = {"rms_db", "onset"}   # being *more* intense than the seeds is fine
@@ -507,6 +508,11 @@ def lyrics_snippet(path, n=350):
 
 # --------------------------------------------------------------------------- YouTube metadata
 def fetch_yt_meta(vid, args):
+    import songkey
+    if not songkey.YOUTUBE_ID.match(str(vid)):
+        # 18 Dec 2026 (48a): a song whose name isn't a YouTube id (someone's own "Artist - Song.flac", keyed by its path)
+        # has no video to look up; classify it from its own tags instead of asking YouTube for a made-up id.
+        return {"id": vid, "error": "not a YouTube id", "temporary": False}
     cmd = [args.ytdlp, "--dump-json", "--skip-download", "--no-playlist", "--no-warnings"]
     if args.cookies_browser:
         cmd += ["--cookies-from-browser", args.cookies_browser]
@@ -535,11 +541,8 @@ def fetch_yt_meta(vid, args):
 # --------------------------------------------------------------------------- audio analysis
 def analyse_audio(path, args, seg=45, sr=22050):
     import librosa
-    from mutagen.mp3 import MP3
-    try:
-        length = MP3(str(path)).info.length
-    except Exception:
-        length = 0
+    from sonomill.tags import formats
+    length = formats.length(path)
     start = max(0.0, length / 2 - seg / 2) if length else 0.0
     cmd = [args.ffmpeg, "-v", "error", "-ss", "%.2f" % start, "-t", str(seg), "-i", str(path),
            "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"]
@@ -861,8 +864,9 @@ def run(args):
     if not root.exists():
         log("Music folder not found: %s" % root)
         return 1
-    files = {video_id(p): p for p in root.rglob("*") if p.suffix.lower() in AUDIO_EXTS}
-    log("%d MP3 files found." % len(files))
+    from sonomill.tags import formats
+    files = {video_id(p): p for p in formats.audio_files(root)}
+    log("%d songs found." % len(files))
     # Roadmap 48c (18 Dec 2026): songs Sonomill didn't add are classified and written only when Library > Tagging's
     # switch "Write tags into songs Sonomill didn't add" is on. --undo is not affected.
     from sonomill.tags import ownership
