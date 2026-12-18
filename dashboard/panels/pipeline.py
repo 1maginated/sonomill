@@ -4,6 +4,7 @@ if str(_P(__file__).resolve().parents[2]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[2]))
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import re
+import time
 from collections import Counter
 from datetime import datetime
 import common as c
@@ -14,6 +15,7 @@ ORDER = 30
 TTL = 60
 # UI placement (UI redesign phase 3): where the new app at /next shows this panel
 PAGE, TAB, SLOT, ICON = "library", None, "main", "disc-3"   # UI-01 (20 Nov 2026): the hand-built Library page mounts this card
+OTHERS_KEY = "tag_others"   # roadmap 48c: Library > Tagging's switch, kept in config.json (sonomill/tags/ownership.py)
 SEARCH_BUDGET = 600  # Tavily searches per month (from the report)
 CURRENT_VERDICT = 3  # genre verdict version the scheduled tagger is redoing everything to
 
@@ -91,5 +93,74 @@ def get():
     data = {"library": lib, "verdicts": total, "current": cur, "verdict_version": CURRENT_VERDICT, "gym": gym, "top_genres": top,
             "artist_tiers": dict(tiers), "evidence_songs": len(ev), "web_answers": len(web), "search_used": used, "search_budget": SEARCH_BUDGET,
             "rg_measured": len(rg) if hasattr(rg, "__len__") else None, "bad_audio": len(bad) if hasattr(bad, "__len__") else None, "gave_up": gave}
+    data.update(others())
     return {"status": status, "summary": f"{cur}/{total} genre verdicts current, {tiers.get('verified', 0)} artists verified",
             "blocks": blocks, "alerts": alerts, "data": data}
+
+
+# ---- roadmap 48c (18 Dec 2026): "Write tags into songs Sonomill didn't add"
+_others_cache = {}
+
+
+def _own():
+    import importlib
+    from sonomill.tags import ownership
+    return importlib.reload(ownership)
+
+
+def others(ttl=600):
+    """{"tag_others": bool, "tag_others_chosen": bool, "others_songs": n or None}. others_songs counts the audio files
+    outside Sonomill's own folders (walked at most every ttl seconds)."""
+    try:
+        own = _own()
+    except Exception:
+        return {"tag_others": None, "tag_others_chosen": False, "others_songs": None}
+    on = own.write_others()
+    chosen = OTHERS_KEY in own._read(own._config_file())
+    hit = _others_cache.get("n")
+    if not hit or time.time() - hit[0] > ttl:
+        n = None
+        try:
+            import os
+            from sonomill.tags import formats
+            n, own_dirs = 0, own.folders()
+            for top in _P(_sp.LIB).iterdir():
+                if top.is_dir() and top.name.lower() in own_dirs:
+                    continue
+                if top.is_file():
+                    n += top.suffix.lower() in formats.EXTS
+                    continue
+                for _d, _s, fs in os.walk(top):
+                    n += sum(1 for f in fs if _P(f).suffix.lower() in formats.EXTS)
+        except OSError:
+            n = None
+        hit = _others_cache["n"] = (time.time(), n)
+    return {"tag_others": on, "tag_others_chosen": chosen, "others_songs": hit[1]}
+
+
+def act(action, body, ctx):
+    """tag_others {value: on|off}: Library > Tagging's switch. Asks first (ctx.need_confirm)."""
+    if action != "tag_others":
+        return 404, {"error": "unknown action"}
+    v = body.get("value") if isinstance(body, dict) else None
+    if v not in (True, False, "on", "off"):
+        return 400, {"error": "Pick on or off."}
+    on = v in (True, "on")
+    own = _own()
+    if own.write_others() == on and OTHERS_KEY in own._read(own._config_file()):
+        return 200, {"ok": True, "changed": False, "tag_others": on, "message": "Nothing changed."}
+    n = others().get("others_songs")
+    songs = ("the %d songs" % n) if n else "the songs"
+    if on:
+        sentence = ("Write tags into %s Sonomill didn't add? From the next run, genres, ReplayGain, tempo and activity tags "
+                    "are written into those files too. Each tag job keeps its own undo." % songs)
+    else:
+        sentence = ("Stop writing tags into %s Sonomill didn't add? Tags already written stay; each tag job's undo can still "
+                    "put them back." % songs)
+    ctx.need_confirm(body, sentence)
+    changed = own.set_write_others(on)
+    _others_cache.pop("n", None)
+    ctx.log("library tagging: write tags into songs Sonomill didn't add %s" % ("on" if on else "off"))
+    return 200, {"ok": True, "changed": changed, "tag_others": on,
+                 "message": "Sonomill now writes tags into your own songs too." if on else
+                 "Sonomill now leaves your own songs as they are."}

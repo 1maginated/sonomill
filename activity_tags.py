@@ -237,9 +237,11 @@ def with_tag(genres, tag, on):
     return rest + [tag] if on else rest
 
 
-def apply_changes(files, plan_rows, state, apply, log, legacy_gym=False, change_log=None):
+def apply_changes(files, plan_rows, state, apply, log, legacy_gym=False, change_log=None, may_write=None):
     """Bring the Genre field in line with the plan. files: {id: [paths]}; plan_rows: [(tag, wanted ids)];
     state: {"tags": {name: {"added": [ids]}}}, updated in place when apply. Only values this tool added are ever removed.
+    may_write: path -> bool (sonomill.tags.ownership, roadmap 48c); a file it refuses is neither read nor written, and a
+    song this tool tagged earlier stays in the state, so its tag can still be taken off once writing is allowed again.
     -> {tag: {"add": n, "remove": n, "deleted": bool}} (counted per file)."""
     st = state.setdefault("tags", {})
     names = {t.casefold() for t, _w in plan_rows}
@@ -252,10 +254,15 @@ def apply_changes(files, plan_rows, state, apply, log, legacy_gym=False, change_
             continue
         added = set((st.get(tag) or {}).get("added") or [])
         mine = set(added)
+        held = set()
         c = counts.setdefault(tag, {"add": 0, "remove": 0, "deleted": deleted})
         for sid in sorted(want | added):
             on = sid in want
             for path in files.get(sid, ()):
+                if may_write is not None and not may_write(path):
+                    if sid in added:
+                        held.add(sid)
+                    continue
                 try:
                     have = read_genres(path)
                 except Exception as e:
@@ -286,10 +293,10 @@ def apply_changes(files, plan_rows, state, apply, log, legacy_gym=False, change_
                     change_log.append({"ts": int(time.time()), "id": sid, "file": str(path), "tag": tag,
                                        "action": action, "before": have})
         if apply:
-            if deleted:
+            if deleted and not held:
                 st.pop(tag, None)
             else:
-                st[tag] = {"added": sorted(mine & want), "updated": int(time.time())}
+                st[tag] = {"added": sorted((mine & want) | (mine & held)), "updated": int(time.time())}
     return counts
 
 
@@ -396,7 +403,12 @@ def _run(sp, mixplan, apply, as_json, log):
         state = {}
     legacy = not gym_handed_over(cfg)
     changes = []
-    counts = apply_changes(files, [(r["name"], r["want"]) for r in rows], state, apply, log, legacy, changes)
+    from sonomill.tags import ownership   # roadmap 48c: songs Sonomill didn't add are written only when the switch is on
+    may_write = ownership.writable_filter(sp.LIB)
+    alone = sum(1 for ps in files.values() for p in ps if not may_write(p))
+    counts = apply_changes(files, [(r["name"], r["want"]) for r in rows], state, apply, log, legacy, changes, may_write)
+    if alone:
+        log(ownership.note(alone))
     if apply:
         folder.mkdir(parents=True, exist_ok=True)
         import durable

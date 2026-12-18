@@ -247,7 +247,13 @@ def _run(cfg, lib, folder, apply, undo, log, tiers=None):
         except Exception as e:
             log("measured tiers not read (%s); songs get no tier this run" % e)
             tiers = {}
+    from sonomill.tags import ownership   # roadmap 48c: songs Sonomill didn't add are written only when the switch is on
+    may_write = ownership.writable_filter(lib)
     changes, counts, renamed, tier_counts = plan(files, st, tiers)
+    alone = sum(1 for ch in changes if not may_write(ch["file"]))
+    changes = [ch for ch in changes if may_write(ch["file"])]
+    if alone:
+        log(ownership.note(alone))
     written = []
     if apply:
         for ch in changes:
@@ -272,7 +278,7 @@ def _run(cfg, lib, folder, apply, undo, log, tiers=None):
         why[ch["why"]] = why.get(ch["why"], 0) + 1
     rep = {"time": int(time.time()), "enabled": True, "applied": bool(apply), "library": len(files),
            "changes": len(written) if apply else len(changes), "counts": counts, "tiers": tier_counts,
-           "renamed": renamed, "why": why,
+           "renamed": renamed, "why": why, "left_alone": alone,
            "examples": examples}
     try:
         import durable
