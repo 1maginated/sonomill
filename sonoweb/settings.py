@@ -78,6 +78,7 @@ DASH_DEFAULTS = {                 # 30 Nov 2026 (#17): the listener's own Home t
     "taste_lastfm": True,
     "taste_youtube": True,        # 42b: listeners may upload their YouTube history from a Google Takeout export
     "taste_mal": True,            # 42c: listeners may connect their public MyAnimeList list (needs the mal_client_id key)
+    "taste_spotify": True,        # 42e: listeners may upload their Spotify listening history from Spotify's data download
 }
 
 ADMIN_DEFAULTS = {                # 30 Nov 2026 (admin split): the owner's dashboard behind this page's login, admins only
@@ -238,7 +239,8 @@ EDITABLE = {
     "onboarding": ("enabled", "pool", "previews", "starter_size", "popular_row"),
     "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week", "password_change",
                            "password_min_length", "password_tries_per_10min", "password_reset",
-                           "wallpaper_account", "wallpaper_mb", "taste_lastfm", "taste_youtube", "taste_mal"),
+                           "wallpaper_account", "wallpaper_mb", "taste_lastfm", "taste_youtube", "taste_mal",
+                           "taste_spotify"),
 }
 _DEFAULTS_FOR = {"requests": REQ_DEFAULTS, "onboarding": ONB_DEFAULTS, "listener_dashboard": DASH_DEFAULTS}
 

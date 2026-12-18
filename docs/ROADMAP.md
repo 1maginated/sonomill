@@ -257,6 +257,10 @@ with any check still to run on the server named.
     42e. Spotify listening history import (added 17 Dec): read the history file from Spotify's own data download, the
          same way 42b reads a Takeout export. Off by default. Done when an imported history shapes that listener's
          mixes. (Could)
+         **Built** (18 Dec): You > Taste sources > Spotify history takes either Spotify download (Account data or
+         Extended streaming history); the browser sends only artist, title, play count and last play for songs of the
+         last year, and it shapes mixes and Discovery like YouTube history. "Off by default" means off until the
+         listener uploads, like every taste source; the admin can switch it off for everyone.
 
 **Theme E. Listener accounts and the listener page**
 

@@ -69,6 +69,16 @@ Sonomill's own log (same song within 10 minutes) are left out, so Sonomill plays
 3. **42c** MyAnimeList + AnimeThemes: the MAL Client ID in Services and keys, the theme matching (high-confidence
    matches only, as before).
 
+4. **42e** (added 17 Dec, built 18 Dec) Spotify listening history from Spotify's own data download, read like 42b.
+   Spotify gives two downloads: "Account data" (`StreamingHistory_music_*.json`, the last year, arrives in about five
+   days) and "Extended streaming history" (`Streaming_History_Audio_*.json`, every year, up to 30 days, and with IP
+   address, device and country on every line). The page takes either, several files at once, and sends only artist,
+   title, the number of plays of 30 seconds or more (Spotify's own "stream") and the last play, for songs only
+   (podcasts and audiobooks dropped), from the last year. The year, not 90 days as for YouTube, is because the
+   download covers a year and is often weeks old when it arrives.
+   It weighs a play half as much as a YouTube watch (a year of plays, not 90 days of watches), and Discovery takes only
+   songs played three times or more.
+
 Each needs a browser check at phone and desktop, light and dark **[PC]**.
 
 ## Questions for the owner

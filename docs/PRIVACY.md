@@ -66,7 +66,8 @@ account to another browser or phone:
 
 A listener can connect taste sources under You > Taste sources, and Sonomill leans their mixes toward what they play
 there. Each is off until that listener connects it, and the owner can switch each off for everyone in the Admin tab under
-Listeners > Requests > My music (`listener_dashboard.taste_lastfm`, `listener_dashboard.taste_youtube`, `listener_dashboard.taste_mal`).
+Listeners > Requests > My music (`listener_dashboard.taste_lastfm`, `listener_dashboard.taste_youtube`, `listener_dashboard.taste_mal`,
+`listener_dashboard.taste_spotify`).
 
 - **Last.fm**: only public data is read, by the user name the listener typed: their top songs of the last six months,
   their loved songs and the last 90 days of scrobbles. No Last.fm password or sign-in is asked for or kept.
@@ -74,6 +75,11 @@ Listeners > Requests > My music (`listener_dashboard.taste_lastfm`, `listener_da
   browser reads the file and sends only the lines that look like music from the last 90 days (video title, channel, how
   often, when last). Searches, ads, other videos and anything older stay on their device. The server checks those lines
   again and keeps songs only. Nothing is sent to Google; a newer upload replaces the last one.
+- **Spotify history** (since 18 Dec 2026; Spotify's own data download, "Account data" or "Extended streaming
+  history"): the listener chooses the StreamingHistory files on the listener page. Their browser reads them and sends
+  only artist, song title, how many times it played for 30 seconds or more, and when last, for songs of the last year.
+  IP addresses, devices, countries, podcasts and audiobooks stay on their device. The server checks those lines again.
+  Nothing is sent to Spotify; a newer upload replaces the last one.
 - **MyAnimeList**: only the public anime list is read, by the user name the listener typed (no MyAnimeList password or
   sign-in). Shows they are watching or scored 8 or more are looked up on AnimeThemes; Sonomill keeps only those shows'
   openings and endings (artist, title, show name, opening or ending, watching or the score). The rest of the list is not kept.

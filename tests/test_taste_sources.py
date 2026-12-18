@@ -550,3 +550,104 @@ class Wiring(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def sp_rows(now=NOW):
+    """What the listener page sends from Spotify's StreamingHistory files: one line per song, counted."""
+    return [
+        {"artist": "Tide", "title": "Blue Hour", "count": 12, "last": now - DAY},
+        {"artist": "Aurora Band", "title": "Northern Song", "count": 3, "last": now - 40 * DAY},
+        {"artist": "Once", "title": "Only Once", "count": 1, "last": now - 2 * DAY},
+        {"artist": "Old", "title": "Last Year", "count": 50, "last": now - 400 * DAY},    # older than a year
+        {"artist": "", "title": "No Artist", "count": 4, "last": now - DAY},
+        {"artist": "tide", "title": "BLUE HOUR", "count": 2, "last": now - 3 * DAY},     # same song, other case
+        "junk", {"artist": "x", "title": "y", "count": "many", "last": now},
+    ]
+
+
+class Spotify(Base):
+    """42e (18 Dec): Spotify listening history from Spotify's own data download."""
+
+    def test_only_last_year_songs_are_kept(self):
+        d = TS.parse_spotify(sp_rows(), NOW)
+        got = {(r["artist"], r["title"]): r["count"] for r in d["songs"]}
+        self.assertEqual(got, {("Tide", "Blue Hour"): 14, ("Aurora Band", "Northern Song"): 3, ("Once", "Only Once"): 1})
+        self.assertEqual(d["songs"][0]["title"], "Blue Hour")
+
+    def test_import_connects_and_feeds_ranking_and_discovery(self):
+        TS.import_spotify("u2", sp_rows(), NOW)
+        v = TS.view("u2", cfg={})
+        row = next(r for r in v["sources"] if r["id"] == "spotify")
+        self.assertEqual((row["connected"], row["kind"], row["matched"], row["name"]), (True, "file", 3, "Spotify history"))
+        self.assertNotIn("Northern", json.dumps(v))
+        sig = TS.signals("u2", {"s1": {"artist": "Tide", "title": "Blue Hour"}, "s2": {"artist": "Aurora Band", "title": "Other"}})
+        self.assertEqual(sig["s1"][1], "you play this on Spotify")
+        self.assertIn("on Spotify", sig["s2"][1])
+        picks = TS.discovery_picks("u2", lambda a, t: False, 10)
+        self.assertEqual([p[:2] for p in picks], [("Tide", "Blue Hour"), ("Aurora Band", "Northern Song")])
+        self.assertEqual(picks[0][2:], ("played 14 times on Spotify", "spotify"))
+
+    def test_an_upload_replaces_the_last_and_disconnect_deletes(self):
+        TS.import_spotify("u2", sp_rows(), NOW)
+        TS.import_spotify("u2", [{"artist": "Fresh", "title": "New One", "count": 1, "last": NOW}], NOW)
+        self.assertEqual([r["title"] for r in json.loads(TS.data_path("u2", "spotify").read_text())["songs"]], ["New One"])
+        TS.disconnect("u2", "spotify")
+        self.assertFalse(TS.data_path("u2", "spotify").exists())
+
+    def test_empty_or_bad_shape_is_refused_and_switch_off(self):
+        for bad in ([sp_rows()[3]], {"rows": 1}, None, []):
+            with self.assertRaises(TS.TasteError):
+                TS.import_spotify("u2", bad, NOW)
+        self.on = False
+        with self.assertRaises(TS.TasteError) as e:
+            TS.import_spotify("u2", sp_rows(), NOW)
+        self.assertEqual(e.exception.code, 403)
+        self.assertNotIn("spotify", TS.load("u2")["sources"])
+
+    def test_never_read_on_a_schedule_or_by_name(self):
+        TS.import_spotify("u2", sp_rows(), NOW)
+        self.assertFalse(TS.due(TS.load("u2")["sources"]["spotify"], NOW + 30 * DAY, "spotify"))
+        with self.assertRaises(TS.TasteError):
+            TS.connect("u2", "spotify", "ana")
+
+    def test_web_upload(self):
+        from sonoweb import tasteweb
+        raw = json.dumps({"rows": sp_rows(now=__import__("time").time())}).encode()
+        v = tasteweb.upload(UploadHandler("u2", raw), "spotify", FakeSettings(), FakeApiError)
+        self.assertTrue(next(r for r in v["sources"] if r["id"] == "spotify")["connected"])
+        with self.assertRaises(FakeApiError) as e:
+            tasteweb.upload(UploadHandler("u2", b"x" * (TS.SP_MAX_BYTES + 1)), "spotify", FakeSettings(), FakeApiError)
+        self.assertEqual(e.exception.code, 413)
+        with self.assertRaises(FakeApiError) as e:
+            tasteweb.upload(UploadHandler("u2", raw), "lastfm", FakeSettings(), FakeApiError)
+        self.assertEqual(e.exception.code, 404)
+
+    @unittest.skipUnless(__import__("shutil").which("node"), "Node is not installed")
+    def test_page_reads_both_spotify_downloads_and_keeps_only_songs(self):
+        import subprocess
+        js = (Path(__file__).resolve().parents[1] / "sonoweb" / "static" / "taste.js").read_text(encoding="utf-8")
+        now = __import__("time").time()
+        iso = lambda t: __import__("time").strftime("%Y-%m-%dT%H:%M:%SZ", __import__("time").gmtime(t))   # noqa: E731
+        account = [
+            {"endTime": iso(now - DAY)[:16].replace("T", " "), "artistName": "Tide", "trackName": "Blue Hour", "msPlayed": 200000},
+            {"endTime": iso(now - DAY)[:16].replace("T", " "), "artistName": "Tide", "trackName": "Blue Hour", "msPlayed": 5000},
+        ]
+        extended = [
+            {"ts": iso(now - 2 * DAY), "ms_played": 180000, "ip_addr": "203.0.113.9", "conn_country": "TT",
+             "master_metadata_album_artist_name": "Tide", "master_metadata_track_name": "Blue Hour"},
+            {"ts": iso(now - 2 * DAY), "ms_played": 900000, "episode_name": "A Podcast", "master_metadata_track_name": None,
+             "master_metadata_album_artist_name": None},
+            {"ts": iso(now - 500 * DAY), "ms_played": 180000, "master_metadata_album_artist_name": "Old",
+             "master_metadata_track_name": "Gone"},
+        ]
+        script = "const window = {};\n" + js + "\nconst r = window.SonoTaste._reduceSpotify(%s);\n" \
+            "console.log(JSON.stringify(r));\n" \
+            "try { window.SonoTaste._reduceSpotify([[{\"title\": \"x\"}]]); console.log('no error'); } " \
+            "catch (e) { console.log('refused'); }" % json.dumps([account, extended])
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        lines = out.stdout.strip().splitlines()
+        rows = json.loads(lines[0])
+        self.assertEqual([(r["artist"], r["title"], r["count"]) for r in rows], [("Tide", "Blue Hour", 2)])
+        self.assertEqual(sorted(rows[0]), ["artist", "count", "last", "title"])   # no IP, device or country
+        self.assertEqual(lines[1], "refused")
