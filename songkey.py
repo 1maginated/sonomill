@@ -14,12 +14,24 @@ extension in the key.
     lower case), so two "01 Intro.flac" files in different folders are two songs. Moving or renaming such a file
     starts its history in Sonomill over (the owner's choice, 17 Dec 2026).
   * Anything else (no extension, or not audio) is returned as its file name, as before.
+  * A song Sonomill renamed itself keeps the key it had (roadmap 48g step 2, 18 Dec 2026): the renamer pins the old
+    key to the new path, and of() answers a pinned path with that key before any rule above. Plays, vectors, tag undo
+    files, mixes and every other store keyed by song keep working without being rewritten. A song moved by hand is
+    not pinned. The pins live in one file, nav/song-key-pins.json ({"pins": {library path in lower case: key}}):
+
+    pin({old path: new path})   records the moves; returns {new path: key}
+    unpin(paths)                forgets pins, for songs that are gone; returns how many went
+    (the renamer's undo pins the reverse moves, so a song renamed twice and undone once keeps its key)
+    pins()                      {path: key}, read again when the file changes
 """
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
+import threading
+import time
 
 AUDIO = {".mp3", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".mp4", ".aac", ".wav", ".aiff", ".aif", ".wma", ".webm"}
 YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
@@ -52,7 +64,112 @@ def relative(path, root=None) -> str:
     return p.lstrip("/").lower()
 
 
+def _pins_file():
+    env = os.environ.get("SONO_KEY_PINS")
+    if env:
+        return env
+    try:
+        import sonopaths
+        return os.path.join(str(sonopaths.NAV), "song-key-pins.json")
+    except Exception:
+        return ""
+
+
+_cache = {"file": None, "stamp": None, "checked": 0.0, "pins": {}}
+_lock = threading.Lock()
+RECHECK = 2.0   # seconds between looks at the pin file's size and time
+
+
+def _stamp(f):
+    try:
+        st = os.stat(f)
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
+def _read_pins(f) -> dict:
+    try:
+        with open(f, encoding="utf-8-sig") as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    got = d.get("pins") if isinstance(d, dict) else None
+    if not isinstance(got, dict):
+        return {}
+    return {str(k).lower(): str(v) for k, v in got.items() if str(k).strip() and str(v).strip()}
+
+
+def pins(force=False) -> dict:
+    """{library path in lower case: key} of every song Sonomill renamed."""
+    f = _pins_file()
+    now = time.monotonic()
+    c = _cache
+    if not force and c["file"] == f and now - c["checked"] < RECHECK:
+        return c["pins"]
+    stamp = _stamp(f) if f else None
+    if force or c["file"] != f or stamp != c["stamp"]:
+        c["pins"] = _read_pins(f) if stamp else {}
+        c["file"], c["stamp"] = f, stamp
+    c["checked"] = now
+    return c["pins"]
+
+
+def _save(f, table) -> None:
+    os.makedirs(os.path.dirname(os.path.abspath(f)), exist_ok=True)
+    tmp = f + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump({"version": 1, "pins": dict(sorted(table.items()))}, fh, indent=1)
+    os.replace(tmp, f)
+    pins(force=True)
+
+
+def pin(moves, root=None) -> dict:
+    """Record {old path: new path} moves made by Sonomill, so each song keeps its key. Call it before the files move:
+    the key is worked out from the old path, pins included, so a song renamed twice keeps its first key. A move back
+    to a path that already gives the same key drops the pin instead."""
+    f = _pins_file()
+    if not f:
+        raise RuntimeError("no place to keep song key pins (sonopaths.NAV is not set)")
+    with _lock:
+        table = dict(pins(force=True))
+        out = {}
+        for old, new in dict(moves).items():
+            key = of(old, root)
+            new_rel = relative(new, root)
+            table.pop(relative(old, root), None)
+            table.pop(new_rel, None)
+            if _plain(new, root) != key:
+                table[new_rel] = key
+            out[new_rel] = key
+        _save(f, table)
+        return out
+
+
+def unpin(paths, root=None) -> int:
+    f = _pins_file()
+    if not f:
+        return 0
+    with _lock:
+        table = dict(pins(force=True))
+        gone = sum(1 for p in paths if table.pop(relative(p, root), None) is not None)
+        if gone:
+            _save(f, table)
+        return gone
+
+
 def of(path, root=None) -> str:
+    name = str(path).replace("\\", "/").rsplit("/", 1)[-1]
+    table = pins()
+    if table and os.path.splitext(name)[1].lower() in AUDIO:
+        key = table.get(relative(path, root))
+        if key:
+            return key
+    return _plain(path, root)
+
+
+def _plain(path, root=None) -> str:
+    """The key from the path alone, without pins."""
     name = str(path).replace("\\", "/").rsplit("/", 1)[-1]
     stem, ext = os.path.splitext(name)
     ext = ext.lower()
