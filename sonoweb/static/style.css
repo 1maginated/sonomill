@@ -424,3 +424,9 @@ dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
 .tastecard .what .err { color: var(--bad); display: inline; }
 .tastecard .what .muted { display: inline; }
 .tastecard .lk { margin-top: 14px; }
+
+/* 18 Dec 2026 (roadmap 48i step 2): the one-time "Long YouTube mixes" question on Home */
+#hVideo { margin-bottom: var(--s5); }
+.vchoice { display: flex; flex-wrap: wrap; gap: var(--s3); margin: var(--s3) 0; }
+.vchoice button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; flex: 1 1 14rem; }
+.vchoice button .small { font-weight: 400; }

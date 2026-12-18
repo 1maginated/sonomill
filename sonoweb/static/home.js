@@ -125,6 +125,18 @@
       ["fewer", `Fewer (about ${Math.round((p.tempo_share || 0.25) * 100)}% of a mix)`], ["none", "None"]];
   }
 
+  // 18 Dec 2026 (roadmap 48i step 2): long YouTube mixes (one video, many songs). Each listener picks once; Home asks
+  // until they do, and Preferences can change it any time. daily-mixes.py reads the choice at the next daily update.
+  const VIDEO_OPTS = [["list", "In a YouTube mixes list", "Your Daily mixes stay single songs."],
+    ["mixed", "In that list and in my Daily mixes", "An hour-long mix can play between songs."],
+    ["never", "Nowhere", "No list, and none in your Daily mixes. They stay in your library."]];
+  function videoAsk(p) {
+    if (!p || p.error || p.video_asked) return "";
+    return card("hVideo", "Long YouTube mixes", "one video with many songs in it", `<p>Where should mixes like these go?</p>
+      <div class="vchoice">${VIDEO_OPTS.map(([v, l, why]) => `<button type="button" class="${v === p.video_default ? "primary" : "small-btn"}" data-video="${v}">${h(l)}<span class="small muted">${h(why)}</span></button>`).join("")}</div>
+      <p class="small muted">You can change this later in Preferences.</p>`, "wide");
+  }
+
   function prefsCard(p) {
     if (!p || p.error) return card("hPrefs", "Preferences", "", unavailable(p));
     const pools = [["default", `Server default (${p.pool_default === "own" ? "only my library" : "the whole server"})`], ["shared", "The whole server"], ["own", "Only my own library"]];
@@ -133,6 +145,7 @@
         <label>Discovery songs a week <input type="number" name="discovery_per_week" min="0" max="${p.discovery_max}" value="${p.discovery_per_week}" ${p.discovery_locked ? "disabled" : ""}></label>
         <label>Starting picks come from <select name="onboarding_pool">${pools.map(([v, l]) => `<option value="${v}" ${p.onboarding_pool === v ? "selected" : ""}>${h(l)}</option>`).join("")}</select></label>
         ${p.tempo_on === false ? "" : `<label>Slowed and sped-up songs in mixes <select name="tempo_in_mixes">${tempoOpts(p).map(([v, l]) => `<option value="${v}" ${p.tempo_in_mixes === v ? "selected" : ""}>${h(l)}</option>`).join("")}</select></label>`}
+        <label>Long YouTube mixes <select name="video_mixes">${VIDEO_OPTS.map(([v, l]) => `<option value="${v}" ${(p.video_mixes || p.video_default) === v ? "selected" : ""}>${h(l)}${v === p.video_default ? " (server default)" : ""}</option>`).join("")}</select></label>
         ${p.discovery_locked ? `<p class="small muted">Your own Discovery settings are kept in the server's settings file.</p>` : ""}
         <p class="small muted">Notifications: none yet. Requests show their progress under Find, in On the way.</p>
         <div class="row end"><button class="primary" type="submit">Save preferences</button></div>
@@ -289,6 +302,11 @@
       try { const r = await ask("/api/home/source/remove", { id: b.dataset.rm }); if (r) { say(r.message); d.sources = r.sources; render(d); } }
       catch (err) { say(err.message); } finally { b.disabled = false; }
     }));
+    qa("[data-video]", root).forEach((b) => b.addEventListener("click", async () => {
+      qa("[data-video]", root).forEach((x) => { x.disabled = true; });
+      try { const r = await call("/api/home/prefs", { video_mixes: b.dataset.video }); d.prefs = r.prefs; say("Saved. Your lists follow it from the next daily update."); render(d); }
+      catch (err) { say(err.message); qa("[data-video]", root).forEach((x) => { x.disabled = false; }); }
+    }));
     const redo = q("#hRedo", root);
     if (redo) redo.addEventListener("click", () => { const b = q("#redo"); if (b) b.click(); });
     const pf = q("#prefForm", root);
@@ -296,6 +314,7 @@
       e.preventDefault();
       const body = { onboarding_pool: pf.onboarding_pool.value };
       if (pf.tempo_in_mixes) body.tempo_in_mixes = pf.tempo_in_mixes.value;
+      if (pf.video_mixes) body.video_mixes = pf.video_mixes.value;
       if (!d.prefs.discovery_locked) { body.discovery = pf.discovery.checked; body.discovery_per_week = +pf.discovery_per_week.value; }
       try { const r = await call("/api/home/prefs", body); say(r.message); d.prefs = r.prefs; }
       catch (err) { say(err.message); }
@@ -356,7 +375,7 @@
 
   function render(d) {
     const home = q("#homeBody"), mix = q("#mixesBody"), you = q("#youBody");
-    home.innerHTML = `<div class="hero">${heroCard(d.now)}${weekCard(d.numbers, d.stats)}</div>${shelf(d.mixes)}
+    home.innerHTML = `${videoAsk(d.prefs)}<div class="hero">${heroCard(d.now)}${weekCard(d.numbers, d.stats)}</div>${shelf(d.mixes)}
       <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${sourcesMini(d.sources)}</div>
       ${detailCards(d.stats)}`;
     mix.innerHTML = mixesPage(d.mixes, d.discovery, d.taste);

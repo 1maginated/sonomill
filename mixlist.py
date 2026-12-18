@@ -22,6 +22,14 @@ builder behaves exactly as before if this list is absent. Delete digest\mix-excl
                 then digest\talk-overrides.json: "talk" adds a stem, "song" removes it. Overrides never touch mix stems.
   talk_stems() and mix_stems() return the two sets on their own.
   digest\talk-off.flag present: no talk stems at all; mix stems stay.
+
+18 Dec 2026 (roadmap 48i step 2): video mixes are a kind of song of their own. video_mix_stems() = files mix-detect
+classes as "mix" (2+ chapters, or strong title and length signals), minus talk: talk comes first, so a podcast with
+chapters is never a video mix. "likely_mix", "loop" and "amv_edit" stay out of song-level lists as before. Each listener
+chooses where video mixes go (listener-prefs.json "video_mixes", read by daily-mixes.py):
+  never   no "YouTube mixes" list, and kept out of the Daily mixes
+  list    a "YouTube mixes" list of their own, kept out of the Daily mixes (the default; config.json video_mixes.default)
+  mixed   the list, and they can also land in the Daily mixes like any song
   The result is cached on (path, st_mtime_ns, st_size) of mix-exclude.json, talk.json, talk-overrides.json, users.json,
   the off flag and the membership files talk_held() reads, so long-running callers pick up changes without a restart.
   A broken talk.json, talk-overrides.json or users.json (users.load_error()) keeps the last good value this process read;
@@ -40,8 +48,12 @@ TALK = HERE / "digest" / "talk.json"
 TALK_OVERRIDES = HERE / "digest" / "talk-overrides.json"
 TALK_OFF = HERE / "digest" / "talk-off.flag"
 CLASSES = {"mix", "likely_mix", "loop"}
+VIDEO_CLASS = "mix"                                  # 48i step 2: the class that makes a file a video mix
+VIDEO_CHOICES = ("never", "list", "mixed")
+VIDEO_DEFAULT = "list"                               # owner, 18 Dec 2026: "mixes list only" unless the listener picks
+VIDEO_LIST = "YouTube mixes"
 users = sources = None          # imported on first use (tests point them at temporary copies)
-_cache = {"key": None, "mix": frozenset(), "talk": frozenset(), "all": set()}
+_cache = {"key": None, "mix": frozenset(), "talk": frozenset(), "video": frozenset(), "all": set()}
 _good = {"talk": None, "overrides": None, "live": None}     # last good read of each talk input in this process (R3)
 
 
@@ -69,6 +81,15 @@ def _mix():
     try:
         return set(json.loads(OUT.read_text(encoding="utf-8")).get("stems") or [])
     except (OSError, ValueError, AttributeError):
+        return set()
+
+
+def _video():
+    """Stems mix-detect classed as a video mix ("mix"), from the items of mix-exclude.json; empty on any problem."""
+    try:
+        items = json.loads(OUT.read_text(encoding="utf-8")).get("items") or []
+        return {i["stem"] for i in items if isinstance(i, dict) and i.get("class") == VIDEO_CLASS and i.get("stem")}
+    except (OSError, ValueError, AttributeError, TypeError):
         return set()
 
 
@@ -153,7 +174,7 @@ def _refresh():
                 talk.add(stem)
             else:
                 talk.discard(stem)
-    _cache.update(key=key, mix=frozenset(mix), talk=frozenset(talk), all=mix | talk)
+    _cache.update(key=key, mix=frozenset(mix), talk=frozenset(talk), video=frozenset(_video() - talk), all=mix | talk)
 
 
 def stems():
@@ -174,6 +195,23 @@ def talk_stems():
     """Talk stems after overrides (empty while digest\\talk-off.flag exists)."""
     stems()
     return set(_cache["talk"])
+
+
+def video_mix_stems():
+    """File stems of video mixes (48i step 2): class "mix", talk taken out. Never raises; empty on any problem."""
+    stems()
+    return set(_cache["video"])
+
+
+def video_default(cfg=None):
+    """The server's default choice for listeners who haven't picked: config.json {"video_mixes": {"default": ...}}."""
+    v = ((cfg or {}).get("video_mixes") or {}).get("default") if isinstance(cfg, dict) else None
+    return v if v in VIDEO_CHOICES else VIDEO_DEFAULT
+
+
+def video_choice(pref, cfg=None):
+    """A listener's choice ("never", "list" or "mixed"); anything else means the server default."""
+    return pref if pref in VIDEO_CHOICES else video_default(cfg)
 
 
 def build():

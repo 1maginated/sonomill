@@ -208,6 +208,20 @@ class MyDashTest(HomeTemp):
         self.assertEqual(json.loads((mydash._prefs_file("u7")).read_text(encoding="utf-8"))["tempo_in_mixes"], "none")
         with self.assertRaises(ValueError):
             mydash.save_prefs("u7", {"tempo_in_mixes": "lots"})
+
+    def test_video_mixes_pref_asked_once_then_saved(self):
+        # 18 Dec 2026 (roadmap 48i step 2): each listener picks where long YouTube mixes go; Home asks until they pick.
+        p = mydash.prefs("u7")
+        self.assertIsNone(p["video_mixes"])
+        self.assertFalse(p["video_asked"])
+        self.assertEqual(p["video_default"], "list")
+        mydash.save_prefs("u7", {"video_mixes": "mixed"})
+        p = mydash.prefs("u7")
+        self.assertEqual((p["video_mixes"], p["video_asked"]), ("mixed", True))
+        self.assertFalse(mydash.prefs("u8")["video_asked"])
+        self.assertEqual(json.loads(mydash._prefs_file("u7").read_text(encoding="utf-8"))["video_mixes"], "mixed")
+        with self.assertRaises(ValueError):
+            mydash.save_prefs("u7", {"video_mixes": "sometimes"})
         mydash.save_prefs("u1", {"tempo_in_mixes": "fewer"})              # the owner may pick this too
         self.assertEqual(mydash.prefs("u1")["tempo_in_mixes"], "fewer")
         self.assertIn(mydash.prefs("u7")["tempo_default"], ("mixed", "fewer", "none"))
