@@ -35,6 +35,12 @@ bytes differ (a re-encode).
    `ignored_items`, so Show again works before the next scan. The nightly step waits for the server measurement
    after 21 Dec.
 3. **Fixes**, each asking first: keep one copy (the others move to the quarantine folder, with an undo), re-download,
-   queue a cover, queue the genre tagger.
+   queue a cover, queue the genre tagger. Keep one copy is built (18 Dec, `sonomill/ops/health_fix.py`): Keep this
+   one on a copies item asks, then moves the other copies, with a lyrics or picture file of the same name, to
+   `<music>\duplicates-quarantine\<run>\`, outside the library so Navidrome doesn't index them. Each file is
+   checked again first (still there, same audio as the copy kept) and Sonomill's own songs never move. Every move is
+   recorded in `digest\health-fixes\<run>.json`; Recent fixes on the page has Undo, which skips a file whose place is
+   taken and can be tried again. The question says that Navidrome forgets the moved copies' plays, stars and playlist
+   places. Next: re-download, cover and genre buttons.
 
 Done when every copy and broken file shows once, with a fix.

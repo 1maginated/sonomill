@@ -1,12 +1,14 @@
 // libraryhealth.js - Library > Health (#/library/health), 18 Dec 2026 (roadmap item 48f step 2).
 // Data and actions: panels\library_health.py, which reads digest\library-health.json (sonomill/ops/library_health.py).
 // Shows copies of the same audio, the same song in two files, broken files, songs with no cover and songs with no
-// genre. Scan now runs the read-only scan in the background. Ignore hides an item; Show again brings it back. Nothing
-// on this page changes a song: the fixes come in step 3, and each will ask first.
+// genre. Scan now runs the read-only scan in the background. Ignore hides an item; Show again brings it back.
+// Step 3 (18 Dec): on copies of the same audio, Keep this one moves the other copies out of the library to the
+// duplicates quarantine after asking, and Recent fixes has an Undo for each (sonomill/ops/health_fix.py).
 import { esc } from '../util.js';
 import { icon } from '../ui/icon.js';
 import { getJSON, post } from '../api.js';
 import { toast } from '../ui/toast.js';
+import { confirmDialog } from '../ui/confirm.js';
 import { section, num, plural } from '../ui/sections.js';
 
 const PID = 'library_health';
@@ -19,7 +21,10 @@ const CSS = `
 .lh-path { overflow-wrap: anywhere; display: block; }
 .lh-fix { margin-top: 2px; }
 .lh-row .btn { flex: none; }
-@media (max-width: 767px) { .lh-row { flex-direction: column; } .lh-row .btn { min-height: 44px; } .lh .lx-btns .btn { min-height: 44px; flex: 1; } }
+.lh-copy { display: flex; gap: var(--s2); align-items: center; justify-content: space-between; padding: 2px 0; }
+.lh-copy .lh-path { min-width: 0; }
+.lh-copy .btn { flex: none; }
+@media (max-width: 767px) { .lh-row { flex-direction: column; } .lh-row .btn { min-height: 44px; } .lh-copy { flex-direction: column; align-items: stretch; } .lh .lx-btns .btn { min-height: 44px; flex: 1; } }
 `;
 function styleOnce() {
   if (document.getElementById('lh-css')) return;
@@ -27,13 +32,27 @@ function styleOnce() {
 }
 
 function row(it, again) {
-  const paths = (it.paths || []).map(p => `<span class="lh-path">${esc(p)}</span>`).join('');
+  const keep = !again && it.kind === 'copies';
+  const paths = (it.paths || []).map(p => keep
+    ? `<div class="lh-copy"><span class="lh-path">${esc(p)}</span><button type="button" class="btn" data-keep="${esc(p)}" data-item="${esc(it.id)}">Keep this one</button></div>`
+    : `<span class="lh-path">${esc(p)}</span>`).join('');
   const detail = it.detail ? `<div class="muted">${esc(it.detail)}</div>` : '';
-  const fix = !again && it.fix_text ? `<div class="muted lh-fix">${esc(it.fix_text)}</div>` : '';
+  const fix = !again && it.fix_text ? `<div class="muted lh-fix">${esc(keep ? 'Pick the copy to keep. The others move to the duplicates quarantine, and you can undo it.' : it.fix_text)}</div>` : '';
   const btn = again
     ? `<button type="button" class="btn" data-unignore="${esc(it.id)}">Show again</button>`
     : `<button type="button" class="btn" data-ignore="${esc(it.id)}">Ignore</button>`;
   return `<div class="lh-row"><div>${paths}${detail}${fix}</div>${btn}</div>`;
+}
+
+function fixesSection(fixes) {
+  if (!fixes || !fixes.length) return '';
+  const rows = fixes.map(f => {
+    const what = `Kept ${esc(f.kept || '')}; moved ${num(f.moved)} ${plural(f.moved, 'copy', 'copies')}`;
+    const paths = (f.paths || []).map(p => `<span class="lh-path muted">${esc(p)}</span>`).join('');
+    const btn = f.status === 'done' ? `<button type="button" class="btn" data-undo="${esc(f.run)}">Undo</button>` : '<span class="muted">Undone</span>';
+    return `<div class="lh-row"><div><span>${what}</span>${paths}</div>${btn}</div>`;
+  }).join('');
+  return section({ id: 'lh-fixes', ic: 'refresh-cw', title: 'Recent fixes', sub: 'moved copies wait in the duplicates quarantine', cls: 'full', body: `<div class="lh-list">${rows}</div>` });
 }
 
 function kindSection(kind, title, list, count) {
@@ -61,7 +80,7 @@ export function mount(root) {
     const at = d.at ? ` Last scan: ${esc(String(d.at).replace('T', ' ').slice(0, 16))}, ${num(d.files)} files.` : '';
     const job = d.running ? `<p class="calm-line">${icon('refresh-cw')}Scanning the library. This page updates by itself.</p>` : '';
     const log = d.log && d.log.length ? `<details class="lx-gap"><summary>Scan log</summary><pre class="logview lx-out">${esc(d.log.join('\n'))}</pre></details>` : '';
-    const intro = `<p class="muted">Copies, broken files and songs missing a cover or a genre. Scan now only reads your music.${at} Ignore hides an item until you show it again. Fixes come later, and each one will ask first.</p>
+    const intro = `<p class="muted">Copies, broken files and songs missing a cover or a genre. Scan now only reads your music.${at} Ignore hides an item until you show it again. For copies, pick the one to keep; the page asks before anything moves.</p>
       ${job}<div class="lx-btns"><button type="button" class="btn pri" data-scan ${d.running ? 'disabled' : ''}>Scan now</button></div>${log}`;
     let head;
     if (!d.scanned) {
@@ -75,15 +94,28 @@ export function mount(root) {
         kindSection(k, d.titles[k], d.items.filter(it => it.kind === k), d.counts[k])).join('');
       const ign = d.ignored ? section({ id: 'lh-ignored', ic: 'x', title: 'Ignored', sub: `${num(d.ignored)} ${plural(d.ignored, 'item', 'items')}`, cls: 'full',
         body: `<details><summary>Show the ignored items</summary><div class="lh-list">${d.ignored_items.map(it => row(it, true)).join('')}</div></details>` }) : '';
-      root.innerHTML = grid(head + lists + ign);
+      root.innerHTML = grid(head + lists + fixesSection(d.fixes) + ign);
     }
     wire();
     if (d.running) timer = setTimeout(load, POLL_MS);
   }
 
+  async function send(action, body) {
+    try { return await post(`/api/action/${PID}/${action}`, body); }
+    catch (e) {
+      if (e.status === 409 && e.data && e.data.needs_confirm) {
+        const keep = action === 'keep';
+        if (!(await confirmDialog({ title: keep ? 'Move the other copies?' : 'Put them back?', message: e.data.needs_confirm,
+          confirmLabel: keep ? 'Move them' : 'Put them back' }))) return null;
+        return post(`/api/action/${PID}/${action}`, Object.assign({}, body, { confirmed: true }));
+      }
+      throw e;
+    }
+  }
+
   async function run(btn, action, body) {
     btn.disabled = true;
-    try { const r = await post(`/api/action/${PID}/${action}`, body); toast((r && r.message) || 'Done'); }
+    try { const r = await send(action, body); if (r) toast(r.message || 'Done'); }
     catch (e) { toast(e.message || String(e)); }
     finally { if (!dead) load(); }
   }
@@ -93,6 +125,8 @@ export function mount(root) {
     if (scan) scan.addEventListener('click', () => run(scan, 'scan', {}));
     root.querySelectorAll('[data-ignore]').forEach(b => b.addEventListener('click', () => run(b, 'ignore', { id: b.dataset.ignore })));
     root.querySelectorAll('[data-unignore]').forEach(b => b.addEventListener('click', () => run(b, 'unignore', { id: b.dataset.unignore })));
+    root.querySelectorAll('[data-keep]').forEach(b => b.addEventListener('click', () => run(b, 'keep', { id: b.dataset.item, keep: b.dataset.keep })));
+    root.querySelectorAll('[data-undo]').forEach(b => b.addEventListener('click', () => run(b, 'undo', { run: b.dataset.undo })));
   }
 
   load();
