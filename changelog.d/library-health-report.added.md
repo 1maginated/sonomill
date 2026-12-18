@@ -1,0 +1,1 @@
+- New library health report: one list of copies of the same audio, the same song in two files, broken files, songs with no cover and songs with no genre, each with a suggested fix. It only reads the library; the page and the fixes come next.
