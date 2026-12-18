@@ -203,6 +203,22 @@ with any check still to run on the server named.
     Settings > AI models: Standard or Light (Qwen3.5 2B for tagging, the playlist box and the Ask box; no large model;
     cover AI off), switching back restores the earlier choices, and a suggestion from RAM, cores and an NVIDIA card
     (setup's next steps point to it). Load the 2B in LM Studio and time a tagging run on a small PC **[PC]**.
+58. Cover AI without a graphics card: a "cloud" choice for where cover AI runs (added 18 Dec, from the owner's notes
+    doc). Today cover AI needs ComfyUI on this PC or the Worker laptop, and the Light preset (38) turns it off. The owner
+    pastes their own key for a hosted image service; nothing is bundled or shared. Two services first: Cloudflare Workers
+    AI (free daily allowance of 10,000 Neurons, reset at 00:00 UTC; FLUX.2 klein 4B edits an input image, roughly 125
+    Neurons per 1024 px cover by its tile prices, so about 80 covers a day free; the input-image field names still need
+    a test call) and fal.ai FLUX.2 outpaint (paid, about $0.03 a cover, best quality). A ComfyUI address on a rented GPU
+    already works through "remote" and gets a line in the docs instead of new code. Rules: off by default and never
+    picked by a preset; the Worker or local ComfyUI stays first when it is up, the cloud is the fallback the owner
+    chooses; the per-night limit stays and a monthly spend limit is added for paid services; the key is kept like other
+    secrets and never shown back; a run that hits a limit or a refused call stops for the night with one alert; only the
+    cover image and the prompt are sent (covers are already public thumbnails), and Settings says which service gets
+    them. Not planned: routers over many free tiers such as FreeLLMAPI (their own readme says personal experiments, not
+    production, and each tier's terms still apply), and notebooks such as Colab or Kaggle (they stop when idle and their
+    terms rule out background services). Free tiers change without notice (Hugging Face dropped free monthly credits in
+    2026), so the free path is a bonus and the docs say so. Done when a cover is outpainted on a PC with no graphics card
+    and the nightly limit holds. (Could, after the 48 jobs)
 
 **Theme C. Alerts and health**
 
@@ -606,6 +622,9 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 
 - New 48i, video mixes as their own kind of song, from the owner's new notes doc. Item 48 progress (48d steps 2 and 3,
   Daily Mixes for every format). Queue order is unchanged: 48c next.
+- New 58, cover AI through a hosted image service with the owner's own key (Cloudflare's free allowance or fal.ai),
+  from the notes doc's second idea; routers over free tiers and notebooks are ruled out. It waits behind the 48 jobs.
+  48c (the switch for songs Sonomill didn't add) is built.
 
 ### Changes this update (17 Dec 2026)
 
