@@ -1,0 +1,1 @@
+- Password reset: a listener's waiting "Forgot password?" request now also shows as a dashboard alert (the bell, Health and the search), linked to Listeners > People, even when no phone alerts are set up.
