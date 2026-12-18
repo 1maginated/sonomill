@@ -34,7 +34,33 @@ FFMPEG = shutil.which("ffmpeg") or (next(iter(Path(os.environ.get("LOCALAPPDATA"
 
 
 def song_files():
-    return sorted(LIB.rglob("*.mp3"))
+    """Every song whose tags Sonomill writes: MP3, FLAC, Ogg, Opus, M4A, MP4 (roadmap 48a, 18 Dec 2026). Hidden folders
+    and macOS "._" companion files are skipped."""
+    from sonomill.tags import formats
+    out = []
+    for p in LIB.rglob("*"):
+        if p.suffix.lower() not in formats.EXTS:
+            continue
+        try:
+            parts = p.relative_to(LIB).parts
+        except ValueError:
+            parts = p.parts
+        if any(x.startswith(".") for x in parts) or not p.is_file():
+            continue
+        out.append(p)
+    return sorted(out)
+
+
+def key(path):
+    """The song's id in the cache: an MP3's file name as before, songkey's key for other formats."""
+    import songkey
+    return songkey.of(path)
+
+
+def repairable(path):
+    """True when repair-bad-audio can fetch a fresh copy: a YouTube download Sonomill made (<YouTube id>.mp3)."""
+    import songkey
+    return Path(path).suffix.lower() == ".mp3" and bool(songkey.YOUTUBE_ID.match(Path(path).stem))
 
 
 def _load(path):
@@ -129,19 +155,22 @@ def gain_for(m, gym=False):
 def scan(paths, workers):
     cache = load_cache()
     bad = load_bad()
-    todo = [p for p in paths if p.stem not in cache and p.stem not in bad]
+    todo = [p for p in paths if key(p) not in cache and key(p) not in bad]
     print(f"{len(paths)} songs selected, {len(todo)} to measure, {workers} workers", flush=True)
     done = failed = 0
     t0 = time.time()
     with ThreadPoolExecutor(max_workers=workers) as ex:
         for p, (m, why) in zip(todo, ex.map(measure_ex, todo)):
             if m:
-                cache[p.stem] = m
+                cache[key(p)] = m
                 done += 1
             else:
                 failed += 1
                 if why in ("silent", "unreadable"):   # timeouts are not marked: they are simply tried again tomorrow
-                    bad[p.stem] = {"reason": why, "at": int(time.time()), "tries": 0, "status": "pending"}
+                    # A song repair-bad-audio can't download again (someone's own FLAC, a SoundCloud file) is noted as
+                    # "kept": it isn't measured again every night, and repair leaves it alone.
+                    bad[key(p)] = {"reason": why, "at": int(time.time()), "tries": 0,
+                                   "status": "pending" if repairable(p) else "kept"}
                 print(f"  could not measure {p.name} ({why})", flush=True)
             if (done + failed) % 50 == 0:
                 save_cache(cache)
@@ -180,12 +209,18 @@ def busy():
     return [str(p) for p in LOCKS if p.exists() and now - p.stat().st_mtime < 1200]
 
 
-def read_old(t):
-    return {k: (list(t["TXXX:" + k].text) if ("TXXX:" + k) in t else None) for k in KEYS}
+def read_old(path):
+    """{key: [values] or None} for both KEYS, in any format (sonomill/tags/formats.py)."""
+    from sonomill.tags import formats
+    return formats.read_replaygain(path)
+
+
+def write_tags(path, values):
+    from sonomill.tags import formats
+    formats.write_replaygain(path, values)
 
 
 def apply(limit, only, force):
-    from mutagen.id3 import ID3, TXXX
     if busy() and not force:
         print("refusing: a pipeline step holds a lock:", busy(), "(wait for it, or use --force)")
         return 2
@@ -196,8 +231,8 @@ def apply(limit, only, force):
     files, alone = {}, 0
     for p in song_files():
         if may_write(p):
-            files[p.stem] = p
-        elif p.stem in cache:
+            files[key(p)] = p
+        elif key(p) in cache:
             alone += 1
     if alone:
         print(ownership.note(alone))
@@ -211,16 +246,12 @@ def apply(limit, only, force):
                 continue
             want = {KEYS[0]: f"{gain_for(m, sid in gym):+.2f} dB", KEYS[1]: f"{10 ** (m['tp_db'] / 20):.6f}"}
             try:
-                t = ID3(str(p))
-                old = read_old(t)
+                old = read_old(p)
                 if all(old[k] == [want[k]] for k in KEYS):
                     skipped += 1
                     continue
-                for k in KEYS:
-                    t.delall("TXXX:" + k)
-                    t.add(TXXX(encoding=3, desc=k, text=[want[k]]))
-                t.save(str(p), v2_version=4)
-                chk = read_old(ID3(str(p)))
+                write_tags(p, {k: [want[k]] for k in KEYS})
+                chk = read_old(p)
                 if any(chk[k] != [want[k]] for k in KEYS):
                     raise RuntimeError("read-back mismatch")
                 log.write(json.dumps({"id": sid, "old": old, "new": want, "t": int(time.time())}) + "\n")
@@ -235,11 +266,10 @@ def apply(limit, only, force):
 
 
 def rollback():
-    from mutagen.id3 import ID3, TXXX
     if not BACKUP.exists():
         print("no backup log")
         return
-    files = {p.stem: p for p in song_files()}
+    files = {key(p): p for p in song_files()}
     first = {}
     for line in BACKUP.read_text(encoding="utf-8").splitlines():
         r = json.loads(line)
@@ -248,12 +278,7 @@ def rollback():
         p = files.get(sid)
         if not p:
             continue
-        t = ID3(str(p))
-        for k in KEYS:
-            t.delall("TXXX:" + k)
-            if old.get(k):
-                t.add(TXXX(encoding=3, desc=k, text=old[k]))
-        t.save(str(p), v2_version=4)
+        write_tags(p, {k: old.get(k) for k in KEYS})
     print(f"restored {len(first)} songs")
 
 
@@ -311,7 +336,7 @@ def main():
         files = song_files()
         pick = random.Random(7).sample(files, min(a.sample, len(files)))
         scan(pick, a.workers)
-        report({p.stem for p in pick})
+        report({key(p) for p in pick})
     elif a.nightly:
         sys.exit(nightly(a.workers))
     elif a.all:
