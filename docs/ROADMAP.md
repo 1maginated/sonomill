@@ -377,7 +377,8 @@ with any check still to run on the server named.
     default and offered in Get started; shared collections are highly configurable (the admin picks people one by one
     and chooses whether a collection reaches their mixes). **Built:** 48b tag formats (PR #243); 48a step 1, one song key
     (PR #245), and 48d step 1, Listeners > Collections (PR #246). Still to build: 48d step 2 mix choice per listener, 48d
-    step 3 optional playlist, 48a file lists, 48c.
+    step 3 optional playlist, 48a file lists, 48c. 18 Dec: 48d steps 2 and 3 (PRs #248, #249) and Daily Mixes for every
+    format (PR #250) are built too; 48c is next.
     48e. Recognise songs by their sound (added 17 Dec): identify a song from its audio with AcoustID, as beets and
          Picard do, then fill its tags from MusicBrainz. Helps most with brought-in libraries whose tags are wrong or
          missing. Done when a song with no tags gets the right artist, title and album. (Should)
@@ -389,6 +390,24 @@ with any check still to run on the server named.
          result and undo puts every name back. (Could)
     48h. Covers for songs Sonomill didn't add (Could, later). Called 48e in the 17 Dec plan; renamed when 48e above was
          added.
+    48i. Video mixes as their own kind of song (owner's notes doc, 18 Dec). A compilation video (one file, many songs)
+         gets a Mix label and a "YouTube mixes" list of its own, and each listener chooses whether mixes reach their
+         Daily mixes (never, in the mixes list only, or mixed in), the same kind of choice as 48d's.
+         Today: `mix_detect.py` only writes a read-only report from title words, length and silence gaps (PL-02), and
+         browser listens already count each chapter of a mix as its own song (`ytlistens.py`). `sync.ps1` downloads with
+         yt-dlp's `--embed-metadata`, which by yt-dlp's own help also embeds a video's chapters; whether the MP3s on the
+         server really carry chapter frames is a server check after 21 Dec.
+         How others do it: Plex, Jellyfin and Emby read CUE sheets and chapters to show one file as several tracks;
+         Navidrome and most Subsonic apps show one file as one song; yt-dlp can also split a video by chapter
+         (`--split-chapters`), which cuts the transitions a DJ mix is made of.
+         Plan: (1) read a file's chapters (ID3 CHAP frames, or yt-dlp's chapter list at download) and make "has chapters"
+         the strongest mix signal, ahead of words, length and gaps; (2) apply the label and the list, with the owner's
+         yes before any tag is written (48c's switch for songs Sonomill didn't add); (3) match each chapter's title to a
+         song, as browser listens do, so a mix counts toward the songs in it for taste and recommendations, and offer a
+         chapter's song to Discovery as a single; (4) with 48e, fingerprint each chapter, or each part between silence
+         gaps when a mix has no chapters, to name songs whose chapter titles are vague. Keep the file whole by default.
+         Done when a chaptered mix is labelled without anyone's help, shows in the mixes list, and each listener's
+         choice decides whether it reaches their Daily mixes. (Should, after 48c and with 48e)
 51. Ship the Sonomill Bridge plugin (added 17 Dec): the Navidrome plugin prototype sends every player's plays to
     Sonomill and fills Navidrome's Instant Mix with Sonomill's similar songs. Finish it, test it on Navidrome 0.64 and
     up, and let the installer add it. Done when Instant Mix in any player uses Sonomill's picks. (Should)
@@ -582,6 +601,11 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   packaged installs) and 46 (`update-check.json` shipped in the repo).
 - New item 37b: the Worker reports its version so the dashboard can say whether it's in step with the server. Alerts
   now record whether they reached ntfy (PR #198), and Get started shows whether the Worker is connected.
+
+### Changes this update (18 Dec 2026)
+
+- New 48i, video mixes as their own kind of song, from the owner's new notes doc. Item 48 progress (48d steps 2 and 3,
+  Daily Mixes for every format). Queue order is unchanged: 48c next.
 
 ### Changes this update (17 Dec 2026)
 
