@@ -103,6 +103,8 @@ def take_lock():
 
 def build_plan(lib):
     idx = index_library(lib)
+    from sonomill.tags import ownership   # roadmap 48c (18 Dec 2026): the switch covers album writes too
+    may_write = ownership.writable_filter(lib)
     rows = list(csv.DictReader(open(PLAN_TSV, encoding="utf-8"), delimiter="\t"))
     plan, skips = [], Counter()
     for r in rows:
@@ -113,6 +115,7 @@ def build_plan(lib):
         if not target: skips["empty target"] += 1; continue
         path = idx.get(r["vid"])
         if not path: skips["file not found"] += 1; continue
+        if not may_write(path): skips["song Sonomill didn't add (Library > Tagging switch is off)"] += 1; continue
         try: before = read_frames(path)
         except Exception as e: skips["unreadable tags"] += 1; continue
         if before["TALB"] == [target]: skips["already set"] += 1; continue

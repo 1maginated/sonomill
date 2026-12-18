@@ -20,8 +20,8 @@ PATHS = ["BACKUP", "LOGF", "PLAN", "APPROVAL", "LOCK", "REVIEW_TSV", "EVID", "WE
 class ArtistTaggerTest(TempCase):
     def setUp(self):
         super().setUp()
-        lib = self.t("library"); os.makedirs(lib)
-        self.files = {i: make_mp3(os.path.join(lib, i + ".mp3"), fr, PIC) for i, (fr, _) in SONGS.items()}
+        lib = self.t("library"); os.makedirs(os.path.join(lib, "FULL PLAYLIST V2"))   # Sonomill's folder: written with the 48c switch off
+        self.files = {i: make_mp3(os.path.join(lib, "FULL PLAYLIST V2", i + ".mp3"), fr, PIC) for i, (fr, _) in SONGS.items()}
         m = load_rooted("sonomill/tags/artist_tagger.py", "artist_tagger_under_test")
         m.set_frames(self.files["vid00000004"], {"UPLOADER": ["Original Uploader"]})
         with open(self.t("review.tsv"), "w", encoding="utf-8") as f:

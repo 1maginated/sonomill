@@ -18,7 +18,7 @@ SONGS = {  # vid -> (outcome, proposed_album, starting frames, has cover)
 class AlbumsApplyTest(TempCase):
     def setUp(self):
         super().setUp()
-        self.lib = self.t("library", "sub"); os.makedirs(self.lib)
+        self.lib = self.t("library", "FULL PLAYLIST V2"); os.makedirs(self.lib)   # Sonomill's folder (48c switch off)
         self.files = {}
         for vid, (_, _, frames, pic) in SONGS.items():
             self.files[vid] = make_mp3(os.path.join(self.lib, vid + ".mp3"), frames, PIC if pic else None)
