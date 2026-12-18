@@ -211,3 +211,54 @@ def write_replaygain(path, values: dict) -> None:
         elif name in f.tags:
             del f.tags[name]
     f.save()
+
+
+def _stamp_seconds(stamp):
+    """'HH:MM:SS.mmm', 'MM:SS' or plain seconds as a float; None when it isn't a time."""
+    total = 0.0
+    try:
+        for part in str(stamp).strip().split(":"):
+            total = total * 60 + float(part)
+    except ValueError:
+        return None
+    return total
+
+
+def chapters(path) -> list:
+    """The song's chapter marks as [(start_seconds, title), ...] sorted by start; [] when it has none or can't be read.
+    Read only (roadmap 48i step 1, 18 Dec 2026):
+
+        MP3                     ID3 CHAP frames, the title from each frame's TIT2 sub-frame (yt-dlp's
+                                --embed-metadata writes these for a video with chapters)
+        FLAC, Ogg Vorbis, Opus  CHAPTERnnn = HH:MM:SS.mmm and CHAPTERnnnNAME comments (the Vorbis chapter convention)
+        M4A, MP4                the file's chapters as mutagen reads them (chapter track or Nero chapters)
+    """
+    k = kind(path)
+    if not k:
+        return []
+    out = []
+    try:
+        if k == "id3":
+            from mutagen.id3 import ID3
+            for ch in ID3(str(path)).getall("CHAP"):
+                sub = getattr(ch, "sub_frames", None)
+                tit = sub.get("TIT2") if sub is not None else None
+                title = _first(getattr(tit, "text", None) or [])
+                out.append((float(ch.start_time) / 1000.0, title))
+        elif k == "vorbis":
+            tags = _open(path).tags
+            low = {str(key).lower(): val for key, val in (tags.items() if tags else [])}
+            for key, val in low.items():
+                if not (key.startswith("chapter") and key[7:].isdigit()):
+                    continue
+                start = _stamp_seconds(_first(val if isinstance(val, list) else [val]))
+                if start is None:
+                    continue
+                name = low.get(key + "name") or []
+                out.append((start, _first(name if isinstance(name, list) else [name])))
+        else:
+            for ch in getattr(_open(path), "chapters", None) or []:
+                out.append((float(ch.start), str(ch.title or "")))
+    except Exception:
+        return []
+    return sorted(out, key=lambda c: c[0])
