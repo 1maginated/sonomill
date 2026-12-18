@@ -4,7 +4,7 @@
 admin view is this dashboard, also when a Navidrome admin opens it through the listener page (/sonomill/admin/).
 Counts by state, downloads this hour, storage used against the cap, the requests waiting for an admin and the
 last log lines. Approving and limits live on the listener page itself (Requests tab, admins only), so there is one place
-that changes them. Starts in Project > Lab like every new panel.
+that changes them.
 """
 import sys as _sys
 from pathlib import Path as _P

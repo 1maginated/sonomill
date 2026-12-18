@@ -18,7 +18,8 @@ library, one path per key; _trials, _quarantine, Discovery Trial and _playlists 
 genre, length) run only on the formats sonomill/tags/formats.py reads; other audio is still checked for copies.
 
 Writes only digest\library-health.json and digest\library-health.md. Items listed in
-digest\library-health-ignore.json ({"ids": [...]}) are counted but left out (the Ignore button comes in step 2).
+digest\library-health-ignore.json ({"ids": [...]}) are left out of the counts and listed under "ignored_items", so
+Library > Health (step 2, dashboard/panels/library_health.py) can show them and take them back.
 Fixes (keep one copy, re-download, make a cover, tag the genre) come in step 3 and each asks first.
 
   python -m sonomill.ops.library_health            scan and write the report
@@ -122,7 +123,7 @@ def _load_json(path, default):
 
 
 def scan(lib, main_dir, bad=None, ignore=(), songid=None, clock=time.time) -> dict:
-    """The report as a dict: {"at", "files", "counts", "ignored", "items": [...]}. bad is replaygain-bad.json's dict;
+    """The report as a dict: {"at", "files", "counts", "ignored", "items": [...], "ignored_items": [...]}. bad is replaygain-bad.json's dict;
     ignore a collection of item ids; songid the songid module (None: imported, and same_song skipped if that fails)."""
     lib = Path(lib)
     songs = songkey.songs_for_vectors(main_dir, root=str(lib))
@@ -230,7 +231,8 @@ def scan(lib, main_dir, bad=None, ignore=(), songid=None, clock=time.time) -> di
     order = {k: i for i, k in enumerate(KINDS)}
     kept.sort(key=lambda it: (order[it["kind"]], it["paths"][0].lower()))
     counts = {k: sum(1 for it in kept if it["kind"] == k) for k in KINDS}
-    return {"at": int(clock()), "files": len(songs), "counts": counts, "ignored": len(items) - len(kept), "items": kept}
+    return {"at": int(clock()), "files": len(songs), "counts": counts, "ignored": len(items) - len(kept), "items": kept,
+            "ignored_items": [it for it in items if it["id"] in ignore]}
 
 
 TITLES = {"copies": "Copies of the same audio", "same_song": "Same song in two files", "broken": "Broken files",
