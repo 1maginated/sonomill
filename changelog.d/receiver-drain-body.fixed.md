@@ -1,0 +1,1 @@
+- The listen receiver now reads a request's body before it turns the request down, so Web Scrobbler and the player plugin get the "invalid token" or "not found" reply on Windows instead of a dropped connection.

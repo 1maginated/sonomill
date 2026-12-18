@@ -234,7 +234,35 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, fmt, *a):
         pass
 
+    def _drain(self):
+        """Read a POST body the handler skipped, such as on a 401 or 404.
+
+        A reply that leaves request bytes unread makes Windows reset the
+        connection when it closes, so the sender sees an aborted connection
+        instead of the 401 or 404 it should have read.
+        """
+        if self.command != "POST" or getattr(self, "_body_read", False):
+            return
+        self._body_read = True
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return
+        if not 0 < n <= MAX_BODY:
+            return
+        old = self.connection.gettimeout() if hasattr(self.connection, "gettimeout") else None
+        try:
+            if hasattr(self.connection, "settimeout"):
+                self.connection.settimeout(2)
+            self.rfile.read(n)
+        except OSError:
+            pass
+        finally:
+            if hasattr(self.connection, "settimeout"):
+                self.connection.settimeout(old)
+
     def _send(self, code, obj):
+        self._drain()
         body = json.dumps(obj).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
@@ -269,6 +297,7 @@ class H(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length", "0"))
             if n <= 0 or n > MAX_BODY:
                 raise ValueError("bad length")
+            self._body_read = True
             doc = json.loads(self.rfile.read(n).decode("utf-8"))
             if not plugin_enabled():
                 STATE["plugin_stats"]["ignored"] += 1
@@ -334,6 +363,7 @@ class H(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length", "0"))
             if n <= 0 or n > MAX_BODY:
                 raise ValueError("bad length")
+            self._body_read = True
             doc = json.loads(self.rfile.read(n).decode("utf-8"))
             kind = doc.get("listen_type")
             payload = doc.get("payload")
