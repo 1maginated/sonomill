@@ -79,6 +79,28 @@ class ReplayGainTest(unittest.TestCase):
         self.assertNotIn("creationflags", kw)    # non-zero creationflags raise ValueError off Windows
         self.assertTrue(callable(kw["preexec_fn"]))
 
+    def test_nightly_runs_repair_then_apply(self):
+        """17 Dec 2026 digest log: --nightly stopped with "'str' object has no attribute 'exists'" because REPAIR became a
+        module name when the audio jobs moved (cleanup stage 4). The nightly pass now finds it as a module."""
+        self.assertTrue(RG.repair_installed())
+        run = mock.Mock(return_value=mock.Mock(returncode=0, stdout="repaired 0\n"))
+        with mock.patch.object(RG.shutil, "which", return_value="/usr/bin/ffmpeg"), \
+                mock.patch.object(RG, "scan") as scan, mock.patch.object(RG, "song_files", return_value=[]), \
+                mock.patch.object(RG.subprocess, "run", run), mock.patch.object(RG, "apply", return_value=0) as ap, \
+                mock.patch("builtins.print"):
+            self.assertEqual(RG.nightly(2), 0)
+        scan.assert_called_once_with([], 2)
+        self.assertEqual(run.call_args.args[0][1:], ["-m", RG.REPAIR])
+        ap.assert_called_once()
+
+    def test_nightly_skips_repair_when_it_is_not_installed(self):
+        with mock.patch.object(RG.shutil, "which", return_value="/usr/bin/ffmpeg"), \
+                mock.patch.object(RG, "REPAIR", "sonomill.audio.not_here"), mock.patch.object(RG, "scan"), \
+                mock.patch.object(RG, "song_files", return_value=[]), mock.patch.object(RG.subprocess, "run") as run, \
+                mock.patch.object(RG, "apply", return_value=0), mock.patch("builtins.print"):
+            self.assertEqual(RG.nightly(2), 0)
+        run.assert_not_called()
+
     def test_no_hard_coded_server_paths(self):
         src = (Path(RG.__file__)).read_text(encoding="utf-8")
         for p in ("D:\\\\Music", "C:\\\\navidrome", "D:\\\\navidrome-ai", r"D:\Music", r"C:\navidrome"):
