@@ -65,6 +65,44 @@ def of(path, root=None) -> str:
     return "f-" + hashlib.sha1(relative(path, root).encode("utf-8")).hexdigest()[:16]
 
 
+
+def _listed(p) -> bool:
+    return p.suffix.lower() in AUDIO and not p.name.startswith(".") and p.is_file()
+
+
+def songs_for_vectors(main_dir, root=None) -> dict:
+    """{key: path} of every song the vector jobs (embed-songs.py, embed-opening.py) and similar.py work on, in order:
+    Sonomill's own songs first (the main playlist folder and _store, then Sources), then every other song in the library
+    (roadmap 48a, 18 Dec 2026), in any audio format. Sonomill's other folders (_trials, _quarantine, Discovery Trial,
+    _playlists) are left out, as before. A key already taken keeps its first path."""
+    from pathlib import Path
+    main = Path(main_dir)
+    lib = Path(root or _library_root() or main.parent)
+    out = {}
+    for d in (lib / "_store", main):
+        if d.is_dir():
+            for p in sorted(d.iterdir()):
+                if _listed(p):
+                    out.setdefault(of(p, str(lib)), p)
+    src = lib / "Sources"
+    if src.is_dir():
+        for p in sorted(src.rglob("*")):
+            if _listed(p):
+                out.setdefault(of(p, str(lib)), p)
+    try:
+        from sonomill.tags import ownership
+        own = ownership.folders()
+    except Exception:
+        own = {main.name.lower(), "_store", "_playlists", "_trials", "_quarantine", "discovery trial", "sources"}
+    if lib.is_dir():
+        for p in sorted(lib.rglob("*")):
+            rel = p.relative_to(lib).parts
+            if (len(rel) > 1 and rel[0].lower() in own) or any(x.startswith(".") for x in rel[:-1]):
+                continue
+            if _listed(p):
+                out.setdefault(of(p, str(lib)), p)
+    return out
+
 if __name__ == "__main__":
     import sys
     for a in sys.argv[1:]:

@@ -86,7 +86,8 @@ def top(q, ids, mats, weights, bpm, n, use_tempo):
 
 def pick_models(choice, weight):
     cov = {m: len(load_vecs(m)) for m in MODELS}
-    total = len(list(LIBDIR.glob("*.mp3")))
+    import songkey   # 48a: the same songs embed-songs.py works on, every format
+    total = len(songkey.songs_for_vectors(LIBDIR))
     note = "vectors: " + ", ".join("%s %d/%d" % (m, c, total) for m, c in cov.items())
     if choice == "blend" or (choice == "auto" and all(c >= 0.95 * total for c in cov.values())):
         return {"clap_general": weight, "mert95m": 1 - weight}, note
