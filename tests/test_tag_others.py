@@ -225,6 +225,7 @@ class ReplayGain(_Tmp):
         cache = {p.stem: {"lufs": -12.0, "tp_db": -1.0} for p in (mine, theirs)}
         fake = types.ModuleType("mutagen.id3")
         fake.ID3, fake.TXXX = _FakeTags, _FakeTXXX
+        fake.ID3NoHeaderError = type("ID3NoHeaderError", (Exception,), {})
         _FakeTags.STORE = {}
         with mock.patch.dict(sys.modules, {"mutagen.id3": fake}), \
                 mock.patch.object(rg, "LIB", self.lib), mock.patch.object(rg, "BACKUP", self.dir / "rg-backup.jsonl"), \

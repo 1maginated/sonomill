@@ -138,3 +138,76 @@ def write_genres(path, genres) -> None:
     elif key in f.tags:
         del f.tags[key]
     f.save()
+
+
+# ReplayGain (roadmap 48a, 18 Dec 2026): the two values replaygain_scan.py writes, in each format's own place.
+#   MP3                     TXXX:REPLAYGAIN_TRACK_GAIN, TXXX:REPLAYGAIN_TRACK_PEAK (as before)
+#   FLAC, Ogg Vorbis, Opus  Vorbis comments REPLAYGAIN_TRACK_GAIN, REPLAYGAIN_TRACK_PEAK
+#   M4A, MP4                freeform atoms ----:com.apple.iTunes:replaygain_track_gain and ..._peak
+RG_KEYS = ("REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_TRACK_PEAK")
+_MP4_RG = "----:com.apple.iTunes:"
+
+
+def _mp4_rg_key(key):
+    return _MP4_RG + key.lower()
+
+
+def read_replaygain(path) -> dict:
+    """{key: [values] or None} for both RG_KEYS; None where the file has no such tag."""
+    k = kind(path)
+    if k == "id3":
+        from mutagen.id3 import ID3, ID3NoHeaderError
+        try:
+            t = ID3(str(path))
+        except ID3NoHeaderError:
+            return {key: None for key in RG_KEYS}
+        return {key: (list(t["TXXX:" + key].text) if ("TXXX:" + key) in t else None) for key in RG_KEYS}
+    if not k:
+        raise ValueError("Sonomill can't read tags from %s files yet" % (Path(path).suffix or "these"))
+    tags = _open(path).tags
+    out = {}
+    for key in RG_KEYS:
+        if not tags:
+            out[key] = None
+        elif k == "vorbis":
+            v = tags.get(key)
+            out[key] = [str(x) for x in v] if v else None
+        else:
+            v = tags.get(_mp4_rg_key(key))
+            out[key] = [bytes(x).decode("utf-8", "replace") for x in v] if v else None
+    return out
+
+
+def write_replaygain(path, values: dict) -> None:
+    """Set each of RG_KEYS to values[key] (a list of strings), or remove it where the value is None or empty. Every other
+    tag and the cover are kept."""
+    k = kind(path)
+    if k == "id3":
+        from mutagen.id3 import ID3, ID3NoHeaderError, TXXX
+        try:
+            t = ID3(str(path))
+        except ID3NoHeaderError:
+            t = ID3()
+        for key in RG_KEYS:
+            t.delall("TXXX:" + key)
+            if values.get(key):
+                t.add(TXXX(encoding=3, desc=key, text=[str(x) for x in values[key]]))
+        t.save(str(path), v2_version=4)
+        return
+    if not k:
+        raise ValueError("Sonomill can't write tags into %s files yet" % (Path(path).suffix or "these"))
+    f = _open(path)
+    if f.tags is None:
+        f.add_tags()
+    for key in RG_KEYS:
+        name = key if k == "vorbis" else _mp4_rg_key(key)
+        want = [str(x) for x in (values.get(key) or [])]
+        if want:
+            if k == "vorbis":
+                f.tags[name] = want
+            else:
+                from mutagen.mp4 import MP4FreeForm
+                f.tags[name] = [MP4FreeForm(x.encode("utf-8")) for x in want]
+        elif name in f.tags:
+            del f.tags[name]
+    f.save()
