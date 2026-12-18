@@ -405,7 +405,7 @@ with any check still to run on the server named.
          preview first and an undo, offered in Get started next to the 48c switch. Done when the preview matches the
          result and undo puts every name back. (Could)
          **Built:** step 1 (18 Dec), the read-only preview `sonomill/ops/rename_plan.py`
-         (docs/designs/rename-48g.md). Next: carry each song's history to its new key, then rename with undo.
+         (docs/designs/rename-48g.md). Next: keep each song's key through a rename, then rename with undo.
     48h. Covers for songs Sonomill didn't add (Could, later). Called 48e in the 17 Dec plan; renamed when 48e above was
          added.
     48i. Video mixes as their own kind of song (owner's notes doc, 18 Dec). A compilation video (one file, many songs)

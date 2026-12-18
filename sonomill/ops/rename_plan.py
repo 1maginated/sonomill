@@ -20,8 +20,8 @@ by their id, which is their song key, and never move):
   * the files that move with a song: a lyrics file or any other file with the same name and another extension
     (".lrc", ".txt", ".cue").
   * the song key before and after (songkey.of). For an MP3 the key is its file name, and for other formats a hash of
-    its path, so a rename changes it. Step 2 carries the song's plays, tags and mixes to the new key and keeps the old
-    path in an undo file.
+    its path, so a rename changes it. Step 2 pins the old key to the new path (songkey) so the song keeps its plays,
+    tags and mixes.
 
 Each row gets one status:
     move       the file would move
