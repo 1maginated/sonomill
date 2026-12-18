@@ -31,6 +31,7 @@ when you set none ([KEYS.md](KEYS.md)).
 | Last.fm, for a listener who connects it (since 15 Dec 2026) | The public Last.fm user name that listener typed, read with your API key about once a week. Nothing is posted to Last.fm. |
 | MyAnimeList, for a listener who connects it (since 15 Dec 2026) | The public MyAnimeList user name that listener typed, with your MyAnimeList Client ID, about once a week. Nothing is posted to MyAnimeList. |
 | AnimeThemes, for a listener who connects MyAnimeList | The MyAnimeList numbers of the shows that listener is watching or scored 8 or more, to look up their openings and endings. No key and no user name are sent. |
+| AcoustID (your key, since 18 Dec 2026) | When you run the sound check on songs whose tags are missing: each song's audio fingerprint and length. No file name, tag or path. |
 | Your backup storage (restic: a folder, rclone, SFTP, S3, B2) | Your library and settings, encrypted with a password made on your server ([BACKUPS.md](BACKUPS.md)) |
 | ntfy, a Discord or Slack webhook, healthchecks.io or Uptime Kuma | The text of an alert (which job or check failed) or a bare check-in ping |
 | A hosted AI service (`SONO_AI_URL`) | The prompts of the AI features you switched on, which can include song titles and your playlist box text. Local LM Studio and Ollama keep this on your own machines. |

@@ -138,3 +138,15 @@ designed above.
 2. **Default of the 48c switch:** proposed **off**, so nothing is written into a person's own collection unless they
    turn it on. Off or on?
 3. **48d shared collection:** go ahead with it?
+
+## 48e. Recognise songs by their sound
+
+**Step 1 built (18 Dec 2026):** `sonomill/tags/soundid.py`, read-only. For songs whose title or artist is empty or a
+placeholder ("Track 01", "Unknown", the file's own name), it runs Chromaprint's `fpcalc`, asks AcoustID for the
+MusicBrainz recording (a match counts at score 0.85 or more and within 7 seconds of the file's length; a studio album
+is preferred for the album name), and writes `digest\sound-id.json`. Answers are cached per file in
+`digest\sound-id-cache.json`, so each song is looked up once; one run checks at most 200 songs. Needs `fpcalc` on the
+server and an AcoustID key under Settings > Services & keys; without either, the report says which is missing.
+
+Step 2: a Library page that lists the suggestions next to what the file says now, and writes the ones you accept
+(through `formats.py`, honouring the 48c switch), with an undo log like the tempo tags.
