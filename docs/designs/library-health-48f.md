@@ -1,0 +1,37 @@
+# Library health report (roadmap 48f)
+
+One page that lists what needs a look in the library, each item once, with a fix or an Ignore. Built for libraries
+people bring along (48a to 48c), where copies, broken files and missing tags are common.
+
+## What it lists
+
+| Kind | How it's found | Suggested fix |
+|---|---|---|
+| Copies of the same audio | Same audio bytes under different song keys. For MP3 the ID3 tags at the start and end are left out, so copies with different tags still match. Files are grouped by audio length first, so only files whose length matches another are hashed. | Keep one, move the others to the quarantine folder |
+| Same song in two files | `songid.py`'s rules (same core words and the same version: slowed, sped up, remix, live), and lengths within 3 s, but different audio | Listen and keep one; never automatic |
+| Broken files | mutagen can't read it or it has no length, plus every song in `replaygain-bad.json` with its reason | Download again (a YouTube MP3), otherwise replace the file |
+| No cover | No picture in the file, and no `cover.jpg`, `folder.jpg` or similar in its folder | Make one with the cover step (Sonomill's songs); add one by hand otherwise (48h later) |
+| No genre | No Genre tag | The genre tagger fills it; for songs Sonomill didn't add, only once Library > Tagging allows it |
+
+Sonomill keeps one song under one key in more than one folder (`_store` and the main folder). Those are one song and
+are never listed as copies. Scope is `songkey.songs_for_vectors()`, which leaves out `_trials`, `_quarantine`,
+Discovery Trial and `_playlists`.
+
+## How others do it
+
+beets' `duplicates` plugin groups by MusicBrainz id or by artist and title, with a checksum option for exact copies.
+dupeGuru compares file contents or audio fingerprints. Navidrome has no duplicates view; Lidarr and Plex flag missing
+artwork per album. Sonomill combines an exact audio check (no false matches) with its own same-song rules, which
+already know that a slowed version is a different song. Sound fingerprints (48e) can later catch copies whose audio
+bytes differ (a re-encode).
+
+## Steps
+
+1. **Read-only report** (`sonomill/ops/library_health.py`): writes `digest/library-health.json` and `.md`, reads an
+   ignore list (`digest/library-health-ignore.json`). Nothing in the library changes.
+2. **Library > Health page**: the counts and the list, a Scan now button, Ignore per item, and the scan in the
+   nightly run after its time is measured on the server.
+3. **Fixes**, each asking first: keep one copy (the others move to the quarantine folder, with an undo), re-download,
+   queue a cover, queue the genre tagger.
+
+Done when every copy and broken file shows once, with a fix.

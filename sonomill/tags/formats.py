@@ -68,6 +68,27 @@ def length(path) -> float:
         return 0.0
 
 
+def has_cover(path) -> bool:
+    """True when the file carries a picture of its own: ID3 APIC frames, FLAC pictures or a METADATA_BLOCK_PICTURE
+    comment (Ogg, Opus), or an MP4 covr atom. False when it has none or can't be read. Read only (roadmap 48f)."""
+    k = kind(path)
+    if not k:
+        return False
+    try:
+        if k == "id3":
+            from mutagen.id3 import ID3
+            return bool(ID3(str(path)).getall("APIC"))
+        f = _open(path)
+        if k == "vorbis":
+            if getattr(f, "pictures", None):
+                return True
+            tags = f.tags
+            return bool(tags) and any(str(key).lower() == "metadata_block_picture" for key in tags.keys())
+        return bool(f.tags and f.tags.get("covr"))
+    except Exception:
+        return False
+
+
 def _open(path):
     import mutagen
     f = mutagen.File(str(path))

@@ -1,0 +1,1 @@
+- The design note for songs people already have now records what's done: every tag job, ReplayGain and the similar-songs data cover all formats.
