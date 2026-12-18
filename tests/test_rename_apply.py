@@ -102,7 +102,7 @@ class Apply(Base):
         real = os.replace
 
         def flaky(s, d):
-            if str(d).endswith("Artist/a.flac"):
+            if Path(d).as_posix().endswith("Artist/a.flac"):
                 raise OSError(13, "Access is denied")
             return real(s, d)
         res = RA.apply(self.lib, {"rows": [row("old/a.flac", "Artist/a.flac")]}, self.dig, move=flaky)
