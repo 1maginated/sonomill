@@ -453,6 +453,9 @@ with any check still to run on the server named.
     through each service's own interface and within its terms, finds each song through today's sources and keeps it in
     step like a YouTube playlist. Get started (44) offers it once built. Done when a Spotify playlist stays in step in
     Navidrome. (Should)
+    **Step 1 built** (18 Dec): public Deezer playlists, matched to YouTube Music songs (`sonomill/ops/playlist_sync.py`).
+    Spotify now reads a playlist only for a signed-in listener, so step 2 (a Spotify sign-in per listener) and step 3
+    (Tidal, Apple Music) wait for the owner's answers in docs/designs/playlist-sync-52.md.
 53. Follow an artist, get new releases: Sonomill checks MusicBrainz for new releases and fetches them, with an option to
     fill in the whole discography. Done when a new album from a followed artist arrives by itself. (Should)
 54. Send album requests to Lidarr: for people who already run Lidarr, hand requests and followed artists to it instead
