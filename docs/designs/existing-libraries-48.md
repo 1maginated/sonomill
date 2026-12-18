@@ -38,14 +38,11 @@ check that every key in the owner-style fixtures is unchanged.
 
 Progress: `songkey.py` and its callers (PR #245). Daily Mixes read every format (17 Dec 2026): FLAC, Ogg, Opus and
 M4A genres through `sonomill/tags/formats.py`, read only; a song's lyrics are the `.lrc` next to it; MP3s unchanged.
-The writing jobs (genre tagger, ReplayGain, tempo and activity tags) now honour the 48c switch (18 Dec 2026), and so
-do the artist tagger, albums-apply and genre-api-apply (PR #258). The genre tagger, the activity tags and the tempo
-tags list every format `formats.py` writes (PR #255, via `formats.audio_files()`); the genre tagger looks up YouTube
-only for names that are YouTube ids. ReplayGain reads and writes every format (PR #256: ID3 TXXX, Vorbis comments,
-MP4 freeform atoms) and marks a bad song it can't download again as kept, not pending. The embeddings and the
-similar-songs count use `songkey.songs_for_vectors()` (PR #257). Left as they are on purpose: artist evidence works
-from YouTube uploader names, so it stays on Sonomill's own downloads; Discovery already reads Navidrome's track
-list, so it needed no change.
+The writing jobs (genre tagger, ReplayGain, tempo and activity tags) now honour the 48c switch (18 Dec 2026). The
+genre tagger, the activity tags and the tempo tags list every format `formats.py` writes (18 Dec 2026, via
+`formats.audio_files()`); the genre tagger looks up YouTube only for names that are YouTube ids. Still to switch:
+ReplayGain (it writes ID3 frames, so it needs the Vorbis and M4A fields first) and the readers that list `*.mp3`
+(similar.py, artist evidence, embeddings, Discovery).
 
 ## 48b. Other formats (built on its own PR)
 
