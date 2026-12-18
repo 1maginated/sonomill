@@ -115,6 +115,19 @@ SERVICES = {
         "used_by": "health_alerts.py", "get_url": "https://healthchecks.io/",
         "get_hint": "Create a check with period 10 minutes and grace 20 minutes, and paste its ping URL.",
         "placeholder": "https://hc-ping.com/<uuid>", "legacy": None},
+    "lidarr_url": {
+        "label": "Lidarr address", "kind": "secret",
+        "what": "Optional, for people who already run Lidarr: where it answers, e.g. http://localhost:8686. With its API key "
+                "below, Sonomill can hand an album to Lidarr to get instead of downloading it itself.",
+        "used_by": "sonomill/ops/lidarr.py", "get_url": "https://wiki.servarr.com/lidarr",
+        "get_hint": "The address you open Lidarr at in a browser, without anything after the port.",
+        "placeholder": "http://localhost:8686", "legacy": None},
+    "lidarr_api_key": {
+        "label": "Lidarr API key", "kind": "secret",
+        "what": "Lidarr's own key. It only goes to the Lidarr address above.",
+        "used_by": "sonomill/ops/lidarr.py", "get_url": "https://wiki.servarr.com/lidarr/settings#security",
+        "get_hint": "Lidarr > Settings > General > Security > API Key.", "placeholder": "32 letters and numbers",
+        "legacy": None},
 }
 
 # Logins kept as files (cookies). Their paths live in config.json; they are full logins, so only the owner changes them.

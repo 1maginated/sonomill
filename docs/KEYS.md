@@ -31,6 +31,7 @@ Installs from before December 2026 keep working: an older key file next to Sonom
 | Phone alerts (ntfy) | An ntfy topic address (no account) and the free ntfy app ([docs/HEALTH.md](HEALTH.md)) | yes | Settings, or `SONO_NTFY_URL` | Problems show only on the dashboard. |
 | Alert webhook | A Discord or Slack incoming webhook, or any address that takes JSON | yes | Settings, or `SONO_ALERT_WEBHOOK_URL` | Same as above. |
 | Check-in address | A healthchecks.io ping URL or an Uptime Kuma push monitor | yes | Settings, or `SONO_HEARTBEAT_URL` | Nobody notices when the whole machine is down. |
+| Lidarr (only if you already run it) | Its address and its API key (Lidarr > Settings > General > Security) | yes | Settings, or `SONO_LIDARR_URL` and `SONO_LIDARR_API_KEY` | Sonomill downloads requested albums itself, as now. The key is sent only to the Lidarr address. |
 | Spotify | Not built yet. A playlist import is planned; it will get a row here. | | | |
 
 Made for you, per install (nothing to enter): the listen-receiver tokens for Web Scrobbler and the Navidrome plugin, the
