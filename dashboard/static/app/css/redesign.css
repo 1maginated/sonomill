@@ -266,9 +266,11 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 .al-text { flex: 1 1 auto; min-width: 0; }
 .al-name { font-weight: 600; }
 .al-text .sx-foot { margin: var(--s1) 0 0; }
-.al-pick { flex: 0 0 auto; max-width: 15em; border: 1px solid var(--line); }
+/* 19 Dec 2026 (owner's notes): "Usual (warnings and problems)" clipped inside a 15em box. Selects size to their longest
+   option now (width auto counts the arrow), and only the row's width limits them. */
+.al-pick, #al-min { flex: 0 0 auto; width: auto; max-width: 100%; border: 1px solid var(--line); padding-right: var(--s3); }
 .al-act { margin-top: var(--s3); }
-@media (max-width: 767px) { .al-row { flex-direction: column; align-items: stretch; } .al-pick { max-width: none; } }
+@media (max-width: 767px) { .al-row { flex-direction: column; align-items: stretch; } .al-pick { width: 100%; } .al-field { flex-wrap: wrap; } }
 @media (pointer: coarse), (max-width: 767px) { .al-pick, .al-short, .al-on, .al-act .btn, .al-where .btn { min-height: 44px; } }
 /* 14 Dec 2026: Settings > Schedule (js/pages/schedulesettings.js, roadmap 41a). Same hairline rows as Services & keys. */
 .sc-list { list-style: none; margin: var(--s3) 0 0; padding: 0; }
