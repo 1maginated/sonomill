@@ -11,10 +11,10 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 import sonopaths          # noqa: E402
-import listen_receiver as lr   # noqa: E402
-import skipdata           # noqa: E402
+from sonomill.listening import listen_receiver as lr   # noqa: E402
+from sonomill.listening import skipdata           # noqa: E402
 try:
-    import gapplays       # owner-only (AmpSonic stats screenshots); not shipped in the public export
+    from sonomill.listening import gapplays       # owner-only (AmpSonic stats screenshots); not shipped in the public export
 except ImportError:
     gapplays = None
 from _fixtures import load_script   # noqa: E402

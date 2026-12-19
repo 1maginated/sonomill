@@ -379,7 +379,7 @@ def _nd():
     con = ndread.connect(row_factory=None)
     try:
         acc = {r[0]: {"login": r[1], "name": r[2], "admin": bool(r[3])} for r in con.execute("select id, user_name, name, is_admin from user")}
-        import listenstats        # 30 Nov 2026: the same counts My music shows (C:\navidrome\listenstats.py)
+        from sonomill.listening import listenstats        # 30 Nov 2026: the same counts My music shows (C:\navidrome\listenstats.py)
         for uid_, n in listenstats.nd_counts(con).items():
             if uid_ in acc:
                 acc[uid_].update(plays14=n["plays_14d"], plays7=n["plays_7d"], plays_all=n["plays_all"], last_play=n["last_play"])

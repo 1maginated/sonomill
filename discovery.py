@@ -1191,7 +1191,7 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
     # connected themselves (15 Dec 2026, roadmap 42a, taste_sources.py), at most a quarter of the weekly trial songs; then
     # Last.fm similar artists (14 Dec 2026: the owner's Takeout fallback was removed).
     try:
-        import taste_sources
+        from sonomill.listening import taste_sources
         room = min(cap_left - len(planned), taste_sources.discovery_limit(WEEKLY_CAP))
         for art, tit, why, src in taste_sources.discovery_picks(engine.uid, lambda a, t: bool(known_song(a, t)), room):
             if len(planned) >= cap_left:

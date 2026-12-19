@@ -15,7 +15,7 @@ The uid comes from the signed-in session only, so a listener reaches only their 
 import json
 import time
 
-import taste_sources as TS
+from sonomill.listening import taste_sources as TS
 
 
 def _uid(handler):

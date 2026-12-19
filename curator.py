@@ -349,7 +349,7 @@ def gen_edge():
 def gen_rotation():
     """30 Nov 2026 (section B, taste.py): "New in your rotation", the morning after a new taste shows up (a burst: a sound that
     suddenly takes a big share of the last few days). It goes on the slate first and keeps its rule name."""
-    import taste
+    from sonomill.listening import taste
     if not taste.settings()[0]["rotation_playlist"]:
         return []
     prof = taste.profile()
@@ -862,7 +862,7 @@ def main():
     save(doc)
     try:                                                      # remember what was proposed and judge older slates; never stops the run
         try:
-            import skipdata
+            from sonomill.listening import skipdata
             ev = skipdata.events()
         except Exception:
             ev = []

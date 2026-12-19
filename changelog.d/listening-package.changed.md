@@ -1,0 +1,1 @@
+Repo cleanup, seventh area: the listening and taste scripts (taste, taste sources, skips, the Now Playing capture and poll, the browser listen receiver and its reader, listening numbers, plays from the days the server was off) moved into `sonomill/listening/`. Their old file names still work, so scheduled tasks and habits that run them by path keep running.

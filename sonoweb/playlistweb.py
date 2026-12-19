@@ -284,7 +284,7 @@ def feedback(s, body, err, log=lambda m: None):
 
 def _taste_on():
     try:
-        import taste
+        from sonomill.listening import taste
         return bool(taste.enabled())
     except Exception:
         return True

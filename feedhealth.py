@@ -132,7 +132,7 @@ def check():
     sw = sonopaths.players()
     label = sw.get("player_label") or "AmpSonic"
     pname = "AmpSonic starts" if label == "AmpSonic" else "%s starts" % label
-    run = _proc_running("nowplaying_poll.py")
+    run = _proc_running("nowplaying_poll.py") or _proc_running("sonomill.listening.nowplaying_poll")   # by path or as a module (19 Dec 2026)
     if run is not True and _service_running("nowplaying-poll"):
         run = True                      # Docker: the scheduler container runs it
     last = _last_t(DIGEST / "nowplaying-api.jsonl", "t")

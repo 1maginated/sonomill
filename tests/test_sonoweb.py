@@ -375,7 +375,7 @@ class TastePickTest(unittest.TestCase):
         self.assertEqual(st["a"].win_plays, 0)
 
     def test_taste_glue_adds_only_library_songs(self):
-        import taste
+        from sonomill.listening import taste
         with mock.patch("sonoweb.onboarding.taste_events", return_value=[("a", 5.0, 3.0, 14.0), ("zz", 5.0, 1.0, 14.0)]):
             ev = taste.onboarding_events("u7", 10.0, {"a": Track("a", "x")})
         self.assertEqual([(e.track_id, e.kind, e.weight) for e in ev], [("a", "pick", 3.0)])

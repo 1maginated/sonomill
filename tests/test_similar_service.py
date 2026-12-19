@@ -13,7 +13,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import listen_receiver as lr  # noqa: E402
+from sonomill.listening import listen_receiver as lr  # noqa: E402
 from sonomill.audio import similar_service as ss  # noqa: E402
 
 

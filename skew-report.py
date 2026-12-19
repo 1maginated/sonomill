@@ -102,7 +102,7 @@ def plays_since(uid, now, days):
     db = digest.load_db(uid)
     out = [digest.vid_of(p) for t, p in db["plays"] if now - float(t) <= days * 86400]
     try:
-        import ytlistens
+        from sonomill.listening import ytlistens
         out += [sid for t, sid in ytlistens.plays(now, uid=uid) if now - float(t) <= days * 86400]
     except Exception:
         pass

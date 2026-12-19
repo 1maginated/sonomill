@@ -21,7 +21,8 @@ from sonoweb import catalog, onboarding, reqqueue, settings as S, songsearch  # 
 def top_artists(uid, picks, n=6):
     out = [a for a in (picks.get("artists") or []) + (picks.get("online_artists") or [])]
     try:
-        import taste, digest
+        from sonomill.listening import taste
+        import digest
         prof = taste.profile(uid)
         if prof and prof.get("tracks"):
             songs = {s["sid"]: s for s in catalog.load(uid, "own")}
