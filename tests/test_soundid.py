@@ -103,7 +103,8 @@ class ScanTest(unittest.TestCase):
         rep = self.scan()
         self.assertEqual(rep["checked"], 4)
         self.assertEqual(rep["suggested"], 2)
-        self.assertEqual(rep["skipped"], {"tags_fine": 1, "unreadable": 0, "no_fingerprint": 1, "no_match": 1, "waiting": 0})
+        self.assertEqual(rep["skipped"], {"tags_fine": 1, "unreadable": 0, "no_fingerprint": 1, "no_match": 1, "waiting": 0,
+                                          "dismissed": 0})
         self.assertEqual([i["path"] for i in rep["items"]], ["Own/mystery.m4a", "Own/Track 01.mp3"])
         self.assertEqual(rep["items"][1]["found"]["title"], "Found Track 01.mp3")
         self.assertEqual(rep["items"][1]["now"], {"title": "Track 01", "artist": ""})

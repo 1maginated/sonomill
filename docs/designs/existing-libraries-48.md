@@ -148,5 +148,7 @@ is preferred for the album name), and writes `digest\sound-id.json`. Answers are
 `digest\sound-id-cache.json`, so each song is looked up once; one run checks at most 200 songs. Needs `fpcalc` on the
 server and an AcoustID key under Settings > Services & keys; without either, the report says which is missing.
 
-Step 2: a Library page that lists the suggestions next to what the file says now, and writes the ones you accept
-(through `formats.py`, honouring the 48c switch), with an undo log like the tempo tags.
+**Step 2 built (19 Dec 2026):** Library > Recognise (`dashboard/panels/sound_id.py`, `pages/recognise.js`) lists the
+suggestions next to what the file says now, and writes the ones you tick through `formats.write_names` (title, artist
+and album; the album is left alone when MusicBrainz has none), honouring the 48c switch and skipping files changed
+since the scan. Each write is logged in `digest\sound-id-undo.jsonl`; Undo restores songs not edited since.

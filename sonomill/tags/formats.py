@@ -161,6 +161,70 @@ def write_genres(path, genres) -> None:
     f.save()
 
 
+# Title, artist and album together (roadmap 48e step 2, 19 Dec 2026): what Library > Recognise writes after a sound match.
+#   MP3                     TIT2, TPE1, TALB
+#   FLAC, Ogg Vorbis, Opus  TITLE, ARTIST, ALBUM
+#   M4A, MP4                \xa9nam, \xa9ART, \xa9alb
+NAME_FIELDS = ("title", "artist", "album")
+_ID3_NAMES = {"title": "TIT2", "artist": "TPE1", "album": "TALB"}
+_MP4_NAMES = {"title": "\xa9nam", "artist": "\xa9ART", "album": "\xa9alb"}
+
+
+def read_names(path) -> dict:
+    """{"title", "artist", "album"} of one song, "" for each field it doesn't have."""
+    k = kind(path)
+    out = dict.fromkeys(NAME_FIELDS, "")
+    if k == "id3":
+        from mutagen.id3 import ID3, ID3NoHeaderError
+        try:
+            t = ID3(str(path))
+        except ID3NoHeaderError:
+            return out
+        for f, frame in _ID3_NAMES.items():
+            out[f] = str(t[frame].text[0]) if frame in t and t[frame].text else ""
+        return out
+    if k not in ("vorbis", "mp4"):
+        return out
+    tags = _open(path).tags
+    if not tags:
+        return out
+    for f in NAME_FIELDS:
+        out[f] = _first(tags.get(f if k == "vorbis" else _MP4_NAMES[f], []))
+    return out
+
+
+def write_names(path, values: dict) -> None:
+    """Set title, artist and album from `values` (only the keys given; "" removes that field). Every other field and the
+    cover are kept."""
+    vals = {f: str(values[f]) for f in NAME_FIELDS if f in values}
+    k = kind(path)
+    if k == "id3":
+        from mutagen import id3
+        try:
+            t = id3.ID3(str(path))
+        except id3.ID3NoHeaderError:
+            t = id3.ID3()
+        for f, v in vals.items():
+            frame = _ID3_NAMES[f]
+            t.delall(frame)
+            if v:
+                t.add(getattr(id3, frame)(encoding=3, text=[v]))
+        t.save(str(path), v2_version=4)
+        return
+    if not k:
+        raise ValueError("Sonomill can't write tags into %s files yet" % (Path(path).suffix or "these"))
+    f = _open(path)
+    if f.tags is None:
+        f.add_tags()
+    for name, v in vals.items():
+        key = name if k == "vorbis" else _MP4_NAMES[name]
+        if v:
+            f.tags[key] = [v]
+        elif key in f.tags:
+            del f.tags[key]
+    f.save()
+
+
 # ReplayGain (roadmap 48a, 18 Dec 2026): the two values replaygain_scan.py writes, in each format's own place.
 #   MP3                     TXXX:REPLAYGAIN_TRACK_GAIN, TXXX:REPLAYGAIN_TRACK_PEAK (as before)
 #   FLAC, Ogg Vorbis, Opus  Vorbis comments REPLAYGAIN_TRACK_GAIN, REPLAYGAIN_TRACK_PEAK
