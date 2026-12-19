@@ -64,7 +64,8 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
     with freely licensed covers; the site uses the `design-system/` tokens. It shows how it works, features, mixes, lyrics,
     screens, install, switches and hardware. Not built: a draggable before/after slider (How it works shows the change
     instead). (Should)
-11. Promo video (TODO-15, Workstream A). (Could)
+11. Promo video (TODO-15, Workstream A). (Could) *Storyboard drafted 12 Dec, waiting for the owner's approval:*
+    [launch/promo/storyboard.md](launch/promo/storyboard.md), eight shots, about 75 seconds, plus the 15 second loop and the README GIF.
 11a. ~~Brand-neutral UI quality pass on the dashboard, listener page and Admin tab (VAULT-03).~~ Done: PR #51.
 11b. ~~Copy pass on README, INSTALL, docs and site text (VAULT-04).~~ Done: PR #51.
 
