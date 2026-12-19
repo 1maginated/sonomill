@@ -79,7 +79,7 @@ class GuidePage(unittest.TestCase):
         h = self.html(status())
         self.assertIn("0<span> of 4</span>", h)
         self.assertIn("Next: This is me.", h)
-        self.assertEqual(h.count('class="sg-step"'), 9)    # four needed, five recommended
+        self.assertEqual(h.count('class="sg-step"'), 10)   # four needed, six recommended (48g step 4: Tidy file names)
         self.assertEqual(h.count('class="sg-later"'), 5)
         self.assertIn("stay red until the first sync", h)
 
