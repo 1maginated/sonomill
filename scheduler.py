@@ -255,7 +255,10 @@ def expand(a):
 
 def _moved(run):
     """The module a moved script now lives in (sonomill/moved.py), or None. Never fails: without the sonomill package
-    nothing has moved."""
+    nothing has moved. 19 Dec 2026: a step may also name a module of the package directly ("run": "sonomill.ops.follow"),
+    for jobs that never had a script of their own in this folder."""
+    if re.match(r"^sonomill(\.[a-z_][a-z0-9_]*)+$", str(run or "")):
+        return str(run)
     try:
         from sonomill.moved import module_for
     except Exception:

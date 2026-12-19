@@ -51,7 +51,7 @@ class SiteQuickWins(unittest.TestCase):
 
 class ReadmeQuickWins(unittest.TestCase):
     def test_screenshots_open_the_readme(self):
-        first = README.index("site/img/dashboard-today.webp")
+        first = README.index("docs/media/sonomill-banner.webp")
         self.assertLess(first, README.index("## What it does"))
         self.assertGreater(README.index("docs/media/sonomill-hero.gif"), README.index("## What it does"))
 

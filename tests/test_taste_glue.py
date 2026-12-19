@@ -17,7 +17,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import taste  # noqa: E402
+from sonomill.listening import taste  # noqa: E402
 from taste_layer import Event, TasteConfig, Track, run_nightly  # noqa: E402
 
 DAY = 86400.0

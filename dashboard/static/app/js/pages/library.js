@@ -298,6 +298,7 @@ export function mount(root, ctx) {
   // 9 Dec 2026 (roadmap item 12): admin-made activity tags (pages/activitytags.js, panels\\activity.py)
   if (ctx.tab === 'health') { let d = null, dead = false; import('./libraryhealth.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   if (ctx.tab === 'names') { let d = null, dead = false; import('./tidynames.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
+  if (ctx.tab === 'follow') { let d = null, dead = false; import('./following.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   if (ctx.tab === 'recognise') { let d = null, dead = false; import('./recognise.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   if (ctx.tab === 'tags') { let d = null, dead = false; import('./activitytags.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   if (ctx.tab === 'review') { let d = null, dead = false; import('./coverreview.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }   // 9 Dec 2026: cover review v2

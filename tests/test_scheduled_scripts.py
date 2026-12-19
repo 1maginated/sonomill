@@ -8,7 +8,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _fixtures import load_script, REPO as REPO_DIR  # noqa: E402
 
-NP = load_script("nowplaying-capture.py", "nowplaying_capture_under_test")
+NP = load_script("sonomill/listening/nowplaying_capture.py", "nowplaying_capture_under_test")
 RG = load_script("sonomill/audio/replaygain_scan.py", "replaygain_scan_under_test")
 ST = load_script("sonomill/audio/speed_tiers.py", "speed_tiers_under_test")
 
@@ -213,7 +213,7 @@ class RepairTest(unittest.TestCase):
             self.assertIn("c.txt", RB.download_cmd("aaaaaaaaaaa", Path("tmp")))
 
     def test_no_hard_coded_server_paths(self):
-        for f in ("sonomill/audio/repair_bad_audio.py", "sonomill/tags/artist_evidence.py", "sonomill/tags/artist_new.py", "sonomill/audio/speed_tiers.py", "nowplaying-capture.py", "sonomill/lyrics/sync.py"):
+        for f in ("sonomill/audio/repair_bad_audio.py", "sonomill/tags/artist_evidence.py", "sonomill/tags/artist_new.py", "sonomill/audio/speed_tiers.py", "sonomill/listening/nowplaying_capture.py", "sonomill/lyrics/sync.py"):
             src = (Path(REPO_DIR) / f).read_text(encoding="utf-8")
             for p in (r"D:\Music", r"C:\navidrome", r"D:\NavidromeData"):
                 self.assertNotIn(p, src, f)

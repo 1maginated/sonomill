@@ -364,6 +364,10 @@ with any check still to run on the server named.
     "Works", or the service's own reason it refused, with the time it was checked. "Saved" stays grey until a test
     passes, and a value in the wrong shape (a MyAnimeList Client ID is 32 letters and digits) is caught before saving.
     Keys still never leave the server except to their own service. Done when a wrong key shows as not working. (Should)
+    *Built 19 Dec:* `sonomill/settings/keytest.py`, a Test on each row (run right after Save, except the alerts, which
+    send a real test alert, and the backup, which runs restic, only on a press), results kept per value in the
+    private store, shape checks for Last.fm, MyAnimeList, Cloudflare and Lidarr keys and the alert addresses. Browser
+    check and a run against the real services on the server still to do **[PC]**.
 
 **Theme G. Updates and releases**
 
@@ -417,9 +421,14 @@ with any check still to run on the server named.
          tasks, run-digest.ps1 and habits run them by path. The stand-ins go together after the next stable release
          (owner's yes, Dec). Order: listening and taste, mixes and radio, discovery, AI and models, Worker, users and
          accounts, then the rest. Done when the root holds only the entry points, config examples and docs. (Must)
+         *Area 1 built 19 Dec:* listening and taste (10 scripts) in `sonomill/listening/`. The `taste_layer` folder
+         and the mixes area wait: mixes needs a clean nightly with PR #253 installed first.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
          Same site design and tokens, no new colours. (Should)
+         *README part built 19 Dec:* the owner picked the README's three screenshots; they are now one designed
+         banner (`docs/media/sonomill-banner.webp`, drawn by `design-system/scripts/readme-banner/banner.py`).
+         Still open: the website hero line and its cards.
 11. Promo video, paused until about 19 Dec (PR #127). G4 launch waits for 31 and 11.
 48. Existing music libraries (owner, 16 Dec: "a section for users who already have music"). Today Mixes, genres and
     the tag jobs read MP3s only, cover and tag jobs touch only songs Sonomill added, and listeners can't share one
@@ -513,8 +522,9 @@ with any check still to run on the server named.
 53. Follow an artist, get new releases: Sonomill checks MusicBrainz for new releases and fetches them, with an option to
     fill in the whole discography. Done when a new album from a followed artist arrives by itself. (Should)
     **Step 1 built** (18 Dec): follow by MusicBrainz id and list new albums, EPs and singles
-    (`python -m sonomill.ops.follow`); plan in docs/designs/follow-artists-53.md. Next: the dashboard page and nightly
-    check, then fetching through the request queue.
+    (`python -m sonomill.ops.follow`); plan in docs/designs/follow-artists-53.md. **Step 2 built** (19 Dec): Library >
+    Following (follow by name with a namesake picker, the new-release list with Clear and Clear all, Check now) and a
+    nightly step (run-digest.ps1 and the scheduler). Next: fetching through the request queue. Browser check **[PC]**.
 54. Send album requests to Lidarr: for people who already run Lidarr, hand requests and followed artists to it instead
     of downloading inside Sonomill. Done when a request made in Sonomill shows up in Lidarr. (Could)
     **Step 1 built** (18 Dec): the Lidarr connection and a command line to add an artist or want one album

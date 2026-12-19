@@ -41,6 +41,17 @@ MOVED = {
     "speed-tiers.py": "sonomill.audio.speed_tiers",
     "talkclass.py": "sonomill.audio.talkclass",
     "tempo_tags.py": "sonomill.audio.tempo_tags",
+    # 19 Dec 2026, seventh area: listening and taste (sonomill/listening/)
+    "gapplays.py": "sonomill.listening.gapplays",
+    "listen_receiver.py": "sonomill.listening.listen_receiver",
+    "listenstats.py": "sonomill.listening.listenstats",
+    "nowplaying-capture.py": "sonomill.listening.nowplaying_capture",
+    "nowplaying_poll.py": "sonomill.listening.nowplaying_poll",
+    "skipdata.py": "sonomill.listening.skipdata",
+    "taste.py": "sonomill.listening.taste",
+    "taste_dryrun.py": "sonomill.listening.taste_dryrun",
+    "taste_sources.py": "sonomill.listening.taste_sources",
+    "ytlistens.py": "sonomill.listening.ytlistens",
 }
 
 

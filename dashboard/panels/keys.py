@@ -17,6 +17,10 @@ Actions (the dashboard gate, this PC or the tailnet plus X-Dash, runs in server.
   set    {id, value}                -> {row}            save a key or contact (validated)
   clear  {id, confirmed}            -> {row}            remove the value saved here (env vars and older key files stay)
   cookie {id, value}                -> {cookie}         the cookies setting in config.json ("" = none)
+  test   {id}                       -> {row, test}      one small call to that row's service with the saved value
+                                                        (19 Dec 2026, roadmap 61; sonomill/settings/keytest.py). The page
+                                                        runs it right after Save for "auto" rows; ntfy and the webhook send a
+                                                        real test alert, so they only run on the owner's press.
 """
 import json
 import os
@@ -51,14 +55,22 @@ def _sk():
     return sonokeys if hasattr(sonokeys, "SERVICES") else importlib.reload(sonokeys)
 
 
+def _kt():
+    from sonomill.settings import keytest
+    return keytest
+
+
 def get():
     sk = _sk()
     rows = sk.status(include_local=False)
     n = sum(1 for r in rows if r["set"])
     contact = any(r["id"] == "musicbrainz_contact" and r["set"] for r in rows)
-    return {"status": "ok" if contact else "info",
-            "summary": "%d of %d shared service settings filled in%s" % (n, len(rows), "" if contact else "; no MusicBrainz contact yet"),
-            "blocks": [], "alerts": [], "data": {"set": n, "total": len(rows), "contact": contact}}
+    broken = sum(1 for r in rows if r["set"] and (r.get("test") or {}).get("ok") is False)
+    return {"status": "warn" if broken else ("ok" if contact else "info"),
+            "summary": "%d of %d shared service settings filled in%s%s" % (
+                n, len(rows), "" if contact else "; no MusicBrainz contact yet",
+                "; %d not working" % broken if broken else ""),
+            "blocks": [], "alerts": [], "data": {"set": n, "total": len(rows), "contact": contact, "not_working": broken}}
 
 
 # ---- cookies (paths in config.json) ----------------------------------------------------------------------------------
@@ -107,6 +119,9 @@ def _rows(sk, ctx):
     rows = sk.status(include_local=True)
     if ctx.proxied:
         rows = [r for r in rows if r["id"] not in ADMIN_HIDDEN]
+    kt = _kt()
+    for r in rows:
+        r["test_kind"] = kt.kind(r["id"])
     return rows
 
 
@@ -187,6 +202,16 @@ def act(action, body, ctx):
             still = {"env": " The environment variable %s still sets one." % row["env"],
                      "older key file": " An older key file next to the project still sets one; delete that file to stop it."}.get(row["source"], "")
             return 200, {"ok": True, "message": "%s removed.%s" % (sk.SERVICES[name]["label"], still), "row": row}
+        if action == "test":
+            name = _check_id(sk, body, ctx)
+            kt = _kt()
+            if not kt.kind(name):
+                raise _Bad("%s has no test." % sk.SERVICES[name]["label"])
+            res = kt.run(name)
+            ctx.log("keys: %s tested: %s" % (name, {True: "works", False: "not working", None: "not tested"}[res["ok"]]))
+            word = {True: "works", False: "isn't working", None: "couldn't be tested"}[res["ok"]]
+            return 200, {"ok": True, "message": "%s %s. %s" % (sk.SERVICES[name]["label"], word, res["why"]),
+                         "test": res, "row": _row(sk, name, ctx)}
         if action == "cookie":
             return _cookie(body, ctx)
         return 404, {"error": "unknown action"}

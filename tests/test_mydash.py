@@ -316,8 +316,8 @@ class NowPlayingTest(unittest.TestCase):
         self.assertEqual(mydash.now(dict(USER), self._sub(), browser=(None, last), at=10 ** 9)["song"], "Night Drive")
 
     def test_browser_reads_only_this_listeners_rows(self):
-        with mock.patch("ytlistens.read_listens", return_value=[{"title": "a", "listened_at": 1}]) as rl, \
-                mock.patch("ytlistens.now_playing", return_value=None) as np_:
+        with mock.patch("sonomill.listening.ytlistens.read_listens", return_value=[{"title": "a", "listened_at": 1}]) as rl, \
+                mock.patch("sonomill.listening.ytlistens.now_playing", return_value=None) as np_:
             ping, last = mydash._browser("u7")
         rl.assert_called_once_with(uid="u7")
         np_.assert_called_once_with("u7")

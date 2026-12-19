@@ -25,7 +25,7 @@ time, after the admin picks: nothing downloads on its own until step 4's switch 
 1. **Built** (this PR): `python -m sonomill.ops.follow` with find, add, list, remove and check. The follow list is
    digest\follows.json; the check writes digest\new-releases.json (newest first, upcoming ones marked). MusicBrainz
    answers are kept a day instead of 30 so news shows up. A release with no date yet is looked at again next time.
-2. A dashboard page (Discover > Following): follow by name with a picker when namesakes exist, the new-release list
+2. **Built** (19 Dec, on Library > Following rather than a new Discover page): A dashboard page (Discover > Following): follow by name with a picker when namesakes exist, the new-release list
    with Clear and Not interested, and a nightly step that runs the check inside the nightly time budget (roadmap 50).
 3. Get it: the admin picks a release; Sonomill reads its track list from MusicBrainz and puts each song through the
    request queue (sonoweb/reqqueue.py), so it lands like any requested song. Done when an album arrives from one click.

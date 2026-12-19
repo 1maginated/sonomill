@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import listen_receiver as lr  # noqa: E402
+from sonomill.listening import listen_receiver as lr  # noqa: E402
 
 
 class FakeConn:

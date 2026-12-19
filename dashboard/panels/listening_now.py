@@ -24,7 +24,7 @@ import common as c
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
 try:
-    import skipdata as S
+    from sonomill.listening import skipdata as S
 except Exception:            # the panel must still draw if skipdata is broken
     S = None
 
@@ -64,7 +64,7 @@ def browser_plays(since, now, rows=(), listens=None):
     a play; there is no skip to judge. A listen of the same title as a captured player start within BROWSER_DUP_S is dropped.
     listens: rows to use instead of the file (tests). -> [{t, title, artist, duration, player}] oldest first."""
     try:
-        import ytlistens
+        from sonomill.listening import ytlistens
         norm = ytlistens.norm
         if listens is None:
             if not ytlistens.ENABLED:
@@ -104,7 +104,7 @@ def browser_ping(now, playing=None):
     -> {t, title, artist, duration, player} or None."""
     if playing is None:
         try:
-            import ytlistens
+            from sonomill.listening import ytlistens
             if not ytlistens.ENABLED:
                 return None
             import users
