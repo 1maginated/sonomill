@@ -172,6 +172,9 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .ly-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--s1) var(--s4); align-items: center; padding: var(--s2) 0; border-top: 1px solid var(--line); }
 .ly-list li:first-child { border-top: 0; }
 .ly-name { min-width: 0; overflow-wrap: anywhere; }
+.ly-title { font-weight: 600; }
+.ly-show { margin-left: var(--s2); padding-block: 0; }
+.ly-text { white-space: pre-wrap; font: inherit; margin: var(--s2) 0 0; max-height: 18rem; overflow: auto; padding: var(--s2) var(--s3); border-radius: var(--r-tile); background: var(--surface-2); border: 1px solid var(--line); }
 .ly-when { font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 767px) {
   .ly-sub { padding-left: 0; }

@@ -1,0 +1,1 @@
+- Settings > Lyrics now names each song with AI lyrics by its title and artist (it showed only the file name, which for Sonomill's own songs is a YouTube id), and has a Show lyrics button to read them before you keep or remove them.
