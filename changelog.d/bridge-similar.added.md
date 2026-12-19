@@ -1,0 +1,1 @@
+- Instant Mix, AutoPlay and Song Path in any player can now use Sonomill's picks: set the Sonomill Bridge plugin's similar-songs URL to the receiver's `/similar` address. Sonomill answers by sound, from the same library the song is in.

@@ -49,7 +49,7 @@ navidrome plugin enable sonomill
 | `send_scrobbles` | true | Send `single` events |
 | `send_playback_reports` | true | Send `playback_report` events. Turn this off if `event_url` is a strict ListenBrainz server, which would reject this type |
 | `skip_threshold_percent` | 50 | Leaving a track before this share of it sets `skipped: true` |
-| `similar_url` | empty | Similar-songs endpoint. Sonomill's receiver does not serve one yet, so leave it empty (Navidrome keeps its normal behaviour) |
+| `similar_url` | empty | Similar-songs endpoint. Sonomill's receiver serves it on `/similar` with the same token, for example `http://127.0.0.1:8766/similar`. Empty keeps Navidrome's normal behaviour |
 | `timeout_ms` | 3000 | Per-request timeout (200 to 10000) |
 
 ## What Sonomill has to implement
@@ -93,6 +93,8 @@ Answer with any 2xx code. The body is ListenBrainz `submit-listens` plus extra f
 `single` events also carry `payload[0].listened_at`. `playing_now` events carry a `playback` block with the position but no player ID. Navidrome does not pass the player to the now-playing hook. A `playing_now` and a `playback_report` arrive for the same moment, so use the report when both are present.
 
 ### `POST similar_url`
+
+Sonomill's receiver answers this on `/similar` (since 18 Dec 2026, `sonomill/audio/similar_service.py`). It picks by sound, with the same vectors and tempo filter as Sonomill's Radio, and only from the Navidrome library the seed song is in, so one listener's songs never reach another's Instant Mix. Until the vectors are loaded (a few seconds after the first request), and for a song that has no vector yet, it answers with an empty list, so Navidrome asks its next agent.
 
 ```json
 { "kind": "track", "count": 10, "user_hint": "admin",
