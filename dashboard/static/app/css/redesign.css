@@ -248,6 +248,11 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 .kx a svg.i { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; margin-left: 2px; }
 .kx-inrow .inp { border: 1px solid var(--line); }
 @media (pointer: coarse), (max-width: 767px) { .kx-inrow .btn, .kx-inrow .inp { min-height: 44px; } }
+/* 19 Dec 2026 (roadmap 61): the last test of a key, and its Test button. */
+.kx-test { margin: 0; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); overflow-wrap: anywhere; }
+.kx-test.bad { color: var(--sig-bad); }
+.kx-tests { margin: 0; }
+@media (pointer: coarse), (max-width: 767px) { .kx-tests .btn { min-height: 44px; } }
 
 /* 14 Dec 2026: Settings > Alerts (js/pages/alertsettings.js, roadmap item 39). One row per check, split by hairlines like Services
    and keys: the name and what it watches on the left, the level picker on the right; stacked on phones. */

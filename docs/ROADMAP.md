@@ -364,6 +364,10 @@ with any check still to run on the server named.
     "Works", or the service's own reason it refused, with the time it was checked. "Saved" stays grey until a test
     passes, and a value in the wrong shape (a MyAnimeList Client ID is 32 letters and digits) is caught before saving.
     Keys still never leave the server except to their own service. Done when a wrong key shows as not working. (Should)
+    *Built 19 Dec:* `sonomill/settings/keytest.py`, a Test on each row (run right after Save, except the alerts, which
+    send a real test alert, and the backup, which runs restic, only on a press), results kept per value in the
+    private store, shape checks for Last.fm, MyAnimeList, Cloudflare and Lidarr keys and the alert addresses. Browser
+    check and a run against the real services on the server still to do **[PC]**.
 
 **Theme G. Updates and releases**
 

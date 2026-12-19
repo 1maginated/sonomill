@@ -14,6 +14,7 @@ Where a value comes from (first match wins):
 Secrets are never printed, logged or sent back to a browser in full: status() gives "set" plus at most the last 4 characters.
 Standard library only, no side effects on import.
 """
+import hashlib
 import json
 import os
 import re
@@ -167,6 +168,30 @@ COOKIE_SETTINGS = {
                          "get_url": "https://github.com/meeb/bandcampsync#usage"},
 }
 
+# 19 Dec 2026 (roadmap 61, owner's notes: "it should only be green if Sonomill can ping the service"). Rows that only work
+# together share one test (sonomill/settings/keytest.py), and a test result counts only for the values it was made with.
+TEST_GROUPS = {"cloudflare_account_id": ("cloudflare_account_id", "cloudflare_ai_token"),
+               "cloudflare_ai_token": ("cloudflare_account_id", "cloudflare_ai_token"),
+               "backup_repository": ("backup_repository", "backup_password"),
+               "backup_password": ("backup_repository", "backup_password"),
+               "lidarr_url": ("lidarr_url", "lidarr_api_key"), "lidarr_api_key": ("lidarr_url", "lidarr_api_key")}
+# The shapes services really use, so a wrong paste (an app name for a Client ID, the shared secret's label ...) is caught
+# before it is saved. Only shapes the service documents; anything else is left to the Test.
+_HEX32 = re.compile(r"^[0-9A-Fa-f]{32}$")
+SHAPES = {
+    "lastfm_api_key": (_HEX32, "A Last.fm API key is 32 characters, only digits and the letters a to f. Copy the API key from "
+                               "your Last.fm API account page (not the shared secret)."),
+    "mal_client_id": (_HEX32, "A MyAnimeList Client ID is 32 characters, only digits and the letters a to f. The name you gave "
+                              "the app is not it: open myanimelist.net/apiconfig, edit your app and copy its Client ID."),
+    "cloudflare_account_id": (_HEX32, "A Cloudflare account ID is 32 characters, only digits and the letters a to f."),
+    "lidarr_api_key": (_HEX32, "A Lidarr API key is 32 characters, only digits and the letters a to f (Lidarr > Settings > "
+                               "General > Security)."),
+    "ntfy_url": (re.compile(r"^https?://[^\s/]+/[^\s]+$"), "Use the whole topic address, like https://ntfy.sh/your-topic."),
+    "alert_webhook_url": (re.compile(r"^https?://\S+$"), "Use the whole webhook address, starting with https://."),
+    "heartbeat_url": (re.compile(r"^https?://\S+$"), "Use the whole ping address, starting with https://."),
+    "lidarr_url": (re.compile(r"^https?://[^\s/]+(:\d+)?/?$"), "Use the address Lidarr opens at, like http://localhost:8686."),
+}
+
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
 _CONTACT = re.compile(r"^(?:[^\s@()]{1,64}@[^\s@()]{1,190}\.[A-Za-z]{2,}|https?://[^\s()]{3,200})$")
 
@@ -270,8 +295,38 @@ def status(include_local=True):
         rows.append({"id": name, "label": s["label"], "kind": s["kind"], "what": s["what"], "used_by": s["used_by"],
                      "get_url": s["get_url"], "get_hint": s["get_hint"], "placeholder": s["placeholder"],
                      "local_only": bool(s.get("local_only")), "set": bool(v), "source": src, "shown": mask(name, v),
-                     "env": "SONO_" + name.upper(), "editable": src != "env"})
+                     "env": "SONO_" + name.upper(), "editable": src != "env", "test": last_test(name) if v else None})
     return rows
+
+
+# ---- tests (roadmap 61) ------------------------------------------------------------------------------------------------
+def _sig(name):
+    """A short fingerprint of the values a test of this row uses, so a result stops counting once any of them changes.
+    Kept only in the private store, next to the values themselves."""
+    vals = "\0".join(get(n) for n in TEST_GROUPS.get(name, (name,)))
+    return hashlib.sha256(vals.encode("utf-8")).hexdigest()[:16]
+
+
+def record_test(name, ok, why, at=None):
+    """Save a test result for this row (and the rows tested with it). ok: True, False, or None when it could not be tried."""
+    if name not in SERVICES:
+        raise KeyError(name)
+    res = {"ok": ok, "why": str(why or "")[:300], "at": int(at if at is not None else time.time()), "sig": _sig(name)}
+    with _LOCK:
+        d = _read_store()
+        tests = d.setdefault("_tests", {})
+        for n in TEST_GROUPS.get(name, (name,)):
+            tests[n] = res
+        _write_store(d)
+    return {k: v for k, v in res.items() if k != "sig"}
+
+
+def last_test(name):
+    """{"ok", "why", "at"} of the newest test made with today's values, else None."""
+    t = (_read_store().get("_tests") or {}).get(name)
+    if not isinstance(t, dict) or t.get("sig") != _sig(name):
+        return None
+    return {"ok": t.get("ok"), "why": t.get("why") or "", "at": t.get("at")}
 
 
 # ---- writing --------------------------------------------------------------------------------------------------------
@@ -288,6 +343,9 @@ def validate(name, value):
         raise ValueError("Use an e-mail address (you@example.com) or a web address that starts with https://.")
     if SERVICES[name]["kind"] == "secret" and " " in v:
         raise ValueError("Keys have no spaces. Check that only the key was copied.")
+    shape = SHAPES.get(name)
+    if shape and not shape[0].match(v):
+        raise ValueError(shape[1])
     return v
 
 
