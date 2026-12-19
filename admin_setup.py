@@ -51,6 +51,9 @@ STEPS = [
     ("own_songs", RECOMMENDED, "Songs you already have",
      "If your music folder already holds songs, choose whether Sonomill may write tags into them. Off leaves them as they "
      "are, and is the default.", "library/tagging"),
+    ("tidy_names", RECOMMENDED, "Tidy file names",
+     "Optional, for the songs you brought: Sonomill can rename and sort them from their tags. You see a preview first, "
+     "nothing changes until you press Rename, and Undo puts every name back.", "library/names"),
     ("reach", LATER, "Listen away from home", "Pick a safe way for phones to reach Sonomill outside your home.",
      "settings/connect"),
     ("ai", LATER, "AI extras", "Genre tags, the playlist box and AI covers. Off until you switch them on.", "settings/models"),
@@ -104,6 +107,17 @@ def _tag_others():
     """(chosen, on) for Library > Tagging's switch "Write tags into songs Sonomill didn't add"."""
     from sonomill.tags import ownership
     return ownership.KEY in ownership._read(ownership._config_file()), ownership.write_others()
+
+
+def _renamed():
+    """Songs moved by renames that weren't undone (roadmap 48g step 4): 0 when Tidy names was never used."""
+    from sonomill.ops import rename_apply
+    n = 0
+    for f in rename_apply.undo_files(sonopaths.DIGEST):
+        rec = json.loads(f.read_text(encoding="utf-8"))
+        if isinstance(rec, dict) and rec.get("status") == "done":
+            n += int(rec.get("moved") or 0)
+    return n
 
 
 def _device(path):
@@ -183,6 +197,7 @@ def facts():
     f["phone"] = _try(_phone_seen)
     f["own_songs"] = _try(lambda: _own_songs(lib)) if f["music_exists"] else 0
     f["tag_others_chosen"], f["tag_others"] = _try(_tag_others, (None, None))
+    f["renamed"] = _try(_renamed)
     return f
 
 
@@ -255,6 +270,19 @@ def _check(sid, f, st):
             return "done", "No songs of your own in the music folder yet. Any you add stay as they are."
         return "todo", "%s%d song%s Sonomill didn't add. Choose whether Sonomill may write tags into them." % (
             "At least " if n >= OWN_CAP else "", n, "" if n == 1 else "s")
+    if sid == "tidy_names":
+        # Roadmap 48g step 4 (19 Dec 2026): offered next to the 48c switch, off by default. It only asks for a look when
+        # there are songs to tidy and the switch lets Sonomill touch them; otherwise it is done with a plain reason.
+        if f.get("renamed"):
+            n = f["renamed"]
+            return "done", "Renamed %d song%s. Undo is on Library > Tidy names." % (n, "" if n == 1 else "s")
+        if f.get("own_songs") is None:
+            return "unknown", "Can't read the music folder."
+        if not f.get("own_songs"):
+            return "done", "No songs of your own to rename."
+        if not f.get("tag_others"):
+            return "done", "Off. Renaming needs the switch in the step above; your file names stay as they are."
+        return "todo", "Optional. Look at the preview; nothing is renamed until you press Rename."
     return "todo", ""
 
 
