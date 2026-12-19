@@ -8,9 +8,9 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-import discovery as d  # noqa: E402
+from sonomill.discovery import engine as d  # noqa: E402
 import songid  # noqa: E402
-import similar  # noqa: E402
+from sonomill.discovery import similar  # noqa: E402
 
 NOW = dt.datetime(2026, 11, 30, 3, 5, tzinfo=d.TZ_OFFSET)
 COHORT = d.get_cohort(NOW)

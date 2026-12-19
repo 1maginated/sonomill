@@ -423,6 +423,8 @@ with any check still to run on the server named.
          accounts, then the rest. Done when the root holds only the entry points, config examples and docs. (Must)
          *Area 1 built 19 Dec:* listening and taste (10 scripts) in `sonomill/listening/`. The `taste_layer` folder
          and the mixes area wait: mixes needs a clean nightly with PR #253 installed first.
+         *Area 2 built 19 Dec:* discovery and recommendations (6 scripts) in `sonomill/discovery/`; discovery.py is
+         `sonomill.discovery.engine`. Code that started them by file now runs the module.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
          Same site design and tokens, no new colours. (Should)

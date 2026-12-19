@@ -173,7 +173,7 @@ class GenreTagger(unittest.TestCase):
 
 
 import test_discovery_plan as tdp  # noqa: E402
-import discovery as d  # noqa: E402
+from sonomill.discovery import engine as d  # noqa: E402
 
 
 class FakeExt:

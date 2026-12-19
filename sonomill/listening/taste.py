@@ -221,7 +221,7 @@ def build_tracks(songs, ids, matrix, skip_ids=()):
 def collect(now, uid=None):
     """Read everything for one user. -> (events, tracks, counts, extra) where extra holds ids/index/matrix for the dry run."""
     import digest
-    import recommend
+    from sonomill.discovery import recommend
     from sonomill.listening import skipdata
     import users
     uid = uid or users.current()

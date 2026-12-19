@@ -30,9 +30,9 @@ sys.path.insert(0, str(HERE))
 
 import digest  # noqa: E402
 import flow  # noqa: E402
-import recommend  # noqa: E402
-from recommend_apply import KEYFILE, ND  # noqa: E402
-import similar  # noqa: E402
+from sonomill.discovery import recommend  # noqa: E402
+from sonomill.discovery.recommend_apply import KEYFILE, ND  # noqa: E402
+from sonomill.discovery import similar  # noqa: E402
 import sonopaths  # noqa: E402
 
 MODE_WEIGHTS = {

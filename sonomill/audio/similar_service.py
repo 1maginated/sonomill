@@ -207,7 +207,7 @@ def answer(req, snap):
 def load_snapshot():
     """Read the vectors and Navidrome's song table. Slow (seconds on a big library); runs in a background thread."""
     import ndread
-    import similar
+    from sonomill.discovery import similar
     import songkey
     weights, note = similar.pick_models("auto", 0.5)
     ids, mats = similar.build(list(weights))

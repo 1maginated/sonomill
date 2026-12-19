@@ -31,7 +31,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 import users as _users   # multi-user slice 3: per-user registry; the owner's path is unchanged (users.state_dir)
 PATH = _users.state_dir() / "brain-playlists.json"
-CURATOR = HERE / "curator.py"
+CURATOR = "sonomill.discovery.curator"   # 19 Dec 2026: curator.py moved; run as a module from the app folder
 REBUILD_LOG = _users.state_dir() / "curator-rebuild.log"
 PY = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Python", "Python313", "python.exe")   # falls back to sys.executable
 NOWIN, DETACHED = (0x08000000, 0x00000008) if os.name == "nt" else (0, 0)
@@ -266,7 +266,7 @@ def act(action, body):
                 return _no(409, "A rebuild started %d s ago and may still be running." % (now - st.get("started", 0)))
             try:
                 log = open(REBUILD_LOG, "w", encoding="utf-8")
-                subprocess.Popen([PY if os.path.exists(PY) else sys.executable, str(CURATOR)], cwd=str(HERE), stdout=log, stderr=subprocess.STDOUT,
+                subprocess.Popen([PY if os.path.exists(PY) else sys.executable, "-m", CURATOR], cwd=str(HERE), stdout=log, stderr=subprocess.STDOUT,
                                  creationflags=NOWIN | DETACHED)
             except OSError as e:
                 return _no(500, "Could not start the rebuild: %s" % type(e).__name__)

@@ -105,7 +105,7 @@ def main():
         import nd_admin
         svc = nd_admin.service_login()      # 22 Nov 2026 (review fix): the service key itself, never ND_USER/ND_PASS
         if svc:
-            from recommend_apply import ND
+            from sonomill.discovery.recommend_apply import ND
             return ND(os.environ.get("SONO_NAVIDROME_URL") or "http://%s:4533" % __import__("sonopaths").TAILSCALE_IP, *svc)
         return radio.server_login()
 

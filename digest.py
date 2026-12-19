@@ -518,7 +518,7 @@ def spherical_kmeans(X, k, seed=0, iters=60, restarts=8):
 
 
 def sec_clusters(plays, S, k, now, cp):
-    import similar  # vectors, centring (same blend as radio.py: 50/50 CLAP + MERT)
+    from sonomill.discovery import similar  # vectors, centring (same blend as radio.py: 50/50 CLAP + MERT)
     ids, mats = similar.build(MODELS)
     if len(ids) < 100 or any(m not in mats for m in MODELS):
         return {"error": "vectors cover only %d songs" % len(ids)}, None

@@ -33,19 +33,19 @@ class TasteConnectorsGone(unittest.TestCase):
         self.assertTrue(rec["features"]["mixes"])
 
     def test_recommend_has_no_mal_bonus(self):
-        s = read("recommend.py")
+        s = read("sonomill/discovery/recommend.py")
         self.assertNotIn("anime_signals", s)
         self.assertNotIn("anime_bonus", s)
         self.assertNotIn("ANIME_", s)
 
     def test_curator_has_no_anime_list(self):
-        s = read("curator.py")
+        s = read("sonomill/discovery/curator.py")
         self.assertNotIn("gen_anime", s)
         self.assertIsNone(re.search(r'"anime"\s*:', s))
 
     def test_discovery_has_no_takeout_fallback(self):
         self.assertFalse(present(ROOT / "takeout_candidates.py"))
-        s = read("discovery.py")
+        s = read("sonomill/discovery/engine.py")
         self.assertNotIn("TAKEOUT_TSV", s)
         self.assertNotIn('"takeout"', s)
 

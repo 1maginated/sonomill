@@ -188,7 +188,7 @@ def probabilities(ids, X, positives, seed=0):
 
 def vectors(models=("clap_general", "mert95m")):
     """-> (ids, X): the songs every model covers, each model centred and normalised, concatenated (similar.py's rule)."""
-    import similar
+    from sonomill.discovery import similar
     have = [m for m in models if similar.load_vecs(m)]
     if not have:
         return [], np.zeros((0, 0), dtype=np.float32)

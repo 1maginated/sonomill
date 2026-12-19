@@ -12,6 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import calibrate as cal  # noqa: E402
+import sonomill.discovery as _SD  # noqa: E402  (recommend.py moved here, 19 Dec 2026)
 
 # Library: 30% phonk, 10% Gym-tagged phonk, the rest Pop/Rock. The ranking puts every phonk song first.
 GEN = {}
@@ -76,7 +77,8 @@ class BrainBuild(unittest.TestCase):
         fake = types.ModuleType("recommend")
         fake.LAST_ROWS = []
         fake.analyse = lambda now, count, keep_all=False: fake.LAST_ROWS.__setitem__(slice(None), rows)
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(sys.modules, {"recommend": fake}):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(sys.modules, {"sonomill.discovery.recommend": fake}), \
+                mock.patch.object(_SD, "recommend", fake, create=True):
             import brain
             with mock.patch.object(brain, "SCORES", Path(d) / "brain-scores.json"), \
                     mock.patch.object(brain, "OUT", Path(d)), \

@@ -29,12 +29,12 @@ SANE = {"rank_corr_min": 0.6, "genre_shift_max": 0.15, "seed_keep_min": 6}
 
 
 def _rows():
-    import recommend
+    from sonomill.discovery import recommend
     return [dict(r) for r in recommend.LAST_ROWS]
 
 
 def score_lists(now):
-    import recommend
+    from sonomill.discovery import recommend
     recommend.analyse(now, 20, keep_all=True)
     return _rows()
 
@@ -130,7 +130,7 @@ def what_if_burst(now, prof_state, tracks, extra, events, plays=None, n_songs=10
 
 
 def slate(now):
-    import curator
+    from sonomill.discovery import curator
     try:
         doc = curator.build(now=now, use_llm=False)
         return [{"name": c["name"], "type": c["type"], "songs": len(c["song_rows"])} for c in doc["slate"]], ""

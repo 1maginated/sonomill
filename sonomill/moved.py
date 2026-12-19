@@ -52,6 +52,13 @@ MOVED = {
     "taste_dryrun.py": "sonomill.listening.taste_dryrun",
     "taste_sources.py": "sonomill.listening.taste_sources",
     "ytlistens.py": "sonomill.listening.ytlistens",
+    # 19 Dec 2026, eighth area: discovery and recommendations (sonomill/discovery/)
+    "curator.py": "sonomill.discovery.curator",
+    "curator_apply.py": "sonomill.discovery.curator_apply",
+    "discovery.py": "sonomill.discovery.engine",
+    "recommend.py": "sonomill.discovery.recommend",
+    "recommend_apply.py": "sonomill.discovery.recommend_apply",
+    "similar.py": "sonomill.discovery.similar",
 }
 
 

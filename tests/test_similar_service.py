@@ -243,7 +243,7 @@ class LoadTest(unittest.TestCase):
         import sqlite3
         from unittest import mock
         import ndread
-        import similar
+        from sonomill.discovery import similar
         con = sqlite3.connect(":memory:")
         con.execute("create table media_file (id, path, library_id, album_id, artist_id, title, artist)")
         con.executemany("insert into media_file values (?,?,?,?,?,?,?)", [

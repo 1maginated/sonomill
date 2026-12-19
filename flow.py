@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(_sp.NAV))
-import similar
+from sonomill.discovery import similar
 
 STATE = Path(str(_sp.MUSIC / r"daily-mixes-state.json"))
 W_SIM, W_TEMPO, W_ENERGY, W_LOUD, W_ARTIST, W_ARC = 1.0, 0.25, 0.8, 0.03, 0.4, 1.5
