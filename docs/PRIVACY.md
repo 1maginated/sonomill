@@ -35,6 +35,7 @@ when you set none ([KEYS.md](KEYS.md)).
 | AcoustID (your key, since 18 Dec 2026) | When you run the sound check on songs whose tags are missing: each song's audio fingerprint and length. No file name, tag or path. |
 | Your backup storage (restic: a folder, rclone, SFTP, S3, B2) | Your library and settings, encrypted with a password made on your server ([BACKUPS.md](BACKUPS.md)) |
 | ntfy, a Discord or Slack webhook, healthchecks.io or Uptime Kuma | The text of an alert (which job or check failed) or a bare check-in ping |
+| Cloudflare Workers AI (your token, since 18 Dec 2026) | Only when Settings > Covers sends cover AI to the cloud service: each cover's thumbnail, shrunk to 496 px, and a fixed prompt. No title, file name or path. Cloudflare lists the model as zero data retention. |
 | A hosted AI service (`SONO_AI_URL`) | The prompts of the AI features you switched on, which can include song titles and your playlist box text. Local LM Studio and Ollama keep this on your own machines. |
 | Hugging Face, Ollama's model library, GitHub | Model downloads for the AI extras you switch on. The download says which model, nothing about your library. |
 | Your own Lidarr (since 18 Dec 2026) | The MusicBrainz ids of the artists and albums you hand to it, with your Lidarr API key. Lidarr then does its own searching and downloading under its own settings. |

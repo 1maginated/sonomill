@@ -8,7 +8,9 @@ and marked in a mask. ComfyUI paints the masked part. The result goes to <covers
   * hold_ai_for_review off: it is written into the MP3 at once, with the same backup.
 
 Admin settings (cover_settings.py): ai_where off | local (ComfyUI on this computer, http://127.0.0.1:8188) | remote
-(config.json "comfyui_url", else the laptop's ComfyUI); ai_per_night; ai_quiet_hours_only with ai_quiet_hours "01:00-07:00".
+(config.json "comfyui_url", else the laptop's ComfyUI) | cloud (a hosted service with the owner's key, sonomill/covers/cloud.py;
+ai_cloud_fallback also uses it on a night ComfyUI doesn't answer); ai_per_night; ai_cloud_per_day; ai_quiet_hours_only with
+ai_quiet_hours "01:00-07:00".
 With AI off, or on the Light preset, `run` does nothing.
 
 The ComfyUI graph is a workflow file in ComfyUI's API format. The shipped one (cover_ai_workflow.json) uses only core
@@ -297,25 +299,44 @@ def comfy_url(cfg, raw=None):
 
 
 # --------------------------------------------------------------------------------------------------- one song
-def paint(vid, row, cfg, comfy, covers):
-    """-> output path. Raises on any failure (the caller records it and moves on)."""
+def _canvas_for(vid, row, covers):
     src = R.original_path(vid, covers)
     if src is None:
         raise FileNotFoundError("no original kept")
     im = R._rgb(src)
     shape, info = R.classify(im, has_title=row.get("shape") == "wide_title", text_only=row.get("shape") == "text_card")
     base, mask = canvas(im, row.get("method") or "ai_outpaint", info)
-    img_name = comfy.upload(base, "sonomill_%s.png" % vid)
-    mask_name = comfy.upload(mask, "sonomill_%s_mask.png" % vid)
-    out = comfy.run(workflow_graph(img_name, mask_name, random.randint(1, 2 ** 31), prompt=PROMPTS.get(shape), shape=shape))
-    if out.size != base.size:
-        out = out.resize(base.size, Image.LANCZOS)
-    out = finish(out, base, mask, cfg.get("ai_edge"))
+    return shape, base, mask
+
+
+def _save_out(vid, out, covers):
     d = covers / "ai-out"
     d.mkdir(parents=True, exist_ok=True)
     p = d / (vid + ".png")
     out.save(p)
     return p
+
+
+def paint_cloud(vid, row, cfg, service, covers):
+    """Like paint(), through a hosted service (sonomill.covers.cloud). The service only sees a 496 px copy of the canvas,
+    so its middle is softer than the original: "repaint" becomes "blend" here, and the original stays in the middle."""
+    shape, base, mask = _canvas_for(vid, row, covers)
+    out = service.paint(base, seed=random.randint(1, 2 ** 31))
+    if out.size != base.size:
+        out = out.resize(base.size, Image.LANCZOS)
+    edge = cfg.get("ai_edge")
+    return _save_out(vid, finish(out, base, mask, "blend" if edge not in ("keep_original", "blend") else edge), covers)
+
+
+def paint(vid, row, cfg, comfy, covers):
+    """-> output path. Raises on any failure (the caller records it and moves on)."""
+    shape, base, mask = _canvas_for(vid, row, covers)
+    img_name = comfy.upload(base, "sonomill_%s.png" % vid)
+    mask_name = comfy.upload(mask, "sonomill_%s_mask.png" % vid)
+    out = comfy.run(workflow_graph(img_name, mask_name, random.randint(1, 2 ** 31), prompt=PROMPTS.get(shape), shape=shape))
+    if out.size != base.size:
+        out = out.resize(base.size, Image.LANCZOS)
+    return _save_out(vid, finish(out, base, mask, cfg.get("ai_edge")), covers)
 
 
 BLEND_PX = 64                    # "blend": how far the transition reaches into the kept picture
@@ -373,7 +394,12 @@ def apply_one(vid, covers, lib=None, mp3=None):
 
 
 # --------------------------------------------------------------------------------------------------- commands
-def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=None):
+def _cloud(cloud):
+    from sonomill.covers import cloud as C
+    return cloud if cloud is not None else C.Cloudflare()
+
+
+def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=None, cloud=None):
     cfg = S.load(True)
     covers = covers_dir(covers)
     if not S.ai_on(cfg):
@@ -388,17 +414,36 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
     if dry or not todo:
         log("%d covers waiting for AI; this run would paint %d" % (len(queue(covers)), len(todo)))
         return {"done": 0, "would": len(todo)}
-    url = comfy_url(cfg)
-    comfy = comfy or Comfy(url)
-    worker = cfg["ai_where"] == "remote" and _on_worker(url)
-    if worker:
-        held = _worker_held(url)
-        if held:
-            log("the Worker is not free, so no cover was started: %s" % held)
-            return {"done": 0, "skipped": "worker busy"}
-    if not comfy.alive():
-        log("ComfyUI does not answer at %s" % url)
-        return {"done": 0, "skipped": "comfyui down"}
+    from sonomill.covers import cloud as C
+    service, url, worker, down = None, "", False, False
+    if cfg["ai_where"] != "cloud":
+        url = comfy_url(cfg)
+        comfy = comfy or Comfy(url)
+        worker = cfg["ai_where"] == "remote" and _on_worker(url)
+        if worker:
+            held = _worker_held(url)
+            if held:
+                log("the Worker is not free, so no cover was started: %s" % held)
+                return {"done": 0, "skipped": "worker busy"}
+        down = not comfy.alive()
+        if down:
+            if not cfg["ai_cloud_fallback"]:
+                log("ComfyUI does not answer at %s" % url)
+                return {"done": 0, "skipped": "comfyui down"}
+            log("ComfyUI does not answer at %s: using the cloud service instead" % url)
+            worker = False
+    if cfg["ai_where"] == "cloud" or down:
+        try:
+            service = _cloud(cloud)
+        except C.CloudStop as e:
+            C.note_stop(covers, e, now.timestamp() if now else None)
+            log("cloud covers: %s" % e)
+            return {"done": 0, "skipped": "cloud: %s" % e}
+        left = C.left_today(covers, cfg["ai_cloud_per_day"])
+        if not left:
+            log("cloud covers: today's %d are used (resets at 00:00 UTC)" % cfg["ai_cloud_per_day"])
+            return {"done": 0, "skipped": "cloud day limit"}
+        todo = todo[:left]
     st = load_state(covers)
     done = failed = 0
     try:
@@ -413,9 +458,13 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
                     break
             vid = row["id"]
             try:
-                if cfg["ai_where"] == "remote":
-                    _mark(url, hold=PAINT_WAIT_S)
-                paint(vid, row, cfg, comfy, covers)
+                if service is not None:
+                    paint_cloud(vid, row, cfg, service, covers)
+                    C.count_one(covers)
+                else:
+                    if cfg["ai_where"] == "remote":
+                        _mark(url, hold=PAINT_WAIT_S)
+                    paint(vid, row, cfg, comfy, covers)
                 stat = "review"
                 if not cfg["hold_ai_for_review"]:
                     stat = "applied" if apply_one(vid, covers, lib) else "done"
@@ -423,6 +472,10 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
                 update_state(covers, {vid: st[vid]})
                 done += 1
                 log("cover %s: %s" % (vid, stat))
+            except C.CloudStop as e:
+                C.note_stop(covers, e)
+                log("cloud covers stopped for tonight: %s" % e)
+                break
             except Exception as e:
                 n = (st.get(vid) or {}).get("fails", 0) + 1
                 st[vid] = {"status": "failed" if n >= 3 else "retry", "fails": n, "t": int(time.time()), "error": str(e)[:200]}
@@ -430,7 +483,7 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
                 failed += 1
                 log("cover %s: failed (%s)" % (vid, e))
     finally:
-        if cfg["ai_where"] == "remote":
+        if cfg["ai_where"] == "remote" and service is None:
             _unload(url, log)
     return {"done": done, "failed": failed}
 

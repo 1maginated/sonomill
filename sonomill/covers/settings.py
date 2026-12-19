@@ -72,7 +72,11 @@ DEFAULTS = {
     "shapes": dict(PRESETS["light"]),
     "official_art": "off",           # off | official_uploads | all_matches
     "fill": "blur",                  # the CPU fill "auto" and the AI fallbacks use: blur | mirror
-    "ai_where": "off",               # off | local (this computer's GPU) | remote (ComfyUI on another computer)
+    "ai_where": "off",               # off | local (this computer's GPU) | remote (ComfyUI on another computer) | cloud
+    # 18 Dec 2026 (roadmap 58): a hosted image service with the owner's own key (sonomill/covers/cloud.py). "cloud" uses only
+    # it; ai_cloud_fallback lets local/remote use it on a night ComfyUI doesn't answer. Off unless the owner picks it.
+    "ai_cloud_fallback": False,
+    "ai_cloud_per_day": 70,          # covers sent to the cloud per UTC day (Cloudflare's free allowance resets at 00:00 UTC)
     "ai_model": "flux2_klein_4b",    # flux2_klein_4b (~8.4 GB VRAM) | sdxl_controlnet (8 GB cards)
     "ai_live_action": False,         # also outpaint real people (AI may draw odd faces at the edges)
     "ai_quiet_hours_only": True,
@@ -88,7 +92,7 @@ CHOICES = {
     "preset": tuple(PRESET_LABEL),
     "official_art": ("off", "official_uploads", "all_matches"),
     "fill": ("blur", "mirror"),
-    "ai_where": ("off", "local", "remote"),
+    "ai_where": ("off", "local", "remote", "cloud"),
     "ai_model": ("flux2_klein_4b", "sdxl_controlnet"),
     "ai_edge": ("repaint", "keep_original", "blend"),
 }
