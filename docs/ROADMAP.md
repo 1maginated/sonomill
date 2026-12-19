@@ -422,6 +422,9 @@ with any check still to run on the server named.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
          Same site design and tokens, no new colours. (Should)
+         *README part built 19 Dec:* the owner picked the README's three screenshots; they are now one designed
+         banner (`docs/media/sonomill-banner.webp`, drawn by `design-system/scripts/readme-banner/banner.py`).
+         Still open: the website hero line and its cards.
 11. Promo video, paused until about 19 Dec (PR #127). G4 launch waits for 31 and 11.
 48. Existing music libraries (owner, 16 Dec: "a section for users who already have music"). Today Mixes, genres and
     the tag jobs read MP3s only, cover and tag jobs touch only songs Sonomill added, and listeners can't share one

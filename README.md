@@ -6,9 +6,7 @@
 # Sonomill
 
 <p align="center">
-  <img src="site/img/dashboard-today.webp" width="560" alt="The Sonomill admin dashboard Today page with demo data: music is up and everything is safe, a Needs you list, and recent jobs with their health">
-  <img src="site/img/listener-home.webp" width="168" alt="The Sonomill listener page Home on a phone: the song playing now with its cover and a Your week card with plays per day">
-  <img src="site/img/listener-find.webp" width="168" alt="The Sonomill listener page Find on a phone: a search lists four songs on the server, each with its cover">
+  <img src="docs/media/sonomill-banner.webp" width="880" alt="Sonomill, the all-in-one companion for Navidrome, with demo data: the admin dashboard's Today page says music is up and everything is safe, and two phones show the listener page, Home with the song playing now and a Your week card, and Find a song listing four songs on the server">
 </p>
 
 **Sonomill is the all-in-one companion for [Navidrome](https://www.navidrome.org/).** It builds daily mixes from what
