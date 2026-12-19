@@ -39,6 +39,8 @@
     "_note": "Daily mixes (daily-mixes.py, mixplan.py). By default one 'Daily - <genre>' mix per listener for each of their top genres (auto_genre_mixes of them). genre_mixes replaces that with a fixed list; themes adds Wild Card themes. Format: mixplan.py.",
     "auto_genre_mixes": 5
   },
+  "video_mixes": {"_note": "Long YouTube mixes (one video, many songs; mix-detect.py class 'mix', never talk). Where they go for a listener who hasn't picked: list (a 'YouTube mixes' list of their own, kept out of the Daily mixes), mixed (the list, and in the Daily mixes too) or never. Each listener picks on their Home page (mixlist.py, roadmap 48i).",
+                  "default": "list"},
   "activity_tags": [],
   "tempo_tags": {"_note": "Slowed / Sped Up / Nightcore in the Genre field, decided by the song title (tempo_tags.py, docs/TEMPO-TAGS.md). tiers: also write the measured tier next to it, such as Slowed (Heavy). mixes: how many of these songs daily mixes get by default (mixed, fewer, none); each listener can change it on their Home page. Edit in Admin > Library > Activity tags.",
                  "enabled": true, "names": {"slowed": "Slowed", "sped": "Sped Up", "nightcore": "Nightcore"},

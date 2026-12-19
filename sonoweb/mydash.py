@@ -33,6 +33,7 @@ PLATFORMS = {
 }
 POOLS = ("default", "shared", "own")
 TEMPO_CHOICES = ("default", "mixed", "fewer", "none")   # 9 Dec 2026 (roadmap item 15): Slowed / Sped Up songs in my mixes
+VIDEO_CHOICES = ("never", "list", "mixed")              # 18 Dec 2026 (roadmap 48i step 2): long YouTube mixes (mixlist.py)
 PREFS_FILE = "listener-prefs.json"
 
 
@@ -475,7 +476,7 @@ def prefs(uid):
             "discovery_max": S.dash()["discovery_max_per_week"],
             "discovery_locked": owner,
             "onboarding_pool": user_pool(uid) or "default", "pool_default": S.onboarding()["pool"],
-            "notifications": None, **_tempo_prefs(uid)}
+            "notifications": None, **_tempo_prefs(uid), **_video_prefs(uid)}
 
 
 def _tempo_prefs(uid):
@@ -491,6 +492,20 @@ def _tempo_prefs(uid):
         st = {"enabled": True, "mixes": "mixed", "names": {"slowed": "Slowed"}, "fewer_share": 0.25}
     return {"tempo_in_mixes": p if p in TEMPO_CHOICES else "default", "tempo_default": st["mixes"],
             "tempo_on": bool(st["enabled"]), "tempo_share": st["fewer_share"]}
+
+
+def _video_prefs(uid):
+    """The listener's "video_mixes" choice (never | list | mixed), None until they pick, and the server default.
+    video_asked is False until they pick, so Home asks them once (owner, 18 Dec 2026: each listener decides)."""
+    p = (_read_json(_prefs_file(uid), {}) or {}).get("video_mixes")
+    try:
+        import mixlist
+        import mixplan
+        import sonopaths
+        default = mixlist.video_default(mixplan.read_config(sonopaths.CONFIG_FILE))
+    except Exception:
+        default = "list"
+    return {"video_mixes": p if p in VIDEO_CHOICES else None, "video_default": default, "video_asked": p in VIDEO_CHOICES}
 
 
 def save_prefs(uid, changes):
@@ -521,6 +536,18 @@ def save_prefs(uid, changes):
         tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
         tmp.replace(f)
         msgs.append("slowed versions")
+    if "video_mixes" in changes:
+        v = str(changes["video_mixes"])
+        if v not in VIDEO_CHOICES:
+            raise ValueError("Unknown choice.")
+        f = _prefs_file(uid)
+        cur = _read_json(f, {}) or {}
+        cur["video_mixes"] = v
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_name(f.name + ".tmp")
+        tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+        tmp.replace(f)
+        msgs.append("YouTube mixes")
     if "discovery" in changes or "discovery_per_week" in changes:
         if uid == u.OWNER_UID:
             raise ValueError("Your own Discovery settings stay in users.py.")

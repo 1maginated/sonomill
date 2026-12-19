@@ -433,12 +433,15 @@ with any check still to run on the server named.
          choice decides whether it reaches their Daily mixes. (Should, after 48c and with 48e)
          **Built:** step 1 (18 Dec): `formats.chapters()` reads ID3 CHAP frames, Vorbis CHAPTERnnn comments and MP4
          chapters, and mix-detect classes any file of 6 min or more with 2 or more chapters as a mix (new chapters
-         column). Steps 2 to 4 next.
+         column). Step 2, the list and each listener's choice (18 Dec): files classed "mix" (never talk) are video mixes;
+         each listener picks never, list (the default, as the owner chose) or mixed in, once on Home or any time in
+         Preferences, and daily-mixes.py writes their "YouTube mixes" list and lets mixes into their Daily mixes only on
+         "mixed in". Writing a Mix tag into the files waits for the owner's yes (48c's switch). Steps 3 and 4 next.
          Talk comes first (checked 18 Dec): a podcast or long talk video with chapters is classed as a mix too, but
          talkclass still judges it by sound (only a mix with mix words in its title counts as a music sign there), and
-         mixlist leaves both mixes and talk out of the Daily mixes, so today it stays out either way. Steps 2 and 3 must
-         keep that: a file talkclass calls talk, or the owner marks as talk in Library > Talk, gets no Mix label, no place
-         in the mixes list and no "mixed in", and a Talk tab "song" answer doesn't bring a chaptered file into mixes.
+         step 2 takes talk out of the video mixes, so a talk file never reaches the mixes list or "mixed in". Step 3
+         must keep that: a file talkclass calls talk, or the owner marks as talk in Library > Talk, gets no Mix label,
+         and a Talk tab "song" answer doesn't bring a chaptered file into mixes.
 51. Ship the Sonomill Bridge plugin (added 17 Dec): the Navidrome plugin prototype sends every player's plays to
     Sonomill and fills Navidrome's Instant Mix with Sonomill's similar songs. Finish it, test it on Navidrome 0.64 and
     up, and let the installer add it. Done when Instant Mix in any player uses Sonomill's picks. (Should)

@@ -100,6 +100,7 @@ import mixrefresh as _mixrefresh      # 15 Dec 2026, roadmap 28c: "Refresh now" 
 #   blend               : songs tagged with 2+ real genres (activity tags don't count)
 #   rare                : songs whose genres are all small ones (fewer than RARE_GENRE_MAX songs)
 #   feature             : (audio feature, (low, high)) slice of your library, 0 = lowest, 1 = highest
+VIDEO_LIST = "YouTube mixes"   # 48i step 2 (mixlist.VIDEO_LIST): one list per listener, from their own video mixes
 WILD_CARD = {"name": "Daily - Wild Card", "count": 40, "cooldown": 3}
 RARE_GENRE_MAX = 25
 CONTEXT_TAGS = set()        # lower-case activity tag names; main() fills it from mixplan.plan()
@@ -111,6 +112,15 @@ def tempo_pref():
     try:
         p = Path(str(_users.state_dir())) / "listener-prefs.json"
         return (json.loads(p.read_text(encoding="utf-8-sig")) or {}).get("tempo_in_mixes")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def video_pref():
+    """This listener's "video_mixes" choice (never | list | mixed) from listener-prefs.json, or None (48i step 2)."""
+    try:
+        p = Path(str(_users.state_dir())) / "listener-prefs.json"
+        return (json.loads(p.read_text(encoding="utf-8-sig")) or {}).get("video_mixes")
     except (OSError, ValueError, AttributeError):
         return None
 
@@ -652,10 +662,21 @@ def main():
     songs = normal_songs
     # 20 Nov 2026 (C:/navidrome/mixlist.py, docs/BACKLOG.md PL-02): video mixes and loops stay out of the Daily mixes.
     # Missing or broken list = nothing excluded (old behaviour).
+    # 18 Dec 2026 (roadmap 48i step 2): this listener's "video_mixes" choice. "mixed" lets video mixes (class "mix", never
+    # talk) into the Daily mixes; "list" and "mixed" also get a "YouTube mixes" list (1c below); "never" gets neither.
+    video_rels, video_choice = [], None          # None: mixlist unavailable, leave any list as it is
     try:
         sys.path.insert(0, str(_sp.NAV))
         import mixlist
         _mx = mixlist.stems()
+        try:
+            video_choice = mixlist.video_choice(video_pref(), _mixplan.read_config(_sp.CONFIG_FILE))
+            _vid = mixlist.video_mix_stems()
+        except Exception:
+            video_choice, _vid = mixlist.VIDEO_DEFAULT, set()
+        video_rels = [k for k in songs if song_key(k) in _vid]
+        if video_choice == "mixed" and _vid:
+            _mx = _mx - _vid
         if _mx:
             songs = {k: g for k, g in songs.items() if song_key(k) not in _mx}
     except Exception:
@@ -808,6 +829,26 @@ def main():
     if trial_list:
         if write_if_changed(out_dir / "Daily - Discovery.m3u8", m3u_text("Daily - Discovery", [pfx + t for t in trial_list]), args.dry_run):
             print(f"{stamp()} Daily - Discovery: {len(trial_list)} trial songs" + (" (dry run)" if args.dry_run else ""))
+
+    # 1c. 48i step 2: the listener's own "YouTube mixes" list, newest first; removed when they choose "never". With no video
+    # mixes found (or mixlist unavailable) an existing list is left as it is, so a missing report never wipes it.
+    vpath = out_dir / f"{safe_filename(VIDEO_LIST)}.m3u8"
+    if video_choice in ("list", "mixed") and video_rels:
+        def _newest(rel):
+            try:
+                return -(lib / rel).stat().st_mtime
+            except OSError:
+                return 0
+        vlist = sorted(sorted(video_rels), key=_newest)
+        if write_if_changed(vpath, m3u_text(VIDEO_LIST, [pfx + t for t in vlist]), args.dry_run):
+            print(f"{stamp()} {VIDEO_LIST}: {len(vlist)} video mixes" + (" (dry run)" if args.dry_run else ""))
+    elif video_choice == "never" and vpath.exists():
+        if not args.dry_run:
+            try:
+                vpath.unlink()
+            except OSError as e:
+                warn_once("video-list", f"{VIDEO_LIST} not removed: {e!r}")
+        print(f"{stamp()} {VIDEO_LIST}: removed (this listener chose never)" + (" (dry run)" if args.dry_run else ""))
 
     # 2. audio features (used by the mood mixes and by some Wild Card themes)
     energy, msg, ranks = load_energy(args.audio, songs)
