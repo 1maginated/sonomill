@@ -301,6 +301,14 @@ with any check still to run on the server named.
     docs/designs/wallpapers-26.md, PRIVACY.md updated. Browser check at phone and desktop, light and dark **[PC]**)
 21, 22. **Built:** source song counts (PR #139) and labelled play counts (PR #140). Mix counts checked in 36e.
 
+59. Listener page look (owner's notes, 19 Dec): in light mode the wallpaper gets a white wash and the text a pale glow
+    (the light scrim runs from 30% to 58% white, and the on-wallpaper text shadow is the light shell colour), so
+    pictures look washed out; and the built-in wallpapers (dusk, fern, city ...) are plain photos. Make the light-mode
+    scrim and text shadow lighter where contrast allows, and draw a set of built-in wallpapers in Sonomill's own style
+    in a few colourways, so the wallpaper-colour tokens (26) have something designed to take from. The app's own
+    colours stay as they are (owner, 16 Dec). Done when light mode keeps a picture's colours and the new set ships.
+    Browser check at phone and desktop, light and dark. (Should)
+
 **Theme F. Setup and settings** (owner, 14 Dec: "most things should be configurable")
 
 41. Settings screens for what today needs a file edit, one PR each, in this order (answers 2 to 4 in the design note):
@@ -345,6 +353,17 @@ with any check still to run on the server named.
     cloud had no browser), then one real fresh install. (Should)
 20, 23, 18, 19. **Built:** storage guard (PR #135), Admin footer link to Navidrome (PR #141), admins are owners
     (PR #131, cookie path PR #136), cover seam setting (PR #137).
+
+60. Settings pages with less empty space (owner's notes, 19 Dec: "lots of dead space on the admin dashboard
+    settings"): a layout pass over Settings so short sections share a row on a wide screen and long ones take the
+    full width, the way System already does. Done when no Settings page shows a mostly empty column at 1440 px.
+    Browser check. (Could)
+61. Services & keys says whether each key works (owner's notes, 19 Dec: "it should only be green if Sonomill can ping
+    the service"): a **Test** for each row that makes one small call to that service with what was entered (Last.fm,
+    MusicBrainz contact, MyAnimeList, hosted AI, AcoustID, Lidarr, Cloudflare, backup repository, ntfy) and shows
+    "Works", or the service's own reason it refused, with the time it was checked. "Saved" stays grey until a test
+    passes, and a value in the wrong shape (a MyAnimeList Client ID is 32 letters and digits) is caught before saving.
+    Keys still never leave the server except to their own service. Done when a wrong key shows as not working. (Should)
 
 **Theme G. Updates and releases**
 
@@ -392,6 +411,15 @@ with any check still to run on the server named.
 
 31. Brand review and repo-root cleanup **[owner]**: lead with the result, keep one "built on yt-dlp" line, AI-help note
     near the top of the README, scripts out of the root. Before the relaunch post (G4). (Should)
+    31b. Repo root cleanup, raised to next in the cloud queue (owner's notes, 19 Dec: "ruining our first impression").
+         115 Python files still sit in the root. They move into `sonomill/` one area per PR, the way audio, tags,
+         covers, lyrics and ops already did: each keeps a few-line stand-in at its old path, because the server's
+         tasks, run-digest.ps1 and habits run them by path. The stand-ins go together after the next stable release
+         (owner's yes, Dec). Order: listening and taste, mixes and radio, discovery, AI and models, Worker, users and
+         accounts, then the rest. Done when the root holds only the entry points, config examples and docs. (Must)
+    31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
+         with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
+         Same site design and tokens, no new colours. (Should)
 11. Promo video, paused until about 19 Dec (PR #127). G4 launch waits for 31 and 11.
 48. Existing music libraries (owner, 16 Dec: "a section for users who already have music"). Today Mixes, genres and
     the tag jobs read MP3s only, cover and tag jobs touch only songs Sonomill added, and listeners can't share one
@@ -658,6 +686,14 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   packaged installs) and 46 (`update-check.json` shipped in the repo).
 - New item 37b: the Worker reports its version so the dashboard can say whether it's in step with the server. Alerts
   now record whether they reached ntfy (PR #198), and Get started shows whether the Worker is connected.
+
+### Changes this update (19 Dec 2026)
+
+- From the owner's notes doc: new items 59 (listener page look), 60 (Settings layout), 61 (Services & keys test),
+  31b (repo root cleanup, now next in the cloud queue) and 31c (website). Fixed straight away on their own PRs: the
+  AI lyrics list names songs and shows their lyrics, Library > Health is now File check, the alert level menus no
+  longer cut off, cover Redo repaints songs that had an AI cover (why the laptop made none), and browser listens
+  show on the listener's Home.
 
 ### Changes this update (18 Dec 2026)
 
