@@ -1,0 +1,1 @@
+- Library > File check: songs with no genre have "Try the genre again", which asks first and puts the song back on the next nightly genre pass. Before, the genre pass never looked at a song a second time.

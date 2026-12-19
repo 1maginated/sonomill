@@ -41,6 +41,11 @@ bytes differ (a re-encode).
    checked again first (still there, same audio as the copy kept) and Sonomill's own songs never move. Every move is
    recorded in `digest\health-fixes\<run>.json`; Recent fixes on the page has Undo, which skips a file whose place is
    taken and can be tried again. The question says that Navidrome forgets the moved copies' plays, stars and playlist
-   places. Next: re-download, cover and genre buttons.
+   places. Try the genre again is built (19 Dec): on a No genre song it asks, then lists the song's key in
+   `<app folder>\genre-redo.json` (`sonomill/tags/genre_redo.py`). The nightly genre pass classifies a listed song
+   again even when it has a verdict (it otherwise never looks at a song twice) and takes it off the list once done.
+   Songs Sonomill didn't add need the 48c switch first, as for every genre write. Next: download again (a broken
+   song Sonomill added: quarantine it and let the next sync fetch it) and a cover for songs with none (looked up on
+   the Cover Art Archive; the AI covers only outpaint YouTube thumbnails, so they don't fit songs with no picture).
 
 Done when every copy and broken file shows once, with a fix.

@@ -31,17 +31,24 @@ function styleOnce() {
   const s = document.createElement('style'); s.id = 'lh-css'; s.textContent = CSS; document.head.appendChild(s);
 }
 
-function row(it, again) {
+let WAITING = [];   // song keys on the genre pass's try-again list (panel data genre_waiting)
+
+function row(it, again, waiting) {
   const keep = !again && it.kind === 'copies';
   const paths = (it.paths || []).map(p => keep
     ? `<div class="lh-copy"><span class="lh-path">${esc(p)}</span><button type="button" class="btn" data-keep="${esc(p)}" data-item="${esc(it.id)}">Keep this one</button></div>`
     : `<span class="lh-path">${esc(p)}</span>`).join('');
   const detail = it.detail ? `<div class="muted">${esc(it.detail)}</div>` : '';
   const fix = !again && it.fix_text ? `<div class="muted lh-fix">${esc(keep ? 'Pick the copy to keep. The others move to the duplicates quarantine, and you can undo it.' : it.fix_text)}</div>` : '';
+  // 48f step 3b (19 Dec 2026): a "No genre" song can go back to the nightly genre pass
+  const queued = it.kind === 'no_genre' && (it.keys || []).some(k => (waiting || []).includes(k));
+  const genre = !again && it.kind === 'no_genre'
+    ? (queued ? '<span class="muted">Waiting for tonight\u2019s genre pass</span>' : `<button type="button" class="btn" data-genre="${esc(it.id)}">Try the genre again</button>`)
+    : '';
   const btn = again
     ? `<button type="button" class="btn" data-unignore="${esc(it.id)}">Show again</button>`
     : `<button type="button" class="btn" data-ignore="${esc(it.id)}">Ignore</button>`;
-  return `<div class="lh-row"><div>${paths}${detail}${fix}</div>${btn}</div>`;
+  return `<div class="lh-row"><div>${paths}${detail}${fix}</div><div class="lx-btns">${genre}${btn}</div></div>`;
 }
 
 function fixesSection(fixes) {
@@ -56,7 +63,7 @@ function fixesSection(fixes) {
 }
 
 function kindSection(kind, title, list, count) {
-  const rows = list.map(it => row(it, false)).join('');
+  const rows = list.map(it => row(it, false, WAITING)).join('');
   const cut = count > list.length ? `<p class="muted">Showing ${num(list.length)} of ${num(count)}.</p>` : '';
   return section({ id: 'lh-' + kind, ic: kind === 'broken' ? 'triangle-alert' : kind === 'no_cover' ? 'image' : kind === 'no_genre' ? 'list-checks' : 'layers',
     title, sub: `${num(count)} to look at`, cls: 'full', body: `<div class="lh-list">${rows}</div>${cut}` });
@@ -90,6 +97,7 @@ export function mount(root) {
       const tiles = d.kinds.map(k => `<div class="kpi"><b>${num(d.counts[k])}</b><span>${esc(d.titles[k])}</span></div>`).join('');
       head = section({ id: 'lh', ic: 'scan-eye', title: 'File check', cls: 'full',
         sub: d.total ? `${num(d.total)} to look at` : 'nothing needs a look', body: intro + `<div class="kpis lx-gap">${tiles}</div>` });
+      WAITING = d.genre_waiting || [];
       const lists = d.kinds.filter(k => d.counts[k]).map(k =>
         kindSection(k, d.titles[k], d.items.filter(it => it.kind === k), d.counts[k])).join('');
       const ign = d.ignored ? section({ id: 'lh-ignored', ic: 'x', title: 'Ignored', sub: `${num(d.ignored)} ${plural(d.ignored, 'item', 'items')}`, cls: 'full',
@@ -125,6 +133,7 @@ export function mount(root) {
     if (scan) scan.addEventListener('click', () => run(scan, 'scan', {}));
     root.querySelectorAll('[data-ignore]').forEach(b => b.addEventListener('click', () => run(b, 'ignore', { id: b.dataset.ignore })));
     root.querySelectorAll('[data-unignore]').forEach(b => b.addEventListener('click', () => run(b, 'unignore', { id: b.dataset.unignore })));
+    root.querySelectorAll('[data-genre]').forEach(b => b.addEventListener('click', () => run(b, 'genre', { id: b.dataset.genre })));
     root.querySelectorAll('[data-keep]').forEach(b => b.addEventListener('click', () => run(b, 'keep', { id: b.dataset.item, keep: b.dataset.keep })));
     root.querySelectorAll('[data-undo]').forEach(b => b.addEventListener('click', () => run(b, 'undo', { run: b.dataset.undo })));
   }

@@ -462,8 +462,9 @@ with any check still to run on the server named.
          **Built:** step 1 (18 Dec), the read-only report `sonomill/ops/library_health.py`
          (docs/designs/library-health-48f.md). Step 2 (18 Dec): the Library > Health page, with Scan now, Ignore and
          Show again; nothing on it changes a song. Step 3a (18 Dec): Keep this one on copies of the same audio moves
-         the other copies out of the library to a duplicates quarantine after asking, with Undo. Next: re-download,
-         cover and genre buttons, each asking first.
+         the other copies out of the library to a duplicates quarantine after asking, with Undo. Step 3b part 1
+         (19 Dec): Try the genre again on a No genre song, after asking, puts it back on the nightly genre pass. Next:
+         download again (broken songs Sonomill added) and a cover for songs with none, each asking first.
     48g. Rename and sort files, opt-in (added 17 Dec): tidy folder and file names from the tags. Off by default, with a
          preview first and an undo, offered in Get started next to the 48c switch. Done when the preview matches the
          result and undo puts every name back. (Could)
