@@ -520,8 +520,9 @@ with any check still to run on the server named.
 53. Follow an artist, get new releases: Sonomill checks MusicBrainz for new releases and fetches them, with an option to
     fill in the whole discography. Done when a new album from a followed artist arrives by itself. (Should)
     **Step 1 built** (18 Dec): follow by MusicBrainz id and list new albums, EPs and singles
-    (`python -m sonomill.ops.follow`); plan in docs/designs/follow-artists-53.md. Next: the dashboard page and nightly
-    check, then fetching through the request queue.
+    (`python -m sonomill.ops.follow`); plan in docs/designs/follow-artists-53.md. **Step 2 built** (19 Dec): Library >
+    Following (follow by name with a namesake picker, the new-release list with Clear and Clear all, Check now) and a
+    nightly step (run-digest.ps1 and the scheduler). Next: fetching through the request queue. Browser check **[PC]**.
 54. Send album requests to Lidarr: for people who already run Lidarr, hand requests and followed artists to it instead
     of downloading inside Sonomill. Done when a request made in Sonomill shows up in Lidarr. (Could)
     **Step 1 built** (18 Dec): the Lidarr connection and a command line to add an artist or want one album

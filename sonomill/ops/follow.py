@@ -3,8 +3,9 @@ r"""follow.py - follow an artist, hear about their new releases (roadmap 53 step
 The admin follows an artist by name; Sonomill finds them on MusicBrainz (the free, open music database) and keeps the
 artist's MusicBrainz id, so two artists with one name don't mix. A check looks at each followed artist's albums, EPs
 and singles and lists the ones that came out since the artist was followed and that Sonomill hasn't listed before. The
-list is digest\new-releases.json; step 2 shows it on the dashboard and runs the check nightly, step 3 fetches what the
-admin picks, and step 4 adds "fill in the whole discography".
+list is digest\new-releases.json. Step 2 (19 Dec): the dashboard's Library > Following page (panels/follow_artists.py)
+follows by name, shows the list with Clear, and the nightly run calls `check`. Step 3 fetches what the admin picks, and
+step 4 adds "fill in the whole discography".
 
 Nothing here downloads or changes the library. MusicBrainz asks for one request a second per server: every call goes
 through extsources' shared gate. Answers are kept a day, not the usual 30, so news shows up.
@@ -202,6 +203,9 @@ def check(digest=None, lib=None, mb=_mb_default, clock=time.time) -> dict:
     marks the new ones seen. -> the report {at, checked, failed, items}; items stay on it until the admin clears them
     (step 2), newest first."""
     data = load(digest)
+    if not data["artists"]:                       # the nightly step: no one followed, so no library scan and no writes
+        rep = load_report(digest)
+        return {"at": rep.get("at"), "checked": 0, "failed": [], "items": list(rep.get("items") or [])}
     lib = lib or _lib()
     disk = _albums_on_disk(lib)
     old = load_report(digest)
@@ -238,6 +242,22 @@ def check(digest=None, lib=None, mb=_mb_default, clock=time.time) -> dict:
     save(data, digest)
     durable.atomic_write_json(str(report_path(digest)), report)
     return report
+
+
+def clear(rg_ids=None, digest=None) -> int:
+    """Take releases off the new-release list (step 2, the dashboard's Clear and Clear all): the given release-group ids,
+    or every one when rg_ids is None. They stay marked seen, so a later check never lists them again. -> how many went."""
+    rep = load_report(digest)
+    items = list(rep.get("items") or [])
+    if not items:
+        return 0
+    drop = None if rg_ids is None else {str(r) for r in rg_ids}
+    keep = [] if drop is None else [i for i in items if i.get("rg") not in drop]
+    gone = len(items) - len(keep)
+    if gone:
+        rep["items"] = keep
+        durable.atomic_write_json(str(report_path(digest)), rep)
+    return gone
 
 
 def load_report(digest=None) -> dict:
