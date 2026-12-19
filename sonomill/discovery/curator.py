@@ -515,7 +515,7 @@ def ask_model(prompt, local_only, notes, accept=None):
         headers = {"Content-Type": "application/json"}
         try:
             if kind == "local":
-                import lmgate
+                from sonomill.models import lmgate
                 state, why = lmgate.placement(model)
                 if state != "local":
                     notes.append("%s (local) skipped: %s" % (model, "not loaded, and this job never loads a model" if state == "not loaded" else (why or state)))

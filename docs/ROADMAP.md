@@ -430,6 +430,8 @@ with any check still to run on the server named.
          and the mixes area wait: mixes needs a clean nightly with PR #253 installed first.
          *Area 2 built 19 Dec:* discovery and recommendations (6 scripts) in `sonomill/discovery/`; discovery.py is
          `sonomill.discovery.engine`. Code that started them by file now runs the module.
+         *Area 3 built 19 Dec:* AI and models (7 scripts) in `sonomill/models/`: localmodels.py is `local`,
+         model_presets.py `presets`, models.py `extras`, model-compare.py `compare`, plus lmgate, lmroom and lmwake.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
          Same site design and tokens, no new colours. (Should)

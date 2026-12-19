@@ -72,7 +72,7 @@ class MarkAndFreeTest(Base):
         self.assertEqual(WF.load(), {})
 
     def test_link_model_unloaded_only_while_on_the_laptop(self):
-        import lmgate
+        from sonomill.models import lmgate
         WF.mark("link", name="big")
         WF.mark("link", name="moved")
         places = {"big": ("laptop", ""), "moved": ("local", "")}

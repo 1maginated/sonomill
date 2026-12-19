@@ -155,7 +155,7 @@ def lms_unload(root, model):
 def link_unload(model):
     """A model lmgate.py loaded on the laptop through LM Link: unload it only while it is really on the laptop."""
     try:
-        import lmgate
+        from sonomill.models import lmgate
         state, _ = lmgate.placement(model)
         if state == "unknown":
             return False, "could not tell where %s is loaded; will try again" % model

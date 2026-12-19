@@ -862,7 +862,7 @@ def listen_scores(cands, seeds):
         # 23 Nov 2026: LM Studio's 17 GB model sat in RAM (free 1.0 GiB < 5), so the check skipped every time. Unload idle
         # server models first (lmroom.py records how they were loaded); put them back below, or at the end of run-discovery.ps1.
         try:
-            import lmroom
+            from sonomill.models import lmroom
             room = lmroom.make_room(LISTEN_FREE_GB, by="discovery " + _users.current())
         except Exception as e:
             room = f"room check failed ({e!r})"
@@ -902,7 +902,7 @@ def listen_scores(cands, seeds):
         shutil.rmtree(work, ignore_errors=True)
         if os.environ.get("DISCOVERY_KEEP_ROOM") != "1":      # run-discovery.ps1 sets it and restores once, after every listener
             try:
-                import lmroom
+                from sonomill.models import lmroom
                 lmroom.restore()
             except Exception:
                 pass

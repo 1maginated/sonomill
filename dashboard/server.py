@@ -400,7 +400,7 @@ def _ask_llm(proxied=False):
     model = common.assistant_model() or sonopaths.LLM_MODEL
     if str(HERE.parent) not in sys.path:
         sys.path.append(str(HERE.parent))
-    import lmwake
+    from sonomill.models import lmwake
     wake, idle_min = common.assistant_wake()
     ready, note = lmwake.prepare(base, model, sonokeys.llm_headers(base + "/models"), sonopaths.AI_BACKEND, wake=wake,
                                  ttl_s=idle_min * 60, on_done=lambda res: _ai_cache.update(v=None))

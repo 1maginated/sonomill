@@ -8,7 +8,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import model_presets as P  # noqa: E402
+from sonomill.models import presets as P  # noqa: E402
 
 GB = 1024 ** 3
 
@@ -143,7 +143,7 @@ class Readers(Base):
     """The settings the preset writes are the ones the pipelines read."""
 
     def test_localmodels_reads_the_light_small_model(self):
-        import localmodels
+        from sonomill.models import local as localmodels
         self.write({})
         P.apply("light", backend="lmstudio")
         r = localmodels.roles(self.read())
@@ -151,7 +151,7 @@ class Readers(Base):
         self.assertEqual(r["TAGGER"], "qwen/qwen3.5-2b")
 
     def test_extras_follow_the_preset(self):
-        import models
+        from sonomill.models import extras as models
         self.assertEqual(models.model_for("chat", "ollama", preset="standard"), "qwen3:8b")
         self.assertEqual(models.model_for("chat", "ollama", preset="light"), "qwen3.5:2b")
         self.assertEqual(models.model_for("tagger", "lmstudio", preset="light"), "qwen/qwen3.5-2b")

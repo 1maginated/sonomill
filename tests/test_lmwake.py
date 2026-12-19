@@ -8,7 +8,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-import lmwake  # noqa: E402
+from sonomill.models import lmwake  # noqa: E402
 
 LOCAL = "http://127.0.0.1:1234/v1"
 REMOTE = "http://laptop.tail:1234/v1"

@@ -86,7 +86,7 @@ class MovedDiscoveryTest(unittest.TestCase):
         self.assertIn('"-m", DISCOVERY_MOD', (REPO / "daily-mixes.py").read_text(encoding="utf-8"))
         self.assertIn('"-m", "sonomill.discovery.engine", "promote"', (REPO / "sync.py").read_text(encoding="utf-8"))
         self.assertIn('"-m", CURATOR]', (REPO / "brainreg.py").read_text(encoding="utf-8"))
-        self.assertIn('"sonomill/discovery/curator.py"', (REPO / "localmodels.py").read_text(encoding="utf-8"))
+        self.assertIn('"sonomill/discovery/curator.py"', (REPO / "sonomill" / "models" / "local.py").read_text(encoding="utf-8"))
 
     def test_packaged(self):
         self.assertIn('"sonomill.discovery"', (REPO / "pyproject.toml").read_text(encoding="utf-8"))
