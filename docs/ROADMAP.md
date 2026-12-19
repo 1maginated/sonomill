@@ -402,6 +402,9 @@ with any check still to run on the server named.
     48e. Recognise songs by their sound (added 17 Dec): identify a song from its audio with AcoustID, as beets and
          Picard do, then fill its tags from MusicBrainz. Helps most with brought-in libraries whose tags are wrong or
          missing. Done when a song with no tags gets the right artist, title and album. (Should)
+         **Step 1 built** (18 Dec): `python -m sonomill.tags.soundid scan` lists suggested tags for songs whose title
+         or artist is missing or a placeholder (needs fpcalc and a free AcoustID key in Services & keys); it writes no
+         song. Next: a Library page to review the list and write the tags you accept, with an undo.
     48f. Duplicates and library health report (added 17 Dec): one page listing the same song twice, missing covers,
          broken files and songs with no genre, each with a fix or ignore. Uses 48a's path keys. Done when every
          duplicate and broken file shows once, with a fix. (Should)

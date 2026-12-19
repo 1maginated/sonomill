@@ -69,6 +69,14 @@ SERVICES = {
         "used_by": "taste_sources.py", "get_url": "https://myanimelist.net/apiconfig",
         "get_hint": "Free. Create an API client on MyAnimeList (App Type: other) and paste its Client ID (not the secret).",
         "placeholder": "32 letters and digits", "legacy": None},
+    # 18 Dec 2026 (roadmap 48e): recognise songs with missing tags by their sound
+    "acoustid_key": {
+        "label": "AcoustID key", "kind": "secret",
+        "what": "Lets Sonomill recognise songs whose tags are missing or only say \"Track 01\" by their sound, and suggest "
+                "the right artist, title and album. Only the audio fingerprint and the song's length are sent, to AcoustID.",
+        "used_by": "sonomill/tags/soundid.py (needs fpcalc from Chromaprint)", "get_url": "https://acoustid.org/new-application",
+        "get_hint": "Free. Sign in on AcoustID, register an application and paste its API key.",
+        "placeholder": "10 letters and digits", "legacy": None},
     "ai_api_key": {
         "label": "Hosted AI key", "kind": "secret",
         "what": "Only for ai_backend \"openai\": a hosted OpenAI-style service at ai_url (OpenRouter, Google AI Studio's OpenAI "
