@@ -50,9 +50,11 @@ class Base(unittest.TestCase):
         V._MP3.update(t=0.0, lib=None, map={})
         shapes = {"r1": "wide_title", "r2": "inset_rect", "r3": "wide_title", "w1": "wide_title", "w2": "inset_rect",
                   "f1": "text_card", "ok1": "wide_title", "no1": "wide_title"}
+        queued = time.time() - 1000            # songs were queued before any of the states below were written
         for vid, shape in shapes.items():
             R.save_original(vid, jpeg(1280, 720), covers=self.cov)
-            R.queue_ai(vid, {"method": "ai_outpaint", "shape": shape, "why": "test"}, covers=self.cov)
+            with mock.patch("time.time", return_value=queued):
+                R.queue_ai(vid, {"method": "ai_outpaint", "shape": shape, "why": "test"}, covers=self.cov)
         (self.cov / "ai-out").mkdir()
         now = int(time.time())
         st = {"r1": {"status": "review", "t": now - 30}, "r2": {"status": "review", "t": now - 20},
