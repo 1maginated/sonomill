@@ -1,7 +1,10 @@
 // keys.js - Settings > Services and keys (2 Dec 2026). Each install brings its own keys and contact; nothing defaults to anyone else's.
-// Data and actions: panels/keys.py (list, set, clear, cookie). A saved key is never sent back to the browser: rows show
-// "Saved", where the value comes from and at most its last 4 characters. Paste fields are type=password with autocomplete off.
-import { esc } from '../util.js';
+// Data and actions: panels/keys.py (list, set, clear, cookie, test). A saved key is never sent back to the browser: rows show
+// where the value comes from and at most its last 4 characters. Paste fields are type=password with autocomplete off.
+// 19 Dec 2026 (roadmap 61, owner's notes): a row is green only when a test reached its service with the saved value ("Works");
+// "Saved, not tested" stays grey. Rows marked auto are tested right after Save; ntfy and the webhook send a real test alert,
+// and the backup runs restic, so those only test when pressed.
+import { esc, age } from '../util.js';
 import { post } from '../api.js';
 import { icon } from '../ui/icon.js';
 import { statusPill } from '../ui/pill.js';
@@ -16,8 +19,24 @@ const SOURCE = {
   'config.json': 'From config.json (sources.musicbrainz_contact)',
 };
 
+const TEST_LABEL = { auto: 'Test', button: 'Test', send: 'Send a test alert' };
+
+function testState(r) {
+  const t = r.test;
+  if (!r.set) return statusPill(r.id === 'musicbrainz_contact' ? 'warn' : 'idle', 'Not set');
+  if (!t || t.ok == null) return statusPill('idle', 'Saved, not tested');
+  return t.ok ? statusPill('ok', 'Works') : statusPill('bad', 'Not working');
+}
+
+function testLine(r) {
+  const t = r.test;
+  if (!r.set || !t || !t.why) return '';
+  const when = t.at ? `Checked ${esc(age(Date.now() / 1000 - t.at))} ago: ` : '';
+  return `<p class="kx-test ${t.ok === false ? 'bad' : ''}" role="status">${when}${esc(t.why)}</p>`;
+}
+
 function keyRow(r) {
-  const state = r.set ? statusPill('ok', 'Saved') : statusPill(r.id === 'musicbrainz_contact' ? 'warn' : 'idle', 'Not set');
+  const state = testState(r);
   const shown = r.set ? `<span class="num">${esc(r.shown)}</span> <span class="faint">${esc(SOURCE[r.source] || r.source)}</span>` : '';
   const help = (r.get_url ? `<a href="${esc(r.get_url)}" target="_blank" rel="noopener noreferrer">${r.kind === 'contact' ? 'Why MusicBrainz asks' : 'Get a key'} ${icon('external-link')}</a> ` : '') + esc(r.get_hint || '');
   const type = r.kind === 'secret' ? 'password' : 'text';
@@ -33,6 +52,8 @@ function keyRow(r) {
     <div class="kx-head"><b>${esc(r.label)}</b>${state}${r.local_only ? '<span class="faint kx-own">Owner only</span>' : ''}</div>
     <p class="muted kx-what">${esc(r.what)}</p>
     ${shown ? `<p class="kx-shown">${shown}</p>` : ''}
+    ${testLine(r)}
+    ${r.set && r.test_kind ? `<p class="kx-tests"><button type="button" class="btn sm" data-test="${esc(r.id)}">${esc(TEST_LABEL[r.test_kind] || 'Test')}</button></p>` : ''}
     <p class="sx-foot">Used by: ${esc(r.used_by)}${help ? '. ' + help : ''}</p>
     ${field}</li>`;
 }
@@ -79,6 +100,7 @@ export function mount(root) {
       const r = await post(URL_ACT(name), payload);
       toast(r.message || 'Saved');
       await load();
+      if (name === 'set' && r.row && r.row.test_kind === 'auto') return act('test', { id: r.row.id });
     } catch (e) {
       if (e.status === 409 && e.data && e.data.needs_confirm) {
         if (!await confirmDialog({ title: 'Remove this key?', message: e.data.needs_confirm, confirmLabel: 'Remove', danger: true })) return;
@@ -99,6 +121,14 @@ export function mount(root) {
     act('set', { id: f.dataset.id, value });
   };
   const onClick = ev => {
+    const t = ev.target.closest('[data-test]');
+    if (t) {
+      const label = t.textContent;
+      t.disabled = true;                                // a button stays disabled while its own request runs
+      t.textContent = 'Testing…';
+      act('test', { id: t.dataset.test }).finally(() => { t.disabled = false; t.textContent = label; });
+      return;
+    }
     const b = ev.target.closest('[data-clear]');
     if (!b) return;
     act('clear', { id: b.closest('form').dataset.id });

@@ -19,7 +19,7 @@ import sonokeys as K  # noqa: E402
 import sonopaths  # noqa: E402
 from panels import server_config  # noqa: E402
 
-SECRET = "abcdefghijklmnopqrstuvwxyz123456"
+SECRET = "0123456789abcdef0123456789ab3456"
 
 
 class Ctx:
