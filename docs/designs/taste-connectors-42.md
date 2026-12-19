@@ -87,7 +87,12 @@ Sonomill's own log (same song within 10 minutes) are left out, so Sonomill plays
    (0.45); both may go to Discovery.
    "Send plays to ListenBrainz" is not built in Sonomill on purpose: Navidrome already scrobbles to ListenBrainz once a
    listener adds their token in its Personal settings, so the card says that, and Sonomill keeps no ListenBrainz token.
-   Step 2: a "Daily - ListenBrainz" list under Mixes with the songs of those playlists that are in the library.
+   Step 2 (19 Dec): a "Daily - ListenBrainz" list under Mixes with the songs of those playlists that are in the library
+   (`sonomill/listening/lb_list.py`). daily-mixes.py writes it next to the listener's other Daily lists, in
+   ListenBrainz's order with Daily Jams first, matched by artist and title like the score bonus, 100 songs at most. It
+   reads only the listenbrainz.json step 1 keeps (no extra network), and Navidrome's database at most once per day and per
+   ListenBrainz update. It goes away on disconnect, Taste sources Off, the admin's switch, or fewer than 5 songs here;
+   before the first fetch finishes nothing changes.
 
 Each needs a browser check at phone and desktop, light and dark **[PC]**.
 
