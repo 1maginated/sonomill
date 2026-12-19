@@ -105,7 +105,7 @@ def get():
     if not isinstance(rep, dict):
         data.update(counts=dict.fromkeys(KINDS, 0), items=[], ignored_items=[], ignored=0, files=0, at=None)
         return {"status": "info", "summary": "No scan yet", "data": data,
-                "blocks": [{"type": "text", "text": "No library health scan yet. Scan now on Library > Health."}]}
+                "blocks": [{"type": "text", "text": "No library health scan yet. Scan now on Library > File check."}]}
     items, ignored = _view(rep, ign)
     counts = {k: sum(1 for it in items if it["kind"] == k) for k in KINDS}
     total = sum(counts.values())

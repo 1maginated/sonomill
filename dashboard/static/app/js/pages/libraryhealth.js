@@ -66,7 +66,7 @@ export function mount(root) {
   styleOnce();
   let dead = false, timer = null;
   const grid = inner => `<div class="sys-grid lx lh">${inner}</div>`;
-  const msg = body => grid(section({ id: 'lh', ic: 'scan-eye', title: 'Library health', cls: 'full', body }));
+  const msg = body => grid(section({ id: 'lh', ic: 'scan-eye', title: 'File check', cls: 'full', body }));
   root.innerHTML = msg('<p class="calm-line">Loading the health report...</p>');
 
   async function load() {
@@ -84,11 +84,11 @@ export function mount(root) {
       ${job}<div class="lx-btns"><button type="button" class="btn pri" data-scan ${d.running ? 'disabled' : ''}>Scan now</button></div>${log}`;
     let head;
     if (!d.scanned) {
-      head = section({ id: 'lh', ic: 'scan-eye', title: 'Library health', sub: 'no scan yet', cls: 'full', body: intro });
+      head = section({ id: 'lh', ic: 'scan-eye', title: 'File check', sub: 'no scan yet', cls: 'full', body: intro });
       root.innerHTML = grid(head);
     } else {
       const tiles = d.kinds.map(k => `<div class="kpi"><b>${num(d.counts[k])}</b><span>${esc(d.titles[k])}</span></div>`).join('');
-      head = section({ id: 'lh', ic: 'scan-eye', title: 'Library health', cls: 'full',
+      head = section({ id: 'lh', ic: 'scan-eye', title: 'File check', cls: 'full',
         sub: d.total ? `${num(d.total)} to look at` : 'nothing needs a look', body: intro + `<div class="kpis lx-gap">${tiles}</div>` });
       const lists = d.kinds.filter(k => d.counts[k]).map(k =>
         kindSection(k, d.titles[k], d.items.filter(it => it.kind === k), d.counts[k])).join('');
