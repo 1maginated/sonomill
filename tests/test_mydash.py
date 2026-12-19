@@ -166,6 +166,9 @@ class MyDashTest(HomeTemp):
         self.assertIn("Saved", mydash.add_source("u7", "bandcamp", "https://artist.bandcamp.com/album/first", "First"))
         self.assertEqual([x["platform"] for x in mydash.sources("u7")], ["youtube", "soundcloud", "bandcamp"])
         self.assertEqual(mydash.sources("u7")[1]["state"], "waiting")      # read once the server's SoundCloud sync is on
+        with self.assertRaisesRegex(ValueError, "signs in to Spotify"):   # 18 Dec 2026: the real reason, not just "use a link"
+            mydash.add_source("u7", "deezer", "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", "x")
+        self.assertIn("Saved", mydash.add_source("u7", "deezer", "https://www.deezer.com/playlist/908622995", "Deezer list"))
         with self.assertRaises(ValueError):
             mydash.remove_source("u7", "nope")
 

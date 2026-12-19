@@ -30,6 +30,9 @@ PLATFORMS = {
                    "a SoundCloud playlist link like https://soundcloud.com/artist/sets/name"),
     "bandcamp": ("Bandcamp", re.compile(r"^https://[a-z0-9-]{1,63}\.bandcamp\.com/(album|track)/[A-Za-z0-9_-]{1,120}/?$"),
                  "a Bandcamp album link like https://artist.bandcamp.com/album/name"),
+    # 18 Dec 2026 (roadmap item 52): only the track list is read; each song is found on YouTube Music
+    "deezer": ("Deezer", re.compile(r"^https://(www\.)?deezer\.com/([a-z]{2}(-[a-z]{2})?/)?playlist/\d{1,15}/?(\?[A-Za-z0-9_=&.-]*)?$"),
+               "a public Deezer playlist link like https://www.deezer.com/playlist/1234567890"),
 }
 POOLS = ("default", "shared", "own")
 TEMPO_CHOICES = ("default", "mixed", "fewer", "none")   # 9 Dec 2026 (roadmap item 15): Slowed / Sped Up songs in my mixes
@@ -362,10 +365,17 @@ def add_source(uid, platform, link, name, dry=False):
     if not cfg["self_sources"]:
         raise ValueError("Adding playlists yourself is switched off on this server. Ask the admin.")
     if platform not in PLATFORMS:
-        raise ValueError("Pick YouTube, SoundCloud or Bandcamp.")
+        raise ValueError("Pick YouTube, SoundCloud, Bandcamp or Deezer.")
     label, rx, hint = PLATFORMS[platform]
     link = str(link or "").strip()
     if not rx.match(link):
+        try:                                   # 18 Dec 2026: a Spotify, Tidal or Apple Music link gets the real reason
+            from sonomill.ops import playlist_sync
+            svc = playlist_sync.parse_link(link)[0]
+        except Exception:
+            svc = None
+        if svc in getattr(playlist_sync, "NOT_YET", {}):
+            raise ValueError(playlist_sync.NOT_YET[svc] + " Deezer playlists work today.")
         raise ValueError("Use %s." % hint)
     u = _users()
     raw = _read_json(u.CONFIG, {}) or {}

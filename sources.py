@@ -4,7 +4,8 @@ One file per video id for everyone (archive.txt), many sources per user. The own
 (as before); songs only other listeners hold are in library\_store, and move into FULL PLAYLIST V2 when the owner adds them
 (sync.ps1; Navidrome keeps their id and history across a move, verified on 0.64.2).
 This module owns the per-user side:
-  * a pluggable source interface; YouTube playlists are the only platform today (PLATFORMS)
+  * a pluggable source interface (PLATFORMS): YouTube playlists, and since 18 Dec 2026 Deezer playlists, whose songs are
+    found on YouTube Music (sonomill/ops/playlist_sync.py)
   * membership: the last ACCEPTED read of each source, D:\Music\sources\<uid>\<source id>.ids (order kept, placeholders kept)
   * the read guard: a read under 95% of the last accepted one is held back until the same short count repeats
   * refs(): which users still reference each video id (memberships + Discovery trials and keeps), for prune-removed.py
@@ -260,7 +261,26 @@ def archive_add(vid):
         pass
 
 
-PLATFORMS = {"youtube": YouTubePlaylist}     # a new platform adds a class with read() and download()
+class ServicePlaylist:
+    """18 Dec 2026 (roadmap item 52): a playlist on another music service (Deezer today). Only its track list is read;
+    each song is found on YouTube Music (sonomill/ops/playlist_sync.py, matches cached in MATCH_CACHE) and downloaded
+    exactly like a YouTube playlist's song, so everything after the read is the same."""
+    platform = "deezer"
+
+    def __init__(self, url, cookies=False):
+        self.url, self.cookies = url, cookies
+
+    def read(self, timeout=240):
+        from sonomill.ops import playlist_sync
+        ids, note = playlist_sync.read_playlist(self.url, MATCH_CACHE or SOURCES_DIR / "service-matches.json")
+        return ids, list(ids), note if ids else (note or "no songs found")
+
+    def download(self, vid, dest_dir, timeout=300):
+        return YouTubePlaylist("", cookies=self.cookies).download(vid, dest_dir, timeout=timeout)
+
+
+MATCH_CACHE = None   # default SOURCES_DIR\service-matches.json, shared by every listener: a song found once is never searched again
+PLATFORMS = {"youtube": YouTubePlaylist, "deezer": ServicePlaylist}   # a new platform adds a class with read() and download()
 
 
 def source_obj(uid, src):
