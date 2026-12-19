@@ -1,7 +1,7 @@
 r"""cover_ai.py (2 Dec 2026): the AI outpaint queue, with a fake ComfyUI. Temp config, temp covers folder, nothing online.
     python -m unittest tests.test_cover_ai -v
 """
-import io, json, sys, tempfile, unittest
+import io, json, sys, tempfile, time, unittest
 from datetime import datetime
 from pathlib import Path
 from unittest import mock
@@ -93,6 +93,24 @@ class QueueTest(Base):
         self.assertEqual(g["2"]["inputs"]["image"], "sonomill_a1.png")
         self.assertIsInstance(g["7"]["inputs"]["seed"], int)
         self.assertNotIn("_note", g)
+
+    def test_redo_queues_finished_songs_again(self):
+        # 19 Dec 2026 bug: Settings > Covers > Redo queued songs that already had an AI cover, but their old "done"
+        # or "applied" state kept them out of the queue, so the Worker painted nothing
+        S.save({"preset": "best", "ai_where": "local"})
+        A.run(self.cov, log=lambda *_: None, now=NIGHT, comfy=FakeComfy())
+        self.assertEqual(A.status(self.cov)["waiting"], 0)
+        st = A.load_state(self.cov)
+        for vid in st:
+            st[vid]["status"], st[vid]["t"] = "applied", int(time.time()) + 100
+        A.save_state(self.cov, st)
+        self.assertEqual(A.queue(self.cov), [])
+        with mock.patch("time.time", return_value=time.time() + 200):
+            R.queue_ai("b2", {"method": "ai_outpaint", "shape": "wide_title", "why": "redo"}, covers=self.cov)
+        self.assertEqual([r["id"] for r in A.queue(self.cov)], ["b2"])
+        fake = FakeComfy()
+        self.assertEqual(A.run(self.cov, log=lambda *_: None, now=NIGHT, comfy=fake)["done"], 1)
+        self.assertEqual(A.load_state(self.cov)["b2"]["status"], "review")   # painted again, waiting for review
 
     def test_failures_retry_then_stop(self):
         S.save({"preset": "best", "ai_where": "local"})

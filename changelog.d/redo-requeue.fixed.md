@@ -1,0 +1,1 @@
+- Settings > Covers > Redo now repaints songs that already had an AI cover. Before, their earlier "done" state kept them out of the AI queue, so the Worker painted nothing after a redo.
