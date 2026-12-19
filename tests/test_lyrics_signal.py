@@ -54,7 +54,7 @@ class SignalTest(unittest.TestCase):
 
 class SimilarCliTest(unittest.TestCase):
     def test_similar_offers_the_lyrics_vectors(self):
-        import similar
+        from sonomill.discovery import similar
         self.assertEqual(similar.pick_models("lyrics", 0.5)[0], {"lyrics": 1.0})
 
 

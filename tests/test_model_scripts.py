@@ -106,7 +106,8 @@ class LocalModelCheck(unittest.TestCase):
         self.assertTrue(rows[0]["ok"])
 
     def test_scan_reads_quoted_ids_and_skips_comments_and_external_providers(self):
-        (self.tmp / "curator.py").write_text(
+        (self.tmp / "sonomill" / "discovery").mkdir(parents=True)
+        (self.tmp / "sonomill" / "discovery" / "curator.py").write_text(
             'MODEL = "qwen/qwen3.5-9b"\n'
             '# MODEL = "qwen/old-commented"\n'
             'CHAIN = [("local", "qwen3.6-x"), ("freellm", "qwen3.8-27b")]\n'

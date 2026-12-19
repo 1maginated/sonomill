@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import curator_apply as ca  # noqa: E402
+from sonomill.discovery import curator_apply as ca  # noqa: E402
 
 LOGINS = {"u1": "owner-login", "u2": "second-login", "u3": "third-login"}
 

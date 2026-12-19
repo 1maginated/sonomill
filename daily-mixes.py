@@ -74,7 +74,7 @@ TRIAL_PREFIX = "Discovery Trial/"
 TRIAL_PER_MIX = 2
 TRIAL_LIST_COUNT = 14
 TRIAL_TSV = str(_sp.NAV / "digest/discovery/trial-mix.tsv")
-DISCOVERY_PY = str(_sp.NAV / r"discovery.py")
+DISCOVERY_MOD = "sonomill.discovery.engine"   # 19 Dec 2026: discovery.py moved; run as a module from the app folder
 DISCOVERY_STATE = str(_sp.NAV / "digest/discovery/state.json")
 
 # Multi-user slice 3 (21 Nov 2026, C:\navidrome\docs\MULTI_USER_PLAN.md): per-user state through users.py. For the owner
@@ -758,7 +758,7 @@ def main():
                 stale = mday != today
             if stale and not args.dry_run:
                 import subprocess
-                subprocess.run([sys.executable, DISCOVERY_PY, "mix", "--count", str(TRIAL_LIST_COUNT)],
+                subprocess.run([sys.executable, "-m", DISCOVERY_MOD, "mix", "--count", str(TRIAL_LIST_COUNT)], cwd=str(_sp.NAV),
                                capture_output=True, timeout=120)
             if not tsv.exists():
                 return []

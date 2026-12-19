@@ -80,7 +80,7 @@ class RadioWiring(unittest.TestCase):
         import numpy as np
         from unittest import mock
         import radio
-        import similar
+        from sonomill.discovery import similar
         rng = np.random.default_rng(0)
         ids = ["p%02d" % i for i in range(60)] + ["o%02d" % i for i in range(140)]
         base = rng.normal(size=(1, 16))

@@ -40,7 +40,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import similar  # noqa: E402  (vectors, blend, tempo filter)
+from sonomill.discovery import similar  # noqa: E402  (vectors, blend, tempo filter)
 
 NDB = Path(str(_sp.NDB))
 TMP = Path(str(_sp.AI / r"tmp"))
