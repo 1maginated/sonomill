@@ -9,7 +9,7 @@ from pathlib import Path as _P
 _ROOT = str(_P(__file__).resolve().parents[2])
 if _ROOT not in _sys.path:
     _sys.path.append(_ROOT)
-import model_presets
+from sonomill.models import presets as model_presets
 
 ID = "model_presets"
 TITLE = "AI models"

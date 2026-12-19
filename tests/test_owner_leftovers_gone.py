@@ -63,7 +63,7 @@ class OwnerLeftoversGone(unittest.TestCase):
         for name in ("Project Watch", "C to E Sync", "Doc Maintenance"):
             self.assertNotIn('"%s"' % name, tasks)
         self.assertNotIn("doc-maint", read(ROOT / "sonomill" / "ops" / "morning_check.py"))
-        self.assertNotIn("project-watch.py", read(ROOT / "localmodels.py"))
+        self.assertNotIn("project-watch.py", read(ROOT / "sonomill" / "models" / "local.py"))
 
 
 if __name__ == "__main__":

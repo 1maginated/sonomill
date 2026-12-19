@@ -174,7 +174,7 @@ def model_name(cfg=None):
     if m:
         return m
     try:
-        import localmodels
+        from sonomill.models import local as localmodels
         r = localmodels.roles()
         return r.get("BIG") or r.get("SMALL") or ""
     except Exception:

@@ -59,6 +59,14 @@ MOVED = {
     "recommend.py": "sonomill.discovery.recommend",
     "recommend_apply.py": "sonomill.discovery.recommend_apply",
     "similar.py": "sonomill.discovery.similar",
+    # 19 Dec 2026, ninth area: AI and models (sonomill/models/)
+    "localmodels.py": "sonomill.models.local",
+    "lmgate.py": "sonomill.models.lmgate",
+    "lmroom.py": "sonomill.models.lmroom",
+    "lmwake.py": "sonomill.models.lmwake",
+    "model-compare.py": "sonomill.models.compare",
+    "model_presets.py": "sonomill.models.presets",
+    "models.py": "sonomill.models.extras",
 }
 
 

@@ -626,7 +626,7 @@ def pick_model(base):
     models = http_json(base.rstrip("/") + "/models", timeout=15).get("data", [])
     ids = [m["id"] for m in models if not re.search(r"embed|rerank", m["id"], re.I)]
     try:
-        import localmodels
+        from sonomill.models import local as localmodels
         if localmodels.TAGGER in ids:
             return localmodels.TAGGER
     except ImportError:
