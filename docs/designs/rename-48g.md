@@ -47,6 +47,8 @@ and new key, so its history must move with it (step 2). The preview lists both k
    empty folders are removed; a run that stops half way can still be undone. A preview more than a day old must be made
    again first. No explicit Navidrome scan: Sonomill keeps no Navidrome admin login, and Navidrome's folder watcher (on
    by default since 0.55) sees the moves within seconds; its scheduled scan covers a server with the watcher off.
-   Next: offer it in Get started next to the 48c switch.
+   Step 4 (19 Dec): Get started has a recommended step, "Tidy file names", right after "Songs you already have". It
+   links Library > Tidy names and only asks for a look when there are songs of the owner's own and the 48c switch
+   is on; with the switch off it reads "Off" and is done, and after a rename it counts the songs moved (Skip works).
 
 Done when the preview matches the result and undo puts every name back.

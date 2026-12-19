@@ -165,7 +165,7 @@ class Helpers(unittest.TestCase):
             self.assertIn(k, f)
 
     def test_every_step_links_a_real_dashboard_route(self):
-        known = {"library/tagging", "listeners/people", "listeners/add", "settings/storage", "settings/schedule", "settings/alerts",
+        known = {"library/tagging", "library/names", "listeners/people", "listeners/add", "settings/storage", "settings/schedule", "settings/alerts",
                  "settings/keys", "settings/connect", "settings/models", "settings/worker", "settings/updates"}
         for sid, _k, _t, _w, where in A.STEPS:
             self.assertIn(where, known, sid)
