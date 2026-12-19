@@ -5,6 +5,11 @@ The nightly run looks for new releases (run-digest.ps1 and the scheduler's night
 does the same in the background. Following and unfollowing only change the follow list, and Clear only takes releases off
 the list (they stay seen, so they never come back), so none of these asks first. Nothing here downloads: getting a
 release is step 3.
+
+Roadmap 54 step 2 (19 Dec 2026): for people who already run Lidarr. Once its address and key are in Settings > Services &
+keys, the page offers the switch "Get albums with Lidarr" (sonomill/ops/lidarr.py, config.json "lidarr_albums", off by
+default). With it on, each release has "Get with Lidarr", which asks Lidarr to want that album and search for it now, and
+the list shows what Lidarr is doing with the albums sent to it.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -54,6 +59,39 @@ def _tail(n=4):
     return [line for line in lines if line.strip()][-n:]
 
 
+STATE_TTL = 60
+STATE_MAX = 20            # albums whose Lidarr state is read per refresh, newest first
+_states = {}              # rg -> (time read, state key)
+
+
+def _lid():
+    from sonomill.ops import lidarr
+    return lidarr
+
+
+def lidarr_view(items, now=None, client=None):
+    """{"configured", "on", "states": {rg: label}} for the page. States are read only for releases sent to Lidarr, and
+    each at most once a minute; when Lidarr doesn't answer they are left out."""
+    L = _lid()
+    keys = L.settings()
+    out = {"configured": L.configured(keys), "on": L.switch_on(keys), "states": {}}
+    if not out["configured"]:
+        return out
+    now = now or time.time()
+    sent = [i["rg"] for i in items if isinstance(i.get("lidarr"), dict) and i.get("rg")][:STATE_MAX]
+    lid = client
+    for rg in sent:
+        hit = _states.get(rg)
+        if not hit or now - hit[0] > STATE_TTL:
+            try:
+                lid = lid or L.Lidarr(*keys)
+                hit = _states[rg] = (now, lid.album_state(rg))
+            except Exception:
+                break                                     # Lidarr unreachable: show the last known states only
+        out["states"][rg] = L.STATES.get(hit[1], "")
+    return out
+
+
 def get():
     f = _f()
     artists = f.load(_digest()).get("artists") or []
@@ -64,6 +102,10 @@ def get():
                         for a in artists],
             "items": items[:LIST_MAX], "more": max(0, len(items) - LIST_MAX), "at": rep.get("at"),
             "failed": rep.get("failed") or [], "running": running(), "log": _tail() if running() or _job["t"] else []}
+    try:
+        data["lidarr"] = lidarr_view(items)
+    except Exception:
+        data["lidarr"] = {"configured": False, "on": False, "states": {}}
     if not artists:
         return {"status": "info", "summary": "Not following anyone yet", "data": data,
                 "blocks": [{"type": "text", "text": "Follow an artist on Library > Following to hear about new releases."}]}
@@ -96,7 +138,9 @@ def _name(body):
 def act(action, body, ctx):
     """find {name}: MusicBrainz artists with that name (namesakes told apart by MusicBrainz's own note).
     follow {id, name}: follow that artist from today. unfollow {id}. check: look for new releases now, in the background.
-    clear {rg}: take one release off the list; clear_all: take them all off. None of these downloads or asks first."""
+    clear {rg}: take one release off the list; clear_all: take them all off. None of these downloads or asks first.
+    lidarr_switch {value: on|off}: the "Get albums with Lidarr" switch. lidarr_get {rg}: ask Lidarr to get that release
+    (only with the switch on); the admin pressed the button for that one album, so it doesn't ask again."""
     body = body if isinstance(body, dict) else {}
     f = _f()
     try:
@@ -132,6 +176,35 @@ def act(action, body, ctx):
                 return 400, {"error": "Pick a release from the list."}
             n = f.clear([rg], _digest())
             return 200, {"ok": True, "changed": bool(n), "message": "Cleared." if n else "Already gone."}
+        if action == "lidarr_switch":
+            v = body.get("value")
+            if v not in (True, False, "on", "off"):
+                return 400, {"error": "Pick on or off."}
+            L = _lid()
+            if not L.configured():
+                return 400, {"error": "Add Lidarr's address and API key under Settings > Services & keys first."}
+            on = v in (True, "on")
+            L.set_switch(on)
+            ctx.log("following: get albums with Lidarr %s" % ("on" if on else "off"))
+            return 200, {"ok": True, "on": on, "message": "New releases can go to Lidarr now." if on else
+                         "Lidarr is off for new releases. Albums already sent to it stay there."}
+        if action == "lidarr_get":
+            rg = str(body.get("rg") or "")
+            if not f.MBID_RE.match(rg):
+                return 400, {"error": "Pick a release from the list."}
+            if not any(i.get("rg") == rg for i in f.load_report(_digest()).get("items") or []):
+                return 404, {"error": "That release isn't on the list any more."}
+            L = _lid()
+            if not L.switch_on():
+                return 400, {"error": "Turn on Get albums with Lidarr first."}
+            try:
+                msg = L.Lidarr().request_album(rg)
+            except L.LidarrError as e:
+                return 502, {"error": str(e)[:300]}
+            f.mark(rg, {"lidarr": {"at": int(time.time()), "msg": msg[:300]}}, _digest())
+            _states.pop(rg, None)
+            ctx.log("following: sent %s to Lidarr" % rg)
+            return 200, {"ok": True, "message": msg}
         if action == "clear_all":
             n = f.clear(None, _digest())
             ctx.log("following: cleared %d" % n)

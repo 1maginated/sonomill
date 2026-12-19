@@ -30,7 +30,16 @@ owner already runs.
 The request shapes follow Lidarr's v1 API as the starr client library documents it, not a running Lidarr: a check
 against a real one is part of step 2 **[PC]**.
 
-## Step 2 (next, waits for item 53 to merge)
+## Step 2 (built 19 Dec)
+
+Built on the Following page rather than Settings, because that is where the albums are: once Lidarr's address and key
+are set, Library > Following shows "Get albums with Lidarr" (config.json `lidarr_albums`, off by default). With it on,
+each new release has **Get with Lidarr** (`request_album`), and the list shows Lidarr's state for each album sent to it
+(wanted, downloading, partly or fully in the library), read from Lidarr's album statistics and queue at most once a
+minute. Sonomill's request queue asks for songs, not albums, so it doesn't change. Following an artist does not add them
+to Lidarr yet: Lidarr would then get every new album by itself, which is a bigger choice for the owner (step 3).
+
+### The plan as written before building
 
 - A switch in Settings, "Albums go to Lidarr", off by default and only shown once the Lidarr key is set.
 - With it on, an album request in the request queue goes to `request_album`, and following an artist (53) can add

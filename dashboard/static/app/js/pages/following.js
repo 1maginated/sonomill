@@ -4,6 +4,8 @@
 // the admin picks one. New releases (albums, EPs and singles out since the follow) are listed newest first; Clear takes
 // one off for good, Clear all takes them all. The nightly run checks by itself; Check now does it at once. Nothing here
 // downloads: getting a release is the next step of the roadmap.
+// 19 Dec 2026 (roadmap 54 step 2): with Lidarr set up in Settings > Services & keys, a switch "Get albums with Lidarr";
+// with it on, each release has "Get with Lidarr" and shows what Lidarr is doing with it.
 import { esc } from '../util.js';
 import { icon } from '../ui/icon.js';
 import { getJSON, post } from '../api.js';
@@ -30,13 +32,17 @@ function styleOnce() {
 
 const when = d => d ? esc(String(d)) : 'date not known';
 
-function releaseRow(it) {
+function releaseRow(it, lid) {
   const tags = [it.type || 'Release', when(it.date)];
   if (it.upcoming) tags.push('coming out');
   if (it.have) tags.push('seems to be in your library already');
+  const sent = it.lidarr && typeof it.lidarr === 'object';
+  const state = sent ? ((lid.states || {})[it.rg] || 'sent to Lidarr') : '';
+  if (state) tags.push(`Lidarr: ${state}`);
+  const get = lid.on && !sent ? `<button type="button" class="btn" data-lidarr="${esc(it.rg)}">Get with Lidarr</button>` : '';
   return `<div class="fw-row"><div><b>${esc(it.title)}</b> <span class="muted">by ${esc(it.artist)}</span>
     <div class="fw-tag">${tags.map(esc).join(' · ')}</div></div>
-    <button type="button" class="btn" data-clear="${esc(it.rg)}">Clear</button></div>`;
+    <div class="lx-btns">${get}<button type="button" class="btn" data-clear="${esc(it.rg)}">Clear</button></div></div>`;
 }
 
 function artistRow(a) {
@@ -72,13 +78,18 @@ export function mount(root) {
         <form class="fw-find" data-find autocomplete="off"><label class="sr-only" for="fw-name">Artist name</label>
           <input class="inp plain" id="fw-name" name="name" maxlength="200" placeholder="Artist name" value="${esc(lastName)}">
           <button type="submit" class="btn pri">Find</button></form>${found}${failed}${job}${log}` });
+    const lid = d.lidarr || { configured: false, on: false, states: {} };
+    const lidLine = lid.configured
+      ? `<label class="lx-gap"><input type="checkbox" data-lidarr-switch ${lid.on ? 'checked' : ''}> Get albums with Lidarr</label>
+         <p class="muted">${lid.on ? 'Each release has Get with Lidarr: Lidarr wants that album and searches for it now, through the indexers and download clients you set up there. Lidarr\u2019s music folder has to be one Navidrome reads.' : 'Off: nothing goes to Lidarr.'}</p>`
+      : '';
     const list = section({ id: 'fw-new', ic: 'sparkles', title: 'New releases', cls: 'full',
       sub: d.items.length ? `${num(d.items.length)} on the list` : 'none yet',
       body: (d.items.length
-        ? `<div class="fw-list">${d.items.map(releaseRow).join('')}</div>${d.more ? `<p class="muted">And ${num(d.more)} more.</p>` : ''}`
+        ? `<div class="fw-list">${d.items.map(it => releaseRow(it, lid)).join('')}</div>${d.more ? `<p class="muted">And ${num(d.more)} more.</p>` : ''}`
         : '<p class="muted">New releases from the artists you follow show up here after the next check.</p>')
         + `<div class="lx-btns lx-gap"><button type="button" class="btn" data-check ${d.running || !d.artists.length ? 'disabled' : ''}>Check now</button>
-           ${d.items.length ? '<button type="button" class="btn" data-clear-all>Clear all</button>' : ''}</div>` });
+           ${d.items.length ? '<button type="button" class="btn" data-clear-all>Clear all</button>' : ''}</div>${lidLine}` });
     const who = d.artists.length ? section({ id: 'fw-who', ic: 'list-checks', title: 'Followed artists', cls: 'full',
       body: `<div class="fw-list">${d.artists.map(artistRow).join('')}</div>` }) : '';
     root.innerHTML = grid(follow + list + who);
@@ -117,6 +128,9 @@ export function mount(root) {
     root.querySelectorAll('[data-follow]').forEach(b => b.addEventListener('click', () => run(b, 'follow', { id: b.dataset.follow, name: b.dataset.name })));
     root.querySelectorAll('[data-unfollow]').forEach(b => b.addEventListener('click', () => run(b, 'unfollow', { id: b.dataset.unfollow })));
     root.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => run(b, 'clear', { rg: b.dataset.clear })));
+    root.querySelectorAll('[data-lidarr]').forEach(b => b.addEventListener('click', () => run(b, 'lidarr_get', { rg: b.dataset.lidarr })));
+    const sw = root.querySelector('[data-lidarr-switch]');
+    if (sw) sw.addEventListener('change', () => run(sw, 'lidarr_switch', { value: sw.checked ? 'on' : 'off' }));
     const all = root.querySelector('[data-clear-all]');
     if (all) all.addEventListener('click', () => run(all, 'clear_all', {}));
     const chk = root.querySelector('[data-check]');

@@ -535,8 +535,10 @@ with any check still to run on the server named.
 54. Send album requests to Lidarr: for people who already run Lidarr, hand requests and followed artists to it instead
     of downloading inside Sonomill. Done when a request made in Sonomill shows up in Lidarr. (Could)
     **Step 1 built** (18 Dec): the Lidarr connection and a command line to add an artist or want one album
-    (`python -m sonomill.ops.lidarr`); plan in docs/designs/lidarr-54.md. Next: a switch so the request queue and
-    followed artists (53) go to Lidarr, and a check against a real Lidarr **[PC]**.
+    (`python -m sonomill.ops.lidarr`); plan in docs/designs/lidarr-54.md.
+    **Step 2 built** (19 Dec): Library > Following has "Get albums with Lidarr" (off by default, shown once Lidarr is set
+    up); with it on, each new release has Get with Lidarr and shows what Lidarr is doing with it. Next: a check against
+    a real Lidarr **[PC]**, then step 3, the owner's choice whether following an artist lets Lidarr get every new album.
 55. Quality upgrades: when a better copy of a song turns up (higher bitrate or lossless), swap it in and keep its play
     counts, likes and playlists. Done when an upgraded song keeps its history. (Could)
 57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs

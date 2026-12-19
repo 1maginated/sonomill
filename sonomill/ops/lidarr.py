@@ -1,8 +1,10 @@
 r"""Hand albums and artists to Lidarr (roadmap item 54, step 1, 18 Dec 2026).
 
-For people who already run Lidarr: instead of Sonomill downloading an album itself, it asks Lidarr to get it. This
-step is the connection and a command line; step 2 lets the request queue and followed artists (item 53) use it, behind
-a switch in Settings.
+For people who already run Lidarr: instead of Sonomill downloading an album itself, it asks Lidarr to get it. Step 1
+is the connection and a command line. Step 2 (19 Dec 2026) is the switch "Get albums with Lidarr" on Library > Following
+(config.json "lidarr_albums", off by default, shown once the address and key are set): with it on, each new release of
+a followed artist has a "Get with Lidarr" button, and the list shows what Lidarr did with it (wanted, downloading, in
+your library). Sonomill's request queue asks for songs, not albums, so nothing there changes.
 
 Settings > Services & keys:
   * "Lidarr address": where Lidarr answers, for example http://localhost:8686 or http://192.168.1.20:8686
@@ -16,14 +18,63 @@ root folder with that folder's default quality and metadata profiles, unless --r
     python -m sonomill.ops.lidarr add-artist <artist mbid> [--all] [--search]
                                                                  add an artist; by default only future albums are
                                                                  wanted (--all: every album), nothing searched now
+    python -m sonomill.ops.lidarr album-state <release-group mbid>  what Lidarr is doing with that album
     python -m sonomill.ops.lidarr request-album <release-group mbid>
                                                                  want one album and search for it now (adds its
                                                                  artist with no other albums wanted when needed)
 """
-import argparse, json, re, sys, urllib.error, urllib.parse, urllib.request
+import argparse, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+from pathlib import Path
 
 MBID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 URL = re.compile(r"^https?://[^\s/?#@]+(:\d{1,5})?(/[^\s?#]*)?$")
+
+
+SWITCH_KEY = "lidarr_albums"
+STATES = {"none": "not in Lidarr", "unwanted": "in Lidarr, not wanted", "wanted": "wanted, Lidarr is looking for it",
+          "downloading": "downloading", "partial": "partly in your library", "done": "in your library"}
+
+
+def _config_file():
+    import sonopaths
+    return Path(sonopaths.CONFIG_FILE)
+
+
+def _read_config(path):
+    try:
+        d = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def configured(keys=None) -> bool:
+    """Both the address and the key are set in Settings > Services & keys."""
+    url, key = keys if keys is not None else settings()
+    return bool(url and key)
+
+
+def switch_on(keys=None) -> bool:
+    """The "Get albums with Lidarr" switch: off unless config.json says true and Lidarr is set up."""
+    return configured(keys) and _read_config(_config_file()).get(SWITCH_KEY) is True
+
+
+def set_switch(on) -> bool:
+    """Saves the switch under the config lock, with a backup copy of config.json. -> True when it changed."""
+    from config_lock import lock_config
+    path, want = _config_file(), bool(on)
+    with lock_config(path):
+        raw = _read_config(path)
+        if (raw.get(SWITCH_KEY) is True) == want and SWITCH_KEY in raw:
+            return False
+        raw[SWITCH_KEY] = want
+        if path.exists():
+            path.with_name(path.name + ".bak-lidarr-%s" % time.strftime("%Y%m%d-%H%M%S")).write_bytes(path.read_bytes())
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, path)
+        return True
 
 
 class LidarrError(Exception):
@@ -113,6 +164,28 @@ class Lidarr:
                 return a
         return None
 
+    def album_state(self, rg_mbid):
+        """What Lidarr is doing with one album: a key of STATES ("none" when Lidarr doesn't have it)."""
+        if not MBID.match(rg_mbid or ""):
+            raise LidarrError("That isn't a MusicBrainz release group id.")
+        have = [a for a in (self._call("GET", "album", query={"foreignAlbumId": rg_mbid}) or [])
+                if a.get("foreignAlbumId") == rg_mbid]
+        if not have:
+            return "none"
+        alb = have[0]
+        st = alb.get("statistics") or {}
+        files, total = int(st.get("trackFileCount") or 0), int(st.get("trackCount") or st.get("totalTrackCount") or 0)
+        if total and files >= total:
+            return "done"
+        queue = self._call("GET", "queue/details", query={"albumIds": alb["id"]}) or []
+        if isinstance(queue, dict):                     # older Lidarr answers a page {"records": [...]}
+            queue = queue.get("records") or []
+        if any(q.get("albumId") == alb["id"] for q in queue if isinstance(q, dict)):
+            return "downloading"
+        if files:
+            return "partial"
+        return "wanted" if alb.get("monitored") else "unwanted"
+
     # ---------------------------------------------------------------------------------------------------- writing
     def add_artist(self, mbid, every_album=False, search=False, root=None):
         """Add an artist to Lidarr. -> (artist, added: bool). An artist Lidarr already has is left as it is."""
@@ -170,6 +243,8 @@ def main(argv=None):
     a1.add_argument("--all", action="store_true", help="want every album, not only future ones")
     a1.add_argument("--search", action="store_true", help="search for the wanted albums now")
     a1.add_argument("--root")
+    a3 = sub.add_parser("album-state")
+    a3.add_argument("mbid")
     a2 = sub.add_parser("request-album")
     a2.add_argument("mbid")
     a2.add_argument("--root")
@@ -182,6 +257,8 @@ def main(argv=None):
         elif a.cmd == "add-artist":
             art, added = lid.add_artist(a.mbid, every_album=a.all, search=a.search, root=a.root)
             print(("Added %s to Lidarr." if added else "Lidarr already has %s; nothing changed.") % (art.get("artistName") or a.mbid))
+        elif a.cmd == "album-state":
+            print(STATES[lid.album_state(a.mbid)])
         else:
             print(lid.request_album(a.mbid, root=a.root))
     except LidarrError as e:
