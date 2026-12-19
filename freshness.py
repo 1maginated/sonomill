@@ -153,13 +153,13 @@ def play_counts(uid=None):
             sid = _stem(path)
             counts[sid] = counts.get(sid, 0) + int(n)
         try:  # plays from the days the server was off (gapplays.py)
-            import gapplays
+            from sonomill.listening import gapplays
             for sid, n in gapplays.counts(uid=uid).items():
                 counts[sid] = counts.get(sid, 0) + n
         except Exception:
             pass
         try:  # completed laptop YouTube listens matched to existing library files
-            import ytlistens
+            from sonomill.listening import ytlistens
             for _t, sid in ytlistens.plays(now=None, uid=uid):
                 counts[sid] = counts.get(sid, 0) + 1
         except Exception:
@@ -201,7 +201,7 @@ def shuffle(items, rng, mix=None):
     Weighted draw without replacement: each item gets the key u ** (1 / w) and they are sorted by it."""
     items = list(items)
     try:
-        import skipdata  # songs you skipped lately sink in the draw (C:\navidrome\skipdata.py)
+        from sonomill.listening import skipdata  # songs you skipped lately sink in the draw (C:\navidrome\skipdata.py)
         skipping = skipdata.ENABLED and bool(skipdata.dislikes())
     except Exception:
         skipdata, skipping = None, False
@@ -238,7 +238,7 @@ def summary(tracks, reference, mix=None):
     out = " (%s: newness %.2f vs %.2f, replayed %d of %d vs %.0f%% of pool)" % (
         lead, nw, nw_ref, r, len(tracks), 100.0 * r_ref)
     try:
-        import skipdata
+        from sonomill.listening import skipdata
         out += skipdata.note(tracks, reference)
     except Exception:
         pass

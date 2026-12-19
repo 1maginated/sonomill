@@ -140,7 +140,7 @@ def _review(r, today):
 def numbers(uid):
     """30 Nov 2026: the headline numbers, from the same helper the admin Listeners page uses (C:\\navidrome\\listenstats.py),
     so both pages agree: Navidrome plays for 7 days, 14 days and all time, library songs, and source songs on disk."""
-    import listenstats
+    from sonomill.listening import listenstats
     return listenstats.numbers(uid, srcmod=_srcmod())
 
 
@@ -245,7 +245,7 @@ def _browser(uid):
     """(playing-now ping, newest listen) of this listener's browser (Web Scrobbler through listen_receiver.py), each a
     dict or None. 19 Dec 2026: the Home hero read only Navidrome, so songs played in the browser never showed there."""
     try:
-        import ytlistens
+        from sonomill.listening import ytlistens
         if not ytlistens.ENABLED:
             return None, None
         rows = ytlistens.read_listens(uid=uid)

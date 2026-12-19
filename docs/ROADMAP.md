@@ -417,6 +417,8 @@ with any check still to run on the server named.
          tasks, run-digest.ps1 and habits run them by path. The stand-ins go together after the next stable release
          (owner's yes, Dec). Order: listening and taste, mixes and radio, discovery, AI and models, Worker, users and
          accounts, then the rest. Done when the root holds only the entry points, config examples and docs. (Must)
+         *Area 1 built 19 Dec:* listening and taste (10 scripts) in `sonomill/listening/`. The `taste_layer` folder
+         and the mixes area wait: mixes needs a clean nightly with PR #253 installed first.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
          Same site design and tokens, no new colours. (Should)

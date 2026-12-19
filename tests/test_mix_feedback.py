@@ -113,14 +113,14 @@ class Endpoint(DbBase):
 
 class TasteGlue(DbBase):
     def test_votes_become_pick_events_for_library_songs(self):
-        import taste
+        from sonomill.listening import taste
         F.record(USER, "d1", "Daily Mix 1", "less", ["nd1", "nd2", "nd9"], now=time.time())
         ev = taste.mix_events("u7", time.time(), {"v1": object(), "v2": object()}, {"nd1": "v1", "nd2": "v2", "nd9": "v9"})
         self.assertEqual(sorted(e.track_id for e in ev), ["v1", "v2"])
         self.assertTrue(all(e.kind == "pick" and e.weight == -F.WEIGHT for e in ev))
 
     def test_glue_never_raises(self):
-        import taste
+        from sonomill.listening import taste
         with mock.patch.object(F, "taste_events", side_effect=RuntimeError("boom")):
             self.assertEqual(taste.mix_events("u7", 0.0, {}, {}), [])
 

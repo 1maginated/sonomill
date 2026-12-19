@@ -784,7 +784,7 @@ def _short(p):
 
 
 def report(lib):
-    import ytlistens
+    from sonomill.listening import ytlistens
     L = ["# Song identity dry run", "", "Written by `songid.py --report`. Read-only: nothing in Navidrome, the library, "
          "the browser log or the Discovery state was changed. Rules: see the docstring of `songid.py` and "
          "docs/BACKLOG.md LST-03 and LST-04.", ""]

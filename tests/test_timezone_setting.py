@@ -56,7 +56,7 @@ class TimeZoneTest(unittest.TestCase):
             self.assertEqual(str(sonopaths.time_zone()), "Asia/Tokyo")
 
     def test_no_fixed_utc_minus_4_left(self):
-        for f in ("digest.py", "discovery.py", "ytlistens.py"):
+        for f in ("digest.py", "discovery.py", "sonomill/listening/ytlistens.py"):
             src = (ROOT / f).read_text(encoding="utf-8")
             self.assertNotIn("hours=-4", src, f)
             self.assertIn("_sp.TZ", src, f)

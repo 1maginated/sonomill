@@ -22,9 +22,9 @@ for p in (ROOT / "dashboard", ROOT / "dashboard" / "panels"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import listen_receiver as lr  # noqa: E402
+from sonomill.listening import listen_receiver as lr  # noqa: E402
 import listening_now as L  # noqa: E402
-import ytlistens  # noqa: E402
+from sonomill.listening import ytlistens  # noqa: E402
 
 NOON = datetime.now().replace(hour=12, minute=0, second=0, microsecond=0).timestamp()
 

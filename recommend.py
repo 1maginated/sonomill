@@ -32,7 +32,7 @@ sys.path.insert(0, str(HERE))
 
 import digest
 import similar
-import skipdata
+from sonomill.listening import skipdata
 
 
 import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
@@ -228,7 +228,7 @@ def analyse(now, count, keep_all=False, uid=None):
     server_plays = [(t, sid) for t, sid in server_plays if sid in songs]
     youtube_plays = []
     try:  # personal YouTube listens matched by video id or unambiguous title/artist
-        import ytlistens
+        from sonomill.listening import ytlistens
         youtube_plays = [(float(t), sid) for t, sid in ytlistens.plays(now, uid=uid) if sid in songs]
     except Exception:
         pass
@@ -256,7 +256,7 @@ def analyse(now, count, keep_all=False, uid=None):
     # is blended with how well it fits the user's short+long taste clusters. Off, missing or stale = exactly the old scoring.
     taste_fit, taste_best, taste_info = {}, {}, {"used": False}
     try:
-        import taste
+        from sonomill.listening import taste
         tprof = taste.profile(uid)
         if tprof:
             taste_w = float(taste.settings()[0]["recommend_weight"])
@@ -274,7 +274,7 @@ def analyse(now, count, keep_all=False, uid=None):
     recent_ids = {sid for t, sid in taste_plays if now - t <= EXCLUDE_RECENT_DAYS * 86400}
     gap_info = {"plays": 0, "songs": 0}
     try:  # plays from the days the server was off (gapplays.py): seeds, recent exclusion and novelty only, not genre/cluster/daypart stats
-        import gapplays
+        from sonomill.listening import gapplays
         gp = [(t, sid) for t, sid in gapplays.plays(now, uid=uid) if sid in songs]
         for sid, w in weighted_plays(gp, now, RECENT_DAYS, RECENT_HALF_LIFE).items():
             current[sid] += w
@@ -334,7 +334,7 @@ def analyse(now, count, keep_all=False, uid=None):
     # song's score is capped at the listener's level (10% "a little", 20% "more"); nothing when none is connected.
     taste_src, taste_share = {}, 0.0
     try:
-        import taste_sources
+        from sonomill.listening import taste_sources
         taste_share = taste_sources.cap(uid or _users.current())
         if taste_share:
             taste_src = taste_sources.signals(uid or _users.current(), songs, server_plays)

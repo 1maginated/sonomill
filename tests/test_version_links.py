@@ -171,7 +171,7 @@ class DailyMixesOnePerSong(unittest.TestCase):
 
 class TasteLikes(unittest.TestCase):
     def test_gather_events_gets_a_like_for_the_original(self):
-        import taste
+        from sonomill.listening import taste
         stars = songid.carry_likes({"slow1": 1000.0}, {"slow1": "orig1"})
         ev, counts = taste.gather_events([], [], [], [], [], stars, set(), 2000.0)
         likes = sorted(e.track_id if hasattr(e, "track_id") else e[0] for e in ev if getattr(e, "kind", None) == "like")
