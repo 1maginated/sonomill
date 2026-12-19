@@ -259,6 +259,11 @@ with any check still to run on the server named.
     42d. ListenBrainz both ways (added 17 Dec): send a listener's plays to ListenBrainz if they connect it, and bring its
          recommendations and weekly playlists back in as mixes. Done when a connected listener sees ListenBrainz picks
          under Mixes. (Could)
+         *Step 1 built 19 Dec:* ListenBrainz is a taste source (You > Taste sources), connected by public user name like
+         Last.fm: loved songs, 90 days of listens and the newest Weekly Jams, Weekly Exploration and Daily Jams shape
+         that listener's mixes and Discovery. Sending plays is left to Navidrome's own ListenBrainz scrobbling (the
+         listener adds their token in Navidrome), so Sonomill keeps no token. Step 2: a "Daily - ListenBrainz" list under
+         Mixes with the songs of those playlists that are in the library.
     42e. Spotify listening history import (added 17 Dec): read the history file from Spotify's own data download, the
          same way 42b reads a Takeout export. Off by default. Done when an imported history shapes that listener's
          mixes. (Could)

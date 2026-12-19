@@ -17,6 +17,7 @@
   const LEVEL = { off: "Off", little: "A little", more: "More" };
   const WHAT = {
     lastfm: "Your public Last.fm profile: your top songs of the last six months, your loved songs and the last 90 days of scrobbles. Nothing is posted to Last.fm and no password is needed.",
+    listenbrainz: "Your public ListenBrainz profile: your loved songs, the last 90 days of listens and the songs in the newest Weekly Jams, Weekly Exploration and Daily Jams it made for you. Nothing is posted to ListenBrainz and no token is needed.",
     mal: "Your public MyAnimeList anime list: shows you're watching or scored 8 or more. Sonomill looks up their openings and endings on AnimeThemes; nothing else from your list is kept.",
     youtube: "Music you watched on YouTube and YouTube Music in the last 90 days, from your Google Takeout file. Your browser picks out the songs; searches and other videos stay on your device.",
     spotify: "Songs you played on Spotify in the last year, from Spotify's own download of your data. Your browser counts the plays; IP addresses, devices and podcasts stay on your device.",
@@ -24,6 +25,9 @@
   const HOWTO_YT = `At takeout.google.com, pick only "YouTube and YouTube Music", set its format to JSON and include history. Unzip the export and choose watch-history.json from the history folder.`;
   const HOWTO_SP = `In Spotify, open your account page, then Privacy, and ask for "Account data" (about five days) or "Extended streaming history" (up to 30). Unzip what Spotify emails you and choose every StreamingHistory_music or Streaming_History_Audio file.`;
   const HOWTO = HOWTO_YT;
+  // 42d (19 Dec 2026): sending plays to ListenBrainz is Navidrome's own feature, so Sonomill keeps no ListenBrainz token
+  const SEND = { listenbrainz: "To send your plays to ListenBrainz too, open Navidrome, then your Personal settings, and add your ListenBrainz user token there." };
+  const MAXLEN = { mal: 16, listenbrainz: 64 };
   const PICK = { youtube: ["Choose watch-history.json", HOWTO_YT, false], spotify: ["Choose your StreamingHistory files", HOWTO_SP, true] };
   const DAY = 86400, KEEP_DAYS = 90, MAX_ROWS = 4000, SP_KEEP_DAYS = 365, SP_MAX_ROWS = 6000, SP_MIN_MS = 30000;
   const MUSICY = /\s-\s*Topic$|VEVO$/i;
@@ -128,13 +132,13 @@
         ${s.connected ? `<div class="row end"><button class="small-btn" data-disconnect="${h(s.id)}" data-name="${h(s.name)}">Disconnect and delete</button></div>` : ""}</li>`;
     }
     if (!s.connected) {
-      return `<li class="taste-src"><div class="what"><b>${h(s.name)}</b><span>${h(WHAT[s.id] || "")}</span></div>
+      return `<li class="taste-src"><div class="what"><b>${h(s.name)}</b><span>${h(WHAT[s.id] || "")}</span>${SEND[s.id] ? `<span class="muted small">${h(SEND[s.id])}</span>` : ""}</div>
         <form class="srcform" data-connect="${h(s.id)}">
-          <label>Your ${h(s.name)} user name <input name="user" maxlength="${s.id === "mal" ? 16 : 15}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+          <label>Your ${h(s.name)} user name <input name="user" maxlength="${MAXLEN[s.id] || 15}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
           <div class="row end"><button class="primary" type="submit">Connect ${h(s.name)}</button></div>
         </form></li>`;
     }
-    return `<li class="taste-src"><div class="what"><b>${h(s.name)}</b><span>Connected as ${h(s.user)}. ${state(s)}</span></div>
+    return `<li class="taste-src"><div class="what"><b>${h(s.name)}</b><span>Connected as ${h(s.user)}. ${state(s)}</span>${SEND[s.id] ? `<span class="muted small">${h(SEND[s.id])}</span>` : ""}</div>
       <div class="row end"><button class="small-btn" data-update="${h(s.id)}" ${s.pending ? "disabled" : ""}>Update now</button>
       <button class="small-btn" data-disconnect="${h(s.id)}" data-name="${h(s.name)}">Disconnect and delete</button></div></li>`;
   }

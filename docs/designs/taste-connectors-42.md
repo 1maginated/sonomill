@@ -79,6 +79,16 @@ Sonomill's own log (same song within 10 minutes) are left out, so Sonomill plays
    It weighs a play half as much as a YouTube watch (a year of plays, not 90 days of watches), and Discovery takes only
    songs played three times or more.
 
+5. **42d** (added 17 Dec) ListenBrainz both ways. Step 1 (19 Dec): a fifth source, connected by public user name. It
+   reads, with no key or token, the listener's loved songs, the last 90 days of listens (dated, so Sonomill's own plays
+   that Navidrome passed on are left out, as for Last.fm) and the songs in the newest Weekly Jams, Weekly Exploration and
+   Daily Jams that ListenBrainz made for them. ListenBrainz's statistics are not read: totals can't tell Sonomill's own
+   plays apart, so they would feed back on themselves. Jams count like a top song (0.6), Exploration a little less
+   (0.45); both may go to Discovery.
+   "Send plays to ListenBrainz" is not built in Sonomill on purpose: Navidrome already scrobbles to ListenBrainz once a
+   listener adds their token in its Personal settings, so the card says that, and Sonomill keeps no ListenBrainz token.
+   Step 2: a "Daily - ListenBrainz" list under Mixes with the songs of those playlists that are in the library.
+
 Each needs a browser check at phone and desktop, light and dark **[PC]**.
 
 ## Questions for the owner

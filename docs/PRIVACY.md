@@ -31,6 +31,7 @@ when you set none ([KEYS.md](KEYS.md)).
 | Last.fm (your API key) | Artist names, to find similar artists for discovery |
 | Last.fm, for a listener who connects it (since 15 Dec 2026) | The public Last.fm user name that listener typed, read with your API key about once a week. Nothing is posted to Last.fm. |
 | MyAnimeList, for a listener who connects it (since 15 Dec 2026) | The public MyAnimeList user name that listener typed, with your MyAnimeList Client ID, about once a week. Nothing is posted to MyAnimeList. |
+| ListenBrainz, for a listener who connects it (since 19 Dec 2026) | The public ListenBrainz user name that listener typed, about once a week, with no key or token. Nothing is posted to ListenBrainz. |
 | AnimeThemes, for a listener who connects MyAnimeList | The MyAnimeList numbers of the shows that listener is watching or scored 8 or more, to look up their openings and endings. No key and no user name are sent. |
 | AcoustID (your key, since 18 Dec 2026) | When you run the sound check on songs whose tags are missing: each song's audio fingerprint and length. No file name, tag or path. |
 | Your backup storage (restic: a folder, rclone, SFTP, S3, B2) | Your library and settings, encrypted with a password made on your server ([BACKUPS.md](BACKUPS.md)) |
@@ -71,10 +72,14 @@ account to another browser or phone:
 A listener can connect taste sources under You > Taste sources, and Sonomill leans their mixes toward what they play
 there. Each is off until that listener connects it, and the owner can switch each off for everyone in the Admin tab under
 Listeners > Requests > My music (`listener_dashboard.taste_lastfm`, `listener_dashboard.taste_youtube`, `listener_dashboard.taste_mal`,
-`listener_dashboard.taste_spotify`).
+`listener_dashboard.taste_spotify`, `listener_dashboard.taste_listenbrainz`).
 
 - **Last.fm**: only public data is read, by the user name the listener typed: their top songs of the last six months,
   their loved songs and the last 90 days of scrobbles. No Last.fm password or sign-in is asked for or kept.
+- **ListenBrainz** (since 19 Dec 2026): only public data is read, by the user name the listener typed: their loved
+  songs, the last 90 days of listens, and the songs in the newest Weekly Jams, Weekly Exploration and Daily Jams that
+  ListenBrainz made for them. No ListenBrainz token is asked for or kept, and nothing is posted to ListenBrainz. A
+  listener who wants their plays on ListenBrainz adds their token in Navidrome's own Personal settings.
 - **YouTube history** (a Google Takeout export): the listener chooses `watch-history.json` on the listener page. Their
   browser reads the file and sends only the lines that look like music from the last 90 days (video title, channel, how
   often, when last). Searches, ads, other videos and anything older stay on their device. The server checks those lines
