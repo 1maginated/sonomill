@@ -4,8 +4,9 @@ Reads digest/library-health.json, which `python -m sonomill.ops.library_health` 
 same song in two files, broken files, songs with no cover and songs with no genre; docs/designs/library-health-48f.md).
 Scan now runs that scan in the background; it only reads the library. Ignore and Show again edit
 digest/library-health-ignore.json ({"ids": [...]}) and take effect at once: the next scan keeps them apart too.
-Nothing here changes a song. The fixes (keep one copy, download again, make a cover, tag the genre) are step 3, and
-each will ask first.
+Step 3 (18 Dec, sonomill/ops/health_fix.py): Keep this one on a copies item moves the other copies out of the library
+to the duplicates quarantine, after asking, and Undo puts them back. The other fixes (download again, make a cover,
+tag the genre) come next, and each will ask first.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -30,6 +31,11 @@ TITLES = {"copies": "Copies of the same audio", "same_song": "Same song in two f
 LIST_MAX = 400          # items sent to the page per list; the counts are always whole
 NO_WIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _job = {"p": None, "t": 0.0}
+
+
+def _fix():
+    from sonomill.ops import health_fix
+    return health_fix
 
 
 def _digest():
@@ -95,7 +101,7 @@ def get():
     rep = c.read_json(report_file(), None)
     ign = set(read_ignore())
     data = {"scanned": False, "running": running(), "log": _tail() if running() or _job["t"] else [],
-            "titles": TITLES, "kinds": list(KINDS)}
+            "titles": TITLES, "kinds": list(KINDS), "fixes": _recent()}
     if not isinstance(rep, dict):
         data.update(counts=dict.fromkeys(KINDS, 0), items=[], ignored_items=[], ignored=0, files=0, at=None)
         return {"status": "info", "summary": "No scan yet", "data": data,
@@ -113,6 +119,79 @@ def get():
             "blocks": [{"type": "stats", "items": [c.stat(TITLES[k], counts[k]) for k in KINDS]}]}
 
 
+def _recent():
+    try:
+        return _fix().recent(_digest(), 10)
+    except Exception:
+        return []
+
+
+def _find(item_id):
+    rep = c.read_json(report_file(), None)
+    if not isinstance(rep, dict):
+        return None
+    for it in list(rep.get("items") or []) + list(rep.get("ignored_items") or []):
+        if isinstance(it, dict) and it.get("id") == item_id:
+            return it
+    return None
+
+
+def _drop(item_id):
+    """Take a fixed item off the saved report, so the page doesn't offer it again before the next scan."""
+    f = report_file()
+    rep = c.read_json(f, None)
+    if not isinstance(rep, dict):
+        return
+    for k in ("items", "ignored_items"):
+        rep[k] = [it for it in rep.get(k) or [] if not (isinstance(it, dict) and it.get("id") == item_id)]
+    rep["counts"] = {k: sum(1 for it in rep.get("items") or [] if it.get("kind") == k) for k in KINDS}
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, f)
+
+
+def _keep(body, ctx):
+    item_id, keep = body.get("id"), body.get("keep")
+    if not isinstance(item_id, str) or not item_id.startswith("copies:") or not isinstance(keep, str) or not keep:
+        return 400, {"error": "Pick the copy to keep."}
+    item = _find(item_id)
+    if not item:
+        return 404, {"error": "That item is no longer on the report. Scan again."}
+    if keep not in (item.get("paths") or []):
+        return 400, {"error": "Pick the copy to keep from this item."}
+    others = [p for p in item["paths"] if p != keep]
+    from sonomill.tags import ownership
+    own = [p for p in others if ownership.is_sonomills(p)]
+    if own:
+        return 400, {"error": "%s is one of Sonomill's own songs, so it stays. Keep it and move the others instead." % own[0]}
+    ctx.need_confirm(body, "Keep %s and move %s out of the library to the duplicates quarantine? Navidrome forgets "
+                     "the plays, stars and playlist places of the moved %s. Undo on this page puts %s back."
+                     % (keep, ", ".join(others), "copy" if len(others) == 1 else "copies",
+                        "it" if len(others) == 1 else "them"))
+    try:
+        res = _fix().keep_one(item, keep, c.LIB, c.MUSIC, _digest())
+    except ValueError as e:
+        return 400, {"error": str(e)}
+    if res["moved"]:
+        _drop(item_id)
+    ctx.log("library health: kept %s, moved %d (%s)" % (keep[:120], res["moved"], res["run"]))
+    return 200, res
+
+
+def _undo(body, ctx):
+    run = body.get("run")
+    fix = next((r for r in _recent() if r["run"] == run), None)
+    if not fix:
+        return 404, {"error": "That fix isn't on record."}
+    ctx.need_confirm(body, "Put %s back in the library? The kept copy stays where it is." % ", ".join(fix["paths"]))
+    try:
+        res = _fix().undo(run, c.LIB, _digest())
+    except ValueError as e:
+        return 400, {"error": str(e)}
+    ctx.log("library health: undid %s, %d back" % (run, res["moved"]))
+    return 200, res
+
+
 def _start(ctx):
     f = log_file()
     f.parent.mkdir(parents=True, exist_ok=True)
@@ -128,7 +207,8 @@ def _start(ctx):
 
 def act(action, body, ctx):
     """scan: run the read-only scan in the background. ignore {id} / unignore {id}: hide an item or show it again.
-    None of these changes a song, so none asks first."""
+    None of these changes a song, so none asks first. keep {id, keep}: keep one copy, move the others out of the
+    library; undo {run}: put them back. Both ask first."""
     body = body if isinstance(body, dict) else {}
     if action == "scan":
         if running():
@@ -152,4 +232,8 @@ def act(action, body, ctx):
         return 200, {"ok": True, "changed": changed,
                      "message": "Hidden from the list. Show it again under Ignored." if action == "ignore"
                      else "Back in the list."}
+    if action == "keep":
+        return _keep(body, ctx)
+    if action == "undo":
+        return _undo(body, ctx)
     return 404, {"error": "unknown action"}
