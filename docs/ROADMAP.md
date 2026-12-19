@@ -462,6 +462,9 @@ with any check still to run on the server named.
     Navidrome. (Should)
 53. Follow an artist, get new releases: Sonomill checks MusicBrainz for new releases and fetches them, with an option to
     fill in the whole discography. Done when a new album from a followed artist arrives by itself. (Should)
+    **Step 1 built** (18 Dec): follow by MusicBrainz id and list new albums, EPs and singles
+    (`python -m sonomill.ops.follow`); plan in docs/designs/follow-artists-53.md. Next: the dashboard page and nightly
+    check, then fetching through the request queue.
 54. Send album requests to Lidarr: for people who already run Lidarr, hand requests and followed artists to it instead
     of downloading inside Sonomill. Done when a request made in Sonomill shows up in Lidarr. (Could)
 55. Quality upgrades: when a better copy of a song turns up (higher bitrate or lossless), swap it in and keep its play
