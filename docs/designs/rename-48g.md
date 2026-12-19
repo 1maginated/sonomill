@@ -41,4 +41,12 @@ and new key, so its history must move with it (step 2). The preview lists both k
    old and new path, never writes tags in the same run (Navidrome matching), pins the keys (step 2) and asks Navidrome for a
    quick scan. "Undo last rename" moves everything back and removes the pins.
 
+   Built 18 Dec (`sonomill/ops/rename_apply.py`, `dashboard/panels/tidy_names.py`, `pages/tidynames.js`). Step 2 was
+   built the same day (`songkey.pin`). Each song is checked again just before it moves (still there, nothing in the
+   way); files move in two passes through a hidden name in their own folder, so chains, swaps and case changes work;
+   empty folders are removed; a run that stops half way can still be undone. A preview more than a day old must be made
+   again first. No explicit Navidrome scan: Sonomill keeps no Navidrome admin login, and Navidrome's folder watcher (on
+   by default since 0.55) sees the moves within seconds; its scheduled scan covers a server with the watcher off.
+   Next: offer it in Get started next to the 48c switch.
+
 Done when the preview matches the result and undo puts every name back.

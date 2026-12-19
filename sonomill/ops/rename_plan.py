@@ -162,7 +162,7 @@ def plan(lib, template: str = TEMPLATE, read=None, files=None, clock=time.time) 
             continue
         if ownership.is_sonomills(rel):
             continue
-        to = target(read(p), p.suffix)
+        to = target(read(p), p.suffix, template)
         row = {"from": rel, "to": to, "old_key": songkey.of(rel, str(lib)), "new_key": "",
                "with": [s.relative_to(lib).as_posix() for s in sidecars(p)], "detail": ""}
         if not to:

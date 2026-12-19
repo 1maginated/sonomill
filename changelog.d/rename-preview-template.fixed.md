@@ -1,0 +1,1 @@
+- Rename preview: a layout other than the default is now used (it was ignored before).
