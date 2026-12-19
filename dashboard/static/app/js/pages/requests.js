@@ -39,6 +39,7 @@ const LABEL = {
   taste_lastfm: 'Listeners can connect their Last.fm',
   taste_youtube: 'Listeners can upload their YouTube history (Google Takeout)',
   taste_mal: 'Listeners can connect their MyAnimeList (anime openings and endings)',
+  taste_spotify: 'Listeners can upload their Spotify listening history (Spotify data download)',
 };
 const BLOCKS = [['requests', 'Requests'], ['onboarding', 'New listeners'], ['listener_dashboard', 'My music']];
 const when = t => (t ? new Date(t * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');

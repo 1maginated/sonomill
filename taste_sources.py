@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-r"""taste_sources.py (15 Dec 2026, roadmap items 42a to 42c): opt-in taste sources a listener connects for themselves.
+r"""taste_sources.py (15 Dec 2026, roadmap items 42a to 42c, 42e on 18 Dec): opt-in taste sources a listener connects for themselves.
 
 Plan: docs/designs/taste-connectors-42.md (approved by the owner on 15 Dec). 42a: the shared frame and Last.fm. 42b: YouTube
 history from a Google Takeout export (uploaded, see "YouTube history" below). 42c: MyAnimeList, whose shows' openings and
-endings (from AnimeThemes) count.
+endings (from AnimeThemes) count. 42e: Spotify listening history from Spotify's own data download (uploaded, like 42b).
 
 What it does
 - A listener connects Last.fm on the listener page (You > Taste sources) by typing their Last.fm user name. Nothing is read
@@ -43,9 +43,9 @@ sys.path.insert(0, str(HERE))
 import safepath  # noqa: E402
 import users as _users  # noqa: E402
 
-SOURCES = ("lastfm", "youtube", "mal")
-NAMES = {"lastfm": "Last.fm", "youtube": "YouTube history", "mal": "MyAnimeList"}
-KIND = {"lastfm": "name", "youtube": "file", "mal": "name"}           # connected by a public user name, or by uploading an export file
+SOURCES = ("lastfm", "youtube", "mal", "spotify")
+NAMES = {"lastfm": "Last.fm", "youtube": "YouTube history", "mal": "MyAnimeList", "spotify": "Spotify history"}
+KIND = {"lastfm": "name", "youtube": "file", "mal": "name", "spotify": "file"}           # connected by a public user name, or by uploading an export file
 LEVELS = {"off": 0.0, "little": 0.10, "more": 0.20}   # most of a song's score the sources together can make up
 DEFAULT_LEVEL = "little"
 DISCOVERY_SHARE = 0.25                                 # at most a quarter of a listener's weekly trial songs
@@ -73,7 +73,7 @@ def _index_path(uid=None):
     return folder(uid) / "sources.json"
 
 
-DATA_FILES = {"lastfm": "lastfm.json", "youtube": "youtube.json", "mal": "mal.json"}     # fixed names: a request only picks one of these, never builds a path
+DATA_FILES = {"lastfm": "lastfm.json", "youtube": "youtube.json", "mal": "mal.json", "spotify": "spotify.json"}     # fixed names: a request only picks one of these, never builds a path
 
 
 def data_path(uid, source):
@@ -373,12 +373,66 @@ def import_youtube(uid, rows, now=None, cfg=None):
     if not data["songs"]:
         raise TasteError(400, "No music from the last 90 days was found in that file. Pick watch-history.json from a "
                               "Takeout export of \"YouTube and YouTube Music\" history, in JSON format.")
+    return _keep_upload(uid, "youtube", data, now)
+
+
+# ------------------------------------------------------------------------------------------------ Spotify history (42e)
+# The listener asks Spotify for their data (Account privacy > Download your data). Either download works: "Account data"
+# has StreamingHistory_music_*.json (the last year: endTime, artistName, trackName, msPlayed), "Extended streaming history"
+# has Streaming_History_Audio_*.json (ts, master_metadata_album_artist_name, master_metadata_track_name, ms_played, and
+# also IP address, device and country). The listener page reads every file they pick in the browser and sends only
+# {artist, title, count, last} per song: plays of 30 seconds or more (what Spotify itself counts as a stream), songs only
+# (no podcasts or audiobooks), from the last 365 days. IP addresses, devices and everything
+# else stay on their device. parse_spotify() checks and reduces the lines again here.
+SP_KEEP_DAYS = 365          # Spotify's own "Account data" covers a year, and the download takes days to arrive
+SP_MAX_ROWS = 6000
+SP_MAX_BYTES = 1_500_000
+
+
+def parse_spotify(rows, now):
+    """The page's lines -> {"songs": [{artist, title, count, last}]}, the last 365 days, most played first."""
+    if not isinstance(rows, list):
+        raise TasteError(400, "Those files couldn't be read. Pick the StreamingHistory files from your Spotify data download.")
+    since, out = now - SP_KEEP_DAYS * 86400, {}
+    for r in rows[:SP_MAX_ROWS]:
+        if not isinstance(r, dict):
+            continue
+        try:
+            last, n = float(r.get("last")), int(r.get("count") or 1)
+        except (TypeError, ValueError):
+            continue
+        if last < since or last > now + 86400 or n < 1:
+            continue
+        art, tit = _one_space(str(r.get("artist") or "")[:400])[:200], _one_space(str(r.get("title") or "")[:400])[:200]
+        k = (norm_artist(art), norm(tit))
+        if not k[0] or not k[1]:
+            continue
+        o = out.setdefault(k, {"artist": art, "title": tit, "count": 0, "last": 0})
+        o["count"] += min(n, 2000)
+        o["last"] = max(o["last"], int(last))
+    songs = sorted(out.values(), key=lambda x: (-x["count"], -x["last"]))
+    return {"songs": songs}
+
+
+def import_spotify(uid, rows, now=None, cfg=None):
+    """Connect (or refresh) the Spotify source from an upload. Replaces what an earlier upload kept."""
+    if not allowed("spotify", cfg):
+        raise TasteError(403, "%s is switched off on this server." % NAMES["spotify"])
+    now = now or time.time()
+    data = parse_spotify(rows, now)
+    if not data["songs"]:
+        raise TasteError(400, "No songs from the last year were found in those files. Pick the StreamingHistory_music or "
+                              "Streaming_History_Audio files from your Spotify data download.")
+    return _keep_upload(uid, "spotify", data, now)
+
+
+def _keep_upload(uid, source, data, now):
     data["fetched_at"] = now
-    _write(data_path(uid, "youtube"), data)
+    _write(data_path(uid, source), data)
     d = load(uid)
-    old = d["sources"].get("youtube") or {}
-    d["sources"]["youtube"] = {"user": "", "connected_at": old.get("connected_at") or now, "updated_at": now,
-                               "wanted_at": None, "matched": len(data["songs"]), "error": ""}
+    old = d["sources"].get(source) or {}
+    d["sources"][source] = {"user": "", "connected_at": old.get("connected_at") or now, "updated_at": now,
+                            "wanted_at": None, "matched": len(data["songs"]), "error": ""}
     _save(uid, d)
     return d
 
@@ -586,6 +640,15 @@ def taste_counts(uid, songs=None, sonomill_plays=None):
             put(tracks, k, min(0.8, 0.3 + 0.1 * n), "you watch this on YouTube")
             acounts[k[0]] = acounts.get(k[0], 0) + n
         artist_strengths(acounts, "on YouTube")
+    if "spotify" in d["sources"] and allowed("spotify"):
+        data = _read(data_path(uid, "spotify"), {})
+        acounts = {}
+        for r in data.get("songs") or []:
+            k = (norm_artist(r["artist"]), norm(r["title"]))
+            n = int(r.get("count") or 1)
+            put(tracks, k, min(0.8, 0.3 + 0.05 * n), "you play this on Spotify")
+            acounts[k[0]] = acounts.get(k[0], 0) + n
+        artist_strengths(acounts, "on Spotify")
     if "mal" in d["sources"] and allowed("mal"):
         for r in _read(data_path(uid, "mal"), {}).get("themes") or []:
             put(tracks, (norm_artist(r["artist"]), norm(r["title"])), _theme_strength(r), _theme_why(r))
@@ -637,6 +700,11 @@ def discovery_picks(uid, known, limit):
         # only songs watched at least twice: one view is often an autoplay or a link someone sent
         rows += [(r, min(0.85, 0.4 + 0.1 * int(r.get("count") or 1)), "watched %d times on YouTube" % int(r.get("count") or 1),
                   "youtube") for r in data.get("songs") or [] if int(r.get("count") or 1) >= 2]
+    if "spotify" in d["sources"] and allowed("spotify"):
+        data = _read(data_path(uid, "spotify"), {})
+        # three plays or more: a year of history holds plenty of songs that played once on someone else's playlist
+        rows += [(r, min(0.85, 0.4 + 0.05 * int(r.get("count") or 1)), "played %d times on Spotify" % int(r.get("count") or 1),
+                  "spotify") for r in data.get("songs") or [] if int(r.get("count") or 1) >= 3]
     if "mal" in d["sources"] and allowed("mal"):
         rows += [(r, _theme_strength(r) - 0.1, _theme_why(r), "mal")
                  for r in _read(data_path(uid, "mal"), {}).get("themes") or []]

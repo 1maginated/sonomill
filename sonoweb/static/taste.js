@@ -5,6 +5,10 @@
 // 42b: YouTube history. The listener picks watch-history.json from a Google Takeout export; this page reads it in the
 // browser and sends only lines that can be music from the last 90 days, counted per video (POST /api/me/taste/youtube).
 // The rest of their history (searches, other videos, anything older) never leaves their device.
+// 42e (18 Dec): Spotify history. The listener picks the StreamingHistory files from Spotify's data download (either the
+// "Account data" or the "Extended streaming history" one, several at once); this page counts plays of 30 seconds or more
+// per song for the last year and sends only {artist, title, count, last} (POST /api/me/taste/spotify). IP addresses,
+// devices, podcasts and everything else in those files never leave their device.
 "use strict";
 (function () {
   const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -15,9 +19,13 @@
     lastfm: "Your public Last.fm profile: your top songs of the last six months, your loved songs and the last 90 days of scrobbles. Nothing is posted to Last.fm and no password is needed.",
     mal: "Your public MyAnimeList anime list: shows you're watching or scored 8 or more. Sonomill looks up their openings and endings on AnimeThemes; nothing else from your list is kept.",
     youtube: "Music you watched on YouTube and YouTube Music in the last 90 days, from your Google Takeout file. Your browser picks out the songs; searches and other videos stay on your device.",
+    spotify: "Songs you played on Spotify in the last year, from Spotify's own download of your data. Your browser counts the plays; IP addresses, devices and podcasts stay on your device.",
   };
-  const HOWTO = `At takeout.google.com, pick only "YouTube and YouTube Music", set its format to JSON and include history. Unzip the export and choose watch-history.json from the history folder.`;
-  const DAY = 86400, KEEP_DAYS = 90, MAX_ROWS = 4000;
+  const HOWTO_YT = `At takeout.google.com, pick only "YouTube and YouTube Music", set its format to JSON and include history. Unzip the export and choose watch-history.json from the history folder.`;
+  const HOWTO_SP = `In Spotify, open your account page, then Privacy, and ask for "Account data" (about five days) or "Extended streaming history" (up to 30). Unzip what Spotify emails you and choose every StreamingHistory_music or Streaming_History_Audio file.`;
+  const HOWTO = HOWTO_YT;
+  const PICK = { youtube: ["Choose watch-history.json", HOWTO_YT, false], spotify: ["Choose your StreamingHistory files", HOWTO_SP, true] };
+  const DAY = 86400, KEEP_DAYS = 90, MAX_ROWS = 4000, SP_KEEP_DAYS = 365, SP_MAX_ROWS = 6000, SP_MIN_MS = 30000;
   const MUSICY = /\s-\s*Topic$|VEVO$/i;
 
   // watch-history.json -> [{title, channel, count, last, music}], music-looking lines of the last 90 days only
@@ -40,14 +48,47 @@
     return [...rows.values()].sort((a, b) => b.count - a.count || b.last - a.last).slice(0, MAX_ROWS);
   }
 
-  async function upload(file) {
-    if (!file) return null;
-    if (!/\.json$/i.test(file.name)) throw new Error("Pick the .json file. " + HOWTO);
-    let list;
-    try { list = JSON.parse(await file.text()); } catch (e) { throw new Error("That file couldn't be read as JSON. " + HOWTO); }
-    const rows = reduce(list);
-    if (!rows.length) throw new Error("No music from the last 90 days was found in that file. " + HOWTO);
-    const u = typeof U === "function" ? U("/api/me/taste/youtube") : "api/me/taste/youtube";
+  // Spotify's StreamingHistory files -> [{artist, title, count, last}]: plays of 30 s or more, songs of the last year only.
+  // Account data lines: {endTime "2026-03-01 12:34", artistName, trackName, msPlayed}. Extended lines: {ts, ms_played,
+  // master_metadata_album_artist_name, master_metadata_track_name, ...}; podcasts have no track name and are skipped.
+  function reduceSpotify(lists) {
+    const since = Date.now() / 1000 - SP_KEEP_DAYS * DAY, rows = new Map();
+    let any = false;
+    for (const list of lists) {
+      if (!Array.isArray(list)) continue;
+      for (const e of list) {
+        if (!e || typeof e !== "object") continue;
+        const artist = e.master_metadata_album_artist_name ?? e.artistName;
+        const title = e.master_metadata_track_name ?? e.trackName;
+        const ms = Number(e.ms_played ?? e.msPlayed);
+        const when = e.ts ? Date.parse(e.ts) : e.endTime ? Date.parse(String(e.endTime).replace(" ", "T") + "Z") : NaN;
+        if (artist == null && title == null) continue;
+        any = true;
+        if (!artist || !title || !(ms >= SP_MIN_MS)) continue;
+        const t = when / 1000;
+        if (!(t >= since)) continue;
+        const k = String(artist).toLowerCase() + "\u0000" + String(title).toLowerCase();
+        const r = rows.get(k) || { artist: String(artist).slice(0, 200), title: String(title).slice(0, 200), count: 0, last: 0 };
+        r.count += 1; r.last = Math.max(r.last, Math.round(t));
+        rows.set(k, r);
+      }
+    }
+    if (!any) throw new Error("Those aren't Spotify StreamingHistory files. " + HOWTO_SP);
+    return [...rows.values()].sort((a, b) => b.count - a.count || b.last - a.last).slice(0, SP_MAX_ROWS);
+  }
+
+  async function upload(source, files) {
+    if (!files || !files.length) return null;
+    const howto = source === "spotify" ? HOWTO_SP : HOWTO_YT;
+    if ([...files].some((f) => !/\.json$/i.test(f.name))) throw new Error("Pick the .json file. " + howto);
+    const lists = [];
+    for (const f of files) {
+      try { lists.push(JSON.parse(await f.text())); } catch (e) { throw new Error(`${f.name} couldn't be read as JSON. ` + howto); }
+    }
+    const rows = source === "spotify" ? reduceSpotify(lists) : reduce(lists[0]);
+    if (!rows.length) throw new Error((source === "spotify" ? "No songs from the last year were found in those files. " : "No music from the last 90 days was found in that file. ") + howto);
+    const path = source === "spotify" ? "/api/me/taste/spotify" : "/api/me/taste/youtube";
+    const u = typeof U === "function" ? U(path) : path.slice(1);
     const r = await fetch(u, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Sonomill": "1" }, body: JSON.stringify({ rows }) });
     let d = {}; try { d = await r.json(); } catch (e) { /* empty */ }
     if (!r.ok) { const err = new Error(d.error || "Something went wrong. Try again."); err.status = r.status; throw err; }
@@ -76,13 +117,14 @@
   }
 
   function fileInput(s, label) {
-    return `<label class="drop"><input type="file" accept=".json,application/json" data-file="${h(s.id)}"><b>${h(label)}</b><span class="muted small">${h(HOWTO)}</span></label>`;
+    const [, howto, many] = PICK[s.id] || ["", HOWTO, false];
+    return `<label class="drop"><input type="file" accept=".json,application/json" data-file="${h(s.id)}"${many ? " multiple" : ""}><b>${h(label)}</b><span class="muted small">${h(howto)}</span></label>`;
   }
 
   function row(s) {
     if (s.kind === "file") {
       return `<li class="taste-src"><div class="what"><b>${h(s.name)}</b><span>${s.connected ? state(s) : h(WHAT[s.id] || "")}</span></div>
-        <div class="srcform">${fileInput(s, s.connected ? "Upload a newer file" : "Choose watch-history.json")}</div>
+        <div class="srcform">${fileInput(s, s.connected ? (s.id === "spotify" ? "Upload newer files" : "Upload a newer file") : (PICK[s.id] || ["Choose the file"])[0])}</div>
         ${s.connected ? `<div class="row end"><button class="small-btn" data-disconnect="${h(s.id)}" data-name="${h(s.name)}">Disconnect and delete</button></div>` : ""}</li>`;
     }
     if (!s.connected) {
@@ -106,7 +148,7 @@
     const any = srcs.some((s) => s.connected);
     const levels = (d.levels || []).map((l) => `<button type="button" role="radio" data-level="${h(l.id)}" aria-checked="${l.id === d.level}">${h(LEVEL[l.id] || l.id)}</button>`).join("");
     el.innerHTML = `<div class="hhead"><h2 id="tasteT">Taste sources</h2><span class="muted small">what you listen to elsewhere</span></div>
-      <p class="small muted">Connect a service you use and Sonomill leans your mixes toward what you play there. Songs you already played here aren't counted twice. Last.fm and MyAnimeList are read again once a week; YouTube history changes only when you upload a newer file.</p>
+      <p class="small muted">Connect a service you use and Sonomill leans your mixes toward what you play there. Songs you already played here aren't counted twice. Last.fm and MyAnimeList are read again once a week; YouTube and Spotify history change only when you upload newer files.</p>
       <ul class="list compact wrap">${srcs.map(row).join("")}</ul>
       ${any ? `<div class="lk"><span class="lbl">How much it counts <span class="muted small">at most ${Math.round(((d.levels || []).find((l) => l.id === "more") || { share: 0.2 }).share * 100)}% of a song's score</span></span>
         <div class="seg" role="radiogroup" aria-label="How much taste sources count">${levels}</div></div>` : ""}
@@ -122,6 +164,7 @@
   }
 
   window.SonoTaste = {
+    _reduce: reduce, _reduceSpotify: reduceSpotify,     // for tests/test_taste_sources.py
     // el = an empty <section> on the You page
     async render(el) {
       el.className = "hcard glass thick rise wide tastecard";
@@ -149,8 +192,9 @@
           const inp = e.target.closest("input[data-file]");
           if (!inp || !inp.files || !inp.files[0]) return;
           inp.disabled = true;
-          say("Reading your file. Only the music lines are sent.");
-          try { const d = await upload(inp.files[0]); if (d) { paint(el, d); say("YouTube history added."); } }
+          const src = inp.dataset.file;
+          say(src === "spotify" ? "Reading your files. Only songs and play counts are sent." : "Reading your file. Only the music lines are sent.");
+          try { const d = await upload(src, inp.files); if (d) { paint(el, d); say(src === "spotify" ? "Spotify history added." : "YouTube history added."); } }
           catch (x) { say(x.message); if (x.status === 401 && typeof show === "function") show("login"); }
           finally { if (inp.isConnected) { inp.disabled = false; inp.value = ""; } }
         });
