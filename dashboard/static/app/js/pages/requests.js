@@ -39,6 +39,7 @@ const LABEL = {
   taste_lastfm: 'Listeners can connect their Last.fm',
   taste_youtube: 'Listeners can upload their YouTube history (Google Takeout)',
   taste_mal: 'Listeners can connect their MyAnimeList (anime openings and endings)',
+  taste_listenbrainz: 'Listeners can connect their ListenBrainz (loves, listens and weekly playlists)',
   taste_spotify: 'Listeners can upload their Spotify listening history (Spotify data download)',
 };
 const BLOCKS = [['requests', 'Requests'], ['onboarding', 'New listeners'], ['listener_dashboard', 'My music']];

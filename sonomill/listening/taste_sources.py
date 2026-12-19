@@ -4,6 +4,10 @@ r"""taste_sources.py (15 Dec 2026, roadmap items 42a to 42c, 42e on 18 Dec): opt
 Plan: docs/designs/taste-connectors-42.md (approved by the owner on 15 Dec). 42a: the shared frame and Last.fm. 42b: YouTube
 history from a Google Takeout export (uploaded, see "YouTube history" below). 42c: MyAnimeList, whose shows' openings and
 endings (from AnimeThemes) count. 42e: Spotify listening history from Spotify's own data download (uploaded, like 42b).
+42d step 1 (19 Dec): ListenBrainz by public user name, like Last.fm: loved songs, the last 90 days of listens, and the
+songs in the newest playlists ListenBrainz made for them (Weekly Jams, Weekly Exploration, Daily Jams). Sending plays TO
+ListenBrainz is Navidrome's own job (the listener adds their ListenBrainz token in Navidrome's Personal settings), so
+nothing here posts anything or keeps a token.
 
 What it does
 - A listener connects Last.fm on the listener page (You > Taste sources) by typing their Last.fm user name. Nothing is read
@@ -43,9 +47,10 @@ HERE = sonomill.listening.app_folder()
 import safepath  # noqa: E402
 import users as _users  # noqa: E402
 
-SOURCES = ("lastfm", "youtube", "mal", "spotify")
-NAMES = {"lastfm": "Last.fm", "youtube": "YouTube history", "mal": "MyAnimeList", "spotify": "Spotify history"}
-KIND = {"lastfm": "name", "youtube": "file", "mal": "name", "spotify": "file"}           # connected by a public user name, or by uploading an export file
+SOURCES = ("lastfm", "listenbrainz", "youtube", "mal", "spotify")
+NAMES = {"lastfm": "Last.fm", "listenbrainz": "ListenBrainz", "youtube": "YouTube history", "mal": "MyAnimeList",
+         "spotify": "Spotify history"}
+KIND = {"lastfm": "name", "listenbrainz": "name", "youtube": "file", "mal": "name", "spotify": "file"}           # connected by a public user name, or by uploading an export file
 LEVELS = {"off": 0.0, "little": 0.10, "more": 0.20}   # most of a song's score the sources together can make up
 DEFAULT_LEVEL = "little"
 DISCOVERY_SHARE = 0.25                                 # at most a quarter of a listener's weekly trial songs
@@ -54,7 +59,9 @@ RECENT_DAYS = 90
 SAME_PLAY_S = 600                                      # a scrobble this close to a Sonomill play of the same song is ours
 TOP_LIMIT, LOVED_LIMIT, RECENT_PAGES = 200, 200, 5     # Last.fm pages of 200; 1000 recent scrobbles at most
 USER_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{1,14}$")  # Last.fm user names: 2 to 15, letter first
-NAME_RE = {"lastfm": USER_RE, "mal": re.compile(r"^[A-Za-z0-9_-]{2,16}$")}   # MyAnimeList: 2 to 16
+NAME_RE = {"lastfm": USER_RE, "mal": re.compile(r"^[A-Za-z0-9_-]{2,16}$"),   # MyAnimeList: 2 to 16
+           # ListenBrainz uses MusicBrainz names, which allow more; these cover nearly all, and the name is URL-quoted anyway
+           "listenbrainz": re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")}
 API = "https://ws.audioscrobbler.com/2.0/"
 
 
@@ -73,7 +80,7 @@ def _index_path(uid=None):
     return folder(uid) / "sources.json"
 
 
-DATA_FILES = {"lastfm": "lastfm.json", "youtube": "youtube.json", "mal": "mal.json", "spotify": "spotify.json"}     # fixed names: a request only picks one of these, never builds a path
+DATA_FILES = {"lastfm": "lastfm.json", "listenbrainz": "listenbrainz.json", "youtube": "youtube.json", "mal": "mal.json", "spotify": "spotify.json"}     # fixed names: a request only picks one of these, never builds a path
 
 
 def data_path(uid, source):
@@ -298,6 +305,122 @@ def fetch_lastfm(name, now, key, http=None):
         if page >= pages:
             break
     return {"user": name, "fetched_at": now, "top": top, "loved": loved, "recent": recent}
+
+
+# ------------------------------------------------------------------------------------------------ ListenBrainz (42d)
+# Public reads only, no token: a listener's listens, loved songs and the playlists ListenBrainz makes for them are public
+# on ListenBrainz (https://listenbrainz.readthedocs.io/en/latest/users/api/). Stats are not read: when Navidrome sends the
+# listener's Sonomill plays to ListenBrainz, totals can't tell those apart, while dated listens can (_ours), as for Last.fm.
+LB_API = "https://api.listenbrainz.org/1/"
+LB_PAGES, LB_PAGE = 10, 100                            # 1000 recent listens at most
+LB_LOVED = 200
+LB_LIST_TRACKS = 100
+# the playlists ListenBrainz makes for a listener, by the "source_patch" in their JSPF extension (or their title)
+LB_LISTS = {"weekly-jams": "Weekly Jams", "weekly-exploration": "Weekly Exploration", "daily-jams": "Daily Jams"}
+_JSPF = "https://musicbrainz.org/doc/jspf#playlist"
+
+
+def _lb_get(path, params=None, get=None):
+    url = LB_API + path + ("?" + urllib.parse.urlencode(params) if params else "")
+    return (get or _get_json)(url)
+
+
+def _lb_status(status, name):
+    if status == 404:
+        raise TasteError(404, "ListenBrainz has no user called %s." % name)
+    if status == 429:
+        raise TasteError(503, "ListenBrainz asked Sonomill to slow down. It will try again later.")
+    if status not in (200, 204):
+        raise TasteError(502, "ListenBrainz didn't answer properly (HTTP %s). It will try again later." % status)
+
+
+def _lb_song(meta):
+    meta = meta if isinstance(meta, dict) else {}
+    art, title = str(meta.get("artist_name") or "").strip(), str(meta.get("track_name") or "").strip()
+    return {"artist": art[:200], "title": title[:200]} if art and title else None
+
+
+def _lb_kind(pl):
+    ext = ((pl.get("extension") or {}).get(_JSPF) or {})
+    algo = ((ext.get("additional_metadata") or {}).get("algorithm_metadata") or {})
+    patch = str(algo.get("source_patch") or "").lower()
+    if patch in LB_LISTS:
+        return patch
+    title = str(pl.get("title") or "").lower()
+    for k, v in LB_LISTS.items():
+        if title.startswith(v.lower()):
+            return k
+    return None
+
+
+def _lb_mbid(identifier):
+    ident = identifier[0] if isinstance(identifier, list) and identifier else identifier
+    m = re.search(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})", str(ident or ""), re.I)
+    return m.group(1).lower() if m else None
+
+
+def fetch_listenbrainz(name, now, key=None, get=None):
+    """Loved songs, the last 90 days of listens and the newest Weekly Jams, Weekly Exploration and Daily Jams, reduced to
+    artist and title (and a date for listens). `key` is unused: public data needs none."""
+    q = urllib.parse.quote(name, safe="")
+    since = int(now - RECENT_DAYS * 86400)
+    recent, max_ts = [], None
+    for _ in range(LB_PAGES):
+        params = {"count": LB_PAGE}
+        if max_ts:
+            params["max_ts"] = max_ts
+        status, d = _lb_get("user/%s/listens" % q, params, get)
+        _lb_status(status, name)
+        rows = ((d or {}).get("payload") or {}).get("listens") or []
+        oldest = None
+        for r in rows:
+            try:
+                ts = int(r.get("listened_at"))
+            except (TypeError, ValueError):
+                continue
+            oldest = ts if oldest is None else min(oldest, ts)
+            song = _lb_song(r.get("track_metadata"))
+            if song and ts >= since:
+                recent.append(dict(song, uts=ts))
+        if len(rows) < LB_PAGE or oldest is None or oldest < since:
+            break
+        max_ts = oldest
+    status, d = _lb_get("feedback/user/%s/get-feedback" % q, {"score": 1, "metadata": "true", "count": LB_LOVED}, get)
+    _lb_status(status, name)
+    loved = [s for s in (_lb_song((f or {}).get("track_metadata")) for f in (d or {}).get("feedback") or []) if s]
+    status, d = _lb_get("user/%s/playlists/createdfor" % q, {"count": 25}, get)
+    _lb_status(status, name)
+    newest = {}
+    for item in (d or {}).get("playlists") or []:
+        pl = (item or {}).get("playlist") or {}
+        kind, mbid = _lb_kind(pl), _lb_mbid(pl.get("identifier"))
+        if kind and mbid and (kind not in newest or str(pl.get("date") or "") > newest[kind][0]):
+            newest[kind] = (str(pl.get("date") or ""), mbid, str(pl.get("title") or LB_LISTS[kind])[:120])
+    picks, lists = [], []
+    for kind in LB_LISTS:
+        if kind not in newest:
+            continue
+        date, mbid, title = newest[kind]
+        status, d = _lb_get("playlist/%s" % mbid, None, get)
+        if status != 200:
+            continue                                   # one list that won't open doesn't spoil the rest
+        n = 0
+        for t in ((d or {}).get("playlist") or {}).get("track") or []:
+            art, title_ = str((t or {}).get("creator") or "").strip(), str((t or {}).get("title") or "").strip()
+            if art and title_ and n < LB_LIST_TRACKS:
+                picks.append({"artist": art[:200], "title": title_[:200], "list": kind})
+                n += 1
+        lists.append({"kind": kind, "title": title, "date": date[:10], "songs": n})
+    return {"user": name, "fetched_at": now, "recent": recent, "loved": loved, "picks": picks, "lists": lists}
+
+
+def _lb_pick_why(r):
+    return "in your ListenBrainz %s" % LB_LISTS.get(r.get("list"), "playlist")
+
+
+def _lb_pick_strength(r):
+    # Jams are songs ListenBrainz expects them to like already; Exploration is new to them, so it counts a little less
+    return 0.45 if r.get("list") == "weekly-exploration" else 0.6
 
 
 # ------------------------------------------------------------------------------------------------ YouTube history (42b)
@@ -631,6 +754,23 @@ def taste_counts(uid, songs=None, sonomill_plays=None):
             a = norm_artist(r["artist"])
             acounts[a] = acounts.get(a, 0) + int(r.get("count") or 1)
         artist_strengths(acounts, "on Last.fm")
+    if "listenbrainz" in d["sources"] and allowed("listenbrainz"):
+        data = _read(data_path(uid, "listenbrainz"), {})
+        played = _plays_index(songs or {}, sonomill_plays)
+        for r in data.get("loved") or []:
+            put(tracks, (norm_artist(r["artist"]), norm(r["title"])), 1.0, "you loved this on ListenBrainz")
+        for r in data.get("picks") or []:
+            put(tracks, (norm_artist(r["artist"]), norm(r["title"])), _lb_pick_strength(r), _lb_pick_why(r))
+        counts, acounts = {}, {}
+        for r in data.get("recent") or []:
+            if _ours(r, played):
+                continue
+            k = (norm_artist(r["artist"]), norm(r["title"]))
+            counts[k] = counts.get(k, 0) + 1
+            acounts[k[0]] = acounts.get(k[0], 0) + 1
+        for k, n in counts.items():
+            put(tracks, k, min(0.8, 0.3 + 0.1 * n), "you play this on ListenBrainz")
+        artist_strengths(acounts, "on ListenBrainz")
     if "youtube" in d["sources"] and allowed("youtube"):
         data = _read(data_path(uid, "youtube"), {})
         acounts = {}
@@ -695,6 +835,10 @@ def discovery_picks(uid, known, limit):
         rows += [(r, 1.0, "loved on Last.fm", "lastfm") for r in data.get("loved") or []]
         top = data.get("top") or []
         rows += [(r, 0.9 - 0.5 * i / max(1, len(top)), "top song on Last.fm", "lastfm") for i, r in enumerate(top)]
+    if "listenbrainz" in d["sources"] and allowed("listenbrainz"):
+        data = _read(data_path(uid, "listenbrainz"), {})
+        rows += [(r, 1.0, "loved on ListenBrainz", "listenbrainz") for r in data.get("loved") or []]
+        rows += [(r, _lb_pick_strength(r) + 0.15, _lb_pick_why(r), "listenbrainz") for r in data.get("picks") or []]
     if "youtube" in d["sources"] and allowed("youtube"):
         data = _read(data_path(uid, "youtube"), {})
         # only songs watched at least twice: one view is often an autoplay or a link someone sent
@@ -744,11 +888,13 @@ def update(uid, source, now=None, fetch=None, key=None):
     if not allowed(source) or KIND.get(source) != "name":
         return s
     try:
-        fetch = fetch or (fetch_mal if source == "mal" else fetch_lastfm)
-        data = fetch(s["user"], now, key if key is not None else (_mal_key() if source == "mal" else _lfm_key()))
+        fetch = fetch or {"mal": fetch_mal, "listenbrainz": fetch_listenbrainz}.get(source, fetch_lastfm)
+        if key is None:
+            key = {"mal": _mal_key, "listenbrainz": lambda: ""}.get(source, _lfm_key)()
+        data = fetch(s["user"], now, key)
         _write(data_path(uid, source), data)
         n = len(data.get("themes", [])) if source == "mal" else \
-            len(data.get("top", [])) + len(data.get("loved", [])) + len(data.get("recent", []))
+            len(data.get("top", [])) + len(data.get("loved", [])) + len(data.get("recent", [])) + len(data.get("picks", []))
         s.update(updated_at=now, error="", matched=n)
     except TasteError as e:
         s.update(updated_at=now, error=e.msg)

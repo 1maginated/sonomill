@@ -1,4 +1,4 @@
-"""Roadmap 42a to 42c (15 Dec 2026): opt-in taste sources, Last.fm, YouTube history and MyAnimeList (taste_sources.py, docs/designs/taste-connectors-42.md)."""
+"""Roadmap 42a to 42e and 42d step 1 (15 to 19 Dec 2026): opt-in taste sources, Last.fm, YouTube history and MyAnimeList (taste_sources.py, docs/designs/taste-connectors-42.md)."""
 import json
 import shutil
 import sys
@@ -460,6 +460,129 @@ def mal_get(calls=None, pages=1):
             return 200, {"anime": anime}
         raise AssertionError(url)
     return get
+
+
+def lb_get(calls=None, pages=1, status=200):
+    """A fake ListenBrainz: listens (one is a Sonomill play), one loved song, and two playlists made for the listener."""
+    import urllib.parse as up
+    JAMS, EXPL, OLD = ("11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222",
+                       "33333333-3333-3333-3333-333333333333")
+
+    def get(url, headers=None):
+        u = up.urlparse(url)
+        q = dict(up.parse_qsl(u.query))
+        if calls is not None:
+            calls.append((u.path, q))
+        assert u.netloc == "api.listenbrainz.org", url
+        if "/user/ghost/" in u.path or "/user/ghost/" in u.path.replace("feedback/", ""):
+            return 404, None
+        if status != 200:
+            return status, None
+        if u.path.endswith("/listens"):
+            if pages > 1 and "max_ts" not in q:
+                rows = [{"listened_at": int(NOW) - 60 - i, "track_metadata": {"artist_name": "Tide", "track_name": "Low Tide"}}
+                        for i in range(100)]
+                return 200, {"payload": {"count": 100, "listens": rows}}
+            return 200, {"payload": {"count": 3, "listens": [
+                {"listened_at": int(NOW) - 3600, "track_metadata": {"artist_name": "Tide", "track_name": "Low Tide"}},
+                {"listened_at": int(NOW) - 7200, "track_metadata": {"artist_name": "Echo", "track_name": "Played Here"}},
+                {"listened_at": int(NOW) - 200 * 86400, "track_metadata": {"artist_name": "Old", "track_name": "Too Old"}},
+                {"listened_at": "x", "track_metadata": {"artist_name": "Bad", "track_name": "Row"}}]}}
+        if u.path.endswith("/get-feedback"):
+            assert q["score"] == "1"
+            return 200, {"feedback": [{"score": 1, "recording_mbid": "m1",
+                                       "track_metadata": {"artist_name": "Stranger", "track_name": "Not Owned"}},
+                                      {"score": 1, "recording_mbid": "m2"}]}
+        if u.path.endswith("/playlists/createdfor"):
+            ext = lambda patch: {"https://musicbrainz.org/doc/jspf#playlist": {
+                "additional_metadata": {"algorithm_metadata": {"source_patch": patch}}}}
+            return 200, {"playlists": [
+                {"playlist": {"title": "Weekly Jams for ana, week of 2026-12-14 Mon", "date": "2026-12-14T00:00:00+00:00",
+                              "identifier": "https://listenbrainz.org/playlist/" + JAMS, "extension": ext("weekly-jams")}},
+                {"playlist": {"title": "Weekly Jams for ana, week of 2026-12-07 Mon", "date": "2026-12-07T00:00:00+00:00",
+                              "identifier": "https://listenbrainz.org/playlist/" + OLD, "extension": ext("weekly-jams")}},
+                {"playlist": {"title": "Weekly Exploration for ana, week of 2026-12-14 Mon", "date": "2026-12-14T00:00:00+00:00",
+                              "identifier": ["https://listenbrainz.org/playlist/" + EXPL]}},
+                {"playlist": {"title": "Top Discoveries of 2026", "date": "2026-12-01", "identifier": "nope"}}]}
+        if u.path.endswith("/playlist/" + JAMS):
+            return 200, {"playlist": {"track": [{"title": "Blue Hour", "creator": "Tide"}, {"title": "", "creator": "X"}]}}
+        if u.path.endswith("/playlist/" + EXPL):
+            return 200, {"playlist": {"track": [{"title": "New Wave", "creator": "Far Band"}]}}
+        if u.path.endswith("/playlist/" + OLD):
+            raise AssertionError("an older week was read")
+        raise AssertionError(url)
+    return get
+
+
+class ListenBrainz(Base):
+    def test_keeps_only_reduced_rows_from_public_reads(self):
+        calls = []
+        d = TS.fetch_listenbrainz("ana", NOW, get=lb_get(calls))
+        self.assertEqual(d["loved"], [{"artist": "Stranger", "title": "Not Owned"}])
+        self.assertEqual([(r["artist"], r["title"]) for r in d["recent"]], [("Tide", "Low Tide"), ("Echo", "Played Here")])
+        self.assertEqual(d["picks"], [{"artist": "Tide", "title": "Blue Hour", "list": "weekly-jams"},
+                                      {"artist": "Far Band", "title": "New Wave", "list": "weekly-exploration"}])
+        self.assertEqual([(x["kind"], x["date"], x["songs"]) for x in d["lists"]],
+                         [("weekly-jams", "2026-12-14", 1), ("weekly-exploration", "2026-12-14", 1)])
+        self.assertFalse(any("token" in str(q).lower() for _p, q in calls))
+        self.assertNotIn("stats", " ".join(p for p, _q in calls))     # totals can't tell Sonomill's own plays apart
+
+    def test_listens_page_back_until_90_days(self):
+        calls = []
+        TS.fetch_listenbrainz("ana", NOW, get=lb_get(calls, pages=2))
+        pages = [q for p, q in calls if p.endswith("/listens")]
+        self.assertEqual(len(pages), 2)
+        self.assertEqual(int(pages[1]["max_ts"]), int(NOW) - 60 - 99)
+
+    def test_plain_errors(self):
+        with self.assertRaises(TS.TasteError) as e:
+            TS.fetch_listenbrainz("ghost", NOW, get=lb_get())
+        self.assertIn("no user called ghost", e.exception.msg)
+        with self.assertRaises(TS.TasteError) as e:
+            TS.fetch_listenbrainz("ana", NOW, get=lb_get(status=429))
+        self.assertIn("slow down", e.exception.msg)
+
+    def test_names(self):
+        self.assertTrue(TS.NAME_RE["listenbrainz"].match("rob.k-2_x"))
+        for bad in ("", "-dash", "a/b", "a b", "x" * 65, "../etc"):
+            self.assertIsNone(TS.NAME_RE["listenbrainz"].match(bad), bad)
+
+    def test_update_feeds_ranking_and_discovery_with_reasons(self):
+        TS.connect("u2", "listenbrainz", "ana", now=NOW - 10)
+        r = TS.update("u2", "listenbrainz", now=NOW, fetch=lambda n, now, key: TS.fetch_listenbrainz(n, now, key, get=lb_get()))
+        self.assertEqual(r["error"], "")
+        self.assertEqual(r["matched"], 5)
+        played = [(NOW - 7200 + 30, "d")]               # the Echo listen was a Sonomill play sent on by Navidrome
+        sig = TS.signals("u2", SONGS, sonomill_plays=played)
+        self.assertEqual(sig["a"], (0.6, "in your ListenBrainz Weekly Jams"))
+        self.assertIn("ListenBrainz", sig["c"][1])      # Tide, from the listens
+        self.assertNotIn("d", sig)
+        picks = TS.discovery_picks("u2", lambda a, t: False, 5)
+        self.assertEqual(picks[0], ("Stranger", "Not Owned", "loved on ListenBrainz", "listenbrainz"))
+        self.assertIn(("Far Band", "New Wave", "in your ListenBrainz Weekly Exploration", "listenbrainz"), picks)
+
+    def test_due_weekly_and_never_needs_a_key(self):
+        TS.connect("u2", "listenbrainz", "ana", now=NOW - 10)
+        self.assertTrue(TS.due(TS.load("u2")["sources"]["listenbrainz"], NOW, "listenbrainz"))
+        with mock.patch.object(TS, "fetch_listenbrainz", lambda n, now, key: self.assertEqual(key, "") or
+                               {"recent": [], "loved": [], "picks": []}):
+            self.assertEqual(TS.update("u2", "listenbrainz", now=NOW)["error"], "")
+
+    def test_switched_off_counts_nothing(self):
+        TS.connect("u2", "listenbrainz", "ana", now=NOW - 10)
+        TS.update("u2", "listenbrainz", now=NOW, fetch=lambda n, now, key: TS.fetch_listenbrainz(n, now, key, get=lb_get()))
+        self.on = False
+        self.assertEqual(TS.taste_counts("u2", SONGS), ({}, {}))
+
+    def test_page_and_admin_switch(self):
+        root = Path(__file__).resolve().parents[1]
+        js = (root / "sonoweb" / "static" / "taste.js").read_text(encoding="utf-8")
+        self.assertIn("listenbrainz:", js)
+        self.assertIn("Personal settings", js)
+        from sonoweb import settings as S
+        self.assertTrue(S.DASH_DEFAULTS["taste_listenbrainz"])
+        self.assertIn("taste_listenbrainz", (root / "dashboard" / "static" / "app" / "js" / "pages" / "requests.js")
+                      .read_text(encoding="utf-8"))
 
 
 class MyAnimeList(Base):
