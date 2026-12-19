@@ -67,6 +67,29 @@ class PanelTest(unittest.TestCase):
         self.assertEqual(d["counts"]["transcribed"], 1)
         self.assertEqual(d["counts"]["edited"], 1)
 
+    # 19 Dec 2026 (owner's notes): the list named songs by file name (a YouTube id) and had no way to read the lyrics
+    def test_list_names_the_song_from_its_tags(self):
+        a = self.transcribed("dQw4w9WgXcQ")
+        with mock.patch("sonomill.tags.formats.supported", return_value=True), \
+                mock.patch("sonomill.tags.formats.read", return_value={"title": "Low Tide", "artist": "Mara Vell", "genre": []}):
+            row = P.get()["data"]["recent"][0]
+        self.assertEqual((row["title"], row["artist"], row["name"]), ("Low Tide", "Mara Vell", "dQw4w9WgXcQ.lrc"))
+        with mock.patch("sonomill.tags.formats.read", side_effect=OSError("bad tags")):
+            row = P.get()["data"]["recent"][0]
+        self.assertEqual((row["title"], row["artist"]), ("", ""))   # the page falls back to the file name
+        self.assertTrue(a.exists())
+
+    def test_show_gives_the_words_without_timestamps(self):
+        a = self.transcribed("a")
+        a.write_text("[ar:Someone]\n[ti:Song]\n[00:01.00]First line\n[00:02.50]<00:02.50>Second <00:03.00>line\n\n[00:05.00]\n",
+                     encoding="utf-8")
+        self.led.record(a, engine="qwen")
+        code, out = P.act("show", {"key": P._key(a)}, Ctx())
+        self.assertEqual(code, 200)
+        self.assertEqual(out["lyrics"], "First line\nSecond line")
+        self.assertFalse(out["cut"])
+        self.assertEqual(P.act("show", {"key": "nope"}, Ctx())[0], 404)
+
     def test_save_asks_first_then_writes_the_config(self):
         with self.assertRaises(RuntimeError):
             P.act("save", {"changes": {"engine": "whisper"}}, Ctx())
