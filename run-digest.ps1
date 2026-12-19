@@ -88,6 +88,9 @@ $extraFail = 0
 & {
   # Added 15 Nov: listening gap notice (read-only; writes digest\gap-notice.json and .md). Its result is NOT part of the digest's exit code.
   $null = Invoke-Extra 'gap-notice' ($Nav + '\gap-notice.py') 60
+  # 19 Dec 2026 (roadmap 53 step 2): new releases from followed artists (Library > Following). Reads MusicBrainz only, a
+  # second per artist; does nothing while no one is followed. Run as a module from the app folder.
+  Push-Location $Nav; try { $null = Invoke-Extra 'follow' '-m' 180 'sonomill.ops.follow check' } finally { Pop-Location }
   # Added 24 Oct: ReplayGain for songs that arrived since the last run (writes REPLAYGAIN tags into new mp3 files), plus the repair pass
   # for silent or unreadable songs (repair-bad-audio.py: fresh download, up to 3 tries on different nights; the old file is kept in
   # D:\Music\bad-audio-quarantine). A song that stays bad is marked gave_up in replaygain-bad.json and logged.
