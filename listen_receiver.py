@@ -25,6 +25,9 @@ track start (exact time, user, player) goes to digest\nowplaying-plugin.jsonl in
 ("src": "plugin"), which skipdata.py merges ahead of the poll. Every event, with the exact stop point and skip flag of the track
 a player left, is kept in digest\playback-events.jsonl. Plugin events never reach youtube-listens.jsonl. Navidrome records the
 scrobbles itself. Switch: "plugin_events" in dashboard\config.json "players" (sonopaths.player_switch); off = acknowledged, ignored.
+SIMILAR SONGS (18 Dec 2026, roadmap 51 step 1): POST /similar (same plugin token) answers the plugin's similar-songs requests,
+so Instant Mix, AutoPlay and Song Path in any player use Sonomill's sound vectors (sonomill/audio/similar_service.py). Set the
+plugin's "Sonomill similar-songs URL" to http://<this address>:8766/similar to turn it on; leave it empty to keep Navidrome's own.
 
 In Web Scrobbler: choose ListenBrainz > Use local instance, set API URL to  http://<bind address>:8766  and paste the
 receiver token. Web Scrobbler posts to the exact URL entered; this receiver accepts both that root URL and the standard
@@ -55,7 +58,17 @@ except Exception:                                  # the receiver still works wi
     OWNER_UID = "u1"
 STATE = {"token": "", "tokens": {}, "tokens_t": 0.0, "data": DATA, "playing": PLAYING, "by_user": {}, "stats": {"single": 0, "import": 0, "playing_now": 0, "dupes": 0, "rejected": 0, "post_requests": 0, "options": 0, "not_found": 0},
          "plugin_token": "", "plugin_starts": PLUGIN_STARTS, "plugin_events": PLUGIN_EVENTS, "plugin_last": {},
-         "plugin_stats": {"events": 0, "starts": 0, "skips": 0, "ignored": 0, "last": 0}}
+         "plugin_stats": {"events": 0, "starts": 0, "skips": 0, "ignored": 0, "last": 0},
+         "similar": None, "similar_stats": {"requests": 0, "answered": 0}}
+
+
+def similar_index():
+    """The one similar-songs index of this receiver, made on the first /similar request (roadmap 51 step 1)."""
+    with LOCK:
+        if STATE.get("similar") is None:
+            from sonomill.audio import similar_service
+            STATE["similar"] = similar_service.Index()
+        return STATE["similar"]
 
 
 def get_token(path):
@@ -318,6 +331,34 @@ class H(BaseHTTPRequestHandler):
         write_status(state="listening", bind=STATE.get("bind", ""), by_user=STATE["by_user"], plugin=dict(ps))
         self._send(200, {"status": "ok"})
 
+    def _similar_post(self):
+        """Roadmap 51 step 1: the plugin's similar-songs requests (Instant Mix, AutoPlay, Song Path). Same token as
+        /plugin. Answers {"songs": []} ("no opinion", Navidrome asks its next agent) until the vectors are loaded."""
+        if not self._plugin_authed():
+            STATE["stats"]["rejected"] += 1
+            return self._send(401, {"code": 401, "error": "Invalid authorization token."})
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+            if n <= 0 or n > MAX_BODY:
+                raise ValueError("bad length")
+            self._body_read = True
+            doc = json.loads(self.rfile.read(n).decode("utf-8"))
+            if not isinstance(doc, dict):
+                raise ValueError("not an object")
+        except Exception as e:
+            STATE["stats"]["rejected"] += 1
+            return self._send(400, {"code": 400, "error": "bad request: %s" % e})
+        try:
+            from sonomill.audio import similar_service
+            idx = similar_index()
+            out = similar_service.answer(doc, idx.get())
+        except Exception as e:                      # never let a broken index stop the player: Navidrome moves on
+            STATE["similar_error"] = "%s: %s" % (type(e).__name__, e)
+            out = {"songs": []}
+        STATE["similar_stats"]["requests"] += 1
+        STATE["similar_stats"]["answered"] += 1 if out["songs"] else 0
+        self._send(200, out)
+
     def do_OPTIONS(self):
         STATE["stats"]["options"] += 1
         self._send(204, {})
@@ -336,7 +377,8 @@ class H(BaseHTTPRequestHandler):
         if path in ("", "/health"):
             # no per-user numbers here: /health needs no token and other listeners can reach this port (slice 4)
             return self._send(200, {"status": "ok", "service": "listen-receiver", "stats": dict(STATE["stats"]),
-                                    "plugin": {k: STATE["plugin_stats"][k] for k in ("events", "starts", "last")}})
+                                    "plugin": {k: STATE["plugin_stats"][k] for k in ("events", "starts", "last")},
+                                    "similar": dict(STATE["similar_stats"])})
         if path.endswith("/1/validate-token"):
             who = self._authed()
             if who:
@@ -350,6 +392,8 @@ class H(BaseHTTPRequestHandler):
         path = self._route_path()
         if path in ("/plugin", "/plugin/listen"):
             return self._plugin_post()
+        if path in ("/similar", "/plugin/similar"):
+            return self._similar_post()
         # Web Scrobbler treats its custom API URL as the full POST endpoint and
         # sends to the root URL as entered. Also retain the standard LB route.
         if path not in ("", "/1") and not path.endswith("/1/submit-listens"):

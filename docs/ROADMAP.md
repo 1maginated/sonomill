@@ -487,6 +487,11 @@ with any check still to run on the server named.
 51. Ship the Sonomill Bridge plugin (added 17 Dec): the Navidrome plugin prototype sends every player's plays to
     Sonomill and fills Navidrome's Instant Mix with Sonomill's similar songs. Finish it, test it on Navidrome 0.64 and
     up, and let the installer add it. Done when Instant Mix in any player uses Sonomill's picks. (Should)
+    **Step 1 built** (18 Dec, cloud queue): the receiver answers the plugin's similar-songs URL on `/similar` (same
+    token as `/plugin`) with Sonomill's sound vectors and tempo filter, by Navidrome song ID, for a song, an album, an
+    artist (at most half by that artist) and Song Path. Answers stay inside the seed song's own Navidrome library. Step
+    2: the installer copies the plugin and fills in both URLs and the token. Step 3 **[PC]**: Navidrome on the server,
+    and checking which call AmpSonic's Instant Mix makes.
 
 **Theme J. Nightly jobs**
 
