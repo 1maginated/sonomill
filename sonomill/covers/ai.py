@@ -109,11 +109,30 @@ def queue_rows(covers):
     return rows
 
 
+FINISHED = ("done", "review", "applied", "failed", "rejected")
+
+
 def queue(covers):
-    """id -> the newest queue row, oldest first, without songs already done or waiting for review."""
+    """id -> the newest queue row, oldest first, without songs already done or waiting for review.
+    19 Dec 2026 (bug): a song queued again after it was finished, which is what Settings > Covers > Redo does, counts
+    as waiting. Before, its old "done" or "applied" state kept it out, so a redo painted nothing for songs that had
+    an AI cover already."""
     rows = queue_rows(covers)
     st = load_state(covers)
-    return [r for vid, r in rows.items() if (st.get(vid) or {}).get("status") not in ("done", "review", "applied", "failed", "rejected")]
+    out = []
+    for vid, r in rows.items():
+        s = st.get(vid) or {}
+        if s.get("status") in FINISHED and not _newer(r.get("t"), s.get("t")):
+            continue
+        out.append(r)
+    return out
+
+
+def _newer(a, b):
+    try:
+        return float(a) > float(b)
+    except (TypeError, ValueError):
+        return False
 
 
 def status(covers=None):
