@@ -143,6 +143,77 @@ class Panel(unittest.TestCase):
         self.assertEqual(P.act("nope", {}, self.ctx)[0], 404)
 
 
+class Lidarr(unittest.TestCase):
+    """Roadmap 54 step 2 (19 Dec 2026): Get albums with Lidarr on the Following page, with Lidarr faked."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.dir = Path(self.td.name)
+        self.addCleanup(self.td.cleanup)
+        from sonomill.ops import lidarr as L
+        self.L = L
+        self.on, self.keys, self.sent = False, ("http://lidarr:8686", "k"), []
+        test = self
+
+        class FakeClient:
+            def __init__(self, *a, **k):
+                pass
+
+            def request_album(self, rg):
+                test.sent.append(rg)
+                return "Lidarr is getting One by Nova."
+
+            def album_state(self, rg):
+                return "downloading"
+        for p in (mock.patch.object(P.c, "DIGEST", self.dir), mock.patch.object(L, "settings", lambda: self.keys),
+                  mock.patch.object(L, "switch_on", lambda keys=None: self.on and L.configured(keys)),
+                  mock.patch.object(L, "set_switch", lambda on: setattr(self, "on", bool(on)) or True),
+                  mock.patch.object(L, "Lidarr", FakeClient)):
+            p.start()
+            self.addCleanup(p.stop)
+        P._states.clear()
+        self.addCleanup(P._states.clear)
+        self.ctx = Ctx()
+        report(self.dir, item(R1, "One"), item(R2, "Two"))
+
+    def test_switch_only_once_set_up(self):
+        self.assertEqual(P.get()["data"]["lidarr"], {"configured": True, "on": False, "states": {}})
+        self.assertEqual(P.act("lidarr_switch", {"value": "maybe"}, self.ctx)[0], 400)
+        code, r = P.act("lidarr_switch", {"value": "on"}, self.ctx)
+        self.assertEqual(code, 200, r)
+        self.assertTrue(P.get()["data"]["lidarr"]["on"])
+        self.keys = ("", "")
+        self.assertEqual(P.act("lidarr_switch", {"value": "on"}, self.ctx)[0], 400)
+        self.assertFalse(P.get()["data"]["lidarr"]["configured"])
+
+    def test_get_with_lidarr_needs_the_switch_and_a_listed_release(self):
+        self.assertEqual(P.act("lidarr_get", {"rg": R1}, self.ctx)[0], 400)      # switch off
+        self.on = True
+        self.assertEqual(P.act("lidarr_get", {"rg": "x"}, self.ctx)[0], 400)
+        self.assertEqual(P.act("lidarr_get", {"rg": "cccccccc-1111-1111-1111-111111111111"}, self.ctx)[0], 404)
+        code, r = P.act("lidarr_get", {"rg": R1}, self.ctx)
+        self.assertEqual((code, r["message"]), (200, "Lidarr is getting One by Nova."))
+        self.assertEqual(self.sent, [R1])
+        items = {i["rg"]: i for i in follow.load_report(self.dir)["items"]}
+        self.assertEqual(items[R1]["lidarr"]["msg"], "Lidarr is getting One by Nova.")
+        self.assertNotIn("lidarr", items[R2])
+        self.assertEqual(P.get()["data"]["lidarr"]["states"], {R1: "downloading"})   # only sent albums are asked about
+
+    def test_mark_survives_a_later_check(self):
+        self.on = True
+        P.act("lidarr_get", {"rg": R1}, self.ctx)
+        follow.add(name="Nova", mbid=A1, since="2026-12-01", digest=self.dir)
+        follow.check(digest=self.dir, lib=self.dir, mb=lambda path, params, max_age=None: {"release-groups": []},
+                     clock=lambda: T0)
+        items = {i["rg"]: i for i in follow.load_report(self.dir)["items"]}
+        self.assertIn("lidarr", items[R1])
+
+    def test_page_has_the_switch_and_button(self):
+        js = (ROOT / "dashboard" / "static" / "app" / "js" / "pages" / "following.js").read_text(encoding="utf-8")
+        self.assertIn("data-lidarr-switch", js)
+        self.assertIn("'lidarr_get'", js)
+
+
 class Wiring(unittest.TestCase):
     def test_page_and_tab(self):
         self.assertEqual((P.PAGE, P.TAB), ("library", "follow"))

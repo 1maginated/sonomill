@@ -185,3 +185,62 @@ class Albums(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AlbumState(unittest.TestCase):
+    """Step 2 (19 Dec 2026): what Lidarr is doing with an album sent to it."""
+
+    def state(self, albums=(), queue=()):
+        fake = FakeLidarr(albums=albums)
+        inner = fake.__call__
+
+        def http(method, url, key, body=None):
+            if "/queue/details" in url:
+                fake.calls.append((method, url, key, body))
+                return 200, list(queue)
+            return inner(method, url, key, body)
+        return client(http).album_state(RG)
+
+    def alb(self, files=0, total=10, monitored=True):
+        return {"id": 5, "foreignAlbumId": RG, "monitored": monitored,
+                "statistics": {"trackFileCount": files, "trackCount": total}}
+
+    def test_states(self):
+        self.assertEqual(self.state(), "none")
+        self.assertEqual(self.state([self.alb(monitored=False)]), "unwanted")
+        self.assertEqual(self.state([self.alb()]), "wanted")
+        self.assertEqual(self.state([self.alb()], queue=[{"albumId": 5}]), "downloading")
+        self.assertEqual(self.state([self.alb()], queue=[{"albumId": 6}]), "wanted")
+        self.assertEqual(self.state([self.alb(files=3)]), "partial")
+        self.assertEqual(self.state([self.alb(files=10)]), "done")
+        for k in ("none", "unwanted", "wanted", "downloading", "partial", "done"):
+            self.assertIn(k, lidarr.STATES)
+
+    def test_bad_id(self):
+        with self.assertRaises(lidarr.LidarrError):
+            client(FakeLidarr()).album_state("nope")
+
+
+class Switch(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from unittest import mock
+        self.td = tempfile.TemporaryDirectory()
+        self.addCleanup(self.td.cleanup)
+        self.cfg = Path(self.td.name) / "config.json"
+        self.cfg.write_text('{"other": 1}', encoding="utf-8")
+        p = mock.patch.object(lidarr, "_config_file", lambda: self.cfg)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_off_by_default_and_only_when_set_up(self):
+        keys = ("http://lidarr:8686", "k")
+        self.assertFalse(lidarr.switch_on(keys))
+        self.assertTrue(lidarr.set_switch(True))
+        self.assertFalse(lidarr.set_switch(True))
+        self.assertTrue(lidarr.switch_on(keys))
+        self.assertFalse(lidarr.switch_on(("", "")))          # no address or key: off whatever config.json says
+        import json
+        self.assertEqual(json.loads(self.cfg.read_text(encoding="utf-8")), {"other": 1, "lidarr_albums": True})
+        self.assertTrue(lidarr.set_switch(False))
+        self.assertFalse(lidarr.switch_on(keys))

@@ -260,6 +260,20 @@ def clear(rg_ids=None, digest=None) -> int:
     return gone
 
 
+def mark(rg, fields, digest=None) -> bool:
+    """Note something on one listed release (roadmap 54 step 2: {"lidarr": {"at", "msg"}} once it was sent to Lidarr).
+    The note stays through later checks, which keep the items they find. -> False when the release isn't listed."""
+    rep = load_report(digest)
+    items = list(rep.get("items") or [])
+    hit = next((i for i in items if i.get("rg") == rg), None)
+    if hit is None:
+        return False
+    hit.update(fields)
+    rep["items"] = items
+    durable.atomic_write_json(str(report_path(digest)), rep)
+    return True
+
+
 def load_report(digest=None) -> dict:
     try:
         d = json.loads(report_path(digest).read_text(encoding="utf-8"))
