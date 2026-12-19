@@ -9,7 +9,7 @@ export const PAGES = {
   listening: { title: 'Listening', icon: 'headphones', load: () => import('./pages/listening.js') },
   library: {
     title: 'Library', icon: 'disc-3', load: () => import('./pages/library.js'),
-    tabs: [{ id: 'tagging', title: 'Tagging' }, { id: 'covers', title: 'Covers' }, { id: 'review', title: 'Cover review' }, { id: 'navidrome', title: 'Navidrome' }, { id: 'talk', title: 'Talk' }, { id: 'playlist', title: 'Playlist box' }, { id: 'tags', title: 'Activity tags' }, { id: 'health', title: 'File check' }, { id: 'names', title: 'Tidy names' }, { id: 'follow', title: 'Following' }],
+    tabs: [{ id: 'tagging', title: 'Tagging' }, { id: 'covers', title: 'Covers' }, { id: 'review', title: 'Cover review' }, { id: 'navidrome', title: 'Navidrome' }, { id: 'talk', title: 'Talk' }, { id: 'playlist', title: 'Playlist box' }, { id: 'tags', title: 'Activity tags' }, { id: 'health', title: 'File check' }, { id: 'names', title: 'Tidy names' }, { id: 'follow', title: 'Following' }, { id: 'recognise', title: 'Recognise' }],
   },
   system: {
     title: 'System', icon: 'server', load: () => import('./pages/system.js'),

@@ -1,0 +1,114 @@
+// recognise.js - Library > Recognise (#/library/recognise), 19 Dec 2026 (roadmap item 48e step 2).
+// Data and actions: panels\sound_id.py, over digest\sound-id.json (sonomill/tags/soundid.py).
+// Songs whose title or artist is missing or a placeholder, with what AcoustID and MusicBrainz found from the audio itself,
+// next to what the file says now. Tick the ones that are right and Write tags (it asks first); Recent changes has an Undo
+// for each write. Dismiss keeps a wrong suggestion off the list. Scan now listens to more songs in the background.
+import { esc } from '../util.js';
+import { icon } from '../ui/icon.js';
+import { getJSON, post } from '../api.js';
+import { toast } from '../ui/toast.js';
+import { confirmDialog } from '../ui/confirm.js';
+import { section, num, plural } from '../ui/sections.js';
+
+const PID = 'sound_id';
+const POLL_MS = 4000;
+const CSS = `
+.rc-list { display: grid; gap: 0; }
+.rc-row { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s3); align-items: start; padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+.rc-row:last-child { border-bottom: 0; }
+.rc-row > div { min-width: 0; overflow-wrap: anywhere; }
+.rc-now { font-size: var(--fs-small); color: var(--text-2); }
+.rc-path { display: block; font-size: var(--fs-caption); color: var(--text-2); overflow-wrap: anywhere; }
+.rc-row input { width: 20px; height: 20px; margin-top: 2px; }
+@media (max-width: 767px) { .rc-row { grid-template-columns: auto 1fr; } .rc-row .btn { grid-column: 2; min-height: 44px; } .rc .lx-btns .btn { min-height: 44px; flex: 1; } }
+`;
+function styleOnce() {
+  if (document.getElementById('rc-css')) return;
+  const s = document.createElement('style'); s.id = 'rc-css'; s.textContent = CSS; document.head.appendChild(s);
+}
+
+function row(it, i) {
+  const f = it.found || {}, n = it.now || {};
+  const now = `${esc(n.artist || 'no artist')} – ${esc(n.title || 'no title')}`;
+  return `<div class="rc-row"><input type="checkbox" id="rc-${i}" data-path="${esc(it.path)}" aria-label="Write these tags into ${esc(it.path)}">
+    <div><label for="rc-${i}"><b>${esc(f.artist || '?')} – ${esc(f.title || '?')}</b>${f.album ? ` <span class="muted">from ${esc(f.album)}</span>` : ''}</label>
+      <div class="rc-now">The file says now: ${now}. Match ${Math.round((f.score || 0) * 100)}%.</div>
+      <span class="rc-path">${esc(it.path)}</span></div>
+    <button type="button" class="btn" data-dismiss="${esc(it.path)}">Dismiss</button></div>`;
+}
+
+function recentSection(runs) {
+  if (!runs || !runs.length) return '';
+  const rows = runs.map(r => `<div class="rc-row" style="grid-template-columns:1fr auto"><div>Wrote tags into ${num(r.songs)} ${plural(r.songs, 'song', 'songs')}
+      <span class="rc-path">${(r.paths || []).map(esc).join('<br>')}</span></div>
+      ${r.undone ? '<span class="muted">Undone</span>' : `<button type="button" class="btn" data-undo="${esc(r.run)}">Undo</button>`}</div>`).join('');
+  return section({ id: 'rc-recent', ic: 'refresh-cw', title: 'Recent changes', sub: 'each write can be undone', cls: 'full', body: `<div class="rc-list">${rows}</div>` });
+}
+
+export function mount(root) {
+  styleOnce();
+  let dead = false, timer = null;
+  const grid = inner => `<div class="sys-grid lx rc">${inner}</div>`;
+  const msg = body => grid(section({ id: 'rc', ic: 'headphones', title: 'Recognise songs', cls: 'full', body }));
+  root.innerHTML = msg('<p class="calm-line">Loading...</p>');
+
+  async function load() {
+    clearTimeout(timer);
+    let res;
+    try { res = await getJSON(`/api/panel/${PID}?fresh=1`); }
+    catch (e) { if (!dead) root.innerHTML = msg(`<p class="calm-line">${esc(e.message)}</p>`); return; }
+    if (dead || !res.data) return;
+    const d = res.data;
+    const at = d.at ? ` Last scan: ${esc(new Date(d.at * 1000).toLocaleString())}.` : '';
+    const sw = d.write_others ? '' : '<p class="muted">Only songs Sonomill added can get new tags while Library > Tagging "Write tags into songs Sonomill didn\u2019t add" is off. Turn it on there for a library you brought in.</p>';
+    const job = d.running ? `<p class="calm-line">${icon('refresh-cw')}Listening to songs. This page updates by itself.</p>` : '';
+    const log = d.log && d.log.length ? `<details class="lx-gap"><summary>Scan log</summary><pre class="logview lx-out">${esc(d.log.join('\n'))}</pre></details>` : '';
+    const problem = d.problem ? `<p class="calm-line">${icon('triangle-alert')}${esc(d.problem)}</p>` : '';
+    const intro = section({ id: 'rc', ic: 'headphones', title: 'Recognise songs', cls: 'full',
+      sub: d.items.length ? `${num(d.items.length)} ${plural(d.items.length, 'song', 'songs')} recognised` : (d.scanned ? 'nothing to recognise' : 'no scan yet'),
+      body: `<p class="muted">Songs with a missing or placeholder title or artist ("Track 01", "Unknown"), recognised from their sound with AcoustID and MusicBrainz. Scan now sends only each song's audio fingerprint and length to AcoustID and changes no song.${at}</p>
+        ${sw}${problem}${job}<div class="lx-btns"><button type="button" class="btn" data-scan ${d.running ? 'disabled' : ''}>Scan now</button></div>${log}` });
+    const list = d.items.length ? section({ id: 'rc-list', ic: 'list-checks', title: 'Found tags', cls: 'full',
+      sub: 'tick the ones that are right',
+      body: `<div class="rc-list">${d.items.map(row).join('')}</div>${d.more ? `<p class="muted">And ${num(d.more)} more after these.</p>` : ''}
+        <div class="lx-btns lx-gap"><button type="button" class="btn" data-all>Tick all</button><button type="button" class="btn pri" data-write disabled>Write tags</button></div>` }) : '';
+    root.innerHTML = grid(intro + list + recentSection(d.recent));
+    wire();
+    if (d.running) timer = setTimeout(load, POLL_MS);
+  }
+
+  async function send(action, body, title, label) {
+    try { return await post(`/api/action/${PID}/${action}`, body); }
+    catch (e) {
+      if (e.status === 409 && e.data && e.data.needs_confirm) {
+        if (!(await confirmDialog({ title, message: e.data.needs_confirm, confirmLabel: label }))) return null;
+        return post(`/api/action/${PID}/${action}`, Object.assign({}, body, { confirmed: true }));
+      }
+      throw e;
+    }
+  }
+
+  async function run(btn, action, body, title, label) {
+    btn.disabled = true;                                // a button stays disabled while its own request runs
+    try { const r = await send(action, body, title, label); if (r) toast(r.message || 'Done'); }
+    catch (e) { toast(e.message || String(e)); }
+    finally { if (!dead) load(); }
+  }
+
+  function wire() {
+    const ticks = [...root.querySelectorAll('input[data-path]')];
+    const write = root.querySelector('[data-write]');
+    const sync = () => { if (write) { const n = ticks.filter(t => t.checked).length; write.disabled = !n; write.textContent = n ? `Write tags (${n})` : 'Write tags'; } };
+    ticks.forEach(t => t.addEventListener('change', sync));
+    const all = root.querySelector('[data-all]');
+    if (all) all.addEventListener('click', () => { const on = !ticks.every(t => t.checked); ticks.forEach(t => { t.checked = on; }); sync(); });
+    if (write) write.addEventListener('click', () => run(write, 'write', { paths: ticks.filter(t => t.checked).map(t => t.dataset.path) }, 'Write these tags?', 'Write tags'));
+    const scan = root.querySelector('[data-scan]');
+    if (scan) scan.addEventListener('click', () => run(scan, 'scan', {}));
+    root.querySelectorAll('[data-dismiss]').forEach(b => b.addEventListener('click', () => run(b, 'dismiss', { path: b.dataset.dismiss })));
+    root.querySelectorAll('[data-undo]').forEach(b => b.addEventListener('click', () => run(b, 'undo', { run: b.dataset.undo }, 'Put the old tags back?', 'Put them back')));
+  }
+
+  load();
+  return () => { dead = true; clearTimeout(timer); };
+}
