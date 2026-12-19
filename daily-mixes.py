@@ -850,6 +850,41 @@ def main():
                 warn_once("video-list", f"{VIDEO_LIST} not removed: {e!r}")
         print(f"{stamp()} {VIDEO_LIST}: removed (this listener chose never)" + (" (dry run)" if args.dry_run else ""))
 
+    # 1d. 42d step 2 (sonomill/listening/lb_list.py): "Daily - ListenBrainz", the songs of the playlists ListenBrainz made for
+    # this listener that are in their library. Only for a listener who connected ListenBrainz; the database is read at most
+    # once per day and per ListenBrainz update, not on every 8-minute run. Any problem leaves the list as it is.
+    try:
+        from sonomill.listening import lb_list
+        lpath = out_dir / f"{safe_filename(lb_list.LIST_NAME)}.m3u8"
+        uid = _users.current()
+        kind, data = lb_list.state(uid)
+        key = f"{(data or {}).get('fetched_at')}|{day}|{len(songs)}"
+        lb_state = state.get("listenbrainz") or {}
+        if kind == "on" and lb_state.get("key") == key and (lpath.exists() or not lb_state.get("songs")):
+            pass                                           # same picks, same day, same library: nothing new to decide
+        elif kind == "wait":
+            pass                                           # first fetch not done yet: never remove a list for that
+        else:
+            was_on = kind == "on"
+            kind, rels = lb_list.plan(uid, lambda: lb_list.library_names(list(songs), song_key, uid))
+            if kind == "list":
+                if write_if_changed(lpath, m3u_text(lb_list.LIST_NAME, [pfx + t for t in rels]), args.dry_run):
+                    print(f"{stamp()} {lb_list.LIST_NAME}: {len(rels)} songs" + (" (dry run)" if args.dry_run else ""))
+            elif lpath.exists():
+                if not args.dry_run:
+                    lpath.unlink()
+                print(f"{stamp()} {lb_list.LIST_NAME}: removed (ListenBrainz not connected, or too few of its songs here)"
+                      + (" (dry run)" if args.dry_run else ""))
+            new_state = {"key": key, "songs": len(rels)} if was_on else None
+            if (state.get("listenbrainz") or None) != new_state:
+                if new_state:
+                    state["listenbrainz"] = new_state
+                else:
+                    state.pop("listenbrainz", None)
+                state_dirty = True
+    except Exception as e:
+        warn_once("listenbrainz-list", f"Daily - ListenBrainz left as it is: {e!r}")
+
     # 2. audio features (used by the mood mixes and by some Wild Card themes)
     energy, msg, ranks = load_energy(args.audio, songs)
 
