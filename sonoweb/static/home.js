@@ -193,8 +193,16 @@
           <span class="live"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>Playing now${n.player ? " on " + h(n.player) : ""}</span>
           <h2 class="nowtitle">${h(n.title)}</h2>
           <p class="nowwho">${h(n.artist)}${n.album ? `, from ${h(n.album)}` : ""}</p>
-          <div class="acts"><button class="primary" id="hLove" data-id="${h(n.id)}">${ICON.heart}<span>Love</span></button>
-            <button id="hMore" data-q="${h(n.artist)}">${ICON.search}<span>Find more like this</span></button></div>
+          <div class="acts">${n.id ? `<button class="primary" id="hLove" data-id="${h(n.id)}">${ICON.heart}<span>Love</span></button>` : ""}
+            <button${n.id ? "" : ' class="primary"'} id="hMore" data-q="${h(n.artist || n.title)}">${ICON.search}<span>Find more like this</span></button></div>
+        </div></article>`;
+    }
+    if (n.song) {
+      return `<article class="nowcard glass rise" aria-label="Last played">
+        ${art(null, "nowart", "")}
+        <div class="nowtxt"><span class="live">You played this last${n.where ? " " + h(n.where) : ""}</span>
+          <h2 class="nowtitle">${h(n.song)}</h2><p class="nowwho">${h(n.artist)}</p>
+          <div class="acts"><button class="primary" id="hMore" data-q="${h(n.artist || n.song)}">${ICON.search}<span>Find more like this</span></button></div>
         </div></article>`;
     }
     if (n.album) {

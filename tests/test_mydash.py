@@ -4,7 +4,7 @@ The main point: one listener never sees or changes another listener's data. Ever
 temporary users.json / users.secrets.json, made-up state folders and a fake Navidrome. Nothing touches the live server.
     python -m unittest tests.test_mydash -v
 """
-import json, shutil, sys, tempfile, types, unittest
+import json, shutil, sys, tempfile, time, types, unittest
 from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
@@ -256,7 +256,7 @@ class NowPlayingTest(unittest.TestCase):
             {"id": "s9", "title": "Theirs", "artist": "X", "username": "lis2", "minutesAgo": 0},
             {"id": "s1", "title": "Low Tide", "artist": "Mara Vell", "album": "Harbour Lights", "coverArt": "al-1",
              "duration": 271, "username": "lis", "playerName": "AmpSonic", "minutesAgo": 1}]}}
-        n = mydash.now(dict(USER), sub)
+        n = mydash.now(dict(USER), sub, browser=({"title": "Browser song", "at": time.time()}, None))
         self.assertTrue(n["playing"])
         self.assertEqual((n["id"], n["title"], n["cover"], n["player"]), ("s1", "Low Tide", "al-1", "AmpSonic"))
 
@@ -268,14 +268,60 @@ class NowPlayingTest(unittest.TestCase):
             self.assertEqual(kw.get("type"), "recent")
             return {"albumList2": {"album": [{"id": "al-2", "name": "Slow Orbit", "artist": "Sora Minami", "coverArt": "al-2"}]}}
         sub.call.side_effect = call
-        n = mydash.now(dict(USER), sub)
+        n = mydash.now(dict(USER), sub, browser=(None, None))
         self.assertFalse(n["playing"])
         self.assertEqual((n["album"], n["artist"], n["cover"]), ("Slow Orbit", "Sora Minami", "al-2"))
 
     def test_now_is_empty_without_history(self):
         sub = mock.Mock()
         sub.call.return_value = {}
-        self.assertEqual(mydash.now(dict(USER), sub), {"playing": False})
+        self.assertEqual(mydash.now(dict(USER), sub, browser=(None, None)), {"playing": False})
+
+    # 19 Dec 2026: songs played in the browser (Web Scrobbler) show on Home too, as they do on the admin dashboard
+    def _sub(self, album=None):
+        sub = mock.Mock()
+        sub.call.side_effect = lambda view, **kw: ({"albumList2": {"album": [album]}} if album and view == "getAlbumList2.view" else {})
+        return sub
+
+    def test_browser_song_playing_now(self):
+        ping = {"title": "Night Drive", "artist": "Kai", "duration_ms": 200000, "music_service": "YouTube Music", "at": 1000}
+        n = mydash.now(dict(USER), self._sub(), browser=(ping, None), at=1100)
+        self.assertTrue(n["playing"])
+        self.assertEqual((n["id"], n["title"], n["artist"], n["player"]), (None, "Night Drive", "Kai", "YouTube Music in the browser"))
+        n = mydash.now(dict(USER), self._sub(), browser=(ping, None), at=1000 + 200 + 61)   # past its length: not playing
+        self.assertFalse(n["playing"])
+
+    def test_browser_ping_without_length_counts_for_ten_minutes(self):
+        ping = {"title": "Night Drive", "at": 1000}
+        self.assertTrue(mydash.now(dict(USER), self._sub(), browser=(ping, None), at=1000 + 599)["playing"])
+        self.assertFalse(mydash.now(dict(USER), self._sub(), browser=(ping, None), at=1000 + 601)["playing"])
+
+    def test_newer_browser_listen_beats_the_last_album(self):
+        album = {"id": "al-2", "name": "Slow Orbit", "artist": "Sora Minami", "played": "1970-01-01T00:16:40Z"}   # 1000
+        last = {"title": "Night Drive", "artist": "Kai", "listened_at": 2000}
+        n = mydash.now(dict(USER), self._sub(album), browser=(None, last), at=3000)
+        self.assertEqual((n["playing"], n["song"], n["artist"], n["where"]), (False, "Night Drive", "Kai", "in the browser"))
+        last["listened_at"] = 500
+        n = mydash.now(dict(USER), self._sub(album), browser=(None, last), at=3000)
+        self.assertEqual(n["album"], "Slow Orbit")
+
+    def test_album_without_played_date_loses_only_to_a_recent_browser_listen(self):
+        album = {"id": "al-2", "name": "Slow Orbit", "artist": "Sora Minami"}
+        last = {"title": "Night Drive", "artist": "Kai", "listened_at": 10_000}
+        self.assertEqual(mydash.now(dict(USER), self._sub(album), browser=(None, last), at=10_000 + 3600)["song"], "Night Drive")
+        self.assertEqual(mydash.now(dict(USER), self._sub(album), browser=(None, last), at=10_000 + 13 * 3600)["album"], "Slow Orbit")
+
+    def test_browser_listen_alone(self):
+        last = {"title": "Night Drive", "artist": "Kai", "listened_at": 10}
+        self.assertEqual(mydash.now(dict(USER), self._sub(), browser=(None, last), at=10 ** 9)["song"], "Night Drive")
+
+    def test_browser_reads_only_this_listeners_rows(self):
+        with mock.patch("ytlistens.read_listens", return_value=[{"title": "a", "listened_at": 1}]) as rl, \
+                mock.patch("ytlistens.now_playing", return_value=None) as np_:
+            ping, last = mydash._browser("u7")
+        rl.assert_called_once_with(uid="u7")
+        np_.assert_called_once_with("u7")
+        self.assertEqual(last["title"], "a")
 
 
 class OnboardingHistoryTest(HomeTemp):

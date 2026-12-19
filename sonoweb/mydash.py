@@ -238,9 +238,36 @@ def mixes(user, sub):
     return out
 
 
-def now(user, sub):
+PING_IDLE_S = 600            # a browser "playing now" ping with no song length counts as playing for 10 minutes
+
+
+def _browser(uid):
+    """(playing-now ping, newest listen) of this listener's browser (Web Scrobbler through listen_receiver.py), each a
+    dict or None. 19 Dec 2026: the Home hero read only Navidrome, so songs played in the browser never showed there."""
+    try:
+        import ytlistens
+        if not ytlistens.ENABLED:
+            return None, None
+        rows = ytlistens.read_listens(uid=uid)
+        return ytlistens.now_playing(uid), (rows[-1] if rows else None)
+    except Exception:
+        return None, None
+
+
+def _iso_epoch(v):
+    try:
+        return datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def now(user, sub, browser=None, at=None):
     """8 Dec 2026 (Front room): the Home hero. The song this listener is playing now (Navidrome's getNowPlaying lists every
-    user's players, so only their own entry is kept), else the album they played last, else nothing."""
+    user's players, so only their own entry is kept), else the album they played last, else nothing.
+    19 Dec 2026: songs played in the browser count too. A browser song that is still playing shows when no player in
+    Navidrome is playing; the last browser listen wins over the last album when it is newer (an album with no "played"
+    date loses to a browser listen from the last 12 hours). browser: (ping, last listen) for tests; at: the time now."""
+    at = time.time() if at is None else at
     res = sub.call("getNowPlaying.view") or {}
     entries = (res.get("nowPlaying") or {}).get("entry") or []
     mine = [e for e in entries if str(e.get("username") or "") == user["username"]]
@@ -249,10 +276,27 @@ def now(user, sub):
         return {"playing": True, "id": e.get("id"), "title": e.get("title") or "", "artist": e.get("artist") or "",
                 "album": e.get("album") or "", "cover": e.get("coverArt") or None, "duration": int(e.get("duration") or 0),
                 "player": e.get("playerName") or "", "minutes_ago": int(e.get("minutesAgo") or 0)}
+    ping, last = browser if browser is not None else _browser(user.get("uid"))
+    if isinstance(ping, dict) and ping.get("title"):
+        try:
+            t, dur = float(ping["at"]), float(ping.get("duration_ms") or 0) / 1000.0
+        except (KeyError, TypeError, ValueError):
+            t = None
+        if t is not None and t - 60 <= at < t + ((dur + 60) if dur else PING_IDLE_S):
+            return {"playing": True, "id": None, "title": ping["title"], "artist": ping.get("artist") or "", "album": "",
+                    "cover": None, "duration": int(dur), "player": "%s in the browser" % (ping.get("music_service") or "YouTube"),
+                    "minutes_ago": max(0, int((at - t) // 60))}
     res = sub.call("getAlbumList2.view", type="recent", size=1) or {}
     albums = (res.get("albumList2") or {}).get("album") or []
-    if albums:
-        a = albums[0]
+    album = albums[0] if albums else None
+    if isinstance(last, dict) and last.get("title") and isinstance(last.get("listened_at"), (int, float)):
+        played = _iso_epoch(album.get("played")) if album else None
+        if album is None or (played is not None and last["listened_at"] > played) or \
+                (played is None and at - last["listened_at"] < 12 * 3600):
+            return {"playing": False, "song": last["title"], "artist": last.get("artist") or "", "cover": None,
+                    "where": "in the browser", "at": int(last["listened_at"])}
+    if album:
+        a = album
         return {"playing": False, "album": a.get("name") or "", "artist": a.get("artist") or "", "cover": a.get("coverArt") or None,
                 "album_id": a.get("id")}
     return {"playing": False}
