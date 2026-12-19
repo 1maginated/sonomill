@@ -898,7 +898,12 @@ def run(args):
     redo, upgrade = [], []
     skipped = {}
     redo_genres = {g.strip().lower() for g in args.redo_genres.split(",") if g.strip()}
+    from sonomill.tags import genre_redo   # 48f step 3b: Library > File check's "Try the genre again"
+    asked = set(genre_redo.ids(STATE))
     for vid, p in files.items():
+        if vid in asked and vid in results and not args.force:
+            redo.append(vid)
+            continue
         if vid in results and not args.force:
             r = results[vid]
             if redo_genres and redo_genres & {str(g).lower() for g in (r.get("genres") or [])}:
@@ -920,12 +925,15 @@ def run(args):
                                                   "; ".join("%s x%d" % kv for kv in top)))
     for group in (todo, redo, upgrade):
         random.Random(42).shuffle(group)
+    asked_first = [v for v in redo if v in asked]          # asked for on the page: before other re-dos
+    redo = asked_first + [v for v in redo if v not in asked]
     todo = todo + redo + upgrade          # new songs first, then targeted re-dos, then older verdicts
     seeds_first = [v for v in todo if v in seed_ids]
     todo = seeds_first + [v for v in todo if v not in seed_ids]   # audit: seeds first also when --limit is used
     if args.limit:
         todo = todo[:args.limit]
     log("%d song(s) to classify this run." % len(todo))
+    started = int(time.time())
     style_index, vocab_n = build_style_index(args.vocab or (STATE / "genre-vocab.json"))
     log("Style vocabulary: %d names (%d added from genre-vocab.json)." % (len(style_index), vocab_n))
     unknown_f = STATE / "genre-unknown.tsv"
@@ -1072,6 +1080,9 @@ def run(args):
             for row in review:
                 f.write("\t".join(row) + "\n")
     log("Classified %d (%d gym). %d row(s) added to %s." % (done, gym_n, len(review), review_f.name))
+    tried = [v for v in todo if v in asked and (results.get(v) or {}).get("ts", 0) >= started]
+    if tried:
+        genre_redo.done(tried, STATE)                    # asked-for songs got their new verdict: off the list
 
     # ---- phase C: write tags
     if not args.apply:

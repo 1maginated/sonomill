@@ -5,8 +5,10 @@ same song in two files, broken files, songs with no cover and songs with no genr
 Scan now runs that scan in the background; it only reads the library. Ignore and Show again edit
 digest/library-health-ignore.json ({"ids": [...]}) and take effect at once: the next scan keeps them apart too.
 Step 3 (18 Dec, sonomill/ops/health_fix.py): Keep this one on a copies item moves the other copies out of the library
-to the duplicates quarantine, after asking, and Undo puts them back. The other fixes (download again, make a cover,
-tag the genre) come next, and each will ask first.
+to the duplicates quarantine, after asking, and Undo puts them back. Step 3b (19 Dec): Try the genre again on a
+"No genre" item asks, then puts the song on sonomill/tags/genre_redo.py's list, so the next nightly genre pass
+classifies it again (a song it looked at before is otherwise never looked at again). The other fixes (download again,
+make a cover) come next, and each will ask first.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -101,7 +103,7 @@ def get():
     rep = c.read_json(report_file(), None)
     ign = set(read_ignore())
     data = {"scanned": False, "running": running(), "log": _tail() if running() or _job["t"] else [],
-            "titles": TITLES, "kinds": list(KINDS), "fixes": _recent()}
+            "titles": TITLES, "kinds": list(KINDS), "fixes": _recent(), "genre_waiting": _genre_waiting()}
     if not isinstance(rep, dict):
         data.update(counts=dict.fromkeys(KINDS, 0), items=[], ignored_items=[], ignored=0, files=0, at=None)
         return {"status": "info", "summary": "No scan yet", "data": data,
@@ -117,6 +119,36 @@ def get():
         total, ", ".join("%d %s" % (counts[k], TITLES[k].lower()) for k in KINDS if counts[k]))
     return {"status": status, "summary": summary, "data": data,
             "blocks": [{"type": "stats", "items": [c.stat(TITLES[k], counts[k]) for k in KINDS]}]}
+
+
+def _genre_waiting():
+    try:
+        from sonomill.tags import genre_redo
+        return genre_redo.ids(c.NAV)
+    except Exception:
+        return []
+
+
+def _genre(body, ctx):
+    item_id = body.get("id")
+    if not isinstance(item_id, str) or not item_id.startswith("no_genre:"):
+        return 400, {"error": "Pick a song with no genre."}
+    item = _find(item_id)
+    if not item:
+        return 404, {"error": "That item is no longer on the report. Scan again."}
+    paths, keys = item.get("paths") or [], [k for k in item.get("keys") or [] if isinstance(k, str) and k]
+    if not keys:
+        return 400, {"error": "That item has no song to try again."}
+    from sonomill.tags import genre_redo, ownership
+    if paths and not ownership.is_sonomills(paths[0]) and not ownership.write_others():
+        return 400, {"error": "Sonomill didn't add this song, and Library > Tagging's switch \"Write tags into songs "
+                              "Sonomill didn't add\" is off, so the genre pass leaves it alone. Turn it on first."}
+    ctx.need_confirm(body, "Have tonight's genre pass try %s again? If it can name a genre, it writes it into the file; "
+                     "a genre write can be undone with the genre tagger's --undo." % (paths[0] if paths else keys[0]))
+    n = genre_redo.ask(keys, c.NAV)
+    ctx.log("library health: genre again for %s" % ", ".join(keys)[:120])
+    return 200, {"ok": True, "changed": bool(n),
+                 "message": "The genre pass tries it again tonight." if n else "It's already waiting for tonight's genre pass."}
 
 
 def _recent():
@@ -208,7 +240,8 @@ def _start(ctx):
 def act(action, body, ctx):
     """scan: run the read-only scan in the background. ignore {id} / unignore {id}: hide an item or show it again.
     None of these changes a song, so none asks first. keep {id, keep}: keep one copy, move the others out of the
-    library; undo {run}: put them back. Both ask first."""
+    library; undo {run}: put them back. genre {id}: the next genre pass tries a "No genre" song again. All three ask
+    first."""
     body = body if isinstance(body, dict) else {}
     if action == "scan":
         if running():
@@ -236,4 +269,6 @@ def act(action, body, ctx):
         return _keep(body, ctx)
     if action == "undo":
         return _undo(body, ctx)
+    if action == "genre":
+        return _genre(body, ctx)
     return 404, {"error": "unknown action"}
