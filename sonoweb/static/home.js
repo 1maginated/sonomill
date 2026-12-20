@@ -90,17 +90,87 @@
   }
 
   const KIND = { rotation: "New in your rotation", daily: "Daily mixes", discovery: "Discovery", sonomill: "From Sonomill", box: "Playlist box", other: "Your other playlists" };
+  // 20 Dec 2026 (roadmap 68): each pick can be played here, kept for good, or dropped ("Not for me") with Undo on the
+  // toast. A dropped pick leaves the card and the listener's lists now; the weekly judge settles both choices, and the
+  // next week's picks take them into account (sonomill/discovery/choices.py).
+  const daysLeft = (n) => (n == null ? "" : n <= 0 ? "decided on the next weekly run" : n === 1 ? "1 day left on trial" : `${n} days left on trial`);
+  function discRow(p) {
+    const name = h(p.title);
+    const state = p.kept ? `Kept · joins your library at the next weekly run` : daysLeft(p.days_left);
+    const acts = p.kept
+      ? `<button type="button" class="small-btn" data-dchoice="none" aria-label="Take back Keep on ${name}">Take back</button>`
+      : `<button type="button" class="small-btn" data-dchoice="keep" aria-label="Keep ${name}">Keep</button>
+         <button type="button" class="small-btn" data-dchoice="drop" aria-label="Not for me: ${name}">Not for me</button>`;
+    return `<li data-dpick="${h(p.id)}" data-title="${name}"${p.kept ? ' class="kept"' : ""}>
+      <button type="button" class="small-btn dplay" data-dplay aria-label="Play ${name}" aria-pressed="false">Play</button>
+      <div class="what"><b>${name}</b><span>${h(p.artist)}${state ? " · " + h(state) : ""}</span></div>
+      <span class="dacts">${acts}</span></li>`;
+  }
   function discoveryCard(d) {
     if (!d || d.error) return card("hDisc", "Discovery", "", unavailable(d));
     if (!d.on) return card("hDisc", "Discovery", "", `<p class="calm">Discovery is off. Turn it on under Preferences to get new songs to try each week.</p>`);
     const o = d.outcomes || {};
-    const counts = [["trial", "on trial"], ["kept", "kept"], ["dropped", "dropped"]].filter(([k]) => o[k]).map(([k, l]) => `${o[k]} ${l}`).join(" · ");
-    const picks = d.picks || [];
-    const li = (p) => `<li><div class="what"><b>${h(p.title)}</b><span>${h(p.artist)}</span></div></li>`;
-    return card("hDisc", "Discovery", `${nf(d.per_week)} new songs a week${d.age_s != null ? " · updated " + ago(d.age_s) : ""}`,
-      `<p class="small muted">New songs to try, in your Discovery list. Songs you play stay; songs you skip leave after their trial. ${counts}</p>
-       ${picks.length ? `<ul class="list compact">${picks.slice(0, 8).map(li).join("")}</ul>${picks.length > 8 ? `<details><summary>Show all ${picks.length}</summary><ul class="list compact">${picks.slice(8).map(li).join("")}</ul></details>` : ""}`
-        : `<p class="calm">This week's picks arrive on Monday.</p>`}`);
+    const counts = [["trial", "on trial"], ["kept", "kept"], ["removed", "dropped"]].filter(([k]) => o[k]).map(([k, l]) => `${nf(o[k])} ${l}`).join(" · ");
+    const picks = (d.picks || []).filter((p) => !p.hidden);
+    return card("hDisc", "Discovery", `${nf(d.per_week)} new songs a week`,
+      `<p class="small muted">New songs to try, also in your Discovery list. Keep one to hold on to it, or choose Not for me and it leaves now. Songs you leave alone stay if you play them during their ${nf(d.trial_days || 14)}-day trial.</p>
+       ${picks.length ? `<ul class="list compact dpicks">${picks.slice(0, 8).map(discRow).join("")}</ul>${picks.length > 8 ? `<details><summary>Show all ${picks.length}</summary><ul class="list compact dpicks">${picks.slice(8).map(discRow).join("")}</ul></details>` : ""}`
+        : `<p class="calm">New picks arrive on Monday.</p>`}
+       ${counts ? `<p class="small muted">So far: ${counts}.</p>` : ""}`, "wide");
+  }
+
+  // Play uses the page's own player; one pick plays at a time, and the card can be redrawn while it plays.
+  const DPLAY = { id: null };
+  const dplayer = () => document.getElementById("player");
+  function markPlaying() {
+    qa("[data-dplay]").forEach((b) => {
+      const on = b.closest("[data-dpick]").dataset.dpick === DPLAY.id;
+      b.textContent = on ? "Pause" : "Play"; b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function stopPlay() { const pl = dplayer(); if (pl && DPLAY.id) pl.pause(); DPLAY.id = null; markPlaying(); }
+  if (dplayer()) dplayer().addEventListener("ended", () => { DPLAY.id = null; markPlaying(); });
+
+  function wireDiscovery(root, d) {
+    const box = q("#hDisc", root); if (!box) return;
+    markPlaying();
+    const redraw = (focusId) => {
+      const old = q("#hDisc"); if (!old) return;
+      old.outerHTML = discoveryCard(d.discovery);
+      wireDiscovery(document, d);
+      const row = focusId && q(`#hDisc [data-dpick="${CSS.escape(focusId)}"] .dacts button`);
+      const to = row || q("#hDisc button"); if (to) to.focus({ preventScroll: true });
+    };
+    box.addEventListener("click", async (e) => {
+      const b = e.target.closest("button"); const li = b && b.closest("[data-dpick]");
+      if (!li) return;
+      const id = li.dataset.dpick, title = li.dataset.title;
+      if (b.hasAttribute("data-dplay")) {
+        const pl = dplayer(); if (!pl) return;
+        if (DPLAY.id === id) { stopPlay(); return; }
+        b.disabled = true;
+        try {
+          const r = await call("/api/home/discovery/play", { id });
+          pl.src = (typeof U === "function" ? U("/api/preview/") : "api/preview/") + encodeURIComponent(r.preview);
+          await pl.play(); DPLAY.id = id; markPlaying();
+        } catch (err) { say(err.message || "That song can't play right now."); }
+        finally { b.disabled = false; }
+        return;
+      }
+      const choice = b.dataset.dchoice; if (!choice) return;
+      const pick = (d.discovery.picks || []).find((p) => p.id === id); if (!pick) return;
+      const before = !!pick.kept;
+      if (DPLAY.id === id && choice === "drop") stopPlay();
+      if (choice === "drop") pick.hidden = true; else pick.kept = choice === "keep";
+      const undo = () => { pick.kept = before; pick.hidden = false; redraw(id); };
+      const send = async () => {
+        try { await call("/api/home/discovery/choose", { id, choice }); }
+        catch (err) { say(err.message); undo(); }
+      };
+      const msg = choice === "drop" ? `${title} won't come back` : choice === "keep" ? `Keeping ${title}` : `${title} is back on trial`;
+      if (typeof undoable === "function") undoable(msg, send, undo); else { say(msg); send(); }
+      redraw(choice === "drop" ? null : id);
+    });
   }
 
   function sourcesCard(list, d) {
@@ -298,6 +368,7 @@
   // ---------------------------------------------------------------------------------------------- wiring
   function wire(root, d) {
     applySizes(root); wireTips(root);
+    wireDiscovery(root, d);
     const sf = q("#srcForm", root);
     if (sf) sf.addEventListener("submit", async (e) => {
       e.preventDefault();

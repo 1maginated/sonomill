@@ -198,7 +198,7 @@ class DiscoverySourceSeeds(tdp.PlanCase):
         return [(tdp.vid(n), dur, "Chan%d" % n, "Song %d" % n) for n in range(n0, n0 + count)]
 
     def run_src(self, yt, yt_seeds, src_seeds, ext):
-        def ladder(now_ts, n=d.MIX_SEEDS, sources_out=None):
+        def ladder(now_ts, n=d.MIX_SEEDS, sources_out=None, kept=None):
             if sources_out is not None:
                 sources_out.extend(src_seeds)
             return list(yt_seeds)

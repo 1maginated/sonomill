@@ -430,3 +430,11 @@ dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
 .vchoice { display: flex; flex-wrap: wrap; gap: var(--s3); margin: var(--s3) 0; }
 .vchoice button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; flex: 1 1 14rem; }
 .vchoice button .small { font-weight: 400; }
+/* 20 Dec 2026 (roadmap 68): room between Your mixes and the cards under it, and Play / Keep / Not for me on each
+   Discovery pick. On a phone the two choice buttons go on their own line under the song. */
+#mixesBody { display: grid; gap: var(--s7); }
+.dpicks li { flex-wrap: wrap; }
+.dpicks button { min-height: var(--hit); flex: none; }
+.dpicks .dacts { display: flex; gap: var(--s2); flex: none; }
+.dpicks li.kept .what span { color: var(--text); }
+@media (max-width: 767px) { .dpicks .dacts { flex-basis: 100%; justify-content: flex-end; } }

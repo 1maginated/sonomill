@@ -27,6 +27,7 @@ import sonomill.discovery  # noqa: F401,E402  (puts the app folder on the import
 import sonopaths as _sp   # 27 Nov 2026 (REL-01): every location from sonopaths (same values on this server)
 BASE_DIR = _sp.NAV
 import users as _users   # multi-user slice 3: per-user state and trial folder; the owner's paths are unchanged
+from sonomill.discovery import choices as _choices   # 20 Dec 2026 (roadmap 68): Keep / Not for me from the listener page
 DIGEST_DIR = _users.state_dir() / "discovery"
 SHARED_DIR = BASE_DIR / "digest" / "discovery"   # shared by every user: the Last.fm cache and the STOP switch
 STATE_FILE = DIGEST_DIR / "state.json"
@@ -540,6 +541,10 @@ class DiscoveryEngine:
     def judge(self, video_id: str) -> Tuple[str, str]:
         t = self.state["tracks"][video_id]
         if t["status"] != "trial": return t["status"], "Already decided"
+        # 20 Dec 2026 (roadmap 68): the listener's own Keep / Not for me from the listener page comes before any score
+        choice = (getattr(self, "choices", None) or {}).get(video_id)
+        if choice == "keep": return "kept", "Kept by you"
+        if choice == "drop": return "removed", "Not for you"
         
         signals = self.get_signals(video_id)
         if signals["starred"]: return "kept", "Starred by user"
@@ -707,9 +712,11 @@ def _playlist_adds() -> List[str]:
     return out
 
 
-def seed_ladder(now_ts: float, n: int = MIX_SEEDS, sources_out: Optional[list] = None) -> List[Tuple[str, float, str]]:
+def seed_ladder(now_ts: float, n: int = MIX_SEEDS, sources_out: Optional[list] = None,
+                kept: Optional[List[str]] = None) -> List[Tuple[str, float, str]]:
     """[(video id, weight, rung)] for this run's listener (users.current()), at most n, heaviest first within each rung.
-    Rungs: plays (14 days, recency-weighted: radio.read_plays + radio.pick_seeds), then stars, then newest playlist adds.
+    Rungs: plays (14 days, recency-weighted: radio.read_plays + radio.pick_seeds), then Discovery picks the listener kept
+    with Keep (20 Dec 2026, roadmap 68: `kept`, newest first), then stars, then newest playlist adds.
     A rung that cannot be read is skipped and named; ids that are not YouTube ids are skipped. 30 Nov 2026: SoundCloud /
     Bandcamp songs (sc-/bc- keys, extsources.py) go to sources_out instead (at most n), for plan_week's step 2a."""
     out, seen = [], set()
@@ -731,6 +738,8 @@ def seed_ladder(now_ts: float, n: int = MIX_SEEDS, sources_out: Optional[list] =
             add(vid, w, "plays")
     except Exception as e:
         print(f"Seed ladder: plays unreadable ({e!r}); using the next rungs")
+    for vid in kept or []:
+        add(vid, 1.0, "kept")
     if len(out) < n:
         try:
             for vid in _starred_ids():
@@ -969,6 +978,9 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
             return ident[0].split_title(title, channel)
         return channel, title
 
+    # 20 Dec 2026 (roadmap 68): what the listener kept or dropped from the card lately (choices.plan_signals)
+    told = _choices.plan_signals(engine.state["tracks"], now)
+    told_artists = {normalize_string(a) for a in told["artists"]}
     in_cohort = [t for t in engine.state["tracks"].values() if t.get("cohort") == cohort]
     cap_left = max(0, WEEKLY_CAP - len(in_cohort))
     planned, planned_ids, skipped = [], set(), []
@@ -999,6 +1011,8 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
             skip("", art, tit, src, "same song as one you have, on trial or cooling down"); return None
         if art and normalize_string(art) in seen_artists:
             skip("", art, tit, src, "artist already picked this week"); return None
+        if art and normalize_string(art) in told_artists:
+            skip("", art, tit, src, "you said Not for me to this artist lately"); return None
         query = url if url else f"ytsearch5:{art} {tit} audio"
         code, out = run_ytdlp(["--flat-playlist", "--print", "%(id)s|%(duration)s|%(channel)s|%(title)s", "--", query])
         if code != 0:
@@ -1043,7 +1057,7 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
 
     # 2. YouTube Mix radios of your own seed songs.
     src_seeds: list = []
-    seeds = seed_ladder(now.timestamp(), sources_out=src_seeds) if len(planned) < cap_left else []
+    seeds = seed_ladder(now.timestamp(), sources_out=src_seeds, kept=told["kept"]) if len(planned) < cap_left else []
 
     # 2a. (30 Nov 2026) SoundCloud / Bandcamp seed songs: the platform's own related songs first, each resolved to the same
     # song's YouTube upload (trials are YouTube downloads) and labelled with its platform; at most PER_SEED_CAP per seed.
@@ -1143,9 +1157,17 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
     def main_seed(e):
         return max(e["by_seed"], key=e["by_seed"].get)
 
+    def seed_cap(seed):
+        """PER_SEED_CAP, one less for each pick from this seed the listener said Not for me to lately (68)."""
+        return max(0, PER_SEED_CAP - told["seed_drops"].get(seed, 0))
+
     def blocked(e):
-        if per_seed[main_seed(e)] >= PER_SEED_CAP:
+        if per_seed[main_seed(e)] >= seed_cap(main_seed(e)):
+            if told["seed_drops"].get(main_seed(e)):
+                return "its seed gave picks you said Not for me to lately"
             return f"its seed already gave {PER_SEED_CAP} picks this week"
+        if e["artist"] and normalize_string(e["artist"]) in told_artists:
+            return "you said Not for me to this artist lately"
         if e["channel"] and normalize_string(e["channel"]) in seen_channels:
             return "channel already picked this week"
         if e["artist"] and normalize_string(e["artist"]) in seen_artists:
@@ -1396,6 +1418,7 @@ def main():
 
     elif args.command == "judge":
         trial_tracks = [vid for vid, t in engine.state["tracks"].items() if t["status"] == "trial"]
+        engine.choices = _choices.pending(DIGEST_DIR, engine.state["tracks"])   # 68: the listener's Keep / Not for me
         for vid in trial_tracks:
             new_status, reason = engine.judge(vid)
             t = engine.state["tracks"][vid]
@@ -1416,6 +1439,8 @@ def main():
                     t["status"] = new_status
                     t["decided"] = now.isoformat()
                     t["reason"] = reason
+                    if vid in engine.choices:
+                        t["choice"] = engine.choices[vid]   # 68: the next plans read this (choices.plan_signals)
                     engine.save()   # audit: the file is already moved, so record the decision now, not at the end
                 else:
                     print(f"[DRY RUN] Would set to {new_status}")

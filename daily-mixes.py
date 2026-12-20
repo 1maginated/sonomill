@@ -762,8 +762,16 @@ def main():
                                capture_output=True, timeout=120)
             if not tsv.exists():
                 return []
+            gone = set()
+            try:        # 20 Dec 2026 (roadmap 68): picks the listener said "Not for me" to leave their lists now
+                from sonomill.discovery import choices
+                gone = choices.dropped(tsv.parent)
+            except Exception as e:
+                warn_once("trial-choices", f"Discovery choices unreadable ({e!r}); every trial song stays in the lists")
             rels = []
             for line in tsv.read_text(encoding="utf-8").splitlines()[1:]:
+                if line.split(chr(9))[0] in gone:
+                    continue
                 rel = f"{TRIAL_PREFIX}{line.split(chr(9))[0]}.mp3"
                 if rel in trial_songs and rel not in rels:
                     rels.append(rel)
