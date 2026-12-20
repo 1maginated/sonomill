@@ -94,6 +94,13 @@ def act(action, body, ctx):
     if cov is None:
         return 400, {"error": "the covers folder isn't set"}
     if action == "list":
+        try:                                        # 20 Dec 2026 (roadmap 62): covers the Worker's older runner painted
+            from sonomill.covers import ai as A
+            got = A.adopt_outside(cov)
+            if got:
+                ctx.log("cover review: %d covers from the out folder are ready for review" % len(got))
+        except Exception as e:
+            ctx.log("cover review: covers in the out folder were not checked (%s)" % e)
         its = V.items(cov)
         sel = V.select(its, status=str(body.get("status", "review")), kind=str(body.get("kind") or ""),
                        flag=str(body.get("flag") or ""), vision=str(body.get("vision") or ""),
