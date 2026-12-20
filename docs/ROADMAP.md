@@ -434,6 +434,11 @@ with any check still to run on the server named.
     install` and showing whether it is set; (3) INSTALL.md opens with the one way to start it on each system. Done when
     the button brings everything back within a minute on Windows, Linux and Docker, and a fresh install starts after a
     reboot with the switch on. Real checks **[PC]**. (Should)
+    *Built 20 Dec:* step 2, Settings > Startup (`sonomill/ops/startup.py`, `dashboard/panels/startup.py`): says how
+    Sonomill starts here, and for a pipx install switches the start on or off after asking (the same steps as
+    `sonomill service install|remove`); Docker and the original server's own scheduled tasks are only described. A
+    "Start with this PC" step in Get started links it, and INSTALL.md opens with how Sonomill starts on each system.
+    A real switch on Windows and Linux and a reboot still to do **[PC]**.
 65. Onboarding review (owner's notes, 20 Dec: "evaluate the new current feature set and direction against the current
     user and admin onboarding"). Many switches arrived after the admin's Get started page (44) and the listener's
     first-login steps were written: existing libraries and the write-into-files switch (48c), Tidy names (48g), File

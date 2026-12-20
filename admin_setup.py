@@ -4,7 +4,7 @@ The plan is docs/designs/admin-onboarding.md. Each step has a check that runs by
 links the screen that already does the step. Standard library only.
 
     facts()            reads this install once: Owner's link, the scripts' login, the music folder, the main playlist,
-                       songs on disk, backups, alerts, the MusicBrainz contact, plays from a phone. Any read that fails
+                       songs on disk, how Sonomill starts, backups, alerts, the MusicBrainz contact, plays from a phone. Any read that fails
                        gives None ("can't tell"), never an exception.
     evaluate(f, st)    pure: the steps with done / todo / skipped / unknown and one plain line each.
     summary(steps)     pure: how many required steps are done, the next one, and whether setup is done.
@@ -38,6 +38,9 @@ STEPS = [
      "This is the playlist Sonomill keeps in sync with your library.", "listeners/people"),
     ("sync", REQUIRED, "First sync",
      "The first sync downloads your playlist. After that it runs by itself every few minutes.", "settings/schedule"),
+    ("startup", RECOMMENDED, "Start with this PC",
+     "Sonomill starts again by itself after a restart or a power cut, so syncs and mixes keep running.",
+     "settings/startup"),
     ("backups", RECOMMENDED, "Backups",
      "A nightly backup keeps your settings, play history and Navidrome's database safe. Best on another disk.",
      "settings/storage"),
@@ -176,6 +179,12 @@ def _stop_gb():
     return float(((diskguard.settings() or {}).get("library") or {}).get("stop") or 10)
 
 
+def _startup():
+    """sonomill/ops/startup.py's answer: how Sonomill starts here, and whether it starts by itself (roadmap 64)."""
+    from sonomill.ops import startup
+    return startup.status(sonopaths.NAV)
+
+
 def facts():
     """One read of this install. Every value can be None: that check then shows "can't tell" instead of failing."""
     import users
@@ -198,6 +207,7 @@ def facts():
     f["own_songs"] = _try(lambda: _own_songs(lib)) if f["music_exists"] else 0
     f["tag_others_chosen"], f["tag_others"] = _try(_tag_others, (None, None))
     f["renamed"] = _try(_renamed)
+    f["startup"] = _try(_startup)
     return f
 
 
@@ -235,6 +245,17 @@ def _check(sid, f, st):
         if f.get("songs"):
             return "done", "Songs are in your library."
         return "todo", "No songs downloaded yet." if f.get("main_link") else "Add your playlist first."
+    if sid == "startup":
+        # Roadmap 64 step 2 (20 Dec 2026): a pipx install can switch the start on in Settings > Startup; Docker and the
+        # original server's own scheduled tasks start Sonomill already, so for them the step is done with a plain reason.
+        s = f.get("startup")
+        if not isinstance(s, dict):
+            return "unknown", "Can't tell how Sonomill starts on this computer."
+        if not s.get("can_switch"):
+            return "done", s.get("title") or "Started another way."
+        if s.get("on"):
+            return "done", s.get("title") or "Starts by itself."
+        return "todo", "Off. Sonomill stops when this PC restarts, until you start it again."
     if sid == "backups":
         if f.get("backup_off"):
             return "todo", "Backups are switched off."
