@@ -1224,6 +1224,19 @@ class Handler(BaseHTTPRequestHandler):
                     except ndclient.NDError:
                         raise ApiError(503, "The music server isn't answering. Try again in a minute.")
                     return {"ok": True, "message": "Removed from your loved songs." if body.get("on") is False else "Loved."}
+                if path == "/api/home/discovery/choose":             # 20 Dec 2026 (item 68): Keep / Not for me on a pick
+                    choice = str(body.get("choice") or "")
+                    msg = mydash.discovery_choose(uid, str(body.get("id") or "")[:20], choice)
+                    log("discovery %s by %s" % (choice, s["user"]["username"]))
+                    return {"ok": True, "message": msg}
+                if path == "/api/home/discovery/play":               # 20 Dec 2026 (item 68): Play a pick on this page
+                    f = mydash.discovery_file(uid, str(body.get("id") or "")[:20])
+                    with _SLOCK:
+                        while len(s["previews"]) >= MAX_PREVIEWS_PER_SESSION:
+                            s["previews"].pop(next(iter(s["previews"])), None)
+                        key = secrets.token_urlsafe(9)
+                        s["previews"][key] = {"file": f, "t": time.time()}
+                    return {"ok": True, "preview": key}
                 if path == "/api/home/source/remove":
                     if body.get("confirmed") is not True:
                         return {"ok": False, "confirm": mydash.remove_source(uid, str(body.get("id") or "")[:20], dry=True)}

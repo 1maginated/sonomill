@@ -174,32 +174,58 @@ def taste(uid):
 
 # ------------------------------------------------------------------------------------------------------------ discovery
 def discovery(uid):
-    """This week's Discovery picks (the trial mix) and how past weeks went."""
+    """This listener's Discovery songs on trial, newest first, with the days left on each trial and any Keep / Not for me
+    they chose (20 Dec 2026, roadmap 68: picks they dropped are left out), and how past weeks went."""
     u = _users()
     try:
         rec = u.get(uid)
     except KeyError:
         rec = {}
     on = bool((rec.get("features") or {}).get("discovery"))
-    per_week = (rec.get("budgets") or {}).get("trial_per_week")
+    budgets = rec.get("budgets") or {}
+    per_week = budgets.get("trial_per_week")
+    trial_days = int(budgets.get("trial_days") or 14)
     d = _state(uid) / "discovery"
-    picks = []
-    try:
-        lines = (d / "trial-mix.tsv").read_text(encoding="utf-8").splitlines()
-        head = lines[0].split("\t") if lines else []
-        for ln in lines[1:]:
-            row = dict(zip(head, ln.split("\t")))
-            if row.get("title"):
-                picks.append({"artist": row.get("artist") or "", "title": row["title"]})
-    except OSError:
-        pass
+    from sonomill.discovery import choices
     st = _read_json(d / "state.json", {}) or {}
+    tracks = st.get("tracks") or {}
+    chosen = choices.pending(d, tracks)
+    now = datetime.now().astimezone()
+    picks = []
+    for vid, t in tracks.items():
+        if t.get("status") != "trial" or not t.get("title") or chosen.get(vid) == "drop":
+            continue
+        picks.append({"id": vid, "artist": t.get("artist") or "", "title": t["title"], "added": str(t.get("added") or ""),
+                      "days_left": choices.days_left(t, now, trial_days), "kept": chosen.get(vid) == "keep"})
+    picks.sort(key=lambda p: p["added"], reverse=True)
+    for p in picks:
+        p.pop("added")
     counts = {}
-    for t in (st.get("tracks") or {}).values():
+    for t in tracks.values():
         s = str(t.get("status") or "?")
         counts[s] = counts.get(s, 0) + 1
-    return {"on": on, "per_week": per_week, "picks": picks[:40], "total_picks": len(picks), "age_s": _age(d / "trial-mix.tsv"),
-            "outcomes": {k: v for k, v in counts.items() if k != "replaced"}}
+    return {"on": on, "per_week": per_week, "trial_days": trial_days, "picks": picks[:40], "total_picks": len(picks),
+            "age_s": _age(d / "state.json"), "outcomes": {k: v for k, v in counts.items() if k != "replaced"}}
+
+
+def discovery_choose(uid, vid, choice):
+    """Keep / Not for me / take back on one of this listener's own trial songs (choices.choose). -> message."""
+    from sonomill.discovery import choices
+    return choices.choose(_state(uid) / "discovery", vid, choice)
+
+
+def discovery_file(uid, vid):
+    """The audio file of one of this listener's own trial songs, for Play on the card. Raises ValueError otherwise."""
+    from sonomill.discovery import choices
+    vid = str(vid or "")
+    t = (((_read_json(_state(uid) / "discovery" / "state.json", {}) or {}).get("tracks") or {}).get(vid)
+         if choices.YT_ID.match(vid) else None)
+    if not t or t.get("status") != "trial":
+        raise ValueError("That song isn't one of your Discovery picks.")
+    f = Path(str(_users().trial_dir(uid))) / ("%s.mp3" % vid)
+    if not f.is_file():
+        raise ValueError("That song hasn't finished downloading yet. Try again later.")
+    return str(f)
 
 
 # ------------------------------------------------------------------------------------------------------------ mixes

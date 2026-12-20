@@ -150,6 +150,26 @@ class Plan(PlanCase):
             per[t["seed"]] = per.get(t["seed"], 0) + 1
         self.assertEqual(per, {vid(1): 3, vid(2): 3})
 
+    def test_not_for_me_lowers_its_seed_and_holds_its_artist(self):
+        # 20 Dec 2026 (roadmap 68): a pick from seed 1 the listener dropped last week -> seed 1 gives one pick fewer, and
+        # nothing from that pick's artist; a kept pick is passed to the seed ladder.
+        told = (NOW - dt.timedelta(days=6)).isoformat()
+        engine = FakeEngine(tracks={vid(900): {"status": "removed", "choice": "drop", "decided": told, "seed": vid(1),
+                                               "artist": "Chan201", "title": "x"},
+                                    vid(901): {"status": "kept", "choice": "keep", "decided": told, "artist": "k", "title": "k"}})
+        seeds = [(vid(1), 5.0, "plays"), (vid(2), 1.0, "plays")]
+        yt = FakeYtdlp(mixes={vid(1): self.mix(vid(1), 100, 10), vid(2): self.mix(vid(2), 200, 10)})
+        with mock.patch.object(d, "run_ytdlp", yt), mock.patch.object(d, "seed_ladder", return_value=seeds) as ladder, \
+             mock.patch("builtins.print"):
+            d.plan_week(engine, NOW, COHORT, apply=True, listen=False)
+        self.assertEqual(ladder.call_args.kwargs.get("kept"), [vid(901)])
+        new = [t for k, t in engine.state["tracks"].items() if k not in (vid(900), vid(901))]
+        per = {}
+        for t in new:
+            per[t["seed"]] = per.get(t["seed"], 0) + 1
+        self.assertEqual(per, {vid(1): 2, vid(2): 3})
+        self.assertNotIn("Chan201", [t["artist"] for t in new])
+
     def test_one_pick_per_channel(self):
         seeds = [(vid(1), 5.0, "plays"), (vid(2), 4.0, "plays")]
         yt = FakeYtdlp(mixes={vid(1): self.mix(vid(1), 100, 3, channel="Same Channel"), vid(2): self.mix(vid(2), 200, 3)})

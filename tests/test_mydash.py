@@ -42,8 +42,10 @@ def write_state(root, uid, marker):
         "mixes": [{"name": "Daily Mix 1: Sound " + marker, "tracks": [["a", True], ["b", False]]}]}), encoding="utf-8")
     (d / "discovery" / "trial-mix.tsv").write_text("video_id\tartist\ttitle\tscore\nv1\tTrial " + marker + "\tTry " + marker + "\t0\n",
                                                   encoding="utf-8")
-    (d / "discovery" / "state.json").write_text(json.dumps({"tracks": {"v1": {"status": "trial"}, "v2": {"status": "kept"}}}),
-                                                encoding="utf-8")
+    added = (date.today() - timedelta(days=3)).isoformat() + "T03:05:00"
+    (d / "discovery" / "state.json").write_text(json.dumps({"tracks": {
+        "trialsong01": {"status": "trial", "artist": "Trial " + marker, "title": "Try " + marker, "added": added},
+        "keptsong001": {"status": "kept", "artist": "Kept", "title": "Kept"}}}), encoding="utf-8")
 
 
 def fake_sources():
@@ -115,7 +117,7 @@ class MyDashTest(HomeTemp):
 
     def test_discovery_reads_own_trial_mix(self):
         d = mydash.discovery("u7")
-        self.assertEqual(d["picks"], [{"artist": "Trial LIS7", "title": "Try LIS7"}])
+        self.assertEqual(d["picks"], [{"id": "trialsong01", "artist": "Trial LIS7", "title": "Try LIS7", "days_left": 11, "kept": False}])
         self.assertEqual((d["on"], d["per_week"], d["outcomes"]), (True, 10, {"trial": 1, "kept": 1}))
 
     def test_overview_never_contains_another_listeners_data(self):
