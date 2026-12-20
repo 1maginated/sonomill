@@ -215,15 +215,22 @@ def discovery_choose(uid, vid, choice):
 
 
 def discovery_file(uid, vid):
-    """The audio file of one of this listener's own trial songs, for Play on the card. Raises ValueError otherwise."""
+    """The audio file of one of this listener's own trial songs, for Play on the card. Raises ValueError otherwise.
+    No path is built from the request: the id must be one of the listener's trial songs in Discovery's state, and the
+    file is picked from what is actually in their trial folder (CodeQL py/path-injection, 20 Dec 2026)."""
     from sonomill.discovery import choices
     vid = str(vid or "")
-    t = (((_read_json(_state(uid) / "discovery" / "state.json", {}) or {}).get("tracks") or {}).get(vid)
-         if choices.YT_ID.match(vid) else None)
+    tracks = (_read_json(_state(uid) / "discovery" / "state.json", {}) or {}).get("tracks") or {}
+    t = tracks.get(vid) if choices.YT_ID.match(vid) else None
     if not t or t.get("status") != "trial":
         raise ValueError("That song isn't one of your Discovery picks.")
-    f = Path(str(_users().trial_dir(uid))) / ("%s.mp3" % vid)
-    if not f.is_file():
+    folder = Path(str(_users().trial_dir(uid))).resolve()
+    try:
+        found = {p.stem: p for p in folder.glob("*.mp3") if p.is_file()}
+    except OSError:
+        found = {}
+    f = found.get(vid)
+    if f is None or f.resolve().parent != folder:
         raise ValueError("That song hasn't finished downloading yet. Try again later.")
     return str(f)
 
