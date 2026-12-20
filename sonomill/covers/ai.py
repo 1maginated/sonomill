@@ -21,6 +21,7 @@ example a FLUX.2 klein graph; these placeholders are filled in: "%IMAGE%", "%MAS
     python cover_ai.py status
     python cover_ai.py run [--limit N] [--dry-run]      # the nightly job
     python cover_ai.py approve <id>|all
+    python cover_ai.py adopt                           # covers another painter left in <covers>\out -> Cover review
 """
 import argparse, io, json, os, random, sys, time, urllib.parse, urllib.request, uuid
 from datetime import datetime
@@ -133,6 +134,45 @@ def _newer(a, b):
         return float(a) > float(b)
     except (TypeError, ValueError):
         return False
+
+
+# 20 Dec 2026 (roadmap 62, bug): covers the Worker laptop painted never reached Library > Cover review. The server's older
+# cover runner (covers-run.py, not part of Sonomill) writes its finished covers to <covers>\out\<id>.png, while the review
+# page and `approve` read only <covers>\ai-out. On 20 Dec the owner's server had 2,022 covers in out\, newest 19 Dec, and
+# 602 in ai-out\, newest 14 Dec. adopt_outside() brings such a cover in as "review": it is copied to ai-out\ (the file in
+# out\ stays) and waits for a decision like any other. Only songs still waiting in the queue are taken, and only a picture
+# made after the song was queued, so a Redo (which queues a song again) still gets a new picture.
+OUTSIDE = ("out",)
+
+
+def adopt_outside(covers=None, log=None):
+    """Bring finished covers another painter left in OUTSIDE into the review flow. -> the ids taken, oldest queue first."""
+    import shutil
+    covers = covers_dir(covers)
+    taken = {}
+    for row in queue(covers):
+        vid = str(row.get("id") or "")
+        if not R._SAFE_ID.match(vid) or (covers / "ai-out" / (vid + ".png")).exists():
+            continue
+        for sub in OUTSIDE:
+            p = covers / sub / (vid + ".png")
+            try:
+                if not p.is_file() or (row.get("t") and p.stat().st_mtime < float(row["t"])):
+                    continue
+                with Image.open(p) as im:
+                    im.verify()                            # a half-written or broken file stays where it is
+            except (OSError, ValueError, SyntaxError):
+                continue
+            (covers / "ai-out").mkdir(parents=True, exist_ok=True)
+            shutil.copy2(p, covers / "ai-out" / (vid + ".png"))
+            # Always held for review, whatever hold_ai_for_review says: another program painted it with its own settings.
+            taken[vid] = {"status": "review", "t": int(time.time()), "method": row.get("method"), "painted": sub}
+            break
+    if taken:
+        update_state(covers, taken)
+        if log:
+            log("%d covers painted outside this job are ready for review" % len(taken))
+    return list(taken)
 
 
 def status(covers=None):
@@ -421,6 +461,11 @@ def _cloud(cloud):
 def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=None, cloud=None):
     cfg = S.load(True)
     covers = covers_dir(covers)
+    if not dry:
+        try:
+            adopt_outside(covers, log)                  # 62: before anything is painted, so none is painted twice
+        except Exception as e:
+            log("covers painted elsewhere were not checked: %s" % e)
     if not S.ai_on(cfg):
         log("AI outpaint is off (preset %s, where %s): nothing to do" % (cfg["preset"], cfg["ai_where"]))
         return {"done": 0, "skipped": "ai off"}
@@ -579,9 +624,12 @@ def main(argv=None):
     r.add_argument("--dry-run", action="store_true")
     a = sub.add_parser("approve")
     a.add_argument("which")
+    sub.add_parser("adopt", help="bring finished covers from the covers folder's out folder into Cover review (roadmap 62)")
     args = ap.parse_args(argv)
     if args.cmd == "status":
         print(json.dumps(status()))
+    elif args.cmd == "adopt":
+        print("%d covers ready for review" % len(adopt_outside(log=print)))
     elif args.cmd == "run":
         run(limit=args.limit, dry=args.dry_run)
     else:
