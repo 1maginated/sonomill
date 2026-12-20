@@ -226,6 +226,10 @@ input[type="range"] { padding: 0; border: 0; background: transparent; accent-col
 .steps { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0 0 12px; flex-wrap: wrap; font-size: var(--fs-body); }
 .steps li { padding: 4px 12px; border-radius: 999px; background: var(--chip); color: var(--muted); }
 .steps li.on { background: var(--accent); color: var(--accent-text); }
+/* first login, History step (roadmap 65 L1) */
+#histList { list-style: none; padding: 0; margin: 12px 0 0; }
+#histList li { margin: 0 0 10px; }
+#histList form label { flex: 1 1 240px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 12px 0; }
 .tile { text-align: left; padding: 12px; min-height: 64px; border-radius: var(--r-tile); display: block; }
 .tile.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }

@@ -6,7 +6,8 @@ Design: `reports/New user onboarding and song search.md` in the project files.
 ## What it does
 
 - **First login onboarding** (about 2 minutes, every step skippable): pick genres the server actually has (genres with
-  fewer than 20 songs are hidden), then artists (search adds artists the server doesn't have yet), then about 12 keep-or-skip
+  fewer than 20 songs are hidden), then artists (search adds artists the server doesn't have yet), then an optional public Last.fm or ListenBrainz name
+  (the same Taste sources the You page has), then about 12 keep-or-skip
   30-second previews. Finishing writes a **Starter Mix** list (50 songs, at most 3 per artist) and files a few starter
   requests for outside artists. Picks become taste-layer events that fade with a 14-day half-life, so real listening takes
   over within two to three weeks. "Reset my starting taste" deletes only those events.
