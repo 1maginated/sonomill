@@ -20,7 +20,9 @@
   --lg: .6;
   --g-blur: calc(6px + var(--lg) * 20px);
   --g-sheen: color-mix(in srgb, var(--tint, #fff) 30%, rgb(255 255 255 / .6));
-  --scrim: linear-gradient(180deg, rgb(244 244 244 / .30), rgb(244 244 244 / .58));
+  /* 20 Dec 2026 (roadmap 59): the light wash follows the picture (look.js sets --scrim-a from its darker parts, 0.08 to
+     0.58); .30 is the old fixed strength, kept for a picture look.js can't read */
+  --scrim: linear-gradient(180deg, rgb(244 244 244 / var(--scrim-a, .30)), rgb(244 244 244 / min(.58, calc(var(--scrim-a, .30) + .12))));
   --page-text: 16px;
   font-family: var(--font);
 }
@@ -89,7 +91,8 @@ h1 { margin: 0 0 8px; }
 h2 { font-size: var(--fs-title); line-height: var(--lh-title); font-weight: var(--fw-heading); }
 h3 { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-heading); }
 .ptitle { margin: 0; }
-.onwall { color: var(--text); text-shadow: 0 1px 18px color-mix(in srgb, var(--shell-solid) 70%, transparent); }
+/* 20 Dec 2026 (roadmap 59): a tight halo instead of a wide pale glow, so the picture around the words keeps its colours */
+.onwall { color: var(--text); text-shadow: 0 1px 2px color-mix(in srgb, var(--shell-solid) 60%, transparent), 0 0 10px color-mix(in srgb, var(--shell-solid) 45%, transparent); }
 .card { padding: var(--s6); }
 .narrow { max-width: 440px; margin: 8vh auto; }
 .panel { padding: var(--s5); }
@@ -208,6 +211,8 @@ select { min-height: 44px; border-radius: var(--r-pill); border: 1px solid var(-
 .drop:hover { border-color: var(--ink); }
 .drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; min-height: 0; }
 .drop:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* 20 Dec 2026 (owner's notes): Remove your picture / Remove the phone picture sit under their box, flush with its right edge */
+.drop-rm { display: block; margin: 8px 0 0 auto; }
 .swatches { display: flex; gap: 8px; min-height: 36px; }
 .swatches i { flex: 1; height: 36px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .08); }
 .swatches:empty::before { content: "Pick a wallpaper to see its colours."; color: var(--muted); font-size: var(--fs-small); }

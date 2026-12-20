@@ -345,6 +345,11 @@ with any check still to run on the server named.
     Also (owner's notes, 20 Dec): the "Remove your picture" and "Remove the phone picture" buttons under the wallpaper
     choices don't line up with the boxes around them.
     Browser check at phone and desktop, light and dark. (Should)
+    *Built 20 Dec, part 1:* the light-mode wash now follows the picture (`look.js` reads the picture's darker parts
+    and sets only as much white as keeps the page's text at 4.5:1 there, from 0.08 for a bright picture up to the old
+    0.58; 0.30 when the picture can't be read), the on-wallpaper text has a tight halo instead of a wide pale glow, and
+    the two Remove buttons sit under their boxes, flush right. Still to do: the drawn wallpaper set; browser check
+    **[PC]**.
 
 67. Admins see every song on the server (owner's notes, 20 Dec: "an admin should be able to see all of whats on the
     server irregardless of whether its theirs or not"). Library > Talk shows only the titles of songs the owner holds
