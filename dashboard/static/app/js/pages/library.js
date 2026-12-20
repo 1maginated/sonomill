@@ -171,7 +171,7 @@ function tkNote(r) {
 }
 
 function tkRow(r, searching) {
-  const meta = [r.channel, r.minutes != null ? r.minutes + ' min' : '', r.by].filter(Boolean).join(' · ');
+  const meta = [r.channel, r.minutes != null ? r.minutes + ' min' : '', r.by, r.listener ? "in a listener's library" : ''].filter(Boolean).join(' · ');   // 20 Dec 2026 (roadmap 67)
   const why = [r.score != null ? 'speech ' + Number(r.score).toFixed(2) : '', ...(r.reasons || [])].filter(Boolean).join(' · ');
   const from = r.override && r.override.when != null ? String(r.override.when) : '';
   const attrs = `data-stem="${esc(r.stem)}" data-from="${esc(from)}"`;
