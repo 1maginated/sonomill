@@ -17,7 +17,8 @@ FRESH = {"owner_linked": False, "scripts_login": False, "music_exists": True, "m
          "backup_same_disk": True, "backup_ok": False, "backup_off": False, "restic": False, "alerts": False,
          "contact": False, "phone": False, "own_songs": 0, "tag_others_chosen": False, "tag_others": False}
 READY = dict(FRESH, owner_linked=True, scripts_login=True, main_link=True, songs=True, backup_same_disk=False,
-             backup_ok=True, restic=True, alerts=True, contact=True, phone=True)
+             backup_ok=True, restic=True, alerts=True, contact=True, phone=True,
+             startup={"how": "windows", "can_switch": True, "on": True, "title": "Starts when you sign in"})
 
 
 def by_id(steps):
@@ -166,7 +167,8 @@ class Helpers(unittest.TestCase):
 
     def test_every_step_links_a_real_dashboard_route(self):
         known = {"library/tagging", "library/names", "listeners/people", "listeners/add", "settings/storage", "settings/schedule", "settings/alerts",
-                 "settings/keys", "settings/connect", "settings/models", "settings/worker", "settings/updates"}
+                 "settings/keys", "settings/connect", "settings/models", "settings/worker", "settings/updates",
+                 "settings/startup"}
         for sid, _k, _t, _w, where in A.STEPS:
             self.assertIn(where, known, sid)
 

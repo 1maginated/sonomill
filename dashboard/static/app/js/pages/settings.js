@@ -17,6 +17,7 @@ import { mount as exposureSettings } from './exposuresettings.js';
 import { mount as alertSettings } from './alertsettings.js';
 import { mount as updateSettings } from './updatesettings.js';
 import { mount as setupGuide } from './setupguide.js';
+import { mount as startupSettings } from './startupsettings.js';
 
 // 9 Dec 2026: All settings. One list of every setting in the dashboard, grouped the way an admin thinks about them, with the page
 // it lives on. Settings that belong beside their work (activity tags, request limits, backups) stay where they are and are linked
@@ -46,6 +47,7 @@ export const SETTINGS_INDEX = [
     { page: 'settings', tab: 'server', icon: 'file-text', name: 'Server config', desc: 'Everything else in config.json: paths, sources, player switches, networking, AI, the Ask box.' },
     { page: 'system', tab: 'backups', icon: 'hard-drive', name: 'Backups', desc: 'What is backed up, where to, and when.' },
     { page: 'settings', tab: 'updates', icon: 'refresh-cw', name: 'Updates', desc: 'Whether Sonomill checks GitHub for a newer version each week, and the Stable or Beta channel.' },
+    { page: 'settings', tab: 'startup', icon: 'power', name: 'Start with this PC', desc: 'Whether Sonomill starts by itself when this computer starts, and how.' },
     { page: 'settings', tab: 'models', icon: 'cpu', name: 'AI models', desc: 'Standard or light models, and which suits this computer\'s memory and graphics card.' },
   ] },
   { title: 'This dashboard', items: [
@@ -224,6 +226,7 @@ export function mount(root, ctx) {
   if (t === 'alerts') return alertSettings(root);       // 14 Dec 2026: Settings > Alerts (pages/alertsettings.js, roadmap 39)
   if (t === 'setup') return setupGuide(root);          // 15 Dec 2026: Settings > Get started (pages/setupguide.js, roadmap 44c)
   if (t === 'updates') return updateSettings(root);    // 14 Dec 2026: Settings > Updates (pages/updatesettings.js, roadmap 29)
+  if (t === 'startup') return startupSettings(root);   // 20 Dec 2026: Settings > Startup (pages/startupsettings.js, roadmap 64)
   if (t === 'server') {
     let dispose = null, gone = false;
     import('./serverconfig.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });

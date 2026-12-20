@@ -3,6 +3,14 @@
 This guide takes you from nothing to a working server with backups and alerts. Plan on about 30 minutes, plus the time
 your first playlist takes to download.
 
+**How Sonomill starts, in one line per system**
+
+| You installed with | It starts by itself | Start or restart it by hand |
+|---|---|---|
+| Docker | Yes: Docker starts the containers with the computer (`restart: unless-stopped`) | `docker compose up -d` / `docker compose restart` |
+| pipx on Windows | Once **Settings > Startup** (or `sonomill service install`) is on: when you sign in to Windows | `sonomill run` |
+| pipx on Linux | Once **Settings > Startup** (or `sonomill service install`) is on: when you sign in; with the computer after `sudo loginctl enable-linger <you>` | `systemctl --user restart sonomill` |
+
 **Contents:** [Before you start](#before-you-start) · [A. Docker](#a-docker-recommended) ·
 [B. pipx (no Docker)](#b-pipx-no-docker) · [After installing](#after-installing-the-checklist) ·
 [Extras](#extras) · [Keeping it private](#keeping-it-private) · [Upgrading](#upgrading) · [Changing job times](#changing-job-times) ·
@@ -180,7 +188,8 @@ Then:
 4. In **Listeners > People**, use **Change link** on Owner's main source to save your YouTube playlist. The link is kept
    in Sonomill's private secrets file; you do not need to edit JSON.
 5. Stop the dashboard with Ctrl+C, then run `sonomill now library-sync` for the first sync. Start the full service with
-   `sonomill run`; `sonomill service install` starts it at logon on Windows or as a systemd user service on Linux.
+   `sonomill run`; `sonomill service install` (or the switch on Settings > Startup) starts it at logon on Windows or as
+   a systemd user service on Linux.
 6. Open `http://localhost:4541/sonomill/` for listener features and do the checklist below.
 
 With pipx, every `docker compose exec scheduler python X` in these docs becomes `sonomill script X`.
