@@ -1,0 +1,1 @@
+- Library > File check: the question before "Try the genre again" was titled "Put them back?"; each fix's question now has its own title and button.

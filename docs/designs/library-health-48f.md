@@ -9,7 +9,7 @@ people bring along (48a to 48c), where copies, broken files and missing tags are
 |---|---|---|
 | Copies of the same audio | Same audio bytes under different song keys. For MP3 the ID3 tags at the start and end are left out, so copies with different tags still match. Files are grouped by audio length first, so only files whose length matches another are hashed. | Keep one, move the others to the quarantine folder |
 | Same song in two files | `songid.py`'s rules (same core words and the same version: slowed, sped up, remix, live), and lengths within 3 s, but different audio | Listen and keep one; never automatic |
-| Broken files | mutagen can't read it or it has no length, plus every song in `replaygain-bad.json` with its reason | Download again (a YouTube MP3), otherwise replace the file |
+| Broken files | mutagen can't read it or it has no length, plus every song in `replaygain-bad.json` with its reason | Download again (a YouTube MP3: the repair pass swaps in a fresh copy once it plays), otherwise replace the file |
 | No cover | No picture in the file, and no `cover.jpg`, `folder.jpg` or similar in its folder | Make one with the cover step (Sonomill's songs); add one by hand otherwise (48h later) |
 | No genre | No Genre tag | The genre tagger fills it; for songs Sonomill didn't add, only once Library > Tagging allows it |
 
@@ -44,8 +44,16 @@ bytes differ (a re-encode).
    places. Try the genre again is built (19 Dec): on a No genre song it asks, then lists the song's key in
    `<app folder>\genre-redo.json` (`sonomill/tags/genre_redo.py`). The nightly genre pass classifies a listed song
    again even when it has a verdict (it otherwise never looks at a song twice) and takes it off the list once done.
-   Songs Sonomill didn't add need the 48c switch first, as for every genre write. Next: download again (a broken
-   song Sonomill added: quarantine it and let the next sync fetch it) and a cover for songs with none (looked up on
-   the Cover Art Archive; the AI covers only outpaint YouTube thumbnails, so they don't fit songs with no picture).
+   Songs Sonomill didn't add need the 48c switch first, as for every genre write. Download again is built (20 Dec,
+   `sonomill/ops/redownload.py`): on a broken YouTube song it asks, then puts the song on the nightly repair pass's
+   list (`replaygain-bad.json`, which `sonomill/audio/repair_bad_audio.py` works from) with 3 fresh tries, marked
+   "asked" so the pass takes it first, and starts the pass for that one song at once. The repair pass already does
+   this safely: it downloads into a temp folder, checks the new copy plays, and only then swaps it in, keeping the old
+   file in `<music>\bad-audio-quarantine`. The first plan (quarantine the song and let the next sync fetch it) was
+   dropped: the song would be missing until then, a song no longer in any playlist would never come back, and a bad
+   new copy would go straight in. SoundCloud and Bandcamp songs can't be fetched by a YouTube id, so their fix is
+   "replace". `<app folder>\redownload-asked.json` remembers what was asked for 14 days, so the page can say when a
+   fresh copy is in. Next: a cover for songs with none (looked up on the Cover Art Archive; the AI covers only
+   outpaint YouTube thumbnails, so they don't fit songs with no picture).
 
 Done when every copy and broken file shows once, with a fix.

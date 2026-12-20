@@ -7,8 +7,10 @@ digest/library-health-ignore.json ({"ids": [...]}) and take effect at once: the 
 Step 3 (18 Dec, sonomill/ops/health_fix.py): Keep this one on a copies item moves the other copies out of the library
 to the duplicates quarantine, after asking, and Undo puts them back. Step 3b (19 Dec): Try the genre again on a
 "No genre" item asks, then puts the song on sonomill/tags/genre_redo.py's list, so the next nightly genre pass
-classifies it again (a song it looked at before is otherwise never looked at again). The other fixes (download again,
-make a cover) come next, and each will ask first.
+classifies it again (a song it looked at before is otherwise never looked at again). Step 3b part 2 (20 Dec): Download
+again on a broken YouTube song asks, then puts it on the nightly repair pass's list (sonomill/ops/redownload.py) and
+starts that pass for this one song at once; the pass swaps in a fresh copy only once it plays, so the song never
+leaves the library. A cover for songs with none comes next, and will ask first too.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -33,6 +35,7 @@ TITLES = {"copies": "Copies of the same audio", "same_song": "Same song in two f
 LIST_MAX = 400          # items sent to the page per list; the counts are always whole
 NO_WIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _job = {"p": None, "t": 0.0}
+_fetch = {"p": None, "key": None}     # the repair pass started by Download again (one song at a time)
 
 
 def _fix():
@@ -103,7 +106,8 @@ def get():
     rep = c.read_json(report_file(), None)
     ign = set(read_ignore())
     data = {"scanned": False, "running": running(), "log": _tail() if running() or _job["t"] else [],
-            "titles": TITLES, "kinds": list(KINDS), "fixes": _recent(), "genre_waiting": _genre_waiting()}
+            "titles": TITLES, "kinds": list(KINDS), "fixes": _recent(), "genre_waiting": _genre_waiting(),
+            "redownload": _redownload_state()}
     if not isinstance(rep, dict):
         data.update(counts=dict.fromkeys(KINDS, 0), items=[], ignored_items=[], ignored=0, files=0, at=None)
         return {"status": "info", "summary": "No scan yet", "data": data,
@@ -149,6 +153,74 @@ def _genre(body, ctx):
     ctx.log("library health: genre again for %s" % ", ".join(keys)[:120])
     return 200, {"ok": True, "changed": bool(n),
                  "message": "The genre pass tries it again tonight." if n else "It's already waiting for tonight's genre pass."}
+
+
+def _redl():
+    from sonomill.ops import redownload
+    return redownload
+
+
+def fetching():
+    p = _fetch["p"]
+    return _fetch["key"] if p and p.poll() is None else None
+
+
+def _redownload_state():
+    """{key: {"status": waiting | trying | gave_up | fetching, "tries", "note"}} for songs asked for on this page."""
+    try:
+        out = _redl().waiting(c.NAV)
+    except Exception:
+        return {}
+    now = fetching()
+    if now in out and out[now]["status"] != "gave_up":
+        out[now]["status"] = "fetching"
+    return out
+
+
+def _start_fetch(key, ctx):
+    """Run the repair pass for this one song in the background. It leaves the song alone while a pipeline step holds
+    a lock (the nightly pass then picks it up), and never runs twice at once."""
+    if fetching():
+        return False
+    f = _digest() / "library-health-redownload.log"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    with open(f, "a", encoding="utf-8") as log:
+        log.write("\n[%s] download again: %s\n" % (time.strftime("%Y-%m-%d %H:%M"), key))
+        log.flush()
+        _fetch.update(p=subprocess.Popen([_sys.executable, "-m", "sonomill.audio.repair_bad_audio", "--id", key],
+                                         cwd=str(c.NAV), stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                         creationflags=NO_WIN, env=dict(os.environ, PYTHONIOENCODING="utf-8")),
+                      key=key)
+    ctx.log("library health: download again started for %s" % key)
+    return True
+
+
+def _redownload(body, ctx):
+    item_id = body.get("id")
+    if not isinstance(item_id, str) or not item_id.startswith("broken:"):
+        return 400, {"error": "Pick a broken song."}
+    item = _find(item_id)
+    if not item:
+        return 404, {"error": "That item is no longer on the report. Scan again."}
+    paths, keys = item.get("paths") or [], [k for k in item.get("keys") or [] if isinstance(k, str) and k]
+    rd = _redl()
+    if not keys or not paths or item.get("fix") != "redownload" or not rd.can_fetch(paths[0]) or keys[0] != _P(paths[0]).stem:
+        return 400, {"error": "Only songs Sonomill downloaded from YouTube can be downloaded again. Replace this file "
+                              "with a good copy instead."}
+    key = keys[0]
+    ctx.need_confirm(body, "Download a fresh copy of %s from YouTube? It replaces the file only once the new copy plays; "
+                     "the old file is kept in the bad-audio-quarantine folder. If the video is gone or the new copy is "
+                     "bad too, the song stays as it is." % paths[0])
+    changed = rd.ask(key, c.NAV)
+    started = _start_fetch(key, ctx)
+    ctx.log("library health: download again for %s" % key)
+    if started:
+        msg = "Downloading a fresh copy now. This page shows when it's done; a scan afterwards takes it off the list."
+    elif fetching() == key:
+        msg = "It's already downloading."
+    else:
+        msg = "Another song is downloading again right now, so this one waits for tonight's repair pass."
+    return 200, {"ok": True, "changed": changed, "started": started, "message": msg}
 
 
 def _recent():
@@ -240,8 +312,8 @@ def _start(ctx):
 def act(action, body, ctx):
     """scan: run the read-only scan in the background. ignore {id} / unignore {id}: hide an item or show it again.
     None of these changes a song, so none asks first. keep {id, keep}: keep one copy, move the others out of the
-    library; undo {run}: put them back. genre {id}: the next genre pass tries a "No genre" song again. All three ask
-    first."""
+    library; undo {run}: put them back. genre {id}: the next genre pass tries a "No genre" song again. redownload {id}:
+    fetch a fresh copy of a broken YouTube song (it replaces the file only once it plays). All four ask first."""
     body = body if isinstance(body, dict) else {}
     if action == "scan":
         if running():
@@ -271,4 +343,6 @@ def act(action, body, ctx):
         return _undo(body, ctx)
     if action == "genre":
         return _genre(body, ctx)
+    if action == "redownload":
+        return _redownload(body, ctx)
     return 404, {"error": "unknown action"}

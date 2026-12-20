@@ -11,6 +11,10 @@ yt-dlp uses the cookie setting from config.json ("ytdlp_cookies": a browser name
   --dry-run   list what would be tried
   --force     ignore the spacing between tries and the pipeline locks
   --id ID     only this song
+
+Library > File check's "Download again" (roadmap 48f step 3b part 2, sonomill/ops/redownload.py) puts a broken song on
+the same list with 3 fresh tries and marks it "asked"; asked songs are tried first, and the page can start this pass for
+that one song at once (--id).
 """
 import argparse, importlib.util, re, shutil, subprocess, sys, time
 from pathlib import Path
@@ -74,6 +78,9 @@ def main(argv=None):
            if (not a.id or sid == a.id)
            and e.get("status", "pending") == "pending" and e.get("tries", 0) < MAX_TRIES
            and (a.force or now - e.get("last", 0) > MIN_GAP_H * 3600)]
+    # 20 Dec 2026 (roadmap 48f step 3b part 2): songs the admin asked for with "Download again" on Library > File check
+    # (sonomill/ops/redownload.py) go first; the rest keep their order.
+    due.sort(key=lambda sid: 0 if bad[sid].get("asked") else 1)
     gave_up = sum(e.get("status") == "gave_up" for e in bad.values())
     if a.dry_run:
         print(f"would try {len(due)}: {due[:PER_RUN]}; gave up on {gave_up}")
