@@ -63,6 +63,11 @@ STATE = str(_NAV / "update-run.json")
 REQUEST = str(_NAV / "update-request.json")
 LOCK = str(_NAV / "update-run.lock")
 LOG = str(_NAV / "update-run.log")
+# 20 Dec 2026 (roadmap 64): Restart Sonomill from Admin > System when the dashboard and listener page run as Windows
+# scheduled tasks or Docker containers (when Sonomill's own scheduler runs them, it restarts them instead: scheduler.py).
+RESTART_REQUEST = str(_NAV / "updater-restart.json")
+RESTART_MAX_AGE_S = 3600
+RESTART_WAIT_S = 120
 
 
 class Stop(Exception):
@@ -207,6 +212,62 @@ def start_now(now=None):
             _write(REQUEST, again)
         return False
     return True
+
+
+def request_restart(by="", now=None):
+    """Ask the updater to restart the dashboard and the listener page at its next tick (or at once: kick())."""
+    _write(RESTART_REQUEST, {"by": str(by)[:60], "at": time.time() if now is None else now})
+
+
+def restart_pending():
+    r = _read(RESTART_REQUEST)
+    return r if r.get("at") else None
+
+
+def kick():
+    """Start the Sonomill Updater task now (Windows), so a request doesn't wait for the next 15-minute tick. -> started."""
+    if layout() != "windows":
+        return False
+    code, out = _run(["schtasks", "/Run", "/TN", UPDATER_TASK], timeout=30)
+    if code != 0:
+        _log("could not start the %s task: %s" % (UPDATER_TASK, out.strip()[-200:]))
+        return False
+    return True
+
+
+def restart(lay=None, by="", now=None):
+    """Stop and start the dashboard and the listener page, then check that what answered before answers again.
+    -> the record, also saved as update-run.json "last_restart". ntfy hears only about a failure."""
+    lay = layout(lay)
+    rec = {"by": str(by)[:60], "layout": lay, "started_at": time.time() if now is None else now, "result": "running"}
+
+    def finish(result, msg):
+        rec["result"], rec["message"], rec["ended_at"] = result, msg, time.time()
+        _write(STATE, dict(load(), last_restart=rec))
+        _log("restart: %s (%s)" % (result, msg))
+        if result == "failed":
+            _notify("Sonomill restart FAILED", msg, "bad")
+        return rec
+
+    if lay not in ("windows", "docker"):
+        return finish("stopped", "This install is a %s; restart it the way you started it." % lay)
+    if not _lock():
+        return finish("stopped", "An update is running; it restarts the dashboard and the listener page itself.")
+    try:
+        expected = _answering()
+        if lay == "windows":
+            _stop(lay)
+            ok = _start(lay)
+        else:
+            ok = _run(["docker", "compose", "restart"], timeout=600)[0] == 0
+        if not ok:
+            return finish("failed", "The dashboard and the listener page did not start again.")
+        ok, down = _healthy(expected, RESTART_WAIT_S)
+        if not ok:
+            return finish("failed", "After the restart the %s did not answer." % ", ".join(down))
+        return finish("done", "Restarted the %s." % (", ".join(expected) or "services"))
+    finally:
+        _unlock()
 
 
 def progress(now=None):
@@ -458,6 +519,15 @@ def tick(now=None):
     """Run by the scheduler every 15 minutes: a dashboard request first, else an automatic install in the window."""
     now = time.time() if now is None else now
     _write(STATE, dict(load(), seen_at=now, layout=layout()))
+    rr = restart_pending()
+    if rr:                                            # 20 Dec 2026 (roadmap 64): Restart Sonomill comes first
+        try:
+            os.remove(RESTART_REQUEST)
+        except OSError:
+            pass
+        if 0 <= now - float(rr.get("at") or 0) <= RESTART_MAX_AGE_S:
+            return restart(by=rr.get("by") or "", now=now)
+        _log("restart request was older than an hour; ignored")
     req = pending()
     if req:
         cancel()

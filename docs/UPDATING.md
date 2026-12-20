@@ -75,6 +75,20 @@ The updater needs a checkout of this repository. To turn an older, hand-copied f
    `.env`, or Docker tries to make a second container with the same name.
 5. Run `pip install -r requirements.txt`, `python deps-check.py` and `python updater.py status`, then start everything.
 
+## Restarting Sonomill (since 20 Dec 2026)
+
+System > Machines > **Restart Sonomill** restarts the dashboard and the listener page. It asks first, and a sync or
+nightly job that's running keeps going. The dashboard never stops anything itself; it asks whatever started them:
+
+- **`sonomill run`** (pipx, `sonomill service install`, a plain checkout): Sonomill's scheduler restarts each of its
+  services within a minute.
+- **Windows scheduled tasks**: the Sonomill Updater stops and starts the dashboard and listener page tasks at once,
+  then checks they answer again. ntfy hears about it only if one doesn't come back.
+- **Docker**: the Sonomill Updater on the host runs `docker compose restart` at its next run, within 15 minutes.
+
+Without either (a container with no updater on the host, or Sonomill started in a console window), the card says how
+to restart it by hand.
+
 ## Before any update: back up
 
 ```sh
