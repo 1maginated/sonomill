@@ -52,8 +52,8 @@ FIX = {
     "same_song": "Listen to both and keep the one you want; nothing is changed for you.",
     "redownload": "Download it again from YouTube; the song stays as it is until a good copy is in.",
     "replace": "Replace the file with a good copy.",
-    "make_cover": "Make a cover with the cover step.",
-    "find_cover": "Add a cover image to the file or its folder.",
+    "make_cover": "Find a cover on the Cover Art Archive, or let the cover step make one.",
+    "find_cover": "Find a cover on the Cover Art Archive, or add a cover image to the file or its folder.",
     "tag_genre": "The genre tagger can fill it in.",
     "tag_genre_off": "The genre tagger can fill it in once Library > Tagging lets Sonomill write into songs it didn't add.",
 }
