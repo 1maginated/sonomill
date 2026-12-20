@@ -148,7 +148,7 @@ class ListenerPage(unittest.TestCase):
         self.assertEqual(d["trial_days"], 14)
 
     def test_play_serves_only_own_trial_file(self):
-        self.assertEqual(self.mydash.discovery_file("u7", A), str(self.trials / (A + ".mp3")))
+        self.assertEqual(self.mydash.discovery_file("u7", A), str((self.trials / (A + ".mp3")).resolve()))   # Windows: long path
         with self.assertRaises(ValueError):
             self.mydash.discovery_file("u7", B)          # on trial, but not downloaded yet
         for vid in (C, "../../../x", "zzzzzzzzzzz"):
