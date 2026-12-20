@@ -4,6 +4,8 @@
 // genre. Scan now runs the read-only scan in the background. Ignore hides an item; Show again brings it back.
 // Step 3 (18 Dec): on copies of the same audio, Keep this one moves the other copies out of the library to the
 // duplicates quarantine after asking, and Recent fixes has an Undo for each (sonomill/ops/health_fix.py).
+// Step 3b (19-20 Dec): Try the genre again on a No genre song, and Download again on a broken YouTube song (the repair
+// pass swaps in a fresh copy only once it plays; panel data redownload has each asked song's state).
 import { esc } from '../util.js';
 import { icon } from '../ui/icon.js';
 import { getJSON, post } from '../api.js';
@@ -12,6 +14,13 @@ import { confirmDialog } from '../ui/confirm.js';
 import { section, num, plural } from '../ui/sections.js';
 
 const PID = 'library_health';
+// the confirm dialog's title and button for each fix that asks first (genre used to show "Put them back?")
+const ASK = {
+  keep: ['Move the other copies?', 'Move them'],
+  undo: ['Put them back?', 'Put them back'],
+  genre: ['Try the genre again?', 'Try again tonight'],
+  redownload: ['Download a fresh copy?', 'Download again'],
+};
 const POLL_MS = 4000;
 const CSS = `
 .lh-list { display: grid; gap: 0; }
@@ -32,6 +41,23 @@ function styleOnce() {
 }
 
 let WAITING = [];   // song keys on the genre pass's try-again list (panel data genre_waiting)
+let REDL = {};      // {key: {status: waiting | trying | fetching | gave_up | done, tries, note}} (panel data redownload)
+
+// 48f step 3b part 2 (20 Dec 2026): Download again on a broken song Sonomill downloaded from YouTube
+function redownload(it) {
+  if (it.kind !== 'broken' || it.fix !== 'redownload') return '';
+  const st = REDL[(it.keys || [])[0]];
+  if (!st) return `<button type="button" class="btn" data-redl="${esc(it.id)}">Download again</button>`;
+  const say = {
+    fetching: 'Downloading a fresh copy now',
+    waiting: 'Waiting for tonight\u2019s repair pass',
+    trying: `Try ${num(st.tries)} of 3 didn\u2019t work; it tries again on another night`,
+    done: 'A fresh copy is in. Scan again to update the list',
+    gave_up: `Gave up${st.note ? ': ' + st.note : ''}`,
+  }[st.status] || '';
+  const again = st.status === 'gave_up' ? `<button type="button" class="btn" data-redl="${esc(it.id)}">Try again</button>` : '';
+  return `<span class="muted">${esc(say)}</span>${again}`;
+}
 
 function row(it, again, waiting) {
   const keep = !again && it.kind === 'copies';
@@ -45,10 +71,11 @@ function row(it, again, waiting) {
   const genre = !again && it.kind === 'no_genre'
     ? (queued ? '<span class="muted">Waiting for tonight\u2019s genre pass</span>' : `<button type="button" class="btn" data-genre="${esc(it.id)}">Try the genre again</button>`)
     : '';
+  const redl = again ? '' : redownload(it);
   const btn = again
     ? `<button type="button" class="btn" data-unignore="${esc(it.id)}">Show again</button>`
     : `<button type="button" class="btn" data-ignore="${esc(it.id)}">Ignore</button>`;
-  return `<div class="lh-row"><div>${paths}${detail}${fix}</div><div class="lx-btns">${genre}${btn}</div></div>`;
+  return `<div class="lh-row"><div>${paths}${detail}${fix}</div><div class="lx-btns">${genre}${redl}${btn}</div></div>`;
 }
 
 function fixesSection(fixes) {
@@ -98,6 +125,7 @@ export function mount(root) {
       head = section({ id: 'lh', ic: 'scan-eye', title: 'File check', cls: 'full',
         sub: d.total ? `${num(d.total)} to look at` : 'nothing needs a look', body: intro + `<div class="kpis lx-gap">${tiles}</div>` });
       WAITING = d.genre_waiting || [];
+      REDL = d.redownload || {};
       const lists = d.kinds.filter(k => d.counts[k]).map(k =>
         kindSection(k, d.titles[k], d.items.filter(it => it.kind === k), d.counts[k])).join('');
       const ign = d.ignored ? section({ id: 'lh-ignored', ic: 'x', title: 'Ignored', sub: `${num(d.ignored)} ${plural(d.ignored, 'item', 'items')}`, cls: 'full',
@@ -105,16 +133,15 @@ export function mount(root) {
       root.innerHTML = grid(head + lists + fixesSection(d.fixes) + ign);
     }
     wire();
-    if (d.running) timer = setTimeout(load, POLL_MS);
+    if (d.running || Object.values(d.redownload || {}).some(r => r.status === 'fetching')) timer = setTimeout(load, POLL_MS);
   }
 
   async function send(action, body) {
     try { return await post(`/api/action/${PID}/${action}`, body); }
     catch (e) {
       if (e.status === 409 && e.data && e.data.needs_confirm) {
-        const keep = action === 'keep';
-        if (!(await confirmDialog({ title: keep ? 'Move the other copies?' : 'Put them back?', message: e.data.needs_confirm,
-          confirmLabel: keep ? 'Move them' : 'Put them back' }))) return null;
+        const [title, confirmLabel] = ASK[action] || ['Go ahead?', 'Go ahead'];
+        if (!(await confirmDialog({ title, message: e.data.needs_confirm, confirmLabel }))) return null;
         return post(`/api/action/${PID}/${action}`, Object.assign({}, body, { confirmed: true }));
       }
       throw e;
@@ -133,6 +160,7 @@ export function mount(root) {
     if (scan) scan.addEventListener('click', () => run(scan, 'scan', {}));
     root.querySelectorAll('[data-ignore]').forEach(b => b.addEventListener('click', () => run(b, 'ignore', { id: b.dataset.ignore })));
     root.querySelectorAll('[data-unignore]').forEach(b => b.addEventListener('click', () => run(b, 'unignore', { id: b.dataset.unignore })));
+    root.querySelectorAll('[data-redl]').forEach(b => b.addEventListener('click', () => run(b, 'redownload', { id: b.dataset.redl })));
     root.querySelectorAll('[data-genre]').forEach(b => b.addEventListener('click', () => run(b, 'genre', { id: b.dataset.genre })));
     root.querySelectorAll('[data-keep]').forEach(b => b.addEventListener('click', () => run(b, 'keep', { id: b.dataset.item, keep: b.dataset.keep })));
     root.querySelectorAll('[data-undo]').forEach(b => b.addEventListener('click', () => run(b, 'undo', { run: b.dataset.undo })));

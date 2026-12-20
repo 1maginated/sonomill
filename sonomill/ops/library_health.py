@@ -50,13 +50,19 @@ LENGTH_TOLERANCE_S = 3.0
 FIX = {
     "copies": "Keep one copy and move the others to the quarantine folder.",
     "same_song": "Listen to both and keep the one you want; nothing is changed for you.",
-    "redownload": "Download it again from its source.",
+    "redownload": "Download it again from YouTube; the song stays as it is until a good copy is in.",
     "replace": "Replace the file with a good copy.",
     "make_cover": "Make a cover with the cover step.",
     "find_cover": "Add a cover image to the file or its folder.",
     "tag_genre": "The genre tagger can fill it in.",
     "tag_genre_off": "The genre tagger can fill it in once Library > Tagging lets Sonomill write into songs it didn't add.",
 }
+
+
+def _broken_fix(key, path) -> str:
+    """The fix "redownload" for a song Sonomill downloaded from YouTube (<YouTube id>.mp3), which the repair pass can
+    fetch again by its id (sonomill/ops/redownload.py); "replace" for everything else, SoundCloud and Bandcamp too."""
+    return "redownload" if bool(songkey.YOUTUBE_ID.match(str(key))) and Path(path).suffix.lower() == ".mp3" else "replace"
 
 
 def _paths():
@@ -166,7 +172,7 @@ def scan(lib, main_dir, bad=None, ignore=(), songid=None, clock=time.time) -> di
         rel = _rel(p, lib)
         if key in bad:
             entry = bad[key] if isinstance(bad[key], dict) else {}
-            fix = "redownload" if songkey.is_sonomill_id(key) and Path(p).suffix.lower() == ".mp3" else "replace"
+            fix = _broken_fix(key, p)
             items.append({"kind": "broken", "id": "broken:" + key, "keys": [key], "paths": [rel],
                           "detail": str(entry.get("reason") or "marked bad by the ReplayGain scan"),
                           "status": entry.get("status", ""), "fix": fix, "fix_text": FIX[fix]})
@@ -175,7 +181,7 @@ def scan(lib, main_dir, bad=None, ignore=(), songid=None, clock=time.time) -> di
             continue
         seconds = formats.length(p)
         if seconds <= 0:
-            fix = "redownload" if songkey.is_sonomill_id(key) and Path(p).suffix.lower() == ".mp3" else "replace"
+            fix = _broken_fix(key, p)
             items.append({"kind": "broken", "id": "broken:" + key, "keys": [key], "paths": [rel],
                           "detail": "can't be read, or has no length", "fix": fix, "fix_text": FIX[fix]})
             continue
