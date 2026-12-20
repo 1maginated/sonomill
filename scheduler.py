@@ -47,6 +47,11 @@ STATUS_FILE = sonopaths.DIGEST / "scheduler-status.json"
 # RUN_NOW may be asked for, so a written file can never start anything else.
 REQUEST_FILE = sonopaths.DIGEST / "job-request.json"
 RUN_NOW = ("library-sync",)
+# 20 Dec 2026 (roadmap 64): Restart Sonomill from Admin > System. The dashboard writes RESTART_FILE; within a minute this
+# scheduler stops each service it runs (dashboard, listener page, listen receiver, ...) and starts it again. Timed jobs are
+# left alone: a running one finishes, and the scheduler itself keeps going. A request older than RESTART_MAX_AGE_S is dropped.
+RESTART_FILE = sonopaths.DIGEST / "restart-request.json"
+RESTART_MAX_AGE_S = 3600
 LOG_DIR = sonopaths.DIGEST / "scheduler"
 IS_WIN = os.name == "nt"
 MISFIRE_GRACE = 3600
@@ -507,6 +512,36 @@ def take_request(path=None):
     return name if name in RUN_NOW else None
 
 
+def request_restart(by="", path=None, now=None):
+    """Ask the running scheduler to restart its services (dashboard side)."""
+    f = Path(path) if path else RESTART_FILE
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(json.dumps({"by": str(by)[:60], "at": time.time() if now is None else now}), encoding="utf-8")
+    tmp.replace(f)
+    return f
+
+
+def take_restart(path=None, now=None):
+    """A restart request (scheduler side) -> {"by", "at"} or None. The file is removed either way; a stale one is ignored."""
+    f = Path(path) if path else RESTART_FILE
+    try:
+        raw = f.read_text(encoding="utf-8-sig")
+    except OSError:
+        return None
+    try:
+        f.unlink()
+    except OSError:
+        pass
+    try:
+        req = json.loads(raw)
+        at = float(req.get("at"))
+    except (ValueError, TypeError, AttributeError):
+        return None
+    now = time.time() if now is None else now
+    return req if 0 <= now - at <= RESTART_MAX_AGE_S else None
+
+
 def read_status():
     try:
         return json.loads(STATUS_FILE.read_text(encoding="utf-8"))
@@ -693,8 +728,28 @@ class Scheduler:
         print("scheduler: starting %s now (asked for from the dashboard)" % name, flush=True)
         return True
 
+    def _restart_services(self, req):
+        """Roadmap 64: stop every service thread and start it again (each service's process is stopped with its tree)."""
+        names = sorted(self.service_threads)
+        for name, (t, halt, _fp) in list(self.service_threads.items()):
+            halt.set()
+        for name, (t, halt, _fp) in list(self.service_threads.items()):
+            t.join(20)
+            del self.service_threads[name]
+        self._sync_services()
+        set_status("_scheduler", last_restart=_now(), restart_by=str(req.get("by") or ""), restarted=names)
+        print("scheduler: restarted %s (asked for from the dashboard%s)" % (", ".join(names) or "no services",
+              " by " + req["by"] if req.get("by") else ""), flush=True)
+        return names
+
     def _reload(self):
         set_status("_scheduler", state="running", heartbeat=_now())     # the health check reads this
+        try:
+            req = take_restart()
+            if req and self.services:
+                self._restart_services(req)
+        except Exception as e:
+            print("scheduler: restart asked for from the dashboard failed: %s" % e, flush=True)
         try:
             self._run_requested()
         except Exception as e:

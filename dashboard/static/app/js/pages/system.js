@@ -2,7 +2,7 @@
 //   Health   open alerts grouped by consequence (data at risk, not answering, worth a look; dashboard notices last), and history
 //   Ask      read-only questions about all of the above, answered from the dashboard's own data (widgets/ask.js, askbox.py)
 //   Jobs     what is running, stuck or finished, with the time each one last reported, plus every scheduled task
-//   Machines the server (load, temperatures, power, disks, services, containers) and the laptop
+//   Machines the server (load, temperatures, power, disks, services, containers, Restart Sonomill) and the laptop
 //   Backups  every safety check, passing ones included, and how to restore
 //   Logs     the log registry and viewer (unchanged from the Events page)
 // Replaces the Server, Tasks and Events pages. Figures come from /api/feed and the owning panels; the page computes nothing new.
@@ -106,6 +106,7 @@ function machines(root) {
     ${section({ id: 'disks', ic: 'hard-drive', title: 'Disks', sub: 'free space against the warning floor', body: waiting('Checking') })}
     ${section({ id: 'svc', ic: 'container', title: 'Services and containers', sub: '', cls: 'wide', body: waiting('Checking') })}
     ${section({ id: 'pwr', ic: 'zap', title: 'Power and temperature', sub: '', body: waiting('Reading sensors') })}
+    ${section({ id: 'rst', ic: 'power', title: 'Restart Sonomill', sub: 'the dashboard and the listener page', panel: 'restart', body: waiting('Checking') })}
     ${section({ id: 'lap', ic: 'laptop', title: 'Laptop', sub: 'the GPU helper', cls: 'wide', panel: 'laptop', body: waiting('Checking the laptop') })}
     ${section({ id: 'lpw', ic: 'zap', title: 'Laptop power and clocks', sub: '', body: waiting('Checking the laptop') })}
     ${section({ id: 'hist', ic: 'activity', title: 'Longer history', sub: 'free disk space over time', cls: 'full', body: waiting('Loading') })}</div>`;
@@ -156,6 +157,10 @@ function machines(root) {
       const d = pick(r, 'line', 'Free disk space');
       put(bodyOf(root, 'hist'), d ? block(d) : unavailable('No disk history yet.'));
     }),
+    // 20 Dec 2026 (roadmap 64): Restart Sonomill through whatever started it (panels/restart.py), asked first
+    watchPanel(bodyOf(root, 'rst'), 'restart', 30, r => {
+      put(bodyOf(root, 'rst'), (r.blocks || []).map(blockTitled).join('') || unavailable('No answer.'));
+    }, () => put(bodyOf(root, 'rst'), unavailable('The restart check did not answer.'))),
   ];
   const lap = root.querySelector('#sx-lap');
   lap.addEventListener('refresh-card', () => { ws[2].refresh(); ws[3].refresh(); });
