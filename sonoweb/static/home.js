@@ -116,7 +116,9 @@
         <button class="primary" type="submit">Add playlist</button>
         <p class="small muted">YouTube playlists must be public or unlisted. Sonomill reads them every few minutes and downloads a few new songs each time.</p>
       </form>` : `<p class="small muted">Ask the admin to add or remove playlists for you.</p>`;
-    return card("hSrc", "Your source playlists", "where your music comes from", `<div class="srcgrid"><div>${body}</div>${form}</div>`, "wide");
+    // 20 Dec 2026 (roadmap 67): admin pages show every song on the server unless the owner hides listeners' titles
+    const seen = typeof ME !== "undefined" && ME && ME.admins_see_titles ? `<p class="small muted">The server's admins can see the titles of the songs in your library.</p>` : "";
+    return card("hSrc", "Your source playlists", "where your music comes from", `<div class="srcgrid"><div>${body}${seen}</div>${form}</div>`, "wide");
   }
 
   const TEMPO_LABEL = { mixed: "Mixed in", fewer: "Fewer", none: "None" };

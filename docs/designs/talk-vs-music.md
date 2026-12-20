@@ -175,6 +175,11 @@ Any talk stem in a list, an owner smart list that just went from non-empty to em
 - Overrides are global, so only the owner can change them. Listeners see only the result, in their Talk playlist.
 - Listener isolation: the panel shows titles only for items the owner also holds. Items only listeners hold appear as a count per verdict, with no titles. The search box covers the owner's library only.
   - **Design review 7B:** the count is one muted, non-clickable line at the end of each tab's list, shown only when it is above 0: "+ 3 more in listeners' libraries (titles hidden)".
+  - **20 Dec 2026 (roadmap 67):** the owner asked that admins see every song on the server, as in Plex, Jellyfin and
+    Navidrome. Every item is now listed and can be corrected, a song only other listeners hold is marked "in a
+    listener's library", and listeners are told on their You page that admins can see their titles. The count-only
+    view above is kept as a switch, Listeners > Access "Hide listeners' song titles from admins" (users.json
+    `hide_listener_titles`, off by default).
 - Visuals: none drawn (owner chose text only, twice).
 - **Parts (design review 5A):** built only from existing parts:
   - `section()` for the card;

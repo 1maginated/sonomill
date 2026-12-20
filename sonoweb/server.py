@@ -534,6 +534,17 @@ def still_admin(sess, now=None):
     return ok
 
 
+
+def admins_see_titles() -> bool:
+    """20 Dec 2026 (roadmap 67): True unless the owner switched on "Hide listeners' song titles from admins"
+    (users.json hide_listener_titles). Admin pages then list every listener's song titles, so listeners are told."""
+    try:
+        import users
+        raw = json.loads(Path(users.CONFIG).read_text(encoding="utf-8-sig"))
+    except Exception:
+        return True
+    return not (isinstance(raw, dict) and raw.get("hide_listener_titles") is True)
+
 class ApiError(Exception):
     def __init__(self, code, msg):
         super().__init__(msg)
@@ -1018,6 +1029,7 @@ class Handler(BaseHTTPRequestHandler):
         done = st["done"] or (not st.get("started") and onboarding.has_history(u))
         req = S.requests()
         return {"user": public_user(u), "admin_dashboard": bool(S.admin()["enabled"] and reqqueue.role(u) == "admin"), "onboarding": {"enabled": S.onboarding()["enabled"], "done": done},
+                "admins_see_titles": admins_see_titles(),     # 20 Dec 2026 (roadmap 67): the You page says so
                 "requests": {"enabled": req["enabled"] and (req["who"] != "off" or reqqueue.role(u) == "admin"),
                              "youtube_music": req["youtube_music"], "soundcloud": req["soundcloud"],
                              "max_minutes": req["max_minutes"]},

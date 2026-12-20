@@ -262,7 +262,8 @@ function accessTab(d) {
   const sw = `<div class="switchrow"><div><b>Multi-user</b><div class="muted">On: the 8-minute sync, the 3:30 digest and Monday Discovery also work for every active listener. Off: only you, exactly as before; their songs stay protected.</div></div>${toggle('Multi-user', 'data-mu', d.multiuser)}</div>
     ${d.env_override ? `<p class="calm-line">${icon('info')}SONO_MULTIUSER=${esc(d.env_override)} is set in this process's environment and wins over the file.</p>` : ''}
     <div class="switchrow lx-gap"><div><b>Keep my music separate</b><div class="muted">Your smart lists and Mood mixes include only files under your main playlist folder and Discovery Trial. Other listeners' songs download into library\\_store, which your Navidrome library skips (library\\.ndignore); each listener plays them from their own library.</div></div>${toggle('Keep my music separate', 'data-pool', d.pool_rule)}</div>
-    <div class="switchrow lx-gap"><div><b>Gentle start for new listeners</b><div class="muted">On: for someone's first 3 days, at most 3 of their songs download per 8-minute run (normally 6), so a big first playlist does not crowd the night jobs.</div></div>${toggle('Gentle start for new listeners', 'data-ramp', d.ramp)}</div>`;
+    <div class="switchrow lx-gap"><div><b>Gentle start for new listeners</b><div class="muted">On: for someone's first 3 days, at most 3 of their songs download per 8-minute run (normally 6), so a big first playlist does not crowd the night jobs.</div></div>${toggle('Gentle start for new listeners', 'data-ramp', d.ramp)}</div>
+    <div class="switchrow lx-gap"><div><b>Hide listeners' song titles from admins</b><div class="muted">Off: admin pages such as Library, Talk list every song on the server, whoever's library it is in, and listeners are told that admins can see their titles. On: other listeners' songs show only as a count.</div></div>${toggle("Hide listeners' song titles from admins", 'data-hide', d.hide_titles)}</div>`;
   const checks = d.checks.map(c => checkRow(c)).join('');
   const grant = `<p class="muted">Tailscale admin console, Access controls: replace any allow-all rule (<code>"src": ["*"]</code>) with this, keeping your ssh and tagOwners sections. Then Machines, this PC, Share, with their e-mail.</p>
     <pre class="logview lx-out">${esc(d.grant)}</pre><div class="lx-btns"><button type="button" class="btn" data-do="copygrant">Copy grant</button></div>
@@ -354,12 +355,12 @@ export function mount(root, ctx) {
     box.insertAdjacentHTML('beforeend', welcomeBox(r));
   };
   const onClick = async e => {
-    const tg = e.target.closest('[data-en], [data-mu], [data-pool], [data-ramp]');
+    const tg = e.target.closest('[data-en], [data-mu], [data-pool], [data-ramp], [data-hide]');
     if (tg) {
       const grp = tg.parentElement;
       if (tg.dataset.en !== undefined) { grp.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === tg))); tg.closest('.sx').classList.add('lx-dirty'); return; }
-      const key = tg.dataset.mu !== undefined ? 'multiuser' : tg.dataset.ramp !== undefined ? 'new_listener_ramp' : 'owner_pool_rule';
-      const on = (tg.dataset.mu || tg.dataset.pool || tg.dataset.ramp) === '1';
+      const key = tg.dataset.mu !== undefined ? 'multiuser' : tg.dataset.ramp !== undefined ? 'new_listener_ramp' : tg.dataset.hide !== undefined ? 'hide_listener_titles' : 'owner_pool_rule';
+      const on = (tg.dataset.mu || tg.dataset.pool || tg.dataset.ramp || tg.dataset.hide) === '1';
       if (tg.getAttribute('aria-pressed') === 'true') return;
       const r = await run(tg, 'switch', { key, on });
       if (r) again();

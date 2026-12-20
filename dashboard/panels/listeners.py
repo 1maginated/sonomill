@@ -509,7 +509,7 @@ def get():
     data = {
         "multiuser": on, "multiuser_raw": bool(raw.get("multiuser")), "env_override": os.environ.get("SONO_MULTIUSER") or None,
         "pool_rule": raw.get("owner_pool_rule") is True, "owner_state": raw.get("owner_state") or "legacy",
-        "ramp": bool(raw.get("new_listener_ramp")),
+        "ramp": bool(raw.get("new_listener_ramp")), "hide_titles": raw.get("hide_listener_titles") is True,
         "devices": devices, "enforcing": _enforcing(), "tailnet": ts, "tailscale": bool(ts), "server_ip": U.sonopaths.TAILSCALE_IP,
         "people": people, "candidates": candidates, "nd_error": nd_err, "load_error": err,
         "features": [{"id": f, "label": FEATURE_INFO[f][0], "help": FEATURE_INFO[f][1], "owner_only": f in OWNER_ONLY} for f in U.FEATURES],
@@ -736,7 +736,7 @@ def _act(action, body, ctx):
             raise _Bad("forgot password isn't available on this dashboard")
     if action == "switch":
         key, on = body.get("key"), bool(body.get("on"))
-        if key not in ("multiuser", "owner_pool_rule", "new_listener_ramp"):
+        if key not in ("multiuser", "owner_pool_rule", "new_listener_ramp", "hide_listener_titles"):
             raise _Bad("unknown switch")
         cfg = _raw()
         if key == "multiuser" and on:
@@ -749,12 +749,16 @@ def _act(action, body, ctx):
                     ("owner_pool_rule", True): "Keep your music separate? Your generated Mood lists get the 'only my folders' rule on their next run.",
                     ("owner_pool_rule", False): "Stop keeping your music separate? Your 8 hand-made smart lists keep their rule until you run nsp-pool.py --undo --apply.",
                     ("new_listener_ramp", True): "Start new listeners gently? For their first 3 days, at most 3 of their songs download per 8-minute run instead of 6.",
-                    ("new_listener_ramp", False): "Stop the gentle start? New listeners download up to their normal number of songs per run from day one."}[(key, on)]
+                    ("new_listener_ramp", False): "Stop the gentle start? New listeners download up to their normal number of songs per run from day one.",
+                    # 20 Dec 2026 (roadmap 67)
+                    ("hide_listener_titles", True): "Hide other listeners' song titles from admin pages? Library > Talk then shows only a count of their songs, and they can't be corrected there.",
+                    ("hide_listener_titles", False): "Show other listeners' song titles on admin pages? Library > Talk lists and corrects every song on the server; listeners are told that admins can see their titles."}[(key, on)]
         ctx.need_confirm(body, sentence)
         cfg[key] = on
         _save_cfg(cfg, "%s %s (dashboard)" % (key, "on" if on else "off"))
         ctx.log("users: %s -> %s" % (key, on))
-        label = {"multiuser": "Multi-user", "owner_pool_rule": "Keep my music separate", "new_listener_ramp": "Gentle start"}[key]
+        label = {"multiuser": "Multi-user", "owner_pool_rule": "Keep my music separate", "new_listener_ramp": "Gentle start",
+                 "hide_listener_titles": "Hide listeners' titles"}[key]
         return 200, {"ok": True, "message": "%s is now %s" % (label, "on" if on else "off")}
 
     if action == "set_port":
