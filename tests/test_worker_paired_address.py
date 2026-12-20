@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "dashboard"))
 
-import worker_settings as WS  # noqa: E402
+from sonomill.worker import settings as WS  # noqa: E402
 
 
 class PairedAddressTest(unittest.TestCase):
@@ -22,7 +22,7 @@ class PairedAddressTest(unittest.TestCase):
         self.gate.write_text(json.dumps({"laptop": {
             "agent_url": "http://10.0.0.9:8190", "comfy_url": "http://10.0.0.9:8188",
             "net": {"min_mbps": 0, "max_rtt_ms": 100000, "probe_kb": 1}}}), encoding="utf-8")
-        import laptop_llm
+        from sonomill.worker import llm as laptop_llm
         self.LL = laptop_llm
         self.LL._cache.clear()
         env = {k: v for k, v in os.environ.items() if k not in ("LAPTOP_AGENT_HOST", "LAPTOP_AGENT_PORT", "SONO_LAPTOP_IP")}

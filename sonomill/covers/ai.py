@@ -515,7 +515,7 @@ PAINT_WAIT_S = 900
 
 def _on_worker(url):
     try:
-        import laptop_switch as LS
+        from sonomill.worker import switch as LS
         return LS.configured() and LS.is_laptop(url)
     except Exception:
         return False
@@ -524,8 +524,8 @@ def _on_worker(url):
 def _worker_held(url):
     """Reason the Worker may not take a cover now, or None. A ComfyUI that still holds our model is held to the "running" rules."""
     try:
-        import laptop_llm as LL
-        import worker_free as WF
+        from sonomill.worker import llm as LL
+        from sonomill.worker import free as WF
         phase = "running" if WF.urls_marked("comfy", url) else "idle"
         ok, bad = LL.check(phase, fresh=True)
         return None if ok else "; ".join(bad)
@@ -535,7 +535,7 @@ def _worker_held(url):
 
 def _worker_guard(log):
     try:
-        import laptop_llm as LL
+        from sonomill.worker import llm as LL
         return LL.guard(note=log)
     except Exception as e:
         return "the Worker check failed (%s)" % type(e).__name__
@@ -543,7 +543,7 @@ def _worker_guard(log):
 
 def _mark(url, hold=0):
     try:
-        import worker_free as WF
+        from sonomill.worker import free as WF
         WF.mark("comfy", url=url, hold=hold)
     except Exception:
         pass
@@ -551,7 +551,7 @@ def _mark(url, hold=0):
 
 def _unload(url, log):
     try:
-        import worker_free as WF
+        from sonomill.worker import free as WF
         WF.free(["the cover run ended"], kinds=("comfy",), urls=[url], log=log)
     except Exception:
         pass

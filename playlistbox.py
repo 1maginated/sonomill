@@ -410,8 +410,8 @@ def _mark_worker(url, model):
     """14 Dec 2026: the laptop's LM Studio loads the bigger model on demand; note it so worker_free.py unloads it when the
     laptop is paused, busy or unused. Only for the Worker computer's address. Never raises."""
     try:
-        import laptop_switch as LS
-        import worker_free
+        from sonomill.worker import switch as LS
+        from sonomill.worker import free as worker_free
         if LS.configured() and LS.is_laptop(url):
             worker_free.mark("lms", name=model, url=url)
     except Exception:

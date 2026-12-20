@@ -9,8 +9,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "dashboard"))
 
-import worker_settings as WS  # noqa: E402
-import worker_rules as WR  # noqa: E402
+from sonomill.worker import settings as WS  # noqa: E402
+from sonomill.worker import rules as WR  # noqa: E402
 
 
 class Base(unittest.TestCase):
@@ -185,7 +185,7 @@ class RulesTest(unittest.TestCase):
 class LaptopGateTest(Base):
     def setUp(self):
         super().setUp()
-        import laptop_llm
+        from sonomill.worker import llm as laptop_llm
         self.LL = laptop_llm
         self.LL._cache.clear()
         for p in (mock.patch.object(self.LL.LS, "enabled", return_value=True), mock.patch.object(self.LL, "GATE_CFG", str(self.gate))):
@@ -225,7 +225,7 @@ class LaptopGateTest(Base):
 
 class WaitTest(unittest.TestCase):
     def test_wait_for_worker_polls_until_free(self):
-        import laptop_llm as LL
+        from sonomill.worker import llm as LL
         answers = iter([(False, ["CPU busy"]), (False, ["CPU busy"]), (True, [])])
         rules = WS.clean({"fallback": [], "wait_sec": 60})
         with mock.patch.object(LL, "check", side_effect=lambda *a, **k: next(answers)), mock.patch.object(LL.time, "sleep"):
@@ -233,14 +233,14 @@ class WaitTest(unittest.TestCase):
         self.assertTrue(ok)
 
     def test_wait_for_worker_skipped_with_fallback(self):
-        import laptop_llm as LL
+        from sonomill.worker import llm as LL
         with mock.patch.object(LL, "check", return_value=(False, ["CPU busy"])) as c:
             ok, bad = LL.wait_free(WS.clean({}), poll=1)
         self.assertFalse(ok)
         self.assertEqual(c.call_count, 1)
 
     def test_wait_stops_on_hard_reason(self):
-        import laptop_llm as LL
+        from sonomill.worker import llm as LL
         rules = WS.clean({"fallback": [], "wait_sec": 600})
         with mock.patch.object(LL, "check", return_value=(False, ["the Worker is paused (until you resume it)"])) as c, \
                 mock.patch.object(LL.time, "sleep"):

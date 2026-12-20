@@ -21,7 +21,7 @@ PAGE, TAB, SLOT, ICON = "settings", "worker", "main", "laptop"
 def _view(refresh=False):
     """laptop_llm.view(): the switch, the last check (or a fresh one) and its failed rules. Never raises."""
     try:
-        import laptop_llm
+        from sonomill.worker import llm as laptop_llm
         return laptop_llm.view(refresh=refresh)
     except Exception as e:
         return {"switch": None, "free": None, "reasons": ["the Worker check is not available (%s)" % type(e).__name__], "age": None}
@@ -33,7 +33,7 @@ def _fallback_words(fb):
 
 def _state(cfg, v):
     """-> (state, why). state: off | paused | outside | free | busy | unknown."""
-    import worker_rules as WR
+    from sonomill.worker import rules as WR
     if v.get("switch") is False:
         return "off", "the laptop switch is off, so Sonomill does not contact the Worker"
     held = WR.schedule_block(cfg, datetime.now())
@@ -56,16 +56,16 @@ def pair_port():
 
 
 def _pack(v):
-    import worker_settings as WS
+    from sonomill.worker import settings as WS
     cfg = WS.load(refresh=True)
     state, why = _state(cfg, v)
     try:
-        import worker_pairing
+        from sonomill.worker import pairing as worker_pairing
         pairing = worker_pairing.status()
     except Exception:
         pairing = {"waiting": False, "expires": None, "last": None}
     try:                                   # 15 Dec 2026 (roadmap 37b): does the Worker run this server's Worker files?
-        import worker_version
+        from sonomill.worker import version as worker_version
         files = worker_version.compare()
     except Exception:
         files = None
@@ -84,7 +84,7 @@ def get():
 
 
 def act(action, body, ctx):
-    import worker_settings as WS
+    from sonomill.worker import settings as WS
     if action == "check":
         return 200, dict(_pack(_view(True)), ok=True)
     if action == "pause":
@@ -100,7 +100,7 @@ def act(action, body, ctx):
         why = WS.paused(cfg, datetime.now())
         ctx.log("worker paused (%s)" % why)
         try:                                    # 14 Dec 2026: a pause also unloads the models Sonomill loaded there, at once
-            import worker_free
+            from sonomill.worker import free as worker_free
             worker_free.free_async([why], log=ctx.log)
         except Exception:
             pass
@@ -123,12 +123,12 @@ def act(action, body, ctx):
         ctx.log("worker settings: %s" % ", ".join(diff))
         return 200, {"ok": True, "message": "Saved."}
     if action == "pair_start":                  # 14 Dec 2026 (item 37): the code is shown once, here; only its hash is kept
-        import worker_pairing
+        from sonomill.worker import pairing as worker_pairing
         code, expires = worker_pairing.start()
         ctx.log("worker pairing code made")
         return 200, {"ok": True, "code": code, "expires": expires, "minutes": worker_pairing.TTL // 60}
     if action == "pair_cancel":
-        import worker_pairing
+        from sonomill.worker import pairing as worker_pairing
         worker_pairing.cancel()
         ctx.log("worker pairing code cancelled")
         return 200, {"ok": True, "message": "The pairing code no longer works."}

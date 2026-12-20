@@ -9,7 +9,7 @@ habit may run it by its full path; the scheduler and `sonomill script` run the m
 one from the app folder with `python -m sonomill.models.local`. models.py became `extras`, model_presets.py `presets`,
 localmodels.py `local` and model-compare.py `compare`.
 
-Like sonomill.discovery, they find the app folder (sonopaths.py, laptop_llm.py, ...) through the import path, and their
+Like sonomill.discovery, they find the app folder (sonopaths.py, config.json, ...) through the import path, and their
 data files (digest/lm-room.json, the model-compare folder, config.json, ...) stay where they were.
 """
 import importlib.util as _ilu

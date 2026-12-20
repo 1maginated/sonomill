@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "dashboard"))
 
-import worker_version as W  # noqa: E402
+from sonomill.worker import version as W  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("worker_agent_version_test", ROOT / "worker" / "worker-agent.py")
 A = importlib.util.module_from_spec(_spec)
@@ -147,7 +147,7 @@ class PanelTest(unittest.TestCase):
             self.assertEqual(P._version_stat(), {"label": "Worker files", "value": "Up to date", "sub": "Sonomill 0.3.1"})
 
     def test_worker_check_records_too(self):
-        src = (ROOT / "laptop_llm.py").read_text(encoding="utf-8")
+        src = (ROOT / "sonomill" / "worker" / "llm.py").read_text(encoding="utf-8")
         self.assertIn("worker_version.record(st)", src)
 
 

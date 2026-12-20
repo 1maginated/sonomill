@@ -9,8 +9,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import worker_free as WF  # noqa: E402
-import worker_settings as WS  # noqa: E402
+from sonomill.worker import free as WF  # noqa: E402
+from sonomill.worker import settings as WS  # noqa: E402
 
 LAPTOP = "http://10.0.0.5:8188"
 LAPTOP_LMS = "http://10.0.0.5:1234/v1"
@@ -93,7 +93,8 @@ class MarkAndFreeTest(Base):
 class WatchTest(Base):
     def setUp(self):
         super().setUp()
-        import laptop_llm, laptop_switch
+        from sonomill.worker import llm as laptop_llm
+        from sonomill.worker import switch as laptop_switch
         self.LL, self.LS = laptop_llm, laptop_switch
         for p in (mock.patch.object(laptop_switch, "configured", return_value=True),
                   mock.patch.object(laptop_switch, "LAPTOP_HOST", "10.0.0.5"),
@@ -136,7 +137,7 @@ class WatchTest(Base):
 class GuardTest(Base):
     def setUp(self):
         super().setUp()
-        import laptop_llm
+        from sonomill.worker import llm as laptop_llm
         self.LL = laptop_llm
 
     def test_pause_unloads_then_reloads(self):
@@ -211,7 +212,7 @@ class CoverRunTest(Base):
         S.save({"preset": "best", "ai_where": "remote"})
 
     def test_busy_worker_starts_nothing(self):
-        import laptop_llm as LL
+        from sonomill.worker import llm as LL
         fake = self.FakeComfy()
         with mock.patch.object(LL, "check", return_value=(False, ["busy program running: obs64.exe"])):
             res = self.A.run(self.cov, log=lambda *_: None, now=self.NIGHT, comfy=fake)
@@ -219,7 +220,7 @@ class CoverRunTest(Base):
         self.assertEqual(fake.graphs, [])
 
     def test_run_marks_then_unloads_at_the_end(self):
-        import laptop_llm as LL
+        from sonomill.worker import llm as LL
         with mock.patch.object(LL, "check", return_value=(True, [])), mock.patch.object(LL, "guard", return_value=None), \
                 self.fake_post():
             res = self.A.run(self.cov, log=lambda *_: None, now=self.NIGHT, comfy=self.FakeComfy())
@@ -228,7 +229,7 @@ class CoverRunTest(Base):
         self.assertEqual(WF.load(), {})
 
     def test_worker_gets_busy_mid_run_stops_and_unloads(self):
-        import laptop_llm as LL
+        from sonomill.worker import llm as LL
         fake = self.FakeComfy()
         with mock.patch.object(LL, "check", return_value=(True, [])), \
                 mock.patch.object(LL, "guard", side_effect=[None, "not on AC power (battery)"]), self.fake_post():

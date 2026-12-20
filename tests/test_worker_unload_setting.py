@@ -12,7 +12,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-import worker_settings as WS  # noqa: E402
+from sonomill.worker import settings as WS  # noqa: E402
 
 
 class _Confirm(Exception):
