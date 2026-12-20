@@ -225,6 +225,34 @@ with any check still to run on the server named.
     goes back in the middle. Next: fal.ai with a monthly spend limit, the one alert on a stop, and a first real cover
     with the owner's key **[owner]**.
 
+62. AI covers the laptop painted don't show on Library > Cover review (bug, owner's notes, 20 Dec: "my laptop was in
+    fact generating covers but none of them reached the cover review page"). On 19 Dec the server's own count
+    (`python -m sonomill.covers.ai status`) said 602 covers ready for review, so the covers exist and the page, or what
+    it reads, is the suspect: the covers folder the dashboard reads (`sonopaths.COVERS`) against the one the night job
+    writes, the page's list call, the preview pictures (`<covers>\ai-out\<id>.png`), and covers written straight into
+    songs when "Hold AI covers for review" is off (they show under Written, not Ready). Step 1: a read-only check on
+    the server (a Codex prompt the owner runs, since the weekly limit is used) that answers each of those. Step 2: the
+    fix on its own PR, with a test that a cover painted on the Worker shows as Ready. A bug that hurts the owner's use
+    badly, so it goes first in the cloud queue once step 1 is back. (Must)
+63. AI services in the order you choose (owner's notes, 20 Dec: "Hosted api key has nothing to test against
+    apparently, so is it even being used?"). Today the Hosted AI key is only used when Settings > AI models swaps every
+    job over to one hosted service (ai_backend "openai" and ai_url), which is why its Test had nothing to call, and
+    the FreeLLMAPI gateway is only a fallback for playlist names. Plan, the way LiteLLM's router and Open WebUI's
+    connections do it: (1) a list of AI services in Settings > AI models, each with its address, key and a Test: this
+    PC's LM Studio or Ollama, the Worker through LM Link, a hosted service with an OpenAI-style address (Google AI
+    Studio for Gemini, OpenRouter, OpenAI, ...), and a FreeLLMAPI gateway on this PC; (2) one default order (first,
+    then fallbacks) and an optional order per job: genre tagging, artist lookup, playlist box, playlist names, the Ask
+    box, cover checks (vision) and lyrics checks, so a frontier model can go first where it helps most and a local
+    one first where privacy or cost matters; (3) each job lists what it sends (song titles, artists, a cover picture),
+    and a hosted service gets a daily limit and a "stop for today" on a refused or used-up key, with one alert, like
+    the cloud covers (58); (4) the Test on Services & keys (61) calls the hosted service whenever it is in any order.
+    Pushback: a hosted model is not a drop-in for everything. The genre tagger's prompts and the artist lookup's
+    checks were tuned on the local models, so each job keeps its "check verifies" step, and a job moves to a hosted
+    model only after model-compare (`sonomill.models.compare`) shows it does at least as well on the same test set.
+    FreeLLMAPI stays "a gateway you run yourself" (its own readme calls it personal use), never a default. Free tiers
+    change without notice, so the docs say so. Done when the owner's Gemini key runs genre tagging first with the
+    local model as the fallback, and a refused key falls back without failing the night. (Should)
+
 **Theme C. Alerts and health**
 
 34. **Built:** alerts say "Fixed" when a check clears and stop repeating when only a number in the text changes (the
@@ -314,7 +342,25 @@ with any check still to run on the server named.
     scrim and text shadow lighter where contrast allows, and draw a set of built-in wallpapers in Sonomill's own style
     in a few colourways, so the wallpaper-colour tokens (26) have something designed to take from. The app's own
     colours stay as they are (owner, 16 Dec). Done when light mode keeps a picture's colours and the new set ships.
+    Also (owner's notes, 20 Dec): the "Remove your picture" and "Remove the phone picture" buttons under the wallpaper
+    choices don't line up with the boxes around them.
     Browser check at phone and desktop, light and dark. (Should)
+
+67. Admins see every song on the server (owner's notes, 20 Dec: "an admin should be able to see all of whats on the
+    server irregardless of whether its theirs or not"). Library > Talk shows only the titles of songs the owner holds
+    and counts the rest ("+ 2 more in listeners' libraries (titles hidden)", design 7B from multi-user). Plex,
+    Jellyfin and Navidrome all let the server's admin see every library, and the admin can open the files anyway, so
+    the hiding adds work without real privacy. Show every title on admin pages, with whose library it is in, and say
+    so once to listeners (Listeners > Access and the listener page's privacy note), so nobody is surprised. Keep the
+    count-only view as a switch for a shared server where listeners expect privacy (off by default). Done when the
+    Talk tab lists every listener's songs by name and the listener note says admins can see titles. (Should)
+68. Discovery on the listener page does something (owner's notes, 20 Dec: "too close to playlist panel and doesn't
+    really serve a purpose"). Today the Discovery card on Mixes lists this week's picks with no way to act, and sits
+    tight under Your mixes. Plan: more room between the two, and each pick gets Play, **Keep** (it stays in the
+    listener's library for good, the same as playing it enough) and **Not for me** (it leaves now, and Discovery takes
+    it as a "less like this", the way Spotify's Discover Weekly hide works), with the days left on its trial and an
+    undo toast. Done when a listener can keep or drop a pick from the card, and the next week's picks take it into
+    account. Browser check at phone and desktop. (Should)
 
 **Theme F. Setup and settings** (owner, 14 Dec: "most things should be configurable")
 
@@ -375,6 +421,34 @@ with any check still to run on the server named.
     send a real test alert, and the backup, which runs restic, only on a press), results kept per value in the
     private store, shape checks for Last.fm, MyAnimeList, Cloudflare and Lidarr keys and the alert addresses. Browser
     check and a run against the real services on the server still to do **[PC]**.
+
+64. Restart Sonomill, and start with the PC (owner's notes, 20 Dec: "a simple restart sonomill option" and "how is
+    sonomill meant to be started?"). Today a pipx install runs `sonomill run`, and `sonomill service install` makes it
+    start at logon on Windows or as a systemd user service on Linux; Docker restarts it by its restart policy; the
+    owner's own server still runs on Windows scheduled tasks from before the packaging. Other server apps: Plex and
+    Jellyfin on Windows have a tray icon with "Start at login" and Restart; Navidrome's Windows installer sets up a
+    service; on Linux all of them use systemd. Plan: (1) a **Restart Sonomill** button in Admin > System (asks first,
+    lets a running job finish or stop at a safe point, then restarts the dashboard, the listener page and the
+    scheduler through whatever started them: the service, Docker's restart policy, or itself); (2) "Start Sonomill
+    when this PC starts" as a switch in Settings > System and a step in Get started (44), wrapping `sonomill service
+    install` and showing whether it is set; (3) INSTALL.md opens with the one way to start it on each system. Done when
+    the button brings everything back within a minute on Windows, Linux and Docker, and a fresh install starts after a
+    reboot with the switch on. Real checks **[PC]**. (Should)
+65. Onboarding review (owner's notes, 20 Dec: "evaluate the new current feature set and direction against the current
+    user and admin onboarding"). Many switches arrived after the admin's Get started page (44) and the listener's
+    first-login steps were written: existing libraries and the write-into-files switch (48c), Tidy names (48g), File
+    check (48f), video mixes (48i), ListenBrainz (42d), following artists (53), Lidarr (54), cloud covers (58) and the
+    keys tests (61). Go through both flows as a new admin and a new listener on a fresh install, then keep a step only
+    when it needs a real choice or a key, move the rest to "later, in Settings", and drop steps for features that
+    moved or were removed. Done when every first-run step matches a feature that exists and a fresh install finishes
+    setup without a dead end. Fresh install **[PC]**. (Should, with 66)
+66. Dashboard audit (owner's notes, 20 Dec: settings that "no longer or don't make sense together", things that are
+    hard to find or in the wrong place, and making sure another admin can't break something). Method: list every
+    setting and button with its page, what it changes and who can change it (owner or any Navidrome admin); sort them
+    by the task an admin has in mind (tree test, as in card sorting); flag pairs that contradict each other, settings
+    in the wrong place and owner-only changes another admin can reach. Output a short report with one fix per finding,
+    each on its own PR, done together with 60 (layout) and 65 (onboarding). Done when the report's fixes are merged and
+    an admin who isn't the owner can't change owner-only settings. (Should)
 
 **Theme G. Updates and releases**
 
@@ -718,6 +792,14 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   packaged installs) and 46 (`update-check.json` shipped in the repo).
 - New item 37b: the Worker reports its version so the dashboard can say whether it's in step with the server. Alerts
   now record whether they reached ntfy (PR #198), and Get started shows whether the Worker is connected.
+
+### Changes this update (20 Dec 2026)
+
+- From the owner's notes doc: new items 62 (AI covers missing from Cover review, first in the queue), 63 (AI services
+  in the order you choose, including the Hosted AI key and FreeLLMAPI), 64 (Restart Sonomill and start with the PC),
+  65 (onboarding review), 66 (dashboard audit), 67 (admins see every song on the server) and 68 (Discovery on the
+  listener page you can act on); the "Remove your picture" alignment joins 59. On their own PRs: 48f step 3b part 2 (Download
+  again) and 31b area 4 (the Worker).
 
 ### Changes this update (19 Dec 2026)
 
