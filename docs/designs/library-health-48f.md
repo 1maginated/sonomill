@@ -10,7 +10,7 @@ people bring along (48a to 48c), where copies, broken files and missing tags are
 | Copies of the same audio | Same audio bytes under different song keys. For MP3 the ID3 tags at the start and end are left out, so copies with different tags still match. Files are grouped by audio length first, so only files whose length matches another are hashed. | Keep one, move the others to the quarantine folder |
 | Same song in two files | `songid.py`'s rules (same core words and the same version: slowed, sped up, remix, live), and lengths within 3 s, but different audio | Listen and keep one; never automatic |
 | Broken files | mutagen can't read it or it has no length, plus every song in `replaygain-bad.json` with its reason | Download again (a YouTube MP3: the repair pass swaps in a fresh copy once it plays), otherwise replace the file |
-| No cover | No picture in the file, and no `cover.jpg`, `folder.jpg` or similar in its folder | Make one with the cover step (Sonomill's songs); add one by hand otherwise (48h later) |
+| No cover | No picture in the file, and no `cover.jpg`, `folder.jpg` or similar in its folder | Find a cover (MusicBrainz and the Cover Art Archive), Use this cover after asking, with Undo; the cover step for Sonomill's songs; by hand otherwise |
 | No genre | No Genre tag | The genre tagger fills it; for songs Sonomill didn't add, only once Library > Tagging allows it |
 
 Sonomill keeps one song under one key in more than one folder (`_store` and the main folder). Those are one song and
@@ -53,7 +53,18 @@ bytes differ (a re-encode).
    dropped: the song would be missing until then, a song no longer in any playlist would never come back, and a bad
    new copy would go straight in. SoundCloud and Bandcamp songs can't be fetched by a YouTube id, so their fix is
    "replace". `<app folder>\redownload-asked.json` remembers what was asked for 14 days, so the page can say when a
-   fresh copy is in. Next: a cover for songs with none (looked up on the Cover Art Archive; the AI covers only
-   outpaint YouTube thumbnails, so they don't fit songs with no picture).
+   fresh copy is in. Find a cover is built (20 Dec, `sonomill/ops/cover_lookup.py`): on a No cover song it reads
+   the song's Title and Artist tags and looks them up on MusicBrainz with the strict match the source downloads use
+   (`extsources.mb_match`: title and artist agree after folding, length within 7 s, score 90+), then takes the
+   release's front picture from the Cover Art Archive (front-500, then the full front, then the release group's),
+   square and JPEG, 300 px or more. The look only reads the song and runs in the background (four at once at most;
+   MusicBrainz takes one call a second for the whole machine). The candidate is kept in `digest\cover-candidates\`
+   under a hash of the song key, and the row shows it with the release name. Use this cover asks, then writes it into
+   the file (MP3, FLAC, M4A; Ogg and Opus are left alone, as elsewhere), only when the file still has no picture.
+   Songs Sonomill didn't add need the 48c switch, as for every write into the person's files. Each write is recorded
+   in `cover-candidates\applied.json`; Recent covers has Undo, which takes the picture out only while the file still
+   carries exactly that picture. This is how beets' fetchart and MusicBrainz Picard find covers; the AI covers only
+   outpaint YouTube thumbnails, so they don't fit songs with no picture. Possible later: a second source for releases
+   the archive lacks (beets also asks iTunes and Album Art Exchange).
 
 Done when every copy and broken file shows once, with a fix.

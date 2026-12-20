@@ -10,7 +10,9 @@ to the duplicates quarantine, after asking, and Undo puts them back. Step 3b (19
 classifies it again (a song it looked at before is otherwise never looked at again). Step 3b part 2 (20 Dec): Download
 again on a broken YouTube song asks, then puts it on the nightly repair pass's list (sonomill/ops/redownload.py) and
 starts that pass for this one song at once; the pass swaps in a fresh copy only once it plays, so the song never
-leaves the library. A cover for songs with none comes next, and will ask first too.
+leaves the library. Step 3b part 3 (20 Dec): Find a cover on a "No cover" song looks it up on MusicBrainz and the
+Cover Art Archive in the background (sonomill/ops/cover_lookup.py; only reads the song) and shows the picture found;
+Use this cover asks, then writes it into the file, and Recent covers has an Undo.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -19,6 +21,7 @@ if str(_P(__file__).resolve().parents[2]) not in _sys.path:
 import json
 import os
 import subprocess
+import threading
 import time
 
 import common as c
@@ -36,6 +39,10 @@ LIST_MAX = 400          # items sent to the page per list; the counts are always
 NO_WIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _job = {"p": None, "t": 0.0}
 _fetch = {"p": None, "key": None}     # the repair pass started by Download again (one song at a time)
+_looks = {}                           # song key -> the Find a cover thread looking it up
+_looks_lock = threading.Lock()
+LOOKS_MAX = 4                         # looks at once (MusicBrainz takes one call a second for the whole machine)
+PREVIEWS_MAX = 40
 
 
 def _fix():
@@ -107,7 +114,7 @@ def get():
     ign = set(read_ignore())
     data = {"scanned": False, "running": running(), "log": _tail() if running() or _job["t"] else [],
             "titles": TITLES, "kinds": list(KINDS), "fixes": _recent(), "genre_waiting": _genre_waiting(),
-            "redownload": _redownload_state()}
+            "redownload": _redownload_state(), "covers": {}, "cover_fixes": _cover_recent()}
     if not isinstance(rep, dict):
         data.update(counts=dict.fromkeys(KINDS, 0), items=[], ignored_items=[], ignored=0, files=0, at=None)
         return {"status": "info", "summary": "No scan yet", "data": data,
@@ -117,7 +124,7 @@ def get():
     total = sum(counts.values())
     data.update(scanned=True, at=rep.get("at"), files=rep.get("files", 0), counts=counts, total=total,
                 ignored=len(ignored), items=items[:LIST_MAX], ignored_items=ignored[:LIST_MAX],
-                more=max(0, len(items) - LIST_MAX))
+                more=max(0, len(items) - LIST_MAX), covers=_cover_state(items[:LIST_MAX]))
     status = "warn" if counts["broken"] or counts["copies"] else "ok"
     summary = "Nothing needs a look" if not total else "%d to look at (%s)" % (
         total, ", ".join("%d %s" % (counts[k], TITLES[k].lower()) for k in KINDS if counts[k]))
@@ -223,6 +230,137 @@ def _redownload(body, ctx):
     return 200, {"ok": True, "changed": changed, "started": started, "message": msg}
 
 
+def _cl():
+    from sonomill.ops import cover_lookup
+    return cover_lookup
+
+
+def looking():
+    with _looks_lock:
+        return {k for k, t in _looks.items() if t.is_alive()}
+
+
+def _cover_state(items):
+    """{key: {"status": looking | found | none | error | used, "why", "release_title", "px", "preview"}} for the
+    "No cover" songs on the list that someone looked up."""
+    try:
+        cl = _cl()
+        saved = cl.states(_digest())
+    except Exception:
+        return {}
+    busy, out, shown = looking(), {}, 0
+    for it in items:
+        if it.get("kind") != "no_cover" or not it.get("keys"):
+            continue
+        key = it["keys"][0]
+        st = dict(saved.get(key) or {})
+        if key in busy:
+            st["status"] = "looking"
+        elif st.get("status") == "looking":         # a look the dashboard lost when it restarted
+            st = {"status": "error", "why": "The look stopped before it ended. Try again."}
+        if not st:
+            continue
+        if st.get("status") == "found" and shown < PREVIEWS_MAX:
+            st["preview"] = cl.preview(_digest(), key)
+            shown += 1
+        out[key] = st
+    return out
+
+
+def _cover_recent():
+    try:
+        return _cl().recent(_digest(), 10)
+    except Exception:
+        return []
+
+
+def _cover_item(body):
+    item_id = body.get("id")
+    if not isinstance(item_id, str) or not item_id.startswith("no_cover:"):
+        return None, (400, {"error": "Pick a song with no cover."})
+    item = _find(item_id)
+    if not item:
+        return None, (404, {"error": "That item is no longer on the report. Scan again."})
+    paths, keys = item.get("paths") or [], [k for k in item.get("keys") or [] if isinstance(k, str) and k]
+    if not paths or not keys:
+        return None, (400, {"error": "That item has no song to look up."})
+    return (keys[0], paths[0]), None
+
+
+def _run_look(key, rel):
+    try:
+        _cl().look(key, rel, c.LIB, _digest())
+    except Exception as e:                          # never leave it "looking"
+        try:
+            _cl()._save(_digest(), key, rel, {"status": "error", "why": "The look failed (%s)." % type(e).__name__})
+        except Exception:
+            pass
+
+
+def _find_cover(body, ctx):
+    """Look the song up in the background. It only reads the song, so it doesn't ask."""
+    got, err = _cover_item(body)
+    if err:
+        return err
+    key, rel = got
+    with _looks_lock:
+        for k in [k for k, t in _looks.items() if not t.is_alive()]:
+            _looks.pop(k)
+        if key in _looks:
+            return 200, {"ok": True, "changed": False, "message": "Already looking for this one."}
+        if len(_looks) >= LOOKS_MAX:
+            return 409, {"error": "Sonomill is looking up %d songs already. Try this one when they're done." % LOOKS_MAX}
+        _cl().mark_looking(key, rel, _digest())
+        t = threading.Thread(target=_run_look, args=(key, rel), name="find-cover", daemon=True)
+        _looks[key] = t
+        t.start()
+    ctx.log("library health: find a cover for %s" % rel[:120])
+    return 200, {"ok": True, "changed": True, "looking": True,
+                 "message": "Looking it up on MusicBrainz and the Cover Art Archive. Nothing changes until you pick Use this cover."}
+
+
+def _use_cover(body, ctx):
+    got, err = _cover_item(body)
+    if err:
+        return err
+    key, rel = got
+    cl = _cl()
+    from sonomill.tags import ownership
+    if not ownership.is_sonomills(rel) and not ownership.write_others():
+        return 400, {"error": "Sonomill didn't add this song, and Library > Tagging's switch \"Write tags into songs "
+                              "Sonomill didn't add\" is off, so its file stays as it is. Turn it on first, or add a cover "
+                              "image to its folder by hand."}
+    if not cl.can_write(rel):
+        return 400, {"error": "Sonomill can put a picture into MP3, FLAC and M4A files. Add one to this file by hand."}
+    st = cl.state(_digest(), key)
+    if st.get("status") != "found":
+        return 400, {"error": "There's no cover found for this song yet. Find a cover first."}
+    what = (" (from %s)" % st["release_title"]) if st.get("release_title") else ""
+    ctx.need_confirm(body, "Put this cover%s into %s? Navidrome shows it after its next scan. Undo on this page takes "
+                     "it out again." % (what, rel))
+    try:
+        rec = cl.use(key, rel, c.LIB, _digest())
+    except ValueError as e:
+        return 400, {"error": str(e)}
+    _drop("no_cover:" + key)
+    ctx.log("library health: cover added to %s (%s)" % (rel[:120], rec["run"]))
+    return 200, {"ok": True, "run": rec["run"], "message": "Cover added. Navidrome shows it after its next scan."}
+
+
+def _undo_cover(body, ctx):
+    run = body.get("run")
+    rec = next((r for r in _cover_recent() if r.get("run") == run), None)
+    if not rec:
+        return 404, {"error": "That cover isn't on record."}
+    ctx.need_confirm(body, "Take the cover out of %s again?" % rec.get("rel"))
+    try:
+        res = _cl().undo(rec["run"], c.LIB, _digest())
+    except ValueError as e:
+        return 400, {"error": str(e)}
+    ctx.log("library health: cover taken out of %s (%s)" % (str(rec.get("rel"))[:120], rec["run"]))
+    return 200, dict(res, message="Cover taken out. Scan again to see the song on the list.")
+
+
 def _recent():
     try:
         return _fix().recent(_digest(), 10)
@@ -313,7 +451,9 @@ def act(action, body, ctx):
     """scan: run the read-only scan in the background. ignore {id} / unignore {id}: hide an item or show it again.
     None of these changes a song, so none asks first. keep {id, keep}: keep one copy, move the others out of the
     library; undo {run}: put them back. genre {id}: the next genre pass tries a "No genre" song again. redownload {id}:
-    fetch a fresh copy of a broken YouTube song (it replaces the file only once it plays). All four ask first."""
+    fetch a fresh copy of a broken YouTube song (it replaces the file only once it plays). All four ask first.
+    find_cover {id}: look a "No cover" song up (reads only, doesn't ask). use_cover {id}: write the picture found into
+    the file; undo_cover {run}: take it out again. Both ask first."""
     body = body if isinstance(body, dict) else {}
     if action == "scan":
         if running():
@@ -345,4 +485,10 @@ def act(action, body, ctx):
         return _genre(body, ctx)
     if action == "redownload":
         return _redownload(body, ctx)
+    if action == "find_cover":
+        return _find_cover(body, ctx)
+    if action == "use_cover":
+        return _use_cover(body, ctx)
+    if action == "undo_cover":
+        return _undo_cover(body, ctx)
     return 404, {"error": "unknown action"}

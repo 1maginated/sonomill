@@ -543,7 +543,9 @@ with any check still to run on the server named.
          the other copies out of the library to a duplicates quarantine after asking, with Undo. Step 3b part 1
          (19 Dec): Try the genre again on a No genre song, after asking, puts it back on the nightly genre pass. Step 3b
          part 2 (20 Dec): Download again on a broken YouTube song, after asking, has the repair pass fetch a fresh copy
-         at once and swap it in only once it plays. Next: a cover for songs with none, asking first.
+         at once and swap it in only once it plays. Step 3b part 3 (20 Dec): Find a cover on a No cover song looks
+         it up on MusicBrainz and the Cover Art Archive and shows the picture; Use this cover writes it into the file
+         after asking, with Undo. Browser check and a look-up against the real services **[PC]**.
     48g. Rename and sort files, opt-in (added 17 Dec): tidy folder and file names from the tags. Off by default, with a
          preview first and an undo, offered in Get started next to the 48c switch. Done when the preview matches the
          result and undo puts every name back. (Could)
