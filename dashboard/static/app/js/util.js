@@ -20,6 +20,16 @@ export function copyText(text) {
   return Promise.resolve(fallback());
 }
 
+// 21 Dec 2026: a date and time as "2026-12-19 14:06" in this browser's time zone, from Unix seconds (a number or digits) or
+// an ISO string; '' when it can't be read. File check showed the scan time as raw seconds ("Last scan: 1797646766").
+export function stamp(at) {
+  if (at === null || at === undefined || at === '') return '';
+  const n = typeof at === 'number' ? at : (/^\d+(\.\d+)?$/.test(String(at)) ? Number(at) : NaN);
+  const d = Number.isFinite(n) ? new Date(n * 1000) : new Date(String(at));
+  if (Number.isNaN(d.getTime())) return '';
+  const p = v => String(v).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 export const clock = ts => ts ? new Date(ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
 export function age(sec) {
   if (sec == null || isNaN(sec)) return '';

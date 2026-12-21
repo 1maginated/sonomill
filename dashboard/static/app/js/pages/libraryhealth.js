@@ -8,7 +8,7 @@
 // pass swaps in a fresh copy only once it plays; panel data redownload has each asked song's state).
 // Step 3b part 3 (20 Dec): Find a cover on a No cover song looks it up on MusicBrainz and the Cover Art Archive (reads
 // only); the picture found shows in the row, Use this cover asks and writes it into the file, and Recent covers has Undo.
-import { esc } from '../util.js';
+import { esc, stamp } from '../util.js';
 import { icon } from '../ui/icon.js';
 import { getJSON, post } from '../api.js';
 import { toast } from '../ui/toast.js';
@@ -146,7 +146,7 @@ export function mount(root) {
     if (dead) return;
     const d = res.data;
     if (!d) { root.innerHTML = msg(`<p class="calm-line">${esc(res.summary || 'The health report is not available.')}</p>`); return; }
-    const at = d.at ? ` Last scan: ${esc(String(d.at).replace('T', ' ').slice(0, 16))}, ${num(d.files)} files.` : '';
+    const at = stamp(d.at) ? ` Last scan: ${esc(stamp(d.at))}, ${num(d.files)} files.` : '';
     const job = d.running ? `<p class="calm-line">${icon('refresh-cw')}Scanning the library. This page updates by itself.</p>` : '';
     const log = d.log && d.log.length ? `<details class="lx-gap"><summary>Scan log</summary><pre class="logview lx-out">${esc(d.log.join('\n'))}</pre></details>` : '';
     const intro = `<p class="muted">Copies, broken files and songs missing a cover or a genre. Scan now only reads your music.${at} Ignore hides an item until you show it again. For copies, pick the one to keep; the page asks before anything moves.</p>
