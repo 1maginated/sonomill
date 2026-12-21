@@ -5,7 +5,7 @@
 // (switches, your devices, security checklist).
 import { esc, copyText } from '../util.js';
 import { icon } from '../ui/icon.js';
-import { post } from '../api.js';
+import { getJSON, post } from '../api.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { toast } from '../ui/toast.js';
 import { section, bodyOf, subOf, metaOf, put, text, num, unavailable, watchPanel, waiting, tickWaits, freshness, ago, checkRow } from '../ui/sections.js';
@@ -252,6 +252,33 @@ function fastPath(d) {
       <div class="lx-btns"><button type="button" class="btn pri" data-do="setport">Save port</button></div><div class="lx-res" aria-live="polite"></div>` });
 }
 
+// 21 Dec 2026 (roadmap 66, A5): "Logins that may never sign in here" moved here from Settings > Connections, next to the other
+// sign-in settings. The value is still listener_web.blocked_logins, read and saved through the Connections panel
+// (panels\exposure.py), which asks first and tells the owner when it changes from anywhere but this PC.
+const BLK = 'listener_web.blocked_logins';
+const blk = { names: null, help: '', locked: '', err: '' };
+function blockedBody() {
+  if (blk.err) return unavailable('the sign-in settings (' + blk.err + ')');
+  if (blk.names === null) return waiting('Reading the sign-in settings');
+  return `<label class="cx-field" for="lx-blk"><span><b>Navidrome usernames, separated by commas</b></span>
+      <input class="inp plain" id="lx-blk" type="text" value="${esc(blk.names.join(', '))}" spellcheck="false" autocapitalize="off" autocomplete="off"
+        ${blk.locked ? 'disabled' : ''} aria-describedby="lx-blk-h">
+      <small id="lx-blk-h">${esc(blk.help)}${blk.locked ? ' ' + esc(blk.locked) : ''}</small></label>
+    <div class="lx-btns"><button type="button" class="btn" data-do="blocked" ${blk.locked ? 'disabled' : ''}>Save</button></div>
+    <div class="lx-res" aria-live="polite"></div>`;
+}
+async function loadBlocked() {
+  try {
+    const r = await getJSON('/api/panel/exposure?fresh=1');
+    const d = r && r.data;
+    if (!d || !d.settings) throw new Error('no data');
+    const f = (d.fields || []).find(x => x.key === BLK) || {};
+    const v = d.settings[BLK];
+    blk.names = Array.isArray(v) ? v : []; blk.help = f.help || ''; blk.err = '';
+    blk.locked = d.locked && d.locked[BLK] ? `Set by ${d.locked[BLK]} in the ${d.docker ? '.env file' : 'environment'}; change it there.` : '';
+  } catch (e) { blk.err = e.message || String(e); }
+}
+
 function accessTab(d) {
   const setup = setupOf(d);
   const allow = new Set(d.devices);
@@ -276,6 +303,7 @@ function accessTab(d) {
       : section({ id: 'dev', ic: 'lock', title: 'Your devices', sub: d.devices.length ? `${d.devices.length} allowed; ${d.enforcing ? 'enforced' : 'saved, enforced after a dashboard restart'}` : 'none set: every device on your tailnet can open it', cls: 'full',
       body: `<p class="muted">Only ticked devices (and this PC) can use the dashboard.</p><div class="lx-feats lx-gap">${rows || unavailable('tailscale status did not answer.')}</div>
         <div class="lx-btns"><button type="button" class="btn pri" data-do="devices">Save devices</button></div><div class="lx-res" aria-live="polite"></div>` })) +
+    section({ id: 'blk', ic: 'lock', title: 'Logins that may never sign in here', sub: 'listener page and Admin tab', cls: 'full', body: blockedBody() }) +
     section({ id: 'chk', ic: 'shield', title: 'Security checklist', sub: 'before you share this PC', cls: 'full', body: `<div class="cks">${checks}</div>` }) +
     // 10 Dec 2026: only when guests come in over Tailscale (no public link) or someone from another tailnet is shared in already
     (setup.grant ? section({ id: 'grant', ic: 'network', title: 'Tailscale grant', sub: setup.shared_in ? `${setup.shared_in} shared-in device(s); only Navidrome and the listen receiver for them` : 'only Navidrome and the listen receiver for shared-in people', cls: 'full', body: grant }) : '');
@@ -305,6 +333,10 @@ export function mount(root, ctx) {
     if (!d) { put(grid, section({ id: 'load', ic: 'users', title: 'Listeners', cls: 'full', body: unavailable('The listeners source sent no data.') })); return; }
     if (grid.querySelector('.lx-dirty') || grid.__busy) return;          // never wipe a form you are editing
     put(grid, tab === 'add' ? addTab(d, st) : tab === 'access' ? accessTab(d) : people(grid, d));
+    if (tab === 'access' && blk.names === null && !blk.err && !grid.__blkLoading) {
+      grid.__blkLoading = true;
+      loadBlocked().then(() => { grid.__blkLoading = false; const b = bodyOf(grid, 'blk'); if (b && !b.closest('.lx-dirty')) b.innerHTML = blockedBody(); });
+    }
     const m = metaOf(grid, tab === 'add' ? 'steps' : tab === 'access' ? 'sw' : 'sum'); if (m) text(m, freshness(res));
   };
   const w = watchPanel(root, PID, 30, draw, () => { if (!last) put(grid, section({ id: 'load', ic: 'users', title: 'Listeners', cls: 'full', body: unavailable('The listeners source did not answer.') })); });
@@ -355,6 +387,31 @@ export function mount(root, ctx) {
     box.insertAdjacentHTML('beforeend', welcomeBox(r));
   };
   const onClick = async e => {
+    const sb = e.target.closest('[data-do="blocked"]');
+    if (sb) {
+      const names = (grid.querySelector('#lx-blk').value || '').split(',').map(x => x.trim()).filter(Boolean);
+      const body = { changes: { [BLK]: names } };
+      sb.disabled = true; grid.__busy = true;
+      const box = sb.closest('.sx-body').querySelector('.lx-res');
+      try {
+        let r;
+        try { r = await post('/api/action/exposure/save', body); }
+        catch (err) {
+          if (!(err.status === 409 && err.data && err.data.needs_confirm)) throw err;
+          if (!(await confirmDialog({ title: 'Save the logins that may never sign in?', message: err.data.needs_confirm, confirmLabel: 'Save' }))) return;
+          r = await post('/api/action/exposure/save', Object.assign({ confirmed: true }, body));
+        }
+        toast((r && r.message) || 'Saved');
+        sb.closest('.sx').classList.remove('lx-dirty');
+        blk.names = null; await loadBlocked();
+        const b = bodyOf(grid, 'blk'); if (b) b.innerHTML = blockedBody();
+      } catch (err) {
+        const msg = (err.data && err.data.error) || err.message || String(err);
+        if (box) box.innerHTML = `<p class="calm-line">${icon('triangle-alert')}${esc(msg)}</p>`;
+        toast('Not saved: ' + msg);
+      } finally { sb.disabled = false; grid.__busy = false; }
+      return;
+    }
     const tg = e.target.closest('[data-en], [data-mu], [data-pool], [data-ramp], [data-hide]');
     if (tg) {
       const grp = tg.parentElement;

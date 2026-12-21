@@ -160,10 +160,10 @@ function formHtml(d, draft) {
     <div class="cs-block"><h4>Sign-in safety</h4>
       <div class="cx-grid">
         ${textRow(d, draft, 'listener_web.trusted_proxies', {})}
-        ${textRow(d, draft, 'listener_web.blocked_logins', {})}
         ${textRow(d, draft, 'listener_web.session_hours', { num: true })}
         ${textRow(d, draft, 'listener_web.login_fails_per_10min', { num: true })}
       </div>
+      <p class="sx-foot">Logins that may never sign in here are on <a href="#/listeners/access">Listeners, Access</a>.</p>
     </div>
     <div class="cs-block"><h4>Fast song path</h4>
       <p class="muted cx-fast">${esc(fastLine(d.fast))}</p>

@@ -1,4 +1,6 @@
-// settings.js - Settings: All settings (an index of every setting, 9 Dec 2026), Appearance, Covers, Worker, Schedule, Services & keys (pages/keys.js), Updates, Access & devices, Data sources.
+// settings.js - Settings: All settings (an index of every setting, 9 Dec 2026), Appearance, Covers, Worker, Schedule, Services & keys (pages/keys.js), Updates, About this dashboard, Data sources.
+// 21 Dec 2026 (roadmap 66, A5): "Access and devices" became "About this dashboard" (same #/settings/access address), so only
+// Listeners > Access is called Access.
 // Redesign (21 Nov 2026): panels are data sources now. Data sources lists each one, where the app shows it and how fresh it is;
 // it never draws panels as live cards; a panel that names no page is only listed here (18 Dec 2026).
 import { esc, age } from '../util.js';
@@ -40,10 +42,10 @@ export const SETTINGS_INDEX = [
     { page: 'listeners', tab: 'requests', icon: 'list-checks', name: 'Song requests', desc: 'Approve requests and set how many each listener may ask for.' },
     { page: 'listeners', tab: 'add', icon: 'plus', name: 'Add someone', desc: 'Give a new listener a library and playlists.' },
     { page: 'listeners', tab: 'collections', icon: 'folder-open', name: 'Shared collections', desc: 'Music you share with chosen people, and whether it gets its own playlist.' },
-    { page: 'listeners', tab: 'access', icon: 'lock', name: 'Who can sign in', desc: 'Multi-user switch and the devices allowed in.' },
+    { page: 'listeners', tab: 'access', icon: 'lock', name: 'Who can sign in', desc: 'Multi-user switch, the devices allowed in, and logins that may never sign in.' },
   ] },
   { title: 'Server', items: [
-    { page: 'settings', tab: 'connect', icon: 'network', name: 'Connections', desc: 'How listeners reach this server (home network, Tailscale, Funnel or your own domain), who can open the Admin tab, and the fast song path.' },
+    { page: 'settings', tab: 'connect', icon: 'network', name: 'Connections', desc: 'How listeners reach this server (home network, Tailscale, Funnel or your own domain), who can open the Admin tab, sign-in limits and the fast song path.' },
     { page: 'settings', tab: 'worker', icon: 'bot', name: 'Worker', desc: 'The helper on another computer: when it may run, pause, freeing its memory, pairing, and what falls back to the server.' },
     { page: 'settings', tab: 'schedule', icon: 'clock', name: 'Job times', desc: 'When the nightly digest, AI covers, backup and the other jobs run, or switch one off.' },
     { page: 'settings', tab: 'storage', icon: 'hard-drive', name: 'Storage and backups', desc: 'Where music, data and backups live, the free space that stops jobs, and how many backups are kept.' },
@@ -59,7 +61,7 @@ export const SETTINGS_INDEX = [
   { title: 'This dashboard', items: [
     { page: 'settings', tab: 'setup', icon: 'circle-check', name: 'Get started', desc: 'The steps a new Sonomill needs: your account, the music folder, your playlist, the first sync, backups and alerts.' },
     { page: 'settings', tab: 'config', icon: 'sliders', name: 'Appearance', desc: 'Theme, wallpaper, glass, text size, start page and the Today sections. Saved in this browser.' },
-    { page: 'settings', tab: 'access', icon: 'shield', name: 'Access and devices', desc: 'Which device you are viewing from and the dashboard version.' },
+    { page: 'settings', tab: 'access', icon: 'shield', name: 'About this dashboard', desc: 'Which device you are viewing from and the dashboard version.' },
     { page: 'settings', tab: 'modules', icon: 'puzzle', name: 'Data sources', desc: 'Every panel feeding the pages, where it shows and whether it loads.' },
   ] },
 ];
@@ -111,7 +113,7 @@ function modules(root) {
 function access(root) {
   const info = store.get('info') || {};
   const token = ls.has('navdash.agtok');
-  root.innerHTML = `<section class="card"><div class="chead"><span class="ico">${icon('shield')}</span><div class="ct"><h3>Access and devices</h3><div class="sum">Read-only. Nothing secret is shown here.</div></div></div>
+  root.innerHTML = `<section class="card"><div class="chead"><span class="ico">${icon('shield')}</span><div class="ct"><h3>About this dashboard</h3><div class="sum">Read-only. Nothing secret is shown here.</div></div></div>
     <div class="kvgrid"><span>Viewing from</span><b>${esc(info.viewer || 'unknown')}</b>
     <span>Listening on</span><b class="num">${esc((info.bound || []).join(', ') || 'unknown')}</b>
     <span>Dashboard version</span><b>${esc(info.version || 'unknown')}</b>
