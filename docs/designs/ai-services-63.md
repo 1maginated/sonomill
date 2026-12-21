@@ -51,3 +51,38 @@ default), Ask box, cover checks. One PR each, each with its own compare where an
 
 A hosted model is not a drop-in for everything: prompts were tuned on the local models, so a job moves only after a
 compare. Free tiers change without notice; the page says so.
+
+## Step 3 as built (21 Dec 2026)
+
+**Playlist box, built 21 Dec.** When the box's order (its own row, or the default) has a cloud service in it, the box asks
+the services in that order through `services.Chain("playlistbox")`, for the recipe and for the optional rerank, with the
+same stop-for-today and one alert as genre tagging. "This PC" and "the Worker" there mean the box's own two models
+(`model_url`/`model` and `big_model_url`/`big_model` in Settings), so nothing the box was tuned on changes. With no cloud
+service in its order, the box works exactly as before, including "knowledge: big_model" for names. The box's answers are
+a JSON recipe the code repairs, so a hosted model needs no compare to be safe; whether it picks better is the owner's
+call on real requests.
+
+**Playlist names, built 21 Dec.** With a cloud service in the "Playlist names" row (or the default order), the curator's
+names follow the order through `services.Chain("names")` instead of its fixed chain: "this PC" is still the curator's own
+local model and is used only when already loaded (the job never loads one), FreeLLMAPI tries the curator's FreeLLMAPI
+models in turn, the hosted service uses its own model and key, and the Worker is skipped for the same reason. A cloud
+service in that row counts as the owner's opt-in, as `--allow-cloud` did, and only for the owner's own lists; another
+listener's list facts stay on this PC (the 21 Nov rule). With no cloud service in the row the fixed chain stays. The
+row's "what it sends" now says what is really sent: top artists, genres, tempo range and why, never song titles.
+
+**Ask box, built 21 Dec.** When a cloud service is first in the Ask box's row (or the default order), the question goes
+through `services.Chain("ask")` (`askbox.ask_order`, `askbox.chain_llm`): the hosted service with its own key, then this
+PC's model (the Ask box's model, or the one loaded). All services together stay inside the Admin tab's 50 s, an empty
+answer moves on, and when none answers the page shows the facts with a note, as before. A refused or used-up key stops
+for today with one alert, and the Ask box goes back to this PC's model (and starting LM Studio for it) until tomorrow.
+With this PC first, nothing changes. The facts sheet is the same one this PC's model gets: an Admin-tab user's sheet
+still leaves out hidden panels and owner-only names.
+
+**Cover checks, built 21 Dec.** With a cloud service in the "Cover checks" row (or the default order), the flagged
+covers' pictures (the thumbnail and the AI cover side by side, no title or file name) go through
+`services.Chain("covers")` (`vision.covers_order`): a hosted vision model with its own key, then this PC with the cover
+vision model. "A big model judges, a check verifies" stays: a hosted model's verdict is checked against the CPU check like
+a local one, so a hosted model can't hide or pass a cover on its own. A refused or used-up key stops for today with one
+alert and the next service checks the same cover; with nothing left, the rest wait for the next run. Without a cloud
+service in the row, nothing changes. The hosted model must read pictures (Gemini does); one that doesn't answers
+unusably, and those covers stay "unsure".
