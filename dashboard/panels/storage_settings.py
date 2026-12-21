@@ -79,6 +79,9 @@ def act(action, body, ctx):
         ctx.need_confirm(body, "Change the storage guard? %s.%s Jobs use it from their next run." % ("; ".join(lines), off))
         S.save_guard(new)
         ctx.log("storage guard: %s" % "; ".join(lines))
+        if cur["guard"]["enabled"] and not new["enabled"]:      # roadmap 66 A3: a safety net off, the owner hears
+            import admin_alert
+            admin_alert.notify(ctx, "the storage guard (switched off)")
         return 200, {"ok": True, "message": "Saved.", "data": S.current()}
     if isinstance(body.get("backup"), dict):
         try:
@@ -93,5 +96,11 @@ def act(action, body, ctx):
         ctx.need_confirm(body, "Change the backups? %s.%s" % ("; ".join(lines), note))
         S.save_backup(new)
         ctx.log("backup settings: %s" % "; ".join(lines))
+        # roadmap 66 A3 (20 Dec 2026): backups switched off or fewer kept, from anywhere but this PC, alerts the owner
+        what = (["backups (switched off)"] if cur["backup"]["enabled"] and new.get("enabled") is False else []) + \
+               (["how many backups are kept (fewer)"] if fewer else [])
+        if what:
+            import admin_alert
+            admin_alert.notify(ctx, " and ".join(what))
         return 200, {"ok": True, "message": "Saved. The next backup uses it.", "data": S.current()}
     return 400, {"error": "Nothing to save."}
