@@ -24,6 +24,9 @@ Writes: nothing without --apply (CLI) or the Save button (dashboard). Then only 
 listener: created by the service admin and handed to the listener (nd_admin.set_owner), or replaced in place if that
 listener already has a [Box] playlist with the same name. No music file, tag or database row is written.
 Settings: the "playlist_box" block of dashboard\config.json (see DEFAULTS); env SONO_PLAYLIST_BOX_ENABLED=0/1 wins.
+AI order (21 Dec 2026, roadmap 63 step 3): when Settings > AI models puts a cloud service in the box's order, the box asks
+the services in that order (ai_order, ask_in_order); "this PC" and "the Worker" there still mean the box's own two
+models. Without a cloud service in its order, the box works exactly as before.
 """
 import argparse, json, os, random, re, sys, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
@@ -310,9 +313,12 @@ def _first_json(s):
     return None
 
 
-def chat_json(url, model, system, user, schema=INTENT_SCHEMA, timeout=180, max_tokens=700):
+def chat_json(url, model, system, user, schema=INTENT_SCHEMA, timeout=180, max_tokens=700, strict=False, headers=None):
     """One chat call to an OpenAI-compatible server with the reply forced to JSON (json_schema), thinking off.
-    Returns the parsed object or None. Retries once without response_format for servers that refuse it."""
+    Returns the parsed object or None. Retries once without response_format for servers that refuse it.
+    strict (21 Dec 2026, roadmap 63 step 3): an HTTP error, a server that doesn't answer or a reply that isn't JSON is
+    raised instead of returning None, so sonomill.models.services.Chain can stop a refused key and try the next service.
+    headers: the service's own key (Chain gives it), added to the usual ones."""
     body = {"model": model, "temperature": 0.2, "max_tokens": max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "response_format": {"type": "json_schema", "json_schema": {"name": "recipe", "strict": False, "schema": schema}},
@@ -325,20 +331,82 @@ def chat_json(url, model, system, user, schema=INTENT_SCHEMA, timeout=180, max_t
             body.pop("chat_template_kwargs", None)
             body.pop("reasoning_effort", None)
         req = urllib.request.Request(url.rstrip("/") + "/chat/completions", data=json.dumps(body).encode("utf-8"),
-                                     headers=_llm_headers(url.rstrip("/") + "/chat/completions"))
+                                     headers=dict(_llm_headers(url.rstrip("/") + "/chat/completions"), **(headers or {})))
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 j = json.load(r)
             obj = _first_json(j["choices"][0]["message"].get("content") or "")
             if isinstance(obj, (dict, list)):
                 return obj
+            if strict:
+                raise ValueError("the reply was not JSON")
         except urllib.error.HTTPError as e:
             if e.code == 400 and not attempt:
                 continue
+            if strict:
+                raise
             return None
         except Exception:
+            if strict:
+                raise
             return None
     return None
+
+
+# ---- the AI order (21 Dec 2026, roadmap 63 step 3) --------------------------------------------------------------------
+def _alert(text):
+    try:
+        from sonomill.ops import health_alerts
+        health_alerts.send(health_alerts.targets(), "Sonomill: playlist box switched AI service", text, "warn")
+    except Exception:                                # no alert targets, offline: the log line is enough
+        pass
+
+
+def ai_order(cfg, log=lambda s: None):
+    """The services the playlist box tries, from Settings > AI models, or None for the box's own two models as before.
+    Only when the box's order (its own, or the default) has a cloud service in it does the order take over; then "this PC"
+    is the box's everyday model (model_url, model) and "the Worker" its bigger one (big_model_url, big_model), so the
+    models picked for the box stay its own. A cloud service that refuses its key or is used up stops for today and the
+    next one answers (services.Chain)."""
+    try:
+        from sonomill.models import services as S
+        conf = S.load()
+        if not any(k in S.CLOUD for k in S.order_for("playlistbox", conf)):
+            return None
+        ch = S.Chain("playlistbox", conf=conf, log=log, alert=_alert)
+    except Exception:
+        return None
+    for e in ch.left:
+        if e["kind"] == "local":
+            e.update(base=cfg["model_url"].rstrip("/"), model=cfg["model"])
+        elif e["kind"] == "worker":
+            e.update(base=cfg["big_model_url"].rstrip("/"), model=cfg["big_model"])
+    return ch if ch else None
+
+
+def ask_in_order(ch, chat, system, user, schema, timeout, log=lambda s: None):
+    """One question through the order. -> the parsed reply, or None when no service gave one (the box then repairs)."""
+    from sonomill.models import services as S
+
+    def one(svc):
+        if chat is chat_json:
+            obj = chat_json(svc["base"], svc["model"], system, user, schema, timeout, strict=True,
+                            headers=svc.get("headers"))
+        else:                                        # tests and callers that bring their own chat function
+            obj = chat(svc["base"], svc["model"], system, user, schema, timeout)
+            if obj is None:
+                raise ValueError("no answer")
+        if svc["kind"] == "worker":
+            _mark_worker(svc["base"], svc["model"])
+        return obj
+    try:
+        return ch.call(one)
+    except S.NoService:
+        log("no AI service in the order answered")
+        return None
+    except urllib.error.HTTPError as e:
+        log("the AI service refused this request (HTTP %d)" % e.code)
+        return None
 
 
 def _match_list(items, allowed, limit):
@@ -431,17 +499,24 @@ def make_intent(request, genres, cfg, chat=chat_json, wiki=wikipedia_context, lo
         context = wiki(names)
         log("wikipedia: %d of %d names found" % (len(context), len(names)))
     system = _system_prompt(genres)
+    order = cfg.get("_order") if "_order" in cfg else ai_order(cfg, log)
 
     def ask(u, m, ctx):
         bg = ("Background (from Wikipedia):\n" + "\n".join("- " + v for v in ctx.values()) + "\n\n") if ctx else ""
+        if order is not None:                         # Settings > AI models decides who answers (roadmap 63)
+            return ask_in_order(order, chat, system, bg + "Request: " + request, INTENT_SCHEMA, cfg["model_timeout"], log)
         return chat(u, m, system, bg + "Request: " + request, INTENT_SCHEMA, cfg["model_timeout"])
 
-    raw = ask(url, model, context)
-    if (url, model) == (cfg["big_model_url"], cfg["big_model"]):
-        _mark_worker(url, model)
-    if raw is None and (url, model) != (cfg["model_url"], cfg["model"]):
-        log("bigger model did not answer; using the everyday model")
-        raw = ask(cfg["model_url"], cfg["model"], context)
+    if order is not None:
+        log("AI for the playlist box: %s first" % order.first())
+        raw = ask(url, model, context)
+    else:
+        raw = ask(url, model, context)
+        if (url, model) == (cfg["big_model_url"], cfg["big_model"]):
+            _mark_worker(url, model)
+        if raw is None and (url, model) != (cfg["model_url"], cfg["model"]):
+            log("bigger model did not answer; using the everyday model")
+            raw = ask(cfg["model_url"], cfg["model"], context)
     intent = repair_intent(raw, request, genres)
     extra = [n for n in intent.get("unknown_names", []) if norm(n) not in {norm(k) for k in context}]
     if raw is not None and extra and cfg["knowledge"] == "wikipedia" and not context:
@@ -573,8 +648,12 @@ def rerank(chosen, intent, request, cfg, chat=chat_json):
     schema = {"type": "object", "properties": {"order": {"type": "array", "items": {"type": "integer"}}}, "required": ["order"]}
     sys_p = ("Order these songs from best to worst fit for the request. Reply with JSON {\"order\": [numbers]} using only "
              "the numbers shown.")
-    raw = chat(cfg["model_url"], cfg["model"], sys_p, "Request: %s\nMeaning: %s\n\n%s" % (request, intent["interpretation"],
-               "\n".join(lines)), schema, cfg["model_timeout"])
+    user = "Request: %s\nMeaning: %s\n\n%s" % (request, intent["interpretation"], "\n".join(lines))
+    order = cfg.get("_order") if "_order" in cfg else ai_order(cfg)
+    if order is not None:
+        raw = ask_in_order(order, chat, sys_p, user, schema, cfg["model_timeout"])
+    else:
+        raw = chat(cfg["model_url"], cfg["model"], sys_p, user, schema, cfg["model_timeout"])
     order = raw.get("order") if isinstance(raw, dict) else None
     if not isinstance(order, list):
         return chosen
@@ -643,6 +722,8 @@ def plan(request, uid=None, scope="server", n=None, cfg=None, con=None, client=N
                 "notes": ["No songs in this scope yet." + (" Like some songs or make a playlist first." if scope == "mine" else "")],
                 "took": round(time.time() - t0, 1)}
     g = vocab(songs)
+    if "_order" not in cfg:
+        cfg["_order"] = ai_order(cfg, log)            # one walk of Settings > AI models for the whole request
     intent = make_intent(request, g, cfg, chat=chat, wiki=wiki, log=log)
     chosen, notes = find_tracks(songs, intent, request, cfg, client=client, chat=chat, log=log)
     return {"request": request, "uid": uid, "scope": scope, "intent": intent,
