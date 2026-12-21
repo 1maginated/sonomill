@@ -10,10 +10,11 @@ from pathlib import Path
 TITLE = "Sonomill security setting changed"
 
 
-def _send(title, text):
+def _send(title, text, targets=None):
+    """targets: the alert targets to use, {"ntfy", "webhook"}; None reads the current ones."""
     try:
         from sonomill.ops import health_alerts
-        health_alerts.send(health_alerts.targets(), title, text, "warn")
+        health_alerts.send(targets if targets is not None else health_alerts.targets(), title, text, "warn")
     except Exception:                                          # no targets, offline, or an older health_alerts: never fail a save
         pass
 
@@ -27,6 +28,35 @@ def notify(ctx, what):
     where = "the listener page" if getattr(ctx, "proxied", False) else "a tailnet device"
     text = "%s changed %s from %s. If you didn't expect this, check Settings and who is an admin." % (who, what, where)
     threading.Thread(target=_send, args=(TITLE, text), daemon=True).start()
+    return True
+
+
+# 20 Dec 2026 (roadmap 66, finding A2): the alert targets themselves. A change to them must reach the phone that was getting
+# alerts before it, or one change silences every later alert, this one included.
+ALERT_KEYS = ("ntfy_url", "alert_webhook_url", "heartbeat_url")
+
+
+def current_targets():
+    """The alert targets as they are now ({"ntfy", "webhook"}), or {} when they can't be read. Read before a change."""
+    try:
+        from sonomill.ops import health_alerts
+        t = health_alerts.targets()
+        return {"ntfy": t.get("ntfy"), "webhook": t.get("webhook")}
+    except Exception:
+        return {}
+
+
+def notify_old_targets(ctx, what, old):
+    """Like notify(), but to the targets as they were before the change (old, from current_targets()). Sends nothing from
+    this PC or when there were no targets; the caller sends only when the value really changed. Never carries a value.
+    Returns True when it went out."""
+    if getattr(ctx, "is_local", False) or not old or not (old.get("ntfy") or old.get("webhook")):
+        return False
+    who = getattr(ctx, "user", None) or "owner"
+    where = "the listener page" if getattr(ctx, "proxied", False) else "a tailnet device"
+    text = ("%s changed %s from %s. Alerts may stop reaching this phone. If you didn't expect this, check Settings, "
+            "Services and keys, and who is an admin." % (who, what, where))
+    threading.Thread(target=_send, args=(TITLE, text, dict(old)), daemon=True).start()
     return True
 
 
