@@ -32,6 +32,13 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 
 - **TODO-02 slowed tiers:** implemented in `songid.py` and documented, but only half wired: not scheduled, the audio measurer is not in the repo, and only 62 versions had a speed on 20 Nov. It affects song matching, not tags or mixes.
 - **TODO-08 helper:** a new helper is committed (`laptop-helper/`), with a manual 5-step install (token, copy, install.ps1, firewall rule, `laptop_ip`). The owner's running v2 agent and its power scripts are not committed.
+- **The owner's notes doc getting cluttered** (owner's notes, 21 Dec: "a way to remove items from this doc that you
+  already read"): Claude can read the doc but its Drive connector may refuse to edit a file it didn't make, so the
+  simplest way that keeps the doc the owner's: one line near the bottom, `PLACED (on the roadmap)`, and the owner moves
+  an entry below it (or deletes it) once a reply says where it went. Claude reads only what is above that line, and
+  keeps its own list of every entry and the roadmap item it became in the project's files
+  (`sonomill-notes-placed.md`), so nothing is placed twice or missed. If the owner would rather Claude do the moving, a
+  new doc made by Claude's connector (shared with them) can be edited by Claude; the owner would then write there.
 - **TODO-01 similarity:** found. `brain.py` is the multi-signal scorer; lyrics are the one missing signal.
 - **Liquid Glass doc:** found. The spec is `dashboard/DEVELOPMENT.md` ("Liquid glass and hover feedback" and "Edge refraction", 14 Nov), `dashboard/DESIGN.md` (glass tokens table), `dashboard/static/app/css/glass.css` header, and the "Glass" section of `design-system/docs/BRAND.md`. No separate skill or prompt file was found in the repo, project files, project memory, or a name search of the laptop user folder (the server was not searched).
 
@@ -234,6 +241,8 @@ with any check still to run on the server named.
     the server (a Codex prompt the owner runs, since the weekly limit is used) that answers each of those. Step 2: the
     fix on its own PR, with a test that a cover painted on the Worker shows as Ready. A bug that hurts the owner's use
     badly, so it goes first in the cloud queue once step 1 is back. (Must)
+    *Built 20 Dec:* Library > Cover review shows the covers the Worker painted into the out folder (PR #302). Still
+    **[PC]**: switch off the old cover runner (covers-run.py) and check covers reach Ready after a night.
 63. AI services in the order you choose (owner's notes, 20 Dec: "Hosted api key has nothing to test against
     apparently, so is it even being used?"). Today the Hosted AI key is only used when Settings > AI models swaps every
     job over to one hosted service (ai_backend "openai" and ai_url), which is why its Test had nothing to call, and
@@ -359,6 +368,7 @@ with any check still to run on the server named.
     so once to listeners (Listeners > Access and the listener page's privacy note), so nobody is surprised. Keep the
     count-only view as a switch for a shared server where listeners expect privacy (off by default). Done when the
     Talk tab lists every listener's songs by name and the listener note says admins can see titles. (Should)
+    *Built 20 Dec:* admins see every song on the server on Library > Talk (PR #300).
 68. Discovery on the listener page does something (owner's notes, 20 Dec: "too close to playlist panel and doesn't
     really serve a purpose"). Today the Discovery card on Mixes lists this week's picks with no way to act, and sits
     tight under Your mixes. Plan: more room between the two, and each pick gets Play, **Keep** (it stays in the
@@ -366,6 +376,28 @@ with any check still to run on the server named.
     it as a "less like this", the way Spotify's Discover Weekly hide works), with the days left on its trial and an
     undo toast. Done when a listener can keep or drop a pick from the card, and the next week's picks take it into
     account. Browser check at phone and desktop. (Should)
+    *Built 20 Dec:* Play, Keep and Not for me on each Discovery pick (PR #301). Browser check **[PC]**.
+69. The listener page opens slowly (owner's notes, 21 Dec: "User dash takes like 10s+ to load when loading on first
+    open or even on refresh"). What a load does, from the code: the page asks for `/api/me`, then Home asks for
+    `/api/home`, which builds every card one after another in one request (`sonoweb/mydash.overview`): the play counts
+    open a Navidrome database snapshot (`ndread.connect`), the stats parse the listener's `digest.json`, the sources
+    check every song in their source playlists on disk (`listenstats.source_counts`, one file check per song, store and
+    listener), and three Navidrome calls follow (playlists, playing now, recent albums). Likely causes, to confirm with
+    a timing: (a) when the shared snapshot is more than 5 minutes old, the request itself copies navidrome.db, and on
+    Windows, if another reader holds the old snapshot open, `ndread.snapshot_path` retries the swap for 10.5 seconds
+    (0.5 + 1 + ... + 3) before using a private copy, so the shared one never gets fresh and every load pays again;
+    that alone matches "10s+ even on refresh"; (b) the file checks on a large source list; (c) a slow Navidrome call.
+    Measure first: `home-load-timing.py` (project files, sonomill-diagnosis-2026-12) prints the snapshot's age and how
+    long `snapshot_path()` and each card take, cold and on refresh; DevTools > Network gives `/api/me`, `/api/home`
+    and `/api/route`. Plan, the usual way dashboards stay fast (stale-while-revalidate): (1) a request never copies the
+    database or waits on a locked file: it reads the snapshot it has, and a background refresh makes the next one; (2)
+    Home answers from a per-listener copy built at most a minute ago and refreshes it after answering, with the
+    source counts cached by the membership files' times; (3) the page shows the hero and mixes first and fills the
+    other cards as they come; (4) a `Server-Timing` header on `/api/home` so a slow card shows in the browser. Done when
+    Home opens in under a second on a refresh and under 2 seconds cold on the owner's server. **[PC]** timing. (Must:
+    it is the first thing every listener sees)
+    *21 Dec:* the first fix, Home never waiting on a database copy, plus the Server-Timing header and a log line for a
+    slow load, is PR #318.
 
 **Theme F. Setup and settings** (owner, 14 Dec: "most things should be configurable")
 
@@ -444,6 +476,8 @@ with any check still to run on the server named.
     `sonomill service install|remove`); Docker and the original server's own scheduled tasks are only described. A
     "Start with this PC" step in Get started links it, and INSTALL.md opens with how Sonomill starts on each system.
     A real switch on Windows and Linux and a reboot still to do **[PC]**.
+    *Built 20 Dec:* step 1, **Restart Sonomill** in System > Machines, after asking (PR #303). Press it once on the
+    server **[PC]**.
 65. Onboarding review (owner's notes, 20 Dec: "evaluate the new current feature set and direction against the current
     user and admin onboarding"). Many switches arrived after the admin's Get started page (44) and the listener's
     first-login steps were written: existing libraries and the write-into-files switch (48c), Tidy names (48g), File
@@ -452,6 +486,10 @@ with any check still to run on the server named.
     when it needs a real choice or a key, move the rest to "later, in Settings", and drop steps for features that
     moved or were removed. Done when every first-run step matches a feature that exists and a fresh install finishes
     setup without a dead end. Fresh install **[PC]**. (Should, with 66)
+    *Built 21 Dec:* the review (PR #307, docs/designs/onboarding-review-65.md); first login's optional "Bring your
+    listening history" step (L1, PR #308); an admin with their own music library can finish Get started (A1, PR
+    #312); the AI extras line is up to date (A3, with 63 in PR #315). Still open: the Lidarr step (A2), and the
+    fresh-install check **[PC]**.
 66. Dashboard audit (owner's notes, 20 Dec: settings that "no longer or don't make sense together", things that are
     hard to find or in the wrong place, and making sure another admin can't break something). Method: list every
     setting and button with its page, what it changes and who can change it (owner or any Navidrome admin); sort them
@@ -459,6 +497,11 @@ with any check still to run on the server named.
     in the wrong place and owner-only changes another admin can reach. Output a short report with one fix per finding,
     each on its own PR, done together with 60 (layout) and 65 (onboarding). Done when the report's fixes are merged and
     an admin who isn't the owner can't change owner-only settings. (Should)
+    *Built 21 Dec:* the audit (PR #309, docs/designs/dashboard-audit-66.md); changing the alert topic tells the old
+    topic (A2, PR #310); Settings > Connections alerts the owner like Server config (A1, PR #311); backups or the
+    storage guard going off, and the write-into-files switch going on, alert the owner (A3 and A4, PR #313); All
+    settings lists December's switches (A6, PR #314). Still open: A5 with 60, A7 with 63, and the owner-only level
+    (part B), which waits on the owner's answer.
 
 **Theme G. Updates and releases**
 
@@ -805,6 +848,14 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   packaged installs) and 46 (`update-check.json` shipped in the repo).
 - New item 37b: the Worker reports its version so the dashboard can say whether it's in step with the server. Alerts
   now record whether they reached ntfy (PR #198), and Get started shows whether the Worker is connected.
+
+### Changes this update (21 Dec 2026)
+
+- Built marks for 62, 64 step 1, 65, 66, 67 and 68 (PRs #300 to #314).
+- From the owner's notes doc: new item 69 (the listener page opens slowly; a timing first, then the fix), and a direct
+  answer on keeping the notes doc short (a PLACED line the owner moves entries below). Every other entry in the doc
+  was already placed (48i, 58, 59, 60, 61, 31c, 62 to 68; "two Health tabs" was settled when Library > Health became
+  Library > File check).
 
 ### Changes this update (20 Dec 2026)
 
