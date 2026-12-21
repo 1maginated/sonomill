@@ -47,15 +47,6 @@ the Worker only, so the hosted service keeps its own. The compare, before puttin
 Playlist box, playlist names (curator's chain moves into the list; FreeLLMAPI stays a gateway the owner runs, never a
 default), Ask box, cover checks. One PR each, each with its own compare where answers matter.
 
-**Cover checks, built 21 Dec.** With a cloud service in the "Cover checks" row (or the default order), the flagged
-covers' pictures (the thumbnail and the AI cover side by side, no title or file name) go through
-`services.Chain("covers")` (`vision.covers_order`): a hosted vision model with its own key, then this PC with the cover
-vision model. "A big model judges, a check verifies" stays: a hosted model's verdict is checked against the CPU check like
-a local one, so a hosted model can't hide or pass a cover on its own. A refused or used-up key stops for today with one
-alert and the next service checks the same cover; with nothing left, the rest wait for the next run. Without a cloud
-service in the row, nothing changes. The hosted model must read pictures (Gemini does); one that doesn't answers
-unusably, and those covers stay "unsure".
-
 ## Pushback kept from the roadmap
 
 A hosted model is not a drop-in for everything: prompts were tuned on the local models, so a job moves only after a
