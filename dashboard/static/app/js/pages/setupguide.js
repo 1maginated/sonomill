@@ -47,13 +47,16 @@ function stepHtml(s, n, st) {
   const href = whereHref(s.where), open = !(s.status === 'done' || s.status === 'skipped');
   const acts = [];
   if (s.id === 'sync' && open) acts.push('<button type="button" class="btn pri sm" data-run-sync>Start it now</button>');
-  // 21 Dec 2026 (onboarding testing, 14): "I've kept the password" only once there is one; Back up now makes the first
-  if (s.id === 'backups' && open && s.can_back_up) acts.push('<button type="button" class="btn pri sm" data-run-job="backup">Back up now</button>');
-  if (s.id === 'backups' && open && !st.kept_password && s.password_set !== false) acts.push('<button type="button" class="btn sm" data-do="kept_password">I\'ve kept the password</button>');
+  if (s.id === 'backups' && open && !st.kept_password) acts.push('<button type="button" class="btn sm" data-do="kept_password">I\'ve kept the password</button>');
   if (s.id === 'alerts' && open && !st.alert_seen) acts.push('<button type="button" class="btn sm" data-do="alert_seen">I got the test</button>');
   if (href && open && s.id !== 'me') acts.push(`<a class="btn sm" href="${esc(href)}">${esc(OPEN[s.id] || 'Open')}</a>`);
   if (s.kind === 'recommended' && s.status === 'skipped') acts.push(`<button type="button" class="btn sm" data-do="unskip" data-step="${esc(s.id)}">Undo skip</button>`);
   else if (s.kind === 'recommended' && open) acts.push(`<button type="button" class="btn sm sg-quiet" data-do="skip" data-step="${esc(s.id)}">Skip</button>`);
+  if (s.id === 'backups' && open) {   // 21 Dec 2026 (onboarding testing, 14): Back up now makes the first backup and its
+    const keep = acts.filter(a => s.password_set !== false || !a.includes('data-do="kept_password"'));   // password; the
+    acts.splice(0, acts.length, ...keep);                                     // "kept it" button waits until one exists
+    if (s.can_back_up) acts.unshift('<button type="button" class="btn pri sm" data-run-job="backup">Back up now</button>');
+  }
   return `<li class="sg-step" data-s="${esc(s.status)}" id="sg-${esc(s.id)}">
       ${mark(s, n)}
       <div class="sg-main">
@@ -105,6 +108,12 @@ export function mount(root) {
   const body = root.querySelector('#sg-body');
   const draw = d => { if (alive && d && d.steps) body.innerHTML = guideHtml(d); };
   const say = (id, msg) => { const p = body.querySelector(`[data-msg="${id}"]`); if (p) { p.textContent = msg; p.hidden = !msg; } };
+  const backUpNow = async btn => {    // 21 Dec 2026 (onboarding testing, 14): the scheduler's backup job, now
+    btn.disabled = true;
+    try { say('backups', (await post('/api/action/tasks/run_now', { job: 'backup' })).message || 'Started.'); }
+    catch (e) { say('backups', e.message || 'The backup did not start.'); }
+    finally { btn.disabled = false; }
+  };
 
   async function load() {
     try { draw((await getJSON('/api/panel/setup?fresh=1')).data); }
@@ -138,10 +147,10 @@ export function mount(root) {
     } finally { btn.disabled = false; }
   }
 
-  async function runSync(btn, job = 'library-sync', step = 'sync') {
+  async function runSync(btn) {
     btn.disabled = true;
-    try { say(step, (await post('/api/action/tasks/run_now', { job })).message || 'Started.'); }
-    catch (e) { say(step, e.message || 'It did not start.'); }
+    try { say('sync', (await post('/api/action/tasks/run_now', { job: 'library-sync' })).message || 'Started.'); }
+    catch (e) { say('sync', e.message || 'The sync did not start.'); }
     finally { btn.disabled = false; }
   }
 
@@ -150,7 +159,7 @@ export function mount(root) {
     if (!b || !body.contains(b)) return;
     if (b.dataset.do) guide(b.dataset.do, b.dataset.step);
     else if (b.hasAttribute('data-run-sync')) runSync(b);
-    else if (b.dataset.runJob === 'backup') runSync(b, 'backup', 'backups');
+    else if (b.dataset.runJob === 'backup') backUpNow(b);
   };
   const onSubmit = ev => { const f = ev.target.closest('form[data-me]'); if (f) { ev.preventDefault(); linkMe(f, false); } };
   root.addEventListener('click', onClick);

@@ -157,8 +157,7 @@ class Wiring(unittest.TestCase):
         g = GUIDE.read_text(encoding="utf-8")
         self.assertIn("'/api/action/setup/' + action", g)
         self.assertIn("'/api/action/listeners/link_me'", g)
-        self.assertIn("'/api/action/tasks/run_now', { job })", g)
-        self.assertIn("job = 'library-sync'", g)
+        self.assertIn("'/api/action/tasks/run_now', { job: 'library-sync' }", g)
         self.assertIn("needs_confirm", g)          # the server's "is this your account?" question is asked, not skipped
         self.assertIn("form.password.value = ''", g)
 
