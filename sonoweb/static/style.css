@@ -205,6 +205,8 @@ select { min-height: 44px; border-radius: var(--r-pill); border: 1px solid var(-
           border: 2px solid transparent; align-items: flex-end; justify-content: flex-start; }
 .wthumb span { margin: 6px; padding: 2px 8px; border-radius: var(--r-pill); background: var(--g-fill-2); font-size: var(--fs-caption); font-weight: 700; color: var(--text); }
 .wthumb[aria-pressed="true"] { border-color: var(--ink); }
+.w-orbit-night { background-image: url("wall/thumb/orbit-night.jpg"); } .w-orbit-paper { background-image: url("wall/thumb/orbit-paper.jpg"); }
+.w-groove-kiln { background-image: url("wall/thumb/groove-kiln.jpg"); } .w-groove-rose { background-image: url("wall/thumb/groove-rose.jpg"); }
 .w-dusk { background-image: url("wall/dusk.jpg"); } .w-fern { background-image: url("wall/fern.jpg"); } .w-city { background-image: url("wall/city.jpg"); }
 .w-own { background-size: cover; background-position: center; }
 .drop { position: relative; display: grid; gap: 2px; margin: 10px 0 0; padding: 14px 16px; border: 1.5px dashed var(--line-strong); border-radius: 16px; cursor: pointer; }
