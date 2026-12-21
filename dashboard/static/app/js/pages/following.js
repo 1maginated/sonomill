@@ -3,9 +3,12 @@
 // Follow an artist by name: MusicBrainz lists everyone with that name, with its own note that tells namesakes apart, and
 // the admin picks one. New releases (albums, EPs and singles out since the follow) are listed newest first; Clear takes
 // one off for good, Clear all takes them all. The nightly run checks by itself; Check now does it at once. Nothing here
-// downloads: getting a release is the next step of the roadmap.
+// downloads by itself: "Get it" (below) asks for one release's songs.
 // 19 Dec 2026 (roadmap 54 step 2): with Lidarr set up in Settings > Services & keys, a switch "Get albums with Lidarr";
 // with it on, each release has "Get with Lidarr" and shows what Lidarr is doing with it.
+// 21 Dec 2026 (roadmap 53 step 3): without Lidarr, a release that is out has "Get it": Sonomill reads its track list from
+// MusicBrainz, finds each song on YouTube Music and puts it in the request queue (sonomill/ops/release_get.py). The row
+// then says how many songs were requested.
 import { esc } from '../util.js';
 import { icon } from '../ui/icon.js';
 import { getJSON, post } from '../api.js';
@@ -32,6 +35,8 @@ function styleOnce() {
 
 const when = d => d ? esc(String(d)) : 'date not known';
 
+let getting = '';                                      // the release whose songs are being looked up now
+
 function releaseRow(it, lid) {
   const tags = [it.type || 'Release', when(it.date)];
   if (it.upcoming) tags.push('coming out');
@@ -39,7 +44,11 @@ function releaseRow(it, lid) {
   const sent = it.lidarr && typeof it.lidarr === 'object';
   const state = sent ? ((lid.states || {})[it.rg] || 'sent to Lidarr') : '';
   if (state) tags.push(`Lidarr: ${state}`);
-  const get = lid.on && !sent ? `<button type="button" class="btn" data-lidarr="${esc(it.rg)}">Get with Lidarr</button>` : '';
+  const got = it.get && typeof it.get === 'object' ? it.get : null;
+  if (got) tags.push(got.tracks ? `${num(got.requested)} of ${num(got.tracks)} ${plural(got.tracks, 'song', 'songs')} requested` : 'no track list yet');
+  const busy = getting === it.rg;
+  const get = lid.on ? (!sent ? `<button type="button" class="btn" data-lidarr="${esc(it.rg)}">Get with Lidarr</button>` : '')
+    : (!it.upcoming && !sent ? `<button type="button" class="btn" data-get="${esc(it.rg)}" ${busy || getting ? 'disabled' : ''}>${busy ? 'Getting\u2026' : (got && got.requested ? 'Get again' : 'Get it')}</button>` : '');
   return `<div class="fw-row"><div><b>${esc(it.title)}</b> <span class="muted">by ${esc(it.artist)}</span>
     <div class="fw-tag">${tags.map(esc).join(' · ')}</div></div>
     <div class="lx-btns">${get}<button type="button" class="btn" data-clear="${esc(it.rg)}">Clear</button></div></div>`;
@@ -102,6 +111,7 @@ export function mount(root) {
     try { res = await getJSON(`/api/panel/${PID}?fresh=1`); }
     catch (e) { if (!dead) root.innerHTML = grid(section({ id: 'fw', ic: 'users', title: 'Following', cls: 'full', body: `<p class="calm-line">${esc(e.message)}</p>` })); return; }
     if (dead || !res.data) return;
+    getting = res.data.getting || '';
     render(res.data);
     if (res.data.running) timer = setTimeout(load, POLL_MS);
   }
@@ -129,6 +139,7 @@ export function mount(root) {
     root.querySelectorAll('[data-unfollow]').forEach(b => b.addEventListener('click', () => run(b, 'unfollow', { id: b.dataset.unfollow })));
     root.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => run(b, 'clear', { rg: b.dataset.clear })));
     root.querySelectorAll('[data-lidarr]').forEach(b => b.addEventListener('click', () => run(b, 'lidarr_get', { rg: b.dataset.lidarr })));
+    root.querySelectorAll('[data-get]').forEach(b => b.addEventListener('click', () => run(b, 'get', { rg: b.dataset.get })));
     const sw = root.querySelector('[data-lidarr-switch]');
     if (sw) sw.addEventListener('change', () => run(sw, 'lidarr_switch', { value: sw.checked ? 'on' : 'off' }));
     const all = root.querySelector('[data-clear-all]');
