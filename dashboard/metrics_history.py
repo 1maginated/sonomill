@@ -82,7 +82,7 @@ def _laptop_on():
     try:
         if str(_sp.NAV) not in sys.path:
             sys.path.append(str(_sp.NAV))
-        import laptop_switch as LS
+        from sonomill.worker import switch as LS
         return bool(LS.enabled())
     except Exception:
         return True

@@ -132,7 +132,7 @@ class WorkerFullscreen(unittest.TestCase):
              mock.patch.object(WA, "_idle_seconds", return_value=1):
             st = WA._status("")
         self.assertEqual(st["notif_state"], 3)
-        import worker_rules as WR, worker_settings as WS
+        from sonomill.worker import rules as WR, settings as WS
         bad = WR.evaluate(st, WS.clean({}), "idle")
         self.assertTrue(any("fullscreen" in b for b in bad), bad)
 
@@ -205,7 +205,7 @@ class OwnerOnlyAlerts(unittest.TestCase):
 
     def test_laptop_switch_is_off_until_a_worker_is_set_up(self):
         # PRE-12: a missing switch file meant ON, so every install probed laptop_ip 127.0.0.1 and warned "Laptop not reachable"
-        import laptop_switch as LS
+        from sonomill.worker import switch as LS
         with tempfile.TemporaryDirectory() as d, mock.patch.object(LS, "PATH", str(Path(d) / "laptop-switch.json")):
             LS._c[0] = 0.0
             with mock.patch.object(LS, "LAPTOP_HOST", "127.0.0.1"):

@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 for p in (ROOT, ROOT / "dashboard"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
-import worker_pairing as W  # noqa: E402
+from sonomill.worker import pairing as W  # noqa: E402
 
 LAN = "192.168.1.20"
 
@@ -132,7 +132,7 @@ class Codes(Base):
         W._recent.clear()
 
     def test_laptop_ctl_reads_the_paired_port(self):
-        import laptop_ctl
+        from sonomill.worker import client as laptop_ctl
         import sonopaths
         with mock.patch.dict(os.environ, {}, clear=False), mock.patch.dict(sonopaths.CFG, {"laptop_agent_port": "8190"}):
             os.environ.pop("LAPTOP_AGENT_PORT", None)
@@ -329,7 +329,7 @@ class Route(Base):
         token goes with it, and the dashboard sees the Worker's address, not the listener page's."""
         tok = self._proxy_token()
         from sonoweb import adminproxy
-        import worker_self
+        from sonomill.worker import window as worker_self
         seen = {}
 
         def fake(body, auth, client, log):

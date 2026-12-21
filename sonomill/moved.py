@@ -67,6 +67,16 @@ MOVED = {
     "model-compare.py": "sonomill.models.compare",
     "model_presets.py": "sonomill.models.presets",
     "models.py": "sonomill.models.extras",
+    # 20 Dec 2026, tenth area: the Worker, server side (sonomill/worker/)
+    "laptop_ctl.py": "sonomill.worker.client",
+    "laptop_llm.py": "sonomill.worker.llm",
+    "laptop_switch.py": "sonomill.worker.switch",
+    "worker_free.py": "sonomill.worker.free",
+    "worker_pairing.py": "sonomill.worker.pairing",
+    "worker_rules.py": "sonomill.worker.rules",
+    "worker_self.py": "sonomill.worker.window",
+    "worker_settings.py": "sonomill.worker.settings",
+    "worker_version.py": "sonomill.worker.version",
 }
 
 

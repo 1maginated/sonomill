@@ -561,6 +561,10 @@ with any check still to run on the server named.
          `sonomill.discovery.engine`. Code that started them by file now runs the module.
          *Area 3 built 19 Dec:* AI and models (7 scripts) in `sonomill/models/`: localmodels.py is `local`,
          model_presets.py `presets`, models.py `extras`, model-compare.py `compare`, plus lmgate, lmroom and lmwake.
+         *Area 4 built 20 Dec:* the Worker, server side (9 scripts) in `sonomill/worker/`: laptop_switch.py is
+         `switch`, laptop_ctl.py `client`, laptop_llm.py `llm`, worker_self.py `window`, and worker_settings, _rules,
+         _free, _pairing and _version drop their prefix. The Worker computer's own files stay in `worker/`. Check that
+         pairing and the Worker window still work on the server right after it installs **[PC]**.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
          Same site design and tokens, no new colours. (Should)

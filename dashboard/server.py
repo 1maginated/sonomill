@@ -740,7 +740,7 @@ class Handler(BaseHTTPRequestHandler):
         body = self._json(2048)
         if body is None:
             return self._send(400, {"error": "bad json"})
-        import worker_pairing
+        from sonomill.worker import pairing as worker_pairing
         code, out = worker_pairing.redeem(body.get("code"), client, body.get("port"),
                                           body.get("name"), body.get("profile"), body.get("address"))
         log("worker pairing from %s%s: %s" % (client, " via the listener page" if client != self.client_address[0] else "",
@@ -764,7 +764,7 @@ class Handler(BaseHTTPRequestHandler):
         body = self._json(1024)
         if body is None:
             return self._send(400, {"error": "bad json"})
-        import worker_self
+        from sonomill.worker import window as worker_self
         code, out = worker_self.handle(body, self.headers.get("Authorization"), client, log)
         if code != 200:
             log("worker window from %s: %s" % (client, code))
@@ -1194,7 +1194,7 @@ if __name__ == "__main__":
         except Exception:
             log("events journal failed: " + traceback.format_exc().splitlines()[-1])
         try:                                                # 14 Dec 2026: unload Sonomill's models on the Worker when it is paused, busy or unused
-            import worker_free
+            from sonomill.worker import free as worker_free
             worker_free.start(log=log)
             log("worker model watcher started")
         except Exception:

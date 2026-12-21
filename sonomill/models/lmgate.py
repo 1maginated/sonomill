@@ -108,7 +108,7 @@ def ls_map(exe="lms", timeout=15):
 def ensure(model, context=8192):
     """Load `model` on the laptop and prove it is there. Returns (ok, why)."""
     try:
-        import laptop_llm as LL
+        from sonomill.worker import llm as LL
         st0, _ = placement(model)       # a model already running on the laptop is held to the "running" rules (its own RAM/VRAM use must not stop it); starting one needs the stricter "idle" rules
         ok, reasons = LL.wait_free(phase="running" if st0 == "laptop" else "idle")   # waits only when the worker setting says so
         if not ok:
@@ -147,7 +147,7 @@ def chat(model, messages, max_tokens=2500, temperature=0.2, timeout=420):
 
 def _mark(model):
     try:
-        import worker_free
+        from sonomill.worker import free as worker_free
         worker_free.mark("link", name=model)
     except Exception:
         pass
@@ -159,7 +159,7 @@ def release(model):
     except Exception:
         pass
     try:
-        import worker_free
+        from sonomill.worker import free as worker_free
         worker_free.forget("link", name=model)
     except Exception:
         pass

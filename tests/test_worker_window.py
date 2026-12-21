@@ -18,9 +18,9 @@ ROOT = Path(__file__).resolve().parent.parent
 for p in (ROOT, ROOT / "dashboard"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
-import worker_pairing  # noqa: E402
-import worker_self as S  # noqa: E402
-import worker_settings as WS  # noqa: E402
+from sonomill.worker import pairing as worker_pairing  # noqa: E402
+from sonomill.worker import window as S  # noqa: E402
+from sonomill.worker import settings as WS  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader("worker_window_test", str(ROOT / "worker" / "worker-window.pyw"))
 _spec = importlib.util.spec_from_loader("worker_window_test", _loader)
@@ -49,12 +49,11 @@ class Server(unittest.TestCase):
         S._recent.clear()
         self.addCleanup(S._recent.clear)
         self.freed = []
-        fake_free = type(sys)("worker_free")
-        fake_free.free_async = lambda why, log=None: self.freed.append(why)
-        p = mock.patch.dict(sys.modules, {"worker_free": fake_free})
+        from sonomill.worker import free as worker_free      # moved from worker_free.py (20 Dec 2026)
+        p = mock.patch.object(worker_free, "free_async", lambda why, log=None: self.freed.append(why))
         p.start()
         self.addCleanup(p.stop)
-        p = mock.patch("laptop_switch.enabled", return_value=True, create=True)
+        p = mock.patch("sonomill.worker.switch.enabled", return_value=True, create=True)
         try:
             p.start()
             self.addCleanup(p.stop)
