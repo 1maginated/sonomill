@@ -40,7 +40,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import similar  # noqa: E402  (vectors, blend, tempo filter)
+from sonomill.discovery import similar  # noqa: E402  (vectors, blend, tempo filter)
 
 NDB = Path(str(_sp.NDB))
 TMP = Path(str(_sp.AI / r"tmp"))
@@ -95,13 +95,13 @@ def read_plays(detail=None, uid=None):
         elif p.startswith(TRIAL_PREFIX) and p.endswith(".mp3") and Path(p).stem in owner_kept:
             out.append((float(t), Path(p).stem))
     try:  # plays from the days the server was off, matched from AmpSonic's statistics (gapplays.py)
-        import gapplays
+        from sonomill.listening import gapplays
         out += [(t, sid) for t, sid in gapplays.plays(now=None, uid=uid)]
     except Exception:
         pass
     youtube_count = 0
     try:  # completed laptop YouTube listens matched to a library file by video id or title/artist
-        import ytlistens
+        from sonomill.listening import ytlistens
         yt = ytlistens.plays(now=None, uid=uid)
         out += yt
         youtube_count = len(yt)
@@ -127,7 +127,7 @@ def pick_seeds(plays, now, uid=None):
     # 30 Nov 2026 (section B, taste.py): while the taste layer is on, a seed's weight follows its taste cluster's blended
     # (short + long) share, and a seed you have mostly skipped lately is dropped. Off or no fresh profile = as before.
     try:
-        import taste
+        from sonomill.listening import taste
         prof = taste.profile(uid)
     except Exception:
         prof = None
@@ -206,7 +206,7 @@ def draw(day, recent_radio=(), count=40, model="auto", weight=0.5, now=None, det
 
     snote = ""
     try:  # songs you skipped lately: a lower score for them and for songs that sound like them (skipdata.py)
-        import skipdata
+        from sonomill.listening import skipdata
         if skipdata.ENABLED and skipdata.dislikes(uid=uid):
             down = 0
             for c in list(score):

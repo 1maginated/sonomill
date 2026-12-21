@@ -1,0 +1,1 @@
+- Cleanup stage 4, sixth area: the loudness, speed, tempo-tag, long-mix and talk-track jobs moved into `sonomill/audio/` (replaygain-scan, repair-bad-audio, speed-match, speed-tiers, tempo_tags, mix-detect, talkclass). The old file names still run the same job, so run-digest.ps1 and the Sonomill Tempo Tiers task keep working; data files stay where they were.

@@ -4,13 +4,15 @@ Once a week the dashboard asks GitHub for the project's releases (https://api.gi
 no account, no key). When one is newer than the installed version (sonomill/__init__.py), three things happen:
   - System > Health gets an "Update available" row (dashboard/panels/updates.py), and Settings > Updates shows it;
   - the dashboard shows a popup once per version (static/app/js/updatepopup.js);
-  - ntfy / the alert webhook get one message per version (health_alerts.py), when you set them up.
+  - ntfy / the alert webhook get one message per version (health_alerts.py), when you set them up. A Beta that the
+    updater installs by itself is not announced: the updater's own "Sonomill updated to ..." message says it.
 Nothing is downloaded or installed here; updater.py installs (roadmap item 30).
 
 Settings, in dashboard/config.json (Admin > Settings > Updates edits them):
     "updates": {"check": true, "channel": "stable", "auto": false, "window": "03:00-05:00", "allow_minor": false}
   check        false = never contact GitHub for this (SONO_UPDATE_CHECK=0 does the same and wins)
-  channel      "stable" (releases only) or "beta" (also pre-releases, for beta testers)
+  channel      "stable" (releases only) or "beta" (also pre-releases: one is cut after each merge to main once the tests
+               pass, .github/workflows/beta.yml; Beta checks GitHub every hour instead of every week)
   auto         install by itself inside the window (updater.py, roadmap item 30); off = only when you press Install now
   window       "HH:MM-HH:MM" in the server's time; may cross midnight
   allow_minor  Stable only: also install 0.x -> 0.y by itself (patch updates only by default)
@@ -26,12 +28,13 @@ import sys as _sys
 from pathlib import Path as _P
 if str(_P(__file__).resolve().parents[0]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[0]))
-import json, os, re, threading, time, urllib.request
+import json, os, re, subprocess, threading, time, urllib.request
 
 REPO = "1maginated/sonomill"
 API = "https://api.github.com/repos/%s/releases?per_page=30" % REPO
 PAGE = "https://github.com/%s/releases/tag/%%s" % REPO
 WEEK_S = 7 * 24 * 3600
+BETA_S = 3600                           # Beta gets a pre-release after each merge, so it looks every hour
 RETRY_S = 6 * 3600
 LOOP_S = 3600
 CHANNELS = ("stable", "beta")
@@ -84,7 +87,10 @@ def installed(root=None):
         text = (root / "sonomill" / "__init__.py").read_text(encoding="utf-8")
         m = re.search(r'__version__\s*=\s*["\']([^"\']+)["\']', text)
         if m:
-            return m.group(1)
+            # 15 Dec 2026 (Beta channel): a Beta is only a tag (v0.3.1-beta.2) on a main commit whose __version__
+            # still says the last release, so a checkout sitting on that tag counts as the Beta. Without this the
+            # updater would install the same Beta again every night.
+            return max([m.group(1)] + [t for t in head_tags(root) if vkey(t)], key=lambda v: vkey(v) or ())
     except OSError:
         pass
     try:
@@ -92,6 +98,31 @@ def installed(root=None):
     except (OSError, ValueError, AttributeError):
         v = ""
     return v if vkey(v) else "0.0.0"
+
+
+_tags_cache = {}
+
+
+def head_tags(root=None, ttl=60):
+    """Version tags on the commit a git checkout is on, like ["0.3.1-beta.2"]; [] outside a checkout or when git
+    is missing. Kept for a minute, because the dashboard asks on every Updates panel load."""
+    root = _P(root) if root else _HERE
+    if not (root / ".git").exists():
+        return []
+    key, now = str(root), time.time()
+    hit = _tags_cache.get(key)
+    if hit and now - hit[0] < ttl:
+        return hit[1]
+    tags = []
+    try:
+        r = subprocess.run(["git", "-C", str(root), "tag", "--points-at", "HEAD"], capture_output=True, text=True,
+                           timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if r.returncode == 0:
+            tags = [norm(t) for t in r.stdout.split() if vkey(t)]
+    except (OSError, subprocess.SubprocessError, ValueError):
+        tags = []
+    _tags_cache[key] = (now, tags)
+    return tags
 
 
 def pick(releases, channel):
@@ -222,14 +253,14 @@ def _fetch():
 
 def _targets():
     try:
-        import health_alerts
+        from sonomill.ops import health_alerts
         return {k: v for k, v in health_alerts.targets().items() if v and k != "heartbeat"}
     except Exception:
         return {}
 
 
 def _send(title, text):
-    import health_alerts
+    from sonomill.ops import health_alerts
     return health_alerts.send(health_alerts.targets(), title, text, "info")
 
 
@@ -240,8 +271,16 @@ def status(now=None, st=None, cfg=None):
     cfg = settings() if cfg is None else cfg
     have = installed()
     latest = st.get("latest") if isinstance(st.get("latest"), dict) and st.get("channel") == cfg["channel"] else None
-    return {"enabled": cfg["check"], "channel": cfg["channel"], "installed": have, "latest": latest,
-            "newer": bool(cfg["check"] and latest and newer(latest.get("version"), have)),
+    is_newer = bool(cfg["check"] and latest and newer(latest.get("version"), have))
+    k = vkey(have)
+    # 15 Dec 2026 (item 30): a server moved from Beta back to Stable stays on its Beta until a newer release comes out;
+    # the page says which release that is (0.3.1-beta.4 waits for 0.3.1)
+    beta = bool(k and k[3] == 0)
+    return {"installed_beta": beta, "stable_from": "%d.%d.%d" % k[:3] if beta else None,
+            "enabled": cfg["check"], "channel": cfg["channel"], "installed": have, "latest": latest, "newer": is_newer,
+            # the updater will install it by itself in the window (Settings > Updates > auto)
+            "auto": bool(is_newer and cfg.get("auto") and allowed(have, latest.get("version"), cfg["channel"],
+                                                                   cfg.get("allow_minor"))[0]),
             "checked_at": st.get("checked_at"), "error": st.get("error"), "notified": st.get("notified")}
 
 
@@ -251,7 +290,7 @@ def _due(st, cfg, now):
     last_ok, last_try = st.get("checked_at") or 0, st.get("tried_at") or 0
     if st.get("error"):
         return now - last_try >= RETRY_S
-    return now - last_ok >= WEEK_S
+    return now - last_ok >= (BETA_S if cfg["channel"] == "beta" else WEEK_S)
 
 
 def check(now=None, force=False, log=None):
@@ -279,7 +318,9 @@ def check(now=None, force=False, log=None):
         if s["newer"] and st.get("notified") != s["latest"]["version"]:
             v = s["latest"]["version"]
             told = True
-            if _targets():
+            if s["auto"] and s["latest"].get("prerelease"):
+                pass        # a Beta the updater installs by itself: its "Sonomill updated to ..." message is the news
+            elif _targets():
                 try:
                     told = _send("Sonomill %s is out" % v,
                                  "Sonomill %s is out (you have %s). What's new: %s\nAdmin > Settings > Updates."

@@ -4,7 +4,7 @@ The main point: one listener never sees or changes another listener's data. Ever
 temporary users.json / users.secrets.json, made-up state folders and a fake Navidrome. Nothing touches the live server.
     python -m unittest tests.test_mydash -v
 """
-import json, shutil, sys, tempfile, types, unittest
+import json, shutil, sys, tempfile, time, types, unittest
 from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
@@ -42,8 +42,10 @@ def write_state(root, uid, marker):
         "mixes": [{"name": "Daily Mix 1: Sound " + marker, "tracks": [["a", True], ["b", False]]}]}), encoding="utf-8")
     (d / "discovery" / "trial-mix.tsv").write_text("video_id\tartist\ttitle\tscore\nv1\tTrial " + marker + "\tTry " + marker + "\t0\n",
                                                   encoding="utf-8")
-    (d / "discovery" / "state.json").write_text(json.dumps({"tracks": {"v1": {"status": "trial"}, "v2": {"status": "kept"}}}),
-                                                encoding="utf-8")
+    added = (date.today() - timedelta(days=3)).isoformat() + "T03:05:00"
+    (d / "discovery" / "state.json").write_text(json.dumps({"tracks": {
+        "trialsong01": {"status": "trial", "artist": "Trial " + marker, "title": "Try " + marker, "added": added},
+        "keptsong001": {"status": "kept", "artist": "Kept", "title": "Kept"}}}), encoding="utf-8")
 
 
 def fake_sources():
@@ -115,7 +117,7 @@ class MyDashTest(HomeTemp):
 
     def test_discovery_reads_own_trial_mix(self):
         d = mydash.discovery("u7")
-        self.assertEqual(d["picks"], [{"artist": "Trial LIS7", "title": "Try LIS7"}])
+        self.assertEqual(d["picks"], [{"id": "trialsong01", "artist": "Trial LIS7", "title": "Try LIS7", "days_left": 11, "kept": False}])
         self.assertEqual((d["on"], d["per_week"], d["outcomes"]), (True, 10, {"trial": 1, "kept": 1}))
 
     def test_overview_never_contains_another_listeners_data(self):
@@ -166,6 +168,9 @@ class MyDashTest(HomeTemp):
         self.assertIn("Saved", mydash.add_source("u7", "bandcamp", "https://artist.bandcamp.com/album/first", "First"))
         self.assertEqual([x["platform"] for x in mydash.sources("u7")], ["youtube", "soundcloud", "bandcamp"])
         self.assertEqual(mydash.sources("u7")[1]["state"], "waiting")      # read once the server's SoundCloud sync is on
+        with self.assertRaisesRegex(ValueError, "signs in to Spotify"):   # 18 Dec 2026: the real reason, not just "use a link"
+            mydash.add_source("u7", "deezer", "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", "x")
+        self.assertIn("Saved", mydash.add_source("u7", "deezer", "https://www.deezer.com/playlist/908622995", "Deezer list"))
         with self.assertRaises(ValueError):
             mydash.remove_source("u7", "nope")
 
@@ -208,6 +213,20 @@ class MyDashTest(HomeTemp):
         self.assertEqual(json.loads((mydash._prefs_file("u7")).read_text(encoding="utf-8"))["tempo_in_mixes"], "none")
         with self.assertRaises(ValueError):
             mydash.save_prefs("u7", {"tempo_in_mixes": "lots"})
+
+    def test_video_mixes_pref_asked_once_then_saved(self):
+        # 18 Dec 2026 (roadmap 48i step 2): each listener picks where long YouTube mixes go; Home asks until they pick.
+        p = mydash.prefs("u7")
+        self.assertIsNone(p["video_mixes"])
+        self.assertFalse(p["video_asked"])
+        self.assertEqual(p["video_default"], "list")
+        mydash.save_prefs("u7", {"video_mixes": "mixed"})
+        p = mydash.prefs("u7")
+        self.assertEqual((p["video_mixes"], p["video_asked"]), ("mixed", True))
+        self.assertFalse(mydash.prefs("u8")["video_asked"])
+        self.assertEqual(json.loads(mydash._prefs_file("u7").read_text(encoding="utf-8"))["video_mixes"], "mixed")
+        with self.assertRaises(ValueError):
+            mydash.save_prefs("u7", {"video_mixes": "sometimes"})
         mydash.save_prefs("u1", {"tempo_in_mixes": "fewer"})              # the owner may pick this too
         self.assertEqual(mydash.prefs("u1")["tempo_in_mixes"], "fewer")
         self.assertIn(mydash.prefs("u7")["tempo_default"], ("mixed", "fewer", "none"))
@@ -239,7 +258,7 @@ class NowPlayingTest(unittest.TestCase):
             {"id": "s9", "title": "Theirs", "artist": "X", "username": "lis2", "minutesAgo": 0},
             {"id": "s1", "title": "Low Tide", "artist": "Mara Vell", "album": "Harbour Lights", "coverArt": "al-1",
              "duration": 271, "username": "lis", "playerName": "AmpSonic", "minutesAgo": 1}]}}
-        n = mydash.now(dict(USER), sub)
+        n = mydash.now(dict(USER), sub, browser=({"title": "Browser song", "at": time.time()}, None))
         self.assertTrue(n["playing"])
         self.assertEqual((n["id"], n["title"], n["cover"], n["player"]), ("s1", "Low Tide", "al-1", "AmpSonic"))
 
@@ -251,14 +270,60 @@ class NowPlayingTest(unittest.TestCase):
             self.assertEqual(kw.get("type"), "recent")
             return {"albumList2": {"album": [{"id": "al-2", "name": "Slow Orbit", "artist": "Sora Minami", "coverArt": "al-2"}]}}
         sub.call.side_effect = call
-        n = mydash.now(dict(USER), sub)
+        n = mydash.now(dict(USER), sub, browser=(None, None))
         self.assertFalse(n["playing"])
         self.assertEqual((n["album"], n["artist"], n["cover"]), ("Slow Orbit", "Sora Minami", "al-2"))
 
     def test_now_is_empty_without_history(self):
         sub = mock.Mock()
         sub.call.return_value = {}
-        self.assertEqual(mydash.now(dict(USER), sub), {"playing": False})
+        self.assertEqual(mydash.now(dict(USER), sub, browser=(None, None)), {"playing": False})
+
+    # 19 Dec 2026: songs played in the browser (Web Scrobbler) show on Home too, as they do on the admin dashboard
+    def _sub(self, album=None):
+        sub = mock.Mock()
+        sub.call.side_effect = lambda view, **kw: ({"albumList2": {"album": [album]}} if album and view == "getAlbumList2.view" else {})
+        return sub
+
+    def test_browser_song_playing_now(self):
+        ping = {"title": "Night Drive", "artist": "Kai", "duration_ms": 200000, "music_service": "YouTube Music", "at": 1000}
+        n = mydash.now(dict(USER), self._sub(), browser=(ping, None), at=1100)
+        self.assertTrue(n["playing"])
+        self.assertEqual((n["id"], n["title"], n["artist"], n["player"]), (None, "Night Drive", "Kai", "YouTube Music in the browser"))
+        n = mydash.now(dict(USER), self._sub(), browser=(ping, None), at=1000 + 200 + 61)   # past its length: not playing
+        self.assertFalse(n["playing"])
+
+    def test_browser_ping_without_length_counts_for_ten_minutes(self):
+        ping = {"title": "Night Drive", "at": 1000}
+        self.assertTrue(mydash.now(dict(USER), self._sub(), browser=(ping, None), at=1000 + 599)["playing"])
+        self.assertFalse(mydash.now(dict(USER), self._sub(), browser=(ping, None), at=1000 + 601)["playing"])
+
+    def test_newer_browser_listen_beats_the_last_album(self):
+        album = {"id": "al-2", "name": "Slow Orbit", "artist": "Sora Minami", "played": "1970-01-01T00:16:40Z"}   # 1000
+        last = {"title": "Night Drive", "artist": "Kai", "listened_at": 2000}
+        n = mydash.now(dict(USER), self._sub(album), browser=(None, last), at=3000)
+        self.assertEqual((n["playing"], n["song"], n["artist"], n["where"]), (False, "Night Drive", "Kai", "in the browser"))
+        last["listened_at"] = 500
+        n = mydash.now(dict(USER), self._sub(album), browser=(None, last), at=3000)
+        self.assertEqual(n["album"], "Slow Orbit")
+
+    def test_album_without_played_date_loses_only_to_a_recent_browser_listen(self):
+        album = {"id": "al-2", "name": "Slow Orbit", "artist": "Sora Minami"}
+        last = {"title": "Night Drive", "artist": "Kai", "listened_at": 10_000}
+        self.assertEqual(mydash.now(dict(USER), self._sub(album), browser=(None, last), at=10_000 + 3600)["song"], "Night Drive")
+        self.assertEqual(mydash.now(dict(USER), self._sub(album), browser=(None, last), at=10_000 + 13 * 3600)["album"], "Slow Orbit")
+
+    def test_browser_listen_alone(self):
+        last = {"title": "Night Drive", "artist": "Kai", "listened_at": 10}
+        self.assertEqual(mydash.now(dict(USER), self._sub(), browser=(None, last), at=10 ** 9)["song"], "Night Drive")
+
+    def test_browser_reads_only_this_listeners_rows(self):
+        with mock.patch("sonomill.listening.ytlistens.read_listens", return_value=[{"title": "a", "listened_at": 1}]) as rl, \
+                mock.patch("sonomill.listening.ytlistens.now_playing", return_value=None) as np_:
+            ping, last = mydash._browser("u7")
+        rl.assert_called_once_with(uid="u7")
+        np_.assert_called_once_with("u7")
+        self.assertEqual(last["title"], "a")
 
 
 class OnboardingHistoryTest(HomeTemp):

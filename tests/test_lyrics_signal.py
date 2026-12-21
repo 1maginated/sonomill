@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import lyrics_signal as L  # noqa: E402
+from sonomill.lyrics import similarity as L  # noqa: E402
 
 
 def vecs():
@@ -54,7 +54,7 @@ class SignalTest(unittest.TestCase):
 
 class SimilarCliTest(unittest.TestCase):
     def test_similar_offers_the_lyrics_vectors(self):
-        import similar
+        from sonomill.discovery import similar
         self.assertEqual(similar.pick_models("lyrics", 0.5)[0], {"lyrics": 1.0})
 
 

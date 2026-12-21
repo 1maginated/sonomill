@@ -2,7 +2,8 @@
 // Any button with data-mix="<playlist id>" (the mix cards on Home and Mixes) opens the dialog: the songs, an "Add to" button
 // per song (static/addto.js), "Keep a copy" (a playlist of your own that Sonomill's next run won't replace) and, where
 // Navidrome shares this page's host name, a link that opens the mix in Navidrome. On Sonomill's own mixes, "More like
-// this" / "Less like this" steer the next mixes (item 28b, sonoweb/mixfeedback.py). Everything runs with your own login.
+// this" / "Less like this" steer the next mixes (item 28b, sonoweb/mixfeedback.py), and "Refresh now" asks for a new draw
+// of a Daily mix today (item 28c, mixrefresh.py). Everything runs with your own login.
 "use strict";
 (() => {
   const url = (p) => (typeof U === "function" ? U(p) : p.replace(/^\//, ""));
@@ -51,7 +52,9 @@
       <div class="row mixacts">
         <button type="button" class="primary" data-keep aria-expanded="false" aria-controls="mixKeep">Keep a copy</button>
         ${nav ? `<a class="as-btn" href="${e2(nav)}" target="_blank" rel="noopener">Open in Navidrome</a>` : ""}
+        ${m.refresh ? `<button type="button" data-refresh ${m.refresh.pending || !m.refresh.left ? "disabled" : ""}>${m.refresh.pending ? "Refreshing..." : "Refresh now"}</button>` : ""}
       </div>
+      ${m.refresh ? `<p class="muted small" data-refresh-note>${e2(refreshNote(m.refresh))}</p>` : ""}
       ${m.kind !== "other" ? `<div class="mixvote"><span class="muted small">Steer your next mixes</span>
         <div class="seg" role="group" aria-label="Steer your next mixes">
           <button type="button" data-vote="more" aria-pressed="${m.vote === "more"}">More like this</button>
@@ -71,6 +74,7 @@
     wireClose(d, opener);
     wireKeep(d, m);
     wireVote(d, m);
+    wireRefresh(d, m);
     const first = d.querySelector("[data-keep]"); if (first) first.focus();
   }
 
@@ -113,6 +117,28 @@
       } catch (x) { say(x.message); }
       finally { bs.forEach((x) => { x.disabled = false; }); }
     }));
+  }
+
+  // 28c: a new draw of one Daily mix today, a few times a day (mixrefresh.py); Sonomill's next run makes it
+  function refreshNote(r) {
+    if (r.pending) return "A new list is on its way. It's ready within about 10 minutes; open the mix again then.";
+    if (!r.left) return "You've used today's refreshes. Mixes change by themselves at 4 AM.";
+    return `Swaps today's songs for new ones. ${r.left} ${r.left === 1 ? "refresh" : "refreshes"} left today.`;
+  }
+
+  function wireRefresh(d, m) {
+    const b = d.querySelector("[data-refresh]"), note = d.querySelector("[data-refresh-note]");
+    if (!b) return;
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      try {
+        const r = await call("/api/playlists/refresh", { playlist: m.id });
+        m.refresh = { left: r.left, pending: true };
+        b.textContent = "Refreshing...";
+        say(r.message);
+      } catch (x) { b.disabled = false; say(x.message); }
+      if (note) note.textContent = refreshNote(m.refresh);
+    });
   }
 
   document.addEventListener("click", (ev) => {

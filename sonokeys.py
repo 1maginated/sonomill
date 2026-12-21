@@ -14,6 +14,7 @@ Where a value comes from (first match wins):
 Secrets are never printed, logged or sent back to a browser in full: status() gives "set" plus at most the last 4 characters.
 Standard library only, no side effects on import.
 """
+import hashlib
 import json
 import os
 import re
@@ -62,6 +63,21 @@ SERVICES = {
         "used_by": "discovery.py", "get_url": "https://www.last.fm/api/account/create",
         "get_hint": "Free. Create an API account on Last.fm and paste the API key (not the shared secret).",
         "placeholder": "32 letters and digits", "legacy": "lastfm.key"},
+    "mal_client_id": {
+        "label": "MyAnimeList Client ID", "kind": "secret",
+        "what": "Lets listeners connect their public MyAnimeList anime list on the You page, so openings and endings of the shows "
+                "they watch count toward their mixes and discovery. Sent only to MyAnimeList.",
+        "used_by": "taste_sources.py", "get_url": "https://myanimelist.net/apiconfig",
+        "get_hint": "Free. Create an API client on MyAnimeList (App Type: other) and paste its Client ID (not the secret).",
+        "placeholder": "32 letters and digits", "legacy": None},
+    # 18 Dec 2026 (roadmap 48e): recognise songs with missing tags by their sound
+    "acoustid_key": {
+        "label": "AcoustID key", "kind": "secret",
+        "what": "Lets Sonomill recognise songs whose tags are missing or only say \"Track 01\" by their sound, and suggest "
+                "the right artist, title and album. Only the audio fingerprint and the song's length are sent, to AcoustID.",
+        "used_by": "sonomill/tags/soundid.py (needs fpcalc from Chromaprint)", "get_url": "https://acoustid.org/new-application",
+        "get_hint": "Free. Sign in on AcoustID, register an application and paste its API key.",
+        "placeholder": "10 letters and digits", "legacy": None},
     "ai_api_key": {
         "label": "Hosted AI key", "kind": "secret",
         "what": "Only for ai_backend \"openai\": a hosted OpenAI-style service at ai_url (OpenRouter, Google AI Studio's OpenAI "
@@ -84,9 +100,24 @@ SERVICES = {
         "legacy": None},
     "backup_password": {
         "label": "Backup password", "kind": "secret", "local_only": True,
-        "what": "Encrypts the backup. Made on the first run; print it with `python backup.py password` and keep it off this machine. "
+        "what": "Encrypts the backup. Made on the first run; print it with `sonomill script backup.py password` and keep it off this machine. "
                 "Change it only when restoring onto a new machine: a different password cannot open the existing backup.",
         "used_by": "backup.py", "get_url": "", "get_hint": "Made for you on the first backup.", "placeholder": "", "legacy": None},
+    # 18 Dec 2026 (roadmap 58): cover AI through Cloudflare Workers AI on a PC with no graphics card
+    "cloudflare_account_id": {
+        "label": "Cloudflare account ID", "kind": "secret",
+        "what": "Only for cover AI in the cloud (Settings > Covers > Where it runs > Cloud service). The ID shown on your "
+                "Cloudflare dashboard; it goes with the token below.",
+        "used_by": "sonomill/covers/cloud.py", "get_url": "https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/",
+        "get_hint": "Cloudflare dashboard > Workers AI > Use REST API shows the account ID.", "placeholder": "32 letters and numbers",
+        "legacy": None},
+    "cloudflare_ai_token": {
+        "label": "Cloudflare Workers AI token", "kind": "secret",
+        "what": "A Cloudflare API token with Workers AI permission. Each cover's thumbnail and a fixed prompt go to Cloudflare; "
+                "the free daily allowance covers about 70 covers, and Sonomill stops at the daily number you set.",
+        "used_by": "sonomill/covers/cloud.py", "get_url": "https://developers.cloudflare.com/workers-ai/get-started/rest-api/",
+        "get_hint": "Workers AI > Use REST API > Create a Workers AI API Token.", "placeholder": "40 letters, numbers, - and _",
+        "legacy": None},
     "ntfy_url": {
         "label": "Phone alerts (ntfy)", "kind": "secret",
         "what": "An ntfy topic address, e.g. https://ntfy.sh/sonomill-<something only you know>. Install the free ntfy app, "
@@ -108,6 +139,19 @@ SERVICES = {
         "used_by": "health_alerts.py", "get_url": "https://healthchecks.io/",
         "get_hint": "Create a check with period 10 minutes and grace 20 minutes, and paste its ping URL.",
         "placeholder": "https://hc-ping.com/<uuid>", "legacy": None},
+    "lidarr_url": {
+        "label": "Lidarr address", "kind": "secret",
+        "what": "Optional, for people who already run Lidarr: where it answers, e.g. http://localhost:8686. With its API key "
+                "below, Sonomill can hand an album to Lidarr to get instead of downloading it itself.",
+        "used_by": "sonomill/ops/lidarr.py", "get_url": "https://wiki.servarr.com/lidarr",
+        "get_hint": "The address you open Lidarr at in a browser, without anything after the port.",
+        "placeholder": "http://localhost:8686", "legacy": None},
+    "lidarr_api_key": {
+        "label": "Lidarr API key", "kind": "secret",
+        "what": "Lidarr's own key. It only goes to the Lidarr address above.",
+        "used_by": "sonomill/ops/lidarr.py", "get_url": "https://wiki.servarr.com/lidarr/settings#security",
+        "get_hint": "Lidarr > Settings > General > Security > API Key.", "placeholder": "32 letters and numbers",
+        "legacy": None},
 }
 
 # Logins kept as files (cookies). Their paths live in config.json; they are full logins, so only the owner changes them.
@@ -122,6 +166,30 @@ COOKIE_SETTINGS = {
     "bandcamp_cookies": {"label": "Bandcamp cookies", "path": ("sources", "bandcamp_cookies"),
                          "what": "bandcampsync's cookies.txt, only for downloading albums you bought (sources.bandcamp_purchases).",
                          "get_url": "https://github.com/meeb/bandcampsync#usage"},
+}
+
+# 19 Dec 2026 (roadmap 61, owner's notes: "it should only be green if Sonomill can ping the service"). Rows that only work
+# together share one test (sonomill/settings/keytest.py), and a test result counts only for the values it was made with.
+TEST_GROUPS = {"cloudflare_account_id": ("cloudflare_account_id", "cloudflare_ai_token"),
+               "cloudflare_ai_token": ("cloudflare_account_id", "cloudflare_ai_token"),
+               "backup_repository": ("backup_repository", "backup_password"),
+               "backup_password": ("backup_repository", "backup_password"),
+               "lidarr_url": ("lidarr_url", "lidarr_api_key"), "lidarr_api_key": ("lidarr_url", "lidarr_api_key")}
+# The shapes services really use, so a wrong paste (an app name for a Client ID, the shared secret's label ...) is caught
+# before it is saved. Only shapes the service documents; anything else is left to the Test.
+_HEX32 = re.compile(r"^[0-9A-Fa-f]{32}$")
+SHAPES = {
+    "lastfm_api_key": (_HEX32, "A Last.fm API key is 32 characters, only digits and the letters a to f. Copy the API key from "
+                               "your Last.fm API account page (not the shared secret)."),
+    "mal_client_id": (_HEX32, "A MyAnimeList Client ID is 32 characters, only digits and the letters a to f. The name you gave "
+                              "the app is not it: open myanimelist.net/apiconfig, edit your app and copy its Client ID."),
+    "cloudflare_account_id": (_HEX32, "A Cloudflare account ID is 32 characters, only digits and the letters a to f."),
+    "lidarr_api_key": (_HEX32, "A Lidarr API key is 32 characters, only digits and the letters a to f (Lidarr > Settings > "
+                               "General > Security)."),
+    "ntfy_url": (re.compile(r"^https?://[^\s/]+/[^\s]+$"), "Use the whole topic address, like https://ntfy.sh/your-topic."),
+    "alert_webhook_url": (re.compile(r"^https?://\S+$"), "Use the whole webhook address, starting with https://."),
+    "heartbeat_url": (re.compile(r"^https?://\S+$"), "Use the whole ping address, starting with https://."),
+    "lidarr_url": (re.compile(r"^https?://[^\s/]+(:\d+)?/?$"), "Use the address Lidarr opens at, like http://localhost:8686."),
 }
 
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
@@ -227,8 +295,38 @@ def status(include_local=True):
         rows.append({"id": name, "label": s["label"], "kind": s["kind"], "what": s["what"], "used_by": s["used_by"],
                      "get_url": s["get_url"], "get_hint": s["get_hint"], "placeholder": s["placeholder"],
                      "local_only": bool(s.get("local_only")), "set": bool(v), "source": src, "shown": mask(name, v),
-                     "env": "SONO_" + name.upper(), "editable": src != "env"})
+                     "env": "SONO_" + name.upper(), "editable": src != "env", "test": last_test(name) if v else None})
     return rows
+
+
+# ---- tests (roadmap 61) ------------------------------------------------------------------------------------------------
+def _sig(name):
+    """A short fingerprint of the values a test of this row uses, so a result stops counting once any of them changes.
+    Kept only in the private store, next to the values themselves."""
+    vals = "\0".join(get(n) for n in TEST_GROUPS.get(name, (name,)))
+    return hashlib.sha256(vals.encode("utf-8")).hexdigest()[:16]
+
+
+def record_test(name, ok, why, at=None):
+    """Save a test result for this row (and the rows tested with it). ok: True, False, or None when it could not be tried."""
+    if name not in SERVICES:
+        raise KeyError(name)
+    res = {"ok": ok, "why": str(why or "")[:300], "at": int(at if at is not None else time.time()), "sig": _sig(name)}
+    with _LOCK:
+        d = _read_store()
+        tests = d.setdefault("_tests", {})
+        for n in TEST_GROUPS.get(name, (name,)):
+            tests[n] = res
+        _write_store(d)
+    return {k: v for k, v in res.items() if k != "sig"}
+
+
+def last_test(name):
+    """{"ok", "why", "at"} of the newest test made with today's values, else None."""
+    t = (_read_store().get("_tests") or {}).get(name)
+    if not isinstance(t, dict) or t.get("sig") != _sig(name):
+        return None
+    return {"ok": t.get("ok"), "why": t.get("why") or "", "at": t.get("at")}
 
 
 # ---- writing --------------------------------------------------------------------------------------------------------
@@ -245,6 +343,9 @@ def validate(name, value):
         raise ValueError("Use an e-mail address (you@example.com) or a web address that starts with https://.")
     if SERVICES[name]["kind"] == "secret" and " " in v:
         raise ValueError("Keys have no spaces. Check that only the key was copied.")
+    shape = SHAPES.get(name)
+    if shape and not shape[0].match(v):
+        raise ValueError(shape[1])
     return v
 
 

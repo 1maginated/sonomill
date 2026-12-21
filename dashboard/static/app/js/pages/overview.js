@@ -74,7 +74,7 @@ function bars14(days) {
     `<i style="--k:${k};height:${Math.max(4, Math.round((100 * (n || 0)) / max))}%"${est ? ' data-est="1"' : ''} title="${esc(day)}: ${n}${est ? ' (estimate, server was off)' : ''}"></i>`).join('')}</div>`;
 }
 function musicHtml(m) {
-  const L = m.listening, N = m.now, P = m.pipeline, R = m.review, C = m.covers;
+  const L = m.listening, N = m.now, P = m.pipeline, C = m.covers;
   if (!L && !N && !P) return waiting('Loading listening and library');
   const parts = [];
   if (N && N.now && N.now.title) {
@@ -98,7 +98,6 @@ function musicHtml(m) {
     prog.push(['Loudness measured', P.rg_measured, P.library, 'pipeline.data.rg_measured']);
   }
   if (C && C.made != null) prog.push(['Square covers made', C.made, (C.made || 0) + (C.to_outpaint || 0), 'covers.data.made']);
-  if (R && R.applied != null && R.approved) prog.push(['Covers in the MP3s', R.applied, R.approved, 'review.data.applied']);
   if (prog.length) {
     parts.push(`<div class="mini-h"><span>Library work</span><a class="more" href="#/library">Open Library ${icon('arrow-right')}</a></div><div class="progs">${prog.map(([l, a, b, s]) => {
       const p = b ? Math.min(100, Math.round((100 * (a || 0)) / b)) : 0;
@@ -135,7 +134,7 @@ function runningHtml(f) {
   (metric(f, 'scheduled_tasks') || []).forEach(s => { sched[s.name] = s; });
   const all = f.tasks || [];
   const run = all.filter(t => t.state === 'running' || t.state === 'waiting');
-  const stuck = all.filter(t => t.state === 'stale' && !isLabTask(t)), labStuck = all.filter(t => t.state === 'stale' && isLabTask(t));
+  const stuck = all.filter(t => t.state === 'stale' && !isLabTask(t));
   const row = t => {
     const s = sched[t.title];
     // 23 Nov 2026 (UI-05): a long-running task (Now Playing poll, receiver) says how long its process has run, so it is not
@@ -147,8 +146,8 @@ function runningHtml(f) {
     return `<a class="job" href="${esc(t.link || '#/system/jobs')}" data-state="${esc(t.state)}"><span class="dot" data-s="${t.state === 'stale' ? 'warn' : 'run'}" aria-hidden="true"></span>
       <b>${esc(t.title)}</b>${prog}<span class="muted">${esc(beat)}</span>${t.state === 'stale' ? '<span class="tag">Stuck</span>' : ''}</a>`;
   };
-  if (!run.length && !stuck.length) return `<p class="calm-line">${icon('circle-check')}Nothing running right now.${labStuck.length ? ` <a href="#/project/lab">${labStuck.length} Lab ${plural(labStuck.length, 'job', 'jobs')} stuck</a>` : ''}</p>`;
-  return `<div class="jobs">${stuck.map(row).join('')}${run.map(row).join('')}</div>${labStuck.length ? `<p class="sx-foot"><a href="#/project/lab">${labStuck.length} Lab ${plural(labStuck.length, 'job has', 'jobs have')} stopped updating</a> (not counted above).</p>` : ''}`;
+  if (!run.length && !stuck.length) return `<p class="calm-line">${icon('circle-check')}Nothing running right now.</p>`;
+  return `<div class="jobs">${stuck.map(row).join('')}${run.map(row).join('')}</div>`;
 }
 
 /* ---------- page ---------- */
@@ -176,7 +175,7 @@ export function mount(root, ctx = {}) {
   const hidden = prefs.overview();
   ['needs', 'safety', 'music', 'server', 'running'].forEach(k => { const s = root.querySelector('#sx-' + k); if (s) s.hidden = hidden[k] === false; });
   const $ = id => root.querySelector('#' + id);
-  const music = { listening: null, now: null, pipeline: null, review: null, covers: null };
+  const music = { listening: null, now: null, pipeline: null, covers: null };
 
   function draw() {
     const f = store.get('feed'), err = store.get('feedErr');
@@ -199,15 +198,14 @@ export function mount(root, ctx = {}) {
     const run = (f.tasks || []).filter(t => t.state === 'running').length;
     text(subOf(root, 'running'), run ? run + ' running' : '');
     const tool = (f.health || {}).tooling || 0;
-    put($('td-tool'), tool ? `<a href="#/system/health">${icon('flask-conical')}${tool} dashboard and Lab ${plural(tool, 'notice', 'notices')}</a> <span>kept out of the count above</span>` : '');
+    put($('td-tool'), tool ? `<a href="#/system/health">${icon('flask-conical')}${tool} dashboard ${plural(tool, 'notice', 'notices')}</a> <span>kept out of the count above</span>` : '');
   }
-  const drawMusic = () => put(bodyOf(root, 'music'), musicHtml({ listening: music.listening, now: music.now, pipeline: music.pipeline, review: music.review, covers: music.covers }));
+  const drawMusic = () => put(bodyOf(root, 'music'), musicHtml({ listening: music.listening, now: music.now, pipeline: music.pipeline, covers: music.covers }));
 
   const watchers = [
     watchPanel(bodyOf(root, 'music'), 'listening', 120, r => { music.listening = r && r.data; drawMusic(); }),
     watchPanel(bodyOf(root, 'music'), 'listening_now', 30, r => { music.now = r && r.data; drawMusic(); }),
     watchPanel(bodyOf(root, 'music'), 'pipeline', 300, r => { music.pipeline = r && r.data; drawMusic(); }),
-    watchPanel(bodyOf(root, 'music'), 'review', 120, r => { music.review = r && r.data; drawMusic(); }),
     watchPanel(bodyOf(root, 'music'), 'covers', 300, r => { music.covers = r && r.data; drawMusic(); }),
   ];
   draw();

@@ -7,7 +7,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-import lmroom  # noqa: E402
+from sonomill.models import lmroom  # noqa: E402
 
 OLD = int((time.time() - 3600) * 1000)
 

@@ -30,9 +30,13 @@ PLATFORMS = {
                    "a SoundCloud playlist link like https://soundcloud.com/artist/sets/name"),
     "bandcamp": ("Bandcamp", re.compile(r"^https://[a-z0-9-]{1,63}\.bandcamp\.com/(album|track)/[A-Za-z0-9_-]{1,120}/?$"),
                  "a Bandcamp album link like https://artist.bandcamp.com/album/name"),
+    # 18 Dec 2026 (roadmap item 52): only the track list is read; each song is found on YouTube Music
+    "deezer": ("Deezer", re.compile(r"^https://(www\.)?deezer\.com/([a-z]{2}(-[a-z]{2})?/)?playlist/\d{1,15}/?(\?[A-Za-z0-9_=&.-]*)?$"),
+               "a public Deezer playlist link like https://www.deezer.com/playlist/1234567890"),
 }
 POOLS = ("default", "shared", "own")
 TEMPO_CHOICES = ("default", "mixed", "fewer", "none")   # 9 Dec 2026 (roadmap item 15): Slowed / Sped Up songs in my mixes
+VIDEO_CHOICES = ("never", "list", "mixed")              # 18 Dec 2026 (roadmap 48i step 2): long YouTube mixes (mixlist.py)
 PREFS_FILE = "listener-prefs.json"
 
 
@@ -136,7 +140,7 @@ def _review(r, today):
 def numbers(uid):
     """30 Nov 2026: the headline numbers, from the same helper the admin Listeners page uses (C:\\navidrome\\listenstats.py),
     so both pages agree: Navidrome plays for 7 days, 14 days and all time, library songs, and source songs on disk."""
-    import listenstats
+    from sonomill.listening import listenstats
     return listenstats.numbers(uid, srcmod=_srcmod())
 
 
@@ -170,32 +174,65 @@ def taste(uid):
 
 # ------------------------------------------------------------------------------------------------------------ discovery
 def discovery(uid):
-    """This week's Discovery picks (the trial mix) and how past weeks went."""
+    """This listener's Discovery songs on trial, newest first, with the days left on each trial and any Keep / Not for me
+    they chose (20 Dec 2026, roadmap 68: picks they dropped are left out), and how past weeks went."""
     u = _users()
     try:
         rec = u.get(uid)
     except KeyError:
         rec = {}
     on = bool((rec.get("features") or {}).get("discovery"))
-    per_week = (rec.get("budgets") or {}).get("trial_per_week")
+    budgets = rec.get("budgets") or {}
+    per_week = budgets.get("trial_per_week")
+    trial_days = int(budgets.get("trial_days") or 14)
     d = _state(uid) / "discovery"
-    picks = []
-    try:
-        lines = (d / "trial-mix.tsv").read_text(encoding="utf-8").splitlines()
-        head = lines[0].split("\t") if lines else []
-        for ln in lines[1:]:
-            row = dict(zip(head, ln.split("\t")))
-            if row.get("title"):
-                picks.append({"artist": row.get("artist") or "", "title": row["title"]})
-    except OSError:
-        pass
+    from sonomill.discovery import choices
     st = _read_json(d / "state.json", {}) or {}
+    tracks = st.get("tracks") or {}
+    chosen = choices.pending(d, tracks)
+    now = datetime.now().astimezone()
+    picks = []
+    for vid, t in tracks.items():
+        if t.get("status") != "trial" or not t.get("title") or chosen.get(vid) == "drop":
+            continue
+        picks.append({"id": vid, "artist": t.get("artist") or "", "title": t["title"], "added": str(t.get("added") or ""),
+                      "days_left": choices.days_left(t, now, trial_days), "kept": chosen.get(vid) == "keep"})
+    picks.sort(key=lambda p: p["added"], reverse=True)
+    for p in picks:
+        p.pop("added")
     counts = {}
-    for t in (st.get("tracks") or {}).values():
+    for t in tracks.values():
         s = str(t.get("status") or "?")
         counts[s] = counts.get(s, 0) + 1
-    return {"on": on, "per_week": per_week, "picks": picks[:40], "total_picks": len(picks), "age_s": _age(d / "trial-mix.tsv"),
-            "outcomes": {k: v for k, v in counts.items() if k != "replaced"}}
+    return {"on": on, "per_week": per_week, "trial_days": trial_days, "picks": picks[:40], "total_picks": len(picks),
+            "age_s": _age(d / "state.json"), "outcomes": {k: v for k, v in counts.items() if k != "replaced"}}
+
+
+def discovery_choose(uid, vid, choice):
+    """Keep / Not for me / take back on one of this listener's own trial songs (choices.choose). -> message."""
+    from sonomill.discovery import choices
+    return choices.choose(_state(uid) / "discovery", vid, choice)
+
+
+def discovery_file(uid, vid):
+    """The audio file of one of this listener's own trial songs, for Play on the card. Raises ValueError otherwise.
+    No path is built from the request: the id must be one of the listener's trial songs in Discovery's state, and the
+    file is picked from what is actually in their trial folder (CodeQL py/path-injection, 20 Dec 2026)."""
+    from sonomill.discovery import choices
+    vid = str(vid or "")
+    tracks = (_read_json(_state(uid) / "discovery" / "state.json", {}) or {}).get("tracks") or {}
+    t = tracks.get(vid) if choices.YT_ID.match(vid) else None
+    if not t or t.get("status") != "trial":
+        raise ValueError("That song isn't one of your Discovery picks.")
+    folder = Path(str(_users().trial_dir(uid))).resolve()
+    try:
+        found = {p.stem: p for p in folder.glob("*.mp3") if p.is_file()}
+    except OSError:
+        found = {}
+    f = found.get(vid)
+    if f is None or f.resolve().parent != folder:
+        raise ValueError("That song hasn't finished downloading yet. Try again later.")
+    return str(f)
 
 
 # ------------------------------------------------------------------------------------------------------------ mixes
@@ -210,6 +247,8 @@ def _kind(name):
         return "daily"
     if "discovery" in n or "trial" in n:
         return "discovery"
+    if n.startswith("daily - "):     # 15 Dec 2026: daily-mixes.py names its lists "Daily - <genre or mood>", "Daily - Wild Card"
+        return "daily"
     if n.startswith("[box]"):
         return "box"
     if n.startswith("sonomill - ") or n in ("starter mix", "new for you", "requested"):
@@ -232,9 +271,36 @@ def mixes(user, sub):
     return out
 
 
-def now(user, sub):
+PING_IDLE_S = 600            # a browser "playing now" ping with no song length counts as playing for 10 minutes
+
+
+def _browser(uid):
+    """(playing-now ping, newest listen) of this listener's browser (Web Scrobbler through listen_receiver.py), each a
+    dict or None. 19 Dec 2026: the Home hero read only Navidrome, so songs played in the browser never showed there."""
+    try:
+        from sonomill.listening import ytlistens
+        if not ytlistens.ENABLED:
+            return None, None
+        rows = ytlistens.read_listens(uid=uid)
+        return ytlistens.now_playing(uid), (rows[-1] if rows else None)
+    except Exception:
+        return None, None
+
+
+def _iso_epoch(v):
+    try:
+        return datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def now(user, sub, browser=None, at=None):
     """8 Dec 2026 (Front room): the Home hero. The song this listener is playing now (Navidrome's getNowPlaying lists every
-    user's players, so only their own entry is kept), else the album they played last, else nothing."""
+    user's players, so only their own entry is kept), else the album they played last, else nothing.
+    19 Dec 2026: songs played in the browser count too. A browser song that is still playing shows when no player in
+    Navidrome is playing; the last browser listen wins over the last album when it is newer (an album with no "played"
+    date loses to a browser listen from the last 12 hours). browser: (ping, last listen) for tests; at: the time now."""
+    at = time.time() if at is None else at
     res = sub.call("getNowPlaying.view") or {}
     entries = (res.get("nowPlaying") or {}).get("entry") or []
     mine = [e for e in entries if str(e.get("username") or "") == user["username"]]
@@ -243,10 +309,27 @@ def now(user, sub):
         return {"playing": True, "id": e.get("id"), "title": e.get("title") or "", "artist": e.get("artist") or "",
                 "album": e.get("album") or "", "cover": e.get("coverArt") or None, "duration": int(e.get("duration") or 0),
                 "player": e.get("playerName") or "", "minutes_ago": int(e.get("minutesAgo") or 0)}
+    ping, last = browser if browser is not None else _browser(user.get("uid"))
+    if isinstance(ping, dict) and ping.get("title"):
+        try:
+            t, dur = float(ping["at"]), float(ping.get("duration_ms") or 0) / 1000.0
+        except (KeyError, TypeError, ValueError):
+            t = None
+        if t is not None and t - 60 <= at < t + ((dur + 60) if dur else PING_IDLE_S):
+            return {"playing": True, "id": None, "title": ping["title"], "artist": ping.get("artist") or "", "album": "",
+                    "cover": None, "duration": int(dur), "player": "%s in the browser" % (ping.get("music_service") or "YouTube"),
+                    "minutes_ago": max(0, int((at - t) // 60))}
     res = sub.call("getAlbumList2.view", type="recent", size=1) or {}
     albums = (res.get("albumList2") or {}).get("album") or []
-    if albums:
-        a = albums[0]
+    album = albums[0] if albums else None
+    if isinstance(last, dict) and last.get("title") and isinstance(last.get("listened_at"), (int, float)):
+        played = _iso_epoch(album.get("played")) if album else None
+        if album is None or (played is not None and last["listened_at"] > played) or \
+                (played is None and at - last["listened_at"] < 12 * 3600):
+            return {"playing": False, "song": last["title"], "artist": last.get("artist") or "", "cover": None,
+                    "where": "in the browser", "at": int(last["listened_at"])}
+    if album:
+        a = album
         return {"playing": False, "album": a.get("name") or "", "artist": a.get("artist") or "", "cover": a.get("coverArt") or None,
                 "album_id": a.get("id")}
     return {"playing": False}
@@ -359,10 +442,17 @@ def add_source(uid, platform, link, name, dry=False):
     if not cfg["self_sources"]:
         raise ValueError("Adding playlists yourself is switched off on this server. Ask the admin.")
     if platform not in PLATFORMS:
-        raise ValueError("Pick YouTube, SoundCloud or Bandcamp.")
+        raise ValueError("Pick YouTube, SoundCloud, Bandcamp or Deezer.")
     label, rx, hint = PLATFORMS[platform]
     link = str(link or "").strip()
     if not rx.match(link):
+        try:                                   # 18 Dec 2026: a Spotify, Tidal or Apple Music link gets the real reason
+            from sonomill.ops import playlist_sync
+            svc = playlist_sync.parse_link(link)[0]
+        except Exception:
+            svc = None
+        if svc in getattr(playlist_sync, "NOT_YET", {}):
+            raise ValueError(playlist_sync.NOT_YET[svc] + " Deezer playlists work today.")
         raise ValueError("Use %s." % hint)
     u = _users()
     raw = _read_json(u.CONFIG, {}) or {}
@@ -473,7 +563,7 @@ def prefs(uid):
             "discovery_max": S.dash()["discovery_max_per_week"],
             "discovery_locked": owner,
             "onboarding_pool": user_pool(uid) or "default", "pool_default": S.onboarding()["pool"],
-            "notifications": None, **_tempo_prefs(uid)}
+            "notifications": None, **_tempo_prefs(uid), **_video_prefs(uid)}
 
 
 def _tempo_prefs(uid):
@@ -483,12 +573,26 @@ def _tempo_prefs(uid):
     try:
         import mixplan
         import sonopaths
-        import tempo_tags
+        from sonomill.audio import tempo_tags
         st = tempo_tags.settings(mixplan.read_config(sonopaths.CONFIG_FILE))
     except Exception:
         st = {"enabled": True, "mixes": "mixed", "names": {"slowed": "Slowed"}, "fewer_share": 0.25}
     return {"tempo_in_mixes": p if p in TEMPO_CHOICES else "default", "tempo_default": st["mixes"],
             "tempo_on": bool(st["enabled"]), "tempo_share": st["fewer_share"]}
+
+
+def _video_prefs(uid):
+    """The listener's "video_mixes" choice (never | list | mixed), None until they pick, and the server default.
+    video_asked is False until they pick, so Home asks them once (owner, 18 Dec 2026: each listener decides)."""
+    p = (_read_json(_prefs_file(uid), {}) or {}).get("video_mixes")
+    try:
+        import mixlist
+        import mixplan
+        import sonopaths
+        default = mixlist.video_default(mixplan.read_config(sonopaths.CONFIG_FILE))
+    except Exception:
+        default = "list"
+    return {"video_mixes": p if p in VIDEO_CHOICES else None, "video_default": default, "video_asked": p in VIDEO_CHOICES}
 
 
 def save_prefs(uid, changes):
@@ -519,6 +623,18 @@ def save_prefs(uid, changes):
         tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
         tmp.replace(f)
         msgs.append("slowed versions")
+    if "video_mixes" in changes:
+        v = str(changes["video_mixes"])
+        if v not in VIDEO_CHOICES:
+            raise ValueError("Unknown choice.")
+        f = _prefs_file(uid)
+        cur = _read_json(f, {}) or {}
+        cur["video_mixes"] = v
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_name(f.name + ".tmp")
+        tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+        tmp.replace(f)
+        msgs.append("YouTube mixes")
     if "discovery" in changes or "discovery_per_week" in changes:
         if uid == u.OWNER_UID:
             raise ValueError("Your own Discovery settings stay in users.py.")

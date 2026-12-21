@@ -7,9 +7,9 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _fixtures import load_script  # noqa: E402
-import lyrics_marks as M  # noqa: E402
+from sonomill.lyrics import marks as M  # noqa: E402
 
-E = load_script("lyrics-embed.py", "lyrics_embed_under_test")
+E = load_script("sonomill/lyrics/embed.py", "lyrics_embed_under_test")
 LONG = "\n".join(["line %d with some real words about love and rain" % k for k in range(6)])
 
 
@@ -93,6 +93,69 @@ class EmbedTest(unittest.TestCase):
                                 settings={"similarity_on": False}), 0)
         self.assertEqual(fake.seen, [])
         self.assertFalse(self.cache.exists())
+
+    # 17 Dec 2026: the nightly digest stopped this step at 900 s on 16 Dec, and the cache was only written at the very end.
+    def _many(self, n):
+        for k in range(n):
+            self.song("s%03d" % k, LONG + "\nsong %d" % k)
+
+    def test_budget_stops_new_batches_and_keeps_what_was_done(self):
+        self._many(70)                                   # three batches of 32
+        ticks = iter([0, 0, 0, 1, 500, 501, 502])  # start, last save, then one look per batch
+        clock = lambda: next(ticks)                      # noqa: E731
+        n, new, left = E.update(self.lib, self.cache, FakeEmbed(), budget=300, save_every=0, clock=clock)
+        self.assertEqual((new, left), (64, 6))
+        self.assertEqual(n, 64)
+        self.assertEqual(len(np.load(self.cache)["ids"]), 64)
+        n, new, left = E.update(self.lib, self.cache, FakeEmbed())
+        self.assertEqual((n, new, left), (70, 6, 0))
+
+    def test_progress_is_saved_while_it_works(self):
+        self._many(40)
+        saved = []
+
+        class Stop(Exception):
+            pass
+
+        def embed(texts):
+            if saved:                                      # the second batch fails, like a run that gets stopped
+                raise Stop()
+            return FakeEmbed()(texts)
+
+        real = E._save
+
+        def spy(cache, model, keep):
+            saved.append(len(keep))
+            return real(cache, model, keep)
+        E._save = spy
+        ticks = iter(range(0, 10000, 200))
+        try:
+            with self.assertRaises(Stop):
+                E.update(self.lib, self.cache, embed, save_every=100, clock=lambda: next(ticks))
+        finally:
+            E._save = real
+        self.assertEqual(len(np.load(self.cache)["ids"]), 32)
+
+    def test_changed_lyrics_keep_the_old_vector_until_the_new_one_is_made(self):
+        self.song("a", LONG)
+        E.update(self.lib, self.cache, FakeEmbed())
+        (self.lib / "a.txt").write_text(LONG + "\nnew verse", encoding="utf-8")
+        ticks = iter([0, 0, 999, 999])
+        n, new, left = E.update(self.lib, self.cache, FakeEmbed(), budget=10, save_every=0, clock=lambda: next(ticks))
+        self.assertEqual((n, new, left), (1, 0, 1))
+        n, new, left = E.update(self.lib, self.cache, FakeEmbed())
+        self.assertEqual((n, new, left), (1, 1, 0))
+
+    def test_main_prints_what_waits(self):
+        self._many(3)
+        from io import StringIO
+        from contextlib import redirect_stdout
+        buf = StringIO()
+        with redirect_stdout(buf):
+            self.assertEqual(E.main(["--music-dir", str(self.lib), "--cache", str(self.cache), "--budget", "0"],
+                                    embed=FakeEmbed(), settings={"similarity_on": True}), 0)
+        self.assertIn("3 embedded this run", buf.getvalue())
+        self.assertNotIn("wait for the next run", buf.getvalue())
 
 
 if __name__ == "__main__":

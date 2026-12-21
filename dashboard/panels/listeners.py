@@ -317,7 +317,7 @@ def _activity(r, owner, ndid, held, con):
         try:
             since = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(time.time() - 7 * 86400))
             import ndread   # 21 Nov 2026 (listener isolation): count in this person's own library only
-            lib, lib_args = ndread.lib_sql("", uid, con)
+            lib, lib_args = ndread.lib_sql("", uid, con, own_only=True)   # shared collections are not songs they added
             paths = [str(p).replace("\\", "/") for (p,) in con.execute("select path from media_file where created_at > ? and" + lib,
                                                                          [since] + lib_args)]
             out["added7"] = sum(1 for p in paths if p.startswith(tuple(U.OWNER_FOLDERS))) if owner else len(paths)
@@ -379,7 +379,7 @@ def _nd():
     con = ndread.connect(row_factory=None)
     try:
         acc = {r[0]: {"login": r[1], "name": r[2], "admin": bool(r[3])} for r in con.execute("select id, user_name, name, is_admin from user")}
-        import listenstats        # 30 Nov 2026: the same counts My music shows (C:\navidrome\listenstats.py)
+        from sonomill.listening import listenstats        # 30 Nov 2026: the same counts My music shows (C:\navidrome\listenstats.py)
         for uid_, n in listenstats.nd_counts(con).items():
             if uid_ in acc:
                 acc[uid_].update(plays14=n["plays_14d"], plays7=n["plays_7d"], plays_all=n["plays_all"], last_play=n["last_play"])
@@ -509,7 +509,7 @@ def get():
     data = {
         "multiuser": on, "multiuser_raw": bool(raw.get("multiuser")), "env_override": os.environ.get("SONO_MULTIUSER") or None,
         "pool_rule": raw.get("owner_pool_rule") is True, "owner_state": raw.get("owner_state") or "legacy",
-        "ramp": bool(raw.get("new_listener_ramp")),
+        "ramp": bool(raw.get("new_listener_ramp")), "hide_titles": raw.get("hide_listener_titles") is True,
         "devices": devices, "enforcing": _enforcing(), "tailnet": ts, "tailscale": bool(ts), "server_ip": U.sonopaths.TAILSCALE_IP,
         "people": people, "candidates": candidates, "nd_error": nd_err, "load_error": err,
         "features": [{"id": f, "label": FEATURE_INFO[f][0], "help": FEATURE_INFO[f][1], "owner_only": f in OWNER_ONLY} for f in U.FEATURES],
@@ -531,9 +531,23 @@ def get():
         "resets": _resets(),
     }
     alerts = [{"level": "warn", "text": "users.json was ignored: %s" % err}] if err else []
+    alerts += reset_alerts(data["resets"])
     return {"status": status, "summary": summary, "alerts": alerts, "data": data,
             "blocks": [{"type": "kv", "items": [["Multi-user", "on" if on else "off"], ["Other listeners", str(n_other)],
                                                  ["Dashboard devices", str(len(devices))]]}]}
+
+
+def reset_alerts(rows):
+    """18 Dec 2026: each waiting "Forgot password?" request is also a dashboard alert (the bell, Health and the search),
+    so it shows even when no phone alerts (ntfy, webhook) are set up. It goes away once approved, denied or expired."""
+    out = []
+    for r in rows or []:
+        if not r.get("id"):
+            continue
+        out.append({"key": "password-reset:%s" % r["id"], "level": "warn", "link": "#/listeners/people",
+                    "text": "%s asked to reset their password from %s. Approve or deny it on Listeners > People."
+                            % (r.get("login") or "A listener", r.get("device") or "a device")})
+    return out
 
 
 def _resets():
@@ -722,7 +736,7 @@ def _act(action, body, ctx):
             raise _Bad("forgot password isn't available on this dashboard")
     if action == "switch":
         key, on = body.get("key"), bool(body.get("on"))
-        if key not in ("multiuser", "owner_pool_rule", "new_listener_ramp"):
+        if key not in ("multiuser", "owner_pool_rule", "new_listener_ramp", "hide_listener_titles"):
             raise _Bad("unknown switch")
         cfg = _raw()
         if key == "multiuser" and on:
@@ -735,12 +749,16 @@ def _act(action, body, ctx):
                     ("owner_pool_rule", True): "Keep your music separate? Your generated Mood lists get the 'only my folders' rule on their next run.",
                     ("owner_pool_rule", False): "Stop keeping your music separate? Your 8 hand-made smart lists keep their rule until you run nsp-pool.py --undo --apply.",
                     ("new_listener_ramp", True): "Start new listeners gently? For their first 3 days, at most 3 of their songs download per 8-minute run instead of 6.",
-                    ("new_listener_ramp", False): "Stop the gentle start? New listeners download up to their normal number of songs per run from day one."}[(key, on)]
+                    ("new_listener_ramp", False): "Stop the gentle start? New listeners download up to their normal number of songs per run from day one.",
+                    # 20 Dec 2026 (roadmap 67)
+                    ("hide_listener_titles", True): "Hide other listeners' song titles from admin pages? Library > Talk then shows only a count of their songs, and they can't be corrected there.",
+                    ("hide_listener_titles", False): "Show other listeners' song titles on admin pages? Library > Talk lists and corrects every song on the server; listeners are told that admins can see their titles."}[(key, on)]
         ctx.need_confirm(body, sentence)
         cfg[key] = on
         _save_cfg(cfg, "%s %s (dashboard)" % (key, "on" if on else "off"))
         ctx.log("users: %s -> %s" % (key, on))
-        label = {"multiuser": "Multi-user", "owner_pool_rule": "Keep my music separate", "new_listener_ramp": "Gentle start"}[key]
+        label = {"multiuser": "Multi-user", "owner_pool_rule": "Keep my music separate", "new_listener_ramp": "Gentle start",
+                 "hide_listener_titles": "Hide listeners' titles"}[key]
         return 200, {"ok": True, "message": "%s is now %s" % (label, "on" if on else "off")}
 
     if action == "set_port":

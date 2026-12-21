@@ -8,7 +8,7 @@ import os, sys, time, unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import curator_apply as ca  # noqa: E402
+from sonomill.discovery import curator_apply as ca  # noqa: E402
 
 HARD, FUNK = "Phonk & Hardstyle, ~112 BPM", "Phonk & Brazilian Funk, ~108 BPM"
 SONGS = [{"id": "v%02d" % n} for n in range(30)]

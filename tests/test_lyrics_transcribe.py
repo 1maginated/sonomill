@@ -9,10 +9,10 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _fixtures import load_script  # noqa: E402
-import lyrics_marks as M  # noqa: E402
-import lyrics_settings  # noqa: E402
+from sonomill.lyrics import marks as M  # noqa: E402
+from sonomill.lyrics import settings as lyrics_settings  # noqa: E402
 
-T = load_script("lyrics-transcribe.py", "lyrics_transcribe_under_test")
+T = load_script("sonomill/lyrics/transcribe.py", "lyrics_transcribe_under_test")
 SR = 16000
 WORDS = ["I been walking down this road all night", "Looking for the light you left behind",
          "Every corner of this town remembers you", "And I keep on calling out your name",
@@ -85,6 +85,24 @@ class RunTest(unittest.TestCase):
         self.assertIn("[00:00.00]" + M.NOTE, text)
         self.assertIn("I been walking down this road all night", text)
         self.assertTrue(M.is_ours(lrc, self.ledger()))
+
+    # 17 Dec 2026: the nightly digest passes the time it has left; a smaller setting still wins.
+    def _budget_line(self, *extra):
+        from io import StringIO
+        from contextlib import redirect_stdout
+        self.song("cccc")
+        buf = StringIO()
+        with redirect_stdout(buf):
+            self.go(*extra)
+        return [ln for ln in buf.getvalue().splitlines() if "budget" in ln][0]
+
+    def test_cap_lowers_the_budget(self):
+        self.settings["budget_s"] = 1800
+        self.assertTrue(self._budget_line("--cap", "600").endswith("budget 600 s"))
+
+    def test_cap_never_raises_a_smaller_setting(self):
+        self.settings["budget_s"] = 300
+        self.assertTrue(self._budget_line("--cap", "600").endswith("budget 300 s"))
 
     def test_never_touches_a_song_with_lyrics(self):
         p = self.song("bbbb")

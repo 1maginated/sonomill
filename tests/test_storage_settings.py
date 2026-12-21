@@ -1,4 +1,4 @@
-r"""Settings > Storage and backups (14 Dec 2026, roadmap item 41c): storage_settings.py and its panel.
+r"""Settings > Storage and backups (14 Dec 2026, roadmap item 41c): sonomill/settings/storage.py and its panel.
 Runs in a temp folder; the real users.json, config.json and drives are never read or written.
     python -m unittest tests.test_storage_settings -v
 """
@@ -16,10 +16,10 @@ for p in (ROOT, ROOT / "dashboard"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import backup                      # noqa: E402
+from sonomill.ops import backup     # noqa: E402
 import diskguard                   # noqa: E402
 import sonopaths                   # noqa: E402
-import storage_settings as S       # noqa: E402
+from sonomill.settings import storage as S       # noqa: E402
 import users                       # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("panel_storage_settings_test", ROOT / "dashboard" / "panels" / "storage_settings.py")

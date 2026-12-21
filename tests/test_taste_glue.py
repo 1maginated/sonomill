@@ -17,7 +17,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import taste  # noqa: E402
+from sonomill.listening import taste  # noqa: E402
 from taste_layer import Event, TasteConfig, Track, run_nightly  # noqa: E402
 
 DAY = 86400.0
@@ -296,7 +296,7 @@ class RadioSeeds(_TempConfig):
 
 class CuratorRotation(_TempConfig):
     def test_rotation_concept_from_profile(self):
-        import curator
+        from sonomill.discovery import curator
         ids = ["s%02d" % i for i in range(20)]
         M = np.eye(20, dtype=np.float32)          # orthogonal: no near-duplicates
         saved = dict(curator.C)
@@ -326,7 +326,7 @@ class CuratorRotation(_TempConfig):
             curator.C.update(saved)
 
     def test_rotation_sorts_first_on_the_slate(self):
-        import curator
+        from sonomill.discovery import curator
         self.assertIn("rotation", curator.SLOT)
         self.assertIs(curator.GENERATORS[0], curator.gen_rotation)
 

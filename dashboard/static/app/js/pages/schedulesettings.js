@@ -1,6 +1,6 @@
 // schedulesettings.js - Settings > Schedule (14 Dec 2026, roadmap item 41a). When each timed job runs: on or off, how often
 // (every few minutes or hours, daily, or on chosen weekdays), the time, and when it runs next.
-// Data and actions: panels/schedule.py (list, save, reset). Rules live in schedule_settings.py: heavy jobs may not start
+// Data and actions: panels/schedule.py (list, save, reset). Rules live in sonomill/settings/schedule.py: heavy jobs may not start
 // within a set number of minutes of each other, and the server refuses a change that would stack them.
 import { esc } from '../util.js';
 import { post } from '../api.js';

@@ -1,0 +1,1 @@
+- Library > Tidy names: rename the songs you brought with you into Album artist / Album / track Title folders from their tags, after a preview. It asks first, needs "Songs you already have" on, keeps each song's plays, tags and mixes, and Undo last rename puts every name back.

@@ -116,10 +116,11 @@ class RepoFilesTest(unittest.TestCase):
         self.assertIn("workflow_dispatch:", wf)
         self.assertNotIn("push:", wf)
         self.assertIn("release_notes.py", wf)
-        # The typed version must reach the shell only through an env var (no script injection).
+        # The typed version must reach the shell only through an env var (no script injection). 16 Dec 2026: or as the
+        # tag handed to the image workflow (images.yml), which checks it with image_tags.py before any shell uses it.
         for line in wf.splitlines():
             if "${{ inputs.version }}" in line:
-                self.assertRegex(line.strip(), r"^VERSION: \$\{\{ inputs\.version \}\}$")
+                self.assertRegex(line.strip(), r"^(VERSION: \$\{\{ inputs\.version \}\}|tag: v\$\{\{ inputs\.version \}\})$")
         tests = (REPO / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
         self.assertIn("workflow_call:", tests)
 

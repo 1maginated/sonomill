@@ -1,5 +1,6 @@
 """Roadmap item 30: updater.py installs a release with a backup, a health check and rollback. Every command is faked."""
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -42,7 +43,7 @@ class Fake:
         if "checkout" in s:
             self.switched = "a" * 40 not in s
             return 0, ""
-        if "backup.py status" in s:
+        if "sonomill.ops.backup status" in s:
             return 0, json.dumps(self.backup_json)
         return 0, ""
 
@@ -72,8 +73,17 @@ class Base(unittest.TestCase):
         UC._fetch = lambda: [{"tag_name": "v0.2.1"}, {"tag_name": "v0.3.0"}]
         UC._targets = lambda: {}
         self.d = d
+        # 16 Dec 2026: pin the install layout to the fake git checkout above. Inside a Docker container layout() saw
+        # /.dockerenv, said "container" and the updater stopped, so two tests failed only in the sonotest stack.
+        self._layout_env = {k: os.environ.get(k) for k in ("SONO_UPDATE_LAYOUT", "SONO_IN_DOCKER")}
+        os.environ["SONO_UPDATE_LAYOUT"] = "git"
 
     def tearDown(self):
+        for k, v in self._layout_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
         for k, v in self.old.items():
             setattr(UP, k, v)
         UC.CONFIG, UC.STATE, UC.installed, UC._fetch, UC._targets = self.old_uc
@@ -90,7 +100,7 @@ class Install(Base):
         steps = [s["step"] for s in rec["steps"]]
         self.assertEqual(steps, ["checks", "backup", "probe", "switch", "health"])
         cmds = self.cmd_text()
-        i_backup = next(i for i, c in enumerate(cmds) if "backup.py run" in c)
+        i_backup = next(i for i, c in enumerate(cmds) if "sonomill.ops.backup run" in c)
         i_stop = next(i for i, c in enumerate(cmds) if "Stop-ScheduledTask" in c)
         i_co = next(i for i, c in enumerate(cmds) if "checkout" in c)
         i_pip = next(i for i, c in enumerate(cmds) if "pip install" in c)
@@ -135,7 +145,7 @@ class Install(Base):
         self.f.dirty = " M dashboard/server.py"
         rec = UP.install("v0.2.1", lay="git")
         self.assertEqual(rec["result"], "stopped")
-        self.assertFalse(any("checkout" in c or "backup.py run" in c for c in self.cmd_text()))
+        self.assertFalse(any("checkout" in c or "sonomill.ops.backup run" in c for c in self.cmd_text()))
 
     def test_edited_runtime_file_does_not_stop(self):
         self.f.dirty = " M password-resets.json"
@@ -166,7 +176,7 @@ class Install(Base):
         self.assertIn("v0.2.1", rec["message"])
 
     def test_failed_backup_stops(self):
-        self.f.fail.add("backup.py run")
+        self.f.fail.add("sonomill.ops.backup run")
         rec = UP.install("v0.2.1", lay="git")
         self.assertEqual(rec["result"], "stopped")
         self.assertFalse(any("checkout" in c for c in self.cmd_text()))
@@ -176,7 +186,7 @@ class Install(Base):
         rec = UP.install("v0.2.1", lay="git")
         self.assertEqual(rec["result"], "done")
         self.assertFalse(rec["backup"]["restic"])
-        self.assertFalse(any("backup.py run" in c for c in self.cmd_text()))
+        self.assertFalse(any("sonomill.ops.backup run" in c for c in self.cmd_text()))
 
     def test_major_and_older_versions_are_refused(self):
         self.assertEqual(UP.install("v1.0.0", lay="git")["result"], "stopped")
@@ -269,6 +279,26 @@ class Tick(Base):
         self.assertEqual([c for c in self.cmd_text() if "checkout" in c], [])
 
 
+class WhereTheTestsRun(Base):
+    """16 Dec 2026: the tests behave the same on a PC and inside the Docker sonotest stack."""
+    def test_the_tests_use_the_git_layout_even_in_docker(self):
+        os.environ["SONO_IN_DOCKER"] = "1"
+        self.assertEqual(UP.layout(), "git")
+
+    def test_a_rolled_back_version_is_not_retried_in_docker_either(self):
+        os.environ["SONO_IN_DOCKER"] = "1"
+        (self.d / "dashboard" / "config.json").write_text(json.dumps({"updates": {"auto": True, "window": "00:00-23:59"}}),
+                                                          encoding="utf-8")
+        self.f.up_after = set()
+        self.assertEqual(UP.tick()["result"], "rolled_back")
+        self.assertIsNone(UP.tick())
+
+    def test_without_the_pin_docker_is_still_detected(self):
+        os.environ.pop("SONO_UPDATE_LAYOUT", None)
+        os.environ["SONO_IN_DOCKER"] = "1"
+        self.assertEqual(UP.layout(), "container")
+
+
 class Policy(unittest.TestCase):
     def test_allowed(self):
         A = UC.allowed
@@ -326,7 +356,8 @@ class Panel(Base):
         self.assertEqual(len(c.asked), 1)
         self.assertEqual(UP.pending()["tag"], "v0.3.0")
         self.assertEqual(UP.pending()["by"], "milique")
-        self.assertEqual(self.f.cmds, [], "the dashboard never runs the install itself")
+        # the dashboard never runs the install itself; on Windows it only starts the Sonomill Updater task (15 Dec 2026)
+        self.assertEqual([c for c in self.f.cmds if c[:2] != ["schtasks", "/Run"]], [])
 
     def test_install_only_the_newest(self):
         code, _ = self.P.act("install", {"tag": "v0.2.1"}, Ctx())

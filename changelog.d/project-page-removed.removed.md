@@ -1,0 +1,1 @@
+- The Project page and its Lab tab are gone from the admin dashboard. They held the original server's own experiments and showed nothing on a new install. Old Project and Lab links open Home, and a dashboard panel that names no page is listed in Settings > Data sources.

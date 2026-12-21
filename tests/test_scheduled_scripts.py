@@ -8,9 +8,9 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _fixtures import load_script, REPO as REPO_DIR  # noqa: E402
 
-NP = load_script("nowplaying-capture.py", "nowplaying_capture_under_test")
-RG = load_script("replaygain-scan.py", "replaygain_scan_under_test")
-ST = load_script("speed-tiers.py", "speed_tiers_under_test")
+NP = load_script("sonomill/listening/nowplaying_capture.py", "nowplaying_capture_under_test")
+RG = load_script("sonomill/audio/replaygain_scan.py", "replaygain_scan_under_test")
+ST = load_script("sonomill/audio/speed_tiers.py", "speed_tiers_under_test")
 
 NOW_LINE = ('time="2026-11-15T04:27:00Z" level=info msg="Now Playing" artist="A \\"B\\"" player="AmpSonic" '
             'requestId=x title="Song" user=milo')
@@ -79,6 +79,28 @@ class ReplayGainTest(unittest.TestCase):
         self.assertNotIn("creationflags", kw)    # non-zero creationflags raise ValueError off Windows
         self.assertTrue(callable(kw["preexec_fn"]))
 
+    def test_nightly_runs_repair_then_apply(self):
+        """17 Dec 2026 digest log: --nightly stopped with "'str' object has no attribute 'exists'" because REPAIR became a
+        module name when the audio jobs moved (cleanup stage 4). The nightly pass now finds it as a module."""
+        self.assertTrue(RG.repair_installed())
+        run = mock.Mock(return_value=mock.Mock(returncode=0, stdout="repaired 0\n"))
+        with mock.patch.object(RG.shutil, "which", return_value="/usr/bin/ffmpeg"), \
+                mock.patch.object(RG, "scan") as scan, mock.patch.object(RG, "song_files", return_value=[]), \
+                mock.patch.object(RG.subprocess, "run", run), mock.patch.object(RG, "apply", return_value=0) as ap, \
+                mock.patch("builtins.print"):
+            self.assertEqual(RG.nightly(2), 0)
+        scan.assert_called_once_with([], 2)
+        self.assertEqual(run.call_args.args[0][1:], ["-m", RG.REPAIR])
+        ap.assert_called_once()
+
+    def test_nightly_skips_repair_when_it_is_not_installed(self):
+        with mock.patch.object(RG.shutil, "which", return_value="/usr/bin/ffmpeg"), \
+                mock.patch.object(RG, "REPAIR", "sonomill.audio.not_here"), mock.patch.object(RG, "scan"), \
+                mock.patch.object(RG, "song_files", return_value=[]), mock.patch.object(RG.subprocess, "run") as run, \
+                mock.patch.object(RG, "apply", return_value=0), mock.patch("builtins.print"):
+            self.assertEqual(RG.nightly(2), 0)
+        run.assert_not_called()
+
     def test_no_hard_coded_server_paths(self):
         src = (Path(RG.__file__)).read_text(encoding="utf-8")
         for p in ("D:\\\\Music", "C:\\\\navidrome", "D:\\\\navidrome-ai", r"D:\Music", r"C:\navidrome"):
@@ -122,7 +144,7 @@ def _have(*mods):
 class SpeedMatchTest(unittest.TestCase):
     def test_measures_a_resampled_copy(self):
         import subprocess
-        SM = load_script("speed-match.py", "speed_match_under_test")
+        SM = load_script("sonomill/audio/speed_match.py", "speed_match_under_test")
         tmp = Path(tempfile.mkdtemp())
         o, e = str(tmp / "o.wav"), str(tmp / "e.wav")
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
@@ -137,7 +159,7 @@ class ArtistStepsTest(unittest.TestCase):
     """artist-new.py and artist-evidence.py on a fresh install: nothing signed off, no caches yet."""
 
     def test_artist_new_waits_for_sign_off(self):
-        AN = load_script("artist-new.py", "artist_new_under_test")
+        AN = load_script("sonomill/tags/artist_new.py", "artist_new_under_test")
         with mock.patch.object(AN, "APPROVED", str(Path(tempfile.mkdtemp()) / "none.json")), \
                 mock.patch.object(AN, "run", side_effect=AssertionError("must not run anything")):
             self.assertEqual(AN.main(), 0)
@@ -150,10 +172,10 @@ class ArtistStepsTest(unittest.TestCase):
     def test_own_tiers_file_wins_over_the_shipped_default(self):
         with tempfile.TemporaryDirectory() as d:
             with mock.patch("sonopaths.NAV", Path(d)):
-                AN = load_script("artist-new.py", "artist_new_tiers_default")
+                AN = load_script("sonomill/tags/artist_new.py", "artist_new_tiers_default")
                 self.assertEqual(Path(AN.TIERF), Path(REPO_DIR) / "artist-write-tiers.default.txt")
                 (Path(d) / "artist-write-tiers.txt").write_text("\ufeff# mine\nweb:likely2\n", encoding="utf-8")
-                AN = load_script("artist-new.py", "artist_new_tiers_own")
+                AN = load_script("sonomill/tags/artist_new.py", "artist_new_tiers_own")
                 self.assertEqual(Path(AN.TIERF), Path(d) / "artist-write-tiers.txt")
 
     @unittest.skipUnless(_have("mutagen"), "needs mutagen")
@@ -165,7 +187,7 @@ class ArtistStepsTest(unittest.TestCase):
         make_mp3(str(lib / "aaaaaaaaaaa.mp3"), {"TIT2": "Some Artist - Song", "TPE1": "Some Artist - Topic"})
         env = {"ARTIST_EVIDENCE_OUTDIR": str(tmp)}
         with mock.patch.dict(os.environ, env):
-            AE = load_script("artist-evidence.py", "artist_evidence_under_test")
+            AE = load_script("sonomill/tags/artist_evidence.py", "artist_evidence_under_test")
         for name in ("META", "RESULTS", "AI_REVIEW", "AI_MATCH", "NAMES"):
             setattr(AE, name, tmp / getattr(AE, name).name)
         AE.LIB = lib
@@ -177,13 +199,13 @@ class ArtistStepsTest(unittest.TestCase):
         self.assertEqual(AE.main(), 0)
 
     def test_protected_names_are_not_split(self):
-        AE = load_script("artist-evidence.py", "artist_evidence_split")
+        AE = load_script("sonomill/tags/artist_evidence.py", "artist_evidence_split")
         self.assertEqual(AE.split_names("Tyler, The Creator & Kali Uchis", AE.STARTER_PROTECTED), ["Tyler, The Creator", "Kali Uchis"])
 
 
 class RepairTest(unittest.TestCase):
     def test_download_uses_the_cookie_setting(self):
-        RB = load_script("repair-bad-audio.py", "repair_bad_audio_under_test")
+        RB = load_script("sonomill/audio/repair_bad_audio.py", "repair_bad_audio_under_test")
         with mock.patch.object(RB.sonopaths, "ytdlp_cookie_args", return_value=[]):
             cmd = RB.download_cmd("aaaaaaaaaaa", Path("tmp"))
         self.assertNotIn("--cookies-from-browser", cmd)
@@ -191,7 +213,7 @@ class RepairTest(unittest.TestCase):
             self.assertIn("c.txt", RB.download_cmd("aaaaaaaaaaa", Path("tmp")))
 
     def test_no_hard_coded_server_paths(self):
-        for f in ("repair-bad-audio.py", "artist-evidence.py", "artist-new.py", "speed-tiers.py", "nowplaying-capture.py", "lyrics-sync.py"):
+        for f in ("sonomill/audio/repair_bad_audio.py", "sonomill/tags/artist_evidence.py", "sonomill/tags/artist_new.py", "sonomill/audio/speed_tiers.py", "sonomill/listening/nowplaying_capture.py", "sonomill/lyrics/sync.py"):
             src = (Path(REPO_DIR) / f).read_text(encoding="utf-8")
             for p in (r"D:\Music", r"C:\navidrome", r"D:\NavidromeData"):
                 self.assertNotIn(p, src, f)

@@ -1,0 +1,1 @@
+- Social card: the headline leans forward as designed and no longer has its letters cut flat on the left.

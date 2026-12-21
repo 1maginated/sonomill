@@ -215,11 +215,80 @@ def library_ids(uid=None, con=None):
     return ids or [-1]
 
 
-def lib_sql(alias="", uid=None, con=None):
-    """(sql, params) restricting media_file rows to the user's own library: ' m.library_id in (?) ', [1]."""
+def collection_libs(uid=None, con=None):
+    """({library id}, {library id}) of the shared collections that reach this user's mixes as "like" and as "played"
+    (shared_collections.py, roadmap 48d step 2). Empty on any problem: then only the user's own library counts."""
+    like, played = set(), set()
+    try:
+        import users
+        import shared_collections as sc
+        choices = sc.mix_choices(uid or users.current())
+        if not choices:
+            return like, played
+        own = con is None
+        con = con or connect(row_factory=None)
+        try:
+            libs = {r[1]: r[0] for r in con.execute("select id, path from library")}
+        finally:
+            if own:
+                con.close()
+        for c, mode in choices:
+            lid = libs.get(sc.nd_path(c))
+            if lid is not None:
+                (like if mode == "like" else played).add(int(lid))
+    except Exception:
+        return set(), set()
+    return like, played
+
+
+def lib_sql(alias="", uid=None, con=None, own_only=False):
+    """(sql, params) restricting media_file rows to the user's own library: ' m.library_id in (?) ', [1].
+    17 Dec 2026 (48d step 2): plus the shared collections the admin let into this user's mixes: a "like" collection
+    counts whole, a "played" one only for the songs this user played or liked. own_only=True: the own library alone."""
     ids = library_ids(uid, con)
     col = (alias + "." if alias else "") + "library_id"
-    return " %s in (%s) " % (col, ",".join("?" * len(ids))), list(ids)
+    own = " %s in (%s) " % (col, ",".join("?" * len(ids))), list(ids)
+    if own_only:
+        return own
+    like, played = collection_libs(uid, con)
+    if not like and not played:
+        return own
+    sql, args = "(" + own[0], list(own[1])
+    if like:
+        sql += " or %s in (%s)" % (col, ",".join("?" * len(like)))
+        args += sorted(like)
+    if played:
+        me = user_id(uid, con)
+        idcol = (alias + "." if alias else "") + "id"
+        sql += (" or (%s in (%s) and %s in (select media_file_id from scrobbles where user_id = ? union select item_id "
+                "from annotation where item_type = 'media_file' and user_id = ? and (play_count > 0 or starred = 1)))"
+                % (col, ",".join("?" * len(played)), idcol))
+        args += sorted(played) + [me, me]
+    return " " + sql + ") ", args
+
+
+def collection_played_paths(uid=None, con=None):
+    """{"/listeners/_shared/<slug>/<file>"} of the shared-collection songs this user played or liked, for Daily Mixes."""
+    like, played = collection_libs(uid, con)
+    if not played:
+        return set()
+    own = con is None
+    con = con or connect(row_factory=None)
+    try:
+        me = user_id(uid, con)
+        base = {r[0]: r[1] for r in con.execute("select id, path from library")}
+        q = ("select library_id, path from media_file where library_id in (%s) and id in (select media_file_id from "
+             "scrobbles where user_id = ? union select item_id from annotation where item_type = 'media_file' and "
+             "user_id = ? and (play_count > 0 or starred = 1))" % ",".join("?" * len(played)))
+        out = set()
+        for lid, path in con.execute(q, sorted(played) + [me, me]):
+            path = str(path).replace("\\", "/")
+            root = str(base.get(lid, "")).rstrip("/")
+            out.add(path if path.startswith(root + "/") else root + "/" + path.lstrip("/"))
+        return out
+    finally:
+        if own:
+            con.close()
 
 
 if __name__ == "__main__":

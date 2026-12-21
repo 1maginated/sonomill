@@ -12,10 +12,10 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import cover_ai as A  # noqa: E402
-import cover_ai_review as V  # noqa: E402
-import cover_router as R  # noqa: E402
-import cover_vision as CV  # noqa: E402
+from sonomill.covers import ai as A  # noqa: E402
+from sonomill.covers import ai_review as V  # noqa: E402
+from sonomill.covers import router as R  # noqa: E402
+from sonomill.covers import vision as CV  # noqa: E402
 
 
 def jpeg(w, h, colour=(40, 90, 160), noise=True):
@@ -50,9 +50,11 @@ class Base(unittest.TestCase):
         V._MP3.update(t=0.0, lib=None, map={})
         shapes = {"r1": "wide_title", "r2": "inset_rect", "r3": "wide_title", "w1": "wide_title", "w2": "inset_rect",
                   "f1": "text_card", "ok1": "wide_title", "no1": "wide_title"}
+        queued = time.time() - 1000            # songs were queued before any of the states below were written
         for vid, shape in shapes.items():
             R.save_original(vid, jpeg(1280, 720), covers=self.cov)
-            R.queue_ai(vid, {"method": "ai_outpaint", "shape": shape, "why": "test"}, covers=self.cov)
+            with mock.patch("time.time", return_value=queued):
+                R.queue_ai(vid, {"method": "ai_outpaint", "shape": shape, "why": "test"}, covers=self.cov)
         (self.cov / "ai-out").mkdir()
         now = int(time.time())
         st = {"r1": {"status": "review", "t": now - 30}, "r2": {"status": "review", "t": now - 20},
@@ -149,7 +151,7 @@ class DecideTest(Base):
         with mock.patch.object(A, "update_state", side_effect=lambda c, ch: calls.append(dict(ch)) or real(c, ch)):
             A.update_state(self.cov, {"x": {"status": "review"}})
         self.assertEqual(calls, [{"x": {"status": "review"}}])
-        src = (ROOT / "cover_ai.py").read_text(encoding="utf-8")
+        src = (ROOT / "sonomill" / "covers" / "ai.py").read_text(encoding="utf-8")
         run_src = src[src.index("def run("):src.index("def approve(")]
         self.assertNotIn("save_state(covers, st)", run_src)               # run() writes per cover through update_state
 
@@ -266,7 +268,7 @@ class PanelTest(Base):
         self.assertEqual(len(r["done"]) + len(r["not_waiting"]), self.P.BATCH_MAX)
 
     def test_get_summary(self):
-        with mock.patch("cover_vision.model_name", return_value=""):
+        with mock.patch("sonomill.covers.vision.model_name", return_value=""):
             g = self.P.get()
         self.assertIn("3 ready for review", g["summary"])
         self.assertEqual(g["data"]["counts"]["status"]["waiting"], 2)

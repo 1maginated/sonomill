@@ -24,7 +24,7 @@ import common as c
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
 try:
-    import skipdata as S
+    from sonomill.listening import skipdata as S
 except Exception:            # the panel must still draw if skipdata is broken
     S = None
 
@@ -64,7 +64,7 @@ def browser_plays(since, now, rows=(), listens=None):
     a play; there is no skip to judge. A listen of the same title as a captured player start within BROWSER_DUP_S is dropped.
     listens: rows to use instead of the file (tests). -> [{t, title, artist, duration, player}] oldest first."""
     try:
-        import ytlistens
+        from sonomill.listening import ytlistens
         norm = ytlistens.norm
         if listens is None:
             if not ytlistens.ENABLED:
@@ -93,7 +93,38 @@ def browser_plays(since, now, rows=(), listens=None):
     return out
 
 
-def build(now=None, listens=None):
+PING_IDLE_S = 600            # a "playing now" ping with no song length counts as playing for 10 minutes
+
+
+def browser_ping(now, playing=None):
+    """15 Dec 2026 (roadmap 43): the song the owner's browser started last (Web Scrobbler's "playing now" ping, which
+    listen_receiver.py keeps in digest/browser-nowplaying.json), while it can still be playing: within its length + 60 s,
+    or PING_IDLE_S without a length. The listen itself only arrives about halfway through the song, so without this a
+    browser song showed up under Now playing late. playing: the ping to use instead of the file (tests; False = none).
+    -> {t, title, artist, duration, player} or None."""
+    if playing is None:
+        try:
+            from sonomill.listening import ytlistens
+            if not ytlistens.ENABLED:
+                return None
+            import users
+            playing = ytlistens.now_playing(users.current())
+        except Exception:
+            return None
+    if not isinstance(playing, dict) or not playing.get("title"):
+        return None
+    try:
+        t = float(playing["at"])
+        dur = float(playing.get("duration_ms") or 0) / 1000.0
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not t - 60 <= now < t + ((dur + 60) if dur else PING_IDLE_S):
+        return None
+    return {"t": t, "title": playing["title"], "artist": playing.get("artist", ""), "duration": dur,
+            "player": "%s in the browser" % (playing.get("music_service") or "YouTube")}
+
+
+def build(now=None, listens=None, playing=None):
     now = now or time.time()
     rows = S.read_starts()
     try:   # the dashboard is the owner's: only the owner's starts (multi-user slice 2; no-op with one account)
@@ -102,7 +133,8 @@ def build(now=None, listens=None):
     except Exception:
         pass
     browser = browser_plays(now - DAYS * 86400, now, rows, listens)
-    if not rows and not browser:
+    ping = browser_ping(now, playing)
+    if not rows and not browser and not ping:
         return None
     if rows:
         cand, dur, by_v, info = _library()
@@ -136,6 +168,12 @@ def build(now=None, listens=None):
         np = {"title": b["title"], "artist": b["artist"], "player": b["player"], "started": b["t"], "elapsed": round(now - b["t"]),
               "duration": round(b["duration"]), "state": "playing" if on else "idle", "src": "browser",
               "plays_today": sum(1 for x in browser if x["title"] == b["title"] and _day(x["t"]) == today)}
+        ev_last = None
+    # 15 Dec 2026 (roadmap 43): a browser song that just started wins over anything older; its listen comes later
+    if ping and ping["t"] >= lt and ping["t"] >= (browser[-1]["t"] if browser else 0):
+        np = {"title": ping["title"], "artist": ping["artist"], "player": ping["player"], "started": ping["t"],
+              "elapsed": max(0, round(now - ping["t"])), "duration": round(ping["duration"]), "state": "playing", "src": "browser",
+              "plays_today": sum(1 for x in browser if x["title"] == ping["title"] and _day(x["t"]) == today)}
         ev_last = None
     if ev_last:
         sid = ev_last["id"]
@@ -179,6 +217,9 @@ def build(now=None, listens=None):
     recent = [row_of(e) for e in events[-8:]] + [
         {"t": b["t"], "title": b["title"], "artist": b["artist"], "player": b["player"], "outcome": "completed", "listened": None,
          "duration": b["duration"], "id": ""} for b in browser[-8:]]
+    if ping and not any(abs(b["t"] - ping["t"]) <= BROWSER_DUP_S and b["title"] == ping["title"] for b in browser):
+        recent.append({"t": ping["t"], "title": ping["title"], "artist": ping["artist"], "player": ping["player"],
+                       "outcome": "open", "listened": None, "duration": ping["duration"], "id": ""})
     recent = sorted(recent, key=lambda r: r["t"])[-8:][::-1]
     api_rows = sum(1 for r in rows if r.get("src") == "api")
     return {"now": np,
@@ -186,7 +227,7 @@ def build(now=None, listens=None):
                       "judged": judged, "starts": len(td), "browser": len(bt), "listened_s": round(listened), "first_listens": firsts},
             "days": days, "skipped_lot": lot, "recent": recent,
             "capture": {"starts": len(rows), "from_poll": api_rows, "browser": len(browser),
-                        "first": rows[0]["t"] if rows else browser[0]["t"], "judged_at": _cache["t"]}}
+                        "first": rows[0]["t"] if rows else (browser[0]["t"] if browser else ping["t"]), "judged_at": _cache["t"]}}
 
 
 def get():

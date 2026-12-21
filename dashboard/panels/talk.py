@@ -17,6 +17,9 @@ sentence and writes nothing, so two quick clicks never lose a correction.
 
 Listener isolation (design 7B): titles, channels and reasons are sent only for items the owner holds (the owner's uid in the item's
 "holders", or, when an item has no holders list, sources.holdings()). Other items are a count per tab, nothing else.
+20 Dec 2026 (roadmap 67, owner: "an admin should be able to see all of what's on the server"): that is now a switch,
+users.json "hide_listener_titles", off by default. Off, every item is listed and can be corrected, and a song only other
+listeners hold is marked "listener" (the page says it is in a listener's library). On, the 7B rule above holds.
 The search box reads the owner's own library only (ndread.lib_sql for the owner). The dashboard gate (this PC or the owner's devices,
 plus X-Dash) runs in server.py before act() is reached. No music file or tag is ever written.
 """
@@ -117,6 +120,16 @@ def _mix_stems():
         return set()
 
 
+def hide_listener_titles() -> bool:
+    """users.json "hide_listener_titles" (roadmap 67, off by default): True keeps other listeners' titles a count only."""
+    try:
+        import users as U
+        raw = json.loads(Path(U.CONFIG).read_text(encoding="utf-8-sig"))
+    except Exception:
+        return False
+    return isinstance(raw, dict) and raw.get("hide_listener_titles") is True
+
+
 def _owner_held(items):
     """Stems the owner holds. Uses each item's holders[] when it has one; sources.holdings() only for items that have none."""
     import users as U
@@ -186,6 +199,7 @@ def get():
     for stem in ovs:
         every.setdefault(stem, {})
     held = _owner_held(every)
+    hide = hide_listener_titles()
     rows = {"talk": [], "unsure": [], "corrected": []}
     hidden = {"talk": 0, "unsure": 0, "corrected": 0}
     for stem, it in every.items():
@@ -200,6 +214,8 @@ def get():
             continue
         if stem in held:
             rows[tab].append(_row(stem, it, ov, mix, built))
+        elif not hide:                             # roadmap 67: admins see every song on the server
+            rows[tab].append(dict(_row(stem, it, ov, mix, built), listener=True))
         else:
             hidden[tab] += 1                       # design 7B: a count only, never a title
     rows["talk"].sort(key=lambda r: -r["added"])
@@ -311,7 +327,7 @@ def _set(body, ctx):
         if not _same(cur, body.get("from")):
             raise _Conflict("This item changed since the page loaded, so nothing was changed.")
         if stem in items:
-            if stem not in _owner_held({stem: items[stem]}):
+            if hide_listener_titles() and stem not in _owner_held({stem: items[stem]}):
                 raise _Bad("that item is not in your library")
         elif cur is None:
             title = _owner_library_title(stem)      # marked from the search box: must be one of the owner's own songs

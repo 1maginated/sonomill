@@ -1,6 +1,6 @@
 """Cover settings (2 Dec 2026): Settings > Covers. How new and redone covers are made, chosen by an admin.
 
-Data and rules live in cover_settings.py (the "cover_processing" block of config.json); cover_router.py makes the covers.
+Data and rules live in sonomill/covers/settings.py (the "cover_processing" block of config.json); sonomill/covers/router.py makes the covers.
 Shown on the Admin tab too (Navidrome admins), so nothing here is owner-only. Saving asks for confirmation first.
 Actions: save {changes}; redo {apply}: rebuild covers from the kept original thumbnails in the background
 (dry run counts only; apply writes, keeping each old cover in <covers>\\backup first).
@@ -65,7 +65,7 @@ def _ai_status(cov):
     if cov is None:
         return {}
     try:
-        import cover_ai
+        from sonomill.covers import ai as cover_ai
         return cover_ai.status(cov)
     except Exception:
         return {}
@@ -85,7 +85,8 @@ def _previews(cov, limit=24):
     """AI covers waiting for review: the original thumbnail and the painted cover, small, as data URLs."""
     if cov is None:
         return []
-    import cover_ai, cover_router
+    from sonomill.covers import ai as cover_ai
+    from sonomill.covers import router as cover_router
     out = []
     for vid, s in cover_ai.load_state(cov).items():
         if s.get("status") != "review":
@@ -103,8 +104,18 @@ def _previews(cov, limit=24):
     return out
 
 
+def _cloud(cov):
+    from sonomill.covers import cloud as C
+    out = {"label": C.SERVICE_LABEL, "key_set": C.configured(), "sent_today": 0, "stopped": None}
+    if cov:
+        u = C.load_usage(cov)
+        out["sent_today"] = C.sent_today(cov)
+        out["stopped"] = u.get("stopped")
+    return out
+
+
 def get():
-    import cover_settings as S
+    from sonomill.covers import settings as S
     cfg = S.load(True)
     cov = _covers()
     summ = S.summary(cfg)
@@ -120,9 +131,12 @@ def get():
         "comfyui_url": S.comfyui_url(),
         "redo": _redo_state(cov),
         "ai": _ai_status(cov),
+        "cloud": _cloud(cov),
     }
     warn = summ["needs_ai"] and not summ["ai_on"]
     alerts = []
+    if (cfg["ai_where"] == "cloud" or (cfg["ai_cloud_fallback"] and cfg["ai_where"] != "off")) and not data["cloud"]["key_set"]:
+        alerts.append({"level": "warn", "text": "AI outpaint can use the cloud service, but no Cloudflare account ID and token are set (Settings > Services & keys)"})
     if cfg["ai_where"] == "remote" and not data["comfyui_url"]:
         alerts.append({"level": "warn", "text": "AI outpaint is set to another computer, but no ComfyUI address is set (config.json \"comfyui_url\")"})
     return {"data": data, "status": "warn" if alerts else "ok",
@@ -133,7 +147,7 @@ def get():
 
 
 def _spawn(apply, cov):
-    args = [sys.executable, str(ROOT / "cover_router.py"), "redo", "--result", str(cov / "redo-result.json")]
+    args = [sys.executable, "-m", "sonomill.covers.router", "redo", "--result", str(cov / "redo-result.json")]     # runs in ROOT
     if apply:
         args.append("--apply")
     cov.mkdir(parents=True, exist_ok=True)
@@ -147,7 +161,7 @@ def _spawn(apply, cov):
 
 
 def act(action, body, ctx):
-    import cover_settings as S
+    from sonomill.covers import settings as S
     if action == "save":
         changes = body.get("changes") or {}
         if not isinstance(changes, dict):
@@ -182,7 +196,7 @@ def act(action, body, ctx):
     if action == "ai_previews":
         return 200, {"ok": True, "items": _previews(_covers())}
     if action in ("approve_ai", "reject_ai") and body.get("id"):
-        import cover_ai
+        from sonomill.covers import ai as cover_ai
         cov, vid = _covers(), str(body["id"])
         st = cover_ai.load_state(cov)
         if (st.get(vid) or {}).get("status") != "review":
@@ -202,7 +216,7 @@ def act(action, body, ctx):
             return 200, {"ok": True, "message": "No AI covers are waiting for review."}
         ctx.need_confirm(body, "Write the %d AI covers waiting for review into their songs? Each song's current cover is kept "
                                "in the covers backup folder first." % n)
-        import cover_ai
+        from sonomill.covers import ai as cover_ai
         done = cover_ai.approve("all", cov, log=lambda *_: None)
         ctx.log("approved %d AI covers" % done)
         return 200, {"ok": True, "message": "%d AI covers written." % done}

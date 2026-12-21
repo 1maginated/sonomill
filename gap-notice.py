@@ -143,7 +143,7 @@ def main():
             lines.append("- %s to %s (%.1f h; %s)" % (g["from"].replace("T", " "), g["to"].replace("T", " "), g["hours"],
                                                       KIND_TEXT.get(g["kind"], g["kind"])))
         try:   # 30 Nov 2026 (section C): the screenshot recovery is AmpSonic-only and has a player switch
-            import gapplays
+            from sonomill.listening import gapplays
             recover = gapplays.switch_on()
         except Exception:
             recover = True

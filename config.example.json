@@ -39,6 +39,8 @@
     "_note": "Daily mixes (daily-mixes.py, mixplan.py). By default one 'Daily - <genre>' mix per listener for each of their top genres (auto_genre_mixes of them). genre_mixes replaces that with a fixed list; themes adds Wild Card themes. Format: mixplan.py.",
     "auto_genre_mixes": 5
   },
+  "video_mixes": {"_note": "Long YouTube mixes (one video, many songs; mix-detect.py class 'mix', never talk). Where they go for a listener who hasn't picked: list (a 'YouTube mixes' list of their own, kept out of the Daily mixes), mixed (the list, and in the Daily mixes too) or never. Each listener picks on their Home page (mixlist.py, roadmap 48i).",
+                  "default": "list"},
   "activity_tags": [],
   "tempo_tags": {"_note": "Slowed / Sped Up / Nightcore in the Genre field, decided by the song title (tempo_tags.py, docs/TEMPO-TAGS.md). tiers: also write the measured tier next to it, such as Slowed (Heavy). mixes: how many of these songs daily mixes get by default (mixed, fewer, none); each listener can change it on their Home page. Edit in Admin > Library > Activity tags.",
                  "enabled": true, "names": {"slowed": "Slowed", "sped": "Sped Up", "nightcore": "Nightcore"},
@@ -90,7 +92,7 @@
     "half_life_days": 14.0
   },
   "listener_dashboard": {
-    "_note": "The listener's own Home, Mixes and You pages (sonoweb/mydash.py). password_* (10 Dec 2026): listeners change their own Navidrome password under You; Navidrome's EnableUserEditing must stay on (its default). wallpaper_* (14 Dec 2026): listeners may keep their look and wallpaper pictures on the server (opt-in, re-encoded, wallpaper_mb per account, 1-20). Editable in the Admin tab, Listeners > Requests > My music.",
+    "_note": "The listener's own Home, Mixes and You pages (sonoweb/mydash.py). password_* (10 Dec 2026): listeners change their own Navidrome password under You; Navidrome's EnableUserEditing must stay on (its default). wallpaper_* (14 Dec 2026): listeners may keep their look and wallpaper pictures on the server (opt-in, re-encoded, wallpaper_mb per account, 1-20). taste_lastfm (15 Dec 2026, roadmap 42a): listeners may connect their own public Last.fm under You > Taste sources; taste_youtube (42b): they may upload their YouTube history from a Google Takeout export; taste_mal (42c): they may connect their public MyAnimeList list (needs the MyAnimeList Client ID under Services and keys). taste_spotify (42e): they may upload their Spotify listening history from Spotify's own data download. Editable in the Admin tab, Listeners > Requests > My music.",
     "enabled": true,
     "self_sources": true,
     "max_sources": 6,
@@ -99,7 +101,11 @@
     "password_min_length": 8,
     "password_tries_per_10min": 5,
     "wallpaper_account": true,
-    "wallpaper_mb": 4
+    "wallpaper_mb": 4,
+    "taste_lastfm": true,
+    "taste_youtube": true,
+    "taste_mal": true,
+    "taste_spotify": true
   },
   "requests": {
     "_note": "Song requests (sonoweb/reqqueue.py). who: off | approval | trusted. Admins = Navidrome admins and the owner, no quota.",
@@ -167,7 +173,7 @@
     "cloud_task": "quick"
   },
   "cover_processing": {
-    "_note": "How a thumbnail becomes a square cover (cover_settings.py; Admin tab > Settings > Covers). preset: light (CPU only, no AI) | balanced | best | custom (uses shapes). official_art: off | official_uploads | all_matches. ai_where: off | local | remote (remote uses comfyui_url, else the laptop's ComfyUI). Original thumbnails are always kept in <covers>/orig so covers can be redone.",
+    "_note": "How a thumbnail becomes a square cover (sonomill/covers/settings.py; Admin tab > Settings > Covers). preset: light (CPU only, no AI) | balanced | best | custom (uses shapes). official_art: off | official_uploads | all_matches. ai_where: off | local | remote (remote uses comfyui_url, else the laptop's ComfyUI). Original thumbnails are always kept in <covers>/orig so covers can be redone.",
     "enabled": true,
     "preset": "light",
     "official_art": "off",
@@ -180,7 +186,7 @@
     "hold_ai_for_review": true
   },
   "comfyui_url": "",
-  "_cover_vision_model_note": "The vision model Library > Cover review's 'Run checks' asks about flagged AI covers (cover_vision.py). Empty: local_models big, else small (a vision model). With ai_backend off only the CPU seam and new-text check runs.",
+  "_cover_vision_model_note": "The vision model Library > Cover review's 'Run checks' asks about flagged AI covers (sonomill/covers/vision.py). Empty: local_models big, else small (a vision model). With ai_backend off only the CPU seam and new-text check runs.",
   "cover_vision_model": "",
   "_lyrics_note": "Lyrics (docs/LYRICS.md, all editable in Admin > Settings > Lyrics). Switches: \"extras\": {\"lyrics_transcribe\": true} writes AI lyrics for songs that have none; {\"lyrics_similarity\": true} makes lyrics vectors. weight 0 = vectors made but not used in recommendations.",
   "lyrics": {

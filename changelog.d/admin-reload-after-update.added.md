@@ -1,0 +1,1 @@
+- An admin page that was open while Sonomill updated now shows "Updated to <version>. Reload" in its title bar, so it no longer keeps running the old page code (it showed the old Pair a Worker command after 0.3.1-beta.12).

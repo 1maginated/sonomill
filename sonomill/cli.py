@@ -23,7 +23,9 @@ def _home(a):
 
 
 def _py(home, script, args, replace=False):
-    argv = [sys.executable, str(Path(home) / script)] + list(args)
+    from sonomill.moved import module_for
+    mod = module_for(script)        # stage 4 of the cleanup: a script that moved into the package runs as its module
+    argv = [sys.executable] + (["-m", mod] if mod else [str(Path(home) / script)]) + list(args)
     env = dict(os.environ, SONO_HOME=str(home))
     # pipx keeps yt-dlp's command next to this Python, not on PATH: the scripts call "yt-dlp", so put that folder first.
     env["PATH"] = os.path.dirname(sys.executable) + os.pathsep + env.get("PATH", "")
@@ -136,24 +138,26 @@ def _systemd_quote(a):
     return '"%s"' % a.replace("\\", "\\\\").replace('"', '\\"') if re.search(r'[\s"\\]', a) else a
 
 
-def service(home, action):
+def service(home, action, call=subprocess.call, say=print, nt=None):
+    """install | remove the start at logon. call(cmd) -> exit code and say(line) are replaced by Settings > Startup
+    (sonomill/ops/startup.py), which runs the same steps from the dashboard."""
     argv = service_argv(home)
-    if os.name == "nt":
+    if (os.name == "nt") if nt is None else nt:
         if action == "install":
             cmd = ["schtasks", "/Create", "/F", "/SC", "ONLOGON", "/RL", "LIMITED", "/TN", "Sonomill",
                    "/TR", subprocess.list2cmdline(argv), "/DELAY", "0001:00"]
         else:
             cmd = ["schtasks", "/Delete", "/F", "/TN", "Sonomill"]
-        print(subprocess.list2cmdline(cmd))
-        return subprocess.call(cmd)
+        say(subprocess.list2cmdline(cmd))
+        return call(cmd)
     unit = Path.home() / ".config" / "systemd" / "user" / "sonomill.service"
     if action == "install":
         unit.parent.mkdir(parents=True, exist_ok=True)
         unit.write_text("[Unit]\nDescription=Sonomill\nAfter=network-online.target\n\n[Service]\nExecStart=%s\n"
                         "Restart=on-failure\nRestartSec=30\n\n[Install]\nWantedBy=default.target\n" % " ".join(_systemd_quote(a) for a in argv), encoding="utf-8")
-        print("wrote %s" % unit)
-        return subprocess.call(["systemctl", "--user", "enable", "--now", "sonomill.service"])
-    subprocess.call(["systemctl", "--user", "disable", "--now", "sonomill.service"])
+        say("wrote %s" % unit)
+        return call(["systemctl", "--user", "enable", "--now", "sonomill.service"])
+    call(["systemctl", "--user", "disable", "--now", "sonomill.service"])
     if unit.exists():
         unit.unlink()
     return 0

@@ -8,6 +8,7 @@ import { getJSON, post } from '../api.js';
 import { icon } from '../ui/icon.js';
 import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/confirm.js';
+import { statusPill } from '../ui/pill.js';
 import { pageDef, tabsFor } from '../pages.js';
 import { hrefFor, go } from '../router.js';
 
@@ -63,7 +64,9 @@ function stepHtml(s, n, st) {
 
 function laterHtml(s) {
   const href = whereHref(s.where);
-  return `<li class="sg-later"><div><b>${esc(s.title)}</b><span>${esc(s.why)}</span></div>
+  // 15 Dec 2026: a Later step can carry a live state (the second computer: Connected, Switched off, Not reachable)
+  const badge = s.badge ? statusPill(s.tone || 'info', s.badge) : '';
+  return `<li class="sg-later"><div><b>${esc(s.title)}</b><span>${esc(s.why)}</span>${badge ? `<p class="sg-badge">${badge}</p>` : ''}</div>
     ${href ? `<a class="ib flat" href="${esc(href)}" aria-label="Open ${esc(s.title)}">${icon('arrow-right')}</a>` : ''}</li>`;
 }
 

@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _fixtures import TempCase, make_mp3, audio_digest  # noqa: E402
-import tempo_tags as tt  # noqa: E402
+from sonomill.audio import tempo_tags as tt  # noqa: E402
 
 ST = tt.settings({})
 
@@ -181,7 +181,7 @@ class GenreTaggerHandover(TempCase):
         import argparse
         from unittest import mock
         from _fixtures import load_script
-        gt = load_script("genre-tagger.py", "genre_tagger_tempo_handover")
+        gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_tempo_handover")
         gt.TEMPO_VALUES = set(tt.tempo_values(ST))
         try:
             self.assertEqual(gt.tag_values({"genres": ["Phonk"], "styles": ["Slowed + Reverb", "Drift Phonk"]}),
@@ -189,8 +189,8 @@ class GenreTaggerHandover(TempCase):
         finally:
             gt.TEMPO_VALUES = set()
         self.assertEqual(gt.tag_values({"genres": ["Phonk"], "styles": ["Slowed + Reverb"]}), ["Phonk", "Slowed + Reverb"])
-        lib = Path(self.t("library")); lib.mkdir()
-        (lib / "slow0000001.mp3").write_bytes(b"x")
+        lib = Path(self.t("library")); (lib / "FULL PLAYLIST V2").mkdir(parents=True)
+        (lib / "FULL PLAYLIST V2" / "slow0000001.mp3").write_bytes(b"x")
         gt.STATE, gt.LOG_FILE = Path(self.tmp), Path(self.t("log.txt"))
         with open(self.t("genre-results.jsonl"), "w", encoding="utf-8") as f:
             f.write(json.dumps({"id": "slow0000001", "gym": False, "genres": ["Phonk"], "styles": ["Slowed + Reverb"],

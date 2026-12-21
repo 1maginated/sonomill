@@ -1,6 +1,6 @@
 // pages.js - the page registry. Dashboard redesign, 21 Nov 2026: seven fixed pages, each hand-built. Panels no longer create pages,
-// tabs or cards; they are data sources that the pages read. The one exception is Project > Lab, where trial panels (PAGE =
-// "workbench", or no page at all) are still drawn as raw cards until the owner promotes one into a designed section.
+// tabs or cards; they are data sources that the pages read. A panel that names no page this app knows is drawn nowhere and
+// is listed only in Settings > Data sources (18 Dec 2026: the Project page and its Lab, the owner's workbench, were removed).
 // Old addresses (#/events, #/server/..., #/navidrome, #/workbench/... and so on) still work: ALIASES sends them to their new home.
 // `load` imports the page module lazily so the first paint needs only the shell. A page module exports mount(root, ctx) -> dispose().
 export const PAGES = {
@@ -9,26 +9,22 @@ export const PAGES = {
   listening: { title: 'Listening', icon: 'headphones', load: () => import('./pages/listening.js') },
   library: {
     title: 'Library', icon: 'disc-3', load: () => import('./pages/library.js'),
-    tabs: [{ id: 'tagging', title: 'Tagging' }, { id: 'covers', title: 'Covers' }, { id: 'review', title: 'Cover review' }, { id: 'navidrome', title: 'Navidrome' }, { id: 'talk', title: 'Talk' }, { id: 'playlist', title: 'Playlist box' }, { id: 'tags', title: 'Activity tags' }],
+    tabs: [{ id: 'tagging', title: 'Tagging' }, { id: 'covers', title: 'Covers' }, { id: 'review', title: 'Cover review' }, { id: 'navidrome', title: 'Navidrome' }, { id: 'talk', title: 'Talk' }, { id: 'playlist', title: 'Playlist box' }, { id: 'tags', title: 'Activity tags' }, { id: 'health', title: 'File check' }, { id: 'names', title: 'Tidy names' }, { id: 'follow', title: 'Following' }, { id: 'recognise', title: 'Recognise' }],
   },
   system: {
     title: 'System', icon: 'server', load: () => import('./pages/system.js'),
     tabs: [{ id: 'health', title: 'Health' }, { id: 'ask', title: 'Ask' }, { id: 'jobs', title: 'Jobs' }, { id: 'machines', title: 'Machines' }, { id: 'backups', title: 'Backups' },
       { id: 'logs', title: 'Logs' }],
   },
-  project: {
-    title: 'Project', icon: 'layers', load: () => import('./pages/project.js'),
-    tabs: [{ id: 'lab', title: 'Lab' }],   // 14 Dec 2026: the Map tab (the owner's project overview) was removed
-  },
   listeners: {
     title: 'Listeners', icon: 'users', load: () => import('./pages/listeners.js'),
-    tabs: [{ id: 'people', title: 'People' }, { id: 'requests', title: 'Requests' }, { id: 'add', title: 'Add someone' }, { id: 'access', title: 'Access' }],
+    tabs: [{ id: 'people', title: 'People' }, { id: 'requests', title: 'Requests' }, { id: 'collections', title: 'Collections' }, { id: 'add', title: 'Add someone' }, { id: 'access', title: 'Access' }],
   },
   settings: {
     title: 'Settings', icon: 'settings', load: () => import('./pages/settings.js'),
     // 9 Dec 2026 (owner: "some settings are hidden, I had to search for covers"): the first tab is an index of every setting,
     // wherever it lives, so nothing is reachable only through the command bar.
-    tabs: [{ id: 'all', title: 'All settings' }, { id: 'setup', title: 'Get started' }, { id: 'config', title: 'Appearance' }, { id: 'server', title: 'Server config' }, { id: 'covers', title: 'Covers' }, { id: 'worker', title: 'Worker' }, { id: 'schedule', title: 'Schedule' }, { id: 'storage', title: 'Storage & backups' }, { id: 'lyrics', title: 'Lyrics' }, { id: 'connect', title: 'Connections' }, { id: 'alerts', title: 'Alerts' }, { id: 'keys', title: 'Services & keys' }, { id: 'updates', title: 'Updates' }, { id: 'models', title: 'AI models' }, { id: 'access', title: 'Access & devices' }, { id: 'modules', title: 'Data sources' }],
+    tabs: [{ id: 'all', title: 'All settings' }, { id: 'setup', title: 'Get started' }, { id: 'config', title: 'Appearance' }, { id: 'server', title: 'Server config' }, { id: 'covers', title: 'Covers' }, { id: 'worker', title: 'Worker' }, { id: 'schedule', title: 'Schedule' }, { id: 'storage', title: 'Storage & backups' }, { id: 'lyrics', title: 'Lyrics' }, { id: 'connect', title: 'Connections' }, { id: 'alerts', title: 'Alerts' }, { id: 'keys', title: 'Services & keys' }, { id: 'updates', title: 'Updates' }, { id: 'startup', title: 'Startup' }, { id: 'models', title: 'AI models' }, { id: 'access', title: 'Access & devices' }, { id: 'modules', title: 'Data sources' }],
   },
 };
 
@@ -38,7 +34,7 @@ export const GROUPS = [
   { id: 'home', title: '', pages: ['overview', 'listening'] },
   { id: 'music', title: 'Music', pages: ['library'] },
   { id: 'people', title: 'People', pages: ['listeners'] },
-  { id: 'server', title: 'Server', pages: ['system', 'project'] },
+  { id: 'server', title: 'Server', pages: ['system'] },
 ];
 
 // old page/tab -> new page/tab. A tab of '*' keeps whatever tab was asked for.
@@ -50,11 +46,11 @@ const ALIASES = {
   covers: { '': ['library', 'covers'] },
   immich: { '': ['overview', ''] },   // 14 Dec 2026: the Photos page was removed (roadmap item 35); old links open Today
   photos: { '': ['overview', ''] },
-  workbench: { '': ['project', 'lab'] },
+  workbench: { '': ['overview', ''] },   // 18 Dec 2026: the Project page (Lab) was removed; old links open Home
   todo: { '': ['overview', ''] },
   setup: { '': ['settings', 'setup'] },   // 15 Dec 2026 (roadmap 44c): the admin's first-run guide is Settings > Get started
   next: { '': ['overview', ''] },
-  project: { next: ['overview', ''], models: ['project', 'lab'], prompt: ['system', 'ask'], git: ['project', 'lab'], map: ['project', 'lab'] },   // 7 Dec 2026: the prompt box became System > Ask; 14 Dec 2026: the Git and Map tabs were removed
+  project: { prompt: ['system', 'ask'], '': ['overview', ''] },   // 7 Dec 2026: the prompt box became System > Ask; 18 Dec 2026: the Project page was removed
 };
 
 // the canonical page and tab for any address, old or new
@@ -82,13 +78,13 @@ if (SA) {
 export const navGroups = () => GROUPS.map(g => ({ ...g, pages: g.pages.filter(p => PAGES[p]) })).filter(g => g.pages.length);
 export const tabsFor = id => ((PAGES[id] && PAGES[id].tabs) || []).slice();
 
-// Lab panels: trial panels (PAGE "workbench" or "lab") and any panel that names no page this app knows
-const KNOWN = new Set(['tasks', 'listening', 'library', 'covers', 'navidrome', 'server', 'project', 'events', 'overview', 'listeners', 'settings']);
-export const isLab = p => !!p && (p.page === 'workbench' || p.page === 'lab' || !p.page || !KNOWN.has(p.page));
+// unplaced panels: any panel that names no page this app knows (they show only in Settings > Data sources)
+const KNOWN = new Set(['tasks', 'listening', 'library', 'covers', 'navidrome', 'server', 'events', 'overview', 'listeners', 'settings', 'system']);
+export const isUnplaced = p => !!p && (!p.page || !KNOWN.has(p.page));
 
 // where a data source is shown, for Settings > Data sources and search
 const SHOWN = {
-  review: ['#/library/covers', 'Library, Covers'], covers: ['#/library/covers', 'Library, Covers'],
+  covers: ['#/library/covers', 'Library, Covers'],
   cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'], exposure: ['#/settings/connect', 'Settings, Connections'],
   serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'],
   server_storage: ['#/system/machines', 'System, Machines'],
@@ -99,12 +95,16 @@ const SHOWN = {
   schedule: ['#/settings/schedule', 'Settings, Schedule'],
   alert_settings: ['#/settings/alerts', 'Settings, Alerts'],
   updates: ['#/settings/updates', 'Settings, Updates'],
+  startup: ['#/settings/startup', 'Settings, Startup'],
   setup: ['#/settings/setup', 'Settings, Get started'],
   storage_settings: ['#/settings/storage', 'Settings, Storage and backups'],
   model_presets: ['#/settings/models', 'Settings, AI models'],
 };
 export function shownAt(p) {
   if (SHOWN[p.id]) return { href: SHOWN[p.id][0], label: SHOWN[p.id][1] };
-  return { href: '#/project/lab', label: 'Project, Lab' };
+  if (isUnplaced(p)) return { href: '#/settings/modules', label: 'Not on a page' };
+  const { page: pg, tab: tb } = resolve(p.page, p.tab || '');
+  const d = pageDef(pg), t = d && tb && tabsFor(pg).find(x => x.id === tb);
+  return { href: (pg === 'overview' && !tb) ? '#/' : '#/' + pg + (tb ? '/' + tb : ''), label: (d ? d.title : titleize(pg)) + (t ? ', ' + t.title : '') };
 }
 export const panelHref = p => shownAt(p).href;

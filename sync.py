@@ -90,7 +90,7 @@ def _archive_add(vid, have):
 def discovery_promote(vid, have):
     """discovery.py promote <id>; True when the song now sits in the playlist folder or the trial folder."""
     try:
-        r = subprocess.run([sys.executable, str(sonopaths.NAV / "discovery.py"), "promote", vid], capture_output=True,
+        r = subprocess.run([sys.executable, "-m", "sonomill.discovery.engine", "promote", vid], cwd=str(sonopaths.NAV), capture_output=True,
                            text=True, encoding="utf-8", errors="replace", timeout=120)   # a local move; keeps a run inside 600 s
         code, out = r.returncode, (r.stdout + r.stderr).strip()
     except (OSError, subprocess.TimeoutExpired) as e:

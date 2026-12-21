@@ -5,9 +5,9 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _fixtures import load_script  # noqa: E402
-import lyrics_marks as M  # noqa: E402
+from sonomill.lyrics import marks as M  # noqa: E402
 
-S = load_script("lyrics-second.py", "lyrics_second_under_test")
+S = load_script("sonomill/lyrics/second.py", "lyrics_second_under_test")
 
 
 class ScanTest(unittest.TestCase):

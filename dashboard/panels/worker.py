@@ -5,6 +5,7 @@ live check. Shown on the Admin tab too (Navidrome admins), so nothing here is ow
 Actions: check {} (one live check, about 2 s); pause {minutes|null} (also unloads Sonomill's models there); resume {};
 save {changes} (asks first); pair_start {} (a one-time pairing code for a new Worker, item 37); pair_cancel {}.
 """
+import os
 import sys as _sys
 from pathlib import Path as _P
 if str(_P(__file__).resolve().parents[2]) not in _sys.path:
@@ -45,6 +46,15 @@ def _state(cfg, v):
     return "unknown", "no check since the dashboard started"
 
 
+def pair_port():
+    """16 Dec 2026: the dashboard port a Worker's installer pairs with (server.py's DASH_PORT, else 4540). The page builds
+    the install command from it and its own address, so the command can be pasted as it is."""
+    try:
+        return int(os.environ.get("DASH_PORT") or 4540)
+    except ValueError:
+        return 4540
+
+
 def _pack(v):
     import worker_settings as WS
     cfg = WS.load(refresh=True)
@@ -54,7 +64,12 @@ def _pack(v):
         pairing = worker_pairing.status()
     except Exception:
         pairing = {"waiting": False, "expires": None, "last": None}
-    return {"pairing": pairing, "settings": cfg, "profiles": WS.PROFILES, "editable": list(WS.EDITABLE), "state": state, "why": why,
+    try:                                   # 15 Dec 2026 (roadmap 37b): does the Worker run this server's Worker files?
+        import worker_version
+        files = worker_version.compare()
+    except Exception:
+        files = None
+    return {"files": files, "pairing": pairing, "pair_port": pair_port(), "settings": cfg, "profiles": WS.PROFILES, "editable": list(WS.EDITABLE), "state": state, "why": why,
             "age": v.get("age"), "active": v.get("active", 0), "fallback_words": _fallback_words(cfg["fallback"])}
 
 

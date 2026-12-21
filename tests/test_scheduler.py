@@ -7,6 +7,7 @@ words are off); a missing script is skipped, not failed; needs; soft steps; retr
 tree with exit 124 and clears locks; per-user steps get SONO_UID; args_if; placeholders; the status file; a reload keeps
 unchanged and pending jobs and stops a switched-off service.
 """
+import importlib.util
 import json, os, shutil, sys, tempfile, textwrap, time, unittest
 from pathlib import Path
 
@@ -94,14 +95,19 @@ class SchedulerTest(unittest.TestCase):
             self.assertIn(n, names)
         for j in jobs:
             for st in j["steps"]:
-                self.assertTrue((REPO / st["run"]).exists(), "%s step %s runs a script that is not in the repo" % (j["name"], st["run"]))
+                self.assertTrue((REPO / st["run"]).exists() or self.s._moved(st["run"]),
+                                "%s step %s runs a script that is not in the repo" % (j["name"], st["run"]))
 
     def test_shipped_steps_run_everywhere(self):
         """Every shipped step must run on Linux and in Docker too, not only on Windows (no .ps1 steps)."""
         jobs = self.s.load_jobs(REPO / "schedule.default.json", self.tmp / "none.json")
         for j in jobs:
             for st in j["steps"]:
-                self.assertTrue(st["run"].endswith(".py"), "%s step %s is Windows-only" % (j["name"], st["run"]))
+                # 19 Dec 2026: or a module of the sonomill package, run as python -m (roadmap 53 step 2, "sonomill.ops.follow")
+                module = self.s._moved(st["run"]) == st["run"]
+                self.assertTrue(st["run"].endswith(".py") or module, "%s step %s is Windows-only" % (j["name"], st["run"]))
+                if module:
+                    self.assertIsNotNone(importlib.util.find_spec(st["run"]), st["run"])
 
     def test_user_overrides(self):
         d = self.tmp / "d.json"

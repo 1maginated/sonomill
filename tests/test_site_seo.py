@@ -83,7 +83,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-GUIDES = ("youtube-playlist-to-navidrome", "yt-dlp-navidrome", "soundcloud-bandcamp-to-navidrome")
+GUIDES = ("existing-library", "back-up-navidrome", "daily-mixes-navidrome", "navidrome-for-family", "synced-lyrics-navidrome", "genre-tags-navidrome", "youtube-playlist-to-navidrome", "yt-dlp-navidrome", "soundcloud-bandcamp-to-navidrome")
 
 
 class GuidePages(unittest.TestCase):
@@ -104,8 +104,8 @@ class GuidePages(unittest.TestCase):
             self.assertIn(f'<link rel="canonical" href="https://1maginated.github.io/sonomill/{path}">', page)
             titles.add(title)
             descs.add(desc)
-        self.assertEqual(len(titles), 4)
-        self.assertEqual(len(descs), 4)
+        self.assertEqual(len(titles), len(GUIDES) + 1)
+        self.assertEqual(len(descs), len(GUIDES) + 1)
 
     def test_headings_images_and_structured_data(self):
         for path, page in self.pages():
@@ -123,7 +123,7 @@ class GuidePages(unittest.TestCase):
                 self.assertIn("TechArticle", types)
 
     def test_faq_schema_matches_visible_questions(self):
-        page = (SITE / "guides" / GUIDES[0] / "index.html").read_text(encoding="utf-8")
+        page = (SITE / "guides" / "youtube-playlist-to-navidrome" / "index.html").read_text(encoding="utf-8")
         visible = re.findall(r'<h3 class="q">(.*?)</h3>', page)
         graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page, re.S).group(1))["@graph"]
         faq = next(n for n in graph if n["@type"] == "FAQPage")

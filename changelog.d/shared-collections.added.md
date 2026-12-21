@@ -1,0 +1,1 @@
+- Listeners > Collections: share a music folder you already have with chosen listeners. Sonomill links it into its own Navidrome library and gives that library only to the people you switch on; new listeners get it only if you say so. Their mixes, Discovery and radio keep to their own music, and the listener isolation check accepts exactly those grants (roadmap 48d, first step).

@@ -159,7 +159,7 @@ class NspPool(unittest.TestCase):
 
 class GenreTagger(unittest.TestCase):
     def test_page_genre_is_a_hint_and_no_youtube_lookup(self):
-        g = load_script("genre-tagger.py", "genre_tagger_under_test")
+        g = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_under_test")
         import extsources
         rec = {"key": "sc-1", "platform": "soundcloud", "title": "Song", "original_title": "Ann - Song (Free DL)",
                "artist": "Ann", "genre": "Hip-hop & Rap"}
@@ -173,7 +173,7 @@ class GenreTagger(unittest.TestCase):
 
 
 import test_discovery_plan as tdp  # noqa: E402
-import discovery as d  # noqa: E402
+from sonomill.discovery import engine as d  # noqa: E402
 
 
 class FakeExt:
@@ -198,7 +198,7 @@ class DiscoverySourceSeeds(tdp.PlanCase):
         return [(tdp.vid(n), dur, "Chan%d" % n, "Song %d" % n) for n in range(n0, n0 + count)]
 
     def run_src(self, yt, yt_seeds, src_seeds, ext):
-        def ladder(now_ts, n=d.MIX_SEEDS, sources_out=None):
+        def ladder(now_ts, n=d.MIX_SEEDS, sources_out=None, kept=None):
             if sources_out is not None:
                 sources_out.extend(src_seeds)
             return list(yt_seeds)

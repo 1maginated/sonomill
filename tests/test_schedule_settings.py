@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-import schedule_settings as S  # noqa: E402
+from sonomill.settings import schedule as S  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("panel_schedule_test", ROOT / "dashboard" / "panels" / "schedule.py")
 P = importlib.util.module_from_spec(_spec)

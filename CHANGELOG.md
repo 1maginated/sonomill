@@ -85,7 +85,6 @@ Before you update: if you run Sonomill from a git checkout and `git pull` stops 
 - The dashboard can now do the two first-run steps that needed a terminal: link the Navidrome admin who is signed in to Owner and save the login Sonomill's own jobs use (what `set-nd-login.py` does), and start the first library sync right away instead of waiting up to 8 minutes. The Get started page will use both; an admin who links their login no longer has to sign out and back in to become a listener.
 - Settings > Get started: the admin's first-run guide. It checks the four needed steps (your account, the music folder, your first playlist, the first sync) and four recommended ones (backups, phone alerts, MusicBrainz contact, your phone), signs your account in and starts the first sync right there, and opens the screen for everything else. It opens by itself on a new install, a card on Home shows what's left until setup is done, and the update popup waits while the guide is open.
 - Home and System > Health say which checks are expected to stay red on a new install until the first sync and the first night's backup.
-- Support: the repository, README and website now have a GitHub Sponsors link for anyone who wants to thank the author.
 
 ### Changed
 
@@ -96,6 +95,10 @@ Before you update: if you run Sonomill from a git checkout and `git pull` stops 
 - For contributors: each pull request now adds its changelog line as its own file in `changelog.d/` instead of editing
   `CHANGELOG.md`, so open pull requests no longer conflict with each other when one merges. `python tools/changelog.py`
   shows the result, and the release step folds the files in.
+
+- Backups, health alerts, the morning check and the run log moved into the sonomill package (`sonomill/ops/`), the
+  first step of the package move. Their old names still work in the scheduler, in your own `schedule.json` and with
+  `sonomill script backup.py ...`. Running from a copy of the repository, use `python -m sonomill.ops.backup ...`.
 
 ### Fixed
 

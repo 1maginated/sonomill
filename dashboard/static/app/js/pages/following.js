@@ -1,0 +1,142 @@
+// following.js - Library > Following (#/library/follow), 19 Dec 2026 (roadmap 53 step 2).
+// Data and actions: panels\follow_artists.py, over sonomill/ops/follow.py (digest\follows.json, digest\new-releases.json).
+// Follow an artist by name: MusicBrainz lists everyone with that name, with its own note that tells namesakes apart, and
+// the admin picks one. New releases (albums, EPs and singles out since the follow) are listed newest first; Clear takes
+// one off for good, Clear all takes them all. The nightly run checks by itself; Check now does it at once. Nothing here
+// downloads: getting a release is the next step of the roadmap.
+// 19 Dec 2026 (roadmap 54 step 2): with Lidarr set up in Settings > Services & keys, a switch "Get albums with Lidarr";
+// with it on, each release has "Get with Lidarr" and shows what Lidarr is doing with it.
+import { esc } from '../util.js';
+import { icon } from '../ui/icon.js';
+import { getJSON, post } from '../api.js';
+import { toast } from '../ui/toast.js';
+import { section, num, plural } from '../ui/sections.js';
+
+const PID = 'follow_artists';
+const POLL_MS = 4000;
+const CSS = `
+.fw-list { display: grid; gap: 0; }
+.fw-row { display: flex; gap: var(--s3); align-items: center; justify-content: space-between; padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+.fw-row:last-child { border-bottom: 0; }
+.fw-row > div { min-width: 0; overflow-wrap: anywhere; }
+.fw-row .btn { flex: none; }
+.fw-find { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.fw-find .inp { flex: 1 1 240px; min-width: 0; border: 1px solid var(--line); }
+.fw-tag { font-size: var(--fs-caption); color: var(--text-2); }
+@media (max-width: 767px) { .fw-row { flex-direction: column; align-items: stretch; } .fw-row .btn, .fw-find .btn, .fw-find .inp, .fw .lx-btns .btn { min-height: 44px; } }
+`;
+function styleOnce() {
+  if (document.getElementById('fw-css')) return;
+  const s = document.createElement('style'); s.id = 'fw-css'; s.textContent = CSS; document.head.appendChild(s);
+}
+
+const when = d => d ? esc(String(d)) : 'date not known';
+
+function releaseRow(it, lid) {
+  const tags = [it.type || 'Release', when(it.date)];
+  if (it.upcoming) tags.push('coming out');
+  if (it.have) tags.push('seems to be in your library already');
+  const sent = it.lidarr && typeof it.lidarr === 'object';
+  const state = sent ? ((lid.states || {})[it.rg] || 'sent to Lidarr') : '';
+  if (state) tags.push(`Lidarr: ${state}`);
+  const get = lid.on && !sent ? `<button type="button" class="btn" data-lidarr="${esc(it.rg)}">Get with Lidarr</button>` : '';
+  return `<div class="fw-row"><div><b>${esc(it.title)}</b> <span class="muted">by ${esc(it.artist)}</span>
+    <div class="fw-tag">${tags.map(esc).join(' · ')}</div></div>
+    <div class="lx-btns">${get}<button type="button" class="btn" data-clear="${esc(it.rg)}">Clear</button></div></div>`;
+}
+
+function artistRow(a) {
+  return `<div class="fw-row"><div><b>${esc(a.name)}</b>${a.about ? ` <span class="muted">${esc(a.about)}</span>` : ''}
+    <div class="fw-tag">New releases from ${esc(a.since || '')}</div></div>
+    <button type="button" class="btn" data-unfollow="${esc(a.id)}" data-name="${esc(a.name)}">Unfollow</button></div>`;
+}
+
+function hitRow(h, followed) {
+  const on = followed.has(h.id);
+  return `<div class="fw-row"><div><b>${esc(h.name)}</b> <span class="muted">${esc(h.about || 'no note on MusicBrainz')}</span></div>
+    ${on ? '<span class="muted">Following</span>' : `<button type="button" class="btn pri" data-follow="${esc(h.id)}" data-name="${esc(h.name)}">Follow</button>`}</div>`;
+}
+
+export function mount(root) {
+  styleOnce();
+  let dead = false, timer = null, hits = null, lastName = '';
+  const grid = inner => `<div class="sys-grid lx fw">${inner}</div>`;
+  root.innerHTML = grid(section({ id: 'fw', ic: 'users', title: 'Following', cls: 'full', body: '<p class="calm-line">Loading...</p>' }));
+
+  function render(d) {
+    const followed = new Set(d.artists.map(a => a.id));
+    const at = d.at ? ` Last check: ${esc(new Date(d.at * 1000).toLocaleString())}.` : '';
+    const failed = d.failed && d.failed.length ? `<p class="muted">MusicBrainz didn't answer for ${esc(d.failed.join(', '))}; the next check tries again.</p>` : '';
+    const job = d.running ? `<p class="calm-line">${icon('refresh-cw')}Looking for new releases. This page updates by itself.</p>` : '';
+    const log = d.log && d.log.length ? `<details class="lx-gap"><summary>Check log</summary><pre class="logview lx-out">${esc(d.log.join('\n'))}</pre></details>` : '';
+    const found = hits === null ? '' : (hits.length
+      ? `<div class="fw-list lx-gap">${hits.map(h => hitRow(h, followed)).join('')}</div>`
+      : `<p class="muted lx-gap">MusicBrainz found no artist called ${esc(lastName)}.</p>`);
+    const follow = section({ id: 'fw', ic: 'users', title: 'Follow an artist', cls: 'full',
+      sub: d.artists.length ? `${num(d.artists.length)} ${plural(d.artists.length, 'artist', 'artists')} followed` : 'no one yet',
+      body: `<p class="muted">Sonomill looks up each followed artist on MusicBrainz every night and lists their new albums, EPs and singles here. Live albums, compilations and remixes are left out. Nothing downloads by itself.${at}</p>
+        <form class="fw-find" data-find autocomplete="off"><label class="sr-only" for="fw-name">Artist name</label>
+          <input class="inp plain" id="fw-name" name="name" maxlength="200" placeholder="Artist name" value="${esc(lastName)}">
+          <button type="submit" class="btn pri">Find</button></form>${found}${failed}${job}${log}` });
+    const lid = d.lidarr || { configured: false, on: false, states: {} };
+    const lidLine = lid.configured
+      ? `<label class="lx-gap"><input type="checkbox" data-lidarr-switch ${lid.on ? 'checked' : ''}> Get albums with Lidarr</label>
+         <p class="muted">${lid.on ? 'Each release has Get with Lidarr: Lidarr wants that album and searches for it now, through the indexers and download clients you set up there. Lidarr\u2019s music folder has to be one Navidrome reads.' : 'Off: nothing goes to Lidarr.'}</p>`
+      : '';
+    const list = section({ id: 'fw-new', ic: 'sparkles', title: 'New releases', cls: 'full',
+      sub: d.items.length ? `${num(d.items.length)} on the list` : 'none yet',
+      body: (d.items.length
+        ? `<div class="fw-list">${d.items.map(it => releaseRow(it, lid)).join('')}</div>${d.more ? `<p class="muted">And ${num(d.more)} more.</p>` : ''}`
+        : '<p class="muted">New releases from the artists you follow show up here after the next check.</p>')
+        + `<div class="lx-btns lx-gap"><button type="button" class="btn" data-check ${d.running || !d.artists.length ? 'disabled' : ''}>Check now</button>
+           ${d.items.length ? '<button type="button" class="btn" data-clear-all>Clear all</button>' : ''}</div>${lidLine}` });
+    const who = d.artists.length ? section({ id: 'fw-who', ic: 'list-checks', title: 'Followed artists', cls: 'full',
+      body: `<div class="fw-list">${d.artists.map(artistRow).join('')}</div>` }) : '';
+    root.innerHTML = grid(follow + list + who);
+    wire();
+  }
+
+  async function load() {
+    clearTimeout(timer);
+    let res;
+    try { res = await getJSON(`/api/panel/${PID}?fresh=1`); }
+    catch (e) { if (!dead) root.innerHTML = grid(section({ id: 'fw', ic: 'users', title: 'Following', cls: 'full', body: `<p class="calm-line">${esc(e.message)}</p>` })); return; }
+    if (dead || !res.data) return;
+    render(res.data);
+    if (res.data.running) timer = setTimeout(load, POLL_MS);
+  }
+
+  async function run(btn, action, body) {
+    if (btn) btn.disabled = true;                      // a button stays disabled while its own request runs
+    try {
+      const r = await post(`/api/action/${PID}/${action}`, body);
+      if (action === 'find') { hits = r.artists || []; if (r.message) toast(r.message); }
+      else toast(r.message || 'Done');
+    } catch (e) { toast(e.message || String(e)); }
+    finally { if (!dead) load(); }
+  }
+
+  function wire() {
+    const f = root.querySelector('[data-find]');
+    if (f) f.addEventListener('submit', ev => {
+      ev.preventDefault();
+      const name = f.querySelector('input[name=name]').value.trim();
+      if (!name) { toast('Type an artist\u2019s name.'); return; }
+      lastName = name;
+      run(f.querySelector('button'), 'find', { name });
+    });
+    root.querySelectorAll('[data-follow]').forEach(b => b.addEventListener('click', () => run(b, 'follow', { id: b.dataset.follow, name: b.dataset.name })));
+    root.querySelectorAll('[data-unfollow]').forEach(b => b.addEventListener('click', () => run(b, 'unfollow', { id: b.dataset.unfollow })));
+    root.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => run(b, 'clear', { rg: b.dataset.clear })));
+    root.querySelectorAll('[data-lidarr]').forEach(b => b.addEventListener('click', () => run(b, 'lidarr_get', { rg: b.dataset.lidarr })));
+    const sw = root.querySelector('[data-lidarr-switch]');
+    if (sw) sw.addEventListener('change', () => run(sw, 'lidarr_switch', { value: sw.checked ? 'on' : 'off' }));
+    const all = root.querySelector('[data-clear-all]');
+    if (all) all.addEventListener('click', () => run(all, 'clear_all', {}));
+    const chk = root.querySelector('[data-check]');
+    if (chk) chk.addEventListener('click', () => run(chk, 'check', {}));
+  }
+
+  load();
+  return () => { dead = true; clearTimeout(timer); };
+}

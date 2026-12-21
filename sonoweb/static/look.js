@@ -12,6 +12,9 @@
 // - A phone picture: screens up to 720 px wide show it when "Your picture" is the wallpaper (--wall-m, style.css).
 // - The five colours picked from the wallpaper are tokens --tone-1 .. --tone-5 (with data-tones on <html>), used for the
 //   glass edge, the focus ring and a light card wash only (style.css). Never the brand red.
+// - 20 Dec 2026 (roadmap 59): in light mode the white wash over the wallpaper is only as strong as the picture needs.
+//   scrimA() reads the picture's darker parts and sets --scrim-a (style.css), so a bright picture keeps its colours and
+//   a dark one still gets enough white behind the page's dark text.
 // No inline styles: the page's CSP allows style-src 'self' only, so values go through element.style.setProperty.
 "use strict";
 (function () {
@@ -66,9 +69,21 @@
     }
     root.toggleAttribute("data-tones", pick.length > 0);
   }
+  // How much white the light-mode wash needs (0.08 to 0.58), from the picture's pixels [r, g, b, ...]: enough that the
+  // darker parts (the 30th percentile of relative luminance, WCAG's formula) reach SCRIM_TARGET under the wash, which
+  // keeps the page's near-black text above 4.5:1 there. A bright picture gets the least; the old fixed wash was 0.30.
+  const SCRIM_TARGET = 0.26, SCRIM_MIN = 0.08, SCRIM_MAX = 0.58;
+  function scrimA(px) {
+    if (!px || !px.length) return null;
+    const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    const lum = px.map((p) => 0.2126 * lin(p[0]) + 0.7152 * lin(p[1]) + 0.0722 * lin(p[2])).sort((a, b) => a - b);
+    const L = lum[Math.floor(lum.length * 0.3)];
+    const a = L >= SCRIM_TARGET ? SCRIM_MIN : (SCRIM_TARGET - L) / (1 - L);
+    return Math.round(Math.max(SCRIM_MIN, Math.min(SCRIM_MAX, a)) * 100) / 100;
+  }
   function tint(url) {
     const seq = ++tintSeq;
-    if (!url) { root.style.removeProperty("--tint"); tones([]); return; }
+    if (!url) { root.style.removeProperty("--tint"); root.style.removeProperty("--scrim-a"); tones([]); return; }
     const img = new Image();
     img.onload = () => {
       if (seq !== tintSeq) return;                   // the wallpaper changed again while this one loaded
@@ -77,6 +92,7 @@
         const x = c.getContext("2d"); x.drawImage(img, 0, 0, 24, 16);
         const d = x.getImageData(0, 0, 24, 16).data, px = [];
         for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2], d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11]);
+        root.style.setProperty("--scrim-a", String(scrimA(px)));
         px.sort((a, b) => b[3] - a[3]);
         const top = px.slice(0, Math.ceil(px.length / 3)), avg = (k) => Math.round(top.reduce((s, p) => s + p[k], 0) / top.length);
         root.style.setProperty("--tint", `rgb(${avg(0)} ${avg(1)} ${avg(2)})`);
@@ -86,7 +102,7 @@
         document.querySelectorAll("[data-swatches]").forEach((el) => {
           el.replaceChildren(...pick.map((p) => { const i = document.createElement("i"); i.style.setProperty("background", `rgb(${p[0]} ${p[1]} ${p[2]})`); return i; }));
         });
-      } catch (e) { tones([]); /* a picture the browser can't read keeps the neutral glass */ }
+      } catch (e) { root.style.removeProperty("--scrim-a"); tones([]); /* a picture the browser can't read keeps the neutral glass and wash */ }
     };
     img.src = url;
   }
@@ -214,6 +230,7 @@
 
   // the Appearance card on the You page (home.js and app.js call this with an empty element)
   window.SonoLook = {
+    _scrimA: scrimA,                                  // for the tests (tests/test_look_scrim.py)
     // switch to this listener's look ("" = signed out: the plain default look, and the device forgets who was here)
     use(name) {
       name = String(name || "");
@@ -235,9 +252,9 @@
           ${canKeep || acct.keep ? `<label class="opt"><span><b>Keep my look on my account</b><span class="muted small">Your wallpaper and these settings follow you to any browser you sign in on. Your pictures are stored on this Sonomill server with location and camera details removed.</span></span><input type="checkbox" class="switch" id="lookKeep" ${acct.keep ? "checked" : ""}></label>` : ""}
           <div class="lk"><span class="lbl">Wallpaper</span><div class="wthumbs">${thumbs}</div>
             <label class="drop"><input type="file" accept="image/jpeg,image/png,image/webp" id="lookFile"><b>Use your own picture</b><span class="muted small">JPG, PNG or WebP. ${where}</span></label>
-            ${hasOwn ? `<button type="button" class="small-btn" id="lookForget">Remove your picture</button>` : ""}
+            ${hasOwn ? `<button type="button" class="small-btn drop-rm" id="lookForget">Remove your picture</button>` : ""}
             <label class="drop"><input type="file" accept="image/jpeg,image/png,image/webp" id="lookFileM"><b>${hasM ? "Change the phone picture" : "Use a different picture on your phone"}</b><span class="muted small">Shown on narrow screens when Your picture is the wallpaper. Tall pictures fit best.</span></label>
-            ${hasM ? `<button type="button" class="small-btn" id="lookForgetM">Remove the phone picture</button>` : ""}</div>
+            ${hasM ? `<button type="button" class="small-btn drop-rm" id="lookForgetM">Remove the phone picture</button>` : ""}</div>
           <div class="lk"><span class="lbl">Colours from your wallpaper <span class="muted small">used for the glass edges, the focus ring and a light card tint</span></span><div class="swatches" data-swatches></div></div>
           <div class="lk"><span class="lbl">Theme</span>${seg("theme", [["light", "Light"], ["dark", "Dark"], ["auto", "Follow device"]], L.theme)}</div>
           <div class="lk"><label class="lbl" for="lookGlass">Glass <span class="muted small">clear to frosted</span></label><input id="lookGlass" type="range" min="0" max="100" value="${L.glass}"></div>

@@ -282,12 +282,12 @@ def main():
 
     # 21 Nov 2026 (multi-user): songs only other listeners hold live in library\_store; vectors are song-level and shared.
     # While _store does not exist this is exactly the old FULL PLAYLIST V2 list.
-    where = {p.stem: p for d in (LIB.parent / "_store", LIB) if d.is_dir() for p in d.glob("*.mp3")}
-    # 30 Nov 2026 (section A): the owner's SoundCloud and Bandcamp songs (extsources.py, library\Sources\<platform>\sc-/bc-<id>.mp3)
-    src = LIB.parent / "Sources"
-    if src.is_dir():
-        where.update({p.stem: p for p in src.rglob("*.mp3")})
-    ids = sorted(where)
+    # 18 Dec 2026 (roadmap 48a): every audio format, Sonomill's own songs first (main playlist, _store, Sources), then
+    # the rest of the library, so mixes and similar songs reach a collection someone brought along. Vectors are read
+    # from the audio only; no music file is written. MP3s keep the key they had (songkey.py).
+    import songkey
+    where = songkey.songs_for_vectors(LIB)
+    ids = list(where)   # in songkey.songs_for_vectors order: Sonomill's own songs are done first
     fails = {} if args.retry_failed else load_fails()
     caches = {m: load_cache(m) for m in args.models.split(",")}
     todo = {m: [i for i in ids if i not in caches[m] and i not in fails.get(m, {})] for m in caches}

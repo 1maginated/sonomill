@@ -14,7 +14,7 @@ from pathlib import Path as _P
 if str(_P(__file__).resolve().parents[0]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[0]))
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
-import json, os, subprocess, sys, threading, time, urllib.request
+import json, os, subprocess, sys, threading, time, urllib.parse, urllib.request
 if str(_sp.NAV) not in sys.path:
     sys.path.append(str(_sp.NAV))
 import laptop_switch as LS
@@ -49,6 +49,39 @@ def _cfg():
     return c["laptop"], llm
 
 
+def _port(value, default):
+    try:
+        port = int(value)
+    except (TypeError, ValueError):
+        return default
+    return port if 1024 <= port <= 65535 else default
+
+
+def _worker_urls(lap):
+    """-> (agent base URL, ComfyUI base URL). 16 Dec 2026: a paired Worker is checked where pairing said it listens.
+    Pairing (worker_pairing.py) writes config.json laptop_ip + laptop_agent_port, the address laptop_ctl already
+    drives; covers-gate.json's agent_url is the hand-set address from before pairing and only counts while nothing
+    was paired. config.json is read again on every check, so a new pairing counts without a restart. The environment
+    variables laptop_ctl honours (LAPTOP_AGENT_HOST, LAPTOP_AGENT_PORT) win, as they do there. ComfyUI keeps its port."""
+    try:
+        raw = json.loads(_P(WS.CONFIG).read_text(encoding="utf-8"))
+        raw = raw if isinstance(raw, dict) else {}
+    except (OSError, ValueError):
+        raw = {}
+    env_host, env_port = os.environ.get("LAPTOP_AGENT_HOST"), os.environ.get("LAPTOP_AGENT_PORT")
+    host = env_host or os.environ.get("SONO_LAPTOP_IP") or raw.get("laptop_ip")
+    if host and (raw.get("laptop_agent_port") or env_host or env_port) or not lap.get("agent_url"):
+        host = str(host or LC.HOST)
+        name = "[%s]" % host if ":" in host else host
+        try:
+            comfy_port = _port(urllib.parse.urlsplit(lap.get("comfy_url") or "").port, 8188)
+        except ValueError:
+            comfy_port = 8188
+        return ("http://%s:%d" % (name, _port(env_port or raw.get("laptop_agent_port"), 8189)),
+                "http://%s:%d" % (name, comfy_port))
+    return lap["agent_url"].rstrip("/"), (lap.get("comfy_url") or "").rstrip("/")
+
+
 def _get(url, timeout, headers=None):
     t = time.time()
     request = urllib.request.Request(url, headers=headers or {})
@@ -73,20 +106,26 @@ def evaluate(phase, net=True):
     if os.environ.get("LAPTOP_LLM_NO_RAM_FLOOR") == "1":    # the one-off benchmark switch above applies to the worker limits too
         rules.update(ram_free_min_gb=0.0, running_ram_free_min_gb=0.0)
     watch = ",".join(rules["blocked_programs"])
+    agent, comfy = _worker_urls(lap)
     try:
-        st = json.loads(_get(lap["agent_url"] + "/status?watch=" + urllib.request.quote(watch), 10,
+        st = json.loads(_get(agent + "/status?watch=" + urllib.request.quote(watch), 10,
                              headers=LC._headers())[0])
+        try:
+            import worker_version                 # 15 Dec 2026 (roadmap 37b): what the Worker says it runs
+            worker_version.record(st)
+        except Exception:
+            pass
     except Exception as e:
         return ["laptop agent not reachable (%s): laptop off or asleep, or the Worker stopped (it restarts itself within 5 min, or use the Restart Sonomill Worker shortcut on the laptop)" % type(e).__name__]
-    bad = WR.evaluate(st, rules, phase, comfy_jobs=_comfy_busy(lap["comfy_url"]))
+    bad = WR.evaluate(st, rules, phase, comfy_jobs=_comfy_busy(comfy))
     if phase == "idle" and (st.get("idle_sec") or 0) < llm["min_idle_sec"]:
         bad.append("laptop in use (last input %d s ago, need %d s)" % (st.get("idle_sec") or 0, llm["min_idle_sec"]))
     if not net:
         return bad
     net = lap.get("net", {"min_mbps": 8, "max_rtt_ms": 250, "probe_kb": 1024})   # slow wifi: same limits as the cover gate
     try:
-        _, rtt = _get(lap["agent_url"] + "/blob?kb=1", 5, headers=LC._headers())
-        b, dt = _get(lap["agent_url"] + "/blob?kb=%d" % net["probe_kb"], 15, headers=LC._headers())
+        _, rtt = _get(agent + "/blob?kb=1", 5, headers=LC._headers())
+        b, dt = _get(agent + "/blob?kb=%d" % net["probe_kb"], 15, headers=LC._headers())
         mbps = len(b) * 8 / 1e6 / dt
         if mbps < net["min_mbps"]:
             bad.append("link too slow (%.1f Mbit/s, need %s)" % (mbps, net["min_mbps"]))

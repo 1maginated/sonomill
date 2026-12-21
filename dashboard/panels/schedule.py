@@ -1,7 +1,7 @@
 """Job times (14 Dec 2026, roadmap item 41a): Settings > Schedule. When each timed job runs, switch it on or off, and when
 it runs next.
 
-Data and rules live in schedule_settings.py, which writes your changes to schedule.json; the scheduler picks them up within
+Data and rules live in sonomill/settings/schedule.py, which writes your changes to schedule.json; the scheduler picks them up within
 a minute. Saving asks for confirmation first. Heavy jobs may not start within 20 minutes of each other.
 Actions: list; save {changes: {job: {"enabled": bool, "every"|"daily"|"weekly": value}}}; reset {job}: back to the shipped time.
 """
@@ -31,7 +31,7 @@ def _how(kind, value, enabled):
 
 
 def get():
-    import schedule_settings as S
+    from sonomill.settings import schedule as S
     try:
         rows = S.rows()
         running = S.scheduler_running()
@@ -49,7 +49,7 @@ def get():
 
 
 def act(action, body, ctx):
-    import schedule_settings as S
+    from sonomill.settings import schedule as S
     if action == "list":
         return 200, get()["data"]
     if action == "save":

@@ -1,7 +1,8 @@
 # Makes a GitHub Release by hand: Actions > Release > Run workflow, type the version (like 0.1.0), press Run.
 # It checks the version matches sonomill/__init__.py and has a dated section in CHANGELOG.md, runs the full test suite on
 # Ubuntu and Windows, builds the pip package, then creates the tag v<version> on main and a Release with the CHANGELOG
-# section as its notes (plus GitHub's list of merged PRs) and the package files attached. Steps: docs/RELEASING.md.
+# section as its notes (plus GitHub's list of merged PRs) and the package files attached, then pushes the Docker image to
+# GHCR (images.yml). Steps: docs/RELEASING.md.
 name: Release
 on:
   workflow_dispatch:
@@ -67,3 +68,11 @@ jobs:
             --title "Sonomill $VERSION" \
             --notes-file notes.md \
             --generate-notes
+  images:
+    needs: release
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/images.yml
+    with:
+      tag: v${{ inputs.version }}

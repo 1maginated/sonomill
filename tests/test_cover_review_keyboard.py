@@ -41,9 +41,9 @@ def _browser_ok():
 class KeyboardFlagging(unittest.TestCase):
     def setUp(self):
         from PIL import Image
-        import cover_ai as A
-        import cover_ai_review as V
-        import cover_router as R
+        from sonomill.covers import ai as A
+        from sonomill.covers import ai_review as V
+        from sonomill.covers import router as R
         import sonopaths
         import server
         self.V = V
@@ -58,7 +58,8 @@ class KeyboardFlagging(unittest.TestCase):
             b = Path(self.tmp.name) / (vid + ".jpg")
             Image.new("RGB", (640, 360), (30 + i * 9, 80, 150)).save(b, "JPEG")
             R.save_original(vid, b.read_bytes(), covers=self.cov)
-            R.queue_ai(vid, {"method": "ai_outpaint", "shape": "wide_title", "why": "test"}, covers=self.cov)
+            with mock.patch("time.time", return_value=now - 1000):    # queued before it was painted
+                R.queue_ai(vid, {"method": "ai_outpaint", "shape": "wide_title", "why": "test"}, covers=self.cov)
             Image.new("RGB", (A.SIDE, A.SIDE), (30 + i * 9, 80, 150)).save(self.cov / "ai-out" / (vid + ".png"))
             st[vid] = {"status": "review", "t": now - (N - i)}
         A.save_state(self.cov, st)

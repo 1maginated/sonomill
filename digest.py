@@ -63,8 +63,8 @@ HISTORY_KEEP = 365                        # one snapshot per night, so about a y
 
 
 def vid_of(path):
-    p = str(path).replace("\\", "/").rsplit("/", 1)[-1]
-    return p[:-4] if p.lower().endswith(".mp3") else p
+    import songkey   # 17 Dec 2026 (48a): the file name without .mp3 for every MP3, as before; see songkey.py
+    return songkey.of(path)
 
 
 def read_last(path):
@@ -518,7 +518,7 @@ def spherical_kmeans(X, k, seed=0, iters=60, restarts=8):
 
 
 def sec_clusters(plays, S, k, now, cp):
-    import similar  # vectors, centring (same blend as radio.py: 50/50 CLAP + MERT)
+    from sonomill.discovery import similar  # vectors, centring (same blend as radio.py: 50/50 CLAP + MERT)
     ids, mats = similar.build(MODELS)
     if len(ids) < 100 or any(m not in mats for m in MODELS):
         return {"error": "vectors cover only %d songs" % len(ids)}, None
@@ -604,7 +604,7 @@ def sec_clusters(plays, S, k, now, cp):
 def sec_skips(db, nd2vid, S, plays, np_path, now):
     """Skips, from the Now Playing starts that nowplaying-capture.py saved. The judging rules (completed, skipped,
     open, unknown) live in skipdata.py so the daily mixes, Radio and this report all mean the same thing by 'skip'."""
-    import skipdata
+    from sonomill.listening import skipdata
     rows = skipdata.read_starts(np_path, skipdata.API_STARTS, plugin_path=skipdata.PLUGIN_STARTS, stream_users=skipdata._stream_users())   # 20 Nov 2026: plus the getNowPlaying poll
     import users
     mine = users.feed_filter()          # this run's user only (multi-user slice 3)
@@ -865,7 +865,7 @@ def main():
     outside = len(raw) - len(server_plays)
     browser = []
     try:   # 30 Nov 2026 (known issue 9): matched browser plays count too (switch off with YT_PLAYS=0, as for the recommender)
-        import ytlistens
+        from sonomill.listening import ytlistens
         browser = ytlistens.plays(now=now)
     except Exception:
         browser = []

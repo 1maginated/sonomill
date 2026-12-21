@@ -534,6 +534,17 @@ def still_admin(sess, now=None):
     return ok
 
 
+
+def admins_see_titles() -> bool:
+    """20 Dec 2026 (roadmap 67): True unless the owner switched on "Hide listeners' song titles from admins"
+    (users.json hide_listener_titles). Admin pages then list every listener's song titles, so listeners are told."""
+    try:
+        import users
+        raw = json.loads(Path(users.CONFIG).read_text(encoding="utf-8-sig"))
+    except Exception:
+        return True
+    return not (isinstance(raw, dict) and raw.get("hide_listener_titles") is True)
+
 class ApiError(Exception):
     def __init__(self, code, msg):
         super().__init__(msg)
@@ -631,6 +642,40 @@ class Handler(BaseHTTPRequestHandler):
         Tailscale Serve deletes client-supplied Tailscale-User-* / Tailscale-Funnel-Request headers, sets
         Tailscale-Funnel-Request on Funnel traffic and adds Tailscale-User-Login only for (untagged) tailnet devices."""
         return admin_reach_ok(S.admin(), self.client_address[0], self.headers)
+
+    def _worker_pair(self, body):
+        """16 Dec 2026 (owner's real run): POST /api/worker/pair from a Worker's installer (worker/install.ps1 -Server with
+        this page's address). The one-time code from Settings > Worker is the check, as on the dashboard. Never over
+        Funnel; the Worker's address is the one this page sees (X-Forwarded-For only from a trusted proxy such as
+        Tailscale Serve), and the dashboard still refuses anything that isn't a home network or Tailscale address."""
+        from sonoweb import adminproxy
+        if self.headers.get("Tailscale-Funnel-Request") is not None:
+            raise ApiError(403, "Pairing only works from a computer on your home network or Tailscale.")
+        if not isinstance(body, dict):
+            raise ApiError(400, "Bad request.")
+        keep = {k: body.get(k) for k in ("code", "port", "name", "profile", "address") if k in body}
+        code, out = adminproxy.pair(keep, self._ip())
+        if code != 200:
+            raise ApiError(code, str(out.get("error") or "Pairing didn't work."))
+        return self._send(200, out)
+
+    def _worker_self(self, body):
+        """16 Dec 2026: POST /api/worker/self from the Worker window (worker/worker-window.pyw), which now uses the address the
+        Worker was paired with, like this page's https address. The Worker's own token (Authorization) is the check, on the
+        dashboard as before; this page only passes it on with the Worker's address. Never over Funnel."""
+        from sonoweb import adminproxy
+        if self.headers.get("Tailscale-Funnel-Request") is not None:
+            raise ApiError(403, "The Worker window only works from a computer on your home network or Tailscale.")
+        auth = self.headers.get("Authorization") or ""
+        if not auth.startswith("Bearer ") or len(auth) > 512:
+            raise ApiError(401, "This Worker's token is missing. Pair it again from Settings > Worker on the server.")
+        if not isinstance(body, dict):
+            raise ApiError(400, "Bad request.")
+        keep = {k: body.get(k) for k in ("op", "minutes") if k in body}
+        code, out = adminproxy.worker_self(keep, self._ip(), auth)
+        if code != 200:
+            raise ApiError(code, str(out.get("error") or "The server said no."))
+        return self._send(200, out)
 
     def _admin_proxy(self, method, path, body=None):
         """/admin/...: the owner's dashboard for Navidrome admins (sonoweb/adminproxy.py)."""
@@ -775,11 +820,18 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(403, "Missing header.")
             if path.startswith("/api/me/look/picture/") and not path.endswith("/remove"):
                 return self._send(200, self._look_upload(path))       # 14 Dec 2026 (item 26): raw picture bytes, not JSON
+            if path in ("/api/me/taste/youtube", "/api/me/taste/spotify"):   # items 42b and 42e: history uploads, own limits
+                from sonoweb import tasteweb
+                return self._send(200, tasteweb.upload(self, path.rsplit("/", 1)[1], S, ApiError, log))
             body = self._body()
             if path == "/api/login":
                 return self._login(body)
             if path == "/api/me/password":
                 return self._password(body)
+            if path == "/api/worker/pair":                            # 16 Dec 2026: a Worker's installer, no login
+                return self._worker_pair(body)
+            if path == "/api/worker/self":                            # 16 Dec 2026: the Worker window, its own token
+                return self._worker_self(body)
             if path in ("/api/reset/request", "/api/reset/finish"):      # 14 Dec 2026 (item 27): forgot password
                 from sonoweb import resetweb
                 fn = resetweb.request if path.endswith("request") else resetweb.finish
@@ -977,6 +1029,7 @@ class Handler(BaseHTTPRequestHandler):
         done = st["done"] or (not st.get("started") and onboarding.has_history(u))
         req = S.requests()
         return {"user": public_user(u), "admin_dashboard": bool(S.admin()["enabled"] and reqqueue.role(u) == "admin"), "onboarding": {"enabled": S.onboarding()["enabled"], "done": done},
+                "admins_see_titles": admins_see_titles(),     # 20 Dec 2026 (roadmap 67): the You page says so
                 "requests": {"enabled": req["enabled"] and (req["who"] != "off" or reqqueue.role(u) == "admin"),
                              "youtube_music": req["youtube_music"], "soundcloud": req["soundcloud"],
                              "max_minutes": req["max_minutes"]},
@@ -1013,6 +1066,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._me(self._session())
         if path == "/api/me/look" or path.startswith("/api/me/look/picture/"):     # 14 Dec 2026 (item 26)
             return self._look("GET", path)
+        if path == "/api/me/taste":                                   # 15 Dec 2026 (item 42a): taste sources
+            from sonoweb import tasteweb
+            return tasteweb.get(self, S, ApiError)
         if path == "/api/onboarding/genres":
             s = self._session(listener=True)
             return onboarding.genres(s["user"])
@@ -1132,6 +1188,9 @@ class Handler(BaseHTTPRequestHandler):
     def route_post(self, path, body):
         if path == "/api/me/look" or (path.startswith("/api/me/look/picture/") and path.endswith("/remove")):  # item 26
             return self._look("POST", path, body)
+        if path == "/api/me/taste":                                   # 15 Dec 2026 (item 42a): taste sources
+            from sonoweb import tasteweb
+            return tasteweb.post(self, body, S, ApiError, log)
         if path.startswith("/api/box/"):                              # describe-a-playlist box (sonoweb/boxweb.py)
             from sonoweb import boxweb
             return boxweb.route_post(self, path, body, ApiError)
@@ -1145,6 +1204,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/playlists/feedback":                         # 14 Dec 2026 (item 28b): more or less like this mix
             from sonoweb import playlistweb
             return playlistweb.feedback(self._session(), body, ApiError, log)
+        if path == "/api/playlists/refresh":                          # 15 Dec 2026 (item 28c): Refresh now on a Daily mix
+            from sonoweb import playlistweb
+            return playlistweb.refresh(self._session(), body, ApiError, log)
         if path.startswith("/api/home/"):                            # 30 Nov 2026 (#17): always the session's own uid
             s = self._session(listener=True)
             if not S.dash()["enabled"]:
@@ -1153,7 +1215,7 @@ class Handler(BaseHTTPRequestHandler):
             uid = s["user"]["uid"]
             try:
                 if path == "/api/home/prefs":
-                    changes = {k: body[k] for k in ("discovery", "discovery_per_week", "onboarding_pool", "tempo_in_mixes") if k in body}
+                    changes = {k: body[k] for k in ("discovery", "discovery_per_week", "onboarding_pool", "tempo_in_mixes", "video_mixes") if k in body}
                     msg = mydash.save_prefs(uid, changes)
                     log("home prefs by %s: %s" % (s["user"]["username"], ", ".join(sorted(changes))))
                     return {"ok": True, "message": msg, "prefs": mydash.prefs(uid)}
@@ -1174,6 +1236,19 @@ class Handler(BaseHTTPRequestHandler):
                     except ndclient.NDError:
                         raise ApiError(503, "The music server isn't answering. Try again in a minute.")
                     return {"ok": True, "message": "Removed from your loved songs." if body.get("on") is False else "Loved."}
+                if path == "/api/home/discovery/choose":             # 20 Dec 2026 (item 68): Keep / Not for me on a pick
+                    choice = str(body.get("choice") or "")
+                    msg = mydash.discovery_choose(uid, str(body.get("id") or "")[:20], choice)
+                    log("discovery %s by %s" % (choice, s["user"]["username"]))
+                    return {"ok": True, "message": msg}
+                if path == "/api/home/discovery/play":               # 20 Dec 2026 (item 68): Play a pick on this page
+                    f = mydash.discovery_file(uid, str(body.get("id") or "")[:20])
+                    with _SLOCK:
+                        while len(s["previews"]) >= MAX_PREVIEWS_PER_SESSION:
+                            s["previews"].pop(next(iter(s["previews"])), None)
+                        key = secrets.token_urlsafe(9)
+                        s["previews"][key] = {"file": f, "t": time.time()}
+                    return {"ok": True, "preview": key}
                 if path == "/api/home/source/remove":
                     if body.get("confirmed") is not True:
                         return {"ok": False, "confirm": mydash.remove_source(uid, str(body.get("id") or "")[:20], dry=True)}
@@ -1343,7 +1418,7 @@ class Handler(BaseHTTPRequestHandler):
             import ndread
             con = ndread.connect(row_factory=None)
             try:
-                lib, args = ndread.lib_sql("", u["uid"], con)
+                lib, args = ndread.lib_sql("", u["uid"], con, own_only=True)   # their requests land in their own library
                 ids, done = [], []
                 for rid, f in pend:
                     name = Path(f).name

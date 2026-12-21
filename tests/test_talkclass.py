@@ -11,7 +11,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import talkclass as tc                          # noqa: E402
+from sonomill.audio import talkclass as tc                          # noqa: E402
 
 THR = {"talk": 0.80, "lean": 0.50, "strong": 0.95}
 

@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import discovery as d  # noqa: E402
+from sonomill.discovery import engine as d  # noqa: E402
 
 
 class DayAge(unittest.TestCase):

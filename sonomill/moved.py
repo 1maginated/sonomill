@@ -1,0 +1,78 @@
+"""Old file names of scripts that moved into the sonomill package (cleanup plan, stage 4).
+
+A user's own schedule.json, the docs they followed and their habits name scripts by file, like "backup.py". When a script
+moves into sonomill/<area>/, its old name goes here, and the scheduler and `sonomill script` run the module instead
+(python -m sonomill.<area>.<name>) with the app folder as the working folder. Only plain names in the app folder are
+looked up: an absolute path, or a file in another folder, is someone's own script and runs as it is.
+"""
+MOVED = {
+    # 11 Dec 2026, first area: Sonomill's own upkeep (sonomill/ops/)
+    "backup.py": "sonomill.ops.backup",
+    "health_alerts.py": "sonomill.ops.health_alerts",
+    "morning-check.py": "sonomill.ops.morning_check",
+    "runlog.py": "sonomill.ops.runlog",
+    # 15 Dec 2026, second area: lyrics (sonomill/lyrics/)
+    "lyrics-align.py": "sonomill.lyrics.align",
+    "lyrics-embed.py": "sonomill.lyrics.embed",
+    "lyrics-eval.py": "sonomill.lyrics.evaluate",
+    "lyrics-second.py": "sonomill.lyrics.second",
+    "lyrics-sync.py": "sonomill.lyrics.sync",
+    "lyrics-transcribe.py": "sonomill.lyrics.transcribe",
+    # 15 Dec 2026, third area: covers (sonomill/covers/)
+    "cover_ai.py": "sonomill.covers.ai",
+    "cover_router.py": "sonomill.covers.router",
+    "cover_vision.py": "sonomill.covers.vision",
+    # 15 Dec 2026, fourth area: settings (sonomill/settings/)
+    "exposure_settings.py": "sonomill.settings.exposure",
+    # 16 Dec 2026, fifth area: tags (sonomill/tags/)
+    "albums-apply.py": "sonomill.tags.albums_apply",
+    "artist-evidence.py": "sonomill.tags.artist_evidence",
+    "artist-new.py": "sonomill.tags.artist_new",
+    "artist-tagger.py": "sonomill.tags.artist_tagger",
+    "genre-api-apply.py": "sonomill.tags.genre_api_apply",
+    "genre-tagger.py": "sonomill.tags.genre_tagger",
+    "gym-classify.py": "sonomill.tags.gym_classify",
+    "tagclean.py": "sonomill.tags.tagclean",
+    # 16 Dec 2026, sixth area: audio (sonomill/audio/)
+    "mix-detect.py": "sonomill.audio.mix_detect",
+    "repair-bad-audio.py": "sonomill.audio.repair_bad_audio",
+    "replaygain-scan.py": "sonomill.audio.replaygain_scan",
+    "speed-match.py": "sonomill.audio.speed_match",
+    "speed-tiers.py": "sonomill.audio.speed_tiers",
+    "talkclass.py": "sonomill.audio.talkclass",
+    "tempo_tags.py": "sonomill.audio.tempo_tags",
+    # 19 Dec 2026, seventh area: listening and taste (sonomill/listening/)
+    "gapplays.py": "sonomill.listening.gapplays",
+    "listen_receiver.py": "sonomill.listening.listen_receiver",
+    "listenstats.py": "sonomill.listening.listenstats",
+    "nowplaying-capture.py": "sonomill.listening.nowplaying_capture",
+    "nowplaying_poll.py": "sonomill.listening.nowplaying_poll",
+    "skipdata.py": "sonomill.listening.skipdata",
+    "taste.py": "sonomill.listening.taste",
+    "taste_dryrun.py": "sonomill.listening.taste_dryrun",
+    "taste_sources.py": "sonomill.listening.taste_sources",
+    "ytlistens.py": "sonomill.listening.ytlistens",
+    # 19 Dec 2026, eighth area: discovery and recommendations (sonomill/discovery/)
+    "curator.py": "sonomill.discovery.curator",
+    "curator_apply.py": "sonomill.discovery.curator_apply",
+    "discovery.py": "sonomill.discovery.engine",
+    "recommend.py": "sonomill.discovery.recommend",
+    "recommend_apply.py": "sonomill.discovery.recommend_apply",
+    "similar.py": "sonomill.discovery.similar",
+    # 19 Dec 2026, ninth area: AI and models (sonomill/models/)
+    "localmodels.py": "sonomill.models.local",
+    "lmgate.py": "sonomill.models.lmgate",
+    "lmroom.py": "sonomill.models.lmroom",
+    "lmwake.py": "sonomill.models.lmwake",
+    "model-compare.py": "sonomill.models.compare",
+    "model_presets.py": "sonomill.models.presets",
+    "models.py": "sonomill.models.extras",
+}
+
+
+def module_for(name):
+    """The module that replaced this script name, or None."""
+    n = str(name).replace("\\", "/")
+    while n.startswith("./"):
+        n = n[2:]
+    return MOVED.get(n)

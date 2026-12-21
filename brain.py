@@ -60,8 +60,8 @@ _cache = {"mtime": None, "weights": {}}
 
 def _stem(song):
     """'FULL PLAYLIST V2/abc.mp3' or 'abc.mp3' or 'abc' -> 'abc' (same rule as freshness.py)."""
-    s = str(song).replace("\\", "/").rsplit("/", 1)[-1]
-    return s[:-4] if s.lower().endswith(".mp3") else s
+    import songkey   # 17 Dec 2026 (48a): one key rule for every format
+    return songkey.of(song)
 
 
 def _load():
@@ -94,7 +94,7 @@ def weight(song, mix=None):
 def build(now=None):
     if str(HERE) not in sys.path:
         sys.path.insert(0, str(HERE))
-    import recommend
+    from sonomill.discovery import recommend
     now = float(now or time.time())
     recommend.analyse(now, 20, keep_all=True)
     rows = sorted(recommend.LAST_ROWS, key=lambda r: r["score"])
@@ -203,7 +203,7 @@ def main():
     a = ap.parse_args()
     t = time.time()
     if a.calibration_preview:
-        import recommend
+        from sonomill.discovery import recommend
         recommend.analyse(t, 20, keep_all=True)
         p = preview(sorted(recommend.LAST_ROWS, key=lambda r: r["score"]))
         lib = p["library"]
@@ -230,6 +230,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except __import__("recommend").NoHistoryYet as e:      # 30 Nov 2026 (packaging): a new install, nothing to learn from yet
+    except __import__("sonomill.discovery.recommend", fromlist=["NoHistoryYet"]).NoHistoryYet as e:      # 30 Nov 2026 (packaging): a new install, nothing to learn from yet
         print("nothing to do yet: %s" % e)
         sys.exit(3)          # "not ready": schedule.default.json lists 3 in this step's ok_exits; any other runner still sees it

@@ -1,0 +1,2 @@
+- Library > Tagging: new switch "Write tags into songs Sonomill didn't add", off by default. While it is off, the genre tagger, ReplayGain, tempo tags and activity tags write only into songs in Sonomill's own folders and leave the rest of your music as it is. Undo still works on anything written before.
+- Get started: new recommended step "Songs you already have" to make that choice.

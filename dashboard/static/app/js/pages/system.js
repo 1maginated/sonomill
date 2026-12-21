@@ -1,8 +1,8 @@
 // system.js - System (dashboard redesign, 21 Nov 2026). One page for the machine and its upkeep, in tabs:
-//   Health   open alerts grouped by consequence (data at risk, not answering, worth a look; dashboard and Lab notices last), and history
+//   Health   open alerts grouped by consequence (data at risk, not answering, worth a look; dashboard notices last), and history
 //   Ask      read-only questions about all of the above, answered from the dashboard's own data (widgets/ask.js, askbox.py)
 //   Jobs     what is running, stuck or finished, with the time each one last reported, plus every scheduled task
-//   Machines the server (load, temperatures, power, disks, services, containers) and the laptop
+//   Machines the server (load, temperatures, power, disks, services, containers, Restart Sonomill) and the laptop
 //   Backups  every safety check, passing ones included, and how to restore
 //   Logs     the log registry and viewer (unchanged from the Events page)
 // Replaces the Server, Tasks and Events pages. Figures come from /api/feed and the owning panels; the page computes nothing new.
@@ -42,7 +42,7 @@ function health(root) {
       const f = store.get('feed');
       if (!f) { put(box, noFeed()); return; }
       const ev = f.events || [], real = ev.filter(e => e.tier !== 'tooling'), tool = ev.filter(e => e.tier === 'tooling');
-      text(meta, real.length ? real.length + ' open · ' + tool.length + ' dashboard and Lab' : tool.length ? 'Nothing open · ' + tool.length + ' dashboard and Lab' : 'Nothing open');
+      text(meta, real.length ? real.length + ' open · ' + tool.length + ' dashboard' : tool.length ? 'Nothing open · ' + tool.length + ' dashboard' : 'Nothing open');
       const main = real.length ? tierList(ev) : `<div class="calm big">${icon('circle-check', 'lg')}<span><b>Nothing needs attention.</b> No data at risk, nothing down.</span></div>`;
       const tl = tool.length ? `<details class="tooling"${ls.get('navdash.ui.health.tool', false) ? ' open' : ''}><summary>${esc(TIER.tooling[0])} (${tool.length}) <span class="muted">${esc(TIER.tooling[1])}</span></summary>${tierList(ev, { tiers: ['tooling'] })}</details>` : '';
       put(box, `<section class="card sx">${main}${tl}<p class="sx-foot">One row per condition; the age is when it was first seen. When a condition clears it moves to History.</p></section>`);
@@ -83,7 +83,7 @@ function jobs(root) {
       + grp('Running', 'reporting normally', all.filter(t => t.state === 'running'))
       + grp('Queued', 'not started yet', all.filter(t => t.state === 'waiting'))
       + grp('Finished', 'in the last 24 hours', all.filter(t => t.state === 'done'))
-      + grp('Lab jobs not updating', 'experiments; not counted anywhere else', all.filter(t => t.state === 'stale' && isLabTask(t)));
+      + grp('Experiments not updating', 'trial jobs; not counted anywhere else', all.filter(t => t.state === 'stale' && isLabTask(t)));
     put(bodyOf(root, 'jobs'), html || `<p class="calm-line">${icon('circle-check')}Nothing running right now.</p>`);
     // 8 Dec 2026 (PRE-05): Docker, Linux and pipx installs use the built-in scheduler, not Windows Task Scheduler
     text(subOf(root, 'sched'), metric(f, 'scheduler_kind') === 'builtin' ? 'Sonomill scheduler (sonomill run)' : 'Windows Task Scheduler, project tasks only');
@@ -106,6 +106,7 @@ function machines(root) {
     ${section({ id: 'disks', ic: 'hard-drive', title: 'Disks', sub: 'free space against the warning floor', body: waiting('Checking') })}
     ${section({ id: 'svc', ic: 'container', title: 'Services and containers', sub: '', cls: 'wide', body: waiting('Checking') })}
     ${section({ id: 'pwr', ic: 'zap', title: 'Power and temperature', sub: '', body: waiting('Reading sensors') })}
+    ${section({ id: 'rst', ic: 'power', title: 'Restart Sonomill', sub: 'the dashboard and the listener page', panel: 'restart', body: waiting('Checking') })}
     ${section({ id: 'lap', ic: 'laptop', title: 'Laptop', sub: 'the GPU helper', cls: 'wide', panel: 'laptop', body: waiting('Checking the laptop') })}
     ${section({ id: 'lpw', ic: 'zap', title: 'Laptop power and clocks', sub: '', body: waiting('Checking the laptop') })}
     ${section({ id: 'hist', ic: 'activity', title: 'Longer history', sub: 'free disk space over time', cls: 'full', body: waiting('Loading') })}</div>`;
@@ -156,6 +157,10 @@ function machines(root) {
       const d = pick(r, 'line', 'Free disk space');
       put(bodyOf(root, 'hist'), d ? block(d) : unavailable('No disk history yet.'));
     }),
+    // 20 Dec 2026 (roadmap 64): Restart Sonomill through whatever started it (panels/restart.py), asked first
+    watchPanel(bodyOf(root, 'rst'), 'restart', 30, r => {
+      put(bodyOf(root, 'rst'), (r.blocks || []).map(blockTitled).join('') || unavailable('No answer.'));
+    }, () => put(bodyOf(root, 'rst'), unavailable('The restart check did not answer.'))),
   ];
   const lap = root.querySelector('#sx-lap');
   lap.addEventListener('refresh-card', () => { ws[2].refresh(); ws[3].refresh(); });
@@ -170,7 +175,7 @@ function sonoBackup(b) {
   if (b.error) return unavailable('The backup status could not be read: ' + b.error);
   const where = `<p class="muted">Saved to ${esc(b.repository || 'not set')}.${b.local_only ? ' That copy is on this computer only, so it does not survive a dead disk: add an off-site location under Settings, Services &amp; keys, Backup location.' : ''}</p>`;
   if (!b.restic) return `<div class="calm bad">${icon('triangle-alert', 'lg')}<span><b>restic is not installed.</b> Backups cannot run until it is (Windows: winget install restic.restic).</span></div>` + where;
-  if (!b.ran) return `<div class="calm">${icon('clock', 'lg')}<span><b>No backup yet.</b> The first one runs tonight at 05:15, or now with <code>python backup.py run</code>.</span></div>` + where;
+  if (!b.ran) return `<div class="calm">${icon('clock', 'lg')}<span><b>No backup yet.</b> The first one runs tonight at 05:15, or now with <code>sonomill script backup.py run</code>.</span></div>` + where;
   if (b.off) return `<div class="calm bad">${icon('triangle-alert', 'lg')}<span><b>Backups are switched off</b> in config.json (backup.enabled).</span></div>`;
   const size = n => n == null ? 'n/a' : n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : (n / 1e6).toFixed(1) + ' MB';
   const items = [
@@ -188,10 +193,10 @@ function backups(root) {
     ${section({ id: 'sono', ic: 'hard-drive', title: 'Sonomill backup', sub: 'settings, play history, database and covers, every night', body: waiting('Checking') })}
     ${section({ id: 'nd', ic: 'music', title: 'Music database', sub: "Navidrome's nightly copy", body: waiting('Checking') })}
     ${section({ id: 'restore', ic: 'file-text', title: 'How to restore', sub: '', cls: 'full', body: `<ol class="restore-steps">
-      <li>List the backups: <code>python backup.py snapshots</code> (Docker: <code>docker compose exec scheduler python backup.py snapshots</code>).</li>
-      <li>Restore one into an empty folder: <code>python backup.py restore latest --target /tmp/restore</code>. Nothing live is overwritten.</li>
-      <li>Stop Sonomill, copy back the files you need, and start it again. On a new machine, first type in the old password with <code>python backup.py password --set</code>.</li></ol>
-      <p class="muted">Step by step, including a whole new machine: docs/BACKUPS.md in the Sonomill repository. Keep the backup password (<code>python backup.py password</code>) somewhere off this machine.</p>` })}</div>`;
+      <li>List the backups: <code>sonomill script backup.py snapshots</code> (Docker: <code>docker compose exec scheduler sonomill script backup.py snapshots</code>).</li>
+      <li>Restore one into an empty folder: <code>sonomill script backup.py restore latest --target /tmp/restore</code>. Nothing live is overwritten.</li>
+      <li>Stop Sonomill, copy back the files you need, and start it again. On a new machine, first type in the old password with <code>sonomill script backup.py password --set</code>.</li></ol>
+      <p class="muted">Step by step, including a whole new machine: docs/BACKUPS.md in the Sonomill repository. Keep the backup password (<code>sonomill script backup.py password</code>) somewhere off this machine.</p>` })}</div>`;
   const stopW = tickWaits(root);
   const stop = feedWatch(() => {
     const f = store.get('feed');

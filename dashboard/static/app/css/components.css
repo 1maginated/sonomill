@@ -29,6 +29,7 @@
   font-size: var(--fs-caption); font-weight: 600; line-height: 16px; white-space: nowrap; background: var(--surface-2); color: var(--text);
 }
 .pill svg.i { width: 14px; height: 14px; }
+button.pill { font-family: inherit; cursor: pointer; }   /* 16 Dec 2026: the Reload pill after an update (newversion.js) */
 .pill.warn { background: transparent; border: 1.5px solid var(--ink); }
 .pill.bad { background: var(--ink); color: var(--on-ink); }
 .dark .pill { background: var(--ink-raised); color: var(--on-ink); }

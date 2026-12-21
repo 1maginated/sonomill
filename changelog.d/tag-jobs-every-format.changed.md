@@ -1,0 +1,1 @@
+- The genre tagger, activity tags and tempo tags now tag FLAC, Ogg, Opus and M4A songs too, not only MP3s. Songs Sonomill didn't add still follow the Library > Tagging switch.

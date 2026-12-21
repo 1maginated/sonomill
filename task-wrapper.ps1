@@ -62,6 +62,11 @@ if ($multiUser) {
   "=== $(Get-Date -Format s) sources.py sync exit code: $sourcesExit" | Out-File $log -Append -Encoding utf8
 }
 
+# Step 1c (15 Dec 2026, roadmap 42a): taste sources a listener connected themselves (taste_sources.py). Reads only what is due
+# (a listener's "Update now" or a week old) and does nothing when no one connected one. Its exit code is logged, not summed.
+$tasteExit = Invoke-Step -Name 'taste_sources.py' -Exe $py -TimeoutSec 180 -ArgList @(($Nav + '\taste_sources.py'),'update','--due')
+"=== $(Get-Date -Format s) taste_sources.py exit code: $tasteExit" | Out-File $log -Append -Encoding utf8
+
 # Step 2: lyrics (limit 180 s: the slowest of 161 earlier runs took 75 s)
 $lyricsExit = Invoke-Step -Name 'lyrics-sync.py' -Exe $py -TimeoutSec 180 -Locks @(($Nav + '\lyrics-sync.lock')) -ArgList @(($Nav + '\lyrics-sync.py'),'--limit','25')
 "=== $(Get-Date -Format s) lyrics-sync.py exit code: $lyricsExit" | Out-File $log -Append -Encoding utf8

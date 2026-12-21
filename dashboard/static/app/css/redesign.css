@@ -139,8 +139,6 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 /* ---------- Listening profile, Lab ---------- */
 .prof { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s5) var(--s6); }
 .prof > div { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
-.lab-intro { display: flex; flex-direction: column; gap: var(--s3); margin-bottom: var(--gap); font-size: var(--fs-small); color: var(--text-2); }
-.lab-intro p { margin: 0; max-width: 80ch; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1279px) {
@@ -250,10 +248,16 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 .kx a svg.i { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; margin-left: 2px; }
 .kx-inrow .inp { border: 1px solid var(--line); }
 @media (pointer: coarse), (max-width: 767px) { .kx-inrow .btn, .kx-inrow .inp { min-height: 44px; } }
+/* 19 Dec 2026 (roadmap 61): the last test of a key, and its Test button. */
+.kx-test { margin: 0; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); overflow-wrap: anywhere; }
+.kx-test.bad { color: var(--sig-bad); }
+.kx-tests { margin: 0; }
+@media (pointer: coarse), (max-width: 767px) { .kx-tests .btn { min-height: 44px; } }
 
 /* 14 Dec 2026: Settings > Alerts (js/pages/alertsettings.js, roadmap item 39). One row per check, split by hairlines like Services
    and keys: the name and what it watches on the left, the level picker on the right; stacked on phones. */
 .al-where, .al-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-bottom: var(--s3); }
+.al-fail { margin: 0 0 var(--s3); }
 .al-field { display: inline-flex; align-items: center; gap: var(--s2); }
 .al-lab { font-size: var(--fs-caption); font-weight: 600; color: var(--text-2); }
 .al-short { width: 6em; border: 1px solid var(--line); }
@@ -267,9 +271,11 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 .al-text { flex: 1 1 auto; min-width: 0; }
 .al-name { font-weight: 600; }
 .al-text .sx-foot { margin: var(--s1) 0 0; }
-.al-pick { flex: 0 0 auto; max-width: 15em; border: 1px solid var(--line); }
+/* 19 Dec 2026 (owner's notes): "Usual (warnings and problems)" clipped inside a 15em box. Selects size to their longest
+   option now (width auto counts the arrow), and only the row's width limits them. */
+.al-pick, #al-min { flex: 0 0 auto; width: auto; max-width: 100%; border: 1px solid var(--line); padding-right: var(--s3); }
 .al-act { margin-top: var(--s3); }
-@media (max-width: 767px) { .al-row { flex-direction: column; align-items: stretch; } .al-pick { max-width: none; } }
+@media (max-width: 767px) { .al-row { flex-direction: column; align-items: stretch; } .al-pick { width: 100%; } .al-field { flex-wrap: wrap; } }
 @media (pointer: coarse), (max-width: 767px) { .al-pick, .al-short, .al-on, .al-act .btn, .al-where .btn { min-height: 44px; } }
 /* 14 Dec 2026: Settings > Schedule (js/pages/schedulesettings.js, roadmap 41a). Same hairline rows as Services & keys. */
 .sc-list { list-style: none; margin: var(--s3) 0 0; padding: 0; }

@@ -1,7 +1,7 @@
 """Settings > Lyrics (9 Dec 2026, roadmap 16): every option of lyrics transcription and the lyrics similarity signal, which
 engines are installed, what has been transcribed, and Undo for one transcription.
 
-Settings live in lyrics_settings.py (config.json "lyrics" block + the extras "lyrics_transcribe" and "lyrics_similarity");
+Settings live in sonomill/lyrics/settings.py (config.json "lyrics" block + the extras "lyrics_transcribe" and "lyrics_similarity");
 the transcriptions in lyrics-transcribed.tsv (lyrics_marks.Ledger). Shown on the Admin tab too (Navidrome admins), so
 nothing here is owner-only, and no file path leaves the server except the song's file name.
 Actions: save {changes} (asks first); undo {key} (asks first; only an unchanged transcription of ours; the song is then
@@ -12,11 +12,12 @@ from pathlib import Path as _P
 if str(_P(__file__).resolve().parents[2]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[2]))
 import hashlib
+import re
 import importlib.util
 from pathlib import Path
 
-import lyrics_marks
-import lyrics_settings
+from sonomill.lyrics import marks as lyrics_marks
+from sonomill.lyrics import settings as lyrics_settings
 import sonopaths
 
 ID = "lyrics"
@@ -28,7 +29,7 @@ PAGE, TAB, SLOT, ICON = "settings", "lyrics", "main", "music"
 LEDGER = Path(sonopaths.NAV) / lyrics_marks.LEDGER_NAME
 STATE = Path(sonopaths.NAV) / "lyrics-transcribe.tsv"
 SET_ASIDE = Path(sonopaths.AI) / "lyrics-transcribe" / "undone"
-VENV = Path(sonopaths.AI) / "lyrics-venv"          # lyrics-transcribe.py re-runs itself there when it exists
+VENV = Path(sonopaths.AI) / "lyrics-venv"          # sonomill.lyrics.transcribe re-runs itself there when it exists
 RECENT = 50
 
 
@@ -72,14 +73,51 @@ def _key(path):
     return hashlib.sha1(lyrics_marks._key(path).encode("utf-8")).hexdigest()[:16]   # same spelling the ledger uses
 
 
+def _song(lyrics_file):
+    """(title, artist) from the tags of the song a lyrics file belongs to; ("", "") when they can't be read.
+    19 Dec 2026: the list showed only the file name, which for Sonomill's own songs is a YouTube id."""
+    try:
+        from sonomill.tags import formats
+        audio = lyrics_marks.audio_for(lyrics_file)
+        if not audio.exists() or not formats.supported(audio):
+            return "", ""
+        t = formats.read(audio)
+        return (t.get("title") or "").strip(), (t.get("artist") or "").strip()
+    except Exception:
+        return "", ""
+
+
+TIMESTAMP = re.compile(r"\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]")
+TAG_LINE = re.compile(r"^\[[a-z]{2,8}:.*\]$", re.I)
+PREVIEW_MAX = 20000
+
+
+def plain_lyrics(text):
+    """The words of a .lrc or .txt sidecar, without timestamps or [ar:]/[ti:] header lines."""
+    out = []
+    for line in str(text).splitlines():
+        s = line.strip()
+        if TAG_LINE.match(s):
+            continue
+        s = TIMESTAMP.sub("", s).strip()
+        s = re.sub(r"<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>", "", s).strip()     # word-level times in enhanced LRC
+        if s or (out and out[-1]):
+            out.append(s)
+    while out and not out[-1]:
+        out.pop()
+    return "\n".join(out)
+
+
 def _recent(led):
     # newest first; rows written in the same second keep the ledger's order (later line = newer)
     rows = sorted([r for r in led.rows.values() if r[2]][::-1], key=lambda r: r[0], reverse=True)
     out = []
     for r in rows[:RECENT]:
         p = Path(r[1])
-        out.append({"name": p.name, "key": _key(p), "file": str(p), "when": r[0], "engine": r[3] if len(r) > 3 else "",
-                    "ours": lyrics_marks.is_ours(p, led), "exists": p.exists()})
+        exists = p.exists()
+        title, artist = _song(p) if exists else ("", "")
+        out.append({"name": p.name, "title": title, "artist": artist, "key": _key(p), "file": str(p), "when": r[0],
+                    "engine": r[3] if len(r) > 3 else "", "ours": lyrics_marks.is_ours(p, led), "exists": exists})
     return out
 
 
@@ -129,6 +167,17 @@ def act(action, body, ctx):
             return 400, {"error": "; ".join(errors)}
         ctx.log("lyrics settings: %s" % ", ".join(diff))
         return 200, {"ok": True, "message": "Saved."}
+    if action == "show":
+        key = str(body.get("key") or "")
+        led = lyrics_marks.Ledger(LEDGER)
+        match = [p for p in led.files() if key and _key(p) == key]
+        if not match or not match[0].is_file():
+            return 404, {"error": "Those lyrics are gone."}
+        try:
+            text = plain_lyrics(match[0].read_text(encoding="utf-8", errors="replace")[:PREVIEW_MAX * 3])
+        except OSError as e:
+            return 409, {"error": "Couldn't read the lyrics (%s)." % type(e).__name__}
+        return 200, {"ok": True, "lyrics": text[:PREVIEW_MAX], "cut": len(text) > PREVIEW_MAX}
     if action == "undo":
         key = str(body.get("key") or "")
         led = lyrics_marks.Ledger(LEDGER)
@@ -138,7 +187,8 @@ def act(action, body, ctx):
         path = match[0]
         if not lyrics_marks.is_ours(path, led):
             return 409, {"error": "Someone edited %s, so it counts as theirs and stays." % path.name}
-        ctx.need_confirm(body, "Remove the AI lyrics of %s? A copy is kept on the server." % path.name)
+        t, a = _song(path)
+        ctx.need_confirm(body, "Remove the AI lyrics of %s? A copy is kept on the server." % (("%s by %s" % (t, a) if a else t) if t else path.name))
         if not lyrics_marks.set_aside(path, led, SET_ASIDE, "undo from the dashboard"):
             return 409, {"error": "%s changed meanwhile and was kept." % path.name}
         lyrics_marks.append_state(STATE, lyrics_marks.audio_for(path).name, "removed", "undo from the dashboard")

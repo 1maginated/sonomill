@@ -17,6 +17,7 @@ library, and each of those sees your server's IP address and the song or artist 
 | LRCLIB and lyrics.ovh | Finding lyrics | Song title and artist |
 | Deezer and iTunes search | The weekly speed-tier job | Title words of slowed, sped-up and nightcore songs, to find the original's length. Since 11 Dec 2026 it also downloads the original's 30-second preview clip, measures it on your server and deletes it right away. |
 | GitHub (`api.github.com`) | Once a week, the update check (since 14 Dec 2026) | Your server's IP address and that it asked for Sonomill's release list. Nothing about your library, listeners or settings is sent. |
+| Deezer (`api.deezer.com`) and YouTube Music search | When a listener added a Deezer playlist (since 18 Dec 2026), at each read | Deezer sees the playlist's id. YouTube Music sees "artist song" for each song not looked up before, to find it there. |
 | Wikipedia | The playlist box, when its knowledge setting is "wikipedia" (the default) | Artist or genre names from your request |
 
 Every request to MusicBrainz, Cover Art Archive, LRCLIB and Wikipedia carries a contact in its User-Agent, because those
@@ -28,10 +29,17 @@ when you set none ([KEYS.md](KEYS.md)).
 | Service | What it sees |
 |---|---|
 | Last.fm (your API key) | Artist names, to find similar artists for discovery |
+| Last.fm, for a listener who connects it (since 15 Dec 2026) | The public Last.fm user name that listener typed, read with your API key about once a week. Nothing is posted to Last.fm. |
+| MyAnimeList, for a listener who connects it (since 15 Dec 2026) | The public MyAnimeList user name that listener typed, with your MyAnimeList Client ID, about once a week. Nothing is posted to MyAnimeList. |
+| ListenBrainz, for a listener who connects it (since 19 Dec 2026) | The public ListenBrainz user name that listener typed, about once a week, with no key or token. Nothing is posted to ListenBrainz. |
+| AnimeThemes, for a listener who connects MyAnimeList | The MyAnimeList numbers of the shows that listener is watching or scored 8 or more, to look up their openings and endings. No key and no user name are sent. |
+| AcoustID (your key, since 18 Dec 2026) | When you run the sound check on songs whose tags are missing: each song's audio fingerprint and length. No file name, tag or path. |
 | Your backup storage (restic: a folder, rclone, SFTP, S3, B2) | Your library and settings, encrypted with a password made on your server ([BACKUPS.md](BACKUPS.md)) |
 | ntfy, a Discord or Slack webhook, healthchecks.io or Uptime Kuma | The text of an alert (which job or check failed) or a bare check-in ping |
+| Cloudflare Workers AI (your token, since 18 Dec 2026) | Only when Settings > Covers sends cover AI to the cloud service: each cover's thumbnail, shrunk to 496 px, and a fixed prompt. No title, file name or path. Cloudflare lists the model as zero data retention. |
 | A hosted AI service (`SONO_AI_URL`) | The prompts of the AI features you switched on, which can include song titles and your playlist box text. Local LM Studio and Ollama keep this on your own machines. |
 | Hugging Face, Ollama's model library, GitHub | Model downloads for the AI extras you switch on. The download says which model, nothing about your library. |
+| Your own Lidarr (since 18 Dec 2026) | The MusicBrainz ids of the artists and albums you hand to it, with your Lidarr API key. Lidarr then does its own searching and downloading under its own settings. |
 
 ## What never leaves your server
 
@@ -58,6 +66,41 @@ account to another browser or phone:
 - Switching it off copies the pictures back to that browser and deletes the server's copy and folder right away. The
   owner can switch the feature off for everyone (`listener_dashboard.wallpaper_account`); listeners can still switch
   their own copy off and have it deleted.
+
+### Taste sources (since 15 Dec 2026)
+
+A listener can connect taste sources under You > Taste sources, and Sonomill leans their mixes toward what they play
+there. Each is off until that listener connects it, and the owner can switch each off for everyone in the Admin tab under
+Listeners > Requests > My music (`listener_dashboard.taste_lastfm`, `listener_dashboard.taste_youtube`, `listener_dashboard.taste_mal`,
+`listener_dashboard.taste_spotify`, `listener_dashboard.taste_listenbrainz`).
+
+- **Last.fm**: only public data is read, by the user name the listener typed: their top songs of the last six months,
+  their loved songs and the last 90 days of scrobbles. No Last.fm password or sign-in is asked for or kept.
+- **ListenBrainz** (since 19 Dec 2026): only public data is read, by the user name the listener typed: their loved
+  songs, the last 90 days of listens, and the songs in the newest Weekly Jams, Weekly Exploration and Daily Jams that
+  ListenBrainz made for them. No ListenBrainz token is asked for or kept, and nothing is posted to ListenBrainz. A
+  listener who wants their plays on ListenBrainz adds their token in Navidrome's own Personal settings.
+- **YouTube history** (a Google Takeout export): the listener chooses `watch-history.json` on the listener page. Their
+  browser reads the file and sends only the lines that look like music from the last 90 days (video title, channel, how
+  often, when last). Searches, ads, other videos and anything older stay on their device. The server checks those lines
+  again and keeps songs only. Nothing is sent to Google; a newer upload replaces the last one.
+- **Spotify history** (since 18 Dec 2026; Spotify's own data download, "Account data" or "Extended streaming
+  history"): the listener chooses the StreamingHistory files on the listener page. Their browser reads them and sends
+  only artist, song title, how many times it played for 30 seconds or more, and when last, for songs of the last year.
+  IP addresses, devices, countries, podcasts and audiobooks stay on their device. The server checks those lines again.
+  Nothing is sent to Spotify; a newer upload replaces the last one.
+- **MyAnimeList**: only the public anime list is read, by the user name the listener typed (no MyAnimeList password or
+  sign-in). Shows they are watching or scored 8 or more are looked up on AnimeThemes; Sonomill keeps only those shows'
+  openings and endings (artist, title, show name, opening or ending, watching or the score). The rest of the list is not kept.
+- What is kept is reduced to artist, title, play or watch counts and dates, in that listener's own state folder
+  (`digest/users/<uid>/taste/`, the owner's in `digest/taste/`). It is never shown to another listener; the listener
+  page shows only counts and times.
+- Together the sources can move a song's score by at most 10% ("A little", the default) or 20% ("More"), or not at all
+  ("Off"), and they may add a few new songs to Discovery, at most a quarter of that listener's weekly trial songs.
+- **Disconnect and delete** removes everything kept from that source for that listener right away. When a listener is
+  removed with `users-admin.py remove`, their taste folder is listed with what is left behind;
+  `python taste_sources.py forget --uid <uid>` deletes it. It is in the nightly backup like the rest of `digest/`, and
+  older backups age out with the usual keep count.
 
 ## The website
 

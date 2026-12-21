@@ -7,7 +7,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _fixtures import load_script  # noqa: E402
 
-E = load_script("lyrics-eval.py", "lyrics_eval_under_test")
+E = load_script("sonomill/lyrics/evaluate.py", "lyrics_eval_under_test")
 
 
 def unit(X):

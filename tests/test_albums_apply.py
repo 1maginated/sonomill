@@ -18,7 +18,7 @@ SONGS = {  # vid -> (outcome, proposed_album, starting frames, has cover)
 class AlbumsApplyTest(TempCase):
     def setUp(self):
         super().setUp()
-        self.lib = self.t("library", "sub"); os.makedirs(self.lib)
+        self.lib = self.t("library", "FULL PLAYLIST V2"); os.makedirs(self.lib)   # Sonomill's folder (48c switch off)
         self.files = {}
         for vid, (_, _, frames, pic) in SONGS.items():
             self.files[vid] = make_mp3(os.path.join(self.lib, vid + ".mp3"), frames, PIC if pic else None)
@@ -27,7 +27,7 @@ class AlbumsApplyTest(TempCase):
             f.write("id\tvid\toutcome\tproposed_album\tartist\n")
             for vid, (o, alb, frames, _) in SONGS.items():
                 f.write("id-%s\t%s\t%s\t%s\t%s\n" % (vid, vid, o, alb, frames["TPE1"]))
-        m = load_script("albums-apply.py", "albums_apply_under_test")
+        m = load_script("sonomill/tags/albums_apply.py", "albums_apply_under_test")
         m.PLAN_TSV, m.BACKUP, m.LOGF, m.LOCK = plan, self.t("backup.jsonl"), self.t("log.jsonl"), self.t("apply.lock")
         m.NDB, m.LIB, m.ROOT = make_db(self.t("navidrome.db")), self.t("library"), self.tmp
         m.P = lambda n: os.path.join(self.tmp, n)

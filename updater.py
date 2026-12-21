@@ -10,7 +10,7 @@ Beta also takes pre-releases. A new major version is never installed this way.
 
 One install, in order. Any failure before the switch stops with nothing changed; any failure after it rolls back.
   1. checks   this folder is a git checkout of 1maginated/sonomill with no edited tracked files; the release tag exists
-  2. backup   python backup.py run when backups are set up (restic installed and run once), and always a copy of the settings files in
+  2. backup   python -m sonomill.ops.backup run when backups are set up (restic installed and run once), and always a copy of the settings files in
               local/update-backups/<time>/ (local/ is git-ignored)
   3. probe    which of the dashboard (4540 /healthz) and the listener page (4541 /api/ping) answer now
   4. switch   stop the services, git checkout <tag>, pip install -r requirements.txt, start the services
@@ -43,6 +43,10 @@ PROBES = {"dashboard": ["http://127.0.0.1:%s/healthz" % os.environ.get("DASH_POR
           "listener page": ["http://127.0.0.1:4541/sonomill/api/ping", "http://127.0.0.1:4541/api/ping"]}
 HEALTH_WAIT_S = 180
 REQUEST_MAX_AGE_S = 24 * 3600
+TICK_S = 900                                  # the Sonomill Updater task runs a tick every 15 minutes
+UPDATER_TASK = "Sonomill Updater"             # contrib/windows/Register-UpdaterTask.ps1
+STARTING_S = 180                              # after Install now starts the task, it counts as starting this long
+RUNNING_MAX_S = 7200                          # a run record still "running" after 2 hours is from a crashed run
 LAYOUTS = ("windows", "docker", "git")
 SETTINGS_FILES = ("dashboard/config.json", "users.json", "users.secrets.json", "dashboard/keys.secrets.json",
                   "schedule.json", "dashboard/proxy.token")
@@ -59,6 +63,11 @@ STATE = str(_NAV / "update-run.json")
 REQUEST = str(_NAV / "update-request.json")
 LOCK = str(_NAV / "update-run.lock")
 LOG = str(_NAV / "update-run.log")
+# 20 Dec 2026 (roadmap 64): Restart Sonomill from Admin > System when the dashboard and listener page run as Windows
+# scheduled tasks or Docker containers (when Sonomill's own scheduler runs them, it restarts them instead: scheduler.py).
+RESTART_REQUEST = str(_NAV / "updater-restart.json")
+RESTART_MAX_AGE_S = 3600
+RESTART_WAIT_S = 120
 
 
 class Stop(Exception):
@@ -70,7 +79,7 @@ def _run(cmd, timeout=900):
     """-> (exit code, last lines of output). cmd is a list; never a shell string."""
     try:
         p = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=timeout,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return p.returncode, ((p.stdout or "") + (p.stderr or ""))[-2000:]
     except (OSError, subprocess.TimeoutExpired) as e:
         return 1, type(e).__name__
@@ -90,22 +99,22 @@ def _sleep(s):
 
 def _notify(title, text, level):
     try:
-        import health_alerts
+        from sonomill.ops import health_alerts
         health_alerts.send(health_alerts.targets(), title, text, level)
     except Exception:
         pass
 
 
 def _backup_tool():
-    """Run backup.py when backups are set up. -> (ran, ok)."""
-    code, out = _run([sys.executable, "backup.py", "status", "--json"], timeout=60)
+    """Run the backup (sonomill.ops.backup) when backups are set up. -> (ran, ok)."""
+    code, out = _run([sys.executable, "-m", "sonomill.ops.backup", "status", "--json"], timeout=60)
     try:
         st = json.loads(out[out.index("{"):]) if code == 0 else {}
     except ValueError:
         st = {}
     if not (st.get("restic") and st.get("password_set")):    # restic missing or never run: the settings copy stands in
         return False, True
-    code, _ = _run([sys.executable, "backup.py", "run"], timeout=3600)
+    code, _ = _run([sys.executable, "-m", "sonomill.ops.backup", "run"], timeout=3600)
     return True, code == 0
 
 
@@ -182,6 +191,107 @@ def cancel():
         return True
     except OSError:
         return False
+
+
+def start_now(now=None):
+    """15 Dec 2026: Install now starts the Sonomill Updater task at once instead of waiting up to 15 minutes for its next
+    tick. Windows only: Task Scheduler runs the task on its own, as the same user, never inside the dashboard, so the
+    dashboard can be stopped while it works. -> True when the task was started; otherwise the next tick takes the
+    request as before."""
+    req = pending()
+    if not req or layout() != "windows":
+        return False
+    now = time.time() if now is None else now
+    _write(REQUEST, dict(req, kicked_at=now))
+    code, out = _run(["schtasks", "/Run", "/TN", UPDATER_TASK], timeout=30)
+    if code != 0:
+        _log("could not start the %s task: %s" % (UPDATER_TASK, out.strip()[-200:]))
+        again = pending()
+        if again and again.get("tag") == req["tag"]:
+            again.pop("kicked_at", None)
+            _write(REQUEST, again)
+        return False
+    return True
+
+
+def request_restart(by="", now=None):
+    """Ask the updater to restart the dashboard and the listener page at its next tick (or at once: kick())."""
+    _write(RESTART_REQUEST, {"by": str(by)[:60], "at": time.time() if now is None else now})
+
+
+def restart_pending():
+    r = _read(RESTART_REQUEST)
+    return r if r.get("at") else None
+
+
+def kick():
+    """Start the Sonomill Updater task now (Windows), so a request doesn't wait for the next 15-minute tick. -> started."""
+    if layout() != "windows":
+        return False
+    code, out = _run(["schtasks", "/Run", "/TN", UPDATER_TASK], timeout=30)
+    if code != 0:
+        _log("could not start the %s task: %s" % (UPDATER_TASK, out.strip()[-200:]))
+        return False
+    return True
+
+
+def restart(lay=None, by="", now=None):
+    """Stop and start the dashboard and the listener page, then check that what answered before answers again.
+    -> the record, also saved as update-run.json "last_restart". ntfy hears only about a failure."""
+    lay = layout(lay)
+    rec = {"by": str(by)[:60], "layout": lay, "started_at": time.time() if now is None else now, "result": "running"}
+
+    def finish(result, msg):
+        rec["result"], rec["message"], rec["ended_at"] = result, msg, time.time()
+        _write(STATE, dict(load(), last_restart=rec))
+        _log("restart: %s (%s)" % (result, msg))
+        if result == "failed":
+            _notify("Sonomill restart FAILED", msg, "bad")
+        return rec
+
+    if lay not in ("windows", "docker"):
+        return finish("stopped", "This install is a %s; restart it the way you started it." % lay)
+    if not _lock():
+        return finish("stopped", "An update is running; it restarts the dashboard and the listener page itself.")
+    try:
+        expected = _answering()
+        if lay == "windows":
+            _stop(lay)
+            ok = _start(lay)
+        else:
+            ok = _run(["docker", "compose", "restart"], timeout=600)[0] == 0
+        if not ok:
+            return finish("failed", "The dashboard and the listener page did not start again.")
+        ok, down = _healthy(expected, RESTART_WAIT_S)
+        if not ok:
+            return finish("failed", "After the restart the %s did not answer." % ", ".join(down))
+        return finish("done", "Restarted the %s." % (", ".join(expected) or "services"))
+    finally:
+        _unlock()
+
+
+def progress(now=None):
+    """Where an install stands, for Settings > Updates and the popup. -> {state: None | "queued" | "installing", tag,
+    version, step, starts_by, starting_now}. queued: Install now was pressed and the updater has not taken it yet;
+    starts_by is the next 15-minute tick when the updater ran in the last hour. installing: a run is under way."""
+    now = time.time() if now is None else now
+    st = load()
+    out = {"state": None, "tag": None, "version": None, "step": None, "starts_by": None, "starting_now": False}
+    last = st.get("last") if isinstance(st.get("last"), dict) else {}
+    started = float(last.get("started_at") or 0)
+    if last.get("result") == "running" and 0 <= now - started < RUNNING_MAX_S:
+        steps = last.get("steps") if isinstance(last.get("steps"), list) else []
+        out.update(state="installing", tag=last.get("tag"), version=last.get("to_version") or UC.norm(last.get("tag") or ""),
+                   step=(steps[-1] or {}).get("step") if steps and isinstance(steps[-1], dict) else None)
+        return out
+    req = pending()
+    if req:
+        seen = float(st.get("seen_at") or 0)
+        kicked = float(req.get("kicked_at") or 0)
+        out.update(state="queued", tag=req["tag"], version=UC.norm(req["tag"]),
+                   starting_now=bool(kicked and 0 <= now - kicked < STARTING_S),
+                   starts_by=(seen + TICK_S) if seen and 0 <= now - seen < 3600 else None)
+    return out
 
 
 # ---- layout ----------------------------------------------------------------------------------------------------------
@@ -275,7 +385,7 @@ def _backup(stamp):
         raise Stop("could not copy the settings files (%s)" % type(e).__name__)
     ran, ok = _backup_tool()
     if not ok:
-        raise Stop("the backup failed, so nothing was installed (python backup.py status)")
+        raise Stop("the backup failed, so nothing was installed (sonomill script backup.py status)")
     return {"copy": str(dest.relative_to(ROOT)), "files": copied, "restic": ran}
 
 
@@ -349,8 +459,12 @@ def install(tag, lay=None, reason="", major=False, now=None):
         if not ok:
             return finish("stopped", "Not installing %s: %s." % (tag, why), "warn")
     if not _lock():
-        return finish("stopped", "Another update is running.", "warn")
+        # 15 Dec 2026: leave update-run.json alone, so the run that holds the lock still shows as Installing
+        rec["result"], rec["message"], rec["ended_at"] = "stopped", "Another update is running.", time.time()
+        _log("%s not started: another update is running" % tag)
+        return rec
     try:
+        _write(STATE, dict(load(), last=rec))       # shows as Installing from the first second (progress())
         try:
             before, _sha = _checks(tag)
             rec["from_commit"] = before
@@ -405,6 +519,15 @@ def tick(now=None):
     """Run by the scheduler every 15 minutes: a dashboard request first, else an automatic install in the window."""
     now = time.time() if now is None else now
     _write(STATE, dict(load(), seen_at=now, layout=layout()))
+    rr = restart_pending()
+    if rr:                                            # 20 Dec 2026 (roadmap 64): Restart Sonomill comes first
+        try:
+            os.remove(RESTART_REQUEST)
+        except OSError:
+            pass
+        if 0 <= now - float(rr.get("at") or 0) <= RESTART_MAX_AGE_S:
+            return restart(by=rr.get("by") or "", now=now)
+        _log("restart request was older than an hour; ignored")
     req = pending()
     if req:
         cancel()
@@ -424,7 +547,7 @@ def tick(now=None):
 
 
 def status():
-    return {"layout": layout(), "state": load(), "request": pending(), "check": UC.status()}
+    return {"layout": layout(), "state": load(), "request": pending(), "progress": progress(), "check": UC.status()}
 
 
 def main(argv=None):

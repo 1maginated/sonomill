@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "dashboard"))
 
-import cover_settings  # noqa: E402
+from sonomill.covers import settings as cover_settings  # noqa: E402
 import sonopaths  # noqa: E402
 from panels import server_config  # noqa: E402
 

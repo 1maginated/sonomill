@@ -101,7 +101,7 @@ function formHtml(d, draft) {
             inputmode="decimal" min="0" max="0.6" step="0.05" value="${esc(draft.weight)}"><span class="faint">0 to 0.6</span></span></label>
           <label class="wk-inline" for="ly-embed"><span>${esc(field(d, 'embed_model').label)}</span><input class="inp plain" id="ly-embed" value="${esc(draft.embed_model)}" spellcheck="false" autocapitalize="off"></label>
         </div>
-        <p class="sx-foot">At 0 the vectors are made but not used. Run <code>python lyrics-eval.py</code> to see which share predicts your next day's songs best before raising it. Songs without lyrics are never pushed down.</p>
+        <p class="sx-foot">At 0 the vectors are made but not used. Run <code>python -m sonomill.lyrics.evaluate</code> to see which share predicts your next day's songs best before raising it. Songs without lyrics are never pushed down.</p>
       </div>
     </div>
     <div class="cs-actions"><button type="button" class="btn pri" id="ly-save" ${changed ? '' : 'disabled'}>Save</button>
@@ -111,10 +111,12 @@ function formHtml(d, draft) {
 function recentHtml(d) {
   if (!d.recent.length) return '<p class="calm">No AI lyrics yet. Songs appear here the morning after transcription runs.</p>';
   return `<ul class="ly-list">${d.recent.map(r => `<li>
-      <span class="ly-name">${esc(r.name)}</span>
+      <span class="ly-name">${r.title ? `<span class="ly-title">${esc(r.title)}</span>${r.artist ? `<span class="muted"> by ${esc(r.artist)}</span>` : ''}` : esc(r.name)}
+        ${r.exists ? `<button type="button" class="btn sm ly-show" data-show="${esc(r.key)}" aria-expanded="false">Show lyrics</button>` : ''}
+        <pre class="ly-text" id="ly-t-${esc(r.key)}" hidden></pre></span>
       <span class="muted ly-when">${esc((r.when || '').replace('T', ' ').slice(0, 16))}${r.engine ? `, ${esc(r.engine === 'qwen' ? 'Qwen3-ASR' : r.engine === 'whisper' ? 'Whisper' : r.engine)}` : ''}</span>
       ${!r.exists ? '<span class="muted">Replaced or removed</span>'
-        : r.ours ? `<button type="button" class="btn" data-undo="${esc(r.key)}" aria-label="Remove the AI lyrics of ${esc(r.name)}">Remove</button>`
+        : r.ours ? `<button type="button" class="btn" data-undo="${esc(r.key)}" aria-label="Remove the AI lyrics of ${esc(r.title || r.name)}">Remove</button>`
         : '<span class="muted">Edited by a person, kept</span>'}
     </li>`).join('')}</ul>`;
 }
@@ -182,6 +184,18 @@ export function mount(root) {
         for (const k of Object.keys(draft)) if (!same(draft[k], d.settings[k])) changes[k] = draft[k];
         const r = await act('save', { changes }, 'Save the lyrics settings?', 'Save');
         if (r) { toast(r.message || 'Saved'); draft = null; await load(); } else b.disabled = false;
+      } else if (b.dataset.show) {
+        const box = root.querySelector('#ly-t-' + CSS.escape(b.dataset.show));
+        if (!box) return;
+        if (!box.hidden) { box.hidden = true; b.textContent = 'Show lyrics'; b.setAttribute('aria-expanded', 'false'); return; }
+        if (!box.dataset.loaded) {
+          b.disabled = true;
+          const r = await post(URL_ACT('show'), { key: b.dataset.show });
+          box.textContent = (r.lyrics || 'No words in this file.') + (r.cut ? '\n…' : '');
+          box.dataset.loaded = '1';
+          b.disabled = false;
+        }
+        box.hidden = false; b.textContent = 'Hide lyrics'; b.setAttribute('aria-expanded', 'true');
       } else if (b.dataset.undo) {
         b.disabled = true;
         const r = await act('undo', { key: b.dataset.undo }, 'Remove these AI lyrics? The song will not be transcribed again.', 'Remove');

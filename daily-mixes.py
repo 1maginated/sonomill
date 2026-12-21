@@ -74,7 +74,7 @@ TRIAL_PREFIX = "Discovery Trial/"
 TRIAL_PER_MIX = 2
 TRIAL_LIST_COUNT = 14
 TRIAL_TSV = str(_sp.NAV / "digest/discovery/trial-mix.tsv")
-DISCOVERY_PY = str(_sp.NAV / r"discovery.py")
+DISCOVERY_MOD = "sonomill.discovery.engine"   # 19 Dec 2026: discovery.py moved; run as a module from the app folder
 DISCOVERY_STATE = str(_sp.NAV / "digest/discovery/state.json")
 
 # Multi-user slice 3 (21 Nov 2026, C:\navidrome\docs\MULTI_USER_PLAN.md): per-user state through users.py. For the owner
@@ -91,6 +91,7 @@ DISCOVERY_STATE = str(_users.state_dir() / "discovery" / "state.json")
 # genres, and Gym is no longer built in; it is one admin-made activity tag. The original server keeps its old lists in its
 # own config.json. See mixplan.py for the format.
 import mixplan as _mixplan
+import mixrefresh as _mixrefresh      # 15 Dec 2026, roadmap 28c: "Refresh now" requests from the listener page
 
 # Wild Card: one theme per day. Every theme plays once per cycle, in a shuffled order that
 # changes each cycle. A theme with fewer than MIN_POOL matching songs is skipped automatically.
@@ -99,6 +100,7 @@ import mixplan as _mixplan
 #   blend               : songs tagged with 2+ real genres (activity tags don't count)
 #   rare                : songs whose genres are all small ones (fewer than RARE_GENRE_MAX songs)
 #   feature             : (audio feature, (low, high)) slice of your library, 0 = lowest, 1 = highest
+VIDEO_LIST = "YouTube mixes"   # 48i step 2 (mixlist.VIDEO_LIST): one list per listener, from their own video mixes
 WILD_CARD = {"name": "Daily - Wild Card", "count": 40, "cooldown": 3}
 RARE_GENRE_MAX = 25
 CONTEXT_TAGS = set()        # lower-case activity tag names; main() fills it from mixplan.plan()
@@ -110,6 +112,15 @@ def tempo_pref():
     try:
         p = Path(str(_users.state_dir())) / "listener-prefs.json"
         return (json.loads(p.read_text(encoding="utf-8-sig")) or {}).get("tempo_in_mixes")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def video_pref():
+    """This listener's "video_mixes" choice (never | list | mixed) from listener-prefs.json, or None (48i step 2)."""
+    try:
+        p = Path(str(_users.state_dir())) / "listener-prefs.json"
+        return (json.loads(p.read_text(encoding="utf-8-sig")) or {}).get("video_mixes")
     except (OSError, ValueError, AttributeError):
         return None
 
@@ -175,6 +186,50 @@ def write_if_changed(path: Path, text: str, dry: bool) -> bool:
     return True
 
 
+def _formats():
+    """sonomill/tags/formats.py (48b), or None on an install without it: then only MP3s are read, as before 48a."""
+    try:
+        from sonomill.tags import formats
+        return formats
+    except Exception:
+        return None
+
+
+def readable(path) -> bool:
+    """A song whose genres Daily Mixes can read: MP3, and since 17 Dec 2026 (roadmap 48a) FLAC, Ogg, Opus and M4A."""
+    ext = Path(path).suffix.lower()
+    if ext == ".mp3":
+        return True
+    f = _formats()
+    return bool(f and ext in f.EXTS)
+
+
+def song_key(rel) -> str:
+    """The key a song is known by elsewhere (plays, mix lists, versions): songkey.py, which gives every MP3 its file name
+    without .mp3 as before, and another file its Sonomill id or an "f-" key from its path."""
+    try:
+        import songkey
+        return songkey.of(rel)
+    except Exception:
+        return Path(rel).stem
+
+
+def read_any_genres(path: Path) -> list[str]:
+    """Genres of any readable song; an MP3 is read exactly as before. Only reads: nothing is written to the file."""
+    if Path(path).suffix.lower() == ".mp3":
+        return read_genres(path)
+    f = _formats()
+    try:
+        out = []
+        for g in (f.read_genres(path) if f else []):
+            g = str(g).strip()
+            if g and g not in out:
+                out.append(g)
+        return out
+    except Exception:
+        return []
+
+
 def read_genres(path: Path) -> list[str]:
     try:
         frame = ID3(path).get("TCON")
@@ -191,11 +246,14 @@ def read_genres(path: Path) -> list[str]:
 
 
 def scan(lib: Path, cache_path: str, dry: bool) -> dict[str, list[str]]:
-    """relative path -> genres, re-reading tags only for files that changed."""
+    """relative path -> genres, re-reading tags only for files that changed. Every readable format (readable()); the
+    cache keeps one entry per file, so an MP3's entry is the same as before."""
     cache = load_json(cache_path, {})
     songs, fresh_cache = {}, {}
     dirty = False
-    for p in lib.rglob("*.mp3"):
+    for p in sorted(lib.rglob("*")):
+        if not readable(p) or not p.is_file():
+            continue
         rel = p.relative_to(lib).as_posix()
         try:
             st = p.stat()
@@ -206,7 +264,7 @@ def scan(lib: Path, cache_path: str, dry: bool) -> dict[str, list[str]]:
         if hit and hit[:2] == sig:
             genres = hit[2]
         else:
-            genres = read_genres(p)
+            genres = read_any_genres(p)
             dirty = True
         songs[rel] = genres
         fresh_cache[rel] = sig + [genres]
@@ -227,6 +285,22 @@ def genre_index(songs):
     return counts, spelling
 
 
+def lrc_index(lib: Path) -> set:
+    """The synced lyrics files: each one's file name without .lrc (how an MP3 named by its id finds its lyrics, as
+    before) and its path inside the library without .lrc, in lower case (how any other song finds the one next to it)."""
+    out = set()
+    for p in lib.rglob("*.lrc"):
+        out.add(p.stem)
+        out.add(p.relative_to(lib).with_suffix("").as_posix().lower())
+    return out
+
+
+def has_lrc(rel, lrc) -> bool:
+    if rel.lower().endswith(".mp3"):
+        return Path(rel).stem in lrc
+    return rel.rsplit(".", 1)[0].lower() in lrc
+
+
 def theme_pool(t, songs, counts, ranks, lrc):
     """Songs matching a Wild Card theme, or None when the data it needs isn't available."""
     low = {rel: {g.lower() for g in gs} for rel, gs in songs.items()}
@@ -241,7 +315,7 @@ def theme_pool(t, songs, counts, ranks, lrc):
         exc = {g.lower() for g in t["exclude"]}
         pool = {r for r in pool if not (low[r] & exc)}
     if t.get("lyrics"):
-        pool = {r for r in pool if Path(r).stem in lrc}
+        pool = {r for r in pool if has_lrc(r, lrc)}
     if t.get("blend"):
         pool = {r for r in pool if len(low[r] - CONTEXT_TAGS) >= 2}
     if t.get("rare"):
@@ -281,7 +355,7 @@ def load_energy(audio_path: str, songs):
     p = Path(audio_path)
     if not p.exists():
         return None, f"audio features file not found ({audio_path})", None
-    stems = {Path(rel).stem: rel for rel in songs}
+    stems = {Path(rel).stem: rel for rel in songs if rel.lower().endswith(".mp3")}   # the features cover Sonomill's MP3s
     rows, seen_keys = {}, set()
     with p.open(encoding="utf-8", errors="replace") as f:
         for line in f:
@@ -389,13 +463,22 @@ def song_families():
     return _FAMILIES
 
 
-def pick_tracks(name, pool, count, cooldown, today, state, force, title, families=None):
+def pick_tracks(name, pool, count, cooldown, today, state, force, title, families=None, refresh=None):
     """Return (tracks, title, is_new). Same day = same list; new day = fresh seeded draw.
     11 Dec 2026 (versions linked to originals): one version of a song per mix. Of a song and its slowed, sped-up,
-    nightcore or remix versions only the first in the draw order goes in (families: songid.family_map())."""
+    nightcore or remix versions only the first in the draw order goes in (families: songid.family_map()).
+    15 Dec 2026 (roadmap 28c, mixrefresh.py): refresh = {mix name: request time} from "Refresh now" on the listener page.
+    A request made today draws this mix again, with today's earlier songs held back like the cooldown's; it is noted
+    in state["refreshed"] so it is handled once."""
     day = today.isoformat()
     cur = state["mixes"].get(name)
-    if cur and cur.get("day") == day and not force:
+    req = (refresh or {}).get(name)
+    again = 0
+    if req:
+        state.setdefault("refreshed", {})[name] = req
+        if cur and cur.get("day") == day and _mixrefresh.day_of(req) == day:
+            again = int(cur.get("refreshes") or 0) + 1
+    if cur and cur.get("day") == day and not force and not again:
         return cur["tracks"], cur.get("title") or title, False
 
     hist = state["history"].setdefault(name, {})
@@ -405,10 +488,12 @@ def pick_tracks(name, pool, count, cooldown, today, state, force, title, familie
             age = (today - date.fromisoformat(d)).days
         except ValueError:
             continue
-        if 0 < age <= cooldown:
+        if 0 < age <= cooldown or (again and age == 0):
             recent.update(tracks)
+    if again:
+        recent.update(cur.get("tracks") or ())
 
-    rng = random.Random(f"{day}|{name}")
+    rng = random.Random(f"{day}|{name}" + (f"|r{again}" if again else ""))
     fresh = [t for t in pool if t not in recent]
     stale = [t for t in pool if t in recent]
     fresh = fresh_shuffle(fresh, rng, name)
@@ -423,7 +508,12 @@ def pick_tracks(name, pool, count, cooldown, today, state, force, title, familie
     POOL_REF[name] = pool
 
     state["mixes"][name] = {"day": day, "tracks": chosen, "title": title}
-    hist[day] = chosen
+    if again:
+        state["mixes"][name]["refreshes"] = again
+        chosen_set = set(chosen)
+        hist[day] = [t for t in hist.get(day) or [] if t not in chosen_set] + chosen   # both draws count for the cooldown
+    else:
+        hist[day] = chosen
     for d in list(hist):
         try:
             if (today - date.fromisoformat(d)).days > HISTORY_DAYS:
@@ -455,7 +545,7 @@ def user_scope(songs, lib):
     mine = {v for v, h in sources.refs().items() if any(u == me for u, _r in h)}
     tp = f"_trials/{me}/"
     keep = {k: g for k, g in songs.items()
-            if (k.startswith((_sp.MAIN_PREFIX, "_store/")) and Path(k).stem in mine) or k.startswith(tp)}
+            if (k.startswith((_sp.MAIN_PREFIX, "_store/")) and song_key(k) in mine) or k.startswith(tp)}
     rec = _users.get(me)
     out = (lib / "_playlists" / me) if rec.get("delivery") == "files" else (_users.state_dir(me) / "mixes")
     return keep, tp, out, "../../"
@@ -480,6 +570,52 @@ def nsp_text(name, comment, genres, exclude, limit, pool=None) -> str:
 
 
 # ----------------------------------------------------------------------- main
+def collection_songs(lib, me, dry, cache_path=None):
+    """17 Dec 2026 (roadmap 48d step 2): the songs of the shared collections this user's admin let into their mixes
+    (shared_collections.py: "like" = all of them, "played" = the ones they played or liked). -> {list line: genres}.
+    The owner's lists sit in the library root (/music in Navidrome), so their lines go up to /listeners; another
+    listener's lists sit in library/_playlists/<uid>/ and listener_library.py rewrites the line for their own library.
+    {} when the user has none or anything fails: the mixes then stay as they were."""
+    try:
+        if str(_sp.NAV) not in sys.path:
+            sys.path.insert(0, str(_sp.NAV))
+        import posixpath
+        import ndread
+        import shared_collections as sc
+        if not sc.mix_choices(me):
+            return {}
+        played = ndread.collection_played_paths(me)
+        files = sc.mix_files(me, played)
+    except Exception as e:
+        print(f"{stamp()} shared collections left out of the mixes: {e}")
+        return {}
+    cache_path = cache_path or str(_users.state_path("daily-mixes-collections.json"))
+    cache, fresh, out = load_json(cache_path, {}), {}, {}
+    owner = me == _users.OWNER_UID
+    for p, c in files.items():
+        if not readable(p):                     # every format Daily Mixes reads (48a)
+            continue
+        if owner:
+            nd = "%s/%s" % (sc.nd_path(c), p.relative_to(sc.folder(c)).as_posix())
+            line = posixpath.relpath(nd, ndread.OWNER_LIBRARY_PATH)
+        else:
+            try:
+                line = Path(os.path.relpath(p, lib)).as_posix()
+            except ValueError:                  # another drive: no relative line can reach it
+                continue
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        sig, hit = [int(st.st_mtime), st.st_size], cache.get(str(p))
+        genres = hit[2] if hit and hit[:2] == sig else read_any_genres(p)
+        fresh[str(p)] = sig + [genres]
+        out[line] = genres
+    if fresh != cache and not dry:
+        save_json(cache_path, fresh)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--library", default=LIBRARY)
@@ -503,6 +639,7 @@ def main():
     songs = scan(lib, args.cache, args.dry_run)
     global TRIAL_PREFIX
     songs, TRIAL_PREFIX, out_dir, pfx = user_scope(songs, lib)   # multi-user slice 6; owner: unchanged
+    songs.update(collection_songs(lib, _users.current(), args.dry_run))   # 48d step 2: only where the admin allowed it
     is_owner = _users.current() == _users.OWNER_UID
     # Active trial songs stay out of normal pools. A track the owner manually keeps in a YouTube playlist
     # remains at the same path to preserve its Navidrome id; treat that one path as library music. If a Full
@@ -510,13 +647,13 @@ def main():
     dstate = load_json(DISCOVERY_STATE, {})
     owner_kept = {vid for vid, t in (dstate.get("tracks") or {}).items()
                   if t.get("owner_playlist") and t.get("status") == "kept"}
-    full_ids = {Path(k).stem for k in songs if k.startswith(_sp.MAIN_PREFIX)}
+    full_ids = {song_key(k) for k in songs if k.startswith(_sp.MAIN_PREFIX)}
     trial_songs, normal_songs = {}, {}
     for k, genres in songs.items():
         if not k.startswith(TRIAL_PREFIX):
             normal_songs[k] = genres
             continue
-        vid = Path(k).stem
+        vid = song_key(k)
         if vid in owner_kept:
             if vid not in full_ids:
                 normal_songs[k] = genres
@@ -525,12 +662,23 @@ def main():
     songs = normal_songs
     # 20 Nov 2026 (C:/navidrome/mixlist.py, docs/BACKLOG.md PL-02): video mixes and loops stay out of the Daily mixes.
     # Missing or broken list = nothing excluded (old behaviour).
+    # 18 Dec 2026 (roadmap 48i step 2): this listener's "video_mixes" choice. "mixed" lets video mixes (class "mix", never
+    # talk) into the Daily mixes; "list" and "mixed" also get a "YouTube mixes" list (1c below); "never" gets neither.
+    video_rels, video_choice = [], None          # None: mixlist unavailable, leave any list as it is
     try:
         sys.path.insert(0, str(_sp.NAV))
         import mixlist
         _mx = mixlist.stems()
+        try:
+            video_choice = mixlist.video_choice(video_pref(), _mixplan.read_config(_sp.CONFIG_FILE))
+            _vid = mixlist.video_mix_stems()
+        except Exception:
+            video_choice, _vid = mixlist.VIDEO_DEFAULT, set()
+        video_rels = [k for k in songs if song_key(k) in _vid]
+        if video_choice == "mixed" and _vid:
+            _mx = _mx - _vid
         if _mx:
-            songs = {k: g for k, g in songs.items() if Path(k).stem not in _mx}
+            songs = {k: g for k, g in songs.items() if song_key(k) not in _mx}
     except Exception:
         pass
     counts, spelling = genre_index(songs)
@@ -559,6 +707,9 @@ def main():
     state.setdefault("history", {})
     state.setdefault("warned", {})
     day = today.isoformat()
+    refresh = _mixrefresh.pending(handled=state.get("refreshed"))     # roadmap 28c; {} when nobody asked
+    if refresh:
+        print(f"{stamp()} refresh asked for: {', '.join(sorted(refresh))}")
     state_dirty = False
     if state.get("auto_genres") != mp["auto_genres"]:
         state["auto_genres"] = mp["auto_genres"]
@@ -607,12 +758,20 @@ def main():
                 stale = mday != today
             if stale and not args.dry_run:
                 import subprocess
-                subprocess.run([sys.executable, DISCOVERY_PY, "mix", "--count", str(TRIAL_LIST_COUNT)],
+                subprocess.run([sys.executable, "-m", DISCOVERY_MOD, "mix", "--count", str(TRIAL_LIST_COUNT)], cwd=str(_sp.NAV),
                                capture_output=True, timeout=120)
             if not tsv.exists():
                 return []
+            gone = set()
+            try:        # 20 Dec 2026 (roadmap 68): picks the listener said "Not for me" to leave their lists now
+                from sonomill.discovery import choices
+                gone = choices.dropped(tsv.parent)
+            except Exception as e:
+                warn_once("trial-choices", f"Discovery choices unreadable ({e!r}); every trial song stays in the lists")
             rels = []
             for line in tsv.read_text(encoding="utf-8").splitlines()[1:]:
+                if line.split(chr(9))[0] in gone:
+                    continue
                 rel = f"{TRIAL_PREFIX}{line.split(chr(9))[0]}.mp3"
                 if rel in trial_songs and rel not in rels:
                     rels.append(rel)
@@ -671,7 +830,7 @@ def main():
             warn_once(mix["name"], f"{mix['name']} skipped: only {len(pool)} songs match {mix['genres']}")
             continue
         tracks, title, new = pick_tracks(mix["name"], pool, mix["count"], mix["cooldown"],
-                                         today, state, args.force, mix["name"])
+                                         today, state, args.force, mix["name"], refresh=refresh)
         emit(mix["name"], tracks, title, new, trials=True)
 
     # 1b. the dedicated trial list (written as it comes from discovery.py: exposure order, not flow-ordered)
@@ -679,12 +838,67 @@ def main():
         if write_if_changed(out_dir / "Daily - Discovery.m3u8", m3u_text("Daily - Discovery", [pfx + t for t in trial_list]), args.dry_run):
             print(f"{stamp()} Daily - Discovery: {len(trial_list)} trial songs" + (" (dry run)" if args.dry_run else ""))
 
+    # 1c. 48i step 2: the listener's own "YouTube mixes" list, newest first; removed when they choose "never". With no video
+    # mixes found (or mixlist unavailable) an existing list is left as it is, so a missing report never wipes it.
+    vpath = out_dir / f"{safe_filename(VIDEO_LIST)}.m3u8"
+    if video_choice in ("list", "mixed") and video_rels:
+        def _newest(rel):
+            try:
+                return -(lib / rel).stat().st_mtime
+            except OSError:
+                return 0
+        vlist = sorted(sorted(video_rels), key=_newest)
+        if write_if_changed(vpath, m3u_text(VIDEO_LIST, [pfx + t for t in vlist]), args.dry_run):
+            print(f"{stamp()} {VIDEO_LIST}: {len(vlist)} video mixes" + (" (dry run)" if args.dry_run else ""))
+    elif video_choice == "never" and vpath.exists():
+        if not args.dry_run:
+            try:
+                vpath.unlink()
+            except OSError as e:
+                warn_once("video-list", f"{VIDEO_LIST} not removed: {e!r}")
+        print(f"{stamp()} {VIDEO_LIST}: removed (this listener chose never)" + (" (dry run)" if args.dry_run else ""))
+
+    # 1d. 42d step 2 (sonomill/listening/lb_list.py): "Daily - ListenBrainz", the songs of the playlists ListenBrainz made for
+    # this listener that are in their library. Only for a listener who connected ListenBrainz; the database is read at most
+    # once per day and per ListenBrainz update, not on every 8-minute run. Any problem leaves the list as it is.
+    try:
+        from sonomill.listening import lb_list
+        lpath = out_dir / f"{safe_filename(lb_list.LIST_NAME)}.m3u8"
+        uid = _users.current()
+        kind, data = lb_list.state(uid)
+        key = f"{(data or {}).get('fetched_at')}|{day}|{len(songs)}"
+        lb_state = state.get("listenbrainz") or {}
+        if kind == "on" and lb_state.get("key") == key and (lpath.exists() or not lb_state.get("songs")):
+            pass                                           # same picks, same day, same library: nothing new to decide
+        elif kind == "wait":
+            pass                                           # first fetch not done yet: never remove a list for that
+        else:
+            was_on = kind == "on"
+            kind, rels = lb_list.plan(uid, lambda: lb_list.library_names(list(songs), song_key, uid))
+            if kind == "list":
+                if write_if_changed(lpath, m3u_text(lb_list.LIST_NAME, [pfx + t for t in rels]), args.dry_run):
+                    print(f"{stamp()} {lb_list.LIST_NAME}: {len(rels)} songs" + (" (dry run)" if args.dry_run else ""))
+            elif lpath.exists():
+                if not args.dry_run:
+                    lpath.unlink()
+                print(f"{stamp()} {lb_list.LIST_NAME}: removed (ListenBrainz not connected, or too few of its songs here)"
+                      + (" (dry run)" if args.dry_run else ""))
+            new_state = {"key": key, "songs": len(rels)} if was_on else None
+            if (state.get("listenbrainz") or None) != new_state:
+                if new_state:
+                    state["listenbrainz"] = new_state
+                else:
+                    state.pop("listenbrainz", None)
+                state_dirty = True
+    except Exception as e:
+        warn_once("listenbrainz-list", f"Daily - ListenBrainz left as it is: {e!r}")
+
     # 2. audio features (used by the mood mixes and by some Wild Card themes)
     energy, msg, ranks = load_energy(args.audio, songs)
 
     # 3. wild card - a different theme every day
     wc = WILD_CARD
-    lrc = {p.stem for p in lib.rglob("*.lrc")}
+    lrc = lrc_index(lib)
     usable = []
     for t in mp["themes"]:
         pool = theme_pool(t, songs, counts, ranks, lrc)
@@ -697,7 +911,7 @@ def main():
         order = random.Random(f"themes|{ordinal // n}").sample(range(n), n)
         theme, pool = usable[order[ordinal % n]]
         tracks, title, new = pick_tracks(wc["name"], pool, wc["count"], wc["cooldown"], today, state,
-                                         args.force, f"{wc['name']} - {theme['name']}")
+                                         args.force, f"{wc['name']} - {theme['name']}", refresh=refresh)
         # Navidrome keeps the name a playlist had when it was first imported, so the file title stays fixed;
         # the day's theme is only in the log line.
         emit(wc["name"], tracks, wc["name"], new, label=title)
@@ -720,7 +934,7 @@ def main():
                 warn_once(mix["name"], f"{mix['name']} skipped: only {len(pool)} songs in that energy band")
                 continue
             tracks, title, new = pick_tracks(mix["name"], pool, mix["count"], mix["cooldown"],
-                                             today, state, args.force, mix["name"])
+                                             today, state, args.force, mix["name"], refresh=refresh)
             emit(mix["name"], tracks, title, new)
 
     # 5. radio - songs that sound like what you have been playing (radio.py reads Navidrome's own
@@ -787,6 +1001,9 @@ def main():
             if write_if_changed(path, nsp_text(name, comment, genres, exclude, limit, pool_rule), args.dry_run):
                 print(f"{stamp()} smart playlist {path.name} updated" + (" (dry run)" if args.dry_run else ""))
 
+    if refresh:        # 28c: every request seen is handled once, also one for a mix that wasn't built this run
+        state.setdefault("refreshed", {}).update(refresh)
+        state_dirty = True
     if state_dirty and not args.dry_run:
         save_json(args.state, state)
 

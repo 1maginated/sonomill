@@ -12,7 +12,7 @@ try:
 except ImportError:
     HAVE_MUTAGEN = False
 
-L = load_script("lyrics-sync.py", "lyrics_sync_under_test")
+L = load_script("sonomill/lyrics/sync.py", "lyrics_sync_under_test")
 SYNCED = "[00:01.00] first line\n[00:03.50] second line\n"
 
 
@@ -223,7 +223,7 @@ class RunTest(unittest.TestCase):
 
     def transcribed(self, p, edit=False):
         """A transcription lyrics-transcribe.py wrote for p (roadmap 16), optionally edited by a person afterwards."""
-        import lyrics_marks
+        from sonomill.lyrics import marks as lyrics_marks
         led = lyrics_marks.Ledger(L.TRANSCRIBED_LEDGER)
         side = lyrics_marks.write_new(p, ".txt", lyrics_marks.render([(None, "made up words")]), led, engine="test")
         if edit:

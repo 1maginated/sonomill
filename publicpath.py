@@ -40,7 +40,7 @@ import urllib.request
 from pathlib import Path
 
 # 10 Dec 2026 (connections settings): the folder, host name, local port and an on/off switch come from config.json
-# "fast_path" (Admin dashboard: Settings > Connections; exposure_settings.py), env SONO_FAST_<KEY> winning. Empty values
+# "fast_path" (Admin dashboard: Settings > Connections; sonomill/settings/exposure.py), env SONO_FAST_<KEY> winning. Empty values
 # keep the original layout: C:\caddy, the name in C:\caddy\duckdns.domain, port 8443, on. _configure() sets the paths
 # below from it; _refresh() re-reads it when config.json changes, so a long-running importer follows an edit.
 DEFAULT_CADDY = r"C:\caddy"

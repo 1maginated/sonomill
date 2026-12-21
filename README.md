@@ -5,41 +5,64 @@
 
 # Sonomill
 
-<p align="center"><img src="docs/media/sonomill-hero.gif" width="800" alt="Four messy YouTube video titles become tagged songs with title, artist, album, year, genre and a square cover, then appear as albums in a music app on a phone."></p>
+<p align="center">
+  <img src="docs/media/sonomill-banner.webp" width="880" alt="Sonomill, the all-in-one companion for Navidrome, with demo data: the admin dashboard's Today page says music is up and everything is safe, and two phones show the listener page, Home with the song playing now and a Your week card, and Find a song listing four songs on the server">
+</p>
 
-**Sonomill is a free, self-hosted add-on for [Navidrome](https://www.navidrome.org/).** It downloads the songs in the YouTube, SoundCloud and Bandcamp playlists you choose (with yt-dlp), tags them properly, gives them clean square covers and builds daily mixes from what you actually play. You listen in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer and others), offline included, and a small dashboard shows what's going on.
+**Sonomill is the all-in-one companion for [Navidrome](https://www.navidrome.org/).** It builds daily mixes from what
+you actually play, gives everyone in your home their own account, library and home page, keeps your server healthy with a
+dashboard, nightly backups, alerts and automatic updates, and adds songs from the YouTube, SoundCloud and Bandcamp playlists
+you choose, each one properly tagged, with a clean square cover and lyrics. It's free and self-hosted, and you keep
+listening in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer and others), offline included.
+
+Playlist sync is built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), which fetches the audio. Everything after that is
+Sonomill: matching each song to MusicBrainz, the tags, covers and lyrics, the mixes, the listener page and the dashboard.
+Already have a music library? [The guide for existing libraries](https://1maginated.github.io/sonomill/guides/existing-library/) shows how Sonomill fits next to it.
+
+> Built with a lot of help from Claude, an AI coding assistant. Every change goes in as a pull request that the author
+> reads and merges, with the test suite run on Windows and Linux each time. See [Status and contributing](#status-and-contributing).
 
 > Runs on Windows, Linux and a NAS: with Docker, or with pipx where Docker is not wanted. CPU only is fine; a GPU or a second
 > computer for the AI extras is optional. Website: https://1maginated.github.io/sonomill/
 
-New to this? The guides explain the whole route, with or without Sonomill:
+New to Navidrome playlists? These guides explain the whole route, with or without Sonomill:
 [YouTube playlist to Navidrome](https://1maginated.github.io/sonomill/guides/youtube-playlist-to-navidrome/),
 [yt-dlp for Navidrome](https://1maginated.github.io/sonomill/guides/yt-dlp-navidrome/) and
 [SoundCloud and Bandcamp to Navidrome](https://1maginated.github.io/sonomill/guides/soundcloud-bandcamp-to-navidrome/).
 
 ## What it does
 
-- **Playlist sync.** Add a YouTube playlist, and new songs in it are downloaded as MP3s (with yt-dlp) on a schedule. Songs you remove from the playlist leave your library.
-- **SoundCloud and Bandcamp.** Links from both work too. New songs wait in a quarantine folder until you promote them
-  (`python extsources.py promote <key|all> --apply`), or the nightly run promotes them for you when `sources.auto_promote`
-  is `"matched"` (a confident MusicBrainz match) or `"all"`.
-- **Navidrome in Docker.** It serves the library to any Subsonic app, with lyrics, covers and play counts.
-- **Several listeners.** Each person gets their own Navidrome account, their own library and their own playlists. Nobody sees anyone else's songs or plays.
 - **Daily mixes.** Playlists built every day from what you actually play, which leave out long mixes, loops and podcasts.
-- **Browser listening (optional).** [Web Scrobbler](https://github.com/web-scrobbler/web-scrobbler#installation) can send YouTube and YouTube Music listens to
-  Sonomill's private receiver, so browser plays can appear in listening history and inform the taste profile. See the
-  [browser listens guide](docs/BROWSER-LISTENS.md), with steps for listeners and admins.
 - **Taste layer** (switch `taste.enabled`). Weighs this week's listening against months of it, so a one-day binge gets its
   own "New in your rotation" mix the next morning without taking over your Daily Mixes.
+- **Several listeners.** Each person gets their own Navidrome account, their own library and their own playlists. Nobody sees anyone else's songs or plays.
 - **Listener page** (`:4541`). Everyone signs in with their Navidrome login: onboarding, song search and requests (admins
   approve them), and a Home tab with their own stats, mixes and Discovery. Navidrome admins also get the dashboard there.
-- **Playlist box** (off by default). Describe a playlist in words and get one from your own library, using AudioMuse-AI's
-  sound analysis as its own Docker service (`audiomuse/`).
 - **A dashboard.** It shows today's plays, the health of every scheduled job, backups, and the listeners. It works on a phone too.
 - **Backups and alerts.** A nightly encrypted backup (restic) of your settings, play history, Navidrome's database and covers, to
   another disk or a cloud drive ([docs/BACKUPS.md](docs/BACKUPS.md)), and phone alerts plus an outside check-in when something
   breaks ([docs/HEALTH.md](docs/HEALTH.md)).
+- **Automatic updates.** Stable or Beta channel, installed in a time window you pick, with a copy taken first and a rollback
+  if the health check fails ([docs/UPDATING.md](docs/UPDATING.md)).
+- **Tags, covers and lyrics.** Clean title and artist, MusicBrainz IDs only when the match is certain, genres, a square cover
+  you can redo, and synced lyrics saved beside the track.
+- **Playlist sync.** Add a YouTube playlist, and new songs in it are downloaded as MP3s on a schedule. Songs you remove from the playlist leave your library.
+- **SoundCloud and Bandcamp.** Links from both work too. New songs wait in a quarantine folder until you promote them
+  (`python extsources.py promote <key|all> --apply`), or the nightly run promotes them for you when `sources.auto_promote`
+  is `"matched"` (a confident MusicBrainz match) or `"all"`.
+- **Playlist box** (off by default). Describe a playlist in words and get one from your own library, using AudioMuse-AI's
+  sound analysis as its own Docker service (`audiomuse/`).
+- **A Worker computer** (optional). A second PC or laptop with a graphics card can take the AI jobs when it is free, and
+  waits while you're using it ([docs/WORKER-SETUP.md](docs/WORKER-SETUP.md)).
+- **Browser listening (optional).** [Web Scrobbler](https://github.com/web-scrobbler/web-scrobbler#installation) can send YouTube and YouTube Music listens to
+  Sonomill's private receiver, so browser plays can appear in listening history and inform the taste profile. See the
+  [browser listens guide](docs/BROWSER-LISTENS.md), with steps for listeners and admins.
+- **Navidrome in Docker.** It serves the library to any Subsonic app, with lyrics, covers and play counts.
 - **Optional extras:** weekly Discovery picks from YouTube Mix radios, a talk-vs-music classifier that keeps podcasts out of mixes, a second lyrics source, and cover cropping.
+
+What playlist sync does to a song:
+
+<p align="center"><img src="docs/media/sonomill-hero.gif" width="800" alt="Four messy YouTube video titles become tagged songs with title, artist, album, year, genre and a square cover, then appear as albums in a music app on a phone."></p>
 
 ## Requirements
 
@@ -54,19 +77,30 @@ New to this? The guides explain the whole route, with or without Sonomill:
 
 ## Quick start
 
-See [INSTALL.md](INSTALL.md). The latest release and its notes are on the
-[Releases page](https://github.com/1maginated/sonomill/releases). With Docker, in short:
+Docker is the quickest way in. You need Docker with Compose and a folder for the music.
 
-1. Clone this repository, copy `.env.example` to `.env` and set your folders in it.
-2. `docker compose up -d` starts Navidrome, the Sonomill scheduler, the listener page (`http://localhost:4541/sonomill/`) and
-   the listen receiver. Navidrome admins find the dashboard in the listener page's Admin tab.
-3. Create your Navidrome account at `http://localhost:4533`, then sign in to the listener page and open **Admin**.
-   **Settings > Get started** opens by itself on a new install and walks you through the rest. The command-line way:
-   save the login with `docker compose exec -it scheduler python set-nd-login.py`.
-4. Put your playlist link in `sonomill-home/users.secrets.json` and your Navidrome user id in `sonomill-home/users.json`.
-   The playlist syncs every 8 minutes; `docker compose exec scheduler python scheduler.py now library-sync` starts one now.
-5. Add your own MusicBrainz contact and (optional) Last.fm key under Admin > Settings > Services & keys. Nothing is preset;
-   [docs/KEYS.md](docs/KEYS.md) lists every service.
+```sh
+git clone https://github.com/1maginated/sonomill
+cd sonomill
+cp .env.example .env     # set SONO_MUSIC_DIR, SONO_BACKUP_DIR and TZ in it
+docker compose up -d     # the first start builds the image, a few minutes
+```
+
+To skip the build, set `SONO_IMAGE` in `.env` to a ready-made image from `ghcr.io/1maginated/sonomill` (`:latest` for
+the newest stable release, `:beta` for the Beta channel) and run `docker compose pull` first.
+
+Then, in a browser:
+
+1. Open `http://localhost:4533` and create the first Navidrome account. It is the server's admin.
+2. Open `http://localhost:4541/sonomill/`, sign in with that account and open **Admin**. **Settings > Get started** opens
+   by itself on a new install: it links your account, takes your playlist link, starts the first sync and checks backups
+   and alerts.
+3. Add your phone: any Subsonic app, pointed at the server with your Navidrome login, with "report plays" switched on.
+
+Already have a music library? Read
+[the guide for existing libraries](https://1maginated.github.io/sonomill/guides/existing-library/) first; it shows what
+Sonomill does to your files. [INSTALL.md](INSTALL.md) has every setting, phone access from outside your home, and each
+step as a command. Releases and their notes are on the [Releases page](https://github.com/1maginated/sonomill/releases).
 
 Without Docker: `pipx install git+https://github.com/1maginated/sonomill`, then `sonomill setup` and `sonomill run`
 (`sonomill service install` starts it at logon).
@@ -74,11 +108,14 @@ Without Docker: `pipx install git+https://github.com/1maginated/sonomill`, then 
 ## How it fits together
 
 ```
-YouTube playlists ──yt-dlp──> music library (MP3 + tags + lyrics) ──> Navidrome (Docker) ──> your phone
-                                      │                                      │
-                                      └── daily mixes, Discovery, talk ──────┘
-                                                     │
-                       listener page + Admin tab (http://localhost:4541/sonomill/)
+Your music folder ──────────────────┐
+                                    ├──> music library ──────> Navidrome ──> any Subsonic app
+Playlists you follow ──yt-dlp───────┘    (tags, covers,           ▲  │
+(YouTube, SoundCloud, Bandcamp)           lyrics)                 │  │ your plays
+                                                                  │  ▼
+                                     daily mixes, Discovery, stats, backups, updates
+                                                                  │
+                         listener page + Admin tab (http://localhost:4541/sonomill/)
 ```
 
 Sonomill's own scheduler (`scheduler.py`, times in `schedule.default.json`) runs the jobs: the playlist sync every 8 minutes,
@@ -108,8 +145,8 @@ Sonomill is a personal project that grew into something shareable. Expect rough 
 something breaks. Common questions (legality, hardware, other tools, telemetry) are answered in [docs/FAQ.md](docs/FAQ.md), and
 [docs/PRIVACY.md](docs/PRIVACY.md) lists what each outside service sees.
 
-Sonomill was built with a lot of help from Claude, an AI coding assistant. Every change goes in through a pull request
-that its author reads and merges, and the test suite runs on each one. Its author reviews and merges every change for now; see [CONTRIBUTING.md](CONTRIBUTING.md). Design rules, the logo and brand assets live in [design-system/](design-system/README.md).
+Sonomill was built with a lot of help from Claude, an AI coding assistant. The author reads and merges every pull
+request, and the test suite (about 2,000 tests) runs on Windows and Linux for each one; see [CONTRIBUTING.md](CONTRIBUTING.md). Design rules, the logo and brand assets live in [design-system/](design-system/README.md).
 Security problems: [SECURITY.md](SECURITY.md).
 
 Sonomill is free. If it saves you time and you want to say thanks, you can [sponsor its author on GitHub](https://github.com/sponsors/1maginated).

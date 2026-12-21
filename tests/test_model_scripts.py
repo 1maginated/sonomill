@@ -13,7 +13,7 @@ from _fixtures import REPO, load_script  # noqa: E402
 
 import sonopaths  # noqa: E402
 
-FILES = ("localmodels.py", "model-compare.py", "embed-compare.py")
+FILES = ("sonomill/models/local.py", "sonomill/models/compare.py", "embed-compare.py")   # 19 Dec 2026: the first two moved
 
 
 class InstallAgnostic(unittest.TestCase):
@@ -34,7 +34,7 @@ class InstallAgnostic(unittest.TestCase):
 
 class LocalModelRoles(unittest.TestCase):
     def setUp(self):
-        self.lm = load_script("localmodels.py", "localmodels_roles_test")
+        self.lm = load_script("sonomill/models/local.py", "localmodels_roles_test")
 
     def test_repo_defaults_are_the_small_cpu_models(self):
         r = self.lm.roles({})
@@ -68,7 +68,7 @@ class LocalModelRoles(unittest.TestCase):
 
 class LocalModelCheck(unittest.TestCase):
     def setUp(self):
-        self.lm = load_script("localmodels.py", "localmodels_check_test")
+        self.lm = load_script("sonomill/models/local.py", "localmodels_check_test")
         self.tmp = Path(tempfile.mkdtemp())
 
     def tearDown(self):
@@ -106,7 +106,8 @@ class LocalModelCheck(unittest.TestCase):
         self.assertTrue(rows[0]["ok"])
 
     def test_scan_reads_quoted_ids_and_skips_comments_and_external_providers(self):
-        (self.tmp / "curator.py").write_text(
+        (self.tmp / "sonomill" / "discovery").mkdir(parents=True)
+        (self.tmp / "sonomill" / "discovery" / "curator.py").write_text(
             'MODEL = "qwen/qwen3.5-9b"\n'
             '# MODEL = "qwen/old-commented"\n'
             'CHAIN = [("local", "qwen3.6-x"), ("freellm", "qwen3.8-27b")]\n'
@@ -134,8 +135,8 @@ class LocalModelCheck(unittest.TestCase):
 
 class GenreTaggerUsesTagger(unittest.TestCase):
     def test_pick_model_prefers_localmodels_tagger(self):
-        gt = load_script("genre-tagger.py", "genre_tagger_pick_model_test")
-        import localmodels
+        gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_pick_model_test")
+        from sonomill.models import local as localmodels
         calls = []
 
         def fake(url, body=None, headers=None, timeout=1800):
@@ -157,7 +158,7 @@ class _FakeTagger:
 
 class ModelCompare(unittest.TestCase):
     def setUp(self):
-        self.mc = load_script("model-compare.py", "model_compare_test")
+        self.mc = load_script("sonomill/models/compare.py", "model_compare_test")
         self.tmp = Path(tempfile.mkdtemp())
         self.mc.OUT = self.tmp / "model-compare"
         self.mc.RES = self.mc.OUT / "results.jsonl"

@@ -4,7 +4,7 @@
 Serves on the Tailscale address (found automatically, retried while it is missing) and on 127.0.0.1.
 Panels live in panels/*.py and are reloaded when the file changes. See README.md.
 """
-import importlib.util, json, os, re, subprocess, sys, threading, time, traceback, urllib.parse
+import importlib.util, ipaddress, json, os, re, subprocess, sys, threading, time, traceback, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -371,7 +371,7 @@ def _cached_panel(pid):
 def _last_runs():
     if str(HERE.parent) not in sys.path:
         sys.path.append(str(HERE.parent))
-    import runlog
+    from sonomill.ops import runlog
     return runlog.last()
 
 
@@ -400,7 +400,7 @@ def _ask_llm(proxied=False):
     model = common.assistant_model() or sonopaths.LLM_MODEL
     if str(HERE.parent) not in sys.path:
         sys.path.append(str(HERE.parent))
-    import lmwake
+    from sonomill.models import lmwake
     wake, idle_min = common.assistant_wake()
     ready, note = lmwake.prepare(base, model, sonokeys.llm_headers(base + "/models"), sonopaths.AI_BACKEND, wake=wake,
                                  ttl_s=idle_min * 60, on_done=lambda res: _ai_cache.update(v=None))
@@ -449,8 +449,9 @@ PROXY_TOKEN = HERE / "proxy.token"
 # (13 Dec), the Photos page with its Immich panel (14 Dec, item 35) and the classic /legacy page (14 Dec, owner's decision) were
 # removed, so nothing is denied by path now.
 PROXY_DENY = ()
-# 10 Dec 2026: cover review (/review, /api/review/*, panel "review") is open to the Admin tab. The owner runs the server only
-# through it now, and Navidrome admins are Sonomill admins; ids are checked against the cover list and posts need X-Dash.
+PAIR_HEADER = "X-Sonomill-Pair"   # 16 Dec 2026: a Worker pairing passed on by the listener page (adminproxy.pair)
+# 15 Dec 2026 (owner's decision): the classic cover review (/review, /api/review/*, panel "review") was removed; Library > Cover
+# review (/api/cover-review/*, panel cover_review_ai) is the only one and is open to the Admin tab.
 # Panels from the private folder (LOCAL_PANELS) are hidden too, without being named here. The cover experiments, model
 # bench and design lab stay named until every server has moved its copies into local/panels.
 PROXY_HIDDEN = set()
@@ -515,6 +516,16 @@ def hidden_panels():
         return PROXY_HIDDEN | {p["id"] for p in load_panels() if p.get("local")}
     except Exception:
         return set(PROXY_HIDDEN)
+
+
+def installed_version():
+    """The Sonomill version on disk now (updatecheck.installed: its git tag lookup is kept for a minute), or "" when it
+    can't be read. Sent with every status feed (16 Dec 2026) so an admin page loaded before an update says to reload."""
+    try:
+        import updatecheck
+        return updatecheck.installed()
+    except Exception:
+        return ""
 
 
 def strip_hidden(obj, _hide=None):
@@ -712,32 +723,51 @@ class Handler(BaseHTTPRequestHandler):
     def _worker_pair(self):
         """14 Dec 2026 (item 37): a Worker's installer sends the pairing code from Settings > Worker (worker_pairing.py).
         Not an owner device and not signed in, so the code is the check: single use, 10 minutes, 5 wrong tries, rate
-        limited, private addresses only. Never through the listener page's proxy."""
-        if self.headers.get("X-Sonomill-Proxy") or not host_allowed(self.headers.get("Host")):
+        limited, private addresses only. Never through the listener page's Admin tab proxy.
+        16 Dec 2026 (owner's real run): the installer could not reach port 4540 when the dashboard listens on this PC only,
+        so the listener page now passes a pairing on (sonoweb/server.py, adminproxy.pair): a valid proxy token plus
+        X-Sonomill-Pair with the Worker's address as the listener page saw it. The Admin tab's proxy never passes that header
+        on, so a browser can't use it; the code and the private-address rule still decide."""
+        client = self.client_address[0]
+        if getattr(self, "_proxied", False) and self.headers.get(PAIR_HEADER):
+            try:
+                client = str(ipaddress.ip_address(self.headers.get(PAIR_HEADER).strip()))
+            except ValueError:
+                return self._send(400, {"error": "bad address"})
+        elif self.headers.get("X-Sonomill-Proxy") or not host_allowed(self.headers.get("Host")):
             self.close_connection = True
             return self._send(403, {"error": "Pair from the Worker computer, using this server's address."})
         body = self._json(2048)
         if body is None:
             return self._send(400, {"error": "bad json"})
         import worker_pairing
-        code, out = worker_pairing.redeem(body.get("code"), self.client_address[0], body.get("port"),
+        code, out = worker_pairing.redeem(body.get("code"), client, body.get("port"),
                                           body.get("name"), body.get("profile"), body.get("address"))
-        log("worker pairing from %s: %s" % (self.client_address[0], "paired" if code == 200 else code))
+        log("worker pairing from %s%s: %s" % (client, " via the listener page" if client != self.client_address[0] else "",
+                                             "paired" if code == 200 else code))
         return self._send(code, out)
 
     def _worker_self(self):
         """14 Dec 2026 (item 41e): the Worker computer's own window asks how it stands, or pauses or resumes it (worker_self.py).
-        The Worker token is the check; private addresses only, rate limited, never through the listener page's proxy."""
-        if self.headers.get("X-Sonomill-Proxy") or not host_allowed(self.headers.get("Host")):
+        The Worker token is the check; private addresses only, rate limited. Never through the Admin tab's proxy.
+        16 Dec 2026: the listener page passes the window's call on (sonoweb/server.py, adminproxy.worker_self) the same way
+        as a pairing: a valid proxy token plus X-Sonomill-Pair with the Worker's address as that page saw it."""
+        client = self.client_address[0]
+        if getattr(self, "_proxied", False) and self.headers.get(PAIR_HEADER):
+            try:
+                client = str(ipaddress.ip_address(self.headers.get(PAIR_HEADER).strip()))
+            except ValueError:
+                return self._send(400, {"error": "bad address"})
+        elif self.headers.get("X-Sonomill-Proxy") or not host_allowed(self.headers.get("Host")):
             self.close_connection = True
             return self._send(403, {"error": "Ask from the Worker computer, using this server's address."})
         body = self._json(1024)
         if body is None:
             return self._send(400, {"error": "bad json"})
         import worker_self
-        code, out = worker_self.handle(body, self.headers.get("Authorization"), self.client_address[0], log)
+        code, out = worker_self.handle(body, self.headers.get("Authorization"), client, log)
         if code != 200:
-            log("worker window from %s: %s" % (self.client_address[0], code))
+            log("worker window from %s: %s" % (client, code))
         return self._send(code, out)
 
     def _ask(self):
@@ -765,37 +795,6 @@ class Handler(BaseHTTPRequestHandler):
         log("ask from %s (%s, %ss)" % ("admin " + str(self.headers.get("X-Sonomill-User") or "?")[:40] if self._proxied else self.client_address[0], res["mode"], res["secs"]))
         return self._send(200, res)
 
-
-    def _review(self, method, route, q):
-        """Cover approve/skip page (cover_review.py): this PC, the tailnet or the Admin tab (Navidrome admins). Decisions are
-        recorded under the covers folder; Apply writes approved covers into the MP3s (old pictures saved first, Undo restores)."""
-        if not (self._is_local() or self._is_tailnet()):
-            return self._send(403, {"error": "The cover review only works from this PC or your Tailscale devices."})
-        import cover_review as CR
-        if method == "GET":
-            if route == "/api/review/list":
-                return self._send(200, CR.listing())
-            if route == "/api/review/img":
-                data = CR.image((q.get("id") or [""])[0], (q.get("w") or [""])[0])
-                return self._send(200, data, "image/jpeg") if data else self._send(404, {"error": "no such picture"})
-            if route == "/api/review/apply-status":
-                return self._send(200, CR.apply_status())
-            return self._send(404, {"error": "not found"})
-        if self.headers.get("X-Dash") != "1":
-            return self._send(403, {"error": "missing X-Dash header"})
-        body = self._json(1024)
-        if body is None:
-            return self._send(400, {"error": "bad json"})
-        if route == "/api/review/set":
-            ok, msg = CR.set_decision(str(body.get("id") or ""), str(body.get("d") or ""))
-            if ok:
-                log("cover review %s -> %s from %s" % (body.get("id"), body.get("d") or "cleared", self.client_address[0]))
-            return self._send(200 if ok else 400, {"ok": ok, "error": "" if ok else msg})
-        if route in ("/api/review/apply", "/api/review/undo"):
-            ok, msg = CR.apply_start() if route.endswith("apply") else CR.apply_undo()
-            log("cover review %s from %s: %s" % (route.rsplit("/", 1)[1], self.client_address[0], msg))
-            return self._send(200 if ok else 409, {"ok": ok, "error": "" if ok else msg})
-        return self._send(404, {"error": "not found"})
 
     def _cover_audit(self, method, route, q):
         """Local-only library artwork inventory. It reads audio and writes only review flags, never music files or tags."""
@@ -958,8 +957,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self._action(route)
             if route.startswith("/api/reset/"):
                 return self._reset(route)
-            if route.startswith("/api/review/"):
-                return self._review("POST", route, {})
             if route.startswith("/api/cover-audit/"):
                 return self._cover_audit("POST", route, {})
             # 14 Dec 2026: POST /api/laptop and /api/brain/* were removed with the classic page, their only caller. The laptop switch
@@ -1069,7 +1066,8 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/action/"):
                 return self._send(405, {"error": "POST only"})
             if path == "/api/feed":
-                snap = feedlib.snapshot()
+                # 16 Dec 2026: plus the installed version, so an admin page opened before an update offers a reload
+                snap = dict(feedlib.snapshot(), sonomill=installed_version())
                 return self._send(200, strip_hidden(snap) if self._proxied else snap)
             if path == "/api/history":
                 import histutil
@@ -1087,14 +1085,10 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/logs":                         # Phase 6 (S7): the registry only; file contents still come from /api/text (roots and deny list unchanged)
                 import events_journal
                 return self._send(200, events_journal.logs(lambda p: bool(safe_path(p)) and file_kind(p, os.path.basename(p)) == "text"))
-            if path == "/review":
-                return self._send(200, (HERE / "static" / "cover-review.html").read_bytes(), "text/html; charset=utf-8")
-            if path.startswith("/api/review/"):
-                return self._review("GET", path, q)
             if path == "/api/cover-review/img":           # 9 Dec 2026 (cover review v2): previews for Library > Cover review
                 if not (self._is_local() or self._is_tailnet()):
                     return self._send(403, {"error": "Cover previews only open from this PC, your Tailscale devices or the Admin tab."})
-                import cover_ai_review as CAR
+                from sonomill.covers import ai_review as CAR
                 try:
                     size = int((q.get("s") or ["512"])[0])
                 except ValueError:

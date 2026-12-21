@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Navidrome for a family: accounts, libraries and apps</title>
+<meta name="description" content="Share one Navidrome server with your family: an account each, shared or separate music libraries, apps on every phone, and plays that stay with the right person.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://1maginated.github.io/sonomill/guides/navidrome-for-family/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="theme-color" content="#F5F6F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171616" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sonomill">
+<meta property="og:title" content="Set up Navidrome for a family: accounts, libraries and apps">
+<meta property="og:description" content="Share one Navidrome server with your family: an account each, shared or separate music libraries, apps on every phone, and plays that stay with the right person.">
+<meta property="og:url" content="https://1maginated.github.io/sonomill/guides/navidrome-for-family/">
+<meta property="og:image" content="https://1maginated.github.io/sonomill/social-preview.png">
+<meta property="og:image:alt" content="The Sonomill orbit-note logo beside the Sonomill dashboard and listener page over a red sun">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Sonomill","item":"https://1maginated.github.io/sonomill/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://1maginated.github.io/sonomill/guides/"},{"@type":"ListItem","position":3,"name":"Navidrome for a family","item":"https://1maginated.github.io/sonomill/guides/navidrome-for-family/"}]},{"@type":"TechArticle","@id":"https://1maginated.github.io/sonomill/guides/navidrome-for-family/#article","headline":"Set up Navidrome for a family: accounts, libraries and apps","description":"Share one Navidrome server with your family: an account each, shared or separate music libraries, apps on every phone, and plays that stay with the right person.","inLanguage":"en","datePublished":"2026-12-17","dateModified":"2026-12-17","author":{"@type":"Person","name":"1maginated","url":"https://github.com/1maginated"},"publisher":{"@type":"Organization","name":"Sonomill","url":"https://1maginated.github.io/sonomill/"},"mainEntityOfPage":"https://1maginated.github.io/sonomill/guides/navidrome-for-family/","image":"https://1maginated.github.io/sonomill/social-preview.png","about":[{"@id":"https://1maginated.github.io/sonomill/#app"}]}]}</script>
+<link rel="preload" href="../../fonts/Oswald-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/Manrope-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../guides/guide.css">
+<script>try{const t=localStorage.getItem("sm-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top glass">
+  <a class="brand" href="../../" aria-label="Sonomill home">
+    <img class="lt" src="../../img/logo-color.svg" alt="" width="117" height="32">
+    <img class="dk" src="../../img/logo-color-dark.svg" alt="" width="117" height="32">
+  </a>
+  <nav aria-label="Site"><a href="../../guides/">All guides</a><a href="../../#features">Features</a><a href="../../#install">Install</a><a href="https://github.com/1maginated/sonomill">GitHub</a></nav>
+  <button class="theme" type="button" aria-label="Switch to dark theme" id="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+</header>
+<main id="main" class="page">
+<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Sonomill</a></li><li><a href="../../guides/">Guides</a></li><li aria-current="page">Navidrome for a family</li></ol></nav>
+<h1><span>Navidrome</span> <span>for</span> <span>a</span> <span>family</span></h1>
+<p class="lede">One Navidrome server can play music for everyone at home, each with their own login, plays and playlists. The choices that matter are who gets an account, whether everyone shares one music folder or each person has their own, and which app goes on each phone.</p>
+<p class="meta">Updated 17 December 2026. About 5 minutes to read.</p>
+
+<section class="route glass" aria-labelledby="route-h">
+  <h2 id="route-h">The route for each person</h2>
+  <ol>
+    <li><b>Account</b>a login of their own</li>
+    <li><b>Library</b>the music they can see</li>
+    <li><b>App</b>on their phone, with plays reported</li>
+    <li><b>Plays</b>kept apart from everyone else's</li>
+  </ol>
+</section>
+
+<nav class="toc" aria-labelledby="toc-h">
+  <h2 id="toc-h">On this page</h2>
+  <ol>
+    <li><a href="#accounts">An account for each person</a></li>
+    <li><a href="#libraries">One shared library or one each</a></li>
+    <li><a href="#apps">Apps and listening away from home</a></li>
+    <li><a href="#sharing">Before you share music</a></li>
+    <li><a href="#sonomill">With Sonomill: a page and mixes for everyone</a></li>
+  </ol>
+</nav>
+
+<h2 id="accounts">An account for each person</h2>
+<p>Give everyone their own login rather than sharing one. Play counts, stars, ratings and playlists belong to the account that made them, so a shared login mixes everyone's listening together. As the admin, open <b>Settings &gt; Users</b> in Navidrome's web page and add each person. From the command line it is:</p>
+<pre><code>docker compose exec -it navidrome navidrome user create --username sam --name "Sam"</code></pre>
+<p>It asks for the password twice. Keep yourself as the only admin: admins can change settings and always see every library.</p>
+
+<h2 id="libraries">One shared library or one each</h2>
+<p>A single music folder that everyone shares is the simplest setup, and it suits a family that likes the same music. Since version 0.58, Navidrome can also hold several libraries and show each person only the ones you allow, which suits a teenager with their own taste or a roommate with their own collection.</p>
+<ol>
+  <li>Give each library its own folder and mount it in your Compose file, for example <code>./music-sam:/music-sam:ro</code> beside your usual <code>/music</code>.</li>
+  <li>In <b>Settings &gt; Libraries</b>, press <b>+</b>, name it and set its path to <code>/music-sam</code>. Navidrome scans it straight away.</li>
+  <li>In <b>Settings &gt; Users</b>, open Sam and tick only the libraries Sam should see.</li>
+</ol>
+<p>From the command line, <code>navidrome user edit --user sam --library-ids 1,2</code> sets the same list. Navidrome can't hide folders inside one library, so anything that should stay private needs a library of its own.</p>
+
+<h2 id="apps">Apps and listening away from home</h2>
+<p>Navidrome speaks the Subsonic protocol, so most music apps that support Subsonic or OpenSubsonic work with it on Android, iPhone and desktop. Each person signs in with their own account and turns on the setting that reports plays, often called scrobbling, so their counts and anything built from them stay right.</p>
+<p>At home, the app uses the server's address on your network. For phones away from home, the safest choice is a private network such as Tailscale, so the server isn't open to the whole internet. If it must be public, put it behind HTTPS with a reverse proxy.</p>
+
+<h2 id="sharing">Before you share music</h2>
+<p>Music you bought or downloaded is often licensed for your own listening. Sharing it inside your household is usually treated differently from sharing it with friends elsewhere, but the rules depend on where you live, so check before you give accounts to people outside your home.</p>
+
+<h2 id="sonomill">With Sonomill: a page and mixes for everyone</h2>
+<p><a href="../../">Sonomill</a>, a free companion for Navidrome, handles the per-person setup for you and gives each listener a page of their own.</p>
+<ul>
+  <li><b>Their own library:</b> <b>Admin &gt; Listeners &gt; Add someone</b> creates a Navidrome library for that person and grants them only it, so nobody sees another person's songs, playlists or plays. Sonomill warns before you add a second listener, for the reason above.</li>
+  <li><b>Their own page:</b> everyone signs in at the listener page with their Navidrome login and gets a Home tab with their stats, their mixes and Discovery.</li>
+  <li><b>Requests:</b> a listener can search for a song and ask for it; you approve it before anything downloads.</li>
+  <li><b>Their own mixes:</b> <a href="../daily-mixes-navidrome/">daily mixes</a> come from each person's own plays, including songs they play on YouTube in a browser through the free Web Scrobbler add-on.</li>
+</ul>
+
+<section class="cta glass" aria-labelledby="cta-h">
+  <h2 id="cta-h">One server, a page for everyone at home</h2>
+  <p>Sonomill looks after a Navidrome server: an account and a home page for each listener, daily mixes, nightly backups and automatic updates. Free and open source.</p>
+  <div class="actions"><a class="btn primary" href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">Read the install guide</a><a class="btn" href="../../#features">See every feature</a></div>
+</section>
+</main>
+<footer>
+  <span>Sonomill, MIT license. Not affiliated with YouTube, Google, SoundCloud, Bandcamp, Spotify or Navidrome. Not legal advice.</span>
+  <a href="../../guides/">All guides</a><a href="../../#install">Install Sonomill</a><a href="https://github.com/1maginated/sonomill">Source on GitHub</a>
+</footer>
+<script src="../../guides/guide.js" defer></script>
+</body>
+</html>

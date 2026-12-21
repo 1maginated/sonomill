@@ -36,7 +36,7 @@ class ContribWindows(unittest.TestCase):
 
     def test_backup_task_runs_the_shipped_backup_every_night(self):
         src = (CONTRIB / "Register-BackupTask.ps1").read_text(encoding="utf-8")
-        self.assertIn("'backup.py run'", src)
+        self.assertIn("'-m sonomill.ops.backup run'", src)
         self.assertIn("-WorkingDirectory $Nav", src)
         self.assertIn("-Daily -At 2:30AM", src)
         self.assertNotRegex(src, r"(?i)c:\\(users|navidrome)")

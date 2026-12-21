@@ -10,6 +10,7 @@ agent.json (token_file, and server: the address the installer paired with). Pyth
 import json
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 from pathlib import Path
@@ -46,7 +47,8 @@ def ask(server, token, op="status", minutes=None, opener=urllib.request.urlopen)
     if minutes is not None:
         body["minutes"] = minutes
     req = urllib.request.Request(server + "/api/worker/self", data=json.dumps(body).encode("utf-8"), method="POST",
-                                 headers={"Content-Type": "application/json", "Authorization": "Bearer " + token})
+                                 headers={"Content-Type": "application/json", "Authorization": "Bearer " + token,
+                                          "X-Sonomill": "1"})   # 16 Dec 2026: the listener page asks for it
     try:
         with opener(req, timeout=TIMEOUT) as r:
             return json.loads(r.read(65536).decode("utf-8"))
@@ -60,6 +62,10 @@ def ask(server, token, op="status", minutes=None, opener=urllib.request.urlopen)
 
 
 def settings_url(server):
+    # 16 Dec 2026: an address with a path (the listener page, https://<pc>.ts.net/sonomill) opens the Admin tab there;
+    # the dashboard's own address (http://<server>:4540) opens the dashboard itself
+    if urllib.parse.urlsplit(server).path.strip("/"):
+        return server + "/admin/#/settings/worker"
     return server + "/#/settings/worker"
 
 

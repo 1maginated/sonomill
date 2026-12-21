@@ -1,0 +1,1 @@
+- The mix report now reads chapter marks in every format: a long file with two or more chapters is treated as a mix, ahead of title words, length and silence gaps. Like every mix, it's then kept out of Daily mixes, Radio and the curated playlists by default.

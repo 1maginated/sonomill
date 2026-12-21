@@ -1,0 +1,80 @@
+# Docker images on GHCR (16 Dec 2026): builds the Sonomill image (Dockerfile) for a release tag and pushes it to
+# ghcr.io/1maginated/sonomill, so a Docker install can pull it instead of building it (INSTALL.md, docs/UPDATING.md).
+# Called by the Release workflow after a stable release and by the Beta workflow after each Beta pre-release; run it by
+# hand (Actions > Images > Run workflow) to build a tag again, like the releases made before this workflow existed.
+# Image tags (.github/scripts/image_tags.py): the version (0.3.1, 0.3.1-beta.6), latest for the newest stable release and
+# beta for the newest release of either kind, the same as what a stable or a Beta server installs.
+# After the very first push the package is private: make it public once in the package's settings (docs/RELEASING.md).
+name: Images
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag to build, like v0.3.1"
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build, like v0.3.1 or v0.3.1-beta.6"
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: images-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Pick the image tags
+        id: tags
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          {
+            echo "list<<EOF"
+            python .github/scripts/image_tags.py "$TAG"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - name: Build the image
+        env:
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          image="ghcr.io/${REPO,,}"
+          docker build \
+            --label "org.opencontainers.image.source=https://github.com/$REPO" \
+            --label "org.opencontainers.image.title=Sonomill" \
+            --label "org.opencontainers.image.description=Turns your playlists into a clean, tagged Navidrome library, with daily mixes and recommendations" \
+            --label "org.opencontainers.image.licenses=MIT" \
+            --label "org.opencontainers.image.version=${TAG#v}" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+            -t "$image:${TAG#v}" .
+      - name: Push to GHCR
+        env:
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+          ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ github.token }}
+          TAGS: ${{ steps.tags.outputs.list }}
+        run: |
+          image="ghcr.io/${REPO,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          for t in $TAGS; do
+            docker tag "$image:${TAG#v}" "$image:$t"
+            docker push "$image:$t"
+          done
+          docker logout ghcr.io

@@ -1,7 +1,7 @@
 // library.js - the Library page (UI-01 phase 3, 20 Nov 2026; docs/UI-01_DESIGN_BRIEF.md). A hand-built permanent page.
 // Tagging at a glance: genre verdicts, artist evidence, ReplayGain and bad audio. Every figure is the pipeline panel's own "data"
 // (it reads genre-results.jsonl, artist-evidence.jsonl, artist-web.jsonl and the ReplayGain files); nothing is computed here
-// beyond percentages for display. Below: the full Tagging pipeline card, mounted unchanged. Read-only page.
+// beyond percentages for display. Below: the full Tagging pipeline card, mounted unchanged. Read-only page, apart from one switch (18 Dec 2026, roadmap 48c: write tags into songs Sonomill didn't add).
 // 26 Nov 2026: a fourth tab, Talk (#/library/talk, docs/designs/talk-vs-music.md DT1/DT2/DT4/DT6). Its two buttons write
 // digest\talk-overrides.json through panels\talk.py; everything else on this page stays read-only.
 import { esc } from '../util.js';
@@ -12,6 +12,7 @@ import { toast } from '../ui/toast.js';
 import { pick, block, section, bodyOf, subOf, metaOf, put as sput, text as stext, unavailable, watchPanel, waiting, tickWaits, freshness, seg, wireSeg, plural } from '../ui/sections.js';
 import { skeleton } from '../ui/skeleton.js';
 import { toneMark } from '../blocks/shared.js';
+import { confirmDialog } from '../ui/confirm.js';
 
 const num = n => (n == null || !Number.isFinite(Number(n)) ? 'n/a' : Number(n).toLocaleString());
 const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : 'n/a');
@@ -48,10 +49,39 @@ function tiersHtml(d) {
     <p class="ls-src">Songs whose real artist the evidence pass could confirm. Only verified answers (and your own review answers) are written to the tags.</p>${search}`;
 }
 
+// Roadmap 48c (18 Dec 2026): one switch, "Write tags into songs Sonomill didn't add" (the pipeline panel's tag_others action,
+// saved as config.json "tag_others"; off unless switched on). The server asks first: 409 with a sentence, then the same call
+// goes again with confirmed.
+function othersHtml(d) {
+  const on = d.tag_others === true, n = d.others_songs;
+  const count = n == null ? '' : n === 0 ? 'Your library folder holds no songs outside Sonomill\'s own folders right now.'
+    : `${num(n)} ${plural(n, 'song', 'songs')} in your library folder sit outside Sonomill's own folders.`;
+  return `<div class="switchrow"><div><b>Write tags into songs Sonomill didn't add</b>
+      <div class="muted">${on ? 'On: genres, ReplayGain, tempo and activity tags are written into your own files too.'
+        : 'Off: Sonomill reads your own files but leaves them exactly as they are. Off is the default.'} ${esc(count)}</div></div>
+    <div class="toggle" role="group" aria-label="Write tags into songs Sonomill didn't add">
+      <button type="button" data-others="on" aria-pressed="${on}">On</button><button type="button" data-others="off" aria-pressed="${!on}">Off</button></div></div>`;
+}
+
+async function setOthers(value) {
+  const url = '/api/action/pipeline/tag_others';
+  try { return await post(url, { value }); }
+  catch (e) {
+    if (e.status === 409 && e.data && e.data.needs_confirm) {
+      if (!(await confirmDialog({ title: 'Please confirm', message: e.data.needs_confirm, confirmLabel: 'Yes, go ahead' }))) return null;
+      return post(url, { value, confirmed: true });
+    }
+    throw e;
+  }
+}
+
 function tagging(root) {
   root.innerHTML = `<section class="card full" aria-labelledby="lb-sum-t"><div class="chead"><span class="ico">${icon('disc-3')}</span>
       <div class="ct"><h3 id="lb-sum-t">Library at a glance</h3><div class="sum" id="lb-sum-s">genres, artists and loudness across every song</div></div></div>
       <div id="lb-sum">${skeleton(2)}</div></section>
+    <section class="card full" aria-labelledby="lb-o-t"><div class="chead"><span class="ico">${icon('folder-open')}</span>
+      <div class="ct"><h3 id="lb-o-t">Songs Sonomill didn't add</h3><div class="sum">music you brought with you</div></div></div>
+      <div id="lb-o">${skeleton(1)}</div></section>
     <div class="grid lb-grid">
       <section class="card" aria-labelledby="lb-g-t"><div class="chead"><span class="ico">${icon('music')}</span><div class="ct"><h3 id="lb-g-t">Top genres</h3><div class="sum">primary genre of each song</div></div></div><div id="lb-g">${skeleton(3)}</div></section>
       <section class="card wide" aria-labelledby="lb-a-t"><div class="chead"><span class="ico">${icon('shield')}</span><div class="ct"><h3 id="lb-a-t">Artist evidence</h3><div class="sum">how sure the tagger is about each song's real artist</div></div></div><div id="lb-a">${skeleton(2)}</div></section>
@@ -59,12 +89,23 @@ function tagging(root) {
     <div class="grid cv-cards" id="lb-cards"><section class="card full" aria-labelledby="lb-r-t"><div class="chead"><span class="ico">${icon('sliders')}</span><div class="ct"><h3 id="lb-r-t">Write rules</h3><div class="sum">which answers the tagger may write by itself</div></div></div><div id="lb-r">${skeleton(1)}</div></section></div>`;
   const $ = id => root.querySelector('#' + id);
   const put = (el, h) => { if (el && el.__h !== h) { el.innerHTML = h; el.__h = h; } };
+  $('lb-o').addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-others]');
+    if (!b || b.getAttribute('aria-pressed') === 'true') return;
+    b.disabled = true;
+    try {
+      const r = await setOthers(b.dataset.others);
+      if (r) { toast(r.message || 'Saved.'); w.refresh(); }
+    } catch (e) { toast((e && e.data && e.data.error) || 'Not saved. Try again.'); }
+    finally { b.disabled = false; }
+  });
 
   const w = watch(root, async () => {
     try {
       const p = await getJSON('/api/panel/pipeline'), d = p && p.data;
       if (!d) { put($('lb-sum'), `<div class="errstate"><div><b>Unavailable</b><br>${esc((p && p.summary) || 'The pipeline panel sent no data.')}</div></div>`); return; }
       put($('lb-sum'), summaryHtml(d));
+      put($('lb-o'), 'tag_others' in d ? othersHtml(d) : '<p class="muted">Not reported.</p>');
       put($('lb-g'), genresHtml(d.top_genres));
       put($('lb-a'), tiersHtml(d));
       put($('lb-r'), block(pick(p, 'kv')) || '<p class="muted">No write rules reported.</p>');
@@ -130,7 +171,7 @@ function tkNote(r) {
 }
 
 function tkRow(r, searching) {
-  const meta = [r.channel, r.minutes != null ? r.minutes + ' min' : '', r.by].filter(Boolean).join(' · ');
+  const meta = [r.channel, r.minutes != null ? r.minutes + ' min' : '', r.by, r.listener ? "in a listener's library" : ''].filter(Boolean).join(' · ');   // 20 Dec 2026 (roadmap 67)
   const why = [r.score != null ? 'speech ' + Number(r.score).toFixed(2) : '', ...(r.reasons || [])].filter(Boolean).join(' · ');
   const from = r.override && r.override.when != null ? String(r.override.when) : '';
   const attrs = `data-stem="${esc(r.stem)}" data-from="${esc(from)}"`;
@@ -255,6 +296,10 @@ export function mount(root, ctx) {
   // 30 Nov 2026 (section B #18): the describe-a-playlist box lives in its own module (pages/playlistbox.js, panels\\playlistbox.py)
   if (ctx.tab === 'playlist') { let d = null, dead = false; import('./playlistbox.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   // 9 Dec 2026 (roadmap item 12): admin-made activity tags (pages/activitytags.js, panels\\activity.py)
+  if (ctx.tab === 'health') { let d = null, dead = false; import('./libraryhealth.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
+  if (ctx.tab === 'names') { let d = null, dead = false; import('./tidynames.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
+  if (ctx.tab === 'follow') { let d = null, dead = false; import('./following.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
+  if (ctx.tab === 'recognise') { let d = null, dead = false; import('./recognise.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   if (ctx.tab === 'tags') { let d = null, dead = false; import('./activitytags.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   if (ctx.tab === 'review') { let d = null, dead = false; import('./coverreview.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }   // 9 Dec 2026: cover review v2
   if (ctx.tab === 'covers') { let d = null, dead = false; import('./covers.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }

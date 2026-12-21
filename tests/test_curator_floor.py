@@ -15,7 +15,7 @@ from unittest import mock
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import curator  # noqa: E402
+from sonomill.discovery import curator  # noqa: E402
 
 NOW = 1_765_700_000.0   # a fixed time; the hours below are taken in curator.TZ
 

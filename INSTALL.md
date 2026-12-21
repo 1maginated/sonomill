@@ -3,6 +3,14 @@
 This guide takes you from nothing to a working server with backups and alerts. Plan on about 30 minutes, plus the time
 your first playlist takes to download.
 
+**How Sonomill starts, in one line per system**
+
+| You installed with | It starts by itself | Start or restart it by hand |
+|---|---|---|
+| Docker | Yes: Docker starts the containers with the computer (`restart: unless-stopped`) | `docker compose up -d` / `docker compose restart` |
+| pipx on Windows | Once **Settings > Startup** (or `sonomill service install`) is on: when you sign in to Windows | `sonomill run` |
+| pipx on Linux | Once **Settings > Startup** (or `sonomill service install`) is on: when you sign in; with the computer after `sudo loginctl enable-linger <you>` | `systemctl --user restart sonomill` |
+
 **Contents:** [Before you start](#before-you-start) · [A. Docker](#a-docker-recommended) ·
 [B. pipx (no Docker)](#b-pipx-no-docker) · [After installing](#after-installing-the-checklist) ·
 [Extras](#extras) · [Keeping it private](#keeping-it-private) · [Upgrading](#upgrading) · [Changing job times](#changing-job-times) ·
@@ -107,7 +115,9 @@ docker compose up -d
 docker compose ps        # wait until navidrome, scheduler, dashboard and receiver say "healthy" (a minute or two)
 ```
 
-The first start builds the image, which takes a few minutes.
+The first start builds the image, which takes a few minutes. To skip the build, pull the ready-made image instead: put
+`SONO_IMAGE=ghcr.io/1maginated/sonomill:latest` in `.env` (or `:beta` for the Beta channel, or a version like `:0.3.1`),
+then run `docker compose pull` before `docker compose up -d`. Images are published from 16 Dec 2026 onwards.
 
 **4. Create the Navidrome admin.** Open `http://localhost:4533` and create the first account; it is the server's admin.
 
@@ -178,7 +188,8 @@ Then:
 4. In **Listeners > People**, use **Change link** on Owner's main source to save your YouTube playlist. The link is kept
    in Sonomill's private secrets file; you do not need to edit JSON.
 5. Stop the dashboard with Ctrl+C, then run `sonomill now library-sync` for the first sync. Start the full service with
-   `sonomill run`; `sonomill service install` starts it at logon on Windows or as a systemd user service on Linux.
+   `sonomill run`; `sonomill service install` (or the switch on Settings > Startup) starts it at logon on Windows or as
+   a systemd user service on Linux.
 6. Open `http://localhost:4541/sonomill/` for listener features and do the checklist below.
 
 With pipx, every `docker compose exec scheduler python X` in these docs becomes `sonomill script X`.
@@ -192,9 +203,9 @@ checks the first three for you and shows which are still open.
    ask every app for one). A free Last.fm key improves discovery. Every service is explained in [docs/KEYS.md](docs/KEYS.md).
 2. **Backups off the machine.** Sonomill backs up its settings, play history, Navidrome's database and covers every night
    with restic, first to `SONO_BACKUP_DIR`. Add a second disk or a cloud drive and **write down the backup password**
-   (`python backup.py password`). Steps: [docs/BACKUPS.md](docs/BACKUPS.md).
+   (`sonomill script backup.py password`). Steps: [docs/BACKUPS.md](docs/BACKUPS.md).
 3. **Alerts.** Paste an ntfy topic (free phone app) as *Phone alerts*, and a healthchecks.io ping URL as *Check-in address*
-   so you hear about it even when the whole machine is down. Test with `python health_alerts.py --test`.
+   so you hear about it even when the whole machine is down. Test with `sonomill script health_alerts.py --test`.
    Details: [docs/HEALTH.md](docs/HEALTH.md).
 4. **Your phone.** Add the server to your Subsonic app with your listening account and turn on "report plays" (scrobbling),
    so Sonomill can learn from what you play. For listening away from home, pick a recipe in
@@ -224,7 +235,7 @@ Heavy features are off until you switch them on; models download only then.
 else's copy of a song, so on a YouTube upload they can run a second early or late. With this extra on, the nightly
 `lyrics-align.py` step listens to your own file with a small Whisper model (CPU is fine; `pip install stable-ts`, about
 140 MB of model on first use) and moves each song's lyrics by one offset, only when most lines agree. Originals are kept
-in the AI folder; `python lyrics-align.py --undo` puts them back.
+in the AI folder; `python -m sonomill.lyrics.align --undo` puts them back.
 
 **AI lyrics and lyrics in recommendations (optional, `"lyrics_transcribe"` and `"lyrics_similarity"` extras).** Songs
 with no lyrics anywhere can get words from the singing itself (Qwen3-ASR, `pip install qwen-asr`, about 4 GB of model on
@@ -268,7 +279,7 @@ matches) or `"all"`, and `"auto_promote_hours"` for how long a song waits first 
 never AI, the default; Balanced; Best) or a method per shape (Custom), official album art from Cover Art Archive (off by
 default), and where AI outpaint runs (off, this computer, or ComfyUI on another computer at `"comfyui_url"`). Every
 original thumbnail is kept in `<covers>/orig`, so **Redo covers** can rebuild them all when the settings change
-(`python cover_router.py redo` previews, `--apply` writes and keeps each old cover in `<covers>/backup`).
+(`python -m sonomill.covers.router redo` previews, `--apply` writes and keeps each old cover in `<covers>/backup`).
 AI outpaint (Balanced, Best or Custom, with "Where it runs" set) needs ComfyUI. The nightly `cover-ai` job paints the
 waiting covers in the quiet hours, up to the nightly limit; with "Hold AI covers for review" on they wait under **Review AI
 covers** until an admin picks Use it or Skip. The default graph (`cover_ai_workflow.json`) uses core nodes and an
@@ -279,7 +290,7 @@ licence of any model you plug in: Qwen-Image 2.1, for one, is under a research-o
 default. While "Hold AI covers for review" is on, pictures Sonomill cannot tell apart (art or live action) are treated as
 art, because an admin sees every AI cover first. Text-only lyric cards and big titles are found by a small text detector
 (PP-OCRv3, Apache-2.0, 2.4 MB, fetched once with the face model; `SONOMILL_TEXTDET_MODEL` points at a local copy for offline
-installs). Without it those covers are treated as plain pictures. `python cover_ai.py status | run --dry-run | approve all`.
+installs). Without it those covers are treated as plain pictures. `python -m sonomill.covers.ai status | run --dry-run | approve all`.
 
 **Taste layer.** `"taste": {"enabled": true}` turns on the short- and long-term taste profile and the "New in your rotation"
 mix. It runs in the nightly job; nothing to download.
@@ -307,6 +318,8 @@ of a large library takes hours. Then switch on `"playlist_box": {"enabled": true
 ```sh
 # Docker
 git pull && docker compose up -d --build
+# Docker with a ready-made image (SONO_IMAGE in .env)
+git pull && docker compose pull && docker compose up -d
 # pipx
 pipx upgrade sonomill && sonomill upgrade
 ```
@@ -322,7 +335,7 @@ Restart it to update (`docker compose restart scheduler`); set `SONO_YTDLP_UPDAT
 
 On start, the new app files are copied into the home folder. Your settings, data and logs are never touched, and a file you
 edited yourself is kept, with the new version next to it as `<name>.new`. A backup before a big upgrade never hurts:
-`python backup.py run`. Full steps, including how to roll back and the Windows scheduled-task layout:
+`sonomill script backup.py run`. Full steps, including how to roll back and the Windows scheduled-task layout:
 [docs/UPDATING.md](docs/UPDATING.md).
 
 ## Changing job times
@@ -348,7 +361,7 @@ The scheduler picks the change up within a minute. Triggers: `every` ("30m"), `d
 | YouTube asks to "confirm you're not a bot" or a video is age-restricted | Export cookies (see step 5) and set `SONO_YTDLP_COOKIES`. |
 | The listener page says "admin dashboard is not running" | `docker compose restart dashboard`, then `docker compose logs dashboard`. |
 | Phone can't connect from outside | Follow one recipe in [docs/EXPOSURE.md](docs/EXPOSURE.md); `127.0.0.1` in `SONO_BIND_IP` means this computer only. |
-| Backups fail | `docker compose exec scheduler python backup.py status`, then [docs/BACKUPS.md](docs/BACKUPS.md). A "wrong password" means the saved password is not the one this backup was made with. |
+| Backups fail | `docker compose exec scheduler sonomill script backup.py status`, then [docs/BACKUPS.md](docs/BACKUPS.md). A "wrong password" means the saved password is not the one this backup was made with. |
 | Everything stopped at once | Is Docker running? Start Docker Desktop from the Start menu or tray (not from another app's terminal) and see "Keeping Docker itself running" in [docs/HEALTH.md](docs/HEALTH.md). |
 
 Anything else: `python feedhealth.py` lists every check with what is wrong, and you can open an issue on GitHub.

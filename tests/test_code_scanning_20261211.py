@@ -106,7 +106,7 @@ class WebhookHosts(unittest.TestCase):
     """health_alerts.py: a look-alike host is not Discord, Slack or healthchecks.io (alerts 22-25)."""
 
     def setUp(self):
-        import health_alerts
+        from sonomill.ops import health_alerts
         self.h = health_alerts
 
     def _body(self, url):

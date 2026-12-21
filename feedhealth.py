@@ -132,7 +132,7 @@ def check():
     sw = sonopaths.players()
     label = sw.get("player_label") or "AmpSonic"
     pname = "AmpSonic starts" if label == "AmpSonic" else "%s starts" % label
-    run = _proc_running("nowplaying_poll.py")
+    run = _proc_running("nowplaying_poll.py") or _proc_running("sonomill.listening.nowplaying_poll")   # by path or as a module (19 Dec 2026)
     if run is not True and _service_running("nowplaying-poll"):
         run = True                      # Docker: the scheduler container runs it
     last = _last_t(DIGEST / "nowplaying-api.jsonl", "t")
@@ -191,13 +191,19 @@ def check():
     except (OSError, ValueError):
         pass
     try:                                         # 2 Dec 2026: Sonomill's own backup (backup.py, docs/BACKUPS.md)
-        import backup
+        from sonomill.ops import backup
         row = backup.health_row()
         if row:
             out.append(row)
     except Exception as e:
         out.append({"key": "feed:backup", "name": "Sonomill backup", "level": "warn", "text": "could not read the backup status: %s" % str(e)[:100]})
     out.append(_system_disk_row())
+    try:                                     # 15 Dec 2026: did the last alert / check-in actually go through
+        r = _alerts_row()
+        if r:
+            out.append(r)
+    except Exception as e:
+        out.append({"key": "feed:alerts", "name": "phone alerts", "level": "info", "text": "check failed: %s" % type(e).__name__})
     out += _user_checks()
     try:                                     # 21 Nov 2026: listeners' own libraries; nothing shared between people
         import users as _u
@@ -223,6 +229,27 @@ def check():
     except Exception as e:
         out.append({"key": "feed:discovery", "name": "Discovery", "level": "info", "text": "check failed: %s" % type(e).__name__})
     return out
+
+
+def _alerts_row(d=None, t=None):
+    """Phone alerts (15 Dec 2026): warn when the last message to ntfy, the webhook or the check-in address failed and
+    nothing has gone through since; ok when the last one went through; nothing when no address is set."""
+    from sonomill.ops import health_alerts as H
+    t = H.targets() if t is None else t
+    if not any(t.get(k) for k in ("ntfy", "webhook", "heartbeat")):
+        return None
+    d = H.delivery() if d is None else d
+    bad = H.failing(d, t)
+    if bad:
+        names = {"ntfy": "ntfy", "webhook": "the alert webhook", "heartbeat": "the check-in address"}
+        return {"key": "feed:alerts", "name": "phone alerts", "level": "warn", "sig": ",".join(k for k, _a, _w in bad),
+                "text": "; ".join("the last message to %s failed (%s)" % (names[k], w) for k, _a, w in bad)
+                        + ". Check the address in Services & keys and send a test from Settings > Alerts."}
+    seen = [r.get("ok_at") for k, r in d.items() if t.get(k) and isinstance(r, dict) and r.get("ok_at")]
+    if not seen:
+        return {"key": "feed:alerts", "name": "phone alerts", "level": "info", "text": "nothing has been sent yet"}
+    return {"key": "feed:alerts", "name": "phone alerts", "level": "ok",
+            "text": "the last message went through %s ago" % _fmt_h((time.time() - max(seen)) / 3600)}
 
 
 def _discovery_row():

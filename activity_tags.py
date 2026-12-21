@@ -88,8 +88,8 @@ def _num(v, default, lo, hi):
 
 
 def stem(path):
-    s = str(path).replace("\\", "/").rsplit("/", 1)[-1]
-    return s[:-4] if s.lower().endswith(".mp3") else s
+    import songkey   # 17 Dec 2026 (48a): one key rule for every format
+    return songkey.of(path)
 
 
 # ---------------------------------------------------------------- examples
@@ -188,7 +188,7 @@ def probabilities(ids, X, positives, seed=0):
 
 def vectors(models=("clap_general", "mert95m")):
     """-> (ids, X): the songs every model covers, each model centred and normalised, concatenated (similar.py's rule)."""
-    import similar
+    from sonomill.discovery import similar
     have = [m for m in models if similar.load_vecs(m)]
     if not have:
         return [], np.zeros((0, 0), dtype=np.float32)
@@ -221,25 +221,14 @@ def decide(tag, library, positives, probs):
 
 # ---------------------------------------------------------------- the Genre field
 def read_genres(path):
-    from mutagen.id3 import ID3, ID3NoHeaderError
-    try:
-        t = ID3(str(path))
-    except ID3NoHeaderError:
-        return []
-    return [str(g) for g in t["TCON"].text] if "TCON" in t else []
+    from sonomill.tags import formats   # 17 Dec 2026 (48b): every format's Genre field in one place
+    return formats.read_genres(path)
 
 
 def write_genres(path, genres):
-    """Same as genre-tagger.write_genres: one multi-valued TCON frame, other frames kept."""
-    from mutagen.id3 import ID3, ID3NoHeaderError, TCON
-    try:
-        t = ID3(str(path))
-    except ID3NoHeaderError:
-        t = ID3()
-    t.delall("TCON")
-    if genres:
-        t.add(TCON(encoding=3, text=list(genres)))
-    t.save(str(path), v2_version=4)
+    """Same as genre-tagger.write_genres: one multi-valued TCON frame in an MP3, other frames kept."""
+    from sonomill.tags import formats
+    formats.write_genres(path, genres)
 
 
 def with_tag(genres, tag, on):
@@ -248,9 +237,11 @@ def with_tag(genres, tag, on):
     return rest + [tag] if on else rest
 
 
-def apply_changes(files, plan_rows, state, apply, log, legacy_gym=False, change_log=None):
+def apply_changes(files, plan_rows, state, apply, log, legacy_gym=False, change_log=None, may_write=None):
     """Bring the Genre field in line with the plan. files: {id: [paths]}; plan_rows: [(tag, wanted ids)];
     state: {"tags": {name: {"added": [ids]}}}, updated in place when apply. Only values this tool added are ever removed.
+    may_write: path -> bool (sonomill.tags.ownership, roadmap 48c); a file it refuses is neither read nor written, and a
+    song this tool tagged earlier stays in the state, so its tag can still be taken off once writing is allowed again.
     -> {tag: {"add": n, "remove": n, "deleted": bool}} (counted per file)."""
     st = state.setdefault("tags", {})
     names = {t.casefold() for t, _w in plan_rows}
@@ -263,10 +254,15 @@ def apply_changes(files, plan_rows, state, apply, log, legacy_gym=False, change_
             continue
         added = set((st.get(tag) or {}).get("added") or [])
         mine = set(added)
+        held = set()
         c = counts.setdefault(tag, {"add": 0, "remove": 0, "deleted": deleted})
         for sid in sorted(want | added):
             on = sid in want
             for path in files.get(sid, ()):
+                if may_write is not None and not may_write(path):
+                    if sid in added:
+                        held.add(sid)
+                    continue
                 try:
                     have = read_genres(path)
                 except Exception as e:
@@ -297,18 +293,20 @@ def apply_changes(files, plan_rows, state, apply, log, legacy_gym=False, change_
                     change_log.append({"ts": int(time.time()), "id": sid, "file": str(path), "tag": tag,
                                        "action": action, "before": have})
         if apply:
-            if deleted:
+            if deleted and not held:
                 st.pop(tag, None)
             else:
-                st[tag] = {"added": sorted(mine & want), "updated": int(time.time())}
+                st[tag] = {"added": sorted((mine & want) | (mine & held)), "updated": int(time.time())}
     return counts
 
 
 # ---------------------------------------------------------------- whole run
 def library_files(root):
-    """{song id: [mp3 paths]} under the library folder (a song id can sit in two folders; both are tagged)."""
+    """{song id: [paths]} under the library folder (a song id can sit in two folders; both are tagged). Every format
+    sonomill/tags/formats.py writes (roadmap 48a, 18 Dec 2026), not only MP3."""
+    from sonomill.tags import formats
     out = {}
-    for p in Path(root).rglob("*.mp3"):
+    for p in formats.audio_files(root):
         out.setdefault(stem(p), []).append(p)
     return out
 
@@ -407,7 +405,12 @@ def _run(sp, mixplan, apply, as_json, log):
         state = {}
     legacy = not gym_handed_over(cfg)
     changes = []
-    counts = apply_changes(files, [(r["name"], r["want"]) for r in rows], state, apply, log, legacy, changes)
+    from sonomill.tags import ownership   # roadmap 48c: songs Sonomill didn't add are written only when the switch is on
+    may_write = ownership.writable_filter(sp.LIB)
+    alone = sum(1 for ps in files.values() for p in ps if not may_write(p))
+    counts = apply_changes(files, [(r["name"], r["want"]) for r in rows], state, apply, log, legacy, changes, may_write)
+    if alone:
+        log(ownership.note(alone))
     if apply:
         folder.mkdir(parents=True, exist_ok=True)
         import durable

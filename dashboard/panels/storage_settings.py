@@ -2,7 +2,7 @@
 
 Shows where music, Sonomill's data and the backups live with their free space (read only), and edits the storage guard's
 levels (users.json "storage_guard", diskguard.py) and what the backup keeps (config.json "backup", backup.py). The logic
-lives in storage_settings.py at the project root. Every save asks first and logs what changed (names, never paths).
+lives in sonomill/settings/storage.py. Every save asks first and logs what changed (names, never paths).
 Actions: save {guard: {...}} or {backup: {...}}.
 """
 import sys as _sys
@@ -21,7 +21,7 @@ KEEP = {"daily": "daily", "weekly": "weekly", "monthly": "monthly"}
 
 
 def get():
-    import storage_settings as S
+    from sonomill.settings import storage as S
     d = S.current()
     alerts = []
     if not d["guard"]["enabled"]:
@@ -63,7 +63,7 @@ def describe_backup(new, cur):
 
 
 def act(action, body, ctx):
-    import storage_settings as S
+    from sonomill.settings import storage as S
     if action != "save":
         return 400, {"error": "unknown action"}
     cur = S.current()

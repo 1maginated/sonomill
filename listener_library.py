@@ -65,6 +65,27 @@ def _same(a, b):
         return False
 
 
+def _shared_roots(uid):
+    """{mirror folder (resolved): slug} of the shared collections this listener is in and whose songs may reach their
+    mixes (shared_collections.mix_choices). {} on any problem: such lines are then dropped like any outside path."""
+    try:
+        import shared_collections as sc
+        return {sc.folder(c).resolve(): c["slug"] for c, _m in sc.mix_choices(uid)}
+    except Exception:
+        return {}
+
+
+def _shared_line(src, shared):
+    """The list line for a song inside one of those mirrors, relative to listeners/<uid>/_playlists/<uid>/; None otherwise."""
+    for root, slug in shared.items():
+        try:
+            rel = src.relative_to(root)
+        except ValueError:
+            continue
+        return "../../../_shared/%s/%s" % (slug, rel.as_posix()) if src.is_file() else None
+    return None
+
+
 def plan_user(uid):
     """What the listener's library should hold: {link path: source path}, {list path: text}, skipped entries."""
     src_dir = sonopaths.LIB / "_playlists" / uid
@@ -72,6 +93,7 @@ def plan_user(uid):
     songs, lists, missing = {}, {}, 0
     if not src_dir.is_dir():
         return songs, lists, missing
+    shared = _shared_roots(uid)
     for f in sorted(src_dir.iterdir()):
         if f.suffix.lower() not in LISTS or not f.is_file():
             continue
@@ -85,6 +107,10 @@ def plan_user(uid):
                 out.append(line)
                 continue
             src = (src_dir / s.replace("\\", "/")).resolve()
+            line = _shared_line(src, shared)            # 48d step 2: a shared collection's song the admin let into mixes
+            if line:
+                out.append(line)
+                continue
             try:
                 src.relative_to(sonopaths.LIB.resolve())
             except ValueError:
@@ -140,6 +166,12 @@ def _materialize(src, dst):
 def sync(apply=False, only=None, log=print):
     total = {"linked": 0, "relinked": 0, "lists": 0, "stale": 0, "missing": 0, "migrated": 0}
     ensure_ndignore(apply, log)
+    if not only:                                # 48d step 3: shared collections' playlists, before nd_admin.py claim runs
+        try:
+            import shared_collections as sc
+            sc.write_lists(apply, log)
+        except Exception as e:
+            log("shared collection playlists skipped (%s)" % type(e).__name__)
     for u in others():
         uid = u["uid"]
         if only and uid != only:
@@ -211,6 +243,10 @@ def setup(uid, apply=False, log=print):
     if uid == users.OWNER_UID or not nd:
         raise SystemExit("setup is for a registered listener with a Navidrome account, not the owner")
     path = "%s/%s" % (CONTAINER_ROOT, uid)
+    import shared_collections as sc
+    given = sc.settle(uid, apply)               # 17 Dec 2026 (item 48d): a new listener gets the collections that say so
+    if given:
+        log("shared collections for %s: %s%s" % (uid, ", ".join(given), "" if apply else " (dry run)"))
     if apply:
         (LISTENERS / uid / "songs").mkdir(parents=True, exist_ok=True)
     api = nd_admin.connect()
@@ -221,11 +257,13 @@ def setup(uid, apply=False, log=print):
         lib = {"id": int(made["id"])}
     cur = api._raw("GET", "/api/user/%s" % nd)
     have = sorted(int(l["id"]) for l in (cur.get("libraries") or []))
-    want = [int(lib["id"])] if lib else ["<new>"]
+    libs = {l.get("path"): int(l["id"]) for l in api._raw("GET", "/api/library")}
+    extra = sc.wanted_ids(uid, libs)            # their own library plus the shared collections they are in
+    want = sorted([int(lib["id"])] + extra) if lib else ["<new>"]
     log("user %s libraries: %s -> %s" % (uid, have, want))
     if apply and lib and have != want:
         api._raw("PUT", "/api/user/%s/library" % nd, {"libraryIds": want})
-        log("granted only library %s" % lib["id"])
+        log("granted library %s%s" % (lib["id"], (" and shared collection(s) %s" % extra) if extra else " only"))
     # the owner (a normal user since MU-02) keeps only the owner's library, whatever Navidrome granted with the new one
     import ndread
     me = users.nd_user_id(users.OWNER_UID)
@@ -233,10 +271,11 @@ def setup(uid, apply=False, log=print):
     own = next((l["id"] for l in api._raw("GET", "/api/library") if l.get("path") == ndread.OWNER_LIBRARY_PATH), None)
     if acc and not acc.get("isAdmin") and own is not None:
         mine = sorted(int(l["id"]) for l in (api._raw("GET", "/api/user/%s" % me).get("libraries") or []))
-        if mine != [int(own)]:
-            log("owner libraries: %s -> [%s]%s" % (mine, own, "" if apply else " (dry run)"))
+        keep = sorted({int(own)} | set(sc.wanted_ids(users.OWNER_UID, libs)))
+        if mine != keep:
+            log("owner libraries: %s -> %s%s" % (mine, keep, "" if apply else " (dry run)"))
             if apply:
-                api._raw("PUT", "/api/user/%s/library" % me, {"libraryIds": [int(own)]})
+                api._raw("PUT", "/api/user/%s/library" % me, {"libraryIds": keep})
 
 
 class Row(tuple):
@@ -251,7 +290,8 @@ def check(api=None, con=None):
     """Isolation audit: [Row(level, text, code)], level ok | warn | bad. Read-only (Navidrome's native API and a DB snapshot).
     Codes: LOGIN_FAILED, LISTENER_NO_ACCOUNT, LISTENER_IS_ADMIN, LISTENER_NO_LIBRARY, LISTENER_EXTRA_GRANTS,
     LISTENER_OWN_LIBRARY, UNREGISTERED_ACCOUNTS, ORPHAN_LIBRARIES, OWNER_LIBRARY_LEAK, PUBLIC_PLAYLISTS,
-    CROSS_LIBRARY_TRACKS, DEFAULT_NEW_USERS, OWNER_IS_ADMIN, OWNER_GRANTS."""
+    CROSS_LIBRARY_TRACKS, DEFAULT_NEW_USERS, OWNER_IS_ADMIN, OWNER_GRANTS, SHARED_COLLECTIONS.
+    17 Dec 2026 (item 48d): a person may also hold the shared collections switched on for them (shared_collections.py)."""
     import ndread
     rows = []
     con = con or ndread.connect(max_age=0, row_factory=None)
@@ -268,6 +308,13 @@ def check(api=None, con=None):
         return [Row("warn", "isolation check could not log in to Navidrome (%s): check navidrome-service.key "
                             "(set-nd-login.ps1 -Service) and that Navidrome answers" % type(e).__name__, "LOGIN_FAILED")]
     owner_lib = libs.get(ndread.OWNER_LIBRARY_PATH)
+    import shared_collections as sc
+    try:
+        shared = sc.load()
+    except Exception as e:                          # a broken collections file: audit as if nobody had a collection
+        shared = {"collections": []}
+        rows.append(Row("warn", "shared collections file could not be read (%s)" % type(e).__name__, "SHARED_COLLECTIONS"))
+    extra_of = lambda uid: sc.wanted_ids(uid, libs, shared)
     # 1. each listener: own library exists, holds songs, and is the ONLY library they are granted (every registered
     #    listener, also while paused: their account still works)
     for u in registered():
@@ -282,12 +329,15 @@ def check(api=None, con=None):
         granted = sorted(int(l["id"]) for l in (api._raw("GET", "/api/user/%s" % nd).get("libraries") or []))
         if lid is None:
             rows.append(Row("bad", "%s has no own library (run listener_library.py setup %s)" % (uid, uid), "LISTENER_NO_LIBRARY"))
-        elif granted != [lid]:
-            rows.append(Row("bad", "%s is granted libraries %s, should be only %s (run listener_library.py setup %s --apply)"
-                            % (uid, granted, lid, uid), "LISTENER_EXTRA_GRANTS"))
+        elif granted != sorted([lid] + extra_of(uid)):
+            want = sorted([lid] + extra_of(uid))
+            rows.append(Row("bad", "%s is granted libraries %s, should be %s (run listener_library.py setup %s --apply)"
+                            % (uid, granted, want if len(want) > 1 else "only %s" % lid, uid), "LISTENER_EXTRA_GRANTS"))
         else:
             n = con.execute("select count(*) from media_file where missing = 0 and library_id = ?", (lid,)).fetchone()[0]
-            rows.append(Row("ok", "%s sees only their own library (%d songs)" % (uid, n), "LISTENER_OWN_LIBRARY"))
+            k = len(extra_of(uid))
+            rows.append(Row("ok", "%s sees only their own library (%d songs)%s" % (
+                uid, n, (" and %d shared collection(s)" % k) if k else ""), "LISTENER_OWN_LIBRARY"))
     # 1b. (22 Nov 2026, multi-user readiness) a Navidrome account nobody registered, or a /listeners/<uid> library left
     #     after users-admin.py remove, is outside every per-listener check above: name them by count/uid, never a login
     try:
@@ -303,9 +353,21 @@ def check(api=None, con=None):
             "UNREGISTERED_ACCOUNTS"))
         uids = {u["uid"] for u in users._records()}
         orphan = sorted(p.rsplit("/", 1)[-1] for p in libs if p and p.startswith(CONTAINER_ROOT + "/")
-                        and p.rsplit("/", 1)[-1] not in uids)
+                        and not sc.is_shared_path(p) and p.rsplit("/", 1)[-1] not in uids)
         rows.append(Row("warn" if orphan else "ok", "%d listener librar%s with no registered listener%s" % (
             len(orphan), "y" if len(orphan) == 1 else "ies", (": " + ", ".join(orphan)) if orphan else ""), "ORPHAN_LIBRARIES"))
+        # 17 Dec 2026 (item 48d): a shared library with no collection behind it, or a collection whose library isn't made
+        known_shared = {sc.nd_path(c) for c in shared["collections"]}
+        loose_shared = sorted(p.rsplit("/", 1)[-1] for p in libs if sc.is_shared_path(p) and p not in known_shared)
+        unmade = sorted(c["name"] for c in shared["collections"] if sc.nd_path(c) not in libs)
+        if loose_shared or unmade:
+            rows.append(Row("warn", "shared collections: %s" % "; ".join(
+                x for x in (("%d library(ies) with no collection: %s" % (len(loose_shared), ", ".join(loose_shared))) if loose_shared else "",
+                            ("not in Navidrome yet: %s (run shared_collections.py sync --apply)" % ", ".join(unmade)) if unmade else "") if x),
+                "SHARED_COLLECTIONS"))
+        elif shared["collections"]:
+            rows.append(Row("ok", "%d shared collection(s), each shared only with the people switched on" % len(shared["collections"]),
+                            "SHARED_COLLECTIONS"))
     except Exception as e:
         rows.append(Row("warn", "could not check for unregistered accounts (%s)" % type(e).__name__, "UNREGISTERED_ACCOUNTS"))
     # 2. the owner's library holds none of the listeners' folders
@@ -317,6 +379,8 @@ def check(api=None, con=None):
     # 3. playlists: no public list another person could see; every list's tracks sit in its owner's library
     lib_of_owner = {nd: libs.get("%s/%s" % (CONTAINER_ROOT, uid)) for uid, nd in nd_of.items()}
     lib_of_owner[users.nd_user_id(users.OWNER_UID, con)] = owner_lib
+    uid_of_nd = {nd: uid for uid, nd in nd_of.items()}
+    uid_of_nd[users.nd_user_id(users.OWNER_UID, con)] = users.OWNER_UID
     pub = [r[0] for r in con.execute("select name from playlist where public = 1")]
     rows.append(Row("bad" if pub else "ok", "%d public playlist(s)%s" % (len(pub), " (visible to every listener)" if pub else ""),
                     "PUBLIC_PLAYLISTS"))
@@ -324,9 +388,10 @@ def check(api=None, con=None):
     for nd, lid in lib_of_owner.items():
         if lid is None or nd is None:
             continue
+        ok_ids = [lid] + extra_of(uid_of_nd.get(nd))      # their own library and the collections shared with them
         cross += con.execute("select count(*) from playlist_tracks t join playlist p on p.id = t.playlist_id "
-                             "join media_file m on m.id = t.media_file_id where p.owner_id = ? and m.library_id != ?",
-                             (nd, lid)).fetchone()[0]
+                             "join media_file m on m.id = t.media_file_id where p.owner_id = ? and m.library_id not in (%s)"
+                             % ",".join("?" * len(ok_ids)), [nd] + ok_ids).fetchone()[0]
     rows.append(Row("bad" if cross else "ok", "%d playlist track(s) from another person's library" % cross, "CROSS_LIBRARY_TRACKS"))
     # 3b. Navidrome hands a library marked "default for new users" to every new account: every library here belongs to one
     #     person (the owner's or a listener's), so none may be (review fix, 21 Nov 2026: a listener's was not flagged)
@@ -345,8 +410,9 @@ def check(api=None, con=None):
         rows.append(Row("warn", "owner account is admin, so the owner's app also lists listeners' libraries (MU-02)", "OWNER_IS_ADMIN"))
     elif me:
         granted = sorted(int(l["id"]) for l in (api._raw("GET", "/api/user/%s" % me_id).get("libraries") or []))
-        rows.append(Row("bad" if granted != [owner_lib] else "ok",
-                        "owner is granted libraries %s%s" % (granted, "" if granted == [owner_lib] else ", should be only %s" % owner_lib),
+        want = sorted({owner_lib} | set(extra_of(users.OWNER_UID))) if owner_lib is not None else [owner_lib]
+        rows.append(Row("bad" if granted != want else "ok",
+                        "owner is granted libraries %s%s" % (granted, "" if granted == want else ", should be %s" % want),
                         "OWNER_GRANTS"))
     return rows
 

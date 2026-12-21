@@ -57,6 +57,14 @@ async function act(action, body) {
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+// 15 Dec 2026 (roadmap 37b): whether the Worker runs this server's Worker files. An older Worker that can't say reads as
+// "Update recommended", never as an error. Nothing is shown before the server has heard from a Worker at all.
+const FILES_TONE = { current: 'ok', update: 'info', unknown: 'info' };
+export function filesHtml(f) {
+  if (!f || (f.state === 'unknown' && !f.seen_at)) return '';
+  return `<div class="wk-files">${statusPill(FILES_TONE[f.state] || 'info', 'Worker files: ' + f.label)}<p class="muted">${esc(f.text)}</p></div>`;
+}
+
 function statusHtml(d, busy) {
   const [tone, label, sub] = STATE[d.state] || STATE.unknown;
   const paused = d.state === 'paused';
@@ -64,6 +72,7 @@ function statusHtml(d, busy) {
   return `<div class="wk-now">
       <div class="wk-state">${statusPill(tone, label)}<p class="wk-why">${esc(d.why.charAt(0).toUpperCase() + d.why.slice(1))}.</p></div>
       <p class="muted">${checked}${esc(sub)}${d.active ? ` ${d.active} job${d.active === 1 ? '' : 's'} running there now.` : ''}</p>
+      ${filesHtml(d.files)}
     </div>
     <div class="wk-actions">
       <button type="button" class="btn" id="wk-check" ${busy ? 'disabled' : ''}>${icon('refresh-cw')}<span>${busy ? 'Checking…' : 'Check now'}</span></button>
@@ -119,17 +128,32 @@ function formHtml(d, draft) {
       <button type="button" class="btn" id="wk-reset" ${changed ? '' : 'disabled'}>Undo changes</button></div>`;
 }
 
-function pairHtml(p, fresh) {
+// pairserver:start
+// 16 Dec 2026 (Milique): the -Server value for install.ps1. Opened through the Sonomill page's Admin tab (home is that
+// page's address, such as /sonomill/), it is the address this page opens with, and the installer pairs through the
+// listener page, which reaches the dashboard even when the dashboard listens on the server PC only. Opened on the
+// dashboard itself, it is the page's host name with the dashboard port. A loopback name is no use on another computer:
+// null, and the page asks for this server's address instead.
+function pairServer(hostname, port, origin, home) {
+  const h = String(hostname || '').toLowerCase();
+  if (!h || h === 'localhost' || h === '[::1]' || h === '::1' || /^127\./.test(h)) return null;
+  if (origin && typeof home === 'string' && home.startsWith('/')) return String(origin) + home.replace(/\/+$/, '');
+  return h + ':' + (Number(port) || 4540);
+}
+// pairserver:end
+
+function pairHtml(p, fresh, port) {
   const last = p && p.last;
   const lastLine = last ? `Last paired: <b>${esc(last.name || 'a Worker')}</b> at <span class="num">${esc(last.address)}:${esc(last.port)}</span>, ${esc(age(Date.now() / 1000 - last.at))} ago.`
     : 'No Worker has been paired with a code yet. A Worker set up with a copied token keeps working.';
-  const host = location.port === '4540' ? location.host : '<this server>:4540';
+  const host = pairServer(location.hostname, port, location.origin, (globalThis.SONO_ADMIN || {}).home);
   if (fresh) {
     const until = new Date(fresh.expires * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
     return `<p class="muted">${lastLine}</p>
       <p class="wk-code num" aria-label="Pairing code">${esc(fresh.code)}</p>
       <p class="muted">Works once, until ${esc(until)}. On the Worker computer, in PowerShell in the <code>worker</code> folder, run:</p>
-      <pre class="wk-cmd"><code>./install.ps1 -Server ${esc(host)} -RegisterTask</code></pre>
+      <pre class="wk-cmd"><code>./install.ps1 -Server ${esc(host || `<this server>:${Number(port) || 4540}`)} -RegisterTask</code></pre>
+      ${host ? '' : '<p class="sx-foot">This page is open on this computer only, so put the address the Worker computer reaches this server with in place of &lt;this server&gt;.</p>'}
       <p class="sx-foot">It asks for this code, then sets up the token, this server's address and the Worker's port. Run it as administrator to add the firewall rule too; otherwise it prints the one command to run.</p>
       <div class="wk-actions"><button type="button" class="btn" id="wk-pair-cancel">Cancel the code</button></div>`;
   }
@@ -147,7 +171,7 @@ export function mount(root) {
   </div>`;
   tickWaits(root);
   let d = null, draft = null, gone = false, checking = false, pairFresh = null;
-  const drawPair = () => { bodyOf(root, 'wk-pair').innerHTML = pairHtml(d.pairing, pairFresh); };
+  const drawPair = () => { bodyOf(root, 'wk-pair').innerHTML = pairHtml(d.pairing, pairFresh, d.pair_port); };
 
   const drawNow = () => {
     bodyOf(root, 'wk-now').innerHTML = statusHtml(d, checking);

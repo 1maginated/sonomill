@@ -90,17 +90,87 @@
   }
 
   const KIND = { rotation: "New in your rotation", daily: "Daily mixes", discovery: "Discovery", sonomill: "From Sonomill", box: "Playlist box", other: "Your other playlists" };
+  // 20 Dec 2026 (roadmap 68): each pick can be played here, kept for good, or dropped ("Not for me") with Undo on the
+  // toast. A dropped pick leaves the card and the listener's lists now; the weekly judge settles both choices, and the
+  // next week's picks take them into account (sonomill/discovery/choices.py).
+  const daysLeft = (n) => (n == null ? "" : n <= 0 ? "decided on the next weekly run" : n === 1 ? "1 day left on trial" : `${n} days left on trial`);
+  function discRow(p) {
+    const name = h(p.title);
+    const state = p.kept ? `Kept · joins your library at the next weekly run` : daysLeft(p.days_left);
+    const acts = p.kept
+      ? `<button type="button" class="small-btn" data-dchoice="none" aria-label="Take back Keep on ${name}">Take back</button>`
+      : `<button type="button" class="small-btn" data-dchoice="keep" aria-label="Keep ${name}">Keep</button>
+         <button type="button" class="small-btn" data-dchoice="drop" aria-label="Not for me: ${name}">Not for me</button>`;
+    return `<li data-dpick="${h(p.id)}" data-title="${name}"${p.kept ? ' class="kept"' : ""}>
+      <button type="button" class="small-btn dplay" data-dplay aria-label="Play ${name}" aria-pressed="false">Play</button>
+      <div class="what"><b>${name}</b><span>${h(p.artist)}${state ? " · " + h(state) : ""}</span></div>
+      <span class="dacts">${acts}</span></li>`;
+  }
   function discoveryCard(d) {
     if (!d || d.error) return card("hDisc", "Discovery", "", unavailable(d));
     if (!d.on) return card("hDisc", "Discovery", "", `<p class="calm">Discovery is off. Turn it on under Preferences to get new songs to try each week.</p>`);
     const o = d.outcomes || {};
-    const counts = [["trial", "on trial"], ["kept", "kept"], ["dropped", "dropped"]].filter(([k]) => o[k]).map(([k, l]) => `${o[k]} ${l}`).join(" · ");
-    const picks = d.picks || [];
-    const li = (p) => `<li><div class="what"><b>${h(p.title)}</b><span>${h(p.artist)}</span></div></li>`;
-    return card("hDisc", "Discovery", `${nf(d.per_week)} new songs a week${d.age_s != null ? " · updated " + ago(d.age_s) : ""}`,
-      `<p class="small muted">New songs to try, in your Discovery list. Songs you play stay; songs you skip leave after their trial. ${counts}</p>
-       ${picks.length ? `<ul class="list compact">${picks.slice(0, 8).map(li).join("")}</ul>${picks.length > 8 ? `<details><summary>Show all ${picks.length}</summary><ul class="list compact">${picks.slice(8).map(li).join("")}</ul></details>` : ""}`
-        : `<p class="calm">This week's picks arrive on Monday.</p>`}`);
+    const counts = [["trial", "on trial"], ["kept", "kept"], ["removed", "dropped"]].filter(([k]) => o[k]).map(([k, l]) => `${nf(o[k])} ${l}`).join(" · ");
+    const picks = (d.picks || []).filter((p) => !p.hidden);
+    return card("hDisc", "Discovery", `${nf(d.per_week)} new songs a week`,
+      `<p class="small muted">New songs to try, also in your Discovery list. Keep one to hold on to it, or choose Not for me and it leaves now. Songs you leave alone stay if you play them during their ${nf(d.trial_days || 14)}-day trial.</p>
+       ${picks.length ? `<ul class="list compact dpicks">${picks.slice(0, 8).map(discRow).join("")}</ul>${picks.length > 8 ? `<details><summary>Show all ${picks.length}</summary><ul class="list compact dpicks">${picks.slice(8).map(discRow).join("")}</ul></details>` : ""}`
+        : `<p class="calm">New picks arrive on Monday.</p>`}
+       ${counts ? `<p class="small muted">So far: ${counts}.</p>` : ""}`, "wide");
+  }
+
+  // Play uses the page's own player; one pick plays at a time, and the card can be redrawn while it plays.
+  const DPLAY = { id: null };
+  const dplayer = () => document.getElementById("player");
+  function markPlaying() {
+    qa("[data-dplay]").forEach((b) => {
+      const on = b.closest("[data-dpick]").dataset.dpick === DPLAY.id;
+      b.textContent = on ? "Pause" : "Play"; b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function stopPlay() { const pl = dplayer(); if (pl && DPLAY.id) pl.pause(); DPLAY.id = null; markPlaying(); }
+  if (dplayer()) dplayer().addEventListener("ended", () => { DPLAY.id = null; markPlaying(); });
+
+  function wireDiscovery(root, d) {
+    const box = q("#hDisc", root); if (!box) return;
+    markPlaying();
+    const redraw = (focusId) => {
+      const old = q("#hDisc"); if (!old) return;
+      old.outerHTML = discoveryCard(d.discovery);
+      wireDiscovery(document, d);
+      const row = focusId && q(`#hDisc [data-dpick="${CSS.escape(focusId)}"] .dacts button`);
+      const to = row || q("#hDisc button"); if (to) to.focus({ preventScroll: true });
+    };
+    box.addEventListener("click", async (e) => {
+      const b = e.target.closest("button"); const li = b && b.closest("[data-dpick]");
+      if (!li) return;
+      const id = li.dataset.dpick, title = li.dataset.title;
+      if (b.hasAttribute("data-dplay")) {
+        const pl = dplayer(); if (!pl) return;
+        if (DPLAY.id === id) { stopPlay(); return; }
+        b.disabled = true;
+        try {
+          const r = await call("/api/home/discovery/play", { id });
+          pl.src = (typeof U === "function" ? U("/api/preview/") : "api/preview/") + encodeURIComponent(r.preview);
+          await pl.play(); DPLAY.id = id; markPlaying();
+        } catch (err) { say(err.message || "That song can't play right now."); }
+        finally { b.disabled = false; }
+        return;
+      }
+      const choice = b.dataset.dchoice; if (!choice) return;
+      const pick = (d.discovery.picks || []).find((p) => p.id === id); if (!pick) return;
+      const before = !!pick.kept;
+      if (DPLAY.id === id && choice === "drop") stopPlay();
+      if (choice === "drop") pick.hidden = true; else pick.kept = choice === "keep";
+      const undo = () => { pick.kept = before; pick.hidden = false; redraw(id); };
+      const send = async () => {
+        try { await call("/api/home/discovery/choose", { id, choice }); }
+        catch (err) { say(err.message); undo(); }
+      };
+      const msg = choice === "drop" ? `${title} won't come back` : choice === "keep" ? `Keeping ${title}` : `${title} is back on trial`;
+      if (typeof undoable === "function") undoable(msg, send, undo); else { say(msg); send(); }
+      redraw(choice === "drop" ? null : id);
+    });
   }
 
   function sourcesCard(list, d) {
@@ -116,13 +186,27 @@
         <button class="primary" type="submit">Add playlist</button>
         <p class="small muted">YouTube playlists must be public or unlisted. Sonomill reads them every few minutes and downloads a few new songs each time.</p>
       </form>` : `<p class="small muted">Ask the admin to add or remove playlists for you.</p>`;
-    return card("hSrc", "Your source playlists", "where your music comes from", `<div class="srcgrid"><div>${body}</div>${form}</div>`, "wide");
+    // 20 Dec 2026 (roadmap 67): admin pages show every song on the server unless the owner hides listeners' titles
+    const seen = typeof ME !== "undefined" && ME && ME.admins_see_titles ? `<p class="small muted">The server's admins can see the titles of the songs in your library.</p>` : "";
+    return card("hSrc", "Your source playlists", "where your music comes from", `<div class="srcgrid"><div>${body}${seen}</div>${form}</div>`, "wide");
   }
 
   const TEMPO_LABEL = { mixed: "Mixed in", fewer: "Fewer", none: "None" };
   function tempoOpts(p) {
     return [["default", `Server default (${(TEMPO_LABEL[p.tempo_default] || "Mixed in").toLowerCase()})`], ["mixed", "Mixed in like any song"],
       ["fewer", `Fewer (about ${Math.round((p.tempo_share || 0.25) * 100)}% of a mix)`], ["none", "None"]];
+  }
+
+  // 18 Dec 2026 (roadmap 48i step 2): long YouTube mixes (one video, many songs). Each listener picks once; Home asks
+  // until they do, and Preferences can change it any time. daily-mixes.py reads the choice at the next daily update.
+  const VIDEO_OPTS = [["list", "In a YouTube mixes list", "Your Daily mixes stay single songs."],
+    ["mixed", "In that list and in my Daily mixes", "An hour-long mix can play between songs."],
+    ["never", "Nowhere", "No list, and none in your Daily mixes. They stay in your library."]];
+  function videoAsk(p) {
+    if (!p || p.error || p.video_asked) return "";
+    return card("hVideo", "Long YouTube mixes", "one video with many songs in it", `<p>Where should mixes like these go?</p>
+      <div class="vchoice">${VIDEO_OPTS.map(([v, l, why]) => `<button type="button" class="${v === p.video_default ? "primary" : "small-btn"}" data-video="${v}">${h(l)}<span class="small muted">${h(why)}</span></button>`).join("")}</div>
+      <p class="small muted">You can change this later in Preferences.</p>`, "wide");
   }
 
   function prefsCard(p) {
@@ -133,6 +217,7 @@
         <label>Discovery songs a week <input type="number" name="discovery_per_week" min="0" max="${p.discovery_max}" value="${p.discovery_per_week}" ${p.discovery_locked ? "disabled" : ""}></label>
         <label>Starting picks come from <select name="onboarding_pool">${pools.map(([v, l]) => `<option value="${v}" ${p.onboarding_pool === v ? "selected" : ""}>${h(l)}</option>`).join("")}</select></label>
         ${p.tempo_on === false ? "" : `<label>Slowed and sped-up songs in mixes <select name="tempo_in_mixes">${tempoOpts(p).map(([v, l]) => `<option value="${v}" ${p.tempo_in_mixes === v ? "selected" : ""}>${h(l)}</option>`).join("")}</select></label>`}
+        <label>Long YouTube mixes <select name="video_mixes">${VIDEO_OPTS.map(([v, l]) => `<option value="${v}" ${(p.video_mixes || p.video_default) === v ? "selected" : ""}>${h(l)}${v === p.video_default ? " (server default)" : ""}</option>`).join("")}</select></label>
         ${p.discovery_locked ? `<p class="small muted">Your own Discovery settings are kept in the server's settings file.</p>` : ""}
         <p class="small muted">Notifications: none yet. Requests show their progress under Find, in On the way.</p>
         <div class="row end"><button class="primary" type="submit">Save preferences</button></div>
@@ -180,8 +265,16 @@
           <span class="live"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>Playing now${n.player ? " on " + h(n.player) : ""}</span>
           <h2 class="nowtitle">${h(n.title)}</h2>
           <p class="nowwho">${h(n.artist)}${n.album ? `, from ${h(n.album)}` : ""}</p>
-          <div class="acts"><button class="primary" id="hLove" data-id="${h(n.id)}">${ICON.heart}<span>Love</span></button>
-            <button id="hMore" data-q="${h(n.artist)}">${ICON.search}<span>Find more like this</span></button></div>
+          <div class="acts">${n.id ? `<button class="primary" id="hLove" data-id="${h(n.id)}">${ICON.heart}<span>Love</span></button>` : ""}
+            <button${n.id ? "" : ' class="primary"'} id="hMore" data-q="${h(n.artist || n.title)}">${ICON.search}<span>Find more like this</span></button></div>
+        </div></article>`;
+    }
+    if (n.song) {
+      return `<article class="nowcard glass rise" aria-label="Last played">
+        ${art(null, "nowart", "")}
+        <div class="nowtxt"><span class="live">You played this last${n.where ? " " + h(n.where) : ""}</span>
+          <h2 class="nowtitle">${h(n.song)}</h2><p class="nowwho">${h(n.artist)}</p>
+          <div class="acts"><button class="primary" id="hMore" data-q="${h(n.artist || n.song)}">${ICON.search}<span>Find more like this</span></button></div>
         </div></article>`;
     }
     if (n.album) {
@@ -245,7 +338,7 @@
   }
 
   function sourcesMini(list) {
-    const body = Array.isArray(list) ? (list.length ? `<ul class="rows">${list.slice(0, 4).map((s) => `<li><span class="glyph" aria-hidden="true">${/sound/i.test(s.platform_name || "") ? ICON.cloud : /band/i.test(s.platform_name || "") ? ICON.list : ICON.yt}</span>
+    const body = Array.isArray(list) ? (list.length ? `<ul class="rows">${list.slice(0, 4).map((s) => `<li><span class="glyph" aria-hidden="true">${/sound/i.test(s.platform_name || "") ? ICON.cloud : /band|deezer/i.test(s.platform_name || "") ? ICON.list : ICON.yt}</span>
         <div class="what"><b>${h(s.name)}</b><span>${h(s.platform_name)}${s.songs != null ? " · " + nf(s.songs) + " songs" : ""}</span></div>
         <span class="status ${h(s.state)}"><span class="dot ${h(s.state)}" aria-hidden="true"></span>${h(s.text)}</span></li>`).join("")}</ul>`
       : `<p class="calm">No playlists yet. Add one under You and its songs arrive in your library.</p>`) : unavailable(list);
@@ -275,6 +368,7 @@
   // ---------------------------------------------------------------------------------------------- wiring
   function wire(root, d) {
     applySizes(root); wireTips(root);
+    wireDiscovery(root, d);
     const sf = q("#srcForm", root);
     if (sf) sf.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -289,6 +383,11 @@
       try { const r = await ask("/api/home/source/remove", { id: b.dataset.rm }); if (r) { say(r.message); d.sources = r.sources; render(d); } }
       catch (err) { say(err.message); } finally { b.disabled = false; }
     }));
+    qa("[data-video]", root).forEach((b) => b.addEventListener("click", async () => {
+      qa("[data-video]", root).forEach((x) => { x.disabled = true; });
+      try { const r = await call("/api/home/prefs", { video_mixes: b.dataset.video }); d.prefs = r.prefs; say("Saved. Your lists follow it from the next daily update."); render(d); }
+      catch (err) { say(err.message); qa("[data-video]", root).forEach((x) => { x.disabled = false; }); }
+    }));
     const redo = q("#hRedo", root);
     if (redo) redo.addEventListener("click", () => { const b = q("#redo"); if (b) b.click(); });
     const pf = q("#prefForm", root);
@@ -296,6 +395,7 @@
       e.preventDefault();
       const body = { onboarding_pool: pf.onboarding_pool.value };
       if (pf.tempo_in_mixes) body.tempo_in_mixes = pf.tempo_in_mixes.value;
+      if (pf.video_mixes) body.video_mixes = pf.video_mixes.value;
       if (!d.prefs.discovery_locked) { body.discovery = pf.discovery.checked; body.discovery_per_week = +pf.discovery_per_week.value; }
       try { const r = await call("/api/home/prefs", body); say(r.message); d.prefs = r.prefs; }
       catch (err) { say(err.message); }
@@ -356,13 +456,14 @@
 
   function render(d) {
     const home = q("#homeBody"), mix = q("#mixesBody"), you = q("#youBody");
-    home.innerHTML = `<div class="hero">${heroCard(d.now)}${weekCard(d.numbers, d.stats)}</div>${shelf(d.mixes)}
+    home.innerHTML = `${videoAsk(d.prefs)}<div class="hero">${heroCard(d.now)}${weekCard(d.numbers, d.stats)}</div>${shelf(d.mixes)}
       <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${sourcesMini(d.sources)}</div>
       ${detailCards(d.stats)}`;
     mix.innerHTML = mixesPage(d.mixes, d.discovery, d.taste);
-    you.innerHTML = `<section class="glass thick panel rise" id="lookCard"></section>${prefsCard(d.prefs)}<section id="pwCard"></section>${sourcesCard(d.sources, d)}`;
+    you.innerHTML = `<section class="glass thick panel rise" id="lookCard"></section>${prefsCard(d.prefs)}<section id="pwCard"></section>${sourcesCard(d.sources, d)}<section id="tasteCard"></section>`;
     if (window.SonoLook) window.SonoLook.render(q("#lookCard"));
     if (window.SonoAccount && typeof ME !== "undefined") window.SonoAccount.render(q("#pwCard"), ME);   // 10 Dec 2026: Password card
+    if (window.SonoTaste) window.SonoTaste.render(q("#tasteCard"));   // 15 Dec 2026 (item 42a): Taste sources card
     for (const root of [home, mix, you]) wire(root, d);
     qa("[data-go]").forEach((b) => b.addEventListener("click", () => { const t = q(`.tab[data-view="${b.dataset.go}"]`); if (t) t.click(); }));
     const more = q("#hMore");

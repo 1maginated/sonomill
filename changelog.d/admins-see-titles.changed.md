@@ -1,0 +1,1 @@
+- Library > Talk now lists every song on the server, including songs only other listeners hold (marked "in a listener's library"), and they can be corrected there too. Listeners see a line on their You page saying the server's admins can see their song titles. The old count-only view is a switch under Listeners > Access: "Hide listeners' song titles from admins" (off by default).

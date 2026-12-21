@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 if not os.environ.get("SONOMILL_TEXTDET_MODEL"):
     try:
-        import cover_text
+        from sonomill.covers import text as cover_text
         cover_text._tried = True          # behave as if the model were missing: no hints, no network
     except Exception:
         pass

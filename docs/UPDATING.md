@@ -18,7 +18,9 @@ saved next to them as `<name>.new`.
   `dashboard/config.json`. The updater can't update the containers from inside one.
 - **pipx:** not covered; use `pipx upgrade sonomill`.
 
-Then Admin > Settings > Updates has **Install now**. With **Install by itself** on, the updater also installs inside the
+Then Admin > Settings > Updates has **Install now**. On Windows it starts the Sonomill Updater task at once (since
+15 Dec 2026); elsewhere the install waits for the next tick, at most 15 minutes. Until the run ends the page says
+"queued, starts by" a time and then "Installing", and checks again by itself while the dashboard restarts. With **Install by itself** on, the updater also installs inside the
 maintenance window you pick: patch updates (0.2.0 to 0.2.1) on Stable, minor ones too when you allow them, and every
 pre-release on Beta. A new major version is never installed this way; read its notes and run
 `python updater.py run --target vX.Y.Z --major` yourself.
@@ -27,7 +29,7 @@ Each install, in order:
 
 1. Checks that the folder is a clean checkout of this repository and that the release tag exists. Edited tracked files
    stop the update before anything changes.
-2. Backs up: `backup.py run` when backups are set up, and always a copy of the settings files in
+2. Backs up: `sonomill script backup.py run` when backups are set up, and always a copy of the settings files in
    `local/update-backups/<time>/`.
 3. Notes which of the dashboard and the listener page answer.
 4. Stops the services, checks out the release, runs `pip install -r requirements.txt`, starts the services again.
@@ -36,6 +38,27 @@ Each install, in order:
 
 You get one ntfy (or webhook) message either way. A version that had to be rolled back isn't tried again by itself.
 `python updater.py status` shows the last run; `python updater.py rollback` goes back to the commit from before it.
+
+### The Beta channel (since 15 Dec 2026)
+
+After every merge to `main` whose tests pass on Ubuntu and Windows, GitHub publishes a Beta pre-release such as
+`v0.3.1-beta.4` ([.github/workflows/beta.yml](../.github/workflows/beta.yml)). Its notes are the changelog lines waiting
+for the next release. Servers on Stable never see a Beta.
+
+To get each Beta installed by itself, set Admin > Settings > Updates to channel **Beta**, switch **Install by itself**
+on and pick the window. On Beta the server asks GitHub every hour instead of every week, and when the window opens it
+installs the newest Beta, so several merges in one day arrive together. Each install restarts the dashboard and the
+listener page for about a minute, so pick hours when nobody is listening; a wider window gets merges onto the server
+sooner.
+
+A Beta goes through the same steps as any install: backup, health check and rollback. A Beta that had to be rolled
+back isn't tried again; the next one is. There is no popup or "is out" message for a Beta the updater will install, only
+the "Sonomill updated to ..." message after it. A checkout sitting on a Beta tag reports that Beta as its version.
+
+Switching back to Stable never goes backwards by itself: the server stays where it is until a release newer than its
+Beta comes out (after `0.3.1-beta.4` that is `0.3.1` or `0.4.0`). Settings > Updates says so and names that release.
+Going back further is left out on purpose: an older version may not read settings or data a newer one already changed.
+`python updater.py rollback` goes back one install, to the version you had just before.
 
 ### A server whose folder isn't a checkout yet
 
@@ -52,11 +75,26 @@ The updater needs a checkout of this repository. To turn an older, hand-copied f
    `.env`, or Docker tries to make a second container with the same name.
 5. Run `pip install -r requirements.txt`, `python deps-check.py` and `python updater.py status`, then start everything.
 
+## Restarting Sonomill (since 20 Dec 2026)
+
+System > Machines > **Restart Sonomill** restarts the dashboard and the listener page. It asks first, and a sync or
+nightly job that's running keeps going. The dashboard never stops anything itself; it asks whatever started them:
+
+- **`sonomill run`** (pipx, `sonomill service install`, a plain checkout): Sonomill's scheduler restarts each of its
+  services within a minute.
+- **Windows scheduled tasks**: the Sonomill Updater stops and starts the dashboard and listener page tasks at once,
+  then checks they answer again. ntfy hears about it only if one doesn't come back.
+- **Docker**: the Sonomill Updater on the host runs `docker compose restart` at its next run, within 15 minutes.
+
+Without either (a container with no updater on the host, or Sonomill started in a console window), the card says how
+to restart it by hand.
+
 ## Before any update: back up
 
 ```sh
-python backup.py run          # Docker: docker compose exec scheduler python backup.py run
-python backup.py status       # check the new snapshot is listed
+sonomill script backup.py run      # Docker: docker compose exec scheduler sonomill script backup.py run
+sonomill script backup.py status   # check the new snapshot is listed
+# From a copy of the repository: python -m sonomill.ops.backup run (and status)
 ```
 
 That backup holds your settings, users, keys and a copy of Navidrome's database (see [BACKUPS.md](BACKUPS.md)). If
@@ -73,6 +111,9 @@ git rev-parse HEAD > ../sonomill-before-update.txt     # remember where you were
 git pull --ff-only
 docker compose up -d --build
 ```
+
+With a ready-made image (`SONO_IMAGE=ghcr.io/1maginated/sonomill:...` in `.env`, since 16 Dec 2026), replace the last line
+with `docker compose pull && docker compose up -d`. With a version tag like `:0.3.1`, change it in `.env` first.
 
 Check: Admin > System shows no new red rows, the listener page signs in, and `docker compose ps` shows every service
 running.
@@ -115,7 +156,7 @@ first, and keep server-only scripts in `local/` (git-ignored). After that, an up
 
 ```powershell
 cd C:\navidrome
-python backup.py run
+python -m sonomill.ops.backup run
 git rev-parse HEAD | Out-File ..\sonomill-before-update.txt
 
 # 1. Stop the long-running tasks

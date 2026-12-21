@@ -22,7 +22,7 @@ WORDS = {"off": "off", "warn": "warnings and problems", "bad": "problems only"}
 
 
 def _targets():
-    import health_alerts as H
+    from sonomill.ops import health_alerts as H
     try:
         t = H.targets()
     except Exception:
@@ -31,15 +31,49 @@ def _targets():
 
 
 def _last_state():
-    import health_alerts as H
+    from sonomill.ops import health_alerts as H
     try:
         return H._load_state()
     except Exception:
         return {}
 
 
+NAMES = {"ntfy": "ntfy", "webhook": "the webhook", "heartbeat": "the check-in address"}
+
+
+def _delivery(t):
+    """What happened to the last message each configured target was sent (15 Dec 2026). Times and a short reason only."""
+    from sonomill.ops import health_alerts as H
+    try:
+        d = H.delivery()
+    except Exception:
+        d = {}
+    out = {}
+    for k in ("ntfy", "webhook", "heartbeat"):
+        r = d.get(k) if isinstance(d.get(k), dict) else {}
+        if t.get(k) and r:
+            out[k] = {"ok_at": r.get("ok_at"), "fail_at": r.get("fail_at"), "why": r.get("why")}
+    return out
+
+
+def delivery_alerts(t=None, d=None):
+    """One warning per configured target whose last message failed. Shared with admin_setup's alerts step."""
+    from sonomill.ops import health_alerts as H
+    try:
+        bad = H.failing(d, t)
+    except Exception:
+        return []
+    out = []
+    for kind, _at, why in bad:
+        what = "check-in" if kind == "heartbeat" else "alert"
+        out.append({"key": "alerts-not-delivered-" + kind, "level": "warn", "link": "#/settings/alerts",
+                    "text": "The last %s didn't reach %s: %s. Check the address in Settings > Services & keys, then send a "
+                            "test from Settings > Alerts." % (what, NAMES[kind], why)})
+    return out
+
+
 def get():
-    import health_alerts as H
+    from sonomill.ops import health_alerts as H
     cfg = H.settings()
     own = cfg.get("checks") if isinstance(cfg.get("checks"), dict) else {}
     quiet = set(cfg.get("quiet") or [])
@@ -51,17 +85,19 @@ def get():
         rows.append({"key": key, "name": name, "what": what, "choice": chosen, "now": H.choice(key, cfg),
                      "last_sent": (alerted or {}).get("sent")})
     t = _targets()
-    alerts = []
+    alerts = delivery_alerts()
     if not (t["ntfy"] or t["webhook"]):
         alerts.append({"key": "alerts-no-target", "level": "info", "link": "#/settings/alerts",
                        "text": "No phone alerts are set up yet, so problems only show here. Settings > Alerts explains how."})
     data = {"enabled": bool(cfg.get("enabled", True)), "min_level": cfg.get("min_level") if cfg.get("min_level") in ("warn", "bad") else "warn",
-            "repeat_hours": cfg.get("repeat_hours") or 24, "checks": rows, "targets": t}
-    return {"data": data, "status": "ok" if (t["ntfy"] or t["webhook"]) else "info", "alerts": alerts}
+            "repeat_hours": cfg.get("repeat_hours") or 24, "checks": rows, "targets": t,
+            "delivery": _delivery(t)}
+    status = "warn" if any(a["level"] == "warn" for a in alerts) else ("ok" if (t["ntfy"] or t["webhook"]) else "info")
+    return {"data": data, "status": status, "alerts": alerts}
 
 
 def _describe(changes, cfg):
-    import health_alerts as H
+    from sonomill.ops import health_alerts as H
     names = {k: n for k, n, _w in H.CATALOG}
     out = []
     if "enabled" in changes and bool(changes["enabled"]) != bool(cfg.get("enabled", True)):
@@ -79,7 +115,7 @@ def _describe(changes, cfg):
 
 
 def act(action, body, ctx):
-    import health_alerts as H
+    from sonomill.ops import health_alerts as H
     if action == "list":
         return 200, get()["data"]
     if action == "save":
@@ -106,6 +142,7 @@ def act(action, body, ctx):
         ctx.log("alerts: test sent to %d target(s)" % n)
         if not n:
             return 502, {"error": "The test didn't go through. Check the ntfy topic or webhook address in Services & keys."}
-        return 200, {"ok": True, "message": "Test sent to %d place%s. It should be on your phone in a few seconds." % (n, "" if n == 1 else "s")}
+        return 200, {"ok": True, "message": "Test sent to %d place%s. It should be on your phone in a few seconds." % (n, "" if n == 1 else "s"),
+                     "data": get()["data"]}
     return 400, {"error": "unknown action"}
 

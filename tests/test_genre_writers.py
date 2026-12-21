@@ -21,15 +21,15 @@ SONGS = {   # id -> (genres in the file, proposal artist, current_genres in the 
 class GenreApiApplyTest(TempCase):
     def setUp(self):
         super().setUp()
-        lib = self.t("library"); os.makedirs(lib)
+        lib = self.t("library"); os.makedirs(os.path.join(lib, "FULL PLAYLIST V2"))   # Sonomill's folder (48c switch off)
         self.files = {}
         for i, (g, *_r) in SONGS.items():
-            p = make_mp3(os.path.join(lib, i + ".mp3"), BASE, PIC)
+            p = make_mp3(os.path.join(lib, "FULL PLAYLIST V2", i + ".mp3"), BASE, PIC)
             self.files[i] = p
         with open(self.t("proposals.tsv"), "w", encoding="utf-8") as f:
             f.write("id\tartist\ttitle\tcurrent_genres\tadded\n")
             for i, (_, artist, cur, added) in SONGS.items(): f.write("%s\t%s\tSong\t%s\t%s\n" % (i, artist, cur, added))
-        m = load_rooted("genre-api-apply.py", "genre_api_apply_under_test")
+        m = load_rooted("sonomill/tags/genre_api_apply.py", "genre_api_apply_under_test")
         for i, (g, *_r) in SONGS.items(): m.write_genres(self.files[i], g)
         m.PROPOSALS, m.FINAL, m.BACKUP, m.LOGF, m.LOCK = (self.t("proposals.tsv"), self.t("final.tsv"), self.t("backup.jsonl"),
                                                           self.t("log.jsonl"), self.t("apply.lock"))
@@ -107,7 +107,7 @@ class GenreTaggerWriterTest(TempCase):
     """genre-tagger.py's own TCON writer (used by the nightly genre pass)."""
     def setUp(self):
         super().setUp()
-        self.gt = load_script("genre-tagger.py", "genre_tagger_under_test")
+        self.gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_under_test")
         self.f = make_mp3(self.t("song.mp3"), dict(BASE, TCON="Old"), PIC)
         self.before = (tags(self.f), audio_digest(self.f))
 
@@ -138,11 +138,11 @@ class GymRedecideTest(TempCase):
         super().setUp()
         import argparse
         from pathlib import Path
-        self.gt = gt = load_script("genre-tagger.py", "genre_tagger_b2_under_test")
-        lib = Path(self.t("library")); lib.mkdir()
+        self.gt = gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_b2_under_test")
+        lib = Path(self.t("library")); (lib / "FULL PLAYLIST V2").mkdir(parents=True)
         self.vids = ["seed0000001", "plst0000001", "othr0000001"]
         for v in self.vids:
-            (lib / (v + ".mp3")).write_bytes(b"x")
+            (lib / "FULL PLAYLIST V2" / (v + ".mp3")).write_bytes(b"x")
         gt.STATE = Path(self.tmp)
         gt.LOG_FILE = Path(self.t("log.txt"))
         recs = [{"id": "seed0000001", "seed": True, "gym": True, "gym_src": "seed", "score": 0.1, "genres": ["Pop"], "tagged": ["Pop", "Gym"]},

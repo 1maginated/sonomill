@@ -4,7 +4,7 @@ The plan is docs/designs/admin-onboarding.md. Each step has a check that runs by
 links the screen that already does the step. Standard library only.
 
     facts()            reads this install once: Owner's link, the scripts' login, the music folder, the main playlist,
-                       songs on disk, backups, alerts, the MusicBrainz contact, plays from a phone. Any read that fails
+                       songs on disk, how Sonomill starts, backups, alerts, the MusicBrainz contact, plays from a phone. Any read that fails
                        gives None ("can't tell"), never an exception.
     evaluate(f, st)    pure: the steps with done / todo / skipped / unknown and one plain line each.
     summary(steps)     pure: how many required steps are done, the next one, and whether setup is done.
@@ -38,6 +38,9 @@ STEPS = [
      "This is the playlist Sonomill keeps in sync with your library.", "listeners/people"),
     ("sync", REQUIRED, "First sync",
      "The first sync downloads your playlist. After that it runs by itself every few minutes.", "settings/schedule"),
+    ("startup", RECOMMENDED, "Start with this PC",
+     "Sonomill starts again by itself after a restart or a power cut, so syncs and mixes keep running.",
+     "settings/startup"),
     ("backups", RECOMMENDED, "Backups",
      "A nightly backup keeps your settings, play history and Navidrome's database safe. Best on another disk.",
      "settings/storage"),
@@ -48,6 +51,12 @@ STEPS = [
     ("phone", RECOMMENDED, "Your phone",
      "Add the server to a Subsonic app and turn on \"report plays\", so Sonomill learns from what you play.",
      "settings/connect"),
+    ("own_songs", RECOMMENDED, "Songs you already have",
+     "If your music folder already holds songs, choose whether Sonomill may write tags into them. Off leaves them as they "
+     "are, and is the default.", "library/tagging"),
+    ("tidy_names", RECOMMENDED, "Tidy file names",
+     "Optional, for the songs you brought: Sonomill can rename and sort them from their tags. You see a preview first, "
+     "nothing changes until you press Rename, and Undo puts every name back.", "library/names"),
     ("reach", LATER, "Listen away from home", "Pick a safe way for phones to reach Sonomill outside your home.",
      "settings/connect"),
     ("ai", LATER, "AI extras", "Genre tags, the playlist box and AI covers. Off until you switch them on.", "settings/models"),
@@ -78,6 +87,42 @@ def _has_audio(root, limit=1):
     return False
 
 
+OWN_CAP = 1000
+
+
+def _own_songs(root, cap=OWN_CAP):
+    """Audio files in the music folder outside Sonomill's own folders (roadmap 48c), counted up to cap."""
+    from sonomill.tags import ownership
+    mine, n = ownership.folders(), 0
+    for top in Path(root).iterdir():
+        if top.is_file():
+            n += top.name.lower().endswith(AUDIO)
+        elif top.is_dir() and top.name.lower() not in mine and not top.name.startswith("."):
+            for _dir, dirs, files in os.walk(str(top)):
+                dirs[:] = [d for d in dirs if not d.startswith(".")]
+                n += sum(1 for x in files if x.lower().endswith(AUDIO))
+                if n >= cap:
+                    return cap
+    return min(n, cap)
+
+
+def _tag_others():
+    """(chosen, on) for Library > Tagging's switch "Write tags into songs Sonomill didn't add"."""
+    from sonomill.tags import ownership
+    return ownership.KEY in ownership._read(ownership._config_file()), ownership.write_others()
+
+
+def _renamed():
+    """Songs moved by renames that weren't undone (roadmap 48g step 4): 0 when Tidy names was never used."""
+    from sonomill.ops import rename_apply
+    n = 0
+    for f in rename_apply.undo_files(sonopaths.DIGEST):
+        rec = json.loads(f.read_text(encoding="utf-8"))
+        if isinstance(rec, dict) and rec.get("status") == "done":
+            n += int(rec.get("moved") or 0)
+    return n
+
+
 def _device(path):
     """st_dev of the path, or of its nearest existing parent (a backup folder may not exist before the first run)."""
     p = Path(path)
@@ -106,7 +151,7 @@ def _phone_seen():
 
 
 def _backup_facts():
-    import backup
+    from sonomill.ops import backup
     repo, local = backup.repository()
     st = backup.read_status() or {}
     same = None
@@ -118,9 +163,26 @@ def _backup_facts():
             "restic": bool(_try(backup.restic_bin))}
 
 
+def _alerts_set():
+    from sonomill.ops import health_alerts
+    t = health_alerts.targets()
+    return bool(t.get("ntfy") or t.get("webhook"))
+
+
+def _alerts_failing():
+    from sonomill.ops import health_alerts
+    return [k for k, _a, _w in health_alerts.failing() if k != "heartbeat"]
+
+
 def _stop_gb():
     import diskguard
     return float(((diskguard.settings() or {}).get("library") or {}).get("stop") or 10)
+
+
+def _startup():
+    """sonomill/ops/startup.py's answer: how Sonomill starts here, and whether it starts by itself (roadmap 64)."""
+    from sonomill.ops import startup
+    return startup.status(sonopaths.NAV)
 
 
 def facts():
@@ -138,10 +200,14 @@ def facts():
     f["main_link"] = _try(lambda: bool(users.source_url(users.OWNER_UID, "main")))
     f["songs"] = _try(lambda: _has_audio(lib)) if f["music_exists"] else False
     f.update(_try(_backup_facts, {}) or {})
-    f["alerts"] = _try(lambda: bool(__import__("health_alerts").targets().get("ntfy")
-                                    or __import__("health_alerts").targets().get("webhook")))
+    f["alerts"] = _try(_alerts_set)
+    f["alerts_failing"] = _try(_alerts_failing, [])
     f["contact"] = _try(lambda: bool(__import__("sonokeys").get("musicbrainz_contact")))
     f["phone"] = _try(_phone_seen)
+    f["own_songs"] = _try(lambda: _own_songs(lib)) if f["music_exists"] else 0
+    f["tag_others_chosen"], f["tag_others"] = _try(_tag_others, (None, None))
+    f["renamed"] = _try(_renamed)
+    f["startup"] = _try(_startup)
     return f
 
 
@@ -179,6 +245,17 @@ def _check(sid, f, st):
         if f.get("songs"):
             return "done", "Songs are in your library."
         return "todo", "No songs downloaded yet." if f.get("main_link") else "Add your playlist first."
+    if sid == "startup":
+        # Roadmap 64 step 2 (20 Dec 2026): a pipx install can switch the start on in Settings > Startup; Docker and the
+        # original server's own scheduled tasks start Sonomill already, so for them the step is done with a plain reason.
+        s = f.get("startup")
+        if not isinstance(s, dict):
+            return "unknown", "Can't tell how Sonomill starts on this computer."
+        if not s.get("can_switch"):
+            return "done", s.get("title") or "Started another way."
+        if s.get("on"):
+            return "done", s.get("title") or "Starts by itself."
+        return "todo", "Off. Sonomill stops when this PC restarts, until you start it again."
     if sid == "backups":
         if f.get("backup_off"):
             return "todo", "Backups are switched off."
@@ -194,6 +271,8 @@ def _check(sid, f, st):
     if sid == "alerts":
         if not f.get("alerts"):
             return "todo", "No phone alert topic yet."
+        if f.get("alerts_failing"):
+            return "todo", "The last alert didn't go through. Check the topic, then send a test."
         return ("done", "Alerts reach your phone.") if st.get("alert_seen") else ("todo", "Send a test and say when it arrives.")
     if sid == "contact":
         if f.get("contact") is None:
@@ -201,6 +280,30 @@ def _check(sid, f, st):
         return ("done", "Contact saved.") if f["contact"] else ("todo", "No contact e-mail yet.")
     if sid == "phone":
         return ("done", "A phone app has played a song.") if f.get("phone") else ("todo", "No plays from a phone app yet.")
+    if sid == "own_songs":
+        if f.get("tag_others_chosen"):
+            return "done", ("Sonomill writes tags into them too." if f.get("tag_others")
+                            else "Sonomill leaves them as they are.")
+        n = f.get("own_songs")
+        if n is None:
+            return "unknown", "Can't read the music folder."
+        if not n:
+            return "done", "No songs of your own in the music folder yet. Any you add stay as they are."
+        return "todo", "%s%d song%s Sonomill didn't add. Choose whether Sonomill may write tags into them." % (
+            "At least " if n >= OWN_CAP else "", n, "" if n == 1 else "s")
+    if sid == "tidy_names":
+        # Roadmap 48g step 4 (19 Dec 2026): offered next to the 48c switch, off by default. It only asks for a look when
+        # there are songs to tidy and the switch lets Sonomill touch them; otherwise it is done with a plain reason.
+        if f.get("renamed"):
+            n = f["renamed"]
+            return "done", "Renamed %d song%s. Undo is on Library > Tidy names." % (n, "" if n == 1 else "s")
+        if f.get("own_songs") is None:
+            return "unknown", "Can't read the music folder."
+        if not f.get("own_songs"):
+            return "done", "No songs of your own to rename."
+        if not f.get("tag_others"):
+            return "done", "Off. Renaming needs the switch in the step above; your file names stay as they are."
+        return "todo", "Optional. Look at the preview; nothing is renamed until you press Rename."
     return "todo", ""
 
 

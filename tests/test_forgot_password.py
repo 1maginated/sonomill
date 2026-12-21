@@ -419,6 +419,23 @@ class Panel(StoreCase):
         self.assertEqual(listeners.act("reset_deny", {"id": r["id"], "confirmed": True}, Ctx())[0], 400)   # no longer waiting
 
 
+    def test_waiting_request_is_a_dashboard_alert(self):
+        """18 Dec 2026: a waiting request shows on the bell even with no phone alerts set up; decoys and answered ones don't."""
+        import resetapi
+        sys.path.insert(0, str(ROOT / "dashboard" / "panels"))
+        import listeners
+        resetapi.ALERT = lambda t, x: None
+        self.addCleanup(setattr, resetapi, "ALERT", None)
+        r = self.req(now=None)
+        R.make("nobody", None, R.device_hash("d2"), "n2", decoy=True)
+        al = listeners.reset_alerts(resetapi.admin_rows())
+        self.assertEqual([a["key"] for a in al], ["password-reset:%s" % r["id"]])
+        self.assertEqual((al[0]["level"], al[0]["link"]), ("warn", "#/listeners/people"))
+        self.assertIn("lena asked to reset their password", al[0]["text"])
+        R.deny(r["id"], "boss")
+        self.assertEqual(listeners.reset_alerts(resetapi.admin_rows()), [])
+
+
 class SameHash(unittest.TestCase):
     def test_listener_page_and_dashboard_agree(self):
         from sonoweb import resetweb

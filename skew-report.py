@@ -56,8 +56,8 @@ BOX_PROMPTS = [
 
 def stem(song):
     """'FULL PLAYLIST V2/abc.mp3', 'abc.mp3' or 'abc' -> 'abc' (same rule as brain.py and freshness.py)."""
-    s = str(song).replace("\\", "/").rsplit("/", 1)[-1]
-    return s[:-4] if s.lower().endswith(".mp3") else s
+    import songkey   # 17 Dec 2026 (48a): one key rule for every format
+    return songkey.of(song)
 
 
 def families_of(genres):
@@ -102,7 +102,7 @@ def plays_since(uid, now, days):
     db = digest.load_db(uid)
     out = [digest.vid_of(p) for t, p in db["plays"] if now - float(t) <= days * 86400]
     try:
-        import ytlistens
+        from sonomill.listening import ytlistens
         out += [sid for t, sid in ytlistens.plays(now, uid=uid) if now - float(t) <= days * 86400]
     except Exception:
         pass
@@ -132,19 +132,41 @@ def mix_lists(state_path, days=0, today=None):
 OPEN_MIXES = ("Daily - Hype", "Daily - Steady", "Daily - Calm", "Daily - Wild Card", "Daily - Radio", "Daily - Discovery")
 
 
-def run_box(uid, log):
+def nd_stems(ids, con):
+    """{Navidrome song id: file name without .mp3} for the ids Navidrome still has. The genre cache is keyed by file name."""
+    ids, out = list(dict.fromkeys(ids)), {}
+    for i in range(0, len(ids), 500):
+        part = ids[i:i + 500]
+        rows = con.execute("select id, path from media_file where id in (%s)" % ",".join("?" * len(part)), part)
+        out.update({r[0]: stem(r[1]) for r in rows})
+    return out
+
+
+def run_box(uid, log, con=None):
+    """16 Dec 2026: the box returns Navidrome song ids. They are turned into file names here, because the genre cache is
+    keyed by file name; before, the ids were read as file names and the "box songs" row always showed 0 songs."""
     import playlistbox
+    own = con is None
+    if own:
+        import ndread
+        con = ndread.connect(row_factory=None)
     rows = []
-    for p in BOX_PROMPTS:
-        t0 = time.time()
-        try:
-            res = playlistbox.plan(p, uid, "server", None, log=lambda s: None)
-            rows.append({"prompt": p, "genres": res["intent"].get("genres", []), "source": res["intent"].get("source"),
-                         "sound": res["intent"].get("sound_descriptions", []), "songs": [stem(s["id"]) for s in res["songs"]],
-                         "took": round(time.time() - t0, 1)})
-        except Exception as e:
-            rows.append({"prompt": p, "error": "%s: %s" % (type(e).__name__, e), "songs": [], "genres": []})
-        log("box %d/%d %s" % (len(rows), len(BOX_PROMPTS), p))
+    try:
+        for p in BOX_PROMPTS:
+            t0 = time.time()
+            try:
+                res = playlistbox.plan(p, uid, "server", None, log=lambda s: None)
+                ids = [s["id"] for s in res["songs"]]
+                names = nd_stems(ids, con)
+                rows.append({"prompt": p, "genres": res["intent"].get("genres", []), "source": res["intent"].get("source"),
+                             "sound": res["intent"].get("sound_descriptions", []),
+                             "songs": [names[i] for i in ids if i in names], "took": round(time.time() - t0, 1)})
+            except Exception as e:
+                rows.append({"prompt": p, "error": "%s: %s" % (type(e).__name__, e), "songs": [], "genres": []})
+            log("box %d/%d %s" % (len(rows), len(BOX_PROMPTS), p))
+    finally:
+        if own:
+            con.close()
     return rows
 
 

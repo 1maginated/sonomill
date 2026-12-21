@@ -1,0 +1,1 @@
+- Library > Following: if you run Lidarr and added its address and key, turn on "Get albums with Lidarr" to send a followed artist's new release to Lidarr with one button. The list then shows whether Lidarr wants it, is downloading it or has it in your library.

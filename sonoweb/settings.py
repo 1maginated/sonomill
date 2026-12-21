@@ -15,7 +15,7 @@ CONFIG = Path(os.environ.get("SONO_DASH_CONFIG") or os.environ.get("SONO_CONFIG"
 WEB_DEFAULTS = {
     "enabled": True,              # the listener page itself
     # 10 Dec 2026: the route the admin picked in Settings > Connections ("", local, lan, tailscale, funnel, domain). It only
-    # steers that page's guidance and checks; the settings below do the work. exposure_settings.py edits this whole block.
+    # steers that page's guidance and checks; the settings below do the work. sonomill/settings/exposure.py edits this whole block.
     "setup": "",
     "host": "127.0.0.1",          # private by default; put it behind HTTPS (Caddy) or Tailscale to reach it from phones
     "port": 4541,
@@ -73,6 +73,13 @@ DASH_DEFAULTS = {                 # 30 Nov 2026 (#17): the listener's own Home t
     # and refuses uploads; pictures already kept stay until removed. wallpaper_mb caps one account's two pictures together.
     "wallpaper_account": True,
     "wallpaper_mb": 4,            # 1..20
+    # 15 Dec 2026 (roadmap 42a): listeners may connect their own Last.fm under You > Taste sources (taste_sources.py). Off hides
+    # the row and stops reading; what was read stays until the listener disconnects or is removed.
+    "taste_lastfm": True,
+    "taste_youtube": True,        # 42b: listeners may upload their YouTube history from a Google Takeout export
+    "taste_mal": True,            # 42c: listeners may connect their public MyAnimeList list (needs the mal_client_id key)
+    "taste_spotify": True,
+    "taste_listenbrainz": True,   # 42d: listeners may connect their public ListenBrainz profile (loves, listens, weekly lists)        # 42e: listeners may upload their Spotify listening history from Spotify's data download
 }
 
 ADMIN_DEFAULTS = {                # 30 Nov 2026 (admin split): the owner's dashboard behind this page's login, admins only
@@ -233,7 +240,8 @@ EDITABLE = {
     "onboarding": ("enabled", "pool", "previews", "starter_size", "popular_row"),
     "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week", "password_change",
                            "password_min_length", "password_tries_per_10min", "password_reset",
-                           "wallpaper_account", "wallpaper_mb"),
+                           "wallpaper_account", "wallpaper_mb", "taste_lastfm", "taste_youtube", "taste_mal",
+                           "taste_spotify", "taste_listenbrainz"),
 }
 _DEFAULTS_FOR = {"requests": REQ_DEFAULTS, "onboarding": ONB_DEFAULTS, "listener_dashboard": DASH_DEFAULTS}
 

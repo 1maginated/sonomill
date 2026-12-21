@@ -63,7 +63,7 @@ Sonomill works with any Subsonic player. A few features only make sense with Amp
 
 ### Navidrome plugin (Sonomill Bridge)
 
-Needs Navidrome 0.64 or newer. Copy `sonomill.ndp` into Navidrome's `plugins` folder, then in Navidrome go to **Settings > Plugins > Sonomill Bridge**, set **event URL** to `http://<receiver address>:8766/plugin` and **auth token** to the contents of `listen-receiver-plugin.token` (made by `listen_receiver.py` on its first start), tick the users whose plays Sonomill should see, and turn it on. In Docker, `127.0.0.1` is the container itself: use the address the receiver listens on (for example your Tailscale address). Leave the similar-songs URL empty for now.
+Needs Navidrome 0.64 or newer. Copy `sonomill.ndp` into Navidrome's `plugins` folder, then in Navidrome go to **Settings > Plugins > Sonomill Bridge**, set **event URL** to `http://<receiver address>:8766/plugin` and **auth token** to the contents of `listen-receiver-plugin.token` (made by `listen_receiver.py` on its first start), tick the users whose plays Sonomill should see, and turn it on. In Docker, `127.0.0.1` is the container itself: use the address the receiver listens on (for example your Tailscale address). To have Instant Mix, AutoPlay and Song Path in every player use Sonomill's picks, also set the similar-songs URL to the same address with `/similar` in place of `/plugin`, and put `sonomill` first in Navidrome's `Agents` setting (only `getSimilarSongs` needs that).
 
 ## 4. Start Navidrome
 

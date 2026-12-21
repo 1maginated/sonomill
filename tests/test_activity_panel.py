@@ -256,14 +256,14 @@ class TempoCounts(unittest.TestCase):
               "e": ["sped-up", "Nightcore"], "f": ["ultra slowed"], "g": []}
 
     def test_legacy_spellings_count_under_their_family(self):
-        import tempo_tags
+        from sonomill.audio import tempo_tags
         st = tempo_tags.settings({})
         counts, size = P._tempo_counts(st, tempo_tags.tempo_values(st), self.GENRES)
         self.assertEqual(size, 7)
         self.assertEqual(counts, {"Slowed": 3, "Sped Up": 2, "Nightcore": 0})
 
     def test_renamed_tags_count_under_the_new_name(self):
-        import tempo_tags
+        from sonomill.audio import tempo_tags
         st = tempo_tags.settings({"tempo_tags": {"names": {"slowed": "Slowed Down"}}})
         counts, _ = P._tempo_counts(st, tempo_tags.tempo_values(st), {"a": ["Slowed Down"], "b": ["Slowed + Reverb"]})
         self.assertEqual(counts["Slowed Down"], 2)

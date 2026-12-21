@@ -2,8 +2,8 @@
 
 The page where an admin goes through the AI covers the night job painted: original next to the result, the state of every
 cover in the queue, filters by state, kind, flag and vision verdict, batch use / skip, flags, undo, and a "Run checks"
-button that starts cover_vision.py (CPU check on every new cover, then the vision model on the flagged ones).
-Data and rules: cover_ai_review.py and cover_vision.py at the repo root. Shown on the Admin tab too (Navidrome admins), so
+button that starts sonomill.covers.vision (CPU check on every new cover, then the vision model on the flagged ones).
+Data and rules: sonomill/covers/ai_review.py and sonomill/covers/vision.py. Shown on the Admin tab too (Navidrome admins), so
 nothing here is owner-only. Decisions only ever touch covers that are waiting for review; the night job's queue is never
 changed. Pictures come from GET /api/cover-review/img (dashboard/server.py).
 Actions: list {status, kind, flag, vision, order, q, offset, limit}; decide {ids, action: approve|skip}; undo {id};
@@ -35,7 +35,7 @@ def _covers():
 
 def _quiet():
     try:
-        import cover_settings as S
+        from sonomill.covers import settings as S
         cfg = S.load(True)
         return {"hours": cfg.get("ai_quiet_hours", "01:00-07:00") if cfg.get("ai_quiet_hours_only") else "",
                 "per_night": cfg.get("ai_per_night"), "hold": bool(cfg.get("hold_ai_for_review")), "ai_on": S.ai_on(cfg)}
@@ -44,12 +44,12 @@ def _quiet():
 
 
 def _vision_state(cov):
-    import cover_vision as CV
+    from sonomill.covers import vision as CV
     return {"running": CV.running(cov), "last": CV.last_result(cov), "model": CV.model_name() or None}
 
 
 def get():
-    import cover_ai_review as V
+    from sonomill.covers import ai_review as V
     cov = _covers()
     if cov is None:
         return {"data": None, "status": "warn", "summary": "the covers folder isn't set", "alerts": [], "blocks": []}
@@ -70,13 +70,13 @@ def _ids(body, limit=PAGE_MAX * 10):
         ids = [ids]
     if not isinstance(ids, list):
         return None
-    import cover_router as R
+    from sonomill.covers import router as R
     ids = [str(x) for x in ids if isinstance(x, (str, int)) and R._SAFE_ID.match(str(x))]
     return ids[:limit] if ids else None
 
 
 def _spawn_checks(cov, ids):
-    args = [sys.executable, str(ROOT / "cover_vision.py"), "run"]
+    args = [sys.executable, "-m", "sonomill.covers.vision", "run"]     # 15 Dec 2026: moved into the package; runs in ROOT
     if ids:
         args += ["--ids", ",".join(ids)]
     (cov / "vision-running.json").write_text('{"step": "start", "done": 0, "total": 0, "t": %d}' % int(time.time()), encoding="utf-8")
@@ -89,11 +89,18 @@ def _spawn_checks(cov, ids):
 
 
 def act(action, body, ctx):
-    import cover_ai_review as V
+    from sonomill.covers import ai_review as V
     cov = _covers()
     if cov is None:
         return 400, {"error": "the covers folder isn't set"}
     if action == "list":
+        try:                                        # 20 Dec 2026 (roadmap 62): covers the Worker's older runner painted
+            from sonomill.covers import ai as A
+            got = A.adopt_outside(cov)
+            if got:
+                ctx.log("cover review: %d covers from the out folder are ready for review" % len(got))
+        except Exception as e:
+            ctx.log("cover review: covers in the out folder were not checked (%s)" % e)
         its = V.items(cov)
         sel = V.select(its, status=str(body.get("status", "review")), kind=str(body.get("kind") or ""),
                        flag=str(body.get("flag") or ""), vision=str(body.get("vision") or ""),
@@ -129,7 +136,7 @@ def act(action, body, ctx):
         n = V.set_flag(ids, issue, cov)
         return 200, {"ok": True, "n": n}
     if action == "checks":
-        import cover_vision as CV
+        from sonomill.covers import vision as CV
         if CV.running(cov):
             return 409, {"error": "checks are already running"}
         ids = _ids(body, 500) if body.get("ids") else None

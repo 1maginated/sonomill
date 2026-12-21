@@ -23,7 +23,7 @@ class TrustedProxiesLog(unittest.TestCase):
 
 class LyricsSearchTrack(unittest.TestCase):
     def test_same_answers_after_rename(self):
-        spec = importlib.util.spec_from_file_location("lyrics_sync_cs", ROOT / "lyrics-sync.py")
+        spec = importlib.util.spec_from_file_location("lyrics_sync_cs", ROOT / "sonomill/lyrics/sync.py")
         L = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(L)
         self.assertTrue(L.search_track("Doja Cat - Get Into It (Yuh)", "")["trusted"])

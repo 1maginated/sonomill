@@ -46,10 +46,20 @@ if ($RegisterTask -and $ownTask -and (@($ownTask.Actions | Where-Object { $_.Arg
 }
 
 if (-not $Server -and -not $TokenFile) { Fail 'Pass -Server <the Sonomill server address> to pair with a code, or -TokenFile with a copied token.' }
-$serverIp = $null; $serverPort = 4540; $serverHost = ''
+$serverIp = $null; $serverPort = 4540; $serverHost = ''; $pairUrl = ''; $base = ''
 if ($Server) {
-    $serverHost = $Server.Trim() -replace '^https?://', '' -replace '/.*$', ''
+    # 16 Dec 2026: -Server takes the address the Sonomill page opens with, such as https://your-pc.your-tailnet.ts.net/sonomill
+    # (Settings > Worker shows it). Then the pairing goes through the listener page, which reaches the dashboard even when
+    # the dashboard listens on the server PC only. A bare host:port still pairs with the dashboard directly, as before.
+    $raw = $Server.Trim() -replace '#.*$', '' -replace '\?.*$', ''
+    $serverHost = $raw -replace '^https?://', '' -replace '/.*$', ''
     if ($serverHost -match '^(.+):(\d+)$') { $serverHost = $Matches[1]; $serverPort = [int]$Matches[2] }
+    if ($raw -match '^https?://') {
+        $base = ($raw -replace '/admin(/.*)?$', '').TrimEnd('/')
+        $pairUrl = $base + '/api/worker/pair'
+    } else {
+        $pairUrl = 'http://{0}:{1}/api/worker/pair' -f $serverHost, $serverPort
+    }
     try {
         $serverIp = @([System.Net.Dns]::GetHostAddresses($serverHost) | Where-Object { $_.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork })[0]
     } catch { $serverIp = $null }
@@ -78,12 +88,31 @@ $isPrivate = ($octets[0] -eq 10) -or
 if (-not $isPrivate) { Fail 'Use an RFC1918 LAN address or a Tailscale 100.64.0.0/10 address.' }
 $localAddresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { $_.IPAddress })
 if ($BindAddress -notin $localAddresses) { Fail 'BindAddress is not assigned to this laptop. Use its Tailscale IPv4 address or a private LAN address.' }
+# 16 Dec 2026 (owner's real run): a reinstall over an older Worker failed with "port 8189 is unavailable", because that
+# Worker still ran (its task was not recognised as ours, or it ran outside the task). Whatever holds the port is looked at:
+# our own Worker (worker-agent.py, or laptop-agent.py before the rename) is stopped, anything else is named.
+$holders = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+    Select-Object -ExpandProperty OwningProcess -Unique)
+foreach ($holder in $holders) {
+    $proc = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $holder" -ErrorAction SilentlyContinue
+    $cmdLine = if ($proc) { [string]$proc.CommandLine } else { '' }
+    if ($cmdLine -match '(worker-agent|laptop-agent)\.py') {
+        Stop-Process -Id $holder -Force -ErrorAction SilentlyContinue
+        Write-Output "Stopped the Sonomill Worker that was already running (process $holder), so the new one can use port $Port."
+        Start-Sleep -Seconds 2
+    } elseif ($proc) {
+        Fail ("TCP port $Port is used by $($proc.Name) (process $holder), which is not a Sonomill Worker. Close that " +
+              "program, or choose another port with -Port.")
+    }
+}
 $portProbe = $null
 try {
     $portProbe = [System.Net.Sockets.TcpListener]::new($ip, $Port)
     $portProbe.Start()
 } catch {
-    Fail "TCP port $Port is unavailable on $BindAddress. Choose a free port with -Port before installing."
+    Fail ("TCP port $Port is unavailable on $BindAddress. If an older Sonomill Worker is still running, stop it with " +
+          "Stop-Process -Id (Get-NetTCPConnection -LocalPort $Port -State Listen).OwningProcess and run this again, " +
+          "or choose another port with -Port.")
 } finally {
     if ($portProbe) { $portProbe.Stop() }
 }
@@ -93,14 +122,37 @@ if ($Server -and -not $TokenFile) {
     if (-not $PairCode) { $PairCode = Read-Host 'Pairing code from Settings > Worker on the server (such as K7QM-3XRD)' }
     if (-not $PairCode.Trim()) { Fail 'No pairing code. Press "Pair a Worker" in Settings > Worker on the server, then run this again.' }
     $pairBody = @{ code = $PairCode.Trim(); port = $Port; address = $BindAddress; name = $env:COMPUTERNAME; profile = $WorkerProfile } | ConvertTo-Json
-    $pairUrl = 'http://{0}:{1}/api/worker/pair' -f $serverHost, $serverPort
-    try {
-        $paired = Invoke-RestMethod -Method Post -Uri $pairUrl -Body $pairBody -ContentType 'application/json' -TimeoutSec 20
-    } catch {
-        $why = $_.ErrorDetails.Message
-        try { $why = ($why | ConvertFrom-Json).error } catch { }
-        if (-not $why) { $why = $_.Exception.Message }
-        Fail "Pairing didn't work: $why"
+    # 16 Dec 2026 (owner's run on beta.13): a bare host:4540 times out when the dashboard listens on the server PC only.
+    # With no https:// given, try the address the Sonomill page usually opens with (Tailscale Serve: https://<host>/sonomill)
+    # before giving up. Only "no answer at all" moves on; an answer from Sonomill (a wrong code) stops at once.
+    $tries = @(@{ url = $pairUrl; base = $base })
+    if (-not $base) { $tries += @{ url = ('https://{0}/sonomill/api/worker/pair' -f $serverHost); base = ('https://{0}/sonomill' -f $serverHost) } }
+    $paired = $null; $unreached = @()
+    foreach ($t in $tries) {
+        try {
+            $paired = Invoke-RestMethod -Method Post -Uri $t.url -Body $pairBody -ContentType 'application/json' -TimeoutSec 20 `
+                -Headers @{ 'X-Sonomill' = '1' }
+            if ($t.base -and $t.base -ne $base) { Write-Output "Reached the server through $($t.base), the address the Sonomill page opens with." }
+            $base = $t.base; $pairUrl = $t.url
+            break
+        } catch {
+            $err = $_
+            $why = $err.ErrorDetails.Message
+            $fromSonomill = $false
+            try { $why = ($why | ConvertFrom-Json).error; $fromSonomill = [bool]$why } catch { }
+            if (-not $err.Exception.Response -or ($t.url -ne $tries[0].url -and -not $fromSonomill)) {
+                # no answer (timed out or refused), or the fallback reached something that isn't Sonomill
+                $unreached += "$($t.url) ($($err.Exception.Message))"
+                continue
+            }
+            if (-not $why) { $why = $err.Exception.Message }
+            Fail "Pairing didn't work: $why"
+        }
+    }
+    if (-not $paired) {
+        Fail ("Couldn't reach the Sonomill server at " + ($unreached -join ' or ') + ". Copy the command from " +
+              "Settings > Worker again, which shows the address that page opens with, and check that the page opens in a " +
+              "browser on this computer (with Tailscale on, if you use it).")
     }
     $token = [string]$paired.token
     if ($token.Length -lt 40) { Fail 'The server sent no usable token. Make a new pairing code and try again.' }
@@ -181,8 +233,15 @@ if ($services.comfy -and -not $services.comfy.start) {
 }
 
 $config = [ordered]@{ bind_address = $BindAddress; port = $Port; token_file = $tokenDest; services_file = $servicesPath; profile = $WorkerProfile }
+# 15 Dec 2026 (roadmap 37b): the Sonomill version these files came from, so the server can show it (Settings > Worker).
+$initFile = Join-Path (Split-Path $sourceDir -Parent) 'sonomill\__init__.py'
+if (Test-Path -LiteralPath $initFile) {
+    $verMatch = [regex]::Match((Get-Content -LiteralPath $initFile -Raw), '__version__\s*=\s*["'']([^"'']+)["'']')
+    if ($verMatch.Success) { $config.version = $verMatch.Groups[1].Value }
+}
 # 14 Dec 2026 (roadmap 41e): the server's address, for the Worker window (worker-window.pyw) to ask how it stands.
-if ($serverHost) { $config.server = 'http://{0}:{1}' -f $serverHost, $serverPort }
+# 16 Dec 2026: with the page's https address (Tailscale Serve), the window asks there too (the listener page passes it on).
+if ($base) { $config.server = $base } elseif ($serverHost) { $config.server = 'http://{0}:{1}' -f $serverHost, $serverPort }
 $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding utf8
 
 # Restrict the token file to the current Windows account.

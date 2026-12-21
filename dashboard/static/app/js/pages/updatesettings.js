@@ -1,6 +1,7 @@
 // updatesettings.js - Settings > Updates (#/settings/updates), 14 Dec 2026, roadmaps 29 and 30. Data and actions: panels\updates.py,
 // which reads updatecheck.py and updater.py. Shows the installed and newest version, checks now, asks the updater to install
-// (Install now; the separate updater does the work at its next tick), shows the last install, and edits config.json "updates"
+// (Install now; the separate updater does the work, started at once on Windows since 15 Dec, and the page follows it
+// until it ends), shows the last install, and edits config.json "updates"
 // (check, channel, install by itself, window, minor updates). Each change saves at once. Built from the shared pieces
 // (section, seg, cs-check, .btn, confirmDialog, toast) like Settings > Lyrics.
 import { esc } from '../util.js';
@@ -33,12 +34,30 @@ const LAYOUT_HELP = {
   pipx: 'This is a pipx install. Update it with pipx upgrade sonomill.',
 };
 
+// 15 Dec 2026: Install now starts the updater at once on Windows; until the run ends the page says where it stands and
+// checks again by itself every few seconds (it keeps trying while the update restarts the dashboard).
+const POLL_MS = 8000;
+const STEP = { checks: 'checking the release', backup: 'backing up', probe: 'checking what runs now', switch: 'switching to the new version', health: 'checking that everything answers', rollback: 'going back' };
+const hhmm = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+function progressHtml(p) {
+  if (p.state === 'installing') {
+    return `<p class="up-how" role="status">Installing ${esc(p.version)}${STEP[p.step] ? ', ' + esc(STEP[p.step]) : ''}. The dashboard and the listener page stop for a few minutes; this page checks again by itself.</p>`;
+  }
+  const when = p.starting_now ? 'Starting now.'
+    : p.starts_by && p.starts_by > Date.now() / 1000 ? `Starts by ${esc(hhmm(p.starts_by))}.`
+    : 'Starts within 15 minutes, when the updater runs.';
+  return `<p class="up-how" role="status">Install of ${esc(p.version)} queued. ${when} <button type="button" class="btn" id="up-cancel">Cancel</button></p>`;
+}
+
 function updaterHtml(d) {
   const u = d.updater || {}, last = u.last, out = [];
-  if (u.request) out.push(`<p class="up-how">Waiting for the updater to install ${esc(u.request.tag)}. It runs every 15 minutes. <button type="button" class="btn" id="up-cancel">Cancel</button></p>`);
+  const p = u.progress || {};
+  if (p.state) out.push(progressHtml(p));
+  else if (u.request) out.push(`<p class="up-how">Waiting for the updater to install ${esc(u.request.tag)}. It runs every 15 minutes. <button type="button" class="btn" id="up-cancel">Cancel</button></p>`);
   if (LAYOUT_HELP[u.layout]) out.push(`<p class="up-need">${esc(LAYOUT_HELP[u.layout])}</p>`);
   else if (!u.running) out.push(`<p class="up-need">The updater hasn't run in the last hour, so Install now waits until it does. On Windows, run <code>contrib\\windows\\Register-UpdaterTask.ps1</code> once; other setups are in docs/UPDATING.md.</p>`);
-  if (last) out.push(`<p class="faint">Last install: ${esc(RESULT[last.result] || last.result)}, ${esc(last.from_version)} to ${esc(last.to_version)}${last.ended_at ? ', ' + esc(ago(Date.now() / 1000 - last.ended_at)) : ''}. ${esc(last.message || '')}</p>`);
+  if (last && !(p.state === 'installing')) out.push(`<p class="faint">Last install: ${esc(RESULT[last.result] || last.result)}, ${esc(last.from_version)} to ${esc(last.to_version)}${last.ended_at ? ', ' + esc(ago(Date.now() / 1000 - last.ended_at)) : ''}. ${esc(last.message || '')}</p>`);
   return out.join('');
 }
 
@@ -46,7 +65,9 @@ function nowHtml(d) {
   const l = d.latest;
   let lead;
   if (!d.enabled) lead = 'The weekly check is off, so Sonomill does not look for new versions.';
+  else if (d.updater && d.updater.progress && d.updater.progress.state === 'installing') lead = `Installing Sonomill ${d.updater.progress.version}. You have ${d.installed} until it finishes.`;
   else if (d.newer) lead = `Sonomill ${l.version} is out. You have ${d.installed}.`;
+  else if (d.channel === 'stable' && d.installed_beta) lead = `You have the Beta ${d.installed}. On Stable it stays on this version until ${d.stable_from} or newer is released, then updates as usual.`;
   else if (d.checked_at) lead = `You have the newest ${d.channel === 'beta' ? 'version on the Beta channel' : 'version'}, ${d.installed}.`;
   else lead = `You have ${d.installed}. Sonomill has not checked for a newer version yet.`;
   const when = d.checked_at ? `Last checked ${ago(Date.now() / 1000 - d.checked_at)}.` : '';
@@ -54,7 +75,7 @@ function nowHtml(d) {
     ${d.error && d.enabled ? `<p class="up-need">The last check could not reach GitHub. Sonomill tries again in a few hours.</p>` : ''}
     ${d.newer && d.updater && !d.updater.can_install ? `<p class="up-how">${esc(d.updater.why_not)}.</p>` : ''}
     <div class="up-row">
-      ${d.newer && d.updater && d.updater.can_install && !d.updater.request ? `<button type="button" class="btn pri" id="up-install">Install ${esc(l.version)}</button>` : ''}
+      ${d.newer && d.updater && d.updater.can_install && !d.updater.request && !(d.updater.progress && d.updater.progress.state) ? `<button type="button" class="btn pri" id="up-install">Install ${esc(l.version)}</button>` : ''}
       ${d.newer ? `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">See what's new</a>` : ''}
       <button type="button" class="btn" id="up-check" ${d.enabled ? '' : 'disabled'}>Check now</button>
       <span class="faint">${esc(when)}</span>
@@ -86,7 +107,20 @@ export function mount(root) {
     ${section({ id: 'up-rules', ic: 'sliders', title: 'Update settings', sub: 'saved as soon as you change them', cls: 'full', body: waiting('Loading') })}
   </div>`;
   tickWaits(root);
-  let d = null, gone = false, busy = false;
+  let d = null, gone = false, busy = false, timer = 0, watching = null, misses = 0;
+  const stage = x => (x && x.updater && x.updater.progress && x.updater.progress.state) || null;
+  // keep checking while an install is queued or running; when it ends, say how it went
+  const follow = () => {
+    clearTimeout(timer);
+    const st = stage(d);
+    if (st) watching = d.updater.progress.version;
+    else if (watching) {
+      const last = (d.updater && d.updater.last) || {};
+      toast(last.result === 'done' ? `Sonomill ${last.to_version} is installed` : `Update ended: ${RESULT[last.result] || last.result || 'see below'}`);
+      watching = null;
+    }
+    if (st && !gone) timer = setTimeout(load, POLL_MS);
+  };
 
   const draw = () => {
     bodyOf(root, 'up-now').innerHTML = nowHtml(d);
@@ -101,8 +135,14 @@ export function mount(root) {
       const res = await getJSON('/api/panel/updates?fresh=1');
       if (gone) return;
       if (!res.data) throw new Error(res.summary || 'no data');
-      d = res.data; draw();
+      d = res.data; misses = 0; draw(); follow();
     } catch (e) {
+      if (gone) return;
+      if (watching && misses++ < 60) {        // the update stops the dashboard for a few minutes: keep trying
+        bodyOf(root, 'up-now').innerHTML = `<p class="up-how" role="status">Installing ${esc(watching)}. The dashboard is restarting; this page checks again by itself.</p>`;
+        clearTimeout(timer); timer = setTimeout(load, POLL_MS);
+        return;
+      }
       bodyOf(root, 'up-now').innerHTML = unavailable('the update status (' + (e.message || e) + ')');
       bodyOf(root, 'up-rules').innerHTML = '';
     }
@@ -145,5 +185,5 @@ export function mount(root) {
   root.addEventListener('click', click);
   root.addEventListener('change', change);
   load();
-  return () => { gone = true; root.removeEventListener('click', click); root.removeEventListener('change', change); };
+  return () => { gone = true; clearTimeout(timer); root.removeEventListener('click', click); root.removeEventListener('change', change); };
 }

@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "dashboard"))
 
-import cover_settings as S  # noqa: E402
-import cover_router as R  # noqa: E402
+from sonomill.covers import settings as S  # noqa: E402
+from sonomill.covers import router as R  # noqa: E402
 
 
 def noisy(w, h, seed=1):

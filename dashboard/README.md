@@ -3,7 +3,7 @@
 The dashboard is the project's status and control surface. It runs from dashboard/server.py on port 4540, using Python's standard library.
 
 - Main interface: http://127.0.0.1:4540/ on this PC or http://100.x.y.z:4540/ over the tailnet. The old /next path remains an alias.
-- The standalone cover-review route /review remains available. (The classic /legacy page was removed on 14 Dec 2026.)
+- Covers are reviewed in Library > Cover review. (The classic /legacy page was removed on 14 Dec 2026 and the old /review cover page on 15 Dec 2026.)
 - Seven fixed pages (redesign of 21 Nov 2026): **Home**, **Listening**, **Library** (Tagging, Covers, Cover review, Navidrome, Talk), **Photos**, **System** (Health, Ask, Jobs, Machines, Backups, Logs) and **Project** (Git, Lab, Map), plus Settings. Since 21 Nov 2026 also **Listeners** (People, Add someone, Access): multi-user control, see DEVELOPMENT.md. Old addresses such as #/events, #/server or #/navidrome redirect to their new place.
 - Panels in dashboard\panels are data sources. They no longer create pages, tabs or cards. The one exception is Project › Lab, which shows trial panels as raw cards until the owner promotes one.
 - Alerts carry a tier: data at risk, not answering, worth a look, or dashboard and Lab. Dashboard and Lab notices never count in the headline, the bell or the sidebar dots.

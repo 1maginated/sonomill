@@ -29,7 +29,8 @@ class InstalledVersion(unittest.TestCase):
         (self.root / H.MANIFEST).write_text(json.dumps({"version": version, "files": {}}), encoding="utf-8")
 
     def test_checkout_reads_the_package(self):
-        self.assertEqual(U.installed(ROOT), PKG)
+        # on a server sitting on a Beta tag (Beta channel, 15 Dec 2026) the checkout reports that Beta instead
+        self.assertIn(U.installed(ROOT), [PKG] + U.head_tags(ROOT))
 
     def test_home_without_package_reads_the_manifest(self):
         self.manifest("0.2.1")
