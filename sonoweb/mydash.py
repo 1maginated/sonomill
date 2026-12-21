@@ -141,7 +141,7 @@ def numbers(uid):
     """30 Nov 2026: the headline numbers, from the same helper the admin Listeners page uses (C:\\navidrome\\listenstats.py),
     so both pages agree: Navidrome plays for 7 days, 14 days and all time, library songs, and source songs on disk."""
     from sonomill.listening import listenstats
-    return listenstats.numbers(uid, srcmod=_srcmod())
+    return listenstats.numbers(uid, srcmod=_srcmod(), wait=False)   # 21 Dec 2026 (69): never wait on a database copy
 
 
 # ------------------------------------------------------------------------------------------------------------ taste
@@ -663,8 +663,9 @@ def save_prefs(uid, changes):
 
 
 # ------------------------------------------------------------------------------------------------------------ all
-def overview(user, sub=None):
-    """Everything the Home tab shows, each part on its own so one broken file never blanks the page."""
+def overview(user, sub=None, timing=None):
+    """Everything the Home tab shows, each part on its own so one broken file never blanks the page. timing: a dict that
+    gets each part's milliseconds (21 Dec 2026, roadmap 69: sent as Server-Timing, logged when the whole is slow)."""
     uid = user["uid"]
     out = {"name": user.get("name") or user["username"]}
     parts = [("numbers", lambda: numbers(uid)), ("stats", lambda: stats(uid)), ("taste", lambda: taste(uid)), ("discovery", lambda: discovery(uid)),
@@ -673,10 +674,13 @@ def overview(user, sub=None):
         parts.append(("mixes", lambda: mixes(user, sub)))
         parts.append(("now", lambda: now(user, sub)))
     for key, fn in parts:
+        t = time.perf_counter()
         try:
             out[key] = fn()
         except Exception as e:                       # noqa: BLE001  shown as "unavailable" on that card only
             out[key] = {"error": "Couldn't read this right now (%s)." % type(e).__name__}
+        if timing is not None:
+            timing[key] = round((time.perf_counter() - t) * 1000, 1)
     out["platforms"] = [{"id": k, "name": v[0]} for k, v in PLATFORMS.items()]
     out["self_sources"] = S.dash()["self_sources"]
     return out

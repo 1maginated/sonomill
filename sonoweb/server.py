@@ -50,6 +50,19 @@ def header_value(v):
     return str(v).replace("\r", "").replace("\n", "")
 
 
+HOME_SLOW_MS = 2000      # 21 Dec 2026 (roadmap 69): a Home load slower than this is logged with each card's time
+
+
+def home_timing(timing, slow_ms=HOME_SLOW_MS, logf=None):
+    """The Server-Timing header for GET /api/home ("numbers;dur=12.3, stats;dur=0.4, ..."), so the browser's Network tab
+    shows which card is slow; a slow load is also written to the log. Only card names and times: nothing about the
+    listener."""
+    total = sum(timing.values())
+    if total >= slow_ms:
+        (logf or log)("slow Home load: %.0f ms (%s)" % (total, ", ".join("%s %.0f" % kv for kv in timing.items())))
+    return ", ".join("%s;dur=%.1f" % (k, v) for k, v in timing.items() if re.match(r"^[a-z_]+$", k))
+
+
 def log(msg):
     line = "%s %s" % (time.strftime("%Y-%m-%d %H:%M:%S"), msg)
     try:
@@ -552,6 +565,7 @@ class ApiError(Exception):
 
 
 class Handler(BaseHTTPRequestHandler):
+    server_timing = None             # 21 Dec 2026 (roadmap 69): set by GET /api/home
     timeout = 10
 
     server_version = "Sonomill"
@@ -791,7 +805,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._admin_proxy("GET", path)
             if not path.startswith("/api/"):
                 return self._static(path)
-            return self._send(200, self.route_get(path))
+            self.server_timing = None                     # one handler serves many requests on a kept-alive connection
+            body = self.route_get(path)
+            return self._send(200, body, extra={"Server-Timing": self.server_timing} if self.server_timing else None)
         except ApiError as e:
             if path and path.startswith("/admin"):          # 30 Nov 2026: why the Admin tab stays on "Loading the dashboard"
                 log("admin %s %d %s (%s)" % (self.command, e.code, path[:100], e.msg))
@@ -1061,7 +1077,10 @@ class Handler(BaseHTTPRequestHandler):
             if not S.dash()["enabled"]:
                 return {"enabled": False}
             from sonoweb import mydash
-            return dict(mydash.overview(s["user"], ndclient.Subsonic(s["user"])), enabled=True)
+            timing = {}
+            out = dict(mydash.overview(s["user"], ndclient.Subsonic(s["user"]), timing=timing), enabled=True)
+            self.server_timing = home_timing(timing)
+            return out
         if path == "/api/me":
             return self._me(self._session())
         if path == "/api/me/look" or path.startswith("/api/me/look/picture/"):     # 14 Dec 2026 (item 26)
