@@ -26,8 +26,8 @@ PAGE, TAB, SLOT, ICON = "settings", "server", "main", "sliders"
 _MAX_BYTES = 64 * 1024
 _KEEP_BACKUPS = 10
 _BACKUP_TAG = ".bak-server-config-"
-# Settings that decide who gets in or hold a login. Changing them is allowed for every admin; the owner just hears about it.
-GUARD = ("admin_web", "listener_web.blocked_logins", "listener_web.trusted_proxies", "ytdlp_cookies")
+# Settings that decide who gets in or hold a login: admin_alert.GUARD, shared with Settings > Connections (roadmap 66 A1).
+GUARD = admin_alert.GUARD
 _MISSING = object()
 
 
@@ -63,7 +63,7 @@ def _dig(d, path):
 
 
 def _is_guard(name):
-    return any(name == g or name.startswith(g + ".") or g.startswith(name + ".") for g in GUARD)
+    return admin_alert.is_guard(name)
 
 
 def _prune_backups(path):

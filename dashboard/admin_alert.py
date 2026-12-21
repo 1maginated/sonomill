@@ -8,6 +8,15 @@ import threading
 from pathlib import Path
 
 TITLE = "Sonomill security setting changed"
+# Settings that decide who gets in or hold a login (13 Dec 2026, item 18). Changing them is allowed for every admin; the owner
+# just hears about it. One list for every screen that edits them (roadmap 66 A1, 20 Dec 2026): Settings > Server config and
+# Settings > Connections.
+GUARD = ("admin_web", "listener_web.blocked_logins", "listener_web.trusted_proxies", "ytdlp_cookies")
+
+
+def is_guard(name):
+    """True for a dotted config name that is, holds or sits inside one of GUARD."""
+    return any(name == g or name.startswith(g + ".") or g.startswith(name + ".") for g in GUARD)
 
 
 def _send(title, text):
