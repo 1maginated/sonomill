@@ -13,10 +13,10 @@ import admin_setup as A  # noqa: E402
 from sonomill import home as H  # noqa: E402
 
 FRESH = {"owner_linked": False, "scripts_login": False, "music_exists": True, "music_writable": True,
-         "music_free_gb": 60.0, "music_stop_gb": 10.0, "main_link": False, "songs": False, "backup_local": True,
+         "music_free_gb": 60.0, "music_stop_gb": 10.0, "playlist_link": False, "songs": False, "backup_local": True,
          "backup_same_disk": True, "backup_ok": False, "backup_off": False, "restic": False, "alerts": False,
          "contact": False, "phone": False, "own_songs": 0, "tag_others_chosen": False, "tag_others": False}
-READY = dict(FRESH, owner_linked=True, scripts_login=True, main_link=True, songs=True, backup_same_disk=False,
+READY = dict(FRESH, owner_linked=True, scripts_login=True, playlist_link=True, songs=True, backup_same_disk=False,
              backup_ok=True, restic=True, alerts=True, contact=True, phone=True,
              startup={"how": "windows", "can_switch": True, "on": True, "title": "Starts when you sign in"})
 
@@ -79,11 +79,11 @@ class NewInstall(unittest.TestCase):
         self.assertTrue(A.is_new(FRESH, {}))
 
     def test_existing_install_is_not_new(self):
-        for k in ("main_link", "songs", "backup_ok"):
+        for k in ("playlist_link", "songs", "backup_ok"):
             self.assertFalse(A.is_new(dict(FRESH, **{k: True}), {}), k)
 
     def test_unreadable_counts_as_not_new(self):
-        self.assertFalse(A.is_new(dict(FRESH, main_link=None), {}))
+        self.assertFalse(A.is_new(dict(FRESH, playlist_link=None), {}))
         self.assertFalse(A.is_new({}, {}))
 
     def test_closed_guide_does_not_reopen(self):
@@ -163,7 +163,7 @@ class Helpers(unittest.TestCase):
 
     def test_facts_never_raise(self):
         f = A.facts()
-        for k in ("owner_linked", "scripts_login", "music_exists", "main_link", "songs", "alerts", "contact", "phone",
+        for k in ("owner_linked", "scripts_login", "music_exists", "playlist_link", "songs", "alerts", "contact", "phone",
                   "own_songs", "tag_others_chosen"):
             self.assertIn(k, f)
 

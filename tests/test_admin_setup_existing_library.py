@@ -26,7 +26,7 @@ class ExistingLibrary(unittest.TestCase):
         self.assertEqual(A.summary(list(s.values()))["required_total"], 3)
 
     def test_setup_can_finish_without_a_playlist(self):
-        f = dict(READY, main_link=False, own_songs=1000, sono_songs=False)
+        f = dict(READY, playlist_link=False, own_songs=1000, sono_songs=False)
         steps = A.evaluate(f, {"kept_password": 1, "alert_seen": 1})
         self.assertTrue(A.summary(steps)["done"])
 
@@ -36,7 +36,7 @@ class ExistingLibrary(unittest.TestCase):
         self.assertEqual(s["playlist"]["text"], "No playlist link yet.")
 
     def test_a_saved_link_is_done_either_way(self):
-        s = by_id(A.evaluate(dict(LIBRARY, main_link=True), {}))
+        s = by_id(A.evaluate(dict(LIBRARY, playlist_link=True), {}))
         self.assertEqual((s["playlist"]["kind"], s["playlist"]["status"]), (A.REQUIRED, "done"))
 
     def test_the_optional_playlist_can_be_skipped(self):

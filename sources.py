@@ -19,8 +19,8 @@ This module owns the per-user side:
     python sources.py refresh --uid u2 [--dry-run]   read and (unless --dry-run) accept that user's sources
     python sources.py sync [--dry-run]               task-wrapper step: one user per run (round robin; the owner
                                                      only while they have extra playlists),
-                                                     refresh, then download up to the user's budget; exits at once
-                                                     while multi-user is off or no other user exists; holds downloads
+                                                     refresh, then download up to the user's budget; with
+                                                     multi-user off only the owner's extra playlists; holds downloads
                                                      back below the storage guard's library floor
                                                      (diskguard.py; 10 GB by default)
     python sources.py refs                           reference counts summary (read-only)
@@ -562,10 +562,13 @@ def _lock(vid):
     return p
 
 
-def _next_user(state_file):
+def _next_user(state_file, multi=True):
     """Round robin over the enabled non-owner users, one per wrapper run (plan 5.6). The owner joins the rotation only
-    while they have extra playlists (25 Nov 2026); with none, the rotation is exactly as before."""
-    others = [u["uid"] for u in users.all() if u["uid"] != users.OWNER_UID or own_sources(u["uid"])]
+    while they have extra playlists (25 Nov 2026); with none, the rotation is exactly as before. With multi-user off
+    (multi=False) only the owner's extra playlists are read (21 Dec 2026, onboarding testing B: a single-user install's
+    second playlist used to never download)."""
+    others = [u["uid"] for u in users.all() if (u["uid"] != users.OWNER_UID and multi) or
+              (u["uid"] == users.OWNER_UID and own_sources(u["uid"]))]
     if not others:
         return None
     try:
@@ -577,10 +580,8 @@ def _next_user(state_file):
 
 
 def sync(dry=False, log=print, budget_s=SYNC_BUDGET_S):
-    if not users.multiuser():
-        return 0                                    # dormant until multi-user is switched on
     rr = SOURCES_DIR / "round-robin.json"
-    uid = _next_user(rr)
+    uid = _next_user(rr, users.multiuser())        # multi-user off: only the owner's extra playlists
     if uid is None:
         return 0
     t0 = time.time()

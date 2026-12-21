@@ -1,8 +1,10 @@
 // setupguide.js - Settings > Get started (15 Dec 2026, roadmap 44c): the admin's first-run guide.
 // The checks run on the server (admin_setup.py, read through the "setup" panel); this page only draws them and sends the guide's
-// own small actions (skip, later, hide, "I've kept the password", "I got it"). Two steps act right here: "This is me" signs in
-// to Navidrome once (listeners panel, link_me) and "First sync" asks the scheduler to start the sync now (tasks panel, run_now).
-// Every other step opens the screen that already does it. Plan: docs/designs/admin-onboarding.md.
+// own small actions (skip, later, hide, "I've kept the password", "I got it"). Three steps act right here: "This is me" signs in
+// to Navidrome once (listeners panel, link_me), "Your first playlist" saves the link (listeners panel, add_source, 21 Dec 2026:
+// adding it on People left the guide) and "First sync" asks the scheduler to start the sync now (tasks panel, run_now).
+// Every other step opens the screen that already does it, and that screen shows a way back here (app.js, guideback).
+// Plan: docs/designs/admin-onboarding.md.
 import { esc } from '../util.js';
 import { getJSON, post } from '../api.js';
 import { icon } from '../ui/icon.js';
@@ -14,7 +16,7 @@ import { hrefFor, go } from '../router.js';
 
 const WORD = { done: 'Done', todo: 'Not yet', unknown: "Can't tell", skipped: 'Skipped', later: 'Later' };
 const OPEN = {   // the button that opens a step's own screen
-  me: 'Open People', music: 'Open Storage', playlist: 'Add the link', sync: 'Open Schedule', backups: 'Open Storage and backups',
+  me: 'Open People', music: 'Open Storage', playlist: 'Open People', sync: 'Open Schedule', backups: 'Open Storage and backups',
   alerts: 'Open Alerts', contact: 'Open Services and keys', phone: 'Open Connections',
 };
 
@@ -41,13 +43,29 @@ function meForm() {
       <div class="sg-acts"><button type="submit" class="btn pri sm">This is me</button></div></form>`;
 }
 
-function stepHtml(s, n, st) {
+function playlistForm() {
+  return `<form class="sg-form" data-playlist>
+      <label class="sg-lab" for="sg-pl-link">YouTube playlist link</label>
+      <input class="inp plain" id="sg-pl-link" name="youtube" type="url" inputmode="url" placeholder="https://www.youtube.com/playlist?list=…" required>
+      <label class="sg-lab" for="sg-pl-name">Name <span class="sg-opt">(optional)</span></label>
+      <input class="inp plain" id="sg-pl-name" name="name" maxlength="60" autocomplete="off">
+      <p class="sx-foot">Any playlist works. You can add more later on Listeners &gt; People.</p>
+      <div class="sg-acts"><button type="submit" class="btn pri sm">Add playlist</button></div></form>`;
+}
+
+// 21 Dec 2026 (onboarding testing): a step's own screen shows "Back to Get started" (app.js reads this key)
+export const GUIDE_BACK_KEY = 'sono.guideBack';
+const markBack = () => { try { sessionStorage.setItem(GUIDE_BACK_KEY, String(Date.now())); } catch (e) { /* private mode */ } };
+
+function stepHtml(s, n, st, steps) {
   const href = whereHref(s.where), open = !(s.status === 'done' || s.status === 'skipped');
   const acts = [];
-  if (s.id === 'sync' && open) acts.push('<button type="button" class="btn pri sm" data-run-sync>Start it now</button>');
+  // 21 Dec 2026 (testing, 12): "Start it now" only once there is a playlist to sync
+  const havePlaylist = (steps || []).some(x => x.id === 'playlist' && x.status === 'done');
+  if (s.id === 'sync' && open && havePlaylist) acts.push('<button type="button" class="btn pri sm" data-run-sync>Start it now</button>');
   if (s.id === 'backups' && open && !st.kept_password) acts.push('<button type="button" class="btn sm" data-do="kept_password">I\'ve kept the password</button>');
   if (s.id === 'alerts' && open && !st.alert_seen) acts.push('<button type="button" class="btn sm" data-do="alert_seen">I got the test</button>');
-  if (href && open && s.id !== 'me') acts.push(`<a class="btn sm" href="${esc(href)}">${esc(OPEN[s.id] || 'Open')}</a>`);
+  if (href && open && s.id !== 'me' && s.id !== 'playlist') acts.push(`<a class="btn sm" data-guide-open href="${esc(href)}">${esc(OPEN[s.id] || 'Open')}</a>`);
   if (s.kind === 'recommended' && s.status === 'skipped') acts.push(`<button type="button" class="btn sm" data-do="unskip" data-step="${esc(s.id)}">Undo skip</button>`);
   else if (s.kind === 'recommended' && open) acts.push(`<button type="button" class="btn sm sg-quiet" data-do="skip" data-step="${esc(s.id)}">Skip</button>`);
   return `<li class="sg-step" data-s="${esc(s.status)}" id="sg-${esc(s.id)}">
@@ -57,6 +75,7 @@ function stepHtml(s, n, st) {
         ${open ? `<p class="sg-why">${esc(s.why)}</p>` : ''}
         ${s.text ? `<p class="sg-now">${esc(s.text)}</p>` : ''}
         ${s.id === 'me' && open ? meForm() : ''}
+        ${s.id === 'playlist' && open ? playlistForm() : ''}
         ${acts.length ? `<div class="sg-acts">${acts.join('')}</div>` : ''}
         <p class="sg-msg" data-msg="${esc(s.id)}" role="status" hidden></p>
       </div></li>`;
@@ -67,7 +86,7 @@ function laterHtml(s) {
   // 15 Dec 2026: a Later step can carry a live state (the second computer: Connected, Switched off, Not reachable)
   const badge = s.badge ? statusPill(s.tone || 'info', s.badge) : '';
   return `<li class="sg-later"><div><b>${esc(s.title)}</b><span>${esc(s.why)}</span>${badge ? `<p class="sg-badge">${badge}</p>` : ''}</div>
-    ${href ? `<a class="ib flat" href="${esc(href)}" aria-label="Open ${esc(s.title)}">${icon('arrow-right')}</a>` : ''}</li>`;
+    ${href ? `<a class="ib flat" data-guide-open href="${esc(href)}" aria-label="Open ${esc(s.title)}">${icon('arrow-right')}</a>` : ''}</li>`;
 }
 
 export function guideHtml(d) {
@@ -87,8 +106,8 @@ export function guideHtml(d) {
     ? '<button type="button" class="btn sm sg-quiet" data-do="show">Show it on Home again</button>'
     : '<button type="button" class="btn sm" data-do="later">I\'ll do this later</button><button type="button" class="btn sm sg-quiet" data-do="hide">Don\'t show this again</button>');
   return `${head}
-    <h3 class="sg-h">Needed</h3><ol class="sg-list">${req.map((s, i) => stepHtml(s, i + 1, st)).join('')}</ol>
-    <h3 class="sg-h">Recommended</h3><ol class="sg-list" start="5">${rec.map((s, i) => stepHtml(s, i + 1 + req.length, st)).join('')}</ol>
+    <h3 class="sg-h">Needed</h3><ol class="sg-list">${req.map((s, i) => stepHtml(s, i + 1, st, d.steps)).join('')}</ol>
+    <h3 class="sg-h">Recommended</h3><ol class="sg-list" start="5">${rec.map((s, i) => stepHtml(s, i + 1 + req.length, st, d.steps)).join('')}</ol>
     <h3 class="sg-h">Later, when you want</h3><ul class="sg-laters">${later.map(laterHtml).join('')}</ul>
     ${dismiss ? `<div class="sg-acts sg-foot">${dismiss}</div>` : ''}`;
 }
@@ -134,6 +153,25 @@ export function mount(root) {
     } finally { btn.disabled = false; }
   }
 
+  async function addPlaylist(form, confirmed) {
+    const payload = { uid: 'u1', youtube: form.youtube.value.trim(), name: form.name.value.trim() };   // u1: the owner (users.py)
+    if (confirmed) payload.confirmed = true;
+    const btn = form.querySelector('[type=submit]');
+    btn.disabled = true;
+    say('playlist', 'Saving…');
+    try {
+      const r = await post('/api/action/listeners/add_source', payload);
+      form.youtube.value = ''; form.name.value = '';
+      say('playlist', r.message || 'Saved.');
+      load();
+    } catch (e) {
+      if (e.status === 409 && e.data && e.data.needs_confirm) {
+        say('playlist', '');
+        if (await confirmDialog({ title: 'Add this playlist?', message: e.data.needs_confirm, confirmLabel: 'Add playlist' })) return addPlaylist(form, true);
+      } else say('playlist', e.message || 'Not saved');
+    } finally { btn.disabled = false; }
+  }
+
   async function runSync(btn) {
     btn.disabled = true;
     try { say('sync', (await post('/api/action/tasks/run_now', { job: 'library-sync' })).message || 'Started.'); }
@@ -142,15 +180,21 @@ export function mount(root) {
   }
 
   const onClick = ev => {
+    if (ev.target.closest('a[data-guide-open]')) { markBack(); return; }
     const b = ev.target.closest('button');
     if (!b || !body.contains(b)) return;
     if (b.dataset.do) guide(b.dataset.do, b.dataset.step);
     else if (b.hasAttribute('data-run-sync')) runSync(b);
   };
-  const onSubmit = ev => { const f = ev.target.closest('form[data-me]'); if (f) { ev.preventDefault(); linkMe(f, false); } };
+  const onSubmit = ev => {
+    const f = ev.target.closest('form[data-me]'), pl = ev.target.closest('form[data-playlist]');
+    if (f) { ev.preventDefault(); linkMe(f, false); }
+    else if (pl) { ev.preventDefault(); addPlaylist(pl, false); }
+  };
   root.addEventListener('click', onClick);
   root.addEventListener('submit', onSubmit);
   document.body.dataset.setupGuide = 'open';   // updatepopup.js waits while this is set
+  try { sessionStorage.removeItem(GUIDE_BACK_KEY); } catch (e) { /* private mode */ }
   load();
   return () => { alive = false; delete document.body.dataset.setupGuide; root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit); };
 }

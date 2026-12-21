@@ -105,8 +105,9 @@ class GuidePage(unittest.TestCase):
         self.assertIn('data-do="unskip" data-step="alerts"', self.html(status(skipped=("alerts",))))
 
     def test_sync_and_promises(self):
-        h = self.html(status())
+        h = self.html(status(done=("playlist",)))
         self.assertIn("data-run-sync", h)
+        self.assertNotIn("data-run-sync", self.html(status()))      # 21 Dec 2026 (testing, 12): nothing to sync yet
         self.assertIn('data-do="kept_password"', h)
         self.assertIn('data-do="alert_seen"', h)
         h2 = self.html(status(st={"kept_password": 1, "alert_seen": 1}))
