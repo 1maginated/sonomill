@@ -150,6 +150,21 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .md-row small + small { margin-top: var(--s1); }
 .md-row code { overflow-wrap: anywhere; }
 @media (pointer: coarse), (max-width: 767px) { .md-row { min-height: 44px; } }
+/* ---------- AI services: Settings > AI models (21 Dec 2026, roadmap 63; pages/modelsettings.js, uses the Worker pieces) ---------- */
+.ai-svc { display: grid; gap: var(--s2); padding-block: var(--s3); border-top: 1px solid var(--line); }
+.ai-svc:first-child { border-top: 0; padding-top: 0; }
+.ai-svc .cs-check b { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.ai-svc code { overflow-wrap: anywhere; }
+.ai-svc .wk-actions { margin-top: var(--s1); }
+.ai-res { min-width: 0; overflow-wrap: anywhere; }
+.ai-order { margin: var(--s3) 0 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
+.ai-order li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); }
+.ai-moves { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.ai-h { margin: var(--s5) 0 var(--s2); font-size: var(--fs-body); font-weight: var(--fw-strong); }
+.ai-jobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s4) var(--s5); }
+.ai-job { display: grid; gap: var(--s1); align-content: start; }
+.ai-job select.inp { max-width: 100%; }
+@media (pointer: coarse), (max-width: 767px) { .ai-svc .btn, .ai-svc .inp, .ai-order .btn, .ai-job .inp { min-height: 44px; } }
 
 /* ---------- Lyrics: Settings > Lyrics (9 Dec 2026, pages/lyricssettings.js; roadmap 16; shares the .cs and .wk form pieces) ---------- */
 .ly-lead { margin: 0; font-size: var(--fs-lead); line-height: var(--lh-lead); text-wrap: pretty; overflow-wrap: anywhere; }

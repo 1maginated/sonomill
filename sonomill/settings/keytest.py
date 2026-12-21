@@ -10,7 +10,7 @@ What each test sends, and where (a key only ever goes to its own service):
   mal_client_id          one anime search on api.myanimelist.net
   acoustid_key           a lookup with an empty fingerprint on api.acoustid.org: a wrong key is refused before the
                          fingerprint is read, so "invalid fingerprint" means the key was accepted
-  ai_api_key             GET <ai_url>/models, only when ai_backend is "openai" and ai_url is set (sonokeys.llm_headers)
+  ai_api_key             GET <hosted service address>/models (Settings > AI models; sonomill.models.services)
   freellm_key            GET /v1/models on the FreeLLMAPI gateway on this PC (port 31415)
   cloudflare_*           one Workers AI model search on api.cloudflare.com with the account ID and token together
   lidarr_*               Lidarr's system status at the saved address
@@ -153,17 +153,15 @@ def _models(service, url, headers, http):
 
 
 def _hosted_ai(http):
-    import sonopaths
-    if not (sonopaths.CFG.get("ai_url") or "").strip():       # LM Studio and Ollama need no key; it is only for ai_url
-        return None, ("Nothing to test against yet: this key is only sent to ai_url with ai_backend \"openai\" "
-                      "(Settings > AI models).")
-    base = sonopaths.llm_base()
-    url = (base or "").rstrip("/") + "/models"
-    headers = sonokeys.llm_headers(url) if base else {}
-    if not headers:
-        return None, ("Nothing to test against yet: this key is only sent to ai_url with ai_backend \"openai\" "
-                      "(Settings > AI models).")
-    return _models("The hosted AI service", url, headers, http)
+    """21 Dec 2026 (roadmap 63): the hosted service in Settings > AI models (or the old ai_backend "openai" / ai_url, which
+    that list starts from). The key goes only to that service's own address."""
+    from sonomill.models import services
+    conf = services.load()
+    b = services.base("hosted", conf)
+    if not b:
+        return None, "Nothing to test against yet: add the hosted service's address in Settings > AI models."
+    url = b.rstrip("/") + "/models"
+    return _models("The hosted AI service", url, services.headers("hosted", url, conf), http)
 
 
 def _freellm(http):

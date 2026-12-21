@@ -1,0 +1,497 @@
+r"""AI services in the order you choose (roadmap item 63, step 1, 21 Dec 2026).
+
+One list of the language-model services Sonomill may use, and the order it tries them in, the way LiteLLM's router and
+Open WebUI's connections do it. Before this, config.json "ai_backend" picked one service for every job, and the Hosted AI
+key was only used when that one service was a hosted one.
+
+config.json (all optional; with neither key the list is built from the old "ai_backend" / "ai_url", so nothing changes):
+
+  "ai_services": {
+    "local":   {"enabled": true, "app": "lmstudio"},                       LM Studio or Ollama on this PC (ai_host)
+    "worker":  {"enabled": false},                                         LM Studio on the Worker laptop, through LM Link
+    "hosted":  {"enabled": true, "url": "https://.../v1", "model": "gemini-2.5-flash", "daily_limit": 500},
+    "freellm": {"enabled": false}                                          a FreeLLMAPI gateway on this PC (port 31415)
+  },
+  "ai_order": {"default": ["local"], "genre": ["hosted", "local"]}
+
+Each kind of service appears once. A job with its own order uses it; every other job uses "default". Services that are
+switched off, not set up (hosted with no address), stopped for today or past their daily limit are skipped.
+
+Keys: the hosted service uses the Hosted AI key (sonokeys "ai_api_key"), the gateway the FreeLLMAPI key; each key is sent
+only to its own service's address (headers()).
+
+Usage per UTC day (ai-usage.json next to config.json): calls counted per service; a refused key, a used-up allowance or
+a rate limit stops that service until 00:00 UTC ("stop for today"), and the next service in the order takes over.
+
+    python -m sonomill.models.services            the list, each job's order and today's use
+"""
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+import sonomill.settings  # noqa: F401  (puts the app folder on the import path)
+import sonopaths  # noqa: E402
+
+KINDS = ("local", "worker", "hosted", "freellm")
+LABELS = {
+    "local": "This PC (LM Studio or Ollama)",
+    "worker": "The Worker laptop (LM Studio through LM Link)",
+    "hosted": "A hosted service (OpenAI-style address)",
+    "freellm": "FreeLLMAPI gateway on this PC",
+}
+WHAT = {
+    "local": "Runs on this computer. Nothing leaves it.",
+    "worker": "Runs on the Worker laptop on your tailnet. Nothing leaves your machines.",
+    "hosted": ("Google AI Studio (Gemini), OpenRouter, OpenAI or any service with an OpenAI-style address. What a job sends "
+               "goes to that company. Free tiers change without notice."),
+    "freellm": ("A gateway you run yourself that forwards to free cloud models (its own readme calls it personal use). What "
+                "a job sends goes to those clouds. Never a default."),
+}
+# Services whose answers come from someone else's computer: they get a daily limit and "stop for today".
+CLOUD = {"hosted", "freellm"}
+KEYS = {"hosted": "ai_api_key", "freellm": "freellm_key"}
+FREELLM_BASE = "http://127.0.0.1:31415/v1"
+DAILY_LIMIT_DEFAULT = 500
+DAILY_LIMIT_MAX = 100000
+
+# The jobs that call a language model today, and what each one sends. Artist lookup and lyrics checks do not call one yet;
+# they get a row when they do.
+JOBS = {
+    "genre": {"label": "Genre tagging",
+              "sends": "Each new song's title, channel, YouTube tags, the start of its description and lyrics, and a few "
+                       "audio numbers (tempo, loudness)."},
+    "playlistbox": {"label": "Playlist box",
+                    "sends": "What you type in the playlist box and the genre names in your library."},
+    "names": {"label": "Playlist names",
+              "sends": "The titles and artists of the songs in each mix."},
+    "ask": {"label": "Ask box",
+            "sends": "Your question and the dashboard facts that answer it (job results, disk space, errors)."},
+    "covers": {"label": "Cover checks (vision)",
+               "sends": "The video thumbnail and the cover made from it. No title or file name."},
+}
+
+REFUSED = {401: "the service refused the key", 403: "the service refused the key",
+           402: "the allowance is used up", 429: "the service says too many requests"}
+_URL = re.compile(r"^https?://[^\s/?#@]+(/[^\s?#]*)?$")
+_MODEL = re.compile(r"^[\w.:/@+-]{1,120}$")
+
+
+# ---- config --------------------------------------------------------------------------------------------------------
+def _config_path():
+    return Path(os.environ.get("SONO_CONFIG") or sonopaths.CONFIG_FILE)
+
+
+def _read():
+    try:
+        d = json.loads(_config_path().read_text(encoding="utf-8-sig"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _legacy(raw):
+    """The list and order an install had before step 1, from ai_backend / ai_url / ai_model."""
+    b = str(raw.get("ai_backend") or "lmstudio").strip().lower()
+    svc = {k: {"enabled": False} for k in KINDS}
+    svc["local"]["app"] = b if b in ("lmstudio", "ollama") else "lmstudio"
+    order = []
+    if b in ("lmstudio", "ollama"):
+        svc["local"]["enabled"] = True
+        order = ["local"]
+    elif b == "laptop":
+        svc["worker"]["enabled"] = True
+        order = ["worker"]
+    elif b == "openai":
+        url = str(raw.get("ai_url") or "").strip().rstrip("/")
+        if url and not url.endswith("/v1"):                 # sonopaths.llm_base() added /v1 to ai_url
+            url += "/v1"
+        svc["hosted"].update(enabled=True, url=url, model=str(raw.get("ai_model") or "").strip())
+        order = ["hosted"]
+    return svc, {"default": order}
+
+
+def _clean_service(kind, s):
+    s = s if isinstance(s, dict) else {}
+    out = {"enabled": bool(s.get("enabled"))}
+    if kind == "local":
+        out["app"] = s.get("app") if s.get("app") in ("lmstudio", "ollama") else "lmstudio"
+    if kind == "hosted":
+        url = str(s.get("url") or "").strip().rstrip("/")
+        out["url"] = url if _URL.match(url) else ""
+        m = str(s.get("model") or "").strip()
+        out["model"] = m if _MODEL.match(m) else ""
+    if kind in CLOUD:
+        try:
+            lim = int(s.get("daily_limit", DAILY_LIMIT_DEFAULT))
+        except (TypeError, ValueError):
+            lim = DAILY_LIMIT_DEFAULT
+        out["daily_limit"] = max(0, min(lim, DAILY_LIMIT_MAX))
+    return out
+
+
+def _clean_order(lst):
+    out = []
+    for k in lst if isinstance(lst, list) else []:
+        if k in KINDS and k not in out:
+            out.append(k)
+    return out
+
+
+def load(raw=None):
+    """{"services": {kind: {...}}, "order": {"default": [...], job: [...]}, "legacy": bool}, always every kind."""
+    if raw is None:
+        raw = _read()
+        for k in ("ai_backend", "ai_url", "ai_model"):        # sonopaths.CFG also holds SONO_<KEY> (Docker sets these)
+            if sonopaths.CFG.get(k):
+                raw[k] = sonopaths.CFG[k]
+    if not isinstance(raw.get("ai_services"), dict):
+        svc, order = _legacy(raw)
+        legacy = True
+    else:
+        svc = {k: raw["ai_services"].get(k) for k in KINDS}
+        o = raw.get("ai_order") if isinstance(raw.get("ai_order"), dict) else {}
+        order = dict(o)
+        legacy = False
+    services = {k: _clean_service(k, svc.get(k)) for k in KINDS}
+    clean = {"default": _clean_order(order.get("default"))}
+    for job in JOBS:
+        lst = _clean_order(order.get(job))
+        if lst:
+            clean[job] = lst
+    return {"services": services, "order": clean, "legacy": legacy}
+
+
+def base(kind, conf=None):
+    """The service's OpenAI-style base address ending in /v1, or "" when it isn't set up."""
+    conf = conf or load()
+    s = conf["services"][kind]
+    if kind == "local":
+        host = (sonopaths.CFG.get("ai_host") or "127.0.0.1").strip()
+        return "http://%s:%d/v1" % (host, sonopaths.AI_PORTS.get(s.get("app"), 1234))
+    if kind == "worker":
+        return sonopaths.LAPTOP_LMS + "/v1"
+    if kind == "freellm":
+        return FREELLM_BASE
+    return s.get("url") or ""                              # as the provider gives it (…/openai, …/api/v1, …/v1)
+
+
+def usable(kind, conf=None):
+    """(True, "") or (False, why) for a service that is on: off, not set up, or missing its key."""
+    conf = conf or load()
+    s = conf["services"][kind]
+    if not s.get("enabled"):
+        return False, "switched off"
+    if not base(kind, conf):
+        return False, "no address yet"
+    if kind in KEYS:
+        import sonokeys
+        if not sonokeys.get(KEYS[kind]):
+            return False, "no key yet (Settings > Services and keys)"
+    return True, ""
+
+
+def order_for(job, conf=None):
+    """The kinds a job tries, first to last, before today's stops: the job's own order or the default."""
+    conf = conf or load()
+    return list(conf["order"].get(job) or conf["order"]["default"])
+
+
+def headers(kind, url, conf=None):
+    """{"Authorization": "Bearer <key>"} for a call to a service's own address, else {}. A key never goes anywhere else."""
+    if kind not in KEYS:
+        return {}
+    b = base(kind, conf).rstrip("/")
+    u = str(url or "")
+    if not b or not (u == b or u.startswith(b + "/")):
+        return {}
+    import sonokeys
+    key = sonokeys.get(KEYS[kind])
+    return {"Authorization": "Bearer " + key} if key else {}
+
+
+def hosted_bases(conf=None):
+    """Base addresses of the cloud services that are in some job's order (for sonokeys.llm_headers and the key test)."""
+    conf = conf or load()
+    used = {k for lst in conf["order"].values() for k in lst}
+    return {k: base(k, conf) for k in CLOUD if k in used and conf["services"][k].get("enabled") and base(k, conf)}
+
+
+# ---- usage per UTC day ---------------------------------------------------------------------------------------------
+def _today(now=None):
+    return datetime.fromtimestamp(now if now is not None else time.time(), timezone.utc).strftime("%Y-%m-%d")
+
+
+def usage_path():
+    return _config_path().with_name("ai-usage.json")
+
+
+def _load_usage():
+    try:
+        d = json.loads(usage_path().read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_usage(d):
+    p = usage_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(p.name + ".tmp")
+    tmp.write_text(json.dumps(d, indent=1), encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def _day(d, now=None):
+    """Today's block, dropping older days."""
+    t = _today(now)
+    if d.get("day") != t:
+        d.clear()
+        d.update({"day": t, "calls": {}, "stopped": {}})
+    d.setdefault("calls", {})
+    d.setdefault("stopped", {})
+    return d
+
+
+def today(now=None):
+    """{"day": "YYYY-MM-DD", "calls": {kind: n}, "stopped": {kind: {"why": ..., "t": ...}}}"""
+    return _day(_load_usage(), now)
+
+
+def count(kind, now=None):
+    d = _day(_load_usage(), now)
+    d["calls"][kind] = int(d["calls"].get(kind, 0)) + 1
+    _save_usage(d)
+    return d["calls"][kind]
+
+
+def stop_for_today(kind, why, now=None):
+    """Stop a service until 00:00 UTC. Returns True the first time today (so the caller sends one alert, not one per song)."""
+    d = _day(_load_usage(), now)
+    first = kind not in d["stopped"]
+    if first:
+        d["stopped"][kind] = {"why": str(why)[:200], "t": int(now if now is not None else time.time())}
+        _save_usage(d)
+    return first
+
+
+def refusal(status):
+    """The "stop for today" reason for an HTTP status from a cloud service, or None when a retry later today may work."""
+    return REFUSED.get(int(status or 0))
+
+
+def skip_today(kind, conf=None, now=None):
+    """Why a service is skipped for the rest of today ("" when it isn't)."""
+    if kind not in CLOUD:
+        return ""
+    conf = conf or load()
+    d = today(now)
+    st = d["stopped"].get(kind)
+    if st:
+        return "stopped for today: " + st.get("why", "")
+    lim = conf["services"][kind].get("daily_limit", DAILY_LIMIT_DEFAULT)
+    if lim and int(d["calls"].get(kind, 0)) >= lim:
+        return "today's %d calls are used (resets at 00:00 UTC)" % lim
+    return ""
+
+
+def chain(job, conf=None, now=None):
+    """What a job should try, first to last: [{"kind", "label", "base", "model", "cloud"}]. Empty = no AI for this job now."""
+    conf = conf or load()
+    out = []
+    for k in order_for(job, conf):
+        ok, _why = usable(k, conf)
+        if not ok or skip_today(k, conf, now):
+            continue
+        out.append({"kind": k, "label": LABELS[k], "base": base(k, conf),
+                    "model": conf["services"][k].get("model", ""), "cloud": k in CLOUD})
+    return out
+
+
+# ---- changing it (Settings > AI models) ----------------------------------------------------------------------------
+class Invalid(ValueError):
+    pass
+
+
+def _lock():
+    try:
+        from config_lock import lock_config
+        return lock_config(_config_path())
+    except Exception:
+        import contextlib
+        return contextlib.nullcontext()
+
+
+def _write(raw):
+    p = _config_path()
+    tmp = p.with_name(p.name + ".tmp")
+    tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def _materialise(raw):
+    """Write the list and order out the first time the owner changes either, starting from what is in use now."""
+    conf = load(raw)
+    raw["ai_services"] = conf["services"]
+    raw["ai_order"] = conf["order"]
+    return raw
+
+
+def check_url(url):
+    url = str(url or "").strip().rstrip("/")
+    if url and not _URL.match(url):
+        raise Invalid("The address must start with https:// (or http:// on your own network) and have no spaces.")
+    return url
+
+
+def check_model(model):
+    model = str(model or "").strip()
+    if model and not _MODEL.match(model):
+        raise Invalid("A model name is letters, digits and . : / @ + - _ only, up to 120 characters.")
+    return model
+
+
+def save_service(kind, fields):
+    """Change one service: enabled, and for hosted url/model, for cloud services daily_limit. Returns (before, after)."""
+    if kind not in KINDS:
+        raise Invalid("Unknown service.")
+    fields = fields if isinstance(fields, dict) else {}
+    with _lock():
+        raw = _materialise(_read())
+        before = dict(raw["ai_services"][kind])
+        s = dict(before)
+        if "enabled" in fields:
+            s["enabled"] = bool(fields["enabled"])
+        if kind == "local" and "app" in fields:
+            if fields["app"] not in ("lmstudio", "ollama"):
+                raise Invalid("Pick LM Studio or Ollama.")
+            s["app"] = fields["app"]
+        if kind == "hosted":
+            if "url" in fields:
+                s["url"] = check_url(fields["url"])
+            if "model" in fields:
+                s["model"] = check_model(fields["model"])
+            if s.get("enabled") and not s.get("url"):
+                raise Invalid("Add the service's address before switching it on.")
+        if kind in CLOUD and "daily_limit" in fields:
+            try:
+                lim = int(fields["daily_limit"])
+            except (TypeError, ValueError):
+                raise Invalid("The daily limit is a whole number.")
+            if not 0 <= lim <= DAILY_LIMIT_MAX:
+                raise Invalid("The daily limit is between 0 (no limit) and %d." % DAILY_LIMIT_MAX)
+            s["daily_limit"] = lim
+        raw["ai_services"][kind] = _clean_service(kind, s)
+        _write(raw)
+        return before, raw["ai_services"][kind]
+
+
+def set_order(job, kinds):
+    """Set the default order (job "default") or a job's own order; an empty list for a job means "use the default"."""
+    if job != "default" and job not in JOBS:
+        raise Invalid("Unknown job.")
+    if not isinstance(kinds, list) or any(k not in KINDS for k in kinds):
+        raise Invalid("Unknown service in the order.")
+    lst = _clean_order(kinds)
+    with _lock():
+        raw = _materialise(_read())
+        if job == "default" or lst:
+            raw["ai_order"][job] = lst
+        else:
+            raw["ai_order"].pop(job, None)
+        _write(raw)
+    return lst
+
+
+# ---- test ----------------------------------------------------------------------------------------------------------
+UA = "Sonomill-ai-services"
+
+
+def _http(method, url, headers=None, timeout=15):        # replaced in tests
+    req = urllib.request.Request(url, method=method, headers=dict({"User-Agent": UA}, **(headers or {})))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, r.read(200_000).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, e.read(200_000).decode("utf-8", "replace")
+        except Exception:
+            return e.code, ""
+
+
+def test(kind, conf=None, http=None):
+    """One small call (GET <base>/models) with the service's own key. (ok, message); ok None = could not be tried."""
+    if kind not in KINDS:
+        return None, "Unknown service."
+    conf = conf or load()
+    b = base(kind, conf)
+    if not b:
+        return None, "Add the service's address first."
+    if kind in KEYS:
+        import sonokeys
+        if not sonokeys.get(KEYS[kind]):
+            return None, "Add the %s in Settings > Services and keys first." % (
+                "Hosted AI key" if kind == "hosted" else "FreeLLMAPI key")
+    url = b.rstrip("/") + "/models"
+    try:
+        status, text = (http or _http)("GET", url, headers(kind, url, conf))
+    except OSError:
+        return False, "%s didn't answer at %s." % (LABELS[kind], b)
+    try:
+        d = json.loads(text)
+    except (TypeError, ValueError):
+        d = None
+    if status == 200 and isinstance(d, dict) and isinstance(d.get("data"), list):
+        n = len(d["data"])
+        model = conf["services"][kind].get("model")
+        ids = {str(m.get("id", "")).split("/")[-1] for m in d["data"] if isinstance(m, dict)}
+        tail = ""
+        if model and ids and model.split("/")[-1] not in ids:
+            tail = " It doesn't list %s; check the model name." % model
+        return True, "Works: answered and lists %d model%s.%s" % (n, "" if n == 1 else "s", tail)
+    msg = ""
+    if isinstance(d, dict):
+        e = d.get("error")
+        msg = (e.get("message") if isinstance(e, dict) else e) or d.get("message") or ""
+    if isinstance(d, list) and d and isinstance(d[0], dict):          # Google's errors come as a list
+        e = d[0].get("error")
+        msg = (e.get("message") if isinstance(e, dict) else "") or ""
+    why = REFUSED.get(status) or "answered with error %d" % status
+    return False, "%s: %s%s" % (LABELS[kind], why, (": " + str(msg).strip()[:200]) if str(msg).strip() else ".")
+
+
+# ---- the page ------------------------------------------------------------------------------------------------------
+def status(conf=None, now=None):
+    conf = conf or load()
+    d = today(now)
+    rows = []
+    for k in KINDS:
+        s = conf["services"][k]
+        ok, why = usable(k, conf)
+        rows.append({"kind": k, "label": LABELS[k], "what": WHAT[k], "cloud": k in CLOUD, "enabled": s.get("enabled", False),
+                     "app": s.get("app"), "url": s.get("url", ""), "model": s.get("model", ""),
+                     "daily_limit": s.get("daily_limit"), "address": base(k, conf), "ready": ok, "why_not": why,
+                     "calls_today": int(d["calls"].get(k, 0)), "skip_today": skip_today(k, conf, now)})
+    jobs = [{"id": j, "label": v["label"], "sends": v["sends"], "own": j in conf["order"],
+             "order": order_for(j, conf), "now": [c["kind"] for c in chain(j, conf, now)]} for j, v in JOBS.items()]
+    return {"services": rows, "default": conf["order"]["default"], "jobs": jobs, "legacy": conf["legacy"]}
+
+
+def main(argv=None, out=print):
+    st = status()
+    for r in st["services"]:
+        out("%-8s %-3s %s%s%s" % (r["kind"], "on" if r["enabled"] else "off", r["address"] or "-",
+                                  "  (%s)" % r["why_not"] if r["enabled"] and not r["ready"] else "",
+                                  "  [%s]" % r["skip_today"] if r["skip_today"] else ""))
+    out("default order: %s" % (", ".join(st["default"]) or "none"))
+    for j in st["jobs"]:
+        out("%-12s %s%s" % (j["id"], ", ".join(j["order"]) or "none", "" if j["own"] else "  (default)"))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

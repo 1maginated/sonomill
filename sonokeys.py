@@ -80,8 +80,8 @@ SERVICES = {
         "placeholder": "10 letters and digits", "legacy": None},
     "ai_api_key": {
         "label": "Hosted AI key", "kind": "secret",
-        "what": "Only for ai_backend \"openai\": a hosted OpenAI-style service at ai_url (OpenRouter, Google AI Studio's OpenAI "
-                "endpoint, a paid OpenAI account ...). Sent only to that address. LM Studio and Ollama on your own machines need no key.",
+        "what": "For the hosted service in Settings > AI models (Google AI Studio's OpenAI endpoint, OpenRouter, a paid OpenAI "
+                "account ...). Sent only to that service's address. LM Studio and Ollama on your own machines need no key.",
         "used_by": "Genre tagging, playlist box, playlist names (curator.py)",
         "get_url": "", "get_hint": "From the provider's API keys page.", "placeholder": "sk-...", "legacy": None},
     "freellm_key": {
@@ -258,19 +258,17 @@ def user_agent(part=""):
 
 
 def llm_headers(url):
-    """{"Authorization": "Bearer <key>"} for a call to the configured hosted AI service, else {}. The key goes only to the
-    address in ai_url (or the configured backend's address), never to LM Studio on another machine or anywhere else."""
-    key = get("ai_api_key")
-    if not key:
+    """{"Authorization": "Bearer <key>"} for a call to the hosted AI service, else {}. The key goes only to that service's own
+    address (Settings > AI models, sonomill.models.services; built from ai_backend "openai" / ai_url on installs that never
+    changed the list), never to LM Studio or Ollama on any machine, or anywhere else. 21 Dec 2026 (roadmap 63): before,
+    it went to whatever ai_backend pointed at, which with LM Studio meant this PC's LM Studio, which needs none."""
+    if not get("ai_api_key"):
         return {}
     try:
-        import sonopaths
-        base = sonopaths.llm_base()
+        from sonomill.models import services
+        return services.headers("hosted", url)
     except Exception:
-        base = None
-    if not base or not str(url or "").startswith(base.rstrip("/")):
         return {}
-    return {"Authorization": "Bearer " + key}
 
 
 # ---- showing --------------------------------------------------------------------------------------------------------
