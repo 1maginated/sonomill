@@ -14,6 +14,13 @@ YouTube id).
 
     get(rg, ...)  -> {"ok", "tracks", "requested", "missed": [titles], "msg"}
     python -m sonomill.ops.follow get <release-group id>
+
+Step 4 (21 Dec 2026), auto_get(): after each check, the releases of artists whose follow says "get new releases by
+themselves" are got without a press: out already, not in the library, not sent to Lidarr, not got before. With "Get
+albums with Lidarr" on they go to Lidarr, as Get with Lidarr would; otherwise through get() above. At most AUTO_MAX
+releases a run and none started after AUTO_BUDGET seconds, so the nightly step stays inside its time; the rest wait for
+the next night. A release where no song turned up is tried again after two days, three times in all (new releases often
+reach YouTube Music a few days late).
 """
 from __future__ import annotations
 
@@ -22,6 +29,10 @@ import time
 
 from sonomill.ops import follow, playlist_sync
 
+AUTO_MAX = 3             # releases got by themselves per run
+AUTO_BUDGET = 90         # seconds: no new release is started after this, inside the nightly step's 180
+AUTO_TRIES = 3
+AUTO_RETRY = 2 * 86400
 MAX_TRACKS = 60          # a deluxe album; anything longer is a box set, which is step 4's discography work
 SEARCH_N = 8
 DAY = 86400
@@ -147,3 +158,59 @@ def get(rg, digest=None, mb=follow._mb_default, search=None, submit=None, user=N
     res = {"ok": bool(requested), "tracks": n, "requested": requested, "missed": missed[:20], "msg": msg}
     follow.mark(rg, {"get": dict(res, at=int(clock()))}, digest)
     return res
+
+
+def _lidarr_default():
+    """A function that sends one release to Lidarr, when "Get albums with Lidarr" is on; else None."""
+    from sonomill.ops import lidarr
+    if not lidarr.switch_on():
+        return None
+    return lambda rg: lidarr.Lidarr().request_album(rg)
+
+
+def _due(it, now) -> bool:
+    g = it.get("get") if isinstance(it.get("get"), dict) else None
+    if g is None:
+        return True
+    if g.get("requested"):
+        return False                                 # got already (by a press or by itself)
+    return int(it.get("auto_tries") or 0) < AUTO_TRIES and now - int(g.get("at") or 0) >= AUTO_RETRY
+
+
+def auto_get(digest=None, mb=follow._mb_default, search=None, submit=None, user=None, lidarr=False, clock=time.time,
+             log=print, most=AUTO_MAX, budget=AUTO_BUDGET) -> list:
+    """Get the listed releases of artists set to "by themselves" (step 4). lidarr: a function rg -> message, None for
+    the request queue, or False (the default) to read the switch. -> one line per release, for the check's log."""
+    auto = {a["id"] for a in follow.load(digest)["artists"] if a.get("auto")}
+    if not auto:
+        return []
+    start = clock()
+    todo = [i for i in follow.load_report(digest).get("items") or []
+            if i.get("artist_id") in auto and i.get("rg") and not i.get("upcoming") and not i.get("have")
+            and not i.get("lidarr") and _due(i, start)]
+    if not todo:
+        return []
+    send = _lidarr_default() if lidarr is False else lidarr
+    lines = []
+    for n, it in enumerate(todo):
+        if n >= most or clock() - start > budget:
+            lines.append("%d more release%s wait for the next check." % (len(todo) - n, "" if len(todo) - n == 1 else "s"))
+            break
+        name = "%s - %s" % (it.get("artist") or "", it.get("title") or "")
+        if send:
+            try:
+                msg = str(send(it["rg"]) or "Sent to Lidarr.")
+            except Exception as e:                   # Lidarr down: leave the rest for the next check
+                lines.append("Lidarr didn't take %s (%s). The next check tries again." % (name, str(e)[:120] or type(e).__name__))
+                break
+            follow.mark(it["rg"], {"lidarr": {"at": int(clock()), "msg": msg[:300]}, "auto": True}, digest)
+            lines.append("By itself, to Lidarr: %s. %s" % (name, msg[:200]))
+            continue
+        try:
+            res = get(it["rg"], digest=digest, mb=mb, search=search, submit=submit, user=user, clock=clock, log=log)
+        except ValueError as e:
+            lines.append("%s: %s" % (name, e))
+            continue
+        follow.mark(it["rg"], {"auto": True, "auto_tries": int(it.get("auto_tries") or 0) + 1}, digest)
+        lines.append("By itself: %s. %s" % (name, res.get("msg") or ""))
+    return lines
