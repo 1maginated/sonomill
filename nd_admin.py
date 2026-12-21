@@ -98,6 +98,18 @@ class NativeAPI:
     def playlist(self, pid):
         return self._raw("GET", "/api/playlist/%s" % pid)
 
+    def plugins(self):
+        """Navidrome 0.64+ plugin records (GET /api/plugin; 404 when plugins are off). Admin only."""
+        return self._raw("GET", "/api/plugin")
+
+    def rescan_plugins(self):
+        """Make Navidrome look in its plugins folder again (POST /api/plugin/rescan, checked on 0.65.0)."""
+        return self._raw("POST", "/api/plugin/rescan")
+
+    def update_plugin(self, plugin_id, body):
+        """PUT /api/plugin/<id> with only the fields to change: config (JSON text), allUsers, users, enabled."""
+        return self._raw("PUT", "/api/plugin/%s" % plugin_id, body)
+
     def set_owner(self, pid, owner_id, public=False):
         """Give playlist `pid` to Navidrome user `owner_id` (and set its visibility). Admin only."""
         if not self.is_admin:

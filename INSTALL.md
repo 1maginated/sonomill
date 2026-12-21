@@ -248,11 +248,14 @@ Tailscale address, restrict the agent port (8189 by default) to the Sonomill ser
 `python worker/create-token.py`. Start with [the Sonomill Worker setup guide](docs/WORKER-SETUP.md); local LM Studio
 or bundled Ollama work without a second computer.
 
-**The Navidrome plugin** (Sonomill Bridge, `navidrome-plugin/dist/sonomill.ndp`) records exact plays and skips. Copy it
-into `<SONO_ND_DATA>/plugins`, and in Navidrome (**Settings > Plugins > Sonomill Bridge**) set its event URL to
-`http://receiver:8766/plugin` (the containers share a network; pipx: the receiver's address) and its auth token to the
-contents of `<Sonomill home>/listen-receiver-plugin.token`. With pipx, run `sonomill home` to find that folder; with Docker,
-use the host folder set by `SONO_HOME_DIR` (default `sonomill-home`).
+**The Navidrome plugin** (Sonomill Bridge, `navidrome-plugin/dist/sonomill.ndp`) records exact plays and skips from
+every player. Open **Settings > Navidrome plugin** and press **Connect**: Sonomill copies the plugin into Navidrome's
+plugins folder, points it at the receiver with its own token and switches it on, through Navidrome's admin interface
+(Navidrome 0.64 or newer, no restart). The same from a shell, in the home folder: `python -m sonomill.ops.bridge connect`. With
+Docker, Navidrome's data folder is read-only to Sonomill, so first copy `sonomill.ndp` from `navidrome-plugin/dist` in
+Sonomill's home folder (`SONO_HOME_DIR`, default `sonomill-home`) into `<SONO_ND_DATA>/plugins`, then press Connect.
+For Instant Mix in apps that ask Navidrome for similar songs, also put `sonomill` first in Navidrome's agents
+(`Agents = "sonomill,deezer,lastfm,listenbrainz"` in `navidrome.toml`, or `ND_AGENTS` in Docker).
 
 **Listener page** (`http://localhost:4541/sonomill/`). Every listener signs in with their Navidrome login. Switch it off
 with `"listener_web": {"enabled": false}` in `dashboard/config.json`. Navidrome admins get the Admin tab (the dashboard);

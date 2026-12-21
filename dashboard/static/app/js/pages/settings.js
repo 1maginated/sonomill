@@ -20,6 +20,7 @@ import { mount as alertSettings } from './alertsettings.js';
 import { mount as updateSettings } from './updatesettings.js';
 import { mount as setupGuide } from './setupguide.js';
 import { mount as startupSettings } from './startupsettings.js';
+import { mount as bridgeSettings } from './bridgesettings.js';
 
 // 9 Dec 2026: All settings. One list of every setting in the dashboard, grouped the way an admin thinks about them, with the page
 // it lives on. Settings that belong beside their work (activity tags, request limits, backups) stay where they are and are linked
@@ -56,6 +57,7 @@ export const SETTINGS_INDEX = [
     { page: 'system', tab: 'backups', icon: 'hard-drive', name: 'Backups', desc: 'What is backed up, where to, and when.' },
     { page: 'settings', tab: 'updates', icon: 'refresh-cw', name: 'Updates', desc: 'Whether Sonomill checks GitHub for a newer version each week, and the Stable or Beta channel.' },
     { page: 'settings', tab: 'startup', icon: 'power', name: 'Start with this PC', desc: 'Whether Sonomill starts by itself when this computer starts, and how.' },
+    { page: 'settings', tab: 'bridge', icon: 'puzzle', name: 'Navidrome plugin', desc: 'The Sonomill Bridge: plays and skips from every player, and Sonomill\'s picks for Song Path and sonic matches.' },
     { page: 'settings', tab: 'models', icon: 'cpu', name: 'AI models', desc: 'Standard or light models, and which suits this computer\'s memory and graphics card.' },
   ] },
   { title: 'This dashboard', items: [
@@ -235,6 +237,7 @@ export function mount(root, ctx) {
   if (t === 'setup') return setupGuide(root);          // 15 Dec 2026: Settings > Get started (pages/setupguide.js, roadmap 44c)
   if (t === 'updates') return updateSettings(root);    // 14 Dec 2026: Settings > Updates (pages/updatesettings.js, roadmap 29)
   if (t === 'startup') return startupSettings(root);   // 20 Dec 2026: Settings > Startup (pages/startupsettings.js, roadmap 64)
+  if (t === 'bridge') return bridgeSettings(root);     // 21 Dec 2026: Settings > Navidrome plugin (pages/bridgesettings.js, roadmap 51)
   if (t === 'server') {
     let dispose = null, gone = false;
     import('./serverconfig.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
