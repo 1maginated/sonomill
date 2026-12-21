@@ -64,6 +64,10 @@ STEPS = [
     ("worker", LATER, "A second computer", "Let a laptop or desktop do the AI work when it is idle.", "settings/worker"),
     ("updates", LATER, "Updates", "Stable is the default. Beta gets every change first.", "settings/updates"),
     ("listeners", LATER, "Invite listeners", "Give friends and family their own library and mixes.", "listeners/add"),
+    # 21 Dec 2026 (roadmap 65, finding A2): Lidarr (54) needs an address and a key, so it is offered here rather than found
+    ("lidarr", LATER, "Get albums with Lidarr",
+     "If you already run Lidarr, Sonomill can hand it the new albums of artists you follow. Add its address and API key in "
+     "Services and keys, then switch it on here.", "library/follow"),
 ]
 KINDS = {s[0]: s[1] for s in STEPS}
 # Required steps that _kind() makes optional on some installs (roadmap 65 A1): they can be skipped, and a skip only counts
