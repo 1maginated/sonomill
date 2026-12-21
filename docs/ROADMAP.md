@@ -261,6 +261,9 @@ with any check still to run on the server named.
     FreeLLMAPI stays "a gateway you run yourself" (its own readme calls it personal use), never a default. Free tiers
     change without notice, so the docs say so. Done when the owner's Gemini key runs genre tagging first with the
     local model as the fallback, and a refused key falls back without failing the night. (Should)
+    *Built 21 Dec:* step 1, the list, the order and a Test in Settings > AI models (PR #315); step 2, genre tagging
+    follows the order and falls back on a refused key, is PR #321. Next: the compare before Gemini goes first, then
+    step 3 (the other jobs).
 
 **Theme C. Alerts and health**
 
@@ -357,8 +360,9 @@ with any check still to run on the server named.
     *Built 20 Dec, part 1:* the light-mode wash now follows the picture (`look.js` reads the picture's darker parts
     and sets only as much white as keeps the page's text at 4.5:1 there, from 0.08 for a bright picture up to the old
     0.58; 0.30 when the picture can't be read), the on-wallpaper text has a tight halo instead of a wide pale glow, and
-    the two Remove buttons sit under their boxes, flush right. Still to do: the drawn wallpaper set; browser check
-    **[PC]**.
+    the two Remove buttons sit under their boxes, flush right. Owner checked light mode on beta.37 (21 Dec): "it looks
+    fine". *Built 21 Dec, part 2:* four drawn wallpapers, Orbit (ink, paper) and Groove (kiln, rose), drawn by
+    `tools/wallpapers.py` (PR #316). Still to do: a look at the drawn set in light and dark **[PC]**.
 
 67. Admins see every song on the server (owner's notes, 20 Dec: "an admin should be able to see all of whats on the
     server irregardless of whether its theirs or not"). Library > Talk shows only the titles of songs the owner holds
@@ -397,7 +401,7 @@ with any check still to run on the server named.
     Home opens in under a second on a refresh and under 2 seconds cold on the owner's server. **[PC]** timing. (Must:
     it is the first thing every listener sees)
     *21 Dec:* the first fix, Home never waiting on a database copy, plus the Server-Timing header and a log line for a
-    slow load, is PR #318.
+    slow load, is PR #318 (merged 21 Dec).
 
 **Theme F. Setup and settings** (owner, 14 Dec: "most things should be configurable")
 
@@ -495,13 +499,14 @@ with any check still to run on the server named.
     setting and button with its page, what it changes and who can change it (owner or any Navidrome admin); sort them
     by the task an admin has in mind (tree test, as in card sorting); flag pairs that contradict each other, settings
     in the wrong place and owner-only changes another admin can reach. Output a short report with one fix per finding,
-    each on its own PR, done together with 60 (layout) and 65 (onboarding). Done when the report's fixes are merged and
-    an admin who isn't the owner can't change owner-only settings. (Should)
+    each on its own PR, done together with 60 (layout) and 65 (onboarding). Done when the report's fixes are merged
+    (owner, 21 Dec: "Admins keep full access", so there is no owner-only level; the owner hears about security changes
+    instead, A1 to A4). (Should)
     *Built 21 Dec:* the audit (PR #309, docs/designs/dashboard-audit-66.md); changing the alert topic tells the old
     topic (A2, PR #310); Settings > Connections alerts the owner like Server config (A1, PR #311); backups or the
     storage guard going off, and the write-into-files switch going on, alert the owner (A3 and A4, PR #313); All
-    settings lists December's switches (A6, PR #314). Still open: A5 with 60, A7 with 63, and the owner-only level
-    (part B), which waits on the owner's answer.
+    settings lists December's switches (A6, PR #314); one screen called Access (A5, PR #320). Still open: A7 with 63.
+    Part B, an owner-only level, is closed: the owner answered on 21 Dec that admins keep full access.
 
 **Theme G. Updates and releases**
 
@@ -855,7 +860,10 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 
 ### Changes this update (21 Dec 2026)
 
-- Built marks for 62, 64 step 1, 65, 66, 67 and 68 (PRs #300 to #314).
+- Built marks for 62, 64 step 1, 65, 66, 67 and 68 (PRs #300 to #314). 66 part B closed: admins keep full access
+  (owner, 21 Dec), so no owner-only level is built.
+- 59 part 1 checked by the owner on beta.37; 59 part 2 built (#316). 63 step 2 (genre tagging follows the order) is
+  #321.
 - From the owner's notes doc: new item 69 (the listener page opens slowly; a timing first, then the fix), and a direct
   answer on keeping the notes doc short (a PLACED line the owner moves entries below). Every other entry in the doc
   was already placed (48i, 58, 59, 60, 61, 31c, 62 to 68; "two Health tabs" was settled when Library > Health became
