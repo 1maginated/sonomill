@@ -495,13 +495,14 @@ with any check still to run on the server named.
     setting and button with its page, what it changes and who can change it (owner or any Navidrome admin); sort them
     by the task an admin has in mind (tree test, as in card sorting); flag pairs that contradict each other, settings
     in the wrong place and owner-only changes another admin can reach. Output a short report with one fix per finding,
-    each on its own PR, done together with 60 (layout) and 65 (onboarding). Done when the report's fixes are merged and
-    an admin who isn't the owner can't change owner-only settings. (Should)
+    each on its own PR, done together with 60 (layout) and 65 (onboarding). Done when the report's fixes are merged
+    (owner, 21 Dec: "Admins keep full access", so there is no owner-only level; the owner hears about security changes
+    instead, A1 to A4). (Should)
     *Built 21 Dec:* the audit (PR #309, docs/designs/dashboard-audit-66.md); changing the alert topic tells the old
     topic (A2, PR #310); Settings > Connections alerts the owner like Server config (A1, PR #311); backups or the
     storage guard going off, and the write-into-files switch going on, alert the owner (A3 and A4, PR #313); All
-    settings lists December's switches (A6, PR #314). Still open: A5 with 60, A7 with 63, and the owner-only level
-    (part B), which waits on the owner's answer.
+    settings lists December's switches (A6, PR #314); one screen called Access (A5, PR #320). Still open: A7 with 63.
+    Part B, an owner-only level, is closed: the owner answered on 21 Dec that admins keep full access.
 
 **Theme G. Updates and releases**
 
@@ -851,7 +852,8 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 
 ### Changes this update (21 Dec 2026)
 
-- Built marks for 62, 64 step 1, 65, 66, 67 and 68 (PRs #300 to #314).
+- Built marks for 62, 64 step 1, 65, 66, 67 and 68 (PRs #300 to #314). 66 part B closed: admins keep full access
+  (owner, 21 Dec), so no owner-only level is built.
 - From the owner's notes doc: new item 69 (the listener page opens slowly; a timing first, then the fix), and a direct
   answer on keeping the notes doc short (a PLACED line the owner moves entries below). Every other entry in the doc
   was already placed (48i, 58, 59, 60, 61, 31c, 62 to 68; "two Health tabs" was settled when Library > Health became
