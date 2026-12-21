@@ -113,7 +113,9 @@ $("#loginForm").addEventListener("submit", async (e) => {
   f.querySelector("button").disabled = true;
   try {
     const r = await api("/api/login", { username: f.username.value, password: f.password.value }); f.password.value = "";
-    if (r.two_step && window.SonoTwoStep) { window.SonoTwoStep.ask(r.ticket, (me) => { ME = me; start(); }); return; }   // roadmap 56
+    // roadmap 56: only a "code" step asks for a code. A normal sign-in answers with the same /api/me data, whose two_step is
+    // the account's status ({on: false}), so testing r.two_step alone asked everyone for a code (21 Dec 2026 testing, finding 1).
+    if (r.step === "code" && r.ticket && window.SonoTwoStep) { window.SonoTwoStep.ask(r.ticket, (me) => { ME = me; start(); }); return; }
     ME = r; start();
   }
   catch (err) { $("#loginErr").textContent = err.message; }
