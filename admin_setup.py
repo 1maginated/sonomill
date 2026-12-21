@@ -65,6 +65,9 @@ STEPS = [
     ("listeners", LATER, "Invite listeners", "Give friends and family their own library and mixes.", "listeners/add"),
 ]
 KINDS = {s[0]: s[1] for s in STEPS}
+# Required steps that _kind() makes optional on some installs (roadmap 65 A1): they can be skipped, and a skip only counts
+# while the step is optional there.
+SOMETIMES_OPTIONAL = ("playlist",)
 ACTIONS = ("skip", "unskip", "later", "hide", "show", "kept_password", "alert_seen")
 
 
@@ -104,6 +107,14 @@ def _own_songs(root, cap=OWN_CAP):
                 if n >= cap:
                     return cap
     return min(n, cap)
+
+
+def _sono_songs(root):
+    """True when Sonomill's own folders in the music folder hold a song (roadmap 65 A1): songs the admin brought with them
+    don't make an install "not new"."""
+    from sonomill.tags import ownership
+    mine = ownership.folders()
+    return any(top.is_dir() and top.name.lower() in mine and _has_audio(top) for top in Path(root).iterdir())
 
 
 def _tag_others():
@@ -199,6 +210,7 @@ def facts():
     f["music_stop_gb"] = _try(_stop_gb, 10.0)
     f["main_link"] = _try(lambda: bool(users.source_url(users.OWNER_UID, "main")))
     f["songs"] = _try(lambda: _has_audio(lib)) if f["music_exists"] else False
+    f["sono_songs"] = _try(lambda: _sono_songs(lib)) if f["music_exists"] else False
     f.update(_try(_backup_facts, {}) or {})
     f["alerts"] = _try(_alerts_set)
     f["alerts_failing"] = _try(_alerts_failing, [])
@@ -212,8 +224,16 @@ def facts():
 
 
 # ---- pure parts ------------------------------------------------------------------------------------------------------
-def _step(sid, status, text):
-    kind = KINDS[sid]
+def _kind(sid, f):
+    """A step's kind for this install. Roadmap 65 A1 (20 Dec 2026): with songs of their own already in the music folder and no
+    playlist link, the playlist is optional, so an admin who only brought a library can finish setup."""
+    if sid == "playlist" and (f or {}).get("own_songs") and not (f or {}).get("main_link"):
+        return RECOMMENDED
+    return KINDS[sid]
+
+
+def _step(sid, status, text, kind=None):
+    kind = kind or KINDS[sid]
     meta = next(s for s in STEPS if s[0] == sid)
     return {"id": sid, "kind": kind, "title": meta[2], "why": meta[3], "where": meta[4], "status": status, "text": text}
 
@@ -240,7 +260,11 @@ def _check(sid, f, st):
     if sid == "playlist":
         if f.get("main_link") is None:
             return "unknown", "Can't read the playlist link."
-        return ("done", "Your playlist is saved.") if f["main_link"] else ("todo", "No playlist link yet.")
+        if f["main_link"]:
+            return "done", "Your playlist is saved."
+        if f.get("own_songs"):
+            return "todo", "Optional: your own songs already fill the library. Sonomill can also add songs from a YouTube playlist."
+        return "todo", "No playlist link yet."
     if sid == "sync":
         if f.get("songs"):
             return "done", "Songs are in your library."
@@ -315,10 +339,11 @@ def evaluate(f, st):
         if kind == LATER:
             out.append(_step(sid, "skipped" if sid in skipped else "later", ""))
             continue
+        kind = _kind(sid, f)
         status, text = _check(sid, f or {}, st)
         if status != "done" and kind != REQUIRED and sid in skipped:
             status = "skipped"
-        out.append(_step(sid, status, text))
+        out.append(_step(sid, status, text, kind))
     return out
 
 
@@ -332,12 +357,14 @@ def summary(steps):
 
 def is_new(f, st):
     """Open the guide by itself? Only on a new install: no playlist link, no songs, no backup, and never dismissed or
-    finished. A fact that can't be read (None) counts as "not new", so an existing install is never pushed into it."""
+    finished. A fact that can't be read (None) counts as "not new", so an existing install is never pushed into it.
+    Roadmap 65 A1 (20 Dec 2026): "no songs" means none in Sonomill's own folders (sono_songs), so a fresh install pointed
+    at a library the admin already has still opens the guide. Facts from before then (no sono_songs) use any song."""
     st = st or {}
     if st.get("done_at") or st.get("later") or st.get("hidden"):
         return False
     f = f or {}
-    for k in ("main_link", "songs", "backup_ok"):
+    for k in ("main_link", "sono_songs" if "sono_songs" in f else "songs", "backup_ok"):
         if f.get(k) is None or f.get(k):
             return False
     return True
@@ -369,7 +396,7 @@ def apply(st, action, step=None, now=None):
     if action in ("skip", "unskip"):
         if step not in KINDS:
             raise ValueError("unknown step")
-        if KINDS[step] == REQUIRED:
+        if KINDS[step] == REQUIRED and step not in SOMETIMES_OPTIONAL:
             raise ValueError("A required step can't be skipped. \"I'll do this later\" closes the whole guide instead.")
         sk = [s for s in (st.get("skipped") or []) if s != step]
         st["skipped"] = sk + [step] if action == "skip" else sk
