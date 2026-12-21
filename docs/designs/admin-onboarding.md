@@ -35,7 +35,7 @@ After that, what Sonomill needs. **Required** means Sonomill doesn't do its main
 |---|---|---|---|---|
 | 1 | Link your account and save the scripts' login | Required | Owner (`u1`) linked to a Navidrome account, and `navidrome-login.key` (the scripts' login) | Terminal only: `set-nd-login.py` |
 | 2 | Music folder | Required | Sonomill's `library` and Navidrome's music folder are the same folder, with free space | `.env` (Docker) or Settings > Server config (pipx) |
-| 3 | First playlist | Required | A link on Owner's main source | Listeners > People > Change link |
+| 3 | First playlist | Required (recommended when the music folder already holds your own songs, 20 Dec, roadmap 65 A1) | A link on Owner's main source | Listeners > People > Change link |
 | 4 | First sync | Required | The scheduler running; one `library-sync` | Terminal: `scheduler.py now library-sync`, then `sonomill run` |
 | 5 | Backups | Recommended (owner, 15 Dec) | restic, a backup folder (best on another disk), the password kept somewhere safe, one run | Settings > Storage and backups, terminal `backup.py password` |
 | 6 | Phone alerts | Recommended | An ntfy topic, a test message; a check-in address is optional | Settings > Alerts |
