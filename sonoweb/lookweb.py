@@ -21,7 +21,7 @@ import warnings
 from pathlib import Path
 
 WHICH = ("desktop", "mobile")
-WALLS = ("none", "dusk", "fern", "city", "own")
+WALLS = ("none", "orbit-night", "orbit-paper", "groove-kiln", "groove-rose", "dusk", "fern", "city", "own")   # 21 Dec: drawn set first (59)
 THEMES = ("auto", "light", "dark")
 BOX = {"desktop": (2560, 2560), "mobile": (1440, 3200)}
 MAX_UPLOAD = 15_000_000          # bytes sent; the page shrinks a picture before sending, so this is generous

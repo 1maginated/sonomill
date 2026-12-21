@@ -19,7 +19,9 @@
 "use strict";
 (function () {
   const BASEKEY = "sono.look", WHO = "sono.look.who", root = document.documentElement;
-  const WALLS = { none: "Plain", dusk: "Dusk", fern: "Fern", city: "Night city" };
+  // 21 Dec 2026 (roadmap 59 part 2): four drawn wallpapers in Sonomill's own style first (tools/wallpapers.py), then the photos
+  const WALLS = { none: "Plain", "orbit-night": "Orbit, ink", "orbit-paper": "Orbit, paper", "groove-kiln": "Groove, kiln",
+    "groove-rose": "Groove, rose", dusk: "Dusk", fern: "Fern", city: "Night city" };
   const DEF = { theme: "auto", wall: "none", glass: 60, large: false, calm: false };
   const NOACCT = { enabled: true, keep: false, desktop: null, mobile: null };
   let L = Object.assign({}, DEF), own = "", ownM = "", who = "", KEY = "", OWN = "", OWNM = "", ACCT = "";
