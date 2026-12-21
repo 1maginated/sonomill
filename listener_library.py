@@ -307,7 +307,7 @@ def check(api=None, con=None):
         libs = {l.get("path"): int(l["id"]) for l in api_libs}
     except Exception as e:
         return [Row("warn", "isolation check could not log in to Navidrome (%s): check navidrome-service.key "
-                            "(set-nd-login.ps1 -Service) and that Navidrome answers" % type(e).__name__, "LOGIN_FAILED")]
+                            "(python set-nd-login.py --service) and that Navidrome answers" % type(e).__name__, "LOGIN_FAILED")]
     owner_lib = next((i for p, i in libs.items() if ndread.same(p, ndread.owner_path())), None)
     lib_of = lambda uid: next((i for p, i in libs.items() if ndread.same(p, ndread.listener_path(uid))), None)
     import shared_collections as sc
