@@ -242,7 +242,8 @@ def setup(uid, apply=False, log=print):
     nd = rec.get("nd_user_id")
     if uid == users.OWNER_UID or not nd:
         raise SystemExit("setup is for a registered listener with a Navidrome account, not the owner")
-    path = "%s/%s" % (CONTAINER_ROOT, uid)
+    import ndread
+    path = ndread.listener_path(uid)            # 21 Dec 2026: the host folder when Navidrome runs without Docker
     import shared_collections as sc
     given = sc.settle(uid, apply)               # 17 Dec 2026 (item 48d): a new listener gets the collections that say so
     if given:
@@ -268,7 +269,7 @@ def setup(uid, apply=False, log=print):
     import ndread
     me = users.nd_user_id(users.OWNER_UID)
     acc = next((x for x in api.users() if x["id"] == me), {})
-    own = next((l["id"] for l in api._raw("GET", "/api/library") if l.get("path") == ndread.OWNER_LIBRARY_PATH), None)
+    own = next((l["id"] for l in api._raw("GET", "/api/library") if ndread.same(l.get("path"), ndread.owner_path())), None)
     if acc and not acc.get("isAdmin") and own is not None:
         mine = sorted(int(l["id"]) for l in (api._raw("GET", "/api/user/%s" % me).get("libraries") or []))
         keep = sorted({int(own)} | set(sc.wanted_ids(users.OWNER_UID, libs)))
@@ -307,7 +308,8 @@ def check(api=None, con=None):
     except Exception as e:
         return [Row("warn", "isolation check could not log in to Navidrome (%s): check navidrome-service.key "
                             "(set-nd-login.ps1 -Service) and that Navidrome answers" % type(e).__name__, "LOGIN_FAILED")]
-    owner_lib = libs.get(ndread.OWNER_LIBRARY_PATH)
+    owner_lib = next((i for p, i in libs.items() if ndread.same(p, ndread.owner_path())), None)
+    lib_of = lambda uid: next((i for p, i in libs.items() if ndread.same(p, ndread.listener_path(uid))), None)
     import shared_collections as sc
     try:
         shared = sc.load()
@@ -320,7 +322,7 @@ def check(api=None, con=None):
     for u in registered():
         uid, nd = u["uid"], u.get("nd_user_id")
         nd_of[uid] = nd
-        lid = libs.get("%s/%s" % (CONTAINER_ROOT, uid))
+        lid = lib_of(uid)
         acc = accounts.get(nd)
         if not acc:
             rows.append(Row("warn", "%s: no Navidrome account found" % uid, "LISTENER_NO_ACCOUNT")); continue
@@ -352,8 +354,9 @@ def check(api=None, con=None):
             loose, " (register them with users-admin.py add, or remove their library grants in Navidrome)" if loose else ""),
             "UNREGISTERED_ACCOUNTS"))
         uids = {u["uid"] for u in users._records()}
-        orphan = sorted(p.rsplit("/", 1)[-1] for p in libs if p and p.startswith(CONTAINER_ROOT + "/")
-                        and not sc.is_shared_path(p) and p.rsplit("/", 1)[-1] not in uids)
+        lroot = ndread.roots()[1]
+        orphan = sorted(ndread._slash(p).rsplit("/", 1)[-1] for p in libs if p and ndread.under(p, lroot)
+                        and not sc.is_shared_path(p) and ndread._slash(p).rsplit("/", 1)[-1] not in uids)
         rows.append(Row("warn" if orphan else "ok", "%d listener librar%s with no registered listener%s" % (
             len(orphan), "y" if len(orphan) == 1 else "ies", (": " + ", ".join(orphan)) if orphan else ""), "ORPHAN_LIBRARIES"))
         # 17 Dec 2026 (item 48d): a shared library with no collection behind it, or a collection whose library isn't made
@@ -377,7 +380,7 @@ def check(api=None, con=None):
                            [owner_lib] + [x + "/%" for x in IGNORED]).fetchone()[0]
         rows.append(Row("bad" if leak else "ok", "owner library: %d listener song(s) indexed" % leak, "OWNER_LIBRARY_LEAK"))
     # 3. playlists: no public list another person could see; every list's tracks sit in its owner's library
-    lib_of_owner = {nd: libs.get("%s/%s" % (CONTAINER_ROOT, uid)) for uid, nd in nd_of.items()}
+    lib_of_owner = {nd: lib_of(uid) for uid, nd in nd_of.items()}
     lib_of_owner[users.nd_user_id(users.OWNER_UID, con)] = owner_lib
     uid_of_nd = {nd: uid for uid, nd in nd_of.items()}
     uid_of_nd[users.nd_user_id(users.OWNER_UID, con)] = users.OWNER_UID
