@@ -1179,7 +1179,7 @@ class Handler(BaseHTTPRequestHandler):
         return {"user": public_user(u), "admin_dashboard": bool(S.admin()["enabled"] and reqqueue.role(u) == "admin"), "onboarding": {"enabled": S.onboarding()["enabled"], "done": done},
                 "admins_see_titles": admins_see_titles(),     # 20 Dec 2026 (roadmap 67): the You page says so
                 "requests": {"enabled": req["enabled"] and (req["who"] != "off" or reqqueue.role(u) == "admin"),
-                             "youtube_music": req["youtube_music"], "soundcloud": req["soundcloud"],
+                             "youtube_music": req["youtube_music"], "soundcloud": req["soundcloud"], "albums": req["albums"],
                              "max_minutes": req["max_minutes"]},
                 "two_step": twostep.status(u["id"]) if u.get("id") else {"on": False},   # 21 Dec 2026 (roadmap 56)
                 "password_change": {"enabled": S.dash()["password_change"], "min_length": S.dash()["password_min_length"],
@@ -1309,6 +1309,21 @@ class Handler(BaseHTTPRequestHandler):
             name, songs = songsearch.artist_top(term)
             get, _here = songsearch.fold(songs, catalog.load(s["user"]["uid"], "own"))
             return {"artist": name, "songs": [offer(s, r) for r in get]}
+        if path == "/api/search/albums":                              # 21 Dec 2026 (roadmap 40b): any album, from MusicBrainz
+            s = self._session(listener=True)
+            term = one("q").strip()[:120]
+            if not term or not S.requests()["albums"]:
+                return {"get": [], "here": []}
+            if not songsearch.allowed(s["user"]["id"]):
+                raise ApiError(429, "That's a lot of searches. Wait a minute and try again.")
+            from sonoweb import albums
+            rows = albums.search(term)
+            try:
+                have = albums.server_albums(ndclient.Subsonic(s["user"]), term)
+            except ndclient.NDError:
+                have = []
+            get, here = albums.fold_here(rows, have)
+            return {"get": [offer(s, r) for r in get], "here": [dict(r, url=None) for r in here]}
         if path == "/api/requests":
             s = self._session()
             u = s["user"]
@@ -1453,6 +1468,13 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(400, "That result has expired. Search again.")
             item = dict(item, long=bool(body.get("long")))
             ok, res = reqqueue.submit(s["user"], item)
+            return dict(res, ok=ok)
+        if path == "/api/request/album":                              # 21 Dec 2026 (roadmap 40b)
+            s = self._session(listener=True)
+            item = s["offers"].get(str(body.get("token") or ""))
+            if not item or item.get("source") != "mb" or not S.requests()["albums"]:
+                raise ApiError(400, "That result has expired. Search again.")
+            ok, res = reqqueue.submit_album(s["user"], item)
             return dict(res, ok=ok)
         if path == "/api/request/bulk":
             s = self._session(listener=True)
