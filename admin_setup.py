@@ -59,7 +59,8 @@ STEPS = [
      "nothing changes until you press Rename, and Undo puts every name back.", "library/names"),
     ("reach", LATER, "Listen away from home", "Pick a safe way for phones to reach Sonomill outside your home.",
      "settings/connect"),
-    ("ai", LATER, "AI extras", "Genre tags, the playlist box and AI covers. Off until you switch them on.", "settings/models"),
+    ("ai", LATER, "AI extras", ("Genre tags, the playlist box, the Ask box and covers, on this PC, on a second computer or "
+                                "with a hosted key. Nothing leaves your machines unless you add a hosted service."), "settings/models"),
     ("worker", LATER, "A second computer", "Let a laptop or desktop do the AI work when it is idle.", "settings/worker"),
     ("updates", LATER, "Updates", "Stable is the default. Beta gets every change first.", "settings/updates"),
     ("listeners", LATER, "Invite listeners", "Give friends and family their own library and mixes.", "listeners/add"),

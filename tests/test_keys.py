@@ -93,10 +93,11 @@ class Store(_Tmp):
 
     def test_ai_key_goes_only_to_the_configured_service(self):
         K.set_value("ai_api_key", SECRET)
-        with mock.patch("sonopaths.llm_base", return_value="https://openrouter.example/api/v1"):
+        with mock.patch.dict("sonopaths.CFG", {"ai_backend": "openai", "ai_url": "https://openrouter.example/api/v1"}):
             self.assertEqual(K.llm_headers("https://openrouter.example/api/v1/chat/completions"), {"Authorization": "Bearer " + SECRET})
             self.assertEqual(K.llm_headers("http://192.168.1.20:1234/v1/chat/completions"), {})
             self.assertEqual(K.llm_headers("https://openrouter.example.evil/v1"), {})
+        self.assertEqual(K.llm_headers("http://127.0.0.1:1234/v1/chat/completions"), {})   # LM Studio needs no key (21 Dec)
 
 
 class _Ctx:
