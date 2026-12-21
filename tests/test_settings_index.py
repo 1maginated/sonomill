@@ -33,6 +33,13 @@ class SettingsIndexTest(unittest.TestCase):
     def test_all_settings_is_the_first_tab(self):
         self.assertEqual(self.pages["settings"][0], "all")
 
+    def test_switches_outside_settings_are_listed(self):
+        # 20 Dec 2026 (roadmap 66, finding A6): pages with a switch or a setting of their own, outside Settings
+        for p, t in (("library", "tagging"), ("library", "names"), ("library", "health"), ("library", "follow"),
+                     ("listeners", "collections")):
+            self.assertIn((p, t), self.entries, f"{p} > {t} is missing from All settings")
+            self.assertIn(t, self.pages[p])
+
     def test_every_settings_tab_is_listed(self):
         listed = {t for p, t in self.entries if p == "settings"}
         for tab in self.pages["settings"][1:]:

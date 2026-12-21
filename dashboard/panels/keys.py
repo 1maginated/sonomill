@@ -10,6 +10,8 @@ Rules:
     set every key and the cookie files too. (Immich, the one exception, was removed on 14 Dec 2026 with the Photos page,
     roadmap item 35; ADMIN_HIDDEN stays for any later owner-only key.) A change to a cookie file or a formerly owner-only key
     from anywhere but this PC alerts the owner (admin_alert.py), naming the setting, never the value.
+  * 20 Dec 2026 (roadmap 66, A2): a change to an alert target (phone alerts, webhook, heartbeat) from anywhere but this PC
+    sends one alert to the targets as they were before it, so changing the topic can't silence the owner's phone unseen.
   * get() is cached and does not know who is asking, so it carries only counts. The rows come from the "list" action.
 
 Actions (the dashboard gate, this PC or the tailnet plus X-Dash, runs in server.py first):
@@ -180,6 +182,7 @@ def act(action, body, ctx):
                          "store": "dashboard/keys.secrets.json"}
         if action == "set":
             name = _check_id(sk, body, ctx)
+            before = (admin_alert.current_targets(), sk.get(name)) if name in admin_alert.ALERT_KEYS else None
             if sk.lookup(name)[1] == "env":
                 raise _Bad("%s is set by the environment variable SONO_%s, which wins. Change it there (Docker: .env)." % (
                     sk.SERVICES[name]["label"], name.upper()))
@@ -190,14 +193,19 @@ def act(action, body, ctx):
             ctx.log("keys: %s saved" % name)                     # never the value
             if sk.SERVICES[name].get("local_only"):
                 admin_alert.notify(ctx, sk.SERVICES[name]["label"])
+            if before is not None and sk.get(name) != before[1]:  # roadmap 66 A2: tell the phone that was getting alerts
+                admin_alert.notify_old_targets(ctx, sk.SERVICES[name]["label"], before[0])
             return 200, {"ok": True, "message": "%s saved." % sk.SERVICES[name]["label"], "row": _row(sk, name, ctx)}
         if action == "clear":
             name = _check_id(sk, body, ctx)
             ctx.need_confirm(body, "Remove the %s saved here? Features that use it stop using it from their next run." % sk.SERVICES[name]["label"])
+            before = (admin_alert.current_targets(), sk.get(name)) if name in admin_alert.ALERT_KEYS else None
             sk.clear(name)
             ctx.log("keys: %s removed" % name)
             if sk.SERVICES[name].get("local_only"):
                 admin_alert.notify(ctx, sk.SERVICES[name]["label"])
+            if before is not None and sk.get(name) != before[1]:
+                admin_alert.notify_old_targets(ctx, sk.SERVICES[name]["label"], before[0])
             row = _row(sk, name, ctx)
             still = {"env": " The environment variable %s still sets one." % row["env"],
                      "older key file": " An older key file next to the project still sets one; delete that file to stop it."}.get(row["source"], "")

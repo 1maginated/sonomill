@@ -161,6 +161,9 @@ def act(action, body, ctx):
     changed = own.set_write_others(on)
     _others_cache.pop("n", None)
     ctx.log("library tagging: write tags into songs Sonomill didn't add %s" % ("on" if on else "off"))
+    if on and changed:                 # roadmap 66 A4 (20 Dec 2026): Sonomill may now change the owner's own files
+        import admin_alert
+        admin_alert.notify(ctx, "\"Write tags into songs Sonomill didn't add\" (switched on)")
     return 200, {"ok": True, "changed": changed, "tag_others": on,
                  "message": "Sonomill now writes tags into your own songs too." if on else
                  "Sonomill now leaves your own songs as they are."}

@@ -100,7 +100,9 @@ class State(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_required_step_cannot_be_skipped(self):
-        for sid in ("me", "music", "playlist", "sync"):
+        # 20 Dec 2026 (roadmap 65 A1): "playlist" can be skipped where it is optional (a library of your own); on an empty
+        # folder the skip doesn't count (tests/test_admin_setup_existing_library.py).
+        for sid in ("me", "music", "sync"):
             with self.assertRaises(ValueError):
                 A.apply({}, "skip", sid)
 

@@ -30,10 +30,16 @@ export const SETTINGS_INDEX = [
     { page: 'library', tab: 'tags', icon: 'activity', name: 'Activity tags', desc: 'Tags such as Gym or Study that you make, and the playlists they learn from.' },
     { page: 'library', tab: 'tags', icon: 'gauge', name: 'Slowed and sped-up versions', desc: 'Slowed, Sped Up and Nightcore tags, and how many of these songs go into daily mixes.' },
     { page: 'library', tab: 'playlist', icon: 'sparkles', name: 'Playlist box', desc: 'Describe-a-playlist service and its model.' },
+    // 20 Dec 2026 (roadmap 66, finding A6): the switches that came with December's library work
+    { page: 'library', tab: 'tagging', icon: 'file-text', name: 'Write tags into your own songs', desc: 'Whether Sonomill may write tags into songs it didn\'t add. Off by default.' },
+    { page: 'library', tab: 'names', icon: 'folder', name: 'Tidy file names', desc: 'Rename and sort the songs you brought from their tags, with a preview and Undo.' },
+    { page: 'library', tab: 'health', icon: 'scan-eye', name: 'File check', desc: 'Broken or untagged songs, songs without covers, and what to do about each.' },
+    { page: 'library', tab: 'follow', icon: 'users', name: 'Following and Lidarr', desc: 'Artists you follow, their new releases, and getting albums with Lidarr.' },
   ] },
   { title: 'People', items: [
     { page: 'listeners', tab: 'requests', icon: 'list-checks', name: 'Song requests', desc: 'Approve requests and set how many each listener may ask for.' },
     { page: 'listeners', tab: 'add', icon: 'plus', name: 'Add someone', desc: 'Give a new listener a library and playlists.' },
+    { page: 'listeners', tab: 'collections', icon: 'folder-open', name: 'Shared collections', desc: 'Music you share with chosen people, and whether it gets its own playlist.' },
     { page: 'listeners', tab: 'access', icon: 'lock', name: 'Who can sign in', desc: 'Multi-user switch and the devices allowed in.' },
   ] },
   { title: 'Server', items: [

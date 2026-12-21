@@ -17,6 +17,8 @@ import ssl
 import sys
 import urllib.error
 import urllib.request
+
+import admin_alert
 from pathlib import Path
 
 from sonomill.settings import exposure as X
@@ -138,6 +140,9 @@ def act(action, body, ctx):
         if errors:
             return 400, {"error": "; ".join(errors)}
         ctx.log("connection settings: %s" % ", ".join(diff))
+        guard = [k for k in diff if admin_alert.is_guard(k)]
+        if guard:                      # roadmap 66 A1 (20 Dec 2026): the same alert as Settings > Server config sends
+            admin_alert.notify(ctx, ", ".join(guard))
         return 200, {"ok": True, "restart": restart,
                      "message": "Saved. Restart Sonomill for the new address or port." if restart else "Saved. It applies within a minute."}
     if action == "check_ip":
