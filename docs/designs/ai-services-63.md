@@ -47,6 +47,14 @@ the Worker only, so the hosted service keeps its own. The compare, before puttin
 Playlist box, playlist names (curator's chain moves into the list; FreeLLMAPI stays a gateway the owner runs, never a
 default), Ask box, cover checks. One PR each, each with its own compare where answers matter.
 
+**Ask box, built 21 Dec.** When a cloud service is first in the Ask box's row (or the default order), the question goes
+through `services.Chain("ask")` (`askbox.ask_order`, `askbox.chain_llm`): the hosted service with its own key, then this
+PC's model (the Ask box's model, or the one loaded). All services together stay inside the Admin tab's 50 s, an empty
+answer moves on, and when none answers the page shows the facts with a note, as before. A refused or used-up key stops
+for today with one alert, and the Ask box goes back to this PC's model (and starting LM Studio for it) until tomorrow.
+With this PC first, nothing changes. The facts sheet is the same one this PC's model gets: an Admin-tab user's sheet
+still leaves out hidden panels and owner-only names.
+
 ## Pushback kept from the roadmap
 
 A hosted model is not a drop-in for everything: prompts were tuned on the local models, so a job moves only after a

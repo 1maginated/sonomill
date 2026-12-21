@@ -1,0 +1,1 @@
+- The Ask box follows Settings > AI models: put a hosted service first in the Ask box row and it answers, with this PC's model as the fallback inside the same time limit. A refused or used-up key stops that service until tomorrow with one alert. With this PC first, nothing changes.

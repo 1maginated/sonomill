@@ -394,12 +394,17 @@ def _ask_llm(proxied=False):
     the background (config "assistant": {"wake": true}, the default) and this question gets the facts with "Starting the AI
     model"; the next one gets the model."""
     import askbox, sonopaths, sonokeys
+    if str(HERE.parent) not in sys.path:
+        sys.path.append(str(HERE.parent))
+    # 21 Dec 2026 (roadmap 63 step 3): a cloud service first in the Ask box's order answers, this PC's model after it
+    ch = askbox.ask_order(pick_model=lambda b: common.assistant_model() or sonopaths.LLM_MODEL or
+                          ((_ai_state().get("loaded") or [""])[0]))
+    if ch is not None:
+        return askbox.chain_llm(ch, timeout=askbox.timeout_for(proxied)), None
     base = sonopaths.llm_base()
     if not base:
         return None, None
     model = common.assistant_model() or sonopaths.LLM_MODEL
-    if str(HERE.parent) not in sys.path:
-        sys.path.append(str(HERE.parent))
     from sonomill.models import lmwake
     wake, idle_min = common.assistant_wake()
     ready, note = lmwake.prepare(base, model, sonokeys.llm_headers(base + "/models"), sonopaths.AI_BACKEND, wake=wake,

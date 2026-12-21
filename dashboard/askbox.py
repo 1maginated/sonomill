@@ -8,6 +8,9 @@ It replaces the old prompt box (agentcore.py, a file-editing agent). The rule he
   3. ask() sends the sheet and the question to the configured local model with no tools, no file paths and no way to act.
      With no model (ai_backend "off", LM Studio down, a CPU-only install) it returns the matching facts as a plain list.
 Standard library only. Writes nothing. Switch: dashboard\config.json "assistant": {"enabled": true, "model": ""} (on by default).
+AI order (21 Dec 2026, roadmap 63 step 3): when Settings > AI models puts a cloud service first in the Ask box's row (or
+the default order), the question goes to the services in that order (ask_order, chain_llm), with this PC's model as the
+fallback; a refused or used-up key stops for today with one alert. Otherwise the Ask box works as before.
 """
 import json, re, threading, time, urllib.error, urllib.request
 
@@ -399,4 +402,60 @@ def make_llm(base, model, headers=None, timeout=50, max_tokens=400):
                     continue
                 raise
         return ""
+    return call
+
+
+# ---------------------------------------------------------------- the AI order (21 Dec 2026, roadmap 63 step 3)
+class _OutOfTime(RuntimeError):
+    pass
+
+
+def _alert(text):
+    try:
+        from sonomill.ops import health_alerts
+        health_alerts.send(health_alerts.targets(), "Sonomill: Ask box switched AI service", text, "warn")
+    except Exception:                          # no alert targets, offline: the answer's note is enough
+        pass
+
+
+def ask_order(pick_model=None, log=None):
+    """services.Chain("ask") when a cloud service is first in the Ask box's order (its own row, or the default), else None
+    and the Ask box asks this PC's model as before (with LM Studio started for it when needed)."""
+    try:
+        from sonomill.models import services as S
+        conf = S.load()
+        if not any(k in S.CLOUD for k in S.order_for("ask", conf)):
+            return None
+        ch = S.Chain("ask", conf=conf, pick_model=pick_model, log=log or (lambda s: None), alert=_alert)
+    except Exception:
+        return None
+    return ch if ch.left and ch.left[0]["cloud"] else None
+
+
+def chain_llm(ch, timeout=50, max_tokens=400, clock=time.time):
+    """llm(messages) -> text through the order. All services together stay inside `timeout` (the Admin tab proxy gives up
+    at 60 s). An empty answer moves on to the next service. Raises RuntimeError when none answers, so ask() shows the
+    facts with a note."""
+    from sonomill.models import services as S
+
+    def call(messages):
+        deadline = clock() + timeout
+
+        def one(svc):
+            left = deadline - clock()
+            if left < 5:
+                raise _OutOfTime()
+            fn = make_llm(svc["base"], svc["model"], svc.get("headers"), timeout=left, max_tokens=max_tokens)
+            if fn is None:
+                raise ValueError("no model")
+            text = fn(messages)
+            if not THINK.sub("", str(text or "")).strip():
+                raise ValueError("empty answer")
+            return text
+        try:
+            return ch.call(one)
+        except _OutOfTime:
+            raise RuntimeError("the AI services in the order ran out of time") from None
+        except S.NoService:
+            raise RuntimeError("no AI service in the order answered") from None
     return call
