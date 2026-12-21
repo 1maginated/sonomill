@@ -449,3 +449,17 @@ dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
 .dpicks .dacts { display: flex; gap: var(--s2); flex: none; }
 .dpicks li.kept .what span { color: var(--text); }
 @media (max-width: 767px) { .dpicks .dacts { flex-basis: 100%; justify-content: flex-end; } }
+
+/* 21 Dec 2026 (roadmap 56): the Two-step sign-in card. The QR code sits on white in both themes so phone cameras read it. */
+.tscard .tssteps { margin: 8px 0; padding-left: 20px; }
+.tscard .tssteps li { margin: 4px 0; }
+.tscard .tsqrbox { display: flex; justify-content: center; margin: 10px 0; }
+.tscard .tsqr { width: 200px; height: 200px; max-width: 100%; image-rendering: pixelated; background: var(--white); padding: 8px; border-radius: var(--r-row); }
+.tscard .tskey { overflow-wrap: anywhere; user-select: all; }
+.tscard .tsform label { margin: 10px 0; }
+.tscard .tsform input[aria-invalid="true"] { border-color: var(--bad); }
+.tscard .tscodes { columns: 2; gap: 16px; margin: 8px 0; padding-left: 24px; }
+.tscard .tscodes code { user-select: all; }
+.tscard .row.end { gap: 8px; flex-wrap: wrap; }
+#codeForm label { margin: 10px 0; }
+@media (max-width: 420px) { .tscard .tscodes { columns: 1; } .tscard .row.end button { min-height: 44px; } }

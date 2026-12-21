@@ -19,6 +19,7 @@
   window.SonoAccount = {
     // me = the /api/me answer; el = an empty <section> on the You page
     render(el, me) {
+      if (window.SonoTwoStep) window.SonoTwoStep.render(el, me);   // 21 Dec 2026 (roadmap 56): the Two-step card after this one
       const pc = (me && me.password_change) || {};
       const user = (me && me.user && me.user.username) || "";
       el.className = "hcard glass thick rise pwcard";

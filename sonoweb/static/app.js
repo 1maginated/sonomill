@@ -17,7 +17,7 @@ async function api(path, body) {
   const r = await fetch(U(path), Object.assign({ credentials: "same-origin" }, opt));
   let d = {};
   try { d = await r.json(); } catch (e) { /* empty body */ }
-  if (r.status === 401 && path !== "/api/login") { show("login"); throw new Error(d.error || "Please sign in."); }
+  if (r.status === 401 && !path.startsWith("/api/login")) { show("login"); throw new Error(d.error || "Please sign in."); }
   if (!r.ok) throw new Error(d.error || "Something went wrong. Try again.");
   return d;
 }
@@ -111,7 +111,11 @@ $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target; $("#loginErr").textContent = "";
   f.querySelector("button").disabled = true;
-  try { ME = await api("/api/login", { username: f.username.value, password: f.password.value }); f.password.value = ""; start(); }
+  try {
+    const r = await api("/api/login", { username: f.username.value, password: f.password.value }); f.password.value = "";
+    if (r.two_step && window.SonoTwoStep) { window.SonoTwoStep.ask(r.ticket, (me) => { ME = me; start(); }); return; }   // roadmap 56
+    ME = r; start();
+  }
   catch (err) { $("#loginErr").textContent = err.message; }
   finally { f.querySelector("button").disabled = false; }
 });
