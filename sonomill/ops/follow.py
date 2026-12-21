@@ -19,6 +19,11 @@ artists); the follow's "types" can add them back.
   python -m sonomill.ops.follow remove NAME|MBID
   python -m sonomill.ops.follow check               look for new releases now
   python -m sonomill.ops.follow get RELEASE-GROUP    request a listed release's songs (step 3, sonomill/ops/release_get.py)
+  python -m sonomill.ops.follow auto NAME|MBID on|off   get this artist's new releases by themselves (step 4, off by default)
+
+Step 4 (21 Dec 2026): a follow can say "get new releases by themselves" ("auto": true; off by default). After each
+check, release_get.auto_get() gets those artists' releases that are out and not in the library yet, through Lidarr when
+"Get albums with Lidarr" is on and through the request queue otherwise, a few per run so the nightly step stays short.
 """
 from __future__ import annotations
 
@@ -146,6 +151,23 @@ def add(name="", mbid="", since="", digest=None, mb=_mb_default, clock=time.time
     data["artists"].append(entry)
     save(data, digest)
     return entry
+
+
+def set_auto(key, on, digest=None) -> dict | None:
+    """Step 4: "get new releases by themselves" for one followed artist (by id or name). -> the artist, or None when
+    not followed. Off by default; turning it on gets only releases from the follow's own "since" day on, never the
+    back catalogue."""
+    data = load(digest)
+    k = fold(key)
+    hit = next((a for a in data["artists"] if a["id"] == key or fold(a["name"]) == k), None)
+    if hit is None:
+        return None
+    if bool(on):
+        hit["auto"] = True
+    else:
+        hit.pop("auto", None)
+    save(data, digest)
+    return hit
 
 
 def remove(key, digest=None) -> bool:
@@ -299,6 +321,9 @@ def main(argv=None):
     sub.add_parser("check")
     g = sub.add_parser("get")
     g.add_argument("rg")
+    au = sub.add_parser("auto")
+    au.add_argument("key")
+    au.add_argument("value", choices=("on", "off"))
     ns = ap.parse_args(argv)
     try:
         if ns.cmd == "find":
@@ -322,6 +347,15 @@ def main(argv=None):
                                                 " - already in the library" if i["have"] else ""))
             if rep["failed"]:
                 print("MusicBrainz didn't answer for: " + ", ".join(rep["failed"]))
+            from sonomill.ops import release_get           # step 4: releases of artists set to "by themselves"
+            for line in release_get.auto_get():
+                print("  " + line)
+        elif ns.cmd == "auto":
+            a = set_auto(ns.key, ns.value == "on")
+            if a is None:
+                print("Not following that artist.", file=sys.stderr)
+                return 1
+            print("%s: new releases %s." % (a["name"], "arrive by themselves" if a.get("auto") else "wait for Get it"))
         elif ns.cmd == "get":
             from sonomill.ops import release_get
             res = release_get.get(ns.rg)

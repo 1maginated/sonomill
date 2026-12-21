@@ -16,6 +16,11 @@ Roadmap 53 step 3 (21 Dec 2026): without Lidarr, a release that is out has "Get 
 MusicBrainz, each song found on YouTube Music and filed in the request queue as the owner's request, so it arrives like
 any requested song, one at a time inside the server's request limits. The admin pressed it for that one release, so it
 doesn't ask again (like Get with Lidarr). One background job at a time: a check or one release.
+
+Roadmap 53 step 4 (21 Dec 2026): each followed artist has "Get new releases by themselves" (off by default). With it on,
+the check that follows (nightly, or Check now) gets that artist's releases that are out and not in the library, through
+Lidarr when its switch is on and the request queue otherwise (release_get.auto_get). It changes only the follow list and
+the admin turns it on for one artist, so it doesn't ask first; the page says what it will do.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -104,8 +109,8 @@ def get():
     rep = f.load_report(_digest())
     items = [i for i in rep.get("items") or [] if isinstance(i, dict)]
     out = [i for i in items if not i.get("upcoming")]
-    data = {"artists": [{"id": a.get("id"), "name": a.get("name"), "about": a.get("about") or "", "since": a.get("since")}
-                        for a in artists],
+    data = {"artists": [{"id": a.get("id"), "name": a.get("name"), "about": a.get("about") or "", "since": a.get("since"),
+                         "auto": bool(a.get("auto"))} for a in artists],
             "items": items[:LIST_MAX], "more": max(0, len(items) - LIST_MAX), "at": rep.get("at"),
             "failed": rep.get("failed") or [], "running": running(), "log": _tail() if running() or _job["t"] else [],
             "getting": _job["rg"] if running() else ""}
@@ -150,7 +155,8 @@ def act(action, body, ctx):
     clear {rg}: take one release off the list; clear_all: take them all off. None of these downloads or asks first.
     lidarr_switch {value: on|off}: the "Get albums with Lidarr" switch. lidarr_get {rg}: ask Lidarr to get that release
     (only with the switch on); the admin pressed the button for that one album, so it doesn't ask again.
-    get {rg}: request that release's songs through the request queue, in the background (step 3)."""
+    get {rg}: request that release's songs through the request queue, in the background (step 3).
+    auto {id, value: on|off}: "Get new releases by themselves" for one followed artist (step 4)."""
     body = body if isinstance(body, dict) else {}
     f = _f()
     try:
@@ -229,6 +235,18 @@ def act(action, body, ctx):
             _start(ctx, rg)
             return 200, {"ok": True, "running": True,
                          "message": "Looking up its songs. They go to the request queue and arrive one at a time."}
+        if action == "auto":
+            mbid = str(body.get("id") or "")
+            v = body.get("value")
+            if not f.MBID_RE.match(mbid) or v not in (True, False, "on", "off"):
+                return 400, {"error": "Pick the artist from the list."}
+            a = f.set_auto(mbid, v in (True, "on"), _digest())
+            if a is None:
+                return 404, {"error": "Not following that artist."}
+            ctx.log("following: %s by themselves %s" % (mbid, "on" if a.get("auto") else "off"))
+            return 200, {"ok": True, "auto": bool(a.get("auto")), "message": (
+                "%s's new releases now arrive by themselves after each check, a few a night." % a["name"]) if a.get("auto")
+                else "%s's new releases wait for Get it again." % a["name"]}
         if action == "clear_all":
             n = f.clear(None, _digest())
             ctx.log("following: cleared %d" % n)

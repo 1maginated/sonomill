@@ -9,6 +9,8 @@
 // 21 Dec 2026 (roadmap 53 step 3): without Lidarr, a release that is out has "Get it": Sonomill reads its track list from
 // MusicBrainz, finds each song on YouTube Music and puts it in the request queue (sonomill/ops/release_get.py). The row
 // then says how many songs were requested.
+// 21 Dec 2026 (roadmap 53 step 4): each followed artist has "Get new releases by themselves" (off by default): after each
+// check, that artist's releases that are out and not in the library are got without a press (release_get.auto_get).
 import { esc } from '../util.js';
 import { icon } from '../ui/icon.js';
 import { getJSON, post } from '../api.js';
@@ -26,6 +28,7 @@ const CSS = `
 .fw-find { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 .fw-find .inp { flex: 1 1 240px; min-width: 0; border: 1px solid var(--line); }
 .fw-tag { font-size: var(--fs-caption); color: var(--text-2); }
+.fw-auto { display: flex; gap: var(--s2); align-items: center; font-size: var(--fs-caption); margin-top: var(--s1); }
 @media (max-width: 767px) { .fw-row { flex-direction: column; align-items: stretch; } .fw-row .btn, .fw-find .btn, .fw-find .inp, .fw .lx-btns .btn { min-height: 44px; } }
 `;
 function styleOnce() {
@@ -45,6 +48,7 @@ function releaseRow(it, lid) {
   const state = sent ? ((lid.states || {})[it.rg] || 'sent to Lidarr') : '';
   if (state) tags.push(`Lidarr: ${state}`);
   const got = it.get && typeof it.get === 'object' ? it.get : null;
+  if (it.auto) tags.push('got by itself');
   if (got) tags.push(got.tracks ? `${num(got.requested)} of ${num(got.tracks)} ${plural(got.tracks, 'song', 'songs')} requested` : 'no track list yet');
   const busy = getting === it.rg;
   const get = lid.on ? (!sent ? `<button type="button" class="btn" data-lidarr="${esc(it.rg)}">Get with Lidarr</button>` : '')
@@ -56,7 +60,8 @@ function releaseRow(it, lid) {
 
 function artistRow(a) {
   return `<div class="fw-row"><div><b>${esc(a.name)}</b>${a.about ? ` <span class="muted">${esc(a.about)}</span>` : ''}
-    <div class="fw-tag">New releases from ${esc(a.since || '')}</div></div>
+    <div class="fw-tag">New releases from ${esc(a.since || '')}</div>
+    <label class="fw-auto"><input type="checkbox" data-auto="${esc(a.id)}" ${a.auto ? 'checked' : ''}> Get new releases by themselves</label></div>
     <button type="button" class="btn" data-unfollow="${esc(a.id)}" data-name="${esc(a.name)}">Unfollow</button></div>`;
 }
 
@@ -83,7 +88,7 @@ export function mount(root) {
       : `<p class="muted lx-gap">MusicBrainz found no artist called ${esc(lastName)}.</p>`);
     const follow = section({ id: 'fw', ic: 'users', title: 'Follow an artist', cls: 'full',
       sub: d.artists.length ? `${num(d.artists.length)} ${plural(d.artists.length, 'artist', 'artists')} followed` : 'no one yet',
-      body: `<p class="muted">Sonomill looks up each followed artist on MusicBrainz every night and lists their new albums, EPs and singles here. Live albums, compilations and remixes are left out. Nothing downloads by itself.${at}</p>
+      body: `<p class="muted">Sonomill looks up each followed artist on MusicBrainz every night and lists their new albums, EPs and singles here. Live albums, compilations and remixes are left out. Nothing downloads by itself unless you tick Get new releases by themselves for an artist below.${at}</p>
         <form class="fw-find" data-find autocomplete="off"><label class="sr-only" for="fw-name">Artist name</label>
           <input class="inp plain" id="fw-name" name="name" maxlength="200" placeholder="Artist name" value="${esc(lastName)}">
           <button type="submit" class="btn pri">Find</button></form>${found}${failed}${job}${log}` });
@@ -139,6 +144,7 @@ export function mount(root) {
     root.querySelectorAll('[data-unfollow]').forEach(b => b.addEventListener('click', () => run(b, 'unfollow', { id: b.dataset.unfollow })));
     root.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => run(b, 'clear', { rg: b.dataset.clear })));
     root.querySelectorAll('[data-lidarr]').forEach(b => b.addEventListener('click', () => run(b, 'lidarr_get', { rg: b.dataset.lidarr })));
+    root.querySelectorAll('[data-auto]').forEach(b => b.addEventListener('change', () => run(b, 'auto', { id: b.dataset.auto, value: b.checked ? 'on' : 'off' })));
     root.querySelectorAll('[data-get]').forEach(b => b.addEventListener('click', () => run(b, 'get', { rg: b.dataset.get })));
     const sw = root.querySelector('[data-lidarr-switch]');
     if (sw) sw.addEventListener('change', () => run(sw, 'lidarr_switch', { value: sw.checked ? 'on' : 'off' }));

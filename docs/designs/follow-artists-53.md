@@ -37,6 +37,13 @@ time, after the admin picks: nothing downloads on its own until step 4's switch 
    tried again later with Get again. A real album on the server still to check **[PC]**.
 4. Per follow: "get new releases by themselves" (off by default) and "fill in the discography" (albums only, a count
    shown first). Done when a new album from a followed artist arrives by itself: the roadmap's own test.
+   **4a built** (21 Dec, `release_get.auto_get`): each followed artist on Library > Following has "Get new releases by
+   themselves". After each check (nightly or Check now), that artist's releases that are out, not in the library and
+   not got before are got without a press: to Lidarr when "Get albums with Lidarr" is on, through the request queue
+   otherwise. Three releases a run at most, none started after 90 seconds (the nightly step has 180), the rest the
+   next night. When no song turned up yet, it tries again after two days, three times in all, then waits for Get it.
+   Only releases from the follow's own day on count, so turning it on never pulls the back catalogue; that is 4b, the
+   discography, with its count shown first.
 
 ## Left out on purpose
 
