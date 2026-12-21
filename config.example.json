@@ -145,6 +145,7 @@
   },
   "_model_preset_note": "standard or light. Set it in Settings > AI models or with python model_presets.py --apply light, which also fills local_models, playlist_box model, assistant model and cover_processing ai_where, and keeps the old values in model_preset_prev for switching back.",
   "model_preset": "standard",
+  "_ai_services_note": "Optional (roadmap 63): ai_services {local, worker, hosted, freellm} each {enabled, ...; hosted: url, model, daily_limit} and ai_order {default: [...], genre|playlistbox|names|ask|covers: [...]}. Set them in Settings > AI models. Left out, the list is built from ai_backend / ai_url / ai_model.",
   "local_models": {
     "_note": "Exact model ids for localmodels.py (python localmodels.py checks they are all on your AI server). Empty keeps the default: small is the Qwen3.5 4B, tagger follows small, big/artist/laptop_big are unused. A 32 GB CPU server might set big and tagger to a 35B-A3B MoE; laptop_big is a model on laptop_ip.",
     "big": "",
