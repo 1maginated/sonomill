@@ -17,7 +17,7 @@ older than SWEEP_AGE that nobody has open (Windows refuses to delete an open fil
   python ndread.py sweep            dry run: how many leaked copies, how many MB
   python ndread.py sweep --apply    delete them (never nd-snapshot.db)
 """
-import atexit, os, re, sqlite3, sys, tempfile, time
+import atexit, os, re, sqlite3, sys, tempfile, threading, time
 from pathlib import Path
 
 import dbsnap
@@ -123,12 +123,36 @@ class NoDatabase(RuntimeError):
     showed dbsnap's "SQLite backup failed after 3 attempts; refusing an unsafe sidecar copy: unable to open database file"."""
 
 
-def snapshot_path(max_age=DEFAULT_MAX_AGE, src=None):
-    """Path of a consistent snapshot of the live navidrome.db no older than max_age seconds."""
+_REFRESHING = threading.Lock()
+
+
+def _refresh_in_background(max_age):
+    """21 Dec 2026 (roadmap 69): make a fresh shared snapshot on another thread, one at a time per process."""
+    if not _REFRESHING.acquire(blocking=False):
+        return
+    def run():
+        try:
+            snapshot_path(max_age)
+        except Exception:
+            pass                                    # the next read tries again
+        finally:
+            _REFRESHING.release()
+    threading.Thread(target=run, name="ndread-refresh", daemon=True).start()
+
+
+def snapshot_path(max_age=DEFAULT_MAX_AGE, src=None, wait=True):
+    """Path of a consistent snapshot of the live navidrome.db no older than max_age seconds.
+
+    wait=False (21 Dec 2026, roadmap 69, for web pages): when the shared snapshot exists but is older than max_age, return
+    it at once and refresh it on another thread, so a page never waits on copying the database, or on the up to 10.5 s
+    of retries when another reader holds the old snapshot open on Windows. Only a missing snapshot is made right away."""
     src = Path(src or sonopaths.NDB)
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     age = _age(SHARED)
     if age is not None and age <= max_age and src == sonopaths.NDB:
+        return SHARED
+    if not wait and age is not None and src == sonopaths.NDB:
+        _refresh_in_background(max_age)
         return SHARED
     if not src.exists():
         raise NoDatabase("Navidrome hasn't made its database yet (%s). It appears once Navidrome has started; on a new install "
@@ -150,9 +174,9 @@ def snapshot_path(max_age=DEFAULT_MAX_AGE, src=None):
     return Path(tmp)
 
 
-def connect(max_age=DEFAULT_MAX_AGE, src=None, row_factory=sqlite3.Row):
-    """Read-only sqlite3 connection to a recent snapshot."""
-    p = snapshot_path(max_age, src)
+def connect(max_age=DEFAULT_MAX_AGE, src=None, row_factory=sqlite3.Row, wait=True):
+    """Read-only sqlite3 connection to a recent snapshot (wait: see snapshot_path)."""
+    p = snapshot_path(max_age, src, wait)
     con = sqlite3.connect(p.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)
     if row_factory is not None:
         con.row_factory = row_factory

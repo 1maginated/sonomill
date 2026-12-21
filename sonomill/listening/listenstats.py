@@ -55,13 +55,14 @@ def library_songs(con, uid):
     return int(con.execute("select count(*) from media_file where missing = 0 and" + lib, args).fetchone()[0])
 
 
-def numbers(uid, con=None, now=None, srcmod=None):
-    """Every number for one listener (see the module docstring). Parts that cannot be read are None."""
+def numbers(uid, con=None, now=None, srcmod=None, wait=True):
+    """Every number for one listener (see the module docstring). Parts that cannot be read are None. wait=False: a web
+    page's call, which reads the snapshot it has rather than waiting for a fresh one (ndread.snapshot_path)."""
     import users
     own = con is None
     if own:
         import ndread
-        con = ndread.connect(row_factory=None)
+        con = ndread.connect(row_factory=None, wait=wait)
     try:
         out = {"plays_all": None, "plays_7d": None, "plays_14d": None, "last_play": None, "library_songs": None}
         try:
