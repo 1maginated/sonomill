@@ -68,7 +68,8 @@ JOBS = {
     "playlistbox": {"label": "Playlist box",
                     "sends": "What you type in the playlist box and the genre names in your library."},
     "names": {"label": "Playlist names",
-              "sends": "The titles and artists of the songs in each mix."},
+              "sends": "For each of your own mixes: its top artists, genres, tempo range and why it was made. Never song "
+                       "titles, and never another listener's mixes."},
     "ask": {"label": "Ask box",
             "sends": "Your question and the dashboard facts that answer it (job results, disk space, errors)."},
     "covers": {"label": "Cover checks (vision)",

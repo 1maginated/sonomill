@@ -47,6 +47,14 @@ the Worker only, so the hosted service keeps its own. The compare, before puttin
 Playlist box, playlist names (curator's chain moves into the list; FreeLLMAPI stays a gateway the owner runs, never a
 default), Ask box, cover checks. One PR each, each with its own compare where answers matter.
 
+**Playlist names, built 21 Dec.** With a cloud service in the "Playlist names" row (or the default order), the curator's
+names follow the order through `services.Chain("names")` instead of its fixed chain: "this PC" is still the curator's own
+local model and is used only when already loaded (the job never loads one), FreeLLMAPI tries the curator's FreeLLMAPI
+models in turn, the hosted service uses its own model and key, and the Worker is skipped for the same reason. A cloud
+service in that row counts as the owner's opt-in, as `--allow-cloud` did, and only for the owner's own lists; another
+listener's list facts stay on this PC (the 21 Nov rule). With no cloud service in the row the fixed chain stays. The
+row's "what it sends" now says what is really sent: top artists, genres, tempo range and why, never song titles.
+
 ## Pushback kept from the roadmap
 
 A hosted model is not a drop-in for everything: prompts were tuned on the local models, so a job moves only after a
