@@ -165,6 +165,28 @@ def _owner_plays():
     return int(((d.get("history") or {}).get("plays")) or 0)
 
 
+def _sync_problem():
+    """21 Dec 2026 (onboarding testing, 2): why the last library-sync failed, from its log, while its last run failed. Get
+    started used to say only "No songs downloaded yet" while every sync stopped at an unreadable playlist."""
+    st = json.loads((sonopaths.DIGEST / "scheduler-status.json").read_text(encoding="utf-8"))
+    job = (st.get("jobs") or {}).get("library-sync") or {}
+    if job.get("last_exit") in (None, 0):
+        return ""
+    lines = (sonopaths.MUSIC / "sync.log").read_text(encoding="utf-8", errors="replace").splitlines()[-40:]
+    for line in reversed(lines):
+        if "Could not read playlist" in line:
+            return line.split("  ", 1)[-1].strip()[:240]
+    return ""
+
+
+def _cookie_note():
+    """The browser-cookie note sources.py leaves when it had to read without cookies (only from the last two days)."""
+    d = json.loads((sonopaths.MUSIC / "cookies-status.json").read_text(encoding="utf-8"))
+    if time.time() - float(d.get("t") or 0) > 2 * 86400:
+        return ""
+    return str(d.get("setting") or "your browser")
+
+
 def _phone_seen():
     p = sonopaths.DIGEST / "nowplaying-api.jsonl"
     return (p.is_file() and p.stat().st_size > 0) or (_try(_owner_plays, 0) or 0) > 0
@@ -220,6 +242,8 @@ def facts():
     f["main_link"] = _try(lambda: bool(users.source_url(users.OWNER_UID, "main")))
     f["songs"] = _try(lambda: _has_audio(lib)) if f["music_exists"] else False
     f["sono_songs"] = _try(lambda: _sono_songs(lib)) if f["music_exists"] else False
+    f["sync_problem"] = _try(_sync_problem, "")
+    f["cookie_note"] = _try(_cookie_note, "")
     f.update(_try(_backup_facts, {}) or {})
     f["alerts"] = _try(_alerts_set)
     f["alerts_failing"] = _try(_alerts_failing, [])
@@ -275,6 +299,15 @@ def _check(sid, f, st):
             return "todo", "Optional: your own songs already fill the library. Sonomill can also add songs from a YouTube playlist."
         return "todo", "No playlist link yet."
     if sid == "sync":
+        # 21 Dec 2026 (onboarding testing, 2): say why the sync stops, and when it had to read without the browser's cookies
+        ck = ("%s's cookies couldn't be read, so Sonomill reads without them. Private playlists need a cookies setting in "
+              "Services and keys (YouTube cookies)." % str(f["cookie_note"]).capitalize()) if f.get("cookie_note") else ""
+        if f.get("songs") and ck:
+            return "done", "Songs are in your library. " + ck
+        if not f.get("songs") and f.get("sync_problem"):
+            return "todo", ("The last sync stopped: %s %s" % (f["sync_problem"], ck)).strip()
+        if not f.get("songs") and ck:
+            return "todo", "No songs downloaded yet. " + ck
         if f.get("songs"):
             return "done", "Songs are in your library."
         return "todo", "No songs downloaded yet." if f.get("main_link") else "Add your playlist first."

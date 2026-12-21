@@ -127,6 +127,36 @@ def _cmd(args):
     return ([sys.executable, YTDLP] if YTDLP.endswith(".py") else [YTDLP]) + args
 
 
+# 21 Dec 2026 (onboarding testing, 2): yt-dlp's own words when it can't read a browser's cookies. Matched loosely, and only
+# used to decide whether one more try without cookies is worth it.
+_COOKIE_RE = re.compile(r"(could not find \w+ cookies database|cookies? database|failed to (?:decrypt|load|read) (?:\w+ )?cookies?|"
+                        r"failed to decrypt with dpapi|"
+                        r"could not copy \w+ cookie|cookies-from-browser|unsupported browser|no such browser)", re.I)
+COOKIE_NOTE = None    # set to sonopaths.MUSIC / "cookies-status.json" on first use
+
+
+def cookie_trouble(err):
+    """A short reason when yt-dlp's error text says the browser's cookies couldn't be read, else ""."""
+    m = _COOKIE_RE.search(err or "")
+    return m.group(0) if m else ""
+
+
+def first_error(err):
+    m = re.search(r"ERROR:[^\r\n]*", err or "")
+    return m.group(0)[:200] if m else ""
+
+
+def note_cookies(err):
+    """Remember that the browser's cookies couldn't be read, for Get started and Health (admin_setup.py reads it)."""
+    p = COOKIE_NOTE or sonopaths.MUSIC / "cookies-status.json"
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"t": int(time.time()), "setting": sonopaths.YTDLP_COOKIES,
+                                 "error": (first_error(err) or cookie_trouble(err))[:200]}), encoding="utf-8")
+    except OSError:
+        pass
+
+
 # ---------------------------------------------------------------------------------------------------- platforms
 class YouTubePlaylist:
     platform = "youtube"
@@ -135,15 +165,27 @@ class YouTubePlaylist:
         self.url, self.cookies = url, cookies
 
     def read(self, timeout=240):
-        """-> (all ids in order incl. private/deleted placeholders, playable ids, note). ([], [], why) on failure."""
+        """-> (all ids in order incl. private/deleted placeholders, playable ids, note). ([], [], why) on failure.
+        21 Dec 2026 (onboarding testing, 2): when the browser's cookies can't be read (a new Windows PC without Firefox, or a
+        profile yt-dlp can't open), the read is tried once more without cookies, so a public playlist still works."""
         args = ["--encoding", "utf-8", "--flat-playlist", "--print", "%(id)s|%(title)s", self.url]
-        if self.cookies:
-            args[0:0] = sonopaths.ytdlp_cookie_args()   # 30 Nov 2026: config "ytdlp_cookies" (Firefox, a cookies.txt, or none)
-        cmd = _cmd(args)
+        ck = sonopaths.ytdlp_cookie_args() if self.cookies else []
+        res, err = self._read(ck + args, timeout)
+        if ck and not res[0] and cookie_trouble(err):
+            res, err2 = self._read(args, timeout)
+            note_cookies(err)
+            if res[0]:
+                return res[0], res[1], "ok, without cookies (%s)" % cookie_trouble(err)
+            err = err2 or err
+        if res[0]:
+            return res[0], res[1], "ok"
+        return [], [], res[2] + (": " + first_error(err) if first_error(err) else "")
+
+    def _read(self, args, timeout):
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+            r = subprocess.run(_cmd(args), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         except (OSError, subprocess.TimeoutExpired) as e:
-            return [], [], "read failed: %s" % type(e).__name__
+            return ([], [], "read failed: %s" % type(e).__name__), ""
         all_ids, playable = [], []
         for line in r.stdout.splitlines():
             i = line.split("|", 1)[0].strip()
@@ -151,7 +193,7 @@ class YouTubePlaylist:
                 all_ids.append(i)
                 if not PLACEHOLDER.search(line):
                     playable.append(i)
-        return all_ids, playable, ("ok" if all_ids else "no ids (exit %s)" % r.returncode)
+        return (all_ids, playable, "ok" if all_ids else "no ids (exit %s)" % r.returncode), (r.stderr or "")
 
     def download(self, vid, dest_dir, timeout=300):
         """Same audio and cover settings as sync.ps1. -> (ok, error text).
@@ -174,11 +216,14 @@ class YouTubePlaylist:
                 "--ppa", "ThumbnailsConvertor+FFmpeg_o:-c:v mjpeg -vf crop=ih:ih", "--sleep-requests", "1.5",
                 "--parse-metadata", "title:%(album)s", "--parse-metadata", "uploader:%(artist)s",
                 "-o", str(stage / "%(id)s.%(ext)s"), "https://www.youtube.com/watch?v=" + vid]
-        if self.cookies:
-            args[0:0] = sonopaths.ytdlp_cookie_args()   # 30 Nov 2026: config "ytdlp_cookies" (Firefox, a cookies.txt, or none)
-        cmd = _cmd(args)
+        ck = sonopaths.ytdlp_cookie_args() if self.cookies else []   # 30 Nov 2026: config "ytdlp_cookies"
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+            r = subprocess.run(_cmd(ck + args), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=timeout)
+            if ck and not staged.exists() and cookie_trouble(r.stderr):   # 21 Dec 2026: unreadable browser cookies
+                note_cookies(r.stderr)
+                r = subprocess.run(_cmd(args), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                   timeout=timeout)
         except (OSError, subprocess.TimeoutExpired) as e:
             try:
                 staged.unlink()                    # never finish a copy whose download was cut off
