@@ -180,7 +180,7 @@ def _backup_facts():
         same = (a == b) if a is not None and b is not None else None
     return {"backup_local": local, "backup_same_disk": same, "backup_ok": bool(st.get("ok")) and not st.get("off"),
             "backup_off": bool(st.get("off")) or not backup.settings().get("enabled", True),
-            "restic": bool(_try(backup.restic_bin))}
+            "restic": bool(_try(backup.restic_bin)), "backup_password": bool(_try(lambda: backup.password(create=False)))}
 
 
 def _alerts_set():
@@ -428,6 +428,10 @@ def status(f=None, st=None, path=None):
     st = read_state(path) if st is None else st
     f = facts() if f is None else f
     steps = evaluate(f, st)
+    for x in steps:                     # 21 Dec 2026 (onboarding testing, 14): what the backups step may offer
+        if x["id"] == "backups":
+            x["password_set"] = bool(f.get("backup_password"))
+            x["can_back_up"] = bool(f.get("restic")) and not f.get("backup_off")
     sm = summary(steps)
     if sm["done"] and not st.get("done_at"):
         st = dict(st, done_at=time.time())

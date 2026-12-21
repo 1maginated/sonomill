@@ -194,20 +194,25 @@ def _heartbeat_age(st):
 def act(action, body, ctx):
     """15 Dec 2026 (roadmap 44b, Get started step 4 "First sync"):
       run_now {job}  -> ask the built-in scheduler to start that job within a minute. Only the jobs in scheduler.RUN_NOW
-                        (the library sync). Nothing runs in the dashboard itself; it writes digest/job-request.json.
+                        (the library sync, and the backup since 21 Dec 2026). Nothing runs in the dashboard itself; it writes
+                        digest/job-request.json.
     """
     if action != "run_now":
         return 400, {"error": "unknown action"}
     import scheduler
     job = str((body or {}).get("job") or "library-sync")
     if job not in scheduler.RUN_NOW:
-        return 400, {"error": "Only the library sync can be started from here."}
+        return 400, {"error": "Only the library sync and the backup can be started from here."}
     if _kind() != "builtin":
-        return 400, {"error": "This server runs its jobs as Windows scheduled tasks: start 'YT Playlist Sync' in Task Scheduler."}
+        return 400, {"error": "This server runs its jobs as Windows scheduled tasks: start %s in Task Scheduler." %
+                     ("'YT Playlist Sync'" if job == "library-sync" else "the backup task")}
     age = _heartbeat_age(scheduler.read_status())
     if age is None or age > 180:
         return 409, {"error": "The scheduler isn't running, so nothing can start. Docker: docker compose up -d scheduler. "
                               "Without Docker: sonomill run.", "scheduler": "down"}
     scheduler.request_run(job)
     ctx.log("tasks: asked the scheduler to start %s now" % job)
+    if job == "backup":
+        return 200, {"ok": True, "message": "The backup starts within a minute. The first one can take a while; this step turns "
+                                            "Done when it finishes, and its password is then in Services and keys."}
     return 200, {"ok": True, "message": "The sync starts within a minute. New songs show up as they download."}

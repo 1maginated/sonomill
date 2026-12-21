@@ -150,15 +150,16 @@ function navButtons(btns) {
 }
 function toggleIn(arr, v) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); }
 
-async function onbStart() {
+// keep: Back from Artists keeps the genres already picked (21 Dec 2026, onboarding testing 18)
+async function onbStart(keep) {
   show("onb"); steps(0);
-  Object.assign(ONB, { genres: [], artists: [], online: [], kept: [], skipped: [], wish: "" });
+  if (keep !== true) Object.assign(ONB, { genres: [], artists: [], online: [], kept: [], skipped: [], wish: "" });
   $("#onbBody").innerHTML = "<p class='muted'>Loading genres...</p>";
   const d = await api("/api/onboarding/genres"); ONB.mode = d.mode;
   $("#onbBody").innerHTML = `<h1>What do you like?</h1>
     <p class="muted">Pick 3 or more. ${d.mode === "server" ? "These are the genres this server has." : "This server is still small, so these come from a general list."}</p>
-    <div class="grid" id="gGrid">${d.genres.map((g) => `<button class="tile" data-g="${esc(g.genre)}" aria-pressed="false">${esc(g.genre)}${g.count ? `<small>${g.count} songs</small>` : ""}</button>`).join("")}</div>
-    <label>Anything you like that isn't here? <textarea id="wish" maxlength="300" placeholder="For example: Afro house, 90s R&B"></textarea></label>`;
+    <div class="grid" id="gGrid">${d.genres.map((g) => { const on = ONB.genres.includes(g.genre); return `<button class="tile${on ? " on" : ""}" data-g="${esc(g.genre)}" aria-pressed="${on}">${esc(g.genre)}${g.count ? `<small>${g.count} songs</small>` : ""}</button>`; }).join("")}</div>
+    <label>Anything you like that isn't here? <textarea id="wish" maxlength="300" placeholder="For example: Afro house, 90s R&B">${esc(ONB.wish || "")}</textarea></label>`;
   $$("#gGrid .tile").forEach((b) => b.onclick = () => { toggleIn(ONB.genres, b.dataset.g); b.classList.toggle("on"); b.setAttribute("aria-pressed", b.classList.contains("on")); });
   navButtons([["Skip setup", onbSkip], ["Next", onbArtists, true]]);
 }
@@ -174,7 +175,7 @@ async function onbArtists() {
     <div class="grid" id="aGrid">${d.artists.map((a) => artistTile(a)).join("") || "<p class='muted'>No artists to suggest yet. Search above.</p>"}</div>`;
   bindArtistTiles($("#aGrid"));
   let t; $("#aq").oninput = (e) => { clearTimeout(t); t = setTimeout(() => artistSearch(e.target.value), 400); };
-  navButtons([["Back", onbStart], ["Next", onbHistory, true]]);
+  navButtons([["Back", () => onbStart(true)], ["Next", onbHistory, true]]);
 }
 function artistTile(a) {
   const on = a.online ? ONB.online.includes(a.artist) : ONB.artists.includes(a.artist);
@@ -267,9 +268,12 @@ async function onbFinish() {
     const d = await api("/api/onboarding/finish", { genres: ONB.genres, artists: ONB.artists, online_artists: ONB.online,
                                                     kept: ONB.kept, skipped: ONB.skipped, wish: ONB.wish });
     ME.onboarding.done = true;
-    $("#onbBody").innerHTML = `<h1>You're all set</h1><p>${esc(d.message)}</p>
-      <p class="muted">Look for <b>Starter Mix</b> in your music app. New songs arrive overnight, and anything you ask for shows up in <b>Requested</b>.</p>`;
-    navButtons([["Search for songs", () => show("search"), true]]);
+    // 21 Dec 2026 (onboarding testing, 9): name the Starter Mix only when one was made
+    const next = d.mix ? "Look for <b>Starter Mix</b> in your music app. New songs arrive overnight, and anything you ask for shows up in <b>Requested</b>."
+      : d.requests ? "Your songs arrive one at a time in <b>Requested</b> in your music app. Your Starter Mix fills up as they come."
+      : "Search for songs you like and ask for them. Your mixes start from what you play.";
+    $("#onbBody").innerHTML = `<h1>You're all set</h1><p>${esc(d.message)}</p><p class="muted">${next}</p>`;
+    navButtons([["Search for songs", () => show("find"), true]]);
   } catch (e) { $("#onbBody").innerHTML = `<p class="err">${esc(e.message)}</p>`; navButtons([["Try again", onbFinish, true]]); }
 }
 

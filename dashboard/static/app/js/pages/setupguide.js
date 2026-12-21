@@ -32,7 +32,9 @@ const mark = (s, n) => s.status === 'done'
 
 function meForm() {
   const proxied = !!globalThis.SONO_ADMIN;   // through the listener page, the server already knows who is signed in
+  // 21 Dec 2026 (onboarding testing, 11): the account comes from Navidrome; Sonomill can't make the first one
   return `<form class="sg-form" data-me>
+      ${proxied ? '' : '<p class="sx-foot">Use the account you made in Navidrome. On a new Navidrome, open it once and create the first user there, then come back.</p>'}
       ${proxied ? '' : '<label class="sg-lab" for="sg-user">Your Navidrome user name</label><input class="inp plain" id="sg-user" name="username" autocomplete="username" required>'}
       <label class="sg-lab" for="sg-pass">Your Navidrome password</label>
       <input class="inp plain" id="sg-pass" name="password" type="password" autocomplete="current-password" required>
@@ -45,7 +47,9 @@ function stepHtml(s, n, st) {
   const href = whereHref(s.where), open = !(s.status === 'done' || s.status === 'skipped');
   const acts = [];
   if (s.id === 'sync' && open) acts.push('<button type="button" class="btn pri sm" data-run-sync>Start it now</button>');
-  if (s.id === 'backups' && open && !st.kept_password) acts.push('<button type="button" class="btn sm" data-do="kept_password">I\'ve kept the password</button>');
+  // 21 Dec 2026 (onboarding testing, 14): "I've kept the password" only once there is one; Back up now makes the first
+  if (s.id === 'backups' && open && s.can_back_up) acts.push('<button type="button" class="btn pri sm" data-run-job="backup">Back up now</button>');
+  if (s.id === 'backups' && open && !st.kept_password && s.password_set !== false) acts.push('<button type="button" class="btn sm" data-do="kept_password">I\'ve kept the password</button>');
   if (s.id === 'alerts' && open && !st.alert_seen) acts.push('<button type="button" class="btn sm" data-do="alert_seen">I got the test</button>');
   if (href && open && s.id !== 'me') acts.push(`<a class="btn sm" href="${esc(href)}">${esc(OPEN[s.id] || 'Open')}</a>`);
   if (s.kind === 'recommended' && s.status === 'skipped') acts.push(`<button type="button" class="btn sm" data-do="unskip" data-step="${esc(s.id)}">Undo skip</button>`);
@@ -134,10 +138,10 @@ export function mount(root) {
     } finally { btn.disabled = false; }
   }
 
-  async function runSync(btn) {
+  async function runSync(btn, job = 'library-sync', step = 'sync') {
     btn.disabled = true;
-    try { say('sync', (await post('/api/action/tasks/run_now', { job: 'library-sync' })).message || 'Started.'); }
-    catch (e) { say('sync', e.message || 'The sync did not start.'); }
+    try { say(step, (await post('/api/action/tasks/run_now', { job })).message || 'Started.'); }
+    catch (e) { say(step, e.message || 'It did not start.'); }
     finally { btn.disabled = false; }
   }
 
@@ -146,6 +150,7 @@ export function mount(root) {
     if (!b || !body.contains(b)) return;
     if (b.dataset.do) guide(b.dataset.do, b.dataset.step);
     else if (b.hasAttribute('data-run-sync')) runSync(b);
+    else if (b.dataset.runJob === 'backup') runSync(b, 'backup', 'backups');
   };
   const onSubmit = ev => { const f = ev.target.closest('form[data-me]'); if (f) { ev.preventDefault(); linkMe(f, false); } };
   root.addEventListener('click', onClick);

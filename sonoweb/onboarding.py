@@ -12,7 +12,7 @@ from a fixed list and artists from YouTube Music, previews are skipped, and the 
 
 Tables live in the request database (reqqueue.connect): onboarding (one row per Navidrome user) and onb_events.
 """
-import json, time
+import json, re, time
 from pathlib import Path
 
 from . import catalog, reqqueue, settings as S
@@ -128,18 +128,39 @@ def artists(user, chosen):
     return {"mode": "server", "artists": catalog.artists_for(songs, chosen)}
 
 
+def _fold(s):
+    return "".join(ch for ch in str(s or "").lower() if ch.isalnum())
+
+
+def suggestable(name, genres):
+    """21 Dec 2026 (onboarding testing, 10): YouTube Music's artist search for a genre also returns its own auto channels
+    ("Hip Hop Romanesc - Topic") and channels named after a genre ("Hip Hop Beats"). Neither is an artist to follow.
+    genres: the genre searched, or every genre the listener picked."""
+    n = str(name or "").strip()
+    if not n or n.lower().endswith(" - topic"):
+        return False
+    low = n.lower()
+    for g in ([genres] if isinstance(genres, str) else list(genres or [])):
+        words = [w for w in re.findall(r"[a-z0-9]+", str(g or "").lower()) if len(w) > 2 or w.isdigit()]
+        if words and all(re.search(r"\b%s\b" % re.escape(w), low) for w in words):
+            return False
+    return True
+
+
 def online_artists(chosen, per_genre=6):
     out, seen = [], set()
     try:
         from . import songsearch
         yt = songsearch._ytmusic()
         for g in list(chosen)[:6]:
-            for a in yt.search(g, filter="artists", limit=per_genre)[:per_genre]:
-                name = a.get("artist") or a.get("title") or ""
-                if name and name.lower() not in seen:
-                    seen.add(name.lower())
-                    out.append({"artist": name, "count": 0, "cover": "", "online": True,
-                                "thumb": songsearch._thumb(a.get("thumbnails"))})
+            for a in yt.search(g, filter="artists", limit=per_genre + 4)[:per_genre + 4]:
+                name = (a.get("artist") or a.get("title") or "").strip()
+                key = a.get("browseId") or _fold(name)
+                if not suggestable(name, chosen) or key in seen or _fold(name) in seen:
+                    continue
+                seen.update({key, _fold(name)})
+                out.append({"artist": name, "count": 0, "cover": "", "online": True,
+                            "thumb": songsearch._thumb(a.get("thumbnails"))})
     except Exception:
         pass
     return out
@@ -259,8 +280,8 @@ def finish(user, picks, starter_requests=None, now=None, con=None, writer=None, 
             msg = "Your Starter Mix is ready with %d songs. It shows up in your player within a few minutes." % n_mix
         elif filed:
             msg = "Your first %d songs are on the way. Your Starter Mix fills up as they arrive." % filed
-        else:
-            msg = "All set. More songs arrive overnight."
+        else:                                          # 21 Dec 2026 (onboarding testing, 9): say it plainly
+            msg = "Your picks are saved, but none of them gave songs on this server yet."
         return {"mix": n_mix, "requests": filed, "message": msg}
     finally:
         if own:

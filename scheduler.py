@@ -46,7 +46,7 @@ STATUS_FILE = sonopaths.DIGEST / "scheduler-status.json"
 # the running scheduler picks it up within a minute (_reload) and moves the job's next run to now. Only jobs listed in
 # RUN_NOW may be asked for, so a written file can never start anything else.
 REQUEST_FILE = sonopaths.DIGEST / "job-request.json"
-RUN_NOW = ("library-sync",)
+RUN_NOW = ("library-sync", "backup")     # 21 Dec 2026: Get started's Back up now
 # 20 Dec 2026 (roadmap 64): Restart Sonomill from Admin > System. The dashboard writes RESTART_FILE; within a minute this
 # scheduler stops each service it runs (dashboard, listener page, listen receiver, ...) and starts it again. Timed jobs are
 # left alone: a running one finishes, and the scheduler itself keeps going. A request older than RESTART_MAX_AGE_S is dropped.
