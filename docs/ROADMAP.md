@@ -556,6 +556,11 @@ with any check still to run on the server named.
          (SEC-11; deleting can't be undone). (Should)
 56. Two-step sign-in (added 17 Dec): an optional second step at sign-in for admin and listener accounts. Done when an
     admin can turn it on for their own account. (Could)
+    **Built** (21 Dec, PR #335): any account turns it on for itself on the You page (an authenticator app code after
+    the password, ten one-time recovery codes; QR code drawn in the browser). It covers the listener page and the Admin
+    tab; the music apps keep the password alone, since Navidrome has no second step. A lost phone: `python -m
+    sonoweb.twostep off USERNAME` on the server. Design: docs/designs/two-step-56.md (later: who has it on, under
+    Listeners > Access; a switch to require it for admins; passkeys). Browser check with a real app **[PC]**.
 
 **Theme I. Brand and launch**
 
@@ -689,8 +694,13 @@ with any check still to run on the server named.
     Following (follow by name with a namesake picker, the new-release list with Clear and Clear all, Check now) and a
     nightly step (run-digest.ps1 and the scheduler). **Step 3 built** (21 Dec, PR #327): "Get it" on a release that is
     out reads its track list from MusicBrainz, finds each song on YouTube Music and files it in the request queue as the
-    owner's request, so the album arrives like any requested song. Next: step 4 (new releases by themselves, the whole
-    discography). Browser check and a real album **[PC]**.
+    owner's request, so the album arrives like any requested song. Browser check and a real album **[PC]**.
+    **Step 4a built** (21 Dec, PR #333): "Get new releases by themselves" per followed artist (off by default): after
+    each check, that artist's releases that are out and not in the library are got without a press, to Lidarr when its
+    switch is on, the request queue otherwise, three a night at most. **Step 4b built** (21 Dec, PR #334): "Fill in a
+    discography": the artist's studio albums counted on MusicBrainz, the admin confirms the count, then the ones not in
+    the library are got the same way, 40 a fill. Browser check of both and one real artist overnight **[PC]**; then 53
+    is done by the roadmap's own test.
 54. Send album requests to Lidarr: for people who already run Lidarr, hand requests and followed artists to it instead
     of downloading inside Sonomill. Done when a request made in Sonomill shows up in Lidarr. (Could)
     **Step 1 built** (18 Dec): the Lidarr connection and a command line to add an artist or want one album
@@ -700,6 +710,9 @@ with any check still to run on the server named.
     a real Lidarr **[PC]**, then step 3, the owner's choice whether following an artist lets Lidarr get every new album.
 55. Quality upgrades: when a better copy of a song turns up (higher bitrate or lossless), swap it in and keep its play
     counts, likes and playlists. Done when an upgraded song keeps its history. (Could)
+    **Step 1 built** (21 Dec, PR #336): Library > Health's "Same song in two files" lists each file's quality and names
+    the clearly better copy. Next: step 2, the swap with history kept, after checking Navidrome 0.65's move detection
+    across an extension change on a real Navidrome (plan in docs/designs/quality-upgrades-55.md).
 57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs
     it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
     (Navidrome's players already cover phones). The owner says keep out or plan it.
@@ -873,6 +886,9 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   now record whether they reached ntfy (PR #198), and Get started shows whether the Worker is connected.
 
 ### Changes this update (21 Dec 2026)
+
+- Evening of 21 Dec: 53 step 4a (#333) and 4b (#334), 56 two-step sign-in (#335) and 55 step 1 (#336) built. The
+  owner's notes doc had nothing new. 69 steps 2 and 3 wait on the timing from #318 on the owner's server.
 
 - Later on 21 Dec: 16 done (lyrics share 0.3 on the owner's server from the measured gain, default stays 0). 51 step 2
   (#326), 53 step 3 (#327) and 63 step 3 (#328 to #331) built.
