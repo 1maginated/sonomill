@@ -127,8 +127,12 @@ G5. *Proposed (9 Dec):* first two weeks after launch. (Should)
     one version of a song per daily mix, Radio list and recommendation lane, and a liked version also likes its original.
 16. Lyrics transcription and lyrics as a similarity signal (TODO-01). (Could) **Built 10 Dec, merged (PR #101, fix #108):** Qwen3-ASR with
     Whisper fallback, marked AI files that real lyrics replace, lyrics vectors blended into recommendations at share 0
-    until `lyrics-eval.py` shows a gain, Settings > Lyrics. See `docs/LYRICS.md`. Still open: run `lyrics-eval.py` on the
-    server's real plays for the measured gain (the done-when test below) before the share goes above 0.
+    until `lyrics-eval.py` shows a gain, Settings > Lyrics. See `docs/LYRICS.md`. ~~Still open: run `lyrics-eval.py` on the
+    server's real plays for the measured gain (the done-when test below) before the share goes above 0.~~ **Done 21 Dec:**
+    `lyrics-eval.py` on the server's real plays: share 0.3 lifted the hit rate from 4.5% to 6.3% over 56 days, a 28-day
+    run agreed, and the mean rank stayed flat. The owner left the call to Claude ("whatever you think is the best
+    value"): 0.3 on the owner's server (Settings > Lyrics), and the shipped default stays 0, since the evidence is from
+    one library.
 
 **Phase 5: open work sorted by theme (Now)**
 
@@ -262,8 +266,11 @@ with any check still to run on the server named.
     change without notice, so the docs say so. Done when the owner's Gemini key runs genre tagging first with the
     local model as the fallback, and a refused key falls back without failing the night. (Should)
     *Built 21 Dec:* step 1, the list, the order and a Test in Settings > AI models (PR #315); step 2, genre tagging
-    follows the order and falls back on a refused key, is PR #321. Next: the compare before Gemini goes first, then
-    step 3 (the other jobs).
+    follows the order and falls back on a refused key (PR #321, merged). Step 3 built 21 Dec, one PR each: the
+    playlist box (#328), playlist names (#329, still only the owner's own mixes leave this PC), the Ask box (#330) and
+    cover checks (#331, the CPU check still verifies a hosted verdict). Each follows the order only when a cloud service
+    is in its row, so nothing changes until the owner puts one there. Next: the compare before Gemini goes first
+    (`python -m sonomill.models.compare --url <hosted address> --models <model>`, server), then real runs **[PC]**.
 
 **Theme C. Alerts and health**
 
@@ -652,9 +659,13 @@ with any check still to run on the server named.
     up, and let the installer add it. Done when Instant Mix in any player uses Sonomill's picks. (Should)
     **Step 1 built** (18 Dec, cloud queue): the receiver answers the plugin's similar-songs URL on `/similar` (same
     token as `/plugin`) with Sonomill's sound vectors and tempo filter, by Navidrome song ID, for a song, an album, an
-    artist (at most half by that artist) and Song Path. Answers stay inside the seed song's own Navidrome library. Step
-    2: the installer copies the plugin and fills in both URLs and the token. Step 3 **[PC]**: Navidrome on the server,
-    and checking which call AmpSonic's Instant Mix makes.
+    artist (at most half by that artist) and Song Path. Answers stay inside the seed song's own Navidrome library.
+    **Step 2 built** (21 Dec, PR #326): Settings > Navidrome plugin, and a later step in Get started. Connect copies the
+    plugin into Navidrome's plugins folder, asks Navidrome to look again, sets both URLs and the receiver's token and
+    switches it on, through Navidrome's own admin interface with no restart (checked against Navidrome 0.65.0). Docker
+    mounts Navidrome's folder read-only into Sonomill, so there the admin copies the file first. Step 3 **[PC]**:
+    Connect on the server, the agents line for Instant Mix in navidrome.toml, and checking which call AmpSonic's Instant
+    Mix makes.
 
 **Theme J. Nightly jobs**
 
@@ -676,7 +687,10 @@ with any check still to run on the server named.
     **Step 1 built** (18 Dec): follow by MusicBrainz id and list new albums, EPs and singles
     (`python -m sonomill.ops.follow`); plan in docs/designs/follow-artists-53.md. **Step 2 built** (19 Dec): Library >
     Following (follow by name with a namesake picker, the new-release list with Clear and Clear all, Check now) and a
-    nightly step (run-digest.ps1 and the scheduler). Next: fetching through the request queue. Browser check **[PC]**.
+    nightly step (run-digest.ps1 and the scheduler). **Step 3 built** (21 Dec, PR #327): "Get it" on a release that is
+    out reads its track list from MusicBrainz, finds each song on YouTube Music and files it in the request queue as the
+    owner's request, so the album arrives like any requested song. Next: step 4 (new releases by themselves, the whole
+    discography). Browser check and a real album **[PC]**.
 54. Send album requests to Lidarr: for people who already run Lidarr, hand requests and followed artists to it instead
     of downloading inside Sonomill. Done when a request made in Sonomill shows up in Lidarr. (Could)
     **Step 1 built** (18 Dec): the Lidarr connection and a command line to add an artist or want one album
@@ -859,6 +873,9 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   now record whether they reached ntfy (PR #198), and Get started shows whether the Worker is connected.
 
 ### Changes this update (21 Dec 2026)
+
+- Later on 21 Dec: 16 done (lyrics share 0.3 on the owner's server from the measured gain, default stays 0). 51 step 2
+  (#326), 53 step 3 (#327) and 63 step 3 (#328 to #331) built.
 
 - Built marks for 62, 64 step 1, 65, 66, 67 and 68 (PRs #300 to #314). 66 part B closed: admins keep full access
   (owner, 21 Dec), so no owner-only level is built.
