@@ -4,10 +4,10 @@ The admin follows an artist by name; Sonomill finds them on MusicBrainz (the fre
 artist's MusicBrainz id, so two artists with one name don't mix. A check looks at each followed artist's albums, EPs
 and singles and lists the ones that came out since the artist was followed and that Sonomill hasn't listed before. The
 list is digest\new-releases.json. Step 2 (19 Dec): the dashboard's Library > Following page (panels/follow_artists.py)
-follows by name, shows the list with Clear, and the nightly run calls `check`. Step 3 fetches what the admin picks, and
-step 4 adds "fill in the whole discography".
+follows by name, shows the list with Clear, and the nightly run calls `check`. Step 3 (21 Dec, release_get.py) requests
+the songs of the release the admin picks, and step 4 adds "fill in the whole discography".
 
-Nothing here downloads or changes the library. MusicBrainz asks for one request a second per server: every call goes
+Nothing in this file downloads or changes the library. MusicBrainz asks for one request a second per server: every call goes
 through extsources' shared gate. Answers are kept a day, not the usual 30, so news shows up.
 
 Live recordings, compilations, remixes, DJ mixes and demos are left out by default (they swamp the list for most
@@ -18,6 +18,7 @@ artists); the follow's "types" can add them back.
   python -m sonomill.ops.follow list                who is followed
   python -m sonomill.ops.follow remove NAME|MBID
   python -m sonomill.ops.follow check               look for new releases now
+  python -m sonomill.ops.follow get RELEASE-GROUP    request a listed release's songs (step 3, sonomill/ops/release_get.py)
 """
 from __future__ import annotations
 
@@ -296,6 +297,8 @@ def main(argv=None):
     r = sub.add_parser("remove")
     r.add_argument("key")
     sub.add_parser("check")
+    g = sub.add_parser("get")
+    g.add_argument("rg")
     ns = ap.parse_args(argv)
     try:
         if ns.cmd == "find":
@@ -319,6 +322,11 @@ def main(argv=None):
                                                 " - already in the library" if i["have"] else ""))
             if rep["failed"]:
                 print("MusicBrainz didn't answer for: " + ", ".join(rep["failed"]))
+        elif ns.cmd == "get":
+            from sonomill.ops import release_get
+            res = release_get.get(ns.rg)
+            print(res["msg"])
+            return 0 if res.get("ok") else 1
     except ValueError as e:
         print(str(e), file=sys.stderr)
         return 2

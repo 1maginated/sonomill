@@ -29,6 +29,12 @@ time, after the admin picks: nothing downloads on its own until step 4's switch 
    with Clear and Not interested, and a nightly step that runs the check inside the nightly time budget (roadmap 50).
 3. Get it: the admin picks a release; Sonomill reads its track list from MusicBrainz and puts each song through the
    request queue (sonoweb/reqqueue.py), so it lands like any requested song. Done when an album arrives from one click.
+   **Built** (21 Dec, `sonomill/ops/release_get.py`): "Get it" on a release that is out (shown when "Get albums with
+   Lidarr" is off). The track list comes from the earliest official release of the release group; each song is found on
+   YouTube Music with playlist sync's scoring (all the title's words, an artist word, the length within 10 s, no live or
+   remix version unless the track is one) and filed as the owner's request (kind "bulk", so no approval or daily limit),
+   in the background. The row then says how many songs were requested; songs not found are named in the log and can be
+   tried again later with Get again. A real album on the server still to check **[PC]**.
 4. Per follow: "get new releases by themselves" (off by default) and "fill in the discography" (albums only, a count
    shown first). Done when a new album from a followed artist arrives by itself: the roadmap's own test.
 

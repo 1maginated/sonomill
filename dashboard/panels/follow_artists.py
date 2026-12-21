@@ -10,6 +10,12 @@ Roadmap 54 step 2 (19 Dec 2026): for people who already run Lidarr. Once its add
 keys, the page offers the switch "Get albums with Lidarr" (sonomill/ops/lidarr.py, config.json "lidarr_albums", off by
 default). With it on, each release has "Get with Lidarr", which asks Lidarr to want that album and search for it now, and
 the list shows what Lidarr is doing with the albums sent to it.
+
+Roadmap 53 step 3 (21 Dec 2026): without Lidarr, a release that is out has "Get it". It runs
+`python -m sonomill.ops.follow get <rg>` in the background (sonomill/ops/release_get.py): the release's track list from
+MusicBrainz, each song found on YouTube Music and filed in the request queue as the owner's request, so it arrives like
+any requested song, one at a time inside the server's request limits. The admin pressed it for that one release, so it
+doesn't ask again (like Get with Lidarr). One background job at a time: a check or one release.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -30,7 +36,7 @@ PAGE, TAB, SLOT, ICON = "library", "follow", "main", "users"
 
 LIST_MAX = 300
 NO_WIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-_job = {"p": None, "t": 0.0}
+_job = {"p": None, "t": 0.0, "rg": ""}
 
 
 def _f():
@@ -101,7 +107,8 @@ def get():
     data = {"artists": [{"id": a.get("id"), "name": a.get("name"), "about": a.get("about") or "", "since": a.get("since")}
                         for a in artists],
             "items": items[:LIST_MAX], "more": max(0, len(items) - LIST_MAX), "at": rep.get("at"),
-            "failed": rep.get("failed") or [], "running": running(), "log": _tail() if running() or _job["t"] else []}
+            "failed": rep.get("failed") or [], "running": running(), "log": _tail() if running() or _job["t"] else [],
+            "getting": _job["rg"] if running() else ""}
     try:
         data["lidarr"] = lidarr_view(items)
     except Exception:
@@ -115,17 +122,19 @@ def get():
             "blocks": [{"type": "stats", "items": [c.stat("Following", len(artists)), c.stat("New releases", len(out))]}]}
 
 
-def _start(ctx):
+def _start(ctx, rg=""):
+    """A check, or with rg the songs of one release (step 3), in the background."""
     lf = log_file()
     lf.parent.mkdir(parents=True, exist_ok=True)
+    args = ["get", rg] if rg else ["check"]
     with open(lf, "a", encoding="utf-8") as log:
-        log.write("\n[%s] check started\n" % time.strftime("%Y-%m-%d %H:%M"))
+        log.write("\n[%s] %s started\n" % (time.strftime("%Y-%m-%d %H:%M"), "get %s" % rg if rg else "check"))
         log.flush()
-        _job.update(p=subprocess.Popen([_sys.executable, "-m", "sonomill.ops.follow", "check"], cwd=str(c.NAV),
+        _job.update(p=subprocess.Popen([_sys.executable, "-m", "sonomill.ops.follow"] + args, cwd=str(c.NAV),
                                        stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=NO_WIN,
                                        env=dict(os.environ, PYTHONIOENCODING="utf-8")),
-                    t=time.time())
-    ctx.log("following: check started")
+                    t=time.time(), rg=rg)
+    ctx.log("following: %s started" % ("get %s" % rg if rg else "check"))
 
 
 def _name(body):
@@ -140,7 +149,8 @@ def act(action, body, ctx):
     follow {id, name}: follow that artist from today. unfollow {id}. check: look for new releases now, in the background.
     clear {rg}: take one release off the list; clear_all: take them all off. None of these downloads or asks first.
     lidarr_switch {value: on|off}: the "Get albums with Lidarr" switch. lidarr_get {rg}: ask Lidarr to get that release
-    (only with the switch on); the admin pressed the button for that one album, so it doesn't ask again."""
+    (only with the switch on); the admin pressed the button for that one album, so it doesn't ask again.
+    get {rg}: request that release's songs through the request queue, in the background (step 3)."""
     body = body if isinstance(body, dict) else {}
     f = _f()
     try:
@@ -205,6 +215,20 @@ def act(action, body, ctx):
             _states.pop(rg, None)
             ctx.log("following: sent %s to Lidarr" % rg)
             return 200, {"ok": True, "message": msg}
+        if action == "get":
+            rg = str(body.get("rg") or "")
+            if not f.MBID_RE.match(rg):
+                return 400, {"error": "Pick a release from the list."}
+            hit = next((i for i in f.load_report(_digest()).get("items") or [] if i.get("rg") == rg), None)
+            if hit is None:
+                return 404, {"error": "That release isn't on the list any more."}
+            if hit.get("upcoming"):
+                return 400, {"error": "That release isn't out yet."}
+            if running():
+                return 409, {"error": "Still busy with the last one. Try again when it ends."}
+            _start(ctx, rg)
+            return 200, {"ok": True, "running": True,
+                         "message": "Looking up its songs. They go to the request queue and arrive one at a time."}
         if action == "clear_all":
             n = f.clear(None, _digest())
             ctx.log("following: cleared %d" % n)
