@@ -641,7 +641,7 @@ def pick_model(base):
     raise RuntimeError("no tagger model: the 4B named in localmodels.py is not in LM Studio and nothing is loaded; pass --model")
 
 
-def llm_classify(base, model, prompt):
+def llm_classify(base, model, prompt, headers=None):
     body = {
         "model": model, "temperature": 0, "max_tokens": 500,
         "reasoning_effort": "none",       # LM Studio: stops Qwen3.x spending the token budget on hidden thinking
@@ -652,12 +652,13 @@ def llm_classify(base, model, prompt):
     }
     url = base.rstrip("/") + "/chat/completions"
     try:
-        resp = http_json(url, body)
+        resp = http_json(url, body, headers)
     except urllib.error.HTTPError as e:
         if e.code != 400:
             raise
         body.pop("response_format")          # model/server without structured output
-        resp = http_json(url, body)
+        body.pop("reasoning_effort", None)   # 21 Dec 2026: a hosted service may not know LM Studio's switch either
+        resp = http_json(url, body, headers)
     text = resp["choices"][0]["message"]["content"] or ""
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
     m = re.search(r"\{.*\}", text, re.S)
@@ -683,6 +684,34 @@ def llm_classify(base, model, prompt):
         "gym": max(0, min(100, int(j.get("gym") or 0))),
         "confidence": max(0, min(100, int(j.get("confidence") or 0))),
     }
+
+
+def ai_services():
+    from sonomill.models import services
+    return services
+
+
+def _alert(text):
+    try:
+        from sonomill.ops import health_alerts
+        health_alerts.send(health_alerts.targets(), "Sonomill: genre tagging switched AI service", text, "warn")
+    except Exception:                                # no alert targets, offline: the log line is enough
+        pass
+
+
+def ai_chain(args):
+    """The services genre tagging tries this run (sonomill.models.services.Chain). --lm-url pins one address as before;
+    --model names the model on this PC and the Worker (task-wrapper.ps1 passes one); a hosted service keeps the model
+    set for it in Settings > AI models."""
+    S = ai_services()
+    ch = S.Chain("genre", pick_model=pick_model, log=log, alert=_alert)
+    if args.lm_url:
+        ch.left = [{"kind": "local", "label": args.lm_url, "base": args.lm_url.rstrip("/"), "model": "", "cloud": False}]
+    if args.model != "auto":
+        for c in ch.left:
+            if not c["cloud"]:
+                c["model"] = args.model
+    return ch
 
 
 def build_prompt(tags, meta, lyr, feat, hints):
@@ -765,7 +794,9 @@ def main():
     ap.add_argument("--no-llm", action="store_true")
     ap.add_argument("--no-youtube", action="store_true")
     ap.add_argument("--threshold", type=float, default=GYM_THRESHOLD)
-    ap.add_argument("--lm-url", default=_sp.LLM_BASE or "http://localhost:1234/v1")   # 30 Nov 2026: config "ai_backend"
+    # 21 Dec 2026 (roadmap 63 step 2): with no --lm-url the tagger follows "Genre tagging" in Settings > AI models (first
+    # service, then the next when one refuses or doesn't answer); --lm-url still pins one address, as before.
+    ap.add_argument("--lm-url", default=None)
     ap.add_argument("--model", default="auto")
     ap.add_argument("--nd-url", default=_sp.NAVIDROME_URL)
     ap.add_argument("--nd-user", default=None)
@@ -938,14 +969,18 @@ def run(args):
     log("Style vocabulary: %d names (%d added from genre-vocab.json)." % (len(style_index), vocab_n))
     unknown_f = STATE / "genre-unknown.tsv"
 
-    # ---- LLM availability
+    # ---- LLM availability (21 Dec 2026, roadmap 63 step 2: the services in Settings > AI models, in the job's order)
     llm_model = None
+    ai = None
     if not args.no_llm:
-        try:
-            llm_model = args.model if args.model != "auto" else pick_model(args.lm_url)
-            log("LM Studio model: %s" % llm_model)
-        except Exception as e:
-            log("LM Studio not reachable (%s). Songs will be analysed but classified on a later run." % e)
+        ai = ai_chain(args)
+        if ai:
+            llm_model = "order"
+            log("AI for genre tagging: %s" % ", then ".join(
+                "%s%s" % (c["label"], (" (%s)" % c["model"]) if c.get("model") else "") for c in ai.left))
+        else:
+            log("No AI service for genre tagging is on (Settings > AI models). Songs will be analysed but classified on a "
+                "later run.")
 
     # ---- phase A: audio features (seeds + todo) and YouTube metadata (todo)
     need_audio = [v for v in list(seed_ids) + todo if v not in audio_c]
@@ -1005,12 +1040,14 @@ def run(args):
 
         llm = None
         if llm_model:
+            prompt = build_prompt(tags, meta, lyrics_snippet(path), feat, hints)
             try:
-                llm = llm_classify(args.lm_url, llm_model,
-                                   build_prompt(tags, meta, lyrics_snippet(path), feat, hints))
+                llm = ai.call(lambda svc: llm_classify(svc["base"], svc["model"], prompt, svc.get("headers")))
+            except ai_services().NoService as e:
+                log("LLM call failed for %s: %s" % (vid, e))
+                llm_model = None           # every service in the order is gone; stop for this run
             except Exception as e:
                 log("LLM call failed for %s: %s" % (vid, e))
-                llm_model = None           # server probably went away; stop for this run
         if not args.no_llm and llm is None:
             continue                       # LLM unavailable or unusable: retry on a later run
 

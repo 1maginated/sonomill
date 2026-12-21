@@ -308,8 +308,92 @@ def chain(job, conf=None, now=None):
         if not ok or skip_today(k, conf, now):
             continue
         out.append({"kind": k, "label": LABELS[k], "base": base(k, conf),
-                    "model": conf["services"][k].get("model", ""), "cloud": k in CLOUD})
+                    "model": conf["services"][k].get("model", "") or ("auto" if k == "freellm" else ""),   # the gateway picks
+                    "cloud": k in CLOUD})
     return out
+
+
+# ---- using it in a job (step 2, 21 Dec 2026) ---------------------------------------------------------------------
+class Chain:
+    """Walks a job's order for one run. call(fn) runs fn(service) on the first service that is still in play, where
+    service is a chain() entry plus "headers" (the service's own key, if any) and "model" (the hosted one's model, or
+    pick_model(base) for this PC and the Worker, asked once). A cloud service that refuses the key, is used up or rate
+    limited is stopped for today (one alert, through alert(text)), and the next service answers the same request. A
+    service that doesn't answer is dropped for the rest of this run, as the tagger always did. Returns fn's result, or
+    raises NoService once nothing is left."""
+
+    def __init__(self, job, conf=None, pick_model=None, log=print, alert=None, now=None):
+        self.job, self.conf, self.log, self.alert, self.now = job, conf or load(), log, alert, now
+        self.pick_model = pick_model
+        self.left = chain(job, self.conf, now)
+        self.used = []
+
+    def __bool__(self):
+        return bool(self.left)
+
+    def first(self):
+        return self.left[0]["label"] if self.left else ""
+
+    def _ready(self, svc):
+        if svc.get("model"):
+            return True
+        if svc["cloud"]:
+            self.log("%s: no model name set in Settings > AI models; skipped" % svc["label"])
+            return False
+        if self.pick_model is None:
+            return True
+        try:
+            svc["model"] = self.pick_model(svc["base"])
+            return True
+        except Exception as e:                       # noqa: BLE001
+            self.log("%s: no model to use (%s); skipped" % (svc["label"], e))
+            return False
+
+    def _drop(self, svc, why):
+        if svc in self.left:
+            self.left.remove(svc)
+        nxt = self.first()
+        self.log("%s %s%s" % (svc["label"], why, ("; %s takes over" % nxt) if nxt else "; no other service in the order"))
+
+    def call(self, fn):
+        while self.left:
+            svc = self.left[0]
+            if not self._ready(svc):
+                self._drop(svc, "can't be used this run")
+                continue
+            if svc["cloud"] and skip_today(svc["kind"], self.conf, self.now):
+                self._drop(svc, "is done for today (%s)" % skip_today(svc["kind"], self.conf, self.now))
+                continue
+            svc.setdefault("headers", headers(svc["kind"], svc["base"] + "/chat/completions", self.conf))
+            try:
+                out = fn(svc)
+            except urllib.error.HTTPError as e:
+                why = refusal(e.code) if svc["cloud"] else None
+                if why:
+                    if stop_for_today(svc["kind"], why, self.now) and self.alert:
+                        self.alert("%s: %s stopped for today (%s). %s" % (
+                            JOBS.get(self.job, {}).get("label", self.job), svc["label"], why,
+                            ("%s answers instead." % self.left[1]["label"]) if len(self.left) > 1
+                            else "Nothing else is in the order, so this job waits until tomorrow."))
+                    self._drop(svc, "stopped for today (%s)" % why)
+                    continue
+                if svc["cloud"] and e.code == 404:      # wrong address or model name: no use trying it for every song
+                    self._drop(svc, "says the address or model %s doesn't exist" % (svc.get("model") or ""))
+                    continue
+                raise                                   # a bad request about this one song: the caller decides
+            except (OSError, ValueError, KeyError) as e:
+                self._drop(svc, "didn't answer (%s)" % type(e).__name__)
+                continue
+            if svc["cloud"]:
+                count(svc["kind"], self.now)
+            if svc["kind"] not in self.used:
+                self.used.append(svc["kind"])
+            return out
+        raise NoService("no AI service left in the order for %s" % self.job)
+
+
+class NoService(RuntimeError):
+    pass
 
 
 # ---- changing it (Settings > AI models) ----------------------------------------------------------------------------

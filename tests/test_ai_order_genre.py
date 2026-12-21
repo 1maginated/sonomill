@@ -1,0 +1,132 @@
+r"""Genre tagging follows the AI order (roadmap 63, step 2, 21 Dec 2026): services.Chain walks "Genre tagging" in Settings >
+AI models, a refused or used-up hosted key stops that service for today with one alert and the next one answers, a service
+that doesn't answer is dropped for the run, and --lm-url still pins one address. No model server; HTTP is faked.
+    python -m unittest tests.test_ai_order_genre -v
+"""
+import io, sys, unittest, urllib.error
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tests"))
+from test_ai_services import Base, GEMINI, KEY  # noqa: E402
+from sonomill.models import services as S  # noqa: E402
+
+
+def refused(code):
+    return urllib.error.HTTPError("u", code, "no", {}, io.BytesIO(b""))
+
+
+class ChainTest(Base):
+    def chain(self, **kw):
+        self.alerts, self.lines = [], []
+        return S.Chain("genre", pick_model=lambda base: "local-4b", log=self.lines.append, alert=self.alerts.append,
+                       now=1_766_000_000, **kw)
+
+    def test_first_service_answers_and_is_counted(self):
+        self.hosted()
+        ch = self.chain()
+        seen = []
+        out = ch.call(lambda svc: seen.append((svc["kind"], svc["model"], svc["headers"])) or "ok")
+        self.assertEqual(out, "ok")
+        self.assertEqual(seen, [("hosted", "gemini-2.5-flash", {"Authorization": "Bearer " + KEY})])
+        self.assertEqual(S.today(1_766_000_000)["calls"]["hosted"], 1)
+
+    def test_refused_key_stops_for_today_with_one_alert_and_local_answers(self):
+        self.hosted()
+        ch = self.chain()
+        calls = []
+
+        def fn(svc):
+            calls.append(svc["kind"])
+            if svc["kind"] == "hosted":
+                raise refused(429)
+            return svc["model"]
+        self.assertEqual(ch.call(fn), "local-4b")                 # the local model, picked once, answers the same song
+        self.assertEqual(calls, ["hosted", "local"])
+        self.assertEqual(len(self.alerts), 1)
+        self.assertIn("This PC", self.alerts[0])
+        self.assertIn("too many requests", S.skip_today("hosted", now=1_766_000_000))
+        ch2 = self.chain()                                        # the next run today doesn't try it, or alert again
+        self.assertEqual([c["kind"] for c in ch2.left], ["local"])
+        self.assertEqual(self.alerts, [])
+
+    def test_service_that_does_not_answer_is_dropped_for_the_run(self):
+        self.hosted()
+        ch = self.chain()
+        n = []
+
+        def fn(svc):
+            n.append(svc["kind"])
+            if svc["kind"] == "hosted":
+                raise OSError("timed out")
+            return "ok"
+        ch.call(fn); ch.call(fn)
+        self.assertEqual(n, ["hosted", "local", "local"])
+        self.assertEqual(S.skip_today("hosted", now=1_766_000_000), "")   # not stopped for the day, only this run
+
+    def test_other_http_errors_are_the_callers(self):
+        self.hosted()
+        ch = self.chain()
+        with self.assertRaises(urllib.error.HTTPError):
+            ch.call(lambda svc: (_ for _ in ()).throw(refused(500)))
+        self.assertEqual(ch.left[0]["kind"], "hosted")
+
+    def test_wrong_model_on_the_hosted_service_is_dropped_for_the_run(self):
+        self.hosted()
+        ch = self.chain()
+        self.assertEqual(ch.call(lambda svc: (_ for _ in ()).throw(refused(404)) if svc["cloud"] else "local"), "local")
+        self.assertEqual(S.skip_today("hosted", now=1_766_000_000), "")
+
+    def test_nothing_left(self):
+        self.write({"ai_services": {"local": {"enabled": True}}, "ai_order": {"default": ["local"]}})
+        ch = self.chain()
+        with self.assertRaises(S.NoService):
+            ch.call(lambda svc: (_ for _ in ()).throw(OSError("down")))
+        self.assertFalse(ch)
+
+    def test_hosted_without_model_and_daily_limit(self):
+        self.hosted(model="")
+        ch = self.chain()
+        self.assertEqual(ch.call(lambda svc: svc["kind"]), "local")
+        self.hosted(daily_limit=1)
+        ch = self.chain()
+        self.assertEqual(ch.call(lambda svc: svc["kind"]), "hosted")
+        self.assertEqual(ch.call(lambda svc: svc["kind"]), "local")   # the limit is reached mid-run
+
+    def test_gateway_gets_auto_model(self):
+        self.write({"ai_services": {"freellm": {"enabled": True}}, "ai_order": {"default": ["freellm"]}})
+        import sonokeys as K
+        K.set_value("freellm_key", "f" * 32)
+        self.assertEqual(S.chain("genre")[0]["model"], "auto")
+
+
+class TaggerTest(Base):
+    def test_tagger_uses_the_order_and_lm_url_pins_one(self):
+        from sonomill.tags import genre_tagger as G
+        self.hosted()
+        ch = G.ai_chain(SimpleNamespace(lm_url=None, model="auto"))
+        self.assertEqual([c["kind"] for c in ch.left], ["hosted", "local"])
+        ch = G.ai_chain(SimpleNamespace(lm_url=None, model="qwen3.6-35b-a3b"))     # task-wrapper.ps1 passes --model
+        self.assertEqual([c["model"] for c in ch.left], ["gemini-2.5-flash", "qwen3.6-35b-a3b"])
+        ch = G.ai_chain(SimpleNamespace(lm_url="http://10.0.0.5:1234/v1", model="m"))
+        self.assertEqual([(c["base"], c["model"]) for c in ch.left], [("http://10.0.0.5:1234/v1", "m")])
+
+    def test_llm_classify_sends_the_services_key_and_retries_plain(self):
+        from sonomill.tags import genre_tagger as G
+        sent = []
+
+        def fake(url, body=None, headers=None, timeout=300):
+            sent.append((dict(body), headers))
+            if "response_format" in body:
+                raise refused(400)
+            return {"choices": [{"message": {"content": '{"genres": [], "confidence": 0}'}}]}
+        with mock.patch.object(G, "http_json", side_effect=fake):
+            G.llm_classify(GEMINI, "gemini-2.5-flash", "Title: x", {"Authorization": "Bearer " + KEY})
+        self.assertEqual(sent[1][1], {"Authorization": "Bearer " + KEY})
+        self.assertNotIn("reasoning_effort", sent[1][0])
+
+
+if __name__ == "__main__":
+    unittest.main()
