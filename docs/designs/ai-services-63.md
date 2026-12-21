@@ -47,14 +47,6 @@ the Worker only, so the hosted service keeps its own. The compare, before puttin
 Playlist box, playlist names (curator's chain moves into the list; FreeLLMAPI stays a gateway the owner runs, never a
 default), Ask box, cover checks. One PR each, each with its own compare where answers matter.
 
-**Playlist box, built 21 Dec.** When the box's order (its own row, or the default) has a cloud service in it, the box asks
-the services in that order through `services.Chain("playlistbox")`, for the recipe and for the optional rerank, with the
-same stop-for-today and one alert as genre tagging. "This PC" and "the Worker" there mean the box's own two models
-(`model_url`/`model` and `big_model_url`/`big_model` in Settings), so nothing the box was tuned on changes. With no cloud
-service in its order, the box works exactly as before, including "knowledge: big_model" for names. The box's answers are
-a JSON recipe the code repairs, so a hosted model needs no compare to be safe; whether it picks better is the owner's
-call on real requests.
-
 ## Pushback kept from the roadmap
 
 A hosted model is not a drop-in for everything: prompts were tuned on the local models, so a job moves only after a
