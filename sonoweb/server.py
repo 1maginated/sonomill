@@ -87,6 +87,22 @@ def uid_for(nd_id):
         return None
 
 
+def not_listener_note(nd_id):
+    """Why a signed-in Navidrome account isn't a Sonomill listener, in one sentence for the page (21 Dec 2026, onboarding
+    testing 8: a listener the admin had added read "isn't set up ... yet" while multi-user was off)."""
+    try:
+        import users
+        uid = users.by_nd_id(nd_id) if nd_id else None
+        if uid and uid != users.OWNER_UID and not users.multiuser():
+            return ("The admin has added you, but Sonomill is switched to one listener on this server, so it isn't working for "
+                    "you yet. Ask the admin to switch on multi-user (Listeners > Access).")
+        if uid and not users.get(uid).get("enabled", True):
+            return "Sonomill is paused for your login. Ask the admin if that's a mistake."
+    except Exception:
+        pass
+    return "Your login isn't set up as a Sonomill listener yet. Ask the admin to add you."
+
+
 def _key(sid):
     return hashlib.sha256(("sonomill-session:" + (sid or "")).encode("utf-8")).hexdigest()
 
@@ -828,7 +844,7 @@ class Handler(BaseHTTPRequestHandler):
         if admin and (reqqueue.role(u) != "admin" or not still_admin(s)):
             raise ApiError(403, "Only admins can do that.")
         if listener and not u.get("uid"):
-            raise ApiError(403, "Your login isn't set up as a Sonomill listener yet. Ask the admin to add you.")
+            raise ApiError(403, not_listener_note(u.get("id")))
         return s
 
     def _q(self):
@@ -1182,6 +1198,7 @@ class Handler(BaseHTTPRequestHandler):
                              "youtube_music": req["youtube_music"], "soundcloud": req["soundcloud"],
                              "max_minutes": req["max_minutes"]},
                 "two_step": twostep.status(u["id"]) if u.get("id") else {"on": False},   # 21 Dec 2026 (roadmap 56)
+                "listener_note": "" if u.get("uid") else not_listener_note(u.get("id")),
                 "password_change": {"enabled": S.dash()["password_change"], "min_length": S.dash()["password_min_length"],
                                     "scripts_login": bool(u["username"]) and scripts_login().strip().lower() == u["username"].strip().lower()}}
 

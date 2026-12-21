@@ -455,7 +455,7 @@ function loadMe() {
   $("#meName").textContent = ME.user.name;
   $("#meAvatar").textContent = String(ME.user.name || "?").trim().charAt(0).toUpperCase();
   $("#meRole").textContent = { admin: "Admin", trusted: "Trusted listener", user: "Listener" }[ME.user.role] +
-    (ME.user.listener ? "" : ". Your login isn't set up as a Sonomill listener yet, so search and requests are off.");
+    (ME.user.listener ? "" : ". " + (ME.listener_note || "Your login isn't set up as a Sonomill listener yet.") + " Search and requests are off until then.");
   $("#redo").hidden = $("#reset").hidden = !ME.user.listener;
   if (!ME.user.listener && window.SonoLook) {      // PRE-08: no Home data to wait for; the Appearance card still works
     $("#youBody").innerHTML = '<section class="glass thick panel" id="lookCard"></section><section id="pwCard"></section>';

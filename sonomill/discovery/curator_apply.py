@@ -2,7 +2,7 @@
 r"""curator_apply.py (31 Oct 2026): brain stage 3, phase 4 - turns the day's slate (digest\brain-slate.json) into real Navidrome playlists.
 
 SAFETY MODEL
-  * DRY RUN by default: prints what it would do. Nothing is written without --apply, and --apply needs the login (set-nd-login.ps1, once).
+  * DRY RUN by default: prints what it would do. Nothing is written without --apply, and --apply needs the login (python set-nd-login.py, once).
   * The brain only touches playlists it created itself: their Navidrome ids are in digest\brain-playlists.json under "owned". Every other playlist
     (FULL PLAYLIST V2, Daily mixes, rule lists, Focus, Hype Mode, Wind Down, Rediscover, the [Brain] lists) is never written, renamed or deleted here.
   * Playlists are made through Navidrome's own API (createPlaylist / updatePlaylist / deletePlaylist), never as files.
@@ -414,9 +414,9 @@ def main():
     lg = login()
     if a.apply and not lg:
         if a.if_login:
-            log("curator_apply: no Navidrome login yet (run set-nd-login.ps1 once); nothing written")
+            log("curator_apply: no Navidrome login yet (run python set-nd-login.py once); nothing written")
             return
-        sys.exit("No Navidrome login. Run C:\\navidrome\\set-nd-login.ps1 once. Nothing was written.")
+        sys.exit("No Navidrome login. Run python set-nd-login.py once. Nothing was written.")
     nd = None
     if lg:
         nd = ND(a.nd_url, *lg)

@@ -23,7 +23,7 @@ PREFIX = "[Brain] "
 import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
 DATA = _users.state_dir() / "recommendation-dry-run.json"
 SNAPS = _users.state_dir() / "playlist-snapshots"
-KEYFILE = Path(str(_sp.NAV / r"navidrome-login.key"))   # created by set-nd-login.ps1; *.key is git-ignored
+KEYFILE = Path(str(_sp.NAV / r"navidrome-login.key"))   # created by set-nd-login.py; *.key is git-ignored
 LANES = {"for_you_now": "For you now", "hidden_in_your_library": "Hidden in your library", "try_the_edge": "Try the edge"}
 
 
@@ -91,7 +91,7 @@ def main():
         user, pw = nd_admin.admin_login() or (None, None)
     if not user or not pw:
         if a.if_login:
-            print("skipped: no Navidrome login yet (run C:\\navidrome\\set-nd-login.ps1 once to enable the nightly refresh). Nothing was written."); return
+            print("skipped: no Navidrome login yet (run python set-nd-login.py once to enable the nightly refresh). Nothing was written."); return
         sys.exit("No Navidrome login: set ND_USER and ND_PASS (or use --nd-user/--nd-pass). Nothing was written.")
     nd = ND(a.nd_url, user, pw); nd.call("ping")
     existing = nd.playlists()

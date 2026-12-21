@@ -373,10 +373,10 @@ def _failed_row(fun):
                                                 ". If this keeps climbing, turn the public link off." if warn and fun.get("on") else "")}
 
 
-def _nd():
-    """Navidrome accounts and per-account play/playlist counts from a snapshot (ndread caches it)."""
+def _nd(fresh=False):
+    """Navidrome accounts and per-account play/playlist counts from a snapshot (ndread caches it; fresh: a new one)."""
     import ndread
-    con = ndread.connect(row_factory=None)
+    con = ndread.connect(max_age=0, row_factory=None) if fresh else ndread.connect(row_factory=None)
     try:
         acc = {r[0]: {"login": r[1], "name": r[2], "admin": bool(r[3])} for r in con.execute("select id, user_name, name, is_admin from user")}
         from sonomill.listening import listenstats        # 30 Nov 2026: the same counts My music shows (C:\navidrome\listenstats.py)
@@ -426,6 +426,11 @@ def get():
     try:
         nd = _nd()
         nd_err = None
+        # 21 Dec 2026 (onboarding testing, 17): an account linked or made a moment ago isn't in a 5-minute-old snapshot yet,
+        # and People said "No Navidrome account" until the next one; take a fresh snapshot when a registered account is missing
+        want = {r.get("nd_user_id") for r in (raw.get("users") or []) if isinstance(r, dict) and r.get("nd_user_id")}
+        if want - set(nd):
+            nd = _nd(fresh=True)
     except Exception as e:
         nd, nd_err = {}, str(e)[:160]
     try:
@@ -740,7 +745,9 @@ def _act(action, body, ctx):
             raise _Bad("unknown switch")
         cfg = _raw()
         if key == "multiuser" and on:
-            if not cfg.get("owner_device_ips"):
+            # 21 Dec 2026 (onboarding testing, 5): only a tailnet has other devices to keep out; without Tailscale the dashboard
+            # answers only on this computer and through the Admin tab's sign-in (the Access row says "not needed")
+            if not cfg.get("owner_device_ips") and _tailnet():
                 raise _Bad("Set your own devices under Access first, so only you can use the dashboard once others are on.")
             if not cfg.get("owner_pool_rule"):
                 raise _Bad("Turn on 'Keep my music separate' first, so other listeners' songs stay out of your smart lists.")

@@ -130,7 +130,7 @@ To save a login for Sonomill's scripts from the command line:
 
 ```sh
 docker compose exec -it scheduler python set-nd-login.py            # your listening account
-docker compose exec -it scheduler python set-nd-login.py --service  # optional: a separate admin only the scripts use
+docker compose exec -it scheduler python set-nd-login.py --service  # a separate admin only the scripts use; needed before you add listeners
 ```
 
 The first command also puts your Navidrome user id into `users.json`. (If a container named `navidrome` already runs on
@@ -262,7 +262,11 @@ with `"listener_web": {"enabled": false}` in `dashboard/config.json`. Navidrome 
 switch that off with `"admin_web": {"enabled": false}`. Its address, path and proxies are in
 [docs/EXPOSURE.md](docs/EXPOSURE.md).
 
-**More listeners.** Create their Navidrome account, then add them from Admin > Listeners > Add someone, or:
+**More listeners.** First give Sonomill a Navidrome admin of its own that only its jobs use: make the account in
+Navidrome, then run `python set-nd-login.py --service` (`sonomill script set-nd-login.py --service` on a pipx install).
+In Navidrome's Libraries page, switch off "Default for new users" on your music library, so a new account sees nothing
+until its own library is made. Then switch on multi-user in Admin > Listeners > Access and add them from Admin >
+Listeners > Add someone, or:
 
 ```sh
 python users-admin.py add --uid u2 --display "Name" --youtube <playlist link> --nd-login <their login>

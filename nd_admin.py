@@ -10,7 +10,7 @@ playlist keeps its stored owner when the file is re-imported (core/playlists/imp
     python nd_admin.py demote-owner [--apply]    MU-02: the owner's account becomes a normal user (needs the service key)
     python nd_admin.py promote-owner [--apply]   MU-02 rollback: the owner's account is an admin again
 
-Login: the same admin login the brain uses (ND_USER/ND_PASS or navidrome-login.key, set-nd-login.ps1). Nothing is printed
+Login: the same admin login the brain uses (ND_USER/ND_PASS or navidrome-login.key, set-nd-login.py). Nothing is printed
 that holds a password or token. Writes only playlist ownership/visibility, and only with --apply.
 """
 import argparse, json, os, sys, threading, time, urllib.error, urllib.request
@@ -21,7 +21,7 @@ import users
 
 HERE = Path(__file__).resolve().parent
 KEYFILE = HERE / "navidrome-login.key"              # the owner's own login (Brain Radio's play queue needs it)
-SERVICE_KEYFILE = HERE / "navidrome-service.key"    # MU-02: the service admin only the scripts use (set-nd-login.ps1 -Service)
+SERVICE_KEYFILE = HERE / "navidrome-service.key"    # MU-02: the service admin only the scripts use (python set-nd-login.py --service)
 PLAYLISTS_ROOT = "_playlists"          # library\_playlists\<uid>\ holds other users' file playlists (daily-mixes.py)
 
 
@@ -142,7 +142,7 @@ def session(url, user, pw):
 def connect(url=sonopaths.NAVIDROME_URL):
     lg = admin_login()
     if not lg:
-        raise RuntimeError("no admin login (set-nd-login.ps1)")
+        raise RuntimeError("no admin login (python set-nd-login.py)")
     return session(url, *lg)
 
 
@@ -199,7 +199,7 @@ def set_owner_admin(make_admin, apply=False, log=print):
     """MU-02 (docs/MU-02_PLAN.md): make the owner's own account a normal user (or an admin again, the rollback). Runs only
     through the service admin's login, which must be an admin and must not be the owner's account."""
     if not service_in_use():
-        raise SystemExit("no service admin key yet: create the account in Navidrome, then run set-nd-login.ps1 -Service")
+        raise SystemExit("no service admin key yet: create the account in Navidrome, then run python set-nd-login.py --service")
     api = connect()
     if not api.is_admin:
         raise SystemExit("the service login is not an admin in Navidrome")
