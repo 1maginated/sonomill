@@ -25,13 +25,22 @@ unless Settings > AI models switched every job to one hosted service. This plan 
 Jobs listed: genre tagging, playlist box, playlist names, Ask box, cover checks (vision). Artist lookup and lyrics checks
 don't call a language model today, so they get a row when they do.
 
-## Step 2: genre tagging uses the order
+## Step 2: genre tagging uses the order (built 21 Dec)
 
 The tagger asks `chain("genre")`, sends to the first service, and on a refusal (`refusal(status)`: 401, 402, 403, 429)
 calls `stop_for_today()`, sends one alert, and goes on with the next service, so the night doesn't fail. Its "check
 verifies" step stays whichever service answers. Before the owner's order puts the hosted model first, model-compare
 (`sonomill.models.compare`) runs it on the same test set as the local model; done when Gemini runs genre tagging first
 with the local model as the fallback.
+
+As built: `services.Chain(job)` walks the order for one run and is what step 3's jobs will use too. A refused key (401,
+403), a used-up allowance (402) or a rate limit (429) from a cloud service stops it until 00:00 UTC with one alert, and
+the next service answers the same song. A 404 from a cloud service (wrong address or model name) drops it for the run.
+A service that doesn't answer is dropped for the run, as the tagger always did. Any other error is about that one song.
+`--lm-url` still pins one address; `--model` (the owner's task-wrapper.ps1 passes one) names the model on this PC and
+the Worker only, so the hosted service keeps its own. The compare, before putting Gemini first:
+
+    python -m sonomill.models.compare --url <hosted address> --models <model>   (sends the Hosted AI key there only)
 
 ## Step 3: the other jobs
 
