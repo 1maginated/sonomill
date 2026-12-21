@@ -245,6 +245,11 @@ def lookup(name):
     return "", ""
 
 
+def is_set(name):
+    """True when the service id has a value, without handing the value out (21 Dec 2026: Get started's backups step)."""
+    return bool(lookup(name)[0])
+
+
 def get(name):
     """The value for one service id, or "" when the installer has not set one."""
     return lookup(name)[0]

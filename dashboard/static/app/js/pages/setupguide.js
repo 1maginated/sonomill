@@ -53,7 +53,7 @@ function stepHtml(s, n, st) {
   if (s.kind === 'recommended' && s.status === 'skipped') acts.push(`<button type="button" class="btn sm" data-do="unskip" data-step="${esc(s.id)}">Undo skip</button>`);
   else if (s.kind === 'recommended' && open) acts.push(`<button type="button" class="btn sm sg-quiet" data-do="skip" data-step="${esc(s.id)}">Skip</button>`);
   if (s.id === 'backups' && open) {   // 21 Dec 2026 (onboarding testing, 14): Back up now makes the first backup and its
-    const keep = acts.filter(a => s.password_set !== false || !a.includes('data-do="kept_password"'));   // password; the
+    const keep = acts.filter(a => s.key_ready !== false || !a.includes('data-do="kept_password"'));   // password; the
     acts.splice(0, acts.length, ...keep);                                     // "kept it" button waits until one exists
     if (s.can_back_up) acts.unshift('<button type="button" class="btn pri sm" data-run-job="backup">Back up now</button>');
   }

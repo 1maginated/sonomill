@@ -62,11 +62,11 @@ class WelcomeSteps(unittest.TestCase):
 
 @unittest.skipUnless(page.NODE, "node is not installed")
 class GuideBackups(unittest.TestCase):
-    def html(self, password_set, can):
+    def html(self, key_ready, can):
         d = page.status()
         for s in d["steps"]:
             if s["id"] == "backups":
-                s.update(password_set=password_set, can_back_up=can)
+                s.update(key_ready=key_ready, can_back_up=can)
         return page.run("out.h = m.guideHtml(%s);" % json.dumps(d))["h"]
 
     def test_kept_password_needs_a_password(self):
@@ -79,10 +79,10 @@ class GuideBackups(unittest.TestCase):
         self.assertIn("create the first user there", page.run("out.h = m.guideHtml(%s);" % json.dumps(page.status()))["h"])
 
     def test_status_marks_the_backups_step(self):
-        f = {"restic": True, "backup_off": False, "backup_password": False}
+        f = {"restic": True, "backup_off": False, "backup_key_ready": False}
         with mock.patch.object(A, "write_state", lambda *a, **k: None):
             b = next(s for s in A.status(f, {})["steps"] if s["id"] == "backups")
-        self.assertEqual((b["password_set"], b["can_back_up"]), (False, True))
+        self.assertEqual((b["key_ready"], b["can_back_up"]), (False, True))
 
 
 class BackupNow(unittest.TestCase):
