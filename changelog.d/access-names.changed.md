@@ -1,0 +1,1 @@
+- Only one screen is called Access now: Settings > Access and devices is renamed About this dashboard (old links still work), and Logins that may never sign in here moved from Settings > Connections to Listeners > Access, next to the other sign-in settings. It still asks before saving and still alerts the owner when changed from elsewhere.

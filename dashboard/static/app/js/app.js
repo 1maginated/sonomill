@@ -166,7 +166,7 @@ function pageMenu(anchor) {
 }
 function identMenu(anchor) {
   const info = store.get('info') || {};
-  openMenu(anchor, [{ header: 'Viewing from ' + (info.viewer || 'unknown') }, { label: 'Access & devices', icon: 'shield', href: '#/settings/access' },
+  openMenu(anchor, [{ header: 'Viewing from ' + (info.viewer || 'unknown') }, { label: 'About this dashboard', icon: 'shield', href: '#/settings/access' },
     { label: 'Cover review', icon: 'image', href: '#/library/review' }], { alignLeft: true });
 }
 
