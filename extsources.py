@@ -809,6 +809,26 @@ def _norm(s):
     return " ".join(re.findall(r"\w+", s))
 
 
+# 21 Dec 2026 (server check of Find a cover, 48f): "Wish feat. Trippie Redd" by Diplo never matched, because MusicBrainz
+# titles the recording "Wish" and puts the guest in the artist credit. A featured-artist part of a title is credit, not
+# title: it is left out of the search and of the title compare. "with" counts only inside brackets ("Stay With Me").
+FEAT_TITLE = re.compile(r"\s*(?:[\(\[]\s*(?:feat\.?|ft\.?|featuring|with)\s[^\)\]]*[\)\]]"
+                        r"|\s(?:feat\.?|ft\.?|featuring)\s.*$)", re.I)
+
+
+def core_title(s):
+    """The title without its featured artists: "Wish (feat. Trippie Redd)" and "Wish feat. Trippie Redd" -> "Wish"."""
+    c = FEAT_TITLE.sub("", s or "").strip()
+    return c or (s or "").strip()
+
+
+def _first_name(credit):
+    if songid is not None:
+        names = songid.artist_names(credit)
+        return names[0] if names else ""
+    return re.split(r"\s*(?:[,;&]|\s(?:feat\.?|ft\.?|featuring|x)\s)\s*", credit or "", flags=re.I)[0]
+
+
 def _q(s):
     return '"%s"' % (s or "").replace("\\", "\\\\").replace('"', '\\"')
 
@@ -818,7 +838,8 @@ def mb_match(title, artist, seconds, cfg):
     length is within 7 s, and MusicBrainz scores it 90+; then it carries recording / artist / release / release_group ids."""
     if not title or not artist:
         return {"status": "none", "why": "no title or artist to search"}
-    q = "recording:%s AND artist:%s" % (_q(title), _q(artist))
+    core = core_title(title)
+    q = "recording:%s AND artist:%s" % (_q(core), _q(artist))
     data = mb_get("recording", {"query": q, "limit": 5}, cfg)
     if data is None or "_error" in (data or {}):
         return {"status": "error", "why": (data or {}).get("_error", "no answer")}
@@ -829,8 +850,9 @@ def mb_match(title, artist, seconds, cfg):
         first = (credit[0].get("artist") or {}) if credit else {}
         length = rec.get("length")
         d_ok = None if not (length and seconds) else abs(length / 1000.0 - seconds) <= 7
-        t_ok = _norm(rec.get("title")) == _norm(title)
-        a_ok = _norm(artist) in (_norm(names), _norm(first.get("name")))
+        t_ok = _norm(core_title(rec.get("title"))) == _norm(core)
+        a_ok = (_norm(artist) in (_norm(names), _norm(first.get("name")))
+                or (bool(first.get("name")) and _norm(_first_name(artist)) == _norm(first.get("name"))))
         rels = rec.get("releases") or []
         rels.sort(key=lambda r: (r.get("status") != "Official", r.get("date") or "9999"))
         rel = rels[0] if rels else {}
