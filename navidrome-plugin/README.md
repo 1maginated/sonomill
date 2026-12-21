@@ -23,6 +23,8 @@ If Sonomill is down, scrobbles return "retry later". Navidrome keeps them in its
 
 ## Install
 
+Sonomill can do steps 2 to 4 for you: **Settings > Navidrome plugin > Connect** in the Admin tab (or `python -m sonomill.ops.bridge connect`).
+
 1. Use Navidrome **0.64.0 or newer**. Plugins are on by default. Back up the database before upgrading from older than 0.64, because 0.64 changed IDs.
 2. Copy `dist/sonomill.ndp` into the plugins folder (default `<DataFolder>/plugins`).
 3. In Navidrome, go to **Settings → Plugins → Sonomill Bridge**. Set the **Sonomill event URL** and turn the plugin on.

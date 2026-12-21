@@ -80,7 +80,7 @@ class GuidePage(unittest.TestCase):
         self.assertIn("0<span> of 4</span>", h)
         self.assertIn("Next: This is me.", h)
         self.assertEqual(h.count('class="sg-step"'), 11)   # four needed, seven recommended (48g step 4: Tidy file names; 64: Start with this PC)
-        self.assertEqual(h.count('class="sg-later"'), 6)   # 65 A2 (21 Dec): Get albums with Lidarr
+        self.assertEqual(h.count('class="sg-later"'), 7)   # 65 A2 (21 Dec): Get albums with Lidarr; 51 step 2: the plugin
         self.assertIn("stay red until the first sync", h)
 
     def test_status_is_written_not_only_drawn(self):
