@@ -259,6 +259,11 @@ with any check still to run on the server named.
     one first where privacy or cost matters; (3) each job lists what it sends (song titles, artists, a cover picture),
     and a hosted service gets a daily limit and a "stop for today" on a refused or used-up key, with one alert, like
     the cloud covers (58); (4) the Test on Services & keys (61) calls the hosted service whenever it is in any order.
+    Also (owner's notes, 21 Dec: "Hosted api key still says nothing to test against"): the key is entered in Services &
+    keys and its address in Settings > AI models, so a key with no address has nothing to call. Next: the key, the
+    address and the model of a hosted service go in one place (its row in the AI services list), and Services & keys'
+    row says "Add its address in Settings > AI models" with a link while the address is missing
+    (`sonomill/settings/keytest.py:162`).
     Pushback: a hosted model is not a drop-in for everything. The genre tagger's prompts and the artist lookup's
     checks were tuned on the local models, so each job keeps its "check verifies" step, and a job moves to a hosted
     model only after model-compare (`sonomill.models.compare`) shows it does at least as well on the same test set.
@@ -410,6 +415,27 @@ with any check still to run on the server named.
     *21 Dec:* the first fix, Home never waiting on a database copy, plus the Server-Timing header and a log line for a
     slow load, is PR #318 (merged 21 Dec).
 
+70. Artist recognition (owner's notes, 21 Dec, on beta.41: "the artist recognition isn't so good, it got Drake though").
+    Which screen this is about is asked of the owner (song identification on Library > Health, the artist names on
+    Library > Following, or the artist tags of downloaded songs). Then: a sample of misses from that screen, and a fix
+    measured against it. (Should, once the screen is known)
+71. An easy way to install what Sonomill can't ship (owner's notes, 21 Dec: "an easy way to install or point you
+    somewhere if we can't distribute it"). Which program is asked of the owner. The pattern either way: where a feature
+    needs a program Sonomill can't bundle (restic, ffmpeg, Lidarr, a model), its screen says what is missing, gives the
+    one install command for this computer (winget, Homebrew or apt) with a Copy button and the program's own download
+    page, and checks again after. (Should)
+72. Slowed and sped-up tags are not activity tags (owner's notes, 21 Dec: "more of a permanent tag by Sonomill than a
+    custom tag you can seed"). The card sits on Library > Activity tags, whose other tags are seeded by hand. Move it to
+    where Sonomill's automatic tags live (Library > Tagging), as a read-only line with the counts and a switch, and say
+    on Activity tags that speed tags are automatic. Part of the dashboard audit (66). (Could)
+73. One kind of playlist in code (owner, 21 Dec: "a playlist is a playlist ... code wise there shouldn't actually be a
+    difference"). The page no longer shows a "main" playlist (#342), but the code still has one: library-sync reads one
+    playlist and names its list after the main playlist (Main Playlist, or FULL PLAYLIST V2 on the original server);
+    prune's "fewer than 50 songs" guard and Discovery's "promote to main playlist" use it; and the original server's
+    sync.ps1 reads its own link. Plan: library-sync reads every playlist of the owner, each becomes its own list named
+    after it, prune guards each one, and Discovery promotes into a playlist the owner picks (the first one by default).
+    The songs keep one folder. sync.ps1 is retired first (Theme A). Owner's yes on the plan before it starts. (Should)
+
 **Theme F. Setup and settings** (owner, 14 Dec: "most things should be configurable")
 
 41. Settings screens for what today needs a file edit, one PR each, in this order (answers 2 to 4 in the design note):
@@ -459,6 +485,8 @@ with any check still to run on the server named.
     settings"): a layout pass over Settings so short sections share a row on a wide screen and long ones take the
     full width, the way System already does. Done when no Settings page shows a mostly empty column at 1440 px.
     Browser check. (Could)
+    Also (owner's notes, 21 Dec): the times on Settings > Schedule clip (likely `.sc-short`, 8em, in redesign.css). The
+    owner's PC testing session has this pass.
 61. Services & keys says whether each key works (owner's notes, 19 Dec: "it should only be green if Sonomill can ping
     the service"): a **Test** for each row that makes one small call to that service with what was entered (Last.fm,
     MusicBrainz contact, MyAnimeList, hosted AI, AcoustID, Lidarr, Cloudflare, backup repository, ntfy) and shows
@@ -501,6 +529,18 @@ with any check still to run on the server named.
     listening history" step (L1, PR #308); an admin with their own music library can finish Get started (A1, PR
     #312); the AI extras line is up to date (A3, with 63 in PR #315). Still open: the Lidarr step (A2), and the
     fresh-install check **[PC]**.
+    *21 Dec, the fresh-install run:* the owner's PC testing session went through both flows on a second, empty copy
+    (findings in the project files, sonomill-testing-2026-12-21). Built from it: a false two-step code prompt (#340),
+    the playlist added right on Get started and any playlist counting (#342), the first sync without Firefox (#343),
+    listener libraries without Docker (#344), Add someone without Tailscale and its wording (#345), and the welcome
+    steps' polish (#346). Still open: Home on a new install listing Docker and the listen receiver as problems
+    (finding 16, check on a real install), and the layout findings 19 to 23 (with 60) **[PC]**.
+    **65b. Preview the onboarding** (owner, 21 Dec: a way to see the onboarding without a fresh install; the owner has
+    never seen the listener's): a "Preview" button on Get started and on Listeners > People that opens the welcome
+    steps and the admin's guide in a look-only mode. Every step draws with sample data, nothing is saved, no request or
+    mix is made, and a banner says it is a preview with a Close. Listeners get the same from You > Redo my starting
+    picks, which already works for real. Done when the owner can walk both flows from the live server without changing
+    anything. Browser check **[PC]**. (Should)
 66. Dashboard audit (owner's notes, 20 Dec: settings that "no longer or don't make sense together", things that are
     hard to find or in the wrong place, and making sure another admin can't break something). Method: list every
     setting and button with its page, what it changes and who can change it (owner or any Navidrome admin); sort them
@@ -701,6 +741,11 @@ with any check still to run on the server named.
     discography": the artist's studio albums counted on MusicBrainz, the admin confirms the count, then the ones not in
     the library are got the same way, 40 a fill. Browser check of both and one real artist overnight **[PC]**; then 53
     is done by the roadmap's own test.
+    **Step 4c** (owner's notes, 21 Dec: "I should be able to choose which albums and songs I want, instead of just
+    importing all"): Fill in a discography and Get it first show the albums, each with its songs, all ticked, and only
+    the ticked ones are got; Lidarr's album monitoring and Plex's "choose tracks" work this way. The owner also asked
+    whether an imported album's YouTube copies go: not yet, they stay next to it; 55 step 2 keeps the better copy and
+    moves the plays and likes onto it. (Should)
 54. Send album requests to Lidarr: for people who already run Lidarr, hand requests and followed artists to it instead
     of downloading inside Sonomill. Done when a request made in Sonomill shows up in Lidarr. (Could)
     **Step 1 built** (18 Dec): the Lidarr connection and a command line to add an artist or want one album
@@ -712,7 +757,9 @@ with any check still to run on the server named.
     counts, likes and playlists. Done when an upgraded song keeps its history. (Could)
     **Step 1 built** (21 Dec, PR #336): Library > Health's "Same song in two files" lists each file's quality and names
     the clearly better copy. Next: step 2, the swap with history kept, after checking Navidrome 0.65's move detection
-    across an extension change on a real Navidrome (plan in docs/designs/quality-upgrades-55.md).
+    across an extension change on a real Navidrome (plan in docs/designs/quality-upgrades-55.md). Step 2 also answers the
+    owner's question of 21 Dec: when an album is imported (53 step 4b/4c), its YouTube copies are swapped for the
+    better files, not left beside them.
 57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs
     it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
     (Navidrome's players already cover phones). The owner says keep out or plan it.
@@ -886,6 +933,11 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   now record whether they reached ntfy (PR #198), and Get started shows whether the Worker is connected.
 
 ### Changes this update (21 Dec 2026)
+
+- Night of 21 Dec, after the owner's fresh-install testing: PRs #340 to #346 fix what it found (see 65). New items 70
+  (artist recognition), 71 (installing what Sonomill can't ship), 72 (speed tags off Activity tags) and 73 (one kind of
+  playlist in code), 53 step 4c (choose albums and songs), 65b (preview the onboarding), and notes on 55, 60 and 63
+  from the owner's notes doc.
 
 - Evening of 21 Dec: 53 step 4a (#333) and 4b (#334), 56 two-step sign-in (#335) and 55 step 1 (#336) built. The
   owner's notes doc had nothing new. 69 steps 2 and 3 wait on the timing from #318 on the owner's server.
