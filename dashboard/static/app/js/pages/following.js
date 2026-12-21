@@ -14,6 +14,7 @@ import { icon } from '../ui/icon.js';
 import { getJSON, post } from '../api.js';
 import { toast } from '../ui/toast.js';
 import { section, num, plural } from '../ui/sections.js';
+import { confirmDialog } from '../ui/confirm.js';
 
 const PID = 'follow_artists';
 const POLL_MS = 4000;
@@ -66,6 +67,23 @@ function hitRow(h, followed) {
     ${on ? '<span class="muted">Following</span>' : `<button type="button" class="btn pri" data-follow="${esc(h.id)}" data-name="${esc(h.name)}">Follow</button>`}</div>`;
 }
 
+// 21 Dec 2026 (roadmap 53 step 4b): "Fill in the discography" for one followed artist. The server counts the artist's
+// studio albums on MusicBrainz and asks first (the confirm dialog says how many and how many are in the library); then
+// the rest go to Lidarr or the request queue in the background (sonomill/ops/discography.py).
+function discoSection(d) {
+  if (!d.artists.length) return '';
+  const done = d.disco || {};
+  const opts = d.artists.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+  const lines = d.artists.filter(a => done[a.id] && done[a.id].albums)
+    .map(a => `<div class="fw-tag">${esc(a.name)}: ${num(done[a.id].albums)} ${plural(done[a.id].albums, 'album', 'albums')} got${done[a.id].at ? ` on ${esc(new Date(done[a.id].at * 1000).toLocaleDateString())}` : ''}</div>`).join('');
+  const busy = d.filling ? `<p class="calm-line">${icon('refresh-cw')}Getting albums. This page updates by itself.</p>` : '';
+  return section({ id: 'fw-disco', ic: 'layers', title: 'Fill in a discography', cls: 'full',
+    body: `<p class="muted">Get an artist's studio albums from before you followed them. Sonomill counts them on MusicBrainz first and asks before it gets the ones not in your library. EPs, singles, live albums and compilations are left out.</p>
+      <form class="fw-find" data-disco-form><label class="sr-only" for="fw-disco">Artist</label>
+        <select class="inp plain" id="fw-disco" name="id">${opts}</select>
+        <button type="submit" class="btn" ${d.running ? 'disabled' : ''}>Count albums</button></form>${lines ? `<div class="lx-gap">${lines}</div>` : ''}${busy}` });
+}
+
 export function mount(root) {
   styleOnce();
   let dead = false, timer = null, hits = null, lastName = '';
@@ -101,7 +119,7 @@ export function mount(root) {
            ${d.items.length ? '<button type="button" class="btn" data-clear-all>Clear all</button>' : ''}</div>${lidLine}` });
     const who = d.artists.length ? section({ id: 'fw-who', ic: 'list-checks', title: 'Followed artists', cls: 'full',
       body: `<div class="fw-list">${d.artists.map(artistRow).join('')}</div>` }) : '';
-    root.innerHTML = grid(follow + list + who);
+    root.innerHTML = grid(follow + list + who + discoSection(d));
     wire();
   }
 
@@ -146,6 +164,23 @@ export function mount(root) {
     if (all) all.addEventListener('click', () => run(all, 'clear_all', {}));
     const chk = root.querySelector('[data-check]');
     if (chk) chk.addEventListener('click', () => run(chk, 'check', {}));
+    const df = root.querySelector('[data-disco-form]');
+    if (df) df.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const btn = df.querySelector('button'), id = df.querySelector('select').value;
+      btn.disabled = true;
+      try {
+        let r;
+        try { r = await post(`/api/action/${PID}/discography`, { id }); }
+        catch (e) {
+          if (!(e.status === 409 && e.data && e.data.needs_confirm)) throw e;
+          if (!(await confirmDialog({ title: 'Fill in the discography?', message: e.data.needs_confirm, confirmLabel: 'Get them' }))) return;
+          r = await post(`/api/action/${PID}/discography`, { id, confirmed: true });
+        }
+        toast(r.message || 'Done');
+      } catch (e) { toast(e.message || String(e)); }
+      finally { if (!dead) load(); }
+    });
   }
 
   load();
