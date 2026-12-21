@@ -138,7 +138,7 @@ function start() {
 }
 
 // ------------------------------------------------------------------------------------------- onboarding
-const ONB = { step: 0, genres: [], artists: [], online: [], kept: [], skipped: [], wish: "", mode: "server", previews: [], i: 0 };
+const ONB = { step: 0, genres: [], artists: [], online: [], kept: [], skipped: [], wish: "", mode: "server", previews: [], i: 0, history: false };
 function steps(n) { $$("#onbSteps li").forEach((li, i) => li.classList.toggle("on", i === n)); }
 function navButtons(btns) {
   const nav = $("#onbNav"); nav.innerHTML = "";
@@ -170,7 +170,7 @@ async function onbArtists() {
     <div class="grid" id="aGrid">${d.artists.map((a) => artistTile(a)).join("") || "<p class='muted'>No artists to suggest yet. Search above.</p>"}</div>`;
   bindArtistTiles($("#aGrid"));
   let t; $("#aq").oninput = (e) => { clearTimeout(t); t = setTimeout(() => artistSearch(e.target.value), 400); };
-  navButtons([["Back", onbStart], ["Next", onbPreviews, true]]);
+  navButtons([["Back", onbStart], ["Next", onbHistory, true]]);
 }
 function artistTile(a) {
   const on = a.online ? ONB.online.includes(a.artist) : ONB.artists.includes(a.artist);
@@ -188,8 +188,40 @@ async function artistSearch(q) {
   } catch (e) { toast(e.message); }
 }
 
+// 20 Dec 2026 (roadmap 65, finding L1): the listener's own history is the strongest early signal, and on a new or small
+// server the only real one, so first login offers the two sources that take just a public name (the same
+// POST /api/me/taste connect as You > Taste sources). The file uploads (YouTube, Spotify) stay on the You page. The step is
+// left out when the admin switched both sources off, and skipping it changes nothing.
+const HIST_NAME = { lastfm: "Your Last.fm user name", listenbrainz: "Your ListenBrainz user name" };
+async function onbHistory() {
+  steps(2); ONB.history = false;
+  let d;
+  try { d = await api("/api/me/taste"); } catch (e) { return onbPreviews(); }
+  const srcs = (d.sources || []).filter((s) => HIST_NAME[s.id] && (s.allowed || s.connected));
+  if (!srcs.length) return onbPreviews();
+  ONB.history = true;
+  const row = (s) => s.connected
+    ? `<li class="taste-src"><b>${esc(s.name)}</b> <span class="muted">Connected as ${esc(s.user)}.</span></li>`
+    : `<li class="taste-src"><form class="row" data-hist="${esc(s.id)}"><label>${esc(HIST_NAME[s.id])}
+        <input name="user" maxlength="64" autocomplete="off" spellcheck="false"></label><button>Connect</button></form></li>`;
+  $("#onbBody").innerHTML = `<h1>Bring your listening history</h1>
+    <p class="muted">Optional. If you use Last.fm or ListenBrainz, add your public user name and your mixes start from what you
+    already play. No password is needed and nothing is posted there. You can add a YouTube or Spotify history file later on
+    the You page, under Taste sources.</p><ul class="plain" id="histList">${srcs.map(row).join("")}</ul>`;
+  $$("#histList form").forEach((f) => f.onsubmit = async (e) => {
+    e.preventDefault();
+    const user = f.user.value.trim(); if (!user) return;
+    try {
+      const r = await api("/api/me/taste", { action: "connect", source: f.dataset.hist, user });
+      const s = (r.sources || []).find((x) => x.id === f.dataset.hist);
+      f.closest("li").innerHTML = `<b>${esc(s ? s.name : "")}</b> <span class="muted">Connected as ${esc(user)}. Sonomill reads it within a few minutes.</span>`;
+    } catch (err) { toast(err.message); }
+  });
+  navButtons([["Back", onbArtists], ["Next", onbPreviews, true]]);
+}
+
 async function onbPreviews() {
-  steps(2);
+  steps(3);
   if (ONB.mode !== "server") return onbFinish();
   $("#onbBody").innerHTML = "<p class='muted'>Picking songs for you...</p>";
   const d = await api("/api/onboarding/previews", { genres: ONB.genres, artists: ONB.artists });
@@ -213,7 +245,7 @@ function drawPreview() {
   $("#keepBtn").onclick = () => next(true);
   $("#skipBtn").onclick = () => next(false);
   $("#pauseBtn").onclick = (e) => { if (pl.paused) { pl.play(); e.target.textContent = "Pause"; } else { pl.pause(); e.target.textContent = "Play"; } };
-  navButtons([["Back", onbArtists], ["Finish now", onbFinish]]);
+  navButtons([["Back", ONB.history ? onbHistory : onbArtists], ["Finish now", onbFinish]]);
 }
 
 // 30 Nov 2026 fix: Skip writes nothing (no Starter Mix, no picks in the taste profile) and goes straight to Home
@@ -224,7 +256,7 @@ async function onbSkip() {
 }
 
 async function onbFinish() {
-  $("#player").pause(); steps(3);
+  $("#player").pause(); steps(4);
   ONB.wish = ($("#wish") || {}).value || ONB.wish;
   $("#onbBody").innerHTML = "<p class='muted'>Making your Starter Mix...</p>"; navButtons([]);
   try {
