@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from sonoweb import catalog, ndclient, onboarding, reqqueue, settings as S, songsearch   # noqa: E402
+from sonoweb import catalog, ndclient, onboarding, reqqueue, settings as S, songsearch, twostep   # noqa: E402
 import safepath   # noqa: E402  (11 Dec 2026, code scanning: static files go through safepath.inside)
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -303,6 +303,49 @@ def fail_add(ip):
             oldest = min(FAILS, key=lambda key: FAILS[key][-1])
             FAILS.pop(oldest, None)
         FAILS.setdefault(ip, []).append(now)
+
+
+# 21 Dec 2026 (roadmap 56): two-step sign-in. A password that works for an account with the second step on gets a ticket,
+# not a session: the page then sends the ticket and a code to /api/login/code. A ticket lives TICKET_SECONDS, works only
+# from the address that got it, takes TICKET_TRIES codes, and every wrong code also counts on that address's sign-in
+# limit. Kept in memory only (keyed by a hash of the ticket), so a restart just means typing the password again.
+TICKETS = {}
+TICKET_SECONDS = 300
+TICKET_TRIES = 5
+ENROLL = {}                # Navidrome user id -> (key being set up, time); taken back after ENROLL_SECONDS
+ENROLL_SECONDS = 900
+_TLOCK = threading.Lock()
+
+
+def _thash(t):
+    return hashlib.sha256(("sonomill-2step-ticket:" + (t or "")).encode("utf-8")).hexdigest()
+
+
+def ticket_new(user, ip, now=None):
+    now = time.time() if now is None else now
+    t = secrets.token_urlsafe(32)
+    with _TLOCK:
+        for k, v in list(TICKETS.items()):
+            if now - v["t"] > TICKET_SECONDS:
+                TICKETS.pop(k, None)
+        TICKETS[_thash(t)] = {"user": user, "t": now, "ip": ip, "tries": 0}
+    return t
+
+
+def ticket_get(t, ip, now=None):
+    """The pending sign-in for this ticket and address, or None (unknown, expired, other address, out of tries)."""
+    now = time.time() if now is None else now
+    with _TLOCK:
+        e = TICKETS.get(_thash(t))
+        if e and (now - e["t"] > TICKET_SECONDS or e["tries"] >= TICKET_TRIES):
+            TICKETS.pop(_thash(t), None)                     # spent: the password has to be typed again
+            return None
+        return e if e and e["ip"] == ip else None
+
+
+def ticket_used(t):
+    with _TLOCK:
+        TICKETS.pop(_thash(t), None)
 
 
 def fail_clear(key):
@@ -844,6 +887,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._login(body)
             if path == "/api/me/password":
                 return self._password(body)
+            if path == "/api/login/code":                             # 21 Dec 2026 (roadmap 56): the second step
+                return self._login_code(body)
+            if path.startswith("/api/me/two-step/"):                   # 21 Dec 2026 (roadmap 56): turn it on or off
+                return self._send(200, self._two_step(path.rsplit("/", 1)[1], body))
             if path == "/api/worker/pair":                            # 16 Dec 2026: a Worker's installer, no login
                 return self._worker_pair(body)
             if path == "/api/worker/self":                            # 16 Dec 2026: the Worker window, its own token
@@ -924,6 +971,39 @@ class Handler(BaseHTTPRequestHandler):
                 log("sign-in refused from %s" % ip)
                 raise ApiError(401, "That username or password didn't work. It's the same login as your music app.")
             raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+        if twostep.is_on(u["id"]):                     # 21 Dec 2026 (roadmap 56): the password was right; now the code
+            log("sign-in %s from %s: password ok, waiting for the second step" % (u["username"], ip))
+            return self._send(200, {"two_step": True, "ticket": ticket_new(u, ip)})
+        return self._signed_in(u, ip)
+
+    def _login_code(self, body):
+        """21 Dec 2026 (roadmap 56): POST /api/login/code {ticket, code}: the second step. code is the authenticator app's
+        6 digits or one of the account's recovery codes (used up when it works). Wrong codes count on the ticket and on
+        the address's sign-in limit; after TICKET_TRIES the password has to be typed again."""
+        ip = self._ip()
+        if not fail_ok(ip):
+            raise ApiError(429, "Too many tries. Wait a few minutes and try again.")
+        t, code = str(body.get("ticket") or ""), str(body.get("code") or "").strip()
+        e = ticket_get(t, ip) if t else None
+        if e is None:
+            raise ApiError(401, "That sign-in timed out. Type your password again.")
+        if not code or len(code) > 40:
+            raise ApiError(400, "Enter the 6-digit code from your authenticator app.")
+        kind = twostep.check(e["user"]["id"], code)
+        if not kind:
+            with _TLOCK:
+                e["tries"] += 1
+            fail_add(ip)
+            log("sign-in %s from %s: wrong second-step code" % (e["user"]["username"], ip))
+            raise ApiError(401, "That code didn't work. Type the newest code from your app." if e["tries"] < TICKET_TRIES
+                           else "That code didn't work. Type your password again.")
+        ticket_used(t)
+        if kind == "recovery":
+            log("sign-in %s from %s used a recovery code (%d left)" % (
+                e["user"]["username"], ip, twostep.status(e["user"]["id"])["recovery_left"]))
+        return self._signed_in(e["user"], ip)
+
+    def _signed_in(self, u, ip):
         old = self._sid()
         if old:                                        # a new sign-in replaces the session this browser had
             drop_session(old)
@@ -996,6 +1076,58 @@ class Handler(BaseHTTPRequestHandler):
             " You were signed out on %d other device%s." % (others, "" if others == 1 else "s") if others else "")
         return self._send(200, {"ok": True, "signed_out": others, "message": msg}, extra={"Set-Cookie": cookie})
 
+    def _two_step(self, action, body):
+        """21 Dec 2026 (roadmap 56): the You page's Two-step sign-in card, for the signed-in account only.
+        start: a new key (QR code and text), kept in memory until confirm; confirm {code}: turn it on with a code from
+        the app, answer the recovery codes once; off {code} and recovery {code}: need a current code or a recovery code,
+        so a session left open on a shared computer can't remove the second step. Wrong codes are limited per account and
+        count on the address's sign-in limit."""
+        s = self._session()
+        u = s["user"]
+        uid, ip, acct = str(u["id"]), self._ip(), "2s:" + str(u["id"])
+        if action == "start":
+            if twostep.is_on(uid):
+                raise ApiError(400, "Two-step sign-in is already on.")
+            key = twostep.new_secret()
+            with _TLOCK:
+                ENROLL[uid] = (key, time.time())
+            return {"ok": True, "key": key, "uri": twostep.otpauth_uri(key, u["username"])}
+        if action not in ("confirm", "off", "recovery"):
+            raise ApiError(404, "Not found.")
+        if not fail_ok(acct, 6) or not fail_ok(ip):
+            raise ApiError(429, "Too many tries. Wait 10 minutes and try again.")
+        code = str(body.get("code") or "").strip()
+        if not code or len(code) > 40:
+            raise ApiError(400, "Enter the 6-digit code from your authenticator app.")
+        if action == "confirm":
+            with _TLOCK:
+                key, t0 = ENROLL.get(uid, (None, 0))
+            if not key or time.time() - t0 > ENROLL_SECONDS:
+                raise ApiError(400, "That setup timed out. Press Turn on again for a new QR code.")
+            try:
+                codes = twostep.enable(uid, u["username"], key, code)
+            except ValueError as e:
+                fail_add(acct); fail_add(ip)
+                raise ApiError(400, str(e))
+            with _TLOCK:
+                ENROLL.pop(uid, None)
+            fail_clear(acct)
+            log("two-step sign-in on for %s from %s" % (u["username"], ip))
+            return {"ok": True, "recovery": codes, "status": twostep.status(uid),
+                    "message": "Two-step sign-in is on. Keep the recovery codes somewhere safe: each works once."}
+        if not twostep.check(uid, code):
+            fail_add(acct); fail_add(ip)
+            raise ApiError(401, "That code didn't work. Type the newest code from your app, or a recovery code.")
+        fail_clear(acct)
+        if action == "off":
+            twostep.disable(uid)
+            log("two-step sign-in off for %s from %s" % (u["username"], ip))
+            return {"ok": True, "status": twostep.status(uid), "message": "Two-step sign-in is off. You can remove Sonomill from your authenticator app."}
+        codes = twostep.new_recovery_codes(uid)
+        log("new recovery codes for %s from %s" % (u["username"], ip))
+        return {"ok": True, "recovery": codes, "status": twostep.status(uid),
+                "message": "New recovery codes. The old ones no longer work."}
+
     def _look_upload(self, path):
         """14 Dec 2026 (item 26): POST /api/me/look/picture/<desktop|mobile> with the picture's bytes as the body. The
         session's own account only; lookweb re-encodes it (no EXIF or GPS kept) and enforces the per-account cap."""
@@ -1049,6 +1181,7 @@ class Handler(BaseHTTPRequestHandler):
                 "requests": {"enabled": req["enabled"] and (req["who"] != "off" or reqqueue.role(u) == "admin"),
                              "youtube_music": req["youtube_music"], "soundcloud": req["soundcloud"],
                              "max_minutes": req["max_minutes"]},
+                "two_step": twostep.status(u["id"]) if u.get("id") else {"on": False},   # 21 Dec 2026 (roadmap 56)
                 "password_change": {"enabled": S.dash()["password_change"], "min_length": S.dash()["password_min_length"],
                                     "scripts_login": bool(u["username"]) and scripts_login().strip().lower() == u["username"].strip().lower()}}
 
