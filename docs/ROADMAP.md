@@ -241,6 +241,8 @@ with any check still to run on the server named.
     the server (a Codex prompt the owner runs, since the weekly limit is used) that answers each of those. Step 2: the
     fix on its own PR, with a test that a cover painted on the Worker shows as Ready. A bug that hurts the owner's use
     badly, so it goes first in the cloud queue once step 1 is back. (Must)
+    *Built 20 Dec:* Library > Cover review shows the covers the Worker painted into the out folder (PR #302). Still
+    **[PC]**: switch off the old cover runner (covers-run.py) and check covers reach Ready after a night.
 63. AI services in the order you choose (owner's notes, 20 Dec: "Hosted api key has nothing to test against
     apparently, so is it even being used?"). Today the Hosted AI key is only used when Settings > AI models swaps every
     job over to one hosted service (ai_backend "openai" and ai_url), which is why its Test had nothing to call, and
@@ -366,6 +368,7 @@ with any check still to run on the server named.
     so once to listeners (Listeners > Access and the listener page's privacy note), so nobody is surprised. Keep the
     count-only view as a switch for a shared server where listeners expect privacy (off by default). Done when the
     Talk tab lists every listener's songs by name and the listener note says admins can see titles. (Should)
+    *Built 20 Dec:* admins see every song on the server on Library > Talk (PR #300).
 68. Discovery on the listener page does something (owner's notes, 20 Dec: "too close to playlist panel and doesn't
     really serve a purpose"). Today the Discovery card on Mixes lists this week's picks with no way to act, and sits
     tight under Your mixes. Plan: more room between the two, and each pick gets Play, **Keep** (it stays in the
@@ -373,6 +376,7 @@ with any check still to run on the server named.
     it as a "less like this", the way Spotify's Discover Weekly hide works), with the days left on its trial and an
     undo toast. Done when a listener can keep or drop a pick from the card, and the next week's picks take it into
     account. Browser check at phone and desktop. (Should)
+    *Built 20 Dec:* Play, Keep and Not for me on each Discovery pick (PR #301). Browser check **[PC]**.
 69. The listener page opens slowly (owner's notes, 21 Dec: "User dash takes like 10s+ to load when loading on first
     open or even on refresh"). What a load does, from the code: the page asks for `/api/me`, then Home asks for
     `/api/home`, which builds every card one after another in one request (`sonoweb/mydash.overview`): the play counts
@@ -392,6 +396,8 @@ with any check still to run on the server named.
     other cards as they come; (4) a `Server-Timing` header on `/api/home` so a slow card shows in the browser. Done when
     Home opens in under a second on a refresh and under 2 seconds cold on the owner's server. **[PC]** timing. (Must:
     it is the first thing every listener sees)
+    *21 Dec:* the first fix, Home never waiting on a database copy, plus the Server-Timing header and a log line for a
+    slow load, is PR #318.
 
 **Theme F. Setup and settings** (owner, 14 Dec: "most things should be configurable")
 
@@ -470,6 +476,8 @@ with any check still to run on the server named.
     `sonomill service install|remove`); Docker and the original server's own scheduled tasks are only described. A
     "Start with this PC" step in Get started links it, and INSTALL.md opens with how Sonomill starts on each system.
     A real switch on Windows and Linux and a reboot still to do **[PC]**.
+    *Built 20 Dec:* step 1, **Restart Sonomill** in System > Machines, after asking (PR #303). Press it once on the
+    server **[PC]**.
 65. Onboarding review (owner's notes, 20 Dec: "evaluate the new current feature set and direction against the current
     user and admin onboarding"). Many switches arrived after the admin's Get started page (44) and the listener's
     first-login steps were written: existing libraries and the write-into-files switch (48c), Tidy names (48g), File
@@ -478,6 +486,10 @@ with any check still to run on the server named.
     when it needs a real choice or a key, move the rest to "later, in Settings", and drop steps for features that
     moved or were removed. Done when every first-run step matches a feature that exists and a fresh install finishes
     setup without a dead end. Fresh install **[PC]**. (Should, with 66)
+    *Built 21 Dec:* the review (PR #307, docs/designs/onboarding-review-65.md); first login's optional "Bring your
+    listening history" step (L1, PR #308); an admin with their own music library can finish Get started (A1, PR
+    #312); the AI extras line is up to date (A3, with 63 in PR #315). Still open: the Lidarr step (A2), and the
+    fresh-install check **[PC]**.
 66. Dashboard audit (owner's notes, 20 Dec: settings that "no longer or don't make sense together", things that are
     hard to find or in the wrong place, and making sure another admin can't break something). Method: list every
     setting and button with its page, what it changes and who can change it (owner or any Navidrome admin); sort them
@@ -485,6 +497,11 @@ with any check still to run on the server named.
     in the wrong place and owner-only changes another admin can reach. Output a short report with one fix per finding,
     each on its own PR, done together with 60 (layout) and 65 (onboarding). Done when the report's fixes are merged and
     an admin who isn't the owner can't change owner-only settings. (Should)
+    *Built 21 Dec:* the audit (PR #309, docs/designs/dashboard-audit-66.md); changing the alert topic tells the old
+    topic (A2, PR #310); Settings > Connections alerts the owner like Server config (A1, PR #311); backups or the
+    storage guard going off, and the write-into-files switch going on, alert the owner (A3 and A4, PR #313); All
+    settings lists December's switches (A6, PR #314). Still open: A5 with 60, A7 with 63, and the owner-only level
+    (part B), which waits on the owner's answer.
 
 **Theme G. Updates and releases**
 
@@ -834,6 +851,7 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 
 ### Changes this update (21 Dec 2026)
 
+- Built marks for 62, 64 step 1, 65, 66, 67 and 68 (PRs #300 to #314).
 - From the owner's notes doc: new item 69 (the listener page opens slowly; a timing first, then the fix), and a direct
   answer on keeping the notes doc short (a PLACED line the owner moves entries below). Every other entry in the doc
   was already placed (48i, 58, 59, 60, 61, 31c, 62 to 68; "two Health tabs" was settled when Library > Health became
