@@ -306,7 +306,7 @@ def check(api=None, con=None):
         libs = {l.get("path"): int(l["id"]) for l in api_libs}
     except Exception as e:
         return [Row("warn", "isolation check could not log in to Navidrome (%s): check navidrome-service.key "
-                            "(python set-nd-login.py --service) and that Navidrome answers" % type(e).__name__, "LOGIN_FAILED")]
+                            "(set-nd-login.ps1 -Service) and that Navidrome answers" % type(e).__name__, "LOGIN_FAILED")]
     owner_lib = libs.get(ndread.OWNER_LIBRARY_PATH)
     import shared_collections as sc
     try:

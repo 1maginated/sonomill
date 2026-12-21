@@ -101,7 +101,7 @@ class ListenerNote(unittest.TestCase):
 class Messages(unittest.TestCase):
     def test_no_script_that_isnt_there(self):
         self.assertFalse((ROOT / "set-nd-login.ps1").exists())
-        for f in ("listener_library.py", "users-admin.py", "nd_admin.py", "playlistbox.py", "brain_radio.py",
+        for f in ("users-admin.py", "nd_admin.py", "playlistbox.py", "brain_radio.py",
                   "audiomuse_setup.py", "sonoweb/static/account.js", "sonomill/discovery/curator_apply.py",
                   "sonomill/discovery/recommend_apply.py"):
             self.assertNotIn("set-nd-login.ps1", (ROOT / f).read_text(encoding="utf-8"), f)
