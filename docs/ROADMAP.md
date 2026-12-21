@@ -32,6 +32,13 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 
 - **TODO-02 slowed tiers:** implemented in `songid.py` and documented, but only half wired: not scheduled, the audio measurer is not in the repo, and only 62 versions had a speed on 20 Nov. It affects song matching, not tags or mixes.
 - **TODO-08 helper:** a new helper is committed (`laptop-helper/`), with a manual 5-step install (token, copy, install.ps1, firewall rule, `laptop_ip`). The owner's running v2 agent and its power scripts are not committed.
+- **The owner's notes doc getting cluttered** (owner's notes, 21 Dec: "a way to remove items from this doc that you
+  already read"): Claude can read the doc but its Drive connector may refuse to edit a file it didn't make, so the
+  simplest way that keeps the doc the owner's: one line near the bottom, `PLACED (on the roadmap)`, and the owner moves
+  an entry below it (or deletes it) once a reply says where it went. Claude reads only what is above that line, and
+  keeps its own list of every entry and the roadmap item it became in the project's files
+  (`sonomill-notes-placed.md`), so nothing is placed twice or missed. If the owner would rather Claude do the moving, a
+  new doc made by Claude's connector (shared with them) can be edited by Claude; the owner would then write there.
 - **TODO-01 similarity:** found. `brain.py` is the multi-signal scorer; lyrics are the one missing signal.
 - **Liquid Glass doc:** found. The spec is `dashboard/DEVELOPMENT.md` ("Liquid glass and hover feedback" and "Edge refraction", 14 Nov), `dashboard/DESIGN.md` (glass tokens table), `dashboard/static/app/css/glass.css` header, and the "Glass" section of `design-system/docs/BRAND.md`. No separate skill or prompt file was found in the repo, project files, project memory, or a name search of the laptop user folder (the server was not searched).
 
@@ -366,6 +373,25 @@ with any check still to run on the server named.
     it as a "less like this", the way Spotify's Discover Weekly hide works), with the days left on its trial and an
     undo toast. Done when a listener can keep or drop a pick from the card, and the next week's picks take it into
     account. Browser check at phone and desktop. (Should)
+69. The listener page opens slowly (owner's notes, 21 Dec: "User dash takes like 10s+ to load when loading on first
+    open or even on refresh"). What a load does, from the code: the page asks for `/api/me`, then Home asks for
+    `/api/home`, which builds every card one after another in one request (`sonoweb/mydash.overview`): the play counts
+    open a Navidrome database snapshot (`ndread.connect`), the stats parse the listener's `digest.json`, the sources
+    check every song in their source playlists on disk (`listenstats.source_counts`, one file check per song, store and
+    listener), and three Navidrome calls follow (playlists, playing now, recent albums). Likely causes, to confirm with
+    a timing: (a) when the shared snapshot is more than 5 minutes old, the request itself copies navidrome.db, and on
+    Windows, if another reader holds the old snapshot open, `ndread.snapshot_path` retries the swap for 10.5 seconds
+    (0.5 + 1 + ... + 3) before using a private copy, so the shared one never gets fresh and every load pays again;
+    that alone matches "10s+ even on refresh"; (b) the file checks on a large source list; (c) a slow Navidrome call.
+    Measure first: `home-load-timing.py` (project files, sonomill-diagnosis-2026-12) prints the snapshot's age and how
+    long `snapshot_path()` and each card take, cold and on refresh; DevTools > Network gives `/api/me`, `/api/home`
+    and `/api/route`. Plan, the usual way dashboards stay fast (stale-while-revalidate): (1) a request never copies the
+    database or waits on a locked file: it reads the snapshot it has, and a background refresh makes the next one; (2)
+    Home answers from a per-listener copy built at most a minute ago and refreshes it after answering, with the
+    source counts cached by the membership files' times; (3) the page shows the hero and mixes first and fills the
+    other cards as they come; (4) a `Server-Timing` header on `/api/home` so a slow card shows in the browser. Done when
+    Home opens in under a second on a refresh and under 2 seconds cold on the owner's server. **[PC]** timing. (Must:
+    it is the first thing every listener sees)
 
 **Theme F. Setup and settings** (owner, 14 Dec: "most things should be configurable")
 
@@ -805,6 +831,13 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   packaged installs) and 46 (`update-check.json` shipped in the repo).
 - New item 37b: the Worker reports its version so the dashboard can say whether it's in step with the server. Alerts
   now record whether they reached ntfy (PR #198), and Get started shows whether the Worker is connected.
+
+### Changes this update (21 Dec 2026)
+
+- From the owner's notes doc: new item 69 (the listener page opens slowly; a timing first, then the fix), and a direct
+  answer on keeping the notes doc short (a PLACED line the owner moves entries below). Every other entry in the doc
+  was already placed (48i, 58, 59, 60, 61, 31c, 62 to 68; "two Health tabs" was settled when Library > Health became
+  Library > File check).
 
 ### Changes this update (20 Dec 2026)
 
