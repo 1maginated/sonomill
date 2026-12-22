@@ -500,7 +500,7 @@ def _task_checks():
     rows = []
     if getattr(sonopaths, "SCHEDULER", "windows") == "builtin":       # 30 Nov 2026 (packaging): scheduler.py's status file
         try:
-            import scheduler
+            from sonomill.ops import scheduler
             st = scheduler.read_status() or {}
             bad = [(n, j) for n, j in (st.get("jobs") or {}).items() if not n.startswith("_") and j.get("last_exit") not in (0, None)]
             if not st:

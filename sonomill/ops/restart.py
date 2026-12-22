@@ -24,7 +24,7 @@ SERVICES = ("dashboard", "listener-page")
 
 
 def _scheduler():
-    import scheduler
+    from sonomill.ops import scheduler
     return scheduler
 
 

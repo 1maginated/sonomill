@@ -22,7 +22,7 @@ except ImportError:
 
 class StatusFileWrites(unittest.TestCase):
     def setUp(self):
-        import scheduler
+        from sonomill.ops import scheduler
         self.s = scheduler
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-g3a-"))
         self._saved, self._jobs = scheduler.STATUS_FILE, dict(scheduler._status)
@@ -65,7 +65,7 @@ class StatusFileWrites(unittest.TestCase):
 @unittest.skipUnless(HAVE_APS, "apscheduler is not installed (pip install -r requirements.txt)")
 class HeartbeatRunsLate(unittest.TestCase):
     def test_reload_job_is_never_dropped_for_being_late(self):
-        import scheduler
+        from sonomill.ops import scheduler
         added = {}
 
         class FakeSched:

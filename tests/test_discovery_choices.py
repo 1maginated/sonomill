@@ -136,7 +136,7 @@ class SettlesAt(unittest.TestCase):
         self.assertIsNone(choices.settles_at(self.TUE, {}))
 
     def test_the_shipped_schedule_and_the_admins_change(self):
-        import scheduler
+        from sonomill.ops import scheduler
         tmp = Path(tempfile.mkdtemp(prefix="disc-sched-"))
         self.addCleanup(shutil.rmtree, tmp, True)
         with mock.patch.object(scheduler, "USER_FILE", tmp / "schedule.json"):

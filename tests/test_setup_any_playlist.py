@@ -147,7 +147,7 @@ class OwnerExtrasWithMultiUserOff(unittest.TestCase):
         self.assertEqual(self.s._next_user(rr, True), "u9")          # multi-user on: as before
 
     def test_scheduler_runs_the_step_when_due(self):
-        sched = load_script("scheduler.py", "scheduler_sources_due")
+        sched = load_script("sonomill/ops/scheduler.py", "scheduler_sources_due")
         sched._users = lambda: types.SimpleNamespace(multiuser=lambda: False, OWNER_UID="u1")
         with mock.patch("sonomill.fetch.sources.owner_extras", return_value=[{"id": "p2"}]):
             self.assertTrue(sched.condition("sources-due"))

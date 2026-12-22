@@ -59,12 +59,12 @@ class MovedLyricsTest(unittest.TestCase):
             self.assertNotIn("os.path.dirname(os.path.abspath(__file__))", p.read_text(encoding="utf-8"), p.name)
 
     def test_scheduler_runs_the_module(self):
-        import scheduler
+        from sonomill.ops import scheduler
         argv = scheduler.command({"name": "lyrics", "run": "lyrics-sync.py", "args": ["--limit", "25"]})
         self.assertEqual(argv, [sys.executable, "-m", "sonomill.lyrics.sync", "--limit", "25"])
 
     def test_every_shipped_lyrics_step_is_installed(self):
-        import scheduler
+        from sonomill.ops import scheduler
         jobs = json.loads((REPO / "schedule.default.json").read_text(encoding="utf-8"))["jobs"]
         runs = [st["run"] for j in jobs for st in j["steps"] if st["run"].startswith("lyrics")]
         self.assertGreaterEqual(len(runs), 5)

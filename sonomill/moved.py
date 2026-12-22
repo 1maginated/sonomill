@@ -17,6 +17,7 @@ MOVED = {
     "funnelstat.py": "sonomill.ops.funnelstat",
     "gap-notice.py": "sonomill.ops.gap_notice",
     "publicpath.py": "sonomill.ops.publicpath",
+    "scheduler.py": "sonomill.ops.scheduler",
     "sysstat.py": "sonomill.ops.sysstat",
     # 15 Dec 2026, second area: lyrics (sonomill/lyrics/)
     "lyrics-align.py": "sonomill.lyrics.align",

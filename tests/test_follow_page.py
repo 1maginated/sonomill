@@ -233,7 +233,7 @@ class Wiring(unittest.TestCase):
         job = next(j for j in rows["jobs"] if j["name"] == "nightly-digest")
         step = next(s for s in job["steps"] if s["name"] == "follow")
         self.assertEqual((step["run"], step["args"], step.get("soft")), ("sonomill.ops.follow", ["check"], True))
-        import scheduler
+        from sonomill.ops import scheduler
         self.assertTrue(scheduler.installed(step))
         self.assertEqual(scheduler.command(step)[1:], ["-m", "sonomill.ops.follow", "check"])
         self.assertIsNone(scheduler._moved("../evil.py"))

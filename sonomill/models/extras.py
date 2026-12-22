@@ -46,7 +46,7 @@ def model_for(name, backend, preset=None):
 
 
 def enabled(name):
-    import scheduler
+    from sonomill.ops import scheduler
     return scheduler.extra_on(name)
 
 

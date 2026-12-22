@@ -32,7 +32,8 @@ SCRIPT = (
 
 def _builtin():
     """30 Nov 2026 (packaging): the jobs of scheduler.py, from digest/scheduler-status.json (Docker, Linux, pipx installs)."""
-    import sonopaths, scheduler
+    import sonopaths
+    from sonomill.ops import scheduler
     st = scheduler.read_status()
     if not st:
         return {"status": "warn", "summary": "scheduler not running",
@@ -199,7 +200,7 @@ def act(action, body, ctx):
     """
     if action != "run_now":
         return 400, {"error": "unknown action"}
-    import scheduler
+    from sonomill.ops import scheduler
     job = str((body or {}).get("job") or "library-sync")
     if job not in scheduler.RUN_NOW:
         return 400, {"error": "Only the library sync and the backup can be started from here."}

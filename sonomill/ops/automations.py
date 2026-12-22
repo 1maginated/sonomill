@@ -74,7 +74,7 @@ def rules(cfg=None):
 
 def startable():
     try:
-        import scheduler
+        from sonomill.ops import scheduler
         return tuple(scheduler.RUN_NOW)
     except Exception:
         return ()
@@ -382,7 +382,7 @@ def builtin_scheduler():
 
 
 def start_job(name):
-    import scheduler
+    from sonomill.ops import scheduler
     if not builtin_scheduler():
         raise NotNow("Sonomill's own scheduler isn't running here, so a rule can't start jobs")
     scheduler.request_run(name)

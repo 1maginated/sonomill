@@ -113,7 +113,7 @@ def decide_offset(pairs, min_lines=5, min_agree=0.6, min_shift=0.3, max_shift=15
 # ---------------------------------------------------------------------------------------------------- the aligner
 def extra_on():
     try:
-        import scheduler
+        from sonomill.ops import scheduler
         return bool(scheduler.extra_on("lyrics_align"))
     except Exception:
         return False
