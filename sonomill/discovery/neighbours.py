@@ -10,8 +10,8 @@ for a server whose key does have Pro: it is asked only about an artist Deezer do
 
 What Deezer sees: the names of up to ten artists the listener has most songs of, and only in a week the YouTube Mixes
 left short. Names and titles are kept a week in digest\discovery\similar-artists.json; no picture and no sound is
-fetched. Deezer allows 50 requests in 5 seconds; this asks at most 5 a second. Switch: config.json "sources"
-"discovery_similar_artists" (or SONO_SOURCES_DISCOVERY_SIMILAR_ARTISTS), on by default.
+fetched. Deezer allows 50 requests in 5 seconds; this asks at most 5 a second. Switch: config.json "discovery"
+"similar_artists" (or SONO_DISCOVERY_SIMILAR_ARTISTS), on by default.
 """
 import json
 import os
@@ -35,9 +35,9 @@ BUSY = (8, 11, 16, 29)
 
 
 def wanted():
-    v = os.environ.get("SONO_SOURCES_DISCOVERY_SIMILAR_ARTISTS")
+    v = os.environ.get("SONO_DISCOVERY_SIMILAR_ARTISTS")
     if v is None or not v.strip():
-        v = (sonopaths.CFG.get("sources") or {}).get("discovery_similar_artists", True)
+        v = (sonopaths.CFG.get("discovery") or {}).get("similar_artists", True)
     return sonopaths._as_bool(v, True)
 
 

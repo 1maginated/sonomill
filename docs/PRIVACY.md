@@ -18,7 +18,7 @@ library, and each of those sees your server's IP address and the song or artist 
 | Deezer and iTunes search | The weekly speed-tier job | Title words of slowed, sped-up and nightcore songs, to find the original's length. Since 11 Dec 2026 it also downloads the original's 30-second preview clip, measures it on your server and deletes it right away. |
 | GitHub (`api.github.com`) | Once a week, the update check (since 14 Dec 2026) | Your server's IP address and that it asked for Sonomill's release list. Nothing about your library, listeners or settings is sent. |
 | Deezer (`api.deezer.com`) and YouTube Music search | When a listener added a Deezer playlist (since 18 Dec 2026), at each read | Deezer sees the playlist's id. YouTube Music sees "artist song" for each song not looked up before, to find it there. |
-| Deezer (`api.deezer.com`) | The weekly discovery, only when YouTube Mixes left the week short (since 22 Dec 2026) | The names of up to ten artists you have most songs of, and of artists like them, to find songs by similar artists. No key, no user name, nothing about plays. `discovery_similar_artists` under `sources` in config.json switches it off. |
+| Deezer (`api.deezer.com`) | The weekly discovery, only when YouTube Mixes left the week short (since 22 Dec 2026) | The names of up to ten artists you have most songs of, and of artists like them, to find songs by similar artists. No key, no user name, nothing about plays. `similar_artists` under `discovery` in config.json switches it off. |
 | Wikipedia | The playlist box, when its knowledge setting is "wikipedia" (the default) | Artist or genre names from your request |
 
 Every request to MusicBrainz, Cover Art Archive, LRCLIB and Wikipedia carries a contact in its User-Agent, because those

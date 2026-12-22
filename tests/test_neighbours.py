@@ -111,13 +111,13 @@ class Case(unittest.TestCase):
         self.assertEqual(len(web.asked), 1)
 
     def test_the_switch(self):
-        with mock.patch.dict(os.environ, {"SONO_SOURCES_DISCOVERY_SIMILAR_ARTISTS": "off"}):
+        with mock.patch.dict(os.environ, {"SONO_DISCOVERY_SIMILAR_ARTISTS": "off"}):
             self.assertFalse(N.wanted())
-        with mock.patch.dict(os.environ, {"SONO_SOURCES_DISCOVERY_SIMILAR_ARTISTS": ""}), \
-                mock.patch.dict(N.sonopaths.CFG, {"sources": {"discovery_similar_artists": False}}):
+        with mock.patch.dict(os.environ, {"SONO_DISCOVERY_SIMILAR_ARTISTS": ""}), \
+                mock.patch.dict(N.sonopaths.CFG, {"discovery": {"similar_artists": False}}):
             self.assertFalse(N.wanted())
         example = json.loads((Path(__file__).resolve().parents[1] / "config.example.json").read_text(encoding="utf-8"))
-        self.assertIs(example["sources"]["discovery_similar_artists"], True)
+        self.assertIs(example["discovery"]["similar_artists"], True)
 
 
 if __name__ == "__main__":
