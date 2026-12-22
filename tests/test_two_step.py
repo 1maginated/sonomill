@@ -138,6 +138,7 @@ class Endpoints(Home, TS.ServerTest):
         st, d, set_ck = self.call("POST", "/api/login", {"username": "lis", "password": "pw"})
         self.assertEqual(st, 200)
         self.assertTrue(d["two_step"])
+        self.assertEqual(d["step"], "code")
         self.assertIsNone(set_ck)
         self.assertNotIn("user", d)
         ticket = d["ticket"]
@@ -191,6 +192,19 @@ class Endpoints(Home, TS.ServerTest):
         self.assertFalse(twostep.is_on("nd-user"))
         st, d, set_ck = self.call("POST", "/api/login", {"username": "lis", "password": "pw"})
         self.assertIn("HttpOnly", set_ck)
+
+    def test_plain_sign_in_is_not_a_code_step(self):
+        """21 Dec 2026 testing, finding 1: a sign-in without two-step answers with /api/me's data, whose two_step is the
+        account's status object; the page must not read that as "ask for a code"."""
+        st, d, set_ck = self.call("POST", "/api/login", {"username": "lis", "password": "pw"})
+        self.assertEqual(st, 200, d)
+        self.assertIn("HttpOnly", set_ck)
+        self.assertNotIn("step", d)
+        self.assertNotIn("ticket", d)
+        self.assertFalse(d["two_step"]["on"])
+        app = (ROOT / "sonoweb" / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('r.step === "code"', app)
+        self.assertNotRegex(app, r"if \(r\.two_step &&")
 
     def test_other_accounts_unaffected(self):
         ck, _ = self.login()

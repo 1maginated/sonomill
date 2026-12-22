@@ -1,0 +1,1 @@
+- Signing in on the listener page no longer asks for a two-step code on accounts that don't have two-step sign-in. The page now asks for a code only when the server says the password was right and a code step follows.

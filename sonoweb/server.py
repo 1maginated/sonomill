@@ -973,7 +973,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(503, "The music server isn't answering. Try again in a minute.")
         if twostep.is_on(u["id"]):                     # 21 Dec 2026 (roadmap 56): the password was right; now the code
             log("sign-in %s from %s: password ok, waiting for the second step" % (u["username"], ip))
-            return self._send(200, {"two_step": True, "ticket": ticket_new(u, ip)})
+            return self._send(200, {"step": "code", "two_step": True, "ticket": ticket_new(u, ip)})
         return self._signed_in(u, ip)
 
     def _login_code(self, body):
