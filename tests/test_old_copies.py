@@ -41,6 +41,26 @@ class OldCopies(TempCase):
         self.assertIn("daily-mixes.py (in the music folder, last changed 11 days ago)", row["text"])
         self.assertNotIn(str(self.tmp), row["text"])                    # alerts leave the server: no paths
 
+    def test_a_line_of_your_own_is_not_an_old_copy(self):
+        app = ["step %d" % i for i in range(1, 41)] + ["$model = 'm-4b'"]
+        (self.app / "task-wrapper.ps1").write_text("\n".join(app), encoding="utf-8")
+        mine = self.music / "task-wrapper.ps1"
+        mine.write_text("\n".join(app).replace("m-4b", "m-4b-mtp"), encoding="utf-8")
+        row = O.health_row(app=self.app, music=self.music)
+        self.assertEqual((row["level"], row["sig"]), ("info", ""))
+        self.assertIn("task-wrapper.ps1 differs from the app's in one line", row["text"])
+        # beside a real old copy, only that one is warned about
+        (self.music / "daily-mixes.py").write_text("the whole old script\n", encoding="utf-8")
+        row = O.health_row(app=self.app, music=self.music)
+        self.assertEqual((row["level"], row["sig"]), ("warn", "daily-mixes.py"))
+        self.assertIn("Updates don't reach this old copy of a Sonomill script: daily-mixes.py", row["text"])
+        self.assertIn("in one line", row["text"])
+        (self.music / "daily-mixes.py").unlink()
+        # an update that adds a step, or changes more lines, makes it an old copy
+        for newer in (app + ["step 42"], ["new " + s if i < 4 else s for i, s in enumerate(app)]):
+            (self.app / "task-wrapper.ps1").write_text("\n".join(newer), encoding="utf-8")
+            self.assertEqual(O.health_row(app=self.app, music=self.music)["level"], "warn")
+
     def test_what_is_left_alone(self):
         (self.music / "daily-mixes.py").write_text("# an earlier stand-in\n" + STAND_IN, encoding="utf-8")
         (self.music / "task-wrapper.ps1").write_bytes(b"\xef\xbb\xbfstep 1  \r\nstep 1c\r\n")            # the same text

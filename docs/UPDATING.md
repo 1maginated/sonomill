@@ -201,6 +201,8 @@ For each file it names, first save a copy of it somewhere else. Then:
   file is a few lines that start the app's own code, so later updates reach it. It finds the app through `sonomill-home.txt`
   beside it: one line with the app folder's path.
 - **`task-wrapper.ps1`**: compare the two files. If you never changed yours, replace it with the app folder's.
+- **A script that differs in one to three lines only** (a model name, a folder): Health mentions it without a warning, since
+  that is most likely your own setting. When an update changes more of the app's file, the warning comes.
 - **A script you changed on purpose**: add a comment with `sonomill: keep this copy` to it, and the check leaves it alone.
 - **`sync.ps1` and `playlist.ps1` are never named, and must not be replaced**: yours hold your playlist addresses, the app's
   files hold a placeholder, and downloads would stop.

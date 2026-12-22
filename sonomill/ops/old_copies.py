@@ -7,10 +7,12 @@ with the app's own file of the same name.
 
 Not reported: a copy with the same text (line ends and playlist addresses don't count), a short file that only starts the
 app's own code, sync.ps1 and playlist.ps1 (they hold that server's playlist addresses), and a copy with KEEP in it, for one
-you changed on purpose.
+you changed on purpose. A copy with every line of the app's file, where only one to three lines read differently (a model
+name, a folder), is most likely your own change: it is mentioned, not warned about, until an update adds more.
 
     python -m sonomill.ops.old_copies        what it finds, with the full paths
 """
+import difflib
 import re
 import sys
 import time
@@ -20,6 +22,7 @@ import sonomill.ops  # noqa: F401  (puts the app folder on the import path)
 import sonopaths  # noqa: E402
 
 KEEP = "sonomill: keep this copy"                    # a comment in the copy: "I changed this on purpose"
+SMALL = 3                                            # changed lines that still look like the server's own setting
 OWN_ADDRESSES = {"sync.ps1", "playlist.ps1"}
 STARTS_THE_APP = re.compile(r"run_module\(.sonomill\.")
 SCRIPT_PATH = re.compile(r"[A-Za-z]:[\\/][^:\"'<>|?*\r\n]+?\.(?:py|ps1)\b|(?<![\w.])/[^\"'\s]+?\.(?:py|ps1)\b", re.I)
@@ -29,6 +32,17 @@ def _text(p):
     t = Path(p).read_bytes().decode("utf-8-sig", "replace").replace("\r\n", "\n")
     t = re.sub(r"list=[\w-]+", "list=PLAYLIST_ID", t)
     return "\n".join(line.rstrip() for line in t.split("\n")).strip()
+
+
+def _changed_lines(copy, mine):
+    """How many lines read differently when nothing was added or left out, else None (an old copy, or a real rewrite)."""
+    a, b = copy.split("\n"), mine.split("\n")
+    if len(a) != len(b):
+        return None
+    ops = [o for o in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if o[0] != "equal"]
+    if any(tag != "replace" or i2 - i1 != j2 - j1 for tag, i1, i2, j1, j2 in ops):
+        return None
+    return sum(i2 - i1 for _tag, i1, i2, _j1, _j2 in ops)
 
 
 def app_scripts(app=None):
@@ -43,7 +57,8 @@ def paths_in(commands):
 
 
 def find(app=None, music=None, commands=()):
-    """[{"name", "path", "where": "music" | "task", "changed": unix time}], one per old copy."""
+    """[{"name", "path", "where": "music" | "task", "changed": unix time, "lines": n}], one per copy that differs. lines: how
+    many lines read differently when that is all (at most SMALL), 0 for an old copy."""
     app = Path(app or sonopaths.NAV)
     music = Path(music or sonopaths.MUSIC)
     own = app_scripts(app)
@@ -56,10 +71,12 @@ def find(app=None, music=None, commands=()):
             if not mine or p.name.lower() in OWN_ADDRESSES or p.resolve() in seen or p.resolve().parent == app.resolve():
                 continue
             seen.add(p.resolve())
-            t = _text(p)
-            if KEEP in t or STARTS_THE_APP.search(t) or t == _text(mine):
+            t, m = _text(p), _text(mine)
+            if KEEP in t or STARTS_THE_APP.search(t) or t == m:
                 continue
-            out.append({"name": p.name, "path": str(p), "where": where, "changed": p.stat().st_mtime})
+            n = _changed_lines(t, m)
+            few = n if n and n <= SMALL and n * 5 <= len(m.split("\n")) else 0     # of a five-line script, one line is a lot
+            out.append({"name": p.name, "path": str(p), "where": where, "changed": p.stat().st_mtime, "lines": few})
         except OSError:                              # gone, or another account's file
             continue
     return out
@@ -67,10 +84,16 @@ def find(app=None, music=None, commands=()):
 
 def health_row(commands=(), app=None, music=None, now=None):
     """The health check, or None when there is no old copy. File names only: alerts go through a push service."""
-    rows = find(app, music, commands)
-    if not rows:
+    every = find(app, music, commands)
+    if not every:
         return None
     now = now or time.time()
+    rows, few = [r for r in every if not r["lines"]], [r for r in every if r["lines"]]
+    small = " ".join("%s differs from the app's in %s: if that is your own change, all is well." % (
+        r["name"], "one line" if r["lines"] == 1 else "%d lines" % r["lines"]) for r in few[:5])
+    if not rows:
+        return {"key": "feed:old-copies", "name": "old script copies", "level": "info", "sig": "",
+                "text": small + " Updates don't reach a copy, so this turns into a warning when an update changes more."}
 
     def one(r):
         days = int((now - r["changed"]) // 86400)
@@ -79,14 +102,16 @@ def health_row(commands=(), app=None, music=None, now=None):
     return {"key": "feed:old-copies", "name": "old script copies", "level": "warn", "sig": ",".join(sorted(r["name"] for r in rows)),
             "text": "Updates don't reach %s: %s. docs/UPDATING.md says what to do (\"Old copies of Sonomill's scripts\")." % (
                 "this old copy of a Sonomill script" if len(rows) == 1 else "these old copies of Sonomill scripts",
-                ", ".join(one(r) for r in rows[:5]) + (" and %d more" % (len(rows) - 5) if len(rows) > 5 else ""))}
+                ", ".join(one(r) for r in rows[:5]) + (" and %d more" % (len(rows) - 5) if len(rows) > 5 else "")) + (" " + small if small else "")}
 
 
 def main():
     rows = find()
     for r in rows:
-        print("%s  (last changed %s)" % (r["path"], time.strftime("%Y-%m-%d", time.localtime(r["changed"]))))
-    print("%d old cop%s in the music folder." % (len(rows), "y" if len(rows) == 1 else "ies"))
+        print("%s  (last changed %s%s)" % (r["path"], time.strftime("%Y-%m-%d", time.localtime(r["changed"])),
+                                           ", only %d line%s different" % (r["lines"], "" if r["lines"] == 1 else "s") if r["lines"] else ""))
+    n = sum(1 for r in rows if not r["lines"])
+    print("%d old cop%s in the music folder." % (n, "y" if n == 1 else "ies"))
     return 0
 
 
