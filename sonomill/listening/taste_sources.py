@@ -47,7 +47,7 @@ HERE = sonomill.listening.app_folder()
 import safepath  # noqa: E402
 import users as _users  # noqa: E402
 
-SOURCES = ("lastfm", "listenbrainz", "youtube", "mal", "spotify")
+SOURCES = ("listenbrainz", "lastfm", "youtube", "mal", "spotify")      # the page's order: free for every server first
 NAMES = {"lastfm": "Last.fm", "listenbrainz": "ListenBrainz", "youtube": "YouTube history", "mal": "MyAnimeList",
          "spotify": "Spotify history"}
 KIND = {"lastfm": "name", "listenbrainz": "name", "youtube": "file", "mal": "name", "spotify": "file"}           # connected by a public user name, or by uploading an export file
@@ -266,6 +266,30 @@ def _lfm_key():
         return sonokeys.get("lastfm_api_key") or ""
     except Exception:
         return ""
+
+
+def lastfm_ready():
+    """False when this server is known not to get an answer from Last.fm: no key, or the newest test of today's key failed
+    (since 1 December 2026 reads want a Pro subscription on the key's owner). True while nobody has tried."""
+    try:
+        import sonokeys
+        if not sonokeys.get("lastfm_api_key"):
+            return False
+        return (sonokeys.last_test("lastfm_api_key") or {}).get("ok") is not False
+    except Exception:
+        return True
+
+
+def _note_key(ok, why):
+    """What a listener's read just showed about the server's Last.fm key, kept as that key's test result (Services & keys),
+    so the page stops offering Last.fm, or offers it again, without anyone pressing Test. Written only when it is news."""
+    try:
+        import sonokeys
+        if ok == lastfm_ready() or not sonokeys.get("lastfm_api_key"):
+            return
+        sonokeys.record_test("lastfm_api_key", ok, why)
+    except Exception:
+        pass
 
 
 def _tracks(rows, with_date=False):
@@ -986,6 +1010,7 @@ def update(uid, source, now=None, fetch=None, key=None):
     if not allowed(source) or KIND.get(source) != "name":
         return s
     s["read_at"] = _read_at(uid, source, s)
+    own_key = source == "lastfm" and key is None            # the server's key, not one a caller brought
     try:
         fetch = fetch or {"mal": fetch_mal, "listenbrainz": fetch_listenbrainz}.get(source, fetch_lastfm)
         if key is None:
@@ -995,8 +1020,12 @@ def update(uid, source, now=None, fetch=None, key=None):
         n = len(data.get("themes", [])) if source == "mal" else \
             len(data.get("top", [])) + len(data.get("loved", [])) + len(data.get("recent", [])) + len(data.get("picks", []))
         s.update(updated_at=now, read_at=now, error="", matched=n, fails=0, retry_at=None)
+        if own_key:
+            _note_key(True, "Last.fm answered when a listener's profile was read.")
     except TasteError as e:
         _failed(s, now, e.msg, 403 if not key and source in KEYED else e.code)
+        if own_key and e.code == 402:
+            _note_key(False, e.msg)
     except Exception as e:
         _failed(s, now, _why(NAMES[source], e))
     d = dict(load(uid))                                     # the listener may have changed something meanwhile
@@ -1020,13 +1049,14 @@ def update_due(now=None, uids=None):
 
 def view(uid, cfg=None, now=None):
     """What the listener page shows. Never the data itself, only counts and times. late_since: when a read that hasn't
-    happened was due, None while all is well."""
+    happened was due, None while all is well. ready: False when this server can't read that source for anyone."""
     d = load(uid)
     late = waiting(uid, now, cfg)
     rows = []
     for source in SOURCES:
         s = d["sources"].get(source)
         rows.append({"id": source, "name": NAMES[source], "kind": KIND[source], "allowed": allowed(source, cfg), "connected": bool(s),
+                     "ready": source != "lastfm" or lastfm_ready(),
                      "user": (s or {}).get("user", ""), "updated_at": (s or {}).get("updated_at"),
                      "read_at": _read_at(uid, source, s) if s else None, "late_since": late.get(source),
                      "next_at": _due_at(s) if s and KIND[source] == "name" else None,

@@ -61,6 +61,62 @@ class Base(unittest.TestCase):
         TS.update(uid, "lastfm", now=NOW, fetch=lambda n, now, key: TS.fetch_lastfm(n, now, "k", http=lfm_pages()), key="k")
 
 
+class LastfmReady(Base):
+    """22 Dec 2026 (roadmap 75): Last.fm is offered only where the server can read it, and a listener's read tells."""
+
+    def setUp(self):
+        super().setUp()
+        import sonokeys
+        self.keys, self.tested = {"lastfm_api_key": "k" * 32}, []
+        for m in (mock.patch.object(sonokeys, "get", lambda n: self.keys.get(n, "")),
+                  mock.patch.object(sonokeys, "last_test", lambda n: {"ok": self.tested[-1]} if self.tested else None),
+                  mock.patch.object(sonokeys, "record_test", lambda n, ok, why, at=None: self.tested.append(ok))):
+            m.start()
+            self.addCleanup(m.stop)
+
+    def ready(self):
+        return {s["id"]: s["ready"] for s in TS.view("u2")["sources"]}
+
+    def read(self, answer):
+        TS.connect("u2", "lastfm", "ana", now=NOW - 10)
+
+        def fetch(name, now, key):
+            if isinstance(answer, Exception):
+                raise answer
+            return {"top": [], "loved": [], "recent": []}
+        TS.update("u2", "lastfm", now=NOW, fetch=fetch)
+
+    def test_a_refused_key_stops_the_offer_and_an_answer_brings_it_back(self):
+        self.assertEqual([s["id"] for s in TS.view("u2")["sources"]][:2], ["listenbrainz", "lastfm"])
+        self.assertTrue(self.ready()["lastfm"])                            # nobody has tried yet
+        self.read(TS.TasteError(402, "Pro only"))
+        self.assertFalse(self.ready()["lastfm"])
+        self.assertTrue(self.ready()["listenbrainz"])
+        self.read(TS.TasteError(402, "Pro only"))
+        self.read(TS.TasteError(404, "no such user"))                       # says nothing about the key
+        self.assertEqual(self.tested, [False])                             # written once, when it was news
+        self.read(None)
+        self.assertEqual(self.tested, [False, True])
+        self.assertTrue(self.ready()["lastfm"])
+
+    def test_no_key(self):
+        self.keys.clear()
+        self.assertFalse(self.ready()["lastfm"])
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_the_page_shows_no_form_for_it(self):
+        import subprocess
+        js = (Path(__file__).resolve().parents[1] / "sonoweb" / "static" / "taste.js").read_text(encoding="utf-8")
+        rows = [{"id": "lastfm", "name": "Last.fm", "kind": "name", "connected": False, "ready": r} for r in (False, True)]
+        script = "const window = {};\n%s\nconsole.log(JSON.stringify(%s.map(window.SonoTaste._row)));" % (js, json.dumps(rows))
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        off, on = json.loads(out.stdout)
+        self.assertNotIn("<form", off)
+        self.assertIn("can't read Last.fm right now", off)
+        self.assertIn("<form", on)
+
+
 class Connect(Base):
     def test_nothing_is_connected_by_default(self):
         self.assertEqual(TS.load("u2")["sources"], {})
@@ -83,7 +139,7 @@ class Connect(Base):
         self.assertEqual(e["user"], "ana")
         self.assertTrue(TS.due(e, NOW))
         self.assertEqual(TS.load("u3")["sources"], {})
-        self.assertTrue(TS.view("u2")["sources"][0]["pending"])
+        self.assertTrue(TS.view("u2")["sources"][1]["pending"])
 
     def test_disconnect_deletes_the_data_at_once(self):
         self.connected()
@@ -204,7 +260,7 @@ class View(Base):
     def test_view_shows_counts_never_the_data(self):
         self.connected()
         v = TS.view("u2", cfg={})
-        row = v["sources"][0]
+        row = v["sources"][1]
         self.assertEqual((row["id"], row["user"], row["connected"]), ("lastfm", "ana", True))
         self.assertNotIn("Blue Hour", json.dumps(v))
 
@@ -212,7 +268,7 @@ class View(Base):
 class LastRead(Base):
     """22 Dec 2026: three sources showed as connected for days on a server whose sync never read them."""
     def row(self, now):
-        return TS.view("u2", cfg={}, now=now)["sources"][0]
+        return TS.view("u2", cfg={}, now=now)["sources"][1]
 
     def test_a_source_that_was_never_read_says_so_after_an_hour(self):
         TS.connect("u2", "lastfm", "ana", now=NOW, cfg={})
@@ -516,12 +572,13 @@ class Web(Base):
 
     def test_connect_level_disconnect(self):
         v = self.post({"action": "connect", "source": "lastfm", "user": "ana", "uid": "u3"})
-        self.assertTrue(v["sources"][0]["connected"] and v["sources"][0]["pending"])
+        row = next(s for s in v["sources"] if s["id"] == "lastfm")
+        self.assertTrue(row["connected"] and row["pending"])
         self.assertEqual(TS.load("u3")["sources"], {})                    # "uid" in the body is ignored
         self.assertEqual(self.post({"action": "level", "level": "more"})["level"], "more")
         self.assertEqual([lv["id"] for lv in v["levels"]], ["off", "little", "more"])
         v = self.post({"action": "disconnect", "source": "lastfm"})
-        self.assertFalse(v["sources"][0]["connected"])
+        self.assertFalse(any(s["connected"] for s in v["sources"]))
 
     def test_errors_become_api_errors(self):
         with self.assertRaises(FakeApiError) as e:
@@ -541,8 +598,8 @@ class Web(Base):
 
     def test_get_shows_own_view(self):
         self.post({"action": "connect", "source": "lastfm", "user": "ana"})
-        self.assertEqual(self.web.get(FakeHandler("u2"), FakeSettings(), FakeApiError)["sources"][0]["user"], "ana")
-        self.assertEqual(self.web.get(FakeHandler("u3"), FakeSettings(), FakeApiError)["sources"][0]["user"], "")
+        self.assertEqual(self.web.get(FakeHandler("u2"), FakeSettings(), FakeApiError)["sources"][1]["user"], "ana")
+        self.assertEqual(self.web.get(FakeHandler("u3"), FakeSettings(), FakeApiError)["sources"][1]["user"], "")
 
 
 class Paths(Base):

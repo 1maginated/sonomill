@@ -816,8 +816,9 @@ with any check still to run on the server named.
     artists, a listener's Last.fm taste source, and the key's Test in Services & keys. (Must)
     **Built** (22 Dec): discovery asks Deezer's public catalogue (`sonomill/discovery/neighbours.py`), with Last.fm only
     as an extra for a Pro key; the Test, the key's help and the guides say what Last.fm wants. The taste source's message
-    and once-a-week retry come with 42f. Next: the first sign-in's listening history step and You > Taste sources put
-    ListenBrainz first and offer Last.fm only where the server's key works. One weekly plan on a short week **[PC]**.
+    and once-a-week retry come with 42f. The first sign-in's listening history step and You > Taste sources put ListenBrainz
+    first and offer Last.fm only where the server's key works: a read that Last.fm refuses, or answers, counts as the key's
+    test. One weekly plan on a short week, and both screens on a phone **[PC]**.
 52. Sync Spotify, Tidal, Apple Music and Deezer playlists: paste a playlist link; Sonomill reads only its track list,
     through each service's own interface and within its terms, finds each song through today's sources and keeps it in
     step like a YouTube playlist. Get started (44) offers it once built. Done when a Spotify playlist stays in step in

@@ -16,7 +16,7 @@
   const url = () => (typeof U === "function" ? U("/api/me/taste") : "api/me/taste");
   const LEVEL = { off: "Off", little: "A little", more: "More" };
   const WHAT = {
-    lastfm: "Your public Last.fm profile: your top songs of the last six months, your loved songs and the last 90 days of scrobbles. Nothing is posted to Last.fm and no password is needed. Since December 2026 Last.fm asks for a Pro subscription on this server's key; ListenBrainz is free.",
+    lastfm: "Your public Last.fm profile: your top songs of the last six months, your loved songs and the last 90 days of scrobbles. Nothing is posted to Last.fm and no password is needed.",
     listenbrainz: "Your public ListenBrainz profile: your loved songs, the last 90 days of listens and the songs in the newest Weekly Jams, Weekly Exploration and Daily Jams it made for you. Nothing is posted to ListenBrainz and no token is needed.",
     mal: "Your public MyAnimeList anime list: shows you're watching or scored 8 or more. Sonomill looks up their openings and endings on AnimeThemes; nothing else from your list is kept.",
     youtube: "Music you watched on YouTube and YouTube Music in the last 90 days, from your Google Takeout file. Your browser picks out the songs; searches and other videos stay on your device.",
@@ -140,6 +140,9 @@
         <div class="srcform">${fileInput(s, s.connected ? (s.id === "spotify" ? "Upload newer files" : "Upload a newer file") : (PICK[s.id] || ["Choose the file"])[0])}</div>
         ${s.connected ? `<div class="row end"><button class="small-btn" data-disconnect="${h(s.id)}" data-name="${h(s.name)}">Disconnect and delete</button></div>` : ""}</li>`;
     }
+    if (!s.connected && s.ready === false) {        // only Last.fm, so far: a form here would only end in an error
+      return `<li class="taste-src"><div class="what"><b>${h(s.name)}</b><span>This server can't read ${h(s.name)} right now: since December 2026 Last.fm only answers a server whose key has a Pro subscription. ListenBrainz works without one.</span></div></li>`;
+    }
     if (!s.connected) {
       return `<li class="taste-src"><div class="what"><b>${h(s.name)}</b><span>${h(WHAT[s.id] || "")}</span>${SEND[s.id] ? `<span class="muted small">${h(SEND[s.id])}</span>` : ""}</div>
         <form class="srcform" data-connect="${h(s.id)}">
@@ -177,7 +180,7 @@
   }
 
   window.SonoTaste = {
-    _reduce: reduce, _reduceSpotify: reduceSpotify, _state: state,     // for tests/test_taste_sources.py
+    _reduce: reduce, _reduceSpotify: reduceSpotify, _state: state, _row: row,     // for tests/test_taste_sources.py
     // el = an empty <section> on the You page
     async render(el) {
       el.className = "hcard glass thick rise wide tastecard";
