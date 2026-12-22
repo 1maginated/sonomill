@@ -15,6 +15,10 @@
 .sys-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
 .sys-grid > .wide { grid-column: span 2; }
 .sys-grid > .full { grid-column: 1 / -1; }
+/* 22 Dec 2026 (roadmap 60): Settings pages use the width of a wide screen. One column here, two from 1024 px (end of this file).
+   .duo: short cards share a row, .full takes both. .cs-two: the groups of one form, side by side. .set-split: words, then the control. */
+.sys-grid.duo { grid-template-columns: minmax(0, 1fr); }
+.cs .cs-two > .cs-block { align-content: start; border-bottom: 1px solid var(--line); }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s5); }
 .mini-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); font-size: var(--fs-caption); font-weight: 600; color: var(--text-2); flex-wrap: wrap; }
 .mini-h .more { margin-left: auto; }
@@ -288,6 +292,10 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 .sc-how > span[hidden] { display: none; }
 .sc-how .inp { border: 1px solid var(--line); min-width: 0; }
 .sc-short { width: 8em; }
+/* 22 Dec 2026 (roadmap 60): 8em cut "03:30 AM" short. The browser sizes a time box for its own clock format, and a select for its
+   longest option; only the row limits them. */
+.sc-how input[type="time"] { width: auto; min-width: 8em; }
+.sc-how select.inp { width: auto; max-width: 100%; }
 .sc-lab { font-size: var(--fs-caption); font-weight: 600; color: var(--text-2); }
 .sc-day { display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--fs-small); }
 .sc-act { display: flex; flex-wrap: wrap; gap: var(--s2); }
@@ -380,3 +388,30 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
   .at-form .inp { min-height: 44px; } .at-foot .btn, .at-acts .btn { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) { .at-pv .spin { animation: none; } .at-fill { transition: none; } }
+
+/* ---------- Settings on a wide screen (22 Dec 2026, roadmap 60): the counterpart of .sys-grid.duo above ---------- */
+@media (min-width: 1024px) {
+  .sys-grid.duo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cs-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s7); }
+  .set-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s7); align-items: center; }
+  .set-split > * { margin-block: 0; }
+  .set-split > .cs-actions, .set-split > p:last-child:not(:first-child) { justify-self: end; }
+  /* Schedule: the job, how often, the buttons */
+  .sc-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: var(--s1) var(--s7); align-items: center; }
+  .sc-row > .sc-head { grid-column: 1; align-self: end; flex-wrap: nowrap; }
+  .sc-row > .sx-foot { grid-column: 1; align-self: start; }
+  .sc-row > .sc-how { grid-column: 2; grid-row: 1 / span 2; }
+  .sc-row > .sc-act { grid-column: 3; grid-row: 1 / span 2; justify-content: flex-end; }
+  /* Services & keys: what it is, then its field */
+  .kx-row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s7); align-items: start; }
+  /* AI models: two services to a row */
+  .md #sx-md-ai-b { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s7); align-items: start; }
+  .md .ai-svc:nth-child(2) { border-top: 0; padding-top: 0; }
+  /* Get started: the step, then its form or buttons */
+  .sg-main { display: flex; justify-content: space-between; gap: var(--s7); }
+  .sg-txt { flex: 1 1 0; min-width: 0; }
+  .sg-side { flex: 0 1 auto; max-width: 440px; }
+  .sg-side .sg-form { width: 360px; margin-top: 0; }
+  .sg-side > .sg-acts { margin-top: 0; justify-content: flex-end; }
+  .sg-laters { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s7); }
+}

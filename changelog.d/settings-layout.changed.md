@@ -1,0 +1,2 @@
+- Settings uses the width of a wide screen: short sections sit side by side, controls line up on the right of their words, and pages such as Schedule and Services & keys need much less scrolling. Phones keep one column.
+- Settings > Schedule: the times no longer get cut off.

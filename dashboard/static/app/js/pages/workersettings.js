@@ -94,7 +94,7 @@ function formHtml(d, draft) {
   const changed = !same(draft, d.settings);
   const preset = d.profiles[draft.profile] || {};
   const custom = Object.keys(preset).filter(k => draft[k] !== preset[k]).length;
-  return `
+  return `<div class="cs-two">
     <div class="cs-block"><h4>What kind of computer</h4>
       ${seg('Worker profile', PROFILE, draft.profile, 'profile')}
       <p class="muted cs-gap">${esc(PROFILE_SUB[draft.profile] || '')}</p>
@@ -117,7 +117,7 @@ function formHtml(d, draft) {
       <label class="wk-inline" for="wk-unload"><span>Unload Sonomill's models after</span><span class="wk-num"><input class="inp plain" id="wk-unload" type="number" inputmode="numeric"
         min="0" max="1440" step="1" value="${esc(draft.unload_idle_min)}" aria-describedby="wk-unload-h"><span class="faint">unused minutes</span></span></label>
       <p class="sx-foot" id="wk-unload-h">ComfyUI and LM Studio models leave the Worker's memory after this long without a job, and always when it pauses. The next job loads them again, which takes a little longer. 0 unloads only on a pause.</p>
-    </div>
+    </div></div>
     <details class="cs-block wk-more" ${custom ? 'open' : ''}><summary><h4>Limits</h4><span class="muted">${custom ? `${custom} changed from the ${esc(draft.profile)} profile` : `the ${esc(draft.profile)} profile's values`}</span></summary>
       ${limitsHtml(draft)}
       <label class="wk-inline wk-progs" for="wk-progs"><span>Programs that mean busy, one per line</span>
@@ -164,9 +164,9 @@ function pairHtml(p, fresh, port) {
 }
 
 export function mount(root) {
-  root.innerHTML = `<div class="cs wk sys-grid">
-    ${section({ id: 'wk-now', ic: 'laptop', title: 'Worker now', sub: 'the second computer that runs heavy jobs', cls: 'full', body: waiting('Loading the Worker') })}
-    ${section({ id: 'wk-pair', ic: 'plus', title: 'Pair a Worker', sub: 'set up a new Worker with a short code instead of copying a file', cls: 'full', body: waiting('Loading') })}
+  root.innerHTML = `<div class="cs wk sys-grid duo">
+    ${section({ id: 'wk-now', ic: 'laptop', title: 'Worker now', sub: 'the second computer that runs heavy jobs', body: waiting('Loading the Worker') })}
+    ${section({ id: 'wk-pair', ic: 'plus', title: 'Pair a Worker', sub: 'set up a new Worker with a short code instead of copying a file', body: waiting('Loading') })}
     ${section({ id: 'wk-rules', ic: 'sliders', title: 'Worker rules', sub: 'when it may be used, and what happens when it is busy', cls: 'full', body: waiting('Loading') })}
   </div>`;
   tickWaits(root);

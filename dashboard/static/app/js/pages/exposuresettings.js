@@ -127,7 +127,7 @@ function routeHtml(d, draft) {
       ${pending.length ? `<p class="cx-sugg"><button type="button" class="btn" id="cx-apply">Fill in the suggested settings</button>
         <span class="muted">${pending.map(k => `${esc(field(d, k).label)}: ${esc(sugg[k])}`).join('; ')}. Saved only when you press Save.</span></p>` : ''}
       </div>`
-    : '<p class="calm">Pick a route to see its steps. Not sure? Press <b>Check my connection</b> first: behind CGNAT, Tailscale is the way.</p>'}`;
+    : '<p class="calm"><span>Pick a route to see its steps. Not sure? Press <b>Check my connection</b> first: behind CGNAT, Tailscale is the way.</span></p>'}`;
 }
 
 function fastLine(f) {
