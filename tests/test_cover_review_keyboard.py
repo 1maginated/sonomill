@@ -46,6 +46,7 @@ class KeyboardFlagging(unittest.TestCase):
         from sonomill.covers import router as R
         import sonopaths
         import server
+        server.LOG = server.Path(server.os.devnull)   # not the real dashboard.log of the folder the tests run in
         self.V = V
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

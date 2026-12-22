@@ -43,8 +43,6 @@ class MovedTagsTest(unittest.TestCase):
                 continue
             out = subprocess.run([sys.executable, str(REPO / old), "--help"], cwd=str(REPO), capture_output=True,
                                  text=True, timeout=120)
-            if old in ("artist-new.py", "artist-evidence.py", "tagclean.py"):    # no --help of their own
-                continue
             self.assertEqual(out.returncode, 0, (old, out.stderr[-800:]))
             self.assertIn("usage:", out.stdout, old)
 

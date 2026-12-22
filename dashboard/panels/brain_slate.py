@@ -40,7 +40,7 @@ def get():
     d = c.read_json(path, None)
     if not d:
         return {"status": "warn", "summary": "no slate yet", "alerts": [],
-                "blocks": [{"type": "text", "tone": "warn", "text": "digest\\brain-slate.json not found. Run: python C:\\navidrome\\curator.py"}]}
+                "blocks": [{"type": "text", "tone": "warn", "text": "digest\\brain-slate.json not found yet. The weekly curator writes it; to run it now: sonomill script curator.py"}]}
     age = c.file_age(path)
     slate, rejected = d.get("slate", []), d.get("rejected", [])
     songs = sum(len(x.get("song_rows", [])) for x in slate)

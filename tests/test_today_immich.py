@@ -70,6 +70,7 @@ class TodayCard(unittest.TestCase):
 class ProxyScrub(unittest.TestCase):
     def setUp(self):
         import server
+        server.LOG = server.Path(server.os.devnull)   # not the real dashboard.log of the folder the tests run in
         self.server = server
 
     def test_scrub_drops_rows_keys_and_scopes(self):

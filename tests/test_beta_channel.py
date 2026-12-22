@@ -99,6 +99,26 @@ class BetaTag(Repo):
         self.assertIn("- Mixes close when you click outside.", text)
         self.assertIn("Stable", text)
 
+    def test_notes_say_only_what_the_last_beta_did_not_have(self):
+        """22 Dec 2026: every Beta repeated all waiting lines, until GitHub's list was too long for a server to read."""
+        self.commit("0.3.0", "one", fragment=("one.fixed.md", "- One old thing."))
+        run(self.repo, "tag", "v0.3.1-beta.9")
+        self.commit("0.3.0", "two", fragment=("two.fixed.md", "- Two new thing."))
+        run(self.repo, "tag", "v0.3.1-beta.10")
+        self.commit("0.3.0", "three", fragment=("three.added.md", "- Three newest thing."))
+        text = B.notes(self.repo, "v0.3.1-beta.11", "abc")
+        self.assertIn("New since 0.3.1-beta.10:", text)
+        self.assertIn("Three newest", text)
+        self.assertNotIn("One old", text)
+        self.assertNotIn("Two new", text)
+        self.assertIn("/tree/v0.3.1-beta.11/changelog.d", text)
+
+    def test_notes_have_a_limit(self):
+        self.commit("0.3.0", "lots", fragment=("lots.fixed.md", "\n".join("- Line %d %s" % (i, "y" * 90) for i in range(400))))
+        text = B.notes(self.repo, "v0.3.1-beta.1", "abc")
+        self.assertLess(len(text), B.MAX_NOTES + 400)
+        self.assertIn("There is more", text)
+
     def test_notes_without_lines(self):
         self.commit("0.3.0", "tests only")
         self.assertIn("No changelog lines", B.notes(self.repo, "v0.3.1-beta.1", "abc"))

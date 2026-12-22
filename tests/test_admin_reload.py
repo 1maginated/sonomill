@@ -59,6 +59,7 @@ class Feed(unittest.TestCase):
     def setUp(self):
         try:
             import server
+            server.LOG = server.Path(server.os.devnull)   # not the real dashboard.log of the folder the tests run in
         except Exception as e:                       # the dashboard needs packages this test box may not have
             self.skipTest("dashboard server not importable: %s" % e)
         self.server = server

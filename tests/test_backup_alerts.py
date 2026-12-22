@@ -167,6 +167,13 @@ class BackupTest(unittest.TestCase):
 class AlertsPlanTest(unittest.TestCase):
     CFG = dict(health_alerts.DEFAULTS)
 
+    def setUp(self):                    # send() records each delivery; never in the real digest/alerts-delivery.json
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        p = mock.patch.object(health_alerts, "DELIVERY", Path(tmp.name) / "alerts-delivery.json")
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_new_problem_once_then_repeat_and_fixed(self):
         rows = [{"key": "feed:backup", "name": "Sonomill backup", "level": "bad", "text": "Last backup FAILED"},
                 {"key": "feed:disk", "name": "disk", "level": "ok", "text": "fine"}]

@@ -566,7 +566,7 @@ def tick(now=None):
     cfg = UC.settings()
     if not (cfg["check"] and cfg["auto"] and UC.in_window(cfg["window"], now)):
         return None
-    st = UC.check(now=now)
+    st = UC.check(now=now, retry_s=TICK_S - 60)       # a check that failed earlier is tried again at each tick of the window
     target = UC.best_allowed(UC.load(), st["installed"], cfg["channel"], cfg["allow_minor"])
     last = load().get("last") or {}
     if not target or (last.get("tag") == target["tag"] and last.get("result") in ("rolled_back", "failed")):

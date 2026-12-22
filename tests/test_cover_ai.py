@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 from sonomill.covers import ai as A  # noqa: E402
 from sonomill.covers import router as R  # noqa: E402
 from sonomill.covers import settings as S  # noqa: E402
+from sonomill.worker import free as worker_free  # noqa: E402
 
 NIGHT = datetime(2026, 12, 2, 2, 0)
 NOON = datetime(2026, 12, 2, 12, 0)
@@ -52,6 +53,8 @@ class Base(unittest.TestCase):
         self.cfg.write_text("{}", encoding="utf-8")
         self.cov = Path(self.tmp.name) / "covers"
         p = mock.patch.object(S, "CONFIG", self.cfg)
+        p.start(); self.addCleanup(p.stop)
+        p = mock.patch.object(worker_free, "STATE", str(Path(self.tmp.name) / "worker-loaded.json"))   # not the real one
         p.start(); self.addCleanup(p.stop)
         S._cache["v"] = None
         for vid in ("a1", "b2", "c3"):

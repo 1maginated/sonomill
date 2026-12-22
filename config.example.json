@@ -5,6 +5,8 @@
   "ai": "D:\\sonomill-ai",
   "tailscale_ip": "",
   "laptop_ip": "",
+  "_lm_link_device_note": "Only when LM Studio's LM Link connects this server to more than one computer: the Worker's name as `lms link status` shows it. Empty: the one that is connected.",
+  "lm_link_device": "",
   "_main_playlist_note": "The name of the folder your downloaded songs share, and of your first playlist's list if you don't name that playlist (every other playlist is listed under its own name). Empty: an install that already has a 'FULL PLAYLIST V2' folder keeps that name, a new one uses 'Main Playlist'. Renaming later does not move songs: rename the folder and the .m3u8 file to match, then let Navidrome rescan.",
   "main_playlist": "",
   "_timezone_note": "The time zone days and hours are counted in (plays per day, streaks, 'today', listening hours, Discovery's trial days). An IANA name such as 'Europe/London' or 'America/Port_of_Spain'. Empty: this computer's own zone (Docker: the TZ variable). Admin > Settings > Server.",

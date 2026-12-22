@@ -113,6 +113,9 @@ def evidence_fields(path_or_tags):
 
 def main(argv=None):
     files = list(argv if argv is not None else sys.argv[1:])
+    if {"-h", "--help"} & set(files):
+        print("usage: tagclean.py [--dry-run | --undo] FILE [FILE ...]\n\n" + __doc__)
+        return 0
     mode = files.pop(0) if files and files[0] in ("--dry-run", "--undo") else ""
     if not files:
         print(__doc__)

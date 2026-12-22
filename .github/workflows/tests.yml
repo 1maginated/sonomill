@@ -36,3 +36,14 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests
+      # 22 Dec 2026: people run the tests in the folder their server runs from. A test that writes into it (its log, its
+      # state files) changes that server, so a run must leave nothing behind but Python's own caches.
+      - name: The tests leave nothing in the app folder
+        shell: bash
+        run: |
+          left="$(git status --porcelain --ignored | grep -v '__pycache__/$' || true)"
+          if [ -n "$left" ]; then
+            echo "::error::These files were written by the tests. Point them at a temporary folder:"
+            echo "$left"
+            exit 1
+          fi
