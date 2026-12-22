@@ -23,33 +23,34 @@ const ROUTES = [
 // What each route needs, as steps in order, and the settings it suggests (applied to the form, saved only with Save).
 function steps(r, d) {
   const docker = d.docker;
+  const page = Number(d.settings['listener_web.port']) || 4541, dash = Number(d.dash_port) || 4540;   // both can be changed
   const bind = docker ? 'SONO_BIND_IP in .env' : 'Listen on (below)';
   return {
     local: [
       `Keep ${esc(bind)} at <code>127.0.0.1</code>.`,
-      'Open <code>http://127.0.0.1:4541/sonomill/</code> on this computer. Pick another route when you want to share it.',
+      `Open <code>http://127.0.0.1:${page}/sonomill/</code> on this computer. Pick another route when you want to share it.`,
     ],
     lan: [
       `Set ${esc(bind)} to <code>0.0.0.0</code>, or to this computer's LAN address.`,
       'Give this computer a fixed address in your router (a DHCP reservation), so the links keep working.',
       'Allow the ports through the firewall for private networks only. Do not forward them on the router.',
-      'Set the public address to <code>http://&lt;LAN address&gt;:4541/sonomill/</code>. Music apps use port 4533.',
+      `Set the public address to <code>http://&lt;LAN address&gt;:${page}/sonomill/</code>. Music apps use port 4533.`,
     ],
     tailscale: [
       'Install Tailscale on this computer and on each phone, and sign in to the same tailnet.',
-      'On this computer run <code>tailscale serve --bg 4533</code> and <code>tailscale serve --bg --set-path /sonomill 4541</code>.',
+      `On this computer run <code>tailscale serve --bg 4533</code> and <code>tailscale serve --bg --set-path /sonomill ${page}</code>.`,
       'Set the public address to <code>https://&lt;this-pc&gt;.&lt;tailnet&gt;.ts.net/sonomill/</code>. Music apps use the same name without the path.',
     ],
     funnel: [
       'Install Tailscale on this computer and allow Funnel for it in the tailnet policy.',
-      'Run <code>tailscale funnel --bg 4533</code> and <code>tailscale funnel --bg --set-path /sonomill 4541</code>.',
+      `Run <code>tailscale funnel --bg 4533</code> and <code>tailscale funnel --bg --set-path /sonomill ${page}</code>.`,
       'Set the public address to the <code>.ts.net</code> link plus <code>/sonomill/</code>.',
       'Set who can open the Admin tab to <b>Tailscale only</b>, so the public link never opens it.',
     ],
     domain: [
       'Press <b>Check my connection</b>. If you are behind CGNAT, port forwarding cannot reach you: use Funnel instead.',
       'Point a domain (or a free dynamic DNS name) at your internet address.',
-      'Forward TCP 443 and 80 on the router to this computer. Never forward 4533, 4541, 8766 or 4540.',
+      `Forward TCP 443 and 80 on the router to this computer. Never forward 4533, ${page}, 8766 or ${dash}.`,
       'Run Caddy or nginx on this computer in front of Sonomill (examples in docs/EXPOSURE.md). Keep the listen address at <code>127.0.0.1</code>.',
       'Set the public address to <code>https://&lt;your domain&gt;/sonomill/</code>, then press <b>Test public address</b>.',
     ],
@@ -155,7 +156,7 @@ function formHtml(d, draft) {
       <div class="switchrow"><div><b>${esc(field(d, 'admin_web.access').label)}</b><div class="muted">${esc(ACCESS_SUB[acc] || '')}</div>${lockNote(d, 'admin_web.access')}</div>
         ${d.locked['admin_web.access'] ? '' : seg('Who can open the Admin tab', ACCESS, acc, 'acc')}</div>
       ${textRow(d, draft, 'admin_web.allow_ranges', { ph: 'e.g. 192.168.1.0/24' })}
-      <p class="sx-foot">The dashboard itself (port 4540) is never published. Admins always reach it through this Admin tab.</p>
+      <p class="sx-foot">The dashboard itself (port ${Number(d.dash_port) || 4540}) is never published. Admins always reach it through this Admin tab.</p>
     </div>
     <div class="cs-block"><h4>Sign-in safety</h4>
       <div class="cx-grid">
