@@ -65,7 +65,7 @@ def main():
     ul = np.where(~lab)[0]
     if len(ul): p[ul] = full.predict_proba(X[ul])[:, 1]
     auc = float(roc_auc_score(y[li], p[li]))
-    import durable          # atomic: genre-tagger reads this file at any moment
+    from sonomill.core import durable          # atomic: genre-tagger reads this file at any moment
     durable.atomic_write_json(OUT, {'sig': sig, 'ts': int(time.time()), 'n_pos': int(y.sum()), 'n_neg': int((~y & lab).sum()),
                'n_unlabelled': int((~lab).sum()), 'oof_auc': round(auc, 3),
                'p': {i: round(float(v), 4) for i, v in zip(ids, p)}})

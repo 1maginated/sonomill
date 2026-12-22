@@ -64,7 +64,7 @@ class LibraryCounts(_Tmp):
         """22 Dec 2026: Library said "ReplayGain measured 110%", because songs that left the library stayed in the cache."""
         import common
         P = load_script("dashboard/panels/pipeline.py", "pipeline_counts")
-        import songkey
+        from sonomill.core import songkey
         self.song(MAIN, "aaaaaaaaaaa.mp3")
         self.song(MAIN, "bbbbbbbbbbb.mp3")
         self.song("My Albums", "Band", "01.flac")

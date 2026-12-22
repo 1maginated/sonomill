@@ -7,7 +7,7 @@ a few lines that run the module, because task-wrapper.ps1, a Windows task or a h
 scheduler and `sonomill script` run the module directly (sonomill/moved.py). Run one from the app folder with
 `python -m sonomill.tags.genre_tagger --limit 20`. artist_names was only imported, so its old file is gone.
 
-Like sonomill.settings, they find the app folder (sonopaths.py, durable.py) through the import path: the scheduler and
+Like sonomill.settings, they find the app folder (sonopaths.py, users.py) through the import path: the scheduler and
 `sonomill script` start them there, and when imported from somewhere else the folder named by SONO_HOME, or else the
 working folder, is added. Their data files (genre-results.jsonl, artist-tagger-plan.tsv, ...) stay where they were.
 """

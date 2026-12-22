@@ -60,7 +60,7 @@ HISTORY_KEEP = 365                        # one snapshot per night, so about a y
 
 
 def vid_of(path):
-    import songkey   # 17 Dec 2026 (48a): the file name without .mp3 for every MP3, as before; see songkey.py
+    from sonomill.core import songkey   # 17 Dec 2026 (48a): the file name without .mp3 for every MP3, as before; see songkey.py
     return songkey.of(path)
 
 

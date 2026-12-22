@@ -774,7 +774,7 @@ def load_library(db=NDB, uid=None):
         con.close()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    import songkey   # 22 Dec 2026: the song key every other list uses (the same file name as before for an MP3)
+    from sonomill.core import songkey   # 22 Dec 2026: the song key every other list uses (the same file name as before for an MP3)
     stem = songkey.of
     rows.sort(key=lambda r: (r[5] or "", r[3]))
     return [(sid, t or "", a or "", stem(p), n, i, d) for i, (sid, t, a, p, n, _c, d) in enumerate(rows)]

@@ -16,7 +16,7 @@ class Inside(unittest.TestCase):
     """safepath.inside: one place that builds a path from outside input and refuses anything that leaves the folder."""
 
     def setUp(self):
-        import safepath
+        from sonomill.core import safepath
         self.sp = safepath
         self.tmp = tempfile.TemporaryDirectory()
         self.base = Path(self.tmp.name) / "base"

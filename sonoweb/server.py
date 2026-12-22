@@ -22,7 +22,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from sonoweb import catalog, ndclient, onboarding, reqqueue, settings as S, songsearch, twostep   # noqa: E402
-import safepath   # noqa: E402  (11 Dec 2026, code scanning: static files go through safepath.inside)
+from sonomill.core import safepath   # noqa: E402  (11 Dec 2026, code scanning: static files go through safepath.inside)
 
 STATIC = Path(__file__).resolve().parent / "static"
 COOKIE = "sonomill_sid"

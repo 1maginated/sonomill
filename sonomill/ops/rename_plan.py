@@ -46,7 +46,7 @@ import time
 from pathlib import Path
 
 import sonomill.tags  # noqa: F401  (puts the app folder on the import path)
-import songkey
+from sonomill.core import songkey
 import sonopaths
 from sonomill.tags import formats, ownership
 

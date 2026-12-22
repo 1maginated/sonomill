@@ -34,7 +34,7 @@ from pathlib import Path
 
 import sonomill.lyrics  # noqa: F401,E402  (puts the app folder, where sonopaths lives, on the import path)
 import sonopaths   # 27 Nov 2026 (REL-01)
-import sonokeys    # 2 Dec 2026: LRCLIB and lyrics.ovh get this install's own contact in the User-Agent
+from sonomill.core import sonokeys    # 2 Dec 2026: LRCLIB and lyrics.ovh get this install's own contact in the User-Agent
 from sonomill.lyrics import marks as lyrics_marks  # 9 Dec 2026 (roadmap 16): our own transcriptions give way to real lyrics and are never copied on
 
 

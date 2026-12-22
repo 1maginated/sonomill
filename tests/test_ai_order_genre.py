@@ -148,7 +148,7 @@ class ChainTest(Base):
 
     def test_gateway_gets_auto_model(self):
         self.write({"ai_services": {"freellm": {"enabled": True}}, "ai_order": {"default": ["freellm"]}})
-        import sonokeys as K
+        from sonomill.core import sonokeys as K
         K.set_value("freellm_key", "f" * 32)
         self.assertEqual(S.chain("genre")[0]["model"], "auto")
 

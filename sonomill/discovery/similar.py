@@ -83,7 +83,7 @@ def top(q, ids, mats, weights, bpm, n, use_tempo):
 
 def pick_models(choice, weight):
     cov = {m: len(load_vecs(m)) for m in MODELS}
-    import songkey   # 48a: the same songs embed-songs.py works on, every format
+    from sonomill.core import songkey   # 48a: the same songs embed-songs.py works on, every format
     total = len(songkey.songs_for_vectors(LIBDIR))
     note = "vectors: " + ", ".join("%s %d/%d" % (m, c, total) for m, c in cov.items())
     if choice == "blend" or (choice == "auto" and all(c >= 0.95 * total for c in cov.values())):

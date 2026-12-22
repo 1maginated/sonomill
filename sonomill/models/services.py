@@ -192,7 +192,7 @@ def usable(kind, conf=None):
     if not base(kind, conf):
         return False, "no address yet"
     if kind in KEYS:
-        import sonokeys
+        from sonomill.core import sonokeys
         if not sonokeys.get(KEYS[kind]):
             return False, "no key yet (Settings > Services and keys)"
     return True, ""
@@ -212,7 +212,7 @@ def headers(kind, url, conf=None):
     u = str(url or "")
     if not b or not (u == b or u.startswith(b + "/")):
         return {}
-    import sonokeys
+    from sonomill.core import sonokeys
     key = sonokeys.get(KEYS[kind])
     return {"Authorization": "Bearer " + key} if key else {}
 
@@ -442,7 +442,7 @@ class Invalid(ValueError):
 
 def _lock():
     try:
-        from config_lock import lock_config
+        from sonomill.core.config_lock import lock_config
         return lock_config(_config_path())
     except Exception:
         import contextlib
@@ -601,7 +601,7 @@ def test(kind, conf=None, http=None):
     if not b:
         return None, "Add the service's address first."
     if kind in KEYS:
-        import sonokeys
+        from sonomill.core import sonokeys
         if not sonokeys.get(KEYS[kind]):
             return None, ("Add the service's key first." if kind == "hosted" else
                           "Add the FreeLLMAPI key in Settings > Services and keys first.")
@@ -637,7 +637,7 @@ def _key_state(kind):
     key: the panel's answer is cached and doesn't know who is asking."""
     if kind not in KEYS:
         return None
-    import sonokeys
+    from sonomill.core import sonokeys
     value, source = sonokeys.lookup(KEYS[kind])
     return {"set": bool(value), "env": source == "env"}
 

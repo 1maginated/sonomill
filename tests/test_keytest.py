@@ -13,7 +13,7 @@ for p in (ROOT / "dashboard", ROOT / "dashboard" / "panels"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import sonokeys as K  # noqa: E402
+from sonomill.core import sonokeys as K  # noqa: E402
 from sonomill.settings import keytest as T  # noqa: E402
 
 HEX = "0123456789abcdef0123456789abcdef"

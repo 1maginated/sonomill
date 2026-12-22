@@ -30,7 +30,7 @@ import time
 from pathlib import Path
 
 import common as c
-from config_lock import lock_config
+from sonomill.core.config_lock import lock_config
 
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))

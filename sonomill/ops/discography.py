@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import durable  # noqa: E402
+from sonomill.core import durable  # noqa: E402
 from sonomill.ops import follow, release_get  # noqa: E402
 
 TYPES = ("Album",)

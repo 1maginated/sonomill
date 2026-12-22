@@ -108,7 +108,7 @@ class RunTest(Base):
 
     def test_no_key(self):
         S.save({"preset": "best", "ai_where": "cloud"})
-        import sonokeys
+        from sonomill.core import sonokeys
         real = sonokeys.get
         sonokeys.get = lambda name: ""
         try:

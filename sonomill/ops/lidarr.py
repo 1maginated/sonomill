@@ -61,7 +61,7 @@ def switch_on(keys=None) -> bool:
 
 def set_switch(on) -> bool:
     """Saves the switch under the config lock, with a backup copy of config.json. -> True when it changed."""
-    from config_lock import lock_config
+    from sonomill.core.config_lock import lock_config
     path, want = _config_file(), bool(on)
     with lock_config(path):
         raw = _read_config(path)
@@ -82,7 +82,7 @@ class LidarrError(Exception):
 
 
 def settings():
-    import sonokeys
+    from sonomill.core import sonokeys
     return (sonokeys.get("lidarr_url") or "").strip(), (sonokeys.get("lidarr_api_key") or "").strip()
 
 

@@ -515,7 +515,7 @@ SMALL_COVER = 300                                   # px; under this (or a defau
 def _user_agent(cfg):
     """2 Dec 2026: "Sonomill/0.1 ( <this install's contact> )". Settings > Services and keys (sonokeys) first, then the
     sources.musicbrainz_contact setting, else the project page; never anyone else's address."""
-    import sonokeys
+    from sonomill.core import sonokeys
     own = (cfg.get("musicbrainz_contact") or "").strip()
     if own and own.lower() != "no-contact" and not sonokeys.get("musicbrainz_contact"):
         return "Sonomill/%s ( %s )" % (VERSION, sonokeys._CTRL.sub("", own).replace("(", "").replace(")", "")[:200])
@@ -1095,7 +1095,7 @@ def promote(which, apply=False, log=print, cfg=None, refresh_lists=True):
             log("  would move %s -> %s (MusicBrainz %s)" % (r["file"], dest, (r.get("musicbrainz") or {}).get("status")))
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
-        import durable                            # 10 Dec 2026: whole file in one step, also when the quarantine is on another drive
+        from sonomill.core import durable                            # 10 Dec 2026: whole file in one step, also when the quarantine is on another drive
         durable.move_into_place(src, dest)
         (qdir / "promoted").mkdir(exist_ok=True)
         r["promoted"] = int(time.time())

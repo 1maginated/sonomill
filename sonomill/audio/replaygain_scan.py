@@ -53,13 +53,13 @@ def song_files():
 
 def key(path):
     """The song's id in the cache: an MP3's file name as before, songkey's key for other formats."""
-    import songkey
+    from sonomill.core import songkey
     return songkey.of(path)
 
 
 def repairable(path):
     """True when repair-bad-audio can fetch a fresh copy: a YouTube download Sonomill made (<YouTube id>.mp3)."""
-    import songkey
+    from sonomill.core import songkey
     return Path(path).suffix.lower() == ".mp3" and bool(songkey.YOUTUBE_ID.match(Path(path).stem))
 
 

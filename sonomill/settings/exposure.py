@@ -23,8 +23,8 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import sonomill.settings  # noqa: F401,E402  (puts the app folder, where config_lock.py lives, on the import path)
-from config_lock import lock_config  # noqa: E402
+import sonomill.settings  # noqa: F401,E402  (puts the app folder on the import path)
+from sonomill.core.config_lock import lock_config  # noqa: E402
 
 ENV_PREFIX = {"listener_web": "SONO_WEB_", "admin_web": "SONO_ADMIN_", "fast_path": "SONO_FAST_"}
 SETUPS = ("", "local", "lan", "tailscale", "funnel", "domain")

@@ -242,12 +242,12 @@ def candidate_names(text):
 
 
 def _llm_headers(full_url):
-    import sonokeys          # 2 Dec 2026: the installer's hosted-AI key, sent only to the configured ai_url
+    from sonomill.core import sonokeys          # 2 Dec 2026: the installer's hosted-AI key, sent only to the configured ai_url
     return dict(sonokeys.llm_headers(full_url), **{"Content-Type": "application/json"})
 
 
 def _ua():
-    import sonokeys          # 2 Dec 2026: Wikipedia asks for a contact in the User-Agent; this install's own, never a built-in one
+    from sonomill.core import sonokeys          # 2 Dec 2026: Wikipedia asks for a contact in the User-Agent; this install's own, never a built-in one
     return sonokeys.user_agent("playlist-box")
 
 

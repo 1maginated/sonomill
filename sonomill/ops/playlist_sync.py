@@ -161,7 +161,7 @@ def load_cache(path):
 
 
 def save_cache(path, cache):
-    import durable
+    from sonomill.core import durable
     if len(cache) > CACHE_KEEP:                   # keep the newest entries
         keep = sorted(cache.items(), key=lambda kv: -float((kv[1] or {}).get("at") or 0))[:CACHE_KEEP]
         cache = dict(keep)

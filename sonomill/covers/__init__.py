@@ -7,7 +7,7 @@ few lines that run the new modules, so schedule.json steps and commands like `py
 directly from the app folder with `python -m sonomill.covers.ai status`. The classic cover review page and its tools
 (covers-apply.py, covers_checker*.py, covers_precheck.py) were removed on 15 Dec 2026.
 
-Like sonomill.ops, they find the app folder (sonopaths.py, config_lock.py, dashboard/config.json, cover_ai_workflow.json)
+Like sonomill.ops, they find the app folder (sonopaths.py, dashboard/config.json, cover_ai_workflow.json)
 through the import path: the scheduler and `sonomill script` start them there, and when imported from somewhere else the
 folder named by SONO_HOME, or else the working folder, is added.
 """

@@ -28,7 +28,7 @@ def library_keys(ttl=300):
     """The key of every song file in the library, in the formats Sonomill tags (one per file). 22 Dec 2026: the measured
     songs and the verdicts are kept after a song leaves the library, so counting those lists whole said "ReplayGain
     measured 110%"; every count on this page now looks only at songs that are here."""
-    import songkey
+    from sonomill.core import songkey
     from sonomill.tags import formats
     root = str(c.LIB)
     if _keys["root"] == root and time.time() - _keys["at"] < ttl:

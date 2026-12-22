@@ -13,7 +13,7 @@ PORT = int(os.environ.get("DASH_PORT", "4540"))
 LOG = HERE / "dashboard.log"
 sys.path.insert(0, str(HERE))
 import common  # noqa: E402
-import safepath  # noqa: E402  (11 Dec 2026: common put the repo folder on sys.path)
+from sonomill.core import safepath  # noqa: E402  (11 Dec 2026: common put the repo folder on sys.path)
 
 START = time.time()
 STATE = {"tailscale": None, "bound": [], "names": frozenset()}   # names: this PC's MagicDNS names (NET-03 Host allowlist)
@@ -393,7 +393,8 @@ _ai_cache = {"t": 0.0, "v": None}
 def _ai_state():
     """The AI backend's state, checked at most every 20 s."""
     if _ai_cache["v"] is None or time.time() - _ai_cache["t"] > 20:
-        import askbox, sonopaths, sonokeys
+        import askbox, sonopaths
+        from sonomill.core import sonokeys
         base = sonopaths.llm_base()
         hdr = sonokeys.llm_headers((base or "") + "/models") if base else {}
         _ai_cache.update(t=time.time(), v=askbox.backend_state(base, sonopaths.AI_BACKEND, hdr))
@@ -405,7 +406,8 @@ def _ask_llm(proxied=False):
     (roadmap item 24, lmwake.py): when LM Studio isn't running on this PC or the named model isn't loaded, that is started in
     the background (config "assistant": {"wake": true}, the default) and this question gets the facts with "Starting the AI
     model"; the next one gets the model."""
-    import askbox, sonopaths, sonokeys
+    import askbox, sonopaths
+    from sonomill.core import sonokeys
     if str(HERE.parent) not in sys.path:
         sys.path.append(str(HERE.parent))
     # 21 Dec 2026 (roadmap 63 step 3): a cloud service first in the Ask box's order answers, this PC's model after it

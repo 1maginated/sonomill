@@ -18,7 +18,7 @@ for p in (ROOT, ROOT / "dashboard", ROOT / "tests"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import songkey  # noqa: E402
+from sonomill.core import songkey  # noqa: E402
 from _fixtures import TempCase, make_mp3  # noqa: E402
 from sonomill.ops import better_copy as BC  # noqa: E402
 from sonomill.ops import health_fix as HF  # noqa: E402

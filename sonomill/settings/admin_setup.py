@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 
 import sonopaths
+from sonomill.core import sonokeys
 
 STATE_FILE = Path(os.environ.get("SONO_ADMIN_SETUP") or (sonopaths.NAV / "admin-setup.json"))
 AUDIO = (".mp3", ".m4a", ".opus", ".ogg", ".flac", ".webm", ".aac", ".wav")
@@ -203,7 +204,7 @@ def _backup_facts():
         same = (a == b) if a is not None and b is not None else None
     return {"backup_local": local, "backup_same_disk": same, "backup_ok": bool(st.get("ok")) and not st.get("off"),
             "backup_off": bool(st.get("off")) or not backup.settings().get("enabled", True),
-            "restic": bool(_try(backup.restic_bin)), "backup_key_ready": bool(_try(lambda: __import__("sonokeys").is_set("backup_password")))}
+            "restic": bool(_try(backup.restic_bin)), "backup_key_ready": bool(_try(lambda: sonokeys.is_set("backup_password")))}
 
 
 def _alerts_set():
@@ -255,7 +256,7 @@ def facts():
     f.update(_try(_backup_facts, {}) or {})
     f["alerts"] = _try(_alerts_set)
     f["alerts_failing"] = _try(_alerts_failing, [])
-    f["contact"] = _try(lambda: bool(__import__("sonokeys").get("musicbrainz_contact")))
+    f["contact"] = _try(lambda: bool(sonokeys.get("musicbrainz_contact")))
     f["phone"] = _try(_phone_seen)
     f["own_songs"] = _try(lambda: _own_songs(lib)) if f["music_exists"] else 0
     f["tag_others_chosen"], f["tag_others"] = _try(_tag_others, (None, None))

@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 import sonomill.lyrics  # noqa: F401,E402  (puts the app folder, where sonopaths lives, on the import path)
-from config_lock import lock_config  # noqa: E402
+from sonomill.core.config_lock import lock_config  # noqa: E402
 
 BLOCK = "lyrics"
 SWITCHES = {"transcribe_on": "lyrics_transcribe", "similarity_on": "lyrics_similarity"}

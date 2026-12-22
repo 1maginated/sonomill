@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import sonomill.worker  # noqa: F401,E402  (puts the app folder on the import path)
-from config_lock import lock_config  # noqa: E402
+from sonomill.core.config_lock import lock_config  # noqa: E402
 
 HERE = sonomill.worker.app_folder()
 CONFIG = Path(os.environ.get("SONO_CONFIG") or HERE / "dashboard" / "config.json")

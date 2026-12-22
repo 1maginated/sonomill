@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import songkey  # noqa: E402
+from sonomill.core import songkey  # noqa: E402
 
 LIB = "/music/lib"
 

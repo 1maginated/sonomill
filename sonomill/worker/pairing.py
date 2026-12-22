@@ -140,7 +140,7 @@ def _ensure_token():
 
 def _remember(address, port, profile):
     """config.json: laptop_ip and laptop_agent_port (strings, as sonopaths reads them); worker.profile when sent."""
-    from config_lock import lock_config
+    from sonomill.core.config_lock import lock_config
     cfg = _config_file()
     with lock_config(cfg):
         raw = _read(cfg)

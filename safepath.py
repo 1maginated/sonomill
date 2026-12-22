@@ -1,26 +1,13 @@
-"""safepath.py (11 Dec 2026, code scanning): build a file path from a folder plus something that came from outside (a request,
-a file list), and refuse anything that would leave that folder: "..", an absolute path, a link pointing out, a NUL byte.
+"""Moved to sonomill.core.safepath (cleanup stage 4). This file only forwards to it.
 
-The check is written the way CodeQL recognises a path guard (make the path real, then compare its start with the folder),
-so the scanner sees the protection that the older hand-written checks also gave.
-    inside(base, *parts) -> the real path, or None when it would leave base
+A task, a guide or a habit made before the move may still run this file by name, so it stays as a few lines that run the
+module. Imported by its old name, as older copies of our scripts do, it hands over the module itself.
+New code: from sonomill.core import safepath
 """
-import os
-
-
-def inside(base, *parts):
-    """Real path of base joined with parts when it stays inside base (base itself counts), else None."""
-    # A NUL byte ends the name early in the OS; Linux realpath raises on it, Windows realpath does not.
-    if any("\x00" in str(x) for x in (base, *parts)):
-        return None
-    try:
-        root = os.path.realpath(str(base))
-        p = os.path.realpath(os.path.join(root, *[str(x) for x in parts]))
-    except (OSError, ValueError, TypeError):
-        return None
-    prefix = root if root.endswith(os.sep) else root + os.sep
-    if p.startswith(prefix):
-        return p
-    if os.path.normcase(p) == os.path.normcase(root):
-        return root
-    return None
+if __name__ == "__main__":
+    import runpy
+    runpy.run_module("sonomill.core.safepath", run_name="__main__", alter_sys=True)
+else:
+    import importlib
+    import sys
+    sys.modules[__name__] = importlib.import_module("sonomill.core.safepath")

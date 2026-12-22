@@ -92,7 +92,7 @@ def _num(v, default, lo, hi):
 
 
 def stem(path):
-    import songkey   # 17 Dec 2026 (48a): one key rule for every format
+    from sonomill.core import songkey   # 17 Dec 2026 (48a): one key rule for every format
     return songkey.of(path)
 
 
@@ -344,7 +344,7 @@ class Busy(RuntimeError):
 def tag_songs(name, ids, on=True, log=print, cfg=None):
     """Give these songs the tag now, or take it off again (only where this tool added it). Same writer, state and change log as the
     nightly run, and the same switch for songs Sonomill didn't add. -> {"changed": files, "alone": songs it may not write into}"""
-    import durable
+    from sonomill.core import durable
     import sonopaths as sp
     from sonomill.tags import ownership
     if cfg is None:
@@ -511,7 +511,7 @@ def _run(sp, mixplan, apply, as_json, log):
         log(ownership.note(alone))
     if apply:
         folder.mkdir(parents=True, exist_ok=True)
-        import durable
+        from sonomill.core import durable
         durable.atomic_write_json(str(state_f), state)
         if changes:
             with open(changes_f, "a", encoding="utf-8") as f:
@@ -541,7 +541,7 @@ def write_report(path, rows, counts, apply, library_size, legacy_gym, log=print)
     rep = {"time": int(time.time()), "applied": bool(apply), "library": library_size, "legacy_gym": bool(legacy_gym), "tags": tags}
     try:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        import durable
+        from sonomill.core import durable
         durable.atomic_write_json(str(path), rep)
     except Exception as e:                     # a report is a nice-to-have; the run itself already happened
         log("report not written (%s)" % e)

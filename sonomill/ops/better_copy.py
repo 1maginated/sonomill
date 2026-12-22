@@ -32,8 +32,8 @@ import subprocess
 import time
 from pathlib import Path
 
-import durable
-import songkey
+from sonomill.core import durable
+from sonomill.core import songkey
 from sonomill.ops import health_fix as HF
 from sonomill.ops import library_health as LH
 from sonomill.ops import list_paths

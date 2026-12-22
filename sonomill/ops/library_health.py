@@ -45,7 +45,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import songkey  # noqa: E402
+from sonomill.core import songkey  # noqa: E402
 from sonomill.tags import formats, ownership  # noqa: E402
 
 KINDS = ("copies", "same_song", "broken", "no_cover", "no_genre")

@@ -60,7 +60,7 @@ LOOP_WORDS = re.compile(
 
 
 def db_copy(db):
-    import dbsnap
+    from sonomill.core import dbsnap
     tmp = os.path.join(tempfile.mkdtemp(prefix="mix-detect-"), "nd.db")
     dbsnap.snapshot(db, tmp)
     return tmp
@@ -70,7 +70,7 @@ def every_song(con):
     """[(id, path, title, artist, album, duration)] of the songs in every enabled user's library, the owner's first. A song that is in
     several libraries is listed once (by songkey, so by the key the lists look songs up with)."""
     import ndread
-    import songkey
+    from sonomill.core import songkey
     import users
     out = {}
     for u in users.all():
@@ -96,7 +96,7 @@ def find_file(path, lib, index):
         for cand in (path, os.path.join(lib, path)):
             if os.path.isabs(cand) and os.path.isfile(cand):
                 return cand
-    import songkey
+    from sonomill.core import songkey
     if path and songkey.of(path).startswith("f-"):        # a brought-along file: its name alone can be another song's
         return None
     if index[0] is None:
@@ -178,7 +178,7 @@ def main(argv=None):
     try: os.unlink(tmp); os.rmdir(os.path.dirname(tmp))
     except OSError: pass
 
-    import songkey
+    from sonomill.core import songkey
     index = [None]
     found, marks = [], {}
     chaptered = 0

@@ -37,7 +37,7 @@ def main(argv=None):
     except Exception:
         pass
     sys.path.insert(0, str(HERE))
-    import dbsnap
+    from sonomill.core import dbsnap
     res = []
     today = time.strftime("%Y-%m-%d")
     # 1 curator

@@ -31,7 +31,7 @@ import argparse, json, re, subprocess, sys, time, unicodedata, urllib.error, url
 from pathlib import Path
 
 import sonomill.tags  # noqa: F401  (puts the app folder on the import path)
-import songkey  # noqa: E402
+from sonomill.core import songkey  # noqa: E402
 
 API = "https://api.acoustid.org/v2/lookup"
 MIN_SCORE = 0.85                 # AcoustID's own match score; below this the fingerprint is too unsure to suggest tags
@@ -58,7 +58,7 @@ def fpcalc_path():
 
 def api_key():
     try:
-        import sonokeys
+        from sonomill.core import sonokeys
         return (sonokeys.get("acoustid_key") or "").strip()
     except Exception:
         return ""
@@ -66,7 +66,7 @@ def api_key():
 
 def user_key():
     try:
-        import sonokeys
+        from sonomill.core import sonokeys
         return (sonokeys.get("acoustid_user_key") or "").strip()
     except Exception:
         return ""
@@ -287,7 +287,7 @@ def scan(lib, digest, limit=DEFAULT_LIMIT, exe=None, key=None, files=None, read=
             else:
                 report["skipped"][hit.get("none") or "no_match"] += 1
     digest.mkdir(parents=True, exist_ok=True)
-    import durable
+    from sonomill.core import durable
     if len(cache) > CACHE_KEEP:
         cache = dict(sorted(cache.items(), key=lambda kv: -int((kv[1] or {}).get("at") or 0))[:CACHE_KEEP])
     if report["checked"]:
@@ -327,7 +327,7 @@ def _song(lib, rel):
 
 
 def _save_report(digest, rep):
-    import durable
+    from sonomill.core import durable
     rep["suggested"] = len(rep.get("items") or [])
     durable.atomic_write_json(str(report_path(digest)), rep)
 
@@ -447,7 +447,7 @@ def undo(lib, digest, run_id, read=None, write=None, now=None):
 
 def dismiss(digest, rel):
     """Keep one suggestion off the list, now and after the next scan. -> True when it was on the list."""
-    import durable
+    from sonomill.core import durable
     digest = Path(digest)
     cache = _load(digest / "sound-id-cache.json", {})
     if isinstance(cache.get(rel), dict):

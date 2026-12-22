@@ -65,7 +65,7 @@ _cache = {"events": {}, "net": {}}   # per user (multi-user slice 2): {uid: valu
 
 
 def _stem(song):
-    import songkey   # 17 Dec 2026 (48a): one key rule for every format
+    from sonomill.core import songkey   # 17 Dec 2026 (48a): one key rule for every format
     return songkey.of(song)
 
 

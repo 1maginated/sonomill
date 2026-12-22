@@ -122,6 +122,13 @@ MOVED = {
     "prune-removed.py": "sonomill.fetch.prune_removed",
     "sources.py": "sonomill.fetch.sources",
     "sync.py": "sonomill.fetch.sync",
+    # 22 Dec 2026, fourteenth area: the parts every other part reads (sonomill/core/)
+    "config_lock.py": "sonomill.core.config_lock",
+    "dbsnap.py": "sonomill.core.dbsnap",
+    "durable.py": "sonomill.core.durable",
+    "safepath.py": "sonomill.core.safepath",
+    "songkey.py": "sonomill.core.songkey",
+    "sonokeys.py": "sonomill.core.sonokeys",
 }
 
 

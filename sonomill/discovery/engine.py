@@ -161,7 +161,7 @@ def refresh_db_copy() -> bool:
         dst = Path(str(DB_COPY) + suf)
         if dst.exists():
             dst.unlink()
-    import dbsnap   # audit: consistent snapshot via the SQLite backup API
+    from sonomill.core import dbsnap   # audit: consistent snapshot via the SQLite backup API
     dbsnap.snapshot(DB_PATH, DB_COPY)
     return True
 
@@ -322,7 +322,7 @@ class DiscoveryEngine:
         self._nd_uid = None
         refresh_db_copy()
         self.state = self._load_state()
-        import sonokeys                     # 2 Dec 2026: Settings > Services and keys, SONO_LASTFM_API_KEY, or the older lastfm.key
+        from sonomill.core import sonokeys                     # 2 Dec 2026: Settings > Services and keys, SONO_LASTFM_API_KEY, or the older lastfm.key
         from sonomill.discovery import neighbours       # 22 Dec 2026: Deezer first (free), Last.fm only with a Pro key
         self.near = neighbours.Neighbours(SHARED_DIR, sonokeys.get("lastfm_api_key")) if neighbours.wanted() else None
 

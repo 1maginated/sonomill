@@ -212,7 +212,7 @@ def save(changes):
         return settings(), err
     path = _P(CONFIG)
     try:
-        from config_lock import lock_config
+        from sonomill.core.config_lock import lock_config
     except Exception:
         lock_config = None
     import contextlib

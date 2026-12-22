@@ -139,7 +139,7 @@ class Scanner(TempCase):
         self.assertEqual(self.rg.song_files(), sorted(keep))
 
     def test_keys(self):
-        import songkey
+        from sonomill.core import songkey
         flac = self.song("Albums", "01.flac")
         self.assertEqual(self.rg.key(self.song("aaaaaaaaaa1.mp3")), "aaaaaaaaaa1")
         self.assertEqual(self.rg.key(flac), songkey.of(flac))

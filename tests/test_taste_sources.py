@@ -66,7 +66,7 @@ class LastfmReady(Base):
 
     def setUp(self):
         super().setUp()
-        import sonokeys
+        from sonomill.core import sonokeys
         self.keys, self.tested = {"lastfm_api_key": "k" * 32}, []
         for m in (mock.patch.object(sonokeys, "get", lambda n: self.keys.get(n, "")),
                   mock.patch.object(sonokeys, "last_test", lambda n: {"ok": self.tested[-1]} if self.tested else None),
@@ -867,7 +867,7 @@ class MyAnimeList(Base):
         self.assertIn("Client ID", TS.load("u2")["sources"]["mal"]["error"])
 
     def test_key_is_registered(self):
-        import sonokeys
+        from sonomill.core import sonokeys
         self.assertEqual(sonokeys.SERVICES["mal_client_id"]["kind"], "secret")
         self.assertIn("taste_sources.py", sonokeys.SERVICES["mal_client_id"]["used_by"])
 

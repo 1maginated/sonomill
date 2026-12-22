@@ -41,7 +41,7 @@ import sonomill.accounts  # noqa: F401,E402  (puts the app folder on the import 
 import argparse, json, os, re, sys, time
 from pathlib import Path
 
-import durable
+from sonomill.core import durable
 import sonopaths
 import users
 
