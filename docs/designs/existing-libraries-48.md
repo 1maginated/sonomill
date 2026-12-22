@@ -124,6 +124,12 @@ song of a library a person is granted.
 
 Left for later: those songs usually come with proper album art, and the cover jobs are built around single uploads.
 
+**Built (22 Dec 2026)** as "many at once" on File check's No cover list, next to 48f's Find a cover for one song
+(`sonomill/ops/cover_lookup.py`: `look_many`, `use_many`). It only fills in missing art: a song or folder that has a
+picture is never on that list, and nothing repaints art that came with the music. Songs of one album in one folder share
+the cover when the release MusicBrainz found has the album's own name, so an album takes one look. A press writes only
+covers whose picture is on the page, asks first, and is one row with one Undo.
+
 ## Order
 
 48b (its own PR, no approval needed because it changes nothing by itself), then 48a after the owner's yes, then 48c, then 48d. Each is its own PR with tests.

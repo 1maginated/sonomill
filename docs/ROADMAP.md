@@ -703,6 +703,10 @@ with any check still to run on the server named.
          asks for a look while the switch is on. **Done** (browser check **[PC]**).
     48h. Covers for songs Sonomill didn't add (Could, later). Called 48e in the 17 Dec plan; renamed when 48e above was
          added.
+         **Built** (22 Dec), on Library > File check's No cover list, where Find a cover already did one song at a time:
+         "Find covers" looks up the whole list in the background (songs of one album share its cover), the pictures show in
+         the rows, and "Use the covers found" writes them after asking, with one Undo for all. Songs Sonomill didn't add
+         need 48c's switch, as before. Browser check and a real brought-along library **[PC]**.
     48i. Video mixes as their own kind of song (owner's notes doc, 18 Dec). A compilation video (one file, many songs)
          gets a Mix label and a "YouTube mixes" list of its own, and each listener chooses whether mixes reach their
          Daily mixes (never, in the mixes list only, or mixed in), the same kind of choice as 48d's.
