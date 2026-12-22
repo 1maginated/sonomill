@@ -215,6 +215,12 @@ class Files(unittest.TestCase):
             if "uses:" in line and "uses: ./" not in line:   # ./ = a workflow of this repository (images.yml)
                 self.assertRegex(line, r"@[0-9a-f]{40}", "actions are pinned to a commit")
 
+    def test_several_merges_in_a_row_cannot_cancel_the_newest_beta(self):
+        """22 Dec 2026: with one group for all, an older commit's run that came last cancelled the waiting run of the newest."""
+        wf = (ROOT / ".github" / "workflows" / "beta.yml").read_text(encoding="utf-8")
+        self.assertIn("group: beta-${{ github.event.workflow_run.head_sha }}", wf)
+        self.assertIn("cancel-in-progress: false", wf)
+
     def test_docs_explain_the_beta_channel(self):
         text = (ROOT / "docs" / "UPDATING.md").read_text(encoding="utf-8")
         self.assertIn("Beta channel", text)
