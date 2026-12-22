@@ -15,8 +15,8 @@ URL = "http://127.0.0.1:8085/data.json"
 HIST = deque(maxlen=720)  # about an hour at one sample per 5 s while the page is open
 
 SETUP = ("No reading. Register and start it once from an Administrator PowerShell: "
-         "powershell -ExecutionPolicy Bypass -File C:\\navidrome\\contrib\\windows\\Register-HwMonitorTask.ps1 "
-         "(it needs admin to read CPU power; it listens on 127.0.0.1:8085 only).")
+         "powershell -ExecutionPolicy Bypass -File \"%s\" "
+         "(it needs admin to read CPU power; it listens on 127.0.0.1:8085 only)." % (c.NAV / "contrib" / "windows" / "Register-HwMonitorTask.ps1"))
 _UNIT = {"B/s": 1, "KB/s": 1e3, "MB/s": 1e6, "GB/s": 1e9}
 
 
