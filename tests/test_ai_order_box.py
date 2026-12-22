@@ -22,8 +22,8 @@ RECIPE = {"interpretation": "fast phonk", "title": "Run", "genres": ["phonk"], "
           "energy_min": 0.6, "energy_max": 1.0, "seed_artists": [], "sound": ["fast drift phonk"]}
 
 
-def refused(code):
-    return urllib.error.HTTPError("u", code, "no", {}, io.BytesIO(b""))
+def refused(code, text=""):
+    return urllib.error.HTTPError("u", code, "no", {}, io.BytesIO(text.encode()))
 
 
 class Chat:
@@ -65,7 +65,7 @@ class Order(Base):
 
     def test_refused_key_stops_today_and_the_box_model_answers_the_same_request(self):
         self.hosted(order={"default": ["local"], "playlistbox": ["hosted", "local"]})
-        chat = Chat({GEMINI: refused(429)})
+        chat = Chat({GEMINI: refused(429, '{"error": {"code": "insufficient_quota"}}')})
         intent = B.make_intent("phonk for a run", GENRES, dict(CFG), chat=chat)
         self.assertEqual(chat.asked, [(GEMINI, "gemini-2.5-flash"), (CFG["model_url"], "box-4b")])
         self.assertEqual(intent["title"], "Run")

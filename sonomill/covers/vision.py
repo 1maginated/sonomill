@@ -220,7 +220,7 @@ def covers_order(local_base, local_model, log=print, conf=None):
         conf = conf or S.load()
         if not any(k in S.CLOUD for k in S.order_for("covers", conf)):
             return None
-        ch = S.Chain("covers", conf=conf, log=log, alert=_alert)
+        ch = S.Chain("covers", conf=conf, log=log, alert=_alert, wait=90)
     except Exception:
         return None
     for e in list(ch.left):

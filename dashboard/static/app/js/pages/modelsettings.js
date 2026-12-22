@@ -51,8 +51,10 @@ function keyHtml(k) {
 function svcHtml(r, res) {
   const state = !r.enabled ? '<span class="pill">Off</span>'
     : r.skip_today ? '<span class="pill warn">Stopped for today</span>'
+    : r.on_break ? '<span class="pill">Short break</span>'
     : r.ready ? '<span class="pill">On</span>' : '<span class="pill warn">Not ready</span>';
-  const note = r.enabled && !r.ready ? `<small>${esc(r.why_not)}.</small>` : r.skip_today ? `<small>${esc(r.skip_today)}.</small>` : '';
+  const note = r.enabled && !r.ready ? `<small>${esc(r.why_not)}.</small>` : r.skip_today ? `<small>${esc(r.skip_today)}.</small>`
+    : r.enabled && r.on_break ? `<small>Asked for fewer requests a minute; used again in about ${esc(r.on_break)}.</small>` : '';
   const used = r.cloud && r.enabled ? `<small>${r.calls_today} call${r.calls_today === 1 ? '' : 's'} today${r.daily_limit ? ` of ${r.daily_limit}` : ''} (UTC day).</small>` : '';
   let fields = '';
   if (r.kind === 'local') {

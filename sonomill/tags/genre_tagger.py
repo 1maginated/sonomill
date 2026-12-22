@@ -711,7 +711,7 @@ def ai_chain(args):
     --model names the model on this PC and the Worker (task-wrapper.ps1 passes one); a hosted service keeps the model
     set for it in Settings > AI models."""
     S = ai_services()
-    ch = S.Chain("genre", pick_model=pick_model, log=log, alert=_alert)
+    ch = S.Chain("genre", pick_model=pick_model, log=log, alert=_alert, wait=90)
     if args.lm_url:
         ch.left = [{"kind": "local", "label": args.lm_url, "base": args.lm_url.rstrip("/"), "model": "", "cloud": False}]
     if args.model != "auto":
