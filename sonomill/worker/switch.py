@@ -7,11 +7,12 @@ free the laptop: stopping an LM Studio Sonomill started (laptop_ctl.act force) a
 """
 import sonomill.worker  # noqa: F401,E402  (puts the app folder on the import path)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
-import json, os, time
+import json, time
 from datetime import datetime
 
 PATH = str(_sp.NAV / r"laptop-switch.json")
 from sonopaths import LAPTOP_IP as LAPTOP_HOST   # 21 Nov 2026 (review item 3)
+from sonomill.core.durable import replace_retry  # noqa: E402
 _c = [0.0, True, {}]
 
 
@@ -48,7 +49,7 @@ def set_enabled(on, by="dashboard"):
     tmp = PATH + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(d, f)
-    os.replace(tmp, PATH)
+    replace_retry(tmp, PATH)
     _c[0] = 0.0
     return d
 

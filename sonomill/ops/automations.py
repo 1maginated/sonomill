@@ -28,13 +28,13 @@ for a day) and the last LOG_KEEP results, which the page shows. Discovery's tria
 import sonomill.ops  # noqa: F401,E402  (puts the app folder on the import path)
 import sonopaths
 import json
-import os
 import re
 import secrets
 import sys
 import threading
 import time
 from pathlib import Path
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 CONFIG = Path(str(sonopaths.CONFIG_FILE))
 STATE = Path(str(sonopaths.DIGEST)) / "automations-state.json"
@@ -187,7 +187,7 @@ def save(rule=None, remove=None, path=None):
         cfg["automations"] = block
         tmp = p.with_name(p.name + ".tmp")
         tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(str(tmp), str(p))
+        replace_retry(str(tmp), str(p))
     return clean, []
 
 

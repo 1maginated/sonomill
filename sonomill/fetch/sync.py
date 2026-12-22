@@ -27,6 +27,7 @@ import sonomill.fetch  # noqa: F401,E402  (puts the app folder, where sonopaths.
 import sonopaths
 from sonomill.fetch import sources
 from sonomill.core import users
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 MUSIC = sonopaths.MUSIC
 LIB = sonopaths.LIB
@@ -133,7 +134,7 @@ def gym_list(gym_ids):
     if accept:
         tmp = GYM_FILE.with_suffix(".tmp")
         tmp.write_text("\n".join(gym_ids) + "\n", encoding="ascii")
-        tmp.replace(GYM_FILE)
+        replace_retry(tmp, GYM_FILE)
 
 
 def owner_playlists():

@@ -17,6 +17,7 @@ from pathlib import Path
 import sonomill.mixes   # first: puts the app folder on the import path
 import sonopaths
 from sonomill.core import users
+from sonomill.core.durable import replace_retry
 
 AUTO_MARK = "[auto:daily-mixes]"
 
@@ -94,7 +95,7 @@ def main(argv=None):
                 b.write_text(text, encoding="utf-8")
             tmp = p.with_name(p.name + ".tmp")
             tmp.write_text(json.dumps(new, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-            tmp.replace(p)
+            replace_retry(tmp, p)
     print("%d hand-made smart list(s) %s" % (changed, "changed" if a.apply else "would change (dry run)"))
     return 0
 

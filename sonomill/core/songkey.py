@@ -32,6 +32,7 @@ import os
 import re
 import threading
 import time
+from sonomill.core.durable import replace_retry
 
 AUDIO = {".mp3", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".mp4", ".aac", ".wav", ".aiff", ".aif", ".wma", ".webm"}
 YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
@@ -120,7 +121,7 @@ def _save(f, table) -> None:
     tmp = f + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump({"version": 1, "pins": dict(sorted(table.items()))}, fh, indent=1)
-    os.replace(tmp, f)
+    replace_retry(tmp, f)
     pins(force=True)
 
 

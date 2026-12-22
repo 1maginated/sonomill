@@ -39,6 +39,7 @@ from pathlib import Path
 
 import sonomill.ops  # noqa: E402  (puts the app folder on the import path)
 import sonopaths  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 HERE = sonomill.ops.app_folder()     # where the schedule files, the services and your own scripts are, not this file's folder
 
@@ -487,7 +488,7 @@ def set_status(name, **kw):
             STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
             tmp = STATUS_FILE.with_name(STATUS_FILE.name + ".tmp")
             tmp.write_text(snap, encoding="utf-8")
-            tmp.replace(STATUS_FILE)
+            replace_retry(tmp, STATUS_FILE)
         except OSError:
             pass
 
@@ -500,7 +501,7 @@ def request_run(name, path=None):
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_name(f.name + ".tmp")
     tmp.write_text(json.dumps({"job": name, "at": _now()}), encoding="utf-8")
-    tmp.replace(f)
+    replace_retry(tmp, f)
     return f
 
 
@@ -529,7 +530,7 @@ def request_restart(by="", path=None, now=None):
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_name(f.name + ".tmp")
     tmp.write_text(json.dumps({"by": str(by)[:60], "at": time.time() if now is None else now}), encoding="utf-8")
-    tmp.replace(f)
+    replace_retry(tmp, f)
     return f
 
 

@@ -40,6 +40,7 @@ HERE = sonomill.audio.app_folder()
 from sonomill.tags import songid                                                     # noqa: E402  (pure; is_talk_title lives there)
 
 import sonopaths                                                  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 CACHE = sonopaths.AI / "embed-cache"
 VECTORS = CACHE / "full-clap_general.npz"
 PROMPTS = CACHE / "talk-prompts.npz"
@@ -422,7 +423,7 @@ def write_preview(text, path=PREVIEW):
         bak.write_bytes(path.read_bytes())
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_bytes(text.encode("utf-8"))                     # bytes: no CRLF conversion on this PC
-    os.replace(tmp, path)
+    replace_retry(tmp, path)
 
 
 def dry_run(args):
@@ -601,7 +602,7 @@ def prompts_main(args):
     vecs = vecs / np.maximum(np.linalg.norm(vecs, axis=1, keepdims=True), 1e-12)
     tmp = PROMPTS.with_name("talk-prompts.tmp.npz")
     np.savez(tmp, texts=np.array(texts), is_talk=np.array([True] * len(TALK_PROMPTS) + [False] * len(MUSIC_PROMPTS)), vecs=vecs)
-    os.replace(tmp, PROMPTS)
+    replace_retry(tmp, PROMPTS)
     print("wrote %s: %d prompts, dim %d" % (PROMPTS, len(texts), vecs.shape[1]))
     return 0
 

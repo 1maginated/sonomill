@@ -36,6 +36,7 @@ import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import argparse, csv, json, os, re, sqlite3, subprocess, shutil, sys, tempfile
 from datetime import datetime
 from pathlib import Path
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 try: sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception: pass
@@ -124,7 +125,7 @@ def write_chapters(marks):
     tmp = OUT_CHAPTERS.with_name(OUT_CHAPTERS.name + ".tmp")
     tmp.write_text(json.dumps({"built": datetime.now().isoformat(timespec="seconds"), "items": marks}, ensure_ascii=False, indent=1),
                    encoding="utf-8")
-    os.replace(tmp, OUT_CHAPTERS)
+    replace_retry(tmp, OUT_CHAPTERS)
 
 
 def silence_gaps(path, min_gap=1.5, noise_db=-45):

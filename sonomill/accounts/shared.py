@@ -44,6 +44,7 @@ from pathlib import Path
 from sonomill.core import durable
 import sonopaths
 from sonomill.core import users
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 SHARED = "_shared"                       # under the listeners folder; never a listener uid (users.UID_RE needs a letter first)
 AUDIO = {".mp3", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".mp4", ".aac", ".wav", ".aiff", ".aif", ".wma", ".webm",
@@ -246,7 +247,7 @@ def write_lists(apply=False, log=print, data=None):
             dst.parent.mkdir(parents=True, exist_ok=True)
             tmp = dst.with_name(dst.name + ".tmp")
             tmp.write_text(text, encoding="utf-8", newline="\n")
-            os.replace(tmp, dst)
+            replace_retry(tmp, dst)
     for p in sorted(stale):
         if apply:
             p.unlink()

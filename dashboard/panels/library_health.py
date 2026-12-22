@@ -27,6 +27,7 @@ import threading
 import time
 
 import common as c
+from sonomill.core.durable import replace_retry
 
 ID = "library_health"
 TITLE = "Library health"
@@ -81,7 +82,7 @@ def write_ignore(ids) -> None:
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_name(f.name + ".tmp")
     tmp.write_text(json.dumps({"ids": sorted(set(ids))}, indent=1), encoding="utf-8")
-    os.replace(tmp, f)
+    replace_retry(tmp, f)
 
 
 def running() -> bool:
@@ -529,7 +530,7 @@ def _drop(item_id):
     rep["counts"] = {k: sum(1 for it in rep.get("items") or [] if it.get("kind") == k) for k in KINDS}
     tmp = f.with_name(f.name + ".tmp")
     tmp.write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, f)
+    replace_retry(tmp, f)
 
 
 def _keep(body, ctx):

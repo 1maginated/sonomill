@@ -15,6 +15,7 @@ import urllib.request
 from pathlib import Path
 
 import sonopaths
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 KEY_FILE = sonopaths.NAV / "navidrome-login.key"
 
@@ -48,7 +49,7 @@ def save_key(user, password, path=None):
     fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(user + "\n" + password + "\n")
-    os.replace(tmp, target)
+    replace_retry(tmp, target)
     return target
 
 

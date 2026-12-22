@@ -15,13 +15,13 @@ Worker check in laptop_llm). Standard library only.
 """
 import hashlib
 import json
-import os
 import sys as _sys
 import time
 from pathlib import Path as _P
 
 import sonomill.worker  # noqa: E402  (puts the app folder on the import path)
 import sonopaths  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 FILES = ("worker-agent.py", "worker-window.pyw", "restart.ps1")   # keep in step with worker-agent.py's AGENT_FILES
 HERE = sonomill.worker.app_folder()
@@ -79,7 +79,7 @@ def record(status, now=None, path=None):
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_name(p.name + ".tmp")
         tmp.write_text(json.dumps(new), encoding="utf-8")
-        os.replace(str(tmp), str(p))
+        replace_retry(str(tmp), str(p))
     except Exception as e:  # noqa: BLE001
         print("couldn't note the Worker's version: %s" % type(e).__name__, file=_sys.stderr)
 

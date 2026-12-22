@@ -46,6 +46,7 @@ HERE = sonomill.listening.app_folder()
 
 from sonomill.core import safepath  # noqa: E402
 from sonomill.core import users as _users  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 SOURCES = ("listenbrainz", "lastfm", "youtube", "mal", "spotify")      # the page's order: free for every server first
 NAMES = {"lastfm": "Last.fm", "listenbrainz": "ListenBrainz", "youtube": "YouTube history", "mal": "MyAnimeList",
@@ -113,7 +114,7 @@ def _write(p, data):
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, p)
+        replace_retry(tmp, p)
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)

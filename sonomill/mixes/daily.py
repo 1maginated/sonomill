@@ -74,6 +74,7 @@ DISCOVERY_STATE = str(_users.state_dir() / "discovery" / "state.json")
 # own config.json. See mixplan.py for the format.
 from sonomill.mixes import plan as _mixplan
 from sonomill.mixes import refresh as _mixrefresh      # 15 Dec 2026, roadmap 28c: "Refresh now" requests from the listener page
+from sonomill.core.durable import replace_retry
 
 # Wild Card: one theme per day. Every theme plays once per cycle, in a shuffled order that
 # changes each cycle. A theme with fewer than MIN_POOL matching songs is skipped automatically.
@@ -147,7 +148,7 @@ def save_json(path, obj):
     tmp = str(path) + ".tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(obj, f, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_retry(tmp, path)
 
 
 def write_if_changed(path: Path, text: str, dry: bool) -> bool:
@@ -163,7 +164,7 @@ def write_if_changed(path: Path, text: str, dry: bool) -> bool:
     tmp = path.with_name(path.name + ".tmp")
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
-    os.replace(tmp, path)
+    replace_retry(tmp, path)
     return True
 
 

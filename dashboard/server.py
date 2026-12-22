@@ -14,6 +14,7 @@ LOG = HERE / "dashboard.log"
 sys.path.insert(0, str(HERE))
 import common  # noqa: E402
 from sonomill.core import safepath  # noqa: E402  (11 Dec 2026: common put the repo folder on sys.path)
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 START = time.time()
 STATE = {"tailscale": None, "bound": [], "names": frozenset()}   # names: this PC's MagicDNS names (NET-03 Host allowlist)
@@ -1033,7 +1034,7 @@ class Handler(BaseHTTPRequestHandler):
                 dest = Path(dest_s)
                 with open(tmp_s, "wb") as fh:
                     fh.write(raw)
-                os.replace(tmp_s, dest_s)
+                replace_retry(tmp_s, dest_s)
                 for other in ("jpg", "mp4", "webm"):
                     old = safepath.inside(STATIC_APP, "%s.%s" % (stem, other)) if other != ext else None
                     try:

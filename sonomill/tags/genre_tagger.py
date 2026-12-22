@@ -140,6 +140,7 @@ JUNK_GENRES = {"music", "entertainment", "people & blogs", "film & animation", "
 
 # Roadmap 48a (18 Dec 2026): every format sonomill/tags/formats.py writes (MP3, FLAC, Ogg, Opus, M4A, MP4).
 from sonomill.tags.formats import EXTS as AUDIO_EXTS   # noqa: E402  (model-compare.py lists files with it too)
+from sonomill.core.durable import replace_retry  # noqa: E402
 SIDECARS = (".lrc", ".txt")
 FEATURES = ("rms_db", "centroid", "onset", "bass")
 ONE_SIDED = {"rms_db", "onset"}   # being *more* intense than the seeds is fine
@@ -500,7 +501,7 @@ def undo(state, which="all", run_id=""):
             f.write(json.dumps(dict(rows[i], undone=int(time.time())), ensure_ascii=False) + "\n")
     tmp = log_f.with_suffix(".tmp")
     tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in keep), encoding="utf-8")
-    os.replace(tmp, log_f)
+    replace_retry(tmp, log_f)
     log("Undo: %d file(s) put back. A later genre pass tags a song again only when its verdict changes." % done)
     return done
 

@@ -13,6 +13,7 @@ if str(_P(__file__).resolve().parents[1]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[1]))
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import json, os, re, threading, time, traceback
+from sonomill.core.durable import replace_retry
 
 PATH = os.environ.get("DASH_EVENTS_PATH", str(_sp.NAV / "digest/events.jsonl"))
 HISTORY = os.environ.get("DASH_HISTORY_PATH", str(_sp.NAV / "digest/metrics-history.jsonl"))
@@ -93,7 +94,7 @@ def _trim(extra=0):
     tmp = PATH + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.writelines(keep)
-    os.replace(tmp, PATH)
+    replace_retry(tmp, PATH)
 
 
 def _replay():

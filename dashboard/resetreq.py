@@ -20,6 +20,7 @@ import secrets
 import threading
 import time
 from pathlib import Path
+from sonomill.core.durable import replace_retry
 
 WAIT_S = 7 * 86400            # a request waits for an admin this long
 REMIND_S = 86400              # one reminder alert after this long
@@ -85,7 +86,7 @@ def _save(d):
         os.chmod(tmp, 0o600)
     except OSError:
         pass
-    tmp.replace(p)
+    replace_retry(tmp, p)
 
 
 def _sweep(d, now):

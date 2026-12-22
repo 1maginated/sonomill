@@ -25,6 +25,7 @@ from pathlib import Path
 
 import sonopaths
 from sonomill.core import sonokeys
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 STATE_FILE = Path(os.environ.get("SONO_ADMIN_SETUP") or (sonopaths.NAV / "admin-setup.json"))
 AUDIO = (".mp3", ".m4a", ".opus", ".ogg", ".flac", ".webm", ".aac", ".wav")
@@ -435,7 +436,7 @@ def write_state(st, path=None):
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_name(p.name + ".tmp")
     tmp.write_text(json.dumps(st, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(str(tmp), str(p))
+    replace_retry(str(tmp), str(p))
 
 
 def apply(st, action, step=None, now=None):

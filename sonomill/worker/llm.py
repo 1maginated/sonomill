@@ -33,6 +33,7 @@ _active = [0]
 _started = [False]
 _cache = {}                        # phase -> (time, ok, [failed rules])
 from sonopaths import LAPTOP_LMS; BASE = LAPTOP_LMS + "/v1"   # the laptop's own LM Studio server (same address covers_vlm.py uses); LM Link is not needed
+from sonomill.core.durable import replace_retry  # noqa: E402
 HARD_PREFIX = WR.HARD_PREFIX   # these end a running job at once (switch OFF, battery, agent gone, paused, outside active hours); everything else only pauses it
 
 
@@ -153,7 +154,7 @@ def _save_state(**kw):
         tmp = STATE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(d, f)
-        os.replace(tmp, STATE)
+        replace_retry(tmp, STATE)
 
 
 def _is_hard(reasons):

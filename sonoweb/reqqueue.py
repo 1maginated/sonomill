@@ -19,6 +19,7 @@ import argparse, json, os, re, sqlite3, sys, threading, time
 from pathlib import Path
 
 from . import settings as S
+from sonomill.core.durable import replace_retry
 
 STATES = ("waiting", "queued", "downloading", "ready", "failed", "denied")
 OPEN = ("waiting", "queued", "downloading")
@@ -478,7 +479,7 @@ def add_to_list(uid, kind, path):
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_name(f.name + ".tmp")
     tmp.write_text("\n".join(lines + [e]) + "\n", encoding="utf-8")
-    os.replace(tmp, f)
+    replace_retry(tmp, f)
     return True
 
 

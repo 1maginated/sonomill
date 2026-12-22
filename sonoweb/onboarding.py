@@ -16,6 +16,7 @@ import json, re, time
 from pathlib import Path
 
 from . import catalog, reqqueue, settings as S
+from sonomill.core.durable import replace_retry
 
 FIXED_GENRES = ["Hip Hop", "Pop", "R&B", "Rock", "Indie", "Electronic", "House", "Drum & Bass", "Phonk", "Trap", "Drill",
                 "Afrobeats", "Dancehall", "Reggae", "Latin", "K-Pop", "J-Pop", "Anime", "Metal", "Jazz", "Soul", "Gospel",
@@ -242,8 +243,7 @@ def write_starter(uid, mix):
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_name(f.name + ".tmp")
     tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    import os
-    os.replace(tmp, f)
+    replace_retry(tmp, f)
     return len(lines) - 1
 
 

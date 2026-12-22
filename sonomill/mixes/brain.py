@@ -37,6 +37,7 @@ from pathlib import Path
 
 HERE = sonomill.mixes.app_folder()
 from sonomill.core import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
+from sonomill.core.durable import replace_retry
 OUT = _users.state_dir()
 SCORES = OUT / "brain-scores.json"
 MIX_STATE = _users.state_path("daily-mixes-state.json", legacy=str(_sp.MUSIC / r"daily-mixes-state.json"))
@@ -118,7 +119,7 @@ def build(now=None):
     OUT.mkdir(parents=True, exist_ok=True)
     tmp = SCORES.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, SCORES)
+    replace_retry(tmp, SCORES)
     return payload
 
 
