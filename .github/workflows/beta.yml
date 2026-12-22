@@ -61,7 +61,21 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          gh release create "$TAG" --prerelease --target "$SHA" --title "Sonomill ${TAG#v}" --notes-file notes.md
+          # GitHub answered one publish with an error 500 (22 Dec 2026) and six merges got no Beta. So try four times, and
+          # look first: an error can also come back after the Beta was made.
+          for wait in 20 60 120 0; do
+            if gh release create "$TAG" --prerelease --target "$SHA" --title "Sonomill ${TAG#v}" --notes-file notes.md; then
+              made=yes; break
+            fi
+            sleep "$wait"
+            if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" = "false" ]; then
+              made=yes; break
+            fi
+          done
+          if [ "${made:-}" != "yes" ]; then
+            echo "GitHub did not publish $TAG after four tries. Run this job again: Actions > Beta > Re-run failed jobs." >&2
+            exit 1
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
   images:
     needs: beta
