@@ -19,7 +19,7 @@
   border: 1.5px solid var(--line-strong); color: var(--text-2); white-space: nowrap; }
 .ls-tag.ink { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
 .card.dark .ls-tag { color: var(--on-ink-2); border-color: var(--on-ink-2); }
-.ls-src { font-size: var(--fs-caption); color: var(--text-3); margin: var(--s3) 0 0; }
+.ls-src { font-size: var(--fs-caption); color: var(--text-meta); margin: var(--s3) 0 0; }
 .ls-foot { margin: var(--s4) var(--s2) 0; }
 
 /* ---------- Listening: 14 days ---------- */
@@ -50,7 +50,7 @@
 .cv-step { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: var(--s4); border-radius: var(--r-tile); background: var(--surface-2);
   color: inherit; min-height: 44px; }
 a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
-.cv-step .cv-n { font-size: var(--fs-caption); font-weight: 700; color: var(--text-3); }
+.cv-step .cv-n { font-size: var(--fs-caption); font-weight: 700; color: var(--text-meta); }
 .cv-step b { font-size: var(--fs-figure); line-height: var(--lh-figure); font-family: var(--display); font-weight: var(--fw-press); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .cv-step .cv-l { font-weight: 700; }
 .cv-step i { font-style: normal; font-size: var(--fs-caption); color: var(--text-2); }
@@ -220,7 +220,7 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .crv-states [role="tab"] .fig { font-family: var(--display); font-weight: 600; font-size: var(--fs-figure); line-height: var(--lh-figure);
   color: var(--text); font-variant-numeric: tabular-nums; }
 .crv-states [role="tab"] span { font-size: var(--fs-small); line-height: var(--lh-small); font-weight: 600; }
-.crv-states [role="tab"] i { font-style: normal; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.crv-states [role="tab"] i { font-style: normal; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-meta); }
 .crv-states [role="tab"]:hover { border-color: var(--line-strong); }
 .crv-states [role="tab"][aria-selected="true"] { background: var(--ink); color: var(--on-ink-2); border-color: var(--ink); }
 .crv-states [role="tab"][aria-selected="true"] .fig, .crv-states [role="tab"][aria-selected="true"] span { color: var(--on-ink); }
@@ -246,7 +246,7 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .crv-pair figure { margin: 0; display: grid; gap: var(--s1); }
 .crv-pair img { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; border-radius: var(--r-frame); background: var(--surface-2); display: block; }
 .crv-pair.solo img { aspect-ratio: 16 / 9; }
-.crv-pair figcaption { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.crv-pair figcaption { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-meta); }
 .crv-open { position: absolute; inset: 0; border: 0; background: transparent; cursor: zoom-in; border-radius: var(--r-frame); }
 .crv-meta { display: flex; gap: var(--s2); align-items: flex-start; }
 .crv-chk { display: grid; place-items: center; width: 24px; height: 24px; flex: none; }

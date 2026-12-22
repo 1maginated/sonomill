@@ -116,7 +116,7 @@ select { min-height: 44px; border-radius: var(--r-pill); border: 1px solid var(-
 .linkbtn { margin-left: auto; min-height: 36px; padding: 0 4px 0 12px; border: 0; background: transparent; font-weight: 700; font-size: var(--fs-body); }
 .linkbtn:hover:not(:disabled) { background: transparent; transform: translateX(2px); }
 .muted { color: var(--muted); } .small { font-size: var(--fs-small); line-height: var(--lh-small); }
-.err { color: var(--bad); min-height: 1.2em; } .msg { min-height: 0; margin: 0; } .msg:empty { display: none; }
+.err { color: var(--sig-bad-text); min-height: 1.2em; } .msg { min-height: 0; margin: 0; } .msg:empty { display: none; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; align-items: center; } .end { justify-content: flex-end; }
 .calm { color: var(--muted); margin: 6px 0; }
 .hhead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -439,7 +439,7 @@ dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
 .tastecard .taste-src { flex-wrap: wrap; align-items: flex-start; }
 .tastecard .taste-src .what { flex: 1 1 220px; }          /* 22 Dec: with no width of its own the form squeezed it to 17 px on a phone */
 .tastecard .taste-src .srcform { flex: 1 1 260px; margin-top: 0; }
-.tastecard .what .err { color: var(--bad); display: inline; }
+.tastecard .what .err { color: var(--sig-bad-text); display: inline; }
 .tastecard .what .muted { display: inline; }
 .tastecard .lk { margin-top: 14px; }
 

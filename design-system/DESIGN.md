@@ -95,13 +95,15 @@ print. Light and dark values are in the front matter; dark mode is chosen by `da
 | `--ink-raised` | Hover on ink buttons |
 | `--text` | Body text (contrast on `--surface`: over 15:1) |
 | `--text-2` | Summaries, meta, placeholders (5.3:1 on white, still readable) |
-| `--text-3` | Disabled text and footers only. Never for something a person must read to act |
+| `--text-3` | Disabled text, icons and outlines only. Never for something a person must read to act |
+| `--text-meta` | Small facts people read: times, counts, notes, footers. 4.5:1 on every surface |
 | `--surface` | Cards, dialogs, the selected tab |
 | `--surface-2` | Wells: inputs, calm lines, stats, chips |
 | `--surface-3` | The page ground behind cards, the segmented control track |
 | `--line`, `--line-strong` | Hairlines and control borders (7% and 14% ink) |
 | `--chart-1` to `--chart-3` | Data series, strongest first. Three greys, never brand red |
 | `--sig-ok`, `--sig-warn`, `--sig-bad` | Only on a status dot or an alert row's left edge, and only when the owner turns hues on (`data-signal="hue"`) |
+| `--sig-bad-text` | An error said in words. The dot keeps `--sig-bad` |
 | `--brand-seal` | Seal red. The mark's sparkle, the website's hero band, at most one brand call to action per screen on the website or in onboarding. Night Port text on it |
 | `--brand-kiln`, `--brand-clay`, `--brand-rose-*`, `--brand-paper-100` | Illustration, website hover states and tinted brand panels |
 | `--brand-night`, `--brand-salt` | The website's ink and warm paper ground, social images, print |

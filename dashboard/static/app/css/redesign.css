@@ -4,7 +4,7 @@
 
 /* ---------- sections ---------- */
 .sx { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
-.sx .chead .sx-meta { font-size: var(--fs-caption); color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; max-width: 40%; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.sx .chead .sx-meta { font-size: var(--fs-caption); color: var(--text-meta); white-space: nowrap; font-variant-numeric: tabular-nums; max-width: 40%; overflow: hidden; text-overflow: ellipsis; flex: none; }
 .sx-body { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
 .sx-foot { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-2); margin: 0; }
 .sx .more { align-self: flex-start; }
@@ -56,7 +56,7 @@ details.more-d[open] > summary { margin-bottom: var(--s2); }
 .arow:hover { background: var(--surface-3); text-decoration: none; }
 .arow .tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .arow .src { font-size: var(--fs-caption); color: var(--text-2); white-space: nowrap; max-width: 30%; overflow: hidden; text-overflow: ellipsis; }
-.arow .when { font-size: var(--fs-caption); color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.arow .when { font-size: var(--fs-caption); color: var(--text-meta); white-space: nowrap; font-variant-numeric: tabular-nums; }
 [data-signal="hue"] .arow[data-l="bad"] { box-shadow: inset 3px 0 0 var(--sig-bad); }
 [data-signal="hue"] .arow[data-l="warn"] { box-shadow: inset 3px 0 0 var(--sig-warn); }
 details.tooling { margin-top: var(--s4); }
@@ -81,13 +81,13 @@ a.ck:hover { background: var(--surface-2); text-decoration: none; }
 .kpi { display: flex; flex-direction: column; gap: 2px; padding: var(--s3) var(--s4); border-radius: var(--r-tile); background: var(--surface-2); min-width: 0; }
 .kpi b { font-size: var(--fs-figure); line-height: var(--lh-figure); font-family: var(--display); font-weight: var(--fw-press); letter-spacing: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .kpi span { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-2); font-weight: 500; }
-.kpi i { font-style: normal; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.kpi i { font-style: normal; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-meta); }
 .kpi[data-tone="warn"] { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .progs { display: flex; flex-direction: column; gap: var(--s2); }
 .prog { display: grid; grid-template-columns: minmax(0, 10em) minmax(60px, 1fr) auto; grid-template-rows: auto auto; column-gap: var(--s3); align-items: center; font-size: var(--fs-small); }
 .prog .pl { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prog .pv { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
-.prog i { grid-column: 2 / -1; font-style: normal; font-size: var(--fs-caption); color: var(--text-3); }
+.prog i { grid-column: 2 / -1; font-style: normal; font-size: var(--fs-caption); color: var(--text-meta); }
 .pb { display: block; height: 6px; border-radius: var(--r-pill); background: var(--surface-3); overflow: hidden; min-width: 40px; }
 .pb u { display: block; height: 100%; background: var(--ink); text-decoration: none; border-radius: var(--r-pill); }
 [data-signal="hue"] .prog[data-l="warn"] .pb u { background: var(--sig-warn); }
@@ -95,7 +95,7 @@ a.ck:hover { background: var(--surface-2); text-decoration: none; }
 .mini-bars i { flex: 1; min-width: 3px; background: var(--chart-1); border-radius: 3px 3px 1px 1px; }
 .mini-bars i[data-est] { background: var(--chart-3); }
 .mini-bars.hours { height: 48px; }
-.hours-x { display: flex; justify-content: space-between; font-size: var(--fs-caption); color: var(--text-3); }
+.hours-x { display: flex; justify-content: space-between; font-size: var(--fs-caption); color: var(--text-meta); }
 
 /* ---------- Today ---------- */
 .td-verdict { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s4); row-gap: 2px; align-items: baseline; margin: 0 0 var(--gap); }
@@ -109,13 +109,13 @@ a.ck:hover { background: var(--surface-2); text-decoration: none; }
 [data-signal="hue"] .td-verdict[data-s="bad"] h2::before { background: var(--sig-bad); }
 .td-facts { grid-column: 1; margin: 0; font-size: var(--fs-small); color: var(--text-2); display: flex; flex-wrap: wrap; gap: 0 var(--s2); }
 .td-facts .sep { color: var(--text-3); }
-.td-meta { grid-column: 2; grid-row: 1; font-size: var(--fs-caption); color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.td-meta { grid-column: 2; grid-row: 1; font-size: var(--fs-caption); color: var(--text-meta); white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* two columns: what needs you and the music on the left; safety and the machine on the right. dense packing keeps them stacked. */
 .td { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-flow: row dense; gap: var(--gap); align-items: start; }
 .td > .a-needs, .td > .a-music, .td > .a-running { grid-column: 1 / span 8; }
 .td > .a-safety, .td > .a-server { grid-column: 9 / span 4; }
 .td > .a-safety { grid-row: 1 / span 2; }
-.td-tooling { margin: var(--s4) 0 0; font-size: var(--fs-caption); color: var(--text-3); display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
+.td-tooling { margin: var(--s4) 0 0; font-size: var(--fs-caption); color: var(--text-meta); display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
 .td-tooling a { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-weight: 600; min-height: 32px; }
 .needs { display: flex; flex-direction: column; gap: var(--s4); }
 .np-line { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s4); border-radius: var(--r-row); background: var(--surface-2); color: inherit; font-size: var(--fs-small); min-height: 44px; }
@@ -257,7 +257,7 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 @media (pointer: coarse), (max-width: 767px) { .kx-inrow .btn, .kx-inrow .inp { min-height: 44px; } }
 /* 19 Dec 2026 (roadmap 61): the last test of a key, and its Test button. */
 .kx-test { margin: 0; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); overflow-wrap: anywhere; }
-.kx-test.bad { color: var(--sig-bad); }
+.kx-test.bad { color: var(--sig-bad-text); }
 .kx-tests { margin: 0; }
 @media (pointer: coarse), (max-width: 767px) { .kx-tests .btn { min-height: 44px; } }
 

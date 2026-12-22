@@ -35,6 +35,26 @@ class DesignTokens(unittest.TestCase):
         system = dict(re.findall(r"--([\w-]+)\s*:\s*([^;]+);", self.css[i:self.css.index("}", i)]))
         self.assertEqual(explicit, system)
 
+    def test_words_have_enough_contrast_in_light_and_dark(self):
+        """22 Dec 2026 (beta 49 test): "updated 4 s ago" was 2.4:1 in light mode and an error about 3:1 in dark mode."""
+        def lum(colour):
+            parts = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            r, g, b = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in parts]
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        light = self.sync.block(self.css, ":root")
+        for mode in (light, dict(light, **self.sync.block(self.css, ':root[data-theme="dark"]'))):
+            for text in ("text", "text-2", "text-meta", "sig-bad-text"):
+                for under in ("surface", "side", "surface-2", "surface-3"):
+                    a, b = sorted((lum(mode[text]), lum(mode[under])), reverse=True)
+                    self.assertGreaterEqual((a + 0.05) / (b + 0.05), 4.5, "%s %s on %s %s" % (text, mode[text], under, mode[under]))
+
+    def test_words_use_the_readable_colours(self):
+        for f in list((ROOT / "dashboard" / "static" / "app" / "css").glob("*.css")) + [ROOT / "sonoweb" / "static" / "style.css"]:
+            for line in f.read_text(encoding="utf-8").splitlines():
+                self.assertNotRegex(line, r"(?<![-\w])color:\s*var\(--(?:sig-)?bad\)", f.name)
+                if "font-size: var(--fs-caption)" in line:
+                    self.assertNotRegex(line, r"(?<![-\w])color:\s*var\(--text-3\)", f.name)
+
     def test_listener_page_loads_tokens_before_its_styles(self):
         html = (ROOT / "sonoweb" / "static" / "index.html").read_text(encoding="utf-8")
         self.assertLess(html.index("static/tokens.css"), html.index("static/style.css"))

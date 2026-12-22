@@ -9,7 +9,7 @@ small { font-size: var(--fs-caption); }
 .stat, .tile { background: var(--surface-2); border-radius: var(--r-tile); padding: 14px var(--s4); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .stat b { font-size: var(--fs-figure); line-height: var(--lh-figure); font-family: var(--display); font-weight: var(--fw-press); letter-spacing: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat span, .tile b { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-2); font-weight: 500; display: flex; align-items: center; gap: 6px; }
-.stat i, .tile i { font-style: normal; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.stat i, .tile i { font-style: normal; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-meta); }
 .stat.hero b { font-size: var(--fs-figure-lg); line-height: var(--lh-figure-lg); }
 .dark .stat, .dark .tile { background: var(--ink-raised); }
 .dark .stat span, .dark .tile b { color: var(--on-ink-2); }
@@ -53,7 +53,7 @@ small { font-size: var(--fs-caption); }
 /* spark (column chart) */
 .sp { width: 100%; height: 56px; color: var(--chart-1); }
 .dark .sp { color: var(--on-ink); }
-.axis { display: flex; justify-content: space-between; font-size: var(--fs-caption); color: var(--text-3); margin-top: 4px; }
+.axis { display: flex; justify-content: space-between; font-size: var(--fs-caption); color: var(--text-meta); margin-top: 4px; }
 
 /* tiles and timeline */
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s2); }
@@ -97,9 +97,9 @@ small { font-size: var(--fs-caption); }
 .ring .arc { fill: none; stroke: var(--ink); stroke-width: 8; stroke-linecap: round; transition: stroke-dasharray 400ms ease; }
 .ring.na .trk { stroke: var(--text-3); stroke-dasharray: 3 6; }
 .ring .mid { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs-dialog); line-height: var(--lh-dialog); font-family: var(--display); font-weight: var(--fw-press); letter-spacing: 0; font-variant-numeric: tabular-nums; }
-.ring.na .mid { font-size: var(--fs-body); font-family: var(--font); font-weight: var(--fw-strong); color: var(--text-3); }
+.ring.na .mid { font-size: var(--fs-body); font-family: var(--font); font-weight: var(--fw-strong); color: var(--text-meta); }
 .ring .cap { font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: 600; color: var(--text-2); }
-.ring .sub { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.ring .sub { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-meta); font-variant-numeric: tabular-nums; }
 .dark .ring .trk { stroke: var(--ink-raised); }
 .dark .ring .arc { stroke: var(--on-ink); }
 .dark .ring .cap { color: var(--on-ink-2); }
@@ -119,7 +119,7 @@ small { font-size: var(--fs-caption); }
 .lplot { position: relative; height: 150px; margin-left: 30px; touch-action: pan-y; border-radius: var(--r-row); }
 .lplot .pa { position: absolute; inset: 0; }
 .lplot svg { width: 100%; height: 100%; overflow: visible; }
-.yl { position: absolute; left: -30px; width: 24px; text-align: right; transform: translateY(-50%); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.yl { position: absolute; left: -30px; width: 24px; text-align: right; transform: translateY(-50%); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-meta); font-variant-numeric: tabular-nums; }
 .gl { stroke: var(--line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ln { fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .ln.s0 { stroke: var(--chart-1); }
@@ -132,15 +132,15 @@ small { font-size: var(--fs-caption); }
 .ltip { position: absolute; top: -8px; transform: translate(-50%, -100%); z-index: 2; padding: 4px 10px; border-radius: var(--r-row); background: var(--ink); color: var(--on-ink); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: 600; white-space: nowrap; pointer-events: none; }
 /* 10 Dec 2026: scoped to the chart. Bare .lx also matched the Listeners page wrapper (sys-grid lx), which shifted it 30 px
    and turned every word on it caption-sized grey (--text-3), the "unreadable over the wallpaper" bug. */
-.linebox .lx { display: flex; justify-content: space-between; margin-left: 30px; font-size: var(--fs-caption); color: var(--text-3); font-variant-numeric: tabular-nums; }
-.lnone { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-3); font-size: var(--fs-small); }
+.linebox .lx { display: flex; justify-content: space-between; margin-left: 30px; font-size: var(--fs-caption); color: var(--text-meta); font-variant-numeric: tabular-nums; }
+.lnone { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-meta); font-size: var(--fs-small); }
 .linebox.lerr .lhead { opacity: .6; }
 
 /* service rows and small pill rows */
 .svcs { display: flex; flex-direction: column; gap: 6px; }
 .svcs li { display: flex; align-items: center; gap: var(--s3); min-height: 44px; padding: 0 var(--s4); border: 1px solid var(--line); border-radius: 22px; font-size: var(--fs-small); min-width: 0; }
 .svcs .nm { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.svcs .pt { color: var(--text-3); font-size: var(--fs-caption); white-space: nowrap; }
+.svcs .pt { color: var(--text-meta); font-size: var(--fs-caption); white-space: nowrap; }
 .svcs .r { margin-left: auto; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .svcs li.click:hover { background: var(--surface-2); text-decoration: none; }
 
@@ -235,7 +235,7 @@ a.htile:hover { text-decoration: none; background: var(--ink-glow); box-shadow: 
 .strip { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .strip .chip { min-height: 30px; color: var(--text); }
 .strip .chip svg.i { width: 14px; height: 14px; color: var(--text-2); }
-.strip .chip.dim { color: var(--text-3); }
+.strip .chip.dim { color: var(--text-meta); }
 .apps { display: flex; flex-direction: column; gap: var(--s3); }
 .app-row { display: flex; flex-direction: column; justify-content: space-between; gap: var(--s3); flex: 1 1 auto; padding: var(--s4); border-radius: var(--r-tile); background: var(--surface-2); color: inherit; min-width: 0; transition: background var(--ease); }
 .arow-top { display: flex; align-items: center; gap: var(--s3); min-width: 0; }

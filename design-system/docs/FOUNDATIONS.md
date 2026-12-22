@@ -17,7 +17,9 @@ Values live in [`../tokens/tokens.css`](../tokens/tokens.css). This page says wh
 | `--ink` | #0a0a0a | #f4f4f4 | The strongest colour: primary buttons, hero cards, badges, the "needs you" calm line |
 | `--text` | #151515 | #f1f1f1 | Body text |
 | `--text-2` | #6b6b6b | #c0c0c0 | Summaries, meta, placeholders |
-| `--text-3` | #a8a8a8 | #999da3 | Disabled text, footers. Never for anything a person must read to act |
+| `--text-3` | #a8a8a8 | #999da3 | Disabled text, icons, outlines. Never for anything a person must read to act |
+| `--text-meta` | #6b6b6b | #a6aab0 | Small facts people read: times, counts, notes, footers |
+| `--sig-bad-text` | #c42532 | #ff7f88 | An error said in words |
 | `--surface` | #ffffff | #222428 | Cards, dialogs, the selected tab |
 | `--surface-2` | #f6f6f6 | #2a2c30 | Wells: inputs, calm lines, stats, chips |
 | `--surface-3` | #ececec | #33363b | The page ground behind cards, the segmented control track |
