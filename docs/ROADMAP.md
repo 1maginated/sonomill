@@ -685,11 +685,18 @@ with any check still to run on the server named.
          `owner_pool`, and freshness, brain, radio and brain_radio keep their names; songid.py is `sonomill.tags.songid`.
          The original server runs its own copy of daily-mixes.py from its music folder, which imports these by their old
          names, so these stand-ins (and shared_collections.py) also work when imported. That copy misses every later
-         change to the mixes: put the new daily-mixes.py stand-in in its place, with the owner's yes, and it follows
-         the app from then on **[PC]**. Until then the stand-ins in this area can't go.
+         change to the mixes. *Done 22 Dec, with the owner's yes:* the stand-in took its place, and two real runs worked
+         for the owner and both listeners, so the mixes follow the app from now on. Its sync.ps1, playlist.ps1,
+         prune-removed.py and task-wrapper.ps1 are still copies of their own, so the old names keep working.
          *Area 7, the rest, in small steps from 22 Dec.* Step 1: the song vectors (embed-songs, embed-opening and embed-compare)
          in `sonomill/audio/`, and calibrate, flow, playlistbox and skew-report in `sonomill/mixes/`. From here on every
-         stand-in also works when it is imported by its old name.
+         stand-in also works when it is imported by its old name. Step 2: seven upkeep scripts (feedhealth, diskguard,
+         publicpath and the like) in `sonomill/ops/`, and lint-userid in `tools/`. Step 3: sync, sources, extsources and
+         prune-removed in the new `sonomill/fetch/`. Step 4: digest in `sonomill/listening/`, activity_tags in
+         `sonomill/tags/`, admin_setup in `sonomill/settings/`, and audiomuse_client (now `audiomuse`) and audiomuse_setup
+         in `sonomill/mixes/`. Next: step 5, the scheduler; step 6, the parts every script reads (users, ndread, songkey,
+         sonokeys, durable, config_lock, dbsnap, safepath). sonopaths.py and setup.py stay in the root, and so do updater.py
+         and updatecheck.py on purpose: the updater must be able to start and roll back whatever state the package is in.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
          Same site design and tokens, no new colours. (Should)
@@ -856,9 +863,8 @@ with any check still to run on the server named.
     **Step 2 built** (22 Dec, PR #349): "Use the better copy" on Library > File check puts the better copy in the other
     one's place, so plays, likes, playlists and the cover stay, with an Undo. It is a press per song; an import doesn't
     swap by itself. The swap and its Undo were tried on beta 43 (22 Dec) and the main library was right at once.
-    Still to do, small: after a swap or its Undo, a listener with their own library keeps the other copy until the next
-    library sync (up to 8 minutes), because only the main library changes at once. Bring the listeners' libraries in
-    step right after either one, without getting in the way of a sync that is running.
+    *Built 22 Dec* (PR #377): a swap, a rename and the Undo of either reach the listeners' own libraries and the shared
+    collections right away. One swap and its Undo with a listener's app open **[PC]**.
 57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs
     it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
     (Navidrome's players already cover phones). The owner says keep out or plan it.
@@ -1042,8 +1048,10 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   #349 to #357 still need their browser checks **[PC]**.
 - Later on 22 Dec, PRs #358 to #371 are merged: 73 (#358), 65b (#360), 69 (#361 and #364), 31b areas 5 and 6 (#365, #370), 48i
   steps 3 and 4 (#366, #371), 41f step 1 (#367), 48h (#368) and the AcoustID user key (#369).
-- The original server ran an old copy of daily-mixes.py from its music folder, so its mixes missed every change since 11 Dec. The
-  switch to the app's own script waits for the owner's yes **[PC]**; until then 31b keeps every old name working.
+- The original server ran an old copy of daily-mixes.py from its music folder, so its mixes missed every change since 11 Dec.
+  Switched to the app's own script the same day; the old copy also hid that the taste sources were never read (42f, 74).
+- PRs #372 to #379 are merged: 41f step 2 (#372), 31b steps 1 to 3 (#373 to #375), the mix finder for every listener (#376),
+  55's follow-up (#377), 42f (#378) and 75, similar artists without Last.fm (#379).
 
 ### Changes this update (21 Dec 2026)
 

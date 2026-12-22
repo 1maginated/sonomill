@@ -43,7 +43,7 @@ class MovedOpsTest(unittest.TestCase):
             self.assertEqual(moved.module_for(old), mod)
             self.assertEqual(moved.module_for("./" + old), mod)
         self.assertEqual(moved.module_for(".\\backup.py"), "sonomill.ops.backup")
-        self.assertIsNone(moved.module_for("digest.py"))
+        self.assertIsNone(moved.module_for("sonopaths.py"))
         self.assertIsNone(moved.module_for("/somewhere/else/backup.py"))
         self.assertIsNone(moved.module_for("sonoweb/backup.py"))
 
@@ -55,14 +55,14 @@ class MovedOpsTest(unittest.TestCase):
         import scheduler
         argv = scheduler.command({"name": "backup", "run": "backup.py", "args": ["run"]})
         self.assertEqual(argv, [sys.executable, "-m", "sonomill.ops.backup", "run"])
-        argv = scheduler.command({"name": "digest", "run": "digest.py"})
-        self.assertEqual(argv[1], str(scheduler.HERE / "digest.py"))
+        argv = scheduler.command({"name": "paths", "run": "sonopaths.py"})
+        self.assertEqual(argv[1], str(scheduler.HERE / "sonopaths.py"))
 
     def test_scheduler_counts_a_moved_step_as_installed(self):
         import scheduler
         with mock.patch.object(scheduler, "HERE", Path("/nonexistent-sonomill-home")):
             self.assertTrue(scheduler.installed({"name": "backup", "run": "backup.py"}))
-            self.assertFalse(scheduler.installed({"name": "digest", "run": "digest.py"}))
+            self.assertFalse(scheduler.installed({"name": "paths", "run": "sonopaths.py"}))
 
     def test_every_shipped_step_is_installed(self):
         jobs = json.loads((REPO / "schedule.default.json").read_text(encoding="utf-8"))["jobs"]

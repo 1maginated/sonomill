@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import admin_setup  # noqa: E402
+from sonomill.settings import admin_setup  # noqa: E402
 from _fixtures import load_script  # noqa: E402
 
 NO_FIREFOX = "ERROR: could not find firefox cookies database in C:\\Users\\x\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles"

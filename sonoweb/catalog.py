@@ -70,7 +70,8 @@ def clear():
 
 
 def _load(paths):
-    import digest, ndread
+    import ndread
+    from sonomill.listening import digest
     res, ev = digest.read_last(digest.RESULTS), digest.read_last(digest.EVIDENCE)
     con = ndread.connect(row_factory=None)
     try:

@@ -113,7 +113,7 @@ class Ownership(_Tmp):
 
 class ActivityTags(_Tmp):
     def test_apply_changes_skips_and_holds(self):
-        import activity_tags as at
+        from sonomill.tags import activity_tags as at
         mine, theirs = self.song(MAIN, "aaaaaaaaaa1.mp3"), self.song("My Albums", "aaaaaaaaaa2.mp3")
         files = {"aaaaaaaaaa1": [mine], "aaaaaaaaaa2": [theirs]}
         genres = {str(mine): ["Pop"], str(theirs): ["Pop", "Study"]}
@@ -128,7 +128,7 @@ class ActivityTags(_Tmp):
         self.assertEqual(state["tags"]["Study"]["added"], ["aaaaaaaaaa1", "aaaaaaaaaa2"])
 
     def test_without_a_filter_nothing_changes(self):
-        import activity_tags as at
+        from sonomill.tags import activity_tags as at
         theirs = self.song("My Albums", "aaaaaaaaaa2.mp3")
         with mock.patch.object(at, "read_genres", return_value=["Pop"]), mock.patch.object(at, "write_genres") as wg:
             at.apply_changes({"aaaaaaaaaa2": [theirs]}, [("Study", {"aaaaaaaaaa2"})], {}, True, lambda m: None)
@@ -306,7 +306,7 @@ class LibraryTaggingSwitch(_Tmp):
 
 class GetStartedStep(unittest.TestCase):
     def test_own_songs_step(self):
-        import admin_setup as A
+        from sonomill.settings import admin_setup as A
         base = {"own_songs": 0, "tag_others_chosen": False, "tag_others": False}
 
         def step(**f):

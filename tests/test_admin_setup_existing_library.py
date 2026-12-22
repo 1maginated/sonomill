@@ -10,7 +10,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import admin_setup as A  # noqa: E402
+from sonomill.settings import admin_setup as A  # noqa: E402
 from tests.test_admin_setup import FRESH, READY, by_id  # noqa: E402
 
 LIBRARY = dict(FRESH, songs=True, sono_songs=False, own_songs=1000)     # a fresh install pointed at an existing library

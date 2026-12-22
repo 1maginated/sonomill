@@ -96,7 +96,7 @@ def library_genres(cache_path):
 
 
 def plays_since(uid, now, days):
-    import digest
+    from sonomill.listening import digest
     db = digest.load_db(uid)
     out = [digest.vid_of(p) for t, p in db["plays"] if now - float(t) <= days * 86400]
     try:

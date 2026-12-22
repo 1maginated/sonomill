@@ -28,7 +28,7 @@ import time
 from pathlib import Path
 
 from sonomill.mixes import brain_lists as brainreg
-import digest
+from sonomill.listening import digest
 from sonomill.discovery.recommend_apply import ND, KEYFILE, SNAPS
 
 HERE = Path(str(_sp.NAV))

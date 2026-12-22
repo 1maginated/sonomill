@@ -144,7 +144,7 @@ def check(rule):
 
 def tags():
     """The activity tags a rule can give, from Library > Activity tags."""
-    import activity_tags
+    from sonomill.tags import activity_tags
     return activity_tags.tag_names(_config())
 
 
@@ -395,7 +395,7 @@ def _songs_text(songs):
 
 
 def tag_songs(name, keys):
-    import activity_tags
+    from sonomill.tags import activity_tags
     try:
         got = activity_tags.tag_songs(name, keys, cfg=_config())
     except LookupError:
@@ -412,7 +412,7 @@ def last_tagged(st, rule):
 
 def untag(rule):
     """Take the tag off the songs a rule tagged last, only where Sonomill wrote it. -> (how many files, the tag), or None."""
-    import activity_tags
+    from sonomill.tags import activity_tags
     from config_lock import lock_config
     with lock_config(STATE):
         st = _state()

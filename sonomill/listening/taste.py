@@ -221,7 +221,7 @@ def build_tracks(songs, ids, matrix, skip_ids=()):
 
 def collect(now, uid=None):
     """Read everything for one user. -> (events, tracks, counts, extra) where extra holds ids/index/matrix for the dry run."""
-    import digest
+    from sonomill.listening import digest
     from sonomill.discovery import recommend
     from sonomill.listening import skipdata
     import users
@@ -423,7 +423,7 @@ def build(now=None, uid=None, state=None, cfg=None, glue=None):
 
 
 def save(profile, state, uid=None):
-    import digest
+    from sonomill.listening import digest
     digest.atomic_write(profile_path(uid), json.dumps(profile, ensure_ascii=False) + "\n")
     digest.atomic_write(_state_path(uid), state.to_json() + "\n")
     import users

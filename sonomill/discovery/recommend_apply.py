@@ -17,7 +17,7 @@ import argparse, hashlib, json, os, secrets, sys, time, urllib.parse, urllib.req
 from datetime import datetime
 from pathlib import Path
 
-import digest
+from sonomill.listening import digest
 
 PREFIX = "[Brain] "
 import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)

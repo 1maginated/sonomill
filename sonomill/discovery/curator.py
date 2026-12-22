@@ -40,7 +40,7 @@ HERE = sonomill.discovery.app_folder()
 from sonomill.mixes import brain_lists as brainreg
 import sonopaths as _sp   # 30 Nov 2026 (packaging): LLM_BASE
 import sonokeys            # 2 Dec 2026: keys come from Settings > Services and keys
-import digest
+from sonomill.listening import digest
 from sonomill.discovery import recommend
 
 import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)

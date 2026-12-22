@@ -30,7 +30,7 @@ import numpy as np
 import sonomill.discovery  # noqa: F401,E402  (puts the app folder on the import path)
 HERE = sonomill.discovery.app_folder()
 
-import digest
+from sonomill.listening import digest
 from sonomill.discovery import similar
 from sonomill.listening import skipdata
 

@@ -110,6 +110,12 @@ MOVED = {
     "playlistbox.py": "sonomill.mixes.playlistbox",
     "skew-report.py": "sonomill.mixes.skew_report",
     "songid.py": "sonomill.tags.songid",
+    # 22 Dec 2026: what was left next to those areas
+    "activity_tags.py": "sonomill.tags.activity_tags",
+    "admin_setup.py": "sonomill.settings.admin_setup",
+    "audiomuse_client.py": "sonomill.mixes.audiomuse",
+    "audiomuse_setup.py": "sonomill.mixes.audiomuse_setup",
+    "digest.py": "sonomill.listening.digest",
     # 22 Dec 2026, thirteenth area: fetching music (sonomill/fetch/)
     "extsources.py": "sonomill.fetch.extsources",
     "prune-removed.py": "sonomill.fetch.prune_removed",

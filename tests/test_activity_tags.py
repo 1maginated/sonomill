@@ -16,7 +16,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _fixtures import TempCase, load_script, make_mp3, tags, audio_digest  # noqa: E402
-import activity_tags as at  # noqa: E402
+from sonomill.tags import activity_tags as at  # noqa: E402
 
 
 class Config(unittest.TestCase):
