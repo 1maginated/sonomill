@@ -992,18 +992,26 @@ class Handler(BaseHTTPRequestHandler):
         name, pw = str(body.get("username") or "").strip(), str(body.get("password") or "")
         if not name or not pw:
             raise ApiError(400, "Enter your username and password.")
-        if is_blocked_login(name):                     # 7 Dec 2026 (SEC-02): the scripts' service account never signs in here
-            fail_add(ip)
-            log("sign-in refused for a blocked login from %s" % ip)
-            raise ApiError(401, "That username or password didn't work. It's the same login as your music app.")
         try:
             u = ndclient.login(name, pw)
         except ndclient.NDError as e:
             if e.code in (401, 403):
                 fail_add(ip)
-                log("sign-in refused from %s" % ip)
+                log("sign-in refused from %s: Navidrome said the username or password is wrong" % ip)
                 raise ApiError(401, "That username or password didn't work. It's the same login as your music app.")
+            if e.code == 429:                          # Navidrome's own limit, by default 5 sign-ins in 20 seconds per address
+                log("sign-in from %s: Navidrome allows no more sign-ins for the moment" % ip)
+                raise ApiError(429, "Navidrome is getting too many sign-ins at once. Your password may be fine: wait half a "
+                                    "minute and try again.")
+            log("sign-in from %s: no answer from Navidrome (%s)" % (ip, e))
             raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+        # 7 Dec 2026 (SEC-02): the scripts' service account and the blocked logins never sign in here. 22 Dec 2026: only
+        # somebody with the right password is told so; it used to read as a wrong password, which nobody could solve.
+        if is_blocked_login(name) or is_blocked_login(u["username"]):
+            fail_add(ip)
+            log("sign-in refused for a blocked login from %s" % ip)
+            raise ApiError(403, "That password is right, but this account isn't allowed to sign in here. It is either the one "
+                                "Sonomill's own jobs use or on the blocked list. Use your own account, or ask the admin.")
         if twostep.is_on(u["id"]):                     # 21 Dec 2026 (roadmap 56): the password was right; now the code
             log("sign-in %s from %s: password ok, waiting for the second step" % (u["username"], ip))
             return self._send(200, {"step": "code", "two_step": True, "ticket": ticket_new(u, ip)})

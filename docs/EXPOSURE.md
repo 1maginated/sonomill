@@ -253,5 +253,5 @@ Tailscale device (tagged devices carry no Tailscale identity headers). If the pa
 your own domain), `tailnet` or `local` keeps the admin dashboard off the open internet. To keep the Admin tab reachable
 there, ask admins for two-step sign-in: Listeners > Access > **Require it for admins** (`admin_web.require_two_step`) opens
 it only for admins who have it on. The listener
-page also never lets the scripts' service account sign in (`listener_web.blocked_logins`, on Listeners > Access, adds more names).
+page also never lets the scripts' service account sign in, and says so once its password is right (`listener_web.blocked_logins`, on Listeners > Access, adds more names).
 
