@@ -1,6 +1,6 @@
 """22 Dec 2026, cleanup stage 4: feedhealth, funnelstat, publicpath, diskguard, sysstat, gap-notice and deps-check live in
-sonomill/ops/. diskguard, funnelstat, publicpath and gap-notice keep an old file, run by a task (boot-check.ps1, run-digest.ps1,
-the direct path's task); the other names work in the schedule and `sonomill script`."""
+sonomill/ops/. all but sysstat keep an old file, run by a task (boot-check.ps1, run-digest.ps1, the direct path's task) or
+used by a server's own scripts; sysstat's name works in the schedule and `sonomill script`."""
 import json
 import os
 import subprocess

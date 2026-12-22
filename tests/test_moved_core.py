@@ -1,7 +1,7 @@
 """22 Dec 2026, cleanup stage 4, fourteenth area: the parts every other part reads (durable, config_lock, dbsnap, safepath,
 songkey, sonokeys, users, ndread) moved to sonomill/core/. The original server's music folder holds older copies of a few scripts, and
-people have scripts of their own, so ndread, songkey and users must still work: imported, imported from, and run by path. The
-other five had no such caller and lost their files (22 Dec 2026, test_root_files.py)."""
+people have scripts of their own, so dbsnap, ndread, songkey, sonokeys and users must still work: imported, imported from, and run by
+path. The other three had no such caller and lost their files (22 Dec 2026, test_root_files.py)."""
 import importlib
 import json
 import os

@@ -1,5 +1,5 @@
 """22 Dec 2026, cleanup stage 4: the app folder keeps an old script file only while something outside the package starts it or
-imports it by that name. The other 50 forwarders are gone; their names still work in a schedule and in `sonomill script`."""
+imports it by that name. The other 45 forwarders are gone; their names still work in a schedule and in `sonomill script`."""
 import os
 import re
 import subprocess
@@ -42,6 +42,11 @@ KEPT = {
     "publicpath.py": "docs/EXPOSURE.md had people make a Windows task that runs it every minute",
     "embed-songs.py": "nothing here starts it at night, so a server's own task may", "embed-opening.py": "the same",
     "model-compare.py": "a server's own run-model-compare.ps1 runs it",
+    # found on a real server (22 Dec 2026): scripts of its own that updates never touch
+    "deps-check.py": "a server's own backup script runs it first, and stops without it",
+    "brain_radio.py": "a server's own Brain Radio job imports it",
+    "dbsnap.py": "scripts an admin runs by hand import it", "feedhealth.py": "scripts an admin runs by hand import it",
+    "sonokeys.py": "scripts an admin runs by hand import it",
 }
 GONE = sorted(n for n in moved.MOVED if n not in KEPT)
 HISTORY = ("CHANGELOG.md", "docs/ROADMAP.md", "docs/designs/", "changelog.d/", "tests/")
@@ -65,7 +70,7 @@ class RootFiles(unittest.TestCase):
     def test_a_name_without_a_file_still_runs(self):
         from sonomill import cli
         from sonomill.ops import scheduler
-        self.assertGreaterEqual(len(GONE), 50)
+        self.assertGreaterEqual(len(GONE), 45)
         for old in GONE:
             mod = moved.module_for(old)
             self.assertTrue((REPO / (mod.replace(".", "/") + ".py")).is_file(), mod)
