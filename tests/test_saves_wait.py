@@ -142,13 +142,13 @@ class HalfDone(Folder):
         import sqlite3
         db = self.tmp / "nd.db"
         con = sqlite3.connect(db)
-        con.execute("create table media_file (path text, missing int, artist text, title text, library_id int)")
-        con.executemany("insert into media_file values (?, ?, ?, ?, 1)", [(tuple(p) + ("", ""))[:4] for p in paths])
+        con.execute("create table media_file (path text, missing int)")
+        con.executemany("insert into media_file values (?, ?)", [p[:2] for p in paths])
         con.commit()
         con.close()
-        import ndread
-        one_library = lambda alias="", uid=None, con=None, own_only=False: (" library_id in (?) ", [1])
-        for where, k, v in ((E, "DB_COPY", db), (E, "LIBRARY_DIR", self.tmp), (ndread, "lib_sql", one_library)):
+        tracks = [(artist, title, None, path) for path, _missing, artist, title in ((tuple(p) + ("", ""))[:4] for p in paths)]
+        for where, k, v in ((E, "DB_COPY", db), (E, "LIBRARY_DIR", self.tmp),
+                            (E.DiscoveryEngine, "get_library_tracks", lambda engine: tracks)):
             p = mock.patch.object(where, k, v)
             p.start()
             self.addCleanup(p.stop)
