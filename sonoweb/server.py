@@ -1317,7 +1317,10 @@ class Handler(BaseHTTPRequestHandler):
             if not songsearch.allowed(s["user"]["id"]):
                 raise ApiError(429, "That's a lot of searches. Wait a minute and try again.")
             from sonoweb import albums
-            rows = albums.search(term)
+            try:
+                rows = albums.search(term)
+            except albums.NoAnswer as e:               # not the same as "no albums found"
+                raise ApiError(503, str(e))
             try:
                 have = albums.server_albums(ndclient.Subsonic(s["user"]), term)
             except ndclient.NDError:

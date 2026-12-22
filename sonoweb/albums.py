@@ -27,13 +27,19 @@ def _credit(ac):
     return release_get._credit(ac)
 
 
+class NoAnswer(RuntimeError):
+    """MusicBrainz didn't answer (busy, rate limited, offline). Never the same as "no album like that"."""
+
+
 def search(q, mb=None, n=10):
-    """MusicBrainz albums and EPs for the words, best match first. [] when MusicBrainz doesn't answer."""
+    """MusicBrainz albums and EPs for the words, best match first. NoAnswer when MusicBrainz doesn't answer."""
     q = " ".join(str(q or "").split())[:120]
     if not q:
         return []
     mb = mb or _mb_default
-    ans = mb("release-group", {"query": q.replace('"', ""), "limit": 25}) or {}
+    ans = mb("release-group", {"query": q.replace('"', ""), "limit": 25})
+    if not isinstance(ans, dict) or ans.get("_error"):
+        raise NoAnswer("The album search didn't answer just now. Try again in a minute.")
     out, seen = [], set()
     for rg in ans.get("release-groups") or []:
         rid = str(rg.get("id") or "")

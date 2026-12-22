@@ -45,6 +45,11 @@ class Search(unittest.TestCase):
         self.assertEqual(rows[0]["year"], "2012")
         self.assertEqual(albums.search("  ", mb=mb_answer), [])
 
+    def test_no_answer_is_not_no_albums(self):
+        for bad in ({"_error": "HTTPError"}, None):
+            with self.assertRaises(albums.NoAnswer):
+                albums.search("kendrick", mb=lambda *a, **k: bad)
+
     def test_already_here(self):
         rows = albums.search("kendrick", mb=mb_answer)
         get, here = albums.fold_here(rows, [("Kendrick Lamar", "good kid, m.A.A.d city (Deluxe Edition)")])
