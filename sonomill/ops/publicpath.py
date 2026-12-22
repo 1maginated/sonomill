@@ -272,7 +272,7 @@ def front_probe(timeout=5.0):
 def status():
     _refresh()
     v = {"configured": False, "service": False, "ddns_task": None, "dns_ok": None, "https_ok": False,
-         "cert_days": None, "error": None, "port": port(), "enabled": ENABLED}
+         "cert_days": None, "error": None, "port": port(), "local_port": LOCAL_PORT, "enabled": ENABLED}
     host = _host()
     if not host or not (CADDY / "Caddyfile").exists():
         return v

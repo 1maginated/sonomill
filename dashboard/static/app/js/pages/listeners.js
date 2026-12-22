@@ -12,7 +12,6 @@ import { previewLink } from '../ui/previewlink.js';
 import { section, bodyOf, subOf, metaOf, put, text, num, unavailable, watchPanel, waiting, tickWaits, freshness, ago, checkRow } from '../ui/sections.js';
 
 const PID = 'listeners';
-const RUNBOOK = 'C:\\navidrome\\docs\\MULTI_USER_RUNBOOK.md';
 
 // one write: ask the server, show its confirmation sentence if it wants one, then send again with confirmed: true
 async function act(action, body) {
@@ -179,10 +178,13 @@ function welcomeBox(r) {
     <div class="lx-btns"><button type="button" class="btn pri" data-copymsg="${esc(r.welcome || '')}">Copy message</button>${r.password ? `<button type="button" class="btn" data-copy="${esc(r.password)}" data-what="Password">Copy password</button>` : ''}<button type="button" class="btn" data-hide>Hide</button></div></div>`;
 }
 
+// The app the welcome message is written for (config.json "players" "onboarding_player"); '' = any Subsonic app.
+const playerOf = d => d.player || { app: '', rows: [] };
 function ampTable(d) {
-  return `<div class="tw"><table><thead><tr><th>AmpSonic setting</th><th>Set to</th><th>Why</th></tr></thead><tbody>${(d.ampsonic || []).map(a =>
+  const p = playerOf(d);
+  return `<div class="tw"><table><thead><tr><th>${p.app ? esc(p.app) + ' setting' : 'Setting'}</th><th>Set to</th><th>Why</th></tr></thead><tbody>${p.rows.map(a =>
     `<tr><td data-h="Setting"><b>${esc(a.setting)}</b>${a.must ? ' <span class="tag solid">important</span>' : ''}</td><td data-h="Set to">${esc(a.value)}</td><td data-h="Why"><span class="muted">${esc(a.why)}</span></td></tr>`).join('')}</tbody></table></div>
-    <p class="muted lx-gap">The welcome message lists these for them. Other Subsonic apps (Symfonium, play:Sub, Substreamer, Feishin) have the same switches under other names; the play-reporting one matters in every app.</p>`;
+    <p class="muted lx-gap">The welcome message lists these for them. ${p.app ? 'Other Subsonic apps have the same switches under other names' : 'Any Subsonic app works (AmpSonic, Symfonium, play:Sub, Substreamer, Feishin), and each names its switches differently'}; the play-reporting one matters in every app.</p>`;
 }
 
 function addTab(d, st) {
@@ -190,13 +192,15 @@ function addTab(d, st) {
   let n = 2; while (used.has('u' + n)) n++;
   const nd = `http://${d.server_ip}:4533/app/#/user`;
   const create = st.mode !== 'existing';
+  const { app, rows } = playerOf(d);
+  const report = (rows.filter(r => r.must)[1] || { setting: 'reporting plays to the server (scrobbling)' }).setting;   // row 1 is the server itself
   const overview = `<ol class="lx-steps" style="list-style:none;padding-left:0">
     <li><b>1. Before you start:</b> every line under <i>Safety checks</i> should be green. Red ones stop the add and say what to fix.</li>
     <li><b>2. Fill in the form</b> and press ${create ? '<b>Create account and add</b>' : '<b>Add listener</b>'}. It asks first and lists what it will do. ${create
       ? 'Sonomill backs up navidrome.db, makes their Navidrome account (a normal user, not admin), registers them and gives them their own library, so they never see your music.'
       : 'Their account must already exist in Navidrome as a normal user.'}</li>
-    <li><b>3. Send them the welcome message</b> it shows (server link, login, password, AmpSonic settings): copy it into a private chat. The password is shown only once.</li>
-    <li><b>4. They set up AmpSonic</b> with the settings below. The one that matters: <b>Report completed plays to server</b>.</li>
+    <li><b>3. Send them the welcome message</b> it shows (server link, login, password, app settings): copy it into a private chat. The password is shown only once.</li>
+    <li><b>4. They set up ${app ? esc(app) : 'their music app'}</b> with the settings below. The one that matters: <b>${esc(report)}</b>.</li>
     <li><b>5. Check:</b> after they have played a few songs, press <b>Check setup</b> on their card; every line should be ok. ${d.multiuser ? '' : 'Then switch <b>Multi-user</b> on (Access tab): their songs arrive over the next sync runs, their lists after the 3:30 digest.'}</li></ol>`;
   const pick = d.candidates.length
     ? `<select class="inp" id="lx-login" aria-label="Their Navidrome account">${d.candidates.map(c => `<option value="${esc(c.login)}">${esc(c.login)}${c.name && c.name !== c.login ? ' (' + esc(c.name) + ')' : ''}</option>`).join('')}</select>`
@@ -232,7 +236,7 @@ function addTab(d, st) {
     section({ id: 'pre', ic: 'shield', title: 'Safety checks', sub: 'step 1: read-only, run again before anything is written', cls: 'full',
       body: `<div class="cks" id="lx-pre">${preBox(d, st)}</div><div class="lx-btns"><button type="button" class="btn" data-do="precheck">Check again</button></div>` }) +
     section({ id: 'form', ic: 'plus', title: 'Add someone', sub: 'step 2: shows what it will do, then asks', cls: 'full', body: form }) +
-    section({ id: 'amp', ic: 'headphones', title: 'AmpSonic settings', sub: 'step 4: what they turn on in the app', cls: 'full', body: ampTable(d) });
+    section({ id: 'amp', ic: 'headphones', title: `${app || 'Music app'} settings`, sub: 'step 4: what they turn on in the app', cls: 'full', body: ampTable(d) });
 }
 
 // ---------------------------------------------------------------- Access
@@ -247,7 +251,7 @@ function fastPath(d) {
     : f.redirect && f.to_port === f.port ? { l: 'ok', t: `Songs go direct on outside port ${f.port}.` }
     : { l: 'info', t: `Port ${f.port} answers; the redirect turns on at the next sync.` };
   const sync = f.sync_age_min == null ? 'no sync reported yet' : `last sync ${f.sync_age_min < 1 ? 'under a minute' : Math.round(f.sync_age_min) + ' min'} ago`;
-  const steps = `<ol class="lx-steps lx-gap"><li>Open your router: <b>Forward Rules &gt; PCP Configuration</b>, and read <b>External Port</b> on the row for this PC's LAN address, internal port 8443.</li>
+  const steps = `<ol class="lx-steps lx-gap"><li>Open your router's port mapping page (its name differs per router, for example <b>Forward Rules &gt; PCP Configuration</b>), and read the outside or <b>External Port</b> on the row for this PC's LAN address and internal port ${esc(String(f.local_port || 8443))}.</li>
     <li>Type it below and press <b>Save port</b>. It is checked from outside and songs switch to it at once; nothing to restart.</li>
     <li>Listeners change nothing: they only ever use the Funnel address.</li></ol>`;
   return section({ id: 'fast', ic: 'zap', title: 'Fast song path', sub: `outside port ${f.port}; ${sync}`, cls: 'full',
@@ -325,7 +329,7 @@ function accessTab(d) {
   const checks = d.checks.map(c => checkRow(c)).join('');
   const grant = `<p class="muted">Tailscale admin console, Access controls: replace any allow-all rule (<code>"src": ["*"]</code>) with this, keeping your ssh and tagOwners sections. Then Machines, this PC, Share, with their e-mail.</p>
     <pre class="logview lx-out">${esc(d.grant)}</pre><div class="lx-btns"><button type="button" class="btn" data-do="copygrant">Copy grant</button></div>
-    <p class="muted lx-gap">Test from their device: <code>Test-NetConnection ${esc(d.server_ip)} -Port 4533</code> and <code>-Port 8766</code> must work; 4540, 2283, 22, 445, 3389 and 8085 must fail. Steps: ${esc(RUNBOOK)}, step A.</p>`;
+    <p class="muted lx-gap">Test from their device: <code>Test-NetConnection ${esc(d.server_ip)} -Port 4533</code> and <code>-Port 8766</code> must work; ${Number(d.dash_port) || 4540}, 2283, 22, 445, 3389 and 8085 must fail.</p>`;
   return section({ id: 'sw', ic: 'power', title: 'Switches', sub: 'each one asks before it changes anything', cls: 'full', body: sw + '<div class="lx-res" aria-live="polite"></div>' }) +
     fastPath(d) +
     // 9 Dec 2026: without Tailscale there is no tailnet to pick devices from. 10 Dec 2026: the box is left out then (the

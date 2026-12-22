@@ -360,7 +360,7 @@
   }
 
   function sourcesMini(list) {
-    const body = Array.isArray(list) ? (list.length ? `<ul class="rows">${list.slice(0, 4).map((s) => `<li><span class="glyph" aria-hidden="true">${/sound/i.test(s.platform_name || "") ? ICON.cloud : /band|deezer/i.test(s.platform_name || "") ? ICON.list : ICON.yt}</span>
+    const body = Array.isArray(list) ? (list.length ? `<ul class="rows said">${list.slice(0, 4).map((s) => `<li><span class="glyph" aria-hidden="true">${/sound/i.test(s.platform_name || "") ? ICON.cloud : /band|deezer/i.test(s.platform_name || "") ? ICON.list : ICON.yt}</span>
         <div class="what"><b>${h(s.name)}</b><span>${h(s.platform_name)}${s.songs != null ? " · " + nf(s.songs) + " songs" : ""}</span></div>
         <span class="status ${h(s.state)}"><span class="dot ${h(s.state)}" aria-hidden="true"></span>${h(s.text)}</span></li>`).join("")}</ul>`
       : `<p class="calm">No playlists yet. Add one under You and its songs arrive in your library.</p>`) : unavailable(list);

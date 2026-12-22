@@ -167,6 +167,9 @@ select { min-height: 44px; border-radius: var(--r-pill); border: 1px solid var(-
 .rows .what b, .rows .what > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rows .what > span { color: var(--muted); font-size: var(--fs-body); }
 .rows .status { display: inline-flex; align-items: center; gap: 6px; }
+/* a playlist's status is a sentence ("Not read yet. The main playlist sync reads it ..."): under its name, and it may wrap */
+.rows.said .glyph { grid-row: 1 / span 2; }
+.rows.said .status { grid-column: 2 / -1; justify-self: start; white-space: normal; border-radius: 12px; }
 .detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
 .hcard { padding: var(--s5); }
 .hcard.wide, .detail .wide { grid-column: 1 / -1; }
