@@ -232,7 +232,13 @@ def analyse(now, count, keep_all=False, uid=None):
         youtube_plays = [(float(t), sid) for t, sid in ytlistens.plays(now, uid=uid) if sid in songs]
     except Exception:
         pass
-    taste_plays = server_plays + youtube_plays
+    mix_plays = []
+    try:  # 22 Dec 2026 (roadmap 48i step 3): the songs heard inside the video mixes this listener played
+        from sonomill.listening import mixsongs
+        mix_plays = [(float(t), sid) for t, sid in mixsongs.plays(now, uid=uid) if sid in songs]
+    except Exception:
+        pass
+    taste_plays = server_plays + youtube_plays + mix_plays
     if not taste_plays:
         raise NoHistoryYet("no matched Navidrome or YouTube listening history exists yet")
     annotations = {nd2vid[mid]: {"plays": int(pc or 0), "starred": bool(st), "rating": int(rate or 0)}

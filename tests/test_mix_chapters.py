@@ -5,6 +5,7 @@ mix-detect reads them for every track of 6 min or more and classes a file with 2
     python -m unittest tests.test_mix_chapters -v
 """
 import csv
+import json
 import os
 import shutil
 import sqlite3
@@ -113,6 +114,7 @@ class FullRun(TempCase):
         for p in (mock.patch.object(md, "db_copy", copy), mock.patch.dict(sys.modules, {"ndread": fake_nd}),
                   mock.patch.object(md, "OUT_TSV", self.out / "mix-candidates.tsv"),
                   mock.patch.object(md, "OUT_MD", self.out / "mix-candidates.md"),
+                  mock.patch.object(md, "OUT_CHAPTERS", self.out / "mix-chapters.json"),
                   mock.patch.object(formats, "chapters", chapters)):
             p.start()
             self.addCleanup(p.stop)
@@ -126,6 +128,9 @@ class FullRun(TempCase):
         self.assertEqual((rows["m2"]["class"], rows["m2"]["chapters"]), ("long_song", "0"))
         self.assertNotIn("m3", rows)
         self.assertEqual(sorted(self.read), ["longsong001.flac", "mixvid00001.mp3"])
+        items = json.loads((self.out / "mix-chapters.json").read_text(encoding="utf-8"))["items"]
+        self.assertEqual(items, {"mixvid00001": {"title": "Chill evening", "artist": "Uploader", "seconds": 3600,
+                                                 "chapters": [[0, "a"], [200, "b"], [400, "c"]]}})
         self.assertIn("Files with 2 or more chapters: 1.", (self.out / "mix-candidates.md").read_text(encoding="utf-8"))
 
 

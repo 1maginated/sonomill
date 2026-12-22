@@ -182,6 +182,12 @@ def play_counts(uid=None):
                 counts[sid] = counts.get(sid, 0) + 1
         except Exception:
             pass
+        try:  # 22 Dec 2026 (roadmap 48i step 3): the songs heard inside video mixes
+            from sonomill.listening import mixsongs
+            for _t, sid in mixsongs.plays(now=None, uid=uid):
+                counts[sid] = counts.get(sid, 0) + 1
+        except Exception:
+            pass
     except Exception:
         counts = {}
     _plays["counts"][uid] = counts

@@ -1,0 +1,1 @@
+- Long mixes in formats other than MP3 (FLAC, M4A, Opus) are now kept out of single-song lists too, as MP3 mixes already were.

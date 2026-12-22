@@ -217,6 +217,19 @@ class Plan(PlanCase):
         self.assertEqual(eng.state["tracks"][vid(30)]["slot"], "listen")
         self.assertTrue({t["slot"] for t in eng.state["tracks"].values()} <= {"listen", "match", "fresh", "version", "fallback"})
 
+    def test_songs_heard_in_a_video_mix_are_offered_on_their_own_a_few_a_week(self):
+        rows = ["artist\ttitle\tplays\tdays\tfirst\tlast\turl\tfrom"]
+        lookups = {}
+        for i in range(8):
+            rows.append("Set Artist%d\tSet Song%d\t2\t2\t2026-11-20\t2026-11-22\t\tmix" % (i, i))
+            lookups["ytsearch5:Set Artist%d Set Song%d audio" % (i, i)] = [
+                (vid(40 + i), 200, "Best Of", "Another tune"), (vid(50 + i), 200, "Set Artist%d" % i, "Set Song%d (Slowed)" % i),
+                (vid(60 + i), 200, "Set Artist%d" % i, "Set Artist%d - Set Song%d" % (i, i))]
+        (self.tmp / "live.tsv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        _rc, eng = self.run_plan(FakeYtdlp(lookups=lookups), [], apply=True)
+        got = {v: t for v, t in eng.state["tracks"].items() if t["source"] == "video-mix"}
+        self.assertEqual(sorted(got), [vid(60 + i) for i in range(d.MIX_SONG_CAP)], "the song itself, not another tune or a slowed copy")
+
     def test_bad_browser_split_is_named_from_the_real_title(self):
         (self.tmp / "live.tsv").write_text(
             "artist\ttitle\tplays\tdays\tfirst\tlast\turl\nMONTAGEM X (Blue Lock manga\tanime edit)\t5\t4\t2026-11-18\t2026-11-23\thttps://youtu.be/%s\n" % vid(31),

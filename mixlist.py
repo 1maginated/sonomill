@@ -229,7 +229,8 @@ def build():
         con.close()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    stem = lambda p: str(p).replace("\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    import songkey   # 22 Dec 2026: the key Daily mixes and Radio look songs up by, so a FLAC mix is found too (same for an MP3)
+    stem = songkey.of
     items = [{"stem": stem(path[r["id"]]), "class": r["class"], "minutes": r.get("minutes"), "title": r.get("title", "")[:90]}
              for r in rows if r.get("id") in path]
     # 20 Nov 2026 owner rule: a title with both "amv" and "edit" is an anime video edit, not music. Kept out of the same lists;

@@ -58,6 +58,7 @@ STATE_LOCK_FILE = DIGEST_DIR / "state-write.lock"
 TZ_OFFSET = _sp.TZ          # 10 Dec 2026: config "timezone" (was a fixed UTC-4, Trinidad)
 # Trial songs per week: the owner's 20 (decision 15 Nov 2026); another user's budget from users.json (default 10).
 WEEKLY_CAP = int(_users.get(_users.current())["budgets"].get("trial_per_week") or 20)
+MIX_SONG_CAP = 5   # 22 Dec 2026 (roadmap 48i step 3): at most this many of a week's songs come from the video mixes you played
 # 24 Nov 2026 (DSC-03 b): the judge read a hardcoded 14 days and ignored the Listeners card's "Trial length (days)".
 TRIAL_DAYS = int(_users.get(_users.current())["budgets"].get("trial_days") or 14)
 
@@ -1046,14 +1047,32 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
         skip("", art, tit, src, last)
         return None
 
+    def same_version(artist, title):
+        """_same_song(), and the same version too: a slowed song heard in a mix isn't answered with the original."""
+        same = _same_song(artist, title)
+        if not ident:
+            return same
+        want = ident[0].version(ident[0].fold(title))[:2]
+        return lambda vtit, ch: same(vtit, ch) and ident[0].version(ident[0].fold(vtit))[:2] == want
+
     # 1. Songs you replayed in the browser lately go first (unchanged; the only source the owner liked on 23 Nov).
+    # 22 Dec 2026 (roadmap 48i step 3): a song heard inside a video mix you played (the "from" column says "mix") is offered on
+    # its own, as an upload of that same song only (a search for a chapter's name can land on the mix itself), a few a week.
     for d in _read_tsv(CANDIDATES_TSV):
         if len(planned) >= cap_left:
             break
-        if d.get("title"):
-            r = resolve(d.get("artist", ""), d["title"], d.get("url"), "youtube-live")
+        if not d.get("title"):
+            continue
+        if d.get("from") == "mix":
+            if sum(1 for t in in_cohort + planned if t.get("source") == "video-mix") >= MIX_SONG_CAP:
+                continue
+            r = resolve(d.get("artist", ""), d["title"], None, "video-mix", strict=same_version(d.get("artist", ""), d["title"]))
             if r:
-                take(r[0], r[1], r[2], "youtube-live", "listen", {"channel": r[3]})
+                take(r[0], r[1], r[2], "video-mix", "listen", {"channel": r[3]})
+            continue
+        r = resolve(d.get("artist", ""), d["title"], d.get("url"), "youtube-live")
+        if r:
+            take(r[0], r[1], r[2], "youtube-live", "listen", {"channel": r[3]})
 
     # 2. YouTube Mix radios of your own seed songs.
     src_seeds: list = []
