@@ -11,6 +11,8 @@ sys.path.insert(0, str(ROOT / "dashboard"))
 
 from sonomill.worker import settings as WS  # noqa: E402
 from sonomill.worker import rules as WR  # noqa: E402
+from sonomill.worker import free as WF  # noqa: E402
+from sonomill.worker import version as WV  # noqa: E402
 
 
 class Base(unittest.TestCase):
@@ -20,8 +22,10 @@ class Base(unittest.TestCase):
         self.cfg = Path(self.tmp.name) / "config.json"
         self.cfg.write_text(json.dumps({"laptop_ip": "10.0.0.5"}), encoding="utf-8")
         self.gate = Path(self.tmp.name) / "covers-gate.json"
-        for name, val in (("CONFIG", self.cfg), ("GATE_CFG", self.gate)):
-            p = mock.patch.object(WS, name, val)
+        for mod, name, val in ((WS, "CONFIG", self.cfg), (WS, "GATE_CFG", self.gate),
+                               (WV, "SEEN", Path(self.tmp.name) / "worker-seen.json"),        # not the real ones
+                               (WF, "STATE", str(Path(self.tmp.name) / "worker-loaded.json"))):
+            p = mock.patch.object(mod, name, val)
             p.start()
             self.addCleanup(p.stop)
         WS._cache["v"] = None

@@ -1,0 +1,1 @@
+- `--help` on artist-evidence.py, artist-new.py and tagclean.py prints what the script does. Before, the first two ignored it and did their work, and the tests ran them that way.

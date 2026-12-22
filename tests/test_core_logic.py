@@ -164,6 +164,7 @@ class DashboardAccess(unittest.TestCase):
 
     def _h(self, ip, host):
         import server
+        server.LOG = server.Path(server.os.devnull)   # not the real dashboard.log of the folder the tests run in
         h = server.Handler.__new__(server.Handler)
         h.client_address, h.headers = (ip, 5555), {"Host": host}
         return h
@@ -177,6 +178,7 @@ class DashboardAccess(unittest.TestCase):
     def test_tailnet_range(self):
         # 30 Nov 2026 (release prep): independent of this server's users.json owner_device_ips list
         import server
+        server.LOG = server.Path(server.os.devnull)   # not the real dashboard.log of the folder the tests run in
         from unittest import mock
         ip5, ip9 = ".".join(("100", "64", "0", "5")), ".".join(("100", "64", "0", "9"))   # built, so the export scrub leaves them
         with mock.patch.object(server, "_owner_device_ips", lambda: []):

@@ -228,6 +228,9 @@ def read_tsv(path):
 
 
 def main():
+    if {"-h", "--help"} & set(sys.argv[1:]):    # asking what it does must not do it
+        print("usage: artist-evidence.py\n\n" + __doc__)
+        return 0
     protected = load_protected()
     meta, results = read_jsonl(META), read_jsonl(RESULTS)
     ai_ok, ai_ids = {}, set()

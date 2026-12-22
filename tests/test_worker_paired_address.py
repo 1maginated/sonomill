@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "dashboard"))
 
 from sonomill.worker import settings as WS  # noqa: E402
+from sonomill.worker import version as WV  # noqa: E402
 
 
 class PairedAddressTest(unittest.TestCase):
@@ -29,6 +30,7 @@ class PairedAddressTest(unittest.TestCase):
         for p in (mock.patch.object(WS, "CONFIG", self.cfg), mock.patch.object(WS, "GATE_CFG", self.gate),
                   mock.patch.object(self.LL, "GATE_CFG", str(self.gate)),
                   mock.patch.object(self.LL.LC, "_headers", return_value={}),
+                  mock.patch.object(WV, "SEEN", Path(self.tmp.name) / "worker-seen.json"),        # not the real one
                   mock.patch.dict(os.environ, env, clear=True)):
             p.start()
             self.addCleanup(p.stop)
@@ -53,34 +55,34 @@ class PairedAddressTest(unittest.TestCase):
         return seen
 
     def test_a_paired_worker_is_checked_at_its_paired_address(self):
-        self.config(laptop_ip="100.73.221.87", laptop_agent_port="8189")
+        self.config(laptop_ip="100.64.0.87", laptop_agent_port="8189")
         seen = self.urls()
         status = [u for u in seen if "/status" in u]
-        self.assertTrue(status and status[0].startswith("http://100.73.221.87:8189/status"), seen)
+        self.assertTrue(status and status[0].startswith("http://100.64.0.87:8189/status"), seen)
         self.assertFalse([u for u in seen if "10.0.0.9" in u], seen)
 
     def test_comfyui_follows_the_paired_address_and_keeps_its_port(self):
-        self.config(laptop_ip="100.73.221.87", laptop_agent_port="8189")
-        self.assertTrue([u for u in self.urls() if u.startswith("http://100.73.221.87:8188/queue")])
+        self.config(laptop_ip="100.64.0.87", laptop_agent_port="8189")
+        self.assertTrue([u for u in self.urls() if u.startswith("http://100.64.0.87:8188/queue")])
 
     def test_pairing_counts_without_a_restart(self):
         self.config(laptop_ip="10.0.0.9")
         self.assertTrue(self.LL._worker_urls(self.LL._cfg()[0])[0].startswith("http://10.0.0.9:8190"))
-        self.config(laptop_ip="100.73.221.87", laptop_agent_port="8200")
-        self.assertEqual(self.LL._worker_urls(self.LL._cfg()[0])[0], "http://100.73.221.87:8200")
+        self.config(laptop_ip="100.64.0.87", laptop_agent_port="8200")
+        self.assertEqual(self.LL._worker_urls(self.LL._cfg()[0])[0], "http://100.64.0.87:8200")
 
     def test_an_unpaired_hand_set_address_still_works(self):
         self.config(laptop_ip="127.0.0.1")
         self.assertTrue([u for u in self.urls() if u.startswith("http://10.0.0.9:8190/status")])
 
     def test_the_environment_wins(self):
-        self.config(laptop_ip="100.73.221.87", laptop_agent_port="8189")
+        self.config(laptop_ip="100.64.0.87", laptop_agent_port="8189")
         with mock.patch.dict(os.environ, {"LAPTOP_AGENT_HOST": "10.1.1.1", "LAPTOP_AGENT_PORT": "8300"}):
             self.assertEqual(self.LL._worker_urls(self.LL._cfg()[0])[0], "http://10.1.1.1:8300")
 
     def test_a_bad_paired_port_falls_back_to_the_default(self):
-        self.config(laptop_ip="100.73.221.87", laptop_agent_port="99999")
-        self.assertEqual(self.LL._worker_urls(self.LL._cfg()[0])[0], "http://100.73.221.87:8189")
+        self.config(laptop_ip="100.64.0.87", laptop_agent_port="99999")
+        self.assertEqual(self.LL._worker_urls(self.LL._cfg()[0])[0], "http://100.64.0.87:8189")
 
 
 if __name__ == "__main__":

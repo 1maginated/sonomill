@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "dashboard"))
 sys.path.insert(0, str(ROOT))
 
 import server  # noqa: E402
+server.LOG = server.Path(server.os.devnull)   # not the real dashboard.log of the folder the tests run in
 
 
 def handler(body, command="POST", length=None):
