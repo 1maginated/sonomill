@@ -134,6 +134,49 @@ class WatchTest(Base):
             self.assertEqual(WF.watch_once(now=1100), "in use")
 
 
+    def test_a_worker_that_is_off_is_logged_once(self):
+        """22 Dec 2026: with the laptop off, the same line went into the dashboard's log twice a minute."""
+        said = []
+        WF._unanswered[0] = None
+        WF.mark("lms", name="gemma", url=LAPTOP_LMS, now=1000)
+        with mock.patch.object(self.LL, "check", return_value=(True, [])):
+            with self.fake_post(fail=OSError("off")):
+                for now in (3000, 3030, 3060):
+                    WF.watch_once(now=now, log=said.append)
+            self.assertEqual(len(said), 1, said)
+            self.assertIn("will try again", said[0])
+            with self.fake_post():
+                WF.watch_once(now=3090, log=said.append)
+            self.assertEqual(len(said), 2, said)                         # it answered: that is news
+            WF.mark("lms", name="gemma", url=LAPTOP_LMS, now=4000)
+            with self.fake_post(fail=OSError("off")):
+                WF.watch_once(now=6000, log=said.append)
+            self.assertEqual(len(said), 3, said)                         # and so is the next time it is off
+        self.assertEqual(len(self.posts), 1)
+
+    def test_gives_up_after_a_week_without_an_answer(self):
+        day = 86400
+        said = []
+        WF.mark("lms", name="BIG", url=LAPTOP_LMS, now=1000)
+        WF.mark("link", name="old", now=1000)
+        WF.mark("comfy", url=LAPTOP, now=1000 + 3 * day)
+        with mock.patch.object(self.LL, "check", return_value=(True, [])), \
+                mock.patch.object(WF, "link_unload", return_value=(False, "will try again")), \
+                self.fake_post(fail=OSError("off")):
+            WF.watch_once(now=1000 + 6 * day, log=said.append)
+            self.assertEqual(sorted(WF.load()), ["comfy", "link", "lms"])
+            WF.watch_once(now=1010 + 7 * day, log=said.append)
+            self.assertEqual(sorted(WF.load()), ["comfy"])
+            self.assertTrue(any("BIG at http://10.0.0.5:1234" in s and "7 days" in s for s in said), said)
+            WF.watch_once(now=1010 + 10 * day, log=said.append)
+        self.assertEqual(WF.load(), {})
+
+    def test_giving_up_reads_a_damaged_note(self):
+        Path(WF.STATE).write_text(json.dumps({"comfy": {"http://x": 5}, "link": {"m": "soon"}, "lms": {"http://y": {}}}))
+        self.assertEqual(sorted(WF.give_up(1e9)), ["ComfyUI at http://x", "m"])
+        self.assertEqual(WF.load(), {})
+
+
 class GuardTest(Base):
     def setUp(self):
         super().setUp()

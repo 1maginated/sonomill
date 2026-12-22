@@ -19,6 +19,8 @@ When it unloads (free()):
   - nobody has used it for unload_idle_min minutes (worker settings, default 15; 0 = only on pause);
   - a cover run ends.
 One exception: when the reason is your own ComfyUI queue, ComfyUI is left alone (your job may need what is loaded).
+A Worker that doesn't answer is asked again every half minute, and the log says so once. After GIVE_UP_DAYS without an answer the
+note is dropped (22 Dec 2026): a model that long unused is gone, or was never there.
 Reloading is lazy: ComfyUI loads a checkpoint again on the next cover, lmgate.ensure() loads again, and LM Studio loads on
 the next request. Freeing only frees the Worker, so like laptop_ctl.act(force=True) it is allowed with the switch OFF.
 
@@ -38,9 +40,11 @@ except Exception:                       # fresh checkout with no config yet
 
 KINDS = ("comfy", "link", "lms")
 WATCH_SEC = 30
+GIVE_UP_DAYS = 7
 USER_COMFY = "your ComfyUI has"         # worker_rules.evaluate's reason for the owner's own ComfyUI queue
 _lock = threading.RLock()
 _watcher = [None]
+_unanswered = [None]                    # the notes last logged for a Worker that didn't answer, so they aren't logged twice a minute
 
 
 # ---- state -----------------------------------------------------------------------------------------------------------
@@ -203,7 +207,9 @@ def free(reasons=(), kinds=KINDS, urls=None, log=None):
                 if not d["lms"][root]:
                     d["lms"].pop(root, None)
         _save(d)
-    if notes and log:
+    failed = notes if notes and all(n.endswith("will try again") for n in notes) else None
+    again, _unanswered[0] = failed is not None and failed == _unanswered[0], failed if notes else _unanswered[0]
+    if notes and log and not again:
         try:
             log("unloading the Worker's models (%s): %s" % ("; ".join(reasons) or "asked", "; ".join(notes)))
         except Exception:
@@ -225,6 +231,39 @@ def idle_sec():
         return 15 * 60
 
 
+def give_up(now, log=None):
+    """Drop what was last used more than GIVE_UP_DAYS ago: every try since then failed, or it would be gone. -> what was dropped."""
+    limit, dropped = now - GIVE_UP_DAYS * 86400, []
+
+    def old(at):
+        return not isinstance(at, (int, float)) or at < limit
+    with _lock:
+        d = load()
+        for url, v in list((d.get("comfy") or {}).items()):
+            if old(v.get("at") if isinstance(v, dict) else None):
+                d["comfy"].pop(url)
+                dropped.append("ComfyUI at %s" % url)
+        for model, at in list((d.get("link") or {}).items()):
+            if old(at):
+                d["link"].pop(model)
+                dropped.append(model)
+        for root, models in list((d.get("lms") or {}).items()):
+            for model, at in list(models.items() if isinstance(models, dict) else ()):
+                if old(at):
+                    models.pop(model)
+                    dropped.append("%s at %s" % (model, root))
+            if not models:
+                d["lms"].pop(root)
+        if dropped:
+            _save(d)
+    if dropped and log:
+        try:
+            log("no longer trying to unload %s: no answer in %d days" % (", ".join(dropped), GIVE_UP_DAYS))
+        except Exception:
+            pass
+    return dropped
+
+
 def _rules_apply(d):
     """The Worker's rules govern a mark when it is on the Worker computer (laptop_ip). A ComfyUI on another machine named in
     config "comfyui_url" only gets the idle unload."""
@@ -243,6 +282,7 @@ def watch_once(now=None, log=None):
     """One look. Nothing marked: no connection at all. -> "nothing" | "in use" | "freed: <why>" | "error: <type>"."""
     try:
         now = time.time() if now is None else now
+        give_up(now, log)
         d = load()
         used, hold = last_used(d)
         if used is None:
