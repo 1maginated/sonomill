@@ -96,6 +96,7 @@ ADMIN_DEFAULTS = {                # 30 Nov 2026 (admin split): the owner's dashb
     "access": "any",
     "allow_ranges": [],
     "recheck_minutes": 10,        # 7 Dec 2026 (SEC-05): re-ask Navidrome whether a signed-in admin is still an admin
+    "require_two_step": False,    # 22 Dec 2026 (roadmap 56): the Admin tab opens only for admins with two-step sign-in on
 }
 
 REQ_DEFAULTS = {
