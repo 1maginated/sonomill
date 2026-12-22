@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import calibrate as cal  # noqa: E402
+from sonomill.mixes import calibrate as cal  # noqa: E402
 import sonomill.discovery as _SD  # noqa: E402  (recommend.py moved here, 19 Dec 2026)
 
 # Library: 30% phonk, 10% Gym-tagged phonk, the rest Pop/Rock. The ranking puts every phonk song first.

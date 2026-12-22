@@ -654,7 +654,7 @@ VERSION_SHARE = 0.1            # a tenth for other versions (slowed, sped up ...
 SEARCH_BAD_WORDS = ["1 hour", "mix", "playlist", "full album", "mashup", "nightcore", "8d", "reaction"]  # ytsearch results only (R4)
 YT_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 AI_PY = _sp.AI / "venv" / "Scripts" / "python.exe"      # torch and transformers live here (embed-songs.py)
-EMBED_SONGS = BASE_DIR / "embed-songs.py"
+EMBED_SONGS = "sonomill.audio.embed_songs"
 PREVIEW_DIR = _sp.AI / "tmp" / "discovery-previews"  # 45 s clips, deleted after scoring
 TRIAL_VEC_DIR = _sp.AI / "embed-cache"           # discovery-<model>.npz: trial songs' vectors, kept apart from the
                                                                # library's so Radio and the mixes never pick a trial path by mistake
@@ -848,8 +848,8 @@ def listen_scores(cands, seeds):
     t0 = time.time()
     if os.environ.get("DISCOVERY_LISTEN", "1") == "0":
         return {}, "sound check off (DISCOVERY_LISTEN=0)", {}
-    if not AI_PY.exists() or not EMBED_SONGS.exists():
-        return {}, "sound check off: model Python or embed-songs.py not found", {}
+    if not AI_PY.exists():
+        return {}, "sound check off: model Python not found", {}
     try:
         import numpy as np
         from sonomill.discovery import similar
@@ -882,8 +882,9 @@ def listen_scores(cands, seeds):
             return {}, f"sound check off: previews used the {LISTEN_BUDGET_S} s budget{room}", {}
         import subprocess
         try:
-            r = subprocess.run([str(AI_PY), str(EMBED_SONGS), "--clips", str(listf), "--out", str(vecf), "--models", ",".join(weights)],
-                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=left)
+            from sonomill import audio
+            cmd = audio.venv_command(AI_PY, EMBED_SONGS, ["--clips", listf, "--out", vecf, "--models", ",".join(weights)])
+            r = subprocess.run(cmd, cwd=str(BASE_DIR), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=left)
         except subprocess.TimeoutExpired:
             return {}, f"sound check off: fingerprints ran past the {LISTEN_BUDGET_S} s budget{room}", {}
         if r.returncode != 0 or not vecf.exists():

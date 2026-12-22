@@ -158,7 +158,7 @@ class Dashboard(unittest.TestCase):                        # SEC-03, SEC-04
 
 class BoxErrors(unittest.TestCase):                        # SEC-06
     def run_job(self, exc):
-        import playlistbox
+        from sonomill.mixes import playlistbox
         def planner(*a, **k):
             raise exc
         b = playlistbox.JobBoard(planner=planner)

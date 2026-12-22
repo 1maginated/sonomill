@@ -16,7 +16,7 @@ server.py calls route_get / route_post for paths under /api/box; the page part i
 """
 import threading
 
-import playlistbox
+from sonomill.mixes import playlistbox
 
 _BOARD = None
 _BLOCK = threading.Lock()

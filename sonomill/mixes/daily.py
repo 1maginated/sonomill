@@ -704,7 +704,7 @@ def main():
             return tracks
         try:
             import hashlib
-            import flow
+            from sonomill.mixes import flow
             arc = FLOW_ARC.get(name)
             key = hashlib.sha1(("v1|%s|%s" % (arc, "|".join(sorted(tracks)))).encode("utf-8")).hexdigest()
             cache = state.setdefault("flow", {})
@@ -775,7 +775,7 @@ def main():
         preferring trial songs not used in an earlier mix today. Trial songs without a vector are spread as before."""
         out, chosen = tracks, []
         try:
-            import flow
+            from sonomill.mixes import flow
             out, chosen = flow.place_trials(tracks, trial_list, TRIAL_PER_MIX, trial_used)
             trial_used.update(chosen)
         except Exception as e:

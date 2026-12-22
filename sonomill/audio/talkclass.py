@@ -569,10 +569,7 @@ def build(args, path=None, off_flag=None, classify=None):
 # ------------------------------------------------------------------------------------------------ --prompts
 def prompts_main(args):
     """Venv Python only. Same guards as embed-songs.py: no model while a pipeline run or embed-songs.py is active or memory is tight."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("embed_songs", str(HERE / "embed-songs.py"))
-    es = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(es)
+    from sonomill.audio import embed_songs as es
     if not args.force:
         free, commit = es.mem_gib()
         if es.pipeline_busy():

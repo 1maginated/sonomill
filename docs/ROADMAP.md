@@ -663,6 +663,9 @@ with any check still to run on the server named.
          names, so these stand-ins (and shared_collections.py) also work when imported. That copy misses every later
          change to the mixes: put the new daily-mixes.py stand-in in its place, with the owner's yes, and it follows
          the app from then on **[PC]**. Until then the stand-ins in this area can't go.
+         *Area 7, the rest, in small steps from 22 Dec.* Step 1: the song vectors (embed-songs, embed-opening and embed-compare)
+         in `sonomill/audio/`, and calibrate, flow, playlistbox and skew-report in `sonomill/mixes/`. From here on every
+         stand-in also works when it is imported by its old name.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
          Same site design and tokens, no new colours. (Should)

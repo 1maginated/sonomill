@@ -124,7 +124,7 @@ def build(now=None):
 
 def _library_genres():
     """{song id: [genres]} from the Genre field the mixes use (daily-mixes-cache.json), so activity tags such as Gym count."""
-    import calibrate
+    from sonomill.mixes import calibrate
     return calibrate.library_genres(_sp.MUSIC / "daily-mixes-cache.json")
 
 
@@ -134,7 +134,7 @@ def calibrated_rows(rows):
     Target per genre = 0.7 x its share of the listener's plays (Navidrome play counts) + 0.3 x its library share, plus
     calibrate's head-room. Songs are only moved between blocks, never dropped or re-scored, and one genre's songs keep
     their order. Returns rows in the same lowest-first order build() expects."""
-    import calibrate
+    from sonomill.mixes import calibrate
     tags = _library_genres()
     genres_of = {r["id"]: (tags.get(r["id"]) or r.get("genres") or []) for r in rows}
     plays = [r["id"] for r in rows for _ in range(int(r.get("plays") or 0))]
@@ -171,7 +171,7 @@ def mixes():
 def preview(rows, top_frac=0.1):
     """Read-only: genre-family shares of the top `top_frac` of the ranking, plain score order vs calibrated.
     rows lowest score first, as recommend.LAST_ROWS sorted by score. -> {"plain": {...}, "calibrated": {...}, "n": k}"""
-    import calibrate
+    from sonomill.mixes import calibrate
     tags = _library_genres()
     genres_of = {r["id"]: (tags.get(r["id"]) or r.get("genres") or []) for r in rows}
     k = max(1, int(len(rows) * top_frac))

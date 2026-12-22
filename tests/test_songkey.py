@@ -59,7 +59,7 @@ class CallersTest(unittest.TestCase):
         from _fixtures import load_script
         import digest
         import activity_tags
-        skew = load_script("skew-report.py", "skew_report_songkey_test")
+        skew = load_script("sonomill/mixes/skew_report.py", "skew_report_songkey_test")
         gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_songkey_test")
         for p in OWNER_STYLE + ["Album A/01 Intro.flac", "Sources/SoundCloud/sc-1.m4a"]:
             want = songkey.of(p)

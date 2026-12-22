@@ -287,7 +287,7 @@ class Placement(unittest.TestCase):
 
     def setUp(self):
         import numpy as np
-        import flow
+        from sonomill.mixes import flow
         self.flow, self.np = flow, np
         saved = dict(flow._cache)
         self.addCleanup(lambda: (flow._cache.clear(), flow._cache.update(saved)))
