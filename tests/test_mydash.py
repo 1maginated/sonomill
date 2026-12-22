@@ -318,10 +318,10 @@ class NowPlayingTest(unittest.TestCase):
         self.assertEqual(mydash.now(dict(USER), self._sub(), browser=(None, last), at=10 ** 9)["song"], "Night Drive")
 
     def test_browser_reads_only_this_listeners_rows(self):
-        with mock.patch("sonomill.listening.ytlistens.read_listens", return_value=[{"title": "a", "listened_at": 1}]) as rl, \
+        with mock.patch("sonomill.listening.ytlistens.newest_listen", return_value={"title": "a", "listened_at": 1}) as rl, \
                 mock.patch("sonomill.listening.ytlistens.now_playing", return_value=None) as np_:
             ping, last = mydash._browser("u7")
-        rl.assert_called_once_with(uid="u7")
+        rl.assert_called_once_with("u7")
         np_.assert_called_once_with("u7")
         self.assertEqual(last["title"], "a")
 
@@ -413,6 +413,14 @@ class HomeServerTest(HomeTemp):
         ck2, _ = self.login("lis2")
         st, d, _ = self.call("GET", "/api/home", cookie=ck2)
         self.assertNotIn("LIS7", json.dumps(d))
+
+    def test_the_second_question_answers_only_the_late_parts(self):
+        ck, _ = self.login("lis")
+        st, d, _ = self.call("GET", "/api/home?late=mixes&uid=u8", cookie=ck)
+        self.assertEqual((st, sorted(d)), (200, ["enabled", "mixes"]))
+        self.assertEqual([m["name"] for m in d["mixes"]], ["Mine LIS7"])
+        self.assertIn("prefs", self.call("GET", "/api/home?late=prefs", cookie=ck)[1])      # not a late part: the whole answer
+        self.assertEqual(self.call("GET", "/api/home?late=mixes")[0], 401)
 
     def test_posts_ignore_a_uid_in_the_body(self):
         ck, _ = self.login("lis")

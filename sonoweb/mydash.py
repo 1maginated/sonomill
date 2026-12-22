@@ -17,7 +17,9 @@ step. Every section is built on its own: a broken file shows "unavailable" for t
 """
 import json
 import re
+import threading
 import time
+from concurrent import futures
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -282,8 +284,7 @@ def _browser(uid):
         from sonomill.listening import ytlistens
         if not ytlistens.ENABLED:
             return None, None
-        rows = ytlistens.read_listens(uid=uid)
-        return ytlistens.now_playing(uid), (rows[-1] if rows else None)
+        return ytlistens.now_playing(uid), ytlistens.newest_listen(uid)
     except Exception:
         return None, None
 
@@ -402,10 +403,8 @@ def sources(uid):
         else:
             state, text = "waiting", "Waiting for the first read (every few minutes)."
         if not locked and sm and ids and supported and hasattr(sm, "_on_disk"):
-            try:
-                on_disk = sum(1 for v in ids if sm._on_disk(v))
-            except Exception:
-                on_disk = None
+            from sonomill.listening import listenstats
+            on_disk = listenstats.on_disk(sm, ids)
         out.append({"id": sid, "platform": plat, "platform_name": PLATFORMS.get(plat, (plat,))[0],
                     "name": s.get("name") or {"main": "Main playlist", "gym": "Gym"}.get(s.get("role"), sid),
                     "role": s.get("role"), "songs": songs, "downloaded": on_disk,
@@ -429,6 +428,9 @@ def _fresh():
     for c in ("_cache", "_scache"):
         if isinstance(getattr(u, c, None), dict):
             getattr(u, c)["key"] = None
+    with _HOME_LOCK:                                 # what Home kept may show the playlist or choice from before the write
+        _HOME["gen"] += 1
+        _HOME["runs"].clear(); _HOME["kept"].clear()
 
 
 def _admin():
@@ -673,37 +675,102 @@ def save_prefs(uid, changes):
 
 
 # ------------------------------------------------------------------------------------------------------------ all
-def overview(user, sub=None, timing=None):
-    """Everything the Home tab shows, each part on its own so one broken file never blanks the page. timing: a dict that
-    gets each part's milliseconds and the whole's as "total" (21 Dec 2026, roadmap 69: sent as Server-Timing, logged when
-    the whole is slow). 22 Dec 2026: the two cards that ask Navidrome load beside the others, not after them. With Navidrome
-    down, each waited 2 s in turn on the owner's server, so Home took 4.1 s."""
-    uid = user["uid"]
-    out = {"name": user.get("name") or user["username"]}
-    parts = [("numbers", lambda: numbers(uid)), ("stats", lambda: stats(uid)), ("taste", lambda: taste(uid)), ("discovery", lambda: discovery(uid)),
-             ("sources", lambda: sources(uid)), ("prefs", lambda: prefs(uid))]
-    asks = [] if sub is None else [("mixes", lambda: mixes(user, sub)), ("now", lambda: now(user, sub))]
+# 22 Dec 2026 (roadmap 69): Home's first answer never waits long for a slow part. These parts can be slow (Navidrome, or a
+# library on a slow disk); one that isn't ready after FIRST_ANSWER_S comes from the last good copy, or as {"loading": True}, and
+# is named in "late". The page draws what it has and asks for the late parts, which join the read that is already running.
+LATE = ("now", "mixes", "numbers", "sources")
+FIRST_ANSWER_S = 0.4
+KEPT_S = {"now": 120}                                # how old a copy may be shown while the real one loads; others: a day
+JOIN_S = 30                                          # a read that finished this recently answers the page's second question
+_HOME_LOCK = threading.Lock()
+_HOME = {"gen": 0, "runs": {}, "kept": {}}           # runs, kept: (uid, Navidrome id, part) -> the read / (time, last good value)
 
-    def one(fn):
-        t = time.perf_counter()
+
+def _one(fn):
+    t = time.perf_counter()
+    try:
+        got = fn()
+    except Exception as e:                           # noqa: BLE001  shown as "unavailable" on that card only
+        got = {"error": "Couldn't read this right now (%s)." % type(e).__name__}
+    return got, round((time.perf_counter() - t) * 1000, 1)
+
+
+def _run(pool, key, fn, joined=False):
+    """Start one late part, or join the same listener's read of it when that one still runs (joined: or just finished), so
+    pressing refresh while Navidrome hangs never stacks up reads. -> Future of (value, milliseconds)."""
+    with _HOME_LOCK:
+        run = _HOME["runs"].get(key)
+        if run and (not run["f"].done() or (joined and time.time() - run["end"] < JOIN_S)):
+            return run["f"]
+        gen, run = _HOME["gen"], {"end": 0.0}
+
+        def work():
+            got = _one(fn)
+            with _HOME_LOCK:
+                run["end"] = time.time()
+                if gen == _HOME["gen"] and not (isinstance(got[0], dict) and "error" in got[0]):
+                    _HOME["kept"][key] = (run["end"], got[0])
+            return got
+        run["f"] = pool.submit(work)
+        _HOME["runs"][key] = run
+        return run["f"]
+
+
+def _late_parts(user, sub):
+    uid = user["uid"]
+    parts = {"numbers": lambda: numbers(uid), "sources": lambda: sources(uid)}
+    if sub is not None:
+        parts.update(mixes=lambda: mixes(user, sub), now=lambda: now(user, sub))
+    return parts
+
+
+def late(user, sub, keys, timing=None):
+    """The parts Home's first answer named as late, once they are there: {part: value}."""
+    parts = {k: fn for k, fn in _late_parts(user, sub).items() if k in keys}
+    return _gather(user, parts, {}, timing, None, joined=True)[0]
+
+
+def _gather(user, slow, quick, timing, wait, joined=False):
+    """-> ({part: value}, the parts still loading after `wait` seconds). wait None = wait for all of them."""
+    start, out, behind = time.perf_counter(), {}, []
+    pool = ThreadPoolExecutor(max_workers=max(1, len(slow)))
+    try:
+        runs = {k: _run(pool, (user["uid"], user.get("id"), k), fn, joined) for k, fn in slow.items()}
+    finally:
+        pool.shutdown(wait=False)                    # a read that is late goes on; its threads end with it
+    for key, fn in quick.items():
+        out[key], ms = _one(fn)
+        if timing is not None:
+            timing[key] = ms
+    for key, f in runs.items():
         try:
-            got = fn()
-        except Exception as e:                       # noqa: BLE001  shown as "unavailable" on that card only
-            got = {"error": "Couldn't read this right now (%s)." % type(e).__name__}
-        return got, round((time.perf_counter() - t) * 1000, 1)
-    start, done = time.perf_counter(), {}
-    with ThreadPoolExecutor(max_workers=2) as pool:  # they only wait for Navidrome's answer; a thread starts when one is asked
-        waiting = [(key, pool.submit(one, fn)) for key, fn in asks]
-        for key, fn in parts:
-            done[key] = one(fn)
-        for key, f in waiting:
-            done[key] = f.result()
-    for key, (got, ms) in done.items():
-        out[key] = got
+            left = None if wait is None else max(0.0, start + wait - time.perf_counter())
+            out[key], ms = f.result(timeout=left)
+        except futures.TimeoutError:
+            behind.append(key)
+            ms = round((time.perf_counter() - start) * 1000, 1)
+            with _HOME_LOCK:
+                at, value = _HOME["kept"].get((user["uid"], user.get("id"), key), (0, None))
+            fresh = value is not None and time.time() - at < KEPT_S.get(key, 86400)
+            out[key] = value if fresh else {"loading": True}
         if timing is not None:
             timing[key] = ms
     if timing is not None:
         timing["total"] = round((time.perf_counter() - start) * 1000, 1)
+    return out, behind
+
+
+def overview(user, sub=None, timing=None, wait=None):
+    """Everything the Home tab shows, each part on its own so one broken file never blanks the page. timing: a dict that
+    gets each part's milliseconds and the whole's as "total" (21 Dec 2026, roadmap 69: sent as Server-Timing, logged when
+    the whole is slow). wait: seconds to wait for the parts that can be slow (LATE above); None = until all are there."""
+    uid = user["uid"]
+    quick = {"stats": lambda: stats(uid), "taste": lambda: taste(uid), "discovery": lambda: discovery(uid), "prefs": lambda: prefs(uid)}
+    out = {"name": user.get("name") or user["username"]}
+    got, behind = _gather(user, _late_parts(user, sub), quick, timing, wait)
+    out.update(got)
+    if behind:
+        out["late"] = behind
     out["platforms"] = [{"id": k, "name": v[0]} for k, v in PLATFORMS.items()]
     out["self_sources"] = S.dash()["self_sources"]
     return out

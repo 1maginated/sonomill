@@ -429,6 +429,7 @@ def _enforcing():
 
 
 def get():
+    from sonomill.listening import listenstats
     raw = _raw()
     err = U.load_error()
     try:
@@ -483,7 +484,7 @@ def get():
             "features": r["features"], "budgets": r["budgets"], "delivery": r.get("delivery"), "sources": srcs,
             "songs": None if owner else len(held),
             # 23 Nov 2026 (UI-05): "held" counts playlist entries; this is how many of them are already downloaded
-            "songs_on_disk": None if owner or not S else sum(1 for v in held if S._on_disk(v)),
+            "songs_on_disk": None if owner or not S else listenstats.on_disk(S, held),
             "account": {"found": bool(a), "login": a.get("login"), "admin": a.get("admin"), "plays14": a.get("plays14", 0), "plays7": a.get("plays7", 0), "plays_all": a.get("plays_all", 0),
                         "last_play": a.get("last_play"), "playlists": a.get("playlists", 0)},
             "token": None if owner else bool(U.secret(uid, "receiver_token")),

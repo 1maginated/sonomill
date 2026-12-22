@@ -70,6 +70,25 @@ def read_listens(path=DATA, uid=None):
     return sorted(rows, key=lambda r: r["listened_at"])
 
 
+_NEWEST = {}             # (file, uid) -> (the file's size and change time, the newest listen)
+
+
+def newest_listen(uid=None, path=None):
+    """The newest browser listen of one account, or None. The file is read again only when it has changed (22 Dec 2026,
+    roadmap 69: Home read every listen there ever was on each load)."""
+    path = Path(path or DATA)
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    key, stamp = (str(path), uid), (st.st_size, st.st_mtime_ns)
+    hit = _NEWEST.get(key)
+    if not hit or hit[0] != stamp:
+        rows = read_listens(path, uid)
+        hit = _NEWEST[key] = (stamp, rows[-1] if rows else None)
+    return dict(hit[1]) if hit[1] else None
+
+
 def now_playing(uid=None, path=PLAYING):
     """The song an account's browser started last (Web Scrobbler's "playing now" ping, kept by listen_receiver.py):
     {title, artist, duration_ms, music_service, origin_url, at} or None. uid None = the owner. Not a play: the listen

@@ -29,7 +29,9 @@
     if (s < 172800) return Math.round(s / 3600) + " h ago";
     return Math.round(s / 86400) + " days ago";
   }
-  const unavailable = (part) => `<p class="muted">${h((part && part.error) || "Unavailable right now.")}</p>`;
+  // 22 Dec 2026 (roadmap 69): a part the server is still reading comes as {loading: true}; its card shows bars until it is there
+  const loading = (part) => !!(part && part.loading);
+  const unavailable = (part) => loading(part) ? (typeof skel === "function" ? skel(2) : "") : `<p class="muted">${h((part && part.error) || "Unavailable right now.")}</p>`;
   const card = (id, title, sub, body, cls = "") => `<section class="hcard glass thick rise ${cls}" id="${id}" aria-labelledby="${id}-t">
       <div class="hhead"><h2 id="${id}-t">${h(title)}</h2>${sub ? `<span class="muted small">${sub}</span>` : ""}</div>${body}</section>`;
 
@@ -173,12 +175,17 @@
     });
   }
 
-  function sourcesCard(list, d) {
+  function sourcesBody(list) {
     const body = Array.isArray(list) ? (list.length ? `<ul class="list compact wrap" id="srcList">${list.map((s) => `<li>
         <span class="dot ${s.state}" aria-hidden="true"></span>
         <div class="what"><b>${h(s.name)}</b><span>${h(s.platform_name)} · ${h(s.text)}${s.downloaded != null ? ` · ${nf(s.downloaded)} of ${nf(s.songs)} downloaded` : ""}</span></div>
         ${s.removable ? `<button class="small-btn" data-rm="${h(s.id)}" data-name="${h(s.name)}">Remove</button>` : ""}</li>`).join("")}</ul>`
       : `<p class="calm">No playlists yet. Add one below and its songs arrive in your library.</p>`) : unavailable(list);
+    // 20 Dec 2026 (roadmap 67): admin pages show every song on the server unless the owner hides listeners' titles
+    const seen = typeof ME !== "undefined" && ME && ME.admins_see_titles ? `<p class="small muted">The server's admins can see the titles of the songs in your library.</p>` : "";
+    return body + seen;
+  }
+  function sourcesCard(list, d) {
     const form = d.self_sources ? `<form id="srcForm" class="srcform">
         <label>Where from <select name="platform">${(d.platforms || []).map((p) => `<option value="${h(p.id)}">${h(p.name)}</option>`).join("")}</select></label>
         <label>Playlist link <input name="link" type="url" inputmode="url" required placeholder="https://..." autocomplete="off"></label>
@@ -186,9 +193,7 @@
         <button class="primary" type="submit">Add playlist</button>
         <p class="small muted">YouTube playlists must be public or unlisted. Sonomill reads them every few minutes and downloads a few new songs each time.</p>
       </form>` : `<p class="small muted">Ask the admin to add or remove playlists for you.</p>`;
-    // 20 Dec 2026 (roadmap 67): admin pages show every song on the server unless the owner hides listeners' titles
-    const seen = typeof ME !== "undefined" && ME && ME.admins_see_titles ? `<p class="small muted">The server's admins can see the titles of the songs in your library.</p>` : "";
-    return card("hSrc", "Your source playlists", "where your music comes from", `<div class="srcgrid"><div>${body}${seen}</div>${form}</div>`, "wide");
+    return card("hSrc", "Your source playlists", "where your music comes from", `<div class="srcgrid"><div id="srcBody">${sourcesBody(list)}</div>${form}</div>`, "wide");
   }
 
   const TEMPO_LABEL = { mixed: "Mixed in", fewer: "Fewer", none: "None" };
@@ -293,7 +298,7 @@
   }
 
   function weekCard(n, s) {
-    const ok = n && !n.error, sr = s && !s.error && s.ready ? s : null;
+    const ok = n && !n.error && !loading(n), sr = s && !s.error && s.ready ? s : null;
     const p7 = ok ? +n.plays_7d || 0 : null, prev = ok && n.plays_14d != null ? Math.max(0, (+n.plays_14d || 0) - p7) : null;
     const diff = p7 != null && prev != null ? p7 - prev : null;
     const cmp = diff == null ? "in your music apps" : diff === 0 ? "the same as the week before" : `${nf(Math.abs(diff))} ${diff > 0 ? "more" : "fewer"} than the week before`;
@@ -314,7 +319,7 @@
     if (sr && (sr.artists || []).length) rows.push([sr.artists[0].artist, `your most played artist, ${nf(sr.artists[0].plays)} plays`]);
     return `<article class="weekcard glass rise" aria-labelledby="hWeekT">
       <div class="hhead"><h2 id="hWeekT">Your week</h2><span class="muted small">counted until a minute ago</span></div>
-      <div class="weekbig"><b class="big" data-count="${p7 ?? ""}">${p7 == null ? "–" : nf(p7)}</b><span class="muted">plays in your music apps, last 7 × 24 hours,<br>${h(cmp)}</span></div>
+      <div class="weekbig"><b class="big" data-count="${p7 ?? ""}">${p7 == null ? "–" : nf(p7)}</b><span class="muted">plays in your music apps, last 7 × 24 hours,<br>${h(cmp)}</span></div>${loading(n) ? `<span class="sr" aria-busy="true">Loading</span>` : ""}
       ${spark}${spark ? `<p class="small muted">Bars: plays per day, counted last night, browser plays included.</p>` : ""}
       ${rows.length ? `<dl class="facts">${rows.map(([k, v]) => `<dt>${h(k)}</dt><dd>${h(v)}</dd>`).join("")}</dl>` : ""}
     </article>`;
@@ -342,17 +347,17 @@
         <div class="what"><b>${h(s.name)}</b><span>${h(s.platform_name)}${s.songs != null ? " · " + nf(s.songs) + " songs" : ""}</span></div>
         <span class="status ${h(s.state)}"><span class="dot ${h(s.state)}" aria-hidden="true"></span>${h(s.text)}</span></li>`).join("")}</ul>`
       : `<p class="calm">No playlists yet. Add one under You and its songs arrive in your library.</p>`) : unavailable(list);
-    return `<article class="glass thick panel rise" aria-labelledby="hSrcT"><div class="hhead"><h2 id="hSrcT">Where your music comes from</h2><button class="linkbtn" data-go="you">Manage ${ICON.arrow}</button></div>${body}</article>`;
+    return `<article class="glass thick panel rise" id="hSrcMini" aria-labelledby="hSrcT"><div class="hhead"><h2 id="hSrcT">Where your music comes from</h2><button class="linkbtn" data-go="you">Manage ${ICON.arrow}</button></div>${body}</article>`;
   }
 
-  function mixesPage(m, disc, taste) {
+  function mixesPanel(m) {
     let grid;
     if (!m || m.error) grid = unavailable(m);
     else if (!m.length) grid = `<p class="calm">No playlists yet. Your Daily mixes appear after your first few days of listening.</p>`;
     else grid = `<div class="mixgrid">${m.map((p) => mixCard(p, "mix", `${h(KIND[p.kind])} · ${nf(p.songs)} songs${p.changed ? " · " + h(day(p.changed)) : ""}`)).join("")}</div>`;
-    return `<section class="glass thick panel rise" aria-labelledby="hMixT"><div class="hhead"><h2 id="hMixT">Your mixes</h2><span class="muted small">tap one to see its songs or keep a copy</span></div>${grid}</section>
-      ${discoveryCard(disc)}${tasteCard(taste)}`;
+    return `<section class="glass thick panel rise" id="hMixes" aria-labelledby="hMixT"><div class="hhead"><h2 id="hMixT">Your mixes</h2><span class="muted small">tap one to see its songs or keep a copy</span></div>${grid}</section>`;
   }
+  const mixesPage = (m, disc, taste) => mixesPanel(m) + discoveryCard(disc) + tasteCard(taste);
 
   // numbers count up once when they first appear
   function countUp(root) {
@@ -366,6 +371,25 @@
   }
 
   // ---------------------------------------------------------------------------------------------- wiring
+  function wireRemove(root, d) {
+    qa("[data-rm]", root).forEach((b) => b.addEventListener("click", async () => {
+      b.disabled = true;
+      try { const r = await ask("/api/home/source/remove", { id: b.dataset.rm }); if (r) { say(r.message); d.sources = r.sources; render(d); } }
+      catch (err) { say(err.message); } finally { b.disabled = false; }
+    }));
+  }
+  function wireCard(root) {
+    qa("[data-go]", root).forEach((b) => b.addEventListener("click", () => { const t = q(`.tab[data-view="${b.dataset.go}"]`); if (t) t.click(); }));
+    const more = q("#hMore", root);
+    if (more) more.addEventListener("click", () => { const t = q('.tab[data-view="find"]'); if (t) t.click(); const i = q("#q"); if (i) { i.value = more.dataset.q; i.dispatchEvent(new Event("input")); } });
+    const love = q("#hLove", root);
+    if (love) love.addEventListener("click", async () => {
+      const on = love.getAttribute("aria-pressed") !== "true";
+      love.disabled = true;
+      try { const r = await call("/api/home/love", { id: love.dataset.id, on }); love.setAttribute("aria-pressed", on); love.querySelector("span").textContent = on ? "Loved" : "Love"; say(r.message); }
+      catch (e) { say(e.message); } finally { love.disabled = false; }
+    });
+  }
   function wire(root, d) {
     applySizes(root); wireTips(root);
     wireDiscovery(root, d);
@@ -378,11 +402,7 @@
         if (r) { say(r.message); d.sources = r.sources; render(d); }
       } catch (err) { say(err.message); } finally { b.disabled = false; }
     });
-    qa("[data-rm]", root).forEach((b) => b.addEventListener("click", async () => {
-      b.disabled = true;
-      try { const r = await ask("/api/home/source/remove", { id: b.dataset.rm }); if (r) { say(r.message); d.sources = r.sources; render(d); } }
-      catch (err) { say(err.message); } finally { b.disabled = false; }
-    }));
+    wireRemove(root, d);
     qa("[data-video]", root).forEach((b) => b.addEventListener("click", async () => {
       qa("[data-video]", root).forEach((x) => { x.disabled = true; });
       try { const r = await call("/api/home/prefs", { video_mixes: b.dataset.video }); d.prefs = r.prefs; say("Saved. Your lists follow it from the next daily update."); render(d); }
@@ -465,20 +485,40 @@
     if (window.SonoAccount && typeof ME !== "undefined") window.SonoAccount.render(q("#pwCard"), ME);   // 10 Dec 2026: Password card
     if (window.SonoTaste) window.SonoTaste.render(q("#tasteCard"));   // 15 Dec 2026 (item 42a): Taste sources card
     for (const root of [home, mix, you]) wire(root, d);
-    qa("[data-go]").forEach((b) => b.addEventListener("click", () => { const t = q(`.tab[data-view="${b.dataset.go}"]`); if (t) t.click(); }));
-    const more = q("#hMore");
-    if (more) more.addEventListener("click", () => { const t = q('.tab[data-view="find"]'); if (t) t.click(); const i = q("#q"); if (i) { i.value = more.dataset.q; i.dispatchEvent(new Event("input")); } });
-    const love = q("#hLove");
-    if (love) love.addEventListener("click", async () => {
-      const on = love.getAttribute("aria-pressed") !== "true";
-      love.disabled = true;
-      try { const r = await call("/api/home/love", { id: love.dataset.id, on }); love.setAttribute("aria-pressed", on); love.querySelector("span").textContent = on ? "Loved" : "Love"; say(r.message); }
-      catch (e) { say(e.message); } finally { love.disabled = false; }
-    });
+    wireCard(document);
     countUp(home);
     requestsCard();
     const view = q("#app").dataset.view;
     if (window.replay && !d._replayed) { d._replayed = true; window.replay(q("#" + view)); }
+  }
+
+  // 22 Dec 2026 (roadmap 69): the first answer never waits for a slow part; each late one is asked for on its own and only its
+  // own cards are drawn again, so nothing somebody is typing or reading on the page is touched.
+  function swap(sel, html) {
+    const old = q(sel); if (!old) return;
+    const box = document.createElement("template"); box.innerHTML = html.trim();
+    const el = box.content.firstElementChild; el.classList.remove("rise");
+    old.replaceWith(el);
+    applySizes(el); wireTips(el); wireCard(el); countUp(el);
+  }
+  const REDRAW = {
+    now: (d) => swap(".nowcard", heroCard(d.now)),
+    numbers: (d) => swap(".weekcard", weekCard(d.numbers, d.stats)),
+    mixes: (d) => { swap(".shelfwrap", shelf(d.mixes)); swap("#hMixes", mixesPanel(d.mixes)); },
+    sources: (d) => {
+      swap("#hSrcMini", sourcesMini(d.sources));
+      const el = q("#srcBody"); if (el) { el.innerHTML = sourcesBody(d.sources); wireRemove(el, d); }
+    },
+  };
+  function fetchLate(d) {
+    const parts = (d.late || []).filter((k) => REDRAW[k]); d.late = [];
+    return Promise.all(parts.map(async (k) => {
+      const had = d[k];
+      let got; try { got = (await call("/api/home?late=" + k))[k]; } catch (e) { got = loading(had) ? { error: e.message } : had; }
+      if (d !== DATA || d[k] !== had) return;              // loaded again, or changed on the page, while this was on its way
+      d[k] = got || { error: "Unavailable right now." };
+      if (JSON.stringify(got) !== JSON.stringify(had)) REDRAW[k](d);      // the copy that was shown was right
+    }));
   }
 
   let DATA = null, at = 0, busy = null;
@@ -492,7 +532,7 @@
         const d = await call("/api/home");
         if (!d.enabled) { root.innerHTML = "<p class='calm glass thick panel'>The Home page is switched off on this server.</p>"; return; }
         q("#homeHello").textContent = "Home for " + (d.name || "");
-        DATA = d; at = Date.now(); render(d); root.dataset.drawn = "1";
+        DATA = d; at = Date.now(); render(d); root.dataset.drawn = "1"; fetchLate(d);
       } catch (e) { root.innerHTML = `<p class="err glass thick panel">${h(e.message)}</p>`; }
       finally { busy = null; }
     })();

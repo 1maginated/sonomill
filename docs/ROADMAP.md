@@ -418,6 +418,12 @@ with any check still to run on the server named.
     it is the first thing every listener sees)
     *21 Dec:* the first fix, Home never waiting on a database copy, plus the Server-Timing header and a log line for a
     slow load, is PR #318 (merged 21 Dec).
+    *22 Dec:* measured in the cloud with a made-up library of 2,700 songs. Counting the downloaded songs asked the disk about
+    each song on its own, twice: 9.6 s of Home, first open and refresh alike, on a disk that takes 1 ms per look. A Navidrome
+    that takes 1.5 s per answer held the whole page for 3.1 s. Now each folder is listed once, the first answer waits at most
+    0.4 s and the late cards follow one by one, from the last good copy where there is one; both cases open in under half a
+    second. On the Tailscale address, a direct path that doesn't answer costs its 2 s once in ten minutes, not on every load.
+    Still **[PC]**: the real timing on the owner's server, and a browser look at the late cards.
 
 70. Artist recognition (owner's notes, 21 Dec, on beta.41: "the artist recognition isn't so good, it got Drake though").
     The owner's screenshot shows Library > Following not finding Kendrick Lamar. (Should)
