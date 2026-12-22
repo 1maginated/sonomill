@@ -23,6 +23,8 @@ How a rename runs:
     the same scan; its folder watcher sees the moves within seconds.
   * Playlist files (.m3u, .m3u8) in the library name songs by path, so their lines are pointed at the new paths
     (sonomill/ops/list_paths.py, 22 Dec 2026): Navidrome would drop a renamed song from such a playlist otherwise.
+  * Listeners' own libraries and shared collections that hold a renamed song get its new name in the same step, and
+    the old name goes, so the song isn't there twice (accounts/library.py follow).
 Undo moves every song of the newest rename back, the same way, and pins each key back.
 """
 from __future__ import annotations
@@ -183,6 +185,7 @@ def apply(lib, preview: dict, digest, clock=time.time, move=os.replace, pin=song
         e["moved"] = id(e) in ok
     skipped += [{"from": e["from"], "why": why} for e, why in failed]
     list_paths.repoint(lib, {e["from"]: e["to"] for e in done})      # playlist files name songs by path (22 Dec 2026)
+    list_paths.mirrors_follow(lib, dict(m for e in done for m in _moves(e)))
     record.update(status="done", moved=len(done), skipped=skipped)
     _write(undo, record)
     return {"moved": len(done), "skipped": skipped, "undo": undo.name}
@@ -214,6 +217,7 @@ def undo(lib, digest, clock=time.time, move=os.replace, pin=songkey.pin) -> dict
             pin({str(lib / e["from"]): str(lib / e["to"]) for e, _ in failed}, str(lib))
         skipped += [{"from": e["to"], "why": why} for e, why in failed]
         list_paths.repoint(lib, {e["to"]: e["from"] for e in done})
+        list_paths.mirrors_follow(lib, {b: a for e in done for a, b in _moves(e)})
         rec.update(status="undone", undone_at=int(clock()), undone=len(done), undo_skipped=skipped)
         _write(f, rec)
         return {"moved": len(done), "skipped": skipped, "undo": f.name}

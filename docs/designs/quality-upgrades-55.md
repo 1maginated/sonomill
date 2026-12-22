@@ -29,6 +29,10 @@ music an owner already had (roadmap 48). The library health report already finds
    works because Navidrome sees one file missing and one new file with the same tags. Two things it needs: the playlist
    files must name the new path (a line with the old one drops the song), and a file put back in place needs a new
    file time, or Navidrome keeps showing the old one. The swap leaves the report; a pair already swapped isn't listed again.
+   Listeners' own libraries and shared collections hold links to the same files. They follow in the same step
+   (`sonomill/accounts/library.py`, `follow`), for the swap and its undo, and for a rename and its undo: only a file
+   they already hold is linked again, an old name goes once the new one is there, and what fails waits for the next
+   library sync, which also carries on when a song moves while it runs.
    A later option, if wanted: keep Sonomill's own songs lossless too, once nothing goes by the `.mp3` name.
 3. Upgrades by themselves (off by default): when a followed artist's album arrives through Lidarr in a better format,
    step 2 runs for its songs after a check, with the same undo.
