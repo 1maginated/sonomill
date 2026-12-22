@@ -3,9 +3,9 @@ repair, speed measurement and tiers, Slowed / Sped Up / Nightcore tags, long mix
 
 These used to be replaygain-scan.py, repair-bad-audio.py, speed-match.py, speed-tiers.py, tempo_tags.py, mix-detect.py and
 talkclass.py in the app folder, and since 22 Dec 2026 so are the song vectors: embed-songs.py (`embed_songs`), embed-opening.py
-and embed-compare.py. Each keeps its old file name as a few lines that run the module, because run-digest.ps1, a
-Windows task (Sonomill Tempo Tiers) or a habit may run it by its full path; the scheduler and `sonomill script` run the
-module directly (sonomill/moved.py). Run one from the app folder with `python -m sonomill.audio.tempo_tags --dry-run`.
+and embed-compare.py. All but speed-match.py and embed-compare.py stay there as a few lines that run the module, because
+run-digest.ps1 or a Windows task may run them by full path; the scheduler and `sonomill script` run every old name's module
+(sonomill/moved.py). Run one from the app folder with `python -m sonomill.audio.tempo_tags --dry-run`.
 Code that used `import tempo_tags` imports `from sonomill.audio import tempo_tags` now.
 
 Like sonomill.tags, they find the app folder (sonopaths.py, songid.py) through the import path, and their data files

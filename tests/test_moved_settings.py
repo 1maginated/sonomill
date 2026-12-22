@@ -1,6 +1,6 @@
 """15 Dec 2026, cleanup stage 4 (fourth area, settings): the modules behind Settings > Schedule, Settings > Storage and
-backups and Settings > Connections live in sonomill/settings/. exposure_settings.py has a command line, so it keeps its old
-file name as a forwarder; schedule_settings and storage_settings were only ever imported, so their old files are gone."""
+backups and Settings > Connections live in sonomill/settings/. Nothing outside the package needs their old files, so those are gone;
+exposure_settings.py has a command line, so its old name still works in the schedule and `sonomill script`."""
 import importlib, importlib.util, os, subprocess, sys, unittest
 from pathlib import Path
 
@@ -12,27 +12,15 @@ HELPERS = {"schedule_settings": "sonomill.settings.schedule", "storage_settings"
 
 
 class MovedSettingsTest(unittest.TestCase):
-    def test_old_script_only_forwards_to_the_module(self):
-        for old, mod in SCRIPTS.items():
-            self.assertTrue((REPO / (mod.replace(".", "/") + ".py")).exists(), mod)
-            text = (REPO / old).read_text(encoding="utf-8")
-            self.assertIn('runpy.run_module("%s", run_name="__main__", alter_sys=True)' % mod, text, old)
-            self.assertLess(len(text.splitlines()), 15, old)
-
-    def test_old_script_cannot_be_imported(self):
-        for old in SCRIPTS:
-            spec = importlib.util.spec_from_file_location("old_" + old[:-3], REPO / old)
-            with self.assertRaises(ImportError, msg=old):
-                spec.loader.exec_module(importlib.util.module_from_spec(spec))
-
-    def test_old_script_runs_the_module(self):
-        # `python exposure_settings.py` prints the settings in force, one "block.key" per line
-        out = subprocess.run([sys.executable, str(REPO / "exposure_settings.py")], cwd=str(REPO), capture_output=True,
+    def test_the_module_prints_the_settings(self):
+        # `python -m sonomill.settings.exposure` prints the settings in force, one "block.key" per line
+        out = subprocess.run([sys.executable, "-m", "sonomill.settings.exposure"], cwd=str(REPO), capture_output=True,
                              text=True, timeout=120)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("listener_web.", out.stdout)
 
     def test_old_helper_files_are_gone(self):
+        self.assertFalse((REPO / "exposure_settings.py").exists())
         for old, mod in HELPERS.items():
             self.assertFalse((REPO / (old + ".py")).exists(), old)
             self.assertTrue((REPO / (mod.replace(".", "/") + ".py")).exists(), mod)

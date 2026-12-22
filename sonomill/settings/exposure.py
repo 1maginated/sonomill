@@ -13,7 +13,7 @@ Keys are spelled "block.key". An environment variable (Docker: .env) wins over t
 SONO_FAST_<KEY>; such a key is shown as locked, with the variable's name, and save() refuses it.
 Only keys this module knows are written; every other key in those blocks is kept. Standard library only.
 
-    python -m sonomill.settings.exposure      print the settings in force (python exposure_settings.py still works)
+    python -m sonomill.settings.exposure      print the settings in force
 """
 import ipaddress
 import json

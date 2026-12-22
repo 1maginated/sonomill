@@ -2,7 +2,7 @@ r"""21 Dec 2026 (onboarding testing, findings 4 to 8 and 17): adding a listener 
 
 4: the welcome steps open for a listener added with Add someone (which always asks for a playlist link).
 5: multi-user can be switched on without Tailscale (only a tailnet needs the "your devices" list).
-6: messages name the login script that exists (python set-nd-login.py --service).
+6: messages name the login script that exists (python -m sonomill.accounts.set_login --service).
 7: the "default for new users" refusal says it is Navidrome's own default and where to switch it off.
 8: a listener the admin added reads why Sonomill isn't working for them while multi-user is off.
 17: People takes a fresh snapshot when a registered account is missing from the cached one.

@@ -24,6 +24,7 @@ if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
 
 from sonomill.core import users as U  # noqa: E402
+from sonomill.moved import module_for  # noqa: E402
 
 ID = "listeners"
 TITLE = "Listeners"
@@ -95,8 +96,9 @@ def _raw():
 
 def _run(args, timeout=120):
     """A project script as a child process; returns (exit code, output lines). Never shells out."""
+    mod = module_for(args[0])               # a script that moved into the package runs as its module, from the same folder
     try:
-        p = subprocess.run([PY] + args, cwd=str(c.NAV), capture_output=True, text=True, encoding="utf-8", errors="replace",
+        p = subprocess.run([PY] + (["-m", mod] + args[1:] if mod else args), cwd=str(c.NAV), capture_output=True, text=True, encoding="utf-8", errors="replace",
                            timeout=timeout, creationflags=NO_WIN, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         out = (p.stdout or "") + (p.stderr or "")
         return p.returncode, [l for l in out.splitlines() if l.strip()][-60:]
@@ -825,7 +827,7 @@ def _act(action, body, ctx):
         try:
             r = json.loads(lines[-1])
         except (IndexError, ValueError):
-            raise _Bad("publicpath.py --set-port gave no answer: %s" % " ".join(lines[-2:])[:300])
+            raise _Bad("the port check gave no answer: %s" % " ".join(lines[-2:])[:300])
         _dir.update(t=0.0, v=None)                       # show the new state on the next refresh
         ctx.log("direct path: outside port %s -> %d (%s)" % (cur, n, "ok" if r.get("ok") else "saved, checks failing"))
         if not r.get("saved"):
@@ -961,7 +963,7 @@ def _act(action, body, ctx):
         if body.get("confirmed") is not True:
             code, lines = _run(args, 60)
             if code:
-                raise _Bad(" ".join(lines[-2:]) or "users-admin.py add failed")
+                raise _Bad(" ".join(lines[-2:]) or "adding them failed")
             # 22 Nov 2026 (review fix): name the Navidrome changes the library step makes (listener_library.py setup)
             ctx.need_confirm(body, "Add %s as %s? Their playlist is read without your cookies, they get Daily mixes, Brain lists, "
                                    "Discovery and browser listens, and a receiver token is made for them. In Navidrome this also "
@@ -971,7 +973,7 @@ def _act(action, body, ctx):
         code, lines = _run(args + ["--apply"], 60)
         ctx.log("users: add %s -> %s" % (uid, code))
         if code:
-            raise _Bad(" ".join(lines[-2:]) or "users-admin.py add failed")
+            raise _Bad(" ".join(lines[-2:]) or "adding them failed")
         # 21 Nov 2026 (listener isolation): their own Navidrome library, granted to them alone, so they never see yours
         lcode, llines = _run(["listener_library.py", "setup", uid, "--apply"], 90)
         ctx.log("users: library for %s -> %s" % (uid, lcode))

@@ -8,8 +8,8 @@ quiet (no listening) is "info", because silence alone does not prove a fault.
 
 Used by dashboard/panels/serverhealth.py (feed alerts on the Server health card) and morning-check.py.
 Writes nothing. Never reads or prints the receiver token or any Subsonic login.
-  python feedhealth.py         print every check
-  python feedhealth.py --json  the same rows as JSON: [{"key", "name", "level", "text"}]; `key` is a stable code
+  python -m sonomill.ops.feedhealth         print every check
+  python -m sonomill.ops.feedhealth --json  the same rows as JSON: [{"key", "name", "level", "text"}]; `key` is a stable code
                                (feed:tasks, users:u2, users:isolation ...). Exit 1 when any row is "bad".
 """
 import json

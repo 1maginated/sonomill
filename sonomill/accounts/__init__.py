@@ -4,8 +4,8 @@ interface as the service account (`navidrome`), each listener's own library (`li
 (`shared`).
 
 These used to be users-admin.py, set-nd-login.py, ndlogin.py, nd_admin.py, listener_library.py and shared_collections.py in
-the app folder. Each keeps its old file name as a few lines that run the module, because task-wrapper.ps1, a schedule, the
-guides or a habit may run it by name; the scheduler and `sonomill script` run the module directly (sonomill/moved.py).
+the app folder. listener_library.py, nd_admin.py and shared_collections.py stay there as a few lines that run the module, for
+older scripts that name them; the scheduler and `sonomill script` run every old name's module (sonomill/moved.py).
 The registry every part reads is `sonomill.core.users`.
 
 Like sonomill.worker, they find the app folder (sonopaths.py) through the import path, and their data files

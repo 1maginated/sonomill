@@ -307,7 +307,7 @@ def setup(uid, apply=False, log=print):
         rec = users.get(uid)
     except KeyError:   # 22 Nov 2026 (DX review): was a raw traceback
         raise SystemExit("setup: no listener %r in users.json (NO_SUCH_LISTENER); add them first with "
-                         "python users-admin.py add --uid %s ... --apply, or check the uid with python users.py" % (uid, uid))
+                         "python -m sonomill.accounts.admin add --uid %s ... --apply, or check the uid with python users.py" % (uid, uid))
     nd = rec.get("nd_user_id")
     if uid == users.OWNER_UID or not nd:
         raise SystemExit("setup is for a registered listener with a Navidrome account, not the owner")
@@ -376,7 +376,7 @@ def check(api=None, con=None):
         libs = {l.get("path"): int(l["id"]) for l in api_libs}
     except Exception as e:
         return [Row("warn", "isolation check could not log in to Navidrome (%s): check navidrome-service.key "
-                            "(python set-nd-login.py --service) and that Navidrome answers" % type(e).__name__, "LOGIN_FAILED")]
+                            "(python -m sonomill.accounts.set_login --service) and that Navidrome answers" % type(e).__name__, "LOGIN_FAILED")]
     owner_lib = next((i for p, i in libs.items() if ndread.same(p, ndread.owner_path())), None)
     lib_of = lambda uid: next((i for p, i in libs.items() if ndread.same(p, ndread.listener_path(uid))), None)
     from sonomill.accounts import shared as sc

@@ -22,7 +22,7 @@ Used by C:\navidrome\freshness.py (the weighted draw of the daily mixes), C:\nav
 Switch it all off with the environment variable MIX_SKIPS=0 or ENABLED = False. No capture file, no starts or
 any error means factor 1.0 for every song, which is exactly how the mixes behaved before.
 
-Look at the numbers:  python C:\navidrome\skipdata.py
+Look at the numbers:  python -m sonomill.listening.skipdata
 """
 import sonomill.listening  # noqa: F401,E402  (puts the app folder on the import path)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config

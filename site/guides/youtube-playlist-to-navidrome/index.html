@@ -99,7 +99,7 @@
 cd sonomill
 cp .env.example .env        <span class="c"># set your music folder here</span>
 docker compose up -d        <span class="c"># Navidrome + Sonomill</span></code></pre>
-<p>Create your Navidrome account at <code>http://localhost:4533</code> and save its login for Sonomill with <code>docker compose exec -it scheduler python set-nd-login.py</code>. Then open the listener page at <code>http://localhost:4541/sonomill/</code>, sign in, and under <strong>Admin &gt; Listeners &gt; People</strong> choose <strong>Change link</strong> to paste your playlist link. The first sync downloads the whole playlist; after that it keeps itself up to date.</p>
+<p>Create your Navidrome account at <code>http://localhost:4533</code> and save its login for Sonomill with <code>docker compose exec -it scheduler sonomill script set-nd-login.py</code>. Then open the listener page at <code>http://localhost:4541/sonomill/</code>, sign in, and under <strong>Admin &gt; Listeners &gt; People</strong> choose <strong>Change link</strong> to paste your playlist link. The first sync downloads the whole playlist; after that it keeps itself up to date.</p>
 <p>No Docker? On Windows you can install it with pipx instead. <a href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">INSTALL.md</a> has both routes, the hardware table and a checklist. The core runs on a 2-core CPU with 4 GB of memory, no graphics card needed.</p>
 <p class="note">Private or age-restricted playlist? Export a <code>cookies.txt</code> from your browser into the Sonomill folder and set <code>SONO_YTDLP_COOKIES</code> in <code>.env</code>. With plain yt-dlp, add <code>--cookies cookies.txt</code>.</p>
 

@@ -15,9 +15,9 @@ artist-tagger.py's own (it marks a file that pass has finished), so its later, b
 A file that already has SONOMILL_ORIGINAL_TITLE is left alone, so running it twice changes nothing. config.json
 "clean_tags": false (or SONO_CLEAN_TAGS=0) keeps yt-dlp's raw tags. Only .mp3 files (what the YouTube download makes).
 
-    python tagclean.py <file.mp3> [...]          clean these files now (e.g. songs downloaded before 9 Dec 2026)
-    python tagclean.py --dry-run <file.mp3> ...  show what would change, write nothing
-    python tagclean.py --undo <file.mp3> [...]   put yt-dlp's raw Title, Album and Artist back (from the SONOMILL_* frames)
+    python -m sonomill.tags.tagclean <file.mp3> [...]          clean these files now (e.g. songs downloaded before 9 Dec 2026)
+    python -m sonomill.tags.tagclean --dry-run <file.mp3> ...  show what would change, write nothing
+    python -m sonomill.tags.tagclean --undo <file.mp3> [...]   put yt-dlp's raw Title, Album and Artist back (from the SONOMILL_* frames)
 """
 import os, sys
 from pathlib import Path

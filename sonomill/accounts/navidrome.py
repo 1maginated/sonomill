@@ -22,7 +22,7 @@ from sonomill.core import users
 
 HERE = sonomill.accounts.app_folder()
 KEYFILE = HERE / "navidrome-login.key"              # the owner's own login (Brain Radio's play queue needs it)
-SERVICE_KEYFILE = HERE / "navidrome-service.key"    # MU-02: the service admin only the scripts use (python set-nd-login.py --service)
+SERVICE_KEYFILE = HERE / "navidrome-service.key"    # MU-02: the service admin only the scripts use (python -m sonomill.accounts.set_login --service)
 PLAYLISTS_ROOT = "_playlists"          # library\_playlists\<uid>\ holds other users' file playlists (daily-mixes.py)
 
 
@@ -143,7 +143,7 @@ def session(url, user, pw):
 def connect(url=sonopaths.NAVIDROME_URL):
     lg = admin_login()
     if not lg:
-        raise RuntimeError("no admin login (python set-nd-login.py)")
+        raise RuntimeError("no admin login (python -m sonomill.accounts.set_login)")
     return session(url, *lg)
 
 
@@ -200,7 +200,7 @@ def set_owner_admin(make_admin, apply=False, log=print):
     """MU-02 (docs/MU-02_PLAN.md): make the owner's own account a normal user (or an admin again, the rollback). Runs only
     through the service admin's login, which must be an admin and must not be the owner's account."""
     if not service_in_use():
-        raise SystemExit("no service admin key yet: create the account in Navidrome, then run python set-nd-login.py --service")
+        raise SystemExit("no service admin key yet: create the account in Navidrome, then run python -m sonomill.accounts.set_login --service")
     api = connect()
     if not api.is_admin:
         raise SystemExit("the service login is not an admin in Navidrome")

@@ -1,9 +1,9 @@
 r"""set-nd-login.py (30 Nov 2026, packaging): saves the Navidrome login the scripts use, on any OS (set-nd-login.ps1 is the
 Windows original, not in the public export).
 
-    python set-nd-login.py              the owner's listening account -> navidrome-login.key
-    python set-nd-login.py --service    the service admin only the scripts use -> navidrome-service.key (MU-02)
-    In Docker:  docker compose exec -it scheduler python set-nd-login.py
+    python -m sonomill.accounts.set_login              the owner's listening account -> navidrome-login.key
+    python -m sonomill.accounts.set_login --service    the service admin only the scripts use -> navidrome-service.key (MU-02)
+    In Docker:  docker compose exec -it scheduler python -m sonomill.accounts.set_login
 
 The key file holds two lines, the user name and the password, like the .ps1 writes. It is git-ignored (*.key), never
 exported, readable only by you on Linux/macOS (mode 600). The login is checked with Navidrome's own sign-in (login.py) before it is

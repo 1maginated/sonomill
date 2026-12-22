@@ -14,7 +14,7 @@ Folders come from sonopaths (dashboard/config.json: nav, library, ai). Needs gen
 genre-results.jsonl, genre-meta.jsonl and genre-audio.jsonl, plus ffmpeg, torch and transformers
 (the AI venv; CLAP and MERT download from Hugging Face the first time).
 Never touches the MP3s, the verdicts or the scheduled jobs. Runs at below-normal priority.
-Run with the AI venv:  <ai>/venv/Scripts/python.exe embed-compare.py   (Linux: <ai>/venv/bin/python)
+Run with the AI venv:  <ai>/venv/Scripts/python.exe -m sonomill.audio.embed_compare   (Linux: <ai>/venv/bin/python)
 """
 import sonomill.audio  # noqa: F401,E402  (puts the app folder, where sonopaths.py lives, on the import path)
 import sonopaths as _sp

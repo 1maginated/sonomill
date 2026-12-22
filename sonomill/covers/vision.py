@@ -21,7 +21,7 @@ default order), the pictures go to the services in that order (covers_order): a 
 then this PC with the model above. A refused or used-up key stops for today with one alert, and the next service checks
 the same cover. Without a cloud service in the row, nothing changes.
 
-    python cover_vision.py run [--ids a,b] [--no-model]     # what the page's "Run checks" button starts
+    python -m sonomill.covers.vision run [--ids a,b] [--no-model]     # what the page's "Run checks" button starts
 """
 import argparse
 import base64

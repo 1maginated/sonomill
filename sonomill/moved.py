@@ -4,6 +4,10 @@ A user's own schedule.json, the docs they followed and their habits name scripts
 moves into sonomill/<area>/, its old name goes here, and the scheduler and `sonomill script` run the module instead
 (python -m sonomill.<area>.<name>) with the app folder as the working folder. Only plain names in the app folder are
 looked up: an absolute path, or a file in another folder, is someone's own script and runs as it is.
+
+22 Dec 2026: an old name only keeps a file in the app folder, a few lines that forward to the module, while something outside
+the package starts or imports it by path. tests/test_root_files.py lists those files, each with what still needs it. The rest
+are gone from the folder and work here by name.
 """
 MOVED = {
     # 11 Dec 2026, first area: Sonomill's own upkeep (sonomill/ops/)

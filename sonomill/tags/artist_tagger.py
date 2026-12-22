@@ -7,7 +7,7 @@ Who gets written (decisions, in this order of priority): your answers in artist-
 
 Safety:
   * Dry run unless --apply. Nothing is written without --apply, and --apply refuses to run until you have signed off the 100-song check:
-        python artist-tagger.py --approve "100-song check done, 96 of 100 right"       (creates artist-tagger-approved.json)
+        python -m sonomill.tags.artist_tagger --approve "100-song check done, 96 of 100 right"       (creates artist-tagger-approved.json)
     Exception: a small test batch of at most 10 songs chosen with --only ID1,ID2,... (to confirm that Navidrome lists multi-valued artists as separate artists).
   * Before every file is changed its current values are appended to artist-tags-backup.jsonl (flushed to disk first). After the write the file is re-read and checked
     (frames as planned, other frames and the audio length unchanged); a failed check restores the file from the backup at once.
@@ -16,10 +16,10 @@ Safety:
   * Refuses to apply while the YT Playlist Sync task is running or the genre tagger's lock is fresh (both write tags to the same files).
   * --apply also needs a copy of Navidrome's database:  --navidrome-db PATH   (or --no-db-backup to say you have decided to go without).
   * --selftest runs write -> verify -> rollback on COPIES of two songs in a temp folder and reports PASS or FAIL; it never touches the library.
-usage: python artist-tagger.py                 dry run: summary + artist-tagger-plan.tsv
-       python artist-tagger.py --selftest
-       python artist-tagger.py --apply --only ID1,ID2,ID3 --no-db-backup      test batch
-       python artist-tagger.py --apply --limit 200 --navidrome-db D:\path\navidrome.db
+usage: python -m sonomill.tags.artist_tagger                 dry run: summary + artist-tagger-plan.tsv
+       python -m sonomill.tags.artist_tagger --selftest
+       python -m sonomill.tags.artist_tagger --apply --only ID1,ID2,ID3 --no-db-backup      test batch
+       python -m sonomill.tags.artist_tagger --apply --limit 200 --navidrome-db D:\path\navidrome.db
 """
 import sonomill.tags  # noqa: F401,E402  (puts the app folder, where sonopaths lives, on the import path)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
@@ -308,7 +308,7 @@ def cmd_apply(a):
     only = [x.strip() for x in a.only.split(",") if x.strip()] if a.only else []
     test_batch = bool(only) and len(only) <= 10
     if not test_batch and not approved():
-        print("Refused: no sign-off yet. After the 100-song check run:  python artist-tagger.py --approve \"note\"   (or try a test batch with --only ID1,ID2,... , at most 10 songs)."); return 3
+        print("Refused: no sign-off yet. After the 100-song check run:  python -m sonomill.tags.artist_tagger --approve \"note\"   (or try a test batch with --only ID1,ID2,... , at most 10 songs)."); return 3
     if not test_batch and not a.navidrome_db and not a.no_db_backup:
         print("Refused: give a copy of Navidrome's database with --navidrome-db PATH (or --no-db-backup if you have decided to go without)."); return 3
     busy = pipeline_busy(a.from_pipeline)
@@ -336,7 +336,7 @@ def cmd_apply(a):
         print("[%3d/%d] %-11s %-18s %s -> %s %s" % (n, len(plan), p["id"], p["d"]["tier"], show(p["before"]["TPE1"])[:26], show(p["want"].get("TPE1", p["before"]["TPE1"]))[:32], "" if good else "  FAILED: " + msg), flush=True)
         if consecutive >= 3: print("Three failures in a row, stopping."); break
     append(LOGF, {"run": run, "event": "end", "ok": ok, "failed": fail, "ts": datetime.datetime.now().isoformat(timespec="seconds")})
-    print("Done: %d written, %d failed. Undo with:  python artist-tagger.py --rollback --run %s" % (ok, fail, run))
+    print("Done: %d written, %d failed. Undo with:  python -m sonomill.tags.artist_tagger --rollback --run %s" % (ok, fail, run))
     print("Next: let Navidrome rescan, check the artist list and the play counts (207 plays on 114 songs on 17 Oct), and apply large batches before 3:00 AM so the nightly Drive copy sees one batch.")
     return 0 if not fail else 5
 

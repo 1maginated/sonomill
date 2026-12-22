@@ -1,7 +1,7 @@
 r"""deps-check.py (21 Nov 2026, review item 5): read-only. Compares the installed Python packages with requirements.txt and reports
 the external tools the scripts need (yt-dlp, ffmpeg, docker, restic, rclone). Exit 0 = all present at the pinned versions,
 1 = something missing or at another version. Also writes digest\deps-check.json for morning-check / feedhealth.
-    python deps-check.py
+    python -m sonomill.ops.deps_check
 """
 import json, re, shutil, subprocess, sys, time
 from importlib import metadata

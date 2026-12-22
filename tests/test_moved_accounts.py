@@ -5,7 +5,8 @@ import importlib, importlib.util, json, subprocess, sys, unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO))
+sys.path[:0] = [str(REPO), str(REPO / "tests")]
+from _fixtures import old_files  # noqa: E402
 
 SCRIPTS = {"users-admin.py": "admin", "set-nd-login.py": "set_login", "nd_admin.py": "navidrome", "ndlogin.py": "login",
            "listener_library.py": "library", "shared_collections.py": "shared"}
@@ -13,7 +14,7 @@ SCRIPTS = {"users-admin.py": "admin", "set-nd-login.py": "set_login", "nd_admin.
 
 class MovedAccounts(unittest.TestCase):
     def test_old_scripts_only_forward(self):
-        for old, m in SCRIPTS.items():
+        for old, m in old_files(SCRIPTS).items():
             text = (REPO / old).read_text(encoding="utf-8")
             self.assertIn('runpy.run_module("sonomill.accounts.%s", run_name="__main__", alter_sys=True)' % m, text, old)
             self.assertLess(len(text.splitlines()), 16, old)
@@ -25,10 +26,15 @@ class MovedAccounts(unittest.TestCase):
                 spec.loader.exec_module(importlib.util.module_from_spec(spec))
 
     def test_old_scripts_run_the_module_from_any_folder(self):
-        for old in ("users-admin.py", "set-nd-login.py", "nd_admin.py", "listener_library.py", "shared_collections.py"):
+        for old in ("nd_admin.py", "listener_library.py", "shared_collections.py"):
             out = subprocess.run([sys.executable, str(REPO / old), "--help"], cwd=str(REPO / "tests"), capture_output=True, text=True, timeout=120)
             self.assertEqual(out.returncode, 0, (old, out.stderr[-800:]))
             self.assertIn("usage:", out.stdout, old)
+
+    def test_the_ones_without_a_file_run_as_modules(self):
+        for m in ("admin", "set_login"):
+            out = subprocess.run([sys.executable, "-m", "sonomill.accounts." + m, "--help"], cwd=str(REPO), capture_output=True, text=True, timeout=120)
+            self.assertEqual((out.returncode, "usage:" in out.stdout), (0, True), (m, out.stderr[-800:]))
 
     def test_lookup_and_import(self):
         from sonomill import moved

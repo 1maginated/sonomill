@@ -27,10 +27,10 @@ Start Docker Desktop once and let it finish setting up.
 git clone https://github.com/1maginated/sonomill C:\sonomill
 cd C:\sonomill
 py -3.13 -m pip install -r requirements.txt
-python deps-check.py
+python -m sonomill.ops.deps_check
 ```
 
-`deps-check.py` lists anything that is missing.
+`sonomill.ops.deps_check` lists anything that is missing.
 
 ## 3. Choose your folders
 
@@ -119,7 +119,7 @@ Install a Subsonic app and add the server `http://<this PC>:4533` with your list
 Create their Navidrome account, then:
 
 ```powershell
-python users-admin.py add --uid u2 --display "Name" --youtube <playlist link> --nd-login <their login>
+python -m sonomill.accounts.admin add --uid u2 --display "Name" --youtube <playlist link> --nd-login <their login>
 python listener_library.py setup u2 --apply
 ```
 
@@ -128,7 +128,7 @@ Every command is a dry run until you add `--apply`.
 ## Checking that everything works
 
 ```powershell
-python feedhealth.py
+python -m sonomill.ops.feedhealth
 ```
 
 It checks every scheduled job, the feeds, the backups and the free space, and it changes nothing.

@@ -1,7 +1,7 @@
 r"""Songs that sound like a given song (roadmap step 1): nearest neighbours in embedding space.
 
 Usage (system Python is enough; only numpy is needed):
-  python C:\navidrome\similar.py <song id or part of its title> [-n 20] [--model auto|clap_general|mert95m|blend]
+  python -m sonomill.discovery.similar <song id or part of its title> [-n 20] [--model auto|clap_general|mert95m|blend]
                                  [--weight 0.5] [--no-bpm] [--playlist "Radio - name"]
 
   --model auto   blend of general CLAP and MERT when both cover the library, else whichever covers more

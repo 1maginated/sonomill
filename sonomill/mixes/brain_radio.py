@@ -76,7 +76,7 @@ def resolve_seed(query, ids, meta):
 
 def server_login():
     if not KEYFILE.exists():
-        raise RuntimeError("Navidrome login is not configured; run python set-nd-login.py first")
+        raise RuntimeError("Navidrome login is not configured; run python -m sonomill.accounts.set_login first")
     lines = [line.strip() for line in KEYFILE.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
     if len(lines) < 2:
         raise RuntimeError("Navidrome login file is incomplete")

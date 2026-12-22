@@ -406,7 +406,7 @@ def set_port(new, dry=False):
                           "Songs go through Funnel (slower) until it passes; listeners need no change." % (n, err))
     elif not res["ok"]:
         res["message"] = ("saved %d and public HTTPS is ok, but the front site does not redirect to it yet (%s). "
-                          "Check that the Caddy service runs: python feedhealth.py" % (n, fp.get("error") or "port %s" % fp.get("to_port")))
+                          "Check that the Caddy service runs: python -m sonomill.ops.feedhealth" % (n, fp.get("error") or "port %s" % fp.get("to_port")))
     else:
         res["message"] = "port %d saved: public HTTPS ok, songs redirect there now. Listeners need no change." % n
     return res
