@@ -71,6 +71,20 @@ class SyncPyTest(unittest.TestCase):
         FakeYT.reads = {"MAIN": IDS, "GYM": GYM}
         FakeYT.downloads, FakeYT.fail = [], {}
 
+    def test_a_kept_discovery_song_is_handled_once(self):
+        """22 Dec 2026: its file stays in the trial folder, so every run started Discovery for it again."""
+        self.sync.TRIAL.mkdir(parents=True)
+        asked = []
+        for i in IDS[:3]:
+            (self.sync.TRIAL / (i + ".mp3")).write_bytes(b"ID3")
+        self.sync.ARCHIVE.write_text("".join("youtube %s\n" % i for i in IDS[:2]))
+        self.sync.STATE_FILE.write_text(json.dumps({"tracks": {
+            IDS[0]: {"status": "kept", "owner_playlist": True}, IDS[1]: {"status": "trial"},
+            IDS[2]: {"status": "kept", "owner_playlist": True}}}))              # not in the archive yet: still to do
+        with mock.patch.object(self.sync, "discovery_promote", lambda vid, have: asked.append(vid) or have.add(vid) or True):
+            self.run_sync()
+        self.assertEqual(sorted(set(asked) & set(IDS[:3])), IDS[1:3])
+
     def run_sync(self, **kw):
         return self.sync.run(yt=FakeYT, **kw)
 
