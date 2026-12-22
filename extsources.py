@@ -767,8 +767,18 @@ _clock = time.time
 _sleep = time.sleep
 
 
+MB_EMPTY_S = 600   # 22 Dec 2026 (roadmap 70): how long a search that found nothing is believed
+
+
+def _found_nothing(data):
+    """True for a search answer without results. MusicBrainz's search can answer that while it is overloaded or being
+    indexed, so it is asked again soon instead of after 30 days."""
+    return isinstance(data, dict) and data.get("count") == 0
+
+
 def mb_get(path, params, cfg, retries=3, max_age=None):
-    """One MusicBrainz call through the machine-wide 1.1 s gate and the cache. -> parsed JSON or None.
+    """One MusicBrainz call through the machine-wide 1.1 s gate and the cache. -> parsed JSON, or {"_error": why} when
+    MusicBrainz didn't answer: that is never "nothing found", so callers must look for it.
     max_age: seconds a cached answer stays good (default 30 days); new-release checks pass a day so they see news."""
     url = MB_API + path + "?" + urllib.parse.urlencode(dict(params, fmt="json"))
     keep = MB_CACHE_DAYS * 86400 if max_age is None else max_age
@@ -776,7 +786,9 @@ def mb_get(path, params, cfg, retries=3, max_age=None):
     try:
         row = con.execute("SELECT t, body FROM cache WHERE url=?", (url,)).fetchone()
         if row and _clock() - row[0] < keep:
-            return json.loads(row[1])
+            data = json.loads(row[1])
+            if not _found_nothing(data) or _clock() - row[0] < min(keep, MB_EMPTY_S):
+                return data
         ua = _user_agent(cfg)
         for attempt in range(retries):
             con.execute("BEGIN IMMEDIATE")            # one waiter at a time across processes

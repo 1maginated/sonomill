@@ -175,7 +175,7 @@ def act(action, body, ctx):
         if action == "find":
             hits = f.find(_name(body))
             return 200, {"ok": True, "artists": hits,
-                         "message": "" if hits else "MusicBrainz found no artist by that name, or didn't answer. Check the spelling and try again."}
+                         "message": "" if hits else "MusicBrainz has no artist by that name. Check the spelling."}
         if action == "follow":
             mbid = str(body.get("id") or "")
             if not f.MBID_RE.match(mbid):
@@ -284,6 +284,8 @@ def act(action, body, ctx):
             return 200, {"ok": True, "message": "Cleared %d release%s." % (n, "" if n == 1 else "s")}
     except ValueError as e:
         return 400, {"error": str(e)[:300]}
+    except f.NoAnswer as e:                   # 22 Dec 2026 (roadmap 70): didn't answer, which isn't "no such artist"
+        return 503, {"error": str(e), "no_answer": True}
     except Exception as e:                    # MusicBrainz unreachable and the like
         if type(e).__name__ == "_Confirm":    # the server's "ask the admin first" (discography), not an error
             raise

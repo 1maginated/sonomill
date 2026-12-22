@@ -68,6 +68,20 @@ def report_path(digest=None) -> Path:
     return Path(digest or _digest()) / "new-releases.json"
 
 
+class NoAnswer(RuntimeError):
+    """MusicBrainz didn't answer (busy, rate limited, offline). Never the same as "no such artist" (roadmap 70)."""
+
+
+BUSY = "MusicBrainz didn't answer just now. It limits how often it can be asked, so try again in a minute."
+
+
+def _asked(ans) -> dict:
+    """A MusicBrainz answer, or NoAnswer when the look-up itself failed."""
+    if not isinstance(ans, dict) or ans.get("_error"):
+        raise NoAnswer(BUSY)
+    return ans
+
+
 def _mb_default(path, params, max_age=None):
     import extsources
     return extsources.mb_get(path, params, extsources.settings(), max_age=max_age)
@@ -102,13 +116,19 @@ def save(data, digest=None):
 
 def find(name, mb=_mb_default, limit=5) -> list:
     """MusicBrainz artists called name, best match first: [{id, name, score, about}]. "about" is MusicBrainz's own note
-    that tells namesakes apart (country, type, "UK rapper")."""
+    that tells namesakes apart (country, type, "UK rapper"). Other names an artist goes by count too, and when nobody has
+    the name as typed, close spellings are tried. [] only when MusicBrainz answered and has nobody; NoAnswer when it
+    didn't answer (22 Dec 2026, roadmap 70: a failed look-up used to read as "no artist called Kendrick Lamar")."""
     name = (name or "").strip()
     if not name:
         return []
-    ans = mb("artist", {"query": 'artist:"%s"' % name.replace('"', ""), "limit": limit}) or {}
+    q = re.sub(r'["\\\\]', " ", name).strip()
+    found = _asked(mb("artist", {"query": 'artist:"%s" OR alias:"%s"' % (q, q), "limit": limit})).get("artists") if q else []
+    words = fold(name).split()
+    if not found and words:
+        found = _asked(mb("artist", {"query": " AND ".join(w + ("~" if len(w) > 3 else "") for w in words), "limit": limit})).get("artists")
     out = []
-    for a in ans.get("artists") or []:
+    for a in found or []:
         if not MBID_RE.match(str(a.get("id") or "")):
             continue
         bits = [a.get("disambiguation"), a.get("type"), a.get("country")]
@@ -130,7 +150,7 @@ def add(name="", mbid="", since="", digest=None, mb=_mb_default, clock=time.time
         if not MBID_RE.match(mbid):
             raise ValueError("that isn't a MusicBrainz artist id")
         if not name:
-            got = mb("artist/" + mbid, {}) or {}
+            got = _asked(mb("artist/" + mbid, {}))
             name = got.get("name") or ""
             if not name:
                 raise ValueError("MusicBrainz doesn't know that artist id")
@@ -361,7 +381,7 @@ def main(argv=None):
             res = release_get.get(ns.rg)
             print(res["msg"])
             return 0 if res.get("ok") else 1
-    except ValueError as e:
+    except (ValueError, NoAnswer) as e:
         print(str(e), file=sys.stderr)
         return 2
     return 0

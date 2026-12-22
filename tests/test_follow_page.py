@@ -112,6 +112,9 @@ class Panel(unittest.TestCase):
         self.assertEqual((code, r["artists"]), (200, hits))
         f.assert_called_once_with("Nova")
         self.assertEqual(P.act("find", {"name": " "}, self.ctx)[0], 400)
+        with mock.patch.object(follow, "find", side_effect=follow.NoAnswer(follow.BUSY)):
+            code, r = P.act("find", {"name": "Kendrick Lamar"}, self.ctx)
+        self.assertEqual((code, r["error"]), (503, follow.BUSY))
         with mock.patch.object(follow, "find", side_effect=OSError("down")):
             code, r = P.act("find", {"name": "Nova"}, self.ctx)
         self.assertEqual(code, 502)
