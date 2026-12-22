@@ -108,14 +108,15 @@ def _load(p):
 
 def _save(p, obj, apply, what):
     text = json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
+    name = "users.json" if p == users.CONFIG else "users.secrets.json" if p == users.SECRETS else "the file"
     if not apply:
-        print("DRY RUN: would write %s (%s); add --apply" % (p.name, what)); return False
+        print("DRY RUN: would write %s (%s); add --apply" % (name, what)); return False
     if p.exists():
         b = p.with_name(p.name + time.strftime(".bak-mu-%Y%m%d-%H%M%S"))
         shutil.copy2(p, b)
     tmp = p.with_name(p.name + ".tmp")
     tmp.write_text(text, encoding="utf-8"); tmp.replace(p)
-    print("wrote %s (%s)" % (p.name, what)); return True
+    print("wrote %s (%s)" % (name, what)); return True
 
 
 def _snapshot_user(login):

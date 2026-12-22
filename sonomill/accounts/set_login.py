@@ -6,23 +6,14 @@ Windows original, not in the public export).
     In Docker:  docker compose exec -it scheduler python set-nd-login.py
 
 The key file holds two lines, the user name and the password, like the .ps1 writes. It is git-ignored (*.key), never
-exported, readable only by you on Linux/macOS (mode 600). The login is checked against Navidrome (Subsonic ping) before it is
+exported, readable only by you on Linux/macOS (mode 600). The login is checked with Navidrome's own sign-in (login.py) before it is
 saved; a wrong one is not written. SONO_ND_USER / SONO_ND_PASS skip the prompts (scripted installs, tests).
 """
 import sonomill.accounts  # noqa: F401,E402  (puts the app folder on the import path)
-import argparse, getpass, hashlib, json, os, secrets, sys, urllib.parse, urllib.request
-from pathlib import Path
+import argparse, getpass, json, os, sys
 
 import sonopaths
-
-
-def ping(url, user, password, timeout=10):
-    salt = secrets.token_hex(6)
-    q = urllib.parse.urlencode({"u": user, "t": hashlib.md5((password + salt).encode("utf-8")).hexdigest(), "s": salt,
-                                "v": "1.16.1", "c": "sonomill", "f": "json"})
-    with urllib.request.urlopen(url.rstrip("/") + "/rest/ping.view?" + q, timeout=timeout) as r:
-        d = json.loads(r.read().decode("utf-8")).get("subsonic-response", {})
-    return d.get("status") == "ok", (d.get("error") or {}).get("message", "")
+from sonomill.accounts import login
 
 
 def main(argv=None):
@@ -33,38 +24,27 @@ def main(argv=None):
     target = sonopaths.NAV / ("navidrome-service.key" if a.service else "navidrome-login.key")
     user = os.environ.get("SONO_ND_USER") or input("Navidrome user name: ").strip()
     password = os.environ.get("SONO_ND_PASS") or getpass.getpass("Password (not shown): ")
-    try:
-        ok, why = ping(a.url, user, password)
-    except Exception as e:
-        print("Could not reach Navidrome at %s: %s" % (a.url, e))
+    state, who = login.sign_in(a.url, user, password)
+    if state == "down":
+        print("Could not reach Navidrome at %s." % a.url)
         return 2
-    if not ok:
-        print("Navidrome refused that login (%s); nothing saved." % (why or "wrong user or password"))
+    if state != "ok":
+        print("Navidrome refused that login (wrong user or password); nothing saved.")
         return 1
-    tmp = target.with_name(target.name + ".tmp")
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(user + "\n" + password + "\n")
-    os.replace(tmp, target)
+    try:
+        login.save_key(user, password, target)
+    except ValueError as e:
+        print("Nothing saved: Navidrome's login needs %s." % e)
+        return 1
     print("Saved the login for %s in %s." % (user, target.name))
     if not a.service:
-        fill_owner_id(a.url, user, password)
+        fill_owner_id(who["id"])
     return 0
 
 
-def fill_owner_id(url, user, password):
+def fill_owner_id(nd_id):
     """1 Dec 2026 (fresh-install test): users.json wants the owner's Navidrome user id, which Navidrome's pages never show.
-    Navidrome's own sign-in returns it: print it, and put it into users.json when u1 still has the example's placeholder."""
-    try:
-        req = urllib.request.Request(url.rstrip("/") + "/auth/login", method="POST",
-                                     data=json.dumps({"username": user, "password": password}).encode("utf-8"),
-                                     headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=10) as r:
-            nd_id = json.loads(r.read().decode("utf-8")).get("id") or ""
-    except Exception:
-        return
-    if not nd_id:
-        return
+    Navidrome's own sign-in returned it: print it, and put it into users.json when u1 still has the example's placeholder."""
     print("Your Navidrome user id is %s." % nd_id)
     f = sonopaths.NAV / "users.json"
     try:
