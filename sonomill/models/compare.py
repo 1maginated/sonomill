@@ -52,7 +52,8 @@ except Exception:
 
 
 def load_tagger():
-    spec = importlib.util.spec_from_file_location("gt", HERE / "sonomill" / "tags" / "genre_tagger.py")   # moved 16 Dec 2026
+    # a copy of its own, from the package: a pipx or Docker home folder has no sonomill/ of its own
+    spec = importlib.util.spec_from_file_location("gt", importlib.util.find_spec("sonomill.tags.genre_tagger").origin)
     gt = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gt)
     return gt

@@ -75,7 +75,8 @@ _health = {"t": 0.0, "v": {}}
 
 def _adm():
     """sonomill/accounts/admin.py as a module of this page's own, reloaded when it changes."""
-    f = c.NAV / "sonomill" / "accounts" / "admin.py"
+    import sonomill.accounts
+    f = Path(sonomill.accounts.__file__).with_name("admin.py")   # in the package: a pipx or Docker home folder has no sonomill/ of its own
     mt = f.stat().st_mtime
     if _admin["mt"] != mt:
         spec = importlib.util.spec_from_file_location("users_admin_dash", f)
