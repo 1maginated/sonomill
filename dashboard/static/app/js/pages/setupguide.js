@@ -34,7 +34,9 @@ const mark = (s, n) => s.status === 'done'
 
 function meForm() {
   const proxied = !!globalThis.SONO_ADMIN;   // through the listener page, the server already knows who is signed in
+  // 21 Dec 2026 (onboarding testing, 11): the account comes from Navidrome; Sonomill can't make the first one
   return `<form class="sg-form" data-me>
+      ${proxied ? '' : '<p class="sx-foot">Use the account you made in Navidrome. On a new Navidrome, open it once and create the first user there, then come back.</p>'}
       ${proxied ? '' : '<label class="sg-lab" for="sg-user">Your Navidrome user name</label><input class="inp plain" id="sg-user" name="username" autocomplete="username" required>'}
       <label class="sg-lab" for="sg-pass">Your Navidrome password</label>
       <input class="inp plain" id="sg-pass" name="password" type="password" autocomplete="current-password" required>
@@ -68,6 +70,11 @@ function stepHtml(s, n, st, steps) {
   if (href && open && s.id !== 'me' && s.id !== 'playlist') acts.push(`<a class="btn sm" data-guide-open href="${esc(href)}">${esc(OPEN[s.id] || 'Open')}</a>`);
   if (s.kind === 'recommended' && s.status === 'skipped') acts.push(`<button type="button" class="btn sm" data-do="unskip" data-step="${esc(s.id)}">Undo skip</button>`);
   else if (s.kind === 'recommended' && open) acts.push(`<button type="button" class="btn sm sg-quiet" data-do="skip" data-step="${esc(s.id)}">Skip</button>`);
+  if (s.id === 'backups' && open) {   // 21 Dec 2026 (onboarding testing, 14): Back up now makes the first backup and its
+    const keep = acts.filter(a => s.key_ready !== false || !a.includes('data-do="kept_password"'));   // password; the
+    acts.splice(0, acts.length, ...keep);                                     // "kept it" button waits until one exists
+    if (s.can_back_up) acts.unshift('<button type="button" class="btn pri sm" data-run-job="backup">Back up now</button>');
+  }
   return `<li class="sg-step" data-s="${esc(s.status)}" id="sg-${esc(s.id)}">
       ${mark(s, n)}
       <div class="sg-main">
@@ -120,6 +127,12 @@ export function mount(root) {
   const body = root.querySelector('#sg-body');
   const draw = d => { if (alive && d && d.steps) body.innerHTML = guideHtml(d); };
   const say = (id, msg) => { const p = body.querySelector(`[data-msg="${id}"]`); if (p) { p.textContent = msg; p.hidden = !msg; } };
+  const backUpNow = async btn => {    // 21 Dec 2026 (onboarding testing, 14): the scheduler's backup job, now
+    btn.disabled = true;
+    try { say('backups', (await post('/api/action/tasks/run_now', { job: 'backup' })).message || 'Started.'); }
+    catch (e) { say('backups', e.message || 'The backup did not start.'); }
+    finally { btn.disabled = false; }
+  };
 
   async function load() {
     try { draw((await getJSON('/api/panel/setup?fresh=1')).data); }
@@ -185,6 +198,7 @@ export function mount(root) {
     if (!b || !body.contains(b)) return;
     if (b.dataset.do) guide(b.dataset.do, b.dataset.step);
     else if (b.hasAttribute('data-run-sync')) runSync(b);
+    else if (b.dataset.runJob === 'backup') backUpNow(b);
   };
   const onSubmit = ev => {
     const f = ev.target.closest('form[data-me]'), pl = ev.target.closest('form[data-playlist]');

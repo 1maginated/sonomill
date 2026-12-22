@@ -319,6 +319,17 @@ def _refresh_in_background(pid):
     threading.Thread(target=go, daemon=True).start()
 
 
+_forgot = {}     # pid -> when an action last changed that panel's state
+
+
+def forget(pid):
+    """Drop a panel's cached answer after an action. 21 Dec 2026 (onboarding testing, 15): a background refresh that had
+    started before the action could store the old answer right after, so Home showed "Setup: 1 of 4" after "Don't show this
+    again"; run_panel() now keeps only answers computed after the last forget()."""
+    _forgot[pid] = time.time()
+    _results.pop(pid, None)
+
+
 def run_panel(pid, fresh=False):
     """A panel's get() result. Stale-while-revalidate: a cached result past its TTL is returned at once (with stale_s, its age)
     and refreshed in the background; only the first call ever, or fresh=True (after an action), waits for get()."""
@@ -357,7 +368,8 @@ def run_panel(pid, fresh=False):
         res.setdefault("folders", folders_for(pid))
         res.update({"id": pid, "title": p["title"], "ttl": p["ttl"],
                     "updated": time.time(), "ms": int((time.time() - t0) * 1000)})
-        _results[pid] = (time.time(), res)
+        if t0 >= _forgot.get(pid, 0):
+            _results[pid] = (time.time(), res)
         return res
 
 
@@ -924,7 +936,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             log("action %s/%s error: %s" % (pid, act, traceback.format_exc().splitlines()[-1]))
             return self._send(500, {"error": "action failed"})
-        _results.pop(pid, None)             # the next fetch of this panel recomputes instead of serving the old state (21 Nov 2026: only
+        forget(pid)                         # the next fetch of this panel recomputes instead of serving the old state (21 Nov 2026: only
                                             # this panel; clearing every cache made the next view wait for all the slow panels again)
         log("action %s/%s from %s -> %s" % (pid, act, self.client_address[0], code))
         return self._send(code, res)
@@ -948,7 +960,7 @@ class Handler(BaseHTTPRequestHandler):
             log("reset %s error: %s" % (op, traceback.format_exc().splitlines()[-1]))
             return self._send(500, {"error": "reset failed"})
         if code == 200 and op in ("finish", "answer"):
-            _results.pop("listeners", None)
+            forget("listeners")
         return self._send(code, res)
 
     def do_POST(self):

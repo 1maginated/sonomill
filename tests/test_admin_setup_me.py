@@ -210,9 +210,9 @@ class RunRequest(Temp):
 
     def test_only_allowed_jobs(self):
         with self.assertRaises(ValueError):
-            scheduler.request_run("backup", self.tmp / "r.json")
+            scheduler.request_run("nightly", self.tmp / "r.json")                # 21 Dec 2026: the backup may start now
         f = self.tmp / "r.json"
-        f.write_text(json.dumps({"job": "backup"}), encoding="utf-8")       # written by hand: still refused, and removed
+        f.write_text(json.dumps({"job": "nightly"}), encoding="utf-8")      # written by hand: still refused, and removed
         self.assertIsNone(scheduler.take_request(f))
         self.assertFalse(f.exists())
         f.write_text("not json", encoding="utf-8")
@@ -264,7 +264,7 @@ class RunNowAction(Temp):
         self.assertFalse(self.req.exists())
 
     def test_other_jobs_and_windows(self):
-        self.assertEqual(self.T.act("run_now", {"job": "backup"}, Ctx())[0], 400)
+        self.assertEqual(self.T.act("run_now", {"job": "nightly"}, Ctx())[0], 400)
         self.assertEqual(self.T.act("explode", {}, Ctx())[0], 400)
         with mock.patch.object(self.T, "_kind", lambda: "windows"):
             self.assertEqual(self.T.act("run_now", {}, Ctx())[0], 400)
