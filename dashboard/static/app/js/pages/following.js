@@ -16,7 +16,7 @@ import { icon } from '../ui/icon.js';
 import { getJSON, post } from '../api.js';
 import { toast } from '../ui/toast.js';
 import { section, num, plural } from '../ui/sections.js';
-import { confirmDialog } from '../ui/confirm.js';
+import { pickAlbums } from '../ui/albumpicker.js';
 
 const PID = 'follow_artists';
 const POLL_MS = 4000;
@@ -53,7 +53,7 @@ function releaseRow(it, lid) {
   if (got) tags.push(got.tracks ? `${num(got.requested)} of ${num(got.tracks)} ${plural(got.tracks, 'song', 'songs')} requested` : 'no track list yet');
   const busy = getting === it.rg;
   const get = lid.on ? (!sent ? `<button type="button" class="btn" data-lidarr="${esc(it.rg)}">Get with Lidarr</button>` : '')
-    : (!it.upcoming && !sent ? `<button type="button" class="btn" data-get="${esc(it.rg)}" ${busy || getting ? 'disabled' : ''}>${busy ? 'Getting\u2026' : (got && got.requested ? 'Get again' : 'Get it')}</button>` : '');
+    : (!it.upcoming && !sent ? `<button type="button" class="btn" data-get="${esc(it.rg)}" data-title="${esc(it.title)}" data-date="${esc(it.date || '')}" ${busy || getting ? 'disabled' : ''}>${busy ? 'Getting\u2026' : (got && got.requested ? 'Get again' : 'Get it')}</button>` : '');
   return `<div class="fw-row"><div><b>${esc(it.title)}</b> <span class="muted">by ${esc(it.artist)}</span>
     <div class="fw-tag">${tags.map(esc).join(' · ')}</div></div>
     <div class="lx-btns">${get}<button type="button" class="btn" data-clear="${esc(it.rg)}">Clear</button></div></div>`;
@@ -72,9 +72,9 @@ function hitRow(h, followed) {
     ${on ? '<span class="muted">Following</span>' : `<button type="button" class="btn pri" data-follow="${esc(h.id)}" data-name="${esc(h.name)}">Follow</button>`}</div>`;
 }
 
-// 21 Dec 2026 (roadmap 53 step 4b): "Fill in the discography" for one followed artist. The server counts the artist's
-// studio albums on MusicBrainz and asks first (the confirm dialog says how many and how many are in the library); then
-// the rest go to Lidarr or the request queue in the background (sonomill/ops/discography.py).
+// 21 Dec 2026 (roadmap 53 step 4b): "Fill in the discography" for one followed artist. The server lists the artist's
+// studio albums on MusicBrainz; the admin ticks the albums, and songs inside each (step 4c, 22 Dec, ui/albumpicker.js); then
+// those go to Lidarr or the request queue in the background (sonomill/ops/discography.py).
 function discoSection(d) {
   if (!d.artists.length) return '';
   const done = d.disco || {};
@@ -83,11 +83,13 @@ function discoSection(d) {
     .map(a => `<div class="fw-tag">${esc(a.name)}: ${num(done[a.id].albums)} ${plural(done[a.id].albums, 'album', 'albums')} got${done[a.id].at ? ` on ${esc(new Date(done[a.id].at * 1000).toLocaleDateString())}` : ''}</div>`).join('');
   const busy = d.filling ? `<p class="calm-line">${icon('refresh-cw')}Getting albums. This page updates by itself.</p>` : '';
   return section({ id: 'fw-disco', ic: 'layers', title: 'Fill in a discography', cls: 'full',
-    body: `<p class="muted">Get an artist's studio albums from before you followed them. Sonomill counts them on MusicBrainz first and asks before it gets the ones not in your library. EPs, singles, live albums and compilations are left out.</p>
+    body: `<p class="muted">Get an artist's studio albums from before you followed them. Sonomill lists them first, and you choose which albums and songs to get. EPs, singles, live albums and compilations are left out.</p>
       <form class="fw-find" data-disco-form><label class="sr-only" for="fw-disco">Artist</label>
         <select class="inp plain" id="fw-disco" name="id">${opts}</select>
-        <button type="submit" class="btn" ${d.running ? 'disabled' : ''}>Count albums</button></form>${lines ? `<div class="lx-gap">${lines}</div>` : ''}${busy}` });
+        <button type="submit" class="btn" ${d.running ? 'disabled' : ''}>Choose albums</button></form>${lines ? `<div class="lx-gap">${lines}</div>` : ''}${busy}` });
 }
+
+const albumSongs = async rg => (await post(`/api/action/${PID}/songs`, { rg })).songs;
 
 export function mount(root) {
   styleOnce();
@@ -169,7 +171,11 @@ export function mount(root) {
     root.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => run(b, 'clear', { rg: b.dataset.clear })));
     root.querySelectorAll('[data-lidarr]').forEach(b => b.addEventListener('click', () => run(b, 'lidarr_get', { rg: b.dataset.lidarr })));
     root.querySelectorAll('[data-auto]').forEach(b => b.addEventListener('change', () => run(b, 'auto', { id: b.dataset.auto, value: b.checked ? 'on' : 'off' })));
-    root.querySelectorAll('[data-get]').forEach(b => b.addEventListener('click', () => run(b, 'get', { rg: b.dataset.get })));
+    root.querySelectorAll('[data-get]').forEach(b => b.addEventListener('click', async () => {
+      const picks = await pickAlbums({ title: `Get ${b.dataset.title}?`, intro: 'The ticked songs go to the request queue and arrive one at a time.',
+        albums: [{ rg: b.dataset.get, title: b.dataset.title, date: b.dataset.date }], songs: albumSongs });
+      if (picks) run(b, 'get', { rg: b.dataset.get, songs: picks[b.dataset.get] });
+    }));
     const sw = root.querySelector('[data-lidarr-switch]');
     if (sw) sw.addEventListener('change', () => run(sw, 'lidarr_switch', { value: sw.checked ? 'on' : 'off' }));
     const all = root.querySelector('[data-clear-all]');
@@ -182,13 +188,13 @@ export function mount(root) {
       const btn = df.querySelector('button'), id = df.querySelector('select').value;
       btn.disabled = true;
       try {
-        let r;
-        try { r = await post(`/api/action/${PID}/discography`, { id }); }
-        catch (e) {
-          if (!(e.status === 409 && e.data && e.data.needs_confirm)) throw e;
-          if (!(await confirmDialog({ title: 'Fill in the discography?', message: e.data.needs_confirm, confirmLabel: 'Get them' }))) return;
-          r = await post(`/api/action/${PID}/discography`, { id, confirmed: true });
-        }
+        const a = await post(`/api/action/${PID}/albums`, { id });
+        if (!a.albums.length) { toast(a.message); return; }
+        const picks = await pickAlbums({ title: `Albums by ${a.name}`, albums: a.albums, max: a.max, whole: a.lidarr, songs: albumSongs,
+          intro: a.lidarr ? 'Lidarr gets each ticked album whole and searches for it now.'
+            : 'Get only what is ticked. Songs go to the request queue and arrive one at a time, inside the server\u2019s request and storage limits.' });
+        if (!picks) return;
+        const r = await post(`/api/action/${PID}/discography`, { id, albums: picks });
         toast(r.message || 'Done');
       } catch (e) { toast(e.message || String(e)); }
       finally { if (!dead) load(); }

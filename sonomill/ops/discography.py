@@ -12,8 +12,14 @@ What was got is kept in digest\discography.json ({artist id: {"name", "at", "alb
 skips the albums already requested and only tries the ones where nothing turned up. At most MAX_ALBUMS a fill, oldest
 first; the count says when more are left for a second press.
 
+Step 4c (22 Dec 2026): the page shows the albums, each with its songs, and gets only what is ticked. The choice waits in
+digest\discography-pick.json ({"id", "albums": {rg: null for the whole album, or [recording ids]}}) for the background
+job, which deletes it once read. An album ticked although it seems to be in the library or was requested before is got
+again; the request queue never downloads the same YouTube song twice.
+
     python -m sonomill.ops.discography count MBID     how many albums, how many in the library, none fetched
     python -m sonomill.ops.discography get MBID       get the albums not in the library yet (the page asks first)
+    python -m sonomill.ops.discography get MBID --picked      only the albums and songs chosen on the page
 """
 from __future__ import annotations
 
@@ -44,6 +50,49 @@ def load_state(digest=None) -> dict:
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
+
+
+def pick_path(digest=None) -> Path:
+    return Path(digest or follow._digest()) / "discography-pick.json"
+
+
+def check_picks(raw) -> dict:
+    """The page's choice, checked: {rg: None | [recording ids]}. ValueError says what is wrong with it."""
+    if not isinstance(raw, dict) or not raw:
+        raise ValueError("Tick at least one album.")
+    if len(raw) > MAX_ALBUMS:
+        raise ValueError("Pick at most %d albums at a time." % MAX_ALBUMS)
+    out = {}
+    for rg, songs in raw.items():
+        if not follow.MBID_RE.match(str(rg)):
+            raise ValueError("Pick the albums from the list.")
+        out[rg] = None if songs is None else check_songs(songs)
+    return out
+
+
+def check_songs(raw) -> list:
+    if (not isinstance(raw, list) or not raw or len(raw) > release_get.MAX_TRACKS
+            or not all(isinstance(s, str) and follow.MBID_RE.match(s) for s in raw)):
+        raise ValueError("Tick at least one song from the list.")
+    return raw
+
+
+def save_pick(mbid, picks, digest=None):
+    durable.atomic_write_json(str(pick_path(digest)), {"id": mbid, "albums": picks})
+
+
+def take_pick(mbid, digest=None) -> dict:
+    """The waiting choice for this artist, read once. ValueError when there is none."""
+    import json
+    p = pick_path(digest)
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+        p.unlink(missing_ok=True)
+    except (OSError, ValueError):
+        d = None
+    if not isinstance(d, dict) or d.get("id") != mbid:
+        raise ValueError("Nothing was chosen for this artist. Choose the albums on the page again.")
+    return check_picks(d.get("albums"))
 
 
 def lidarr_send():
@@ -114,12 +163,12 @@ def sentence(p, lidarr_on=False) -> str:
 
 
 def fill(mbid, digest=None, lib=None, mb=follow._mb_default, search=None, submit=None, user=None, lidarr=False,
-         clock=time.time, log=print) -> dict:
-    """Get the albums plan() counts as to do. lidarr: a function rg -> message, None for the request queue, or False
+         clock=time.time, log=print, picks=None) -> dict:
+    """Get the albums plan() counts as to do, or with picks ({rg: None | [recording ids]}) exactly those. lidarr: a function rg -> message, None for the request queue, or False
     (the default) to read the switch. -> {"albums", "requested", "songs", "missed": [titles], "msg"}."""
     p = plan(mbid, digest, lib, mb, clock)
     send = lidarr_send() if lidarr is False else lidarr
-    todo = [al for al in p["albums"] if not al["have"] and not al["got"]][:MAX_ALBUMS]
+    todo = [al for al in p["albums"] if (al["rg"] in picks if picks is not None else not al["have"] and not al["got"])][:MAX_ALBUMS]
     st = load_state(digest)
     entry = st.setdefault(mbid, {"name": p["name"], "albums": {}})
     entry["name"], entry["at"] = p["name"], int(clock())
@@ -137,12 +186,15 @@ def fill(mbid, digest=None, lib=None, mb=follow._mb_default, search=None, submit
             got += 1
             log("to Lidarr: %s" % name)
         else:
-            res = release_get.request_release(al["rg"], mb, search, submit, user, log)
+            only = (picks or {}).get(al["rg"])
+            res = release_get.request_release(al["rg"], mb, search, submit, user, log, only)
             if "tracks" not in res:                  # MusicBrainz stopped answering: stop here, nothing lost
                 log("MusicBrainz didn't answer for %s. Stopped; fill again later." % name)
                 break
             entry["albums"][al["rg"]] = {"title": al["title"], "at": int(clock()), "tracks": res["tracks"],
                                          "requested": res["requested"]}
+            if only is not None:
+                entry["albums"][al["rg"]]["chosen"] = True       # some of its songs, on the owner's choice
             if res["requested"]:
                 got += 1
                 songs += res["requested"]
@@ -174,6 +226,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m sonomill.ops.discography", description=__doc__.split("\n\n")[0])
     ap.add_argument("cmd", choices=("count", "get"))
     ap.add_argument("mbid")
+    ap.add_argument("--picked", action="store_true", help="only what was chosen on the page")
     ns = ap.parse_args(argv)
     if not follow.MBID_RE.match(ns.mbid):
         print("That isn't a MusicBrainz artist id.", file=sys.stderr)
@@ -182,7 +235,7 @@ def main(argv=None):
         if ns.cmd == "count":
             print(sentence(plan(ns.mbid)))
         else:
-            print(fill(ns.mbid)["msg"])
+            print((fill(ns.mbid, picks=take_pick(ns.mbid)) if ns.picked else fill(ns.mbid))["msg"])
     except ValueError as e:
         print(str(e), file=sys.stderr)
         return 2

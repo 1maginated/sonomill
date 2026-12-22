@@ -341,6 +341,7 @@ def main(argv=None):
     sub.add_parser("check")
     g = sub.add_parser("get")
     g.add_argument("rg")
+    g.add_argument("--songs", default="", help="only these MusicBrainz recording ids, with commas between")
     au = sub.add_parser("auto")
     au.add_argument("key")
     au.add_argument("value", choices=("on", "off"))
@@ -378,7 +379,7 @@ def main(argv=None):
             print("%s: new releases %s." % (a["name"], "arrive by themselves" if a.get("auto") else "wait for Get it"))
         elif ns.cmd == "get":
             from sonomill.ops import release_get
-            res = release_get.get(ns.rg)
+            res = release_get.get(ns.rg, only=[s for s in ns.songs.split(",") if s] or None)
             print(res["msg"])
             return 0 if res.get("ok") else 1
     except (ValueError, NoAnswer) as e:
