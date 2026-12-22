@@ -47,6 +47,7 @@ if str(ROOT) not in sys.path:
 
 from sonomill.core import songkey  # noqa: E402
 from sonomill.tags import formats, ownership  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 KINDS = ("copies", "same_song", "broken", "no_cover", "no_genre")
 SIDECARS = ("cover.jpg", "cover.jpeg", "cover.png", "cover.webp", "folder.jpg", "folder.jpeg", "folder.png",
@@ -346,7 +347,7 @@ def main(argv=None) -> int:
     digest.mkdir(parents=True, exist_ok=True)
     tmp = digest / "library-health.json.tmp"
     tmp.write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, digest / "library-health.json")
+    replace_retry(tmp, digest / "library-health.json")
     md = markdown(rep)
     (digest / "library-health.md").write_text(md, encoding="utf-8")
     if a.print:

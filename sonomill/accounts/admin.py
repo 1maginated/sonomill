@@ -32,6 +32,7 @@ import argparse, copy, json, os, re, secrets, shutil, subprocess, sys, time
 from pathlib import Path
 
 import users
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 UID_RE = users.UID_RE
 IP_RE = re.compile(r"^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d{1,3}\.\d{1,3}$")   # 100.64.0.0/10
@@ -115,7 +116,7 @@ def _save(p, obj, apply, what):
         b = p.with_name(p.name + time.strftime(".bak-mu-%Y%m%d-%H%M%S"))
         shutil.copy2(p, b)
     tmp = p.with_name(p.name + ".tmp")
-    tmp.write_text(text, encoding="utf-8"); tmp.replace(p)
+    tmp.write_text(text, encoding="utf-8"); replace_retry(tmp, p)
     print("wrote %s (%s)" % (name, what)); return True
 
 

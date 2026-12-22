@@ -34,6 +34,7 @@ import sonomill.covers  # noqa: E402  (puts the app folder on the import path)
 HERE = sonomill.covers.app_folder()   # the app folder (was this file's folder before the move)
 from sonomill.covers import router as R  # noqa: E402
 from sonomill.covers import settings as S  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 WORKFLOW = HERE / "cover_ai_workflow.json"
 SIDE = 1024                      # canvas the model paints (FLUX.2 klein and SDXL both like 1024)
@@ -72,7 +73,7 @@ def save_state(covers, st):
     p = _state_path(covers)
     tmp = p.with_name(p.name + ".tmp")
     tmp.write_text(json.dumps(st, indent=1), encoding="utf-8")
-    os.replace(tmp, p)
+    replace_retry(tmp, p)
 
 
 _STATE_LOCK = __import__("threading").Lock()

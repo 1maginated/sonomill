@@ -1,0 +1,148 @@
+r"""Saves wait for a file another program holds (22 Dec 2026: Windows refused one save of the weekly Discovery check, so a
+song was moved out and stayed "on trial"). One helper for all of them, and a check that stopped half way is put right.
+    python -m unittest tests.test_saves_wait -v
+"""
+import datetime as dt, json, os, re, shutil, sys, tempfile, unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from sonomill.core import durable  # noqa: E402
+from sonomill.discovery import choices, engine as E  # noqa: E402
+
+A, B, C, D = "aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"
+
+
+class Held:
+    """os.replace that is refused the first n times."""
+    def __init__(self, n):
+        self.n, self.real = n, os.replace
+
+    def __call__(self, a, b):
+        if self.n > 0:
+            self.n -= 1
+            raise PermissionError(13, "Access is denied")
+        return self.real(a, b)
+
+
+class Folder(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="sono-saves-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.slept = []
+        p = mock.patch.object(durable.time, "sleep", self.slept.append)
+        p.start()
+        self.addCleanup(p.stop)
+
+
+class Helper(Folder):
+    def test_a_held_file_is_waited_for(self):
+        src, dst = self.tmp / "a.tmp", self.tmp / "a.json"
+        src.write_text("new"); dst.write_text("old")
+        with mock.patch.object(durable, "_waits", lambda: durable.WAITS), mock.patch.object(durable.os, "replace", Held(4)):
+            durable.replace_retry(src, dst)
+        self.assertEqual(dst.read_text(), "new")
+        self.assertEqual(self.slept, list(durable.WAITS[:4]))
+
+    def test_it_gives_up_and_says_so(self):
+        with mock.patch.object(durable.os, "replace", Held(99)):
+            with self.assertRaises(PermissionError):
+                durable.replace_retry(self.tmp / "a", self.tmp / "b")
+        self.assertEqual(self.slept, list(durable._waits()))
+        self.assertLess(sum(durable.WAITS), 10)
+
+    def test_other_errors_are_not_waited_for(self):
+        with self.assertRaises(FileNotFoundError):
+            durable.replace_retry(self.tmp / "missing", self.tmp / "b")
+        with self.assertRaises(FileNotFoundError):
+            durable.read_text_retry(self.tmp / "missing")
+        self.assertEqual(self.slept, [])
+
+    def test_every_save_uses_it(self):
+        """A plain os.replace in new code would bring the bug back. These few have their own way: the installer's copies, log
+        files that are only renamed when they can be, and loops that wait already."""
+        own = {"sonomill/home.py": 2, "sonomill/core/durable.py": 1, "sonomill/listening/digest.py": 1, "sonomill/lyrics/sync.py": 1,
+               "sonomill/audio/embed_songs.py": 1, "sonomill/audio/embed_opening.py": 1, "sonomill/audio/talkclass.py": 1,
+               "sonomill/mixes/brain_lists.py": 1, "dashboard/panels/talk.py": 1}
+        found = {}
+        for part in ("sonomill", "dashboard", "sonoweb"):
+            for p in (ROOT / part).rglob("*.py"):
+                n = len(re.findall(r"^\s*(?:.*; )?(?:os|tmp)\.replace\(", p.read_text(encoding="utf-8"), re.M))
+                if n:
+                    found[p.relative_to(ROOT).as_posix()] = n
+        self.assertEqual({k: v for k, v in found.items() if v > own.get(k, 0)}, {},
+                         "save with sonomill.core.durable.replace_retry(tmp, path)")
+
+
+class HalfDone(Folder):
+    def setUp(self):
+        super().setUp()
+        t = self.tmp
+        names = dict(DIGEST_DIR=t / "state", STATE_FILE=t / "state" / "state.json", STATE_LOCK_FILE=t / "state" / "state.lock",
+                     TRIAL_DIR=t / "trial", KEEP_DIR=t / "keep", REMOVED_DIR=t / "removed")
+        for k, v in names.items():
+            p = mock.patch.object(E, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        for d in ("state", "trial", "keep", "removed"):
+            (t / d).mkdir()
+        track = lambda n: {"status": "trial", "artist": "Art", "title": "Song " + n, "added": "2026-12-01T03:05:00-04:00"}
+        E.STATE_FILE.write_text(json.dumps({"tracks": {A: track("A"), B: track("B")}, "cooldown": [], "weeks": {}}))
+        for v in (A, B):
+            (t / "trial" / (v + ".mp3")).write_bytes(b"ID3")
+        for p in (mock.patch.object(E, "refresh_db_copy", lambda: True), mock.patch.dict(os.environ, {"DISCOVERY": ""}),
+                  mock.patch.object(E.DiscoveryEngine, "judge", lambda s, vid: ("removed", "Failed: 0 plays")
+                                    if s.state["tracks"][vid]["status"] == "trial" else ("trial", ""))):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def judge(self, *args):
+        with mock.patch.object(sys, "argv", ["discovery.py", "judge", "--now", "2026-12-21T03:05:00-04:00", *args]), \
+                mock.patch.object(sys, "stdout", mock.MagicMock()):
+            return E.main()
+
+    def state(self):
+        return json.loads(E.STATE_FILE.read_text())
+
+    def test_a_short_hold_does_not_stop_the_check(self):
+        with mock.patch.object(durable.os, "replace", Held(2)):
+            self.judge("--apply")
+        self.assertEqual({t["status"] for t in self.state()["tracks"].values()}, {"removed"})
+
+    def test_the_next_check_records_what_a_stopped_one_moved(self):
+        with mock.patch.object(durable.os, "replace", Held(99)), self.assertRaises(PermissionError):
+            self.judge("--apply")
+        self.assertTrue((E.REMOVED_DIR / (A + ".mp3")).exists())
+        self.assertEqual(self.state()["tracks"][A]["status"], "trial")        # what the live server was left with
+        self.judge("--apply")
+        s = self.state()
+        self.assertEqual([s["tracks"][v]["status"] for v in (A, B)], ["removed", "removed"])
+        self.assertIn("earlier check", s["tracks"][A]["reason"])
+        self.assertEqual(sorted(c["video_id"] for c in s["cooldown"]), [A, B])       # neither is suggested again for a year
+
+    def test_a_look_changes_nothing(self):
+        shutil.move(E.TRIAL_DIR / (A + ".mp3"), E.REMOVED_DIR / (A + ".mp3"))
+        before = E.STATE_FILE.read_text()
+        self.judge()
+        self.assertEqual(E.STATE_FILE.read_text(), before)
+
+    def test_only_a_song_whose_file_moved_is_settled(self):
+        now = dt.datetime(2026, 12, 21, tzinfo=dt.timezone.utc)
+        for v, d in ((A, E.KEEP_DIR), (B, E.REMOVED_DIR)):
+            (d / (v + ".mp3")).write_bytes(b"ID3")
+        (E.TRIAL_DIR / (A + ".mp3")).unlink()                                 # A: kept. B: a copy in both places stays on trial
+        state = {"tracks": {A: {"status": "trial"}, B: {"status": "trial"}, C: {"status": "trial"}, D: {"status": "planned"}}}
+        self.assertEqual(E.settle_moved(state, now, {A: "keep"}), [A])
+        self.assertEqual({v: t["status"] for v, t in state["tracks"].items()},
+                         {A: "kept", B: "trial", C: "trial", D: "planned"})
+        self.assertEqual(state["tracks"][A]["choice"], "keep")
+
+    def test_a_choice_waits_too(self):
+        with mock.patch.object(durable.os, "replace", Held(2)):
+            choices.choose(E.DIGEST_DIR, A, "keep")
+        self.assertEqual(choices.pending(E.DIGEST_DIR), {A: "keep"})
+
+
+if __name__ == "__main__":
+    unittest.main()

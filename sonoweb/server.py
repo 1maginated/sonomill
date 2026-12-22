@@ -23,6 +23,7 @@ if str(ROOT) not in sys.path:
 
 from sonoweb import catalog, ndclient, onboarding, reqqueue, settings as S, songsearch, twostep   # noqa: E402
 from sonomill.core import safepath   # noqa: E402  (11 Dec 2026, code scanning: static files go through safepath.inside)
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
 COOKIE = "sonomill_sid"
@@ -176,7 +177,7 @@ def _save_sessions_locked():
             os.chmod(str(tmp), 0o600)
         except OSError:
             pass
-        os.replace(str(tmp), str(path))
+        replace_retry(str(tmp), str(path))
     except OSError as e:
         log("could not save sign-ins (%s)" % type(e).__name__)
 

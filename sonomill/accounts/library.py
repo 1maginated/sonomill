@@ -31,6 +31,7 @@ import argparse, errno, json, os, shutil, sys, tempfile
 from pathlib import Path
 import sonopaths
 import users
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 LISTENERS = sonopaths.MUSIC / "listeners"     # host side of the /listeners mount
 CONTAINER_ROOT = "/listeners"
@@ -161,7 +162,7 @@ def _materialize(src, dst):
             if not _cross_device_link_error(exc):
                 raise
             shutil.copy2(src, staged)
-        os.replace(staged, dst)
+        replace_retry(staged, dst)
 
 
 def sync(apply=False, only=None, log=print):
@@ -200,7 +201,7 @@ def sync(apply=False, only=None, log=print):
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 tmp = dst.with_name("%s.%d.tmp" % (dst.name, os.getpid()))          # follow() may run beside the sync
                 tmp.write_text(text, encoding="utf-8", newline="\n")
-                os.replace(tmp, dst)
+                replace_retry(tmp, dst)
         sd = root / "songs"
         if sd.is_dir():
             moved = _flat_leftovers(sd, songs)
@@ -228,7 +229,7 @@ def _follow_in(root, pairs):
     wanted = {new for _old, new, _src in held}
     for old, new, _src in held:
         if one_case and str(old).casefold() == str(new).casefold():
-            os.replace(old, new)                # at most a change of letter case
+            replace_retry(old, new)                # at most a change of letter case
             continue
         if old in wanted:
             continue

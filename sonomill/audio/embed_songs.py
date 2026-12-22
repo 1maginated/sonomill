@@ -25,6 +25,7 @@ os.environ.setdefault("TMP", str(_sp.AI / r"tmp"))
 import argparse, ctypes, json, shutil, sys, time
 from pathlib import Path
 import numpy as np
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 LIB = Path(str(_sp.MAIN_DIR))
 CACHE = Path(str(_sp.AI / r"embed-cache"))
@@ -146,7 +147,7 @@ def save_cache(m, d):
     ids = sorted(d)
     tmp = CACHE / ("full-%s.tmp.npz" % m)
     np.savez(tmp, ids=np.array(ids), vecs=np.array([d[i] for i in ids]))
-    os.replace(tmp, cache_file(m))
+    replace_retry(tmp, cache_file(m))
 
 
 def load_fails():
@@ -250,7 +251,7 @@ def clips_main(args):
         gc.collect()
     tmp = Path(str(args.out) + ".tmp.npz")
     np.savez(tmp, **out)
-    os.replace(tmp, args.out)
+    replace_retry(tmp, args.out)
     print("CLIPS_OK %d clips, models %s" % (len(paths), args.models))
     return 0
 

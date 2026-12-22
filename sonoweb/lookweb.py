@@ -19,6 +19,7 @@ import shutil
 import time
 import warnings
 from pathlib import Path
+from sonomill.core.durable import replace_retry
 
 WHICH = ("desktop", "mobile")
 WALLS = ("none", "orbit-night", "orbit-paper", "groove-kiln", "groove-rose", "dusk", "fern", "city", "own")   # 21 Dec: drawn set first (59)
@@ -109,7 +110,7 @@ def _write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_bytes(data)
-    os.replace(tmp, path)
+    replace_retry(tmp, path)
 
 
 def _version(p):

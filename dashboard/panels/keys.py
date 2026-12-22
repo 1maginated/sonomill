@@ -32,6 +32,7 @@ import sys
 import admin_alert
 import common as c
 from sonomill.core.config_lock import lock_config
+from sonomill.core.durable import replace_retry
 
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
@@ -150,7 +151,7 @@ def _cookie(body, ctx):
         f.parent.mkdir(parents=True, exist_ok=True)
         tmp = f.with_suffix(".json.tmp-keys")
         tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, f)
+        replace_retry(tmp, f)
     ctx.log("keys: %s %s" % (cid, "set" if v else "cleared"))       # the path is not logged
     admin_alert.notify(ctx, sk.COOKIE_SETTINGS[cid]["label"])
     return 200, {"ok": True, "message": "%s %s. Used from the next run." % (sk.COOKIE_SETTINGS[cid]["label"], "saved" if v else "turned off"),

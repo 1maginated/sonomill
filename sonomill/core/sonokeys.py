@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 
 import sonomill.core  # noqa: E402  (puts the app folder on the import path)
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 _HERE = sonomill.core.app_folder()
 PROJECT_URL = "https://github.com/1maginated/sonomill"     # the public project page: used in User-Agents when no contact is set
@@ -378,7 +379,7 @@ def _write_store(d):
         os.chmod(str(tmp), 0o600)
     except OSError:
         pass
-    os.replace(str(tmp), str(f))
+    replace_retry(str(tmp), str(f))
 
 
 def set_value(name, value):

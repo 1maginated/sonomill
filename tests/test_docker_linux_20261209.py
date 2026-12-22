@@ -38,13 +38,13 @@ class StatusFileWrites(unittest.TestCase):
 
     def test_the_file_is_replaced_while_the_lock_is_held(self):
         held = []
-        real = Path.replace
+        real = self.s.replace_retry
 
         def spy(path, target):
             held.append(self.s._status_lock.locked())
             return real(path, target)
 
-        with mock.patch.object(Path, "replace", spy):
+        with mock.patch.object(self.s, "replace_retry", spy):
             self.s.set_status("nowplaying-poll", state="running")
         self.assertEqual(held, [True], "two writers sharing the .tmp file must take turns")
 

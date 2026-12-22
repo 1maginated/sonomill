@@ -17,11 +17,11 @@ A choice counts only while its song is still on trial; "none" takes a waiting ch
 said "Not for me" to until the weekly run settles them (settles_at()), each with Take back. Nothing here moves a file.
 """
 import json
-import os
 import re
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
+from sonomill.core.durable import replace_retry
 
 FILE = "choices.json"
 CHOICES = ("keep", "drop")
@@ -73,7 +73,7 @@ def _write(d, choices):
     tmp = p.with_suffix(".tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"choices": choices}, f, indent=1)
-    os.replace(tmp, p)
+    replace_retry(tmp, p)
 
 
 def choose(d, vid, choice, now=None):

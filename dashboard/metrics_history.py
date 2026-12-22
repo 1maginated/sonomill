@@ -12,6 +12,7 @@ import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 from sonomill.ops import sysstat
 import ctypes, json, os, shutil, socket, sys, threading, time, urllib.request
 from ctypes import wintypes as wt
+from sonomill.core.durable import replace_retry
 
 PATH = str(_sp.NAV / "digest/metrics-history.jsonl")
 KEEP_LINES = 14 * 24 * 60
@@ -114,7 +115,7 @@ def _trim():
         tmp = PATH + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             f.writelines(lines[-KEEP_LINES:])
-        os.replace(tmp, PATH)
+        replace_retry(tmp, PATH)
     except Exception:
         pass
 

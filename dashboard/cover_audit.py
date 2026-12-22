@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import common
+from sonomill.core.durable import replace_retry
 
 _ROOT = Path(common.LIB)
 _FLAGS = Path(common.NAV) / "cover-audit-flags.json"
@@ -263,7 +264,7 @@ def _flag_write(flags):
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(name, _FLAGS)
+        replace_retry(name, _FLAGS)
     finally:
         try:
             os.unlink(name)

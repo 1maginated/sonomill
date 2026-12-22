@@ -20,6 +20,7 @@ import urllib.request
 from pathlib import Path
 
 import numpy as np
+from sonomill.core.durable import replace_retry
 
 try:
     import cv2
@@ -73,7 +74,7 @@ def resolve_model(allow_download=True):
                 continue
             tmp = target.with_suffix(".part")
             tmp.write_bytes(data)
-            tmp.replace(target)
+            replace_retry(tmp, target)
             return target
         except OSError as e:
             log.warning("text detector download from %s failed: %s", url, e)

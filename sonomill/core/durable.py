@@ -15,13 +15,36 @@ except Exception:
     psutil = None
 
 
-def replace_retry(src, dst, tries=8):
-    for i in range(tries):
+WAITS = (0.05, 0.15, 0.4, 0.8, 1.5, 2.5, 4.0)      # about 9 seconds in all; most programs let go within the first two
+
+
+def _waits():
+    """Only Windows refuses to replace a file that is open; elsewhere a refusal is about rights and stays."""
+    return WAITS if os.name == "nt" else WAITS[:2]
+
+
+def replace_retry(src, dst):
+    """os.replace(src, dst), tried again while another program (a reader, a sync app, an antivirus scan) has dst open."""
+    for wait in (*_waits(), None):
         try:
-            os.replace(src, dst); return
+            os.replace(src, dst)
+            return
         except PermissionError:
-            if i == tries - 1: raise
-            time.sleep(0.5 * (i + 1))
+            if wait is None:
+                raise
+            time.sleep(wait)
+
+
+def read_text_retry(path, encoding="utf-8"):
+    """A file's text, waiting the same way: on Windows a file that is just being replaced can't be opened for a moment."""
+    for wait in (*_waits(), None):
+        try:
+            with open(path, encoding=encoding) as f:
+                return f.read()
+        except PermissionError:
+            if wait is None:
+                raise
+            time.sleep(wait)
 
 
 def _other_drive(e):

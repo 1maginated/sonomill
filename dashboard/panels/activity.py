@@ -22,7 +22,6 @@ Slowed and sped-up versions (roadmap item 15, 9 Dec 2026; tempo_tags.py, config.
   tempo_undo    {confirmed}                   -> {}          switch off, then put back what the runs changed (tempo\changes.jsonl)
 """
 import json
-import os
 import re
 import subprocess
 import sys
@@ -31,6 +30,7 @@ from pathlib import Path
 
 import common as c
 from sonomill.core.config_lock import lock_config
+from sonomill.core.durable import replace_retry
 
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
@@ -81,7 +81,7 @@ def _write_cfg(cfg):
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".json.tmp-activity")
     tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, f)
+    replace_retry(tmp, f)
 
 
 def _raw_rows(cfg):

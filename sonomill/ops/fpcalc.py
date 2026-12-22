@@ -19,6 +19,7 @@ import tarfile
 import urllib.request
 import zipfile
 from pathlib import Path
+from sonomill.core.durable import replace_retry
 
 VERSION = "1.6.2"
 PROJECT = "https://github.com/acoustid/chromaprint"
@@ -122,7 +123,7 @@ def install(download=None, run=subprocess.run):
         new.chmod(0o755)
         if not _works(new, run):
             raise Failed("fpcalc was downloaded but doesn't start on this computer.")
-        os.replace(new, dest)
+        replace_retry(new, dest)
     except OSError as e:
         raise Failed("fpcalc couldn't be saved in %s (%s)." % (dest.parent, type(e).__name__))
     finally:

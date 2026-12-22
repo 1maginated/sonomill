@@ -29,6 +29,7 @@ from pathlib import Path
 
 import sonomill.ops  # noqa: F401,E402  (puts the app folder on the import path for sonopaths)
 import sonopaths
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 AREAS = ("library", "data")
 DEFAULTS = {"library": {"warn": 50.0, "stop": 10.0}, "data": {"warn": 15.0, "stop": 5.0}}
@@ -127,7 +128,7 @@ def _write_status(st):
         STATUS.parent.mkdir(parents=True, exist_ok=True)
         tmp = STATUS.with_name(STATUS.name + ".tmp")
         tmp.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(STATUS)
+        replace_retry(tmp, STATUS)
     except OSError:
         pass                            # a full disk can't take the status file either; the alert still goes out
 

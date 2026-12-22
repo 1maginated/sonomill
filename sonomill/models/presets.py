@@ -24,6 +24,7 @@ import argparse, contextlib, json, os, subprocess, sys
 from pathlib import Path
 
 import sonomill.models  # noqa: F401,E402  (puts the app folder on the import path)
+from sonomill.core.durable import replace_retry  # noqa: E402
 HERE = sonomill.models.app_folder()
 
 CONFIG = Path(os.environ.get("SONO_CONFIG") or HERE / "dashboard" / "config.json")
@@ -127,7 +128,7 @@ def _read():
 def _write(raw):
     tmp = CONFIG.with_name(CONFIG.name + ".tmp")
     tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, CONFIG)
+    replace_retry(tmp, CONFIG)
 
 
 def _lock():

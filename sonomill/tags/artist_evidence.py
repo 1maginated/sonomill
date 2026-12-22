@@ -52,6 +52,7 @@ except Exception:
 import sonomill.tags  # noqa: F401,E402  (puts the app folder, where sonopaths lives, on the import path)
 import sonopaths
 from sonomill.tags import tagclean  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 LIB = pathlib.Path(sonopaths.LIB)
 HERE = pathlib.Path(sonopaths.NAV)
@@ -366,7 +367,7 @@ def main():
     with open(_tmp, "w", encoding="utf-8") as f:
         for r in records:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    os.replace(_tmp, str(OUT))
+    replace_retry(_tmp, str(OUT))
     if not records:
         print("no songs in the library yet; evidence file is empty")
         return 0

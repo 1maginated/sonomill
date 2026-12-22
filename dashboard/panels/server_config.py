@@ -16,6 +16,7 @@ import admin_alert
 
 from sonomill.core.config_lock import lock_config
 import sonopaths
+from sonomill.core.durable import replace_retry
 
 ID = "server_config"
 TITLE = "Server configuration"
@@ -149,7 +150,7 @@ def _set_timezone(body, ctx):
             _prune_backups(path)
         tmp = path.with_name(path.name + ".tmp-server-config")
         tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
+        replace_retry(tmp, path)
         revision = hashlib.sha256(path.read_bytes()).hexdigest()
     ctx.log("time zone set to %s" % (name or "this computer's own zone"))
     return 200, {"ok": True, "revision": revision, "timezone": _zone_info(),
@@ -208,7 +209,7 @@ def act(action, body, ctx):
             _prune_backups(path)
         tmp = path.with_name(path.name + ".tmp-server-config")
         tmp.write_text(rendered, encoding="utf-8")
-        os.replace(tmp, path)
+        replace_retry(tmp, path)
         new_revision = hashlib.sha256(path.read_bytes()).hexdigest()
     changed = changed_keys(before, config)
     shown = ", ".join(changed[:20]) + (" and %d more" % (len(changed) - 20) if len(changed) > 20 else "")

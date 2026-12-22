@@ -38,6 +38,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import sonomill.listening  # noqa: F401,E402  (puts the app folder on the import path)
+from sonomill.core.durable import replace_retry  # noqa: E402
 HERE = sonomill.listening.app_folder()
 DATA = HERE / "digest" / "youtube-listens.jsonl"
 TOKEN_FILE = HERE / "listen-receiver.token"
@@ -139,7 +140,7 @@ def save_playing(path, who, item, now=None):
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(keep, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(path)
+        replace_retry(tmp, path)
     except OSError:
         return None
     return row
@@ -458,7 +459,7 @@ def write_status(**kw):
         STATUS.parent.mkdir(parents=True, exist_ok=True)
         tmp = STATUS.with_suffix(".tmp")
         tmp.write_text(json.dumps(dict(kw, updated=int(time.time()))), encoding="utf-8")
-        tmp.replace(STATUS)
+        replace_retry(tmp, STATUS)
     except OSError:
         pass
 

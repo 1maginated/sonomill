@@ -27,6 +27,7 @@ from pathlib import Path
 
 HERE = sonomill.mixes.app_folder()
 import users as _users   # multi-user slice 3: per-user registry; the owner's path is unchanged (users.state_dir)
+from sonomill.core.durable import replace_retry
 PATH = _users.state_dir() / "brain-playlists.json"
 CURATOR = "sonomill.discovery.curator"   # 19 Dec 2026: curator.py moved; run as a module from the app folder
 REBUILD_LOG = _users.state_dir() / "curator-rebuild.log"
@@ -102,7 +103,7 @@ def save(reg):
     tmp.write_text(json.dumps(reg, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     for _ in range(5):
         try:
-            os.replace(tmp, PATH)
+            replace_retry(tmp, PATH)
             return
         except OSError:
             time.sleep(0.2)

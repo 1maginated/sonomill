@@ -14,6 +14,7 @@ import argparse, getpass, json, os, sys
 
 import sonopaths
 from sonomill.accounts import login
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 
 def main(argv=None):
@@ -56,7 +57,7 @@ def fill_owner_id(nd_id):
         u1["nd_user_id"] = nd_id
         tmp = f.with_name(f.name + ".tmp")
         tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, f)
+        replace_retry(tmp, f)
         print("Saved it in users.json as the owner's (u1) nd_user_id.")
 
 

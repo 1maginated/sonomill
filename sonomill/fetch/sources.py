@@ -37,6 +37,7 @@ from pathlib import Path
 import sonomill.fetch  # noqa: F401,E402  (puts the app folder, where sonopaths.py lives, on the import path)
 import sonopaths
 import users
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 SOURCES_DIR = Path(os.environ.get("SONO_SOURCES_DIR") or sonopaths.MUSIC / "sources")
 STORE = sonopaths.MAIN_DIR         # the owner's songs (and songs the owner shares with others)
@@ -412,10 +413,10 @@ def _write(uid, sid, ids, m):
     if ids is not None:
         tmp = p_ids.with_suffix(".ids.tmp")
         tmp.write_text("\n".join(ids) + "\n", encoding="ascii")
-        tmp.replace(p_ids)
+        replace_retry(tmp, p_ids)
     tmp = p_meta.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(m), encoding="utf-8")
-    tmp.replace(p_meta)
+    replace_retry(tmp, p_meta)
 
 
 def refresh(uid, dry=False, log=print):
@@ -592,7 +593,7 @@ def save_owner_counts(reads, have, path=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(out), encoding="utf-8")
-    tmp.replace(path)
+    replace_retry(tmp, path)
     return out
 
 
@@ -912,7 +913,7 @@ def write_mirror(uid, src, ids, log=print, force=False):
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(target.name + ".tmp")
     tmp.write_text(text, encoding="utf-8", newline="\n")
-    tmp.replace(target)
+    replace_retry(tmp, target)
     log("  mirror %s/%s: %d tracks" % (uid, src["id"], len(lines)))
     return True
 

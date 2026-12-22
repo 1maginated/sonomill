@@ -20,6 +20,7 @@ from pathlib import Path as _P
 import copy, datetime as _dt, json, os, re
 
 import sonomill.settings   # puts the app folder (schedule.default.json, schedule.json) on the import path
+from sonomill.core.durable import replace_retry
 
 HERE = sonomill.settings.app_folder()
 DEFAULT_FILE = HERE / "schedule.default.json"
@@ -259,5 +260,5 @@ def save(changes, path=None):
         raw["jobs"] = over
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
+        replace_retry(tmp, path)
     return []
