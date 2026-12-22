@@ -292,7 +292,7 @@ async function runSearch(q, now) {
   if (!q) { $("#results").innerHTML = ""; return; }
   $("#results").innerHTML = `<h3 class="section-title">On this server</h3><ul class="list" id="rServer"><li class="muted">Searching...</li></ul>
     ${ME.requests.enabled && ME.user.listener ? `<h3 class="section-title">Get it</h3>
-    <div class="row">${ME.requests.youtube_music ? '<button class="chip on" data-src="ytm">YouTube Music</button>' : ""}${ME.requests.soundcloud ? '<button class="chip" data-src="sc">SoundCloud</button>' : ""}<button class="chip" id="topBtn">Artist's top 10</button></div>
+    <div class="row">${ME.requests.youtube_music ? '<button class="chip on" data-src="ytm">YouTube Music</button>' : ""}${ME.requests.soundcloud ? '<button class="chip" data-src="sc">SoundCloud</button>' : ""}<button class="chip" id="topBtn">Artist's top 10</button>${ME.requests.albums ? '<button class="chip" id="albumBtn">Albums</button>' : ""}</div>
     <ul class="list" id="rOnline"><li class="muted">Searching online...</li></ul>` : ""}`;
   try {
     const d = await api("/api/search?q=" + encodeURIComponent(q));
@@ -303,6 +303,7 @@ async function runSearch(q, now) {
   let src = ME.requests.youtube_music ? "ytm" : "sc";
   $$("[data-src]").forEach((b) => b.onclick = () => { src = b.dataset.src; $$("[data-src]").forEach((x) => x.classList.toggle("on", x === b)); online(q, src, seq); });
   $("#topBtn").onclick = () => artistTop(q, seq);
+  if ($("#albumBtn")) $("#albumBtn").onclick = () => { $$("[data-src]").forEach((x) => x.classList.remove("on")); albumSearch(q, seq); };
   onlineTimer = setTimeout(() => online(q, src, seq), now ? 0 : 400);
 }
 function serverRow(s) {
@@ -342,6 +343,29 @@ async function artistTop(q, seq) {
       catch (err) { toast(err.message); e.target.disabled = false; }
     };
     bindRequest(el);
+  } catch (e) { el.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
+}
+// 21 Dec 2026 (roadmap 40b): any album, from MusicBrainz. One album is the day's "album or top 10" request, an admin OKs
+// it like a song, and its songs then arrive one at a time in Requested.
+async function albumSearch(q, seq) {
+  const el = $("#rOnline"); el.innerHTML = "<li class='muted'>Looking up albums...</li>";
+  try {
+    const d = await api("/api/search/albums?q=" + encodeURIComponent(q));
+    if (seq !== searchSeq) return;
+    const here = d.here.map((a) => `<li><div class="what"><b>${esc(a.title)}</b><span>${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · already in your library</span></div></li>`).join("");
+    const rows = d.get.map((a) => `<li><div class="what"><b>${esc(a.title)}</b><span>${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""}${a.kind && a.kind !== "Album" ? " · " + esc(a.kind) : ""}</span></div>
+        <button class="primary" data-album="${esc(a.token)}">Request album</button></li>`).join("");
+    const note = d.get.length ? `<li class="muted small">A whole album counts as your one album or top 10 request today.</li>` : "";
+    el.innerHTML = (note + rows + here) || "<li class='muted'>No albums found for those words.</li>";
+    $$("button[data-album]", el).forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const r = await api("/api/request/album", { token: b.dataset.album });
+        toast(r.message); b.textContent = r.ok ? STATUS[r.state] || "Requested" : "Request album";
+        if (!r.ok) b.disabled = false;
+        loadQuota(); loadOnway();
+      } catch (e) { toast(e.message); b.disabled = false; }
+    });
   } catch (e) { el.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
 }
 function bindRequest(el) {
@@ -396,7 +420,7 @@ async function loadOnway() {
   const el = $("#onwayList"); el.innerHTML = "<li class='muted'>Loading...</li>";
   try {
     const d = await api("/api/requests");
-    el.innerHTML = d.mine.map((r) => `<li><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)}${r.reason ? " · " + esc(r.reason) : ""}${r.kind === "grow" ? " · picked for you" : ""}</span></div>
+    el.innerHTML = d.mine.map((r) => `<li><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)}${r.reason ? " · " + esc(r.reason) : ""}${r.kind === "grow" ? " · picked for you" : r.kind === "albumreq" ? " · whole album" : ""}</span></div>
       <span class="status ${r.state}">${STATUS[r.state] || r.state}</span></li>`).join("")
       || "<li class='muted'>Nothing on the way. Search for a song and tap Request.</li>";
   } catch (e) { el.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
@@ -429,7 +453,7 @@ async function loadAdmin() {
 }
 const LIMIT_LABELS = { enabled: "Requests on", who: "Who can request", per_day: "Songs a day per person", per_week: "Songs a week per person",
   bulk_per_day: "Album or top 10 requests a day", per_hour_server: "Downloads an hour (whole server)", storage_cap_gb: "Storage cap for requests (GB)",
-  max_minutes: "Longest song (minutes)", youtube_music: "YouTube Music results", soundcloud: "SoundCloud results", grow_enabled: "Nightly new songs",
+  max_minutes: "Longest song (minutes)", youtube_music: "YouTube Music results", soundcloud: "SoundCloud results", albums: "Whole albums (from MusicBrainz)", grow_enabled: "Nightly new songs",
   grow_per_night: "Nightly new songs per person", trusted: "Trusted users (skip approval)", banned: "Blocked users", blocked_terms: "Blocked words",
   pool: "Starter Mix songs from", previews: "Keep-or-skip songs", starter_size: "Starter Mix size", popular_row: "Popular on this server" };
 async function loadLimits(el) {

@@ -116,6 +116,7 @@ REQ_DEFAULTS = {
     "online_results": 10,
     "youtube_music": True,        # "Get it" sources
     "soundcloud": True,
+    "albums": True,               # 21 Dec 2026 (roadmap 40b): whole albums from MusicBrainz in Find (approved like songs)
     "grow_enabled": True,         # nightly "growing your library"
     "grow_per_night": 5,
     "grow_per_night_new": 8,      # during the first new_user_days
@@ -235,7 +236,7 @@ def reset():
 # Admin-editable keys (the page's Limits tab). Anything else stays a file edit.
 EDITABLE = {
     "requests": ("enabled", "who", "per_day", "per_week", "bulk_per_day", "per_hour_server", "storage_cap_gb",
-                 "max_minutes", "youtube_music", "soundcloud", "grow_enabled", "grow_per_night", "trusted", "banned",
+                 "max_minutes", "youtube_music", "soundcloud", "albums", "grow_enabled", "grow_per_night", "trusted", "banned",
                  "blocked_terms"),
     "onboarding": ("enabled", "pool", "previews", "starter_size", "popular_row"),
     "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week", "password_change",
