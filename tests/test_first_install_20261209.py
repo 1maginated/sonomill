@@ -173,7 +173,7 @@ class CleanTags(Temp):
         self.assertEqual((up, title), ("Phonk Uploads", "Kordhell - Murder In My Mind"))
 
     def test_download_cleans_new_files(self):
-        src = (REPO / "sources.py").read_text(encoding="utf-8")
+        src = (REPO / "sonomill" / "fetch" / "sources.py").read_text(encoding="utf-8")
         self.assertIn("tagclean.clean_youtube_tags", src)
 
 

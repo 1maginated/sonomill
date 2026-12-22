@@ -239,7 +239,8 @@ def load_overrides(path=OVERRIDES):
 def read_files():
     """{stem: {id, title, artist, album, minutes, uids}} over every enabled user's own library (one read per user, merged by
     stem), plus any mp3 in the two stores the database does not know. Read-only."""
-    import ndread, users, sources
+    import ndread, users
+    from sonomill.fetch import sources
     files = {}
     con = ndread.connect()
     try:
@@ -263,7 +264,8 @@ def read_files():
 def source_signals():
     """(marked_sole {stem: 'u1:p2'}, marked_shared {stem: 'u1:p2'}, hints {stem: 'u3:p9'}, holders {stem: set(uid)}),
     all from sources.py so the nightly classifier and mixlist.stems() agree (design "Holdings")."""
-    import sources, users
+    import users
+    from sonomill.fetch import sources
     hold = sources.holdings()
     sole = {}
     for uid, stems in sources.talk_held().items():

@@ -432,7 +432,7 @@ def cmd_check(a):
             "; turn on scrobbling in their player app (%s settings) on their phone" % player_setup()[0] if silent else ""), "PLAYS_REPORTED")
     except Exception as e:
         say(True, "plays not checked (%s)" % type(e).__name__, "PLAYS_REPORTED")
-    import sources
+    from sonomill.fetch import sources
     for src in u.get("sources", []):
         obj = sources.source_obj(a.uid, src)
         if obj is None:
@@ -465,7 +465,7 @@ def _leftovers(uid, rec):
     Read-only: looks, counts files, never deletes. state is "exists", "none" or "unknown". Never prints a login or name."""
     mus, lib = users.sonopaths.MUSIC, users.sonopaths.LIB
     try:
-        import sources
+        from sonomill.fetch import sources
         src_root = sources.SOURCES_DIR
     except Exception:
         src_root = mus / "sources"

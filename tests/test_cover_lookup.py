@@ -71,7 +71,7 @@ class FakeExt:
 
     @staticmethod
     def square_jpeg(data):
-        import extsources
+        from sonomill.fetch import extsources
         return extsources.square_jpeg(data)
 
 

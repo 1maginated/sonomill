@@ -53,7 +53,7 @@ CAA = "https://coverartarchive.org"
 
 
 def _ext():
-    import extsources
+    from sonomill.fetch import extsources
     return extsources
 
 

@@ -38,7 +38,7 @@ def enabled():
 def split(title, channel):
     """(artist, title) for a video title and its channel, with the same rules as extsources and Discovery."""
     try:
-        from extsources import clean_title
+        from sonomill.fetch.extsources import clean_title
         title = clean_title(title)
     except Exception:
         pass

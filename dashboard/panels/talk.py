@@ -144,7 +144,7 @@ def _owner_held(items):
             unknown.append(stem)
     if unknown:
         try:
-            import sources as S
+            from sonomill.fetch import sources as S
             hold = S.holdings()
             held |= {s for s in unknown if owner in hold.get(s, set())}
         except Exception:

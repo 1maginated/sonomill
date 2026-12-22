@@ -324,7 +324,7 @@ def _tags(mp3):
 def _official_art(title, artist, seconds):
     """JPEG bytes of the Cover Art Archive front for a strict MusicBrainz match, else None."""
     try:
-        import extsources
+        from sonomill.fetch import extsources
         mb = extsources.mb_match(title, artist, seconds, extsources.settings())
         rel = mb.get("release") if mb.get("status") == "matched" else None
         if not rel:
@@ -371,13 +371,13 @@ def apply_new_cover(vid, mp3, cfg=None, covers=None, log=print):
             if cfg["official_art"] == "all_matches" or official:
                 jpg = _official_art(title, name, secs)
                 if jpg:
-                    import extsources
+                    from sonomill.fetch import extsources
                     extsources.embed_cover(mp3, jpg)
                     log("cover %s: official art" % vid)
                     return {"method": "official_art", "ai": False, "why": "official album art from Cover Art Archive"}
         plan, img = render(vid, cfg, covers, **hints)
         if img is not None:
-            import extsources
+            from sonomill.fetch import extsources
             buf = io.BytesIO()
             img.save(buf, "JPEG", quality=92)
             extsources.embed_cover(mp3, buf.getvalue())
@@ -418,7 +418,7 @@ def redo(lib=None, covers=None, apply=False, limit=0, log=print):
             mp3 = _os.path.join(dp, fn)
             if img is not None:
                 _backup_cover(vid, mp3, covers)
-                import extsources
+                from sonomill.fetch import extsources
                 buf = io.BytesIO()
                 img.save(buf, "JPEG", quality=92)
                 extsources.embed_cover(mp3, buf.getvalue())

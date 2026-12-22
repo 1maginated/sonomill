@@ -83,14 +83,14 @@ def _asked(ans) -> dict:
 
 
 def _mb_default(path, params, max_age=None):
-    import extsources
+    from sonomill.fetch import extsources
     return extsources.mb_get(path, params, extsources.settings(), max_age=max_age)
 
 
 def _mb_soon(path, params, max_age=None):
     """For somebody waiting at the page (22 Dec 2026): the same three tries with shorter waits between them. Find took 14
     seconds on the owner's server while MusicBrainz was busy, 9 of them only waiting."""
-    import extsources
+    from sonomill.fetch import extsources
     return extsources.mb_get(path, params, extsources.settings(), max_age=max_age, waits=extsources.MB_WAITS_SOON)
 
 

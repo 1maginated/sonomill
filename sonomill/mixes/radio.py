@@ -331,7 +331,7 @@ def _track_path(sid):
         return STORE_PREFIX + sid + ".mp3"
     if not _YT_ID.fullmatch(sid):                     # 30 Nov 2026: a SoundCloud / Bandcamp song lives under Sources/
         try:
-            import extsources
+            from sonomill.fetch import extsources
             rel = extsources.library_rel(sid)
             if rel:
                 return rel

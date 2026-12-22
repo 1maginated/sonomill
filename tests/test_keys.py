@@ -174,7 +174,7 @@ class NoBuiltInContact(unittest.TestCase):
         self.assertEqual(cfg["sources"]["musicbrainz_contact"], "")
 
     def test_extsources_user_agent_uses_sonokeys(self):
-        import extsources as E
+        from sonomill.fetch import extsources as E
         with mock.patch.object(K, "get", return_value=""):
             self.assertIn(K.PROJECT_URL, E._user_agent({"musicbrainz_contact": "no-contact"}))
             self.assertIn("me@example.org", E._user_agent({"musicbrainz_contact": "me@example.org"}))

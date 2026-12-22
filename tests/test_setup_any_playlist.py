@@ -115,7 +115,7 @@ class OwnerExtrasWithMultiUserOff(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-extras-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.s = load_script("sources.py", "sources_extras_under_test")
+        self.s = load_script("sonomill/fetch/sources.py", "sources_extras_under_test")
         self.s.SOURCES_DIR = self.tmp / "sources"
 
     def fake(self, owner_sources, multi):
@@ -149,9 +149,9 @@ class OwnerExtrasWithMultiUserOff(unittest.TestCase):
     def test_scheduler_runs_the_step_when_due(self):
         sched = load_script("scheduler.py", "scheduler_sources_due")
         sched._users = lambda: types.SimpleNamespace(multiuser=lambda: False, OWNER_UID="u1")
-        with mock.patch.dict(sys.modules, {"sources": types.SimpleNamespace(owner_extras=lambda: [{"id": "p2"}])}):
+        with mock.patch("sonomill.fetch.sources.owner_extras", return_value=[{"id": "p2"}]):
             self.assertTrue(sched.condition("sources-due"))
-        with mock.patch.dict(sys.modules, {"sources": types.SimpleNamespace(owner_extras=lambda: [])}):
+        with mock.patch("sonomill.fetch.sources.owner_extras", return_value=[]):
             self.assertFalse(sched.condition("sources-due"))
         sched._users = lambda: types.SimpleNamespace(multiuser=lambda: True, OWNER_UID="u1")
         self.assertTrue(sched.condition("sources-due"))

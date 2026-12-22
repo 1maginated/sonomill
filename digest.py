@@ -181,7 +181,7 @@ def load_db(uid=None):
 def full_positions():
     """{video id: 0..1} place in the owner's playlists (0 = newest, each file is newest first)."""
     try:                                   # 22 Dec 2026 (roadmap 73): every playlist of the owner's counts, not only the first
-        import sources
+        from sonomill.fetch import sources
         files = sources.owner_lists() or [FULL_M3U]
     except Exception:
         files = [FULL_M3U]

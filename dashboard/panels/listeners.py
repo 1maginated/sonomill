@@ -442,7 +442,7 @@ def get():
     except Exception as e:
         nd, nd_err = {}, str(e)[:160]
     try:
-        import sources as S
+        from sonomill.fetch import sources as S
     except Exception:
         S = None
     health = _health_lines()
@@ -973,7 +973,7 @@ def _act(action, body, ctx):
         uid = _uid(body)
         owner = uid == U.OWNER_UID
         import sonopaths
-        import sources as S
+        from sonomill.fetch import sources as S
         if not hasattr(S, "mirror_name"):           # the server still holds the sources.py from before 25 Nov 2026
             raise _Bad("restart the Navidrome Dashboard task first: it still runs the old sources.py")
         link = str(body.get("youtube") or "").strip()

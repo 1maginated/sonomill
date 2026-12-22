@@ -22,7 +22,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-import sources  # noqa: E402
+from sonomill.fetch import sources  # noqa: E402
 import users  # noqa: E402
 from sonomill.listening import listenstats, ytlistens  # noqa: E402
 from sonoweb import mydash  # noqa: E402

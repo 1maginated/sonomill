@@ -384,7 +384,7 @@ def _owner_in(wants):
 
 def download_youtube(req, owner, log=print):
     """-> (ok, absolute file path or "", error). An id already on disk is reused, never downloaded twice."""
-    import sources
+    from sonomill.fetch import sources
     vid = req["ext_id"]
     if not sources.ID_RE.match(vid or ""):
         return False, "", "not a YouTube id"
@@ -413,7 +413,8 @@ def download_youtube(req, owner, log=print):
 def download_soundcloud(req, owner, log=print):
     """Through extsources: probe, preview check, download into the quarantine, tags + MusicBrainz, then move into the
     owner's Sources\\SoundCloud or the shared _store. -> (ok, path, error)."""
-    import extsources, sonopaths
+    import sonopaths
+    from sonomill.fetch import extsources
     cfg = extsources.settings()
     if not cfg.get("soundcloud"):
         return False, "", "SoundCloud is switched off (sources.soundcloud)"
@@ -488,7 +489,7 @@ def _moved(list_path, entry, line):
     if not s or s.startswith("#") or (list_path.parent / s).exists():
         return line
     try:
-        import sources
+        from sonomill.fetch import sources
         for d in sources.STORES:
             p = d / Path(s).name
             if p.exists():

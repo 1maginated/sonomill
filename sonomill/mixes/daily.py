@@ -518,7 +518,7 @@ def user_scope(songs, lib):
     if me == _users.OWNER_UID:
         keep = {k: g for k, g in songs.items() if not k.startswith(("_trials/", "_playlists/", "_store/"))}
         return keep, "Discovery Trial/", lib, ""
-    import sources               # another user: fail closed (no list is better than a list from everyone's songs)
+    from sonomill.fetch import sources               # another user: fail closed (no list is better than a list from everyone's songs)
     mine = {v for v, h in sources.refs().items() if any(u == me for u, _r in h)}
     tp = f"_trials/{me}/"
     keep = {k: g for k, g in songs.items()

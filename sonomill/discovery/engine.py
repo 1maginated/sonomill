@@ -235,7 +235,7 @@ def _held_elsewhere(video_id: str) -> bool:
     if _users.current() == _users.OWNER_UID:
         return False
     try:
-        import sources
+        from sonomill.fetch import sources
         return sources._on_disk(video_id)
     except Exception:
         return True                 # cannot tell: do not download a possible duplicate
@@ -701,7 +701,7 @@ def _starred_ids() -> List[str]:
 def _playlist_adds() -> List[str]:
     """Video ids from this run's listener's own YouTube playlists, newest add first (sources.py keeps playlist order and new
     adds come last), taken in turn from each playlist."""
-    import sources
+    from sonomill.fetch import sources
     uid = _users.current()
     recs = [s for s in (_users.get(uid).get("sources") or []) if isinstance(s, dict) and s.get("id")]
     lists = [sources.membership(uid, s["id"]) for s in recs]
@@ -759,7 +759,7 @@ def seed_ladder(now_ts: float, n: int = MIX_SEEDS, sources_out: Optional[list] =
 def _extsources():
     """extsources.py (SoundCloud / Bandcamp), or None when it cannot load (Discovery then works as before)."""
     try:
-        import extsources
+        from sonomill.fetch import extsources
         return extsources
     except Exception:
         return None
