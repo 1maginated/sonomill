@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import songkey  # noqa: E402
+from sonomill.core import songkey  # noqa: E402
 from sonomill.ops import rename_apply as RA  # noqa: E402
 from sonomill.ops import rename_plan as RP  # noqa: E402
 

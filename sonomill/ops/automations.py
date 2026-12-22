@@ -54,7 +54,7 @@ WORDS = ("artist", "title", "album", "genre")
 # ------------------------------------------------------------------------------------------------ rules
 def _config():
     try:
-        from config_lock import read_text_retry
+        from sonomill.core.config_lock import read_text_retry
         d = json.loads(read_text_retry(CONFIG) or "{}")
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
@@ -165,7 +165,7 @@ def save(rule=None, remove=None, path=None):
         clean, errors = check(rule)
         if errors:
             return None, errors
-    from config_lock import lock_config, read_text_retry
+    from sonomill.core.config_lock import lock_config, read_text_retry
     p = Path(path or CONFIG)
     with lock_config(p):
         try:
@@ -229,7 +229,7 @@ def _state():
 
 
 def _write_state(st):
-    import durable
+    from sonomill.core import durable
     durable.atomic_write_json(str(STATE), st)
 
 
@@ -237,7 +237,7 @@ def library_songs():
     """{song key: {id, title, artist, album, albumartist, genres}} of the owner's own library, without Discovery's trial songs."""
     import ndread
     from sonomill.mixes import playlistbox
-    import songkey
+    from sonomill.core import songkey
     import users
     con = ndread.connect(row_factory=None)
     try:
@@ -413,7 +413,7 @@ def last_tagged(st, rule):
 def untag(rule):
     """Take the tag off the songs a rule tagged last, only where Sonomill wrote it. -> (how many files, the tag), or None."""
     from sonomill.tags import activity_tags
-    from config_lock import lock_config
+    from sonomill.core.config_lock import lock_config
     with lock_config(STATE):
         st = _state()
         row = last_tagged(st, rule)
@@ -454,7 +454,7 @@ def run(now=None, songs=None, last=None, do=None):
     """One check: what is new, which rules it fits, and what they do. -> how many actions worked."""
     now = float(now if now is not None else time.time())
     do = do or _do
-    from config_lock import lock_config
+    from sonomill.core.config_lock import lock_config
     STATE.parent.mkdir(parents=True, exist_ok=True)
     with lock_config(STATE):
         st = _state()

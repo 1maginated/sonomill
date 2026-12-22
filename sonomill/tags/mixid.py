@@ -126,7 +126,7 @@ def scan(lib, digest, limit=DEFAULT_LIMIT, items=None, exe=None, key=None, run=s
          log=print):
     """Look up to `limit` unnamed parts of the video mixes up and write digest/mix-found.json. -> that file's content."""
     from sonomill.listening import mixsongs
-    import durable
+    from sonomill.core import durable
     now = int(now or time.time())
     items = mixsongs.mixes(Path(digest) / "mix-chapters.json") if items is None else items
     old = load(digest).get("items") or {}

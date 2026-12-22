@@ -28,7 +28,7 @@ except Exception:
 
 import sonomill.tags  # noqa: F401,E402  (puts the app folder, where sonopaths lives, on the import path)
 from sonomill.tags import app_folder  # noqa: E402
-import durable    # noqa: E402
+from sonomill.core import durable    # noqa: E402
 import sonopaths  # noqa: E402
 
 ROOT, LIB = str(sonopaths.NAV), str(sonopaths.LIB)

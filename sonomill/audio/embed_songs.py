@@ -281,7 +281,7 @@ def main():
     # 18 Dec 2026 (roadmap 48a): every audio format, Sonomill's own songs first (main playlist, _store, Sources), then
     # the rest of the library, so mixes and similar songs reach a collection someone brought along. Vectors are read
     # from the audio only; no music file is written. MP3s keep the key they had (songkey.py).
-    import songkey
+    from sonomill.core import songkey
     where = songkey.songs_for_vectors(LIB)
     ids = list(where)   # in songkey.songs_for_vectors order: Sonomill's own songs are done first
     fails = {} if args.retry_failed else load_fails()

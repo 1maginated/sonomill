@@ -402,7 +402,7 @@ def heartbeat():
 
 
 def video_id(path):
-    import songkey   # <youtube id>.mp3 or sc-/bc-<id>.mp3 keep their name; other files: songkey.py (48a)
+    from sonomill.core import songkey   # <youtube id>.mp3 or sc-/bc-<id>.mp3 keep their name; other files: songkey.py (48a)
     return songkey.of(path)
 
 
@@ -521,7 +521,7 @@ def lyrics_snippet(path, n=350):
 
 # --------------------------------------------------------------------------- YouTube metadata
 def fetch_yt_meta(vid, args):
-    import songkey
+    from sonomill.core import songkey
     if not songkey.YOUTUBE_ID.match(str(vid)):
         # 18 Dec 2026 (48a): a song whose name isn't a YouTube id (someone's own "Artist - Song.flac", keyed by its path)
         # has no video to look up; classify it from its own tags instead of asking YouTube for a made-up id.
@@ -622,7 +622,7 @@ def http_json(url, body=None, headers=None, timeout=300):
     data = json.dumps(body).encode("utf-8") if body is not None else None
     h = {"Content-Type": "application/json"}
     try:
-        import sonokeys                     # 2 Dec 2026: the installer's hosted-AI key, sent only to the configured ai_url
+        from sonomill.core import sonokeys                     # 2 Dec 2026: the installer's hosted-AI key, sent only to the configured ai_url
         h.update(sonokeys.llm_headers(url))
     except ImportError:
         pass

@@ -39,7 +39,7 @@ import sonomill.discovery  # noqa: F401,E402  (puts the app folder on the import
 HERE = sonomill.discovery.app_folder()
 from sonomill.mixes import brain_lists as brainreg
 import sonopaths as _sp   # 30 Nov 2026 (packaging): LLM_BASE
-import sonokeys            # 2 Dec 2026: keys come from Settings > Services and keys
+from sonomill.core import sonokeys            # 2 Dec 2026: keys come from Settings > Services and keys
 from sonomill.listening import digest
 from sonomill.discovery import recommend
 

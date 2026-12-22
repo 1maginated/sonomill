@@ -20,7 +20,7 @@ older than SWEEP_AGE that nobody has open (Windows refuses to delete an open fil
 import atexit, os, re, sqlite3, sys, tempfile, threading, time
 from pathlib import Path
 
-import dbsnap
+from sonomill.core import dbsnap
 import sonopaths
 
 CACHE_DIR = Path(os.environ.get("LOCALAPPDATA", tempfile.gettempdir())) / "sonomill"

@@ -47,7 +47,7 @@ def _norm(s):
 
 
 def _agent():
-    import sonokeys
+    from sonomill.core import sonokeys
     return sonokeys.user_agent("discovery")
 
 

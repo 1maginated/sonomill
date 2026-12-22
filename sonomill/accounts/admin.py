@@ -211,7 +211,7 @@ def blocking(rows):
 def backup_ndb(tag):
     """A consistent copy of navidrome.db before an account write (AGENTS.md), in agent-backups\\navidrome-db\\. Fails closed:
     dbsnap raises rather than copy SQLite sidecars. -> the backup path."""
-    import dbsnap
+    from sonomill.core import dbsnap
     d = users.sonopaths.NAV / "agent-backups" / "navidrome-db"
     d.mkdir(parents=True, exist_ok=True)
     dst = d / ("navidrome-%s-%s.db" % (tag, time.strftime("%Y%m%d-%H%M%S")))

@@ -9,7 +9,7 @@ from unittest import mock
 
 from test_listener_writes import ListenerCase
 
-import songkey  # noqa: E402
+from sonomill.core import songkey  # noqa: E402
 from sonomill.accounts import library as ll  # noqa: E402
 from sonomill.accounts import shared as sc  # noqa: E402
 from sonomill.ops import better_copy as BC  # noqa: E402

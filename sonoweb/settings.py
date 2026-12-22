@@ -7,7 +7,7 @@ settings() re-reads the file at most every 30 s, so the running server notices a
 """
 import json, os, time
 from pathlib import Path
-from config_lock import lock_config, read_text_retry
+from sonomill.core.config_lock import lock_config, read_text_retry
 
 HERE = Path(__file__).resolve().parent
 CONFIG = Path(os.environ.get("SONO_DASH_CONFIG") or os.environ.get("SONO_CONFIG") or HERE.parent / "dashboard" / "config.json")   # tests point this elsewhere

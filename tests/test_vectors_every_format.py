@@ -14,7 +14,7 @@ for p in (ROOT, ROOT / "tests"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import songkey  # noqa: E402
+from sonomill.core import songkey  # noqa: E402
 import sonopaths  # noqa: E402
 
 MAIN = sonopaths.MAIN_NAME

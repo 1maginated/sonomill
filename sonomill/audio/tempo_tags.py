@@ -162,7 +162,7 @@ def write_genres(path, genres):
 
 
 def _key(path):
-    import songkey   # an MP3 keeps its file name as before; other formats get songkey's key (48a)
+    from sonomill.core import songkey   # an MP3 keeps its file name as before; other formats get songkey's key (48a)
     return songkey.of(path)
 
 
@@ -287,7 +287,7 @@ def _run(cfg, lib, folder, apply, undo, log, tiers=None):
            "renamed": renamed, "why": why, "left_alone": alone,
            "examples": examples}
     try:
-        import durable
+        from sonomill.core import durable
         folder.mkdir(parents=True, exist_ok=True)
         durable.atomic_write_json(str(folder / ("last-run.json" if apply else "preview.json")), rep)
     except Exception as e:

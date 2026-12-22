@@ -16,8 +16,8 @@ import os
 import time
 from pathlib import Path
 
-import sonomill.settings  # noqa: F401  (puts the app folder, where config_lock.py and sonopaths.py live, on the import path)
-from config_lock import lock_config
+import sonomill.settings  # noqa: F401  (puts the app folder, where sonopaths.py lives, on the import path)
+from sonomill.core.config_lock import lock_config
 import sonopaths
 
 GUARD_KEY = "storage_guard"

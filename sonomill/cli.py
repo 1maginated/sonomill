@@ -81,7 +81,7 @@ def _backup_uses_rclone(home):
     if changed:
         os.environ[name] = str(Path(home) / "dashboard" / "keys.secrets.json")
     try:
-        import sonokeys
+        from sonomill.core import sonokeys
         repository = sonokeys.get("backup_repository") or ""
         return str(repository).lower().startswith("rclone:")
     except (ImportError, OSError, ValueError):

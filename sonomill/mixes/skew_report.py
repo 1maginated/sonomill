@@ -54,7 +54,7 @@ BOX_PROMPTS = [
 
 def stem(song):
     """'FULL PLAYLIST V2/abc.mp3', 'abc.mp3' or 'abc' -> 'abc' (same rule as brain.py and freshness.py)."""
-    import songkey   # 17 Dec 2026 (48a): one key rule for every format
+    from sonomill.core import songkey   # 17 Dec 2026 (48a): one key rule for every format
     return songkey.of(song)
 
 

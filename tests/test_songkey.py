@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import songkey  # noqa: E402
+from sonomill.core import songkey  # noqa: E402
 
 OWNER_STYLE = ["FULL PLAYLIST V2/dQw4w9WgXcQ.mp3", "Main Playlist/abc_DEF-123.mp3", "_store/u2/x1y2z3a4b5c.mp3",
                "Sources/SoundCloud/sc-12345.mp3", "Sources/Bandcamp/bc-artist-song.mp3", "Discovery Trial/aaaaaaaaaaa.mp3",

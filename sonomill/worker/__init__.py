@@ -13,7 +13,7 @@ and `sonomill script` run the module directly (sonomill/moved.py). Run one from 
 The Worker computer's own files (worker-agent.py, worker-window.pyw, install.ps1, ...) stay in the top-level worker/
 folder: they are copied to that computer and never import these modules.
 
-Like sonomill.models, they find the app folder (sonopaths.py, config_lock.py, ...) through the import path, and their data
+Like sonomill.models, they find the app folder (sonopaths.py, users.py, ...) through the import path, and their data
 files (laptop-switch.json, worker-loaded.json, laptop-llm-state.json, digest/worker-seen.json, ...) stay where they were.
 """
 import importlib.util as _ilu

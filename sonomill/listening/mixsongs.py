@@ -141,7 +141,7 @@ def heard_chapters(segs, heard):
 def _evidence(uid, wanted, now):
     """-> ([(begin, key, heard seconds)] of one listener's plays of the wanted mixes, oldest first)."""
     import ndread
-    import songkey
+    from sonomill.core import songkey
     import users
     con = ndread.connect(row_factory=None)
     try:

@@ -13,7 +13,7 @@ from unittest import mock
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-import durable
+from sonomill.core import durable
 from sonomill.fetch import sources
 
 VID = "abcdefghijk"

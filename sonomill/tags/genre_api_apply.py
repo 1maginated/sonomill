@@ -21,7 +21,7 @@ try: sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception: pass
 
 ROOT, LIB = str(_sp.NAV), str(_sp.LIB)
-import durable
+from sonomill.core import durable
 P = lambda n: os.path.join(ROOT, n)
 PROPOSALS, FINAL, BACKUP, LOGF, LOCK = P("genre-api-proposals.tsv"), P("genre-api-final.tsv"), P("genre-api-tags-backup.jsonl"), P("genre-api-apply-log.jsonl"), P("genre-api-apply.lock")
 MIN_SONGS = 3
@@ -163,7 +163,7 @@ def main():
     if holder: print("Another run is active (PID %d)." % holder); return 2
     if a.navidrome_db:
         dst = P("genre-api-navidrome-db-%s.db" % run)
-        import dbsnap
+        from sonomill.core import dbsnap
         dbsnap.snapshot(a.navidrome_db, dst)  # audit: dbsnap
         print("Copied the Navidrome database to " + dst)
     only = set(a.only.split(",")) if a.only else None; done = skipped = failed = 0

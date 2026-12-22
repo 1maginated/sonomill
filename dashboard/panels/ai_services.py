@@ -60,7 +60,7 @@ def act(action, body, ctx):
                 new = S.check_url(fields["url"])
                 old = S.load()["services"]["hosted"].get("url", "")
                 if new and new != old:
-                    import sonokeys
+                    from sonomill.core import sonokeys
                     key = " The Hosted AI key saved in Services and keys will be sent there." if sonokeys.get("ai_api_key") else ""
                     ctx.need_confirm(body, "Use %s as the hosted AI service? Jobs that list it send song details there.%s"
                                      % (new, key))

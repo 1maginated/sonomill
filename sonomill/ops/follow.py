@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import durable  # noqa: E402
+from sonomill.core import durable  # noqa: E402
 
 PRIMARY = ("Album", "EP", "Single")
 SKIP_SECONDARY = ("Live", "Compilation", "Remix", "DJ-mix", "Demo", "Mixtape/Street", "Interview", "Spokenword",

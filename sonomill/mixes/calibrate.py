@@ -124,7 +124,7 @@ def library_genres(cache_path):
         return {}
     out = {}
     for rel, v in raw.items():
-        import songkey   # 17 Dec 2026 (48a)
+        from sonomill.core import songkey   # 17 Dec 2026 (48a)
         sid = songkey.of(rel)
         out[sid] = list(v[2]) if isinstance(v, list) and len(v) > 2 else []
     return out

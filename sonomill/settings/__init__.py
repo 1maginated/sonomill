@@ -5,7 +5,7 @@ These used to be schedule_settings.py, storage_settings.py and exposure_settings
 stays there as a few lines that run sonomill.settings.exposure, so `python exposure_settings.py` still prints the settings in
 force; run it directly from the app folder with `python -m sonomill.settings.exposure`. The other two were only imported.
 
-Like sonomill.ops and sonomill.covers, they find the app folder (sonopaths.py, config_lock.py, schedule.default.json)
+Like sonomill.ops and sonomill.covers, they find the app folder (sonopaths.py, schedule.default.json)
 through the import path: the dashboard and `sonomill script` start them there, and when imported from somewhere else the
 folder named by SONO_HOME, or else the working folder, is added.
 """

@@ -89,7 +89,7 @@ def parse_lms(text):
 def _http_get(url, timeout=15):
     h = {}
     try:
-        import sonokeys
+        from sonomill.core import sonokeys
         h.update(sonokeys.llm_headers(url))
     except Exception:
         pass

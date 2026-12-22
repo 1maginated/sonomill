@@ -295,7 +295,7 @@ def staging_dir(dest_dir):
 def publish(staged, final):
     """Move a finished song from staging into the library in one step, then clear what yt-dlp left beside it.
     Never overwrites a song already there. -> (ok, error text)."""
-    import durable
+    from sonomill.core import durable
     staged, final = Path(staged), Path(final)
     try:
         if final.exists():

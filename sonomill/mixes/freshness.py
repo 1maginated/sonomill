@@ -68,7 +68,7 @@ _plays = {"counts": {}}   # per user (multi-user slice 2): {uid: {song id: plays
 
 def _stem(song):
     """'FULL PLAYLIST V2/abc.mp3' or 'abc.mp3' or 'abc' -> 'abc'."""
-    import songkey   # 17 Dec 2026 (48a): one key rule for every format
+    from sonomill.core import songkey   # 17 Dec 2026 (48a): one key rule for every format
     return songkey.of(song)
 
 
@@ -152,7 +152,7 @@ def play_counts(uid=None):
         d = Path(tempfile.mkdtemp(prefix="fresh-", dir=str(TMP)))
         try:
             if Path(NDB).exists():
-                import dbsnap
+                from sonomill.core import dbsnap
                 dbsnap.snapshot(NDB, d / "n.db")  # audit: dbsnap
             con = sqlite3.connect(str(d / "n.db"))
             try:

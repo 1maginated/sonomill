@@ -13,7 +13,7 @@ for p in (ROOT / "dashboard", ROOT / "dashboard" / "panels"):
         sys.path.insert(0, str(p))
 
 import admin_alert  # noqa: E402
-import sonokeys as K  # noqa: E402
+from sonomill.core import sonokeys as K  # noqa: E402
 
 OLD = "https://ntfy.sh/sonomill-owner-k3x9"
 NEW = "https://ntfy.sh/sonomill-other-q7z2"

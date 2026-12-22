@@ -540,7 +540,7 @@ with any check still to run on the server named.
     Browser check. (Could)
     Also (owner's notes, 21 Dec): the times on Settings > Schedule clip (likely `.sc-short`, 8em, in redesign.css). The
     owner's PC testing session has this pass.
-    **Built, waiting for the owner's merge** (22 Dec): short cards and form groups share a row from 1024 px, controls
+    **Built** (22 Dec, PR #389): short cards and form groups share a row from 1024 px, controls
     sit on the right of their words, and the Schedule times show in full. It also covers onboarding finding 21 and the
     Connections part of 20; 19, 22, 23 and the Listeners part of 20 are still open.
 61. Services & keys says whether each key works (owner's notes, 19 Dec: "it should only be green if Sonomill can ping
@@ -708,8 +708,8 @@ with any check still to run on the server named.
          prune-removed in the new `sonomill/fetch/`. Step 4: digest in `sonomill/listening/`, activity_tags in
          `sonomill/tags/`, admin_setup in `sonomill/settings/`, and audiomuse_client (now `audiomuse`) and audiomuse_setup
          in `sonomill/mixes/`. Step 5: the scheduler in `sonomill/ops/`; Docker and `sonomill run` still start it by its
-         old name. Next: step 6, the parts every script reads (users, ndread, songkey,
-         sonokeys, durable, config_lock, dbsnap, safepath). sonopaths.py and setup.py stay in the root, and so do updater.py
+         old name. Step 6, the parts every script reads, goes to the new `sonomill/core/`: durable, config_lock, dbsnap,
+         safepath, songkey and sonokeys first. Next: users and ndread, the last two. sonopaths.py and setup.py stay in the root, and so do updater.py
          and updatecheck.py on purpose: the updater must be able to start and roll back whatever state the package is in.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
@@ -1071,6 +1071,9 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   Switched to the app's own script the same day; the old copy also hid that the taste sources were never read (42f, 74).
 - PRs #372 to #379 are merged: 41f step 2 (#372), 31b steps 1 to 3 (#373 to #375), the mix finder for every listener (#376),
   55's follow-up (#377), 42f (#378) and 75, similar artists without Last.fm (#379).
+- PRs #380 to #389 are merged: Not for me can be taken back (#380), 31b steps 4 and 5 (#381, #384), betas that a slower
+  run can't cancel (#382), Gemini fixes in 63's hosted service (#383), four wrong numbers on screen (#385), 74 and 42f's
+  health checks (#386), 75's screens (#387), 47b (#388) and 60 (#389).
 
 ### Changes this update (21 Dec 2026)
 

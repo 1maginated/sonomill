@@ -28,7 +28,7 @@ import urllib.parse
 import urllib.request
 
 import sonomill.settings  # noqa: F401  (puts the app folder on the import path)
-import sonokeys  # noqa: E402
+from sonomill.core import sonokeys  # noqa: E402
 
 TIMEOUT = 15
 SENDS = {"ntfy_url", "alert_webhook_url"}                    # a test sends a real message: only on the owner's press

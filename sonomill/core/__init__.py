@@ -1,0 +1,34 @@
+"""The parts every other part reads (cleanup stage 4, fourteenth area): writes that survive a power cut (`durable`), the lock
+around config.json (`config_lock`), read-only copies of Navidrome's database (`dbsnap`), paths built from outside input
+(`safepath`), the one key a song is known by (`songkey`) and the keys and contacts for outside services (`sonokeys`).
+
+These used to be files in the app folder. Each keeps its old file name as a few lines that hand over the module, because a
+script of your own, or an older copy of one of ours in the music folder, may import it by that name (sonomill/moved.py).
+They import nothing from the other areas when they load, so every area can use them.
+
+Like sonomill.accounts, they find the app folder (sonopaths.py) through the import path, and their data files
+(dashboard/keys.secrets.json, song-key-pins.json, ...) stay where they were.
+"""
+import importlib.util as _ilu
+import os as _os
+import sys as _sys
+from pathlib import Path as _Path
+
+
+def _app_folder_on_path():
+    if _ilu.find_spec("sonopaths") is not None:
+        return
+    for p in (_os.environ.get("SONO_HOME"), _os.getcwd()):
+        if p and _os.path.isfile(_os.path.join(p, "sonopaths.py")) and p not in _sys.path:
+            _sys.path.append(p)
+            return
+
+
+def app_folder():
+    """The folder that holds sonopaths.py (the repo root on a server, the home folder in pipx and Docker installs). Found
+    without importing sonopaths, which reads config.json."""
+    spec = _ilu.find_spec("sonopaths")
+    return _Path(spec.origin).resolve().parent if spec and spec.origin else _Path.cwd()
+
+
+_app_folder_on_path()

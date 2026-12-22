@@ -189,7 +189,7 @@ def song_key(rel) -> str:
     """The key a song is known by elsewhere (plays, mix lists, versions): songkey.py, which gives every MP3 its file name
     without .mp3 as before, and another file its Sonomill id or an "f-" key from its path."""
     try:
-        import songkey
+        from sonomill.core import songkey
         return songkey.of(rel)
     except Exception:
         return Path(rel).stem

@@ -215,7 +215,7 @@ def video_choice(pref, cfg=None):
 
 def build():
     import csv, shutil, sqlite3, tempfile
-    import dbsnap
+    from sonomill.core import dbsnap
     rows = [r for r in csv.DictReader(open(TSV, encoding="utf-8"), delimiter="\t") if r.get("class") in CLASSES]
     tmp = Path(tempfile.mkdtemp(prefix="mixlist-"))
     try:
@@ -229,7 +229,7 @@ def build():
         con.close()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    import songkey   # 22 Dec 2026: the key Daily mixes and Radio look songs up by, so a FLAC mix is found too (same for an MP3)
+    from sonomill.core import songkey   # 22 Dec 2026: the key Daily mixes and Radio look songs up by, so a FLAC mix is found too (same for an MP3)
     stem = songkey.of
     items = [{"stem": stem(path[r["id"]]), "class": r["class"], "minutes": r.get("minutes"), "title": r.get("title", "")[:90]}
              for r in rows if r.get("id") in path]

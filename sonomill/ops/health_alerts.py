@@ -157,7 +157,7 @@ def save_choices(changes, path=None):
     clean, checks, errors = check_choices(changes)
     if errors:
         return errors
-    from config_lock import lock_config, read_text_retry
+    from sonomill.core.config_lock import lock_config, read_text_retry
     path = Path(path or sonopaths.CONFIG_FILE)
     with lock_config(path):
         try:
@@ -184,7 +184,7 @@ def save_choices(changes, path=None):
 
 
 def targets():
-    import sonokeys
+    from sonomill.core import sonokeys
     return {"ntfy": sonokeys.get("ntfy_url"), "webhook": sonokeys.get("alert_webhook_url"),
             "heartbeat": sonokeys.get("heartbeat_url")}
 

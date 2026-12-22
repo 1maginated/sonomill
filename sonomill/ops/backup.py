@@ -82,7 +82,7 @@ def default_repository():
 
 def repository():
     """(repository, is_local). A restic repository string: a folder, sftp:, s3:, b2:, rclone:<remote>:<path> ..."""
-    import sonokeys
+    from sonomill.core import sonokeys
     repo = sonokeys.get("backup_repository") or default_repository()
     local = not re.match(r"^(sftp|s3|b2|azure|gs|swift|rest|rclone):", repo)
     return repo, local
@@ -99,7 +99,7 @@ def mask_repo(repo):
 
 
 def password(create=False):
-    import sonokeys
+    from sonomill.core import sonokeys
     pw = sonokeys.get("backup_password")
     if not pw and create:
         pw = secrets.token_urlsafe(32)
@@ -314,7 +314,7 @@ def stage_navidrome():
     if not needs_snapshot:
         return source
     STAGE.mkdir(parents=True, exist_ok=True)
-    import dbsnap
+    from sonomill.core import dbsnap
     dst = STAGE / "navidrome.db"
     dbsnap.snapshot(str(source), str(dst))
     return dst
@@ -557,7 +557,7 @@ def main(argv=None):
         return status(as_json=getattr(a, "json", False))
     if a.cmd == "password" and a.set:
         import getpass
-        import sonokeys
+        from sonomill.core import sonokeys
         v = getpass.getpass("Password of the existing backup: ").strip()
         if not v:
             return 1

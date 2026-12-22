@@ -97,7 +97,7 @@ def can_write(rel) -> bool:
 
 def song_path(lib, rel):
     """The song's real path inside the library folder, or None when rel would leave it."""
-    import safepath
+    from sonomill.core import safepath
     p = safepath.inside(lib, str(rel or "").replace("\\", "/"))
     return Path(p) if p and Path(p).is_file() else None
 

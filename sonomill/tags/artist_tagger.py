@@ -29,7 +29,7 @@ except Exception: pass
 
 ROOT = str(_sp.NAV)
 LIB = str(_sp.LIB)
-import durable
+from sonomill.core import durable
 P = lambda n: os.path.join(ROOT, n)
 BACKUP, LOGF, PLAN, APPROVAL, LOCK = P("artist-tags-backup.jsonl"), P("artist-tagger-log.jsonl"), P("artist-tagger-plan.tsv"), P("artist-tagger-approved.json"), P("artist-tagger.lock")
 REVIEW_TSV, EVID, WEB = P("artist-web-review.tsv"), P("artist-evidence.jsonl"), P("artist-web.jsonl")
@@ -322,7 +322,7 @@ def cmd_apply(a):
     if not plan: print("Nothing to write."); return 0
     run = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     if a.navidrome_db and not test_batch:
-        import dbsnap   # audit: consistent snapshot via the SQLite backup API instead of copying db, -wal and -shm separately
+        from sonomill.core import dbsnap   # audit: consistent snapshot via the SQLite backup API instead of copying db, -wal and -shm separately
         dst = P("artist-tags-navidrome-db-%s.db" % run); how = dbsnap.snapshot(a.navidrome_db, dst); print("Copied the Navidrome database to " + dst + " (" + how + ")")
     print("Run %s: writing %d files%s" % (run, len(plan), " (test batch)" if test_batch else ""))
     append(LOGF, {"run": run, "event": "start", "files": len(plan), "test_batch": test_batch, "ts": datetime.datetime.now().isoformat(timespec="seconds")})

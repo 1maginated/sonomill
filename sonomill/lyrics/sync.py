@@ -48,7 +48,7 @@ except Exception:
 
 import sonomill.lyrics  # noqa: F401,E402  (puts the app folder, where sonopaths lives, on the import path)
 import sonopaths  # noqa: E402
-import sonokeys   # noqa: E402
+from sonomill.core import sonokeys   # noqa: E402
 from sonomill.lyrics import marks as lyrics_marks  # noqa: E402  (roadmap 16: transcribed lyrics give way to real ones)
 
 HERE = Path(sonopaths.NAV)

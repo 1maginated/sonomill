@@ -103,7 +103,7 @@ def note(n_alone) -> str:
 
 
 def set_write_others(on) -> bool:
-    from config_lock import lock_config
+    from sonomill.core.config_lock import lock_config
     path = _config_file()
     want = bool(on)
     with lock_config(path):

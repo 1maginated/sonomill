@@ -24,7 +24,7 @@ try: sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception: pass
 
 ROOT, LIB, NDB = str(_sp.NAV), str(_sp.LIB), str(_sp.NDB)
-import durable
+from sonomill.core import durable
 P = lambda n: os.path.join(ROOT, n)
 PLAN_TSV = P(r"digest\album-dryrun.tsv")
 BACKUP, LOGF, LOCK = P("album-tags-backup.jsonl"), P("album-apply-log.jsonl"), P("album-apply.lock")
@@ -149,7 +149,7 @@ def cmd_apply(a):
     if not plan: print("Nothing to write.", dict(skips)); return 0
     run = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     if not test_batch:
-        import dbsnap
+        from sonomill.core import dbsnap
         dst = P("album-apply-navidrome-db-%s.db" % run); how = dbsnap.snapshot(NDB, dst); print("Copied the Navidrome database to " + dst + " (" + how + ")")
     print("Run %s: writing %d files%s" % (run, len(plan), " (test batch)" if test_batch else ""), flush=True)
     append(LOGF, {"run": run, "event": "start", "files": len(plan), "test_batch": test_batch, "ts": now()})

@@ -70,7 +70,7 @@ class AudioFiles(_Tmp):
 class ActivityTagsFiles(_Tmp):
     def test_library_files_keys_every_format(self):
         from sonomill.tags import activity_tags as at
-        import songkey
+        from sonomill.core import songkey
         mp3, flac = self.song(MAIN, "aaaaaaaaaa1.mp3"), self.song("Albums", "Band", "01 Song.flac")
         self.song("Albums", "old.wav")
         files = at.library_files(self.lib)
@@ -82,7 +82,7 @@ class ActivityTagsFiles(_Tmp):
 class TempoTagsFiles(_Tmp):
     def test_run_plans_and_writes_a_flac(self):
         from sonomill.audio import tempo_tags as tt
-        import songkey
+        from sonomill.core import songkey
         flac = self.song("Albums", "Band", "Song (Slowed).flac")
         mp3 = self.song(MAIN, "aaaaaaaaaa1.mp3")
         titles = {str(flac): "Song (Slowed)", str(mp3): "Plain song"}

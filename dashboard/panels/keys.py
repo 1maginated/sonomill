@@ -1,6 +1,6 @@
 r"""Services and keys (2 Dec 2026): data and actions for Settings > Services and keys (static/app/js/pages/keys.js).
 
-Every install brings its own keys and contact: nothing defaults to the project owner's. The values live in sonokeys.py's store
+Every install brings its own keys and contact: nothing defaults to the project owner's. The values live in sonomill.core.sonokeys's store
 (dashboard\keys.secrets.json, git-ignored, 0600 on Linux/macOS), an environment variable SONO_<ID> wins over it.
 
 Rules:
@@ -31,7 +31,7 @@ import sys
 
 import admin_alert
 import common as c
-from config_lock import lock_config
+from sonomill.core.config_lock import lock_config
 
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
@@ -53,7 +53,7 @@ class _Bad(Exception):
 
 def _sk():
     import importlib
-    import sonokeys
+    from sonomill.core import sonokeys
     return sonokeys if hasattr(sonokeys, "SERVICES") else importlib.reload(sonokeys)
 
 

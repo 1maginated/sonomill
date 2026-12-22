@@ -14,7 +14,7 @@ from datetime import datetime
 
 import admin_alert
 
-from config_lock import lock_config
+from sonomill.core.config_lock import lock_config
 import sonopaths
 
 ID = "server_config"
@@ -50,7 +50,7 @@ def changed_keys(old, new, prefix="", depth=2):
 
 def _cookie_paths():
     try:
-        import sonokeys
+        from sonomill.core import sonokeys
         return [tuple(v["path"]) for v in sonokeys.COOKIE_SETTINGS.values()]
     except Exception:
         return [("ytdlp_cookies",)]

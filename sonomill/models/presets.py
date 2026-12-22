@@ -132,7 +132,7 @@ def _write(raw):
 
 def _lock():
     try:
-        from config_lock import lock_config
+        from sonomill.core.config_lock import lock_config
         return lock_config(CONFIG)
     except Exception:
         return contextlib.nullcontext()

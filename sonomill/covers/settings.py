@@ -17,8 +17,8 @@ CPU-only install works with any preset and downloads no model.
 """
 import json, os, re, time
 from pathlib import Path
-import sonomill.covers  # noqa: E402  (puts the app folder, where config_lock lives, on the import path)
-from config_lock import lock_config  # noqa: E402
+import sonomill.covers  # noqa: E402  (puts the app folder on the import path)
+from sonomill.core.config_lock import lock_config  # noqa: E402
 
 CONFIG = Path(os.environ.get("SONO_CONFIG") or sonomill.covers.app_folder() / "dashboard" / "config.json")
 BLOCK = "cover_processing"

@@ -22,7 +22,7 @@ class Removed(unittest.TestCase):
                 self.assertNotIn(name, src, f"{f.name} still names {name}")
 
     def test_experiment_key_is_gone(self):
-        import sonokeys
+        from sonomill.core import sonokeys
         self.assertNotIn("tavily_api_key", sonokeys.SERVICES)
 
 

@@ -44,7 +44,7 @@ from pathlib import Path
 import sonomill.listening  # noqa: F401,E402  (puts the app folder on the import path)
 HERE = sonomill.listening.app_folder()
 
-import safepath  # noqa: E402
+from sonomill.core import safepath  # noqa: E402
 import users as _users  # noqa: E402
 
 SOURCES = ("listenbrainz", "lastfm", "youtube", "mal", "spotify")      # the page's order: free for every server first
@@ -232,7 +232,7 @@ def forget_user(uid):
 # ------------------------------------------------------------------------------------------------ Last.fm
 def _ua():
     try:
-        import sonokeys
+        from sonomill.core import sonokeys
         return sonokeys.user_agent("taste")
     except Exception:
         return "Sonomill (https://github.com/1maginated/sonomill)"
@@ -262,7 +262,7 @@ def _parsed(body):
 
 def _lfm_key():
     try:
-        import sonokeys
+        from sonomill.core import sonokeys
         return sonokeys.get("lastfm_api_key") or ""
     except Exception:
         return ""
@@ -272,7 +272,7 @@ def lastfm_ready():
     """False when this server is known not to get an answer from Last.fm: no key, or the newest test of today's key failed
     (since 1 December 2026 reads want a Pro subscription on the key's owner). True while nobody has tried."""
     try:
-        import sonokeys
+        from sonomill.core import sonokeys
         if not sonokeys.get("lastfm_api_key"):
             return False
         return (sonokeys.last_test("lastfm_api_key") or {}).get("ok") is not False
@@ -284,7 +284,7 @@ def _note_key(ok, why):
     """What a listener's read just showed about the server's Last.fm key, kept as that key's test result (Services & keys),
     so the page stops offering Last.fm, or offers it again, without anyone pressing Test. Written only when it is news."""
     try:
-        import sonokeys
+        from sonomill.core import sonokeys
         if ok == lastfm_ready() or not sonokeys.get("lastfm_api_key"):
             return
         sonokeys.record_test("lastfm_api_key", ok, why)
@@ -626,7 +626,7 @@ MAL_GOOD = 8                                           # a score of 8 or more co
 
 def _mal_key():
     try:
-        import sonokeys
+        from sonomill.core import sonokeys
         return sonokeys.get("mal_client_id") or ""
     except Exception:
         return ""
