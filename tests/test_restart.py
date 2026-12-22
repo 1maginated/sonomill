@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-import scheduler  # noqa: E402
+from sonomill.ops import scheduler  # noqa: E402
 import updater as UP  # noqa: E402
 from sonomill.ops import restart as R  # noqa: E402
 from test_updater import Base, Ctx  # noqa: E402

@@ -109,7 +109,7 @@ _DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 def _weekly_job():
     """The discovery-weekly job: schedule.default.json with schedule.json's change to it. Read here, not through
     scheduler.load_jobs, which checks every trigger with a package an install on Windows tasks may not have."""
-    import scheduler
+    from sonomill.ops import scheduler
     job = next(j for j in scheduler._read(scheduler.DEFAULT_FILE)["jobs"] if j.get("name") == "discovery-weekly")
     mine = (scheduler._read(scheduler.USER_FILE).get("jobs") or {}).get("discovery-weekly") or {}
     if any(k in mine for k in scheduler.TRIGGER_KEYS):

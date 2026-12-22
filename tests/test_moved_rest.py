@@ -1,7 +1,8 @@
 """22 Dec 2026, cleanup stage 4: the scripts that were left next to areas already moved: digest.py (sonomill/listening/),
 activity_tags.py (sonomill/tags/), admin_setup.py (sonomill/settings/), audiomuse_client.py and audiomuse_setup.py
-(sonomill/mixes/). run-digest.ps1 on a Windows server runs digest.py and activity_tags.py by path, so the old names still work."""
+(sonomill/mixes/), and scheduler.py (sonomill/ops/). run-digest.ps1 on a Windows server runs digest.py and activity_tags.py by path, so the old names still work."""
 import importlib
+import importlib.util
 import json
 import os
 import subprocess
@@ -14,7 +15,8 @@ sys.path[:0] = [str(REPO), str(REPO / "tests")]
 from _fixtures import TempCase  # noqa: E402
 
 MOVED = {"digest": "listening.digest", "activity_tags": "tags.activity_tags", "admin_setup": "settings.admin_setup",
-         "audiomuse_client": "mixes.audiomuse", "audiomuse_setup": "mixes.audiomuse_setup"}
+         "audiomuse_client": "mixes.audiomuse", "audiomuse_setup": "mixes.audiomuse_setup",
+         "scheduler": "ops.scheduler"}
 try:
     import numpy  # noqa: F401
     NUMPY = True
@@ -53,7 +55,7 @@ class MovedRest(TempCase):
     def test_run_by_path_from_any_folder(self):
         r = self.run_py(REPO / "audiomuse_client.py", "wrong-word")   # it prints how to use it
         self.assertEqual((r.returncode, "python -m sonomill.mixes.audiomuse status" in r.stdout), (2, True), r.stderr[-800:])
-        for old in ("digest", "activity_tags", "audiomuse_setup"):
+        for old in ("digest", "activity_tags", "audiomuse_setup", "scheduler"):
             if old in NEEDS_NUMPY and not NUMPY:
                 continue
             r = self.run_py(REPO / (old + ".py"), "--help")
@@ -75,8 +77,18 @@ class MovedRest(TempCase):
         bad = [f for f in tracked if (REPO / f).is_file() and pat.search((REPO / f).read_text(encoding="utf-8"))]
         self.assertEqual(bad, [])
 
+    def test_the_scheduler_works_from_the_app_folder(self):
+        # Docker (docker/entrypoint.sh, the health check) and `sonomill run` start scheduler.py by name.
+        from sonomill.ops import scheduler
+        self.assertEqual((scheduler.HERE, scheduler.DEFAULT_FILE), (REPO, REPO / "schedule.default.json"))
+        r = self.run_py(REPO / "scheduler.py", "health")
+        self.assertEqual((r.returncode in (0, 1), "heartbeat" in r.stdout), (True, True), r.stderr[-800:])
+        if importlib.util.find_spec("apscheduler"):
+            r = self.run_py(REPO / "scheduler.py", "now", "no-such-job")
+            self.assertEqual((r.returncode, "library-sync" in r.stdout), (2, True), r.stderr[-800:])
+
     def test_the_nightly_runs_the_modules(self):
-        import scheduler
+        from sonomill.ops import scheduler
         jobs = json.loads((REPO / "schedule.default.json").read_text(encoding="utf-8"))["jobs"]
         runs = {st["name"]: st for j in jobs for st in j["steps"]}
         self.assertEqual(scheduler.command(runs["digest"])[1:3], ["-m", "sonomill.listening.digest"])

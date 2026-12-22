@@ -200,7 +200,7 @@ class Save(Base):
         self.assertFalse(self.user.exists())
 
     def test_saved_file_loads_in_the_scheduler(self):
-        import scheduler
+        from sonomill.ops import scheduler
         from unittest import mock
         S.save({"backup": {"weekly": "tue,fri 05:40"}, "library-sync": {"every": "20m"}, "cover-ai": {"enabled": False}})
         if importlib.util.find_spec("apscheduler"):

@@ -23,7 +23,7 @@ for p in (ROOT, ROOT / "dashboard", ROOT / "dashboard" / "panels"):
         sys.path.insert(0, str(p))
 
 from sonomill.accounts import login as ndlogin  # noqa: E402
-import scheduler  # noqa: E402
+from sonomill.ops import scheduler  # noqa: E402
 import users  # noqa: E402
 
 

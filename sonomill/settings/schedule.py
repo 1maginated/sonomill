@@ -187,7 +187,7 @@ def validate(changes, pairs=None):
 # ---- reading and saving ------------------------------------------------------------------------------------------------
 def _status():
     try:
-        import scheduler
+        from sonomill.ops import scheduler
         return scheduler.read_status() or {}
     except Exception:
         return {}

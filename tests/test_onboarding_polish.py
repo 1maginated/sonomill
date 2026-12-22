@@ -87,7 +87,7 @@ class GuideBackups(unittest.TestCase):
 
 class BackupNow(unittest.TestCase):
     def test_backup_can_start_now(self):
-        import scheduler
+        from sonomill.ops import scheduler
         self.assertIn("backup", scheduler.RUN_NOW)
 
 

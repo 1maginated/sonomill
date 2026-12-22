@@ -24,7 +24,7 @@ except ImportError:
 @unittest.skipUnless(HAVE_APS, "apscheduler is not installed (pip install -r requirements.txt)")
 class SchedulerTest(unittest.TestCase):
     def setUp(self):
-        import scheduler
+        from sonomill.ops import scheduler
         self.s = scheduler
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-sched-"))
         self._saved = (scheduler.HERE, scheduler.LOG_DIR, scheduler.STATUS_FILE, scheduler.USER_FILE, scheduler.DEFAULT_FILE)

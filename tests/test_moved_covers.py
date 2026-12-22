@@ -60,7 +60,7 @@ class MovedCoversTest(unittest.TestCase):
             self.assertNotIn("Path(__file__).resolve().parent", src, p.name)
 
     def test_scheduler_runs_the_module(self):
-        import scheduler
+        from sonomill.ops import scheduler
         argv = scheduler.command({"name": "outpaint", "run": "cover_ai.py", "args": ["run"]})
         self.assertEqual(argv, [sys.executable, "-m", "sonomill.covers.ai", "run"])
         jobs = json.loads((REPO / "schedule.default.json").read_text(encoding="utf-8"))["jobs"]
