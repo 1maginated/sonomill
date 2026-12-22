@@ -186,7 +186,7 @@ class Cli(unittest.TestCase):
     def test_get_command(self):
         with mock.patch.object(release_get, "get", return_value={"ok": True, "msg": "All 3 songs requested."}) as g:
             self.assertEqual(follow.main(["get", R1]), 0)
-        g.assert_called_once_with(R1)
+        g.assert_called_once_with(R1, only=None)
 
 
 if __name__ == "__main__":
