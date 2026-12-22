@@ -3,6 +3,7 @@ day. A limit per minute gives it a short break, and it is used again after. No m
     python -m unittest tests.test_ai_short_break -v
 """
 import io, sys, unittest, urllib.error
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -105,6 +106,15 @@ class Break(Base):
         self.assertEqual(S.on_break("hosted", NOW), 0)
         self.assertEqual(S.take_break("hosted", 5, NOW), 6)
 
+    def test_a_second_refusal_after_the_wait_does_not_end_a_background_run(self):
+        """Seen on the live server (22 Dec 2026): Gemini said 34 seconds, refused once more after them, and the run gave it up."""
+        self.hosted(order={"default": ["hosted"]})
+        self.assertEqual(self.chain(wait=90).call(self.fn(slow(MINUTE), slow(MINUTE))), "hosted")
+        self.assertEqual(self.slept, [35, 60])
+
+    def test_a_break_the_service_asks_for_grows_a_step_later(self):
+        self.assertEqual([S.take_break("hosted", 34, NOW) for _ in range(5)], [35, 60, 120, 240, 480])
+
     def test_the_page_and_the_test_button(self):
         self.hosted()
         S.take_break("hosted", 200, NOW)
@@ -118,6 +128,61 @@ class Break(Base):
         self.assertFalse(ok)
         self.assertIsNotNone(ok)
         self.assertTrue(S.test("hosted", http=Fake({"generativelanguage.googleapis.com": models, "chat": OK_CHAT}))[0])
+
+
+class DayUsedUp(Base):
+    """A used-up day is told as one, with the number the service gives, and lasts until the service's own day is over."""
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(S.sonopaths, "TZ", timezone.utc)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_the_words(self):
+        google = ('{"violations": [{"quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "quotaValue": "5"}, '
+                  '{"quotaMetric": "m", "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier", "quotaDimensions": '
+                  '{"location": "global", "model": "x"}, "quotaValue": "20"}]}')
+        for text, said in ((google, "the service allows 20 requests a day"), (DAY, "used up"),
+                           ("on requests per day (RPD): Limit 1000, Used 1000", "1000 requests a day"),
+                           ("Rate limit exceeded: free-models-per-day", "used up")):
+            self.assertIn(said, S.used_up(slow(text)))
+            self.assertNotIn("too many", S.used_up(slow(text)))
+        self.assertNotIn("5", S.used_up(slow(google)))
+
+    def ask(self, at, *errors):
+        errors, asked = list(errors), []
+
+        def one(svc):
+            asked.append(svc["kind"])
+            if svc["cloud"] and errors:
+                raise errors.pop(0)
+            return svc["kind"]
+        S.Chain("genre", pick_model=lambda b: "m", log=lambda s: None, alert=self.alerts.append, now=at).call(one)
+        return asked
+
+    def test_google_is_asked_again_when_its_day_starts_not_at_midnight_utc(self):
+        self.alerts = []
+        self.hosted()
+        day = datetime(2026, 12, 22, tzinfo=timezone.utc).timestamp()
+        self.assertEqual(self.ask(day + 15 * 3600, slow(DAY)), ["hosted", "local"])
+        self.assertIn("stopped until 08:00: today's allowance", S.skip_today("hosted", now=day + 16 * 3600))
+        self.assertEqual(self.ask(day + 25 * 3600), ["local"])                      # a new UTC day, Google's is still the old one
+        self.assertEqual(self.ask(day + 32 * 3600), ["hosted"])
+        self.assertEqual(len(self.alerts), 1)
+
+    def test_other_services_start_again_at_midnight_utc(self):
+        self.assertIsNone(S._new_day("https://openrouter.ai/api/v1", NOW))
+        early = datetime(2026, 12, 22, 3, tzinfo=timezone.utc).timestamp()
+        self.assertEqual(S._new_day("https://%s/v1beta/openai" % S.GOOGLE, early) - early, 5 * 3600)
+
+    def test_a_test_that_gets_an_answer_ends_the_stop(self):
+        self.hosted()
+        S.stop_for_today("hosted", "the service refused the key")
+        models = (200, {"data": [{"id": "gemini-2.5-flash"}]})
+        self.assertFalse(S.test("hosted", http=Fake({S.GOOGLE: models, "chat": (429, DAY)}))[0])
+        self.assertTrue(S.skip_today("hosted"))
+        self.assertTrue(S.test("hosted", http=Fake({S.GOOGLE: models, "chat": OK_CHAT}))[0])
+        self.assertEqual(S.skip_today("hosted"), "")
 
 
 class AskBox(Base):

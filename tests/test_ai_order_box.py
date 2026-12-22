@@ -70,7 +70,7 @@ class Order(Base):
         self.assertEqual(chat.asked, [(GEMINI, "gemini-2.5-flash"), (CFG["model_url"], "box-4b")])
         self.assertEqual(intent["title"], "Run")
         self.assertEqual(len(self.alerts), 1)
-        self.assertIn("too many requests", S.skip_today("hosted"))
+        self.assertIn("allowance is used up", S.skip_today("hosted"))
         self.assertEqual([c["kind"] for c in B.ai_order(CFG).left], ["local"])
 
     def test_worker_in_the_order_means_the_box_big_model(self):
