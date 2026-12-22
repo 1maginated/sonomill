@@ -15,7 +15,7 @@ The home folder is SONO_HOME, else %USERPROFILE%\Sonomill (Windows) or ~/sonomil
 import argparse, os, re, shutil, subprocess, sys
 from pathlib import Path
 
-from sonomill import __version__, home as H
+from sonomill import home as H
 
 
 def _home(a):
@@ -37,7 +37,7 @@ def _py(home, script, args, replace=False):
 
 def doctor(home):
     ok = True
-    print("Sonomill %s, home %s" % (__version__, home))
+    print("Sonomill %s, home %s" % (H.version(), home))
     path = os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")
     for tool in ("ffmpeg", "ffprobe", "yt-dlp"):
         p = shutil.which(tool, path=path)
@@ -107,7 +107,7 @@ def setup(home, quiet=False):
     log = (lambda *a: None) if quiet else print
     st = H.install(home, log=log)
     log("Sonomill %s in %s: %d added, %d updated, %d removed, %d unchanged" % (
-        __version__, home, st["added"], st["updated"], st["removed"], st["unchanged"]))
+        H.version(), home, st["added"], st["updated"], st["removed"], st["unchanged"]))
     made = H.first_run_files(home, log=log)
     for d in ("digest", "music/library"):
         (Path(home) / d).mkdir(parents=True, exist_ok=True)
@@ -165,7 +165,7 @@ def service(home, action, call=subprocess.call, say=print, nt=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="sonomill", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--version", action="version", version="sonomill " + __version__)
+    ap.add_argument("--version", action="version", version="sonomill " + H.version())
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("setup", "run", "doctor", "jobs", "home", "upgrade"):
         p = sub.add_parser(name)
