@@ -103,11 +103,11 @@ function orderHtml(st) {
 }
 
 export function mount(root) {
-  root.innerHTML = `<div class="cs up sys-grid">
+  root.innerHTML = `<div class="cs up md sys-grid duo">
     ${section({ id: 'md-ai', ic: 'sparkles', title: 'AI services', sub: '', cls: 'full', body: waiting('Loading') })}
     ${section({ id: 'md-order', ic: 'layers', title: 'Which service goes first', sub: '', cls: 'full', body: waiting('Loading') })}
-    ${section({ id: 'md-pc', ic: 'cpu', title: 'This computer', sub: '', cls: 'full', body: waiting('Checking this computer') })}
-    ${section({ id: 'md-set', ic: 'sparkles', title: 'Model preset', sub: 'asks before it changes anything', cls: 'full', body: waiting('Loading') })}
+    ${section({ id: 'md-pc', ic: 'cpu', title: 'This computer', sub: '', body: waiting('Checking this computer') })}
+    ${section({ id: 'md-set', ic: 'sparkles', title: 'Model preset', sub: 'asks before it changes anything', body: waiting('Loading') })}
   </div>`;
   tickWaits(root);
   let d = null, gone = false, busy = false, ai = null;

@@ -3,7 +3,7 @@
 // install, switches "Start Sonomill with this PC" on or off (the same steps as `sonomill service install|remove`).
 // Docker and the original server's own scheduled tasks start Sonomill already; the page then only says so.
 // Built from the shared pieces (section, cs-check, confirmDialog, toast) like Settings > Updates.
-import { esc } from '../util.js';
+import { esc, codeText } from '../util.js';
 import { getJSON, post } from '../api.js';
 import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/confirm.js';
@@ -27,11 +27,11 @@ async function setOn(on) {
 }
 
 function bodyHtml(d) {
-  const lead = `<p>${esc(d.sentence || '')}</p>`;
+  const lead = `<p>${codeText(d.sentence || '')}</p>`;
   if (!d.can_switch) return lead;
-  return `${lead}<label class="cs-check"><input type="checkbox" id="st-on" ${d.on ? 'checked' : ''}> <span><b>Start Sonomill with this PC</b><small>${d.on
+  return `<div class="set-split">${lead}<label class="cs-check"><input type="checkbox" id="st-on" ${d.on ? 'checked' : ''}> <span><b>Start Sonomill with this PC</b><small>${d.on
     ? 'On. Switch off to start it yourself with sonomill run.'
-    : 'Off. Sonomill stops when this PC restarts, until you start it again.'}</small></span></label>`;
+    : 'Off. Sonomill stops when this PC restarts, until you start it again.'}</small></span></label></div>`;
 }
 
 export function mount(root) {

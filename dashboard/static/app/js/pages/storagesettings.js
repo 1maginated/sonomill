@@ -52,10 +52,10 @@ function backupHtml(b) {
 }
 
 export function mount(root) {
-  root.innerHTML = `<div class="cs st sys-grid">
+  root.innerHTML = `<div class="cs st sys-grid duo">
     ${section({ id: 'st-folders', ic: 'folder', title: 'Folders', sub: 'where things live, and the room left', cls: 'full', body: waiting('Loading') })}
-    ${section({ id: 'st-guard', ic: 'hard-drive', title: 'Storage guard', sub: 'keeps jobs from filling a drive', cls: 'full', body: waiting('Loading') })}
-    ${section({ id: 'st-backup', ic: 'shield', title: 'Backups', sub: 'what goes in, and how many are kept', cls: 'full', body: waiting('Loading') })}
+    ${section({ id: 'st-guard', ic: 'hard-drive', title: 'Storage guard', sub: 'keeps jobs from filling a drive', body: waiting('Loading') })}
+    ${section({ id: 'st-backup', ic: 'shield', title: 'Backups', sub: 'what goes in, and how many are kept', body: waiting('Loading') })}
   </div>`;
   tickWaits(root);
   let gone = false;

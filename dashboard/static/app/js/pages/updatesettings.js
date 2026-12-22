@@ -111,9 +111,9 @@ function rulesHtml(d) {
 }
 
 export function mount(root) {
-  root.innerHTML = `<div class="cs up sys-grid">
-    ${section({ id: 'up-now', ic: 'refresh-cw', title: 'Your version', sub: '', cls: 'full', body: waiting('Loading') })}
-    ${section({ id: 'up-rules', ic: 'sliders', title: 'Update settings', sub: 'saved as soon as you change them', cls: 'full', body: waiting('Loading') })}
+  root.innerHTML = `<div class="cs up sys-grid duo">
+    ${section({ id: 'up-now', ic: 'refresh-cw', title: 'Your version', sub: '', body: waiting('Loading') })}
+    ${section({ id: 'up-rules', ic: 'sliders', title: 'Update settings', sub: 'saved as soon as you change them', body: waiting('Loading') })}
   </div>`;
   tickWaits(root);
   let d = null, gone = false, busy = false, timer = 0, watching = null, misses = 0;

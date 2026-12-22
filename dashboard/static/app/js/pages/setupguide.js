@@ -80,15 +80,16 @@ function stepHtml(s, n, st, steps) {
   }
   return `<li class="sg-step" data-s="${esc(s.status)}" id="sg-${esc(s.id)}">
       ${mark(s, n)}
-      <div class="sg-main">
+      <div class="sg-main"><div class="sg-txt">
         <div class="sg-top"><h4 class="sg-t">${esc(s.title)}</h4><span class="sg-word">${esc(WORD[s.status] || s.status)}</span></div>
         ${open ? `<p class="sg-why">${esc(s.why)}</p>` : ''}
         ${s.text ? `<p class="sg-now">${esc(s.text)}</p>` : ''}
+        </div><div class="sg-side">
         ${s.id === 'me' && open ? meForm() : ''}
         ${s.id === 'playlist' && open ? playlistForm() : ''}
         ${acts.length ? `<div class="sg-acts">${acts.join('')}</div>` : ''}
         <p class="sg-msg" data-msg="${esc(s.id)}" role="status" hidden></p>
-      </div></li>`;
+      </div></div></li>`;
 }
 
 function laterHtml(s) {

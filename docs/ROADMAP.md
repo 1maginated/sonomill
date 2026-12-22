@@ -540,6 +540,9 @@ with any check still to run on the server named.
     Browser check. (Could)
     Also (owner's notes, 21 Dec): the times on Settings > Schedule clip (likely `.sc-short`, 8em, in redesign.css). The
     owner's PC testing session has this pass.
+    **Built, waiting for the owner's merge** (22 Dec): short cards and form groups share a row from 1024 px, controls
+    sit on the right of their words, and the Schedule times show in full. It also covers onboarding finding 21 and the
+    Connections part of 20; 19, 22, 23 and the Listeners part of 20 are still open.
 61. Services & keys says whether each key works (owner's notes, 19 Dec: "it should only be green if Sonomill can ping
     the service"): a **Test** for each row that makes one small call to that service with what was entered (Last.fm,
     MusicBrainz contact, MyAnimeList, hosted AI, AcoustID, Lidarr, Cloudflare, backup repository, ntfy) and shows

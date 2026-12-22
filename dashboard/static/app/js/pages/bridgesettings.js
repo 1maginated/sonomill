@@ -31,8 +31,8 @@ function bodyHtml(d) {
   if (d.event_url && CAN_CONNECT.includes(d.state)) {
     out.push(`<p class="muted">Navidrome will send plays to <code>${esc(d.event_url)}</code>.</p>`);
   }
-  if (CAN_CONNECT.includes(d.state)) out.push(`<p><button type="button" class="btn pri" id="br-connect">${d.state === 'outdated' ? 'Update plugin' : 'Connect'}</button></p>`);
-  return out.join('');
+  const act = !CAN_CONNECT.includes(d.state) ? '' : `<p><button type="button" class="btn pri" id="br-connect">${d.state === 'outdated' ? 'Update plugin' : 'Connect'}</button></p>`;
+  return act ? `<div class="set-split"><div>${out.join('')}</div>${act}</div>` : out.join('');
 }
 
 export function mount(root) {

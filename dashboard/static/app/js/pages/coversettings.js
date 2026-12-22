@@ -110,9 +110,9 @@ function redoHtml(d) {
     ? `<p class="muted">AI covers: ${ai.waiting || 0} waiting, ${ai.review || 0} ready for review, ${ai.applied || 0} written${ai.failed ? `, ${ai.failed} failed` : ''}. They are painted each night at 01:30.</p>` : '';
   // 9 Dec 2026 (cover review v2): the review lives on its own page now, with batch decisions, flags, checks and keys
   const approve = (ai.review || ai.waiting || ai.applied) ? `<a class="btn" href="#/library/review">${ai.review ? `Review ${ai.review} AI covers` : 'Open cover review'}</a>` : '';
-  return `<p>${d.originals} original thumbnails kept.</p>${aiLine}${res}
+  return `<div class="set-split"><div><p>${d.originals} original thumbnails kept.</p>${aiLine}${res}</div>
     ${r.running ? `<div class="calm">${icon('clock')}<span>A ${r.running.apply ? 'redo' : 'preview'} is running. This page updates when it finishes.</span></div>` : `
-    <div class="cs-actions"><button type="button" class="btn" id="cs-preview">Preview</button><button type="button" class="btn" id="cs-redo">Redo all covers</button>${approve}</div>`}`;
+    <div class="cs-actions"><button type="button" class="btn" id="cs-preview">Preview</button><button type="button" class="btn" id="cs-redo">Redo all covers</button>${approve}</div>`}</div>`;
 }
 
 export function mount(root) {

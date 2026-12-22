@@ -1,5 +1,7 @@
 // util.js - the one escape helper (plan X12), small DOM and format helpers, copy with a no-secure-context fallback (13.5)
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// help text from the server marks commands with `backticks`: escaped first, then drawn as <code>
+export const codeText = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
