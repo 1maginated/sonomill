@@ -102,6 +102,9 @@ def unwritten(ids, idx):
 
 
 def main():
+    if {"-h", "--help"} & set(sys.argv[1:]):    # asking what it does must not do it
+        print("usage: artist-new.py\n\n" + __doc__)
+        return 0
     if not os.path.exists(APPROVED):
         print("artist-new: no sign-off yet (artist-tagger-approved.json), nothing to do.")
         return 0
