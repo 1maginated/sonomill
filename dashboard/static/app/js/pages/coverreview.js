@@ -109,7 +109,7 @@ export function mount(root) {
     else if (last && last.finished) {
       vis.hidden = false;
       vis.textContent = `Last checks ${age(Date.now() / 1000 - last.finished)} ago: ${num(last.checked)} covers checked, ${num(last.check_flags)} flagged by the check` +
-        (last.model ? `; the vision model looked at ${num(last.asked)}: ${num(last.problem)} problem, ${num(last.unsure)} unsure, ${num(last.fine)} fine.` : '; no vision model is set up, so only the CPU check ran.');
+        (last.model ? `; the vision model looked at ${num(last.asked)}: ${num(last.problem)} problem, ${num(last.unsure)} unsure, ${num(last.fine)} fine${last.no_answer ? `, ${num(last.no_answer)} got no answer and are asked again next time` : ''}.` : '; no vision model is set up, so only the CPU check ran.');
     } else vis.hidden = !v.model, vis.textContent = v.model ? `Run checks: a CPU check on every new cover, then ${v.model} on the flagged ones.` : '';
   }
 

@@ -311,9 +311,11 @@ def _first_json(s):
     return None
 
 
-def chat_json(url, model, system, user, schema=INTENT_SCHEMA, timeout=180, max_tokens=700, strict=False, headers=None):
+def chat_json(url, model, system, user, schema=INTENT_SCHEMA, timeout=180, max_tokens=700, strict=False, headers=None,
+              cloud=False):
     """One chat call to an OpenAI-compatible server with the reply forced to JSON (json_schema), thinking off.
-    Returns the parsed object or None. Retries once without response_format for servers that refuse it.
+    Returns the parsed object or None. What a server refuses is left out and asked again (sonomill/models/chatcall.py); a
+    reply that isn't JSON gets one more try without response_format, thinking still off. cloud: a hosted service answers.
     strict (21 Dec 2026, roadmap 63 step 3): an HTTP error, a server that doesn't answer or a reply that isn't JSON is
     raised instead of returning None, so sonomill.models.services.Chain can stop a refused key and try the next service.
     headers: the service's own key (Chain gives it), added to the usual ones."""
@@ -321,29 +323,25 @@ def chat_json(url, model, system, user, schema=INTENT_SCHEMA, timeout=180, max_t
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "response_format": {"type": "json_schema", "json_schema": {"name": "recipe", "strict": False, "schema": schema}},
             # thinking off: LM Studio honours reasoning_effort "none" (measured 30 Nov 2026: 679 thinking tokens and an
-            # empty answer without it, 0 with it); llama.cpp/vLLM read chat_template_kwargs; others ignore both
+            # empty answer without it, 0 with it); llama.cpp/vLLM read chat_template_kwargs; Google refuses that one
             "reasoning_effort": "none", "chat_template_kwargs": {"enable_thinking": False}}
+    from sonomill.models import chatcall
+
+    def post(b):
+        req = urllib.request.Request(url.rstrip("/") + "/chat/completions", data=json.dumps(b).encode("utf-8"),
+                                     headers=dict(_llm_headers(url.rstrip("/") + "/chat/completions"), **(headers or {})))
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.load(r)
     for attempt in (0, 1):
         if attempt:
             body.pop("response_format", None)
-            body.pop("chat_template_kwargs", None)
-            body.pop("reasoning_effort", None)
-        req = urllib.request.Request(url.rstrip("/") + "/chat/completions", data=json.dumps(body).encode("utf-8"),
-                                     headers=dict(_llm_headers(url.rstrip("/") + "/chat/completions"), **(headers or {})))
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                j = json.load(r)
+            j = chatcall.send(post, body, url, cloud)
             obj = _first_json(j["choices"][0]["message"].get("content") or "")
             if isinstance(obj, (dict, list)):
                 return obj
             if strict:
                 raise ValueError("the reply was not JSON")
-        except urllib.error.HTTPError as e:
-            if e.code == 400 and not attempt:
-                continue
-            if strict:
-                raise
-            return None
         except Exception:
             if strict:
                 raise
@@ -389,7 +387,7 @@ def ask_in_order(ch, chat, system, user, schema, timeout, log=lambda s: None):
     def one(svc):
         if chat is chat_json:
             obj = chat_json(svc["base"], svc["model"], system, user, schema, timeout, strict=True,
-                            headers=svc.get("headers"))
+                            headers=svc.get("headers"), cloud=svc.get("cloud", False))
         else:                                        # tests and callers that bring their own chat function
             obj = chat(svc["base"], svc["model"], system, user, schema, timeout)
             if obj is None:
@@ -403,7 +401,7 @@ def ask_in_order(ch, chat, system, user, schema, timeout, log=lambda s: None):
         log("no AI service in the order answered")
         return None
     except urllib.error.HTTPError as e:
-        log("the AI service refused this request (HTTP %d)" % e.code)
+        log("the AI service %s (HTTP %d)" % ("is busy" if e.code >= 500 else "refused this request", e.code))
         return None
 
 

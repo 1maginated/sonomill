@@ -69,9 +69,9 @@ class CoversOrder(ServicesBase):
         sent = []
         real = CV.ask
 
-        def ask(jpeg, model, base, timeout=180, post=None, headers=None):
+        def ask(jpeg, model, base, timeout=180, post=None, headers=None, cloud=False):
             sent.append((base, model, (headers or {}).get("Authorization")))
-            return real(jpeg, model, base, timeout, post, headers)
+            return real(jpeg, model, base, timeout, post, headers, cloud)
         fake = Fake({})
         with mock.patch.object(CV, "ask", ask):
             s = self.run_checks(fake)
@@ -89,6 +89,15 @@ class CoversOrder(ServicesBase):
         self.assertEqual(s["asked"], 2)
         self.assertEqual(len(self.alerts), 1)
         self.assertIn("allowance is used up", S.skip_today("hosted"))
+
+    def test_busy_service_hands_the_cover_over_or_leaves_it_for_next_time(self):
+        self.hosted(order={"default": ["local"], "covers": ["hosted", "local"]})
+        s = self.run_checks(Fake({GEMINI: refused(503)}))
+        self.assertEqual(s["asked"], 2)
+        self.assertEqual(V.load_notes(self.cov)["r1"]["vision"]["model"], "test-vlm")
+        self.hosted(order={"default": ["local"], "covers": ["hosted"]})
+        s = self.run_checks(Fake({GEMINI: refused(503)}), ids=("r2",))
+        self.assertEqual((s["asked"], s["no_answer"]), (0, 1))
 
     def test_nothing_left_leaves_the_rest_for_next_time(self):
         self.hosted(order={"default": ["local"], "covers": ["hosted"]})

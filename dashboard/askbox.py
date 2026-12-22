@@ -376,32 +376,27 @@ def timeout_for(proxied):
     return 50 if proxied else 150
 
 
-def make_llm(base, model, headers=None, timeout=50, max_tokens=400):
+def make_llm(base, model, headers=None, timeout=50, max_tokens=400, cloud=False):
     """llm(messages) -> text for an OpenAI-style server, thinking off. None when there is no base or model. timeout stays under the
-    Admin tab proxy's 60 s (sonoweb/adminproxy.py), so a slow model falls back to the facts instead of a proxy error."""
+    Admin tab proxy's 60 s (sonoweb/adminproxy.py), so a slow model falls back to the facts instead of a proxy error. What a server refuses is left
+    out and asked again (sonomill/models/chatcall.py); cloud: a hosted service answers."""
     if not base or not model:
         return None
     url = base.rstrip("/") + "/chat/completions"
+    from sonomill.models import chatcall
+
+    def post(body):
+        req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"),
+                                     headers=dict({"Content-Type": "application/json"}, **(headers or {})))
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.load(r)
 
     def call(messages):
         body = {"model": model, "messages": messages, "temperature": 0.2, "max_tokens": max_tokens, "stream": False,
                 # thinking off: LM Studio honours reasoning_effort "none"; llama.cpp/vLLM read chat_template_kwargs (playlistbox.py)
                 "reasoning_effort": "none", "chat_template_kwargs": {"enable_thinking": False}}
-        for attempt in (0, 1):
-            if attempt:
-                body.pop("reasoning_effort", None)
-                body.pop("chat_template_kwargs", None)
-            req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"),
-                                         headers=dict({"Content-Type": "application/json"}, **(headers or {})))
-            try:
-                with urllib.request.urlopen(req, timeout=timeout) as r:
-                    j = json.load(r)
-                return (j.get("choices") or [{}])[0].get("message", {}).get("content") or ""
-            except urllib.error.HTTPError as e:
-                if e.code == 400 and not attempt:
-                    continue
-                raise
-        return ""
+        j = chatcall.send(post, body, base, cloud)
+        return (j.get("choices") or [{}])[0].get("message", {}).get("content") or ""
     return call
 
 
@@ -445,7 +440,8 @@ def chain_llm(ch, timeout=50, max_tokens=400, clock=time.time):
             left = deadline - clock()
             if left < 5:
                 raise _OutOfTime()
-            fn = make_llm(svc["base"], svc["model"], svc.get("headers"), timeout=left, max_tokens=max_tokens)
+            fn = make_llm(svc["base"], svc["model"], svc.get("headers"), timeout=left, max_tokens=max_tokens,
+                          cloud=svc.get("cloud", False))
             if fn is None:
                 raise ValueError("no model")
             text = fn(messages)
@@ -458,4 +454,7 @@ def chain_llm(ch, timeout=50, max_tokens=400, clock=time.time):
             raise RuntimeError("the AI services in the order ran out of time") from None
         except S.NoService:
             raise RuntimeError("no AI service in the order answered") from None
+        except urllib.error.HTTPError as e:
+            raise RuntimeError("the AI service is busy right now, try again in a minute" if e.code >= 500 else
+                               "the AI service refused the question (error %d)" % e.code) from None
     return call

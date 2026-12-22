@@ -14,8 +14,8 @@ from test_ai_services import Base, GEMINI, KEY  # noqa: E402
 from sonomill.models import services as S  # noqa: E402
 
 
-def refused(code):
-    return urllib.error.HTTPError("u", code, "no", {}, io.BytesIO(b""))
+def refused(code, text=""):
+    return urllib.error.HTTPError("u", code, "no", {}, io.BytesIO(text.encode()))
 
 
 class ChainTest(Base):
@@ -66,12 +66,63 @@ class ChainTest(Base):
         self.assertEqual(n, ["hosted", "local", "local"])
         self.assertEqual(S.skip_today("hosted", now=1_766_000_000), "")   # not stopped for the day, only this run
 
-    def test_other_http_errors_are_the_callers(self):
+    def test_a_bad_request_is_the_callers(self):
         self.hosted()
         ch = self.chain()
         with self.assertRaises(urllib.error.HTTPError):
-            ch.call(lambda svc: (_ for _ in ()).throw(refused(500)))
+            ch.call(lambda svc: (_ for _ in ()).throw(refused(400)))
         self.assertEqual(ch.left[0]["kind"], "hosted")
+
+    def test_a_busy_service_hands_over_one_request_and_is_asked_again(self):
+        self.hosted()
+        ch = self.chain()
+        busy, seen = [True], []
+
+        def fn(svc):
+            seen.append(svc["kind"])
+            if svc["cloud"] and busy[0]:
+                raise refused(503)
+            return svc["kind"]
+        self.assertEqual(ch.call(fn), "local")
+        busy[0] = False
+        self.assertEqual(ch.call(fn), "hosted")
+        self.assertEqual(seen, ["hosted", "local", "hosted"])
+        self.assertEqual(self.alerts, [])
+        self.assertEqual(S.skip_today("hosted", now=1_766_000_000), "")
+
+    def test_a_service_that_stays_busy_is_dropped_for_the_run(self):
+        self.hosted()
+        ch = self.chain()
+        seen = []
+
+        def fn(svc):
+            seen.append(svc["kind"])
+            if svc["cloud"]:
+                raise S.NoAnswer("an empty answer") if len(seen) == 1 else refused(503)
+            return "local"
+        self.assertEqual([ch.call(fn) for _ in range(5)], ["local"] * 5)
+        self.assertEqual(seen.count("hosted"), 3)
+        self.assertEqual([c["kind"] for c in ch.left], ["local"])
+
+    def test_everyone_busy_is_the_callers_and_a_busy_local_model_is_kept(self):
+        self.hosted()
+        ch = self.chain()
+        for _ in range(5):
+            with self.assertRaises(urllib.error.HTTPError):
+                ch.call(lambda svc: (_ for _ in ()).throw(refused(500)))
+        self.assertEqual([c["kind"] for c in ch.left], ["local"])
+
+    def test_google_says_400_for_a_wrong_key(self):
+        self.hosted()
+        ch = self.chain()
+
+        def fn(svc):
+            if svc["cloud"]:
+                raise refused(400, '[{"error": {"message": "API key not valid. Please pass a valid API key."}}]')
+            return "local"
+        self.assertEqual(ch.call(fn), "local")
+        self.assertIn("refused the key", S.skip_today("hosted", now=1_766_000_000))
+        self.assertEqual(len(self.alerts), 1)
 
     def test_wrong_model_on_the_hosted_service_is_dropped_for_the_run(self):
         self.hosted()
@@ -115,17 +166,20 @@ class TaggerTest(Base):
 
     def test_llm_classify_sends_the_services_key_and_retries_plain(self):
         from sonomill.tags import genre_tagger as G
+        from sonomill.models import chatcall
+        chatcall._learned.clear()
+        self.addCleanup(chatcall._learned.clear)
         sent = []
 
         def fake(url, body=None, headers=None, timeout=300):
             sent.append((dict(body), headers))
             if "response_format" in body:
-                raise refused(400)
+                raise refused(400, "Unknown name \"schema\" at 'response_format'")
             return {"choices": [{"message": {"content": '{"genres": [], "confidence": 0}'}}]}
         with mock.patch.object(G, "http_json", side_effect=fake):
             G.llm_classify(GEMINI, "gemini-2.5-flash", "Title: x", {"Authorization": "Bearer " + KEY})
         self.assertEqual(sent[1][1], {"Authorization": "Bearer " + KEY})
-        self.assertNotIn("reasoning_effort", sent[1][0])
+        self.assertEqual(sent[1][0]["reasoning_effort"], "none")      # only what was refused goes, or it thinks again
 
 
 if __name__ == "__main__":

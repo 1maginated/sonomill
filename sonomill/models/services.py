@@ -9,7 +9,7 @@ config.json (all optional; with neither key the list is built from the old "ai_b
   "ai_services": {
     "local":   {"enabled": true, "app": "lmstudio"},                       LM Studio or Ollama on this PC (ai_host)
     "worker":  {"enabled": false},                                         LM Studio on the Worker laptop, through LM Link
-    "hosted":  {"enabled": true, "url": "https://.../v1", "model": "gemini-2.5-flash", "daily_limit": 500},
+    "hosted":  {"enabled": true, "url": "https://.../v1", "model": "gemini-3.5-flash-lite", "daily_limit": 500},
     "freellm": {"enabled": false}                                          a FreeLLMAPI gateway on this PC (port 31415)
   },
   "ai_order": {"default": ["local"], "genre": ["hosted", "local"]}
@@ -25,6 +25,7 @@ a rate limit stops that service until 00:00 UTC ("stop for today"), and the next
 
     python -m sonomill.models.services            the list, each job's order and today's use
 """
+import io
 import json
 import os
 import re
@@ -36,6 +37,7 @@ from pathlib import Path
 
 import sonomill.settings  # noqa: F401  (puts the app folder on the import path)
 import sonopaths  # noqa: E402
+from sonomill.models import chatcall  # noqa: E402
 
 KINDS = ("local", "worker", "hosted", "freellm")
 LABELS = {
@@ -320,14 +322,19 @@ class Chain:
     service is a chain() entry plus "headers" (the service's own key, if any) and "model" (the hosted one's model, or
     pick_model(base) for this PC and the Worker, asked once). A cloud service that refuses the key, is used up or rate
     limited is stopped for today (one alert, through alert(text)), and the next service answers the same request. A
-    service that doesn't answer is dropped for the rest of this run, as the tagger always did. Returns fn's result, or
-    raises NoService once nothing is left."""
+    service that doesn't answer is dropped for the rest of this run, as the tagger always did. A busy one (500 to 599), or
+    fn raising NoAnswer, hands only this request to the next service; a cloud service that is busy BUSY_MAX times in a
+    row is dropped for the run too. Returns fn's result. Raises the last busy answer when nobody answered this one but a
+    service is still in play, or NoService once nothing is left."""
+
+    BUSY_MAX = 3
 
     def __init__(self, job, conf=None, pick_model=None, log=print, alert=None, now=None):
         self.job, self.conf, self.log, self.alert, self.now = job, conf or load(), log, alert, now
         self.pick_model = pick_model
         self.left = chain(job, self.conf, now)
         self.used = []
+        self.busy = {}                               # kind -> busy answers in a row
 
     def __bool__(self):
         return bool(self.left)
@@ -356,9 +363,25 @@ class Chain:
         nxt = self.first()
         self.log("%s %s%s" % (svc["label"], why, ("; %s takes over" % nxt) if nxt else "; no other service in the order"))
 
+    def _busy(self, svc, e, passed):
+        """This request goes to the next service; the service stays in play, unless it is a cloud one that keeps doing this."""
+        k = svc["kind"]
+        self.busy[k] = self.busy.get(k, 0) + 1
+        why = "is busy (error %d)" % e.code if isinstance(e, urllib.error.HTTPError) else "gave no answer (%s)" % e
+        if svc["cloud"] and self.busy[k] >= self.BUSY_MAX:
+            self._drop(svc, "%s %d times in a row" % (why, self.busy[k]))
+            return
+        passed.append(k)
+        nxt = next((s["label"] for s in self.left if s["kind"] not in passed), "")
+        if nxt:
+            self.log("%s %s; %s answers this one" % (svc["label"], why, nxt))
+
     def call(self, fn):
-        while self.left:
-            svc = self.left[0]
+        passed, last = [], None                      # services that were busy for this request, and the last such error
+        while True:
+            svc = next((s for s in self.left if s["kind"] not in passed), None)
+            if svc is None:
+                break
             if not self._ready(svc):
                 self._drop(svc, "can't be used this run")
                 continue
@@ -368,8 +391,12 @@ class Chain:
             svc.setdefault("headers", headers(svc["kind"], svc["base"] + "/chat/completions", self.conf))
             try:
                 out = fn(svc)
+            except NoAnswer as e:
+                last = e
+                self._busy(svc, e, passed)
+                continue
             except urllib.error.HTTPError as e:
-                why = refusal(e.code) if svc["cloud"] else None
+                why = refusal(401 if chatcall.refused_key(e) else e.code) if svc["cloud"] else None
                 if why:
                     if stop_for_today(svc["kind"], why, self.now) and self.alert:
                         self.alert("%s: %s stopped for today (%s). %s" % (
@@ -381,20 +408,31 @@ class Chain:
                 if svc["cloud"] and e.code == 404:      # wrong address or model name: no use trying it for every song
                     self._drop(svc, "says the address or model %s doesn't exist" % (svc.get("model") or ""))
                     continue
+                if e.code >= 500:
+                    last = e
+                    self._busy(svc, e, passed)
+                    continue
                 raise                                   # a bad request about this one song: the caller decides
             except (OSError, ValueError, KeyError) as e:
                 self._drop(svc, "didn't answer (%s)" % type(e).__name__)
                 continue
             if svc["cloud"]:
                 count(svc["kind"], self.now)
+            self.busy.pop(svc["kind"], None)
             if svc["kind"] not in self.used:
                 self.used.append(svc["kind"])
             return out
+        if last is not None and self.left:
+            raise last
         raise NoService("no AI service left in the order for %s" % self.job)
 
 
 class NoService(RuntimeError):
     pass
+
+
+class NoAnswer(RuntimeError):
+    """Raised by a job's fn when the service answered, but with nothing in it: the next one gets this request."""
 
 
 # ---- changing it (Settings > AI models) ----------------------------------------------------------------------------
@@ -496,8 +534,9 @@ def set_order(job, kinds):
 UA = "Sonomill-ai-services"
 
 
-def _http(method, url, headers=None, timeout=15):        # replaced in tests
-    req = urllib.request.Request(url, method=method, headers=dict({"User-Agent": UA}, **(headers or {})))
+def _http(method, url, headers=None, timeout=15, data=None):        # replaced in tests
+    h = dict({"User-Agent": UA}, **({"Content-Type": "application/json"} if data else {}), **(headers or {}))
+    req = urllib.request.Request(url, data=data, method=method, headers=h)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, r.read(200_000).decode("utf-8", "replace")
@@ -508,8 +547,53 @@ def _http(method, url, headers=None, timeout=15):        # replaced in tests
             return e.code, ""
 
 
+def _say(text):
+    """The service's own words in an error reply ("" when it gave none)."""
+    try:
+        d = json.loads(text)
+    except (TypeError, ValueError):
+        return ""
+    if isinstance(d, list):                                             # Google's errors come as a list
+        d = d[0] if d and isinstance(d[0], dict) else {}
+    e = d.get("error") if isinstance(d, dict) else ""
+    msg = (e.get("message") if isinstance(e, dict) else e) or (d.get("message") if isinstance(d, dict) else "") or ""
+    return str(msg).strip()[:200]
+
+
+def _test_model(b, model, head, http):
+    """One very short question to the hosted model: a service can list a model it no longer answers with (Google does for
+    accounts that never used it). (ok, sentence); ok None = busy, so nothing is known yet."""
+    url = b.rstrip("/") + "/chat/completions"
+
+    def post(body):
+        status, text = http("POST", url, head, data=json.dumps(body).encode("utf-8"), timeout=30)
+        if status != 200:
+            raise urllib.error.HTTPError(url, status, "", {}, io.BytesIO(text.encode("utf-8")))
+        return json.loads(text)
+    try:
+        d = chatcall.send(post, {"model": model, "temperature": 0, "max_tokens": 50, "reasoning_effort": "none",
+                                 "messages": [{"role": "user", "content": "Answer with the word ok."}]}, b, cloud=True)
+        said = (((d.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
+    except urllib.error.HTTPError as e:
+        why = _say(chatcall.error_text(e))
+        why = (": " + why) if why else "."
+        if e.code == 404:
+            return False, "The key works, but the service doesn't answer with %s; pick another model name%s" % (model, why)
+        if e.code >= 500:
+            return None, "The key works, but %s is busy (error %d). Try again in a few minutes." % (model, e.code)
+        return False, "%s: %s%s" % (model, REFUSED.get(e.code) or "answered with error %d" % e.code, why)
+    except OSError:
+        return None, "The key works, but %s took too long to answer a test question." % model
+    except (ValueError, KeyError, AttributeError, IndexError):
+        said = ""
+    if not said:
+        return False, "The key works, but %s answered a test question with nothing." % model
+    return True, "%s answered a test question." % model
+
+
 def test(kind, conf=None, http=None):
-    """One small call (GET <base>/models) with the service's own key. (ok, message); ok None = could not be tried."""
+    """One small call (GET <base>/models) with the service's own key, then for the hosted service one very short question
+    to its model. (ok, message); ok None = could not be tried."""
     if kind not in KINDS:
         return None, "Unknown service."
     conf = conf or load()
@@ -537,16 +621,14 @@ def test(kind, conf=None, http=None):
         tail = ""
         if model and ids and model.split("/")[-1] not in ids:
             tail = " It doesn't list %s; check the model name." % model
-        return True, "Works: answered and lists %d model%s.%s" % (n, "" if n == 1 else "s", tail)
-    msg = ""
-    if isinstance(d, dict):
-        e = d.get("error")
-        msg = (e.get("message") if isinstance(e, dict) else e) or d.get("message") or ""
-    if isinstance(d, list) and d and isinstance(d[0], dict):          # Google's errors come as a list
-        e = d[0].get("error")
-        msg = (e.get("message") if isinstance(e, dict) else "") or ""
+        works = "Works: answered and lists %d model%s.%s" % (n, "" if n == 1 else "s", tail)
+        if kind != "hosted" or not model:
+            return True, works
+        ok, said = _test_model(b, model, headers(kind, b.rstrip("/") + "/chat/completions", conf), http or _http)
+        return ok, (works + " " + said) if ok else said + tail
+    msg = _say(text)
     why = REFUSED.get(status) or "answered with error %d" % status
-    return False, "%s: %s%s" % (LABELS[kind], why, (": " + str(msg).strip()[:200]) if str(msg).strip() else ".")
+    return False, "%s: %s%s" % (LABELS[kind], why, (": " + msg) if msg else ".")
 
 
 # ---- the page ------------------------------------------------------------------------------------------------------
