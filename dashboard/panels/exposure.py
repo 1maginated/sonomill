@@ -75,7 +75,16 @@ def get():
     if s["listener_web.public_url"]:
         summary += "; listeners use " + s["listener_web.public_url"]
     return {"status": "info" if setup else "idle", "summary": summary, "blocks": [], "alerts": [],
-            "data": {"settings": s, "fields": _fields(), "locked": X.locked(), "docker": _docker(), "fast": fast}}
+            "data": {"settings": s, "fields": _fields(), "locked": X.locked(), "docker": _docker(), "fast": fast,
+                     "dash_port": _dash_port()}}
+
+
+def _dash_port():
+    """The port this dashboard runs on (server.py: DASH_PORT, else 4540), so the page names the real one."""
+    try:
+        return int(os.environ.get("DASH_PORT") or 4540)
+    except ValueError:
+        return 4540
 
 
 def _allowed(ctx):

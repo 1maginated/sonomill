@@ -542,7 +542,7 @@ with any check still to run on the server named.
     owner's PC testing session has this pass.
     **Built** (22 Dec, PR #389): short cards and form groups share a row from 1024 px, controls
     sit on the right of their words, and the Schedule times show in full. It also covers onboarding finding 21 and the
-    Connections part of 20; 19, 22, 23 and the Listeners part of 20 are still open.
+    Connections part of 20; the others are under 65.
 61. Services & keys says whether each key works (owner's notes, 19 Dec: "it should only be green if Sonomill can ping
     the service"): a **Test** for each row that makes one small call to that service with what was entered (Last.fm,
     MusicBrainz contact, MyAnimeList, hosted AI, AcoustID, Lidarr, Cloudflare, backup repository, ntfy) and shows
@@ -589,8 +589,9 @@ with any check still to run on the server named.
     (findings in the project files, sonomill-testing-2026-12-21). Built from it: a false two-step code prompt (#340),
     the playlist added right on Get started and any playlist counting (#342), the first sync without Firefox (#343),
     listener libraries without Docker (#344), Add someone without Tailscale and its wording (#345), and the welcome
-    steps' polish (#346). Still open: Home on a new install listing Docker and the listen receiver as problems
-    (finding 16, check on a real install), and the layout findings 19 to 23 (with 60) **[PC]**.
+    steps' polish (#346). The layout findings are built too: 21 and half of 20 with 60 (#389), then 19, 22, 23 and the
+    rest of 20 (22 Dec, `tests/test_onboarding_leftovers.py`; browser check at 375 px **[PC]**). Still open: Home on a new
+    install listing Docker and the listen receiver as problems (finding 16, check on a real install).
     **65b. Preview the onboarding** (owner, 21 Dec: a way to see the onboarding without a fresh install; the owner has
     never seen the listener's): a "Preview" button on Get started and on Listeners > People that opens the welcome
     steps and the admin's guide in a look-only mode. Every step draws with sample data, nothing is saved, no request or

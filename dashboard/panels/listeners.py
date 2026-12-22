@@ -534,13 +534,15 @@ def get():
         # 24 Nov 2026 (MU-08 DX check-back): the fast song path for the Access tab's "Fast song path" box (port editable there).
         # No URL is sent: listeners use the Funnel address only.
         "direct": None if not direct.get("configured") else {
-            "port": direct.get("port"), "service": bool(direct.get("service")), "https_ok": bool(direct.get("https_ok")),
+            "port": direct.get("port"), "local_port": direct.get("local_port"), "service": bool(direct.get("service")), "https_ok": bool(direct.get("https_ok")),
             "error": direct.get("error"), "cert_days": direct.get("cert_days"),
             "redirect": bool((direct.get("front") or {}).get("redirect")), "to_port": (direct.get("front") or {}).get("to_port"),
             "front_up": bool((direct.get("front") or {}).get("up")),
             "sync_age_min": round(direct["sync"]["age_min"], 1) if direct.get("sync") else None},
-        # 22 Nov 2026 (one-step onboarding): the settings a listener turns on in AmpSonic, from users-admin.AMPSONIC
-        "ampsonic": [{"setting": s, "value": v, "why": w, "must": m} for s, v, w, m in getattr(_adm(), "AMPSONIC", [])],
+        # 22 Nov 2026 (one-step onboarding): the settings a listener turns on in their player app. The same app as in the
+        # welcome message: config.json "players" "onboarding_player" (22 Dec 2026: this page always said AmpSonic)
+        "player": _player(),
+        "dash_port": _dash_port(),
         "min_password": getattr(_adm(), "MIN_PASSWORD", 12),
         # 14 Dec 2026 (item 27): waiting "Forgot password?" requests, approved or denied on Listeners > People
         "resets": _resets(),
@@ -550,6 +552,20 @@ def get():
     return {"status": status, "summary": summary, "alerts": alerts, "data": data,
             "blocks": [{"type": "kv", "items": [["Multi-user", "on" if on else "off"], ["Other listeners", str(n_other)],
                                                  ["Dashboard devices", str(len(devices))]]}]}
+
+
+def _player():
+    """{app, rows} for the "Player app settings" table; app is "" when the welcome message names no app."""
+    app, rows = _adm().player_setup()
+    return {"app": "" if app.startswith("your ") else app,
+            "rows": [{"setting": s, "value": v, "why": w, "must": m} for s, v, w, m in rows]}
+
+
+def _dash_port():
+    try:
+        return int(os.environ.get("DASH_PORT") or 4540)
+    except ValueError:
+        return 4540
 
 
 def reset_alerts(rows):

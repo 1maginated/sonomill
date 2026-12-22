@@ -29,6 +29,9 @@ details.more-d[open] > summary { margin-bottom: var(--s2); }
 
 /* ---------- calm states ---------- */
 .calm, .calm-line { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-small); color: var(--text-2); margin: 0; }
+/* a line of words, not a row of boxes: as a flex row every bold word and link in it became a narrow column of its own */
+.calm-line { display: block; }
+.calm-line > svg.i:first-child { display: inline-block; vertical-align: -4px; margin-right: var(--s2); }
 .calm { padding: var(--s3) var(--s4); border-radius: var(--r-row); background: var(--surface-2); }
 .calm.big { padding: var(--s5); font-size: var(--fs-body); }
 .calm.bad { background: var(--ink); color: var(--on-ink); }
