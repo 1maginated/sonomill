@@ -387,6 +387,8 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .sg-later span { color: var(--text-2); }
 .sg-badge { margin: var(--s1) 0 0; }
 .sg-foot { margin-top: var(--s5); }
+.sg-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s3) var(--s4); margin-bottom: var(--s4); border-radius: var(--r-row); background: var(--surface-2); }
+.sg-preview p { margin: 0; flex: 1 1 260px; font-size: var(--fs-body); line-height: var(--lh-body); }
 .td-setup { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--gap); }
 .td-setup[hidden] { display: none !important; }
 .td-setup p { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); }

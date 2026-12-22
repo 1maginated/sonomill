@@ -4,6 +4,8 @@
 // to Navidrome once (listeners panel, link_me), "Your first playlist" saves the link (listeners panel, add_source, 21 Dec 2026:
 // adding it on People left the guide) and "First sync" asks the scheduler to start the sync now (tasks panel, run_now).
 // Every other step opens the screen that already does it, and that screen shows a way back here (app.js, guideback).
+// "Preview as a new admin" (22 Dec 2026, roadmap 65b) walks the same page with made-up answers: every press goes to the panel's
+// "preview" action, which reads and writes nothing, and no other address is called.
 // Plan: docs/designs/admin-onboarding.md.
 import { esc } from '../util.js';
 import { getJSON, post } from '../api.js';
@@ -13,6 +15,7 @@ import { confirmDialog } from '../ui/confirm.js';
 import { statusPill } from '../ui/pill.js';
 import { pageDef, tabsFor } from '../pages.js';
 import { hrefFor, go } from '../router.js';
+import { previewLink } from '../ui/previewlink.js';
 
 const WORD = { done: 'Done', todo: 'Not yet', unknown: "Can't tell", skipped: 'Skipped', later: 'Later' };
 const OPEN = {   // the button that opens a step's own screen
@@ -96,6 +99,15 @@ function laterHtml(s) {
     ${href ? `<a class="ib flat" data-guide-open href="${esc(href)}" aria-label="Open ${esc(s.title)}">${icon('arrow-right')}</a>` : ''}</li>`;
 }
 
+function previewHtml(d) {
+  if (d.preview) {
+    return `<div class="sg-preview" role="status"><p><b>Preview.</b> This is Get started on a brand-new install, with made-up answers. Press through the steps:
+      nothing is saved, sent or started.</p><button type="button" class="btn sm" data-preview="close">Close preview</button></div>`;
+  }
+  return `<h3 class="sg-h">See what new people see</h3><p class="sx-foot">Nothing is saved in a preview.</p>
+    <div class="sg-acts"><button type="button" class="btn sm" data-preview="open">Preview as a new admin</button>${previewLink(d.listener_page)}</div>`;
+}
+
 export function guideHtml(d) {
   const sm = d.summary, st = d.state || {};
   const req = d.steps.filter(s => s.kind === 'required'), rec = d.steps.filter(s => s.kind === 'recommended');
@@ -109,23 +121,29 @@ export function guideHtml(d) {
         <p class="sg-lede">Four steps get Sonomill playing. ${sm.next ? 'Next: ' + esc(sm.next.title) + '.' : ''}</p>
         <p class="sx-foot">New install: some checks on Home and System &gt; Health stay red until the first sync and the first night's backup.
           They turn green by themselves once these steps are done.</p></div>`;
-  const dismiss = sm.done ? '' : (st.hidden || st.later
+  const dismiss = sm.done || d.preview ? '' : (st.hidden || st.later
     ? '<button type="button" class="btn sm sg-quiet" data-do="show">Show it on Home again</button>'
     : '<button type="button" class="btn sm" data-do="later">I\'ll do this later</button><button type="button" class="btn sm sg-quiet" data-do="hide">Don\'t show this again</button>');
-  return `${head}
+  return `${d.preview ? previewHtml(d) : ''}${head}
     <h3 class="sg-h">Needed</h3><ol class="sg-list">${req.map((s, i) => stepHtml(s, i + 1, st, d.steps)).join('')}</ol>
     <h3 class="sg-h">Recommended</h3><ol class="sg-list" start="5">${rec.map((s, i) => stepHtml(s, i + 1 + req.length, st, d.steps)).join('')}</ol>
     <h3 class="sg-h">Later, when you want</h3><ul class="sg-laters">${later.map(laterHtml).join('')}</ul>
-    ${dismiss ? `<div class="sg-acts sg-foot">${dismiss}</div>` : ''}`;
+    ${dismiss ? `<div class="sg-acts sg-foot">${dismiss}</div>` : ''}
+    ${d.preview ? '' : previewHtml(d)}`;
 }
 
 export function mount(root) {
-  let alive = true;
+  let alive = true, pv = null;      // pv: the preview's own made-up answers, or null on the real guide
   root.innerHTML = `<section class="card sg" aria-labelledby="sg-title"><div class="chead"><span class="ico">${icon('circle-check')}</span><div class="ct">
       <h3 id="sg-title">Get started</h3><div class="sum">The steps a new Sonomill needs, checked by themselves each time you open this.</div></div></div>
     <div id="sg-body"><p class="calm">Checking your setup…</p></div></section>`;
   const body = root.querySelector('#sg-body');
-  const draw = d => { if (alive && d && d.steps) body.innerHTML = guideHtml(d); };
+  const draw = d => {
+    if (!alive || !d || !d.steps || !!d.preview !== !!pv) return;      // a real answer that comes back late never replaces the preview
+    body.innerHTML = guideHtml(d);
+    // nobody should type a real password or link into a preview
+    if (pv) body.querySelectorAll('input').forEach(i => { i.disabled = true; i.required = false; i.placeholder = 'Not needed in the preview'; });
+  };
   const say = (id, msg) => { const p = body.querySelector(`[data-msg="${id}"]`); if (p) { p.textContent = msg; p.hidden = !msg; } };
   const backUpNow = async btn => {    // 21 Dec 2026 (onboarding testing, 14): the scheduler's backup job, now
     btn.disabled = true;
@@ -137,6 +155,28 @@ export function mount(root) {
   async function load() {
     try { draw((await getJSON('/api/panel/setup?fresh=1')).data); }
     catch (e) { if (alive) body.innerHTML = `<p class="calm">Unavailable: ${esc(e.message || e)}</p>`; }
+  }
+
+  // one press in the preview: "finish" marks the step done, the guide's own small actions work on the made-up answers
+  async function sample(what, step) {
+    const top = !pv;
+    pv = pv || { done: [], state: {} };
+    try {
+      const d = await post('/api/action/setup/preview', { done: pv.done, state: pv.state, do: what || '', step });
+      if (!pv) return;
+      pv = { done: d.done, state: d.sample_state };
+      draw(d);
+      if (top) root.scrollIntoView({ block: 'start' });
+    } catch (e) { if (top) pv = null; toast(e.message || 'The preview did not open'); }
+  }
+  const stepOf = el => { const li = el.closest('.sg-step'); return li ? li.id.replace(/^sg-/, '') : ''; };
+  function samplePress(ev, b, link) {
+    if (link) {
+      ev.preventDefault();
+      if (stepOf(link)) sample('finish', stepOf(link));
+      else toast('In the real guide this opens that screen.');
+    } else if (b && b.dataset.do) sample(b.dataset.do, b.dataset.step);
+    else if (b && b.type !== 'submit') sample('finish', stepOf(b));
   }
 
   async function guide(action, step) {
@@ -193,6 +233,9 @@ export function mount(root) {
   }
 
   const onClick = ev => {
+    const p = ev.target.closest('[data-preview]');
+    if (p) { if (p.dataset.preview === 'open') sample(); else { pv = null; load(); } return; }
+    if (pv && body.contains(ev.target)) return samplePress(ev, ev.target.closest('button'), ev.target.closest('a[data-guide-open]'));
     if (ev.target.closest('a[data-guide-open]')) { markBack(); return; }
     const b = ev.target.closest('button');
     if (!b || !body.contains(b)) return;
@@ -202,7 +245,8 @@ export function mount(root) {
   };
   const onSubmit = ev => {
     const f = ev.target.closest('form[data-me]'), pl = ev.target.closest('form[data-playlist]');
-    if (f) { ev.preventDefault(); linkMe(f, false); }
+    if (pv && (f || pl)) { ev.preventDefault(); sample('finish', f ? 'me' : 'playlist'); }
+    else if (f) { ev.preventDefault(); linkMe(f, false); }
     else if (pl) { ev.preventDefault(); addPlaylist(pl, false); }
   };
   root.addEventListener('click', onClick);

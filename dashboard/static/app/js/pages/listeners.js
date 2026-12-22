@@ -8,6 +8,7 @@ import { icon } from '../ui/icon.js';
 import { getJSON, post } from '../api.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { toast } from '../ui/toast.js';
+import { previewLink } from '../ui/previewlink.js';
 import { section, bodyOf, subOf, metaOf, put, text, num, unavailable, watchPanel, waiting, tickWaits, freshness, ago, checkRow } from '../ui/sections.js';
 
 const PID = 'listeners';
@@ -124,6 +125,8 @@ function people(root, d) {
       `<button type="button" class="btn sm" role="listitem" data-jump="${esc(p.uid)}">${esc(p.display)}${p.owner ? '' : ' <span class="faint">' + esc(p.uid) + '</span>'}${
         !p.enabled ? ' <span class="tag">Paused</span>' : ''}${p.health && p.health.level === 'warn' ? ' ' + icon('triangle-alert') : ''}</button>`).join('')}</div>` : ''}
     ${!others.length ? `<p class="calm-line lx-gap">${icon('info')}No other listeners yet. <a href="#/listeners/add">Add someone</a>: Sonomill makes their Navidrome account for you.</p>` : ''}
+    <div class="switchrow lx-gap"><div><b>What a new listener sees</b><div class="muted">Walk through the welcome steps of a first sign-in with sample music. Nothing is saved.</div></div>
+      ${previewLink(d.listener_page, 'Preview')}</div>
     ${on ? `<div class="switchrow lx-gap"><div><b>Pause everyone</b><div class="muted">Stops every sync, mix, digest and Discovery run for other listeners at once (multi-user off). Your own runs carry on exactly as before. Their songs, lists and accounts stay; they can still log in and play. Turn it back on under Access.</div></div>
       <button type="button" class="btn" data-do="pauseall">Pause everyone</button></div><div class="lx-res" aria-live="polite"></div>` : ''}`;
   return resetCard(d) + section({ id: 'sum', ic: 'users', title: 'Listeners', sub: on ? 'multi-user is on' : 'multi-user is off', cls: 'full', body: head }) +

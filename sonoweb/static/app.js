@@ -11,7 +11,10 @@ let ME = null;
 const BASE = new URL(".", document.baseURI).pathname;
 const U = (p) => BASE + p.replace(/^\//, "");
 
+// 22 Dec 2026 (roadmap 65b): ?preview=welcome walks through the first sign-in with sample data; static/preview.js answers
+// every api() call then, so nothing reaches the server.
 async function api(path, body) {
+  if (window.SonoPreview) return window.SonoPreview.answer(path, body);
   const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Sonomill": "1" },
                                           body: JSON.stringify(body) };
   const r = await fetch(U(path), Object.assign({ credentials: "same-origin" }, opt));
@@ -59,6 +62,7 @@ let VIEW = "";
 const calm = () => document.documentElement.hasAttribute("data-calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
 function show(view, opts = {}) {
   view = ALIAS[view] || view;
+  if (window.SonoPreview && view !== "onb") return window.SonoPreview.end();
   const first = VIEW !== view;
   const go = () => {
     for (const id of VIEWS) $("#" + id).hidden = id !== view;
@@ -244,11 +248,11 @@ function drawPreview() {
     <div class="preview"><div class="now"><b>${esc(p.title)}</b><br><span class="muted">${esc(p.artist)}</span></div>
     <div class="bar"><i id="pbar"></i></div>
     <div class="row"><button id="skipBtn">Skip</button><button id="keepBtn" class="primary">Keep</button><button id="pauseBtn">Pause</button></div></div>`;
-  pl.src = U("/api/preview/") + encodeURIComponent(p.preview);
+  if (p.preview) pl.src = U("/api/preview/") + encodeURIComponent(p.preview);     // none in the look-only preview (65b)
   const startAt = p.duration > ONB.sec * 2 ? Math.min(p.duration * 0.3, p.duration - ONB.sec) : 0;
   pl.onloadedmetadata = () => { try { pl.currentTime = startAt; } catch (e) { /* not seekable */ } };
   pl.ontimeupdate = () => { const el = $("#pbar"); const t = pl.currentTime - startAt; if (el) el.style.width = Math.min(100, 100 * t / ONB.sec) + "%"; if (t >= ONB.sec) pl.pause(); };
-  pl.play().catch(() => {});
+  if (p.preview) pl.play().catch(() => {}); else $("#pauseBtn").disabled = true;
   const next = (kept) => { (kept ? ONB.kept : ONB.skipped).push(p.sid); ONB.i++; drawPreview(); };
   $("#keepBtn").onclick = () => next(true);
   $("#skipBtn").onclick = () => next(false);
@@ -517,7 +521,13 @@ async function goDirect() {
     return true;
   } catch (e) { return false; }
 }
+function onbPreview() {
+  const s = document.createElement("script");
+  s.src = "static/preview.js"; s.onload = () => window.SonoPreview.start(); s.onerror = () => show("login");
+  document.head.append(s);
+}
 (async () => {
+  if (/[?&]preview=welcome\b/.test(location.search)) return onbPreview();
   if (/[?&]funnel\b/.test(location.search)) { try { sessionStorage.setItem("sono.funnel", "1"); } catch (e) { /* ignore */ } }
   if (await goDirect()) return;
   try { ME = await api("/api/me"); start(); } catch (e) { show("login"); }

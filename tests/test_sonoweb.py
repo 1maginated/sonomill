@@ -464,6 +464,7 @@ class ServerTest(Temp):
 
     def setUp(self):
         super().setUp()
+        onboarding._HIST.clear()          # "has listened before" is kept for a while per uid; another test file may have set it
         from http.server import ThreadingHTTPServer
         self.server.SESSIONS.clear(); self.server.FAILS.clear()
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), self.server.Handler)
