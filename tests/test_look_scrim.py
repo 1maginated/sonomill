@@ -25,14 +25,18 @@ def contrast(rgb, over, a, under):
 
 
 TEXT, SMALL, WHITE, WASH = (21, 21, 21), (71, 71, 71), (255, 255, 255), (244, 244, 244)      # #151515, #474747
+LIGHT, DIM = (241, 241, 241), (12, 12, 14)                     # dark mode's text and wash
 
 
 @unittest.skipUnless(NODE, "node is not installed")
 class Scrim(unittest.TestCase):
-    def alpha(self, pictures):
+    def ask(self, name, pictures):
         src = LOOK.read_text(encoding="utf-8")
-        return run_node(FAKE_DOM + src + "\nconsole.log(JSON.stringify(%s.map((px) => SonoLook._scrimA(px))));"
-                        % json.dumps(pictures))
+        return run_node(FAKE_DOM + src + "\nconsole.log(JSON.stringify(%s.map((px) => SonoLook.%s(px))));"
+                        % (json.dumps(pictures), name))
+
+    def alpha(self, pictures):
+        return self.ask("_scrimA", pictures)
 
     def test_bright_pictures_keep_their_colours_dark_ones_still_read(self):
         bright = [[230, 220, 200]] * 50
@@ -58,9 +62,14 @@ class Scrim(unittest.TestCase):
         self.assertEqual(self.alpha([[]]), [None])
 
     def dark(self, pictures):
-        src = LOOK.read_text(encoding="utf-8")
-        return run_node(FAKE_DOM + src + "\nconsole.log(JSON.stringify(%s.map((px) => SonoLook._wallDark(px))));"
-                        % json.dumps(pictures))
+        return self.ask("_wallDark", pictures)
+
+    def test_dark_mode_only_dims_a_bright_picture_more(self):
+        night, paper = [20, 22, 30], [235, 230, 220]
+        a_night, a_paper, a_none = self.ask("_dimA", [[night] * 50, [paper] * 50, []])
+        self.assertEqual((a_night, a_none), (0.42, None))           # as it always was
+        self.assertLessEqual(a_paper, 0.70)                         # never more than at the bottom of the screen
+        self.assertGreaterEqual(contrast(LIGHT, DIM, a_paper, paper), 4.5)
 
     def test_only_a_mostly_dark_picture_gets_white_words(self):
         night, paper = [20, 22, 30], [235, 230, 220]
@@ -90,6 +99,9 @@ class Scrim(unittest.TestCase):
         dark = self.dark(small)
         self.assertIn(True, dark)
         self.assertIn(False, dark)
+        for n, a, px in zip(names, self.ask("_dimA", small), full):               # dark mode
+            got = sorted(contrast(LIGHT, DIM, a, p) for p in px)
+            self.assertGreaterEqual(got[int(len(got) * .3)], 4.2, (n, "dark mode", a))
         for n, d, a, px in zip(names, dark, self.alpha(small), full):
             for wash in ((0,) if d else (a, min(.58, a + .12))):
                 got = sorted(contrast(WHITE if d else TEXT, WASH, wash, p) for p in px)
@@ -111,9 +123,12 @@ class Styles(unittest.TestCase):
         for fill in fills:                                                       # the cards' own dark text, over black
             self.assertGreaterEqual(contrast(SMALL, WHITE, fill, (0, 0, 0)), 4.5, fill)
         self.assertEqual((len(fills), CSS.count("--text-2: #474747; --text-meta: #474747;")), (2, 2))
-        # nothing may change in dark mode: every rule for a dark picture names Light, or Auto inside "prefers light"
+        # these are for light mode only: every rule for a dark picture names Light, or Auto inside "prefers light"
         self.assertEqual(CSS.count("[data-wall-dark]"), 2)
         self.assertIn("@media (prefers-color-scheme: light) {\n  :root[data-wall]:not([data-theme])", CSS)
+
+    def test_the_dark_wash_uses_the_value(self):
+        self.assertEqual(CSS.count("rgb(12 12 14 / var(--dim-a, .42)), rgb(12 12 14 / .70)"), 2)
 
     def test_the_remove_buttons_line_up(self):
         js = LOOK.read_text(encoding="utf-8")

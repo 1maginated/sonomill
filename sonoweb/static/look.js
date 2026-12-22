@@ -16,7 +16,8 @@
 //   scrimA() reads the picture's darker parts and sets --scrim-a (style.css), so a bright picture keeps its colours and
 //   a dark one still gets enough white behind the page's dark text.
 // - 22 Dec 2026 (roadmap 59): on a mostly dark picture, light mode writes the words that sit straight on it ("Made for you",
-//   "Mixes") in white and leaves the wash out (data-wall-dark, style.css), instead of dark words on a greyed picture.
+//   "Mixes") in white and leaves the wash out (data-wall-dark, style.css), instead of dark words on a greyed picture. In
+//   dark mode a bright picture gets a stronger dark wash (--dim-a), so the light words read there too.
 // No inline styles: the page's CSP allows style-src 'self' only, so values go through element.style.setProperty.
 "use strict";
 (function () {
@@ -75,6 +76,7 @@
   }
   // The picture's relative luminance (WCAG's formula) at a share of its pixels [r, g, b, ...], darkest first.
   const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const grey = (l) => 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * Math.pow(l, 1 / 2.4) - 0.055);
   function lumAt(px, share) {
     const lum = px.map((p) => 0.2126 * lin(p[0]) + 0.7152 * lin(p[1]) + 0.0722 * lin(p[2])).sort((a, b) => a - b);
     return lum[Math.floor(lum.length * share)];
@@ -95,14 +97,21 @@
   const SCRIM_TARGET = 0.24, SCRIM_MIN = 0.08, SCRIM_MAX = 0.58, WASH = 244;
   function scrimA(px) {
     if (!px || !px.length) return null;
-    const grey = (l) => 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * Math.pow(l, 1 / 2.4) - 0.055);
     const g = grey(lumAt(px, 0.3)), t = grey(SCRIM_TARGET);
     const a = g >= t ? SCRIM_MIN : Math.ceil(100 * (t - g) / (WASH - g)) / 100;
     return Math.max(SCRIM_MIN, Math.min(SCRIM_MAX, a));
   }
+  // Dark mode, the other way round: how strong the dark wash (rgb(12 12 14)) at the top of the screen has to be for the light
+  // words to read at 4.5:1 on 70% of the picture. 0.42 is the usual one, and only a bright picture needs more.
+  function dimA(px) {
+    if (!px || !px.length) return null;
+    const g = grey(lumAt(px, 0.7)), t = grey(0.15);
+    return Math.max(0.42, Math.min(0.70, g <= t ? 0 : Math.ceil(100 * (g - t) / (g - 12)) / 100));
+  }
+  function plainWords() { ["--scrim-a", "--dim-a"].forEach((n) => root.style.removeProperty(n)); root.removeAttribute("data-wall-dark"); }
   function tint(url) {
     const seq = ++tintSeq;
-    if (!url) { root.style.removeProperty("--tint"); root.style.removeProperty("--scrim-a"); root.removeAttribute("data-wall-dark"); tones([]); return; }
+    if (!url) { root.style.removeProperty("--tint"); plainWords(); tones([]); return; }
     const img = new Image();
     img.onload = () => {
       if (seq !== tintSeq) return;                   // the wallpaper changed again while this one loaded
@@ -116,6 +125,7 @@
         const v = x.getImageData(0, 0, 24, 16).data, seen = [];
         for (let i = 0; i < v.length; i += 4) seen.push([v[i], v[i + 1], v[i + 2]]);
         root.style.setProperty("--scrim-a", String(scrimA(seen)));
+        root.style.setProperty("--dim-a", String(dimA(seen)));
         root.toggleAttribute("data-wall-dark", wallDark(seen));
         px.sort((a, b) => b[3] - a[3]);
         const top = px.slice(0, Math.ceil(px.length / 3)), avg = (k) => Math.round(top.reduce((s, p) => s + p[k], 0) / top.length);
@@ -126,7 +136,7 @@
         document.querySelectorAll("[data-swatches]").forEach((el) => {
           el.replaceChildren(...pick.map((p) => { const i = document.createElement("i"); i.style.setProperty("background", `rgb(${p[0]} ${p[1]} ${p[2]})`); return i; }));
         });
-      } catch (e) { root.style.removeProperty("--scrim-a"); root.removeAttribute("data-wall-dark"); tones([]); /* a picture the browser can't read keeps the neutral glass and wash */ }
+      } catch (e) { plainWords(); tones([]); /* a picture the browser can't read keeps the neutral glass and wash */ }
     };
     img.src = url;
   }
@@ -254,7 +264,7 @@
 
   // the Appearance card on the You page (home.js and app.js call this with an empty element)
   window.SonoLook = {
-    _scrimA: scrimA, _wallDark: wallDark, _shown: shown,   // for the tests (tests/test_look_scrim.py)
+    _scrimA: scrimA, _dimA: dimA, _wallDark: wallDark, _shown: shown,   // for the tests (tests/test_look_scrim.py)
     // switch to this listener's look ("" = signed out: the plain default look, and the device forgets who was here)
     use(name) {
       name = String(name || "");

@@ -26,11 +26,11 @@
   --page-text: 16px;
   font-family: var(--font);
 }
-:root[data-theme="dark"] { --g-sheen: color-mix(in srgb, var(--tint, #fff) 24%, rgb(255 255 255 / .06)); --scrim: linear-gradient(180deg, rgb(12 12 14 / .42), rgb(12 12 14 / .70)); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --g-sheen: color-mix(in srgb, var(--tint, #fff) 24%, rgb(255 255 255 / .06)); --scrim: linear-gradient(180deg, rgb(12 12 14 / .42), rgb(12 12 14 / .70)); } }
+:root[data-theme="dark"] { --g-sheen: color-mix(in srgb, var(--tint, #fff) 24%, rgb(255 255 255 / .06)); --scrim: linear-gradient(180deg, rgb(12 12 14 / var(--dim-a, .42)), rgb(12 12 14 / .70)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --g-sheen: color-mix(in srgb, var(--tint, #fff) 24%, rgb(255 255 255 / .06)); --scrim: linear-gradient(180deg, rgb(12 12 14 / var(--dim-a, .42)), rgb(12 12 14 / .70)); } }
 :root[data-large] { --page-text: 17px; }
 /* 22 Dec 2026 (roadmap 59): words straight on the wallpaper. In light mode a mostly dark picture (data-wall-dark, look.js) gets
-   white words and no wash, and its cards a fuller fill so their own dark text still reads. Dark mode stays as it is. */
+   white words and no wash, and its cards a fuller fill so their own dark text still reads. In dark mode a bright picture gets a stronger dark wash (--dim-a). */
 :root { --on-wall: var(--text); --on-wall-2: var(--text-2); --wall-halo: color-mix(in srgb, var(--shell-solid) 60%, transparent); }
 :root[data-wall][data-theme="light"] {
   /* small grey words on glass: darker over a picture, because the glass lets it through */
