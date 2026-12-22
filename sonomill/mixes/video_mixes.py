@@ -68,7 +68,8 @@ def _sig(p):
 def _mods():
     global users, sources
     if users is None or sources is None:
-        import users as u_mod, sources as s_mod
+        import users as u_mod
+        from sonomill.fetch import sources as s_mod
         users = users or u_mod
         sources = sources or s_mod
     return users, sources

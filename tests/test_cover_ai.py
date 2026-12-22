@@ -186,7 +186,7 @@ class QueueTest(Base):
         A.run(self.cov, log=lambda *_: None, now=NIGHT, comfy=FakeComfy())
         lib = Path(self.tmp.name) / "lib"; lib.mkdir()
         (lib / "a1.mp3").write_bytes(b"x")
-        with mock.patch.object(R, "_backup_cover") as bk, mock.patch("extsources.embed_cover") as emb:
+        with mock.patch.object(R, "_backup_cover") as bk, mock.patch("sonomill.fetch.extsources.embed_cover") as emb:
             self.assertEqual(A.approve("all", self.cov, lib=lib, log=lambda *_: None), 1)
         bk.assert_called_once()
         emb.assert_called_once()

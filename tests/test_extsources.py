@@ -54,7 +54,7 @@ class Base(unittest.TestCase):
         for k in list(os.environ):
             if k.startswith("SONO_SOURCES_"):
                 os.environ.pop(k)
-        self.es = load_script("extsources.py", "extsources_under_test")
+        self.es = load_script("sonomill/fetch/extsources.py", "extsources_under_test")
         self.es.CONFIG = self.tmp / "config.json"
         self.write({"quarantine": str(self.tmp / "incoming"), "promote_to": str(self.tmp / "lib" / "Sources")})
         self.es._sleep = lambda s: None

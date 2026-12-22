@@ -242,12 +242,12 @@ class OwnerSourcesTest(HomeTemp):
         self.assertTrue(mydash.sources("u1")[0]["removable"])
         mydash.remove_source("u1", "main")
         self.assertEqual(self.rec("u1")["sources"], [])
-        import sources
+        from sonomill.fetch import sources
         with mock.patch.object(users, "owner", return_value=self.rec("u1")):
             self.assertEqual(sources.owner_sync_roles(), [])
 
     def test_owner_roles_default_keeps_both(self):
-        import sources
+        from sonomill.fetch import sources
         with mock.patch.object(sources.sonopaths, "SCHEDULER", "builtin"):
             self.assertEqual(sources.owner_sync_roles(), [])              # roadmap 73: no playlist is special there
         p = mock.patch.object(sources.sonopaths, "SCHEDULER", "windows")

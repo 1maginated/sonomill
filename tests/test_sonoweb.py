@@ -307,7 +307,7 @@ class QueueTest(Temp):
         reqqueue.add_to_list("u7", "song", f)
         f.replace(self.lib / "FULL PLAYLIST V2" / f.name)          # sync.ps1 moved it once the owner added it
         g = self.lib / "_store" / "m0000000001.mp3"; g.write_bytes(b"x")
-        with mock.patch("sources.STORES", (self.lib / "FULL PLAYLIST V2", self.lib / "_store")):
+        with mock.patch("sonomill.fetch.sources.STORES", (self.lib / "FULL PLAYLIST V2", self.lib / "_store")):
             reqqueue.add_to_list("u7", "grow", g)
             reqqueue.add_to_list("u7", "song", g)
         txt = (self.lib / "_playlists" / "u7" / "Requested.m3u8").read_text(encoding="utf-8")

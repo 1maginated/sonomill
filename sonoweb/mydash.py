@@ -346,7 +346,7 @@ def _main_name():
 
 def _srcmod():
     try:
-        import sources
+        from sonomill.fetch import sources
         return sources
     except Exception:
         return None

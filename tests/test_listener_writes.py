@@ -21,7 +21,7 @@ import users  # noqa: E402
 from sonomill.accounts import library as ll  # noqa: E402
 from sonomill.accounts import navidrome as nd_admin  # noqa: E402
 import ndread  # noqa: E402
-import sources  # noqa: E402
+from sonomill.fetch import sources  # noqa: E402
 
 DAILY_MIXES = Path(sonopaths.MUSIC) / "daily-mixes.py"
 

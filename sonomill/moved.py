@@ -96,6 +96,11 @@ MOVED = {
     "nsp-pool.py": "sonomill.mixes.owner_pool",
     "radio.py": "sonomill.mixes.radio",
     "songid.py": "sonomill.tags.songid",
+    # 22 Dec 2026, thirteenth area: fetching music (sonomill/fetch/)
+    "extsources.py": "sonomill.fetch.extsources",
+    "prune-removed.py": "sonomill.fetch.prune_removed",
+    "sources.py": "sonomill.fetch.sources",
+    "sync.py": "sonomill.fetch.sync",
 }
 
 

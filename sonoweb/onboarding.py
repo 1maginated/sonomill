@@ -217,7 +217,7 @@ def library_file(song):
     if song.get("lib") == "/music" or ndread.same(song.get("lib"), ndread.owner_path()):
         return sonopaths.LIB / song["rel"]
     try:
-        import sources
+        from sonomill.fetch import sources
         rel = sources._rel_on_disk(song["sid"])
         return sonopaths.LIB / rel if rel else None
     except Exception:

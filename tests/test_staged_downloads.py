@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 import durable
-import sources
+from sonomill.fetch import sources
 
 VID = "abcdefghijk"
 
@@ -149,7 +149,7 @@ class MoveIntoPlace(unittest.TestCase):
                 durable.move_into_place(self.src, self.dst)
 
     def test_promote_uses_the_safe_move(self):
-        src = (REPO / "extsources.py").read_text(encoding="utf-8")
+        src = (REPO / "sonomill" / "fetch" / "extsources.py").read_text(encoding="utf-8")
         self.assertIn("durable.move_into_place(src, dest)", src)
         self.assertNotIn("src.replace(dest)", src)
 

@@ -204,7 +204,7 @@ def condition(c):
         try:                                     # doesn't read (sync.py reads all of them, so never with this scheduler's own)
             if _users().multiuser():
                 return True
-            import sources as _src
+            from sonomill.fetch import sources as _src
             return bool(_src.owner_extras())
         except Exception:
             return False

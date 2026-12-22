@@ -397,7 +397,7 @@ def _source_meta(vid):
     """30 Nov 2026: metadata for a SoundCloud / Bandcamp song (extsources.py) from its own sidecar, in fetch_yt_meta's
     shape, so no YouTube lookup is made by a name that is not a YouTube id. None for a YouTube id or without a sidecar."""
     try:
-        import extsources
+        from sonomill.fetch import extsources
     except Exception:
         return None
     if not extsources.is_source_key(vid):

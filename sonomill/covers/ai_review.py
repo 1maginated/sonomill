@@ -253,7 +253,7 @@ def undo(vid, covers=None, lib=None):
         return False, "The song wasn't found in the library."
     if not bak.exists():
         return False, "There is no backup of the old cover, so it can't be put back."
-    import extsources
+    from sonomill.fetch import extsources
     extsources.embed_cover(mp3, bak.read_bytes())
     A.update_state(covers, {vid: dict(s, status="review", t=int(time.time()))})
     return True, "The old cover is back in the song."
