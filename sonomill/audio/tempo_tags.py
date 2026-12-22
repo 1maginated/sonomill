@@ -244,7 +244,7 @@ def _run(cfg, lib, folder, apply, undo, log, tiers=None):
     from sonomill.tags import formats   # roadmap 48a (18 Dec 2026): every format, not only MP3
     files = formats.audio_files(lib)
     if not st["enabled"]:
-        log("tempo tags are off (Admin > Library > Activity tags); nothing changed")
+        log("tempo tags are off (Admin > Library > Tagging); nothing changed")
         return {"time": int(time.time()), "enabled": False, "applied": False, "library": len(files), "changes": 0}
     if tiers is None and st["tiers"]:
         try:

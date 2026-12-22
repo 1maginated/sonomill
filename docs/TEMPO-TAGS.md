@@ -48,7 +48,7 @@ Safety:
 | Fewer | All other songs plus enough edits to make about `fewer_share` (25%) of the mix. |
 | None | No edits in genre, mood, Wild Card and Radio mixes. Tempo Warp and "Daily - Slowed" still play them. |
 
-The admin default is in Library > Activity tags > "Slowed and sped-up versions". A listener changes it for their own
+The admin default is in Library > Tagging > "Slowed and sped-up versions" > Options. A listener changes it for their own
 mixes on the listener page under You > Preferences (`listener-prefs.json` "tempo_in_mixes" in their state folder).
 
 ## Settings

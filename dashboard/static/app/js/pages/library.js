@@ -13,6 +13,7 @@ import { pick, block, section, bodyOf, subOf, metaOf, put as sput, text as stext
 import { skeleton } from '../ui/skeleton.js';
 import { toneMark } from '../blocks/shared.js';
 import { confirmDialog } from '../ui/confirm.js';
+import { tempoSection, mountTempo } from './tempotags.js';
 
 const num = n => (n == null || !Number.isFinite(Number(n)) ? 'n/a' : Number(n).toLocaleString());
 const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : 'n/a');
@@ -87,6 +88,8 @@ function tagging(root) {
       <section class="card wide" aria-labelledby="lb-a-t"><div class="chead"><span class="ico">${icon('shield')}</span><div class="ct"><h3 id="lb-a-t">Artist evidence</h3><div class="sum">how sure the tagger is about each song's real artist</div></div></div><div id="lb-a">${skeleton(2)}</div></section>
     </div>
     <div class="grid cv-cards" id="lb-cards"><section class="card full" aria-labelledby="lb-r-t"><div class="chead"><span class="ico">${icon('sliders')}</span><div class="ct"><h3 id="lb-r-t">Write rules</h3><div class="sum">which answers the tagger may write by itself</div></div></div><div id="lb-r">${skeleton(1)}</div></section></div>`;
+  root.insertAdjacentHTML('beforeend', `<div class="sys-grid at">${tempoSection()}</div>`);
+  const stopTempo = mountTempo(root), stopW = tickWaits(root);
   const $ = id => root.querySelector('#' + id);
   const put = (el, h) => { if (el && el.__h !== h) { el.innerHTML = h; el.__h = h; } };
   $('lb-o').addEventListener('click', async ev => {
@@ -113,7 +116,7 @@ function tagging(root) {
       put($('lb-sum'), `<div class="errstate"><div><b>Unavailable</b><br>The pipeline panel did not answer.</div></div>`);
     }
   }, 60);
-  return () => w.stop();
+  return () => { w.stop(); stopTempo(); stopW(); };
 }
 
 // Navidrome: the music server itself (redesign, 21 Nov 2026; replaces the assembled Navidrome page)
