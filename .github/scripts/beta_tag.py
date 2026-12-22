@@ -56,7 +56,7 @@ def next_tag(repo):
     return "v%s-beta.%d" % (base, max(used, default=0) + 1), "after %s" % version
 
 
-MAX_NOTES = 12_000                       # characters; a server reads the notes of the last 30 releases in one answer
+MAX_NOTES = 6_000                       # characters; a server reads the notes of the last 30 releases in one answer
 URL = "https://github.com/1maginated/sonomill"
 
 

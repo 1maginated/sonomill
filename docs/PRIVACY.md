@@ -4,7 +4,7 @@ Read this to know which outside services a Sonomill install talks to and what ea
 on 11 Dec 2026, wallpapers on 14 Dec 2026 (v0.2.0 plus the work after it).
 
 **Short version.** Sonomill has no telemetry, no analytics and no account. It never contacts the project or its author;
-the one thing it asks GitHub is the list of Sonomill releases, once a week (below).
+the one thing it asks GitHub is the list of Sonomill releases, once a week, or every hour on the Beta channel (below).
 Everything it learns about your listening stays on your server. It does talk to the services it uses to build your
 library, and each of those sees your server's IP address and the song or artist names it is asked about.
 
@@ -16,7 +16,7 @@ library, and each of those sees your server's IP address and the song or artist 
 | MusicBrainz and Cover Art Archive | Tagging new songs, finding covers | Song titles, artist names and release ids |
 | LRCLIB and lyrics.ovh | Finding lyrics | Song title and artist |
 | Deezer and iTunes search | The weekly speed-tier job | Title words of slowed, sped-up and nightcore songs, to find the original's length. Since 11 Dec 2026 it also downloads the original's 30-second preview clip, measures it on your server and deletes it right away. |
-| GitHub (`api.github.com`) | Once a week, the update check (since 14 Dec 2026) | Your server's IP address and that it asked for Sonomill's release list. Nothing about your library, listeners or settings is sent. |
+| GitHub (`api.github.com`) | Once a week, or every hour on the Beta channel: the update check (since 14 Dec 2026) | Your server's IP address and that it asked for Sonomill's release list. Nothing about your library, listeners or settings is sent. |
 | Deezer (`api.deezer.com`) and YouTube Music search | When a listener added a Deezer playlist (since 18 Dec 2026), at each read | Deezer sees the playlist's id. YouTube Music sees "artist song" for each song not looked up before, to find it there. |
 | Deezer (`api.deezer.com`) | The weekly discovery, only when YouTube Mixes left the week short (since 22 Dec 2026) | The names of up to ten artists you have most songs of, and of artists like them, to find songs by similar artists. No key, no user name, nothing about plays. `similar_artists` under `discovery` in config.json switches it off. |
 | Wikipedia | The playlist box, when its knowledge setting is "wikipedia" (the default) | Artist or genre names from your request |
