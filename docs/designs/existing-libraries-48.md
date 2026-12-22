@@ -147,6 +147,9 @@ MusicBrainz recording (a match counts at score 0.85 or more and within 7 seconds
 is preferred for the album name), and writes `digest\sound-id.json`. Answers are cached per file in
 `digest\sound-id-cache.json`, so each song is looked up once; one run checks at most 200 songs. Needs `fpcalc` on the
 server and an AcoustID key under Settings > Services & keys; without either, the report says which is missing.
+Since 22 Dec 2026 (roadmap 71) the page lists both until they are there, and **Get it** fetches `fpcalc` from
+Chromaprint's official release (checksum pinned in `sonomill/ops/fpcalc.py`) into the `helpers` folder. Sonomill ships
+no copy: it is a separate program under the LGPL 2.1.
 
 **Step 2 built (19 Dec 2026):** Library > Recognise (`dashboard/panels/sound_id.py`, `pages/recognise.js`) lists the
 suggestions next to what the file says now, and writes the ones you tick through `formats.write_names` (title, artist
