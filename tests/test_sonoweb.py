@@ -529,6 +529,24 @@ class ServerTest(Temp):
             self.call("POST", "/api/login", {"username": "lis", "password": "nope"})
         self.assertEqual(self.call("POST", "/api/login", {"username": "lis", "password": "pw"})[0], 429)
 
+    def test_a_refusal_says_why(self):
+        """22 Dec 2026: a right password was called wrong for the jobs' account, and Navidrome's own limit read as down."""
+        def sign_in(pw="pw"):
+            st, d, ck = self.call("POST", "/api/login", {"username": "lis", "password": pw})
+            self.assertIsNone(ck)
+            return st, d["error"]
+        with mock.patch.object(self.server, "service_login", return_value="LIS"):
+            st, why = sign_in()
+            self.assertEqual(st, 403)
+            self.assertIn("password is right", why)
+            self.assertEqual(sign_in("nope"), (401, "That username or password didn't work. It's the same login as your music app."))
+        for code, want, words in ((429, 429, "wait half a minute"), (None, 503, "isn't answering")):
+            with mock.patch.object(ndclient, "login", side_effect=ndclient.NDError("x", code)):
+                st, why = sign_in()
+            self.assertEqual(st, want)
+            self.assertIn(words, why)
+        self.assertEqual(sum(len(v) for v in self.server.FAILS.values()), 2)      # only the two refusals count as wrong tries
+
     def test_admin_routes_need_admin(self):
         ck, _ = self.login()
         self.assertEqual(self.call("GET", "/api/admin/requests", cookie=ck)[0], 403)

@@ -1,0 +1,1 @@
+- The listener page no longer calls a right password wrong. Signing in with the account Sonomill's own jobs use, or a blocked one, now says that this account can't sign in here. When Navidrome's own limit on sign-ins is reached, the page says to wait half a minute, not that the music server is down.
