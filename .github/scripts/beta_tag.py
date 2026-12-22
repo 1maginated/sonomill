@@ -8,8 +8,9 @@ A Beta is numbered after the version main says (sonomill/__init__.py, the last r
 sorts after 0.3.0 and before 0.3.1 or 0.4.0 (updatecheck.vkey), so a Beta server moves to the next release by itself.
 
     python .github/scripts/beta_tag.py [--notes notes.md] [--repo PATH]
-The notes are the changelog.d files waiting for the next release (tools/changelog.py), so they say what the Beta has
-that the last release does not.
+The notes are the changelog.d files (tools/changelog.py) that are new or changed since the Beta before it, with a link to
+everything since the last release. Until 22 Dec 2026 each Beta repeated every waiting line; 30 of those made GitHub's
+release list longer than a server would read, and no server could check for updates any more.
 """
 import argparse
 import re
@@ -55,6 +56,17 @@ def next_tag(repo):
     return "v%s-beta.%d" % (base, max(used, default=0) + 1), "after %s" % version
 
 
+MAX_NOTES = 12_000                       # characters; a server reads the notes of the last 30 releases in one answer
+URL = "https://github.com/1maginated/sonomill"
+
+
+def previous_beta(repo, tag):
+    """The Beta before this one with the same base version, or None."""
+    base, n = tag.rsplit(".", 1)
+    used = [int(x) for x in (t[len(base) + 1:] for t in git(repo, "tag", "-l", base + ".*").split()) if x.isdigit() and int(x) < int(n)]
+    return "%s.%d" % (base, max(used)) if used else None
+
+
 def notes(repo, tag, sha):
     sys.path.insert(0, str(Path(repo) / "tools"))
     import changelog as CL
@@ -64,16 +76,22 @@ def notes(repo, tag, sha):
         frags = CL.fragments(Path(repo) / "changelog.d")
     except ValueError:
         frags = []
+    prev = previous_beta(repo, tag)
+    if prev:
+        new = set(git(repo, "diff", "--name-only", "--diff-filter=AMR", prev, "HEAD", "--", "changelog.d").split())
+        frags = [f for f in frags if "changelog.d/" + Path(f[0]).name in new]
     if frags:
-        lines.append("New since the last release:")
-        lines.append("")
+        lines += ["New since %s:" % (prev.lstrip("v") if prev else "the last release"), ""]
         for kind in CL.KINDS:
             body = [t for _p, k, t in frags if k == kind]
             if body:
                 lines += ["### %s" % kind.capitalize(), ""] + body + [""]
     else:
-        lines.append("No changelog lines yet since the last release (a fix to tests, docs or tooling).")
-    return "\n".join(lines).rstrip() + "\n"
+        lines.append("No changelog lines since %s (a fix to tests, docs or tooling)." % (prev.lstrip("v") if prev else "the last release"))
+    text = "\n".join(lines).rstrip()
+    if len(text) > MAX_NOTES:
+        text = text[:MAX_NOTES].rsplit("\n- ", 1)[0].rstrip() + "\n\nThere is more; the link below has all of it."
+    return "%s\n\nEverything since the last release: %s/tree/%s/changelog.d\n" % (text, URL, tag)
 
 
 def main(argv=None):

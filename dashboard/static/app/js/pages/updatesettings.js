@@ -73,15 +73,16 @@ function updaterHtml(d) {
 function nowHtml(d) {
   const l = d.latest;
   let lead;
-  if (!d.enabled) lead = 'The weekly check is off, so Sonomill does not look for new versions.';
+  if (!d.enabled) lead = 'The check is off, so Sonomill does not look for new versions.';
   else if (d.updater && d.updater.progress && d.updater.progress.state === 'installing') lead = `Installing Sonomill ${d.updater.progress.version}. You have ${d.installed} until it finishes.`;
   else if (d.newer) lead = `Sonomill ${l.version} is out. You have ${d.installed}.`;
   else if (d.channel === 'stable' && d.installed_beta) lead = `You have the Beta ${d.installed}. On Stable it stays on this version until ${d.stable_from} or newer is released, then updates as usual.`;
+  else if (d.error) lead = `You have ${d.installed}. Sonomill couldn't check whether there is a newer version.`;
   else if (d.checked_at) lead = `You have the newest ${d.channel === 'beta' ? 'version on the Beta channel' : 'version'}, ${d.installed}.`;
   else lead = `You have ${d.installed}. Sonomill has not checked for a newer version yet.`;
-  const when = d.checked_at ? `Last checked ${ago(Date.now() / 1000 - d.checked_at)}.` : '';
+  const when = d.checked_at ? `${d.error ? 'Last successful check' : 'Last checked'} ${ago(Date.now() / 1000 - d.checked_at)}.` : '';
   return `<p class="up-lead">${esc(lead)}</p>
-    ${d.error && d.enabled ? `<p class="up-need">The last check could not reach GitHub. Sonomill tries again in a few hours.</p>` : ''}
+    ${d.error && d.enabled ? `<p class="up-need">${esc(d.error)}. ${d.retry_at && d.retry_at > Date.now() / 1000 ? `Sonomill tries again by itself at about ${esc(hhmm(d.retry_at))}` : 'Sonomill tries again by itself shortly'}, or press Check now.</p>` : ''}
     ${d.newer && d.updater && !d.updater.can_install ? `<p class="up-how">${esc(d.updater.why_not)}.</p>` : ''}
     <div class="up-row">
       ${d.newer && d.updater && d.updater.can_install && !d.updater.request && !(d.updater.progress && d.updater.progress.state) ? `<button type="button" class="btn pri" id="up-install">Install ${esc(l.version)}</button>` : ''}
@@ -94,8 +95,8 @@ function nowHtml(d) {
 function rulesHtml(d) {
   const st = d.settings || {};
   return `
-    <label class="cs-check"><input type="checkbox" id="up-on" ${d.enabled ? 'checked' : ''}> <span><b>Check for a newer version each week</b><small>${d.enabled
-      ? 'Sonomill asks GitHub for the list of releases once a week. GitHub sees your server\'s address, nothing about your music.'
+    <label class="cs-check"><input type="checkbox" id="up-on" ${d.enabled ? 'checked' : ''}> <span><b>Check for a newer version ${d.channel === 'beta' ? 'every hour' : 'each week'}</b><small>${d.enabled
+      ? `Sonomill asks GitHub for the list of releases ${d.channel === 'beta' ? 'every hour, because a Beta can come out after each change' : 'once a week'}. GitHub sees your server's address, nothing about your music.`
       : 'Off: Sonomill never asks GitHub for new versions.'}</small></span></label>
     <div class="switchrow"><div><b>Channel</b><div class="muted">${esc(CHANNEL_SUB[d.channel] || '')}</div></div>${seg('Update channel', CHANNEL, d.channel, 'ch')}</div>
     <label class="cs-check"><input type="checkbox" id="up-auto" ${st.auto ? 'checked' : ''} ${d.enabled ? '' : 'disabled'}> <span><b>Install updates by themselves</b><small>${st.auto
