@@ -26,9 +26,28 @@
   --page-text: 16px;
   font-family: var(--font);
 }
-:root[data-theme="dark"] { --g-sheen: color-mix(in srgb, var(--tint, #fff) 24%, rgb(255 255 255 / .06)); --scrim: linear-gradient(180deg, rgb(12 12 14 / .42), rgb(12 12 14 / .70)); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --g-sheen: color-mix(in srgb, var(--tint, #fff) 24%, rgb(255 255 255 / .06)); --scrim: linear-gradient(180deg, rgb(12 12 14 / .42), rgb(12 12 14 / .70)); } }
+:root[data-theme="dark"] { --g-sheen: color-mix(in srgb, var(--tint, #fff) 24%, rgb(255 255 255 / .06)); --scrim: linear-gradient(180deg, rgb(12 12 14 / var(--dim-a, .42)), rgb(12 12 14 / .70)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --g-sheen: color-mix(in srgb, var(--tint, #fff) 24%, rgb(255 255 255 / .06)); --scrim: linear-gradient(180deg, rgb(12 12 14 / var(--dim-a, .42)), rgb(12 12 14 / .70)); } }
 :root[data-large] { --page-text: 17px; }
+/* 22 Dec 2026 (roadmap 59): words straight on the wallpaper. In light mode a mostly dark picture (data-wall-dark, look.js) gets
+   white words and no wash, and its cards a fuller fill so their own dark text still reads. In dark mode a bright picture gets a stronger dark wash (--dim-a). */
+:root { --on-wall: var(--text); --on-wall-2: var(--text-2); --wall-halo: color-mix(in srgb, var(--shell-solid) 60%, transparent); }
+:root[data-wall][data-theme="light"] {
+  /* small grey words on glass: darker over a picture, because the glass lets it through */
+  --text-2: #474747; --text-meta: #474747;
+}
+:root[data-wall-dark][data-theme="light"] {
+  --on-wall: #fff; --on-wall-2: #fff; --wall-halo: rgb(0 0 0 / .6); --wall-wash: linear-gradient(transparent, transparent);
+  --g-fill: rgb(255 255 255 / .74); --g-fill-2: rgb(255 255 255 / .84);
+}
+@media (prefers-color-scheme: light) {
+  :root[data-wall]:not([data-theme]) { --text-2: #474747; --text-meta: #474747; }
+  :root[data-wall-dark]:not([data-theme]) {
+    --on-wall: #fff; --on-wall-2: #fff; --wall-halo: rgb(0 0 0 / .6); --wall-wash: linear-gradient(transparent, transparent);
+    --g-fill: rgb(255 255 255 / .74); --g-fill-2: rgb(255 255 255 / .84);
+  }
+}
+@media (prefers-contrast: more) { :root[data-wall][data-theme="light"], :root[data-wall]:not([data-theme]) { --text-2: var(--text); --text-meta: var(--text); } }
 * { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 96px; }
 body { margin: 0; color: var(--text); font-size: var(--page-text); line-height: 1.5; font-weight: 500; -webkit-font-smoothing: antialiased;
@@ -38,9 +57,9 @@ body { margin: 0; color: var(--text); font-size: var(--page-text); line-height: 
 
 /* the wallpaper: the listener's own picture, a built-in one, or the neutral backdrop */
 .wall { position: fixed; inset: 0; z-index: -1; background: var(--backdrop); }
-:root[data-wall] .wall { background: var(--scrim), var(--wall) center / cover no-repeat, var(--shell-solid); }
+:root[data-wall] .wall { background: var(--wall-wash, var(--scrim)), var(--wall) center / cover no-repeat, var(--shell-solid); }
 /* 14 Dec 2026 (item 26): a phone picture of its own, chosen by screen width (look.js sets --wall-m and data-wall-m) */
-@media (max-width: 720px) { :root[data-wall-m] .wall { background: var(--scrim), var(--wall-m) center / cover no-repeat, var(--shell-solid); } }
+@media (max-width: 720px) { :root[data-wall-m] .wall { background: var(--wall-wash, var(--scrim)), var(--wall-m) center / cover no-repeat, var(--shell-solid); } }
 /* The wallpaper's colours as tokens (bug 2): look.js sets --tone-1 .. --tone-5 and data-tones from the picture. They tint three
    things only: the glass edge, the keyboard focus ring (mostly ink, so it keeps its contrast) and a light wash on cards. Text,
    buttons, the tab pill and status colours stay monochrome, and the brand red never comes in this way. */
@@ -92,7 +111,9 @@ h2 { font-size: var(--fs-title); line-height: var(--lh-title); font-weight: var(
 h3 { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-heading); }
 .ptitle { margin: 0; }
 /* 20 Dec 2026 (roadmap 59): a tight halo instead of a wide pale glow, so the picture around the words keeps its colours */
-.onwall { color: var(--text); text-shadow: 0 1px 2px color-mix(in srgb, var(--shell-solid) 60%, transparent), 0 0 10px color-mix(in srgb, var(--shell-solid) 45%, transparent); }
+.onwall, .calm.onwall, .sect, .shelfwrap > .muted { color: var(--on-wall); text-shadow: 0 1px 2px var(--wall-halo), 0 0 10px color-mix(in srgb, var(--wall-halo) 75%, transparent); }
+.sect .linkbtn { color: inherit; text-shadow: inherit; } .sect .muted, .shelfwrap > .muted, .calm.onwall { color: var(--on-wall-2); }
+:root .sect :focus-visible { outline-color: var(--on-wall); }
 .card { padding: var(--s6); }
 .narrow { max-width: 440px; margin: 8vh auto; }
 .panel { padding: var(--s5); }

@@ -15,6 +15,9 @@
 // - 20 Dec 2026 (roadmap 59): in light mode the white wash over the wallpaper is only as strong as the picture needs.
 //   scrimA() reads the picture's darker parts and sets --scrim-a (style.css), so a bright picture keeps its colours and
 //   a dark one still gets enough white behind the page's dark text.
+// - 22 Dec 2026 (roadmap 59): on a mostly dark picture, light mode writes the words that sit straight on it ("Made for you",
+//   "Mixes") in white and leaves the wash out (data-wall-dark, style.css), instead of dark words on a greyed picture. In
+//   dark mode a bright picture gets a stronger dark wash (--dim-a), so the light words read there too.
 // No inline styles: the page's CSP allows style-src 'self' only, so values go through element.style.setProperty.
 "use strict";
 (function () {
@@ -72,21 +75,44 @@
     }
     root.toggleAttribute("data-tones", pick.length > 0);
   }
-  // How much white the light-mode wash needs (0.08 to 0.58), from the picture's pixels [r, g, b, ...]: enough that the
-  // darker parts (the 30th percentile of relative luminance, WCAG's formula) reach SCRIM_TARGET under the wash, which
-  // keeps the page's near-black text above 4.5:1 there. A bright picture gets the least; the old fixed wash was 0.30.
-  const SCRIM_TARGET = 0.26, SCRIM_MIN = 0.08, SCRIM_MAX = 0.58;
+  // The picture's relative luminance (WCAG's formula) at a share of its pixels [r, g, b, ...], darkest first.
+  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const grey = (l) => 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * Math.pow(l, 1 / 2.4) - 0.055);
+  function lumAt(px, share) {
+    const lum = px.map((p) => 0.2126 * lin(p[0]) + 0.7152 * lin(p[1]) + 0.0722 * lin(p[2])).sort((a, b) => a - b);
+    return lum[Math.floor(lum.length * share)];
+  }
+  // [x, y, width, height] of the part of a w by h picture that `center / cover` shows on a W by H screen.
+  function shown(w, h, W, H) {
+    if (!(w > 0 && h > 0 && W > 0 && H > 0)) return [0, 0, w || 1, h || 1];
+    const k = Math.min(w / W, h / H), sw = W * k, sh = H * k;
+    return [(w - sw) / 2, (h - sh) / 2, sw, sh];
+  }
+  // White words read (4.5:1) on at least 70% of the picture as it is.
+  const WHITE_WORDS = 0.18;
+  function wallDark(px) { return !!(px && px.length) && lumAt(px, 0.7) <= WHITE_WORDS; }
+  // How much white the light-mode wash needs under dark words (0.08 to 0.58): enough that the darker parts (30% of the
+  // pixels) reach SCRIM_TARGET, which keeps the page's near-black text above 4.5:1 there. A bright picture gets the least.
+  // 22 Dec 2026: the browser mixes the wash with the picture in screen values, not in luminance. Working it out in luminance
+  // gave a dark picture about half the white it needed, so its headings came out at 2.1:1.
+  const SCRIM_TARGET = 0.24, SCRIM_MIN = 0.08, SCRIM_MAX = 0.58, WASH = 244;
   function scrimA(px) {
     if (!px || !px.length) return null;
-    const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-    const lum = px.map((p) => 0.2126 * lin(p[0]) + 0.7152 * lin(p[1]) + 0.0722 * lin(p[2])).sort((a, b) => a - b);
-    const L = lum[Math.floor(lum.length * 0.3)];
-    const a = L >= SCRIM_TARGET ? SCRIM_MIN : (SCRIM_TARGET - L) / (1 - L);
-    return Math.round(Math.max(SCRIM_MIN, Math.min(SCRIM_MAX, a)) * 100) / 100;
+    const g = grey(lumAt(px, 0.3)), t = grey(SCRIM_TARGET);
+    const a = g >= t ? SCRIM_MIN : Math.ceil(100 * (t - g) / (WASH - g)) / 100;
+    return Math.max(SCRIM_MIN, Math.min(SCRIM_MAX, a));
   }
+  // Dark mode, the other way round: how strong the dark wash (rgb(12 12 14)) at the top of the screen has to be for the light
+  // words to read at 4.5:1 on 70% of the picture. 0.42 is the usual one, and only a bright picture needs more.
+  function dimA(px) {
+    if (!px || !px.length) return null;
+    const g = grey(lumAt(px, 0.7)), t = grey(0.15);
+    return Math.max(0.42, Math.min(0.70, g <= t ? 0 : Math.ceil(100 * (g - t) / (g - 12)) / 100));
+  }
+  function plainWords() { ["--scrim-a", "--dim-a"].forEach((n) => root.style.removeProperty(n)); root.removeAttribute("data-wall-dark"); }
   function tint(url) {
     const seq = ++tintSeq;
-    if (!url) { root.style.removeProperty("--tint"); root.style.removeProperty("--scrim-a"); tones([]); return; }
+    if (!url) { root.style.removeProperty("--tint"); plainWords(); tones([]); return; }
     const img = new Image();
     img.onload = () => {
       if (seq !== tintSeq) return;                   // the wallpaper changed again while this one loaded
@@ -95,7 +121,13 @@
         const x = c.getContext("2d"); x.drawImage(img, 0, 0, 24, 16);
         const d = x.getImageData(0, 0, 24, 16).data, px = [];
         for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2], d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11]);
-        root.style.setProperty("--scrim-a", String(scrimA(px)));
+        // the words are judged on the part this screen shows: a phone sees the middle third of a wide picture
+        x.drawImage(img, ...shown(img.naturalWidth, img.naturalHeight, window.innerWidth, window.innerHeight), 0, 0, 24, 16);
+        const v = x.getImageData(0, 0, 24, 16).data, seen = [];
+        for (let i = 0; i < v.length; i += 4) seen.push([v[i], v[i + 1], v[i + 2]]);
+        root.style.setProperty("--scrim-a", String(scrimA(seen)));
+        root.style.setProperty("--dim-a", String(dimA(seen)));
+        root.toggleAttribute("data-wall-dark", wallDark(seen));
         px.sort((a, b) => b[3] - a[3]);
         const top = px.slice(0, Math.ceil(px.length / 3)), avg = (k) => Math.round(top.reduce((s, p) => s + p[k], 0) / top.length);
         root.style.setProperty("--tint", `rgb(${avg(0)} ${avg(1)} ${avg(2)})`);
@@ -105,7 +137,7 @@
         document.querySelectorAll("[data-swatches]").forEach((el) => {
           el.replaceChildren(...pick.map((p) => { const i = document.createElement("i"); i.style.setProperty("background", `rgb(${p[0]} ${p[1]} ${p[2]})`); return i; }));
         });
-      } catch (e) { root.style.removeProperty("--scrim-a"); tones([]); /* a picture the browser can't read keeps the neutral glass and wash */ }
+      } catch (e) { plainWords(); tones([]); /* a picture the browser can't read keeps the neutral glass and wash */ }
     };
     img.src = url;
   }
@@ -233,7 +265,7 @@
 
   // the Appearance card on the You page (home.js and app.js call this with an empty element)
   window.SonoLook = {
-    _scrimA: scrimA,                                  // for the tests (tests/test_look_scrim.py)
+    _scrimA: scrimA, _dimA: dimA, _wallDark: wallDark, _shown: shown,   // for the tests (tests/test_look_scrim.py)
     // switch to this listener's look ("" = signed out: the plain default look, and the device forgets who was here)
     use(name) {
       name = String(name || "");
