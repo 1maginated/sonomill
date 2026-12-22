@@ -68,7 +68,7 @@ class MovedCore(TempCase):
         reg = Path(self.tmp) / "users.json"
         reg.write_text(json.dumps({"multiuser": True, "users": [
             {"uid": "u1", "role": "owner", "display": "A"},
-            {"uid": "u2", "role": "listener", "display": "B", "features": {"mixes": True, "digest": False}}]}), encoding="utf-8")
+            {"uid": "u2", "role": "user", "display": "B", "nd_user_id": "nd-2", "features": {"mixes": True, "digest": False}}]}), encoding="utf-8")
         got = {f: self.run_py(REPO / "users.py", "others", f, SONO_USERS=str(reg)).stdout.split() for f in ("mixes", "digest")}
         self.assertEqual(got, {"mixes": ["u2"], "digest": []})
 

@@ -21,7 +21,7 @@ for p in (ROOT, ROOT / "tests"):
 from _fixtures import TempCase  # noqa: E402
 from sonomill.mixes import video_mixes as mixlist  # noqa: E402
 from sonomill.tags import songid  # noqa: E402
-from sonomill.core import users  # noqa: E402
+from sonomill.core import ndread, users  # noqa: E402,F401  (ndread loaded, so a test can put a stand-in in its place)
 from sonomill.listening import mixsongs, skipdata, taste, ytlistens  # noqa: E402
 
 T0 = 1_797_000_000.0

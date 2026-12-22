@@ -710,7 +710,8 @@ with any check still to run on the server named.
          `sonomill/tags/`, admin_setup in `sonomill/settings/`, and audiomuse_client (now `audiomuse`) and audiomuse_setup
          in `sonomill/mixes/`. Step 5: the scheduler in `sonomill/ops/`; Docker and `sonomill run` still start it by its
          old name. Step 6, the parts every script reads, goes to the new `sonomill/core/`: durable, config_lock, dbsnap,
-         safepath, songkey and sonokeys first. Next: users and ndread, the last two. sonopaths.py and setup.py stay in the root, and so do updater.py
+         safepath, songkey and sonokeys (#390), then users and ndread. That was the last one: the root holds only entry
+         points, stand-ins, config examples and docs, and the stand-ins go after the next stable release. sonopaths.py and setup.py stay in the root, and so do updater.py
          and updatecheck.py on purpose: the updater must be able to start and roll back whatever state the package is in.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.

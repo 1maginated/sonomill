@@ -64,6 +64,13 @@ class PackagedHome(unittest.TestCase):
     def test_my_music(self):
         self.ok("sonoweb", "mydash:_admin")
 
+    def test_listeners_and_keys_are_the_home_folders_own(self):
+        r = self.py("-c", "import sys; sys.path.append(sys.argv[1])\nfrom sonomill.core import sonokeys, users\n"
+                    "print(users.CONFIG); print(users.SECRETS); print(sonokeys.store_file())", str(self.home))
+        home = self.home.resolve()
+        self.assertEqual([Path(x).resolve() for x in r.stdout.split("\n") if x],
+                         [home / "users.json", home / "users.secrets.json", home / "dashboard" / "keys.secrets.json"], r.stderr[-800:])
+
     def test_every_dashboard_panel_loads(self):
         self.ok("dashboard", ",".join("panels." + p.stem for p in sorted((self.home / "dashboard" / "panels").glob("*.py"))
                                       if p.stem != "__init__"))

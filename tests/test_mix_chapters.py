@@ -23,6 +23,7 @@ for p in (ROOT, ROOT / "tests"):
 from _fixtures import TempCase  # noqa: E402
 from sonomill.tags import formats  # noqa: E402
 from sonomill.audio import mix_detect as md  # noqa: E402
+from sonomill.core import ndread  # noqa: E402,F401  (loaded, so a test can put a stand-in in its place)
 
 
 class Tags(dict):
