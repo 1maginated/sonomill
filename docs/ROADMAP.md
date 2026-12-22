@@ -644,7 +644,9 @@ with any check still to run on the server named.
          Same site design and tokens, no new colours. (Should)
          *README part built 19 Dec:* the owner picked the README's three screenshots; they are now one designed
          banner (`docs/media/sonomill-banner.webp`, drawn by `design-system/scripts/readme-banner/banner.py`).
-         *Hero line built 22 Dec* (PR #354): "The Navidrome companion." on two lines. Still open: the animated cards.
+         *Hero line built 22 Dec* (PR #354): "The Navidrome companion." on two lines. The owner's pictures (22 Dec)
+         show that the screenshots pointed at were the README's three, so with the banner above 31c is built. Browser
+         check of the hero **[PC]**.
 11. Promo video, paused until about 19 Dec (PR #127). G4 launch waits for 31 and 11.
 48. Existing music libraries (owner, 16 Dec: "a section for users who already have music"). Today Mixes, genres and
     the tag jobs read MP3s only, cover and tag jobs touch only songs Sonomill added, and listeners can't share one
@@ -960,7 +962,7 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   56's later parts (#350), 63's one place for a hosted service (#357), 70 (#351), 71 for fpcalc (#352) and 72 (#355).
   73 is PR #358.
 - From the owner's marked-up pictures: Discovery at full width and no sideways scrollbar in the side menu (#353), and
-  31c's hero line (#354). The rest of the marked spots were already fixed.
+  31c's hero line (#354), which finishes 31c. The rest of the marked spots were already fixed.
 - 65b (preview the onboarding) is PR #360. Next in the cloud: 69 steps 2 and 3, once Home is timed on the owner's server.
   #349 to #357 still need their browser checks **[PC]**.
 
