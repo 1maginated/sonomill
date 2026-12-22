@@ -135,7 +135,8 @@ class Related(te.Base):
 
 class RadioPaths(unittest.TestCase):
     def test_sources_song_gets_its_real_path(self):
-        import radio, extsources
+        import extsources
+        from sonomill.mixes import radio
         with mock.patch.object(extsources, "library_rel", lambda k, cfg=None: "Sources/SoundCloud/%s.mp3" % k):
             self.assertEqual(radio._track_path("sc-5"), "Sources/SoundCloud/sc-5.mp3")
             self.assertEqual(radio._track_path("dQw4w9WgXcQ"), radio.PREFIX + "dQw4w9WgXcQ.mp3")
@@ -145,7 +146,7 @@ class RadioPaths(unittest.TestCase):
 
 class NspPool(unittest.TestCase):
     def test_older_pool_is_replaced_not_wrapped_twice(self):
-        n = load_script("nsp-pool.py", "nsp_pool_under_test")
+        n = load_script("sonomill/mixes/owner_pool.py", "nsp_pool_under_test")
         old = {"any": [{"startsWith": {"filepath": "FULL PLAYLIST V2/"}}, {"startsWith": {"filepath": "Discovery Trial/"}}]}
         new = {"any": old["any"] + [{"startsWith": {"filepath": "Sources/"}}]}
         obj = {"name": "Never Played", "all": [old, {"all": [{"lt": {"playCount": 1}}]}]}
@@ -248,7 +249,7 @@ class DiscoverySourceSeeds(tdp.PlanCase):
         self.assertIn("no related songs on its platform", skipped)
 
     def test_seed_ladder_sends_source_keys_aside(self):
-        import radio
+        from sonomill.mixes import radio
         out = []
         with mock.patch.object(radio, "read_plays", return_value=[]), \
              mock.patch.object(radio, "pick_seeds", return_value=([("sc-1", 5.0), (tdp.vid(1), 4.0), ("junk", 3.0)], set(), 3)), \

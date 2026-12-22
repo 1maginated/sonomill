@@ -188,7 +188,7 @@ def _view(raw, info, owner):
 
 def _mixplan():
     import importlib
-    import mixplan
+    from sonomill.mixes import plan as mixplan
     return mixplan if hasattr(mixplan, "activity_tags") else importlib.reload(mixplan)
 
 

@@ -15,7 +15,7 @@ from _fixtures import TempCase  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-import mixlist  # noqa: E402
+from sonomill.mixes import video_mixes as mixlist  # noqa: E402
 
 LIST = "YouTube mixes.m3u8"
 

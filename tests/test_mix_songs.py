@@ -19,8 +19,8 @@ for p in (ROOT, ROOT / "tests"):
         sys.path.insert(0, str(p))
 
 from _fixtures import TempCase  # noqa: E402
-import mixlist  # noqa: E402
-import songid  # noqa: E402
+from sonomill.mixes import video_mixes as mixlist  # noqa: E402
+from sonomill.tags import songid  # noqa: E402
 import users  # noqa: E402
 from sonomill.listening import mixsongs, skipdata, taste, ytlistens  # noqa: E402
 

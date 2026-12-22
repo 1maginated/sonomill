@@ -79,7 +79,7 @@ class BrainBuild(unittest.TestCase):
         fake.analyse = lambda now, count, keep_all=False: fake.LAST_ROWS.__setitem__(slice(None), rows)
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(sys.modules, {"sonomill.discovery.recommend": fake}), \
                 mock.patch.object(_SD, "recommend", fake, create=True):
-            import brain
+            from sonomill.mixes import brain
             with mock.patch.object(brain, "SCORES", Path(d) / "brain-scores.json"), \
                     mock.patch.object(brain, "OUT", Path(d)), \
                     mock.patch.object(brain, "CALIBRATE", enabled), \
@@ -112,7 +112,7 @@ class BrainBuild(unittest.TestCase):
 
 class Preview(unittest.TestCase):
     def test_preview_writes_nothing_and_shows_both_orders(self):
-        import brain
+        from sonomill.mixes import brain
         rows = [{"id": sid, "score": -n, "plays": 1 if sid in PLAYS else 0, "genres": GEN[sid]}
                 for n, sid in enumerate(RANKED)][::-1]
         with tempfile.TemporaryDirectory() as d, mock.patch.object(brain, "SCORES", Path(d) / "s.json"), \

@@ -245,7 +245,7 @@ def main():
             continue
         todo.append((stem, path))
     try:
-        import songid
+        from sonomill.tags import songid
         fam = songid.family_map()
     except Exception:
         fam = {}

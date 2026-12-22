@@ -83,9 +83,9 @@ class MovedDiscoveryTest(unittest.TestCase):
 
     def test_callers_start_modules_not_files(self):
         # the old files go after the next stable release, so code that starts these runs the module
-        self.assertIn('"-m", DISCOVERY_MOD', (REPO / "daily-mixes.py").read_text(encoding="utf-8"))
+        self.assertIn('"-m", DISCOVERY_MOD', (REPO / "sonomill/mixes/daily.py").read_text(encoding="utf-8"))
         self.assertIn('"-m", "sonomill.discovery.engine", "promote"', (REPO / "sync.py").read_text(encoding="utf-8"))
-        self.assertIn('"-m", CURATOR]', (REPO / "brainreg.py").read_text(encoding="utf-8"))
+        self.assertIn('"-m", CURATOR]', (REPO / "sonomill/mixes/brain_lists.py").read_text(encoding="utf-8"))
         self.assertIn('"sonomill/discovery/curator.py"', (REPO / "sonomill" / "models" / "local.py").read_text(encoding="utf-8"))
 
     def test_packaged(self):

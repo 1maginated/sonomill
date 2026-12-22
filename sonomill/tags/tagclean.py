@@ -42,7 +42,7 @@ def split(title, channel):
         title = clean_title(title)
     except Exception:
         pass
-    import songid
+    from sonomill.tags import songid
     artist, song = songid.split_title(title, channel)
     return (artist or channel or "").strip(), (song or title or "").strip()
 

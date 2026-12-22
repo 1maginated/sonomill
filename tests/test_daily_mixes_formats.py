@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
-_spec = importlib.util.spec_from_file_location("daily_mixes_formats_test", ROOT / "daily-mixes.py")
+_spec = importlib.util.spec_from_file_location("daily_mixes_formats_test", ROOT / "sonomill" / "mixes" / "daily.py")
 DM = importlib.util.module_from_spec(_spec)
 try:
     _spec.loader.exec_module(DM)

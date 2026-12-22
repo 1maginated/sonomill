@@ -25,7 +25,7 @@ def tail(path, n=5):
 def main():
     ok = True
     url = os.environ.get("SONO_NAVIDROME_URL") or "http://%s:4533" % sonopaths.TAILSCALE_IP
-    import brain_radio
+    from sonomill.mixes import brain_radio
     for name, fn in (("owner login", lambda: brain_radio.server_login()),
                      ("service login", lambda: ND(url, *nd_admin.service_login()))):
         try:

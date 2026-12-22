@@ -247,7 +247,7 @@ def analyse(now, count, keep_all=False, uid=None):
     # original here, and the lanes hold one version of a song. No songid data = exactly the old behaviour.
     families, carried = {}, set()
     try:
-        import songid
+        from sonomill.tags import songid
         families = songid.family_map(uid)
         starred = {sid for sid, a in annotations.items() if a["starred"]}
         carried = songid.carry_likes(starred, songid.original_map(uid)) - starred
@@ -435,7 +435,7 @@ def analyse(now, count, keep_all=False, uid=None):
     explore_n = max(2, count - familiar_n - hidden_n)
     picks = rows
     if families:   # rows are best first, so each song keeps its best-scored version
-        import songid
+        from sonomill.tags import songid
         picks = songid.one_per_family(rows, families, key=lambda r: r["id"])
     familiar = choose(picks, familiar_n, [], index, matrix, max(3, familiar_n // 2))
     used = {r["id"] for r in familiar}

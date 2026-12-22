@@ -583,7 +583,7 @@ def _tempo_prefs(uid):
     daily-mixes.py reads the same file (users.state_dir()/listener-prefs.json)."""
     p = (_read_json(_prefs_file(uid), {}) or {}).get("tempo_in_mixes")
     try:
-        import mixplan
+        from sonomill.mixes import plan as mixplan
         import sonopaths
         from sonomill.audio import tempo_tags
         st = tempo_tags.settings(mixplan.read_config(sonopaths.CONFIG_FILE))
@@ -598,8 +598,8 @@ def _video_prefs(uid):
     video_asked is False until they pick, so Home asks them once (owner, 18 Dec 2026: each listener decides)."""
     p = (_read_json(_prefs_file(uid), {}) or {}).get("video_mixes")
     try:
-        import mixlist
-        import mixplan
+        from sonomill.mixes import video_mixes as mixlist
+        from sonomill.mixes import plan as mixplan
         import sonopaths
         default = mixlist.video_default(mixplan.read_config(sonopaths.CONFIG_FILE))
     except Exception:

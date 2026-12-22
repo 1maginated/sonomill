@@ -15,7 +15,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
-import mixrefresh as MR  # noqa: E402
+from sonomill.mixes import refresh as MR  # noqa: E402
 from sonoweb import mydash, ndclient, playlistweb as P  # noqa: E402
 from test_mix_tracklist import Err, FakeSub  # noqa: E402
 
@@ -105,7 +105,7 @@ def load_daily_mixes():
             m.id3 = id3
             fake = {"mutagen": m, "mutagen.id3": id3}
     with mock.patch.dict(sys.modules, fake):
-        spec = importlib.util.spec_from_file_location("daily_mixes_for_refresh", ROOT / "daily-mixes.py")
+        spec = importlib.util.spec_from_file_location("daily_mixes_for_refresh", ROOT / "sonomill" / "mixes" / "daily.py")
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
     return mod

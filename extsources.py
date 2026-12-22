@@ -60,7 +60,7 @@ from pathlib import Path
 import sonopaths
 
 try:
-    import songid                                   # the one YouTube/SoundCloud title splitter (AGENT_CONTEXT.md)
+    from sonomill.tags import songid                                   # the one YouTube/SoundCloud title splitter (AGENT_CONTEXT.md)
 except Exception:                                   # pragma: no cover - a stripped-down install
     songid = None
 

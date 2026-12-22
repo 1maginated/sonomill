@@ -257,7 +257,7 @@ def scan(lib, main_dir, bad=None, ignore=(), songid=None, clock=time.time, reade
     # same song, different audio (songid's rules; copies already listed are left out)
     if songid is None:
         try:
-            import songid as songid  # noqa: PLW0127
+            from sonomill.tags import songid  # noqa: PLW0127
         except Exception:
             songid = None
     if songid is not None and tagged:

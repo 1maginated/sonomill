@@ -16,8 +16,11 @@ class MovedAccounts(unittest.TestCase):
         for old, m in SCRIPTS.items():
             text = (REPO / old).read_text(encoding="utf-8")
             self.assertIn('runpy.run_module("sonomill.accounts.%s", run_name="__main__", alter_sys=True)' % m, text, old)
-            self.assertLess(len(text.splitlines()), 15, old)
+            self.assertLess(len(text.splitlines()), 16, old)
             spec = importlib.util.spec_from_file_location("old_" + m, REPO / old)
+            if old == "shared_collections.py":      # the original server's own copy of daily-mixes.py imports it by this name
+                self.assertIn('sys.modules[__name__] = importlib.import_module("sonomill.accounts.shared")', text)
+                continue
             with self.assertRaises(ImportError, msg=old):
                 spec.loader.exec_module(importlib.util.module_from_spec(spec))
 

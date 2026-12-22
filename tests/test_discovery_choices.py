@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sonomill.mixes  # noqa: E402
 from sonomill.discovery import choices  # noqa: E402
 from sonomill.discovery import engine as eng  # noqa: E402
 
@@ -110,7 +111,7 @@ class Judge(unittest.TestCase):
 class SeedLadder(unittest.TestCase):
     def test_kept_picks_seed_after_plays(self):
         radio = types.SimpleNamespace(read_plays=lambda uid=None: [], pick_seeds=lambda plays, now: ([("pppppppppp1", 2.0)], [], 0))
-        with mock.patch.dict(sys.modules, {"radio": radio}), \
+        with mock.patch.object(sonomill.mixes, "radio", radio, create=True), \
              mock.patch.object(eng, "_starred_ids", return_value=["sssssssssss"]), \
              mock.patch.object(eng, "_playlist_adds", return_value=[]):
             got = eng.seed_ladder(0, n=5, kept=[A, "not-an-id"])

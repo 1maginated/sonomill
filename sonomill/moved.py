@@ -84,6 +84,18 @@ MOVED = {
     "set-nd-login.py": "sonomill.accounts.set_login",
     "shared_collections.py": "sonomill.accounts.shared",
     "users-admin.py": "sonomill.accounts.admin",
+    # 22 Dec 2026, twelfth area: mixes, Radio and the brain (sonomill/mixes/), and song identity (sonomill/tags/)
+    "brain.py": "sonomill.mixes.brain",
+    "brain_radio.py": "sonomill.mixes.brain_radio",
+    "brainreg.py": "sonomill.mixes.brain_lists",
+    "daily-mixes.py": "sonomill.mixes.daily",
+    "freshness.py": "sonomill.mixes.freshness",
+    "mixlist.py": "sonomill.mixes.video_mixes",
+    "mixplan.py": "sonomill.mixes.plan",
+    "mixrefresh.py": "sonomill.mixes.refresh",
+    "nsp-pool.py": "sonomill.mixes.owner_pool",
+    "radio.py": "sonomill.mixes.radio",
+    "songid.py": "sonomill.tags.songid",
 }
 
 

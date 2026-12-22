@@ -55,7 +55,7 @@ def mixes(path=None):
     if not items:
         return {}
     try:
-        import mixlist
+        from sonomill.mixes import video_mixes as mixlist
         keep = mixlist.video_mix_stems()
     except Exception:
         return {}
@@ -74,7 +74,7 @@ def clean_title(raw):
 
 def segments(item):
     """[(start, end, artist, title)] of a mix's chapters that name a song."""
-    import songid
+    from sonomill.tags import songid
     total = float(item.get("seconds") or 0)
     marks = []
     for row in item["chapters"]:
@@ -179,7 +179,7 @@ def _browser_plays(uid, wanted, server):
     play of that song in ytlistens, and one next to a scrobble of the same mix is that same play."""
     try:
         from sonomill.listening import ytlistens
-        import songid
+        from sonomill.tags import songid
         if not ytlistens.ENABLED:
             return []
         rows = ytlistens.read_listens(uid=uid)
@@ -226,8 +226,8 @@ def _heard(now=None, uid=None):
         wanted = mixes()
         plays = _evidence(uid, wanted, now) if wanted else []
         if plays:
-            import mixlist
-            import songid
+            from sonomill.mixes import video_mixes as mixlist
+            from sonomill.tags import songid
             lib = songid.Library(songid.load_library(uid=uid))
             skip = mixlist.stems()
             segs = {k: [(s, e, a, t, match_chapter(lib, a, t, wanted[k].get("artist") or "", skip)) for s, e, a, t in segments(wanted[k])]
@@ -267,8 +267,8 @@ def main():
     if not found:
         print("mixsongs: no video mix with chapters yet (mix-detect fills %s each night)" % CHAPTERS)
         return 0
-    import mixlist
-    import songid
+    from sonomill.mixes import video_mixes as mixlist
+    from sonomill.tags import songid
     lib, skip = songid.Library(songid.load_library()), mixlist.stems()
     for key, item in sorted(found.items(), key=lambda kv: kv[1].get("title") or ""):
         segs = segments(item)

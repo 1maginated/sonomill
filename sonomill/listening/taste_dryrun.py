@@ -64,7 +64,7 @@ def spearman(a, b):
 def todays_mixes(r_old, r_new):
     """How today's Daily mix lists (daily-mixes-state.json) would score under each brain: mean weight 0.45..1.75."""
     try:
-        import brain
+        from sonomill.mixes import brain
         state = json.loads(brain.MIX_STATE.read_text(encoding="utf-8"))
     except Exception as e:
         return [], "today's Daily mix lists not readable (%s)" % type(e).__name__
@@ -144,7 +144,7 @@ def pct(x):
 
 def main():
     import digest
-    import radio
+    from sonomill.mixes import radio
     import users
     t0 = time.time()
     now = time.time()

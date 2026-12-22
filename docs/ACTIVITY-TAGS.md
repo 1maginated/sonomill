@@ -31,7 +31,7 @@ Tags are listed in `config.json`:
 | `mix` | `true` gives the tag its own `Daily - <name>` mix. A `high` tag's mix plays warm-up, peak, ease-off. |
 | `count`, `cooldown` | Size of that mix (default 40) and how many days a song rests after it played there (default 4). |
 
-`daily-mixes.py` (through `mixplan.py`) treats every tag as a context, never as a genre: tags are left out when it
+`sonomill/mixes/daily.py` (through `plan.py`) treats every tag as a context, never as a genre: tags are left out when it
 ranks a listener's top genres for the automatic genre mixes, and out of the "Genre Blends" and "Off the Beaten Path"
 themes.
 

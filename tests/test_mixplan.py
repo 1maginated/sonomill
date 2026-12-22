@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import mixplan as mp  # noqa: E402
+from sonomill.mixes import plan as mp  # noqa: E402
 
 COUNTS = {"phonk": 300, "gym": 900, "pop": 200, "hip hop": 150, "rock": 60, "jazz": 45, "lo-fi": 12, "brazilian funk": 100}
 SPELL = {k: k.title() for k in COUNTS}

@@ -31,7 +31,7 @@ Measured on 2,371 library songs (19 Nov):
 | Titles of the form "Artist - Title" | 1,582 | artist words may sit in the title on either side |
 | Video mixes of 10 min or more | 33 | still songs to the library, but 34 detected mixes, likely mixes and loops are kept out of the Daily mixes, Radio, Brain Radio and the brain's lists (`mixlist.py`, PL-02) |
 
-## 3. The identity rule (`songid.py`)
+## 3. The identity rule (`sonomill/tags/songid.py`)
 
 1. **Fold** the text: Unicode NFKD, case-fold, `_` becomes a space, `×` becomes ` x `. Degree words before a tempo word are dropped ("ultra slowed" becomes "slowed"), because uploaders use them inconsistently; the tier is measured instead (step 2b).
 2. **Version key** = tempo family (none, slowed, sped or nightcore), plus structure tags, plus effects (reverb, bass boost, 8D).
@@ -94,7 +94,7 @@ Measured on 2,371 library songs (19 Nov):
   - a starred version also stars its original in recommendations and the taste layer (`carry_likes()`); a starred
     original does not star its versions;
   - an unplayed version of a song you play is not "hidden in your library" in `recommend.py` either.
-  - `python songid.py --links` writes `digest\version-links.tsv` (version, original, measured tier).
+  - `python -m sonomill.tags.songid --links` writes `digest\version-links.tsv` (version, original, measured tier).
 - **Ultra slowed versus super slowed versus slowed** are told apart by measured speed, not by the words (section 3, step 2b). Until a song has a measurement, only its duration separates tiers. So two unmeasured uploads of different speeds but similar length can still be taken as the same version.
 - **Edits.** "(anime edit)" and "(radio edit)" both make an `edit` version. If an anime "edit" usually means the same audio under a video edit, drop `edit` from the bracket tags.
 - **Library duplicates** (46 groups) split plays between copies. Cleaning them up is an owner decision that touches files, and it is not part of this work.
@@ -109,8 +109,8 @@ Measured on 2,371 library songs (19 Nov):
 
 ## 8. How to check it
 
-- `python songid.py "<title>" "<artist>"` shows how one title parses.
-- `python songid.py --report` writes `digest\songid-report.md` and changes nothing else. It covers browser outcomes, version splits, near matches, Discovery overlaps and library duplicates.
+- `python -m sonomill.tags.songid "<title>" "<artist>"` shows how one title parses.
+- `python -m sonomill.tags.songid --report` writes `digest\songid-report.md` and changes nothing else. It covers browser outcomes, version splits, near matches, Discovery overlaps and library duplicates.
 - `python ytlistens.py --no-write` prints counts without writing the candidate file.
 - `python skipdata.py` shows starts by source.
 - `python nowplaying_poll.py` does one poll and prints what is playing.

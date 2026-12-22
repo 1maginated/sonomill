@@ -9,7 +9,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import songid      # noqa: E402
+from sonomill.tags import songid      # noqa: E402
 from sonomill.listening import ytlistens   # noqa: E402
 
 MIX, SINGLE, NEW = "MIXmixMIX01", "SNGsngSNG01", "NEWnewNEW01"     # 11-character video ids

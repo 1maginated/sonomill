@@ -486,6 +486,7 @@ class Setup(unittest.TestCase):
     def test_dry_run_prints_no_secret(self):
         import io
         from contextlib import redirect_stdout
+        import sonomill.accounts.navidrome  # noqa: F401  (loaded first, so there is something to patch when this test runs alone)
         fake = mock.Mock(service_login=mock.Mock(return_value=("svcuser", "S3CRETPW")), admin_login=mock.Mock())
         tmp = Path(tempfile.mkdtemp(prefix="amset-"))
         try:

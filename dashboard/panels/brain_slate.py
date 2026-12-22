@@ -5,7 +5,7 @@ import common as c
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
 try:
-    import brainreg as R
+    from sonomill.mixes import brain_lists as R
 except Exception:           # the panel must still draw if the registry module is broken
     R = None
 

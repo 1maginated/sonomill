@@ -183,7 +183,7 @@ def tracks(s, pid, err):
 def refresh_state(user, name):
     """28c: can this listener refresh this mix now? -> None when the mix isn't one that can be refreshed, else
     {left: refreshes left today, pending: a refresh is on its way}."""
-    import mixrefresh
+    from sonomill.mixes import refresh as mixrefresh
     if not user.get("uid") or not mixrefresh.refreshable(name):
         return None
     try:
@@ -195,7 +195,7 @@ def refresh_state(user, name):
 
 def refresh(s, body, err, log=lambda m: None):
     """28c: "Refresh now" on one of the listener's Daily mixes."""
-    import mixrefresh
+    from sonomill.mixes import refresh as mixrefresh
     pid = str(body.get("playlist") or "")
     if not LIST_RE.match(pid):
         raise err(400, "Pick a playlist.")
