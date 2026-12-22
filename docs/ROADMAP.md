@@ -485,6 +485,11 @@ with any check still to run on the server named.
     41f. Build-your-own automations (added 17 Dec): simple when-this-then-that rules, for example "when a new album
          arrives, tag it and add it to a playlist" or "when a followed playlist changes, sync it", built on the
          scheduler behind Settings > Schedule. Done when an admin makes a rule without editing a file. (Could)
+         **Step 1 built** (22 Dec): Settings > Schedule > Automations. When new songs arrive (by artist, title, album, genre
+         or whole albums only) or a job fails or finishes, add the songs to a Navidrome playlist, send a phone alert, or start
+         the sync or a backup (`sonomill/ops/automations.py`). The dashboard checks every 5 minutes, so it works the same with
+         the built-in scheduler and with Windows tasks. Followed playlists already sync by themselves. Step 2: a tag as an
+         action, through the activity tags' own writer and undo. Browser check and one rule on the real server **[PC]**.
 44. Admin first-run setup guide (owner, 15 Dec: "very simple onboarding for admins ... when the admin opens the admin
     dashboard for the first time"). Plan in [designs/admin-onboarding.md](designs/admin-onboarding.md), found by running a
     fresh install: a Get started page and Overview card that open by themselves only on a new install, with four required

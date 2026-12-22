@@ -49,6 +49,7 @@ export const SETTINGS_INDEX = [
     { page: 'settings', tab: 'connect', icon: 'network', name: 'Connections', desc: 'How listeners reach this server (home network, Tailscale, Funnel or your own domain), who can open the Admin tab, sign-in limits and the fast song path.' },
     { page: 'settings', tab: 'worker', icon: 'bot', name: 'Worker', desc: 'The helper on another computer: when it may run, pause, freeing its memory, pairing, and what falls back to the server.' },
     { page: 'settings', tab: 'schedule', icon: 'clock', name: 'Job times', desc: 'When the nightly digest, AI covers, backup and the other jobs run, or switch one off.' },
+    { page: 'settings', tab: 'schedule', icon: 'zap', name: 'Automations', desc: 'Your own rules: when new songs arrive or a job ends, add to a playlist, send a phone alert or start a job.' },
     { page: 'settings', tab: 'storage', icon: 'hard-drive', name: 'Storage and backups', desc: 'Where music, data and backups live, the free space that stops jobs, and how many backups are kept.' },
     { page: 'settings', tab: 'alerts', icon: 'bell', name: 'Alerts', desc: 'Which problems reach your phone, how often you are reminded, a test message and the ntfy setup.' },
     { page: 'settings', tab: 'keys', icon: 'lock', name: 'Services and keys', desc: 'Your own API keys and contact details for MusicBrainz, Last.fm and AI services.' },
@@ -254,9 +255,14 @@ export function mount(root, ctx) {
     return () => { gone = true; if (dispose) dispose(); };
   }
   if (t === 'schedule') {                   // 14 Dec 2026: Settings > Schedule, the job times (pages/schedulesettings.js, roadmap 41a)
-    let dispose = null, gone = false;
-    import('./schedulesettings.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
-    return () => { gone = true; if (dispose) dispose(); };
+    // 22 Dec 2026 (roadmap 41f): Automations, the "when this happens, do that" rules, on a card under them (pages/automations.js)
+    const times = document.createElement('div'), rules = document.createElement('div');
+    root.replaceChildren(times, rules);
+    const off = [];
+    let gone = false;
+    import('./schedulesettings.js').then(m => { if (!gone) off.push(m.mount(times, ctx)); });
+    import('./automations.js').then(m => { if (!gone) off.push(m.mount(rules, ctx)); });
+    return () => { gone = true; off.forEach(f => f && f()); };
   }
   if (t === 'keys') {                       // 2 Dec 2026: Services and keys (pages/keys.js, loaded only when opened)
     let dispose = null, gone = false;
