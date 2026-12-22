@@ -204,6 +204,33 @@ class Panel(Base):
             d = P.get()["data"]
             self.assertEqual((d["needs"]["helper"], d["needs"]["key"], d["problem"]), (True, True, ""))
 
+    def test_the_user_key_is_asked_for_and_sent(self):
+        S.report_path(self.dig).write_text(json.dumps({"at": 1, "items": [], "problem": S.NO_USER_KEY}), encoding="utf-8")
+        with mock.patch.object(S, "fpcalc_path", return_value="/x"), mock.patch.object(S, "api_key", return_value="k"):
+            with mock.patch.object(S, "user_key", return_value=""):
+                d = P.get()["data"]
+                self.assertEqual((d["needs"]["user_key"], d["problem"]), (False, S.NO_USER_KEY))
+            with mock.patch.object(S, "user_key", return_value="mine"):
+                self.assertEqual(P.get()["data"]["problem"], "")
+        sent = []
+        post = lambda url, form: sent.append(form) or {"status": "ok", "results": []}   # noqa: E731
+        S.lookup(200, "fp", "app", post=post, user="mine")
+        S.lookup(200, "fp", "app", post=post, user="")
+        self.assertEqual([f.get("user") for f in sent], ["mine", None])
+        with self.assertRaises(S.KeyRefused) as e:
+            S.lookup(200, "fp", "app", user="", post=lambda u, f: {"status": "error", "error": {"code": 21, "message": "user key required"}})
+        self.assertEqual(str(e.exception), S.NO_USER_KEY)
+
+    def test_acoustids_reason_is_read_from_an_error_answer(self):
+        import io
+        import urllib.error
+        err = lambda body: urllib.error.HTTPError(S.API, 400, "Bad Request", {}, io.BytesIO(body))   # noqa: E731
+        with mock.patch.object(S.urllib.request, "urlopen", side_effect=err(b'{"status": "error", "error": {"code": 4, "message": "invalid API key"}}')):
+            with self.assertRaises(S.KeyRefused):
+                S.lookup(200, "fp", "app", user="x")
+        with mock.patch.object(S.urllib.request, "urlopen", side_effect=err(b"<html>")), self.assertRaises(urllib.error.HTTPError):
+            S.lookup(200, "fp", "app", user="x")
+
     def test_get_it_asks_first(self):
         from sonomill.ops import fpcalc
         with mock.patch.object(S, "fpcalc_path", return_value=None), mock.patch.object(S, "api_key", return_value=""), \

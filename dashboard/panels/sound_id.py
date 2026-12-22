@@ -7,7 +7,7 @@ runs that scan in the background (it sends fingerprints to AcoustID and writes n
 writes the accepted suggestions through sonomill.tags.soundid.apply, only into songs the 48c switch lets Sonomill write
 and only when a file hasn't changed since the scan; Undo puts the old tags back. Dismiss keeps a suggestion off the list.
 A scan needs two things, shown on the page until both are there: the program fpcalc (Get it fetches the official release,
-sonomill/ops/fpcalc.py) and an AcoustID key.
+sonomill/ops/fpcalc.py) and an AcoustID key. From 1 January 2027 AcoustID wants the owner's own user key with it.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -67,14 +67,15 @@ def _tail(n=6):
 def _needs(sid):
     """What a scan needs and whether it's there: the fpcalc program and the AcoustID key."""
     from sonomill.ops import fpcalc
-    return {"helper": bool(sid.fpcalc_path()), "key": bool(sid.api_key()), "can_get": bool(fpcalc.release()),
+    return {"helper": bool(sid.fpcalc_path()), "key": bool(sid.api_key()), "user_key": bool(sid.user_key()), "can_get": bool(fpcalc.release()),
             "project": fpcalc.PROJECT}
 
 
 def _problem(sid, rep, needs):
     """The last scan's problem, unless it was a missing piece that is there by now."""
     text = rep.get("problem") or ""
-    if (text == sid.NO_HELPER and needs["helper"]) or (text == sid.NO_KEY and needs["key"]):
+    if (text == sid.NO_HELPER and needs["helper"]) or (text == sid.NO_KEY and needs["key"]) or (
+            text == sid.NO_USER_KEY and needs["user_key"]):
         return ""
     return text
 

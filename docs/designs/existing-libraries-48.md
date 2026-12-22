@@ -152,7 +152,9 @@ placeholder ("Track 01", "Unknown", the file's own name), it runs Chromaprint's 
 MusicBrainz recording (a match counts at score 0.85 or more and within 7 seconds of the file's length; a studio album
 is preferred for the album name), and writes `digest\sound-id.json`. Answers are cached per file in
 `digest\sound-id-cache.json`, so each song is looked up once; one run checks at most 200 songs. Needs `fpcalc` on the
-server and an AcoustID key under Settings > Services & keys; without either, the report says which is missing.
+server and an AcoustID key under Settings > Services & keys; without either, the report says which is missing. From
+1 January 2027 AcoustID also wants the person's own user key with every lookup (error 21 without it), so
+that is a second row in Services & keys and a third line on the page.
 Since 22 Dec 2026 (roadmap 71) the page lists both until they are there, and **Get it** fetches `fpcalc` from
 Chromaprint's official release (checksum pinned in `sonomill/ops/fpcalc.py`) into the `helpers` folder. Sonomill ships
 no copy: it is a separate program under the LGPL 2.1.

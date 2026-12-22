@@ -17,6 +17,8 @@ What it needs:
   * fpcalc (Chromaprint), on the PATH or at SONO_FPCALC. Without it the report says so and checks nothing.
   * an AcoustID application key, free from https://acoustid.org/new-application, pasted under Settings > Services &
     keys ("AcoustID key"). Without it the report says so and checks nothing.
+  * your own AcoustID user key ("AcoustID user key", free from https://acoustid.org/api-key). AcoustID wants it with every
+    lookup from 1 January 2027; until then a lookup without it still works.
 
 What leaves the server: the audio fingerprint and the song's length, sent to AcoustID (api.acoustid.org). No file name,
 tag or path is sent. AcoustID allows 3 requests a second; this sends at most one every 0.4 s, and remembers every answer
@@ -25,7 +27,7 @@ by file (path, size, time changed), so a song is looked up once.
     python -m sonomill.tags.soundid scan [--limit 200]    check up to N songs that need it, write the report
     python -m sonomill.tags.soundid show                  print the last report
 """
-import argparse, json, re, subprocess, sys, time, urllib.parse, urllib.request
+import argparse, json, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 API = "https://api.acoustid.org/v2/lookup"
@@ -33,6 +35,7 @@ MIN_SCORE = 0.85                 # AcoustID's own match score; below this the fi
 MAX_LENGTH_GAP = 7               # seconds between the file and the recording MusicBrainz lists
 GAP_S = 0.4
 NO_HELPER = "fpcalc (Chromaprint) isn't installed, so no song was checked."
+NO_USER_KEY = "AcoustID needs your own user key too since 1 January 2027. Add it in Settings > Services & keys (AcoustID user key)."
 NO_KEY = "No AcoustID key is set (Settings > Services & keys), so no song was checked."
 DEFAULT_LIMIT = 200
 CACHE_KEEP = 50000
@@ -54,6 +57,14 @@ def api_key():
     try:
         import sonokeys
         return (sonokeys.get("acoustid_key") or "").strip()
+    except Exception:
+        return ""
+
+
+def user_key():
+    try:
+        import sonokeys
+        return (sonokeys.get("acoustid_user_key") or "").strip()
     except Exception:
         return ""
 
@@ -84,21 +95,37 @@ def _http_post(url, form):                              # replaced in tests
     data = urllib.parse.urlencode(form).encode("ascii")
     req = urllib.request.Request(url, data=data, headers={"User-Agent": "Sonomill sound-id (+https://github.com/1maginated/sonomill)",
                                                           "Content-Type": "application/x-www-form-urlencoded"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:                 # AcoustID says what is wrong (a refused key, ...) in the error's body
+        try:
+            d = json.loads(e.read().decode("utf-8"))
+        except (OSError, ValueError):
+            d = None
+        if isinstance(d, dict) and isinstance(d.get("error"), dict):
+            return d
+        raise
 
 
 class KeyRefused(Exception):
     pass
 
 
-def lookup(length, fp, key, post=None):
-    """AcoustID's results for one fingerprint ([] when it knows none). KeyRefused when the key is rejected."""
+def lookup(length, fp, key, post=None, user=None):
+    """AcoustID's results for one fingerprint ([] when it knows none). KeyRefused when a key is rejected or missing.
+    user: the person's own AcoustID key (None = the saved one); sent when there is one."""
     post = post or _http_post
-    d = post(API, {"client": key, "duration": int(round(length)), "fingerprint": fp,
-                   "meta": "recordings releasegroups compress", "format": "json"})
+    form = {"client": key, "duration": int(round(length)), "fingerprint": fp, "meta": "recordings releasegroups compress",
+            "format": "json"}
+    user = user_key() if user is None else user
+    if user:
+        form["user"] = user
+    d = post(API, form)
     if d.get("status") != "ok":
         err = d.get("error") or {}
+        if err.get("code") == 21:                       # user_key_required, from 1 January 2027
+            raise KeyRefused(NO_USER_KEY)
         if err.get("code") in (4, 5, 6):                # invalid, missing or blocked application key
             raise KeyRefused(err.get("message") or "the AcoustID key was refused")
         raise RuntimeError(err.get("message") or "AcoustID answered with an error")
@@ -191,7 +218,7 @@ def scan(lib, digest, limit=DEFAULT_LIMIT, exe=None, key=None, files=None, read=
                     try:
                         found = best(lookup(fp[0], fp[1], key, post=post), fp[0])
                     except KeyRefused as e:
-                        report["problem"] = "AcoustID refused the key: %s" % e
+                        report["problem"] = str(e) if str(e) == NO_USER_KEY else "AcoustID refused the key: %s" % e
                         break
                     except Exception as e:
                         log("  %s: lookup failed (%s), tried again next run" % (rel, type(e).__name__))

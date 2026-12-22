@@ -37,16 +37,18 @@ function row(it, i) {
     <button type="button" class="btn" data-dismiss="${esc(it.path)}">Dismiss</button></div>`;
 }
 
-// What a scan needs, shown until both are there (roadmap 71). The program is fetched on a press; the key is typed by the owner.
+// What a scan needs, shown until all are there (roadmap 71). The program is fetched on a press; the keys are typed by the owner.
+// 22 Dec 2026: the user key too, which AcoustID wants with every lookup from 1 January 2027.
 function needsSection(n) {
-  if (!n || (n.helper && n.key)) return '';
+  if (!n || (n.helper && n.key && n.user_key)) return '';
   const line = (ok, name, text, action) => `<div class="rc-row" style="grid-template-columns:auto 1fr auto"><span>${icon(ok ? 'circle-check' : 'triangle-alert')}</span>
       <div><b>${name}</b><div class="rc-now">${ok ? 'Ready.' : text}</div></div>${ok ? '<span></span>' : action}</div>`;
   const other = 'Install Chromaprint with your system\u2019s package manager (<code>libchromaprint-tools</code> on Debian and Ubuntu, <code>chromaprint</code> on Homebrew), then reload this page.';
-  return section({ id: 'rc-needs', ic: 'list-checks', title: 'Two things first', cls: 'full', body: `<div class="rc-list">
+  return section({ id: 'rc-needs', ic: 'list-checks', title: ['', 'One thing', 'Two things', 'Three things'][[n.helper, n.key, n.user_key].filter(x => !x).length] + ' first', cls: 'full', body: `<div class="rc-list">
     ${line(n.helper, 'fpcalc', n.can_get ? `A small free program from <a href="${esc(n.project)}" target="_blank" rel="noopener">Chromaprint</a> that listens to a song and makes its fingerprint.` : other,
       n.can_get ? '<button type="button" class="btn pri" data-helper>Get it</button>' : '<span></span>')}
-    ${line(n.key, 'AcoustID key', 'Free. It lets Sonomill look a fingerprint up.', '<a class="btn" href="#/settings/keys">Add the key</a>')}</div>` });
+    ${line(n.key, 'AcoustID key', 'Free. It lets Sonomill look a fingerprint up.', '<a class="btn" href="#/settings/keys">Add the key</a>')}
+    ${line(n.user_key, 'AcoustID user key', 'Free, and your own. AcoustID needs it from 1 January 2027; scans stop finding songs without it.', '<a class="btn" href="#/settings/keys">Add the key</a>')}</div>` });
 }
 
 function recentSection(runs) {
