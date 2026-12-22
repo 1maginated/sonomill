@@ -403,7 +403,7 @@ def receiver_tokens():
 def _summary():
     cfg, err = _load()
     print("users.json     %s%s" % (CONFIG, "" if CONFIG.exists() else " (absent: built-in owner record)"))
-    print("secrets file   %s (%s)" % (SECRETS, "present" if SECRETS.exists() else "absent"))
+    print("secrets file   users.secrets.json %s" % ("present" if SECRETS.exists() else "absent"))      # not its path: code scanning
     print("multi-user     %s" % ("ON" if multiuser() else "off (all() returns the owner only)"))
     if err:
         print("LOAD ERROR     %s -> using the built-in owner record" % err)
