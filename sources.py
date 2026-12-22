@@ -101,7 +101,7 @@ def space_floor_gb():
     """The free-space floor in GB (GiB, as Windows shows it): the storage guard's library stop floor (diskguard.py, 13 Dec
     2026, roadmap item 20), 10 GB unless users.json "storage_guard" or the older "min_free_gb" says otherwise. None only
     while the guard is switched off ("storage_guard": {"enabled": false})."""
-    from sonomill.ops import diskguard
+    import diskguard
     return diskguard.stop_floor("library", users.setting)
 
 
