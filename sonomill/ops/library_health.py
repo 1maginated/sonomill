@@ -11,6 +11,8 @@ One list of what needs a look in the library, each item once, with the fix Sonom
              Roadmap 55 step 1 (21 Dec 2026): each file's quality is listed ("FLAC, lossless", "MP3, 128 kbps"), and
              when one copy is clearly better (lossless against lossy, or a lossy bitrate at least half again higher
              and 64 kbps more) the item names it as "better" and says so, so a quality upgrade is easy to spot.
+             Step 2 (22 Dec 2026): "Use the better copy" puts it in the other one's place with its history
+             (sonomill/ops/better_copy.py); a pair swapped that way is no longer listed.
   broken     a file mutagen can't read or that has no length, and every song replaygain-scan.py marked silent or
              unreadable (digest's replaygain-bad.json), with its reason.
   no_cover   no picture in the file and no cover image (cover.jpg, folder.jpg, ...) in its folder.
@@ -53,8 +55,8 @@ LENGTH_TOLERANCE_S = 3.0
 FIX = {
     "copies": "Keep one copy and move the others to the quarantine folder.",
     "same_song": "Listen to both and keep the one you want; nothing is changed for you.",
-    "same_song_better": "One copy sounds better on paper. Listen to both, and keep the better one if it's the same "
-                        "recording; nothing is changed for you.",
+    "same_song_better": "One copy sounds better on paper. Listen to both; if it's the same recording, Use the better "
+                        "copy puts it in the other one's place and keeps the plays, likes and playlists.",
     "redownload": "Download it again from YouTube; the song stays as it is until a good copy is in.",
     "replace": "Replace the file with a good copy.",
     "make_cover": "Find a cover on the Cover Art Archive, or let the cover step make one.",
@@ -179,10 +181,11 @@ def _load_json(path, default):
         return default
 
 
-def scan(lib, main_dir, bad=None, ignore=(), songid=None, clock=time.time, reader=None) -> dict:
+def scan(lib, main_dir, bad=None, ignore=(), songid=None, clock=time.time, reader=None, swapped=()) -> dict:
     """The report as a dict: {"at", "files", "counts", "ignored", "items": [...], "ignored_items": [...]}. bad is replaygain-bad.json's dict;
     ignore a collection of item ids; songid the songid module (None: imported, and same_song skipped if that fails);
-    reader mutagen.File or a stand-in for the same_song items' quality (roadmap 55 step 1)."""
+    reader mutagen.File or a stand-in for the same_song items' quality (roadmap 55 step 1); swapped the
+    {(song, better copy)} paths in lower case that better_copy.py already swapped (step 2)."""
     lib = Path(lib)
     songs = songkey.songs_for_vectors(main_dir, root=str(lib))
     may_write = ownership.writable_filter(lib)
@@ -277,8 +280,13 @@ def scan(lib, main_dir, bad=None, ignore=(), songid=None, clock=time.time, reade
                 group.append(p)
             if len(group) < 2:
                 continue
+            seen.update(x["id"] for x in group)
+            if swapped:                          # step 2: a song made from another one in this group needs no look
+                here = {rel_of[x["id"]].lower() for x in group}
+                group = [x for x in group if not any(a == rel_of[x["id"]].lower() and b in here for a, b in swapped)]
+                if len(group) < 2:
+                    continue
             keys = sorted(x["id"] for x in group)
-            seen.update(keys)
             paths = sorted(rel_of[k] for k in keys)
             quals = {rel: quality(lib / rel, reader) for rel in paths}           # roadmap 55 step 1
             top = best_of(quals)
@@ -329,7 +337,9 @@ def main(argv=None) -> int:
     lib, main_dir, digest, nav = _paths()
     bad = _load_json(nav / "replaygain-bad.json", {})
     ignore = _load_json(digest / "library-health-ignore.json", {}).get("ids", [])
-    rep = scan(lib, main_dir, bad=bad if isinstance(bad, dict) else {}, ignore=ignore)
+    from sonomill.ops import better_copy
+    rep = scan(lib, main_dir, bad=bad if isinstance(bad, dict) else {}, ignore=ignore,
+               swapped=better_copy.swapped_pairs(digest))
     digest.mkdir(parents=True, exist_ok=True)
     tmp = digest / "library-health.json.tmp"
     tmp.write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")

@@ -13,6 +13,8 @@ starts that pass for this one song at once; the pass swaps in a fresh copy only 
 leaves the library. Step 3b part 3 (20 Dec): Find a cover on a "No cover" song looks it up on MusicBrainz and the
 Cover Art Archive in the background (sonomill/ops/cover_lookup.py; only reads the song) and shows the picture found;
 Use this cover asks, then writes it into the file, and Recent covers has an Undo.
+Roadmap 55 step 2 (22 Dec 2026): Use the better copy on a "Same song in two files" item asks, then puts the better copy
+in the other one's place in the background (sonomill/ops/better_copy.py), history kept; Recent fixes has its Undo.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -114,7 +116,8 @@ def get():
     ign = set(read_ignore())
     data = {"scanned": False, "running": running(), "log": _tail() if running() or _job["t"] else [],
             "titles": TITLES, "kinds": list(KINDS), "fixes": _recent(), "genre_waiting": _genre_waiting(),
-            "redownload": _redownload_state(), "covers": {}, "cover_fixes": _cover_recent()}
+            "redownload": _redownload_state(), "covers": {}, "cover_fixes": _cover_recent(),
+            "better": _better_state()}
     if not isinstance(rep, dict):
         data.update(counts=dict.fromkeys(KINDS, 0), items=[], ignored_items=[], ignored=0, files=0, at=None)
         return {"status": "info", "summary": "No scan yet", "data": data,
@@ -420,12 +423,75 @@ def _keep(body, ctx):
     return 200, res
 
 
+_swap = {"id": None, "t": None, "last": {}}      # the item being swapped, its thread, {item id: why it didn't work}
+
+
+def _bc():
+    from sonomill.ops import better_copy
+    return better_copy
+
+
+def swapping():
+    t = _swap["t"]
+    return _swap["id"] if t and t.is_alive() else None
+
+
+def _better_state():
+    """{item id: {"status": "swapping" | "error", "why"}} for Use the better copy."""
+    out = {k: {"status": "error", "why": v} for k, v in _swap["last"].items()}
+    now = swapping()
+    if now:
+        out[now] = {"status": "swapping"}
+    return out
+
+
+def _run_swap(item, log):
+    try:
+        res = _bc().swap(item, c.LIB, c.MUSIC, _digest())
+        _drop(item["id"])
+        log("library health: used the better copy %s for %d song(s) (%s)" % (str(item.get("better"))[:120], res["swapped"], res["run"]))
+    except ValueError as e:
+        _swap["last"][item["id"]] = str(e)
+    except Exception as e:                          # never leave it "swapping" without a word
+        _swap["last"][item["id"]] = "It didn't work (%s). Nothing more was changed; see Recent fixes." % type(e).__name__
+        log("library health: better copy failed: %s: %s" % (type(e).__name__, str(e)[:200]))
+
+
+def _better(body, ctx):
+    item_id = body.get("id")
+    if not isinstance(item_id, str) or not item_id.startswith("same_song:"):
+        return 400, {"error": "Pick a song with a better copy."}
+    item = _find(item_id)
+    if not item:
+        return 404, {"error": "That item is no longer on the report. Scan again."}
+    if swapping():
+        return 409, {"error": "Another song is being swapped right now. Try again when it's done."}
+    try:
+        p = _bc().plan(item, c.LIB)
+    except ValueError as e:
+        return 400, {"error": str(e)}
+    s = p["swaps"][0]
+    ctx.need_confirm(body, "Put the better copy (%s) in the place of %s? Listen to both first: they should be the same recording. "
+                     "The song becomes %s and keeps its plays, likes, playlists, tags and cover. %s stays where it is, "
+                     "and the old file moves to the duplicates quarantine. Undo on this page puts it back."
+                     % (p["label"], ", ".join(x["old"] for x in p["swaps"]), s["label"], p["better"]))
+    _swap["last"].pop(item_id, None)
+    t = threading.Thread(target=_run_swap, args=(item, ctx.log), daemon=True)
+    _swap.update(id=item_id, t=t)
+    t.start()
+    return 200, {"ok": True, "started": True, "message": "Making the new copy now. This page shows when it's in."}
+
+
 def _undo(body, ctx):
     run = body.get("run")
     fix = next((r for r in _recent() if r["run"] == run), None)
     if not fix:
         return 404, {"error": "That fix isn't on record."}
-    ctx.need_confirm(body, "Put %s back in the library? The kept copy stays where it is." % ", ".join(fix["paths"]))
+    if fix.get("kind") == "better":
+        ctx.need_confirm(body, "Put the old file of %s back in its place? The better copy goes to the duplicates quarantine, "
+                         "and the song keeps its plays, likes and playlists." % ", ".join(fix["paths"]))
+    else:
+        ctx.need_confirm(body, "Put %s back in the library? The kept copy stays where it is." % ", ".join(fix["paths"]))
     try:
         res = _fix().undo(run, c.LIB, _digest())
     except ValueError as e:
@@ -453,7 +519,8 @@ def act(action, body, ctx):
     library; undo {run}: put them back. genre {id}: the next genre pass tries a "No genre" song again. redownload {id}:
     fetch a fresh copy of a broken YouTube song (it replaces the file only once it plays). All four ask first.
     find_cover {id}: look a "No cover" song up (reads only, doesn't ask). use_cover {id}: write the picture found into
-    the file; undo_cover {run}: take it out again. Both ask first."""
+    the file; undo_cover {run}: take it out again. Both ask first. better {id}: put a same_song item's better copy in the
+    other file's place, in the background; asks first."""
     body = body if isinstance(body, dict) else {}
     if action == "scan":
         if running():
@@ -479,6 +546,8 @@ def act(action, body, ctx):
                      else "Back in the list."}
     if action == "keep":
         return _keep(body, ctx)
+    if action == "better":
+        return _better(body, ctx)
     if action == "undo":
         return _undo(body, ctx)
     if action == "genre":
