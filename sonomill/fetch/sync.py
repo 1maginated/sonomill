@@ -28,7 +28,6 @@ import sonopaths
 from sonomill.fetch import sources
 from sonomill.core import durable, users  # noqa: E402
 from sonomill.core.durable import replace_retry  # noqa: E402
-from sonomill.core.durable import replace_retry  # noqa: E402
 
 MUSIC = sonopaths.MUSIC
 LIB = sonopaths.LIB
