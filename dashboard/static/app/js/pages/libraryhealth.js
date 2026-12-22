@@ -27,6 +27,7 @@ const ASK = {
   redownload: ['Download a fresh copy?', 'Download again'],
   use_cover: ['Use this cover?', 'Use this cover'],
   undo_cover: ['Take the cover out?', 'Take it out'],
+  use_covers: ['Use the covers found?', 'Add the covers'],
 };
 const POLL_MS = 4000;
 const CSS = `
@@ -40,6 +41,8 @@ const CSS = `
 .lh-copy { display: flex; gap: var(--s2); align-items: center; justify-content: space-between; padding: 2px 0; }
 .lh-copy .lh-path { min-width: 0; }
 .lh-copy .btn { flex: none; }
+.lh-all { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; padding-bottom: var(--s3); border-bottom: 1px solid var(--line); }
+.lh-all p { margin: 0; flex: 1 1 240px; min-width: 0; }
 .lh-cover { display: flex; gap: var(--s2); align-items: center; margin-top: var(--s1); }
 .lh-cover img { width: 64px; height: 64px; object-fit: cover; border-radius: var(--r-tile); border: 1px solid var(--line); flex: none; }
 @media (max-width: 767px) { .lh-row { flex-direction: column; } .lh-row .btn { min-height: 44px; } .lh-copy { flex-direction: column; align-items: stretch; } .lh .lx-btns .btn { min-height: 44px; flex: 1; } }
@@ -63,7 +66,8 @@ function coverFind(it) {
   if (st.status === 'looking') return { btns: '', note: `<div class="muted lh-fix">${icon('refresh-cw')}Looking it up...</div>` };
   if (st.status === 'found') {
     const from = st.release_title ? `From ${esc(st.release_title)}` : 'Found on the Cover Art Archive';
-    const img = st.preview ? `<img src="${esc(st.preview)}" alt="The cover found for this song">` : '';
+    const pic = st.preview || (COVERS[st.preview_of] || {}).preview;      // songs of one album share a picture
+    const img = pic ? `<img src="${esc(pic)}" alt="The cover found for this song">` : '';
     return { btns: `<button type="button" class="btn pri" data-usecover="${esc(it.id)}">Use this cover</button>`,
       note: `<div class="lh-cover">${img}<span class="muted">${from}${st.px ? `, ${num(st.px)} px` : ''}</span></div>` };
   }
@@ -117,6 +121,21 @@ function row(it, again, waiting) {
   return `<div class="lh-row"><div>${paths}${detail}${fix}${cov.note}${bet.note}</div><div class="lx-btns">${bet.btns}${genre}${redl}${cov.btns}${btn}</div></div>`;
 }
 
+// roadmap 48h (22 Dec 2026): the whole No cover list at once, for a library brought along with its art missing
+function coverBatch(b) {
+  if (!b || b.songs < 2) return '';
+  if (b.running) {
+    const what = { look: `Looking up covers: ${num(b.done)} of ${num(b.total)}, ${num(b.got)} found`, use: `Adding covers: ${num(b.done)} of ${num(b.total)}`, undo: 'Taking the covers out' }[b.what];
+    const stop = b.what === 'look' ? `<div class="lx-btns"><button type="button" class="btn" data-stopcovers ${b.stopping ? 'disabled' : ''}>${b.stopping ? 'Stopping' : 'Stop'}</button></div>` : '';
+    return `<div class="lh-all"><p role="status">${icon('refresh-cw')}${what}</p>${stop}</div>`;
+  }
+  const text = b.note || (b.found ? `${num(b.found)} ${plural(b.found, 'cover', 'covers')} found. Look through them, press Ignore on a wrong one, then add them.${b.more_found ? ` ${num(b.more_found)} more show after these.` : ''}`
+    : 'Look up every song here on MusicBrainz and the Cover Art Archive. Songs of one album share its cover.');
+  const find = b.todo ? `<button type="button" class="btn${b.found ? '' : ' pri'}" data-findcovers>Find covers for ${num(b.todo)} ${plural(b.todo, 'song', 'songs')}</button>` : '';
+  const use = b.found ? `<button type="button" class="btn pri" data-usecovers>Use the ${num(b.found)} ${plural(b.found, 'cover', 'covers')} found</button>` : '';
+  return find || use ? `<div class="lh-all"><p class="muted">${esc(text)}</p><div class="lx-btns">${use}${find}</div></div>` : `<div class="lh-all"><p class="muted">${esc(text)}</p></div>`;
+}
+
 function fixesSection(fixes) {
   if (!fixes || !fixes.length) return '';
   const rows = fixes.map(f => {
@@ -131,18 +150,18 @@ function fixesSection(fixes) {
 function coverFixesSection(list) {
   if (!list || !list.length) return '';
   const rows = list.map(f => {
-    const what = `Cover added${f.release_title ? ` from ${esc(f.release_title)}` : ''}`;
+    const what = f.songs ? `Covers added to ${num(f.songs)} ${plural(f.songs, 'song', 'songs')} at once` : `Cover added${f.release_title ? ` from ${esc(f.release_title)}` : ''}`;
     const btn = f.undone ? '<span class="muted">Taken out</span>' : `<button type="button" class="btn" data-undocover="${esc(f.run)}">Undo</button>`;
-    return `<div class="lh-row"><div><span>${what}</span><span class="lh-path muted">${esc(f.rel || '')}</span></div>${btn}</div>`;
+    return `<div class="lh-row"><div><span>${what}</span><span class="lh-path muted">${esc(f.rel || '')}${f.songs > 1 ? ` and ${num(f.songs - 1)} more` : ''}</span></div>${btn}</div>`;
   }).join('');
   return section({ id: 'lh-covers', ic: 'image', title: 'Recent covers', sub: 'pictures put into songs from this page', cls: 'full', body: `<div class="lh-list">${rows}</div>` });
 }
 
-function kindSection(kind, title, list, count) {
+function kindSection(kind, title, list, count, top = '') {
   const rows = list.map(it => row(it, false, WAITING)).join('');
   const cut = count > list.length ? `<p class="muted">Showing ${num(list.length)} of ${num(count)}.</p>` : '';
   return section({ id: 'lh-' + kind, ic: kind === 'broken' ? 'triangle-alert' : kind === 'no_cover' ? 'image' : kind === 'no_genre' ? 'list-checks' : 'layers',
-    title, sub: `${num(count)} to look at`, cls: 'full', body: `<div class="lh-list">${rows}</div>${cut}` });
+    title, sub: `${num(count)} to look at`, cls: 'full', body: `${top}<div class="lh-list">${rows}</div>${cut}` });
 }
 
 export function mount(root) {
@@ -178,7 +197,7 @@ export function mount(root) {
       COVERS = d.covers || {};
       BETTER = d.better || {};
       const lists = d.kinds.filter(k => d.counts[k]).map(k =>
-        kindSection(k, d.titles[k], d.items.filter(it => it.kind === k), d.counts[k])).join('');
+        kindSection(k, d.titles[k], d.items.filter(it => it.kind === k), d.counts[k], k === 'no_cover' ? coverBatch(d.cover_batch) : '')).join('');
       const ign = d.ignored ? section({ id: 'lh-ignored', ic: 'x', title: 'Ignored', sub: `${num(d.ignored)} ${plural(d.ignored, 'item', 'items')}`, cls: 'full',
         body: `<details><summary>Show the ignored items</summary><div class="lh-list">${d.ignored_items.map(it => row(it, true)).join('')}</div></details>` }) : '';
       root.innerHTML = grid(head + lists + fixesSection(d.fixes) + coverFixesSection(d.cover_fixes) + ign);
@@ -186,6 +205,7 @@ export function mount(root) {
     wire();
     if (d.running || Object.values(d.redownload || {}).some(r => r.status === 'fetching')
       || Object.values(d.covers || {}).some(r => r.status === 'looking')
+      || (d.cover_batch && d.cover_batch.running)
       || Object.values(d.better || {}).some(r => r.status === 'swapping')) timer = setTimeout(load, POLL_MS);
   }
 
@@ -219,6 +239,10 @@ export function mount(root) {
     root.querySelectorAll('[data-better]').forEach(b => b.addEventListener('click', () => run(b, 'better', { id: b.dataset.better })));
     root.querySelectorAll('[data-findcover]').forEach(b => b.addEventListener('click', () => run(b, 'find_cover', { id: b.dataset.findcover })));
     root.querySelectorAll('[data-usecover]').forEach(b => b.addEventListener('click', () => run(b, 'use_cover', { id: b.dataset.usecover })));
+    [['findcovers', 'find_covers'], ['usecovers', 'use_covers'], ['stopcovers', 'stop_covers']].forEach(([d, a]) => {
+      const b = root.querySelector(`[data-${d}]`);
+      if (b) b.addEventListener('click', () => run(b, a, {}));
+    });
     root.querySelectorAll('[data-undocover]').forEach(b => b.addEventListener('click', () => run(b, 'undo_cover', { run: b.dataset.undocover })));
     root.querySelectorAll('[data-undo]').forEach(b => b.addEventListener('click', () => run(b, 'undo', { run: b.dataset.undo })));
   }

@@ -19,7 +19,14 @@ Each write is recorded, and Undo takes the picture out again while the file stil
     preview(digest, key, side)    a small JPEG of a found candidate, for the page (data URI), or ""
     use(key, rel, lib, digest)    writes the found candidate into the file. -> the record (with its run id)
     undo(run, lib, digest)        takes that picture out again
-    recent(digest, limit)         the latest writes, newest first
+    recent(digest, limit)         the latest writes, newest first (a batch is one row)
+
+Many at once (roadmap 48h, 22 Dec 2026), for a library someone brings along with whole albums missing their art:
+
+    look_many(items, ...)         look() for a list of songs. The songs of one album in one folder share the first cover found
+                                  for that album, so an album takes one look and all its songs get the same picture
+    use_many(items, ...)          use() for every song with a found candidate, recorded as one batch
+    undo(batch, ...)              takes out every picture of a batch that is still the one written
 
 Files: <digest>\cover-candidates\<hash>.json and .jpg (the hash is key_of(key)), and applied.json (the writes, for
 Undo). Standard library, plus Pillow for the square JPEG and mutagen for the write, as elsewhere.
@@ -40,7 +47,8 @@ FOLDER = "cover-candidates"
 APPLIED = "applied.json"
 WRITABLE = (".mp3", ".flac", ".m4a")
 MIN_PX = 300                    # a smaller picture isn't worth putting in (extsources.SMALL_COVER is the same idea)
-KEEP_APPLIED = 50
+KEEP_APPLIED = 50               # writes kept for Undo; a batch counts as one
+LOOK_AGAIN_S = 30 * 86400       # a look that found nothing isn't repeated by Find covers for a month
 CAA = "https://coverartarchive.org"
 
 
@@ -110,7 +118,7 @@ def states(digest) -> dict:
         if n.endswith(".json") and n != APPLIED:
             d = _read_json(folder(digest) / n, {})
             if isinstance(d.get("key"), str) and d.get("status"):
-                out[d["key"]] = {k: d.get(k) for k in ("status", "why", "source", "release_title", "px", "at")}
+                out[d["key"]] = {k: d.get(k) for k in ("status", "why", "source", "release_title", "px", "at", "sha1")}
     return out
 
 
@@ -201,6 +209,58 @@ def look(key, rel, lib, digest, cfg=None, clock=time.time) -> dict:
                                     "picture for it." % (m.get("release_title") or "The release")}, clock=clock)
 
 
+def _album_of(path: Path, rel):
+    """(folder, album tag) for a song that names its album, else None: only those songs share a cover."""
+    try:
+        album = (_formats().read_names(path).get("album") or "").strip()
+    except Exception:
+        album = ""
+    return (str(Path(str(rel).replace("\\", "/")).parent).lower(), album.lower()) if album else None
+
+
+def _same_title(a, b) -> bool:
+    fold = lambda s: "".join(ch for ch in str(s or "").lower() if ch.isalnum())   # noqa: E731
+    return bool(fold(a)) and fold(a) == fold(b)
+
+
+def look_many(items, lib, digest, step=None, stop=None, cfg=None, clock=time.time, look_one=None) -> dict:
+    """look() for [(key, rel)], skipping what is already found and what was looked up in vain lately. When the release found has
+    the album's own name, the album's other songs in the same folder get that cover without a look of their own.
+    step(done, found) after each song; stop() -> True ends it early. -> {"looked", "found", "shared", "none", "errors"}"""
+    look_one = look_one or look
+    out = {"looked": 0, "found": 0, "shared": 0, "none": 0, "errors": 0}
+    albums = {}
+    for n, (key, rel) in enumerate(items):
+        if stop and stop():
+            break
+        st = state(digest, key)
+        path = song_path(lib, rel)
+        album = _album_of(path, rel) if path else None
+        if st.get("status") == "found" and candidate(digest, key)[1]:
+            pass
+        elif album in albums:
+            donor, jpeg = albums[album]
+            st = _save(digest, key, rel, {k: donor.get(k) for k in ("status", "source", "url", "px", "release", "release_group",
+                                                                    "release_title")}, jpeg, clock=clock)
+            out["shared"] += 1
+        elif st.get("status") == "none" and clock() - float(st.get("at") or 0) < LOOK_AGAIN_S:
+            out["none"] += 1
+        else:
+            st = look_one(key, rel, lib, digest, cfg=cfg, clock=clock)
+            out["looked"] += 1
+            out["none"] += st.get("status") == "none"
+            out["errors"] += st.get("status") == "error"
+        if st.get("status") == "found":
+            out["found"] += 1
+            if album and album not in albums and _same_title(st.get("release_title"), album[1]):
+                donor, jpeg = candidate(digest, key)
+                if jpeg:
+                    albums[album] = (donor, jpeg)
+        if step:
+            step(n + 1, out["found"])
+    return out
+
+
 def candidate(digest, key):
     """(state, jpeg bytes) of a found candidate, or (state, None)."""
     st = state(digest, key)
@@ -278,12 +338,26 @@ def applied(digest) -> list:
     return [r for r in runs if isinstance(r, dict) and r.get("run")]
 
 
+def _groups(runs) -> dict:
+    """{batch id or run id: [records]}, in the order written."""
+    out = {}
+    for r in runs:
+        out.setdefault(r.get("batch") or r["run"], []).append(r)
+    return out
+
+
 def recent(digest, limit=10) -> list:
-    return [{k: r.get(k) for k in ("run", "key", "rel", "release_title", "at", "undone")}
-            for r in sorted(applied(digest), key=lambda r: r.get("at") or 0, reverse=True)[:limit]]
+    out = []
+    for gid, rows in _groups(applied(digest)).items():
+        first = rows[0]
+        row = {k: first.get(k) for k in ("run", "key", "rel", "release_title", "at", "undone")}
+        if first.get("batch"):
+            row.update(run=gid, songs=len(rows), undone=all(r.get("undone") for r in rows))
+        out.append(row)
+    return sorted(out, key=lambda r: r.get("at") or 0, reverse=True)[:limit]
 
 
-def use(key, rel, lib, digest, write=None, has_cover=None, clock=time.time) -> dict:
+def use(key, rel, lib, digest, write=None, has_cover=None, clock=time.time, batch=None) -> dict:
     """Write the found candidate into the song. Raises ValueError with a sentence for the page when it can't.
     The ownership switch is the panel's check (it asks the person); this checks the file itself."""
     if not can_write(rel):
@@ -301,15 +375,45 @@ def use(key, rel, lib, digest, write=None, has_cover=None, clock=time.time) -> d
     run = "cover-%s-%s" % (time.strftime("%Y%m%d-%H%M%S", time.localtime(clock())), key_of(key)[:6])
     rec = {"run": run, "key": key, "rel": rel, "sha1": st.get("sha1"), "release_title": st.get("release_title") or "",
            "at": int(clock())}
-    runs = [r for r in applied(digest) if r.get("run") != run] + [rec]
-    _write_json(folder(digest) / APPLIED, {"runs": runs[-KEEP_APPLIED:]})
+    if batch:
+        rec["batch"] = batch
+    groups = _groups([r for r in applied(digest) if r.get("run") != run] + [rec])
+    _write_json(folder(digest) / APPLIED, {"runs": [r for g in list(groups)[-KEEP_APPLIED:] for r in groups[g]]})
     _save(digest, key, rel, dict(st, status="used", run=run), data, clock=clock)
     return rec
 
 
+def use_many(items, lib, digest, step=None, clock=time.time, use_one=None) -> dict:
+    """use() for every (key, rel) with a found candidate, as one batch. A song that can't take it is skipped with its reason.
+    -> {"batch", "used": [key], "skipped": [(rel, why)]}"""
+    batch = "covers-" + time.strftime("%Y%m%d-%H%M%S", time.localtime(clock()))
+    out = {"batch": batch, "used": [], "skipped": []}
+    for n, (key, rel) in enumerate(items):
+        try:
+            (use_one or use)(key, rel, lib, digest, clock=clock, batch=batch)
+            out["used"].append(key)
+        except Exception as e:
+            out["skipped"].append((rel, str(e) if isinstance(e, ValueError) else type(e).__name__))
+        if step:
+            step(n + 1, len(out["used"]))
+    return out
+
+
 def undo(run, lib, digest, read=None, remove=None, clock=time.time) -> dict:
-    """Take the picture written by `run` out of the file, if the file still carries exactly that picture."""
+    """Take the picture written by `run` out of the file, if the file still carries exactly that picture. A batch id does that for
+    each of its songs. -> {"ok", "run", "rel"}, and for a batch {"ok", "run", "songs", "left"}."""
     runs = applied(digest)
+    batch = [r for r in runs if r.get("batch") == run]
+    if batch:
+        todo, left = [r for r in batch if not r.get("undone")], 0
+        if not todo:
+            raise ValueError("Those covers were already taken out.")
+        for r in todo:
+            try:
+                undo(r["run"], lib, digest, read=read, remove=remove, clock=clock)
+            except Exception:                          # changed or gone since: that one stays as it is
+                left += 1
+        return {"ok": True, "run": run, "songs": len(todo) - left, "left": left}
     rec = next((r for r in runs if r.get("run") == run), None)
     if not rec:
         raise ValueError("That cover isn't on record.")

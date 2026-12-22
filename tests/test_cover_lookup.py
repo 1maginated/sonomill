@@ -332,5 +332,126 @@ class Panel(unittest.TestCase):
             self.assertIn(s, js)
 
 
+class Many(unittest.TestCase):
+    """Roadmap 48h (22 Dec 2026): covers for a whole list at once."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.addCleanup(self.td.cleanup)
+        self.lib, self.dig = Path(self.td.name) / "lib", Path(self.td.name) / "digest"
+        self.items = []
+        for i, rel in enumerate(("Band/First/1.mp3", "Band/First/2.mp3", "Band/First/3.mp3", "Band/Other/1.mp3", "Band/Loose/1.mp3")):
+            (self.lib / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.lib / rel).write_bytes(b"audio")
+            self.items.append(("k%d" % i, rel))
+        self.jpeg = FakeExt.square_jpeg(picture())[0]
+        names = {"First": "First Album", "Other": "Other Album"}
+        p = mock.patch.object(CL._formats(), "read_names", lambda path: {"album": names.get(Path(path).parent.name, "")})
+        p.start()
+        self.addCleanup(p.stop)
+        self.asked = []
+
+    def look_one(self, title="First Album", status="found"):
+        def one(key, rel, lib, digest, cfg=None, clock=None):
+            self.asked.append(key)
+            doc = {"status": status, "release_title": title, "px": 600, "source": "Cover Art Archive"}
+            return CL._save(digest, key, rel, doc, self.jpeg if status == "found" else None, clock=clock)
+        return one
+
+    def test_an_album_takes_one_look(self):
+        seen = []
+        r = CL.look_many(self.items, self.lib, self.dig, step=lambda n, f: seen.append((n, f)), look_one=self.look_one())
+        self.assertEqual(self.asked, ["k0", "k3", "k4"], "songs 2 and 3 of First Album share song 1's cover")
+        self.assertEqual((r["looked"], r["found"], r["shared"]), (3, 5, 2))
+        self.assertEqual(seen[-1], (5, 5))
+        self.assertEqual(CL.candidate(self.dig, "k2")[1], self.jpeg)
+        CL.look_many(self.items, self.lib, self.dig, look_one=self.look_one())
+        self.assertEqual(len(self.asked), 3, "what is found isn't looked up again")
+
+    def test_a_cover_from_another_release_isnt_shared(self):
+        CL.look_many(self.items[:3], self.lib, self.dig, look_one=self.look_one(title="Summer Hits 2012"))
+        self.assertEqual(self.asked, ["k0", "k1", "k2"])
+
+    def test_nothing_found_rests_a_month_and_errors_are_tried_again(self):
+        now = [1000.0]
+        one = self.look_one(status="none")
+        CL.look_many(self.items[4:], self.lib, self.dig, look_one=one, clock=lambda: now[0])
+        CL.look_many(self.items[4:], self.lib, self.dig, look_one=one, clock=lambda: now[0] + 60)
+        self.assertEqual(len(self.asked), 1)
+        CL.look_many(self.items[4:], self.lib, self.dig, look_one=self.look_one(status="error"), clock=lambda: now[0] + CL.LOOK_AGAIN_S)
+        CL.look_many(self.items[4:], self.lib, self.dig, look_one=one, clock=lambda: now[0] + CL.LOOK_AGAIN_S + 1)
+        self.assertEqual(len(self.asked), 3)
+
+    def test_stop(self):
+        CL.look_many(self.items, self.lib, self.dig, look_one=self.look_one(), stop=lambda: len(self.asked) >= 1)
+        self.assertEqual(self.asked, ["k0"])
+
+    def test_a_batch_is_written_and_undone_together(self):
+        CL.look_many(self.items, self.lib, self.dig, look_one=self.look_one())
+        files, bad = {}, "Band/Other/1.mp3"
+
+        def one(key, rel, lib, digest, clock, batch):
+            if rel == bad:
+                raise ValueError("no")
+            return CL.use(key, rel, lib, digest, write=lambda p, d: files.__setitem__(p, d), has_cover=lambda p: False, clock=clock,
+                          batch=batch)
+        r = CL.use_many(self.items, self.lib, self.dig, use_one=one)
+        self.assertEqual((len(r["used"]), r["skipped"]), (4, [(bad, "no")]))
+        row = CL.recent(self.dig)[0]
+        self.assertEqual((row["run"], row["songs"], row["undone"]), (r["batch"], 4, False))
+        changed = str(self.lib / "Band/First/2.mp3")
+        files[changed] = b"another picture"
+        gone = []
+        u = CL.undo(r["batch"], self.lib, self.dig, read=lambda p: files[str(p)], remove=lambda p: gone.append(str(p)))
+        self.assertEqual((u["songs"], u["left"], len(gone)), (3, 1, 3))
+        self.assertNotIn(changed, gone)
+
+    def test_a_big_batch_keeps_its_whole_undo(self):
+        CL._write_json(CL.folder(self.dig) / CL.APPLIED, {"runs": [{"run": "r%d" % i, "batch": "b", "key": "x", "at": 1} for i in range(200)]})
+        CL._save(self.dig, "k0", self.items[0][1], {"status": "found"}, self.jpeg)
+        CL.use("k0", self.items[0][1], self.lib, self.dig, write=lambda p, d: None, has_cover=lambda p: False)
+        self.assertEqual(len(CL.applied(self.dig)), 201)
+
+
+class PanelMany(Panel):
+    def wait(self):
+        P._batch["t"].join(10)
+        return P.get()["data"]["cover_batch"]
+
+    def test_find_look_through_use_and_undo(self):
+        with mock.patch.object(CL._formats(), "read_names", lambda p: {"album": ""}):
+            code, _r = P.act("find_covers", {}, Ctx())
+            self.assertEqual(code, 200)
+            b = self.wait()
+        self.assertEqual((b["songs"], b["found"], b["todo"], b["running"]), (2, 2, 0, False))
+        self.assertIn("a cover for 2", b["note"])
+        cov = P.get()["data"]["covers"]
+        self.assertEqual(sorted(k for v in cov.values() for k in v if k.startswith("preview")), ["preview", "preview_of"], "one picture, sent once")
+        ctx = Ctx()
+        with mock.patch("sonomill.tags.ownership.write_others", lambda: False):
+            with self.assertRaises(_Ask):
+                P.act("use_covers", {}, ctx)
+            self.assertIn("1 song?", ctx.asked[0])
+            self.assertIn("1 more stay as they are", ctx.asked[0])
+            code, _r = P.act("use_covers", {"confirmed": True}, ctx)
+            self.assertEqual(code, 200)
+            self.wait()
+        self.assertEqual(self.written, ["dQw4w9WgXcQ.mp3"], "a song Sonomill didn't add stays as it is while the switch is off")
+        row = P.get()["data"]["cover_fixes"][0]
+        self.assertEqual(row["songs"], 1)
+        with self.assertRaises(_Ask):
+            P.act("undo_cover", {"run": row["run"]}, Ctx())
+        jpeg = CL._files(self.dir, "dQw4w9WgXcQ")[1].read_bytes()
+        with mock.patch.object(CL, "_picture", lambda p: jpeg), mock.patch.object(CL, "_remove_picture", lambda p: None):
+            self.assertEqual(P.act("undo_cover", {"run": row["run"], "confirmed": True}, Ctx())[0], 200)
+            self.assertIn("taken out of 1", self.wait()["note"])
+
+    def test_nothing_to_do(self):
+        self.assertEqual(P.act("use_covers", {"confirmed": True}, Ctx())[0], 400)
+        (self.dir / "library-health.json").write_text(json.dumps({"at": 1, "files": 0, "items": []}), encoding="utf-8")
+        self.assertEqual(P.act("find_covers", {}, Ctx())[0], 400)
+        self.assertEqual(P.act("stop_covers", {}, Ctx())[0], 200)
+
+
 if __name__ == "__main__":
     unittest.main()
