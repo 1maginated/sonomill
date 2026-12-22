@@ -213,6 +213,17 @@ class TempoCard(_Tmp):
         self.assertIsNone(d["last_run"])
         self.assertFalse(d["can_undo"])
 
+    def test_the_switch_alone_keeps_the_options(self):
+        P.act("tempo_save", {"mixes": "none", "own_mix": True}, Ctx())
+        code, d = P.act("tempo_save", {"enabled": False}, Ctx())
+        st = d["settings"]
+        self.assertEqual((code, st["enabled"], st["mixes"], st["own_mix"]), (200, False, "none", True))
+
+    def test_the_card_is_on_tagging(self):
+        js = ROOT / "dashboard/static/app/js/pages"
+        self.assertIn("mountTempo(root)", (js / "library.js").read_text(encoding="utf-8"))
+        self.assertNotIn("tempotags.js", (js / "activitytags.js").read_text(encoding="utf-8"))
+
     def test_save_keeps_other_config_and_validates(self):
         code, d = P.act("tempo_save", {"enabled": True, "mixes": "fewer", "fewer_share": 0.3, "own_mix": True, "title_only": False, "tiers": False,
                                        "names": {"slowed": "Slowed", "sped": "Sped Up", "nightcore": "Nightcore"}}, Ctx())

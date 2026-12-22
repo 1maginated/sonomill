@@ -63,7 +63,8 @@ it's done from anywhere but the server PC.
 | Library, Recognise | write recognised tags | yes | no |
 | Library, Cover review | approve, flag, undo AI covers | no (undo exists) | no |
 | Library, Following | follow artists, Lidarr switch, get an album | no | no |
-| Library, Activity tags | make and delete tags, tempo tags | delete and tempo undo ask | no |
+| Library, Activity tags | make and delete tags | delete asks | no |
+| Library, Tagging, Slowed and sped-up versions (moved here 22 Dec, item 72) | tempo tags on or off, their options | tempo undo asks | no |
 | Library, Playlist box, Talk | switch, plans, talk flags | no (undo exists) | no |
 | Listeners, People | add, remove, passwords, reset approvals, tokens, sources, ports | yes | no |
 | Listeners, Collections | shared collections and their people | yes | no |

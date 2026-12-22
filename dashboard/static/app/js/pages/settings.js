@@ -31,7 +31,7 @@ export const SETTINGS_INDEX = [
     { page: 'settings', tab: 'covers', icon: 'image', name: 'Covers', desc: 'How new songs get their square cover: presets, crop and fill, official album art, AI outpaint.' },
     { page: 'settings', tab: 'lyrics', icon: 'music', name: 'Lyrics', desc: 'AI lyrics for songs that have none, and lyrics as a signal in recommendations.' },
     { page: 'library', tab: 'tags', icon: 'activity', name: 'Activity tags', desc: 'Tags such as Gym or Study that you make, and the playlists they learn from.' },
-    { page: 'library', tab: 'tags', icon: 'gauge', name: 'Slowed and sped-up versions', desc: 'Slowed, Sped Up and Nightcore tags, and how many of these songs go into daily mixes.' },
+    { page: 'library', tab: 'tagging', icon: 'gauge', name: 'Slowed and sped-up versions', desc: 'Slowed, Sped Up and Nightcore tags, and how many of these songs go into daily mixes.' },
     { page: 'library', tab: 'playlist', icon: 'sparkles', name: 'Playlist box', desc: 'Describe-a-playlist service and its model.' },
     // 20 Dec 2026 (roadmap 66, finding A6): the switches that came with December's library work
     { page: 'library', tab: 'tagging', icon: 'file-text', name: 'Write tags into your own songs', desc: 'Whether Sonomill may write tags into songs it didn\'t add. Off by default.' },
