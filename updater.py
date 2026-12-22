@@ -63,6 +63,7 @@ STATE = str(_NAV / "update-run.json")
 REQUEST = str(_NAV / "update-request.json")
 LOCK = str(_NAV / "update-run.lock")
 LOG = str(_NAV / "update-run.log")
+BACKUP_PROGRESS = str(_NAV / "digest" / "backup-progress.json")      # sonomill/ops/backup.py writes it while a backup runs
 # 20 Dec 2026 (roadmap 64): Restart Sonomill from Admin > System when the dashboard and listener page run as Windows
 # scheduled tasks or Docker containers (when Sonomill's own scheduler runs them, it restarts them instead: scheduler.py).
 RESTART_REQUEST = str(_NAV / "updater-restart.json")
@@ -272,17 +273,30 @@ def restart(lay=None, by="", now=None):
 
 def progress(now=None):
     """Where an install stands, for Settings > Updates and the popup. -> {state: None | "queued" | "installing", tag,
-    version, step, starts_by, starting_now}. queued: Install now was pressed and the updater has not taken it yet;
+    version, step, since, usual, slow, backup, starts_by, starting_now}. step: what it is doing now; since: when that step
+    began; usual: how many seconds it took last time (None = never timed); slow: it takes much longer than that; backup:
+    {"phase", "percent"} while the backup runs. queued: Install now was pressed and the updater has not taken it yet;
     starts_by is the next 15-minute tick when the updater ran in the last hour. installing: a run is under way."""
     now = time.time() if now is None else now
     st = load()
-    out = {"state": None, "tag": None, "version": None, "step": None, "starts_by": None, "starting_now": False}
+    out = {"state": None, "tag": None, "version": None, "step": None, "since": None, "usual": None, "slow": False,
+           "backup": None, "starts_by": None, "starting_now": False}
     last = st.get("last") if isinstance(st.get("last"), dict) else {}
     started = float(last.get("started_at") or 0)
     if last.get("result") == "running" and 0 <= now - started < RUNNING_MAX_S:
         steps = last.get("steps") if isinstance(last.get("steps"), list) else []
         out.update(state="installing", tag=last.get("tag"), version=last.get("to_version") or UC.norm(last.get("tag") or ""),
                    step=(steps[-1] or {}).get("step") if steps and isinstance(steps[-1], dict) else None)
+        doing = last.get("now") if isinstance(last.get("now"), dict) else {}
+        if doing.get("step"):
+            since = float(doing.get("since") or started)
+            usual = (st.get("usual") if isinstance(st.get("usual"), dict) else {}).get(doing["step"])
+            out.update(step=doing["step"], since=since, usual=usual,
+                       slow=now - since > (max(2 * usual, usual + 60) if isinstance(usual, (int, float)) else 300))
+            if doing["step"] == "backup":
+                b = _read(BACKUP_PROGRESS)
+                if b.get("phase") and float(b.get("t") or 0) >= since - 5:      # not one a killed run left behind
+                    out["backup"] = {"phase": b["phase"], "percent": b.get("percent")}
         return out
     req = pending()
     if req:
@@ -440,12 +454,21 @@ def install(tag, lay=None, reason="", major=False, now=None):
     rec = {"tag": tag, "from_version": have, "to_version": target, "layout": lay, "reason": reason,
            "started_at": time.time() if now is None else now, "result": "running", "steps": []}
 
-    def step(name, ok=True, detail=""):
-        rec["steps"].append({"step": name, "ok": ok, "detail": detail[:300]})
-        _log("%s %s %s %s" % (tag, name, "ok" if ok else "FAILED", detail))
+    def begin(name):
+        """What the run is doing from now on, so the page can say it while a slow step runs."""
+        rec["now"] = {"step": name, "since": time.time()}
         _write(STATE, dict(load(), last=rec))
 
+    def step(name, ok=True, detail=""):
+        rec["steps"].append({"step": name, "ok": ok, "detail": detail[:300]})
+        st, doing = load(), rec.pop("now", None) or {}
+        if ok and doing.get("step") == name:             # how long it takes on this computer, for the next update
+            st["usual"] = dict(st.get("usual") or {}, **{name: round(max(0.0, time.time() - doing["since"]), 1)})
+        _log("%s %s %s %s" % (tag, name, "ok" if ok else "FAILED", detail))
+        _write(STATE, dict(st, last=rec))
+
     def finish(result, msg, level):
+        rec.pop("now", None)
         rec["result"], rec["message"], rec["ended_at"] = result, msg, time.time()
         _write(STATE, dict(load(), last=rec))
         _notify({"done": "Sonomill updated to %s" % target, "rolled_back": "Sonomill update rolled back",
@@ -466,9 +489,11 @@ def install(tag, lay=None, reason="", major=False, now=None):
     try:
         _write(STATE, dict(load(), last=rec))       # shows as Installing from the first second (progress())
         try:
+            begin("checks")
             before, _sha = _checks(tag)
             rec["from_commit"] = before
             step("checks", detail="from %s" % before[:12])
+            begin("backup")
             rec["backup"] = _backup(time.strftime("%Y%m%d-%H%M%S", time.localtime(rec["started_at"])))
             step("backup", detail=rec["backup"]["copy"])
             expected = _answering()
@@ -477,15 +502,18 @@ def install(tag, lay=None, reason="", major=False, now=None):
         except Stop as e:
             step("checks", False, str(e))
             return finish("stopped", "Nothing changed: %s." % e, "warn")
+        begin("switch")
         err = _switch(lay, tag)
         step("switch", err is None, err or "now on %s" % tag)
         if err is None:
+            begin("health")
             ok, down = _healthy(expected)
             step("health", ok, "" if ok else "not answering: " + ", ".join(down))
             if ok:
                 return finish("done", "Sonomill %s is installed (was %s)." % (target, have), "ok")
             err = "after the update the %s did not answer" % ", ".join(down)
         # roll back
+        begin("rollback")
         back = _switch(lay, before)
         ok, down = (False, []) if back else _healthy(expected)
         step("rollback", back is None and ok, back or ("" if ok else "not answering: " + ", ".join(down)))
