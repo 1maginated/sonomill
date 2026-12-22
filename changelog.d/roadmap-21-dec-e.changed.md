@@ -1,0 +1,1 @@
+- Roadmap: what the 21 Dec fresh-install testing found and fixed (65), a look-only onboarding preview (65b), choosing albums and songs before an import (53 step 4c), and new items 70 to 73 from the owner's notes.
