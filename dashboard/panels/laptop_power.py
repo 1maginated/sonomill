@@ -8,7 +8,7 @@ from collections import deque
 import common as c
 
 ID = "laptop_power"
-TITLE = "Laptop power and clocks (pizza)"
+TITLE = "Laptop power and clocks"
 ORDER = 8
 TTL = 5
 # UI placement (UI redesign phase 3): where the new app at /next shows this panel
