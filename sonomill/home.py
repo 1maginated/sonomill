@@ -13,7 +13,7 @@ the old ones. Only files that belong to the app are ever written or removed:
 The payload is the app as shipped: inside the pipx wheel (sonomill/_app), at /opt/sonomill in the Docker image, or a git
 checkout (SONO_PAYLOAD or the folder above this package). Standard library only.
 """
-import hashlib, json, os, re, shutil, sys, tempfile, time
+import hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 
@@ -23,10 +23,50 @@ SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "_dev", "node_modules", ".v
 SKIP_TOP = {".github", "tests", "design-system", "sonomill", "build", "dist", "digest", "music", "navidrome-data", "ai", "docker", "tools", "local", "helpers"}   # top level (local = owner's private panels)
 SKIP_SUFFIX = (".pyc", ".log", ".jsonl", ".db", ".db-shm", ".db-wal", ".key", ".token", ".token.previous", ".bak", ".lock", ".tmp", ".new",
                ".egg-info")
-SKIP_NAMES = {"users.json", "users.secrets.json", "admin-setup.json", "keys.secrets.json", "tavily-key.txt", "schedule.json", "config.json", ".env", MANIFEST, "pyproject.toml",
-              "setup.py", "MANIFEST.in", "Dockerfile", "compose.yaml", ".dockerignore", ".gitignore", ".gitleaks.toml"}
+SKIP_NAMES = {"users.json", "users.secrets.json", "admin-setup.json", "keys.secrets.json", "tavily-key.txt", "schedule.json", "config.json", ".env", MANIFEST,
+              ".gitignore"}                                                                                 # anywhere
+# Only at the top level: until 22 Dec 2026 these names were left out everywhere, and dashboard/panels/setup.py, the Get
+# started page, never reached a pipx or Docker install.
+SKIP_TOP_NAMES = {"pyproject.toml", "setup.py", "MANIFEST.in", "Dockerfile", "compose.yaml", ".dockerignore", ".gitleaks.toml"}
+BUILD_FILE = "_build.txt"         # next to this file in an installed package: the release or Beta it was built from
+_RELEASE = re.compile(r"\d+\.\d+\.\d+(?:-beta\.\d+)?")
 REQUIRED_PAYLOAD = ("scheduler.py", "sonopaths.py", "listen_receiver.py", "dashboard/server.py",
                     "config.example.json", "users.example.json", "users.secrets.example.json")
+
+
+def version():
+    """The version this package was built as. sonomill/__init__.py keeps saying the last release between two releases, and a Beta
+    is only a tag, so an installed Beta used to call itself 0.3.0 and offer the update it already was (22 Dec 2026)."""
+    try:
+        v = Path(__file__).with_name(BUILD_FILE).read_text(encoding="utf-8").strip()
+    except OSError:
+        v = ""
+    if _RELEASE.fullmatch(v):
+        return v
+    from sonomill import __version__
+    return __version__
+
+
+def build_version(root, env=None):
+    """For setup.py: the release or Beta that is being built, or "". SONO_BUILD says it (the Docker build has no git folder), else
+    the newest version tag in this commit's history: its own or, between two Betas, the last one. pipx builds from a full clone."""
+    said = str((os.environ if env is None else env).get("SONO_BUILD") or "").strip().lstrip("v")
+    if said:
+        return said if _RELEASE.fullmatch(said) else ""
+    if not (Path(root) / ".git").exists():
+        return ""
+
+    try:
+        r = subprocess.run(["git", "-C", str(root), "tag", "--merged", "HEAD"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    if r.returncode:
+        return ""
+
+    def order(v):                                # 0.3.1-beta.9 < 0.3.1-beta.10 < 0.3.1
+        base, _, beta = v.partition("-beta.")
+        return [int(n) for n in base.split(".")], not beta, int(beta or 0)
+    return max((t[1:] for t in r.stdout.split() if t.startswith("v") and _RELEASE.fullmatch(t[1:])), key=order, default="")
 
 
 def default_home():
@@ -92,7 +132,7 @@ def payload_files(root):
                          and not (rel_dir.startswith("navidrome-plugin/") and not (rel_dir + d).startswith("navidrome-plugin/dist")))
         for f in sorted(files):
             r = rel_dir + f
-            if f in SKIP_NAMES or f.endswith(SKIP_SUFFIX) or ".bak-" in f.casefold():
+            if f in SKIP_NAMES or (not rel_dir and f in SKIP_TOP_NAMES) or f.endswith(SKIP_SUFFIX) or ".bak-" in f.casefold():
                 continue
             if r.startswith("navidrome-plugin/") and not _plugin_ok(r):
                 continue
@@ -295,11 +335,7 @@ def install(home=None, payload=None, log=print):
                     stats["removed"] += 1
             except OSError:
                 pass
-        ver = "unknown"
-        try:
-            from sonomill import __version__ as ver
-        except Exception:
-            pass
+        ver = version()
         fd, temporary = tempfile.mkstemp(prefix=".%s.sonomill-" % MANIFEST, suffix=".tmp", dir=str(home))
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump({"version": ver, "installed": time.strftime("%Y-%m-%dT%H:%M:%S"), "files": new}, f, indent=0)

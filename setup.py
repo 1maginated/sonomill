@@ -5,7 +5,7 @@ from setuptools import setup
 from setuptools.command.build_py import build_py
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sonomill.home import payload_files  # noqa: E402
+from sonomill.home import BUILD_FILE, build_version, payload_files  # noqa: E402
 
 
 class BuildWithApp(build_py):
@@ -17,6 +17,8 @@ class BuildWithApp(build_py):
             d = os.path.join(dest, *rel.split("/"))
             os.makedirs(os.path.dirname(d), exist_ok=True)
             shutil.copy2(os.path.join(root, *rel.split("/")), d)
+        with open(os.path.join(self.build_lib, "sonomill", BUILD_FILE), "w", encoding="utf-8") as f:
+            f.write(build_version(root) + "\n")            # which Beta this is (sonomill/home.py version())
 
 
 setup(cmdclass={"build_py": BuildWithApp})
