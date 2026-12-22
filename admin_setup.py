@@ -217,7 +217,7 @@ def _alerts_failing():
 
 
 def _stop_gb():
-    import diskguard
+    from sonomill.ops import diskguard
     return float(((diskguard.settings() or {}).get("library") or {}).get("stop") or 10)
 
 

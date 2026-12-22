@@ -169,8 +169,9 @@ class TlsFloor(unittest.TestCase):
     """publicpath.py: the certificate check never speaks anything older than TLS 1.2 (alert 54)."""
 
     def test_context_sets_a_tls12_floor(self):
-        import ssl, publicpath
-        src = (ROOT / "publicpath.py").read_text(encoding="utf-8")
+        import ssl
+        from sonomill.ops import publicpath
+        src = (ROOT / "sonomill" / "ops" / "publicpath.py").read_text(encoding="utf-8")
         self.assertIn("minimum_version = ssl.TLSVersion.TLSv1_2", src)     # stated, not left to the Python default
         made = []
         real = ssl.create_default_context

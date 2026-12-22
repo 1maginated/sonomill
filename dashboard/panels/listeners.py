@@ -208,7 +208,7 @@ def _funnel():
         return _fun["v"]
     v = {"url": None, "on": False, "target": None, "extra": [], "listen": None}
     try:                                    # 21 Nov 2026 (handoff item 3): one parser, in C:\navidrome\funnelstat.py
-        import funnelstat
+        from sonomill.ops import funnelstat
         v.update(funnelstat.status())
     except Exception:
         pass
@@ -221,12 +221,11 @@ _pp_mod = {"m": None, "mtime": 0.0}
 
 
 def _pp():
-    """C:\\navidrome\\publicpath.py, re-imported when the file changes, so a fix there shows without restarting the dashboard."""
+    """sonomill.ops.publicpath, re-imported when the file changes, so a fix there shows without restarting the dashboard."""
     import importlib
-    p = c.NAV / "publicpath.py"
-    mt = p.stat().st_mtime
+    from sonomill.ops import publicpath
+    mt = os.stat(publicpath.__file__).st_mtime
     if _pp_mod["m"] is None:                         # the dashboard may hold an older copy already (feedhealth imports it)
-        import publicpath
         _pp_mod.update(m=importlib.reload(publicpath), mtime=mt)
     elif mt != _pp_mod["mtime"]:
         _pp_mod.update(m=importlib.reload(_pp_mod["m"]), mtime=mt)
@@ -367,7 +366,7 @@ def _failed_row(fun):
         f = _fl["v"]
     else:
         try:
-            import funnelstat
+            from sonomill.ops import funnelstat
             f = funnelstat.failed_logins()
         except Exception as e:
             f = {"error": type(e).__name__}
@@ -405,7 +404,7 @@ def _health_lines():
         return _health["v"]
     v = {}
     try:
-        import feedhealth
+        from sonomill.ops import feedhealth
         for r in feedhealth._user_checks():
             if str(r.get("key", "")).startswith("users:"):
                 v[r["key"][6:]] = {"level": r.get("level"), "text": r.get("text")}

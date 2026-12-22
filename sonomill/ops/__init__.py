@@ -1,6 +1,7 @@
 """Sonomill's own upkeep (cleanup stage 4, first area): backups, health alerts, the morning check and the run log.
 
-These modules used to be backup.py, health_alerts.py, morning-check.py and runlog.py in the app folder. The old names still
+These modules used to be backup.py, health_alerts.py, morning-check.py and runlog.py in the app folder, and since 22 Dec 2026 also
+feedhealth.py, funnelstat.py, publicpath.py, diskguard.py, sysstat.py, gap-notice.py and deps-check.py. The old names still
 work through the scheduler and `sonomill script` (sonomill/moved.py). Run one directly from the app folder with
 `python -m sonomill.ops.backup status`.
 

@@ -414,11 +414,10 @@ class UsersAdminTest(ListenerCase):
     def setUp(self):
         super().setUp()
         self.sec.write_text(json.dumps(U2_SECRET), encoding="utf-8")
-        stub = type(sys)("funnelstat")
-        stub.status = lambda: {}
+        from sonomill.ops import funnelstat
         def no_db(*a, **k):
             raise RuntimeError("no database in a test")
-        for p in (mock.patch.dict(sys.modules, {"funnelstat": stub}),
+        for p in (mock.patch.object(funnelstat, "status", return_value={}),
                   mock.patch.object(ndread, "connect", no_db),
                   mock.patch.object(sources, "SOURCES_DIR", self.music / "sources")):
             p.start()

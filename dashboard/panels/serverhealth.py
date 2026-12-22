@@ -165,7 +165,7 @@ def _feed_checks():
     if str(c.NAV) not in sys.path:
         sys.path.append(str(c.NAV))
     try:
-        import feedhealth
+        from sonomill.ops import feedhealth
         return feedhealth.check()
     except Exception as e:
         return [{"key": "feed:error", "name": "feed checks", "level": "warn", "text": "Feed check failed: %s" % e}]

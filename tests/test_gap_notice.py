@@ -19,7 +19,7 @@ H = 3600
 class GapNoticeTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-gap-"))
-        self.g = load_script("gap-notice.py", "gap_notice_under_test")
+        self.g = load_script("sonomill/ops/gap_notice.py", "gap_notice_under_test")
         self.g.HIST = self.tmp / "metrics-history.jsonl"
         self.g.OUT_JSON, self.g.OUT_MD = self.tmp / "gap-notice.json", self.tmp / "gap-notice.md"
         self.g.HANDLED = self.tmp / "gap-notice-handled.json"

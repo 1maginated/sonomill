@@ -215,7 +215,7 @@ def annotations(con, uid=None):
 # ------------------------------------------------------------------- per-user libraries (21 Nov 2026, listener isolation)
 # The owner's songs are Navidrome library "/music"; every other listener has their own library "/listeners/<uid>" (hard
 # links built by listener_library.py). A read of `media_file` that feeds one user's lists, scores or stats names that user's
-# library, so no song of one user can reach another's pipeline. lint-userid.py checks it.
+# library, so no song of one user can reach another's pipeline. tools/lint-userid.py checks it.
 OWNER_LIBRARY_PATH = "/music"            # the Docker setup's paths (docker-compose.yml); roots() gives this install's
 LISTENER_LIBRARY_ROOT = "/listeners"
 ROOTS_TTL = 600

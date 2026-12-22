@@ -39,7 +39,7 @@ def free_gb():
                     ("tpf", ctypes.c_ulonglong), ("apf", ctypes.c_ulonglong), ("tv", ctypes.c_ulonglong), ("av", ctypes.c_ulonglong),
                     ("ex", ctypes.c_ulonglong)]
     if os.name != "nt":   # 30 Nov 2026 (packaging): Linux/Docker
-        import sysstat
+        from sonomill.ops import sysstat
         mm = sysstat.mem()
         return mm[1] / 2 ** 30 if mm else 0.0
     m = MS(); m.l = ctypes.sizeof(MS); ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))

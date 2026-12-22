@@ -92,7 +92,7 @@ class MovedListeningTest(unittest.TestCase):
             self.assertEqual(moved.module_for(old), SCRIPTS[old])
 
     def test_poll_counts_as_running_either_way(self):
-        src = (REPO / "feedhealth.py").read_text(encoding="utf-8")
+        src = (REPO / "sonomill" / "ops" / "feedhealth.py").read_text(encoding="utf-8")
         self.assertIn('_proc_running("sonomill.listening.nowplaying_poll")', src)
 
     def test_packaged(self):

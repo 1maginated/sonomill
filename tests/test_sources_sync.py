@@ -167,7 +167,7 @@ class MirrorNameTest(unittest.TestCase):
 class SpaceRowTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-space-row-"))
-        self.fh = load_script("feedhealth.py", "feedhealth_under_test")
+        self.fh = load_script("sonomill/ops/feedhealth.py", "feedhealth_under_test")
         self.status = self.tmp / "space-status.json"
 
     def tearDown(self):

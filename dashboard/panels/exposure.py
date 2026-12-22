@@ -54,7 +54,7 @@ def _fast(s):
     v = {"enabled": s["fast_path.enabled"], "windows": sys.platform == "win32", "host": None, "caddy_found": False,
          "port": None, "redirect_on": False}
     try:
-        import publicpath
+        from sonomill.ops import publicpath
         v["host"] = publicpath._host()
         v["caddy_found"] = (publicpath.CADDY / "Caddyfile").exists()
         v["port"] = publicpath.port()

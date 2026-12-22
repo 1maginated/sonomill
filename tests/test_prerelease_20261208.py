@@ -14,7 +14,7 @@ for p in (ROOT / "dashboard", ROOT / "dashboard" / "panels"):
         sys.path.insert(0, str(p))
 
 import serverdata as sd  # noqa: E402
-import feedhealth  # noqa: E402
+from sonomill.ops import feedhealth  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("worker_agent_pre", ROOT / "worker" / "worker-agent.py")
 WA = importlib.util.module_from_spec(_spec)
