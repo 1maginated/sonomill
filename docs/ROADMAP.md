@@ -539,8 +539,8 @@ with any check still to run on the server named.
     setup without a dead end. Fresh install **[PC]**. (Should, with 66)
     *Built 21 Dec:* the review (PR #307, docs/designs/onboarding-review-65.md); first login's optional "Bring your
     listening history" step (L1, PR #308); an admin with their own music library can finish Get started (A1, PR
-    #312); the AI extras line is up to date (A3, with 63 in PR #315). Still open: the Lidarr step (A2), and the
-    fresh-install check **[PC]**.
+    #312); the AI extras line is up to date (A3, with 63 in PR #315). The Lidarr step (A2) is built too,
+    under Later. Still open: the fresh-install check **[PC]**.
     *21 Dec, the fresh-install run:* the owner's PC testing session went through both flows on a second, empty copy
     (findings in the project files, sonomill-testing-2026-12-21). Built from it: a false two-step code prompt (#340),
     the playlist added right on Get started and any playlist counting (#342), the first sync without Firefox (#343),
@@ -553,6 +553,9 @@ with any check still to run on the server named.
     mix is made, and a banner says it is a preview with a Close. Listeners get the same from You > Redo my starting
     picks, which already works for real. Done when the owner can walk both flows from the live server without changing
     anything. Browser check **[PC]**. (Should)
+    **Built, waiting for the owner's merge** (22 Dec, PR #360): "Preview as a new admin" on Get started, and a listener's
+    first sign-in at the listener page's `?preview=welcome`, linked there and on Listeners > People. Both run the real
+    pages with made-up data. Browser check **[PC]**.
 66. Dashboard audit (owner's notes, 20 Dec: settings that "no longer or don't make sense together", things that are
     hard to find or in the wrong place, and making sure another admin can't break something). Method: list every
     setting and button with its page, what it changes and who can change it (owner or any Navidrome admin); sort them
@@ -958,8 +961,8 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   73 is PR #358.
 - From the owner's marked-up pictures: Discovery at full width and no sideways scrollbar in the side menu (#353), and
   31c's hero line (#354). The rest of the marked spots were already fixed.
-- Next in the cloud: 65b (preview the onboarding), then 69 steps 2 and 3 once Home is timed on the owner's server. #349
-  to #357 still need their browser checks **[PC]**.
+- 65b (preview the onboarding) is PR #360. Next in the cloud: 69 steps 2 and 3, once Home is timed on the owner's server.
+  #349 to #357 still need their browser checks **[PC]**.
 
 ### Changes this update (21 Dec 2026)
 
