@@ -250,6 +250,22 @@ class MusicBrainz(Base):
         self.assertEqual(len(waits), 1)
         self.assertAlmostEqual(waits[0], self.es.MB_INTERVAL, places=3)
 
+    def test_someone_waiting_gets_shorter_waits(self):
+        waits, now = [], [1000.0]
+        self.es._clock = lambda: now[0]
+        self.es._sleep = lambda s: (waits.append(s), now.__setitem__(0, now[0] + s))
+
+        def busy(url, ua):
+            raise OSError("503")
+        self.es._http_get = busy
+        self.assertIn("_error", self.es.mb_get("artist", {"query": "a"}, self.cfg(), waits=self.es.MB_WAITS_SOON))
+        self.assertEqual([w for w in waits if w in self.es.MB_WAITS_SOON], [1.5, 2.5])
+        self.assertLess(sum(waits), 5)
+        self.assertGreaterEqual(min(self.es.MB_WAITS_SOON), self.es.MB_INTERVAL)      # never faster than MusicBrainz allows
+        waits.clear()
+        self.es.mb_get("artist", {"query": "b"}, self.cfg())
+        self.assertEqual([w for w in waits if w in self.es.MB_WAITS], [3, 6])
+
     def test_network_error_is_reported_not_raised(self):
         def boom(url, ua):
             raise OSError("down")

@@ -165,6 +165,9 @@ export function mount(root) {
     const log = d.log && d.log.length ? `<details class="lx-gap"><summary>Scan log</summary><pre class="logview lx-out">${esc(d.log.join('\n'))}</pre></details>` : '';
     const intro = `<p class="muted">Copies, broken files and songs missing a cover or a genre. Scan now only reads your music.${at} Ignore hides an item until you show it again. For copies, pick the one to keep; the page asks before anything moves.</p>
       ${job}<div class="lx-btns"><button type="button" class="btn pri" data-scan ${d.running ? 'disabled' : ''}>Scan now</button></div>${log}`;
+    // 22 Dec 2026 (live test of beta 43): the last scan can be older than what this page can offer
+    const old = d.scanned && d.old_scan && !d.running
+      ? `<p class="calm-line lx-gap">${icon('info')}The last scan is from an older Sonomill. Press Scan now, and this page can also offer the better copy of a song you have twice.</p>` : '';
     let head;
     if (!d.scanned) {
       head = section({ id: 'lh', ic: 'scan-eye', title: 'File check', sub: 'no scan yet', cls: 'full', body: intro });
@@ -172,7 +175,7 @@ export function mount(root) {
     } else {
       const tiles = d.kinds.map(k => `<div class="kpi"><b>${num(d.counts[k])}</b><span>${esc(d.titles[k])}</span></div>`).join('');
       head = section({ id: 'lh', ic: 'scan-eye', title: 'File check', cls: 'full',
-        sub: d.total ? `${num(d.total)} to look at` : 'nothing needs a look', body: intro + `<div class="kpis lx-gap">${tiles}</div>` });
+        sub: d.total ? `${num(d.total)} to look at` : 'nothing needs a look', body: old + intro + `<div class="kpis lx-gap">${tiles}</div>` });
       WAITING = d.genre_waiting || [];
       REDL = d.redownload || {};
       COVERS = d.covers || {};

@@ -125,6 +125,9 @@ def get():
     items, ignored = _view(rep, ign)
     counts = {k: sum(1 for it in items if it["kind"] == k) for k in KINDS}
     total = sum(counts.values())
+    from sonomill.ops import library_health as scan
+    checks = rep.get("checks")
+    data.update(old_scan=not isinstance(checks, int) or checks < scan.CHECKS)      # before what this page can offer
     data.update(scanned=True, at=rep.get("at"), files=rep.get("files", 0), counts=counts, total=total,
                 ignored=len(ignored), items=items[:LIST_MAX], ignored_items=ignored[:LIST_MAX],
                 more=max(0, len(items) - LIST_MAX), covers=_cover_state(items[:LIST_MAX]))

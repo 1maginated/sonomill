@@ -87,6 +87,13 @@ def _mb_default(path, params, max_age=None):
     return extsources.mb_get(path, params, extsources.settings(), max_age=max_age)
 
 
+def _mb_soon(path, params, max_age=None):
+    """For somebody waiting at the page (22 Dec 2026): the same three tries with shorter waits between them. Find took 14
+    seconds on the owner's server while MusicBrainz was busy, 9 of them only waiting."""
+    import extsources
+    return extsources.mb_get(path, params, extsources.settings(), max_age=max_age, waits=extsources.MB_WAITS_SOON)
+
+
 def fold(s) -> str:
     """Lower case, accents and punctuation gone, "&" read as "and", so "Beyoncé" finds "beyonce" and "AC/DC" "ac dc"."""
     s = unicodedata.normalize("NFKD", str(s or "")).replace("&", " and ")
@@ -114,7 +121,7 @@ def save(data, digest=None):
     durable.atomic_write_json(str(follows_path(digest)), {"artists": data["artists"]})
 
 
-def find(name, mb=_mb_default, limit=5) -> list:
+def find(name, mb=_mb_soon, limit=5) -> list:
     """MusicBrainz artists called name, best match first: [{id, name, score, about}]. "about" is MusicBrainz's own note
     that tells namesakes apart (country, type, "UK rapper"). Other names an artist goes by count too, and when nobody has
     the name as typed, close spellings are tried. [] only when MusicBrainz answered and has nobody; NoAnswer when it

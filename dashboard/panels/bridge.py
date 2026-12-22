@@ -54,7 +54,9 @@ def act(action, body, ctx):
     s = br.status()
     if s["state"] in ("missing", "no_login", "too_old", "plugins_off", "unreachable"):
         return 400, {"error": s["sentence"]}
-    ctx.need_confirm(body, "Put the Sonomill plugin into Navidrome and switch it on? Navidrome then sends every player's "
+    ctx.need_confirm(body, ("Navidrome already has an older Sonomill plugin. Replace it with the one from this Sonomill, save its "
+                            "address and switch it on? " if s.get("outdated") else
+                            "Put the Sonomill plugin into Navidrome, save its address and switch it on? ") + "Navidrome then sends every player's "
                            "plays and skips to Sonomill, for every listener unless you already ticked some in Navidrome. "
                            "You can switch it off any time in Navidrome's Settings > Plugins.")
     ok, msg = br.connect(log=ctx.log)
