@@ -159,7 +159,7 @@ def _hosted_ai(http):
     conf = services.load()
     b = services.base("hosted", conf)
     if not b:
-        return None, "Nothing to test against yet: add the hosted service's address in Settings > AI models."
+        return None, "No address yet, so this key has nowhere to go. Add the service's address in Settings > AI models."
     url = b.rstrip("/") + "/models"
     return _models("The hosted AI service", url, services.headers("hosted", url, conf), http)
 

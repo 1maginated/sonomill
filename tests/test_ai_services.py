@@ -238,6 +238,16 @@ class Panel(Base):
         self.assertTrue(all(j["sends"] for j in d["jobs"]))
         self.assertNotIn(KEY, json.dumps(d))
 
+    def test_the_page_learns_only_whether_a_key_is_saved(self):
+        def keys():
+            return {r["kind"]: r["key"] for r in self.panel.get()["data"]["services"]}
+        self.assertEqual((keys()["hosted"], keys()["local"]), ({"set": False, "env": False}, None))
+        K.set_value("ai_api_key", KEY)
+        self.assertEqual(keys()["hosted"], {"set": True, "env": False})
+        self.assertNotIn(KEY[-4:], json.dumps(keys()))
+        with mock.patch.dict(os.environ, SONO_AI_API_KEY="from-docker"):
+            self.assertEqual(keys()["hosted"], {"set": True, "env": True})
+
     def test_new_hosted_address_asks_first_and_tells_the_owner(self):
         K.set_value("ai_api_key", KEY)
         ctx, Confirm = self.ctx(local=False)
