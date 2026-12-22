@@ -18,6 +18,7 @@ step. Every section is built on its own: a broken file shows "unavailable" for t
 import json
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -674,22 +675,35 @@ def save_prefs(uid, changes):
 # ------------------------------------------------------------------------------------------------------------ all
 def overview(user, sub=None, timing=None):
     """Everything the Home tab shows, each part on its own so one broken file never blanks the page. timing: a dict that
-    gets each part's milliseconds (21 Dec 2026, roadmap 69: sent as Server-Timing, logged when the whole is slow)."""
+    gets each part's milliseconds and the whole's as "total" (21 Dec 2026, roadmap 69: sent as Server-Timing, logged when
+    the whole is slow). 22 Dec 2026: the two cards that ask Navidrome load beside the others, not after them. With Navidrome
+    down, each waited 2 s in turn on the owner's server, so Home took 4.1 s."""
     uid = user["uid"]
     out = {"name": user.get("name") or user["username"]}
     parts = [("numbers", lambda: numbers(uid)), ("stats", lambda: stats(uid)), ("taste", lambda: taste(uid)), ("discovery", lambda: discovery(uid)),
              ("sources", lambda: sources(uid)), ("prefs", lambda: prefs(uid))]
-    if sub is not None:
-        parts.append(("mixes", lambda: mixes(user, sub)))
-        parts.append(("now", lambda: now(user, sub)))
-    for key, fn in parts:
+    asks = [] if sub is None else [("mixes", lambda: mixes(user, sub)), ("now", lambda: now(user, sub))]
+
+    def one(fn):
         t = time.perf_counter()
         try:
-            out[key] = fn()
+            got = fn()
         except Exception as e:                       # noqa: BLE001  shown as "unavailable" on that card only
-            out[key] = {"error": "Couldn't read this right now (%s)." % type(e).__name__}
+            got = {"error": "Couldn't read this right now (%s)." % type(e).__name__}
+        return got, round((time.perf_counter() - t) * 1000, 1)
+    start, done = time.perf_counter(), {}
+    with ThreadPoolExecutor(max_workers=2) as pool:  # they only wait for Navidrome's answer; a thread starts when one is asked
+        waiting = [(key, pool.submit(one, fn)) for key, fn in asks]
+        for key, fn in parts:
+            done[key] = one(fn)
+        for key, f in waiting:
+            done[key] = f.result()
+    for key, (got, ms) in done.items():
+        out[key] = got
         if timing is not None:
-            timing[key] = round((time.perf_counter() - t) * 1000, 1)
+            timing[key] = ms
+    if timing is not None:
+        timing["total"] = round((time.perf_counter() - start) * 1000, 1)
     out["platforms"] = [{"id": k, "name": v[0]} for k, v in PLATFORMS.items()]
     out["self_sources"] = S.dash()["self_sources"]
     return out
