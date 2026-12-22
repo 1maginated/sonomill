@@ -260,7 +260,8 @@ def status(api=None, nav=None, nd_data=None, env=None, version=None) -> dict:
                     "skips reach Sonomill, and Instant Mix can use Sonomill's picks.")
     if out.get("outdated"):
         return done("outdated", "A newer plugin is ready",
-                    "Navidrome runs an older copy of the plugin. Connect puts in the one that came with this Sonomill.")
+                    "Navidrome runs an older copy of the plugin. Update plugin replaces it with the one that came with this "
+                    "Sonomill, and points it at Sonomill.")
     if not out["connected"] or not out["enabled"]:
         return done("needs_setup", "In Navidrome, not connected yet",
                     "Navidrome has the plugin but it isn't switched on or doesn't point at Sonomill yet. Connect sets it "

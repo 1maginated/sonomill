@@ -304,10 +304,13 @@ def scan(lib, main_dir, bad=None, ignore=(), songid=None, clock=time.time, reade
     order = {k: i for i, k in enumerate(KINDS)}
     kept.sort(key=lambda it: (order[it["kind"]], it["paths"][0].lower()))
     counts = {k: sum(1 for it in kept if it["kind"] == k) for k in KINDS}
-    return {"at": int(clock()), "files": len(songs), "counts": counts, "ignored": len(items) - len(kept), "items": kept,
+    return {"at": int(clock()), "checks": CHECKS, "files": len(songs), "counts": counts, "ignored": len(items) - len(kept), "items": kept,
             "ignored_items": [it for it in items if it["id"] in ignore]}
 
 
+# What a scan can put on an item. One more with every new kind of fix that only a fresh scan offers, so File check can say
+# that an older report needs a new scan (22 Dec 2026, live test of beta 43). 2: a better copy, to swap in (roadmap 55).
+CHECKS = 2
 TITLES = {"copies": "Copies of the same audio", "same_song": "Same song in two files", "broken": "Broken files",
           "no_cover": "No cover", "no_genre": "No genre"}
 

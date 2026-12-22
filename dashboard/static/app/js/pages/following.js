@@ -94,16 +94,19 @@ const albumSongs = async rg => (await post(`/api/action/${PID}/songs`, { rg })).
 export function mount(root) {
   styleOnce();
   let dead = false, timer = null, hits = null, lastName = '', findErr = '';   // findErr: the look-up itself failed
+  let finding = false, slow = null, data = null;      // finding: a look-up is running; data: what the page last showed
   const grid = inner => `<div class="sys-grid lx fw">${inner}</div>`;
   root.innerHTML = grid(section({ id: 'fw', ic: 'users', title: 'Following', cls: 'full', body: '<p class="calm-line">Loading...</p>' }));
 
+  const FINDING = 'Asking MusicBrainz\u2026', STILL = 'MusicBrainz is busy, so Sonomill is asking again. This can take up to 15 seconds.';
   function render(d) {
+    data = d;
     const followed = new Set(d.artists.map(a => a.id));
     const at = d.at ? ` Last check: ${esc(new Date(d.at * 1000).toLocaleString())}.` : '';
     const failed = d.failed && d.failed.length ? `<p class="muted">MusicBrainz didn't answer for ${esc(d.failed.join(', '))}; the next check tries again.</p>` : '';
     const job = d.running ? `<p class="calm-line">${icon('refresh-cw')}Looking for new releases. This page updates by itself.</p>` : '';
     const log = d.log && d.log.length ? `<details class="lx-gap"><summary>Check log</summary><pre class="logview lx-out">${esc(d.log.join('\n'))}</pre></details>` : '';
-    const found = findErr ? `<p class="calm-line lx-gap">${icon('triangle-alert')}${esc(findErr)}</p><div class="lx-btns"><button type="button" class="btn" data-again>Try again</button></div>`
+    const found = finding ? `<p class="calm-line lx-gap" role="status">${icon('refresh-cw')}<span data-finding>${esc(FINDING)}</span></p>` : findErr ? `<p class="calm-line lx-gap">${icon('triangle-alert')}${esc(findErr)}</p><div class="lx-btns"><button type="button" class="btn" data-again>Try again</button></div>`
       : hits === null ? '' : (hits.length
       ? `<div class="fw-list lx-gap">${hits.map(h => hitRow(h, followed)).join('')}</div>`
       : `<p class="muted lx-gap">MusicBrainz has no artist called ${esc(lastName)}. Check the spelling.</p>`);
@@ -112,7 +115,7 @@ export function mount(root) {
       body: `<p class="muted">Sonomill looks up each followed artist on MusicBrainz every night and lists their new albums, EPs and singles here. Live albums, compilations and remixes are left out. Nothing downloads by itself unless you tick Get new releases by themselves for an artist below.${at}</p>
         <form class="fw-find" data-find autocomplete="off"><label class="sr-only" for="fw-name">Artist name</label>
           <input class="inp plain" id="fw-name" name="name" maxlength="200" placeholder="Artist name" value="${esc(lastName)}">
-          <button type="submit" class="btn pri">Find</button></form>${found}${failed}${job}${log}` });
+          <button type="submit" class="btn pri" ${finding ? 'disabled' : ''}>${finding ? 'Looking\u2026' : 'Find'}</button></form>${found}${failed}${job}${log}` });
     const lid = d.lidarr || { configured: false, on: false, states: {} };
     const lidLine = lid.configured
       ? `<label class="lx-gap"><input type="checkbox" data-lidarr-switch ${lid.on ? 'checked' : ''}> Get albums with Lidarr</label>
@@ -142,29 +145,40 @@ export function mount(root) {
     if (res.data.running) timer = setTimeout(load, POLL_MS);
   }
 
+  // 22 Dec 2026 (live test of beta 43): a look-up can take a while, so the page says what it is doing, and shows the answer
+  // as soon as it is there instead of after another read of the whole page
+  async function find(name) {
+    lastName = name; finding = true; findErr = ''; hits = null;
+    clearTimeout(timer);
+    render(data);
+    slow = setTimeout(() => { const el = root.querySelector('[data-finding]'); if (el) el.textContent = STILL; }, 4000);
+    try { hits = (await post(`/api/action/${PID}/find`, { name })).artists || []; }
+    catch (e) { findErr = e.message || String(e); }
+    clearTimeout(slow);
+    finding = false;
+    if (dead) return;
+    render(data);
+    if (data.running) timer = setTimeout(load, POLL_MS);
+  }
+
   async function run(btn, action, body) {
     if (btn) btn.disabled = true;                      // a button stays disabled while its own request runs
     try {
       const r = await post(`/api/action/${PID}/${action}`, body);
-      if (action === 'find') { findErr = ''; hits = r.artists || []; if (r.message) toast(r.message); }
-      else toast(r.message || 'Done');
-    } catch (e) {
-      if (action === 'find') { hits = null; findErr = e.message || String(e); }
-      else toast(e.message || String(e));
-    }
+      toast(r.message || 'Done');
+    } catch (e) { toast(e.message || String(e)); }
     finally { if (!dead) load(); }
   }
 
   function wire() {
     const again = root.querySelector('[data-again]');
-    if (again) again.addEventListener('click', () => run(again, 'find', { name: lastName }));
+    if (again) again.addEventListener('click', () => find(lastName));
     const f = root.querySelector('[data-find]');
     if (f) f.addEventListener('submit', ev => {
       ev.preventDefault();
       const name = f.querySelector('input[name=name]').value.trim();
       if (!name) { toast('Type an artist\u2019s name.'); return; }
-      lastName = name;
-      run(f.querySelector('button'), 'find', { name });
+      if (!finding) find(name);
     });
     root.querySelectorAll('[data-follow]').forEach(b => b.addEventListener('click', () => run(b, 'follow', { id: b.dataset.follow, name: b.dataset.name })));
     root.querySelectorAll('[data-unfollow]').forEach(b => b.addEventListener('click', () => run(b, 'unfollow', { id: b.dataset.unfollow })));
@@ -202,5 +216,5 @@ export function mount(root) {
   }
 
   load();
-  return () => { dead = true; clearTimeout(timer); };
+  return () => { dead = true; clearTimeout(timer); clearTimeout(slow); };
 }

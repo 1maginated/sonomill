@@ -776,10 +776,15 @@ def _found_nothing(data):
     return isinstance(data, dict) and data.get("count") == 0
 
 
-def mb_get(path, params, cfg, retries=3, max_age=None):
+MB_WAITS = (3, 6)          # seconds before the second and third try, for jobs nobody is watching
+MB_WAITS_SOON = (1.5, 2.5)  # the same when a person is waiting; the gate still keeps every call 1.1 s apart
+
+
+def mb_get(path, params, cfg, retries=3, max_age=None, waits=MB_WAITS):
     """One MusicBrainz call through the machine-wide 1.1 s gate and the cache. -> parsed JSON, or {"_error": why} when
     MusicBrainz didn't answer: that is never "nothing found", so callers must look for it.
-    max_age: seconds a cached answer stays good (default 30 days); new-release checks pass a day so they see news."""
+    max_age: seconds a cached answer stays good (default 30 days); new-release checks pass a day so they see news.
+    waits: how long to hold off before each new try."""
     url = MB_API + path + "?" + urllib.parse.urlencode(dict(params, fmt="json"))
     keep = MB_CACHE_DAYS * 86400 if max_age is None else max_age
     con = _mb_db()
@@ -805,7 +810,7 @@ def mb_get(path, params, cfg, retries=3, max_age=None):
             except Exception as e:                    # 503 = slow down; anything else: try again a little later
                 if attempt + 1 == retries:
                     return {"_error": type(e).__name__}
-                _sleep(3 * (attempt + 1))
+                _sleep(waits[min(attempt, len(waits) - 1)])
                 continue
             con.execute("INSERT OR REPLACE INTO cache VALUES (?, ?, ?)", (url, _clock(), body))
             return json.loads(body)
