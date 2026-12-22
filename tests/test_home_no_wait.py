@@ -90,8 +90,27 @@ class Timing(unittest.TestCase):
         with mock.patch.object(mydash, "numbers", side_effect=RuntimeError("x")):
             out = mydash.overview(user, timing=timing)
         self.assertIn("error", out["numbers"])                         # one broken card still gets a time
-        self.assertEqual(set(timing), {"numbers", "stats", "taste", "discovery", "sources", "prefs"})
+        self.assertEqual(set(timing), {"numbers", "stats", "taste", "discovery", "sources", "prefs", "total"})
         self.assertTrue(all(isinstance(v, float) for v in timing.values()))
+
+    def test_navidrome_cards_load_side_by_side(self):
+        from sonoweb import mydash, server
+        both = threading.Barrier(2, timeout=10)                        # only passes when both cards are waiting at once
+
+        class Down:
+            def call(self, view, **_extra):
+                both.wait()
+                time.sleep(0.05)
+                raise OSError("navidrome is down")
+        timing = {}
+        out = mydash.overview({"uid": "u9", "username": "nobody"}, Down(), timing=timing)
+        self.assertIn("OSError", out["mixes"]["error"])
+        self.assertIn("OSError", out["now"]["error"])
+        self.assertIn("mixes", timing)
+        self.assertIn("now", timing)
+        lines = []
+        server.home_timing({"mixes": 2040.0, "now": 2050.0, "total": 2100.0}, logf=lines.append)
+        self.assertEqual(lines, ["slow Home load: 2100 ms (mixes 2040, now 2050)"])
 
     def test_home_numbers_do_not_wait(self):
         from sonoweb import mydash

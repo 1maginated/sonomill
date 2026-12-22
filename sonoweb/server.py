@@ -56,10 +56,10 @@ HOME_SLOW_MS = 2000      # 21 Dec 2026 (roadmap 69): a Home load slower than thi
 def home_timing(timing, slow_ms=HOME_SLOW_MS, logf=None):
     """The Server-Timing header for GET /api/home ("numbers;dur=12.3, stats;dur=0.4, ..."), so the browser's Network tab
     shows which card is slow; a slow load is also written to the log. Only card names and times: nothing about the
-    listener."""
-    total = sum(timing.values())
+    listener. "total" is the whole load: some cards load side by side, so their times don't add up to it."""
+    total = timing.get("total", sum(timing.values()))
     if total >= slow_ms:
-        (logf or log)("slow Home load: %.0f ms (%s)" % (total, ", ".join("%s %.0f" % kv for kv in timing.items())))
+        (logf or log)("slow Home load: %.0f ms (%s)" % (total, ", ".join("%s %.0f" % kv for kv in timing.items() if kv[0] != "total")))
     return ", ".join("%s;dur=%.1f" % (k, v) for k, v in timing.items() if re.match(r"^[a-z_]+$", k))
 
 
