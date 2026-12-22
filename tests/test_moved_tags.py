@@ -6,7 +6,8 @@ import importlib, importlib.util, json, re, subprocess, sys, unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO))
+sys.path[:0] = [str(REPO), str(REPO / "tests")]
+from _fixtures import old_files, start  # noqa: E402
 
 SCRIPTS = {"albums-apply.py": "sonomill.tags.albums_apply", "artist-evidence.py": "sonomill.tags.artist_evidence",
            "artist-new.py": "sonomill.tags.artist_new", "artist-tagger.py": "sonomill.tags.artist_tagger",
@@ -24,14 +25,14 @@ def importable(mod):
 
 class MovedTagsTest(unittest.TestCase):
     def test_old_scripts_only_forward_to_the_module(self):
-        for old, mod in SCRIPTS.items():
+        for old, mod in old_files(SCRIPTS).items():
             self.assertTrue((REPO / (mod.replace(".", "/") + ".py")).exists(), mod)
             text = (REPO / old).read_text(encoding="utf-8")
             self.assertIn('runpy.run_module("%s", run_name="__main__", alter_sys=True)' % mod, text, old)
             self.assertLess(len(text.splitlines()), 15, old)
 
     def test_old_script_cannot_be_imported(self):
-        for old in SCRIPTS:
+        for old in old_files(SCRIPTS):
             spec = importlib.util.spec_from_file_location("old_" + old[:-3].replace("-", "_"), REPO / old)
             with self.assertRaises(ImportError, msg=old):
                 spec.loader.exec_module(importlib.util.module_from_spec(spec))
@@ -41,7 +42,7 @@ class MovedTagsTest(unittest.TestCase):
         for old, mod in SCRIPTS.items():
             if not importable(mod):
                 continue
-            out = subprocess.run([sys.executable, str(REPO / old), "--help"], cwd=str(REPO), capture_output=True,
+            out = subprocess.run(start(old, SCRIPTS[old]) + ["--help"], cwd=str(REPO), capture_output=True,
                                  text=True, timeout=120)
             self.assertEqual(out.returncode, 0, (old, out.stderr[-800:]))
             self.assertIn("usage:", out.stdout, old)

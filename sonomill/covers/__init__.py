@@ -2,9 +2,10 @@
 vision checks, and the data behind Library > Cover review.
 
 These modules used to be cover_router.py, cover_ai.py, cover_settings.py, cover_text.py, cover_vision.py,
-cover_ai_review.py and covers_common.py in the app folder. cover_router.py, cover_ai.py and cover_vision.py stay there as a
-few lines that run the new modules, so schedule.json steps and commands like `python cover_ai.py status` still work; run one
-directly from the app folder with `python -m sonomill.covers.ai status`. The classic cover review page and its tools
+cover_ai_review.py and covers_common.py in the app folder. cover_ai.py stays there as a few
+lines that run the new module, because a schedule made with 0.3.0 runs it by path; the scheduler and `sonomill script` run
+every old name's module. Run one directly from the app folder with `python -m sonomill.covers.ai status`.
+The classic cover review page and its tools
 (covers-apply.py, covers_checker*.py, covers_precheck.py) were removed on 15 Dec 2026.
 
 Like sonomill.ops, they find the app folder (sonopaths.py, dashboard/config.json, cover_ai_workflow.json)

@@ -6,8 +6,8 @@ live code no longer existed, and LM Studio answered every call with "400 No mode
 before anyone noticed). Also, `lms` matches a model key loosely, so a server id could quietly resolve to a copy on a linked
 laptop. Use exact ids, and run the check below after adding or deleting a model.
 
-  python localmodels.py            exact-id check of every role below and every model id quoted in the live pipeline files
-  python localmodels.py --json     the same as JSON (rows: id, file, where, device, ok)
+  python -m sonomill.models.local            exact-id check of every role below and every model id quoted in the live pipeline files
+  python -m sonomill.models.local --json     the same as JSON (rows: id, file, where, device, ok)
 Read-only: it runs `lms ls --json` (or, without `lms`, asks the configured AI server for its model list) and reads source
 files. It loads nothing. Exit code 0 = all found, 1 = something is missing, 2 = no model list could be read.
 

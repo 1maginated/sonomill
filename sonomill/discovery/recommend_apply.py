@@ -8,9 +8,9 @@ Safety model (as promised in recommend.py's report):
   * Writes no music file, tag or Navidrome database row directly: it only calls Navidrome's own playlist API (createPlaylist / deletePlaylist).
   * The login is read from the ND_USER / ND_PASS environment variables (or --nd-user/--nd-pass); the password is never printed or saved.
   * Refuses a recommendation file older than 36 h (run recommend.py first).
-Usage:  python recommend_apply.py            (dry run)
-        python recommend_apply.py --apply    (write the three playlists)
-        python recommend_apply.py --remove   (delete the [Brain] playlists; with --apply semantics: dry run unless --apply)"""
+Usage:  python -m sonomill.discovery.recommend_apply            (dry run)
+        python -m sonomill.discovery.recommend_apply --apply    (write the three playlists)
+        python -m sonomill.discovery.recommend_apply --remove   (delete the [Brain] playlists; with --apply semantics: dry run unless --apply)"""
 import sonomill.discovery  # noqa: F401,E402  (puts the app folder on the import path)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import argparse, hashlib, json, os, secrets, sys, time, urllib.parse, urllib.request
@@ -77,7 +77,7 @@ def main():
     age = (time.time() - float(g)) / 3600 if isinstance(g, (int, float)) or str(g).replace(".", "").isdigit() else \
         (datetime.now() - datetime.fromisoformat(str(g).split("+")[0].replace("Z", "")[:19])).total_seconds() / 3600 if g else 0
     if not a.remove and age > a.max_age_hours:
-        sys.exit("Refused: the recommendations are %.0f h old (limit %.0f h). Run: python C:\\navidrome\\recommend.py" % (age, a.max_age_hours))
+        sys.exit("Refused: the recommendations are %.0f h old (limit %.0f h). Run: python -m sonomill.discovery.recommend" % (age, a.max_age_hours))
     lanes = {} if a.remove else plan_lanes(data)
     print("MODE:", "APPLY" if a.apply else "DRY RUN (nothing will be written)", "|", "remove" if a.remove else "write", "[Brain] playlists")
     for lane, (name, ids, miss) in lanes.items():
@@ -92,7 +92,7 @@ def main():
         user, pw = nd_admin.admin_login() or (None, None)
     if not user or not pw:
         if a.if_login:
-            print("skipped: no Navidrome login yet (run python set-nd-login.py once to enable the nightly refresh). Nothing was written."); return
+            print("skipped: no Navidrome login yet (run python -m sonomill.accounts.set_login once to enable the nightly refresh). Nothing was written."); return
         sys.exit("No Navidrome login: set ND_USER and ND_PASS (or use --nd-user/--nd-pass). Nothing was written.")
     nd = ND(a.nd_url, user, pw); nd.call("ping")
     existing = nd.playlists()

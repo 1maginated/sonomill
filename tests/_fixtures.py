@@ -9,15 +9,27 @@ import hashlib, importlib.machinery, importlib.util, io, os, shutil, sqlite3, sy
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO not in sys.path:
-    sys.path.insert(0, REPO)          # durable.py, dbsnap.py
+    sys.path.insert(0, REPO)          # sonomill/, sonopaths.py
 
 # One MPEG-1 Layer III frame header: 128 kbit/s, 44.1 kHz, no padding, no CRC -> 417-byte frames.
 _FRAME = b"\xff\xfb\x90\x00" + b"\x00" * 413
 LIVE_PATHS = ("C:\\navidrome", "D:\\Music", "D:\\NavidromeData")
 
 
+def old_files(names):
+    """The old script names that still have a file in the app folder (test_root_files.py says which must): the same dict or list,
+    without the ones that are gone."""
+    there = [n for n in names if os.path.isfile(os.path.join(REPO, n if n.endswith(".py") else n + ".py"))]
+    return {n: names[n] for n in there} if isinstance(names, dict) else there
+
+
+def start(old, mod):
+    """The command that runs an old script: its file where it is still there, else the module (from the app folder)."""
+    return [sys.executable] + ([os.path.join(REPO, old)] if old_files([old]) else ["-m", mod])
+
+
 def load_script(filename, modname):
-    """Import a repo script whose file name has a dash (albums-apply.py) as a fresh module."""
+    """Import a repo script whose file name has a dash (daily-mixes.py) as a fresh module."""
     spec = importlib.util.spec_from_file_location(modname, os.path.join(REPO, filename))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

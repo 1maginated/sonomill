@@ -1,1 +1,1 @@
-- The Genre, Artist and Album tag writers (genre-tagger, genre-api-apply, gym-classify, artist-evidence, artist-new, artist-tagger, albums-apply, tagclean) moved into `sonomill/tags/`. Their old file names still work, so the nightly jobs, task-wrapper.ps1 and `python genre-tagger.py` run as before.
+- The Genre, Artist and Album tag writers (genre-tagger, genre-api-apply, gym-classify, artist-evidence, artist-new, artist-tagger, albums-apply, tagclean) moved into `sonomill/tags/`. The nightly jobs, task-wrapper.ps1 and `python genre-tagger.py` run as before.

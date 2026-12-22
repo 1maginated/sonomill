@@ -36,8 +36,8 @@ request. The dashboard checks every 30 seconds, and only while Sonomill has some
 Settings > Worker unloads at once. A cover run on the Worker computer follows the same rules: it does not start while the
 Worker is busy, and it pauses or stops like any other Worker job.
 
-From the command line on the server: `python worker_free.py status` (what Sonomill has loaded there) and
-`python worker_free.py free` (unload it now).
+From the command line on the server: `python -m sonomill.worker.free status` (what Sonomill has loaded there) and
+`python -m sonomill.worker.free free` (unload it now).
 
 ## Settings
 

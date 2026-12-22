@@ -12,8 +12,8 @@ mean an interruption.  The mix has three lanes: familiar current taste, unplayed
 labelled exploration.  Before any playlist is created, the owner reviews several reports and can correct the
 weights or say more/less like a recommendation.
 
-Run: python C:\navidrome\recommend.py
-     python C:\navidrome\recommend.py --count 24 --no-write
+Run: python -m sonomill.discovery.recommend
+     python -m sonomill.discovery.recommend --count 24 --no-write
 """
 import argparse
 import json

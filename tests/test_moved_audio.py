@@ -5,7 +5,8 @@ import importlib, importlib.util, json, re, subprocess, sys, unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO))
+sys.path[:0] = [str(REPO), str(REPO / "tests")]
+from _fixtures import old_files, start  # noqa: E402
 
 SCRIPTS = {"replaygain-scan.py": "sonomill.audio.replaygain_scan", "repair-bad-audio.py": "sonomill.audio.repair_bad_audio",
            "speed-match.py": "sonomill.audio.speed_match", "speed-tiers.py": "sonomill.audio.speed_tiers",
@@ -21,13 +22,13 @@ def importable(mod):
 
 class MovedAudioTest(unittest.TestCase):
     def test_old_scripts_only_forward_to_the_module(self):
-        for old, mod in SCRIPTS.items():
+        for old, mod in old_files(SCRIPTS).items():
             text = (REPO / old).read_text(encoding="utf-8")
             self.assertIn('runpy.run_module("%s", run_name="__main__", alter_sys=True)' % mod, text, old)
             self.assertLess(len(text.splitlines()), 15, old)
 
     def test_old_script_cannot_be_imported(self):
-        for old in SCRIPTS:
+        for old in old_files(SCRIPTS):
             spec = importlib.util.spec_from_file_location("old_" + old[:-3].replace("-", "_"), REPO / old)
             with self.assertRaises(ImportError, msg=old):
                 spec.loader.exec_module(importlib.util.module_from_spec(spec))
@@ -37,7 +38,7 @@ class MovedAudioTest(unittest.TestCase):
         for old, mod in SCRIPTS.items():
             if not importable(mod) or old in ("speed-match.py",):      # speed-match has no command line of its own
                 continue
-            out = subprocess.run([sys.executable, str(REPO / old), "--help"], cwd=str(REPO), capture_output=True,
+            out = subprocess.run(start(old, SCRIPTS[old]) + ["--help"], cwd=str(REPO), capture_output=True,
                                  text=True, timeout=120)
             self.assertEqual(out.returncode, 0, (old, out.stderr[-800:]))
             self.assertIn("usage:", out.stdout, old)

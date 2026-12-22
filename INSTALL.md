@@ -46,7 +46,7 @@ a 6-core Ryzen 5 PRO 4650G, 32 GB of DDR4 and no graphics card, and a laptop wit
 | Setup | CPU | RAM | Graphics card | What it gives you |
 |---|---|---|---|---|
 | **Core only** | 2 cores | 4 GB | none | Downloads, MusicBrainz tags, covers (Light preset), lyrics, daily mixes, the listener page, backups |
-| **AI on the CPU, light models** (light preset) | 4 cores | 8 GB | none | Genre tagging, the playlist box and the Ask box with Qwen3.5 2B. Answers are weaker than the 4B's; not measured on Sonomill's jobs yet. Switch in Settings > AI models or with `python model_presets.py --apply light`, which also suggests a preset for your computer |
+| **AI on the CPU, light models** (light preset) | 4 cores | 8 GB | none | Genre tagging, the playlist box and the Ask box with Qwen3.5 2B. Answers are weaker than the 4B's; not measured on Sonomill's jobs yet. Switch in Settings > AI models or with `sonomill script model_presets.py --apply light`, which also suggests a preset for your computer |
 | **AI on the CPU, small models** (repo defaults) | 4 cores | 16 GB | none | Genre tagging with Qwen3.5 4B (4.7 GB loaded, about 17 s a song) and the Ask box with a 9B |
 | **AI on the CPU, large models** (the project's server) | 6 cores | 32 GB | none | Tagging with Qwen3.6 35B-A3B (19.2 GB, about 22 s a song), artist lookup with a 27B (18.9 GB, about 95 s an artist, at night), playlist box recipes with MiniCPM5 15B (9.2 GB, about 10 s). One large model is loaded at a time |
 | **Playlist box** (adds AudioMuse-AI) | x86 with AVX2 (Intel 4th gen, AMD Zen or newer) or ARM64 | 4 GB more | none | Describe-a-playlist and sound search. Uses up to 6 cores (`AUDIOMUSE_WORKER_CPUS`); the first scan of a large library takes hours |
@@ -63,8 +63,8 @@ Notes:
 - A model bigger than your free memory will not load. Keep the large-model row to one model at a time, or send them to a
   Worker.
 - To use the large-model row, name your models in the `local_models` block of `config.json` (for example `big` and
-  `tagger`), then run `python localmodels.py`: it checks that every model Sonomill asks for is really on your AI server.
-  `model-compare.py` and `embed-compare.py` try other text and audio models on a sample of your own library first.
+  `tagger`), then run `sonomill script localmodels.py`: it checks that every model Sonomill asks for is really on your AI server.
+  `sonomill script model-compare.py` and `sonomill script embed-compare.py` try other text and audio models on a sample of your own library first.
 
 ## A. Docker (recommended)
 
@@ -129,8 +129,8 @@ then run `docker compose pull` before `docker compose up -d`. Images are publish
 To save a login for Sonomill's scripts from the command line:
 
 ```sh
-docker compose exec -it scheduler python set-nd-login.py            # your listening account
-docker compose exec -it scheduler python set-nd-login.py --service  # a separate admin only the scripts use; needed before you add listeners
+docker compose exec -it scheduler sonomill script set-nd-login.py            # your listening account
+docker compose exec -it scheduler sonomill script set-nd-login.py --service  # a separate admin only the scripts use; needed before you add listeners
 ```
 
 The first command also puts your Navidrome user id into `users.json`. (If a container named `navidrome` already runs on
@@ -192,7 +192,7 @@ Then:
    a systemd user service on Linux.
 6. Open `http://localhost:4541/sonomill/` for listener features and do the checklist below.
 
-With pipx, every `docker compose exec scheduler python X` in these docs becomes `sonomill script X`.
+With pipx, leave out `docker compose exec scheduler` in these docs: `python X` becomes `sonomill script X`.
 
 ## After installing: the checklist
 
@@ -263,13 +263,13 @@ switch that off with `"admin_web": {"enabled": false}`. Its address, path and pr
 [docs/EXPOSURE.md](docs/EXPOSURE.md).
 
 **More listeners.** First give Sonomill a Navidrome admin of its own that only its jobs use: make the account in
-Navidrome, then run `python set-nd-login.py --service` (`sonomill script set-nd-login.py --service` on a pipx install).
+Navidrome, then run `sonomill script set-nd-login.py --service` (from a copy of the repository: `python -m sonomill.accounts.set_login --service`).
 In Navidrome's Libraries page, switch off "Default for new users" on your music library, so a new account sees nothing
 until its own library is made. Then switch on multi-user in Admin > Listeners > Access and add them from Admin >
 Listeners > Add someone, or:
 
 ```sh
-python users-admin.py add --uid u2 --display "Name" --youtube <playlist link> --nd-login <their login>
+sonomill script users-admin.py add --uid u2 --display "Name" --youtube <playlist link> --nd-login <their login>
 python listener_library.py setup u2 --apply
 ```
 
@@ -302,7 +302,7 @@ installs). Without it those covers are treated as plain pictures. `python -m son
 **Taste layer.** `"taste": {"enabled": true}` turns on the short- and long-term taste profile and the "New in your rotation"
 mix. It runs in the nightly job; nothing to download.
 
-**Playlist box.** Needs AudioMuse-AI (AGPL-3.0), which runs as its own Docker stack: `python audiomuse_setup.py --write`
+**Playlist box.** Needs AudioMuse-AI (AGPL-3.0), which runs as its own Docker stack: `sonomill script audiomuse_setup.py --write`
 writes `audiomuse/.env` with fresh secrets, then `docker compose -f audiomuse/docker-compose.yaml up -d`. Its first scan
 of a large library takes hours. Then switch on `"playlist_box": {"enabled": true}`.
 
@@ -371,7 +371,7 @@ The scheduler picks the change up within a minute. Triggers: `every` ("30m"), `d
 | Backups fail | `docker compose exec scheduler sonomill script backup.py status`, then [docs/BACKUPS.md](docs/BACKUPS.md). A "wrong password" means the saved password is not the one this backup was made with. |
 | Everything stopped at once | Is Docker running? Start Docker Desktop from the Start menu or tray (not from another app's terminal) and see "Keeping Docker itself running" in [docs/HEALTH.md](docs/HEALTH.md). |
 
-Anything else: `python feedhealth.py` lists every check with what is wrong, and you can open an issue on GitHub.
+Anything else: `sonomill script feedhealth.py` lists every check with what is wrong, and you can open an issue on GitHub.
 
 ## Uninstalling
 

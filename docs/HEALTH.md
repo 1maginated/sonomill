@@ -15,7 +15,7 @@ Everything shows on the listener page's **Admin > System** tab. With alerts set 
 Run the same checks by hand at any time; nothing is changed:
 
 ```sh
-docker compose exec scheduler python feedhealth.py      # pipx: sonomill script feedhealth.py
+docker compose exec scheduler sonomill script feedhealth.py   # pipx: sonomill script feedhealth.py
 docker compose ps                                       # each container healthy?
 ```
 

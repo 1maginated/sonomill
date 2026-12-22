@@ -1,5 +1,5 @@
 """22 Dec 2026, cleanup stage 4 (twelfth area): the Daily mixes, Radio and the brain live in sonomill/mixes/, and song identity
-in sonomill/tags/songid.py. The old file names keep working two ways: run by name (task-wrapper.ps1, run-digest.ps1,
+in sonomill/tags/songid.py. Most old file names keep working two ways: run by name (task-wrapper.ps1, run-digest.ps1,
 schedule.json, habits), and imported by name, because the original server runs its own older copy of daily-mixes.py from its
 music folder and that copy imports them from the app folder."""
 import importlib, importlib.util, json, os, shutil, subprocess, sys, unittest
@@ -7,7 +7,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO), str(REPO / "tests")]
-from _fixtures import TempCase  # noqa: E402
+from _fixtures import TempCase, old_files, start  # noqa: E402
 
 IMPORTED = {"mixplan": "sonomill.mixes.plan", "mixlist": "sonomill.mixes.video_mixes", "mixrefresh": "sonomill.mixes.refresh",
             "freshness": "sonomill.mixes.freshness", "brain": "sonomill.mixes.brain", "brainreg": "sonomill.mixes.brain_lists",
@@ -34,7 +34,7 @@ class MovedMixes(TempCase):
                               text=True, timeout=120)
 
     def test_the_old_names_only_forward(self):
-        for old, new in {**IMPORTED, **RUN_ONLY}.items():
+        for old, new in old_files({**IMPORTED, **RUN_ONLY}).items():
             text = (REPO / (old + ".py")).read_text(encoding="utf-8")
             self.assertIn('runpy.run_module("%s", run_name="__main__", alter_sys=True)' % new, text, old)
             self.assertLess(len(text.splitlines()), 35, old)
@@ -46,7 +46,7 @@ class MovedMixes(TempCase):
         music = Path(self.t("music"))
         music.mkdir()
         have_numpy = importlib.util.find_spec("numpy") is not None
-        names = {o: n for o, n in IMPORTED.items() if have_numpy or o not in NEED_NUMPY}
+        names = {o: n for o, n in old_files(IMPORTED).items() if have_numpy or o not in NEED_NUMPY}
         (music / "old.py").write_text("import importlib, sys\nsys.path.append(%r)\n" % str(REPO) + "".join(
             "import %s as m\nassert m is importlib.import_module(%r), m\nassert m.__name__ == %r\n" % (o, n, n) for o, n in names.items())
             + "from mixplan import plan\nprint('ok')\n", encoding="utf-8")
@@ -66,7 +66,8 @@ class MovedMixes(TempCase):
 
     def test_the_other_scripts_run_by_name(self):
         for old in ("nsp-pool.py", "brain.py") + (("brain_radio.py",) if importlib.util.find_spec("numpy") else ()):
-            r = self.run_py(REPO / old, "--help")
+            mod = {**IMPORTED, **RUN_ONLY}[old[:-3]]
+            r = self.run_py(*start(old, mod)[1:], "--help", cwd=None if old_files([old]) else REPO)
             self.assertEqual(r.returncode, 0, (old, r.stderr[-800:]))
             self.assertIn("usage:", r.stdout, old)
         r = self.run_py(REPO / "songid.py", "Some Song (slowed)", "Someone")

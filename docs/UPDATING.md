@@ -76,7 +76,7 @@ The updater needs a checkout of this repository. To turn an older, hand-copied f
 4. Personal dashboard panels go to `local/panels/`. Docker changes go to `docker-compose.override.yml`, for example a
    second address for Navidrome. If your containers were made under another project name, set `COMPOSE_PROJECT_NAME` in
    `.env`, or Docker tries to make a second container with the same name.
-5. Run `pip install -r requirements.txt`, `python deps-check.py` and `python updater.py status`, then start everything.
+5. Run `pip install -r requirements.txt`, `python -m sonomill.ops.deps_check` and `python updater.py status`, then start everything.
 
 ## Restarting Sonomill (since 20 Dec 2026)
 
@@ -170,7 +170,7 @@ git pull --ff-only
 
 # 3. New or newer Python packages, then a check
 py -3.13 -m pip install -r requirements.txt
-python deps-check.py
+python -m sonomill.ops.deps_check
 
 # 4. Start the tasks again
 Start-ScheduledTask 'Navidrome Dashboard'; Start-ScheduledTask 'Sonomill Listener Page'

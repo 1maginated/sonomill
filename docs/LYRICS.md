@@ -61,7 +61,7 @@ changed lyrics are redone each night; the vectors live in `embed-cache/full-lyri
 - `recommend.py` blends lyric similarity into sound similarity with the **share** set in Settings > Lyrics (0 to 0.6).
   It ships at **0**: the vectors are made but not used until you choose a share. Songs without lyrics are never pushed
   down, they simply keep their sound score.
-- `python similar.py --model lyrics "<song>"` lists songs whose words are closest.
+- `python -m sonomill.discovery.similar --model lyrics "<song>"` lists songs whose words are closest.
 - `python -m sonomill.lyrics.evaluate` measures it on your own listening: for each of the last 28 days it ranks your library from the
   days before and checks how many of the next day's songs land in the top 50, for several shares. Raise the share only
   if it beats 0.

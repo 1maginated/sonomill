@@ -8,8 +8,8 @@ the seeds, once with sound alone and once per lyrics weight, and the report says
 A weight helps when hit_rate goes up and mean_rank goes down. The PR for roadmap 16 quotes these numbers, and Settings > Lyrics
 weight should only be raised to a value that helped. Reads only; prints, and with --out writes a Markdown report.
 
-  python lyrics-eval.py                      the owner, last 28 days, weights 0 / 0.1 / 0.2 / 0.3
-  python lyrics-eval.py --days 56 --k 100 --out digest/lyrics-eval.md
+  python -m sonomill.lyrics.evaluate                      the owner, last 28 days, weights 0 / 0.1 / 0.2 / 0.3
+  python -m sonomill.lyrics.evaluate --days 56 --k 100 --out digest/lyrics-eval.md
 """
 import argparse
 import sys

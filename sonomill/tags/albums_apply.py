@@ -10,11 +10,11 @@ Safety, same pattern as artist-tagger.py:
   * after the write the file is re-read: Album as planned, other frames and audio length unchanged, else restored at once
   * refuses while the YT Playlist Sync task runs or the genre tagger lock is fresh
   * a consistent copy of Navidrome's database is taken before a full run
-  python albums-apply.py                       plan only (nothing written)
-  python albums-apply.py --apply --only ID1,ID2   test batch (max 10)
-  python albums-apply.py --apply --yes            everything
-  python albums-apply.py --rollback --run RUNID   undo one run   (or --rollback all --yes)
-  python albums-apply.py --plan digest\singles-plan-edits.tsv   use another plan file in the same columns (20 Nov 2026, singles-multi-rename)
+  python -m sonomill.tags.albums_apply                       plan only (nothing written)
+  python -m sonomill.tags.albums_apply --apply --only ID1,ID2   test batch (max 10)
+  python -m sonomill.tags.albums_apply --apply --yes            everything
+  python -m sonomill.tags.albums_apply --rollback --run RUNID   undo one run   (or --rollback all --yes)
+  python -m sonomill.tags.albums_apply --plan digest\singles-plan-edits.tsv   use another plan file in the same columns (20 Nov 2026, singles-multi-rename)
 """
 import sonomill.tags  # noqa: F401,E402  (puts the app folder, where sonopaths lives, on the import path)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
@@ -163,7 +163,7 @@ def cmd_apply(a):
         if n % 200 == 0 or n == len(plan): print("[%d/%d] ok %d failed %d" % (n, len(plan), ok, fail), flush=True)
         if consecutive >= 3: print("Three failures in a row, stopping."); break
     append(LOGF, {"run": run, "event": "end", "ok": ok, "failed": fail, "ts": now()})
-    print("Done: %d written, %d failed. Undo with:  python albums-apply.py --rollback --run %s" % (ok, fail, run))
+    print("Done: %d written, %d failed. Undo with:  python -m sonomill.tags.albums_apply --rollback --run %s" % (ok, fail, run))
     return 0 if not fail else 5
 
 

@@ -18,9 +18,9 @@ Method:
 The factor r is the edit's playback speed relative to the original: 0.80 = the edit plays at 80 % speed (slowed),
 1.25 = 125 % (sped up / nightcore). With a perfect resample the edit's length is the original's length divided by r.
 
-  python speed-match.py EDIT ORIGINAL              print the result
-  python speed-match.py EDIT ORIGINAL --json       one JSON line (for scripts and songid.py)
-  python speed-match.py --selftest ORIGINAL        make resampled / time-stretched copies with ffmpeg in a temp folder and
+  python -m sonomill.audio.speed_match EDIT ORIGINAL              print the result
+  python -m sonomill.audio.speed_match EDIT ORIGINAL --json       one JSON line (for scripts and songid.py)
+  python -m sonomill.audio.speed_match --selftest ORIGINAL        make resampled / time-stretched copies with ffmpeg in a temp folder and
                                                    check the measured factors (nothing is written next to ORIGINAL)
 Exit code 0 when a match is found (score at least --min-score 0.45 and margin at least --min-margin 0.10), 1 when not, 2 on an error.
 Calibration (20 Nov 2026): 4 synthetic edits of a real song measured exactly (0.80 + reverb, 0.87, 1.25, tempo-only 0.85),

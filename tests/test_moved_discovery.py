@@ -6,7 +6,8 @@ import importlib, importlib.util, json, re, subprocess, sys, unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO))
+sys.path[:0] = [str(REPO), str(REPO / "tests")]
+from _fixtures import old_files  # noqa: E402
 
 SCRIPTS = {"discovery.py": "sonomill.discovery.engine", "recommend.py": "sonomill.discovery.recommend",
            "recommend_apply.py": "sonomill.discovery.recommend_apply", "curator.py": "sonomill.discovery.curator",
@@ -23,29 +24,30 @@ def importable(mod):
 
 class MovedDiscoveryTest(unittest.TestCase):
     def test_old_scripts_only_forward_to_the_module(self):
-        for old, mod in SCRIPTS.items():
+        for old, mod in old_files(SCRIPTS).items():
             text = (REPO / old).read_text(encoding="utf-8")
             self.assertIn('runpy.run_module("%s", run_name="__main__", alter_sys=True)' % mod, text, old)
             self.assertLess(len(text.splitlines()), 15, old)
 
     def test_old_script_cannot_be_imported(self):
-        for old in SCRIPTS:
+        for old in old_files(SCRIPTS):
             spec = importlib.util.spec_from_file_location("old_" + old[:-3], REPO / old)
             with self.assertRaises(ImportError, msg=old):
                 spec.loader.exec_module(importlib.util.module_from_spec(spec))
 
     def test_old_script_runs_the_module_from_any_folder(self):
         # run-digest.ps1 runs curator.py and curator_apply.py by full path, run-discovery.ps1 runs discovery.py
-        for old in ("recommend_apply.py", "curator_apply.py"):
+        for old in ("curator_apply.py",):
             out = subprocess.run([sys.executable, str(REPO / old), "--help"], cwd=str(REPO / "tests"), capture_output=True,
                                  text=True, timeout=120)
             self.assertEqual(out.returncode, 0, (old, out.stderr[-800:]))
             self.assertIn("usage:", out.stdout, old)
 
     def test_module_runs_from_the_app_folder(self):
-        out = subprocess.run([sys.executable, "-m", "sonomill.discovery.curator_apply", "--help"], cwd=str(REPO),
-                             capture_output=True, text=True, timeout=120)
-        self.assertEqual(out.returncode, 0, out.stderr[-800:])
+        for mod in ("curator_apply", "recommend_apply"):
+            out = subprocess.run([sys.executable, "-m", "sonomill.discovery." + mod, "--help"], cwd=str(REPO),
+                                 capture_output=True, text=True, timeout=120)
+            self.assertEqual(out.returncode, 0, (mod, out.stderr[-800:]))
 
     def test_lookup(self):
         from sonomill import moved

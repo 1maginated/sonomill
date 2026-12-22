@@ -1,12 +1,12 @@
 r"""users-admin.py (21 Nov 2026, multi-user slice 9, docs/MULTI_USER_RUNBOOK.md): the owner's onboarding commands.
 Every command is a DRY RUN unless --apply is given; every write backs up users.json / users.secrets.json first.
 
-    python users-admin.py add --uid u2 --display "Sam" --nd-login sam --youtube "<playlist link>" [--name "Sam's playlist"]
-    python users-admin.py check u2           preflight: Navidrome account, link readable without cookies, registry, switch
-    python users-admin.py enable | disable   the multi-user switch ("multiuser" in users.json)
-    python users-admin.py devices 100.x.y.z [100.a.b.c ...]   the owner's own devices for the dashboard ("owner_device_ips")
-    python users-admin.py pool on | off      keep other listeners' songs out of the owner's smart lists ("owner_pool_rule")
-    python users-admin.py remove u2          take a user out of the registry (their songs stay until a prune is approved);
+    python -m sonomill.accounts.admin add --uid u2 --display "Sam" --nd-login sam --youtube "<playlist link>" [--name "Sam's playlist"]
+    python -m sonomill.accounts.admin check u2           preflight: Navidrome account, link readable without cookies, registry, switch
+    python -m sonomill.accounts.admin enable | disable   the multi-user switch ("multiuser" in users.json)
+    python -m sonomill.accounts.admin devices 100.x.y.z [100.a.b.c ...]   the owner's own devices for the dashboard ("owner_device_ips")
+    python -m sonomill.accounts.admin pool on | off      keep other listeners' songs out of the owner's smart lists ("owner_pool_rule")
+    python -m sonomill.accounts.admin remove u2          take a user out of the registry (their songs stay until a prune is approved);
                                              lists every place they leave behind (account, library, folders, logs) and deletes none
 
 `add` resolves the Navidrome account by login from a database snapshot (it must exist and must not be an admin), writes the
@@ -19,9 +19,9 @@ Navidrome's Users page. It signs in as the service admin (navidrome-service.key)
 navidrome.db, creates a normal user with a generated password, and writes the welcome message (server link, login,
 password, AmpSonic settings) to digest\users\<uid>\welcome.txt. The password is never printed.
 
-    python users-admin.py preflight [<login>]          safety checks before a new account (read-only)
-    python users-admin.py add --create-account --uid u3 --display "Sam" --nd-login sam --youtube "<link>" [--apply]
-    python users-admin.py password u3 [--apply]        a new Navidrome password for a listener (welcome.txt again)
+    python -m sonomill.accounts.admin preflight [<login>]          safety checks before a new account (read-only)
+    python -m sonomill.accounts.admin add --create-account --uid u3 --display "Sam" --nd-login sam --youtube "<link>" [--apply]
+    python -m sonomill.accounts.admin password u3 [--apply]        a new Navidrome password for a listener (welcome.txt again)
 
 Safety checks (codes): SERVICE_KEY, SERVICE_LOGIN, SERVICE_ADMIN, SERVICE_NOT_OWNER, LOGIN_FORMAT, LOGIN_FREE,
 NO_DEFAULT_LIBRARY (a library marked "default for new users" would be visible to the new account: verified on a 0.64.2
@@ -164,7 +164,7 @@ def account_preflight(login=None, api=None):
         rows.append({"ok": bool(ok), "code": code, "text": text, "block": block})
     svc = nd_admin.service_login()
     if not svc:
-        say(False, "SERVICE_KEY", "no service admin key (navidrome-service.key): run python set-nd-login.py --service first")
+        say(False, "SERVICE_KEY", "no service admin key (navidrome-service.key): run python -m sonomill.accounts.set_login --service first")
         return rows, None
     try:
         api = api or service_api(svc)
@@ -372,7 +372,7 @@ def cmd_add(a):
     elif pw:
         # the account exists but the record was not written: say so, so the next try uses it instead of making another
         print("NOTE: Navidrome account %r was created but %s was not registered; retry with --nd-login %s (without "
-              "--create-account), then python users-admin.py password %s --apply for a password" % (a.nd_login, a.uid, a.nd_login, a.uid))
+              "--create-account), then python -m sonomill.accounts.admin password %s --apply for a password" % (a.nd_login, a.uid, a.nd_login, a.uid))
     return 0
 
 
@@ -390,7 +390,7 @@ def cmd_check(a):
     try:
         u = users.get(a.uid)
     except KeyError:
-        say(False, "%s is not in users.json: add them with python users-admin.py add --uid %s ... --apply" % (a.uid, a.uid),
+        say(False, "%s is not in users.json: add them with python -m sonomill.accounts.admin add --uid %s ... --apply" % (a.uid, a.uid),
             "NO_SUCH_LISTENER")
         return done()
     from sonomill.core import ndread
@@ -421,7 +421,7 @@ def cmd_check(a):
             "" if good else fix), "OWN_LIBRARY")
     except Exception as e:
         say(False, "could not read their library grants from Navidrome (%s): check navidrome-service.key "
-                   "(python set-nd-login.py --service) and that Navidrome answers" % type(e).__name__, "OWN_LIBRARY")
+                   "(python -m sonomill.accounts.set_login --service) and that Navidrome answers" % type(e).__name__, "OWN_LIBRARY")
     # 22 Nov 2026 (DX review): their app streams but sends no plays (u2 on 22 Nov: 27 streams, 0 scrobbles ever)
     try:
         from sonomill.ops import feedhealth

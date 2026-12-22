@@ -112,5 +112,5 @@ Measured on 2,371 library songs (19 Nov):
 - `python -m sonomill.tags.songid "<title>" "<artist>"` shows how one title parses.
 - `python -m sonomill.tags.songid --report` writes `digest\songid-report.md` and changes nothing else. It covers browser outcomes, version splits, near matches, Discovery overlaps and library duplicates.
 - `python ytlistens.py --no-write` prints counts without writing the candidate file.
-- `python skipdata.py` shows starts by source.
+- `python -m sonomill.listening.skipdata` shows starts by source.
 - `python nowplaying_poll.py` does one poll and prints what is playing.

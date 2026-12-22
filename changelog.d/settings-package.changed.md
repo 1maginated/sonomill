@@ -1,1 +1,1 @@
-- The schedule, storage and connections settings modules moved into `sonomill/settings/`. `python exposure_settings.py` still works from the app folder.
+- The schedule, storage and connections settings modules moved into `sonomill/settings/`.

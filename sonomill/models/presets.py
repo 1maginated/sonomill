@@ -10,9 +10,9 @@ Two presets:
 The suggestion uses the numbers in INSTALL.md#hardware: the small AI models on CPU want 4 cores and 16 GB of RAM, so less
 than that suggests light; an NVIDIA card with 8 GB or more of its own memory suggests standard either way.
 
-  python model_presets.py                     this machine, the preset in use and the suggested one
-  python model_presets.py --apply light       switch to the light preset (or --apply standard to go back)
-  python model_presets.py --json              the same as JSON
+  python -m sonomill.models.presets                     this machine, the preset in use and the suggested one
+  python -m sonomill.models.presets --apply light       switch to the light preset (or --apply standard to go back)
+  python -m sonomill.models.presets --json              the same as JSON
 
 Applying light writes the model names into config.json (local_models small/tagger/big, playlist_box model, assistant model,
 cover_processing ai_where) and keeps what was there before under "model_preset_prev", so --apply standard puts it all back.
@@ -225,7 +225,7 @@ def main(argv=None, out=print):
     out("Model preset in use: %s" % s["current"])
     out("Suggested: %s. %s" % (s["suggested"], s["why"]))
     if s["suggested"] != s["current"]:
-        out("Switch with: python model_presets.py --apply %s" % s["suggested"])
+        out("Switch with: python -m sonomill.models.presets --apply %s" % s["suggested"])
     return 0
 
 

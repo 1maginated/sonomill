@@ -713,7 +713,9 @@ with any check still to run on the server named.
          in `sonomill/mixes/`. Step 5: the scheduler in `sonomill/ops/`; Docker and `sonomill run` still start it by its
          old name. Step 6, the parts every script reads, goes to the new `sonomill/core/`: durable, config_lock, dbsnap,
          safepath, songkey and sonokeys (#390), then users and ndread. That was the last one: the root holds only entry
-         points, stand-ins, config examples and docs, and the stand-ins go after the next stable release. sonopaths.py and setup.py stay in the root, and so do updater.py
+         points, stand-ins, config examples and docs. *22 Dec, the owner's word:* the 45 stand-ins nothing starts any more go
+         now; the 65 that a Windows script, a schedule, an older script copy, a guide or a server's own script uses by path
+         go after the next stable release (tests/test_root_files.py names each caller). sonopaths.py and setup.py stay in the root, and so do updater.py
          and updatecheck.py on purpose: the updater must be able to start and roll back whatever state the package is in.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
@@ -1084,6 +1086,10 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - From the live test of beta 48: a hosted service's limit per minute is a short break (#397), Taste sources match by the
   songs' tags and fit a phone (#398), every save waits for a held file and a half-done Discovery check is put right (#399),
   a script with your own setting is not an old copy (#400). The Beta job tries again when GitHub fails (#401).
+- 22 Dec: users and ndread moved (#402), Gym songs kept from Discovery are in All my music (#403), Discovery knows a song
+  you already have (#404), a used-up Gemini day says when it is back (#405), small text is easier to read (#406).
+- From the release tests for 0.4.0: Get started and the version on pipx and Docker (#408), a git update says to restart and the
+  updater checks every page (#409).
 - Updating 0.3.0 to today's code and going back were tried in the cloud with 0.3.0's own updater: both work, and every panel
   loads. On Windows, with the scheduled tasks, it is still to do **[PC]**.
 

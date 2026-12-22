@@ -22,7 +22,7 @@ One exception: when the reason is your own ComfyUI queue, ComfyUI is left alone 
 Reloading is lazy: ComfyUI loads a checkpoint again on the next cover, lmgate.ensure() loads again, and LM Studio loads on
 the next request. Freeing only frees the Worker, so like laptop_ctl.act(force=True) it is allowed with the switch OFF.
 
-    python worker_free.py status | free | watch-once
+    python -m sonomill.worker.free status | free | watch-once
 Standard library only. Never raises from free() or watch_once().
 """
 import sonomill.worker  # noqa: F401,E402  (puts the app folder on the import path)
