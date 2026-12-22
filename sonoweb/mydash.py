@@ -444,7 +444,8 @@ def _fresh():
 
 def _admin():
     import importlib.util
-    f = Path(_users().__file__).resolve().parent / "sonomill" / "accounts" / "admin.py"
+    import sonomill.accounts
+    f = Path(sonomill.accounts.__file__).with_name("admin.py")   # in the package: a pipx or Docker home folder has no sonomill/ of its own
     spec = importlib.util.spec_from_file_location("users_admin_sonoweb", f)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
