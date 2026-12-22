@@ -285,10 +285,19 @@ class NotNow(RuntimeError):
     """An action that can't work until the admin changes something; the text says what."""
 
 
+def _nd_admin():
+    try:                                                      # its place after the accounts scripts move (PR 365, roadmap 31b)
+        from sonomill.accounts import navidrome
+        return navidrome
+    except ImportError:
+        import nd_admin
+        return nd_admin
+
+
 def add_to_playlist(name, ids, nd=None, api=None):
     """Add songs to the owner's playlist `name` (made if missing). -> how many were added."""
-    import nd_admin
     import users
+    nd_admin = _nd_admin()
     owner = users.nd_user_id(users.OWNER_UID)
     owner_name = users.nd_user_name(users.OWNER_UID)
     if nd is None:
