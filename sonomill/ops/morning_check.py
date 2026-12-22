@@ -97,7 +97,7 @@ def main(argv=None):
     res.append(("Now Playing poll recorded starts", n_np > 0, "%d starts in 24 h (0 is fine if nothing was played)" % n_np))
     # 8 feeds (21 Nov 2026): listen receiver, Now Playing poll, Navidrome DB backup; same rules as the Server health card
     try:
-        import feedhealth
+        from sonomill.ops import feedhealth
         for a in feedhealth.check():
             res.append(("feed: " + a["name"], a["level"] in ("ok", "info"), a["text"]))
     except Exception as e:

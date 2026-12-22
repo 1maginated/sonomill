@@ -407,7 +407,7 @@ def run_job(job, dry=False, echo=False, stop=None, runner=None):
         if areas:
             # 13 Dec 2026 (roadmap item 20): the storage guard. Below a drive's stop floor the step is held, not run and not
             # counted as a failure; steps that need it are skipped. The guard alerts the owner and never deletes anything.
-            import diskguard
+            from sonomill.ops import diskguard
             why = diskguard.would_hold(areas) if dry else diskguard.gate(job["name"], areas)
             if why:
                 log("%s: held back (%s)" % (name, why))

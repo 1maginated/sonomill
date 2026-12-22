@@ -362,7 +362,7 @@ def plan(rows, state, cfg, now=None):
 
 
 def checks():
-    import feedhealth
+    from sonomill.ops import feedhealth
     return feedhealth.check()
 
 

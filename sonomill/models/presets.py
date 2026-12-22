@@ -65,7 +65,7 @@ GPU_VRAM_GB = 8
 # ---- hardware ----------------------------------------------------------------------------------------------------------
 def _ram_bytes():
     try:
-        import sysstat
+        from sonomill.ops import sysstat
         m = sysstat.mem()
         return m[0] if m else None
     except Exception:

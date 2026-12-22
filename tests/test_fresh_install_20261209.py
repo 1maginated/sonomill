@@ -10,7 +10,7 @@ for p in (ROOT / "dashboard",):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import feedhealth  # noqa: E402
+from sonomill.ops import feedhealth  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("set_nd_login", ROOT / "sonomill" / "accounts" / "set_login.py")
 NDL = importlib.util.module_from_spec(_spec)

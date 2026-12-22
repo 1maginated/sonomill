@@ -12,7 +12,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import publicpath  # noqa: E402
+from sonomill.ops import publicpath  # noqa: E402
 
 
 def _status(dns_ok, fail_min):

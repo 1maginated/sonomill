@@ -12,7 +12,7 @@ import common as c
 # 13 Dec 2026 (roadmap item 20): taken from the storage guard's warn floors (diskguard.py, users.json "storage_guard") instead
 # of being fixed; by default still C: 15 and D: 50.
 try:
-    import diskguard as _dg
+    from sonomill.ops import diskguard as _dg
     LOW_GB = _dg.letter_warn_floors()
 except Exception:
     LOW_GB = {"C": 15, "D": 50}

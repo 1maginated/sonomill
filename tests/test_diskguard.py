@@ -14,7 +14,7 @@ from unittest import mock
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-import diskguard  # noqa: E402
+from sonomill.ops import diskguard  # noqa: E402
 
 
 def setting_from(d):

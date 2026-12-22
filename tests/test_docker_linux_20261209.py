@@ -103,7 +103,7 @@ class HeartbeatRunsLate(unittest.TestCase):
 
 class PollInAnotherContainer(unittest.TestCase):
     def rows(self, status):
-        import feedhealth
+        from sonomill.ops import feedhealth
         with tempfile.TemporaryDirectory() as d:
             if status is not None:
                 (Path(d) / "scheduler-status.json").write_text(json.dumps(status), encoding="utf-8")

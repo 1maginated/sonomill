@@ -18,7 +18,7 @@ or lists (verified on 0.64.2: a root .ndignore with folder names skips those fol
 A link that no longer points at the library file (a tag writer replaced the file) is re-linked. Songs no list names any
 more are only counted, never deleted.
 
-Every script that reads Navidrome's song table names the user's own library (ndread.lib_sql), checked by lint-userid.py,
+Every script that reads Navidrome's song table names the user's own library (ndread.lib_sql), checked by tools/lint-userid.py,
 so the brain, curator, Discovery, radio and song identity of one person never see another person's songs or plays.
 
     python listener_library.py sync [--apply] [--uid u2]      mirror lists and songs (dry run by default)
