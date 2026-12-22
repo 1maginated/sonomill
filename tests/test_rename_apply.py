@@ -53,6 +53,17 @@ class Base(unittest.TestCase):
         return songkey.of(str(self.lib / rel), str(self.lib))
 
 
+class PlaylistFiles(Base):
+    def test_a_renamed_song_stays_in_playlist_files_and_undo_puts_the_old_line_back(self):
+        self.put("old/a song.flac", b"A")
+        lst = self.put("My list.m3u", b"#EXTM3U\r\nold/a song.flac\r\nold/other.flac\r\n")
+        was = lst.read_bytes()
+        self.run_apply([row("old/a song.flac", "Artist/Album/01 A.flac")])
+        self.assertEqual(lst.read_bytes(), b"#EXTM3U\r\nArtist/Album/01 A.flac\r\nold/other.flac\r\n")
+        RA.undo(self.lib, self.dig)
+        self.assertEqual(lst.read_bytes(), was)
+
+
 class Apply(Base):
     def test_moves_song_and_sidecar_keeps_key_and_prunes_empty_folders(self):
         self.put("old/a song.flac", b"A")

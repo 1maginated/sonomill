@@ -16,13 +16,19 @@ music an owner already had (roadmap 48). The library health report already finds
    kbps", ALAC inside .m4a counted as lossless) and, when one copy is clearly better, names it ("better") and says so on
    Library > Health. Clearly better means lossless against lossy, or a lossy bitrate at least half again higher and 64
    kbps more; anything closer is left to the ear. Nothing changes by itself.
-2. **Swap with history kept.** "Keep the better copy" on such an item: Sonomill pins the worse copy's song key to the
-   better file (`songkey.pin`, as renames do), so Sonomill's plays, tags, vectors, mixes and collections follow; then
-   moves the worse file to the quarantine folder (`health_fix`, with undo). For Navidrome's own plays, stars and
-   playlist places, the better file takes the worse one's place: it moves into the worse one's folder under its name
-   (new extension) with the worse one's tags, so Navidrome's scanner sees one missing file and one new file with the same
-   track PID and treats it as a move. To check on a real Navidrome first (the release binary runs in the cloud
-   container, as for roadmap 51): that 0.65 keeps annotations and playlist entries across a move that changes the
-   extension. If it doesn't, the step says before it asks that Navidrome's play counts start over.
+2. **Built** (22 Dec): swap with history kept, "Use the better copy" on such an item (`sonomill/ops/better_copy.py`),
+   asks first and has an Undo. The better file is **copied**, never moved, so an album stays whole. The copy gets the
+   old file's tags and cover (`sonomill/tags/copytags.py`), the old file goes to the duplicates quarantine, the song's
+   key is pinned to the new name (`songkey.pin`), and playlist files that name the old path are pointed at the new one
+   (`sonomill/ops/list_paths.py`; renames use it too). What the copy is:
+   - a song Sonomill added stays `<key>.mp3`, since its lists, covers, trials and listener libraries go by that name: a
+     better MP3 is copied, anything else becomes a 320 kbps MP3. The lossless file stays in its album.
+   - any other song takes the better copy's format; ALAC, WAV and AIFF become FLAC without loss.
+   Checked on a real Navidrome 0.65.0 (release binary, 22 Dec) for MP3 to MP3, and MP3, M4A and Opus to FLAC, and undo:
+   the song keeps its id, play count, star, rating and its places in playlists made in an app and in playlist files. It
+   works because Navidrome sees one file missing and one new file with the same tags. Two things it needs: the playlist
+   files must name the new path (a line with the old one drops the song), and a file put back in place needs a new
+   file time, or Navidrome keeps showing the old one. The swap leaves the report; a pair already swapped isn't listed again.
+   A later option, if wanted: keep Sonomill's own songs lossless too, once nothing goes by the `.mp3` name.
 3. Upgrades by themselves (off by default): when a followed artist's album arrives through Lidarr in a better format,
    step 2 runs for its songs after a check, with the same undo.

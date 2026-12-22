@@ -8,6 +8,8 @@
 // pass swaps in a fresh copy only once it plays; panel data redownload has each asked song's state).
 // Step 3b part 3 (20 Dec): Find a cover on a No cover song looks it up on MusicBrainz and the Cover Art Archive (reads
 // only); the picture found shows in the row, Use this cover asks and writes it into the file, and Recent covers has Undo.
+// Roadmap 55 step 2 (22 Dec): Use the better copy, on the same song in two files when one is clearly better, asks and puts
+// it in the other one's place with its history (sonomill/ops/better_copy.py); Recent fixes has its Undo.
 import { esc, stamp } from '../util.js';
 import { icon } from '../ui/icon.js';
 import { getJSON, post } from '../api.js';
@@ -20,6 +22,7 @@ const PID = 'library_health';
 const ASK = {
   keep: ['Move the other copies?', 'Move them'],
   undo: ['Put them back?', 'Put them back'],
+  better: ['Use the better copy?', 'Use it'],
   genre: ['Try the genre again?', 'Try again tonight'],
   redownload: ['Download a fresh copy?', 'Download again'],
   use_cover: ['Use this cover?', 'Use this cover'],
@@ -48,6 +51,7 @@ function styleOnce() {
 
 let WAITING = [];   // song keys on the genre pass's try-again list (panel data genre_waiting)
 let REDL = {};      // {key: {status: waiting | trying | fetching | gave_up | done, tries, note}} (panel data redownload)
+let BETTER = {};    // {item id: {status: swapping | error, why}} (panel data better)
 let COVERS = {};    // {key: {status: looking | found | none | error | used, why, release_title, px, preview}} (panel data covers)
 
 // 48f step 3b part 3 (20 Dec 2026): Find a cover, then Use this cover, on a song with no picture
@@ -65,6 +69,15 @@ function coverFind(it) {
   }
   if (st.status === 'used') return { btns: '', note: '<div class="muted lh-fix">Cover added. Scan again to update the list.</div>' };
   return { btns: find('Look again'), note: st.why ? `<div class="muted lh-fix">${esc(st.why)}</div>` : '' };
+}
+
+// roadmap 55 step 2 (22 Dec 2026): Use the better copy, on the same song in two files when one is clearly better
+function betterCopy(it) {
+  if (it.kind !== 'same_song' || !it.better) return { btns: '', note: '' };
+  const st = BETTER[it.id] || {};
+  if (st.status === 'swapping') return { btns: '', note: `<div class="muted lh-fix">${icon('refresh-cw')}Making the new copy...</div>` };
+  return { btns: `<button type="button" class="btn" data-better="${esc(it.id)}">Use the better copy</button>`,
+    note: st.why ? `<div class="muted lh-fix">${esc(st.why)}</div>` : '' };
 }
 
 // 48f step 3b part 2 (20 Dec 2026): Download again on a broken song Sonomill downloaded from YouTube
@@ -87,7 +100,7 @@ function row(it, again, waiting) {
   const keep = !again && it.kind === 'copies';
   const paths = (it.paths || []).map(p => keep
     ? `<div class="lh-copy"><span class="lh-path">${esc(p)}</span><button type="button" class="btn" data-keep="${esc(p)}" data-item="${esc(it.id)}">Keep this one</button></div>`
-    : `<span class="lh-path">${esc(p)}</span>`).join('');
+    : `<span class="lh-path">${esc(p)}${it.quality && it.quality[p] ? ` <span class="muted">${esc(it.quality[p])}</span>` : ''}</span>`).join('');
   const detail = it.detail ? `<div class="muted">${esc(it.detail)}</div>` : '';
   const fix = !again && it.fix_text ? `<div class="muted lh-fix">${esc(keep ? 'Pick the copy to keep. The others move to the duplicates quarantine, and you can undo it.' : it.fix_text)}</div>` : '';
   // 48f step 3b (19 Dec 2026): a "No genre" song can go back to the nightly genre pass
@@ -97,21 +110,22 @@ function row(it, again, waiting) {
     : '';
   const redl = again ? '' : redownload(it);
   const cov = again ? { btns: '', note: '' } : coverFind(it);
+  const bet = again ? { btns: '', note: '' } : betterCopy(it);
   const btn = again
     ? `<button type="button" class="btn" data-unignore="${esc(it.id)}">Show again</button>`
     : `<button type="button" class="btn" data-ignore="${esc(it.id)}">Ignore</button>`;
-  return `<div class="lh-row"><div>${paths}${detail}${fix}${cov.note}</div><div class="lx-btns">${genre}${redl}${cov.btns}${btn}</div></div>`;
+  return `<div class="lh-row"><div>${paths}${detail}${fix}${cov.note}${bet.note}</div><div class="lx-btns">${bet.btns}${genre}${redl}${cov.btns}${btn}</div></div>`;
 }
 
 function fixesSection(fixes) {
   if (!fixes || !fixes.length) return '';
   const rows = fixes.map(f => {
-    const what = `Kept ${esc(f.kept || '')}; moved ${num(f.moved)} ${plural(f.moved, 'copy', 'copies')}`;
+    const what = f.kind === 'better' ? `Better copy used${f.label ? ` (${esc(f.label)})` : ''}, from ${esc(f.kept || '')}` : `Kept ${esc(f.kept || '')}; moved ${num(f.moved)} ${plural(f.moved, 'copy', 'copies')}`;
     const paths = (f.paths || []).map(p => `<span class="lh-path muted">${esc(p)}</span>`).join('');
     const btn = f.status === 'done' ? `<button type="button" class="btn" data-undo="${esc(f.run)}">Undo</button>` : '<span class="muted">Undone</span>';
     return `<div class="lh-row"><div><span>${what}</span>${paths}</div>${btn}</div>`;
   }).join('');
-  return section({ id: 'lh-fixes', ic: 'refresh-cw', title: 'Recent fixes', sub: 'moved copies wait in the duplicates quarantine', cls: 'full', body: `<div class="lh-list">${rows}</div>` });
+  return section({ id: 'lh-fixes', ic: 'refresh-cw', title: 'Recent fixes', sub: 'the old files wait in the duplicates quarantine', cls: 'full', body: `<div class="lh-list">${rows}</div>` });
 }
 
 function coverFixesSection(list) {
@@ -162,6 +176,7 @@ export function mount(root) {
       WAITING = d.genre_waiting || [];
       REDL = d.redownload || {};
       COVERS = d.covers || {};
+      BETTER = d.better || {};
       const lists = d.kinds.filter(k => d.counts[k]).map(k =>
         kindSection(k, d.titles[k], d.items.filter(it => it.kind === k), d.counts[k])).join('');
       const ign = d.ignored ? section({ id: 'lh-ignored', ic: 'x', title: 'Ignored', sub: `${num(d.ignored)} ${plural(d.ignored, 'item', 'items')}`, cls: 'full',
@@ -170,7 +185,8 @@ export function mount(root) {
     }
     wire();
     if (d.running || Object.values(d.redownload || {}).some(r => r.status === 'fetching')
-      || Object.values(d.covers || {}).some(r => r.status === 'looking')) timer = setTimeout(load, POLL_MS);
+      || Object.values(d.covers || {}).some(r => r.status === 'looking')
+      || Object.values(d.better || {}).some(r => r.status === 'swapping')) timer = setTimeout(load, POLL_MS);
   }
 
   async function send(action, body) {
@@ -200,6 +216,7 @@ export function mount(root) {
     root.querySelectorAll('[data-redl]').forEach(b => b.addEventListener('click', () => run(b, 'redownload', { id: b.dataset.redl })));
     root.querySelectorAll('[data-genre]').forEach(b => b.addEventListener('click', () => run(b, 'genre', { id: b.dataset.genre })));
     root.querySelectorAll('[data-keep]').forEach(b => b.addEventListener('click', () => run(b, 'keep', { id: b.dataset.item, keep: b.dataset.keep })));
+    root.querySelectorAll('[data-better]').forEach(b => b.addEventListener('click', () => run(b, 'better', { id: b.dataset.better })));
     root.querySelectorAll('[data-findcover]').forEach(b => b.addEventListener('click', () => run(b, 'find_cover', { id: b.dataset.findcover })));
     root.querySelectorAll('[data-usecover]').forEach(b => b.addEventListener('click', () => run(b, 'use_cover', { id: b.dataset.usecover })));
     root.querySelectorAll('[data-undocover]').forEach(b => b.addEventListener('click', () => run(b, 'undo_cover', { run: b.dataset.undocover })));
