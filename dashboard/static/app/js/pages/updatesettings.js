@@ -73,7 +73,9 @@ function updaterHtml(d) {
 function nowHtml(d) {
   const l = d.latest;
   let lead;
-  if (!d.enabled) lead = 'The check is off, so Sonomill does not look for new versions.';
+  const again = d.updater && d.updater.restart && !(d.updater.progress && d.updater.progress.state) ? d.updater.restart : null;
+  if (again) lead = `Sonomill ${again.version} is installed, but ${again.running} still runs. Restart Sonomill to start using the new version.`;
+  else if (!d.enabled) lead = 'The check is off, so Sonomill does not look for new versions.';
   else if (d.updater && d.updater.progress && d.updater.progress.state === 'installing') lead = `Installing Sonomill ${d.updater.progress.version}. You have ${d.installed} until it finishes.`;
   else if (d.newer) lead = `Sonomill ${l.version} is out. You have ${d.installed}.`;
   else if (d.channel === 'stable' && d.installed_beta) lead = `You have the Beta ${d.installed}. On Stable it stays on this version until ${d.stable_from} or newer is released, then updates as usual.`;
@@ -82,6 +84,7 @@ function nowHtml(d) {
   else lead = `You have ${d.installed}. Sonomill has not checked for a newer version yet.`;
   const when = d.checked_at ? `${d.error ? 'Last successful check' : 'Last checked'} ${ago(Date.now() / 1000 - d.checked_at)}.` : '';
   return `<p class="up-lead">${esc(lead)}</p>
+    ${again ? '<p class="up-how"><a class="btn pri" href="#/system/machines">Go to Restart Sonomill</a> If the card there can\'t restart it, close Sonomill and start it again.</p>' : ''}
     ${d.error && d.enabled ? `<p class="up-need">${esc(d.error)}. ${d.retry_at && d.retry_at > Date.now() / 1000 ? `Sonomill tries again by itself at about ${esc(hhmm(d.retry_at))}` : 'Sonomill tries again by itself shortly'}, or press Check now.</p>` : ''}
     ${d.newer && d.updater && !d.updater.can_install ? `<p class="up-how">${esc(d.updater.why_not)}.</p>` : ''}
     <div class="up-row">
@@ -126,7 +129,7 @@ export function mount(root) {
     if (st) watching = d.updater.progress.version;
     else if (watching) {
       const last = (d.updater && d.updater.last) || {};
-      toast(last.result === 'done' ? `Sonomill ${last.to_version} is installed` : `Update ended: ${RESULT[last.result] || last.result || 'see below'}`);
+      toast(last.result === 'done' ? `Sonomill ${last.to_version} is installed${d.updater.restart ? '. Restart it to start using it' : ''}` : `Update ended: ${RESULT[last.result] || last.result || 'see below'}`);
       watching = null;
     }
     if (st && !gone) timer = setTimeout(load, POLL_MS);

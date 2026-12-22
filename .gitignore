@@ -30,6 +30,9 @@ digest/
 worker-loaded.json
 password-resets.json
 update-check.json
+update-run.json
+update-request.json
+updater-restart.json
 *-cache.json
 *.npz
 __pycache__/

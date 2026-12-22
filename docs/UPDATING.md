@@ -36,6 +36,9 @@ Each install, in order:
 5. Waits up to 3 minutes for everything from step 3 to answer again.
 6. If step 4 or 5 fails, it goes back to the commit from before the same way.
 
+A plain checkout that you start yourself (layout `git`) has nothing that restarts it: the new files are there, and
+Settings > Updates says so until you restart Sonomill.
+
 You get one ntfy (or webhook) message either way. A version that had to be rolled back isn't tried again by itself.
 `python updater.py status` shows the last run; `python updater.py rollback` goes back to the commit from before it.
 
