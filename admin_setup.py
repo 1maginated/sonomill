@@ -205,6 +205,13 @@ def _startup():
     return startup.status(sonopaths.NAV)
 
 
+def _any_playlist(users):
+    """True when any of the owner's playlists has a saved link. 21 Dec 2026 (onboarding testing, B): any playlist completes
+    the step, not only the one Sonomill used to call "main" ("a playlist is a playlist", the owner)."""
+    links = users.secret(users.OWNER_UID, "sources") or {}
+    return any(links.get(s.get("id")) for s in users.owner().get("sources") or [])
+
+
 def facts():
     """One read of this install. Every value can be None: that check then shows "can't tell" instead of failing."""
     import users
@@ -217,7 +224,7 @@ def facts():
     f["music_writable"] = bool(f["music_exists"] and os.access(str(lib), os.W_OK))
     f["music_free_gb"] = _try(lambda: round(shutil.disk_usage(str(lib)).free / 1e9, 1)) if f["music_exists"] else None
     f["music_stop_gb"] = _try(_stop_gb, 10.0)
-    f["main_link"] = _try(lambda: bool(users.source_url(users.OWNER_UID, "main")))
+    f["playlist_link"] = _try(lambda: _any_playlist(users))
     f["songs"] = _try(lambda: _has_audio(lib)) if f["music_exists"] else False
     f["sono_songs"] = _try(lambda: _sono_songs(lib)) if f["music_exists"] else False
     f.update(_try(_backup_facts, {}) or {})
@@ -236,7 +243,7 @@ def facts():
 def _kind(sid, f):
     """A step's kind for this install. Roadmap 65 A1 (20 Dec 2026): with songs of their own already in the music folder and no
     playlist link, the playlist is optional, so an admin who only brought a library can finish setup."""
-    if sid == "playlist" and (f or {}).get("own_songs") and not (f or {}).get("main_link"):
+    if sid == "playlist" and (f or {}).get("own_songs") and not (f or {}).get("playlist_link"):
         return RECOMMENDED
     return KINDS[sid]
 
@@ -267,9 +274,9 @@ def _check(sid, f, st):
             return "todo", "Only %.0f GB free; downloads stop under %.0f GB." % (free, stop)
         return "done", ("%.0f GB free." % free) if free is not None else "The folder is ready."
     if sid == "playlist":
-        if f.get("main_link") is None:
+        if f.get("playlist_link") is None:
             return "unknown", "Can't read the playlist link."
-        if f["main_link"]:
+        if f["playlist_link"]:
             return "done", "Your playlist is saved."
         if f.get("own_songs"):
             return "todo", "Optional: your own songs already fill the library. Sonomill can also add songs from a YouTube playlist."
@@ -277,7 +284,7 @@ def _check(sid, f, st):
     if sid == "sync":
         if f.get("songs"):
             return "done", "Songs are in your library."
-        return "todo", "No songs downloaded yet." if f.get("main_link") else "Add your playlist first."
+        return "todo", "No songs downloaded yet." if f.get("playlist_link") else "Add your playlist first."
     if sid == "startup":
         # Roadmap 64 step 2 (20 Dec 2026): a pipx install can switch the start on in Settings > Startup; Docker and the
         # original server's own scheduled tasks start Sonomill already, so for them the step is done with a plain reason.
@@ -373,7 +380,7 @@ def is_new(f, st):
     if st.get("done_at") or st.get("later") or st.get("hidden"):
         return False
     f = f or {}
-    for k in ("main_link", "sono_songs" if "sono_songs" in f else "songs", "backup_ok"):
+    for k in ("playlist_link", "sono_songs" if "sono_songs" in f else "songs", "backup_ok"):
         if f.get(k) is None or f.get(k):
             return False
     return True

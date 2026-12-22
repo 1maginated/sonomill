@@ -602,6 +602,18 @@ def _find(cfg, uid):
     raise _Bad("no listener %r" % uid)
 
 
+def _empty_main(uid, rec, links):
+    """21 Dec 2026 (onboarding testing, B): the owner's first playlist goes into the empty slot that library-sync reads (role
+    "main"), whatever button added it, so it downloads from the next sync even with multi-user off. None when that slot already
+    has a link, when this is not the owner, or on the original server's Windows tasks, where sync.ps1 reads its own link."""
+    if uid != U.OWNER_UID or U.sonopaths.SCHEDULER == "windows":
+        return None
+    if "sources" not in rec:                     # a users.json without the owner's list: the built-in main and Gym slots
+        rec["sources"] = [dict(x) for x in U._OWNER["sources"]]
+    main = next((x for x in rec["sources"] if x.get("role") == "main"), None)
+    return main if main is not None and not links.get(main.get("id")) else None
+
+
 def _uid(body):
     uid = str(body.get("uid") or "")
     if not U.UID_RE.match(uid):
@@ -953,13 +965,24 @@ def _act(action, body, ctx):
             raise _Bad("use a YouTube playlist link like https://www.youtube.com/playlist?list=...")
         cfg = _raw()
         rec = _find(cfg, uid)
-        srcs = rec.setdefault("sources", [])
         A = _adm()
         sec = A._load(U.SECRETS)
         links = (sec.get(uid) or {}).get("sources") or {}
         if _list_id(link) in {_list_id(v) for v in links.values()}:
             raise _Bad("%s already has this playlist" % (rec.get("display") or uid))
         name = re.sub(r"\s+", " ", str(body.get("name") or "").strip())[:60]
+        slot = _empty_main(uid, rec, links)
+        if slot is not None:
+            name = name or slot.get("name") or "My playlist"
+            ctx.need_confirm(body, "Add the playlist '%s'? From the next 8-minute sync its songs download into your library, "
+                                   "and it shows up in your app as '%s'." % (name, sonopaths.MAIN_NAME))
+            sec.setdefault(uid, {}).setdefault("sources", {})[slot["id"]] = link
+            A._save(U.SECRETS, sec, True, "source %s for %s (dashboard)" % (slot["id"], uid))
+            slot["name"] = name
+            _save_cfg(cfg, "first playlist for %s (dashboard)" % uid)
+            ctx.log("users: first playlist %s/%s" % (uid, slot["id"]))
+            return 200, {"ok": True, "message": "Added '%s'. Its songs start arriving with the next sync." % name}
+        srcs = rec.setdefault("sources", [])
         if not name:
             name = "YouTube %d" % (len(srcs) + 1)
         fname = S.mirror_name(uid, name).lower()
@@ -1033,11 +1056,15 @@ def _act(action, body, ctx):
             # $Playlist / $GymPlaylist lines, so a link saved here would report success and change nothing.
             raise _Bad("this server's main and Gym links are read by sync.ps1 (Windows scheduled tasks): change $Playlist or "
                        "$GymPlaylist at the top of sync.ps1. With the built-in scheduler they are set here.")
-        ctx.need_confirm(body, "Replace the '%s' playlist link? If the new playlist is much shorter than the old one, Sonomill waits "
-                               "for a second read with the same songs before it uses it. That stops a bad read from emptying your list." %
-                               (src.get("name") or rec.get("display") or uid))
         A = _adm()
         sec = A._load(U.SECRETS)
+        shown = src.get("name") or rec.get("display") or uid
+        if ((sec.get(uid) or {}).get("sources") or {}).get(sid):
+            ctx.need_confirm(body, "Replace the '%s' playlist link? If the new playlist is much shorter than the old one, Sonomill "
+                                   "waits for a second read with the same songs before it uses it. That stops a bad read from emptying "
+                                   "your list." % shown)
+        else:                                    # 21 Dec 2026 (onboarding testing, 13): nothing to replace yet
+            ctx.need_confirm(body, "Use this playlist for '%s'? Its songs start downloading with the next sync." % shown)
         sec.setdefault(uid, {}).setdefault("sources", {})[sid] = link
         A._save(U.SECRETS, sec, True, "link for %s (dashboard)" % uid)
         ctx.log("users: link %s" % uid)

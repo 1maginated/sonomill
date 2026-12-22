@@ -10,7 +10,7 @@
       "every": "8m",
       "steps": [
         {"name": "sync", "run": "sync.py", "timeout": 600},
-        {"name": "sources", "run": "sources.py", "args": ["sync"], "timeout": 180, "when": "multiuser"},
+        {"name": "sources", "run": "sources.py", "args": ["sync"], "timeout": 180, "when": "sources-due"},
         {"name": "taste", "run": "taste_sources.py", "args": ["update", "--due"], "timeout": 180, "soft": true},
         {"name": "lyrics", "run": "lyrics-sync.py", "args": ["--limit", "25"], "timeout": 180, "locks": ["lyrics-sync.lock"]},
         {"name": "mixes", "run": "daily-mixes.py", "timeout": 300},
