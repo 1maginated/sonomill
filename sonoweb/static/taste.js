@@ -16,7 +16,7 @@
   const url = () => (typeof U === "function" ? U("/api/me/taste") : "api/me/taste");
   const LEVEL = { off: "Off", little: "A little", more: "More" };
   const WHAT = {
-    lastfm: "Your public Last.fm profile: your top songs of the last six months, your loved songs and the last 90 days of scrobbles. Nothing is posted to Last.fm and no password is needed.",
+    lastfm: "Your public Last.fm profile: your top songs of the last six months, your loved songs and the last 90 days of scrobbles. Nothing is posted to Last.fm and no password is needed. Since December 2026 Last.fm asks for a Pro subscription on this server's key; ListenBrainz is free.",
     listenbrainz: "Your public ListenBrainz profile: your loved songs, the last 90 days of listens and the songs in the newest Weekly Jams, Weekly Exploration and Daily Jams it made for you. Nothing is posted to ListenBrainz and no token is needed.",
     mal: "Your public MyAnimeList anime list: shows you're watching or scored 8 or more. Sonomill looks up their openings and endings on AnimeThemes; nothing else from your list is kept.",
     youtube: "Music you watched on YouTube and YouTube Music in the last 90 days, from your Google Takeout file. Your browser picks out the songs; searches and other videos stay on your device.",
@@ -113,11 +113,20 @@
     return s < 3600 ? "less than an hour ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago";
   }
 
+  function soon(t) {
+    const m = Math.round((t - Date.now() / 1000) / 60);
+    return m <= 10 ? "in the next few minutes" : m < 60 ? `in about ${m} minutes` : m < 1380 ? `in about ${Math.round(m / 60)} h` : m < 2880 ? "tomorrow" : `in ${Math.round(m / 1440)} days`;
+  }
+
   function state(s) {
     if (s.kind === "file") return `<span class="muted small">${Number(s.matched || 0).toLocaleString()} songs kept, uploaded ${when(s.updated_at)}.</span>`;
-    if (s.pending) return `<span class="muted small">Reading ${h(s.name)} in the next few minutes.</span>`;
-    if (s.error) return `<span class="err small">${h(s.error)}</span>`;
-    return `<span class="muted small">${s.updated_at ? `${Number(s.matched || 0).toLocaleString()} songs read, ${when(s.updated_at)}` : "Not read yet."}</span>`;
+    const read = s.read_at ? `${Number(s.matched || 0).toLocaleString()} songs read, ${when(s.read_at)}.` : "Not read yet.";
+    if (s.late_since) {      // the server's own job isn't reading it: say so instead of "in the next few minutes"
+      return `<span class="err small">${s.error ? h(s.error) + " " : ""}${read} The next read was due ${when(s.late_since)}, so this server isn't doing it. Ask the admin whether the library sync runs the taste step.</span>`;
+    }
+    if (s.pending) return `<span class="muted small">Reading ${h(s.name)} in the next few minutes.${s.read_at ? ` Last read ${when(s.read_at)}.` : ""}</span>`;
+    if (s.error) return `<span class="err small">${h(s.error)}${s.read_at ? ` What was read ${when(s.read_at)} still counts.` : " Nothing has been read yet."}${s.next_at ? ` Next try ${soon(s.next_at)}.` : ""}</span>`;
+    return `<span class="muted small">${read}</span>`;
   }
 
   function fileInput(s, label) {
@@ -139,7 +148,7 @@
         </form></li>`;
     }
     return `<li class="taste-src"><div class="what"><b>${h(s.name)}</b><span>Connected as ${h(s.user)}. ${state(s)}</span>${SEND[s.id] ? `<span class="muted small">${h(SEND[s.id])}</span>` : ""}</div>
-      <div class="row end"><button class="small-btn" data-update="${h(s.id)}" ${s.pending ? "disabled" : ""}>Update now</button>
+      <div class="row end"><button class="small-btn" data-update="${h(s.id)}" ${s.pending && !s.late_since ? "disabled" : ""}>Update now</button>
       <button class="small-btn" data-disconnect="${h(s.id)}" data-name="${h(s.name)}">Disconnect and delete</button></div></li>`;
   }
 
@@ -168,7 +177,7 @@
   }
 
   window.SonoTaste = {
-    _reduce: reduce, _reduceSpotify: reduceSpotify,     // for tests/test_taste_sources.py
+    _reduce: reduce, _reduceSpotify: reduceSpotify, _state: state,     // for tests/test_taste_sources.py
     // el = an empty <section> on the You page
     async render(el) {
       el.className = "hcard glass thick rise wide tastecard";
