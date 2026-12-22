@@ -475,7 +475,8 @@ class Playlists(Base):
         owner = {"uid": "u1", "sources": [{"id": "main", "role": "main"}, {"id": "p2", "role": "extra", "name": "Extra"}]}
         other = {"uid": "u2", "sources": [{"id": "main", "name": "Original"}]}
         empty = {"uid": "u3", "sources": [{"id": "main", "name": "Nothing yet"}]}
-        self.users = mock.Mock(OWNER_UID="u1", all=lambda: [owner, other, empty], dir=lambda uid: Path("/x") / uid)
+        self.users = mock.Mock(OWNER_UID="u1", OWNER_FOLDERS=("FULL PLAYLIST V2/", "Discovery Trial/", "Sources/"),
+                               all=lambda: [owner, other, empty], dir=lambda uid: Path("/x") / uid)
         self.sources = mock.Mock(OWNER_GYM_IDS=self.gym, ID_RE=_re.compile(r"^[A-Za-z0-9_-]{11}$"),
                                  owner_lists=lambda: [self.lib / "FULL PLAYLIST V2.m3u8"],
                                  owner_extras=lambda: [s for s in owner["sources"] if s.get("role") == "extra"],
@@ -502,6 +503,18 @@ class Playlists(Base):
         self.assertEqual(self.body(self.lib / "All my music.m3u8"), [
             "FULL PLAYLIST V2/aaaaaaaaaaa.mp3", "FULL PLAYLIST V2/bbbbbbbbbbb.mp3", "FULL PLAYLIST V2/ddddddddddd.mp3",
             "FULL PLAYLIST V2/ccccccccccc.mp3", "Sources/SoundCloud/sc-2.mp3", "Sources/SoundCloud/sc-1.mp3"])
+
+    def test_gym_song_kept_from_discovery_is_in_the_merged_list(self):
+        trial = self.lib / "Discovery Trial"
+        trial.mkdir()
+        for i in ("eeeeeeeeeee", "ddddddddddd"):                                # d is in the main folder too: listed once, from there
+            (trial / (i + ".mp3")).write_bytes(b"x")
+        self.gym.write_text("ddddddddddd\neeeeeeeeeee\nfffffffffff\n", encoding="utf-8")      # f was never downloaded
+        self.run_lists()
+        body = self.body(self.lib / "All my music.m3u8")
+        self.assertIn("Discovery Trial/eeeeeeeeeee.mp3", body)
+        self.assertEqual([l for l in body if "ddddddddddd" in l], ["FULL PLAYLIST V2/ddddddddddd.mp3"])
+        self.assertFalse([l for l in body if "fffffffffff" in l])
 
     def test_listener_merged_list_uses_only_their_sources(self):
         self.run_lists()

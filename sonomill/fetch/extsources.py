@@ -1265,6 +1265,15 @@ def platform_songs(platform, cfg=None):
     return [r for r in (_rel(f) for f in files) if r]
 
 
+def _owner_rel(vid, folders):
+    """Where a song of the owner's is, as a library-relative path: the main folder first, then the Discovery trial folder,
+    since a song kept from Discovery stays where it is and only the playlist changes. None when it isn't downloaded."""
+    for folder in folders:
+        if (sonopaths.LIB / folder / (vid + ".mp3")).is_file():
+            return "%s%s.mp3" % (folder, vid)
+    return None
+
+
 def playlists(dry=False, log=print, cfg=None, mods=None):
     """The owner's per-platform lists and every user's merged list. -> number of lists written."""
     cfg = cfg or settings()
@@ -1284,7 +1293,7 @@ def playlists(dry=False, log=print, cfg=None, mods=None):
             gym = getattr(sources, "OWNER_GYM_IDS", None)
             if gym and Path(gym).exists():
                 ids = [l.strip() for l in Path(gym).read_text(encoding="utf-8-sig", errors="replace").splitlines()]
-                parts += [sonopaths.MAIN_PREFIX + "%s.mp3" % i for i in ids if sources.ID_RE.match(i)]
+                parts += [r for r in (_owner_rel(i, users.OWNER_FOLDERS) for i in ids if sources.ID_RE.match(i)) if r]
             for src in sources.owner_extras():
                 parts += list_entries(sonopaths.LIB / (sources.list_name(uid, src) + ".m3u8"))
             for f in plat_files:
