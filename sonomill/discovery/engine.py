@@ -107,10 +107,27 @@ def settle_moved(state: Dict, now: datetime.datetime, choices: Optional[Dict] = 
     return done
 
 
+def _in_library(engine, vid: str) -> bool:
+    """Does the listener's library hold this trial's song under another video (or as any other file)? Songid's rule, as when a
+    week is planned: another version, such as a slowed one, is a different song. Other trials don't count."""
+    from sonomill.tags import songid
+    from sonomill.core import songkey
+    tracks = engine.state["tracks"]
+    rows = []
+    for i, (artist, title, _genre, path) in enumerate(engine.get_library_tracks()):
+        key = songkey.of(path)
+        if key != vid and (tracks.get(key) or {}).get("status") != "trial":
+            rows.append((str(i), title or "", artist or "", key, 0, i))
+    if not rows:
+        raise ValueError("the library list came back empty")
+    t = tracks[vid]
+    return songid.Library(rows).match(t.get("title", ""), t.get("artist", ""))["how"] in ("same", "ambiguous")
+
+
 def gone(engine, vid: str) -> Optional[str]:
-    """For a trial whose file isn't in the trial folder any more: "kept" when the library has it in another folder,
-    "removed" when it is nowhere (someone cleaned it up), None when that can't be told: no database copy, or a trial or song
-    folder that is missing or empty, as on a drive that isn't there."""
+    """For a trial whose file isn't in the trial folder any more: "kept" when the library has it in another folder, "same"
+    when the library has the song under another video, "removed" when it is nowhere (someone cleaned it up), None when that
+    can't be told: no database copy, or a trial or song folder that is missing or empty, as on a drive that isn't there."""
     if not Path(DB_COPY).exists() or not TRIAL_DIR.is_dir() or not KEEP_DIR.is_dir() or not any(KEEP_DIR.glob("*.mp3")):
         return None
     conn = sqlite3.connect(DB_COPY)
@@ -121,7 +138,17 @@ def gone(engine, vid: str) -> Optional[str]:
     finally:
         conn.close()
     here = [p for (p,) in rows if Path(str(p).replace("\\", "/")).stem == vid and (LIBRARY_DIR / str(p)).exists()]
-    return "kept" if here else "removed"
+    if here:
+        return "kept"
+    try:
+        return "same" if _in_library(engine, vid) else "removed"
+    except Exception as ex:   # not known: better a trial that waits than a wrong wait of a year
+        print(f"Couldn't look for {vid} by its name ({ex}); it stays a trial")
+        return None
+
+
+GONE = {"kept": "Your library has it in another folder", "same": "Your library has this song from another video",
+        "removed": "Its file is gone from the trial folder and isn't in your library"}
 
 
 def _cool_down(state: Dict, vid: str, t: Dict, now: datetime.datetime):
@@ -1435,16 +1462,14 @@ def main():
             t = engine.state["tracks"][vid]
             if new_status != "trial":
                 print(f"Result for {t['artist']} - {t['title']}: {new_status} ({reason})")
+                src = TRIAL_DIR / f"{vid}.mp3"
+                dst = (KEEP_DIR if new_status == "kept" else REMOVED_DIR) / f"{vid}.mp3"
+                where = None if src.exists() or dst.exists() else gone(engine, vid)
+                if where:                          # its file was cleaned up by hand: this trial would never end
+                    new_status, reason = ("removed" if where == "removed" else "kept"), GONE[where]
+                    print(f"No file for {vid} in the trial folder; {new_status}: {reason}")
                 if args.apply:
-                    src = TRIAL_DIR / f"{vid}.mp3"
-                    dst = (KEEP_DIR if new_status == "kept" else REMOVED_DIR) / f"{vid}.mp3"
-                    where = None if src.exists() or dst.exists() else gone(engine, vid)
-                    if where:                      # its file was cleaned up by hand: this trial would never end
-                        new_status = where
-                        reason = ("Your library has it in another folder" if where == "kept" else
-                                  "Its file is gone from the trial folder and isn't in your library")
-                        print(f"No file for {vid} in the trial folder; recorded as {where}")
-                    elif not move_file(src, dst, True):
+                    if not where and not move_file(src, dst, True):
                         # DSC-02: the file did not move, so the decision is not recorded; the next judge tries again
                         print(f"Not recorded: {vid} stays a trial because its file was not moved")
                         continue
