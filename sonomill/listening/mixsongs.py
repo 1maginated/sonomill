@@ -86,7 +86,7 @@ def clean_title(raw):
 
 
 def segments(item):
-    """[(start, end, artist, title)] of a mix's chapters that name a song, and of the parts recognised by their sound."""
+    """[(start, end, artist, title)] of a mix's chapters that name a song."""
     import songid
     total = float(item.get("seconds") or 0)
     marks = []
@@ -106,6 +106,7 @@ def segments(item):
         if not name or songid.listen_kind({"title": name, "artist": artist, "duration_ms": (end - start) * 1000})[0] != "music":
             continue
         out.append((start, end, artist, name))
+    # and the parts recognised by their sound, where no chapter names a song
     out += [tuple(f) for f in item.get("found") or [] if not any(s < f[1] and f[0] < e for s, e, _a, _t in out)]
     return sorted(out)
 
