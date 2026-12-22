@@ -111,6 +111,10 @@ def get():
         return {"status": "info", "summary": "No scan yet", "data": data,
                 "blocks": [{"type": "text", "text": "No sound scan yet. Scan now on Library > Recognise."}]}
     items = [i for i in rep.get("items") or [] if isinstance(i, dict)]
+    for i in items:
+        if "doubt" not in i:                             # a report from before 22 Dec 2026
+            i["doubt"] = sid.doubt(i.get("path") or "", i.get("now") or {}, i.get("found") or {})
+    items.sort(key=lambda i: bool(i["doubt"]))           # the ones to listen to first come last
     data.update(items=items[:LIST_MAX], more=max(0, len(items) - LIST_MAX), problem=_problem(sid, rep, needs),
                 at=rep.get("at"), checked=rep.get("checked", 0), skipped=rep.get("skipped") or {})
     if data["problem"]:

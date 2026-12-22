@@ -331,7 +331,7 @@
     const st = sr && sr.streak;   // 10 Dec 2026 (idea from navidrome-stat): days in a row with music
     if (st && st.longest) rows.push([st.current === 1 ? "1 day" : `${nf(st.current)} days`, st.current
       ? `in a row with music${st.longest > st.current ? `, your best is ${nf(st.longest)}` : ", your best yet"}`
-      : `since your last listen; your best run is ${nf(st.longest)} ${st.longest === 1 ? "day" : "days"}`]);
+      : `in a row with music, as of last night; your best is ${nf(st.longest)}`]);
     if (sr && sr.skip_rate != null) rows.push([pct(sr.skip_rate), "of songs skipped, as of last night"]);
     if (sr && (sr.artists || []).length) rows.push([sr.artists[0].artist, `your most played artist, ${nf(sr.artists[0].plays)} plays`]);
     return `<article class="weekcard glass rise" aria-labelledby="hWeekT">

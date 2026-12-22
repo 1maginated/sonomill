@@ -174,7 +174,31 @@ $todo = @($ids | Where-Object { -not $have.ContainsKey($_) -and ($fails[$_] -lt 
 $idSet = @{}; foreach ($i in $ids) { $idSet[$i] = $true }
 $todoGym = @($gymIds | Where-Object { -not $idSet.ContainsKey($_) -and -not $have.ContainsKey($_) -and ($fails[$_] -lt $MaxTries) } | Select-Object -Unique -First $GymCap)
 $todo = @($todo) + @($todoGym)
+
+# 13 Dec 2026 (roadmap item 21): song counts of both reads for the listener page's main and Gym cards (they showed 0).
+# sources.owner_counts() reads this file; a role not read this run keeps its last numbers.
+# 22 Dec 2026: also written when a read finds nothing new. It ran only after a download, so the cards said "Last read 16 h ago".
+function Save-Counts {
+  $CountFile = "$Music\owner-playlist-counts.json"
+  $counts = [ordered]@{}
+  if (Test-Path $CountFile) {
+    try { $old = Get-Content $CountFile -Raw | ConvertFrom-Json; foreach ($p in $old.PSObject.Properties) { $counts[$p.Name] = $p.Value } } catch { }
+  }
+  $haveNow = @{}
+  if (Test-Path $Archive) { Get-Content $Archive | ForEach-Object { $p = $_ -split ' '; if ($p.Count -ge 2) { $haveNow[$p[1].Trim()] = $true } } }
+  if (Test-Path -LiteralPath $Folder) { Get-ChildItem -LiteralPath $Folder -Filter '*.mp3' -File | ForEach-Object { $haveNow[$_.BaseName] = $true } }
+  $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+  $reads = [ordered]@{ main = $ids; gym = $gymIds }
+  foreach ($role in @($reads.Keys)) {
+    $u = @($reads[$role] | Where-Object { $_ -match '^[A-Za-z0-9_-]{11}$' } | Select-Object -Unique)
+    if ($u.Count -gt 0) { $counts[$role] = [ordered]@{ read = $now; count = $u.Count; downloaded = @($u | Where-Object { $haveNow.ContainsKey($_) }).Count } }
+  }
+  $counts | ConvertTo-Json -Depth 3 | Set-Content "$CountFile.tmp" -Encoding UTF8
+  Move-Item "$CountFile.tmp" $CountFile -Force
+}
+
 if ($todo.Count -eq 0) {
+  Save-Counts
   if ($promotedCount -gt 0 -and (Test-Path "$Music\playlist.ps1")) {
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$Music\playlist.ps1" | Out-Null
     Log "No new downloads; refreshed playlist after $promotedCount Discovery promotion(s)."
@@ -228,24 +252,8 @@ foreach ($id in $todo) {
 }
 Log "Downloaded $ok of $($todo.Count)."
 
-# 3b. 13 Dec 2026 (roadmap item 21): song counts of both reads for the listener page's main and Gym cards (they showed 0).
-#     sources.owner_counts() reads this file; a role not read this run keeps its last numbers. Same as sync.py.
-$CountFile = "$Music\owner-playlist-counts.json"
-$counts = [ordered]@{}
-if (Test-Path $CountFile) {
-  try { $old = Get-Content $CountFile -Raw | ConvertFrom-Json; foreach ($p in $old.PSObject.Properties) { $counts[$p.Name] = $p.Value } } catch { }
-}
-$haveNow = @{}
-if (Test-Path $Archive) { Get-Content $Archive | ForEach-Object { $p = $_ -split ' '; if ($p.Count -ge 2) { $haveNow[$p[1].Trim()] = $true } } }
-if (Test-Path -LiteralPath $Folder) { Get-ChildItem -LiteralPath $Folder -Filter '*.mp3' -File | ForEach-Object { $haveNow[$_.BaseName] = $true } }
-$now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-$reads = [ordered]@{ main = $ids; gym = $gymIds }
-foreach ($role in @($reads.Keys)) {
-  $u = @($reads[$role] | Where-Object { $_ -match '^[A-Za-z0-9_-]{11}$' } | Select-Object -Unique)
-  if ($u.Count -gt 0) { $counts[$role] = [ordered]@{ read = $now; count = $u.Count; downloaded = @($u | Where-Object { $haveNow.ContainsKey($_) }).Count } }
-}
-$counts | ConvertTo-Json -Depth 3 | Set-Content "$CountFile.tmp" -Encoding UTF8
-Move-Item "$CountFile.tmp" $CountFile -Force
+# 3b. The counts again, with the songs that just arrived
+Save-Counts
 
 # 4. Refresh the ordered playlist file if anything new arrived
 if (($ok -gt 0 -or $promotedCount -gt 0) -and (Test-Path "$Music\playlist.ps1")) {

@@ -31,8 +31,9 @@ function styleOnce() {
 function row(it, i) {
   const f = it.found || {}, n = it.now || {};
   const now = `${esc(n.artist || 'no artist')} – ${esc(n.title || 'no title')}`;
-  return `<div class="rc-row"><input type="checkbox" id="rc-${i}" data-path="${esc(it.path)}" aria-label="Write these tags into ${esc(it.path)}">
-    <div><label for="rc-${i}"><b>${esc(f.artist || '?')} – ${esc(f.title || '?')}</b>${f.album ? ` <span class="muted">from ${esc(f.album)}</span>` : ''}</label>
+  return `<div class="rc-row"><input type="checkbox" id="rc-${i}" data-path="${esc(it.path)}" aria-label="Write these tags into ${esc(it.path)}"${it.doubt ? ' data-doubt' : ''}>
+    <div><label for="rc-${i}"><b>${esc(f.artist || '?')} – ${esc(f.title || '?')}</b>${f.album ? ` <span class="muted">from ${esc(f.album)}</span>` : ''}${it.doubt ? ' <span class="pill warn">Listen first</span>' : ''}</label>
+      ${it.doubt ? `<div class="rc-now">${esc(it.doubt)}</div>` : ''}
       <div class="rc-now">The file says now: ${now}. Match ${Math.round((f.score || 0) * 100)}%.</div>
       <span class="rc-path">${esc(it.path)}</span></div>
     <button type="button" class="btn" data-dismiss="${esc(it.path)}">Dismiss</button></div>`;
@@ -103,7 +104,7 @@ export function mount(root) {
     const list = d.items.length ? section({ id: 'rc-list', ic: 'list-checks', title: 'Found tags', cls: 'full',
       sub: 'tick the ones that are right',
       body: `<div class="rc-list">${d.items.map(row).join('')}</div>${d.more ? `<p class="muted">And ${num(d.more)} more after these.</p>` : ''}
-        <div class="lx-btns lx-gap"><button type="button" class="btn" data-all>Tick all</button><button type="button" class="btn pri" data-write disabled>Write tags</button></div>` }) : '';
+        <div class="lx-btns lx-gap">${d.items.some(i => !i.doubt) ? `<button type="button" class="btn" data-all>${d.items.some(i => i.doubt) ? 'Tick all but Listen first' : 'Tick all'}</button>` : ''}<button type="button" class="btn pri" data-write disabled>Write tags</button></div>` }) : '';
     root.innerHTML = grid(need + intro + list + mixesSection(d.mixes, d.running, blocked, d.job) + recentSection(d.recent));
     wire();
     if (d.running) timer = setTimeout(load, POLL_MS);
@@ -133,7 +134,7 @@ export function mount(root) {
     const sync = () => { if (write) { const n = ticks.filter(t => t.checked).length; write.disabled = !n; write.textContent = n ? `Write tags (${n})` : 'Write tags'; } };
     ticks.forEach(t => t.addEventListener('change', sync));
     const all = root.querySelector('[data-all]');
-    if (all) all.addEventListener('click', () => { const on = !ticks.every(t => t.checked); ticks.forEach(t => { t.checked = on; }); sync(); });
+    if (all) all.addEventListener('click', () => { const sure = ticks.filter(t => !('doubt' in t.dataset)), on = !sure.every(t => t.checked); sure.forEach(t => { t.checked = on; }); sync(); });
     if (write) write.addEventListener('click', () => run(write, 'write', { paths: ticks.filter(t => t.checked).map(t => t.dataset.path) }, 'Write these tags?', 'Write tags'));
     const helper = root.querySelector('[data-helper]');
     if (helper) helper.addEventListener('click', () => { helper.textContent = 'Getting it\u2026'; run(helper, 'helper', {}, 'Get fpcalc?', 'Download'); });

@@ -59,6 +59,28 @@ class _Tmp(unittest.TestCase):
         return p
 
 
+class LibraryCounts(_Tmp):
+    def test_only_songs_that_are_here_count(self):
+        """22 Dec 2026: Library said "ReplayGain measured 110%", because songs that left the library stayed in the cache."""
+        import common
+        P = load_script("dashboard/panels/pipeline.py", "pipeline_counts")
+        import songkey
+        self.song(MAIN, "aaaaaaaaaaa.mp3")
+        self.song(MAIN, "bbbbbbbbbbb.mp3")
+        self.song("My Albums", "Band", "01.flac")
+        self.song("My Albums", "._01.flac")
+        flac = songkey.of("My Albums/Band/01.flac")
+        (self.dir / "ai").mkdir()
+        (self.dir / "ai" / "replaygain-cache.json").write_text(json.dumps(
+            {k: {} for k in ("aaaaaaaaaaa", flac, "gone0000001", "gone0000002", "gone0000003")}), encoding="utf-8")
+        (self.dir / "genre-results.jsonl").write_text("".join(json.dumps({"id": k, "v": 3}) + "\n" for k in ("aaaaaaaaaaa", "gone0000001")),
+                                                      encoding="utf-8")
+        with mock.patch.object(common, "LIB", self.lib), mock.patch.object(common, "NAV", self.dir), \
+                mock.patch.object(P._sp, "AI", self.dir / "ai"), mock.patch.object(P, "others", lambda: {}):
+            d = P.get()["data"]
+        self.assertEqual((d["library"], d["rg_measured"], d["verdicts"], d["current"]), (3, 2, 1, 1))
+
+
 class Ownership(_Tmp):
     def test_sonomills_folders(self):
         for rel in (MAIN + "/a.mp3", "full playlist v2/a.mp3", "_store/x/a.flac", "Discovery Trial/a.mp3", "Sources/a.mp3",

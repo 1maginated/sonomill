@@ -730,6 +730,10 @@ with any check still to run on the server named.
          song. **Step 2 built** (19 Dec): Library > Recognise lists the matches next to what each file says, writes
          the title, artist and album you tick (after asking; only where the 48c switch allows, and only into files
          unchanged since the scan), with Undo and Dismiss. Browser check and a run on real files **[PC]**.
+         *22 Dec:* "505" was offered as "Red Right Hand" as if it were sure. AcoustID's score only says that the sound
+         fits a fingerprint someone sent in, not that its title is right. A match that the file's own title or artist
+         speaks against, or that AcoustID also knows under another title, is now marked "Listen first" and left out of
+         Tick all. **[PC]**: the marks on that song, on a phone and a desktop.
     48f. Duplicates and library health report (added 17 Dec): one page listing the same song twice, missing covers,
          broken files and songs with no genre, each with a fix or ignore. Uses 48a's path keys. Done when every
          duplicate and broken file shows once, with a fix. (Should)
