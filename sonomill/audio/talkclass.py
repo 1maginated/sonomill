@@ -202,7 +202,7 @@ def load_meta(path=META):
 
 
 def load_mix_classes(path=MIX_CANDIDATES):
-    """{Navidrome media_file id: (class, reasons)} from mix-detect.py's last run (the owner's library only)."""
+    """{Navidrome media_file id: (class, reasons)} from mix-detect.py's last run."""
     out = {}
     try:
         lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()

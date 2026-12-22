@@ -10,6 +10,8 @@ Why: the owner's idea 3 (docs/BACKLOG.md PL-02). Tracks of 10 minutes or more ar
 vector, skip count and play count describe many songs at once, which skews song-level features (recommend, radio, daily mixes).
 On 19 Nov the DB held 12 tracks of 10-20 minutes and 21 of 20 minutes or more, out of 2,372.
 
+22 Dec 2026: every enabled listener's library is read, not only the owner's, so a mix only a listener has is handled the same way.
+
 18 Dec 2026 (roadmap 48i step 1): every track of 6 min or more also has its chapter marks read from its tags (ID3 CHAP
 frames, Vorbis CHAPTERnnn comments or MP4 chapters, through sonomill/tags/formats.py; reading only, any format). Two or
 more chapters is the strongest mix signal: one file, many songs, each named. The chapters column holds the count.
@@ -64,6 +66,20 @@ def db_copy(db):
     return tmp
 
 
+def every_song(con):
+    """[(id, path, title, artist, album, duration)] of the songs in every enabled user's library, the owner's first. A song that is in
+    several libraries is listed once (by songkey, so by the key the lists look songs up with)."""
+    import ndread
+    import songkey
+    import users
+    out = {}
+    for u in users.all():
+        lib, args = ndread.lib_sql("", u["uid"], con)
+        for row in con.execute("SELECT id, path, title, artist, album, duration FROM media_file WHERE missing = 0 AND" + lib, args):
+            out.setdefault(songkey.of(row[1]), tuple(row))
+    return list(out.values())
+
+
 def library_index(lib):
     """{file stem: path} for every song format Sonomill reads (the first path wins when two share a stem)."""
     from sonomill.tags import formats
@@ -80,6 +96,9 @@ def find_file(path, lib, index):
         for cand in (path, os.path.join(lib, path)):
             if os.path.isabs(cand) and os.path.isfile(cand):
                 return cand
+    import songkey
+    if path and songkey.of(path).startswith("f-"):        # a brought-along file: its name alone can be another song's
+        return None
     if index[0] is None:
         index[0] = library_index(lib)
     return index[0].get(os.path.splitext(os.path.basename(path or ""))[0])
@@ -154,9 +173,7 @@ def main(argv=None):
 
     tmp = db_copy(a.db)
     con = sqlite3.connect(Path(tmp).resolve().as_uri() + "?mode=ro", uri=True)
-    import ndread   # 21 Nov 2026 (listener isolation): this user's own library only
-    lib, lib_args = ndread.lib_sql("", None, con)
-    rows = con.execute("SELECT id, path, title, artist, album, duration FROM media_file WHERE missing = 0 AND" + lib, lib_args).fetchall()
+    rows = every_song(con)
     con.close()
     try: os.unlink(tmp); os.rmdir(os.path.dirname(tmp))
     except OSError: pass
@@ -193,7 +210,7 @@ def main(argv=None):
     counts = {k: sum(1 for r in found if r["class"] == k) for k in order}
     long_total = sum(1 for _, _, _, _, _, d in rows if (d or 0) >= a.min_minutes * 60)
     lines = ["# Mix candidates (dry run), %s" % datetime.now().strftime("%Y-%m-%d %H:%M"), "",
-             "Library songs: %d; %d min or longer: %d. Audio gap check: %s. Files with 2 or more chapters: %d." % (
+             "Songs in the libraries: %d; %d min or longer: %d. Audio gap check: %s. Files with 2 or more chapters: %d." % (
                  len(rows), a.min_minutes, long_total, "on" if a.audio else "off", chaptered),
              "Classes: " + ", ".join("%s %d" % kv for kv in counts.items()) + ".", "",
              "Nothing was written to any tag, playlist or database. Review the list; the owner then picks how mixes are served",

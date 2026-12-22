@@ -751,9 +751,9 @@ with any check still to run on the server named.
          `sonomill/tags/mixid.py` cuts a mix with no chapters at its silences and asks AcoustID about each part that no
          chapter names; Library > Recognise has "Songs inside your mixes" with a Listen to mixes button, and what it
          names counts like a named chapter. Only whole songs can be recognised, not ones a DJ cut or blended. Browser
-         check and a run on the real mixes **[PC]** (needs fpcalc and both AcoustID keys). Still open: the
-         nightly mix-detect reads the owner's library only, so a mix only another listener holds isn't found yet; and a
-         run against the real mixes on the server **[PC]** (`python -m sonomill.listening.mixsongs` shows what matched).
+         check and a run on the real mixes **[PC]** (needs fpcalc and both AcoustID keys). The nightly mix-detect reads
+         every enabled listener's library since 22 Dec, so a mix only a listener holds is found too. Still open: a run
+         against the real mixes on the server **[PC]** (`python -m sonomill.listening.mixsongs` shows what matched).
          Talk comes first (checked 18 Dec): a podcast or long talk video with chapters is classed as a mix too, but
          talkclass still judges it by sound (only a mix with mix words in its title counts as a music sign there), and
          step 2 takes talk out of the video mixes, so a talk file never reaches the mixes list or "mixed in". Step 3
@@ -824,7 +824,10 @@ with any check still to run on the server named.
     better files, not left beside them.
     **Step 2 built** (22 Dec, PR #349): "Use the better copy" on Library > File check puts the better copy in the other
     one's place, so plays, likes, playlists and the cover stay, with an Undo. It is a press per song; an import doesn't
-    swap by itself. One real swap on the owner's Navidrome **[PC]**.
+    swap by itself. The swap and its Undo were tried on beta 43 (22 Dec) and the main library was right at once.
+    Still to do, small: after a swap or its Undo, a listener with their own library keeps the other copy until the next
+    library sync (up to 8 minutes), because only the main library changes at once. Bring the listeners' libraries in
+    step right after either one, without getting in the way of a sync that is running.
 57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs
     it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
     (Navidrome's players already cover phones). The owner says keep out or plan it.
@@ -1006,6 +1009,10 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   31c's hero line (#354), which finishes 31c. The rest of the marked spots were already fixed.
 - 65b (preview the onboarding) is PR #360. Next in the cloud: 69 steps 2 and 3, once Home is timed on the owner's server.
   #349 to #357 still need their browser checks **[PC]**.
+- Later on 22 Dec, PRs #358 to #371 are merged: 73 (#358), 65b (#360), 69 (#361 and #364), 31b areas 5 and 6 (#365, #370), 48i
+  steps 3 and 4 (#366, #371), 41f step 1 (#367), 48h (#368) and the AcoustID user key (#369).
+- The original server ran an old copy of daily-mixes.py from its music folder, so its mixes missed every change since 11 Dec. The
+  switch to the app's own script waits for the owner's yes **[PC]**; until then 31b keeps every old name working.
 
 ### Changes this update (21 Dec 2026)
 
