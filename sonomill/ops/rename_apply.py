@@ -41,6 +41,7 @@ from sonomill.core import songkey
 import sonopaths
 from sonomill.ops import list_paths, rename_plan
 from sonomill.tags import ownership
+from sonomill.core.durable import replace_retry
 
 TMP_PREFIX = ".sonomill-rename-"
 UNDO_PREFIX = "rename-undo-"
@@ -56,7 +57,7 @@ def _write(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
-    os.replace(tmp, path)
+    replace_retry(tmp, path)
 
 
 def _prune(folder: Path, lib: Path) -> None:

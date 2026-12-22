@@ -33,6 +33,7 @@ import threading
 import time
 import urllib.parse
 from pathlib import Path
+from sonomill.core.durable import replace_retry
 
 STEP = 30
 DIGITS = 6
@@ -181,7 +182,7 @@ def _save(users: dict):
     fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump({"v": 1, "users": users}, f, indent=1)
-    os.replace(str(tmp), str(p))
+    replace_retry(str(tmp), str(p))
 
 
 def status(uid) -> dict:

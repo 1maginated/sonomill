@@ -25,6 +25,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from sonoweb import settings as S
+from sonomill.core.durable import replace_retry
 
 PLATFORMS = {
     "youtube": ("YouTube", re.compile(r"^https://(www\.|m\.|music\.)?youtube\.com/playlist\?list=[A-Za-z0-9_-]{10,64}(&[A-Za-z0-9_=&-]*)?$"),
@@ -631,7 +632,7 @@ def save_prefs(uid, changes):
         f.parent.mkdir(parents=True, exist_ok=True)
         tmp = f.with_name(f.name + ".tmp")
         tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
-        tmp.replace(f)
+        replace_retry(tmp, f)
         msgs.append("starting picks")
     if "tempo_in_mixes" in changes:
         v = str(changes["tempo_in_mixes"])
@@ -643,7 +644,7 @@ def save_prefs(uid, changes):
         f.parent.mkdir(parents=True, exist_ok=True)
         tmp = f.with_name(f.name + ".tmp")
         tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
-        tmp.replace(f)
+        replace_retry(tmp, f)
         msgs.append("slowed versions")
     if "video_mixes" in changes:
         v = str(changes["video_mixes"])
@@ -655,7 +656,7 @@ def save_prefs(uid, changes):
         f.parent.mkdir(parents=True, exist_ok=True)
         tmp = f.with_name(f.name + ".tmp")
         tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
-        tmp.replace(f)
+        replace_retry(tmp, f)
         msgs.append("YouTube mixes")
     if "discovery" in changes or "discovery_per_week" in changes:
         if uid == u.OWNER_UID:

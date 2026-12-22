@@ -50,6 +50,7 @@ HERE = sonomill.tags.app_folder()
 REPORT = HERE / "digest" / "songid-report.md"
 LINKS_TSV = HERE / "digest" / "version-links.tsv"
 import sonopaths   # noqa: E402  (27 Nov 2026, REL-01: standard library only, no side effects)
+from sonomill.core.durable import replace_retry  # noqa: E402
 NDB = str(sonopaths.NDB)
 
 MATCH, NEAR = 0.80, 0.55
@@ -539,7 +540,7 @@ def build_tiers(lib, budget_s=None, new_only=False, verbose=True, measured=None)
             "summary": dict(stats), "songs": out}
     tmp = TIERS_FILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(body, ensure_ascii=False, indent=0), encoding="utf-8")
-    tmp.replace(TIERS_FILE)
+    replace_retry(tmp, TIERS_FILE)
     _tiers_cache.pop(str(TIERS_FILE), None)
     if verbose:
         print("tiers:", dict(stats), "| measured songs in file:", len(out))

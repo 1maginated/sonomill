@@ -16,6 +16,7 @@ from pathlib import Path
 
 import sonomill.audio  # noqa: F401,E402  (puts the app folder on the import path)
 import sonopaths  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 NAV = Path(sonopaths.NAV)
 LIB = Path(sonopaths.LIB)
@@ -74,7 +75,7 @@ def _save(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=0), encoding="utf-8")
-    tmp.replace(path)
+    replace_retry(tmp, path)
 
 
 def load_cache():

@@ -12,13 +12,13 @@ Both files are written under the config lock, with a timestamped copy next to th
 library only.
 """
 import json
-import os
 import time
 from pathlib import Path
 
 import sonomill.settings  # noqa: F401  (puts the app folder, where sonopaths.py lives, on the import path)
 from sonomill.core.config_lock import lock_config
 import sonopaths
+from sonomill.core.durable import replace_retry
 
 GUARD_KEY = "storage_guard"
 AREAS = ("library", "data")
@@ -58,7 +58,7 @@ def _write(path, mutate, tag):
             path.with_name(path.name + ".bak-%s-%s" % (tag, time.strftime("%Y%m%d-%H%M%S"))).write_bytes(path.read_bytes())
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
+        replace_retry(tmp, path)
         return True
 
 

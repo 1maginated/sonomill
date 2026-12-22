@@ -26,7 +26,6 @@ import sonopaths  # noqa: E402
 
 import argparse
 import json
-import os
 import re
 import sys
 import time
@@ -34,6 +33,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 HERE = Path(str(sonopaths.NAV))
 STATE = HERE / "digest" / "alerts-state.json"
@@ -179,7 +179,7 @@ def save_choices(changes, path=None):
         cfg["alerts"] = a
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(str(tmp), str(path))
+        replace_retry(str(tmp), str(path))
     return []
 
 
@@ -276,7 +276,7 @@ def _record(kind, err=None, now=None):
         DELIVERY.parent.mkdir(parents=True, exist_ok=True)
         tmp = DELIVERY.with_name(DELIVERY.name + ".tmp")
         tmp.write_text(json.dumps(d, indent=1), encoding="utf-8")
-        os.replace(str(tmp), str(DELIVERY))
+        replace_retry(str(tmp), str(DELIVERY))
     except Exception as e:  # noqa: BLE001
         print("couldn't note the delivery: %s" % type(e).__name__, file=sys.stderr)
 
@@ -316,7 +316,7 @@ def _save_state(st):
     STATE.parent.mkdir(parents=True, exist_ok=True)
     tmp = STATE.with_name(STATE.name + ".tmp")
     tmp.write_text(json.dumps(st, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(str(tmp), str(STATE))
+    replace_retry(str(tmp), str(STATE))
 
 
 def _sig(lvl, r):

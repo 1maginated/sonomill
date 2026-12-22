@@ -27,6 +27,7 @@ accepted read in the last 24 h, or the reference data cannot be loaded (fail clo
 import sonomill.fetch  # noqa: F401,E402  (puts the app folder, where sonopaths.py lives, on the import path)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import argparse, datetime, json, os, shutil, subprocess, sys
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 MUSIC = str(_sp.MUSIC)
 LIB = str(_sp.MAIN_DIR)
@@ -202,7 +203,7 @@ def main():
     kept = [l for l in lines if not (len(l.split(' ')) >= 2 and l.split(' ')[1] in gone)]
     tmp = ARCHIVE + '.tmp'
     open(tmp, 'w', encoding='utf-8', newline='\n').write('\n'.join(kept) + '\n')
-    os.replace(tmp, ARCHIVE)
+    replace_retry(tmp, ARCHIVE)
     with open(os.path.join(REMOVED, 'removed.jsonl'), 'a', encoding='utf-8') as f:
         for r in rows:
             f.write(json.dumps({'run': run, 'id': r[0], 'title': r[1], 'files': r[2].split(' ')}) + '\n')

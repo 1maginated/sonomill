@@ -15,6 +15,7 @@ from pathlib import Path
 
 import sonomill.lyrics  # noqa: F401,E402  (puts the app folder, where sonopaths lives, on the import path)
 from sonomill.core.config_lock import lock_config  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 BLOCK = "lyrics"
 SWITCHES = {"transcribe_on": "lyrics_transcribe", "similarity_on": "lyrics_similarity"}
@@ -167,7 +168,7 @@ def save(changes, path=None):
             path.with_name(path.name + ".bak-lyrics-" + time.strftime("%Y%m%d-%H%M%S")).write_bytes(path.read_bytes())
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
+        replace_retry(tmp, path)
     return load(path), []
 
 

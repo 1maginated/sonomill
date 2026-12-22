@@ -14,7 +14,6 @@ Actions (the dashboard gate, this PC or the tailnet plus X-Dash, runs in server.
   switch {enabled?, knowledge?}     -> settings        the on/off switch and the world-knowledge source, in config.json
 """
 import json
-import os
 import sys
 import threading
 import time
@@ -22,6 +21,7 @@ from pathlib import Path
 
 import common as c
 from sonomill.core.config_lock import lock_config
+from sonomill.core.durable import replace_retry
 
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
@@ -151,7 +151,7 @@ def _switch(body, ctx):
         cfg["playlist_box"] = blk
         tmp = cfg_path.with_suffix(".json.tmp-playlistbox")
         tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, cfg_path)
+        replace_retry(tmp, cfg_path)
     ctx.log("playlist box settings: %s" % blk)
     s = box.settings(refresh=True)
     return 200, {"enabled": s["enabled"], "knowledge": s["knowledge"]}

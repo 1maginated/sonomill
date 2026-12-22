@@ -25,6 +25,7 @@ from urllib.parse import urlsplit
 
 import sonomill.settings  # noqa: F401,E402  (puts the app folder on the import path)
 from sonomill.core.config_lock import lock_config  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 ENV_PREFIX = {"listener_web": "SONO_WEB_", "admin_web": "SONO_ADMIN_", "fast_path": "SONO_FAST_"}
 SETUPS = ("", "local", "lan", "tailscale", "funnel", "domain")
@@ -273,7 +274,7 @@ def save(changes, path=None):
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
+        replace_retry(tmp, path)
     try:
         from sonoweb import settings as _sw         # the listener page in this process (tests) sees the change at once
         _sw.reset()

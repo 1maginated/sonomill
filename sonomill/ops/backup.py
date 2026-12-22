@@ -48,6 +48,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 HERE = Path(str(sonopaths.NAV))
 STATUS = HERE / "digest" / "backup-status.json"
@@ -219,7 +220,7 @@ def show_progress(phase, percent=None):
             return
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp.write_text(json.dumps({"phase": phase, "percent": percent, "since": int(_shown["since"]), "t": int(now)}), encoding="utf-8")
-        os.replace(str(tmp), str(p))
+        replace_retry(str(tmp), str(p))
     except OSError:
         pass
 
@@ -360,7 +361,7 @@ def write_status(d):
     STATUS.parent.mkdir(parents=True, exist_ok=True)
     tmp = STATUS.with_name(STATUS.name + ".tmp")
     tmp.write_text(json.dumps(d, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(str(tmp), str(STATUS))
+    replace_retry(str(tmp), str(STATUS))
 
 
 def read_status():

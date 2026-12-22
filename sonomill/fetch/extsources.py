@@ -59,6 +59,7 @@ from pathlib import Path
 
 import sonomill.fetch  # noqa: F401,E402  (puts the app folder, where sonopaths.py lives, on the import path)
 import sonopaths
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 try:
     from sonomill.tags import songid                                   # the one YouTube/SoundCloud title splitter (AGENT_CONTEXT.md)
@@ -1241,7 +1242,7 @@ def write_list(target, name, rels, prefix="", log=print, dry=False):
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(target.name + ".tmp")
     tmp.write_text(text, encoding="utf-8", newline="\n")
-    tmp.replace(target)
+    replace_retry(tmp, target)
     log("  list %s: %d tracks" % (name, len(lines)))
     return True
 

@@ -24,6 +24,7 @@ import urllib.request
 
 import sonomill.discovery  # noqa: F401  (puts the app folder on the import path)
 import sonopaths
+from sonomill.core.durable import replace_retry
 
 DEEZER = "https://api.deezer.com/"
 LASTFM = "https://ws.audioscrobbler.com/2.0/"
@@ -109,7 +110,7 @@ class _Cached:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_name("%s.%d.tmp" % (self.path.name, os.getpid()))
         tmp.write_text(json.dumps(self.cache, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, self.path)
+        replace_retry(tmp, self.path)
 
 
 class Deezer(_Cached):

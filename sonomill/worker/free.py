@@ -27,7 +27,8 @@ Standard library only. Never raises from free() or watch_once().
 """
 import sonomill.worker  # noqa: F401,E402  (puts the app folder on the import path)
 import sys as _sys
-import json, os, threading, time, urllib.error, urllib.parse, urllib.request
+import json, threading, time, urllib.error, urllib.parse, urllib.request
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 try:
     import sonopaths as _sp
@@ -58,7 +59,7 @@ def _save(d):
     try:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(d, f)
-        os.replace(tmp, STATE)
+        replace_retry(tmp, STATE)
     except OSError:
         pass
 

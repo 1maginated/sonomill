@@ -41,6 +41,7 @@ from pathlib import Path
 import sonomill.settings  # noqa: F401  (puts the app folder on the import path)
 import sonopaths  # noqa: E402
 from sonomill.models import chatcall  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 KINDS = ("local", "worker", "hosted", "freellm")
 LABELS = {
@@ -258,7 +259,7 @@ def _save_usage(d):
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_name(p.name + ".tmp")
     tmp.write_text(json.dumps(d, indent=1), encoding="utf-8")
-    os.replace(tmp, p)
+    replace_retry(tmp, p)
 
 
 def _day(d, now=None):
@@ -572,7 +573,7 @@ def _write(raw):
     p = _config_path()
     tmp = p.with_name(p.name + ".tmp")
     tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, p)
+    replace_retry(tmp, p)
 
 
 def _materialise(raw):

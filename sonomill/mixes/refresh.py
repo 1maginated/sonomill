@@ -19,6 +19,7 @@ import json
 import os
 import time
 from datetime import datetime, timedelta
+from sonomill.core.durable import replace_retry
 
 LIMIT = 3                     # refreshes per listener per day
 DAY_START_HOUR = 4            # as daily-mixes.py: the day flips at 4 AM
@@ -92,7 +93,7 @@ def request(uid, name, now=None, p=None, handled=None):
     tmp = p + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"requests": reqs}, f, indent=1)
-    os.replace(tmp, p)
+    replace_retry(tmp, p)
     return True, "Refreshing %s. The new list is ready within about 10 minutes." % name, n - 1
 
 

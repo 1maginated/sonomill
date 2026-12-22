@@ -18,6 +18,7 @@ import sonomill.worker  # noqa: F401,E402  (puts the app folder on the import pa
 from pathlib import Path as _P
 import sys as _sys
 import collections, hashlib, hmac, ipaddress, json, os, re, secrets, threading, time
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 TTL = 600
 MAX_TRIES = 5
@@ -62,7 +63,7 @@ def _write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    replace_retry(tmp, path)
 
 
 def norm(code):

@@ -87,7 +87,7 @@ class RecordTest(_Tmp):
         self.assertEqual(H._why(ValueError()), "sending failed (ValueError)")
 
     def test_a_broken_record_never_stops_the_send(self):
-        with mock.patch.object(H, "_post", return_value=200), mock.patch.object(H.os, "replace", side_effect=OSError("locked")), \
+        with mock.patch.object(H, "_post", return_value=200), mock.patch.object(H, "replace_retry", side_effect=OSError("locked")), \
                 mock.patch("sys.stderr"):
             self.assertEqual(H.send({"ntfy": "https://ntfy.sh/x"}, "t", "x"), 1)
 

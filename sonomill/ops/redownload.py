@@ -26,10 +26,10 @@ song that was fixed from one nobody asked about.
 from __future__ import annotations
 
 import json
-import os
 import re
 import time
 from pathlib import Path
+from sonomill.core.durable import replace_retry
 
 FILE = "replaygain-bad.json"
 ASKED = "redownload-asked.json"
@@ -68,7 +68,7 @@ def _save(state, data, name=FILE) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_name(p.name + ".tmp")
     tmp.write_text(json.dumps(data, indent=0), encoding="utf-8")
-    os.replace(tmp, p)
+    replace_retry(tmp, p)
 
 
 def ask(key, state, clock=time.time) -> bool:

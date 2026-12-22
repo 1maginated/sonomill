@@ -28,6 +28,7 @@ import sonopaths as _sp   # 27 Nov 2026 (REL-01): every location from sonopaths 
 BASE_DIR = _sp.NAV
 import users as _users   # multi-user slice 3: per-user state and trial folder; the owner's paths are unchanged
 from sonomill.discovery import choices as _choices   # 20 Dec 2026 (roadmap 68): Keep / Not for me from the listener page
+from sonomill.core.durable import read_text_retry, replace_retry  # noqa: E402
 DIGEST_DIR = _users.state_dir() / "discovery"
 SHARED_DIR = BASE_DIR / "digest" / "discovery"   # shared by every user: the similar-artists cache and the STOP switch
 STATE_FILE = DIGEST_DIR / "state.json"
@@ -81,7 +82,52 @@ def atomic_write_json(path: Path, data: Any):
         shutil.copy2(path, bak)
     with open(temp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=4)
-    os.replace(temp, path)
+    replace_retry(temp, path)
+
+def settle_moved(state: Dict, now: datetime.datetime, choices: Optional[Dict] = None) -> List[str]:
+    """Put right what a stopped judge left half done (22 Dec 2026): it moves a song first and records the decision after, so
+    a save that failed in between left a song "on trial" whose file had already gone. The file's place says what was
+    decided. -> the ids that were settled."""
+    done = []
+    for vid, t in (state.get("tracks") or {}).items():
+        if t.get("status") != "trial" or (TRIAL_DIR / f"{vid}.mp3").exists():
+            continue
+        if (KEEP_DIR / f"{vid}.mp3").exists():
+            t["status"] = "kept"
+        elif (REMOVED_DIR / f"{vid}.mp3").exists():
+            t["status"] = "removed"
+            _cool_down(state, vid, t, now)
+        else:
+            continue
+        t["decided"] = now.isoformat()
+        t["reason"] = "Moved on an earlier check that stopped before it could record it"
+        if vid in (choices or {}):
+            t["choice"] = choices[vid]
+        done.append(vid)
+    return done
+
+
+def gone(engine, vid: str) -> Optional[str]:
+    """For a trial whose file isn't in the trial folder any more: "kept" when the library has it in another folder,
+    "removed" when it is nowhere (someone cleaned it up), None when that can't be told: no database copy, or a trial or song
+    folder that is missing or empty, as on a drive that isn't there."""
+    if not Path(DB_COPY).exists() or not TRIAL_DIR.is_dir() or not KEEP_DIR.is_dir() or not any(KEEP_DIR.glob("*.mp3")):
+        return None
+    conn = sqlite3.connect(DB_COPY)
+    try:
+        rows = conn.execute("SELECT path FROM media_file WHERE missing = 0 AND path LIKE ?", (f"%{vid}.mp3",)).fetchall()
+    except sqlite3.Error:
+        return None
+    finally:
+        conn.close()
+    here = [p for (p,) in rows if Path(str(p).replace("\\", "/")).stem == vid and (LIBRARY_DIR / str(p)).exists()]
+    return "kept" if here else "removed"
+
+
+def _cool_down(state: Dict, vid: str, t: Dict, now: datetime.datetime):
+    state.setdefault("cooldown", []).append({"artist": t.get("artist", ""), "title": t.get("title", ""), "video_id": vid,
+                                             "until": (now + datetime.timedelta(days=365)).isoformat()})
+
 
 def save_discovery_state(data: Dict) -> Dict:
     """Serialize state writes and preserve playlist promotions made by a concurrent sync process."""
@@ -118,7 +164,7 @@ def save_discovery_state(data: Dict) -> Dict:
         existing = {"tracks": {}, "cooldown": [], "weeks": {}}
         if STATE_FILE.exists():
             try:
-                existing.update(json.loads(STATE_FILE.read_text(encoding="utf-8")))
+                existing.update(json.loads(read_text_retry(STATE_FILE)))
             except (OSError, ValueError):
                 pass
         merged = dict(existing)
@@ -287,7 +333,7 @@ def promote_to_main_playlist(video_id: str, now: datetime.datetime) -> int:
     state = {"tracks": {}, "cooldown": [], "weeks": {}}
     if STATE_FILE.exists():
         try:
-            state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+            state = json.loads(read_text_retry(STATE_FILE))
         except (OSError, ValueError):
             print("Could not read Discovery state; left files unchanged.")
             return 1
@@ -308,6 +354,8 @@ def promote_to_main_playlist(video_id: str, now: datetime.datetime) -> int:
         track = {"video_id": video_id, "artist": "", "title": "", "cohort": get_cohort(now),
                  "added": now.isoformat(), "slot": "core", "source": "owner-playlist", "status": "kept"}
         tracks[video_id] = track
+    elif track.get("status") == "kept" and track.get("owner_playlist"):
+        return 0           # 22 Dec 2026: the file stays in the trial folder, so every sync asks again; nothing is new
     track["status"] = "kept"
     track["decided"] = now.isoformat()
     track["reason"] = "Added to the owner's YouTube playlist"
@@ -328,8 +376,7 @@ class DiscoveryEngine:
 
     def _load_state(self) -> Dict:
         if STATE_FILE.exists():
-            with open(STATE_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
+            return json.loads(read_text_retry(STATE_FILE))
         return {"tracks": {}, "cooldown": [], "weeks": {}}
 
     def save(self):
@@ -879,7 +926,7 @@ def save_trial_vectors(new, keep) -> None:
         keys = sorted(old)
         tmp = TRIAL_VEC_DIR / f"discovery-{m}.tmp.npz"
         np.savez(tmp, ids=np.array(keys), vecs=np.array([old[k] for k in keys], dtype=np.float32))
-        os.replace(tmp, f)
+        replace_retry(tmp, f)
 
 
 def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, listen: bool = True) -> int:
@@ -1378,8 +1425,11 @@ def main():
             return 1
 
     elif args.command == "judge":
-        trial_tracks = [vid for vid, t in engine.state["tracks"].items() if t["status"] == "trial"]
         engine.choices = _choices.pending(DIGEST_DIR, engine.state["tracks"])   # 68: the listener's Keep / Not for me
+        if args.apply:
+            for vid in settle_moved(engine.state, now, engine.choices):
+                print(f"Recorded now: {vid} was {engine.state['tracks'][vid]['status']} by an earlier check that stopped half way")
+        trial_tracks = [vid for vid, t in engine.state["tracks"].items() if t["status"] == "trial"]
         for vid in trial_tracks:
             new_status, reason = engine.judge(vid)
             t = engine.state["tracks"][vid]
@@ -1388,15 +1438,18 @@ def main():
                 if args.apply:
                     src = TRIAL_DIR / f"{vid}.mp3"
                     dst = (KEEP_DIR if new_status == "kept" else REMOVED_DIR) / f"{vid}.mp3"
-                    if not move_file(src, dst, True):
+                    where = None if src.exists() or dst.exists() else gone(engine, vid)
+                    if where:                      # its file was cleaned up by hand: this trial would never end
+                        new_status = where
+                        reason = ("Your library has it in another folder" if where == "kept" else
+                                  "Its file is gone from the trial folder and isn't in your library")
+                        print(f"No file for {vid} in the trial folder; recorded as {where}")
+                    elif not move_file(src, dst, True):
                         # DSC-02: the file did not move, so the decision is not recorded; the next judge tries again
                         print(f"Not recorded: {vid} stays a trial because its file was not moved")
                         continue
                     if new_status != "kept":
-                        engine.state["cooldown"].append({
-                            "artist": t["artist"], "title": t["title"], "video_id": vid,
-                            "until": (now + datetime.timedelta(days=365)).isoformat()
-                        })
+                        _cool_down(engine.state, vid, t, now)
                     t["status"] = new_status
                     t["decided"] = now.isoformat()
                     t["reason"] = reason

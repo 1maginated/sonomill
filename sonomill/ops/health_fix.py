@@ -31,6 +31,7 @@ if str(ROOT) not in sys.path:
 from sonomill.core import durable  # noqa: E402
 from sonomill.ops import library_health as LH  # noqa: E402
 from sonomill.tags import ownership  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 QUAR_NAME = "duplicates-quarantine"
 SIDE_EXTS = (".lrc", ".txt", ".jpg", ".jpeg", ".png", ".webp")
@@ -70,7 +71,7 @@ def _write(path: Path, doc) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, path)
+    replace_retry(tmp, path)
 
 
 def _run_id(clock):

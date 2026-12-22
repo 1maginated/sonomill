@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
+from sonomill.core.durable import replace_retry
 
 LISTS = (".m3u", ".m3u8")
 _DRIVE = re.compile(r"^[A-Za-z]:[\\/]")
@@ -72,7 +73,7 @@ def repoint(lib, moves) -> int:
                 continue
             tmp = f.with_name("." + f.name + ".tmp")
             tmp.write_bytes("".join(out).encode(enc))
-            os.replace(tmp, f)
+            replace_retry(tmp, f)
             changed += 1
         except (OSError, UnicodeEncodeError) as e:      # one unreadable list must not stop a rename that is done
             print("playlist %s not updated (%s)" % (f.name, type(e).__name__))

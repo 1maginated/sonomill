@@ -42,6 +42,7 @@ import time
 from pathlib import Path
 
 import sonomill.tags  # noqa: F401  (puts the app folder on the import path)
+from sonomill.core.durable import replace_retry
 
 FOLDER = "cover-candidates"
 APPLIED = "applied.json"
@@ -80,7 +81,7 @@ def _write_json(path: Path, doc) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, path)
+    replace_retry(tmp, path)
 
 
 def _read_json(path: Path, default):
@@ -133,7 +134,7 @@ def _save(digest, key, rel, doc, jpeg=None, clock=time.time) -> dict:
         img.parent.mkdir(parents=True, exist_ok=True)
         tmp = img.with_name(img.name + ".tmp")
         tmp.write_bytes(jpeg)
-        os.replace(tmp, img)
+        replace_retry(tmp, img)
         doc["sha1"] = hashlib.sha1(jpeg).hexdigest()
     else:
         try:

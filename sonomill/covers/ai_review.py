@@ -21,6 +21,7 @@ from pathlib import Path
 
 from sonomill.covers import ai as A
 from sonomill.covers import router as R
+from sonomill.core.durable import replace_retry
 
 REVIEW_FILE = "ai-review.json"
 THUMBS = "review-thumbs"
@@ -79,7 +80,7 @@ def update_notes(covers, changes):
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_name(p.name + ".tmp")
         tmp.write_text(json.dumps(d, indent=1), encoding="utf-8")
-        os.replace(tmp, p)
+        replace_retry(tmp, p)
         return d
 
 
@@ -340,7 +341,7 @@ def thumb(vid, which, size=512, covers=None, lib=None):
         cache.parent.mkdir(parents=True, exist_ok=True)
         tmp = cache.with_name(cache.name + ".tmp")
         tmp.write_bytes(data)
-        os.replace(tmp, cache)
+        replace_retry(tmp, cache)
     except OSError:
         pass
     return data

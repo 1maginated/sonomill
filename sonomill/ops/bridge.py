@@ -38,6 +38,7 @@ import urllib.request
 from pathlib import Path
 
 import sonomill.tags  # noqa: F401  (puts the app folder, where sonopaths.py lives, on the import path)
+from sonomill.core.durable import replace_retry
 
 PLUGIN_ID = "sonomill"
 FILE_NAME = "sonomill.ndp"
@@ -294,7 +295,7 @@ def connect(api=None, nav=None, nd_data=None, env=None, log=print) -> tuple[bool
             dest.parent.mkdir(parents=True, exist_ok=True)
             tmp = dest.with_name(FILE_NAME + ".tmp")
             shutil.copyfile(ship, tmp)
-            os.replace(tmp, dest)
+            replace_retry(tmp, dest)
             copied = True
             log("bridge: copied %s into Navidrome's plugins folder" % FILE_NAME)
     except OSError as e:
