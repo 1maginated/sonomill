@@ -360,10 +360,71 @@ class LastRead(Base):
         soon, never, late, fine, failed, first = json.loads(out.stdout)
         self.assertIn("in the next few minutes", soon)
         self.assertIn("Not read yet. The next read was due 7 days ago, so this server isn't doing it.", never)
-        self.assertIn("1,200 songs read, 9 days ago. The next read was due 2 days ago", late)
-        self.assertIn("1,200 songs read, 2 days ago.", fine)
+        self.assertIn("1,200 different songs, read 9 days ago. The next read was due 2 days ago", late)
+        self.assertIn("1,200 different songs, read 2 days ago.", fine)
         self.assertIn("What was read 8 days ago still counts. Next try in about 30 minutes.", failed)
         self.assertIn("It failed. Nothing has been read yet. Next try tomorrow.", first)
+
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_the_intro_names_every_source_shown(self):
+        import subprocess
+        js = (Path(__file__).resolve().parents[1] / "sonoweb" / "static" / "taste.js").read_text(encoding="utf-8")
+        rows = [{"id": s, "name": TS.NAMES[s], "kind": TS.KIND[s]} for s in TS.SOURCES]
+        script = "const window = {};\n%s\nconst r = %s; const f = window.SonoTaste._again; console.log(JSON.stringify([f(r), " \
+                 "f(r.filter((s) => s.id === 'listenbrainz'))]));" % (js, json.dumps(rows))
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        every, one = json.loads(out.stdout)
+        for name in TS.NAMES.values():
+            self.assertIn(name, every)
+        self.assertEqual(one, "ListenBrainz is read again once a week.")
+
+    def test_text_keeps_its_width_beside_a_form(self):
+        css = (Path(__file__).resolve().parents[1] / "sonoweb" / "static" / "style.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"\.tastecard \.taste-src \.what \{ flex: 1 1 2\d\dpx; \}")
+
+
+class CleanNames(Base):
+    """22 Dec 2026, live test: a YouTube song's title in the library list is its video title, which no other service uses."""
+    RAW = {"v": {"artist": "Tide", "title": "Tide - Tide - Blue Hour (Official Video)", "tag": ("Tide", "Blue Hour")},
+           "w": {"artist": "Uploads4U", "title": "Moth - Far Out [HQ]", "tag": ("Moth", "Far Out")}}
+
+    def rows(self):
+        return {"recent": [{"artist": "Moth", "title": "Far Out", "uts": NOW - 7200}] * 3,
+                "loved": [{"artist": "Tide", "title": "Blue Hour"}], "picks": [{"artist": "Tide", "title": "Blue Hour",
+                                                                                "list": "weekly-jams"}]}
+
+    def setUp(self):
+        super().setUp()
+        TS.connect("u2", "listenbrainz", "ana", now=NOW - 10)
+        with mock.patch.object(TS, "_lb_pick_strength", lambda r: 0.6), mock.patch.object(TS, "_lb_pick_why", lambda r: "picked"):
+            TS.update("u2", "listenbrainz", now=NOW, fetch=lambda n, now, key: self.rows())
+
+    def test_songs_are_matched_by_their_tags(self):
+        with mock.patch.object(TS, "_lb_pick_strength", lambda r: 0.6), mock.patch.object(TS, "_lb_pick_why", lambda r: "picked"):
+            sig = TS.signals("u2", self.RAW)
+            self.assertEqual(sig["v"], (1.0, "you loved this on ListenBrainz"))
+            self.assertEqual(sig["w"][1], "you play this on ListenBrainz")
+            # the same three plays, already counted here: known by the tag too
+            self.assertNotIn("w", TS.signals("u2", self.RAW, sonomill_plays=[(NOW - 7200 + 5, "w")]))
+
+    def test_the_library_list_keeps_the_tags(self):
+        from sonomill.listening import digest
+        meta = {"abcdefghijk": {"title": "Tide - Tide - Blue Hour (Official Video)"}}
+        with mock.patch.object(digest, "read_last", lambda p: meta if p == digest.META else {}), \
+                mock.patch.object(digest, "full_positions", lambda: {}):
+            songs, _ = digest.build_songs({"songs": [("n1", "Everything/abcdefghijk.mp3", "Blue Hour", "Tide", 200, "")]})
+        s = songs["abcdefghijk"]
+        self.assertEqual((s["title"], s["tag"]), (meta["abcdefghijk"]["title"], ("Tide", "Blue Hour")))
+
+    def test_songs_without_tags_match_as_before(self):
+        self.assertEqual(TS.song_keys({"artist": "Tide", "title": "Blue Hour"}), [("tide", "blue hour")])
+        self.assertEqual(TS.song_keys({"artist": "", "title": "x", "tag": ("", "")}), [])
+
+    def test_the_page_counts_songs_not_rows(self):
+        row = next(r for r in TS.view("u2", now=NOW)["sources"] if r["id"] == "listenbrainz")
+        self.assertEqual(row["matched"], 2)                       # 5 rows: 3 plays of one song, one loved, the same one picked
 
 
 class Answers(Base):

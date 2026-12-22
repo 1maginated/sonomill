@@ -779,12 +779,24 @@ def norm_artist(s):
     return norm(s)
 
 
+def song_keys(s):
+    """Every (artist, title) a library song can be known by elsewhere, the file's own tags first. digest.build_songs()
+    keeps a YouTube song's video title ("Tide - Tide - Blue Hour") as its title, which no other service calls it."""
+    a, t = s.get("tag") or ("", "")
+    out = []
+    for artist, title in ((a, t), (s.get("artist"), t), (a, s.get("title")), (s.get("artist"), s.get("title"))):
+        k = (norm_artist(artist), norm(title))
+        if k[0] and k[1] and k not in out:
+            out.append(k)
+    return out
+
+
 def _plays_index(songs, sonomill_plays):
     out = {}
     for t, sid in sonomill_plays or ():
         s = songs.get(sid)
-        if s:
-            out.setdefault((norm_artist(s.get("artist")), norm(s.get("title"))), []).append(float(t))
+        for k in song_keys(s) if s else ():
+            out.setdefault(k, []).append(float(t))
     return out
 
 
@@ -878,13 +890,16 @@ def signals(uid, songs, sonomill_plays=None):
         return {}
     out = {}
     for sid, s in songs.items():
-        a, t = norm_artist(s.get("artist")), norm(s.get("title"))
-        hit = tracks.get((a, t))
-        if hit:
-            out[sid] = hit
-        elif a in artists:
-            v, where = artists[a]
-            out[sid] = (v, "you play %s %s" % (s.get("artist") or "this artist", where))
+        hits = [tracks[k] for k in song_keys(s) if k in tracks]
+        if hits:
+            out[sid] = max(hits, key=lambda h: h[0])
+            continue
+        for name in (s.get("artist"), (s.get("tag") or ("",))[0]):
+            a = norm_artist(name)
+            if a and a in artists:
+                v, where = artists[a]
+                out[sid] = (v, "you play %s %s" % (name, where))
+                break
     return out
 
 
@@ -1047,6 +1062,13 @@ def update_due(now=None, uids=None):
     return done
 
 
+def song_count(uid, source):
+    """Different songs in what was read from a source: a song played 40 times is one, and one that is also a pick too."""
+    data = _read(data_path(uid, source), {})
+    return len({(norm_artist(r.get("artist")), norm(r.get("title")))
+                for part in ("recent", "top", "loved", "picks", "themes") for r in data.get(part) or []})
+
+
 def view(uid, cfg=None, now=None):
     """What the listener page shows. Never the data itself, only counts and times. late_since: when a read that hasn't
     happened was due, None while all is well. ready: False when this server can't read that source for anyone."""
@@ -1061,7 +1083,8 @@ def view(uid, cfg=None, now=None):
                      "read_at": _read_at(uid, source, s) if s else None, "late_since": late.get(source),
                      "next_at": _due_at(s) if s and KIND[source] == "name" else None,
                      "pending": bool(s and (s.get("wanted_at") or 0) > (s.get("updated_at") or 0)),
-                     "matched": (s or {}).get("matched", 0), "error": (s or {}).get("error", "")})
+                     "matched": (song_count(uid, source) if KIND[source] == "name" else s.get("matched", 0)) if s else 0,
+                     "error": (s or {}).get("error", "")})
     return {"level": d["level"], "levels": [{"id": k, "share": v} for k, v in LEVELS.items()], "sources": rows}
 
 
