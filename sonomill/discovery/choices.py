@@ -13,7 +13,8 @@ The Discovery card on the listener's Mixes page lists this week's trial songs. E
      ("choice": "keep" / "drop"), and the next week's plan takes it into account: a kept song becomes a seed (more like
      it), a dropped song's seed gives fewer picks and its artist is held back for a while (plan_signals()).
 
-A choice counts only while its song is still on trial; "none" takes a waiting choice back. Nothing here moves a file.
+A choice counts only while its song is still on trial; "none" takes a waiting choice back. The card lists the songs they
+said "Not for me" to until the weekly run settles them (settles_at()), each with Take back. Nothing here moves a file.
 """
 import json
 import os
@@ -100,6 +101,36 @@ def choose(d, vid, choice, now=None):
     if choice == "drop":
         return "%s is gone from your lists. Discovery will pick fewer songs like it." % title
     return "%s is back on trial." % title
+
+
+_DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def _weekly_job():
+    """The discovery-weekly job: schedule.default.json with schedule.json's change to it. Read here, not through
+    scheduler.load_jobs, which checks every trigger with a package an install on Windows tasks may not have."""
+    import scheduler
+    job = next(j for j in scheduler._read(scheduler.DEFAULT_FILE)["jobs"] if j.get("name") == "discovery-weekly")
+    mine = (scheduler._read(scheduler.USER_FILE).get("jobs") or {}).get("discovery-weekly") or {}
+    if any(k in mine for k in scheduler.TRIGGER_KEYS):
+        job = {k: v for k, v in job.items() if k not in scheduler.TRIGGER_KEYS}
+    return dict(job, **mine)
+
+
+def settles_at(now, job=None):
+    """When the weekly run next settles the waiting choices (a datetime in now's zone), from the "weekly" of the
+    discovery-weekly job; None when that job is off or has another kind of trigger."""
+    try:
+        job = _weekly_job() if job is None else job
+        if job.get("enabled", True) is False:
+            return None
+        days, clock = str(job["weekly"]).lower().split()
+        hour, minute = (int(x) for x in clock.split(":"))
+        runs = [(now + timedelta(days=(_DAYS.index(d[:3]) - now.weekday()) % 7)).replace(hour=hour, minute=minute, second=0, microsecond=0)
+                for d in days.split(",")]
+        return min(r if r > now else r + timedelta(days=7) for r in runs)
+    except Exception:                                      # a schedule this can't read: the page then names no date
+        return None
 
 
 def days_left(track, now, trial_days):

@@ -94,7 +94,8 @@
   const KIND = { rotation: "New in your rotation", daily: "Daily mixes", discovery: "Discovery", sonomill: "From Sonomill", box: "Playlist box", other: "Your other playlists" };
   // 20 Dec 2026 (roadmap 68): each pick can be played here, kept for good, or dropped ("Not for me") with Undo on the
   // toast. A dropped pick leaves the card and the listener's lists now; the weekly judge settles both choices, and the
-  // next week's picks take them into account (sonomill/discovery/choices.py).
+  // next week's picks take them into account (sonomill/discovery/choices.py). Until then the card lists the dropped ones
+  // with Take back (22 Dec 2026), and a choice leaves the open lists and the page's place as they are.
   const daysLeft = (n) => (n == null ? "" : n <= 0 ? "decided on the next weekly run" : n === 1 ? "1 day left on trial" : `${n} days left on trial`);
   function discRow(p) {
     const name = h(p.title);
@@ -108,19 +109,30 @@
       <div class="what"><b>${name}</b><span>${h(p.artist)}${state ? " · " + h(state) : ""}</span></div>
       <span class="dacts">${acts}</span></li>`;
   }
+  function goneRow(p) {
+    const name = h(p.title);
+    return `<li data-dpick="${h(p.id)}" data-title="${name}"><div class="what"><b>${name}</b><span>${h(p.artist)}</span></div>
+      <span class="dacts"><button type="button" class="small-btn" data-dchoice="none" aria-label="Take back Not for me on ${name}">Take back</button></span></li>`;
+  }
+  const checkDay = (t) => (t ? " on " + new Date(t * 1000).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) : "");
+  const allPicks = (d) => (d.picks || []).concat(d.dropped || []);
   function discoveryCard(d) {
     if (!d || d.error) return card("hDisc", "Discovery", "", unavailable(d));
     if (!d.on) return card("hDisc", "Discovery", "", `<p class="calm">Discovery is off. Turn it on under Preferences to get new songs to try each week.</p>`);
     const o = d.outcomes || {};
     const counts = [["trial", "on trial"], ["kept", "kept"], ["removed", "dropped"]].filter(([k]) => o[k]).map(([k, l]) => `${nf(o[k])} ${l}`).join(" · ");
-    const picks = (d.picks || []).filter((p) => !p.hidden);
+    const picks = allPicks(d).filter((p) => !p.hidden), gone = allPicks(d).filter((p) => p.hidden);
     return card("hDisc", "Discovery", `${nf(d.per_week)} new songs a week`,
       `<p class="small muted">New songs to try, also in your Discovery list. Keep one to hold on to it, or choose Not for me and it leaves now. Songs you leave alone stay if you play them during their ${nf(d.trial_days || 14)}-day trial.</p>
-       ${picks.length ? `<ul class="list compact dpicks">${picks.slice(0, 8).map(discRow).join("")}</ul>${picks.length > 8 ? `<details><summary>Show all ${picks.length}</summary><ul class="list compact dpicks">${picks.slice(8).map(discRow).join("")}</ul></details>` : ""}`
+       ${picks.length ? `<ul class="list compact dpicks">${picks.slice(0, 8).map(discRow).join("")}</ul>${picks.length > 8 ? `<details data-dmore><summary>Show all ${picks.length}</summary><ul class="list compact dpicks">${picks.slice(8).map(discRow).join("")}</ul></details>` : ""}`
         : `<p class="calm">New picks arrive on Monday.</p>`}
+       ${gone.length ? `<details data-dgone><summary>Not for me (${gone.length})</summary>
+         <p class="small muted">You can take these back until the weekly check${h(checkDay(d.settles_at))}. After that a song is removed and isn't picked again for a year.</p>
+         <ul class="list compact dpicks">${gone.map(goneRow).join("")}</ul></details>` : ""}
        ${counts ? `<p class="small muted">So far: ${counts}.</p>` : ""}`, "wide");
   }
 
+  window.SonoDiscovery = { _card: discoveryCard };        // tests read the card without a browser
   // Play uses the page's own player; one pick plays at a time, and the card can be redrawn while it plays.
   const DPLAY = { id: null };
   const dplayer = () => document.getElementById("player");
@@ -138,7 +150,11 @@
     markPlaying();
     const redraw = (focusId) => {
       const old = q("#hDisc"); if (!old) return;
+      const open = ["data-dmore", "data-dgone"].filter((k) => { const el = q(`details[${k}]`, old); return el && el.open; });
+      const x = window.scrollX, y = window.scrollY;
       old.outerHTML = discoveryCard(d.discovery);
+      open.forEach((k) => { const el = q(`#hDisc details[${k}]`); if (el) el.open = true; });
+      window.scrollTo(x, y);
       wireDiscovery(document, d);
       const row = focusId && q(`#hDisc [data-dpick="${CSS.escape(focusId)}"] .dacts button`);
       const to = row || q("#hDisc button"); if (to) to.focus({ preventScroll: true });
@@ -160,18 +176,19 @@
         return;
       }
       const choice = b.dataset.dchoice; if (!choice) return;
-      const pick = (d.discovery.picks || []).find((p) => p.id === id); if (!pick) return;
-      const before = !!pick.kept;
+      const pick = allPicks(d.discovery).find((p) => p.id === id); if (!pick) return;
+      const before = { kept: !!pick.kept, hidden: !!pick.hidden };
+      const rows = [...li.parentElement.children], next = rows[rows.indexOf(li) + 1] || rows[rows.indexOf(li) - 1];
       if (DPLAY.id === id && choice === "drop") stopPlay();
-      if (choice === "drop") pick.hidden = true; else pick.kept = choice === "keep";
-      const undo = () => { pick.kept = before; pick.hidden = false; redraw(id); };
+      pick.hidden = choice === "drop"; pick.kept = choice === "keep";
+      const undo = () => { Object.assign(pick, before); redraw(id); };
       const send = async () => {
         try { await call("/api/home/discovery/choose", { id, choice }); }
         catch (err) { say(err.message); undo(); }
       };
-      const msg = choice === "drop" ? `${title} won't come back` : choice === "keep" ? `Keeping ${title}` : `${title} is back on trial`;
+      const msg = choice === "drop" ? `${title} leaves your lists. You can take it back under Not for me` : choice === "keep" ? `Keeping ${title}` : `${title} is back on trial`;
       if (typeof undoable === "function") undoable(msg, send, undo); else { say(msg); send(); }
-      redraw(choice === "drop" ? null : id);
+      redraw(pick.hidden !== before.hidden ? next && next.dataset.dpick : id);      // the row moved: go on from the next one
     });
   }
 

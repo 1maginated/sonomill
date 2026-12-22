@@ -178,7 +178,8 @@ def taste(uid):
 # ------------------------------------------------------------------------------------------------------------ discovery
 def discovery(uid):
     """This listener's Discovery songs on trial, newest first, with the days left on each trial and any Keep / Not for me
-    they chose (20 Dec 2026, roadmap 68: picks they dropped are left out), and how past weeks went."""
+    they chose (20 Dec 2026, roadmap 68: picks they dropped are listed apart, to take back until the weekly run settles
+    them at settles_at), and how past weeks went."""
     u = _users()
     try:
         rec = u.get(uid)
@@ -194,20 +195,28 @@ def discovery(uid):
     tracks = st.get("tracks") or {}
     chosen = choices.pending(d, tracks)
     now = datetime.now().astimezone()
-    picks = []
+    said = choices.read(d)
+    picks, dropped = [], []
     for vid, t in tracks.items():
-        if t.get("status") != "trial" or not t.get("title") or chosen.get(vid) == "drop":
+        if t.get("status") != "trial" or not t.get("title"):
+            continue
+        if chosen.get(vid) == "drop":
+            dropped.append({"id": vid, "artist": t.get("artist") or "", "title": t["title"], "added": str(said[vid].get("at") or 0),
+                            "days_left": choices.days_left(t, now, trial_days), "kept": False, "hidden": True})
             continue
         picks.append({"id": vid, "artist": t.get("artist") or "", "title": t["title"], "added": str(t.get("added") or ""),
                       "days_left": choices.days_left(t, now, trial_days), "kept": chosen.get(vid) == "keep"})
     picks.sort(key=lambda p: p["added"], reverse=True)
-    for p in picks:
+    dropped.sort(key=lambda p: float(p["added"]), reverse=True)
+    for p in picks + dropped:
         p.pop("added")
+    settles = choices.settles_at(now) if dropped or picks else None
     counts = {}
     for t in tracks.values():
         s = str(t.get("status") or "?")
         counts[s] = counts.get(s, 0) + 1
     return {"on": on, "per_week": per_week, "trial_days": trial_days, "picks": picks[:40], "total_picks": len(picks),
+            "dropped": dropped[:40], "settles_at": int(settles.timestamp()) if settles else None,
             "age_s": _age(d / "state.json"), "outcomes": {k: v for k, v in counts.items() if k != "replaced"}}
 
 
