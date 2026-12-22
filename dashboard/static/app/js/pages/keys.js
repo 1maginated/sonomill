@@ -35,6 +35,9 @@ function testLine(r) {
   return `<p class="kx-test ${t.ok === false ? 'bad' : ''}" role="status">${when}${esc(t.why)}</p>`;
 }
 
+// 22 Dec 2026 (roadmap 63, owner's notes): the hosted AI key works together with an address and a model, which are on AI models.
+const MORE = { ai_api_key: '<a class="btn sm" href="#/settings/models">Address and model</a>' };
+
 function keyRow(r) {
   const state = testState(r);
   const shown = r.set ? `<span class="num">${esc(r.shown)}</span> <span class="faint">${esc(SOURCE[r.source] || r.source)}</span>` : '';
@@ -53,7 +56,7 @@ function keyRow(r) {
     <p class="muted kx-what">${esc(r.what)}</p>
     ${shown ? `<p class="kx-shown">${shown}</p>` : ''}
     ${testLine(r)}
-    ${r.set && r.test_kind ? `<p class="kx-tests"><button type="button" class="btn sm" data-test="${esc(r.id)}">${esc(TEST_LABEL[r.test_kind] || 'Test')}</button></p>` : ''}
+    ${r.set && r.test_kind ? `<p class="kx-tests"><button type="button" class="btn sm" data-test="${esc(r.id)}">${esc(TEST_LABEL[r.test_kind] || 'Test')}</button> ${MORE[r.id] || ''}</p>` : (MORE[r.id] ? `<p class="kx-tests">${MORE[r.id]}</p>` : '')}
     <p class="sx-foot">Used by: ${esc(r.used_by)}${help ? '. ' + help : ''}</p>
     ${field}</li>`;
 }

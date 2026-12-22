@@ -519,8 +519,8 @@ def test(kind, conf=None, http=None):
     if kind in KEYS:
         import sonokeys
         if not sonokeys.get(KEYS[kind]):
-            return None, "Add the %s in Settings > Services and keys first." % (
-                "Hosted AI key" if kind == "hosted" else "FreeLLMAPI key")
+            return None, ("Add the service's key first." if kind == "hosted" else
+                          "Add the FreeLLMAPI key in Settings > Services and keys first.")
     url = b.rstrip("/") + "/models"
     try:
         status, text = (http or _http)("GET", url, headers(kind, url, conf))
@@ -550,6 +550,16 @@ def test(kind, conf=None, http=None):
 
 
 # ---- the page ------------------------------------------------------------------------------------------------------
+def _key_state(kind):
+    """Whether the service's key is saved, for the page: {"set", "env"}, or None for a service without a key. No part of the
+    key: the panel's answer is cached and doesn't know who is asking."""
+    if kind not in KEYS:
+        return None
+    import sonokeys
+    value, source = sonokeys.lookup(KEYS[kind])
+    return {"set": bool(value), "env": source == "env"}
+
+
 def status(conf=None, now=None):
     conf = conf or load()
     d = today(now)
@@ -560,7 +570,7 @@ def status(conf=None, now=None):
         rows.append({"kind": k, "label": LABELS[k], "what": WHAT[k], "cloud": k in CLOUD, "enabled": s.get("enabled", False),
                      "app": s.get("app"), "url": s.get("url", ""), "model": s.get("model", ""),
                      "daily_limit": s.get("daily_limit"), "address": base(k, conf), "ready": ok, "why_not": why,
-                     "calls_today": int(d["calls"].get(k, 0)), "skip_today": skip_today(k, conf, now)})
+                     "calls_today": int(d["calls"].get(k, 0)), "skip_today": skip_today(k, conf, now), "key": _key_state(k)})
     jobs = [{"id": j, "label": v["label"], "sends": v["sends"], "own": j in conf["order"],
              "order": order_for(j, conf), "now": [c["kind"] for c in chain(j, conf, now)]} for j, v in JOBS.items()]
     return {"services": rows, "default": conf["order"]["default"], "jobs": jobs, "legacy": conf["legacy"]}

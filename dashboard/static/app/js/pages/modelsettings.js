@@ -39,6 +39,15 @@ function presetsHtml(d) {
 
 const nameOf = (st, k) => ((st.services || []).find(r => r.kind === k) || {}).label || k;
 
+// 22 Dec 2026 (roadmap 63, owner's notes: "hosted api key has nothing to test against"): the key sits beside its address and
+// model. It is the same Hosted AI key as in Services and keys, and is never sent back to the page.
+function keyHtml(k) {
+  if (!k) return '';
+  if (k.env) return '<small class="faint">The key comes from the environment variable SONO_AI_API_KEY. It goes only to this address.</small>';
+  return `<label class="wk-inline" for="ai-key"><span>${k.set ? 'Replace the key' : 'Key'}</span><input class="inp plain" id="ai-key" type="password" data-key autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" placeholder="${k.set ? 'A key is saved' : 'Paste the key'}"></label>
+    <small class="faint">The key goes only to this address. Save stores all three and tests them.</small>`;
+}
+
 function svcHtml(r, res) {
   const state = !r.enabled ? '<span class="pill">Off</span>'
     : r.skip_today ? '<span class="pill warn">Stopped for today</span>'
@@ -54,7 +63,7 @@ function svcHtml(r, res) {
       <label class="wk-inline" for="ai-url"><span>Address</span><input class="inp plain" id="ai-url" data-f="url" value="${esc(r.url)}" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://generativelanguage.googleapis.com/v1beta/openai"></label>
       <label class="wk-inline" for="ai-model"><span>Model</span><input class="inp plain" id="ai-model" data-f="model" value="${esc(r.model)}" autocomplete="off" spellcheck="false" placeholder="gemini-2.5-flash"></label>
       <label class="wk-inline" for="ai-lim-hosted"><span>Most calls a day (0 = no limit)</span><span class="wk-num"><input class="inp plain" id="ai-lim-hosted" data-f="daily_limit" type="number" inputmode="numeric" min="0" value="${r.daily_limit ?? 500}"></span></label></div>
-      <small class="faint">The key is the Hosted AI key in Services and keys. It goes only to this address.</small>`;
+      ${keyHtml(r.key)}`;
   } else if (r.kind === 'freellm') {
     fields = `<label class="wk-inline" for="ai-lim-freellm"><span>Most calls a day (0 = no limit)</span><span class="wk-num"><input class="inp plain" id="ai-lim-freellm" data-f="daily_limit" type="number" inputmode="numeric" min="0" value="${r.daily_limit ?? 500}"></span></label>`;
   }
@@ -200,8 +209,21 @@ export function mount(root) {
     } else if (b.dataset.save) {
       const k = b.dataset.save, box = root.querySelector(`.ai-svc[data-kind="${k}"]`), body = { kind: k };
       box.querySelectorAll('input[data-f]').forEach(i => { body[i.dataset.f] = i.dataset.f === 'daily_limit' ? Number(i.value) : i.value.trim(); });
+      const typed = box.querySelector('[data-key]'), key = typed ? typed.value.trim() : '';
+      if (key && !body.url) { toast('Add the address too, so the key has somewhere to go.'); return; }
       const r = await aiPost('save', body, 'Use this hosted service?', 'Use it');
-      if (r) toast(r.message || 'Saved');
+      if (!r) return;                                  // not saved, or the owner said no: the key isn't saved either
+      if (key) {
+        try { await post('/api/action/keys/set', { id: 'ai_api_key', value: key }); }
+        catch (e) { toast('The address is saved, but not the key: ' + ((e.data && e.data.error) || e.message || e)); return; }
+      }
+      toast(r.message || 'Saved');
+      if (k === 'hosted' && body.url) {
+        results[k] = 'Testing…'; if (!gone) drawAi();
+        const t = await aiPost('test', { kind: k });
+        results[k] = t ? t.message : '';
+        if (!gone) drawAi();
+      }
     } else if (b.dataset.mv) {
       const lst = ai.default.slice(), i = lst.indexOf(b.dataset.mv), j = i + Number(b.dataset.d);
       if (i < 0 || j < 0 || j >= lst.length) return;
