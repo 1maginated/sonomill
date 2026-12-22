@@ -118,6 +118,35 @@ class SeedLadder(unittest.TestCase):
         self.assertEqual([(v, r) for v, _w, r in got], [("pppppppppp1", "plays"), (A, "kept"), ("sssssssssss", "stars")])
 
 
+class SettlesAt(unittest.TestCase):
+    TUE = dt.datetime(2026, 12, 22, 2, 50, tzinfo=dt.timezone(dt.timedelta(hours=-4)))
+
+    def at(self, now, **job):
+        return choices.settles_at(now, dict({"name": "discovery-weekly", "weekly": "mon 03:05"}, **job))
+
+    def test_the_next_weekly_run(self):
+        self.assertEqual(self.at(self.TUE).isoformat(), "2026-12-28T03:05:00-04:00")
+        self.assertEqual(self.at(self.TUE, weekly="tue 03:05").day, 22)
+        self.assertEqual(self.at(self.TUE, weekly="tue 02:00").day, 29)
+        self.assertEqual(self.at(self.TUE, weekly="fri,wed 03:05").day, 23)
+
+    def test_no_date_when_there_is_none(self):
+        self.assertIsNone(self.at(self.TUE, enabled=False))
+        self.assertIsNone(self.at(self.TUE, weekly=None, daily="03:05"))
+        self.assertIsNone(choices.settles_at(self.TUE, {}))
+
+    def test_the_shipped_schedule_and_the_admins_change(self):
+        import scheduler
+        tmp = Path(tempfile.mkdtemp(prefix="disc-sched-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with mock.patch.object(scheduler, "USER_FILE", tmp / "schedule.json"):
+            self.assertEqual(choices.settles_at(self.TUE).isoformat(), "2026-12-28T03:05:00-04:00")
+            (tmp / "schedule.json").write_text(json.dumps({"jobs": {"discovery-weekly": {"weekly": "sat 04:30"}}}), encoding="utf-8")
+            self.assertEqual(choices.settles_at(self.TUE).isoformat(), "2026-12-26T04:30:00-04:00")
+            (tmp / "schedule.json").write_text(json.dumps({"jobs": {"discovery-weekly": {"daily": "04:30"}}}), encoding="utf-8")
+            self.assertIsNone(choices.settles_at(self.TUE))
+
+
 class ListenerPage(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="disc-page-"))
@@ -147,6 +176,39 @@ class ListenerPage(unittest.TestCase):
         d = self.mydash.discovery("u7")
         self.assertEqual([(p["id"], p["kept"], p["days_left"]) for p in d["picks"]], [(A, True, 12)])
         self.assertEqual(d["trial_days"], 14)
+        self.assertEqual([(p["id"], p["title"], p["hidden"], p["days_left"]) for p in d["dropped"]], [(B, "Song B", True, 12)])
+        self.assertGreater(d["settles_at"], dt.datetime.now().timestamp())
+        self.mydash.discovery_choose("u7", B, "none")
+        back = self.mydash.discovery("u7")
+        self.assertEqual(({p["id"] for p in back["picks"]}, back["dropped"]), ({A, B}, []))
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_card_lists_what_can_be_taken_back(self):
+        import subprocess
+        self.mydash.discovery_choose("u7", B, "drop")
+        d = self.mydash.discovery("u7")
+        js = (Path(self.mydash.__file__).parent / "static" / "home.js").read_text(encoding="utf-8")
+        script = ("const any = () => new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => '' : any(), set: () => true, apply: () => any()});\n"
+                  "const window = {}, document = {querySelector: () => null, querySelectorAll: () => [], getElementById: () => null,"
+                  " createElement: any(), body: any(), addEventListener() {}};\n"
+                  "%s\nconsole.log(window.SonoDiscovery._card(%s));" % (js, json.dumps(d)))
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, encoding="utf-8")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        picks, gone = out.stdout.split("<details data-dgone>")
+        self.assertIn("Song A", picks)
+        self.assertNotIn("Song B", picks)
+        self.assertIn("Not for me (1)", gone)
+        self.assertRegex(gone, r"until the weekly check on \w+")
+        self.assertRegex(gone, r'(?s)data-dpick="%s".*data-dchoice="none"' % B)
+        d["dropped"] = []
+        self.assertNotIn("Not for me (", subprocess.run(["node", "-e", script.replace('"hidden": true', '"hidden": false')],
+                                                         capture_output=True, text=True, timeout=30, encoding="utf-8").stdout)
+
+    def test_a_choice_keeps_the_open_lists_and_the_place_on_the_page(self):
+        js = (Path(self.mydash.__file__).parent / "static" / "home.js").read_text(encoding="utf-8")
+        redraw = js.split("const redraw = ", 1)[1].split("box.addEventListener", 1)[0]
+        for part in ("data-dmore", "data-dgone", "el.open = true", "window.scrollTo(x, y)", "preventScroll: true"):
+            self.assertIn(part, redraw)
 
     def test_play_serves_only_own_trial_file(self):
         self.assertEqual(self.mydash.discovery_file("u7", A), str((self.trials / (A + ".mp3")).resolve()))   # Windows: long path

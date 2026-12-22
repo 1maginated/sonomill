@@ -396,7 +396,11 @@ with any check still to run on the server named.
     it as a "less like this", the way Spotify's Discover Weekly hide works), with the days left on its trial and an
     undo toast. Done when a listener can keep or drop a pick from the card, and the next week's picks take it into
     account. Browser check at phone and desktop. (Should)
-    *Built 20 Dec:* Play, Keep and Not for me on each Discovery pick (PR #301). Browser check **[PC]**.
+    *Built 20 Dec:* Play, Keep and Not for me on each Discovery pick (PR #301). Tried on the owner's server 22 Dec: the
+    choice is saved for the right song, and Undo works. Two finds, *built 22 Dec*: a choice closed the opened "Show all"
+    list and moved the page, and after the few seconds of Undo there was no way back. The lists and the page now stay as
+    they are, and "Not for me" on the card lists the dropped songs with Take back, until the weekly check it names.
+    Browser check **[PC]**.
 69. The listener page opens slowly (owner's notes, 21 Dec: "User dash takes like 10s+ to load when loading on first
     open or even on refresh"). What a load does, from the code: the page asks for `/api/me`, then Home asks for
     `/api/home`, which builds every card one after another in one request (`sonoweb/mydash.overview`): the play counts
