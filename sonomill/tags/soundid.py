@@ -25,13 +25,15 @@ by file (path, size, time changed), so a song is looked up once.
     python -m sonomill.tags.soundid scan [--limit 200]    check up to N songs that need it, write the report
     python -m sonomill.tags.soundid show                  print the last report
 """
-import argparse, json, os, re, shutil, subprocess, sys, time, urllib.parse, urllib.request
+import argparse, json, re, subprocess, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 
 API = "https://api.acoustid.org/v2/lookup"
 MIN_SCORE = 0.85                 # AcoustID's own match score; below this the fingerprint is too unsure to suggest tags
 MAX_LENGTH_GAP = 7               # seconds between the file and the recording MusicBrainz lists
 GAP_S = 0.4
+NO_HELPER = "fpcalc (Chromaprint) isn't installed, so no song was checked."
+NO_KEY = "No AcoustID key is set (Settings > Services & keys), so no song was checked."
 DEFAULT_LIMIT = 200
 CACHE_KEEP = 50000
 PLACEHOLDER = re.compile(r"^(track\s*\d*|audio\s*track\s*\d*|unknown(\s+(title|artist))?|untitled|no\s*title|\d{1,3}|"
@@ -44,7 +46,8 @@ def _paths():
 
 
 def fpcalc_path():
-    return os.environ.get("SONO_FPCALC") or shutil.which("fpcalc")
+    from sonomill.ops import fpcalc
+    return fpcalc.path()
 
 
 def api_key():
@@ -156,9 +159,9 @@ def scan(lib, digest, limit=DEFAULT_LIMIT, exe=None, key=None, files=None, read=
     except (OSError, ValueError):
         cache = {}
     if not exe:
-        report["problem"] = "fpcalc (Chromaprint) isn't installed, so no song was checked."
+        report["problem"] = NO_HELPER
     elif not key:
-        report["problem"] = "No AcoustID key is set (Settings > Services & keys), so no song was checked."
+        report["problem"] = NO_KEY
     if not report["problem"]:
         last = 0.0
         for p in (files if files is not None else formats.audio_files(lib)):

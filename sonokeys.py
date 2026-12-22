@@ -75,7 +75,7 @@ SERVICES = {
         "label": "AcoustID key", "kind": "secret",
         "what": "Lets Sonomill recognise songs whose tags are missing or only say \"Track 01\" by their sound, and suggest "
                 "the right artist, title and album. Only the audio fingerprint and the song's length are sent, to AcoustID.",
-        "used_by": "sonomill/tags/soundid.py (needs fpcalc from Chromaprint)", "get_url": "https://acoustid.org/new-application",
+        "used_by": "sonomill/tags/soundid.py (needs fpcalc: Library > Recognise > Get it)", "get_url": "https://acoustid.org/new-application",
         "get_hint": "Free. Sign in on AcoustID, register an application and paste its API key.",
         "placeholder": "10 letters and digits", "legacy": None},
     "ai_api_key": {

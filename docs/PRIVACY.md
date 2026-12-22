@@ -38,7 +38,7 @@ when you set none ([KEYS.md](KEYS.md)).
 | ntfy, a Discord or Slack webhook, healthchecks.io or Uptime Kuma | The text of an alert (which job or check failed) or a bare check-in ping |
 | Cloudflare Workers AI (your token, since 18 Dec 2026) | Only when Settings > Covers sends cover AI to the cloud service: each cover's thumbnail, shrunk to 496 px, and a fixed prompt. No title, file name or path. Cloudflare lists the model as zero data retention. |
 | A hosted AI service (Settings > AI models, or `SONO_AI_URL`) | Only for the jobs whose order lists it: the prompts of those AI features, which can include song titles and your playlist box text. Settings > AI models shows what each job sends. Local LM Studio and Ollama keep this on your own machines. |
-| Hugging Face, Ollama's model library, GitHub | Model downloads for the AI extras you switch on. The download says which model, nothing about your library. |
+| Hugging Face, Ollama's model library, GitHub | Model downloads for the AI extras you switch on, and the fpcalc program when you press Get it on Library > Recognise. The download says which file, nothing about your library. |
 | Your own Lidarr (since 18 Dec 2026) | The MusicBrainz ids of the artists and albums you hand to it, with your Lidarr API key. Lidarr then does its own searching and downloading under its own settings. |
 
 ## What never leaves your server

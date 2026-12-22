@@ -6,6 +6,8 @@ missing or a placeholder, the title, artist and album AcoustID and MusicBrainz s
 runs that scan in the background (it sends fingerprints to AcoustID and writes no song). Write tags asks first, then
 writes the accepted suggestions through sonomill.tags.soundid.apply, only into songs the 48c switch lets Sonomill write
 and only when a file hasn't changed since the scan; Undo puts the old tags back. Dismiss keeps a suggestion off the list.
+A scan needs two things, shown on the page until both are there: the program fpcalc (Get it fetches the official release,
+sonomill/ops/fpcalc.py) and an AcoustID key.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -62,21 +64,37 @@ def _tail(n=6):
     return [line for line in lines if line.strip()][-n:]
 
 
+def _needs(sid):
+    """What a scan needs and whether it's there: the fpcalc program and the AcoustID key."""
+    from sonomill.ops import fpcalc
+    return {"helper": bool(sid.fpcalc_path()), "key": bool(sid.api_key()), "can_get": bool(fpcalc.release()),
+            "project": fpcalc.PROJECT}
+
+
+def _problem(sid, rep, needs):
+    """The last scan's problem, unless it was a missing piece that is there by now."""
+    text = rep.get("problem") or ""
+    if (text == sid.NO_HELPER and needs["helper"]) or (text == sid.NO_KEY and needs["key"]):
+        return ""
+    return text
+
+
 def get():
     sid = _sid()
+    needs = _needs(sid)
     rep = c.read_json(sid.report_path(_digest()), None)
     try:
         recent = sid.recent(_digest(), 10)
     except Exception:
         recent = []
     data = {"scanned": isinstance(rep, dict), "running": running(), "log": _tail() if running() or _job["t"] else [],
-            "write_others": _switch_on(), "recent": recent}
+            "write_others": _switch_on(), "recent": recent, "needs": needs}
     if not isinstance(rep, dict):
         data.update(items=[], problem="", at=None, checked=0, skipped={}, more=0)
         return {"status": "info", "summary": "No scan yet", "data": data,
                 "blocks": [{"type": "text", "text": "No sound scan yet. Scan now on Library > Recognise."}]}
     items = [i for i in rep.get("items") or [] if isinstance(i, dict)]
-    data.update(items=items[:LIST_MAX], more=max(0, len(items) - LIST_MAX), problem=rep.get("problem") or "",
+    data.update(items=items[:LIST_MAX], more=max(0, len(items) - LIST_MAX), problem=_problem(sid, rep, needs),
                 at=rep.get("at"), checked=rep.get("checked", 0), skipped=rep.get("skipped") or {})
     if data["problem"]:
         return {"status": "warn", "summary": data["problem"], "data": data, "blocks": []}
@@ -104,11 +122,26 @@ def _plural(n, one, many):
 
 
 def act(action, body, ctx):
-    """scan: the scan in the background (fingerprints go to AcoustID; no song is written). write {paths}: write the
+    """helper: fetch fpcalc from its official release, after asking. scan: the scan in the background (fingerprints go to
+    AcoustID; no song is written). write {paths}: write the
     suggested tags into those songs, after asking. undo {run}: put the old tags back, after asking. dismiss {path}:
     keep a suggestion off the list (no song changes, so no question)."""
     body = body if isinstance(body, dict) else {}
     sid = _sid()
+    if action == "helper":
+        from sonomill.ops import fpcalc
+        if sid.fpcalc_path():
+            return 200, {"ok": True, "message": "fpcalc is already here."}
+        ctx.need_confirm(body, "Download fpcalc %s (about 2 MB) from the Chromaprint project on GitHub? Sonomill checks it's "
+                         "the file it expects and keeps it in its own helpers folder. It's a separate free program "
+                         "(LGPL 2.1)." % fpcalc.VERSION)
+        try:
+            where = fpcalc.install()
+        except fpcalc.Failed as e:
+            return 502, {"error": str(e)}
+        ctx.log("recognise: fpcalc %s saved to %s" % (fpcalc.VERSION, where))
+        return 200, {"ok": True, "message": "fpcalc is ready. " + ("Press Scan now." if sid.api_key() else
+                                                                  "Next, add your AcoustID key.")}
     if action == "scan":
         if running():
             return 409, {"error": "A scan is already running."}

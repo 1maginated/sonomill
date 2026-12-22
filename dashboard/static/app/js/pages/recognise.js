@@ -37,6 +37,18 @@ function row(it, i) {
     <button type="button" class="btn" data-dismiss="${esc(it.path)}">Dismiss</button></div>`;
 }
 
+// What a scan needs, shown until both are there (roadmap 71). The program is fetched on a press; the key is typed by the owner.
+function needsSection(n) {
+  if (!n || (n.helper && n.key)) return '';
+  const line = (ok, name, text, action) => `<div class="rc-row" style="grid-template-columns:auto 1fr auto"><span>${icon(ok ? 'circle-check' : 'triangle-alert')}</span>
+      <div><b>${name}</b><div class="rc-now">${ok ? 'Ready.' : text}</div></div>${ok ? '<span></span>' : action}</div>`;
+  const other = 'Install Chromaprint with your system\u2019s package manager (<code>libchromaprint-tools</code> on Debian and Ubuntu, <code>chromaprint</code> on Homebrew), then reload this page.';
+  return section({ id: 'rc-needs', ic: 'list-checks', title: 'Two things first', cls: 'full', body: `<div class="rc-list">
+    ${line(n.helper, 'fpcalc', n.can_get ? `A small free program from <a href="${esc(n.project)}" target="_blank" rel="noopener">Chromaprint</a> that listens to a song and makes its fingerprint.` : other,
+      n.can_get ? '<button type="button" class="btn pri" data-helper>Get it</button>' : '<span></span>')}
+    ${line(n.key, 'AcoustID key', 'Free. It lets Sonomill look a fingerprint up.', '<a class="btn" href="#/settings/keys">Add the key</a>')}</div>` });
+}
+
 function recentSection(runs) {
   if (!runs || !runs.length) return '';
   const rows = runs.map(r => `<div class="rc-row" style="grid-template-columns:1fr auto"><div>Wrote tags into ${num(r.songs)} ${plural(r.songs, 'song', 'songs')}
@@ -63,16 +75,17 @@ export function mount(root) {
     const sw = d.write_others ? '' : '<p class="muted">Only songs Sonomill added can get new tags while Library > Tagging "Write tags into songs Sonomill didn\u2019t add" is off. Turn it on there for a library you brought in.</p>';
     const job = d.running ? `<p class="calm-line">${icon('refresh-cw')}Listening to songs. This page updates by itself.</p>` : '';
     const log = d.log && d.log.length ? `<details class="lx-gap"><summary>Scan log</summary><pre class="logview lx-out">${esc(d.log.join('\n'))}</pre></details>` : '';
-    const problem = d.problem ? `<p class="calm-line">${icon('triangle-alert')}${esc(d.problem)}</p>` : '';
+    const need = needsSection(d.needs);
+    const problem = d.problem && !need ? `<p class="calm-line">${icon('triangle-alert')}${esc(d.problem)}</p>` : '';
     const intro = section({ id: 'rc', ic: 'headphones', title: 'Recognise songs', cls: 'full',
       sub: d.items.length ? `${num(d.items.length)} ${plural(d.items.length, 'song', 'songs')} recognised` : (d.scanned ? 'nothing to recognise' : 'no scan yet'),
       body: `<p class="muted">Songs with a missing or placeholder title or artist ("Track 01", "Unknown"), recognised from their sound with AcoustID and MusicBrainz. Scan now sends only each song's audio fingerprint and length to AcoustID and changes no song.${at}</p>
-        ${sw}${problem}${job}<div class="lx-btns"><button type="button" class="btn" data-scan ${d.running ? 'disabled' : ''}>Scan now</button></div>${log}` });
+        ${sw}${problem}${job}<div class="lx-btns"><button type="button" class="btn" data-scan ${d.running || need ? 'disabled' : ''}>Scan now</button></div>${log}` });
     const list = d.items.length ? section({ id: 'rc-list', ic: 'list-checks', title: 'Found tags', cls: 'full',
       sub: 'tick the ones that are right',
       body: `<div class="rc-list">${d.items.map(row).join('')}</div>${d.more ? `<p class="muted">And ${num(d.more)} more after these.</p>` : ''}
         <div class="lx-btns lx-gap"><button type="button" class="btn" data-all>Tick all</button><button type="button" class="btn pri" data-write disabled>Write tags</button></div>` }) : '';
-    root.innerHTML = grid(intro + list + recentSection(d.recent));
+    root.innerHTML = grid(need + intro + list + recentSection(d.recent));
     wire();
     if (d.running) timer = setTimeout(load, POLL_MS);
   }
@@ -103,6 +116,8 @@ export function mount(root) {
     const all = root.querySelector('[data-all]');
     if (all) all.addEventListener('click', () => { const on = !ticks.every(t => t.checked); ticks.forEach(t => { t.checked = on; }); sync(); });
     if (write) write.addEventListener('click', () => run(write, 'write', { paths: ticks.filter(t => t.checked).map(t => t.dataset.path) }, 'Write these tags?', 'Write tags'));
+    const helper = root.querySelector('[data-helper]');
+    if (helper) helper.addEventListener('click', () => { helper.textContent = 'Getting it\u2026'; run(helper, 'helper', {}, 'Get fpcalc?', 'Download'); });
     const scan = root.querySelector('[data-scan]');
     if (scan) scan.addEventListener('click', () => run(scan, 'scan', {}));
     root.querySelectorAll('[data-dismiss]').forEach(b => b.addEventListener('click', () => run(b, 'dismiss', { path: b.dataset.dismiss })));
