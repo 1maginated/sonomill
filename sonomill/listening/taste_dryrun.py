@@ -143,7 +143,7 @@ def pct(x):
 
 
 def main():
-    import digest
+    from sonomill.listening import digest
     from sonomill.mixes import radio
     import users
     t0 = time.time()

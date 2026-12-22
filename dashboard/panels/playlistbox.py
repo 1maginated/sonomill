@@ -76,7 +76,7 @@ def _listeners():
 def get():
     box = _box()
     s = box.settings(refresh=True)
-    from audiomuse_client import Client, scan_status
+    from sonomill.mixes.audiomuse import Client, scan_status
     am = scan_status(Client(s["audiomuse_url"]))
     jobs = _board().recent()
     hist = {}
@@ -122,7 +122,7 @@ def _save(body, ctx):
 
 
 def _scan(ctx):
-    from audiomuse_client import Client, Unavailable
+    from sonomill.mixes.audiomuse import Client, Unavailable
     try:
         r = Client(_box().settings()["audiomuse_url"]).start_scan()
     except Unavailable as e:

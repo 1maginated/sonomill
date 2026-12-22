@@ -16,7 +16,7 @@ for p in (ROOT, ROOT / "dashboard"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import admin_setup as A  # noqa: E402
+from sonomill.settings import admin_setup as A  # noqa: E402
 from sonomill.ops import bridge  # noqa: E402
 
 PLUGIN = b"PK fake ndp " * 50

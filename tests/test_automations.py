@@ -192,7 +192,7 @@ class Tags(Base):
     """Step 2: an activity tag as the action, through activity_tags.tag_songs, with a way back."""
     def setUp(self):
         super().setUp()
-        import activity_tags
+        from sonomill.tags import activity_tags
         self.cfg.write_text(json.dumps({"activity_tags": [{"name": "Study"}, {"name": "Gym"}]}), encoding="utf-8")
         self.calls, self.answer = [], {"changed": 1, "alone": 0}
 

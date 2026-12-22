@@ -35,7 +35,7 @@ _LABEL = {"done": "done", "todo": "to do", "unknown": "can't tell", "skipped": "
 
 def _mod():
     import importlib
-    import admin_setup
+    from sonomill.settings import admin_setup
     return admin_setup if hasattr(admin_setup, "status") else importlib.reload(admin_setup)
 
 

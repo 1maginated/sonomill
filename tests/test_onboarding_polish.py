@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(TESTS))
 sys.path.insert(0, str(ROOT / "dashboard"))
 
-import admin_setup as A  # noqa: E402
+from sonomill.settings import admin_setup as A  # noqa: E402
 from sonoweb import onboarding as onb  # noqa: E402
 import test_admin_setup_page as page  # noqa: E402
 

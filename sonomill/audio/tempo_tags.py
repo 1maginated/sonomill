@@ -157,7 +157,7 @@ def read_tags(path):
 
 
 def write_genres(path, genres):
-    import activity_tags
+    from sonomill.tags import activity_tags
     activity_tags.write_genres(path, genres)
 
 
@@ -299,7 +299,7 @@ def _run(cfg, lib, folder, apply, undo, log, tiers=None):
 
 
 def run(apply=False, undo=False, as_json=False, log=print, nightly=False):
-    import activity_tags
+    from sonomill.tags import activity_tags
     from sonomill.mixes import plan as mixplan
     import sonopaths as sp
     if nightly:

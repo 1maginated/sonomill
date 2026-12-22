@@ -76,7 +76,7 @@ def evaluate(days, sound, lyrics, weights=(0.0, 0.1, 0.2, 0.3), k=50):
 
 def real_data(uid, days, now):
     """(day pairs, sound (index, matrix), lyrics (index, matrix)) from this install's plays and vector caches."""
-    import digest
+    from sonomill.listening import digest
     from sonomill.discovery import recommend
     db = digest.load_db(uid)
     songs, _nd2vid = digest.build_songs(db)

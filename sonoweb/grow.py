@@ -22,7 +22,7 @@ def top_artists(uid, picks, n=6):
     out = [a for a in (picks.get("artists") or []) + (picks.get("online_artists") or [])]
     try:
         from sonomill.listening import taste
-        import digest
+        from sonomill.listening import digest
         prof = taste.profile(uid)
         if prof and prof.get("tracks"):
             songs = {s["sid"]: s for s in catalog.load(uid, "own")}

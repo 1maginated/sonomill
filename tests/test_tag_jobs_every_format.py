@@ -69,7 +69,7 @@ class AudioFiles(_Tmp):
 
 class ActivityTagsFiles(_Tmp):
     def test_library_files_keys_every_format(self):
-        import activity_tags as at
+        from sonomill.tags import activity_tags as at
         import songkey
         mp3, flac = self.song(MAIN, "aaaaaaaaaa1.mp3"), self.song("Albums", "Band", "01 Song.flac")
         self.song("Albums", "old.wav")

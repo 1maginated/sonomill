@@ -17,7 +17,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import admin_setup  # noqa: E402
+from sonomill.settings import admin_setup  # noqa: E402
 from sonomill.ops import feedhealth  # noqa: E402
 from sonomill.ops import health_alerts as H  # noqa: E402
 

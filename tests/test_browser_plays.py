@@ -101,7 +101,7 @@ class ChapterCandidates(unittest.TestCase):
 class BrowserPlaysInDigest(unittest.TestCase):
     def setUp(self):
         try:
-            import digest
+            from sonomill.listening import digest
         except ImportError as e:       # digest.py needs numpy
             self.skipTest(str(e))
         self.digest = digest

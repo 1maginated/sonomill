@@ -538,7 +538,7 @@ W_SOUND, W_TAG, W_SEED, W_ENERGY = 0.55, 0.30, 0.15, 0.35
 def sound_hits(intent, client, pool, extra_queries=(), log=lambda s: None):
     """{AudioMuse item_id: (best similarity rank score 0..1, energy or None, row)} over every sound description.
     None when AudioMuse can't answer (callers then rely on tags and keywords)."""
-    from audiomuse_client import Unavailable, energy_of
+    from sonomill.mixes.audiomuse import Unavailable, energy_of
     out, any_ok = {}, False
     queries = list(intent["sound_descriptions"]) + list(extra_queries)
     if intent.get("moods"):
@@ -673,7 +673,7 @@ def find_tracks(songs, intent, request, cfg, client=None, liked=None, chat=chat_
     pool = n * cfg["pool_factor"]
     notes = []
     if client is None:
-        from audiomuse_client import Client
+        from sonomill.mixes.audiomuse import Client
         client = Client(cfg["audiomuse_url"])
     hits = sound_hits(intent, client, pool, log=log)
     if hits is None:

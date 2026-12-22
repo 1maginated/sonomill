@@ -73,7 +73,7 @@ class _MS(ctypes.Structure):
 def mem_gib():
     """(free physical RAM, free commit headroom) in GiB."""
     if os.name != "nt":   # 30 Nov 2026 (packaging): no page-file figure on Linux, so free RAM stands in for both
-        import sysstat
+        from sonomill.ops import sysstat
         mm = sysstat.mem()
         free = mm[1] / GIB if mm else 0.0
         return free, free

@@ -315,7 +315,7 @@ def gym_external():
     """9 Dec 2026 (roadmap item 12): True when config.json's Gym activity tag has a source, so activity_tags.py learns and
     writes Gym. This tagger then never adds or removes the Gym value (it keeps whatever the file has). False = as before."""
     try:
-        import activity_tags
+        from sonomill.tags import activity_tags
         from sonomill.mixes import plan as mixplan
         return activity_tags.gym_handed_over(mixplan.read_config(_sp.CONFIG_FILE))
     except Exception:
@@ -344,7 +344,7 @@ def activity_labels():
     """22 Dec 2026 (roadmap 41f): the admin's activity tags apart from Gym, lower case. An automation can put one on a new song
     before this tagger has seen it: it says when the song fits, not its genre, so the song still gets classified and keeps it."""
     try:
-        import activity_tags
+        from sonomill.tags import activity_tags
         return {n.casefold() for n in activity_tags.tag_names(json.loads(Path(_sp.CONFIG_FILE).read_text(encoding="utf-8-sig")))} - {"gym"}
     except Exception:
         return set()

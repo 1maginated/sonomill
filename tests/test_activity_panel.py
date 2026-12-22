@@ -169,7 +169,7 @@ class Preview(_Tmp):
             code, r = P.act("preview", {}, Ctx())
             self.assertEqual(code, 200)
             args = po.call_args[0][0]
-            self.assertTrue(args[1].endswith("activity_tags.py"))
+            self.assertEqual(args[1:], ["-m", "sonomill.tags.activity_tags"])
             self.assertNotIn("--apply", args)
             P.act("preview", {}, Ctx())
             self.assertEqual(po.call_count, 1)                                         # already running
@@ -177,7 +177,7 @@ class Preview(_Tmp):
 
 class Report(unittest.TestCase):
     def test_write_report_counts_only(self):
-        import activity_tags as at
+        from sonomill.tags import activity_tags as at
         with tempfile.TemporaryDirectory() as td:
             rows = [{"name": "Run", "want": {"a", "b"}, "info": {"examples": 9, "expanded": 1, "tagged": 2}}]
             rep = at.write_report(Path(td) / "preview.json", rows, {"Run": {"add": 2, "remove": 0, "deleted": False},

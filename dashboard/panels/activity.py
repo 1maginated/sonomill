@@ -1,7 +1,7 @@
 r"""Activity tags (9 Dec 2026, roadmap item 12): data and actions for Library > Activity tags (static/app/js/pages/activitytags.js).
 
 Owner decisions (docs/ACTIVITY-TAGS.md): admins make the tags for the whole server; a tag learns from a Navidrome playlist
-or about 10 seed songs (C:\navidrome\activity_tags.py, nightly, holds genre-tagger.lock); the tag goes into the Genre field.
+or about 10 seed songs (sonomill/tags/activity_tags.py, nightly, holds genre-tagger.lock); the tag goes into the Genre field.
 This panel only edits config.json "activity_tags" and starts a dry run. It never writes a music file itself.
 
 Who: the owner and Navidrome admins through the listener page. The one owner-only part of a row, "ids_file" (a path on this
@@ -54,7 +54,7 @@ class _Bad(Exception):
 
 def _at():
     import importlib
-    import activity_tags
+    from sonomill.tags import activity_tags
     return activity_tags if hasattr(activity_tags, "tag_rows") else importlib.reload(activity_tags)
 
 
@@ -407,7 +407,7 @@ def _preview(ctx):
     (folder / "preview.running").write_text(str(int(time.time())), encoding="utf-8")
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     with open(folder / "preview.log", "w", encoding="utf-8") as log:
-        subprocess.Popen([sys.executable, str(c.NAV / "activity_tags.py")], cwd=str(c.NAV), stdout=log, stderr=subprocess.STDOUT,
+        subprocess.Popen([sys.executable, "-m", "sonomill.tags.activity_tags"], cwd=str(c.NAV), stdout=log, stderr=subprocess.STDOUT,
                          stdin=subprocess.DEVNULL, creationflags=flags)
     ctx.log("activity tags: preview started")
     return 200, {"ok": True, "message": "Preview started. It changes no files; results show here in a minute or two."}

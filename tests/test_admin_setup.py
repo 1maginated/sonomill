@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import admin_setup as A  # noqa: E402
+from sonomill.settings import admin_setup as A  # noqa: E402
 from sonomill import home as H  # noqa: E402
 
 FRESH = {"owner_linked": False, "scripts_login": False, "music_exists": True, "music_writable": True,

@@ -28,7 +28,7 @@ import numpy as np
 import sonomill.mixes   # first: puts the app folder on the import path
 HERE = sonomill.mixes.app_folder()
 
-import digest  # noqa: E402
+from sonomill.listening import digest  # noqa: E402
 from sonomill.mixes import flow  # noqa: E402
 from sonomill.discovery import recommend  # noqa: E402
 from sonomill.discovery.recommend_apply import KEYFILE, ND  # noqa: E402

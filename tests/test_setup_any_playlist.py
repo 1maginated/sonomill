@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "dashboard"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import admin_setup  # noqa: E402
+from sonomill.settings import admin_setup  # noqa: E402
 from panels import listeners as L  # noqa: E402
 from _fixtures import load_script  # noqa: E402
 

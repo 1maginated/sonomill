@@ -20,7 +20,7 @@ JS = ROOT / "dashboard" / "static" / "app" / "js"
 GUIDE = JS / "pages" / "setupguide.js"
 NODE = shutil.which("node")
 
-import admin_setup  # noqa: E402
+from sonomill.settings import admin_setup  # noqa: E402
 
 FAKE = r"""
 const el = () => ({ style: {}, dataset: {}, classList: { add(){}, remove(){}, toggle(){} }, addEventListener(){}, appendChild(){},

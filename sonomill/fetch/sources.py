@@ -102,7 +102,7 @@ def space_floor_gb():
     """The free-space floor in GB (GiB, as Windows shows it): the storage guard's library stop floor (diskguard.py, 13 Dec
     2026, roadmap item 20), 10 GB unless users.json "storage_guard" or the older "min_free_gb" says otherwise. None only
     while the guard is switched off ("storage_guard": {"enabled": false})."""
-    import diskguard
+    from sonomill.ops import diskguard
     return diskguard.stop_floor("library", users.setting)
 
 
@@ -165,7 +165,7 @@ def first_error(err):
 
 
 def note_cookies(err):
-    """Remember that the browser's cookies couldn't be read, for Get started and Health (admin_setup.py reads it)."""
+    """Remember that the browser's cookies couldn't be read, for Get started and Health (sonomill/settings/admin_setup.py reads it)."""
     p = COOKIE_NOTE or sonopaths.MUSIC / "cookies-status.json"
     try:
         p.parent.mkdir(parents=True, exist_ok=True)

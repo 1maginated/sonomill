@@ -13,7 +13,7 @@ for p in (ROOT, ROOT / "dashboard"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import admin_setup as A  # noqa: E402
+from sonomill.settings import admin_setup as A  # noqa: E402
 from sonomill import cli  # noqa: E402
 from sonomill.ops import startup  # noqa: E402
 
