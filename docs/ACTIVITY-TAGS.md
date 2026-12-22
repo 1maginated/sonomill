@@ -50,6 +50,8 @@ tags work in the mixes once songs carry them, for example when an admin adds the
    (`activity/state.json`). Every change goes to `activity/changes.jsonl`. Deleting a tag takes its values off on the
    next run; tags typed by hand stay. It runs nightly (`schedule.default.json`, after the taste step) and shares
    `genre-tagger.lock` with the genre tagger.
+   An automation (Settings > Schedule) can give a tag to new songs as they arrive. Those songs always carry it (`by_rule`
+   in `activity/state.json`), are not examples to learn from, and lose it with "Take the tag off" on the rule.
 4. **Admin UI.** Library > Activity tags (`dashboard/panels/activity.py`, `pages/activitytags.js`): each tag shows how
    much of the library carries it, with a tick at its limit, and what the last run and the last preview did. Admins add
    a tag, pick a Navidrome playlist and search for seed songs, set energy and a daily mix, and fine-tune strictness and
