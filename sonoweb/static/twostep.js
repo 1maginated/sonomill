@@ -42,9 +42,11 @@
     const note = `<p class="small muted">This covers signing in to this page and the Admin tab. Your music apps and Navidrome keep using your password alone.</p>`;
     card.className = "hcard glass thick rise tscard";
     card.setAttribute("aria-labelledby", "tsT");
+    const need = me && me.admin_two_step && !st.on
+      ? `<p class="callout small">This server asks admins for two-step sign-in. Turn it on here and the Admin tab opens again.</p>` : "";
     const head = `<div class="hhead"><h2 id="tsT">Two-step sign-in</h2><span class="muted small">${st.on ? "on" : "off"}</span></div>`;
     if (!st.on) {
-      card.innerHTML = `${head}<p class="calm">After your password, this page can ask for a code from an authenticator app on your phone, so a stolen password alone can't get in.</p>${note}
+      card.innerHTML = `${head}${need}<p class="calm">After your password, this page can ask for a code from an authenticator app on your phone, so a stolen password alone can't get in.</p>${note}
         <div class="row end"><button class="primary" type="button" data-start>Turn on</button></div>`;
     } else {
       const since = st.since ? new Date(st.since * 1000).toLocaleDateString() : "";
@@ -71,6 +73,7 @@
         bindCode(card, "confirm", async (code) => {
           const d = await post("/api/me/two-step/confirm", { code });
           say(d.message);
+          me.admin_two_step = false;
           showCodes(card, me, d.recovery, d.status);
         }, () => render(card, me));
       } catch (e) { say(e.message); start.disabled = false; }
@@ -132,13 +135,18 @@
     };
   }
 
+  let jump = /[?&]two-step\b/.test(location.search);   // the Admin tab sent an admin here to turn it on (sonoweb/server.py)
+
   window.SonoTwoStep = {
+    // true once, right after the Admin tab sent this admin here
+    wanted: (me) => !!(jump && me && me.admin_two_step),
     // after = the Password card's <section>; the Two-step card goes right after it
     render(after, me) {
       if (!after || !me) return;
       let card = after.parentElement && after.parentElement.querySelector("#tsCard");
       if (!card) { card = document.createElement("section"); card.id = "tsCard"; after.insertAdjacentElement("afterend", card); }
       render(card, me);
+      if (jump && me.admin_two_step) { jump = false; card.scrollIntoView({ block: "center" }); }
     },
     ask,
   };

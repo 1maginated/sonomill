@@ -591,6 +591,16 @@ def still_admin(sess, now=None):
 
 
 
+TWO_STEP_FIRST = ("This server asks admins for two-step sign-in. Turn it on under You, Two-step sign-in, and the Admin tab "
+                  "opens again.")
+
+
+def needs_two_step(user) -> bool:
+    """22 Dec 2026 (roadmap 56): True for an admin without two-step sign-in while admin_web.require_two_step is on. They
+    keep the listener page, where they turn it on; everything that needs an admin waits until then."""
+    return bool(S.admin()["require_two_step"]) and reqqueue.role(user) == "admin" and not twostep.is_on(user.get("id"))
+
+
 def admins_see_titles() -> bool:
     """20 Dec 2026 (roadmap 67): True unless the owner switched on "Hide listeners' song titles from admins"
     (users.json hide_listener_titles). Admin pages then list every listener's song titles, so listeners are told."""
@@ -754,6 +764,11 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(401, "Please sign in.")
         if reqqueue.role(s["user"]) != "admin" or not still_admin(s):
             raise ApiError(403, "Only admins can open the admin dashboard.")
+        if needs_two_step(s["user"]):                  # 22 Dec 2026 (roadmap 56): the page opens on the card that turns it on
+            if page:
+                self.send_response(303); self.send_header("Location", header_value(self.prefix_used + "/?two-step"))
+                self.send_header("Content-Length", "0"); self.end_headers(); return
+            raise ApiError(403, TWO_STEP_FIRST)
         if method == "POST":
             if self.headers.get("X-Dash") != "1":
                 raise ApiError(403, "Missing header.")
@@ -827,6 +842,8 @@ class Handler(BaseHTTPRequestHandler):
                 u["uid"] = uid
         if admin and (reqqueue.role(u) != "admin" or not still_admin(s)):
             raise ApiError(403, "Only admins can do that.")
+        if admin and needs_two_step(u):
+            raise ApiError(403, TWO_STEP_FIRST)
         if listener and not u.get("uid"):
             raise ApiError(403, "Your login isn't set up as a Sonomill listener yet. Ask the admin to add you.")
         return s
@@ -1176,7 +1193,9 @@ class Handler(BaseHTTPRequestHandler):
         # they can still open it from Me > Redo my starting picks
         done = st["done"] or (not st.get("started") and onboarding.has_history(u))
         req = S.requests()
-        return {"user": public_user(u), "admin_dashboard": bool(S.admin()["enabled"] and reqqueue.role(u) == "admin"), "onboarding": {"enabled": S.onboarding()["enabled"], "done": done},
+        return {"user": public_user(u), "admin_dashboard": bool(S.admin()["enabled"] and reqqueue.role(u) == "admin"),
+                "admin_two_step": needs_two_step(u),         # 22 Dec 2026 (roadmap 56): the You page's card says so
+                 "onboarding": {"enabled": S.onboarding()["enabled"], "done": done},
                 "admins_see_titles": admins_see_titles(),     # 20 Dec 2026 (roadmap 67): the You page says so
                 "requests": {"enabled": req["enabled"] and (req["who"] != "off" or reqqueue.role(u) == "admin"),
                              "youtube_music": req["youtube_music"], "soundcloud": req["soundcloud"],

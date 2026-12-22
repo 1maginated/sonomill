@@ -55,7 +55,7 @@ class ConnectionsAlert(T.Base):
     def test_one_list_for_both_screens(self):
         self.assertIs(server_config.GUARD, admin_alert.GUARD)
         guarded = [k for k in X.EDITABLE if admin_alert.is_guard(k)]
-        self.assertEqual(sorted(guarded), ["admin_web.access", "admin_web.allow_ranges", "listener_web.blocked_logins",
+        self.assertEqual(sorted(guarded), ["admin_web.access", "admin_web.allow_ranges", "admin_web.require_two_step", "listener_web.blocked_logins",
                                            "listener_web.trusted_proxies"])
 
 

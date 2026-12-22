@@ -85,7 +85,7 @@ export const isUnplaced = p => !!p && (!p.page || !KNOWN.has(p.page));
 // where a data source is shown, for Settings > Data sources and search
 const SHOWN = {
   covers: ['#/library/covers', 'Library, Covers'],
-  cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'], exposure: ['#/settings/connect', 'Settings, Connections'],
+  cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'], exposure: ['#/settings/connect', 'Settings, Connections'], two_step: ['#/listeners/access', 'Listeners, Access'],
   serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'],
   server_storage: ['#/system/machines', 'System, Machines'],
   navidrome: ['#/library/navidrome', 'Library, Navidrome'], tasks: ['#/system/jobs', 'System, Jobs'],

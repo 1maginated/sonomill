@@ -134,7 +134,9 @@
     "_access_note": "Who may open the Admin tab: any (wherever the page is reachable), tailnet (only through Tailscale; public Funnel visitors are refused) or local (this computer only). allow_ranges adds addresses or CIDR ranges that always may, e.g. your LAN.",
     "access": "any",
     "allow_ranges": [],
-    "recheck_minutes": 10
+    "recheck_minutes": 10,
+    "_require_two_step_note": "true = the Admin tab opens only for admins with two-step sign-in on (they turn it on under You). Also on Listeners > Access.",
+    "require_two_step": false
   },
   "fast_path": {
     "_note": "Optional, Windows + Caddy: send songs from a Funnel address to a forwarded port (docs/EXPOSURE.md, Fast song path). Empty host = duckdns.domain in caddy_dir; empty caddy_dir = C:\\caddy.",

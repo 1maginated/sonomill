@@ -249,7 +249,9 @@ The Admin tab follows `admin_web.access` in `dashboard/config.json` (7 Dec 2026)
 | `local` | this computer only |
 
 `allow_ranges` adds addresses or ranges that may always open it, for example `["192.168.1.0/24"]` for a LAN, or a tagged
-Tailscale device (tagged devices carry no Tailscale identity headers). Navidrome has no two-step sign-in, so if the page is
-public (Funnel or your own domain), `tailnet` or `local` keeps the admin dashboard off the open internet. The listener
+Tailscale device (tagged devices carry no Tailscale identity headers). If the page is public (Funnel or
+your own domain), `tailnet` or `local` keeps the admin dashboard off the open internet. To keep the Admin tab reachable
+there, ask admins for two-step sign-in: Listeners > Access > **Require it for admins** (`admin_web.require_two_step`) opens
+it only for admins who have it on. The listener
 page also never lets the scripts' service account sign in (`listener_web.blocked_logins`, on Listeners > Access, adds more names).
 

@@ -137,6 +137,7 @@ function start() {
   $("#homeTab").hidden = !ME.user.listener;        // 30 Nov 2026 (#17): the listener's own dashboard is the first page
   $("#mixesTab").hidden = !ME.user.listener;
   if (window.SonoReset) window.SonoReset.signedIn();   // 14 Dec 2026 (item 27): "Was it you?" for an open reset request
+  if (window.SonoTwoStep && window.SonoTwoStep.wanted(ME)) return show("you", { focus: false });   // 22 Dec 2026 (roadmap 56)
   if (ME.user.listener && ME.onboarding.enabled && !ME.onboarding.done) return onbStart();
   show(ME.user.listener ? "home" : (ME.user.is_admin ? "admin" : "me"), { focus: false });
 }
@@ -482,7 +483,7 @@ async function goDirect() {
     const p = await fetch(r.direct + "api/ping", { mode: "cors", cache: "no-store", signal: ctl.signal });
     clearTimeout(t);
     if (!p.ok || !(await p.json()).sonomill) return false;
-    location.replace(r.direct + location.hash);
+    location.replace(r.direct + location.search + location.hash);
     return true;
   } catch (e) { return false; }
 }

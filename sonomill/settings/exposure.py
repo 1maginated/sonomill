@@ -7,7 +7,7 @@ Settings > Connections (dashboard/panels/exposure.py, pages/exposuresettings.js)
 The options live where the programs already read them, so nothing else changes:
   listener_web  setup, public_url, base_path, host, port, trusted_proxies, blocked_logins, session_hours,
                 login_fails_per_10min, direct_page                     (sonoweb/settings.py)
-  admin_web     access, allow_ranges                                   (sonoweb/settings.py)
+  admin_web     access, allow_ranges, require_two_step                             (sonoweb/settings.py)
   fast_path     enabled, host, caddy_dir, local_port                   (publicpath.py)
 Keys are spelled "block.key". An environment variable (Docker: .env) wins over the file: SONO_WEB_<KEY>, SONO_ADMIN_<KEY>,
 SONO_FAST_<KEY>; such a key is shown as locked, with the variable's name, and save() refuses it.
@@ -57,6 +57,9 @@ EDITABLE = {
                          "label": "Who can open the Admin tab"},
     "admin_web.allow_ranges": {"kind": "ranges", "default": [], "label": "Always allowed addresses",
                                "help": "Addresses or ranges that may always open the Admin tab, e.g. 192.168.1.0/24."},
+    "admin_web.require_two_step": {"kind": "bool", "default": False, "label": "Two-step sign-in for admins",
+                                   "help": "On: the Admin tab opens only for admins who have two-step sign-in on "
+                                           "(Listeners > Access)."},
     "fast_path.enabled": {"kind": "bool", "default": True, "label": "Fast song path",
                           "help": "Off: songs always go through the listener address (Funnel), and the redirect is removed "
                                   "within a minute."},

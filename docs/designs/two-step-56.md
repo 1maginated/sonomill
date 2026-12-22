@@ -30,8 +30,16 @@ owners reach the page by a Tailscale address or plain HTTP on their own network.
   mode 0600, each key sealed with `two-step.key`; recovery codes kept only as salted hashes. Both files are gitignored and
   in the encrypted backup.
 
+## For the server (22 Dec 2026)
+
+- Listeners > Access > Two-step sign-in (`dashboard/panels/two_step.py`): every account with whether it has two-step on,
+  since when and how many recovery codes are left. **Lost phone** turns it off for one account, after asking; an admin
+  on the listener page can't do that for their own account, where it needs a code. The owner gets an alert.
+- **Require it for admins** (`admin_web.require_two_step`, off by default): the Admin tab, and everything on the listener
+  page that needs an admin, opens only for admins who have it on. Nobody is locked out: they still sign in with their
+  password, the Admin tab sends them to the card under You that turns it on, and then it opens. The dashboard's own
+  address on the server (port 4540) isn't behind that sign-in, so the switch can always be turned off there.
+
 ## Later
 
-- Listeners > Access in the dashboard showing who has it on, with the "turn off" for a lost phone (today the command).
-- A server switch to require it for admins.
 - Passkeys once the page has a fixed HTTPS name (the Funnel setup).

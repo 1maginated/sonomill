@@ -281,6 +281,32 @@ async function loadBlocked() {
   } catch (e) { blk.err = e.message || String(e); }
 }
 
+// 22 Dec 2026 (roadmap 56): who has two-step sign-in on, the "require it for admins" switch, and turning it off for a lost
+// phone. Data and actions: panels\two_step.py; the listener page enforces the switch.
+const TWO = { d: null, err: '' };
+function twoStepBody() {
+  if (TWO.err) return unavailable('two-step sign-in (' + TWO.err + ')');
+  if (!TWO.d) return waiting('Reading who has it on');
+  const d = TWO.d;
+  const people = d.people.map(p => {
+    const since = p.on && p.since ? ` since ${new Date(p.since * 1000).toLocaleDateString()}` : '';
+    const text = p.on ? `On${since}. ${num(p.recovery_left)} recovery ${p.recovery_left === 1 ? 'code' : 'codes'} left.`
+      : p.admin && d.required ? 'Off. The Admin tab stays closed for them until they turn it on.' : 'Off.';
+    return `<div class="switchrow lx-gap"><div><b>${esc(p.name)}${p.admin ? ' (admin)' : ''}</b><div class="muted">${esc(text)}</div></div>${p.on
+      ? `<button type="button" class="btn" data-two-off="${esc(p.id)}" aria-label="Turn off two-step sign-in for ${esc(p.name)}">Lost phone</button>` : ''}</div>`;
+  }).join('');
+  return `<div class="switchrow"><div><b>Require it for admins</b><div class="muted">On: the Admin tab opens only for admins who have two-step sign-in on. They can still use the listener page, where they turn it on under You. This dashboard's own address on the server isn't affected.${d.locked ? ` Set by ${esc(d.locked)}; change it there.` : ''}</div></div>${d.locked ? '' : toggle('Require two-step sign-in for admins', 'data-two', d.required)}</div>
+    ${d.error ? unavailable('the account list (' + d.error + ')') : people}
+    <p class="muted lx-gap">Everyone turns it on for themselves, on the listener page under You. Lost phone turns it off for someone who can't get a code any more.</p>`;
+}
+async function loadTwoStep() {
+  try {
+    const r = await getJSON('/api/panel/two_step?fresh=1');
+    if (!r || !r.data) throw new Error('no data');
+    TWO.d = r.data; TWO.err = '';
+  } catch (e) { TWO.err = e.message || String(e); }
+}
+
 function accessTab(d) {
   const setup = setupOf(d);
   const allow = new Set(d.devices);
@@ -306,6 +332,7 @@ function accessTab(d) {
       body: `<p class="muted">Only ticked devices (and this PC) can use the dashboard.</p><div class="lx-feats lx-gap">${rows || unavailable('tailscale status did not answer.')}</div>
         <div class="lx-btns"><button type="button" class="btn pri" data-do="devices">Save devices</button></div><div class="lx-res" aria-live="polite"></div>` })) +
     section({ id: 'blk', ic: 'lock', title: 'Logins that may never sign in here', sub: 'listener page and Admin tab', cls: 'full', body: blockedBody() }) +
+    section({ id: 'two', ic: 'shield', title: 'Two-step sign-in', sub: 'a code from a phone after the password, on the listener page and Admin tab', cls: 'full', body: twoStepBody() }) +
     section({ id: 'chk', ic: 'shield', title: 'Security checklist', sub: 'before you share this PC', cls: 'full', body: `<div class="cks">${checks}</div>` }) +
     // 10 Dec 2026: only when guests come in over Tailscale (no public link) or someone from another tailnet is shared in already
     (setup.grant ? section({ id: 'grant', ic: 'network', title: 'Tailscale grant', sub: setup.shared_in ? `${setup.shared_in} shared-in device(s); only Navidrome and the listen receiver for them` : 'only Navidrome and the listen receiver for shared-in people', cls: 'full', body: grant }) : '');
@@ -338,6 +365,10 @@ export function mount(root, ctx) {
     if (tab === 'access' && blk.names === null && !blk.err && !grid.__blkLoading) {
       grid.__blkLoading = true;
       loadBlocked().then(() => { grid.__blkLoading = false; const b = bodyOf(grid, 'blk'); if (b && !b.closest('.lx-dirty')) b.innerHTML = blockedBody(); });
+    }
+    if (tab === 'access' && !grid.__twoAsked) {
+      grid.__twoAsked = true;
+      loadTwoStep().then(() => { const b = bodyOf(grid, 'two'); if (b) b.innerHTML = twoStepBody(); });
     }
     const m = metaOf(grid, tab === 'add' ? 'steps' : tab === 'access' ? 'sw' : 'sum'); if (m) text(m, freshness(res));
   };
@@ -412,6 +443,28 @@ export function mount(root, ctx) {
         if (box) box.innerHTML = `<p class="calm-line">${icon('triangle-alert')}${esc(msg)}</p>`;
         toast('Not saved: ' + msg);
       } finally { sb.disabled = false; grid.__busy = false; }
+      return;
+    }
+    const two = e.target.closest('[data-two], [data-two-off]');
+    if (two) {                                         // 22 Dec 2026 (roadmap 56): saved through panels\two_step.py
+      if (two.dataset.two !== undefined && two.getAttribute('aria-pressed') === 'true') return;
+      const off = two.dataset.twoOff !== undefined;
+      const action = off ? 'off' : 'require', body = off ? { id: two.dataset.twoOff } : { on: two.dataset.two === '1' };
+      two.disabled = true;
+      try {
+        let r;
+        try { r = await post('/api/action/two_step/' + action, body); }
+        catch (err) {
+          if (!(err.status === 409 && err.data && err.data.needs_confirm)) throw err;
+          const title = off ? 'Turn off two-step sign-in?' : body.on ? 'Require it for admins?' : 'Stop requiring it?';
+          if (!(await confirmDialog({ title, message: err.data.needs_confirm, confirmLabel: off ? 'Turn it off' : body.on ? 'Require it' : 'Stop requiring it' }))) return;
+          r = await post('/api/action/two_step/' + action, Object.assign({ confirmed: true }, body));
+        }
+        toast((r && r.message) || 'Saved');
+        await loadTwoStep();
+        const b = bodyOf(grid, 'two'); if (b) b.innerHTML = twoStepBody();
+      } catch (err) { toast((err.data && err.data.error) || err.message || String(err)); }
+      finally { two.disabled = false; }
       return;
     }
     const tg = e.target.closest('[data-en], [data-mu], [data-pool], [data-ramp], [data-hide]');
