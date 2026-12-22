@@ -1,0 +1,2 @@
+- Weekly discovery finds similar artists through Deezer's public catalogue, with no key and no account, so every install has it. Since 1 December 2026 Last.fm only answers a key whose owner pays for Last.fm Pro; with such a key it is still asked about artists Deezer doesn't know. `discovery_similar_artists` under `sources` in config.json switches it off.
+- Settings > Services & keys says plainly when Last.fm refuses a key for lacking Pro, and the setup guides no longer call a Last.fm key free. Sending plays to Last.fm from Navidrome is not affected.

@@ -69,7 +69,8 @@
     "musicbrainz_contact": "",
     "soundcloud_discovery": true,
     "bandcamp_discovery": true,
-    "discovery_youtube_mix": true
+    "discovery_youtube_mix": true,
+    "discovery_similar_artists": true
   },
   "listener_web": {
     "_note": "Sonomill listener page (sonoweb, 30 Nov 2026): sign in with the Navidrome login; onboarding, search and song requests. Private by default; publish behind HTTPS or Tailscale.",

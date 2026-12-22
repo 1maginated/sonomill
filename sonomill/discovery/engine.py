@@ -1,6 +1,6 @@
 """
 Discovery Engine for Navidrome.
-Reads: navidrome.db (copy), yt-discovery-candidates.tsv, nowplaying.jsonl, the Last.fm key (sonokeys: Settings > Services and keys).
+Reads: navidrome.db (copy), yt-discovery-candidates.tsv, nowplaying.jsonl, similar artists (neighbours.py: Deezer, or Last.fm with a Pro key).
 Writes: state.json, discovery-report.md, trial-mix.m3u, trial-mix.tsv, plan-<cohort>.tsv.
 Rules: 20 tracks/week, 14-day trial, Thompson sampling mix, judging by scrobbles/skips.
 """
@@ -29,7 +29,7 @@ BASE_DIR = _sp.NAV
 import users as _users   # multi-user slice 3: per-user state and trial folder; the owner's paths are unchanged
 from sonomill.discovery import choices as _choices   # 20 Dec 2026 (roadmap 68): Keep / Not for me from the listener page
 DIGEST_DIR = _users.state_dir() / "discovery"
-SHARED_DIR = BASE_DIR / "digest" / "discovery"   # shared by every user: the Last.fm cache and the STOP switch
+SHARED_DIR = BASE_DIR / "digest" / "discovery"   # shared by every user: the similar-artists cache and the STOP switch
 STATE_FILE = DIGEST_DIR / "state.json"
 REPORT_FILE = DIGEST_DIR / "discovery-report.md"
 DB_PATH = _sp.NDB
@@ -37,12 +37,7 @@ DB_COPY = BASE_DIR / "navidrome_read.db"
 CANDIDATES_TSV = _users.state_dir() / "yt-discovery-candidates.tsv"
 NOWPLAYING_JSONL = BASE_DIR / "digest" / "nowplaying.jsonl"
 STREAMS_JSONL = BASE_DIR / "digest" / "streams.jsonl"
-LASTFM_KEY_FILE = BASE_DIR / "lastfm.key"          # older place for the key; sonokeys still reads it
 
-
-def _lfm_ua():
-    import sonokeys
-    return sonokeys.user_agent("discovery")
 LIBRARY_DIR = _sp.LIB
 TRIAL_DIR = _users.trial_dir()
 KEEP_DIR = _users.store_dir()   # owner: library\FULL PLAYLIST V2 (unchanged); another user's keeps go to library\_store
@@ -184,7 +179,7 @@ def run_ytdlp(args: List[str]) -> Tuple[int, str]:
 
 def tag_trial_file(path: Path, artist: str, title: str, video_id: str) -> bool:
     """yt-dlp -x leaves no tags, so Navidrome would list the song as [Unknown Artist] / <video id>.
-    Write clean artist/title (from the Last.fm candidate), album 'Discovery Trial' and the video id as a comment."""
+    Write clean artist/title (from the candidate), album 'Discovery Trial' and the video id as a comment."""
     try:
         from mutagen.id3 import ID3, ID3NoHeaderError, TIT2, TPE1, TALB, COMM
         try:
@@ -320,54 +315,6 @@ def promote_to_main_playlist(video_id: str, now: datetime.datetime) -> int:
     save_discovery_state(state)
     return 0
 
-class LfmClient:
-    def __init__(self, key: str, cache_path: Path):
-        self.key = key
-        self.cache_path = cache_path
-        self.cache = {}
-        if cache_path.exists():
-            with open(cache_path, "r", encoding="utf-8") as f:
-                self.cache = json.load(f)
-            # audit: drop error answers cached by the old code (they would otherwise be served for 7 days)
-            self.cache = {u: e for u, e in self.cache.items() if not (isinstance(e, dict) and isinstance(e.get("data"), dict) and "error" in e["data"])}
-        self.last_req = 0
-
-    def _save_cache(self):
-        atomic_write_json(self.cache_path, self.cache)
-
-    def http_json(self, params: Dict[str, str]) -> Optional[Dict]:
-        params["api_key"] = self.key
-        params["format"] = "json"
-        url = "https://ws.audioscrobbler.com/2.0/?" + urllib.parse.urlencode(params)
-        
-        now = time.time()
-        if url in self.cache:
-            entry = self.cache[url]
-            if now - entry["t"] < 7 * 86400:
-                return entry["data"]
-
-        for i in range(3):
-            wait = max(0, self.last_req + 1.1 - time.time())
-            time.sleep(wait)
-            try:
-                self.last_req = time.time()
-                req = urllib.request.Request(url, headers={"User-Agent": _lfm_ua()})
-                with urllib.request.urlopen(req, timeout=10) as resp:
-                    data = json.load(resp)
-                    if isinstance(data, dict) and "error" in data:   # audit: Last.fm answers errors with HTTP 200; never cache them
-                        print(f"LFM API error {data.get('error')}: {str(data.get('message'))[:80]}")
-                        if data.get("error") in (8, 11, 16, 29):     # temporary or rate limit: wait and retry
-                            time.sleep(2 ** i)
-                            continue
-                        return None
-                    self.cache[url] = {"t": now, "data": data}
-                    self._save_cache()
-                    return data
-            except Exception as e:
-                print(f"LFM Error: {e}")
-                time.sleep(2 ** i)
-        return None
-
 class DiscoveryEngine:
     def __init__(self, now: datetime.datetime, uid: Optional[str] = None):
         self.now = now
@@ -375,11 +322,9 @@ class DiscoveryEngine:
         self._nd_uid = None
         refresh_db_copy()
         self.state = self._load_state()
-        self.lfm = None
         import sonokeys                     # 2 Dec 2026: Settings > Services and keys, SONO_LASTFM_API_KEY, or the older lastfm.key
-        key = sonokeys.get("lastfm_api_key")
-        if key:
-            self.lfm = LfmClient(key, SHARED_DIR / "lfm-cache.json")
+        from sonomill.discovery import neighbours       # 22 Dec 2026: Deezer first (free), Last.fm only with a Pro key
+        self.near = neighbours.Neighbours(SHARED_DIR, sonokeys.get("lastfm_api_key")) if neighbours.wanted() else None
 
     def _load_state(self) -> Dict:
         if STATE_FILE.exists():
@@ -643,7 +588,7 @@ class DiscoveryEngine:
 # playlists. Browser listens are a bonus (repeated ones go first; matched ones already count as plays), never required, so a
 # listener whose app sends no plays still gets seeds. Each Mix row is checked (duration, AMV, owned, held, same song) and, when the
 # model Python and memory allow, heard: a 45 s preview is fingerprinted like the library and scored against the seeds. Slots are
-# filled by role (matches, fresh channels, other versions of songs you have) with at most 3 picks per seed. Last.fm similar
+# filled by role (matches, fresh channels, other versions of songs you have) with at most 3 picks per seed. Similar
 # artists only fill what is left (14 Dec 2026: the owner's Google Takeout fallback was removed). The old Last.fm "frontier" tag picks are gone.
 # Plain `plan` previews and writes nothing; `plan --apply` writes state, plan-<cohort>.tsv and plan-<cohort>-skipped.tsv.
 MIX_SEEDS = 12                 # seed songs per listener (radio.N_SEEDS)
@@ -1006,7 +951,7 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
             seen_channels.add(normalize_string(p["channel"]))
 
     def resolve(art, tit, url, src, strict=None):
-        """A row from a TSV or Last.fm -> (video id, artist, title, channel) or None (reason recorded).
+        """A row from a TSV or a similar artist -> (video id, artist, title, channel) or None (reason recorded).
         strict(video title, channel) -> bool, when given, must accept the result (platform picks: the same song only)."""
         if known_song(art, tit):
             skip("", art, tit, src, "same song as one you have, on trial or cooling down"); return None
@@ -1231,7 +1176,7 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
 
     # 3. Only if the week is still short: songs the listener plays elsewhere and doesn't have, from the taste sources they
     # connected themselves (15 Dec 2026, roadmap 42a, taste_sources.py), at most a quarter of the weekly trial songs; then
-    # Last.fm similar artists (14 Dec 2026: the owner's Takeout fallback was removed).
+    # songs by similar artists (neighbours.py: Deezer, and Last.fm for a key with Pro).
     try:
         from sonomill.listening import taste_sources
         room = min(cap_left - len(planned), taste_sources.discovery_limit(WEEKLY_CAP))
@@ -1243,22 +1188,18 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
                 take(r[0], r[1], r[2], "taste-" + src, "fallback", {"channel": r[3], "why": why})
     except Exception as e:
         print(f"Taste sources not used for Discovery ({type(e).__name__}: {e})")
-    if len(planned) < cap_left and engine.lfm:
-        artist_counts = collections.Counter(r[0] for r in lib)
+    if len(planned) < cap_left and engine.near:
+        artist_counts = collections.Counter(r[0] for r in lib if r[0])
         for artist, _n in artist_counts.most_common(10):
             if len(planned) >= cap_left:
                 break
-            sim = engine.lfm.http_json({"method": "artist.getSimilar", "artist": artist, "limit": "10"})
-            for a in ((sim or {}).get("similarartists") or {}).get("artist", []):
+            for name, titles in engine.near.around(artist):
                 if len(planned) >= cap_left:
                     break
-                top = engine.lfm.http_json({"method": "artist.getTopTracks", "artist": a["name"], "limit": "5"})
-                for t in ((top or {}).get("toptracks") or {}).get("track", []):
-                    if len(planned) >= cap_left:
-                        break
-                    r = resolve(a["name"], t["name"], None, "lfm-sim")
+                for title in titles:
+                    r = resolve(name, title, None, "similar")
                     if r:
-                        take(r[0], r[1], r[2], "lfm-sim", "fallback", {"channel": r[3]})
+                        take(r[0], r[1], r[2], "similar", "fallback", {"channel": r[3], "why": "similar to %s" % artist})
                         break
 
     # Report: what was used, what was picked, why the rest was not.

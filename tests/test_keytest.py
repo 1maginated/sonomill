@@ -105,6 +105,8 @@ class Testers(_Tmp):
         r = T.run("lastfm_api_key", http=bad)
         self.assertIs(r["ok"], False)
         self.assertIn("Invalid API key", r["why"])
+        pro = Fake({"ws.audioscrobbler.com": (403, {"error": 33, "message": "Pro Required"})})
+        self.assertIn("Pro subscription", T.run("lastfm_api_key", http=pro)["why"])
         good = Fake({"ws.audioscrobbler.com": (200, {"artists": {"artist": [{"name": "x"}]}})})
         self.assertIs(T.run("lastfm_api_key", http=good)["ok"], True)
         self.assertEqual(good.hosts(), {"ws.audioscrobbler.com"})
