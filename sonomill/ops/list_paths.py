@@ -77,3 +77,14 @@ def repoint(lib, moves) -> int:
         except (OSError, UnicodeEncodeError) as e:      # one unreadable list must not stop a rename that is done
             print("playlist %s not updated (%s)" % (f.name, type(e).__name__))
     return changed
+
+
+def mirrors_follow(lib, moves) -> int:
+    """After repoint: the listeners' own libraries and the shared collections hold links to the same files, so they
+    follow too (accounts/library.py follow). moves also names a song whose file changed at the same path. Never raises."""
+    try:
+        from sonomill.accounts import library
+        return library.follow(lib, moves)
+    except Exception as e:
+        print("listener libraries follow at the next sync (%s)" % type(e).__name__)
+        return 0

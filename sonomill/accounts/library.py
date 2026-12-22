@@ -181,16 +181,16 @@ def sync(apply=False, only=None, log=print):
         total["missing"] += missing
         root = LISTENERS / uid
         for dst, src in songs.items():
-            if dst.exists():
-                if _same(dst, src):
-                    continue
-                total["relinked"] += 1
-                if apply:
-                    _materialize(src, dst)
+            again = dst.exists()
+            if again and _same(dst, src):
                 continue
-            total["linked"] += 1
             if apply:
-                _materialize(src, dst)
+                try:
+                    _materialize(src, dst)
+                except FileNotFoundError:       # renamed or swapped since the plan was made: the next run has its new path
+                    total["missing"] += 1
+                    continue
+            total["relinked" if again else "linked"] += 1
         for dst, text in lists.items():
             cur = dst.read_text(encoding="utf-8") if dst.exists() else None
             if cur == text:
@@ -198,7 +198,7 @@ def sync(apply=False, only=None, log=print):
             total["lists"] += 1
             if apply:
                 dst.parent.mkdir(parents=True, exist_ok=True)
-                tmp = dst.with_name(dst.name + ".tmp")
+                tmp = dst.with_name("%s.%d.tmp" % (dst.name, os.getpid()))          # follow() may run beside the sync
                 tmp.write_text(text, encoding="utf-8", newline="\n")
                 os.replace(tmp, dst)
         sd = root / "songs"
@@ -214,6 +214,73 @@ def sync(apply=False, only=None, log=print):
         % ("" if apply else " (dry run)", total["linked"], total["relinked"], total["lists"], total["migrated"],
            "removed" if apply else "to remove", total["stale"], total["missing"]))
     return total
+
+
+def _follow_in(root, pairs):
+    """Bring the mirrored files under root to their songs' new places. pairs: [(old path under root, new path under root,
+    the file in the main library now)]. Only files the mirror already holds follow; the old name goes once the new one is
+    there, so Navidrome sees a move and not a second song. -> how many files"""
+    held = [(root / old, root / new, src) for old, new, src in pairs if (root / old).is_file() and src.is_file()]
+    one_case = root.with_name(root.name.swapcase()).exists()        # Windows: "Song" and "song" are one file
+    for old, new, src in held:
+        if not (new.is_file() and _same(new, src)):
+            _materialize(src, new)
+    wanted = {new for _old, new, _src in held}
+    for old, new, _src in held:
+        if one_case and str(old).casefold() == str(new).casefold():
+            os.replace(old, new)                # at most a change of letter case
+            continue
+        if old in wanted:
+            continue
+        old.unlink(missing_ok=True)
+        for d in old.parents:                   # a folder left empty goes too, never the mirror itself
+            if d == root:
+                break
+            try:
+                d.rmdir()
+            except OSError:
+                break
+    return len(held)
+
+
+def follow(lib, moves, log=print):
+    """Files in the main library were moved or replaced (a better copy, a rename, or the Undo of either): bring every
+    listener's library and shared collection that holds them along now, not at the next sync (roadmap 55).
+    moves: {old: new} library-relative, the same path twice when only the file changed. The playlist files in the main
+    library must already name the new paths (sonomill/ops/list_paths.py). Never raises: what fails here is put right by
+    the next library sync. Returns how many mirrored files changed."""
+    moves = {str(a).replace("\\", "/"): str(b).replace("\\", "/") for a, b in dict(moves).items()}
+    changed = 0
+    try:
+        lib = Path(lib)
+        if not moves or not users.multiuser() or lib.resolve() != Path(sonopaths.LIB).resolve():
+            return 0
+        pairs = [(a, b, lib / b) for a, b in moves.items()]
+    except Exception as e:
+        log("listener libraries follow at the next sync (%s)" % type(e).__name__)
+        return 0
+    for u in others():
+        try:
+            n = _follow_in(LISTENERS / u["uid"] / "songs", pairs)
+            if n:
+                changed += n
+                sync(True, u["uid"], log=lambda _line: None)        # their lists, with the new paths
+        except Exception as e:
+            log("%s's library follows at the next sync (%s)" % (u["uid"], type(e).__name__))
+    try:
+        from sonomill.accounts import shared as sc
+        mine = 0
+        for c in sc.collections():
+            source = Path(c["source"]).resolve()
+            here = [(lib.resolve() / a, lib.resolve() / b, src) for a, b, src in pairs]
+            mine += _follow_in(sc.folder(c), [(old.relative_to(source), new.relative_to(source), src) for old, new, src in here
+                                              if source in old.parents and source in new.parents])
+        if mine:
+            changed += mine
+            sc.write_lists(True, lambda _line: None)
+    except Exception as e:
+        log("shared collections follow at the next sync (%s)" % type(e).__name__)
+    return changed
 
 
 def _flat_leftovers(songs_dir, songs):

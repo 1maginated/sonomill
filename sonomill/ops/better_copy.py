@@ -13,6 +13,8 @@ copy" does this for every other file of the item:
      mixes and collections follow
   4. moves the old file to <music>\duplicates-quarantine\<run>\ and puts the new one in its place
   5. points playlist files in the library that name the old path at the new one (sonomill/ops/list_paths.py)
+  6. brings the listeners' own libraries and shared collections that hold the song along, right away
+     (accounts/library.py follow); without this they kept the old file until the next library sync
 
 The better copy itself is never moved or changed, so an album stays whole. Navidrome keeps the song's plays, stars,
 ratings and playlist places: the same path, or a file that went missing and a new one with the same tags, which its
@@ -219,7 +221,9 @@ def swap(item, lib, music, digest, move=durable.move_into_place, converter=conve
         shutil.rmtree(staging, ignore_errors=True)
         _remove_empty(root)
     HF._trim(digest)
-    list_paths.repoint(lib, {s["old"]: s["new"] for s in p["swaps"]})
+    moved = {s["old"]: s["new"] for s in p["swaps"]}
+    list_paths.repoint(lib, moved)
+    list_paths.mirrors_follow(lib, moved)
     _forget_loudness(keys)
     first = p["swaps"][0]
     msg = "%s is now %s, with its plays, likes and playlists kept. Undo puts the old file back." % (first["old"], first["label"])
@@ -294,6 +298,7 @@ def undo(rec, record_file, lib, move=durable.move_into_place) -> dict:
     rec["undone_at"] = int(time.time())
     HF._write(record_file, rec)
     list_paths.repoint(lib, moved)
+    list_paths.mirrors_follow(lib, moved)
     _forget_loudness(keys)
     msg = "Put the old %s back." % ("file" if back == 1 else "files") if back else "Nothing was put back."
     if skipped:
