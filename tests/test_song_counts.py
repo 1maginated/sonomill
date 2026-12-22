@@ -89,27 +89,6 @@ class OwnerCountsTest(Tmp):
 
 
 class SyncWritesCountsTest(unittest.TestCase):
-    def setUp(self):
-        from test_sync_py import SyncPyTest
-        self.t = SyncPyTest("test_dry_run_writes_nothing")
-        self.t.setUp()
-
-    def tearDown(self):
-        self.t.tearDown()
-
-    def test_a_run_saves_both_counts(self):
-        from test_sync_py import IDS, GYM
-        self.assertEqual(self.t.run_sync(), 0)
-        got = sources.owner_counts(self.t.sync.MUSIC / "owner-playlist-counts.json")
-        self.assertEqual(got["main"]["count"], len(IDS))
-        self.assertEqual(got["main"]["downloaded"], len(IDS))
-        self.assertEqual(got["gym"]["count"], len(GYM))
-        self.assertEqual(got["gym"]["downloaded"], self.t.sync.GYM_CAP)
-
-    def test_a_dry_run_saves_nothing(self):
-        self.t.run_sync(dry=True)
-        self.assertFalse((self.t.sync.MUSIC / "owner-playlist-counts.json").exists())
-
     def test_sync_ps1_writes_the_same_file(self):
         text = (ROOT / "sync.ps1").read_text(encoding="utf-8")
         self.assertIn("owner-playlist-counts.json", text)

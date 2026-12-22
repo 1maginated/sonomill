@@ -461,7 +461,7 @@ def get():
             held.update(ids)
             # 13 Dec 2026 (roadmap item 21): the owner's main and Gym counts come from the main sync, like the listener page;
             # a source never read shows no count instead of 0
-            oc = S.owner_counts().get(s.get("role")) if S and owner and s.get("role") in ("main", "gym") and hasattr(S, "owner_counts") else None
+            oc = S.owner_counts().get(s.get("role")) if S and owner and not S.managed(uid, s) and hasattr(S, "owner_counts") else None
             if oc:
                 m = {"accepted": oc.get("read"), "count": oc.get("count")}
             srcs.append({"id": s["id"], "role": s.get("role"), "platform": s.get("platform"), "name": s.get("name") or "",
@@ -982,7 +982,7 @@ def _act(action, body, ctx):
         if slot is not None:
             name = name or slot.get("name") or "My playlist"
             ctx.need_confirm(body, "Add the playlist '%s'? From the next 8-minute sync its songs download into your library, "
-                                   "and it shows up in your app as '%s'." % (name, sonopaths.MAIN_NAME))
+                                   "and it shows up in your app as '%s'." % (name, S.list_name(uid, dict(slot, name=name))))
             sec.setdefault(uid, {}).setdefault("sources", {})[slot["id"]] = link
             A._save(U.SECRETS, sec, True, "source %s for %s (dashboard)" % (slot["id"], uid))
             slot["name"] = name
@@ -1006,7 +1006,7 @@ def _act(action, body, ctx):
         if owner:
             ctx.need_confirm(body, "Add the playlist '%s' to your sources? From the next 8-minute syncs it is read with your cookies "
                                    "(a few songs per run), its songs download into %s, and it shows up in your app as "
-                                   "'%s'. Its songs are kept by prune like your main playlist's." % (name, sonopaths.MAIN_NAME, shown))
+                                   "'%s'. Prune keeps its songs." % (name, sonopaths.MAIN_NAME, shown))
         else:
             ctx.need_confirm(body, "Add the playlist '%s' to %s? From the next 8-minute sync it is read without your cookies, "
                                    "its songs download into their library (sharing their download budget and song cap), and it shows "
@@ -1030,7 +1030,7 @@ def _act(action, body, ctx):
         src = next((s for s in rec.get("sources", []) if s.get("id") == sid), None)
         if not src:
             raise _Bad("no playlist %r for %s" % (sid, uid))
-        if uid == U.OWNER_UID and src.get("role") in ("main", "gym"):
+        if uid == U.OWNER_UID and src.get("role") in ("main", "gym") and U.sonopaths.SCHEDULER == "windows":
             # 30 Nov 2026: removable too. sync.ps1 asks sources.py owner-roles each run and stops reading a removed one.
             from sonoweb import mydash
             ctx.need_confirm(body, mydash.remove_question(uid, src))

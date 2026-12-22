@@ -18,8 +18,8 @@ Timing comes from APScheduler (MIT): one run of a job at a time, a run missed wh
              logged but does not fail the job), "per_user": "<feature>" (once for each other listener with that feature,
              SONO_UID set; users.py others <feature>), "args_if": {"<condition>": [extra args]}, "locks": [files removed after
              a timeout], "env": {...}, "ok_exits": [0, 3] (other exit codes that mean "not ready yet", not a failure)}
-  when      a condition or a list of them (all must hold): "multiuser", "sources-due" (multi-user on or the owner has extra
-            playlists), "players.<switch>", "ai" (ai_backend is not off), "listener-web",
+  when      a condition or a list of them (all must hold): "multiuser", "sources-due" (multi-user on, or playlists of the
+            owner's that the sync step doesn't read), "players.<switch>", "ai" (ai_backend is not off), "listener-web",
             "extras.<name>" (a heavy extra switched on in config.json "extras"), "navidrome-db" (Navidrome's database
             exists), "file:<path>", "windows", "posix";
             a leading "!" negates
@@ -200,12 +200,12 @@ def condition(c):
             return bool(_users().multiuser())
         except Exception:
             return False
-    if c == "sources-due":                       # 21 Dec 2026: multi-user is on, or the owner has playlists beyond the one
-        try:                                     # library-sync reads (sources.py sync reads those even with multi-user off)
+    if c == "sources-due":                       # 21 Dec 2026: multi-user is on, or the owner has playlists sync.ps1
+        try:                                     # doesn't read (sync.py reads all of them, so never with this scheduler's own)
             if _users().multiuser():
                 return True
             import sources as _src
-            return bool(_src.own_sources(_users().OWNER_UID))
+            return bool(_src.owner_extras())
         except Exception:
             return False
     if c == "ai":

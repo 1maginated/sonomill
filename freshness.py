@@ -80,19 +80,37 @@ def mode_of(mix):
 
 
 # --------------------------------------------------------------------------- newness
+def _lists():
+    """The owner's playlist files, newest song first in each: every playlist alike (22 Dec 2026, roadmap 73), or only the
+    main list where sync.ps1 writes that one (sources.owner_lists)."""
+    try:
+        import sources
+        found = sources.owner_lists()
+    except Exception:
+        found = []
+    return found or ([FULL] if FULL.exists() else [])
+
+
 def positions():
     """{song id: position in the Full list, 0 = newest}; Gym-only songs get an interpolated position."""
     try:
-        key = (FULL.stat().st_mtime, GYM.stat().st_mtime if GYM.exists() else 0)
+        full = _lists()
+        if not full:
+            return {}
+        key = (tuple((str(p), p.stat().st_mtime) for p in full), GYM.stat().st_mtime if GYM.exists() else 0)
     except OSError:
         return {}
     if _cache["key"] == key:
         return _cache["pos"]
     pos = {}
-    for line in FULL.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = line.strip()
-        if line.lower().endswith(".mp3"):
-            pos.setdefault(_stem(line), float(len(pos)))
+    for p in full:                          # a song in two playlists takes its newest place
+        n = 0
+        for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if line.lower().endswith(".mp3"):
+                stem = _stem(line)
+                pos[stem] = min(pos.get(stem, float(n)), float(n))
+                n += 1
     if GYM.exists():
         gym = []
         for line in GYM.read_text(encoding="utf-8", errors="replace").splitlines():

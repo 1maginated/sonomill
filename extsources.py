@@ -1272,14 +1272,13 @@ def playlists(dry=False, log=print, cfg=None, mods=None):
     for u in users.all():
         uid = u["uid"]
         if uid == users.OWNER_UID:
-            parts = list_entries(sonopaths.LIB / (sonopaths.MAIN_NAME + ".m3u8"))
+            parts = [p for f in sources.owner_lists() for p in list_entries(f)]
             gym = getattr(sources, "OWNER_GYM_IDS", None)
             if gym and Path(gym).exists():
                 ids = [l.strip() for l in Path(gym).read_text(encoding="utf-8-sig", errors="replace").splitlines()]
                 parts += [sonopaths.MAIN_PREFIX + "%s.mp3" % i for i in ids if sources.ID_RE.match(i)]
-            for src in sources.own_sources(uid):
-                name = sources.mirror_name(uid, src.get("name") or ("YouTube - %s" % src["id"]), src["id"])
-                parts += list_entries(sonopaths.LIB / (name + ".m3u8"))
+            for src in sources.owner_extras():
+                parts += list_entries(sonopaths.LIB / (sources.list_name(uid, src) + ".m3u8"))
             for f in plat_files:
                 parts += list_entries(f)
             n += write_list(sonopaths.LIB / (MERGED_NAME + ".m3u8"), MERGED_NAME, parts, log=log, dry=dry)

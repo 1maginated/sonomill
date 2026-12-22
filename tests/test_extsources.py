@@ -461,7 +461,9 @@ class Playlists(Base):
         empty = {"uid": "u3", "sources": [{"id": "main", "name": "Nothing yet"}]}
         self.users = mock.Mock(OWNER_UID="u1", all=lambda: [owner, other, empty], dir=lambda uid: Path("/x") / uid)
         self.sources = mock.Mock(OWNER_GYM_IDS=self.gym, ID_RE=_re.compile(r"^[A-Za-z0-9_-]{11}$"),
-                                 own_sources=lambda uid: [s for s in owner["sources"] if s.get("role") == "extra"],
+                                 owner_lists=lambda: [self.lib / "FULL PLAYLIST V2.m3u8"],
+                                 owner_extras=lambda: [s for s in owner["sources"] if s.get("role") == "extra"],
+                                 list_name=lambda uid, s: "YouTube - " + s["name"],
                                  mirror_name=lambda uid, n, *args: ("YouTube - " + n) if uid == "u1" else n)
 
     def tearDown(self):
