@@ -1,0 +1,1 @@
+- Preview what new people see. Settings > Get started has **Preview as a new admin**, which walks through the setup steps of a brand-new install, and a link to a new listener's first sign-in (also on Listeners > People). Both use made-up answers and sample music. Nothing is saved, sent or started.

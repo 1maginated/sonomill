@@ -282,6 +282,15 @@ def save(changes, path=None):
     return load(path), []
 
 
+def page_address(path=None):
+    """What the dashboard needs to link to the listener page (22 Dec 2026, roadmap 65b): is it on, where it
+    listens, and its public address, if any. The dashboard's ui/previewlink.js makes the link from where it is open."""
+    s = load(path)
+    from sonoweb import settings as S
+    return {"enabled": bool(S.web()["enabled"]), "host": s["listener_web.host"], "port": s["listener_web.port"],
+            "public_url": s["listener_web.public_url"]}
+
+
 def needs_restart(keys):
     return sorted(k for k in keys if EDITABLE.get(k, {}).get("restart"))
 

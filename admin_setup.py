@@ -480,6 +480,34 @@ def status(f=None, st=None, path=None):
         k: st.get(k) for k in ("later", "hidden", "done_at", "kept_password", "alert_seen")}}
 
 
+# ---- the preview (22 Dec 2026, roadmap 65b) ---------------------------------------------------------------------------
+def preview(done=(), state=None):
+    """The guide as a brand-new install shows it, for looking only: made-up facts, nothing read from this install and
+    nothing written. done: the steps the admin has pressed through; state: the guide's own answers so far (apply())."""
+    done, st = set(done or ()), dict(state or {}, done_at=1)          # done_at: status() then has nothing to record
+    f = {"owner_linked": "me" in done, "scripts_login": "me" in done, "music_exists": True, "music_writable": True,
+         "music_free_gb": 120.0, "music_stop_gb": 10.0, "playlist_link": "playlist" in done, "songs": "sync" in done,
+         "sono_songs": "sync" in done, "sync_problem": "", "cookie_note": "", "restic": True, "backup_off": False,
+         "backup_same_disk": False, "backup_ok": "backups" in done, "backup_key_ready": "backups" in done,
+         "alerts": "alerts" in done, "alerts_failing": [], "contact": "contact" in done, "phone": "phone" in done,
+         "own_songs": 0, "startup": {"can_switch": True, "on": "startup" in done, "title": ""}}
+    return dict(status(f, st), preview=True, new_install=False)
+
+
+def preview_step(done, state, action, step=None):
+    """One press in the preview: the guide's own small actions change its made-up state, anything else finishes that step.
+    -> (done, state). Raises ValueError like apply()."""
+    done, state = [s for s in (done or []) if s in KINDS], {k: v for k, v in dict(state or {}).items()
+                                                            if k in ("skipped", "kept_password", "alert_seen")}
+    if action == "finish":
+        if step not in KINDS or KINDS[step] == LATER:
+            raise ValueError("unknown step")
+        return done + [step] * (step not in done), state
+    if action in ("skip", "unskip", "kept_password", "alert_seen"):
+        return done, apply(state, action, step, now=1)
+    return done, state
+
+
 if __name__ == "__main__":
     s = status()
     print("Setup: %(required_done)d of %(required_total)d required steps done" % s["summary"])
