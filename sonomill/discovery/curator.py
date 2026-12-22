@@ -531,6 +531,7 @@ class _OutOfTime(RuntimeError):
 
 
 def _ask_in_order(ch, prompt, local_only, notes, accept, deadline):
+    from sonomill.models import chatcall
     from sonomill.models import services as S
     ch.log = notes.append
     if local_only:                                   # another listener's lists, or --local-only: this PC's model only
@@ -564,8 +565,10 @@ def _ask_in_order(ch, prompt, local_only, notes, accept, deadline):
             else:
                 url, timeout = svc["base"].rstrip("/") + "/chat/completions", min(CLOUD_TIMEOUT, left)
                 headers.update(svc.get("headers") or {})
+            if kind == "hosted":                     # some thought helps a name, but it counts in max_tokens
+                body["reasoning_effort"] = "low"
             t0 = time.time()
-            text = _post(url, headers, body, timeout)
+            text = chatcall.send(lambda b: _post(url, headers, b, timeout), body, svc["base"], cloud=svc["cloud"])
             label = "%s:%s" % (kind, model)
             if text.strip():
                 _dump(label, text, first=not dumped)

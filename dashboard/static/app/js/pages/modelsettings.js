@@ -61,7 +61,7 @@ function svcHtml(r, res) {
   } else if (r.kind === 'hosted') {
     fields = `<div class="wk-grid">
       <label class="wk-inline" for="ai-url"><span>Address</span><input class="inp plain" id="ai-url" data-f="url" value="${esc(r.url)}" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://generativelanguage.googleapis.com/v1beta/openai"></label>
-      <label class="wk-inline" for="ai-model"><span>Model</span><input class="inp plain" id="ai-model" data-f="model" value="${esc(r.model)}" autocomplete="off" spellcheck="false" placeholder="gemini-2.5-flash"></label>
+      <label class="wk-inline" for="ai-model"><span>Model</span><input class="inp plain" id="ai-model" data-f="model" value="${esc(r.model)}" autocomplete="off" spellcheck="false" placeholder="gemini-3.5-flash-lite"></label>
       <label class="wk-inline" for="ai-lim-hosted"><span>Most calls a day (0 = no limit)</span><span class="wk-num"><input class="inp plain" id="ai-lim-hosted" data-f="daily_limit" type="number" inputmode="numeric" min="0" value="${r.daily_limit ?? 500}"></span></label></div>
       ${keyHtml(r.key)}`;
   } else if (r.kind === 'freellm') {

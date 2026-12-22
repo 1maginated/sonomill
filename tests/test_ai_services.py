@@ -15,6 +15,7 @@ from sonomill.models import services as S  # noqa: E402
 
 KEY = "sk-" + "k" * 30
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai"
+OK_CHAT = (200, {"choices": [{"message": {"content": "ok"}}]})
 ENV_KEYS = ["SONO_" + k.upper() for k in K.SERVICES] + ["SONO_AI_BACKEND", "SONO_AI_URL", "SONO_AI_MODEL"]
 
 
@@ -23,8 +24,8 @@ class Fake:
         self.answers, self.calls = answers, []
 
     def __call__(self, method, url, headers=None, data=None, timeout=None):
-        self.calls.append(SimpleNamespace(method=method, url=url, headers=headers or {}))
-        a = self.answers.get(urllib.parse.urlparse(url).hostname)
+        self.calls.append(SimpleNamespace(method=method, url=url, headers=headers or {}, body=json.loads(data) if data else None))
+        a = self.answers.get("chat" if url.endswith("/chat/completions") else urllib.parse.urlparse(url).hostname)
         if isinstance(a, Exception):
             raise a
         status, body = a
@@ -149,9 +150,32 @@ class Keys(Base):
 
 
 class Test(Base):
+    LIST = (200, {"data": [{"id": "models/gemini-2.5-flash"}]})
+
+    def ask_model(self, answer):
+        self.hosted()
+        f = Fake({"generativelanguage.googleapis.com": self.LIST, "chat": answer})
+        return S.test("hosted", http=f), f
+
+    def test_a_listed_model_that_no_longer_answers_is_not_called_working(self):
+        (ok, msg), _f = self.ask_model((404, [{"error": {"message": "This model is no longer available to new users."}}]))
+        self.assertIs(ok, False)
+        self.assertIn("pick another model name: This model is no longer available", msg)
+        (ok, msg), _f = self.ask_model((503, {"error": {"message": "high demand"}}))
+        self.assertIsNone(ok)
+        self.assertIn("busy (error 503)", msg)
+        (ok, msg), _f = self.ask_model((200, {"choices": [{"message": {"content": ""}}]}))
+        self.assertIs(ok, False)
+        self.assertIn("with nothing", msg)
+        (ok, msg), f = self.ask_model(OK_CHAT)
+        self.assertIs(ok, True)
+        self.assertIn("gemini-2.5-flash answered a test question", msg)
+        self.assertEqual(f.calls[1].headers["Authorization"], "Bearer " + KEY)
+        self.assertEqual(f.calls[1].body["reasoning_effort"], "none")
+
     def test_works_and_checks_the_model_name(self):
         self.hosted()
-        f = Fake({"generativelanguage.googleapis.com": (200, {"data": [{"id": "models/gemini-2.5-flash"}]})})
+        f = Fake({"generativelanguage.googleapis.com": self.LIST, "chat": OK_CHAT})
         ok, msg = S.test("hosted", http=f)
         self.assertIs(ok, True)
         self.assertNotIn("check the model", msg)

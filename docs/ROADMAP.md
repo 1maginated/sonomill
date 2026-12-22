@@ -278,6 +278,10 @@ with any check still to run on the server named.
     (`python -m sonomill.models.compare --url <hosted address> --models <model>`, server), then real runs **[PC]**.
     *Built 22 Dec:* a hosted service's address, model and key go in one row in Settings > AI models, and Services & keys
     links there while a key has no address (PR #357).
+    *Built 22 Dec, after the first runs on Gemini (beta.45):* the playlist box, the Ask box and the cover checks work on it
+    (`sonomill/models/chatcall.py` leaves out only what a service refuses and keeps "don't think"), a busy service hands
+    one request to the next, and Test asks the model itself. **[PC]**: Test, one playlist box request, one Ask box question
+    and one cover check on Gemini.
 
 **Theme C. Alerts and health**
 

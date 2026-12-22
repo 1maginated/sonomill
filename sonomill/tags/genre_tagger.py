@@ -654,7 +654,7 @@ def pick_model(base):
     raise RuntimeError("no tagger model: the 4B named in localmodels.py is not in LM Studio and nothing is loaded; pass --model")
 
 
-def llm_classify(base, model, prompt, headers=None):
+def llm_classify(base, model, prompt, headers=None, cloud=False):
     body = {
         "model": model, "temperature": 0, "max_tokens": 500,
         "reasoning_effort": "none",       # LM Studio: stops Qwen3.x spending the token budget on hidden thinking
@@ -664,14 +664,8 @@ def llm_classify(base, model, prompt, headers=None):
                             "json_schema": {"name": "track", "strict": True, "schema": LLM_SCHEMA}},
     }
     url = base.rstrip("/") + "/chat/completions"
-    try:
-        resp = http_json(url, body, headers)
-    except urllib.error.HTTPError as e:
-        if e.code != 400:
-            raise
-        body.pop("response_format")          # model/server without structured output
-        body.pop("reasoning_effort", None)   # 21 Dec 2026: a hosted service may not know LM Studio's switch either
-        resp = http_json(url, body, headers)
+    from sonomill.models import chatcall     # leaves out what a server or model refuses, and asks again
+    resp = chatcall.send(lambda b: http_json(url, b, headers), body, base, cloud)
     text = resp["choices"][0]["message"]["content"] or ""
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
     m = re.search(r"\{.*\}", text, re.S)
@@ -1056,7 +1050,8 @@ def run(args):
         if llm_model:
             prompt = build_prompt(tags, meta, lyrics_snippet(path), feat, hints)
             try:
-                llm = ai.call(lambda svc: llm_classify(svc["base"], svc["model"], prompt, svc.get("headers")))
+                llm = ai.call(lambda svc: llm_classify(svc["base"], svc["model"], prompt, svc.get("headers"),
+                                                       svc["cloud"]))
             except ai_services().NoService as e:
                 log("LLM call failed for %s: %s" % (vid, e))
                 llm_model = None           # every service in the order is gone; stop for this run
