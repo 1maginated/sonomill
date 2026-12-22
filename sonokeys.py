@@ -78,6 +78,14 @@ SERVICES = {
         "used_by": "sonomill/tags/soundid.py (needs fpcalc: Library > Recognise > Get it)", "get_url": "https://acoustid.org/new-application",
         "get_hint": "Free. Sign in on AcoustID, register an application and paste its API key.",
         "placeholder": "10 letters and digits", "legacy": None},
+    # 22 Dec 2026: AcoustID wants the person's own key next to the application's from 1 January 2027 (acoustid.org/webservice)
+    "acoustid_user_key": {
+        "label": "AcoustID user key", "kind": "secret",
+        "what": "Your own AcoustID key, next to the application key above. From 1 January 2027 AcoustID answers no lookup without it, so "
+                "Library > Recognise needs both. Sent only to AcoustID.",
+        "used_by": "sonomill/tags/soundid.py", "get_url": "https://acoustid.org/api-key",
+        "get_hint": "Free. Sign in on AcoustID and copy the key on that page.",
+        "placeholder": "10 letters and digits", "legacy": None},
     "ai_api_key": {
         "label": "Hosted AI key", "kind": "secret",
         "what": "For the hosted service in Settings > AI models (Google AI Studio's OpenAI endpoint, OpenRouter, a paid OpenAI "

@@ -122,7 +122,12 @@ def _mal(http):
 
 
 def _acoustid(http):
-    body = urllib.parse.urlencode({"client": sonokeys.get("acoustid_key"), "duration": 60, "fingerprint": "", "format": "json"})
+    if not sonokeys.get("acoustid_key"):
+        return False, "AcoustID needs the application key too (AcoustID key, the row above)."
+    form = {"client": sonokeys.get("acoustid_key"), "duration": 60, "fingerprint": "", "format": "json"}
+    if sonokeys.get("acoustid_user_key"):
+        form["user"] = sonokeys.get("acoustid_user_key")
+    body = urllib.parse.urlencode(form)
     try:
         status, text = http("POST", "https://api.acoustid.org/v2/lookup", {"Content-Type": "application/x-www-form-urlencoded"},
                             body.encode("ascii"))
@@ -132,6 +137,8 @@ def _acoustid(http):
     err = d.get("error") if isinstance(d, dict) else None
     if isinstance(err, dict) and (err.get("code") == 4 or "api key" in str(err.get("message") or "").lower()):
         return False, "AcoustID refused the key: %s" % str(err.get("message") or "invalid API key")[:200]
+    if isinstance(err, dict) and err.get("code") == 21:
+        return False, "AcoustID needs your own user key too. Add it in the AcoustID user key row."
     if isinstance(d, dict) and (d.get("status") == "ok" or err):
         return True, "AcoustID accepted the key."
     return _status_reason("AcoustID", status)
@@ -263,6 +270,7 @@ def _alert(name, http):
 
 TESTERS = {
     "musicbrainz_contact": _musicbrainz, "lastfm_api_key": _lastfm, "mal_client_id": _mal, "acoustid_key": _acoustid,
+    "acoustid_user_key": _acoustid,
     "ai_api_key": _hosted_ai, "freellm_key": _freellm, "cloudflare_account_id": _cloudflare, "cloudflare_ai_token": _cloudflare,
     "lidarr_url": _lidarr, "lidarr_api_key": _lidarr, "heartbeat_url": _heartbeat,
     "backup_repository": None, "backup_password": None,

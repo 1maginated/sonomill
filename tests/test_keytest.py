@@ -127,6 +127,16 @@ class Testers(_Tmp):
         self.assertIn(b"client=AbCdEf1234", f.calls[0].data)
         f = Fake({"api.acoustid.org": (400, {"status": "error", "error": {"code": 3, "message": "invalid fingerprint"}})})
         self.assertIs(T.run("acoustid_key", http=f)["ok"], True)
+        f = Fake({"api.acoustid.org": (400, {"status": "error", "error": {"code": 21, "message": "user key required"}})})
+        r = T.run("acoustid_key", http=f)                                    # from 1 January 2027
+        self.assertIs(r["ok"], False)
+        self.assertIn("user key", r["why"])
+
+    def test_acoustid_user_key_needs_the_application_key(self):
+        K.set_value("acoustid_user_key", "ZyXwVu9876")
+        r = T.run("acoustid_user_key", http=Fake({}))
+        self.assertIs(r["ok"], False)
+        self.assertIn("application key", r["why"])
 
     def test_contact(self):
         K.set_value("musicbrainz_contact", "me@example.org")
