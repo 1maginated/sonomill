@@ -229,7 +229,43 @@ def check():
         out.append(_discovery_row())
     except Exception as e:
         out.append({"key": "feed:discovery", "name": "Discovery", "level": "info", "text": "check failed: %s" % type(e).__name__})
+    for key, name, fn in (("feed:taste", "taste sources", _taste_row), ("feed:old-copies", "old script copies", _old_copies_row)):
+        try:                                 # 22 Dec 2026 (roadmap 42f, 74)
+            r = fn()
+            if r:
+                out.append(r)
+        except Exception as e:
+            out.append({"key": key, "name": name, "level": "info", "text": "check failed: %s" % type(e).__name__})
     return out
+
+
+def _taste_row(now=None):
+    """Taste sources a listener connected (Last.fm, ListenBrainz, MyAnimeList) whose read is over an hour late: the job that
+    reads them isn't running. One that is read and fails is not here; its card on You > Taste sources says why. None when
+    nothing is late."""
+    import users as _u
+    from sonomill.listening import taste_sources
+    names = {"lastfm": "Last.fm", "listenbrainz": "ListenBrainz", "mal": "MyAnimeList"}
+    late, who, since = set(), 0, None
+    for uid in (x["uid"] for x in _u.all() if x.get("enabled", True)):
+        w = taste_sources.waiting(uid, now=now)
+        if w:
+            who += 1
+            late |= set(w)
+            since = min([t for t in [since, *w.values()] if t is not None])
+    if not late:
+        return None
+    ago = _fmt_h(((now or time.time()) - since) / 3600) if since else ""
+    return {"key": "feed:taste", "name": "taste sources", "level": "warn", "sig": ",".join(sorted(late)),
+            "text": "%s of %d listener%s should have been read%s, but the job that reads them isn't running. It is the \"taste\" step "
+                    "of the playlist sync (library-sync, or task-wrapper.ps1 on a server with Windows tasks)." % (
+                        ", ".join(names.get(s, s) for s in sorted(late)), who, "" if who == 1 else "s", " %s ago" % ago if ago else "")}
+
+
+def _old_copies_row():
+    """Copies of Sonomill's scripts in the music folder or behind a Windows task, which updates never reach."""
+    from sonomill.ops import old_copies
+    return old_copies.health_row(commands=_task_cache.get("commands") or ())
 
 
 def _alerts_row(d=None, t=None):
@@ -517,11 +553,13 @@ def _task_checks():
     try:
         import subprocess
         ps = ("Get-ScheduledTask | Where-Object { $_.State -ne 'Disabled' -and (($_.Actions | ForEach-Object { $_.Execute + ' ' + $_.Arguments }) -match 'navidrome|D:.Music') } | "
-              "ForEach-Object { $i = $_ | Get-ScheduledTaskInfo; [pscustomobject]@{n=$_.TaskName; r=$i.LastTaskResult; t=$i.LastRunTime.ToString('s')} } | ConvertTo-Json -Compress")
+              "ForEach-Object { $i = $_ | Get-ScheduledTaskInfo; [pscustomobject]@{n=$_.TaskName; r=$i.LastTaskResult; t=$i.LastRunTime.ToString('s'); "
+              "a=(($_.Actions | ForEach-Object { $_.Execute + ' ' + $_.Arguments }) -join ' ; ')} } | ConvertTo-Json -Compress")
         res = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=60,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
         data = json.loads(res) if res else []
         data = data if isinstance(data, list) else [data]
+        _task_cache["commands"] = [d.get("a") or "" for d in data]       # for the old script copies row
         def _task_fine(d):
             r = int(d.get("r") or 0) & 0xFFFFFFFF
             return r in _TASK_OK or (r == _TASK_KILLED and d.get("n") in _TASK_LIVE_CHECKED)

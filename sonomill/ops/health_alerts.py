@@ -57,6 +57,8 @@ CATALOG = [
     ("feed:plugin", "Navidrome plugin", "No song start from the Navidrome plugin for a while."),
     ("feed:alerts", "Alert delivery", "The last alert or check-in didn't go through. It's retried with the next reminder."),
     ("feed:discovery", "Discovery", "The weekly Discovery run failed or found nothing."),
+    ("feed:taste", "Taste sources", "Last.fm, ListenBrainz or MyAnimeList of a listener isn't being read."),
+    ("feed:old-copies", "Old script copies", "A task or the music folder uses an old copy of a Sonomill script, which updates don't reach."),
     ("feed:deps", "Dependencies", "A program Sonomill needs is missing or not at the pinned version."),
     ("feed:public", "Public link", "The public Navidrome link (Tailscale Funnel) is down."),
     ("feed:direct", "Direct link", "The direct listener link (router, DuckDNS, Caddy) is down."),
