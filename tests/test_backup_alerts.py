@@ -29,6 +29,9 @@ if cmd == "init":
     repo.mkdir(parents=True, exist_ok=True); (repo / "config").write_text("x"); sys.exit(0)
 if cmd == "backup":
     print(json.dumps({"message_type": "status"}))
+    for n in (0.1, 0.43):
+        print(json.dumps({"message_type": "status", "percent_done": n}), flush=True)
+    print("not json", flush=True)
     print(json.dumps({"message_type": "summary", "snapshot_id": "abcdef1234567890", "total_files_processed": 42,
                       "data_added": 2500000, "total_bytes_processed": 9000000}))
     sys.exit(int(os.environ.get("FAKE_BACKUP_EXIT", "0")))
@@ -92,6 +95,32 @@ class BackupTest(unittest.TestCase):
         self.assertEqual(row["level"], "ok"); self.assertIn("this computer only", row["text"])
         self.assertEqual(backup.run(), 0)                          # second run: no new init
         self.assertEqual([c["args"][0] for c in self.calls()].count("init"), 1)
+
+    def test_a_running_backup_says_where_it_is(self):
+        """Roadmap 47b: the update page shows this; the file is gone once the backup ends, also a failed one."""
+        seen = []
+        real = backup.show_progress
+
+        def show(phase, percent=None):
+            seen.append((phase, percent))
+            real(phase, percent)
+            self.assertEqual(backup.progress_file().exists(), phase is not None)
+        with mock.patch.object(backup, "show_progress", show):
+            self.assertEqual(backup.run(), 0)
+            with mock.patch.dict(os.environ, {"FAKE_BACKUP_EXIT": "1"}):
+                self.assertEqual(backup.run(), 1)
+        first = seen[:seen.index((None, None))]
+        self.assertEqual([x for x in first if x[0] != "check"], [("database", None), ("files", None), ("files", 10), ("files", 43), ("tidy", None)])
+        self.assertEqual(seen[-1], (None, None))
+        self.assertFalse(backup.progress_file().exists())
+
+    def test_a_backup_over_its_time_is_stopped(self):
+        slow = self.tmp / "slow.py"
+        slow.write_text("import time\nprint('x', flush=True)\ntime.sleep(30)\n")
+        lines = []
+        with mock.patch.object(backup, "restic_bin", lambda: str(slow)), self.assertRaises(backup.subprocess.TimeoutExpired):
+            backup.restic_live(["backup"], 0.7, lines.append)
+        self.assertEqual([x.strip() for x in lines], ["x"])
 
     def test_failure_is_a_bad_row_and_music_is_opt_in(self):
         (self.tmp / "config.json").write_text(json.dumps({"backup": {"music": True, "covers": False}}))

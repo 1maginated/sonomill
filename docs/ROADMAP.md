@@ -635,6 +635,9 @@ with any check still to run on the server named.
          backup step took minutes instead of seconds, and Settings > Updates showed nothing in that time, so it looked
          stuck). Show the step it is on, since when, and the backup's own progress, and say when a step takes much longer
          than last time and that this is fine. (Could)
+         **Built** (22 Dec): Settings > Updates names the step it is on, since when and how long it took last time; the
+         backup shows what it does and its percent; a step far over its usual time says so. One real update on the server
+         **[PC]** (the update after the one that brings this, since the installed updater runs the install).
 46. `update-check.json` is tracked in git and copied into every new home (found 15 Dec, same kind as
     `password-resets.json`): untrack it, add it to `home.py`'s skip list, keep the server's own copy. (Should)
     **Built** (PR #186).

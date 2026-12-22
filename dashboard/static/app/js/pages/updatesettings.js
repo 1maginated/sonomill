@@ -40,9 +40,18 @@ const POLL_MS = 8000;
 const STEP = { checks: 'checking the release', backup: 'backing up', probe: 'checking what runs now', switch: 'switching to the new version', health: 'checking that everything answers', rollback: 'going back' };
 const hhmm = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
+// 22 Dec 2026 (roadmap 47b): the step it is on, since when, the backup's own progress, and a word when a step is slow
+const PHASE = { database: 'copying the database', files: 'saving the files', tidy: 'clearing old backups', check: 'the weekly check of the backups' };
+const long = s => s < 90 ? `${Math.max(1, Math.round(s))} seconds` : `${Math.round(s / 60)} minutes`;
+
 function progressHtml(p) {
   if (p.state === 'installing') {
-    return `<p class="up-how" role="status">Installing ${esc(p.version)}${STEP[p.step] ? ', ' + esc(STEP[p.step]) : ''}. The dashboard and the listener page stop for a few minutes; this page checks again by itself.</p>`;
+    const b = p.backup, pc = b && b.phase === 'files' && b.percent != null ? b.percent : null;
+    const doing = b && PHASE[b.phase] ? ` (${PHASE[b.phase]}${pc != null ? `, ${Number(pc)}%` : ''})` : '';
+    const since = p.since ? ` Since ${esc(hhmm(p.since))}${p.usual ? `, last time it took ${long(p.usual)}` : ''}.` : '';
+    const slow = p.slow ? ' It takes longer than usual, which happens on a busy computer. It goes on by itself.' : '';
+    return `<p class="up-how" role="status">Installing ${esc(p.version)}${STEP[p.step] ? ': ' + esc(STEP[p.step]) + doing : ''}.${since}${slow} The dashboard and the listener page stop for a few minutes; this page checks again by itself.</p>
+      ${pc != null ? `<div class="bar" style="grid-template-columns:1fr" role="progressbar" aria-label="Backup" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Number(pc)}"><span class="t"><span class="f" style="width:${Number(pc)}%"></span></span></div>` : ''}`;
   }
   const when = p.starting_now ? 'Starting now.'
     : p.starts_by && p.starts_by > Date.now() / 1000 ? `Starts by ${esc(hhmm(p.starts_by))}.`

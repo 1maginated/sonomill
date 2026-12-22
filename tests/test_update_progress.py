@@ -90,6 +90,37 @@ class Progress(Base):
         p = UP.progress(now=1100)
         self.assertEqual((p["state"], p["tag"], p["version"], p["step"]), ("installing", "v0.3.0", "0.3.0", "backup"))
 
+    def test_the_step_it_is_on_since_when_and_the_backups_own_progress(self):
+        """Roadmap 47b: the backup took minutes on a busy PC, and the page showed nothing in that time."""
+        progress = Path(self.d) / "backup-progress.json"
+        self.addCleanup(setattr, UP, "BACKUP_PROGRESS", UP.BACKUP_PROGRESS)
+        UP.BACKUP_PROGRESS = str(progress)
+        run = {"tag": "v0.3.0", "to_version": "0.3.0", "result": "running", "started_at": 1000, "steps": [{"step": "checks", "ok": True}],
+               "now": {"step": "backup", "since": 1010}}
+        UP._write(UP.STATE, {"last": run, "usual": {"backup": 40}})
+        progress.write_text('{"phase": "files", "percent": 43, "t": 1030}', encoding="utf-8")
+        p = UP.progress(now=1035)
+        self.assertEqual((p["step"], p["since"], p["usual"], p["slow"], p["backup"]),
+                         ("backup", 1010, 40, False, {"phase": "files", "percent": 43}))
+        self.assertTrue(UP.progress(now=1200)["slow"])
+        progress.write_text('{"phase": "files", "percent": 9, "t": 500}', encoding="utf-8")      # left by a killed run
+        self.assertIsNone(UP.progress(now=1035)["backup"])
+
+    def test_an_install_says_what_it_does_and_remembers_how_long_it_took(self):
+        seen = []
+        real = UP._backup
+
+        def backup(stamp):
+            seen.append(UP.progress()["step"])
+            return real(stamp)
+        self.addCleanup(setattr, UP, "_backup", real)
+        UP._backup = backup
+        self.assertEqual(UP.install("v0.2.1", lay="git")["result"], "done")
+        self.assertEqual(seen, ["backup"])
+        st = UP.load()
+        self.assertNotIn("now", st["last"])
+        self.assertEqual(sorted(st["usual"]), ["backup", "checks", "health", "switch"])
+
     def test_a_run_that_crashed_long_ago_is_not_installing(self):
         UP._write(UP.STATE, {"last": {"tag": "v0.3.0", "result": "running", "started_at": 1000, "steps": []}})
         self.assertIsNone(UP.progress(now=1000 + 3 * 3600)["state"])
@@ -115,6 +146,26 @@ class Page(unittest.TestCase):
         self.assertIn("progress", js)
         self.assertIn("Installing", js)
         self.assertIn("setTimeout", js)       # it checks again by itself until the install ends
+
+    @unittest.skipUnless(__import__("shutil").which("node"), "Node is not installed")
+    def test_the_line_while_the_backup_runs(self):
+        import json
+        import re
+        import subprocess
+        js = (ROOT / "dashboard/static/app/js/pages/updatesettings.js").read_text(encoding="utf-8")
+        part = js[js.index("const STEP = {"):js.index("function updaterHtml")]
+        rows = [{"state": "installing", "version": "0.3.0", "step": "backup", "since": 1000, "usual": 40, "slow": True,
+                 "backup": {"phase": "files", "percent": 43}},
+                {"state": "installing", "version": "0.3.0", "step": "switch", "since": 1000, "usual": None, "slow": False, "backup": None}]
+        script = "const esc = String;\n%s\nconsole.log(JSON.stringify(%s.map(progressHtml)));" % (part, json.dumps(rows))
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        busy, plain = json.loads(out.stdout)
+        self.assertIn("backing up (saving the files, 43%). Since ", busy)
+        self.assertIn("last time it took 40 seconds. It takes longer than usual", busy)
+        self.assertIn('aria-valuenow="43"', busy)
+        self.assertRegex(re.sub(r"<[^>]+>", "", plain), r"switching to the new version\. Since [^.]+\. The dashboard")
+        self.assertNotIn("progressbar", plain)
 
     def test_popup(self):
         js = (ROOT / "dashboard/static/app/js/updatepopup.js").read_text(encoding="utf-8")
