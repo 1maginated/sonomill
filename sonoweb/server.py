@@ -1255,7 +1255,11 @@ class Handler(BaseHTTPRequestHandler):
                 return {"enabled": False}
             from sonoweb import mydash
             timing = {}
-            out = dict(mydash.overview(s["user"], ndclient.Subsonic(s["user"]), timing=timing), enabled=True)
+            sub, asked = ndclient.Subsonic(s["user"]), [k for k in one("late").split(",") if k in mydash.LATE]
+            # 22 Dec 2026 (roadmap 69): the page's second question, for the parts its first answer named as late
+            out = mydash.late(s["user"], sub, asked, timing=timing) if asked else \
+                mydash.overview(s["user"], sub, timing=timing, wait=mydash.FIRST_ANSWER_S)
+            out = dict(out, enabled=True)
             self.server_timing = home_timing(timing)
             return out
         if path == "/api/me":
@@ -1637,7 +1641,7 @@ class Handler(BaseHTTPRequestHandler):
             if not pend:
                 return
             import ndread
-            con = ndread.connect(row_factory=None)
+            con = ndread.connect(row_factory=None, wait=False)          # a page waits for this; a new song gets its star next time
             try:
                 lib, args = ndread.lib_sql("", u["uid"], con, own_only=True)   # their requests land in their own library
                 ids, done = [], []

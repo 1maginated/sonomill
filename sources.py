@@ -614,6 +614,40 @@ def _on_disk(vid):
     return False
 
 
+_NAMES = {}              # folder -> (its change time, when it was listed, the .mp3 names in it)
+NAMES_TTL = 60           # a listing is trusted this long at most, for disks whose folders keep no change time
+
+
+def _names(folder):
+    """The .mp3 file names in one folder, listed once and kept until the folder changes. 22 Dec 2026 (roadmap 69): Home asked
+    the disk about every song on its own, twice, which took 9.6 s for 2,700 songs where one look costs 1 ms."""
+    folder = Path(folder)
+    try:
+        changed = os.stat(folder).st_mtime_ns
+        now = time.time()
+        hit = _NAMES.get(folder)
+        # listed within 2 s of the folder's last change: another song may have landed in the same clock tick, so list again
+        if hit and hit[0] == changed and now - hit[1] < NAMES_TTL and hit[1] - changed / 1e9 > 2:
+            return hit[2]
+        with os.scandir(folder) as it:
+            names = frozenset(e.name for e in it if e.name.endswith(".mp3"))
+    except OSError:
+        return frozenset()
+    _NAMES[folder] = (changed, now, names)
+    return names
+
+
+def count_on_disk(vids):
+    """How many of these songs exist in either store or in any user's trial folder: _on_disk for a whole list at once, for
+    pages. A download still asks _on_disk about its one song."""
+    want = {v + ".mp3" for v in vids}
+    for d in [*STORES, *(users.trial_dir(u["uid"]) for u in users.all())]:
+        if not want:
+            break
+        want -= _names(d)
+    return len(set(vids)) - len(want)
+
+
 def _lock(vid):
     ID_LOCK_DIR.mkdir(parents=True, exist_ok=True)
     p = ID_LOCK_DIR / (vid + ".lock")

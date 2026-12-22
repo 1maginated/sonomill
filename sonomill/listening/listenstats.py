@@ -42,11 +42,16 @@ def source_counts(uid, srcmod=None):
     held = set()
     for s in users.get(uid).get("sources", []):
         held.update(srcmod.membership(uid, s["id"]))
+    return len(held), on_disk(srcmod, held)
+
+
+def on_disk(srcmod, vids):
+    """How many of these songs are downloaded, or None when that can't be read. One look per folder, not per song."""
     try:
-        disk = sum(1 for v in held if srcmod._on_disk(v))
+        many = getattr(srcmod, "count_on_disk", None)
+        return many(vids) if many else sum(1 for v in vids if srcmod._on_disk(v))
     except Exception:
-        disk = None
-    return len(held), disk
+        return None
 
 
 def library_songs(con, uid):

@@ -188,7 +188,7 @@ class Wiring(unittest.TestCase):
     def test_only_the_address_turns_it_on(self):
         app = (STATIC / "app.js").read_text(encoding="utf-8")
         boot = app[app.index("// ---", app.index("$(\"#logout\")")):]
-        self.assertLess(boot.index("preview=welcome"), boot.index('api("/api/me")'))
+        self.assertLess(boot.index("preview=welcome"), boot.index('U("/api/me")'))
         self.assertNotIn("preview.js", (STATIC / "index.html").read_text(encoding="utf-8"))
         self.assertIn('if (window.SonoPreview && view !== "onb") return window.SonoPreview.end();', app)
 

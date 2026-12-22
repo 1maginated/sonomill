@@ -510,16 +510,23 @@ $("#logout").onclick = async () => { await api("/api/logout", {}).catch(() => {}
 async function goDirect() {
   if (!location.hostname.endsWith(".ts.net") || /[?&]funnel\b/.test(location.search)) return false;
   try { if (sessionStorage.getItem("sono.funnel")) return false; } catch (e) { /* storage blocked */ }
+  // 22 Dec 2026 (roadmap 69): where the direct path doesn't answer (some home routers), every load and refresh waited 2 s
+  // for it. That is remembered for 10 minutes, so only the first load asks.
+  const NO = "sono.nodirect";
+  try { if (Date.now() - (+localStorage.getItem(NO) || 0) < 600000) return false; } catch (e) { /* storage blocked */ }
+  const no = () => { try { localStorage.setItem(NO, String(Date.now())); } catch (e) { /* storage blocked */ } return false; };
+  let tried = false;
   try {
     const r = await (await fetch(U("/api/route"), { cache: "no-store" })).json();
     if (!r.direct) return false;
+    tried = true;
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 2000);
     const p = await fetch(r.direct + "api/ping", { mode: "cors", cache: "no-store", signal: ctl.signal });
     clearTimeout(t);
-    if (!p.ok || !(await p.json()).sonomill) return false;
+    if (!p.ok || !(await p.json()).sonomill) return no();
     location.replace(r.direct + location.search + location.hash);
     return true;
-  } catch (e) { return false; }
+  } catch (e) { return tried ? no() : false; }
 }
 function onbPreview() {
   const s = document.createElement("script");
@@ -529,6 +536,8 @@ function onbPreview() {
 (async () => {
   if (/[?&]preview=welcome\b/.test(location.search)) return onbPreview();
   if (/[?&]funnel\b/.test(location.search)) { try { sessionStorage.setItem("sono.funnel", "1"); } catch (e) { /* ignore */ } }
+  // asked while the direct path is tried, so the page doesn't wait for one and then the other
+  const me = fetch(U("/api/me"), { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (await goDirect()) return;
-  try { ME = await api("/api/me"); start(); } catch (e) { show("login"); }
+  try { ME = await me; if (ME) start(); else show("login"); } catch (e) { show("login"); }
 })();
