@@ -27,7 +27,7 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events
   display: flex; flex-direction: column; gap: var(--s2);
   background: var(--side); border-radius: var(--r-side); padding: var(--s4) var(--s3);
   box-shadow: var(--shadow-card); border: 1px solid var(--card-edge);
-  overflow-y: auto; overscroll-behavior: contain;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;   /* never a sideways scrollbar under the menu (owner's pictures, 22 Dec) */
 }
 .brand { display: flex; align-items: center; gap: var(--s3); padding: var(--s1) var(--s2) var(--s3); color: inherit; }
 .brand:hover { text-decoration: none; }

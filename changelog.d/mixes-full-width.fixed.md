@@ -1,0 +1,2 @@
+- Mixes: the Discovery card is as wide as Your mixes above it, instead of half the page with an empty space beside it.
+- Dashboard: no sideways scrollbar under the side menu when its list is long.
