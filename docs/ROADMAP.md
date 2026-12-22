@@ -402,7 +402,8 @@ with any check still to run on the server named.
     the two Remove buttons sit under their boxes, flush right. Owner checked light mode on beta.37 (21 Dec): "it looks
     fine". *Built 21 Dec, part 2:* four drawn wallpapers, Orbit (ink, paper) and Groove (kiln, rose), drawn by
     `tools/wallpapers.py` (PR #316). *22 Dec, part 3 (owner: the old ones are "tacky"):* Dusk, Fern and Night city redrawn
-    in the same style and their own colours, under the same names so saved choices carry over. Still to do: a look at the
+    in the same style and their own colours, under the same names so saved choices carry over. Words on a dark
+    wallpaper in light mode are white, with no wash over the picture (PR #411). Still to do: a look at the
     drawn set in light and dark **[PC]**; new website screenshots, which still show the old Dusk.
 
 67. Admins see every song on the server (owner's notes, 20 Dec: "an admin should be able to see all of whats on the
@@ -614,7 +615,8 @@ with any check still to run on the server named.
     *Built 21 Dec:* the audit (PR #309, docs/designs/dashboard-audit-66.md); changing the alert topic tells the old
     topic (A2, PR #310); Settings > Connections alerts the owner like Server config (A1, PR #311); backups or the
     storage guard going off, and the write-into-files switch going on, alert the owner (A3 and A4, PR #313); All
-    settings lists December's switches (A6, PR #314); one screen called Access (A5, PR #320). Still open: A7 with 63.
+    settings lists December's switches (A6, PR #314); one screen called Access (A5, PR #320); hosted AI is
+    set in one place (A7, PR #357).
     Part B, an owner-only level, is closed: the owner answered on 21 Dec that admins keep full access.
 
 **Theme G. Updates and releases**
