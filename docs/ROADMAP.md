@@ -338,7 +338,10 @@ with any check still to run on the server named.
          ListenBrainz showed as connected for 3 to 7 days, "in the next few minutes", and had never been read, because the
          server's own copy of the sync lacked that step). (Should)
          **Built** (22 Dec): each source on You > Taste sources shows its last read, and an hour after a read was due the
-         card says the server isn't doing it. A failed read is tried again the next day, not the next week. Next, once
+         card says the server isn't doing it. The first real read then failed for all three, with only an exception's
+         name to go by, and waited a week: a failed read is now tried again after 10 minutes, then 30, 2 hours, 6 hours
+         and daily, the old data stays, and the card says what the service answered and when the next try is. One real
+         read of each on the server **[PC]**. Next, once
          the health checks have moved (31b): a row in the admin's health checks, so the admin hears of it as well.
 
 **Theme E. Listener accounts and the listener page**

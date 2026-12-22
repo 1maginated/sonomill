@@ -51,11 +51,12 @@ SOURCES = ("lastfm", "listenbrainz", "youtube", "mal", "spotify")
 NAMES = {"lastfm": "Last.fm", "listenbrainz": "ListenBrainz", "youtube": "YouTube history", "mal": "MyAnimeList",
          "spotify": "Spotify history"}
 KIND = {"lastfm": "name", "listenbrainz": "name", "youtube": "file", "mal": "name", "spotify": "file"}           # connected by a public user name, or by uploading an export file
+KEYED = {"lastfm": True, "mal": True}                  # read with the server's own key
 LEVELS = {"off": 0.0, "little": 0.10, "more": 0.20}   # most of a song's score the sources together can make up
 DEFAULT_LEVEL = "little"
 DISCOVERY_SHARE = 0.25                                 # at most a quarter of a listener's weekly trial songs
 WEEK_S = 7 * 86400
-RETRY_S = 86400                                        # a read that failed is tried again after a day, not a week
+RETRY_S = (600, 1800, 7200, 21600, 86400)              # after a failed read: tried again in 10 minutes, then 30, 2 h, 6 h, daily
 LATE_S = 3600                                          # the sync runs every 8 minutes: a read an hour overdue isn't being done
 RECENT_DAYS = 90
 SAME_PLAY_S = 600                                      # a scrobble this close to a Sonomill play of the same song is ours
@@ -119,7 +120,8 @@ def _write(p, data):
 
 def load(uid=None):
     """{"level": "off|little|more", "sources": {source: {"user", "connected_at", "updated_at", "read_at", "wanted_at",
-    "matched", "error"}}}. updated_at is the last try, read_at the last one that worked. Missing or unreadable means
+    "matched", "error", "fails", "retry_at"}}}. updated_at is the last try, read_at the last one that worked, fails the
+    tries in a row that didn't and retry_at the next one after those. Missing or unreadable means
     nothing is connected."""
     d = _read(_index_path(uid), {})
     level = d.get("level") if d.get("level") in LEVELS else DEFAULT_LEVEL
@@ -238,8 +240,23 @@ def _ua():
 def _http(params, key, opener=None):
     q = dict(params, api_key=key, format="json")
     req = urllib.request.Request(API + "?" + urllib.parse.urlencode(q), headers={"User-Agent": _ua()})
-    with (opener or urllib.request.urlopen)(req, timeout=15) as r:
-        return json.load(r)
+    try:
+        with (opener or urllib.request.urlopen)(req, timeout=15) as r:
+            status, body = 200, r.read()
+    except urllib.error.HTTPError as e:                # Last.fm sends its own error number in the body of a 4xx
+        status, body = e.code, e.read()
+    d = _parsed(body)
+    if isinstance(d, dict) and (status == 200 or d.get("error")):
+        return d
+    raise TasteError(502, "Last.fm answered with HTTP %s." % status if status != 200 else
+                     "Last.fm's answer wasn't data, most likely a web page or an empty reply.")
+
+
+def _parsed(body):
+    try:
+        return json.loads(body)
+    except ValueError:                                 # also UnicodeDecodeError
+        return None
 
 
 def _lfm_key():
@@ -289,7 +306,12 @@ def fetch_lastfm(name, now, key, http=None):
             if code == 17:
                 raise TasteError(403, "%s's Last.fm listening is private. Make it public in Last.fm's privacy settings, "
                                       "or disconnect it here." % name)
-            raise TasteError(502, "Last.fm didn't answer properly (error %s). It will try again later." % code)
+            if code in (10, 26):
+                raise TasteError(403, "Last.fm doesn't accept this server's API key. Ask the admin to check it in Settings > "
+                                      "Services and keys.")
+            if code == 29:
+                raise TasteError(502, "Last.fm asked Sonomill to slow down.")
+            raise TasteError(502, "Last.fm didn't answer properly (error %s)." % code)
         return d or {}
 
     top = _tracks((ask({"method": "user.gettoptracks", "user": name, "period": "6month", "limit": TOP_LIMIT})
@@ -332,9 +354,9 @@ def _lb_status(status, name):
     if status == 404:
         raise TasteError(404, "ListenBrainz has no user called %s." % name)
     if status == 429:
-        raise TasteError(503, "ListenBrainz asked Sonomill to slow down. It will try again later.")
+        raise TasteError(503, "ListenBrainz asked Sonomill to slow down.")
     if status not in (200, 204):
-        raise TasteError(502, "ListenBrainz didn't answer properly (HTTP %s). It will try again later." % status)
+        raise TasteError(502, "ListenBrainz didn't answer properly (HTTP %s)." % status)
 
 
 def _lb_song(meta):
@@ -582,14 +604,32 @@ def _mal_key():
         return ""
 
 
-def _get_json(url, headers=None, opener=None):
-    """(status, json or None). HTTP errors come back as their status, never raised."""
+HOSTS = {"api.listenbrainz.org": "ListenBrainz", "api.myanimelist.net": "MyAnimeList", "api.animethemes.moe": "AnimeThemes"}
+BUSY = (429, 502, 503, 504)
+BUSY_WAIT_S = 5
+
+
+def _get_json(url, headers=None, opener=None, sleep=time.sleep):
+    """(status, json or None). HTTP errors come back as their status, never raised; a service that is busy for a moment is
+    asked once more. An empty answer is None (ListenBrainz sends one, HTTP 204, when it has nothing). An answer that
+    isn't JSON raises TasteError with the service's name."""
     req = urllib.request.Request(url, headers=dict(headers or {}, **{"User-Agent": _ua(), "Accept": "application/json"}))
-    try:
-        with (opener or urllib.request.urlopen)(req, timeout=20) as r:
-            return r.status if hasattr(r, "status") else 200, json.load(r)
-    except urllib.error.HTTPError as e:
-        return e.code, None
+    for last in (False, True):
+        try:
+            with (opener or urllib.request.urlopen)(req, timeout=20) as r:
+                status, body = getattr(r, "status", 200), r.read()
+        except urllib.error.HTTPError as e:
+            if e.code in BUSY and not last:
+                sleep(BUSY_WAIT_S)
+                continue
+            return e.code, None
+        if not body.strip():
+            return status, None
+        d = _parsed(body)
+        if d is None:
+            raise TasteError(502, "%s's answer wasn't data, most likely a web page (HTTP %s)."
+                             % (HOSTS.get(urllib.parse.urlsplit(url).hostname, "The service"), status))
+        return status, d
 
 
 def _mal_list(name, key, get):
@@ -602,8 +642,11 @@ def _mal_list(name, key, get):
         if status in (401, 403):
             raise TasteError(403, "%s's anime list on MyAnimeList isn't public. Make it public in MyAnimeList's list "
                                   "settings, or disconnect it here." % name)
+        if status == 400:
+            raise TasteError(403, "MyAnimeList refused the request (HTTP 400), most often because of a wrong Client ID. Ask "
+                                  "the admin to check it in Settings > Services and keys.")
         if status != 200 or not isinstance(d, dict):
-            raise TasteError(502, "MyAnimeList didn't answer properly (%s). It will try again later." % status)
+            raise TasteError(502, "MyAnimeList didn't answer properly (HTTP %s)." % status)
         rows = d.get("data") or []
         for r in rows:
             node, ls = r.get("node") or {}, r.get("list_status") or {}
@@ -629,7 +672,7 @@ def _themes(shows, get):
                                     "include": "resources,animethemes.song.artists", "page[size]": 100})
         status, d = get(THEMES_API + "?" + q, {})
         if status != 200 or not isinstance(d, dict):
-            raise TasteError(502, "AnimeThemes didn't answer properly (%s). It will try again later." % status)
+            raise TasteError(502, "AnimeThemes didn't answer properly (HTTP %s)." % status)
         for a in d.get("anime") or []:
             mal = next((r.get("external_id") for r in a.get("resources") or [] if r.get("site") == "MyAnimeList"), None)
             show = by_id.get(mal) if isinstance(mal, int) else None
@@ -878,7 +921,28 @@ def _due_at(entry):
     asked, tried = entry.get("wanted_at") or 0, entry.get("updated_at") or 0
     if not tried or asked > tried:
         return asked or entry.get("connected_at") or 0
-    return tried + (RETRY_S if entry.get("error") else WEEK_S)
+    if entry.get("error"):
+        return entry.get("retry_at") or tried + RETRY_S[0]
+    return tried + WEEK_S
+
+
+def _failed(entry, now, msg, lasting):
+    """A read that didn't work is not a read: the wait until the next try grows from 10 minutes to a day. lasting: it
+    won't mend by itself (no such user, a private list, a refused key), so once a day is enough."""
+    n = int(entry.get("fails") or 0)
+    wait = RETRY_S[-1] if lasting else RETRY_S[min(n, len(RETRY_S) - 1)]
+    entry.update(updated_at=now, error=msg, fails=n + 1, retry_at=now + wait)
+
+
+def _why(name, e):
+    """An unexpected error as a sentence."""
+    if isinstance(e, urllib.error.HTTPError):
+        return "%s answered with HTTP %s." % (name, e.code)
+    if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError):
+        return "%s didn't answer in time." % name
+    if isinstance(e, OSError):
+        return "%s couldn't be reached from this server." % name
+    return "%s's answer couldn't be read (%s)." % (name, type(e).__name__)
 
 
 def due(entry, now, source="lastfm"):
@@ -926,14 +990,14 @@ def update(uid, source, now=None, fetch=None, key=None):
         _write(data_path(uid, source), data)
         n = len(data.get("themes", [])) if source == "mal" else \
             len(data.get("top", [])) + len(data.get("loved", [])) + len(data.get("recent", [])) + len(data.get("picks", []))
-        s.update(updated_at=now, read_at=now, error="", matched=n)
+        s.update(updated_at=now, read_at=now, error="", matched=n, fails=0, retry_at=None)
     except TasteError as e:
-        s.update(updated_at=now, error=e.msg)
+        _failed(s, now, e.msg, e.code in (403, 404) or not key and KEYED.get(source))
     except Exception as e:
-        s.update(updated_at=now, error="%s couldn't be reached (%s). It will try again later." % (NAMES[source], type(e).__name__))
+        _failed(s, now, _why(NAMES[source], e), False)
     d = dict(load(uid))                                     # the listener may have changed something meanwhile
     if source in d["sources"] and d["sources"][source].get("user") == s["user"]:
-        d["sources"][source].update({k: s.get(k) for k in ("updated_at", "read_at", "error", "matched")})
+        d["sources"][source].update({k: s.get(k) for k in ("updated_at", "read_at", "error", "matched", "fails", "retry_at")})
         _save(uid, d)
     return s
 
@@ -961,6 +1025,7 @@ def view(uid, cfg=None, now=None):
         rows.append({"id": source, "name": NAMES[source], "kind": KIND[source], "allowed": allowed(source, cfg), "connected": bool(s),
                      "user": (s or {}).get("user", ""), "updated_at": (s or {}).get("updated_at"),
                      "read_at": _read_at(uid, source, s) if s else None, "late_since": late.get(source),
+                     "next_at": _due_at(s) if s and KIND[source] == "name" else None,
                      "pending": bool(s and (s.get("wanted_at") or 0) > (s.get("updated_at") or 0)),
                      "matched": (s or {}).get("matched", 0), "error": (s or {}).get("error", "")})
     return {"level": d["level"], "levels": [{"id": k, "share": v} for k, v in LEVELS.items()], "sources": rows}
@@ -969,7 +1034,9 @@ def view(uid, cfg=None, now=None):
 def _said(s):
     """One source for `status`: its error, or when it was last read, and since when a read is overdue."""
     day = lambda t: time.strftime("%Y-%m-%d %H:%M", time.localtime(t))
-    text = s["error"] or ("read %s" % day(s["read_at"]) if s["read_at"] else "not read yet")
+    text = "read %s" % day(s["read_at"]) if s["read_at"] else "not read yet"
+    if s["error"]:
+        text = "%s %s, next try %s" % (s["error"], text, day(s["next_at"]))
     return text + (", a read has been due since %s" % day(s["late_since"]) if s["late_since"] else "")
 
 

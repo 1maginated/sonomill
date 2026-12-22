@@ -113,6 +113,11 @@
     return s < 3600 ? "less than an hour ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago";
   }
 
+  function soon(t) {
+    const m = Math.round((t - Date.now() / 1000) / 60);
+    return m <= 10 ? "in the next few minutes" : m < 60 ? `in about ${m} minutes` : m < 1380 ? `in about ${Math.round(m / 60)} h` : "tomorrow";
+  }
+
   function state(s) {
     if (s.kind === "file") return `<span class="muted small">${Number(s.matched || 0).toLocaleString()} songs kept, uploaded ${when(s.updated_at)}.</span>`;
     const read = s.read_at ? `${Number(s.matched || 0).toLocaleString()} songs read, ${when(s.read_at)}.` : "Not read yet.";
@@ -120,7 +125,7 @@
       return `<span class="err small">${s.error ? h(s.error) + " " : ""}${read} The next read was due ${when(s.late_since)}, so this server isn't doing it. Ask the admin whether the library sync runs the taste step.</span>`;
     }
     if (s.pending) return `<span class="muted small">Reading ${h(s.name)} in the next few minutes.${s.read_at ? ` Last read ${when(s.read_at)}.` : ""}</span>`;
-    if (s.error) return `<span class="err small">${h(s.error)}${s.read_at ? ` What was read ${when(s.read_at)} still counts.` : ""}</span>`;
+    if (s.error) return `<span class="err small">${h(s.error)}${s.read_at ? ` What was read ${when(s.read_at)} still counts.` : " Nothing has been read yet."}${s.next_at ? ` Next try ${soon(s.next_at)}.` : ""}</span>`;
     return `<span class="muted small">${read}</span>`;
   }
 
