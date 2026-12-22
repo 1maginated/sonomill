@@ -200,6 +200,30 @@ class SyncPyTest(unittest.TestCase):
         held = self.sources.refs(include_owner_sources=False)
         self.assertTrue(set(IDS + GYM) <= set(held))
 
+    def test_prune_stops_when_no_playlist_was_ever_read(self):
+        import contextlib, io
+        from _fixtures import load_script
+        prune = load_script("prune-removed.py", "prune_removed_73")
+        self.sync.FOLDER.mkdir(parents=True)
+        (self.sync.FOLDER / (IDS[0] + ".mp3")).write_bytes(b"x")
+        self.links = {}                                                  # links lost, and no accepted read either
+
+        def go():
+            out = io.StringIO()
+            with mock.patch.multiple(prune, LIB=str(self.sync.FOLDER), STORE=str(self.sync.LIB / "_store"), SNAP=str(self.tmp / "snap"),
+                                     PLAN=str(self.tmp / "plan.tsv")), mock.patch.object(sys, "argv", ["prune-removed.py"]), \
+                    contextlib.redirect_stdout(out):
+                return prune.main(), out.getvalue()
+        code, out = go()
+        self.assertEqual(code, 2)
+        self.assertIn("none of your playlists has been read", out)
+        self.links = {"main": "MAIN"}
+        self.run_sync()
+        (self.sync.FOLDER / "leftover001.mp3").write_bytes(b"x")
+        code, out = go()
+        self.assertEqual(code, 0, out)
+        self.assertIn("candidates 1 ", out)
+
 
 if __name__ == "__main__":
     unittest.main()

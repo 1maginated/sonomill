@@ -135,8 +135,13 @@ def main():
         import sources
         stale = sources.stale_sources()
         others = sources.refs(include_owner_sources=False)
+        # 22 Dec 2026 (roadmap 73): with no read of any playlist of the owner's, every song would look removed
+        unread = not sources.by_role() and not any(sources.membership('u1', s['id']) for s in sources.own_sources('u1'))
     except Exception as e:
         print(f'STOP: could not load the other references ({type(e).__name__}: {e}). Nothing done.')
+        return 2
+    if unread:
+        print('STOP: none of your playlists has been read yet, so every song would look removed. Nothing done.')
         return 2
     if stale:
         print('STOP: no recent accepted read for ' + ', '.join(f'{u}/{s}' for u, s, _a in stale) + '; their songs could look removed. Nothing done.')
