@@ -12,7 +12,7 @@ One install, in order. Any failure before the switch stops with nothing changed;
   1. checks   this folder is a git checkout of 1maginated/sonomill with no edited tracked files; the release tag exists
   2. backup   python -m sonomill.ops.backup run when backups are set up (restic installed and run once), and always a copy of the settings files in
               local/update-backups/<time>/ (local/ is git-ignored)
-  3. probe    which of the dashboard (4540 /healthz) and the listener page (4541 /api/ping) answer now
+  3. probe    which of the dashboard (4540 /healthz) and the listener page (/api/ping on its own port) answer now
   4. switch   stop the services, git checkout <tag>, pip install -r requirements.txt, start the services
   5. health   everything that answered in step 3 must answer again within 3 minutes
   6. back     when 4 or 5 fails: checkout the commit from before, pip install, start, check again
@@ -22,7 +22,8 @@ ntfy (or the alert webhook) gets one message either way. Everything is written t
 Layouts ("updates": {"layout": ...} in config.json, or --layout; "auto" picks):
   windows  scheduled tasks 'Navidrome Dashboard' and 'Sonomill Listener Page' are stopped and started
   docker   on the host, next to docker-compose.yml: after the checkout, docker compose up -d --build
-  git      a plain checkout run some other way: the files and packages are switched, restart Sonomill yourself
+  git      a plain checkout run some other way: the files and packages are switched, restart Sonomill yourself (Settings >
+           Updates says so until you did)
 Inside a container or a pipx install this updater refuses: update the host checkout, or `pipx upgrade sonomill`.
 
     python updater.py status | tick | run [--target v0.2.1] [--major] [--layout L] | rollback | request v0.2.1 | cancel
@@ -39,6 +40,7 @@ import updatecheck as UC
 ROOT = _P(__file__).resolve().parent
 REPO_SLUG = "1maginated/sonomill"
 TASKS = ("Navidrome Dashboard", "Sonomill Listener Page")
+LOADED_AT = time.time()                       # when the program that runs this code started, for restart_needed()
 PROBES = {"dashboard": ["http://127.0.0.1:%s/healthz" % os.environ.get("DASH_PORT", "4540")],
           "listener page": ["http://127.0.0.1:4541/sonomill/api/ping", "http://127.0.0.1:4541/api/ping"]}
 HEALTH_WAIT_S = 180
@@ -255,7 +257,7 @@ def restart(lay=None, by="", now=None):
     if not _lock():
         return finish("stopped", "An update is running; it restarts the dashboard and the listener page itself.")
     try:
-        expected = _answering()
+        expected = _answering(lay)
         if lay == "windows":
             _stop(lay)
             ok = _start(lay)
@@ -263,7 +265,7 @@ def restart(lay=None, by="", now=None):
             ok = _run(["docker", "compose", "restart"], timeout=600)[0] == 0
         if not ok:
             return finish("failed", "The dashboard and the listener page did not start again.")
-        ok, down = _healthy(expected, RESTART_WAIT_S)
+        ok, down = _healthy(expected, RESTART_WAIT_S, lay)
         if not ok:
             return finish("failed", "After the restart the %s did not answer." % ", ".join(down))
         return finish("done", "Restarted the %s." % (", ".join(expected) or "services"))
@@ -344,15 +346,38 @@ def _pip():
                 timeout=1800)[0] == 0
 
 
-def _answering():
-    return sorted(name for name, urls in PROBES.items() if any(_probe(u) for u in urls))
+def _page_urls(lay=None):
+    """Where the listener page answers on this computer: its own port and address (config.json "listener_web"; the published
+    ones in .env for Docker). Never 4541 as a second guess, since another copy of Sonomill could be the one that answers."""
+    if layout(lay) == "docker":
+        env = {}
+        try:
+            for line in (ROOT / ".env").read_text(encoding="utf-8").splitlines():
+                key, eq, value = line.partition("=")
+                if eq:
+                    env[key.strip()] = value.split(" #")[0].strip().strip("'\"")
+        except (OSError, ValueError):
+            pass
+        port, host = env.get("SONO_PAGE_PORT"), env.get("SONO_BIND_IP")
+    else:
+        web = UC._read_config().get("listener_web")
+        web = web if isinstance(web, dict) else {}
+        port, host = os.environ.get("SONO_WEB_PORT") or web.get("port"), os.environ.get("SONO_WEB_HOST") or web.get("host")
+    port = int(port) if str(port or "").isdigit() else 4541
+    hosts = ["127.0.0.1"] + [h for h in [str(host or "")] if h and h not in ("127.0.0.1", "0.0.0.0", "localhost", "::", "::1")]
+    return ["http://%s:%d%s/api/ping" % (h, port, path) for h in hosts for path in ("/sonomill", "")]
 
 
-def _healthy(expected, wait=HEALTH_WAIT_S):
+def _answering(lay=None):
+    urls = dict(PROBES, **{"listener page": _page_urls(lay)})
+    return sorted(name for name, us in urls.items() if any(_probe(u) for u in us))
+
+
+def _healthy(expected, wait=HEALTH_WAIT_S, lay=None):
     """Everything in `expected` answers within `wait` seconds. -> (ok, [names still down])."""
     waited, step = 0, 10
     while True:
-        up = set(_answering())
+        up = set(_answering(lay))
         down = [n for n in expected if n not in up]
         if not down:
             return True, []
@@ -496,7 +521,7 @@ def install(tag, lay=None, reason="", major=False, now=None):
             begin("backup")
             rec["backup"] = _backup(time.strftime("%Y%m%d-%H%M%S", time.localtime(rec["started_at"])))
             step("backup", detail=rec["backup"]["copy"])
-            expected = _answering()
+            expected = _answering(lay)
             rec["expected"] = expected
             step("probe", detail=", ".join(expected) or "nothing answered before the update")
         except Stop as e:
@@ -507,15 +532,16 @@ def install(tag, lay=None, reason="", major=False, now=None):
         step("switch", err is None, err or "now on %s" % tag)
         if err is None:
             begin("health")
-            ok, down = _healthy(expected)
+            ok, down = _healthy(expected, lay=lay)
             step("health", ok, "" if ok else "not answering: " + ", ".join(down))
             if ok:
-                return finish("done", "Sonomill %s is installed (was %s)." % (target, have), "ok")
+                return finish("done", "Sonomill %s is installed (was %s).%s" % (
+                    target, have, " Restart Sonomill to start using it." if lay == "git" else ""), "ok")
             err = "after the update the %s did not answer" % ", ".join(down)
         # roll back
         begin("rollback")
         back = _switch(lay, before)
-        ok, down = (False, []) if back else _healthy(expected)
+        ok, down = (False, []) if back else _healthy(expected, lay=lay)
         step("rollback", back is None and ok, back or ("" if ok else "not answering: " + ", ".join(down)))
         if back is None and ok:
             return finish("rolled_back", "Sonomill %s did not work (%s), so it went back to %s." % (target, err, have), "warn")
@@ -523,6 +549,20 @@ def install(tag, lay=None, reason="", major=False, now=None):
                       "see docs/UPDATING.md, \"Rolling back\"." % (target, err, back or "not answering", rec["backup"]["copy"]), "bad")
     finally:
         _unlock()
+
+
+def restart_needed(loaded_at=None):
+    """After an update of a plain checkout: the version whose files are here but which doesn't run yet, else None. Nothing
+    restarts such an install by itself, and the page used to say only "is installed" (22 Dec 2026)."""
+    last = load().get("last")
+    last = last if isinstance(last, dict) else {}
+    if last.get("result") != "done" or last.get("layout") != "git":
+        return None
+    try:
+        after = float(last.get("ended_at") or 0) > (LOADED_AT if loaded_at is None else loaded_at)
+    except (TypeError, ValueError):
+        return None
+    return {"version": last.get("to_version"), "running": last.get("from_version")} if after else None
 
 
 def rollback(lay=None):
@@ -606,7 +646,7 @@ def main(argv=None):
         res = install(tag, lay=a.layout, reason="by hand", major=a.major)
     elif a.cmd == "rollback":
         err = rollback(a.layout)
-        print(err or "Went back.")
+        print(err or "Went back.%s" % (" Restart Sonomill to run the older version." if layout(a.layout) == "git" else ""))
         return 1 if err else 0
     elif a.cmd == "request":
         err = request(a.tag, by="command line")

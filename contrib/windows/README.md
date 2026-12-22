@@ -2,6 +2,9 @@
 
 > Legacy and optional. The built-in scheduler (`scheduler.py` with `schedule.default.json`) is the supported way to run
 > Sonomill. These scripts stay for servers that already use Windows scheduled tasks. Run them from the app folder.
+>
+> One copy per computer: the task names are fixed, so running these scripts from a second Sonomill folder replaces the first
+> one's tasks. Try a second copy with pipx or `sonomill run`, or on a virtual machine.
 
 Most people should use Docker or pipx ([INSTALL.md](../../INSTALL.md)). This is how the very first Sonomill server runs: about 19 Windows
 scheduled tasks instead of the built-in scheduler. It is kept for that server and for anyone who wants the same layout.
