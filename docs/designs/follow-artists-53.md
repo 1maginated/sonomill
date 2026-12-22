@@ -49,3 +49,10 @@ time, after the admin picks: nothing downloads on its own until step 4's switch 
 
 - No Spotify or Apple data: MusicBrainz is complete enough for release dates and has no terms that forbid this use.
 - Featured appearances on other artists' releases: they'd swamp the list. A later switch can add them.
+
+## Step 4c: choose albums and songs (22 Dec 2026)
+
+The discography form lists the artist's studio albums, those not in the library ticked (`ui/albumpicker.js`). Songs opens
+an album and lists its songs, looked up only then because each is a MusicBrainz request. Get sends
+`{rg: null | [recording ids]}`; `digest\discography-pick.json` carries it to the background job. Get it on a new release
+uses the same list for one album. Lidarr only wants whole albums, so songs aren't shown while its switch is on.

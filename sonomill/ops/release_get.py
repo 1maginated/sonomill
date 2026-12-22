@@ -111,10 +111,10 @@ def _submit_default(user, item):
     return reqqueue.submit(user, item, kind="bulk")
 
 
-def request_release(rg, mb=follow._mb_default, search=None, submit=None, user=None, log=print) -> dict:
+def request_release(rg, mb=follow._mb_default, search=None, submit=None, user=None, log=print, only=None) -> dict:
     """Any release group's songs into the request queue, listed or not (get() below for the new-release list, the
-    discography fill in discography.py). -> {"ok", "tracks", "requested", "missed", "msg"}; no "tracks" key when
-    MusicBrainz didn't answer."""
+    discography fill in discography.py). only: the recording ids of the chosen songs (53 step 4c), None for all of them.
+    -> {"ok", "tracks", "requested", "missed", "msg"}; no "tracks" key when MusicBrainz didn't answer."""
     search = search or playlist_sync._ytm_search
     submit = submit or _submit_default
     user = user or owner_user()
@@ -124,6 +124,11 @@ def request_release(rg, mb=follow._mb_default, search=None, submit=None, user=No
     if not tracks:
         return {"ok": False, "tracks": 0, "requested": 0, "missed": [],
                 "msg": "MusicBrainz has no track list for this release yet. Try again in a few days."}
+    if only is not None:
+        tracks = [t for t in tracks if t["id"] in set(only)]
+        if not tracks:
+            return {"ok": False, "tracks": 0, "requested": 0, "missed": [],
+                    "msg": "The chosen songs aren't on MusicBrainz's track list any more. Choose again."}
     requested, missed, refused = 0, [], ""
     for t in tracks:
         try:
@@ -153,14 +158,15 @@ def request_release(rg, mb=follow._mb_default, search=None, submit=None, user=No
     return {"ok": bool(requested), "tracks": n, "requested": requested, "missed": missed[:20], "msg": msg}
 
 
-def get(rg, digest=None, mb=follow._mb_default, search=None, submit=None, user=None, clock=time.time, log=print) -> dict:
-    """Find the release's songs and file them as requests. Raises ValueError when the release isn't on the list."""
+def get(rg, digest=None, mb=follow._mb_default, search=None, submit=None, user=None, clock=time.time, log=print,
+        only=None) -> dict:
+    """Find the release's songs (or only the chosen ones) and file them as requests. Raises ValueError when the release isn't on the list."""
     item = next((i for i in follow.load_report(digest).get("items") or [] if i.get("rg") == rg), None)
     if item is None:
         raise ValueError("That release isn't on the list any more.")
     if item.get("upcoming"):
         raise ValueError("That release isn't out yet.")
-    res = request_release(rg, mb, search, submit, user, log)
+    res = request_release(rg, mb, search, submit, user, log, only)
     if "tracks" in res:                          # MusicBrainz answered: the release remembers what happened
         follow.mark(rg, {"get": dict(res, at=int(clock()))}, digest)
     return res

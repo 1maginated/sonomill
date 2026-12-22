@@ -152,6 +152,61 @@ class Fill(Base):
         self.assertEqual(follow.load_report(self.d)["items"][0]["get"]["at"], T0)   # MusicBrainz down: not marked
 
 
+S1, S2 = "aaaaaaaa-0000-0000-0000-000000000001", "aaaaaaaa-0000-0000-0000-000000000002"
+
+
+def mb_two(path, params, max_age=None):
+    """Like mb(), with two songs on every album."""
+    if path != "release":
+        return mb(path, params, max_age)
+    t = next(g["title"] for g in GROUPS if g["id"] == params["release-group"])
+    return {"releases": [{"status": "Official", "date": "2015", "artist-credit": [{"name": "Nova"}], "media": [{"tracks": [
+        {"title": t + " One", "length": 200000, "recording": {"id": S1}}, {"title": t + " Two", "length": 200000, "recording": {"id": S2}}]}]}]}
+
+
+class Chosen(Base):
+    """Step 4c: only the ticked albums, and only the ticked songs inside them."""
+    def fill(self, picks):
+        return D.fill(A1, digest=self.d, lib=self.lib, mb=mb_two, search=search, submit=self.submit, user=OWNER,
+                      clock=lambda: T0, log=lambda m: None, lidarr=None, picks=picks)
+
+    def test_only_what_was_ticked(self):
+        res = self.fill({RG["First Light"]: [S2], RG["Third Way"]: None})    # Third Way is on disk and picked anyway
+        self.assertEqual(self.filed, ["First Light Two", "Third Way One", "Third Way Two"])
+        self.assertEqual((res["albums"], res["requested"], res["songs"]), (2, 2, 3))
+        st = D.load_state(self.d)[A1]["albums"]
+        self.assertEqual((st[RG["First Light"]]["tracks"], st[RG["First Light"]].get("chosen")), (1, True))
+        self.assertNotIn("chosen", st[RG["Third Way"]])
+        self.assertNotIn(RG["Second Wind"], st)
+
+    def test_songs_no_longer_on_the_list(self):
+        res = release_get.request_release(RG["First Light"], mb_two, search, self.submit, OWNER, lambda m: None, only=["gone"])
+        self.assertFalse(res["ok"])
+        self.assertIn("Choose again", res["msg"])
+        self.assertEqual(self.filed, [])
+
+    def test_a_choice_is_checked_and_read_once(self):
+        for bad in ({}, [], {"x": None}, {RG["First Light"]: []}, {RG["First Light"]: ["x"]}, {RG["First Light"]: "all"}):
+            with self.assertRaises(ValueError, msg=bad):
+                D.check_picks(bad)
+        with mock.patch.object(D, "MAX_ALBUMS", 1), self.assertRaises(ValueError):
+            D.check_picks({RG["First Light"]: None, RG["Third Way"]: None})
+        picks = {RG["First Light"]: [S1]}
+        D.save_pick(A1, picks, self.d)
+        self.assertEqual(D.take_pick(A1, self.d), picks)
+        with self.assertRaises(ValueError):
+            D.take_pick(A1, self.d)
+
+    def test_command_line(self):
+        with mock.patch.object(D, "take_pick", return_value={"rg": None}), mock.patch.object(D, "fill", return_value={"msg": "ok"}) as f:
+            self.assertEqual(D.main(["get", A1, "--picked"]), 0)
+        f.assert_called_once_with(A1, picks={"rg": None})
+        with mock.patch.object(release_get, "get", return_value={"ok": True, "msg": "ok"}) as g:
+            follow.main(["get", "x", "--songs", S1 + "," + S2])
+            follow.main(["get", "x"])
+        self.assertEqual([c.kwargs["only"] for c in g.call_args_list], [[S1, S2], None])
+
+
 class Cli(unittest.TestCase):
     def test_commands(self):
         p = {"name": "Nova", "count": 1, "have": 0, "got": 0, "todo": 1, "more": 0}
@@ -219,6 +274,33 @@ class Panel(Base):
         P._job["p"].done = True
         self.assertEqual(P.get()["data"]["filling"], "")
 
+    def test_the_page_chooses(self):
+        ctx = Ctx()
+        real = D.plan
+        with mock.patch.object(D, "plan", side_effect=lambda m, d: real(m, d, self.lib, mb, clock=lambda: T0)):
+            code, r = P.act("albums", {"id": A1}, ctx)
+        self.assertEqual((code, r["name"], [(a["title"], a["have"]) for a in r["albums"]]),
+                         (200, "Nova", [("First Light", False), ("Second Wind", False), ("Third Way", True)]))
+        with mock.patch.object(follow, "_mb_default", mb_two):
+            code, r = P.act("songs", {"rg": RG["First Light"]}, ctx)
+        self.assertEqual((code, [s["title"] for s in r["songs"]]), (200, ["First Light One", "First Light Two"]))
+        with mock.patch.object(follow, "_mb_default", lambda *a, **k: {"_error": "down"}):
+            self.assertEqual(P.act("songs", {"rg": RG["First Light"]}, ctx)[0], 503)
+        self.assertEqual(P.act("discography", {"id": A1, "albums": {}}, ctx)[0], 400)
+        self.assertEqual(P.act("discography", {"id": A2, "albums": {RG["First Light"]: None}}, ctx)[0], 400)   # not followed
+        self.assertIsNone(P._job["p"])
+        code, r = P.act("discography", {"id": A1, "albums": {RG["First Light"]: [S1]}}, ctx)
+        self.assertEqual((code, r["message"][:24]), (200, "Getting 1 album by Nova."))
+        self.assertEqual(P._job["p"].args[1:], ["-m", "sonomill.ops.discography", "get", A1, "--picked"])
+        self.assertEqual(D.take_pick(A1, self.d), {RG["First Light"]: [S1]})
+        self.assertEqual(ctx.asked, [])                                  # the page's own list was the question
+
+    def test_get_it_with_chosen_songs(self):
+        (self.d / "new-releases.json").write_text(json.dumps({"items": [{"rg": RG["First Light"], "title": "First Light"}]}), encoding="utf-8")
+        self.assertEqual(P.act("get", {"rg": RG["First Light"], "songs": ["x"]}, Ctx())[0], 400)
+        self.assertEqual(P.act("get", {"rg": RG["First Light"], "songs": [S1]}, Ctx())[0], 200)
+        self.assertEqual(P._job["p"].args[-2:], ["--songs", S1])
+
     def test_nothing_to_get_says_so_without_asking(self):
         ctx = Ctx()
         none = {"name": "Nova", "albums": [], "count": 3, "have": 3, "got": 0, "todo": 0, "more": 0}
@@ -231,7 +313,7 @@ class Panel(Base):
     def test_page_has_the_section(self):
         js = (ROOT / "dashboard" / "static" / "app" / "js" / "pages" / "following.js").read_text(encoding="utf-8")
         self.assertIn("data-disco-form", js)
-        self.assertIn("needs_confirm", js)
+        self.assertIn("pickAlbums", js)
 
 
 if __name__ == "__main__":

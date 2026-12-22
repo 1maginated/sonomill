@@ -135,15 +135,15 @@ def get():
             "blocks": [{"type": "stats", "items": [c.stat("Following", len(artists)), c.stat("New releases", len(out))]}]}
 
 
-def _start(ctx, rg="", disco=""):
-    """A check, with rg the songs of one release (step 3), or with disco an artist's discography fill (step 4b), in the
-    background. One job at a time."""
+def _start(ctx, rg="", disco="", songs=None, picked=False):
+    """A check, with rg the songs of one release (step 3; songs: only those), or with disco an artist's discography fill
+    (step 4b; picked: only what was chosen, step 4c), in the background. One job at a time."""
     lf = log_file()
     lf.parent.mkdir(parents=True, exist_ok=True)
     if disco:
-        mod, args, what = "sonomill.ops.discography", ["get", disco], "discography %s" % disco
+        mod, args, what = "sonomill.ops.discography", ["get", disco] + (["--picked"] if picked else []), "discography %s" % disco
     else:
-        mod, args, what = "sonomill.ops.follow", (["get", rg] if rg else ["check"]), ("get %s" % rg if rg else "check")
+        mod, args, what = "sonomill.ops.follow", (["get", rg] + (["--songs", ",".join(songs)] if songs else []) if rg else ["check"]), ("get %s" % rg if rg else "check")
     with open(lf, "a", encoding="utf-8") as log:
         log.write("\n[%s] %s started\n" % (time.strftime("%Y-%m-%d %H:%M"), what))
         log.flush()
@@ -167,7 +167,10 @@ def act(action, body, ctx):
     clear {rg}: take one release off the list; clear_all: take them all off. None of these downloads or asks first.
     lidarr_switch {value: on|off}: the "Get albums with Lidarr" switch. lidarr_get {rg}: ask Lidarr to get that release
     (only with the switch on); the admin pressed the button for that one album, so it doesn't ask again.
-    get {rg}: request that release's songs through the request queue, in the background (step 3).
+    get {rg, songs?}: request that release's songs, or only the ones chosen, through the request queue, in the
+    background (step 3). songs {rg}: a release's songs, to choose from. albums {id}: a followed artist's studio albums, to
+    choose from. discography {id, albums: {rg: null | [song ids]}}: get exactly those (step 4c); without albums it counts
+    and asks, then gets every album not in the library (step 4b).
     auto {id, value: on|off}: "Get new releases by themselves" for one followed artist (step 4)."""
     body = body if isinstance(body, dict) else {}
     f = _f()
@@ -207,6 +210,23 @@ def act(action, body, ctx):
         # Roadmap 53 step 4b (21 Dec 2026): "Fill in the discography" for one followed artist. The count comes first and
         # the admin confirms it (it can mean hundreds of songs); then the albums not in the library go to Lidarr or the
         # request queue in the background (sonomill/ops/discography.py).
+        if action == "songs":
+            rg = str(body.get("rg") or "")
+            if not f.MBID_RE.match(rg):
+                return 400, {"error": "Pick an album from the list."}
+            from sonomill.ops import release_get
+            tr = release_get.release_tracks(rg, f._mb_default)
+            if tr is None:
+                return 503, {"error": "MusicBrainz didn't answer just now."}
+            return 200, {"ok": True, "songs": [{"id": t["id"], "title": t["title"], "duration": t["duration"]} for t in tr]}
+        if action == "albums":
+            mbid = str(body.get("id") or "")
+            if not f.MBID_RE.match(mbid):
+                return 400, {"error": "Pick the artist from the list."}
+            D = _disco()
+            p = D.plan(mbid, _digest())
+            return 200, {"ok": True, "name": p["name"], "albums": p["albums"], "max": D.MAX_ALBUMS, "lidarr": _lid().switch_on(),
+                         "message": "" if p["count"] else "MusicBrainz lists no studio albums by %s." % p["name"]}
         if action == "discography":
             mbid = str(body.get("id") or "")
             if not f.MBID_RE.match(mbid):
@@ -214,6 +234,13 @@ def act(action, body, ctx):
             if running():
                 return 409, {"error": "Still busy with the last job. Try again when it ends."}
             D = _disco()
+            if "albums" in body:                    # step 4c: the page showed the albums and the admin ticked these
+                a = D._followed(mbid, _digest())
+                picks = D.check_picks(body["albums"])
+                D.save_pick(mbid, picks, _digest())
+                _start(ctx, disco=mbid, picked=True)
+                return 200, {"ok": True, "running": True, "message": "Getting %d album%s by %s. The log below shows each one." % (
+                    len(picks), "" if len(picks) == 1 else "s", a["name"])}
             p = D.plan(mbid, _digest())
             if not p["todo"]:
                 return 200, {"ok": True, "message": "Nothing to get: %s." % (
@@ -263,7 +290,7 @@ def act(action, body, ctx):
                 return 400, {"error": "That release isn't out yet."}
             if running():
                 return 409, {"error": "Still busy with the last one. Try again when it ends."}
-            _start(ctx, rg)
+            _start(ctx, rg, songs=None if body.get("songs") is None else _disco().check_songs(body["songs"]))
             return 200, {"ok": True, "running": True,
                          "message": "Looking up its songs. They go to the request queue and arrive one at a time."}
         if action == "auto":
