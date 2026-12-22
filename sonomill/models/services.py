@@ -22,8 +22,9 @@ only to its own service's address (headers()).
 
 Usage per UTC day (ai-usage.json next to config.json): calls counted per service; a refused key or a used-up allowance
 stops that service until 00:00 UTC ("stop for today"), and the next service in the order takes over. "Too many requests"
-(429) comes in two kinds (short_break): a used-up daily allowance stops the day too, and a limit per minute only gives the
-service a short break, after which it is used again.
+(429) comes in two kinds (short_break): a used-up daily allowance stops the day too (Google's until its own day starts
+again, _new_day), and a limit per minute only gives the service a short break, after which it is used again. A Test that
+gets an answer ends a stop.
 
     python -m sonomill.models.services            the list, each job's order and today's use
 """
@@ -34,7 +35,7 @@ import re
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
@@ -91,6 +92,10 @@ REFUSED = {401: "the service refused the key", 403: "the service refused the key
 _DAY_LIMIT = re.compile(r"per[ _-]?day|\bdaily\b|\b[rt]pd\b|insufficient_quota|insufficient credits", re.I)
 _RETRY = (re.compile(r'"retryDelay"\s*:\s*"([\d.]+)s"'),
           re.compile(r"(?:retry|try again) (?:in|after) ((?:[\d.]+ ?(?:ms|h|m|s)[a-z]* ?)+)", re.I))
+# How many a day, in the service's own words: Google's "quotaValue" next to a per-day quotaId, Groq's "(RPD): Limit 1000".
+_DAY_VALUE = (re.compile(r'"quotaId"\s*:\s*"[^"]*PerDay[^"]*"(?:(?!"quotaId").)*?"quotaValue"\s*:\s*"(\d+)"', re.S),
+              re.compile(r"\brequests per day \(RPD\): Limit (\d+)", re.I))
+GOOGLE = "generativelanguage.googleapis.com"
 BREAK_S = 60                  # a break when the service doesn't say how long; doubled each time it asks again in a row
 BREAK_MAX_S = 3600            # a longer one is a used-up allowance, whatever it is called
 _URL = re.compile(r"^https?://[^\s/?#@]+(/[^\s?#]*)?$")
@@ -266,8 +271,10 @@ def _day(d, now=None):
     """Today's block, dropping older days."""
     t = _today(now)
     if d.get("day") != t:
+        at = now if now is not None else time.time()
+        still = {k: v for k, v in (d.get("stopped") or {}).items() if float((v or {}).get("until") or 0) > at}
         d.clear()
-        d.update({"day": t, "calls": {}, "stopped": {}})
+        d.update({"day": t, "calls": {}, "stopped": still})
     d.setdefault("calls", {})
     d.setdefault("stopped", {})
     return d
@@ -286,14 +293,49 @@ def count(kind, now=None):
     return d["calls"][kind]
 
 
-def stop_for_today(kind, why, now=None):
-    """Stop a service until 00:00 UTC. Returns True the first time today (so the caller sends one alert, not one per song)."""
+def stop_for_today(kind, why, now=None, until=None):
+    """Stop a service until 00:00 UTC, or until the given time. Returns True the first time (so the caller sends one alert,
+    not one per song)."""
+    now = now if now is not None else time.time()
     d = _day(_load_usage(), now)
-    first = kind not in d["stopped"]
+    first = not _stop(d, kind, now)
     if first:
-        d["stopped"][kind] = {"why": str(why)[:200], "t": int(now if now is not None else time.time())}
+        d["stopped"][kind] = {"why": str(why)[:200], "t": int(now)}
+        if until:
+            d["stopped"][kind]["until"] = int(until)
         _save_usage(d)
     return first
+
+
+def _stop(d, kind, now):
+    """The stop that holds now, or None."""
+    st = d["stopped"].get(kind)
+    return st if st and not (st.get("until") and st["until"] <= now) else None
+
+
+def answers_again(kind, now=None):
+    """The service just answered: a stop or a break is over."""
+    d = _day(_load_usage(), now)
+    if [part for part in ("stopped", "breaks") if (d.get(part) or {}).pop(kind, None)]:
+        _save_usage(d)
+
+
+def _new_day(address, now=None):
+    """When a used-up daily allowance starts again, for a service that doesn't count UTC days, else None. Google's starts at
+    midnight Pacific time, which is 07:00 UTC in summer and 08:00 UTC in winter: 08:00 is right or an hour late."""
+    if GOOGLE not in str(address):
+        return None
+    t = datetime.fromtimestamp(now if now is not None else time.time(), timezone.utc)
+    new = t.replace(hour=8, minute=0, second=0, microsecond=0)
+    return (new if new > t else new + timedelta(days=1)).timestamp()
+
+
+def used_up(e):
+    """What to say for a "too many requests" answer that is no short break: today's allowance is gone, and how big it is
+    when the service tells."""
+    text = chatcall.error_text(e)
+    n = next((m.group(1) for m in (p.search(text) for p in _DAY_VALUE) if m), "")
+    return "today's allowance is used up" + (": the service allows %s request%s a day" % (n, "" if n == "1" else "s") if n else "")
 
 
 def refusal(status):
@@ -335,12 +377,15 @@ def short_break(e):
 
 
 def take_break(kind, seconds, now=None):
-    """Leave a service alone for a while. -> how long. Asked again in a row, a break is at least twice the one before."""
+    """Leave a service alone for a while. -> how long. Asked again in a row, a break grows: a service that says how long gets
+    that, then at least 1 minute, 2, 4 and so on; one that doesn't say gets 1 minute, 2, 4. The first two waits of a service
+    that says how long stay under what a background job accepts (Chain's wait), so one early refusal doesn't end its run."""
     now = now if now is not None else time.time()
     d = _day(_load_usage(), now)
     b = d.setdefault("breaks", {})
     n = int((b.get(kind) or {}).get("n", 0)) + 1
-    least = BREAK_S * 2 ** min(n - 1, 6) if n > 1 or not seconds else 0
+    step = n - 1 if not seconds else n - 2
+    least = BREAK_S * 2 ** min(step, 6) if step >= 0 else 0
     seconds = min(BREAK_MAX_S, max(least, seconds + 1))
     b[kind] = {"until": now + seconds, "n": n}
     _save_usage(d)
@@ -366,9 +411,10 @@ def skip_today(kind, conf=None, now=None):
         return ""
     conf = conf or load()
     d = today(now)
-    st = d["stopped"].get(kind)
+    st = _stop(d, kind, now if now is not None else time.time())
     if st:
-        return "stopped for today: " + st.get("why", "")
+        till = datetime.fromtimestamp(st["until"], sonopaths.TZ).strftime(" until %H:%M") if st.get("until") else " for today"
+        return "stopped%s: %s" % (till, st.get("why", ""))
     lim = conf["services"][kind].get("daily_limit", DAILY_LIMIT_DEFAULT)
     if lim and int(d["calls"].get(kind, 0)) >= lim:
         return "today's %d calls are used (resets at 00:00 UTC)" % lim
@@ -512,7 +558,10 @@ class Chain:
                     continue
                 why = refusal(401 if chatcall.refused_key(e) else e.code) if svc["cloud"] else None
                 if why:
-                    if stop_for_today(svc["kind"], why, self.now) and self.alert:
+                    spent = e.code == 429 and not chatcall.refused_key(e)
+                    why = used_up(e) if spent else why
+                    until = _new_day(svc["base"], self.now) if spent else None
+                    if stop_for_today(svc["kind"], why, self.now, until) and self.alert:
                         self.alert("%s: %s stopped for today (%s). %s" % (
                             JOBS.get(self.job, {}).get("label", self.job), svc["label"], why,
                             ("%s answers instead." % self.left[1]["label"]) if len(self.left) > 1
@@ -705,6 +754,8 @@ def _test_model(b, model, head, http):
         if pause is not None:
             return None, "The key works, but the service wants fewer requests a minute. Try again in %s." % (
                 _about(pause or BREAK_S))
+        if e.code == 429:
+            return False, "The key works, but %s." % used_up(e)
         return False, "%s: %s%s" % (model, REFUSED.get(e.code) or "answered with error %d" % e.code, why)
     except OSError:
         return None, "The key works, but %s took too long to answer a test question." % model
@@ -749,6 +800,8 @@ def test(kind, conf=None, http=None):
         if kind != "hosted" or not model:
             return True, works
         ok, said = _test_model(b, model, headers(kind, b.rstrip("/") + "/chat/completions", conf), http or _http)
+        if ok:
+            answers_again(kind)
         return ok, (works + " " + said) if ok else said + tail
     msg = _say(text)
     why = REFUSED.get(status) or "answered with error %d" % status

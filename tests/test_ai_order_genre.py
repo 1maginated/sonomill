@@ -54,7 +54,7 @@ class ChainTest(Base):
         self.assertEqual(calls, ["hosted", "local"])
         self.assertEqual(len(self.alerts), 1)
         self.assertIn("This PC", self.alerts[0])
-        self.assertIn("too many requests", S.skip_today("hosted", now=1_766_000_000))
+        self.assertIn("allowance is used up", S.skip_today("hosted", now=1_766_000_000))
         ch2 = self.chain()                                        # the next run today doesn't try it, or alert again
         self.assertEqual([c["kind"] for c in ch2.left], ["local"])
         self.assertEqual(self.alerts, [])
