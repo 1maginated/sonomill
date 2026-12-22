@@ -138,6 +138,54 @@ class HalfDone(Folder):
                          {A: "kept", B: "trial", C: "trial", D: "planned"})
         self.assertEqual(state["tracks"][A]["choice"], "keep")
 
+    def database(self, *paths):
+        import sqlite3
+        db = self.tmp / "nd.db"
+        con = sqlite3.connect(db)
+        con.execute("create table media_file (path text, missing int)")
+        con.executemany("insert into media_file values (?, ?)", paths)
+        con.commit()
+        con.close()
+        for k, v in (("DB_COPY", db), ("LIBRARY_DIR", self.tmp)):
+            p = mock.patch.object(E, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_a_song_whose_file_was_cleaned_up_ends_its_trial(self):
+        """Three trials on the live server had no file since 20 November: each check decided, moved nothing and recorded nothing."""
+        (E.KEEP_DIR / (C + ".mp3")).write_bytes(b"ID3")
+        for v in (A, B):
+            (E.TRIAL_DIR / (v + ".mp3")).unlink()
+        (self.tmp / "Albums").mkdir()
+        (self.tmp / "Albums" / (B + ".mp3")).write_bytes(b"ID3")
+        self.database(("trial/%s.mp3" % A, 0), ("Albums/%s.mp3" % B, 0))       # A: Navidrome hasn't noticed yet
+        self.judge("--apply")
+        s = self.state()
+        self.assertEqual([s["tracks"][v]["status"] for v in (A, B)], ["removed", "kept"])
+        self.assertIn("isn't in your library", s["tracks"][A]["reason"])
+        self.assertIn("another folder", s["tracks"][B]["reason"])
+        self.assertEqual([c["video_id"] for c in s["cooldown"]], [A])
+
+    def test_a_missing_drive_ends_no_trial(self):
+        for v in (A, B):
+            (E.TRIAL_DIR / (v + ".mp3")).unlink()
+        self.database(("x.mp3", 0))
+        self.judge("--apply")                                                  # the song folder is empty: the drive isn't there
+        self.assertEqual({t["status"] for t in self.state()["tracks"].values()}, {"trial"})
+        (E.KEEP_DIR / (C + ".mp3")).write_bytes(b"ID3")
+        with mock.patch.object(E, "DB_COPY", self.tmp / "none.db"):
+            self.judge("--apply")
+        self.assertEqual({t["status"] for t in self.state()["tracks"].values()}, {"trial"})
+
+    def test_a_recorded_playlist_add_is_not_written_again(self):
+        now = dt.datetime(2026, 12, 21, tzinfo=dt.timezone.utc)
+        self.assertEqual(E.promote_to_main_playlist(A, now), 0)
+        first = E.STATE_FILE.read_bytes()
+        self.assertEqual(self.state()["tracks"][A]["status"], "kept")
+        with mock.patch.object(E, "save_discovery_state", side_effect=AssertionError("written again")):
+            self.assertEqual(E.promote_to_main_playlist(A, now + dt.timedelta(minutes=8)), 0)
+        self.assertEqual(E.STATE_FILE.read_bytes(), first)
+
     def test_a_choice_waits_too(self):
         with mock.patch.object(durable.os, "replace", Held(2)):
             choices.choose(E.DIGEST_DIR, A, "keep")

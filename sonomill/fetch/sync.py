@@ -27,6 +27,7 @@ import sonomill.fetch  # noqa: F401,E402  (puts the app folder, where sonopaths.
 import sonopaths
 from sonomill.fetch import sources
 import users
+from sonomill.core import durable  # noqa: E402
 from sonomill.core.durable import replace_retry  # noqa: E402
 
 MUSIC = sonopaths.MUSIC
@@ -86,6 +87,16 @@ def _archive_add(vid, have):
         with open(ARCHIVE, "a", encoding="ascii") as f:
             f.write("youtube " + vid + "\n")
     have.add(vid)
+
+
+def already_kept(have):
+    """Discovery songs whose playlist add was recorded on an earlier run. Their file stays in the trial folder, so that
+    Navidrome keeps their plays, and until 22 Dec 2026 every run started Discovery for each of them again."""
+    try:
+        tracks = json.loads(durable.read_text_retry(STATE_FILE)).get("tracks") or {}
+        return {i for i, t in tracks.items() if t.get("status") == "kept" and t.get("owner_playlist") and i in have}
+    except (OSError, ValueError, AttributeError):
+        return set()
 
 
 def discovery_promote(vid, have):
@@ -209,8 +220,9 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
 
     # 2. A playlist add is a keep signal for a Discovery trial.
     if TRIAL.exists():
+        kept = already_kept(have)
         for f in sorted(TRIAL.glob("*.mp3")):
-            if f.stem in wanted_set:
+            if f.stem in wanted_set and f.stem not in kept:
                 if _id_locked(f.stem):
                     log("Discovery is still handling %s; promotion deferred to the next sync." % f.stem)
                 elif not discovery_promote(f.stem, have):
