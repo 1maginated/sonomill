@@ -77,9 +77,9 @@ def in_docker() -> bool:
 
 
 def split_bind(bind):
-    """The receiver's status "bind" ("100.70.113.119:8766", "[::1]:8766", or an address alone) -> (host, port or None).
+    """The receiver's status "bind" ("100.64.0.19:8766", "[::1]:8766", or an address alone) -> (host, port or None).
     21 Dec 2026 testing (finding D): the receiver writes host:port, and Connect used to wrap the whole thing in brackets
-    and add the port again (http://[100.70.113.119:8766]:8766)."""
+    and add the port again (http://[100.64.0.19:8766]:8766)."""
     import ipaddress
     b = str(bind or "").strip()
     if not b:

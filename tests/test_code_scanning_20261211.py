@@ -56,6 +56,7 @@ class DashboardPaths(unittest.TestCase):
 
     def setUp(self):
         import server
+        server.LOG = server.Path(server.os.devnull)   # not the real dashboard.log of the folder the tests run in
         self.s = server
         self.tmp = tempfile.TemporaryDirectory()
         self.root = os.path.realpath(self.tmp.name)
@@ -108,6 +109,11 @@ class WebhookHosts(unittest.TestCase):
     def setUp(self):
         from sonomill.ops import health_alerts
         self.h = health_alerts
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        p = mock.patch.object(health_alerts, "DELIVERY", Path(tmp.name) / "alerts-delivery.json")
+        p.start()
+        self.addCleanup(p.stop)
 
     def _body(self, url):
         sent = []

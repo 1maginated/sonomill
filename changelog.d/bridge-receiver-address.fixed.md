@@ -1,1 +1,1 @@
-- The Navidrome plugin page's Connect now saves a working address for the listen receiver. It used to add the receiver's port twice (http://[100.70.113.119:8766]:8766), so the plugin's plays and similar-song asks would not have reached Sonomill.
+- The Navidrome plugin page's Connect now saves a working address for the listen receiver. It used to add the receiver's port twice (http://[100.64.0.19:8766]:8766), so the plugin's plays and similar-song asks would not have reached Sonomill.

@@ -230,6 +230,7 @@ class Flow(unittest.TestCase):
 
     def setUp(self):
         import server as dash
+        dash.LOG = dash.Path(dash.os.devnull)   # not the real dashboard.log of the folder the tests run in
         import resetapi
         from sonoweb import adminproxy, server as web, settings as S
         self.dash, self.web, self.api, self.S = dash, web, resetapi, S

@@ -123,6 +123,7 @@ class DashboardProxyGate(unittest.TestCase):
     def setUp(self):
         import tempfile
         import server
+        server.LOG = server.Path(server.os.devnull)   # not the real dashboard.log of the folder the tests run in
         self.server = server
         self.tmp = Path(tempfile.mkdtemp(prefix="dashproxy-"))
         (self.tmp / "proxy.token").write_text("T" * 43, encoding="ascii")

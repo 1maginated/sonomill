@@ -94,6 +94,7 @@ class BackupNow(unittest.TestCase):
 class ActionWinsOverAnOldRefresh(unittest.TestCase):
     def test_refresh_started_before_an_action_is_not_kept(self):
         import server as D
+        D.LOG = D.Path(D.os.devnull)   # not the real dashboard.log of the folder the tests run in
         mod = types.SimpleNamespace(get=lambda: (D.forget("x"), {"summary": "old"})[1])
         with mock.patch.object(D, "load_panels", lambda: [{"id": "x", "mod": mod, "err": None, "title": "X", "ttl": 30}]), \
                 mock.patch.object(D, "folders_for", lambda pid: []):
