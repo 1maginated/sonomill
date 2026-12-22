@@ -90,6 +90,24 @@ def _read_rows(path):
     return rows
 
 
+def read_events(path):
+    """The Sonomill Bridge plugin's events (listen_receiver.py, digest\\playback-events.jsonl), oldest first. They carry
+    "received", not the "t" a start row has, so _read_rows() would drop every one."""
+    rows = []
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(r, dict):
+                    rows.append(r)
+    except OSError:
+        return []
+    return rows
+
+
 def merge_tiers(tiers, window=SAME_START_SEC):
     """Rows from several start sources, best first: a row is kept unless a better source already has a start for the
     same user and title within `window` s (whatever the player is called). Oldest first."""

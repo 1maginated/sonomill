@@ -721,7 +721,13 @@ with any check still to run on the server named.
          column). Step 2, the list and each listener's choice (18 Dec): files classed "mix" (never talk) are video mixes;
          each listener picks never, list (the default, as the owner chose) or mixed in, once on Home or any time in
          Preferences, and daily-mixes.py writes their "YouTube mixes" list and lets mixes into their Daily mixes only on
-         "mixed in". Writing a Mix tag into the files waits for the owner's yes (48c's switch). Steps 3 and 4 next.
+         "mixed in". Writing a Mix tag into the files waits for the owner's yes (48c's switch). Step 3 (22 Dec):
+         `sonomill/listening/mixsongs.py` matches each chapter's title to a song in the listener's library by the browser
+         listens' rules, and the chapters they heard (up to the player's stop point or the next song) count as plays of
+         those songs for taste, recommendations, Radio and the mixes' replay weight. A named chapter that isn't in the
+         library, heard on 2 days or 3 times, joins Discovery's list, five a week at most. Step 4 next. Still open: the
+         nightly mix-detect reads the owner's library only, so a mix only another listener holds isn't found yet; and a
+         run against the real mixes on the server **[PC]** (`python -m sonomill.listening.mixsongs` shows what matched).
          Talk comes first (checked 18 Dec): a podcast or long talk video with chapters is classed as a mix too, but
          talkclass still judges it by sound (only a mix with mix words in its title counts as a music sign there), and
          step 2 takes talk out of the video mixes, so a talk file never reaches the mixes list or "mixed in". Step 3

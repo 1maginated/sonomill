@@ -107,6 +107,11 @@ def read_plays(detail=None, uid=None):
         youtube_count = len(yt)
     except Exception:
         pass
+    try:  # 22 Dec 2026 (roadmap 48i step 3): the songs heard inside the video mixes this listener played
+        from sonomill.listening import mixsongs
+        out += mixsongs.plays(now=None, uid=uid)
+    except Exception:
+        pass
     if detail is not None:
         detail["youtube_plays"] = youtube_count
     return out

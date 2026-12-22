@@ -9,6 +9,8 @@ apart). Clips under 60 s, videos of 10 min or more and non-music videos are drop
 Chapters (30 Nov 2026): Web Scrobbler scrobbles each chapter of a mix video as its own song, with the mix's link and the chapter's
 length (or none). A video whose listens carry two or more different songs is a chaptered video (chapter_videos()); its listens are
 matched by chapter title, never by the mix's id or its 10-minute length, and each unmatched chapter is its own Discovery candidate.
+Video mixes played in Navidrome (22 Dec 2026, roadmap 48i step 3): the chapters heard whose song isn't in the library (mixsongs.py)
+join the candidates here, by the same rule (3 plays or 2 days); the file's "from" column says "mix" for a song heard only that way.
 The pre-20-Nov matcher is kept as match_legacy() and is used automatically if songid.py cannot load.
 
   plays(now=None)   [(unix time, song id)] of matched plays, shaped like gapplays.plays() (song id = file stem). [] on any problem.
@@ -247,6 +249,7 @@ def candidates(unmatched, chapters=None):
                 pass
         e = g[k]
         e["n"] += 1
+        e["mix"] = e.get("mix", True) and bool(r.get("mix"))
         e["days"].add(datetime.fromtimestamp(r["listened_at"], TT).date())
         e["first"] = min(e["first"] or r["listened_at"], r["listened_at"])
         e["last"] = max(e["last"], r["listened_at"])
@@ -270,8 +273,9 @@ def candidates(unmatched, chapters=None):
 
 def write_tsv(cands, path=OUT):
     d = lambda t: datetime.fromtimestamp(t, TT).strftime("%Y-%m-%d")
-    lines = ["artist\ttitle\tplays\tdays\tfirst\tlast\turl"] + [
-        "%s\t%s\t%d\t%d\t%s\t%s\t%s" % (e["artist"].replace("\t", " "), e["title"].replace("\t", " "), e["n"], len(e["days"]), d(e["first"]), d(e["last"]), e["url"])
+    lines = ["artist\ttitle\tplays\tdays\tfirst\tlast\turl\tfrom"] + [
+        "%s\t%s\t%d\t%d\t%s\t%s\t%s\t%s" % (e["artist"].replace("\t", " "), e["title"].replace("\t", " "), e["n"], len(e["days"]), d(e["first"]), d(e["last"]), e["url"],
+                                                "mix" if e.get("mix") else "browser")
         for e in cands]
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -288,14 +292,19 @@ def main():
     except Exception:
         pass
     rows = read_listens(a.data, uid=_users.current())   # this run's user only (multi-user slice 3)
-    if not rows:
+    try:
+        from sonomill.listening import mixsongs
+        inside = mixsongs.candidates(uid=_users.current())
+    except Exception:
+        inside = []
+    if not rows and not inside:
         print("ytlistens: no plays recorded yet (%s)" % a.data)
         return 0
     ch = chapter_videos(rows)
     m, u = match(rows, chapters=ch)
-    c = candidates(u, ch)
-    print("ytlistens: %d plays; %d matched to library songs (%d by video id, %d by title); %d unmatched; %d discovery candidates" % (
-        len(rows), len(m), sum(1 for x in m if x[2] == "id"), sum(1 for x in m if x[2] == "title"), len(u), len(c)))
+    c = candidates(u + inside, ch)
+    print("ytlistens: %d plays; %d matched to library songs (%d by video id, %d by title); %d unmatched; %d songs heard in mixes that aren't in the library; %d discovery candidates" % (
+        len(rows), len(m), sum(1 for x in m if x[2] == "id"), sum(1 for x in m if x[2] == "title"), len(u), len(inside), len(c)))
     for e in c[:10]:
         print("  %dx over %d day(s): %s - %s" % (e["n"], len(e["days"]), e["artist"], e["title"]))
     if not a.no_write:

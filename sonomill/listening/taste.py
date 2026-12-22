@@ -11,7 +11,8 @@ What it adds
 
   Inputs (all this user's own):
     full plays      Navidrome scrobbles, matched browser plays (ytlistens.plays, deduplicated against scrobbles exactly as
-                    digest.merge_browser_plays does) and the owner's recovered gap plays
+                    digest.merge_browser_plays does), the songs heard inside video mixes (mixsongs.py) and the owner's
+                    recovered gap plays
     skips           exact stop points from the Sonomill Bridge plugin (digest\playback-events.jsonl, "ended" with skipped),
                     then skipdata.py's judged skips for anything the plugin did not see; under 30 s counts -0.5, later +0.3
     likes / bans    a star counts as a like (+3), a 1-star rating as a ban (-5)
@@ -234,6 +235,11 @@ def collect(now, uid=None):
         browser = [(float(t), s) for t, s in ytlistens.plays(now, uid=uid) if s in songs]
     except Exception:
         browser = []
+    try:  # 22 Dec 2026 (roadmap 48i step 3): the songs heard inside the video mixes this listener played
+        from sonomill.listening import mixsongs
+        inside = [(float(t), s) for t, s in mixsongs.plays(now, uid=uid) if s in songs]
+    except Exception:
+        inside = []
     try:
         from sonomill.listening import gapplays
         gap = [(float(t), s) for t, s in gapplays.plays(now, uid=uid) if s in songs]
@@ -245,7 +251,7 @@ def collect(now, uid=None):
         judged = []
     try:
         keep = users.feed_filter(uid)
-        rows = skipdata._read_rows(PLAYBACK_EVENTS)
+        rows = skipdata.read_events(PLAYBACK_EVENTS)   # 22 Dec 2026: _read_rows() dropped them all
         stops = plugin_stops(rows, nd2vid, keep)
     except Exception:
         stops = []
@@ -261,12 +267,13 @@ def collect(now, uid=None):
     except Exception:
         skip_ids = ()
     tracks = build_tracks(songs, ids, matrix, skip_ids)
-    events, counts = gather_events(scrobbles, browser, gap, judged, stops, stars, bans, now,
+    events, counts = gather_events(scrobbles, sorted(browser + inside), gap, judged, stops, stars, bans, now,
                                    merge=lambda a, b: digest.merge_browser_plays(a, b, songs))
     picks = onboarding_events(uid, now, tracks)
     votes = mix_events(uid, now, tracks, nd2vid)
     if picks or votes:
         events = sorted(list(events) + picks + votes, key=lambda e: (e.ts, e.track_id))
+    counts["mix_songs"] = len(inside)
     counts["onboarding_picks"] = len(picks)
     counts["mix_votes"] = len(votes)
     counts["vectors"] = vnote
@@ -432,9 +439,9 @@ def render(p, title="Taste layer"):
     s = p["sources"]
     L = ["# %s" % title, "", "Built %s. Nothing in the library, its tags or Navidrome was changed." % when, "",
          "Evidence: %d scrobbles, %d extra browser plays, %d recovered gap plays, %d exact plugin skips, %d judged skips, "
-         "%d stars, %d one-star bans; %d library songs with vectors (%s)." % (
+         "%d songs heard inside mixes, %d stars, %d one-star bans; %d library songs with vectors (%s)." % (
              s.get("scrobbles", 0), s.get("browser_added", 0), s.get("gap", 0), s.get("plugin_skips", 0),
-             s.get("judged_skips", 0), s.get("likes", 0), s.get("bans", 0), s.get("library_tracks", 0), s.get("vectors", "")), "",
+             s.get("judged_skips", 0), s.get("mix_songs", 0), s.get("likes", 0), s.get("bans", 0), s.get("library_tracks", 0), s.get("vectors", "")), "",
          "## Taste clusters (strongest 15)", "",
          "| Cluster | Songs | Short | Long | Blended | Burst | Mix |", "| --- | --- | --- | --- | --- | --- | --- |"]
     mix_of = {m["cluster_id"]: m["name"] for m in p["mixes"]}

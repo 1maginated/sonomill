@@ -209,7 +209,7 @@
     ["never", "Nowhere", "No list, and none in your Daily mixes. They stay in your library."]];
   function videoAsk(p) {
     if (!p || p.error || p.video_asked) return "";
-    return card("hVideo", "Long YouTube mixes", "one video with many songs in it", `<p>Where should mixes like these go?</p>
+    return card("hVideo", "Long YouTube mixes", "one video with many songs in it", `<p>Where should mixes like these go? Either way, the songs you hear in one count toward your taste.</p>
       <div class="vchoice">${VIDEO_OPTS.map(([v, l, why]) => `<button type="button" class="${v === p.video_default ? "primary" : "small-btn"}" data-video="${v}">${h(l)}<span class="small muted">${h(why)}</span></button>`).join("")}</div>
       <p class="small muted">You can change this later in Preferences.</p>`, "wide");
   }
