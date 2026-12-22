@@ -44,7 +44,7 @@ class HistoryStepTest(unittest.TestCase):
         hist = fn(read("app.js"), "onbHistory")
         self.assertIn('"/api/me/taste", { action: "connect"', hist)
         names = re.search(r"const HIST_NAME = \{(.*?)\};", read("app.js")).group(1)
-        self.assertEqual(re.findall(r"(\w+):", names), ["lastfm", "listenbrainz"])   # file uploads stay on the You page
+        self.assertEqual(re.findall(r"(\w+):", names), ["listenbrainz", "lastfm"])   # file uploads stay on the You page
         self.assertIn("No password is needed", hist)
 
     def test_no_inline_styles(self):
@@ -93,6 +93,16 @@ class HistoryStepRunTest(unittest.TestCase):
         self.assertEqual(out["nav"], ["Back", "Next"])
         self.assertIn('data-hist="lastfm"', out["html"])
         self.assertNotIn('data-hist="listenbrainz"', out["html"])
+
+    def test_lastfm_is_left_out_where_the_server_cannot_read_it(self):
+        rows = [{"id": "listenbrainz", "name": "ListenBrainz", "allowed": True, "connected": False, "ready": True},
+                {"id": "lastfm", "name": "Last.fm", "allowed": True, "connected": False, "ready": False}]
+        out = self.run_step(rows)
+        self.assertIn('data-hist="listenbrainz"', out["html"])
+        self.assertNotIn("Last.fm", out["html"])
+        out = self.run_step([rows[0], dict(rows[1], ready=True)])
+        self.assertIn("If you use ListenBrainz or Last.fm, add", out["html"])
+        self.assertLess(out["html"].index('data-hist="listenbrainz"'), out["html"].index('data-hist="lastfm"'))
 
     def test_a_connected_source_says_so(self):
         out = self.run_step([{"id": "listenbrainz", "name": "ListenBrainz", "allowed": True, "connected": True, "user": "ana"}])

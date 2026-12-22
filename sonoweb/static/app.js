@@ -204,12 +204,14 @@ async function artistSearch(q) {
 // server the only real one, so first login offers the two sources that take just a public name (the same
 // POST /api/me/taste connect as You > Taste sources). The file uploads (YouTube, Spotify) stay on the You page. The step is
 // left out when the admin switched both sources off, and skipping it changes nothing.
-const HIST_NAME = { lastfm: "Your Last.fm user name", listenbrainz: "Your ListenBrainz user name" };
+// 22 Dec 2026 (roadmap 75): ListenBrainz first, since it is free for every server; Last.fm only where the server can read it
+// (ready: Last.fm wants a Pro subscription on the server's key since 1 December 2026).
+const HIST_NAME = { listenbrainz: "Your ListenBrainz user name", lastfm: "Your Last.fm user name" };
 async function onbHistory() {
   steps(2); ONB.history = false;
   let d;
   try { d = await api("/api/me/taste"); } catch (e) { return onbPreviews(); }
-  const srcs = (d.sources || []).filter((s) => HIST_NAME[s.id] && (s.allowed || s.connected));
+  const srcs = (d.sources || []).filter((s) => HIST_NAME[s.id] && ((s.allowed && s.ready !== false) || s.connected));
   if (!srcs.length) return onbPreviews();
   ONB.history = true;
   const row = (s) => s.connected
@@ -217,7 +219,7 @@ async function onbHistory() {
     : `<li class="taste-src"><form class="row" data-hist="${esc(s.id)}"><label>${esc(HIST_NAME[s.id])}
         <input name="user" maxlength="64" autocomplete="off" spellcheck="false"></label><button>Connect</button></form></li>`;
   $("#onbBody").innerHTML = `<h1>Bring your listening history</h1>
-    <p class="muted">Optional. If you use Last.fm or ListenBrainz, add your public user name and your mixes start from what you
+    <p class="muted">Optional. If you use ${srcs.map((s) => esc(s.name)).join(" or ")}, add your public user name and your mixes start from what you
     already play. No password is needed and nothing is posted there. You can add a YouTube or Spotify history file later on
     the You page, under Taste sources.</p><ul class="plain" id="histList">${srcs.map(row).join("")}</ul>`;
   $$("#histList form").forEach((f) => f.onsubmit = async (e) => {
