@@ -51,6 +51,7 @@ def state(user, con=None):
 
 
 _HIST = {}
+ONBOARDING_SINCE = "2026-12-01"    # listeners added from this day on came with the welcome steps
 
 
 def has_history(user, ttl=300):
@@ -77,7 +78,11 @@ def has_history(user, ttl=300):
                 rec = users.get(uid)
             except KeyError:
                 rec = {}
-            yes = any(users.source_url(uid, s.get("id")) for s in rec.get("sources") or [])
+            # 21 Dec 2026 (onboarding testing, 4): Add someone asks for a playlist link, so a link alone no longer counts for a
+            # listener added since the welcome steps came (1 Dec 2026); older records keep the 30 Nov rule
+            added = str(rec.get("added") or "")
+            if not added or added < ONBOARDING_SINCE:
+                yes = any(users.source_url(uid, s.get("id")) for s in rec.get("sources") or [])
     except Exception:
         yes = True
     _HIST[uid] = (time.time(), yes)

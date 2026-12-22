@@ -66,7 +66,7 @@ def main(argv=None):
         shown = "(set)" if k in SECRET_KEYS or k == "NAVIDROME_USER" else env[k]
         print("  %-32s %s%s" % (k, shown, "" if k in cur else "   <- new"))
     if missing:
-        sys.exit("No Navidrome admin login found (run set-nd-login.ps1 -Service). Nothing written.")
+        sys.exit("No Navidrome admin login found (run python set-nd-login.py --service). Nothing written.")
     if not a.write:
         print("Dry run. Add --write to save %s." % ENV)
         return 0

@@ -752,7 +752,7 @@ def write_playlist(result, nd=None, api=None):
     if nd is None:
         lg = nd_admin.admin_login()
         if not lg:
-            raise RuntimeError("no Navidrome admin login (set-nd-login.ps1 -Service)")
+            raise RuntimeError("no Navidrome admin login (python set-nd-login.py --service)")
         from sonomill.discovery.recommend_apply import ND
         nd = ND(_sp.NAVIDROME_URL, *lg)
     mine = [p for p in nd.playlists() if p.get("name") == name and p.get("owner") == target_name]

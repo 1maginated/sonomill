@@ -161,7 +161,7 @@ def account_preflight(login=None, api=None):
         rows.append({"ok": bool(ok), "code": code, "text": text, "block": block})
     svc = nd_admin.service_login()
     if not svc:
-        say(False, "SERVICE_KEY", "no service admin key (navidrome-service.key): run set-nd-login.ps1 -Service first")
+        say(False, "SERVICE_KEY", "no service admin key (navidrome-service.key): run python set-nd-login.py --service first")
         return rows, None
     try:
         api = api or service_api(svc)
@@ -192,7 +192,8 @@ def account_preflight(login=None, api=None):
         dflt = sorted(str(l.get("name") or l.get("path")) for l in api._raw("GET", "/api/library") if l.get("defaultNewUsers"))
         say(not dflt, "NO_DEFAULT_LIBRARY", "no library is 'default for new users', so the new account sees nothing until its "
             "own library is set up" if not dflt else "library %s is marked 'default for new users', so a new account would see "
-            "it: in Navidrome (service admin), Libraries, turn that off on each, then re-check" % ", ".join(dflt))
+            "it. Navidrome marks its first library that way by itself. Sign in to Navidrome as the service admin, open its "
+            "Libraries page, open %s and switch off 'Default for new users', then check again" % (", ".join(dflt), ", ".join(dflt)))
     except Exception as e:
         say(False, "NO_DEFAULT_LIBRARY", "could not read Navidrome's libraries (%s)" % type(e).__name__)
     admins = sum(1 for u in accounts if u.get("isAdmin"))
@@ -417,7 +418,7 @@ def cmd_check(a):
             "" if good else fix), "OWN_LIBRARY")
     except Exception as e:
         say(False, "could not read their library grants from Navidrome (%s): check navidrome-service.key "
-                   "(set-nd-login.ps1 -Service) and that Navidrome answers" % type(e).__name__, "OWN_LIBRARY")
+                   "(python set-nd-login.py --service) and that Navidrome answers" % type(e).__name__, "OWN_LIBRARY")
     # 22 Nov 2026 (DX review): their app streams but sends no plays (u2 on 22 Nov: 27 streams, 0 scrobbles ever)
     try:
         import feedhealth

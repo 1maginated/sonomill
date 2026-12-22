@@ -39,7 +39,7 @@
           <p class="small muted" id="pwHint">At least ${min} characters. A few unrelated words make a strong one.</p>
           <label>New password again <input name="confirm" type="password" autocomplete="new-password" maxlength="128" required></label>
           <label class="opt pwshow"><span>Show passwords</span><input type="checkbox" class="switch" name="show"></label>
-          ${pc.scripts_login ? `<p class="callout small">Sonomill's own server jobs sign in with this login. After the change, save the new password on the server with set-nd-login.ps1, or those jobs can't reach your music.</p>` : ""}
+          ${pc.scripts_login ? `<p class="callout small">Sonomill's own server jobs sign in with this login. After the change, save the new password on the server with python set-nd-login.py, or those jobs can't reach your music.</p>` : ""}
           <p class="err small" id="pwErr" role="alert"></p>
           <div class="row end"><button class="primary" type="submit">Change password</button></div>
           <p class="small muted">After the change, sign in to your music apps with the new password. Other browsers signed in here are signed out.</p>
