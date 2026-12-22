@@ -1,0 +1,1 @@
+- You > Taste sources says when Last.fm, ListenBrainz and MyAnimeList were last read. A source that was never read, or whose weekly read hasn't come, now says so and asks you to tell the admin; before, the page kept saying "in the next few minutes". A read that failed is tried again the next day instead of the next week.

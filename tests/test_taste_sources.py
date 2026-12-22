@@ -209,6 +209,83 @@ class View(Base):
         self.assertNotIn("Blue Hour", json.dumps(v))
 
 
+class LastRead(Base):
+    """22 Dec 2026: three sources showed as connected for days on a server whose sync never read them."""
+    def row(self, now):
+        return TS.view("u2", cfg={}, now=now)["sources"][0]
+
+    def test_a_source_that_was_never_read_says_so_after_an_hour(self):
+        TS.connect("u2", "lastfm", "ana", now=NOW, cfg={})
+        self.assertEqual((self.row(NOW + 600)["read_at"], self.row(NOW + 600)["late_since"]), (None, None))
+        self.assertEqual(self.row(NOW + 7 * DAY)["late_since"], NOW)
+        self.assertEqual(TS.waiting("u2", NOW + 7 * DAY, {}), {"lastfm": NOW})
+        self.on = False
+        self.assertEqual(TS.waiting("u2", NOW + 7 * DAY, {}), {}, "switched off by the admin: not late")
+
+    def test_a_weekly_read_that_does_not_come(self):
+        self.connected()
+        read = self.row(NOW)["read_at"]
+        self.assertEqual(read, TS.load("u2")["sources"]["lastfm"]["updated_at"])
+        self.assertIsNone(self.row(read + TS.WEEK_S + 600)["late_since"])
+        self.assertEqual(self.row(read + 9 * DAY)["late_since"], read + TS.WEEK_S)
+
+    def test_a_failed_read_keeps_the_last_good_time_and_is_tried_the_next_day(self):
+        self.connected()
+        read = self.row(NOW)["read_at"]
+
+        def down(n, now, key):
+            raise OSError("down")
+        TS.update("u2", "lastfm", now=read + 7 * DAY, fetch=down, key="k")
+        entry = TS.load("u2")["sources"]["lastfm"]
+        self.assertEqual((entry["read_at"], entry["updated_at"]), (read, read + 7 * DAY))
+        self.assertFalse(TS.due(entry, read + 7 * DAY + 3600))
+        self.assertTrue(TS.due(entry, read + 8 * DAY))
+
+    def test_an_entry_from_an_older_version(self):
+        self.connected()
+        d = TS.load("u2")
+        good = d["sources"]["lastfm"].pop("read_at")
+        TS._save("u2", d)
+        self.assertEqual(self.row(NOW)["read_at"], good)
+        d["sources"]["lastfm"].update(updated_at=good + 50, error="It failed.")
+        TS._save("u2", d)
+        self.assertEqual(self.row(NOW)["read_at"], good, "from the kept data")
+
+    def test_an_uploaded_history_is_never_late(self):
+        TS.import_youtube("u2", yt_rows(), NOW, {})
+        self.assertEqual(TS.waiting("u2", NOW + 300 * DAY, {}), {})
+
+    def test_status_says_when(self):
+        import contextlib
+        import io
+        TS.connect("u2", "lastfm", "ana", now=NOW - 7 * DAY, cfg={})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.object(TS.time, "time", lambda: NOW):
+            TS.main(["status", "--uid", "u2"])
+        self.assertIn("Last.fm (not read yet, a read has been due since ", out.getvalue())
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_the_page_says_it_plainly(self):
+        import subprocess
+        import time
+        js = (Path(__file__).resolve().parents[1] / "sonoweb" / "static" / "taste.js").read_text(encoding="utf-8")
+        now = time.time()
+        base = {"id": "lastfm", "name": "Last.fm", "kind": "name", "matched": 1200, "error": "", "pending": False,
+                "read_at": None, "late_since": None}
+        rows = [dict(base, pending=True), dict(base, pending=True, late_since=now - 7 * DAY),
+                dict(base, read_at=now - 9 * DAY, late_since=now - 2 * DAY), dict(base, read_at=now - 2 * DAY),
+                dict(base, read_at=now - 8 * DAY, error="Last.fm couldn't be reached.")]
+        script = "const window = {};\n%s\nconsole.log(JSON.stringify(%s.map(window.SonoTaste._state)));" % (js, json.dumps(rows))
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        soon, never, late, fine, failed = json.loads(out.stdout)
+        self.assertIn("in the next few minutes", soon)
+        self.assertIn("Not read yet. The next read was due 7 days ago, so this server isn't doing it.", never)
+        self.assertIn("1,200 songs read, 9 days ago. The next read was due 2 days ago", late)
+        self.assertIn("1,200 songs read, 2 days ago.", fine)
+        self.assertIn("What was read 8 days ago still counts.", failed)
+
+
 DAY = 86400
 
 

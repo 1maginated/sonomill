@@ -289,6 +289,13 @@ with any check still to run on the server named.
     *Built 14 Dec: Settings > Alerts (panels/alert_settings.py, config.json "alerts.checks"). Every check is on by
     default until the server check reports which ones are noisy; then those get "off" or "problems only" by default.*
 
+74. A warning for an old copy of a Sonomill script (22 Dec 2026). The owner's sync task ran its own copies of
+    daily-mixes.py and task-wrapper.ps1 from the music folder, 11 days behind the app, and nothing said so: mixes missed
+    eight updates and the taste sources were never read. Check: a script in the music folder, or one a scheduled task
+    runs, with the name of a Sonomill script but other contents, gets a row in the health checks that names the file
+    and says what to do. The copies that hold the owner's own playlist addresses (sync.ps1, playlist.ps1) are left out.
+    Done when an old copy shows up there within a day. After the health checks have moved (31b). (Should)
+
 **Theme D. Personal features out of the repo** (owner, 14 Dec: high priority)
 
 35. Remove what was only for the owner's own setup, each removal listed with why, on its own cleanup PR. **Built** 14 Dec:
@@ -327,6 +334,12 @@ with any check still to run on the server named.
          Extended streaming history); the browser sends only artist, title, play count and last play for songs of the
          last year, and it shapes mixes and Discovery like YouTube history. "Off by default" means off until the
          listener uploads, like every taste source; the admin can switch it off for everyone.
+    42f. Taste sources say when they were last read (found on the owner's server, 22 Dec 2026: Last.fm, MyAnimeList and
+         ListenBrainz showed as connected for 3 to 7 days, "in the next few minutes", and had never been read, because the
+         server's own copy of the sync lacked that step). (Should)
+         **Built** (22 Dec): each source on You > Taste sources shows its last read, and an hour after a read was due the
+         card says the server isn't doing it. A failed read is tried again the next day, not the next week. Next, once
+         the health checks have moved (31b): a row in the admin's health checks, so the admin hears of it as well.
 
 **Theme E. Listener accounts and the listener page**
 
@@ -608,6 +621,10 @@ with any check still to run on the server named.
     updater's next 15-minute run, so after a reload the page still showed the old version and nothing said an install
     was waiting. Now it starts the updater task at once on Windows, and Settings > Updates shows "queued, starts by" and
     then "Installing" until the run ends; the popup stays away meanwhile. (Should) **Built** (15 Dec, cloud queue).
+    47b. The backup before an update shows that it is working (seen on the owner's server, 22 Dec 2026: on a busy PC the
+         backup step took minutes instead of seconds, and Settings > Updates showed nothing in that time, so it looked
+         stuck). Show the step it is on, since when, and the backup's own progress, and say when a step takes much longer
+         than last time and that this is fine. (Could)
 46. `update-check.json` is tracked in git and copied into every new home (found 15 Dec, same kind as
     `password-resets.json`): untrack it, add it to `home.py`'s skip list, keep the server's own copy. (Should)
     **Built** (PR #186).

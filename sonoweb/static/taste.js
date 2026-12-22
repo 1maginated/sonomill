@@ -115,9 +115,13 @@
 
   function state(s) {
     if (s.kind === "file") return `<span class="muted small">${Number(s.matched || 0).toLocaleString()} songs kept, uploaded ${when(s.updated_at)}.</span>`;
-    if (s.pending) return `<span class="muted small">Reading ${h(s.name)} in the next few minutes.</span>`;
-    if (s.error) return `<span class="err small">${h(s.error)}</span>`;
-    return `<span class="muted small">${s.updated_at ? `${Number(s.matched || 0).toLocaleString()} songs read, ${when(s.updated_at)}` : "Not read yet."}</span>`;
+    const read = s.read_at ? `${Number(s.matched || 0).toLocaleString()} songs read, ${when(s.read_at)}.` : "Not read yet.";
+    if (s.late_since) {      // the server's own job isn't reading it: say so instead of "in the next few minutes"
+      return `<span class="err small">${s.error ? h(s.error) + " " : ""}${read} The next read was due ${when(s.late_since)}, so this server isn't doing it. Ask the admin whether the library sync runs the taste step.</span>`;
+    }
+    if (s.pending) return `<span class="muted small">Reading ${h(s.name)} in the next few minutes.${s.read_at ? ` Last read ${when(s.read_at)}.` : ""}</span>`;
+    if (s.error) return `<span class="err small">${h(s.error)}${s.read_at ? ` What was read ${when(s.read_at)} still counts.` : ""}</span>`;
+    return `<span class="muted small">${read}</span>`;
   }
 
   function fileInput(s, label) {
@@ -139,7 +143,7 @@
         </form></li>`;
     }
     return `<li class="taste-src"><div class="what"><b>${h(s.name)}</b><span>Connected as ${h(s.user)}. ${state(s)}</span>${SEND[s.id] ? `<span class="muted small">${h(SEND[s.id])}</span>` : ""}</div>
-      <div class="row end"><button class="small-btn" data-update="${h(s.id)}" ${s.pending ? "disabled" : ""}>Update now</button>
+      <div class="row end"><button class="small-btn" data-update="${h(s.id)}" ${s.pending && !s.late_since ? "disabled" : ""}>Update now</button>
       <button class="small-btn" data-disconnect="${h(s.id)}" data-name="${h(s.name)}">Disconnect and delete</button></div></li>`;
   }
 
@@ -168,7 +172,7 @@
   }
 
   window.SonoTaste = {
-    _reduce: reduce, _reduceSpotify: reduceSpotify,     // for tests/test_taste_sources.py
+    _reduce: reduce, _reduceSpotify: reduceSpotify, _state: state,     // for tests/test_taste_sources.py
     // el = an empty <section> on the You page
     async render(el) {
       el.className = "hcard glass thick rise wide tastecard";

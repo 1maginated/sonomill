@@ -55,6 +55,8 @@ LEVELS = {"off": 0.0, "little": 0.10, "more": 0.20}   # most of a song's score t
 DEFAULT_LEVEL = "little"
 DISCOVERY_SHARE = 0.25                                 # at most a quarter of a listener's weekly trial songs
 WEEK_S = 7 * 86400
+RETRY_S = 86400                                        # a read that failed is tried again after a day, not a week
+LATE_S = 3600                                          # the sync runs every 8 minutes: a read an hour overdue isn't being done
 RECENT_DAYS = 90
 SAME_PLAY_S = 600                                      # a scrobble this close to a Sonomill play of the same song is ours
 TOP_LIMIT, LOVED_LIMIT, RECENT_PAGES = 200, 200, 5     # Last.fm pages of 200; 1000 recent scrobbles at most
@@ -116,8 +118,9 @@ def _write(p, data):
 
 
 def load(uid=None):
-    """{"level": "off|little|more", "sources": {source: {"user", "connected_at", "updated_at", "wanted_at", "matched",
-    "error"}}}. Missing or unreadable means nothing is connected."""
+    """{"level": "off|little|more", "sources": {source: {"user", "connected_at", "updated_at", "read_at", "wanted_at",
+    "matched", "error"}}}. updated_at is the last try, read_at the last one that worked. Missing or unreadable means
+    nothing is connected."""
     d = _read(_index_path(uid), {})
     level = d.get("level") if d.get("level") in LEVELS else DEFAULT_LEVEL
     src = {k: v for k, v in (d.get("sources") or {}).items() if k in SOURCES and isinstance(v, dict)}
@@ -162,7 +165,7 @@ def connect(uid, source, name, now=None, cfg=None):
             pass
         old = {}
     d["sources"][source] = {"user": name, "connected_at": old.get("connected_at") or now, "updated_at": old.get("updated_at"),
-                            "wanted_at": now, "matched": old.get("matched", 0), "error": ""}
+                            "read_at": _read_at(uid, source, old), "wanted_at": now, "matched": old.get("matched", 0), "error": ""}
     _save(uid, d)
     return d
 
@@ -870,12 +873,39 @@ def discovery_limit(weekly_cap):
 
 
 # ------------------------------------------------------------------------------------------------ updates
+def _due_at(entry):
+    """When the next read of a source connected by name is due (epoch seconds; 0 = it has waited from the start)."""
+    asked, tried = entry.get("wanted_at") or 0, entry.get("updated_at") or 0
+    if not tried or asked > tried:
+        return asked or entry.get("connected_at") or 0
+    return tried + (RETRY_S if entry.get("error") else WEEK_S)
+
+
 def due(entry, now, source="lastfm"):
     if not entry or KIND.get(source) != "name":        # an uploaded file is only replaced by a new upload
         return False
-    if entry.get("wanted_at") and (not entry.get("updated_at") or entry["wanted_at"] > entry["updated_at"]):
-        return True
-    return not entry.get("updated_at") or now - entry["updated_at"] >= WEEK_S
+    return not entry.get("updated_at") or now >= _due_at(entry)
+
+
+def _read_at(uid, source, entry):
+    """When this source was last read with success, or None. Entries written before 22 Dec 2026 have no read_at: a try
+    without an error was a read, and after an error the kept data says when it was fetched."""
+    if entry.get("read_at"):
+        return entry["read_at"]
+    if entry.get("updated_at") and not entry.get("error"):
+        return entry["updated_at"]
+    return (_read(data_path(uid, source), {}).get("fetched_at") or None) if entry.get("updated_at") else None
+
+
+def waiting(uid, now=None, cfg=None):
+    """{source: due since} for the sources whose read is more than an hour overdue: the job that reads them isn't
+    running. On one server that lasted a week, while the page said "in the next few minutes" (22 Dec 2026)."""
+    now = now or time.time()
+    out = {}
+    for source, s in load(uid)["sources"].items():
+        if KIND[source] == "name" and allowed(source, cfg) and now - _due_at(s) > LATE_S:
+            out[source] = _due_at(s)
+    return out
 
 
 def update(uid, source, now=None, fetch=None, key=None):
@@ -887,6 +917,7 @@ def update(uid, source, now=None, fetch=None, key=None):
         return None
     if not allowed(source) or KIND.get(source) != "name":
         return s
+    s["read_at"] = _read_at(uid, source, s)
     try:
         fetch = fetch or {"mal": fetch_mal, "listenbrainz": fetch_listenbrainz}.get(source, fetch_lastfm)
         if key is None:
@@ -895,14 +926,14 @@ def update(uid, source, now=None, fetch=None, key=None):
         _write(data_path(uid, source), data)
         n = len(data.get("themes", [])) if source == "mal" else \
             len(data.get("top", [])) + len(data.get("loved", [])) + len(data.get("recent", [])) + len(data.get("picks", []))
-        s.update(updated_at=now, error="", matched=n)
+        s.update(updated_at=now, read_at=now, error="", matched=n)
     except TasteError as e:
         s.update(updated_at=now, error=e.msg)
     except Exception as e:
         s.update(updated_at=now, error="%s couldn't be reached (%s). It will try again later." % (NAMES[source], type(e).__name__))
     d = dict(load(uid))                                     # the listener may have changed something meanwhile
     if source in d["sources"] and d["sources"][source].get("user") == s["user"]:
-        d["sources"][source].update({k: s[k] for k in ("updated_at", "error", "matched")})
+        d["sources"][source].update({k: s.get(k) for k in ("updated_at", "read_at", "error", "matched")})
         _save(uid, d)
     return s
 
@@ -919,17 +950,27 @@ def update_due(now=None, uids=None):
     return done
 
 
-def view(uid, cfg=None):
-    """What the listener page shows. Never the data itself, only counts and times."""
+def view(uid, cfg=None, now=None):
+    """What the listener page shows. Never the data itself, only counts and times. late_since: when a read that hasn't
+    happened was due, None while all is well."""
     d = load(uid)
+    late = waiting(uid, now, cfg)
     rows = []
     for source in SOURCES:
         s = d["sources"].get(source)
         rows.append({"id": source, "name": NAMES[source], "kind": KIND[source], "allowed": allowed(source, cfg), "connected": bool(s),
                      "user": (s or {}).get("user", ""), "updated_at": (s or {}).get("updated_at"),
+                     "read_at": _read_at(uid, source, s) if s else None, "late_since": late.get(source),
                      "pending": bool(s and (s.get("wanted_at") or 0) > (s.get("updated_at") or 0)),
                      "matched": (s or {}).get("matched", 0), "error": (s or {}).get("error", "")})
     return {"level": d["level"], "levels": [{"id": k, "share": v} for k, v in LEVELS.items()], "sources": rows}
+
+
+def _said(s):
+    """One source for `status`: its error, or when it was last read, and since when a read is overdue."""
+    day = lambda t: time.strftime("%Y-%m-%d %H:%M", time.localtime(t))
+    text = s["error"] or ("read %s" % day(s["read_at"]) if s["read_at"] else "not read yet")
+    return text + (", a read has been due since %s" % day(s["late_since"]) if s["late_since"] else "")
 
 
 def main(argv=None):
@@ -960,7 +1001,7 @@ def main(argv=None):
     for uid in uids:
         v = view(uid)
         on = [s for s in v["sources"] if s["connected"]]
-        print("%s: level %s, %s" % (uid, v["level"], ", ".join("%s (%s)" % (s["name"], s["error"] or "ok") for s in on) or "nothing connected"))
+        print("%s: level %s, %s" % (uid, v["level"], ", ".join("%s (%s)" % (s["name"], _said(s)) for s in on) or "nothing connected"))
     return 0
 
 
