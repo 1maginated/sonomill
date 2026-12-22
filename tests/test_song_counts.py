@@ -83,6 +83,8 @@ class OwnerCountsTest(Tmp):
 
     def test_missing_or_broken_file_is_empty(self):
         self.assertEqual(sources.owner_counts(self.tmp / "nope.json"), {})
+        ps = (Path(sources.__file__).resolve().parents[2] / "sync.ps1").read_text(encoding="utf-8-sig")
+        self.assertRegex(ps, r"if \(\$todo\.Count -eq 0\) \{\s+Save-Counts")      # a read with nothing new is a read too
         bad = self.tmp / "bad.json"
         bad.write_text("{oops", encoding="utf-8")
         self.assertEqual(sources.owner_counts(bad), {})

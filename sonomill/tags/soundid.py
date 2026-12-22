@@ -6,7 +6,7 @@ recording it is, and writes a list of suggestions:
 
     digest\sound-id.json   {"at", "checked", "suggested", "skipped": {...}, "problem", "items": [
                              {"path", "now": {"title", "artist"}, "found": {"title", "artist", "album", "recording",
-                              "score"}}]}
+                              "score", "also"}, "doubt": why it needs an ear first, or ""}]}
 
 The scan writes nothing into any song. Step 2 (19 Dec 2026): Library > Recognise (dashboard/panels/sound_id.py) shows
 the list and writes the tags you accept with apply(): title, artist and album through formats.write_names, only into
@@ -27,8 +27,11 @@ by file (path, size, time changed), so a song is looked up once.
     python -m sonomill.tags.soundid scan [--limit 200]    check up to N songs that need it, write the report
     python -m sonomill.tags.soundid show                  print the last report
 """
-import argparse, json, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, json, re, subprocess, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
+
+import sonomill.tags  # noqa: F401  (puts the app folder on the import path)
+import songkey  # noqa: E402
 
 API = "https://api.acoustid.org/v2/lookup"
 MIN_SCORE = 0.85                 # AcoustID's own match score; below this the fingerprint is too unsure to suggest tags
@@ -77,6 +80,44 @@ def needs_id(path, tags):
     if PLACEHOLDER.match(title) or PLACEHOLDER.match(artist):
         return True
     return title.lower() == Path(path).stem.strip().lower()
+
+
+def _words(s):
+    """The words of a title or artist, without accents, brackets' extras or a "feat." part."""
+    s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode() or str(s or "")
+    s = re.sub(r"[\(\[].*?[\)\]]|\b(feat|ft)\b.*", " ", s.lower())
+    return set(re.findall(r"\w+", s))
+
+
+def _agree(a, b):
+    """True when one name holds the other ("505" and "505 (Live)", "Artist - Song" and "Song")."""
+    a, b = _words(a), _words(b)
+    return bool(a and b) and (a <= b or b <= a)
+
+
+def doubt(path, tags, found):
+    """Why a match needs an ear before its tags are written, or "" when nothing speaks against it. AcoustID's score only says
+    how well the sound fits a fingerprint someone sent in, not that its title is right: on 22 Dec 2026 it named "505" by
+    Arctic Monkeys "Red Right Hand". So what the file already says is held against the match:
+    a real artist, a title that is only a number next to a real artist (songs are called "505" and "21" too), a title or
+    file name with words in it (not a video id), and other songs AcoustID gives for the same sound."""
+    title, artist = (tags.get("title") or "").strip(), (tags.get("artist") or "").strip()
+    stem = Path(path).stem.strip()
+    if songkey.is_sonomill_id(stem):
+        stem = ""
+    if title and title.lower() == Path(path).stem.strip().lower():
+        title = stem
+    real_artist = artist if artist and not PLACEHOLDER.match(artist) else ""
+    number = title.isdigit() and not title.startswith("0") and bool(real_artist)      # "01" is a track number
+    if title and (number or not PLACEHOLDER.match(title)) and not _agree(title, found.get("title")) \
+            and not _agree(title, "%s %s" % (found.get("artist"), found.get("title"))):
+        return 'The file is called "%s", and this is another title.' % title
+    if real_artist and not _agree(real_artist, found.get("artist")):
+        return "The file says %s, and this is another artist." % real_artist
+    also = [t for t in found.get("also") or [] if t]
+    if also:
+        return "AcoustID also knows this sound as %s." % ", ".join('"%s"' % t for t in also[:3])
+    return ""
 
 
 def fingerprint(path, exe, run=subprocess.run):
@@ -134,9 +175,9 @@ def lookup(length, fp, key, post=None, user=None):
 
 def best(results, length):
     """The surest recording as {"title", "artist", "album", "recording", "score"}, or None. A result counts only at
-    MIN_SCORE or more, and a recording only when MusicBrainz gives it a title and an artist and, when it lists a length,
+    MIN_SCORE or more ("also" lists other titles given for the same sound), and a recording only when MusicBrainz gives it a title and an artist and, when it lists a length,
     that length is within MAX_LENGTH_GAP seconds of the file."""
-    pick, pick_rank = None, -1
+    pick, pick_rank, names = None, -1, []          # names: every title given for this sound
     for res in sorted(results, key=lambda r: -float(r.get("score") or 0)):
         score = float(res.get("score") or 0)
         if score < MIN_SCORE:
@@ -148,6 +189,7 @@ def best(results, length):
                 continue
             if rec.get("duration") and length and abs(float(rec["duration"]) - length) > MAX_LENGTH_GAP:
                 continue
+            names.append(title)
             groups = rec.get("releasegroups") or []
             studio = next((g.get("title") for g in groups if g.get("type") == "Album" and not g.get("secondarytypes")), None)
             album = studio or next((g.get("title") for g in groups if g.get("title")), "")
@@ -157,7 +199,14 @@ def best(results, length):
             if pick is None or rank > pick_rank:
                 pick, pick_rank = cand, rank
         if pick:
-            return pick
+            break
+    if pick:
+        also = []
+        for t in names:
+            if not _agree(t, pick["title"]) and not any(_agree(t, x) for x in also):
+                also.append(t)
+        if also:
+            pick["also"] = also[:5]
     return pick
 
 
@@ -175,7 +224,7 @@ def scan(lib, digest, limit=DEFAULT_LIMIT, exe=None, key=None, files=None, read=
     key = key if key is not None else api_key()
     read = read or formats.read
     now = now or time.time()
-    report = {"at": int(now), "checked": 0, "suggested": 0, "skipped": {"tags_fine": 0, "unreadable": 0,
+    report = {"at": int(now), "checked": 0, "suggested": 0, "unsure": 0, "skipped": {"tags_fine": 0, "unreadable": 0,
                                                                        "no_fingerprint": 0, "no_match": 0, "waiting": 0,
                                                                        "dismissed": 0},
               "problem": "", "items": []}
@@ -231,8 +280,10 @@ def scan(lib, digest, limit=DEFAULT_LIMIT, exe=None, key=None, files=None, read=
                 report["skipped"]["dismissed"] += 1
             elif hit.get("found"):
                 report["suggested"] += 1
+                why = doubt(p, tags, hit["found"])
+                report["unsure"] += bool(why)
                 report["items"].append({"path": rel, "now": {"title": tags.get("title") or "", "artist": tags.get("artist") or ""},
-                                        "found": hit["found"]})
+                                        "found": hit["found"], "doubt": why})
             else:
                 report["skipped"][hit.get("none") or "no_match"] += 1
     digest.mkdir(parents=True, exist_ok=True)
@@ -241,7 +292,7 @@ def scan(lib, digest, limit=DEFAULT_LIMIT, exe=None, key=None, files=None, read=
         cache = dict(sorted(cache.items(), key=lambda kv: -int((kv[1] or {}).get("at") or 0))[:CACHE_KEEP])
     if report["checked"]:
         durable.atomic_write_json(str(cache_p), cache)
-    report["items"].sort(key=lambda i: i["path"].lower())
+    report["items"].sort(key=lambda i: (bool(i.get("doubt")), i["path"].lower()))      # the ones to check by ear last
     durable.atomic_write_json(str(digest / "sound-id.json"), report)
     return report
 
@@ -442,9 +493,9 @@ def main(argv=None):
             return 1
     for it in rep.get("items") or []:
         f = it["found"]
-        print("%s\n    now: %s - %s\n    found: %s - %s (%s), score %.2f" % (
+        print("%s\n    now: %s - %s\n    found: %s - %s (%s), score %.2f%s" % (
             it["path"], it["now"]["artist"] or "?", it["now"]["title"] or "?", f["artist"], f["title"], f["album"] or "no album",
-            f["score"]))
+            f["score"], "\n    listen first: " + it["doubt"] if it.get("doubt") else ""))
     print(summary(rep))
     return 0
 
