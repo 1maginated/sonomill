@@ -103,7 +103,7 @@ function modules(root) {
     const html = panels.map(p => {
       const f = fp[p.id], w = shownAt(p);
       const st = f ? (f.error ? statusPill('bad', 'Error') + `<br><span class="faint">${esc(f.error)}</span>` : `fresh, ${esc(age(f.age))} old`) : '<span class="faint">not read yet</span>';
-      return `<tr><td data-h="Source"><b>${esc(p.title || p.id)}</b><br><code>${esc(p.id)}</code></td><td data-h="Shown on"><a href="${esc(w.href)}">${esc(w.label)}</a></td>` +
+      return `<tr><td data-h="Source"><span><b>${esc(p.title || p.id)}</b><br><code>${esc(p.id)}</code></span></td><td data-h="Shown on"><a href="${esc(w.href)}">${esc(w.label)}</a></td>` +
         `<td data-h="Kind">${p.has_feed ? 'live summary' : 'on request'}${p.has_act ? ', has buttons' : ''}</td><td data-h="Status">${st}</td></tr>`;
     }).join('');
     if (body.__h !== html) { body.innerHTML = html; body.__h = html; }

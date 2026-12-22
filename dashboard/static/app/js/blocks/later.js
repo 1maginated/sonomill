@@ -18,7 +18,7 @@ export const brainlists = b => {
   const lists = arr(b.lists);
   const bt = (act, key, label, danger = false, name = '') => `<button type="button" class="btn sm" data-brain-act="${esc(act)}" data-key="${esc(key)}" data-name="${esc(name)}"${danger ? ' data-danger="true"' : ''}>${danger ? icon('triangle-alert') : ''}${esc(label)}</button>`;
 
-  const rows = lists.map(l => `<tr><td data-h="#">${esc(l.rank || '')}</td><td data-h="Playlist"><b>${esc(l.name)}</b>${l.pinned ? ' <span class="pill">kept</span>' : ''}${l.locked ? ' <i>(your name)</i>' : ''}<br><small class="muted">${esc(l.kind)} · ${esc(l.songs)} songs</small></td><td data-h="Why">${esc(l.why)}<br><small class="muted">${esc(l.outcome || '')}</small></td>
+  const rows = lists.map(l => `<tr><td data-h="#">${esc(l.rank || '')}</td><td data-h="Playlist"><span><b>${esc(l.name)}</b>${l.pinned ? ' <span class="pill">kept</span>' : ''}${l.locked ? ' <i>(your name)</i>' : ''}<br><small class="muted">${esc(l.kind)} · ${esc(l.songs)} songs</small></span></td><td data-h="Why"><span>${esc(l.why)}<br><small class="muted">${esc(l.outcome || '')}</small></span></td>
     <td data-h="Actions"><div style="display:flex;gap:4px;flex-wrap:wrap;">${l.pinned ? bt('unkeep', l.key, 'Unkeep') : bt('keep', l.key, 'Keep')}${bt('drop', l.key, 'Drop', true)}${bt('rename', l.key, 'Rename', false, l.name)}</div></td>
   </tr>`).join('');
 

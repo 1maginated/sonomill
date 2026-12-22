@@ -39,7 +39,7 @@ button.pill { font-family: inherit; cursor: pointer; }   /* 16 Dec 2026: the Rel
   display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 var(--s3); border-radius: var(--r-pill);
   background: var(--surface-2); font-size: var(--fs-caption); font-weight: 600; color: var(--text-2);
 }
-.chip.dim { color: var(--text-3); }
+.chip.dim { color: var(--text-meta); }
 .chip:hover { color: var(--text); text-decoration: none; }
 .badge {
   display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--r-pill);
@@ -123,7 +123,7 @@ textarea.inp.code-edit:focus-visible { outline: 2px solid var(--ink); outline-of
 .cbody > .blk { min-width: 0; }
 .blk .bt { font-size: var(--fs-caption); font-weight: 600; color: var(--text-2); margin-bottom: var(--s2); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
-.cfoot { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-3); display: flex; gap: var(--s2); align-items: center; }
+.cfoot { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-meta); display: flex; gap: var(--s2); align-items: center; }
 .cfoot .pill { min-height: 22px; font-size: var(--fs-caption); }
 
 /* ---------- menu (dark popover) ---------- */
