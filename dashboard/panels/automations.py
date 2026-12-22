@@ -2,7 +2,8 @@
 
 Data and rules live in sonomill/ops/automations.py: config.json "automations" holds them, the dashboard's own thread checks every
 5 minutes, and digest\\automations-state.json remembers what was seen and done.
-Actions: list; save {rule}: add or change one; switch {id, on}; remove {id}. Saving and removing ask first.
+Actions: list; save {rule}: add or change one; switch {id, on}; remove {id}; untag {id}: take the tag off the songs the rule tagged
+last. Saving, removing and taking a tag off ask first.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -31,7 +32,9 @@ def _rows():
     out = []
     for r in A.rules():
         last = next((x for x in st["log"] if x.get("rule") == r["id"]), None)
-        out.append(dict(r, text=A.describe(r), last=last and {k: last.get(k) for k in ("at", "text", "ok")}))
+        tagged = A.last_tagged(st, r["id"])
+        out.append(dict(r, text=A.describe(r), last=last and {k: last.get(k) for k in ("at", "text", "ok")},
+                        tagged=tagged and {"at": tagged["at"], "tag": tagged["tagged"]["tag"]}))
     return out, st
 
 
@@ -57,6 +60,8 @@ def act(action, body, ctx):
         return 200, _full()
     if action == "save":
         clean, errors = A.check(body.get("rule"))
+        if not errors:
+            errors = [e for e in [A.tag_gone(clean)] if e]
         if errors:
             return 400, {"error": " ".join(errors)}
         ctx.need_confirm(body, "%s Checked every 5 minutes, for what is new from now on." % A.describe(clean))
@@ -66,7 +71,7 @@ def act(action, body, ctx):
         ctx.log("automation saved: %s" % saved["id"])
         return 200, {"ok": True, "message": "Saved.", "data": _full()}
     rule = next((r for r in A.rules() if r["id"] == body.get("id")), None)
-    if action in ("switch", "remove") and not rule:
+    if action in ("switch", "remove", "untag") and not rule:
         return 404, {"error": "That rule isn't there any more."}
     if action == "switch":
         if not isinstance(body.get("on"), bool):
@@ -76,6 +81,18 @@ def act(action, body, ctx):
             return 400, {"error": " ".join(errors)}
         ctx.log("automation %s: %s" % ("on" if body["on"] else "off", rule["id"]))
         return 200, {"ok": True, "message": "On." if body["on"] else "Off.", "data": _full()}
+    if action == "untag":
+        last = A.last_tagged(A.status(), rule["id"])
+        if not last:
+            return 404, {"error": "This rule has no tag to take off."}
+        ctx.need_confirm(body, "Take “%s” off the songs this rule tagged last? %s. Songs that had the tag before keep it."
+                         % (last["tagged"]["tag"], last["text"].split(". ")[0]))
+        try:
+            n, name = A.untag(rule["id"])
+        except Exception as e:
+            return 409, {"error": "Not done: %s. Try again in a few minutes." % str(e)[:160]}
+        ctx.log("automation %s: tag taken off %d file(s)" % (rule["id"], n))
+        return 200, {"ok": True, "message": "“%s” taken off %d song%s." % (name, n, "" if n == 1 else "s"), "data": _full()}
     if action == "remove":
         ctx.need_confirm(body, "Remove this rule? %s What it already did stays." % A.describe(rule))
         _r, errors = A.save(remove=rule["id"])

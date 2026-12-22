@@ -488,8 +488,11 @@ with any check still to run on the server named.
          **Step 1 built** (22 Dec): Settings > Schedule > Automations. When new songs arrive (by artist, title, album, genre
          or whole albums only) or a job fails or finishes, add the songs to a Navidrome playlist, send a phone alert, or start
          the sync or a backup (`sonomill/ops/automations.py`). The dashboard checks every 5 minutes, so it works the same with
-         the built-in scheduler and with Windows tasks. Followed playlists already sync by themselves. Step 2: a tag as an
-         action, through the activity tags' own writer and undo. Browser check and one rule on the real server **[PC]**.
+         the built-in scheduler and with Windows tasks. Followed playlists already sync by themselves.
+         **Step 2 built** (22 Dec): "Give them an activity tag" as an action, through the activity tags' own writer, with
+         "Take the tag off" for what a rule tagged last. Genre rules now look at a new song again for 3 days, because a
+         YouTube song arrives with the genre "Music" and gets its real genres that night. **Done** once an admin has made
+         a rule on the real server and the card was looked at in a browser **[PC]**.
 44. Admin first-run setup guide (owner, 15 Dec: "very simple onboarding for admins ... when the admin opens the admin
     dashboard for the first time"). Plan in [designs/admin-onboarding.md](designs/admin-onboarding.md), found by running a
     fresh install: a Get started page and Overview card that open by themselves only on a new install, with four required

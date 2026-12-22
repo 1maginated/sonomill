@@ -187,6 +187,102 @@ class Lock(TempCase):
         self.assertEqual(lock.read_text(), str(os.getpid()))
 
 
+class RuleSongs(TempCase):
+    """tag_songs() (22 Dec 2026, roadmap 41f): an automation gives new songs a tag; the nightly run keeps it there."""
+    def setUp(self):
+        super().setUp()
+        import sonopaths as sp
+        self.nav, self.cfg = Path(self.t("nav")), {"activity_tags": [{"name": "Study"}, {"name": "Gym"}]}
+        self.nav.mkdir()
+        self.have = {"a": ["Pop"], "b": ["Pop", "Study"], "c": ["Pop"], "mine": ["Pop"]}
+        self.locked, writes = set(), self.have.__setitem__
+
+        def write(path, genres):
+            if Path(path).stem in self.locked:
+                raise PermissionError("in use")
+            writes(Path(path).stem, genres)
+        lib = Path(self.t("lib"))
+        files = {k: [lib / ("Own" if k == "mine" else "_store") / (k + ".mp3")] for k in self.have}
+        for p in (mock.patch.object(sp, "NAV", self.nav), mock.patch.object(sp, "LIB", lib),
+                  mock.patch.object(at, "library_files", return_value=files),
+                  mock.patch.object(at, "read_genres", side_effect=lambda p: list(self.have[Path(p).stem])),
+                  mock.patch.object(at, "write_genres", side_effect=write),
+                  mock.patch.dict("os.environ", {"SONO_TAG_OTHERS": "0"})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def tag(self, ids, on=True, name="study"):
+        return at.tag_songs(name, ids, on, lambda m: None, self.cfg)
+
+    def state(self):
+        return json.loads((self.nav / "activity" / "state.json").read_text(encoding="utf-8"))["tags"]
+
+    def nightly(self):
+        import types
+        sp = types.SimpleNamespace(NAV=self.nav, LIB=Path(self.t("lib")), CONFIG_FILE=self.t("config.json"))
+        plan = types.SimpleNamespace(read_config=lambda f: self.cfg)
+        with mock.patch.object(at, "vectors", return_value=([], None)):
+            at._run(sp, plan, True, False, lambda m: None)
+
+    def test_tags_and_takes_off_only_what_it_added(self):
+        self.assertEqual(self.tag(["a", "b", "mine", "gone"]), {"changed": 1, "alone": 1})
+        self.assertEqual((self.have["a"], self.have["mine"]), (["Pop", "Study"], ["Pop"]))
+        self.assertEqual(self.state()["Study"]["added"], ["a"])
+        self.assertEqual(self.tag(["a", "b"], on=False)["changed"], 1)
+        self.assertEqual((self.have["a"], self.have["b"]), (["Pop"], ["Pop", "Study"]), "b had it before")
+        log = [json.loads(x) for x in (self.nav / "activity" / "changes.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([(c["id"], c["action"], c["by"]) for c in log], [("a", "added", "automation"), ("a", "removed", "automation")])
+        self.assertFalse((self.nav / "genre-tagger.lock").exists())
+
+    def test_the_nightly_run_leaves_them_tagged(self):
+        self.tag(["a"])
+        self.tag(["c"])
+        self.nightly()
+        self.assertEqual((self.have["a"], self.have["c"]), (["Pop", "Study"], ["Pop", "Study"]))
+        self.assertEqual(self.state()["Study"]["by_rule"], ["a", "c"])
+        rep = json.loads((self.nav / "activity" / "last-run.json").read_text(encoding="utf-8"))
+        self.assertEqual([(t["name"], t["by_rule"], t["remove"]) for t in rep["tags"]], [("Study", 2, 0)])
+        self.tag(["a"], on=False)
+        self.nightly()
+        self.assertEqual((self.have["a"], self.have["c"]), (["Pop"], ["Pop", "Study"]))
+        self.cfg = {"activity_tags": []}
+        self.nightly()
+        self.assertEqual(self.have["c"], ["Pop"], "deleting the tag takes it off")
+        self.assertEqual(self.state(), {})
+
+    def test_they_never_teach_the_tag(self):
+        self.cfg["activity_tags"][0]["source"] = {"seeds": ["b"]}
+        self.tag(["a"])
+        rows = at.with_rule_songs(self.cfg, at.plan(self.cfg, {k: [] for k in self.have}, log=lambda m: None),
+                                  {"tags": self.state()}, self.have)
+        self.assertEqual((rows[0]["want"], rows[0]["info"]["examples"], rows[0]["info"]["tagged"]), ({"a", "b"}, 1, 2))
+
+    def test_a_file_in_use_is_still_ours(self):
+        self.tag(["a"])
+        self.locked.add("a")
+        self.tag(["a"], on=False)
+        self.nightly()
+        self.assertEqual(self.state()["Study"]["added"], ["a"])
+        self.locked.clear()
+        self.nightly()
+        self.assertEqual(self.have["a"], ["Pop"])
+
+    def test_what_it_refuses(self):
+        for name in ("Run", "Gym"):
+            with self.assertRaises(LookupError):
+                self.tag(["a"], name=name)
+        (self.nav / "genre-tagger.lock").write_text("1")
+        with self.assertRaises(at.Busy):
+            self.tag(["a"])
+        self.assertTrue((self.nav / "genre-tagger.lock").exists(), "someone else's lock")
+        (self.nav / "genre-tagger.lock").unlink()
+        (self.nav / "activity").mkdir()
+        (self.nav / "activity" / "state.json").write_text("{bro", encoding="utf-8")
+        with self.assertRaises(RuntimeError):
+            self.tag(["a"])
+        self.assertEqual(self.have["a"], ["Pop"])
+
+
 class GenreTaggerHandover(TempCase):
     """With a Gym source in config, genre-tagger.py neither adds nor removes Gym; it keeps the file's own value."""
     def setUp(self):
@@ -211,6 +307,36 @@ class GenreTaggerHandover(TempCase):
         Path(cfg).write_text(json.dumps({"activity_tags": [{"name": "Gym"}]}))
         with mock.patch.object(self.gt._sp, "CONFIG_FILE", Path(cfg)):
             self.assertFalse(self.gt.gym_external())
+
+
+class GenreTaggerActivityLabels(TempCase):
+    """A new song an automation tagged "Study" still gets its genres that night, and keeps the tag (roadmap 41f)."""
+    def test_first_time_genres_keep_the_label(self):
+        import argparse
+        gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_labels_run")
+        lib = Path(self.t("library")); (lib / "FULL PLAYLIST V2").mkdir(parents=True)
+        have = {"new00000001": ["Music", "Study"], "his00000001": ["Jazz"], "new00000002": ["Study"]}
+        for v in have:
+            (lib / "FULL PLAYLIST V2" / (v + ".mp3")).write_bytes(b"x")
+        gt.STATE, gt.LOG_FILE = Path(self.tmp), Path(self.t("log.txt"))
+        Path(self.t("genre-results.jsonl")).write_text(json.dumps({"id": "new00000001", "genres": ["Rock"]}) + "\n", encoding="utf-8")
+        cfg = Path(self.t("config.json"))
+        cfg.write_text(json.dumps({"activity_tags": [{"name": "Study"}]}), encoding="utf-8")
+        args = argparse.Namespace(music_dir=str(lib), apply=True, limit=0, force=False, upgrade=False, redo_genres="",
+                                  vocab=None, overwrite=False, no_llm=True, no_youtube=True, threshold=gt.GYM_THRESHOLD,
+                                  lm_url="", model="auto", nd_url="http://127.0.0.1:1", nd_user=None, nd_pass=None,
+                                  seed_playlist="Gym Seed", seed_file="", ytdlp="yt-dlp", ffmpeg="ffmpeg", cookies_browser="")
+        logged = []
+        with mock.patch.object(gt._sp, "CONFIG_FILE", cfg), mock.patch.object(gt, "log", side_effect=logged.append), \
+                mock.patch.object(gt, "fetch_seed_ids", return_value=(set(), None)), \
+                mock.patch.object(gt, "refresh_gym_sources"), \
+                mock.patch.object(gt, "read_tags", side_effect=lambda p: {"genre": have[Path(p).stem], "title": "t"}), \
+                mock.patch.object(gt, "write_genres") as wg:
+            gt.run(args)
+        wrote = {Path(c.args[0]).stem: c.args[1] for c in wg.call_args_list}
+        self.assertEqual(wrote["new00000001"], ["Rock", "Study"])
+        self.assertNotIn("his00000001", wrote)
+        self.assertTrue(any("Skipped 1 file(s)" in m and "Jazz" in m for m in logged), logged)
 
 
 class GenreTaggerHandoverRun(TempCase):

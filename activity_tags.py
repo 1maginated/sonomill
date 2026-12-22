@@ -18,6 +18,8 @@ Safety:
   * Dry run unless --apply. Only the configured tag values are ever added or removed; every other Genre value is kept.
   * It removes only values it added itself (activity\state.json). A tag someone typed by hand stays.
   * Deleting a tag in config removes the values this tool added for it on the next --apply run.
+  * Settings > Schedule > Automations can tag new songs too (tag_songs(), 22 Dec 2026, roadmap 41f). Those songs are kept in
+    state.json as "by_rule": they always carry the tag, count as ours for undo, and never teach the tag what to look for.
   * Every change is appended to activity\changes.jsonl (time, song, file, tag, added/removed), the way back.
   * Gym: while genre-tagger.py still manages Gym (no "source" on the Gym row), this tool leaves Gym alone. With a source,
     genre-tagger.py stops touching Gym and this tool takes over (genre-tagger.gym_external()).
@@ -78,6 +80,11 @@ def tag_rows(cfg):
 
 def configured_names(cfg):
     return {t["name"].casefold() for t in tag_rows(cfg)}
+
+
+def tag_names(cfg):
+    """The configured tags as they are written, without Gym while genre-tagger.py still manages it."""
+    return [t["name"] for t in tag_rows(cfg) if t["name"].casefold() != "gym" or t["learn"]]
 
 
 def _num(v, default, lo, hi):
@@ -267,6 +274,8 @@ def apply_changes(files, plan_rows, state, apply, log, legacy_gym=False, change_
                     have = read_genres(path)
                 except Exception as e:
                     log("could not read %s: %s" % (path, e))
+                    if sid in added:
+                        held.add(sid)
                     continue
                 has = any(g.casefold() == tag.casefold() for g in have)
                 if not on and not has:
@@ -284,6 +293,8 @@ def apply_changes(files, plan_rows, state, apply, log, legacy_gym=False, change_
                     write_genres(path, with_tag(have, tag, on))
                 except Exception as e:
                     log("could not write %s: %s" % (path, e))
+                    if sid in added:                          # still ours, so the next run can take it off
+                        held.add(sid)
                     continue
                 if on:
                     mine.add(sid)
@@ -296,8 +307,97 @@ def apply_changes(files, plan_rows, state, apply, log, legacy_gym=False, change_
             if deleted and not held:
                 st.pop(tag, None)
             else:
+                by_rule = (st.get(tag) or {}).get("by_rule")
                 st[tag] = {"added": sorted((mine & want) | (mine & held)), "updated": int(time.time())}
+                if by_rule and not deleted:
+                    st[tag]["by_rule"] = by_rule
     return counts
+
+
+# ---------------------------------------------------------------- songs an automation tagged (roadmap 41f)
+def by_rule(state, name):
+    """The song ids an automation gave this tag."""
+    for tag, row in ((state or {}).get("tags") or {}).items():
+        if tag.casefold() == name.casefold() and isinstance(row, dict) and row.get("by_rule"):
+            return set(row["by_rule"])
+    return set()
+
+
+def with_rule_songs(cfg, rows, state, library):
+    """The plan's rows with the songs automations tagged added, also for a tag that learns nothing itself."""
+    size = max(1, len(library))
+    for name in tag_names(cfg):
+        extra = by_rule(state, name) & set(library)
+        if not extra:
+            continue
+        row = next((r for r in rows if r["name"] == name), None)
+        if row is None:
+            row = {"name": name, "want": set(), "info": {"examples": 0, "expanded": 0, "raised_to": None, "auc": None, "notes": [],
+                                                         "note": "only the songs your automations tagged"}}
+            rows.append(row)
+        row["want"] = set(row["want"]) | extra
+        row["info"].update(by_rule=len(extra), tagged=len(row["want"]), share=round(len(row["want"]) / size, 3))
+    return rows
+
+
+class Busy(RuntimeError):
+    """Another job is writing tags right now."""
+
+
+def tag_songs(name, ids, on=True, log=print, cfg=None):
+    """Give these songs the tag now, or take it off again (only where this tool added it). Same writer, state and change log as the
+    nightly run, and the same switch for songs Sonomill didn't add. -> {"changed": files, "alone": songs it may not write into}"""
+    import durable
+    import sonopaths as sp
+    from sonomill.tags import ownership
+    if cfg is None:
+        try:
+            cfg = json.loads(Path(sp.CONFIG_FILE).read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            cfg = {}
+    known = next((n for n in tag_names(cfg) if n.casefold() == name.casefold()), None)
+    if known is None and on:
+        raise LookupError(name)
+    folder, lock = sp.NAV / "activity", sp.NAV / "genre-tagger.lock"
+    if not take_lock(lock, wait=0, log=lambda _m: None):
+        raise Busy("the tag jobs are running")
+    try:
+        state_f = folder / "state.json"
+        try:
+            state = json.loads(state_f.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            state = {}
+        except ValueError:                                    # never start over: the list of what is ours would be lost
+            raise RuntimeError("activity\\state.json can't be read")
+        tags = state.setdefault("tags", {})
+        tag = next((t for t in tags if t.casefold() == name.casefold()), None) if known is None else known
+        if tag is None:
+            return {"changed": 0, "alone": 0}
+        row, ids = tags.get(tag) or {}, set(ids)
+        ours = by_rule(state, tag)
+        every = library_files(sp.LIB)
+        files = {i: every[i] for i in ids if i in every}
+        added = set(row.get("added") or [])
+        part, changes = {"tags": {tag: {"added": sorted(added & ids)}}}, []
+        may_write = ownership.writable_filter(sp.LIB) if on else None
+        counts = apply_changes(files, [(tag, set(files) if on else set())], part, True, log, change_log=changes, may_write=may_write)
+        tags[tag] = {"added": sorted((added - set(files)) | set(part["tags"][tag]["added"])), "updated": int(time.time())}
+        ours = ours | set(files) if on else ours - ids
+        if ours:
+            tags[tag]["by_rule"] = sorted(ours)
+        folder.mkdir(parents=True, exist_ok=True)
+        durable.atomic_write_json(str(state_f), state)
+        if changes:
+            with open(folder / "changes.jsonl", "a", encoding="utf-8") as f:
+                for c in changes:
+                    f.write(json.dumps(dict(c, by="automation"), ensure_ascii=False) + "\n")
+    finally:
+        try:
+            lock.unlink()
+        except OSError:
+            pass
+    alone = sum(1 for ps in files.values() if may_write and not any(may_write(p) for p in ps))
+    return {"changed": sum(c["add"] + c["remove"] for c in counts.values()), "alone": alone}
 
 
 # ---------------------------------------------------------------- whole run
@@ -404,6 +504,7 @@ def _run(sp, mixplan, apply, as_json, log):
     except Exception:
         state = {}
     legacy = not gym_handed_over(cfg)
+    rows = with_rule_songs(cfg, rows, state, files)
     changes = []
     from sonomill.tags import ownership   # roadmap 48c: songs Sonomill didn't add are written only when the switch is on
     may_write = ownership.writable_filter(sp.LIB)

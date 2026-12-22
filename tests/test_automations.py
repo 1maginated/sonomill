@@ -71,7 +71,7 @@ class Base(TempCase):
     def do(self, action, item, st, now):
         if self.fail:
             raise self.fail
-        self.did.append((action["type"], item["ids"] or item["text"]))
+        self.did.append((action["type"], item["keys"] if action["type"] == "tag" else item["ids"] or item["text"]))
         return "done"
 
     def check(self, at=0, last=None):
@@ -114,6 +114,29 @@ class Songs(Base):
         self.check(7500)
         self.songs["b"] = song(2)
         self.assertEqual(self.check(7500 + A.GENRE_WAIT_S), [])
+
+    def test_a_song_that_arrives_as_music_gets_its_real_genre_later(self):
+        self.add(PHONK)
+        pop = self.add({"when": {"type": "songs", "genre": "Pop"}, "then": [{"type": "alert"}]})
+        self.check()
+        self.songs["a"] = song(1, genres=["Music"])           # what yt-dlp puts in every YouTube song
+        self.assertEqual(self.check(300), [])
+        self.songs["a"] = song(1)
+        self.assertEqual(self.check(7200), [("playlist", ["nd1"])])
+        self.songs["a"] = song(1, genres=["Phonk", "Trap"])
+        self.assertEqual(self.check(7500), [], "each rule takes a song once")
+        self.songs["a"] = song(1, genres=["Phonk", "Pop"])
+        self.assertEqual([a for a, _ in self.check(7800)], ["alert"])
+        self.assertEqual(A._state()["waiting"]["a"]["done"][-1], pop["id"])
+
+    def test_waiting_songs_noted_by_the_first_version(self):
+        self.add(PHONK)
+        self.check()
+        st = A._state()
+        st["songs"], st["waiting"] = ["a", "old"], {"a": NOW}
+        A._write_state(st)
+        self.songs["a"] = song(1)
+        self.assertEqual(self.check(300), [("playlist", ["nd1"])])
 
     def test_words_and_whole_albums(self):
         self.add({"when": {"type": "songs", "artist": "beyonce"}, "then": [{"type": "alert"}]})
@@ -160,6 +183,81 @@ class Songs(Base):
         self.check(1200 + A.RETRY_S)
         self.assertEqual(A.status()["log"][0]["text"], "Given up after a day: no sign-in")
         self.assertEqual(A.status()["waiting"], 0)
+
+
+TAG = {"when": {"type": "songs", "artist": "Artist"}, "then": [{"type": "tag", "name": "study"}]}
+
+
+class Tags(Base):
+    """Step 2: an activity tag as the action, through activity_tags.tag_songs, with a way back."""
+    def setUp(self):
+        super().setUp()
+        import activity_tags
+        self.cfg.write_text(json.dumps({"activity_tags": [{"name": "Study"}, {"name": "Gym"}]}), encoding="utf-8")
+        self.calls, self.answer = [], {"changed": 1, "alone": 0}
+
+        def tag_songs(name, keys, on=True, cfg=None):
+            if isinstance(self.answer, Exception):
+                raise self.answer
+            self.calls.append((name, list(keys), on))
+            return self.answer
+        p = mock.patch.object(activity_tags, "tag_songs", side_effect=tag_songs)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def go(self, at=0):
+        A.run(now=NOW + at, songs=self.songs, last={})
+        return A.status()["log"]
+
+    def test_the_rule(self):
+        r, errors = A.check(TAG)
+        self.assertEqual(errors, [])
+        self.assertEqual(A.describe(r), "When new songs arrive and artist has “Artist”, tag them “study”.")
+        self.assertEqual(A.tag_gone(r), "")
+        self.assertIn("no activity tag “Run”", A.tag_gone(dict(r, then=[{"type": "tag", "name": "Run"}])))
+        self.assertIn("Gym", A.tag_gone(dict(r, then=[{"type": "tag", "name": "Gym"}])), "the genre tagger still manages it")
+        self.assertIn("Pick an activity tag", A.check(dict(TAG, then=[{"type": "tag"}]))[1][0])
+        self.assertIn("Only new songs", A.check({"when": {"type": "job"}, "then": [{"type": "tag", "name": "x"}]})[1][0])
+
+    def test_new_songs_are_tagged_and_it_can_be_taken_back(self):
+        r = self.add(TAG)
+        self.go()
+        self.songs["a"] = song(1)
+        self.assertEqual(self.go(300)[0]["text"], "1 song tagged “study”")
+        self.assertEqual(self.calls, [("study", ["a"], True)], "by song key, not Navidrome's id")
+        self.assertEqual(A.untag(r["id"]), (1, "study"))
+        self.assertEqual(self.calls[-1], ("study", ["a"], False))
+        self.assertIn("taken off", A.status()["log"][0]["text"])
+        self.assertIsNone(A.untag(r["id"]), "only once")
+
+    def test_songs_it_may_not_write_into_and_a_tag_that_is_gone(self):
+        self.add(TAG)
+        self.go()
+        self.songs["a"], self.answer = song(1), {"changed": 0, "alone": 1}
+        self.assertIn("1 left alone", self.go(300)[0]["text"])
+        self.songs["b"], self.answer = song(2), LookupError("study")
+        self.cfg.write_text(json.dumps(dict(json.loads(self.cfg.read_text(encoding="utf-8")), activity_tags=[])), encoding="utf-8")
+        self.assertIn("no activity tag “study”", self.go(600)[0]["text"])
+        self.assertEqual(len(A.rules()), 1, "the rule stays on the page")
+
+    def test_the_page(self):
+        ctx, bad = Ctx(), dict(TAG, then=[{"type": "tag", "name": "Run"}])
+        self.assertIn("no activity tag", P.act("save", {"rule": bad, "confirmed": True}, ctx)[1]["error"])
+        r = self.add(TAG)
+        self.go()
+        self.assertEqual(P.act("untag", {"id": r["id"], "confirmed": True}, ctx)[0], 404)
+        self.songs["a"] = song(1)
+        self.go(300)
+        self.assertEqual(P.get()["data"]["rules"][0]["tagged"]["tag"], "study")
+        with self.assertRaises(_Confirm) as c:
+            P.act("untag", {"id": r["id"]}, ctx)
+        self.assertIn("Take “study” off", str(c.exception))
+        self.answer = RuntimeError("the tag jobs are running")
+        self.assertEqual(P.act("untag", {"id": r["id"], "confirmed": True}, ctx)[0], 409)
+        self.answer = {"changed": 1, "alone": 0}
+        with mock.patch.object(A, "choices", return_value={}):
+            code, d = P.act("untag", {"id": r["id"], "confirmed": True}, ctx)
+        self.assertEqual((code, d["data"]["rules"][0]["tagged"]), (200, None))
 
 
 class Jobs(Base):
