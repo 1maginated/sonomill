@@ -19,7 +19,8 @@
 "use strict";
 (function () {
   const BASEKEY = "sono.look", WHO = "sono.look.who", root = document.documentElement;
-  // 21 Dec 2026 (roadmap 59 part 2): four drawn wallpapers in Sonomill's own style first (tools/wallpapers.py), then the photos
+  // 21 Dec 2026 (roadmap 59 part 2): every built-in wallpaper is drawn by tools/wallpapers.py. Dusk, Fern and Night city were
+  // redrawn on 22 Dec under the names they had, so a look saved with one of them shows the new drawing.
   const WALLS = { none: "Plain", "orbit-night": "Orbit, ink", "orbit-paper": "Orbit, paper", "groove-kiln": "Groove, kiln",
     "groove-rose": "Groove, rose", dusk: "Dusk", fern: "Fern", city: "Night city" };
   const DEF = { theme: "auto", wall: "none", glass: 60, large: false, calm: false };
