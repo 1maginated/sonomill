@@ -299,6 +299,9 @@ with any check still to run on the server named.
     runs, with the name of a Sonomill script but other contents, gets a row in the health checks that names the file
     and says what to do. The copies that hold the owner's own playlist addresses (sync.ps1, playlist.ps1) are left out.
     Done when an old copy shows up there within a day. After the health checks have moved (31b). (Should)
+    **Built** (22 Dec): the health check "old script copies" (`sonomill/ops/old_copies.py`) compares by text, also for scripts
+    a Windows task runs from another folder, and docs/UPDATING.md says what to do. A comment "sonomill: keep this copy"
+    silences one that was changed on purpose. What it finds on the owner's server **[PC]**.
 
 **Theme D. Personal features out of the repo** (owner, 14 Dec: high priority)
 
@@ -345,8 +348,8 @@ with any check still to run on the server named.
          card says the server isn't doing it. The first real read then failed for all three, with only an exception's
          name to go by, and waited a week: a failed read is now tried again after 10 minutes, then 30, 2 hours, 6 hours
          and daily, the old data stays, and the card says what the service answered and when the next try is. One real
-         read of each on the server **[PC]**. Next, once
-         the health checks have moved (31b): a row in the admin's health checks, so the admin hears of it as well.
+         read of each on the server **[PC]**. The
+         admin hears of it too since 22 Dec: the health check "taste sources" warns when a read is over an hour late.
 
 **Theme E. Listener accounts and the listener page**
 

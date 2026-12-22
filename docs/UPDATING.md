@@ -189,6 +189,24 @@ Start-ScheduledTask 'Navidrome Dashboard'; Start-ScheduledTask 'Sonomill Listene
 
 Go back to the main branch with `git checkout main` once the fix is out.
 
+### Old copies of Sonomill's scripts
+
+A server that began before Sonomill had its own scheduler can still run copies of a few scripts from the music folder, or from
+another folder a scheduled task names. Updates replace the files in the app folder only, so such a copy stays as old as the day
+it was made. The health check "old script copies" names each one; `python -m sonomill.ops.old_copies` prints where they are.
+
+For each file it names, first save a copy of it somewhere else. Then:
+
+- **A `.py` script** (`daily-mixes.py`, `prune-removed.py`): replace it with the file of the same name from the app folder. That
+  file is a few lines that start the app's own code, so later updates reach it. It finds the app through `sonomill-home.txt`
+  beside it: one line with the app folder's path.
+- **`task-wrapper.ps1`**: compare the two files. If you never changed yours, replace it with the app folder's.
+- **A script you changed on purpose**: add a comment with `sonomill: keep this copy` to it, and the check leaves it alone.
+- **`sync.ps1` and `playlist.ps1` are never named, and must not be replaced**: yours hold your playlist addresses, the app's
+  files hold a placeholder, and downloads would stop.
+
+Watch the next run (`task-out.txt` in the music folder). To go back, put the saved file back.
+
 ### If git stops on `password-resets.json` or `update-check.json`
 
 Releases before December 2026 tracked two files the app rewrites, `password-resets.json` (forgot-password requests)
