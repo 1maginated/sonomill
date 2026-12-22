@@ -276,6 +276,8 @@ with any check still to run on the server named.
     cover checks (#331, the CPU check still verifies a hosted verdict). Each follows the order only when a cloud service
     is in its row, so nothing changes until the owner puts one there. Next: the compare before Gemini goes first
     (`python -m sonomill.models.compare --url <hosted address> --models <model>`, server), then real runs **[PC]**.
+    *Built 22 Dec:* a hosted service's address, model and key go in one row in Settings > AI models, and Services & keys
+    links there while a key has no address (PR #357).
 
 **Theme C. Alerts and health**
 
@@ -340,6 +342,8 @@ with any check still to run on the server named.
 40b. Request any album or artist in Find (added 17 Dec): Find also searches MusicBrainz for music that isn't on the
      server. A listener asks for an album, an admin approves, and it arrives through the sources in 52 to 54. Done when
      an approved request shows up in the library. (Could)
+     **Built** (22 Dec, PR #348): Find has an Albums chip; an admin's OK sends the whole album through the request
+     queue. Browser check and one real album **[PC]**.
 43. Browser songs show under Now playing as soon as they start (bug, owner 14 Dec): Web Scrobbler's "playing now" ping is
     ignored today, so a browser song appears only after the listen is sent, about halfway through. Also check on the
     server that the listen receiver runs and Web Scrobbler's token still matches after the 14 Dec folder switch **[PC]**.
@@ -416,25 +420,33 @@ with any check still to run on the server named.
     slow load, is PR #318 (merged 21 Dec).
 
 70. Artist recognition (owner's notes, 21 Dec, on beta.41: "the artist recognition isn't so good, it got Drake though").
-    Which screen this is about is asked of the owner (song identification on Library > Health, the artist names on
-    Library > Following, or the artist tags of downloaded songs). Then: a sample of misses from that screen, and a fix
-    measured against it. (Should, once the screen is known)
+    The owner's screenshot shows Library > Following not finding Kendrick Lamar. (Should)
+    **Built** (22 Dec, PR #351): MusicBrainz limits how often it can be asked, and a failed look-up was shown as "no such
+    artist". It now says MusicBrainz didn't answer and offers Try again, an empty answer is asked again after ten
+    minutes, and other names and close spellings are searched too. Browser check **[PC]**.
 71. An easy way to install what Sonomill can't ship (owner's notes, 21 Dec: "an easy way to install or point you
-    somewhere if we can't distribute it"). Which program is asked of the owner. The pattern either way: where a feature
+    somewhere if we can't distribute it"). The owner's screenshot is fpcalc on Library > Recognise. The pattern: where a feature
     needs a program Sonomill can't bundle (restic, ffmpeg, Lidarr, a model), its screen says what is missing, gives the
     one install command for this computer (winget, Homebrew or apt) with a Copy button and the program's own download
     page, and checks again after. (Should)
+    **Built for fpcalc** (22 Dec, PR #352): a Get it button downloads the Chromaprint project's own release, checked
+    against a pinned SHA-256. One real download on Windows **[PC]**. The other programs follow when one is missed.
 72. Slowed and sped-up tags are not activity tags (owner's notes, 21 Dec: "more of a permanent tag by Sonomill than a
     custom tag you can seed"). The card sits on Library > Activity tags, whose other tags are seeded by hand. Move it to
     where Sonomill's automatic tags live (Library > Tagging), as a read-only line with the counts and a switch, and say
     on Activity tags that speed tags are automatic. Part of the dashboard audit (66). (Could)
+    **Built** (22 Dec, PR #355). Browser check **[PC]**.
 73. One kind of playlist in code (owner, 21 Dec: "a playlist is a playlist ... code wise there shouldn't actually be a
     difference"). The page no longer shows a "main" playlist (#342), but the code still has one: library-sync reads one
     playlist and names its list after the main playlist (Main Playlist, or FULL PLAYLIST V2 on the original server);
     prune's "fewer than 50 songs" guard and Discovery's "promote to main playlist" use it; and the original server's
     sync.ps1 reads its own link. Plan: library-sync reads every playlist of the owner, each becomes its own list named
     after it, prune guards each one, and Discovery promotes into a playlist the owner picks (the first one by default).
-    The songs keep one folder. sync.ps1 is retired first (Theme A). Owner's yes on the plan before it starts. (Should)
+    The songs keep one folder. sync.ps1 is retired first (Theme A). (Should)
+    **Built, waiting for the owner's merge** (22 Dec, PR #358): the sync reads every playlist, each has its own list and
+    its own read guard, and prune goes by all of them. Discovery needs no choice of playlist: "promoting" a song only
+    moves its file into the one shared folder. The original server's sync.ps1 keeps the old split until it is retired
+    (Theme A). A real install with two playlists **[PC]**.
 
 **Theme F. Setup and settings** (owner, 14 Dec: "most things should be configurable")
 
@@ -601,6 +613,8 @@ with any check still to run on the server named.
     tab; the music apps keep the password alone, since Navidrome has no second step. A lost phone: `python -m
     sonoweb.twostep off USERNAME` on the server. Design: docs/designs/two-step-56.md (later: who has it on, under
     Listeners > Access; a switch to require it for admins; passkeys). Browser check with a real app **[PC]**.
+    **Built** (22 Dec, PR #350): Listeners > Access shows who has it on, turns it off for a lost phone, and can require
+    it for admins (off by default). Passkeys stay an idea. Browser check **[PC]**.
 
 **Theme I. Brand and launch**
 
@@ -627,7 +641,7 @@ with any check still to run on the server named.
          Same site design and tokens, no new colours. (Should)
          *README part built 19 Dec:* the owner picked the README's three screenshots; they are now one designed
          banner (`docs/media/sonomill-banner.webp`, drawn by `design-system/scripts/readme-banner/banner.py`).
-         Still open: the website hero line and its cards.
+         *Hero line built 22 Dec* (PR #354): "The Navidrome companion." on two lines. Still open: the animated cards.
 11. Promo video, paused until about 19 Dec (PR #127). G4 launch waits for 31 and 11.
 48. Existing music libraries (owner, 16 Dec: "a section for users who already have music"). Today Mixes, genres and
     the tag jobs read MP3s only, cover and tag jobs touch only songs Sonomill added, and listeners can't share one
@@ -746,6 +760,8 @@ with any check still to run on the server named.
     the ticked ones are got; Lidarr's album monitoring and Plex's "choose tracks" work this way. The owner also asked
     whether an imported album's YouTube copies go: not yet, they stay next to it; 55 step 2 keeps the better copy and
     moves the plays and likes onto it. (Should)
+    **Step 4c built** (22 Dec, PR #356): both show the albums with their songs to tick. Albums already here or already
+    requested start unticked. With Lidarr on, albums go whole. Browser check **[PC]**.
 54. Send album requests to Lidarr: for people who already run Lidarr, hand requests and followed artists to it instead
     of downloading inside Sonomill. Done when a request made in Sonomill shows up in Lidarr. (Could)
     **Step 1 built** (18 Dec): the Lidarr connection and a command line to add an artist or want one album
@@ -760,6 +776,9 @@ with any check still to run on the server named.
     across an extension change on a real Navidrome (plan in docs/designs/quality-upgrades-55.md). Step 2 also answers the
     owner's question of 21 Dec: when an album is imported (53 step 4b/4c), its YouTube copies are swapped for the
     better files, not left beside them.
+    **Step 2 built** (22 Dec, PR #349): "Use the better copy" on Library > File check puts the better copy in the other
+    one's place, so plays, likes, playlists and the cover stay, with an Undo. It is a press per song; an import doesn't
+    swap by itself. One real swap on the owner's Navidrome **[PC]**.
 57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs
     it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
     (Navidrome's players already cover phones). The owner says keep out or plan it.
@@ -931,6 +950,16 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   packaged installs) and 46 (`update-check.json` shipped in the repo).
 - New item 37b: the Worker reports its version so the dashboard can say whether it's in step with the server. Alerts
   now record whether they reached ntfy (PR #198), and Get started shows whether the Worker is connected.
+
+### Changes this update (22 Dec 2026)
+
+- PRs #340 to #357 are merged. Built since the last update: 40b albums in Find (#348), 53 step 4c (#356), 55 step 2 (#349),
+  56's later parts (#350), 63's one place for a hosted service (#357), 70 (#351), 71 for fpcalc (#352) and 72 (#355).
+  73 is PR #358.
+- From the owner's marked-up pictures: Discovery at full width and no sideways scrollbar in the side menu (#353), and
+  31c's hero line (#354). The rest of the marked spots were already fixed.
+- Next in the cloud: 65b (preview the onboarding), then 69 steps 2 and 3 once Home is timed on the owner's server. #349
+  to #357 still need their browser checks **[PC]**.
 
 ### Changes this update (21 Dec 2026)
 
