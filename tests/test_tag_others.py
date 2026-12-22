@@ -293,8 +293,11 @@ class LibraryTaggingSwitch(_Tmp):
         self.song(MAIN, "c.mp3")
         self.libpatch = mock.patch.object(self.P._sp, "LIB", self.lib)
         self.libpatch.start()
+        self.alert = mock.patch("admin_alert.notify")      # a real alert went to a server's owner from here (22 Dec 2026)
+        self.alert.start()
 
     def tearDown(self):
+        self.alert.stop()
         self.libpatch.stop()
         super().tearDown()
 

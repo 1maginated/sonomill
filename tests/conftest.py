@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parent))
+import _own_copy  # noqa: E402,F401  (on a server the tests run in a copy of the app)
 
 if not os.environ.get("SONOMILL_TEXTDET_MODEL"):
     try:
