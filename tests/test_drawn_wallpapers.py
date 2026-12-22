@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 WALL = ROOT / "sonoweb" / "static" / "wall"
-DRAWN = ("orbit-night", "orbit-paper", "groove-kiln", "groove-rose")
+DRAWN = ("orbit-night", "orbit-paper", "groove-kiln", "groove-rose", "dusk", "fern", "city")
 
 
 def page_walls():
@@ -26,8 +26,23 @@ class Walls(unittest.TestCase):
         for n in names[1:]:
             self.assertTrue((WALL / (n + ".jpg")).is_file(), n)
             self.assertIn(n, lookweb.WALLS)
-        for n in DRAWN:
-            self.assertIn(n, names)
+        self.assertEqual(sorted(names[1:]), sorted(DRAWN))          # nothing offered that the script doesn't draw
+
+    def test_a_look_saved_with_an_old_picture_shows_the_new_drawing(self):
+        """Dusk, Fern and Night city were redrawn on 22 Dec 2026 under the names they had: a saved choice still counts, on
+        the account and in the browser, and the picture behind it is this script's drawing."""
+        import wallpapers
+        from PIL import Image, ImageChops, ImageStat
+        from sonoweb import lookweb
+        for n in ("dusk", "fern", "city"):
+            self.assertEqual(lookweb.clean({"wall": n})["wall"], n)
+            self.assertIn(n, page_walls())
+            with tempfile.TemporaryDirectory() as d:
+                wallpapers.main(["--size", "480x300", "--out", d, n])
+                with Image.open(Path(d) / (n + ".jpg")) as a, Image.open(WALL / (n + ".jpg")) as b:
+                    small = [im.convert("RGB").resize((48, 30), Image.BOX) for im in (a, b)]
+                off = ImageStat.Stat(ImageChops.difference(*small)).mean
+                self.assertLess(max(off), 6, n)
 
     def test_drawn_set_is_light_to_load(self):
         css = (ROOT / "sonoweb" / "static" / "style.css").read_text(encoding="utf-8")
