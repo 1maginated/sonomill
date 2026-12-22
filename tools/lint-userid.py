@@ -1,8 +1,8 @@
 r"""lint-userid.py (21 Nov 2026, multi-user slice 2, docs/MULTI_USER_PLAN.md 5.5): static check that every read of
 Navidrome's per-user tables names a user.
 
-    python lint-userid.py            list offenders in the live scripts; exit 1 if any
-    python lint-userid.py --all      also scan one-off and backtest scripts (report only)
+    python tools/lint-userid.py            list offenders in the live scripts; exit 1 if any
+    python tools/lint-userid.py --all      also scan one-off and backtest scripts (report only)
 
 A statement passes when `user_id` (or ndread.plays / ndread.annotations) appears within its next few lines, or when the
 line or one of the two lines above carries the marker `all-users` with a reason (song identity, server-state probes).
@@ -11,7 +11,8 @@ Read-only; it never imports the scripts it checks.
 import re, sys
 from pathlib import Path
 
-import sonopaths
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import sonopaths  # noqa: E402
 
 TABLES = re.compile(r"\b(from|join)\s+(scrobbles|annotation|playqueue)\b", re.I)
 # 21 Nov 2026 (listener isolation): every read of the song table names the user's own library (ndread.lib_sql), or is a

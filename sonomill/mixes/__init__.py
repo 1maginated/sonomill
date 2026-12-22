@@ -4,7 +4,8 @@ song (`brain`), its playlist registry (`brain_lists`), Daily - Radio (`radio`), 
 video mix or talk (`video_mixes`) and the owner's hand-made smart lists on a shared server (`owner_pool`).
 
 These used to be daily-mixes.py, mixplan.py, mixrefresh.py, freshness.py, brain.py, brainreg.py, radio.py, brain_radio.py,
-mixlist.py and nsp-pool.py in the app folder. Each keeps its old file name as a few lines. Run by name, it runs the module.
+mixlist.py and nsp-pool.py in the app folder. calibrate.py, flow.py, playlistbox.py (the playlist box) and skew-report.py joined
+them on 22 Dec 2026. Each keeps its old file name as a few lines. Run by name, it runs the module.
 Imported by its old name, it hands over the module, unlike the stand-ins of the earlier areas: the original server runs its
 own copy of daily-mixes.py from its music folder, and that copy imports these by their old names. The scheduler and
 `sonomill script` run the module directly (sonomill/moved.py).

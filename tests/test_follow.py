@@ -189,7 +189,7 @@ class MbGetMaxAgeTest(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-mbage-"))
         self.old = os.environ.get("SONO_MB_CACHE")
         os.environ["SONO_MB_CACHE"] = str(self.tmp / "mb.sqlite")
-        import extsources
+        from sonomill.fetch import extsources
         self.es = extsources
         self.saved = (extsources._http_get, extsources._clock, extsources._sleep)
         self.now = 1_000_000.0

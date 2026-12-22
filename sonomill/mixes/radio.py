@@ -267,7 +267,7 @@ def draw(day, recent_radio=(), count=40, model="auto", weight=0.5, now=None, det
     # (blended with the library) plus 10 points, so a few days of one genre cannot snowball. RADIO_CALIBRATE=0 = as before.
     gcap, cnote = None, ""
     try:
-        import calibrate
+        from sonomill.mixes import calibrate
         if calibrate.ENABLED:
             tags = calibrate.library_genres(_sp.MUSIC / "daily-mixes-cache.json")   # the Genre field, Gym included
             genres_of = {i: (tags.get(i) or res.get(i, {}).get("genres") or []) for i in ids}
@@ -331,7 +331,7 @@ def _track_path(sid):
         return STORE_PREFIX + sid + ".mp3"
     if not _YT_ID.fullmatch(sid):                     # 30 Nov 2026: a SoundCloud / Bandcamp song lives under Sources/
         try:
-            import extsources
+            from sonomill.fetch import extsources
             rel = extsources.library_rel(sid)
             if rel:
                 return rel

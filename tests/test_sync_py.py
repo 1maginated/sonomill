@@ -44,7 +44,8 @@ class FakeYT:
 class SyncPyTest(unittest.TestCase):
     """22 Dec 2026 (roadmap 73): every playlist of the owner's is read, downloaded and listed the same way."""
     def setUp(self):
-        import sync, sources
+        from sonomill.fetch import sync
+        from sonomill.fetch import sources
         self.sync, self.sources = sync, sources
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-syncpy-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
@@ -203,7 +204,7 @@ class SyncPyTest(unittest.TestCase):
     def test_prune_stops_when_no_playlist_was_ever_read(self):
         import contextlib, io
         from _fixtures import load_script
-        prune = load_script("prune-removed.py", "prune_removed_73")
+        prune = load_script("sonomill/fetch/prune_removed.py", "prune_removed_73")
         self.sync.FOLDER.mkdir(parents=True)
         (self.sync.FOLDER / (IDS[0] + ".mp3")).write_bytes(b"x")
         self.links = {}                                                  # links lost, and no accepted read either

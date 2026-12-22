@@ -38,7 +38,7 @@ SECRETS = Path(os.environ.get("SONO_USERS_SECRETS") or HERE / "users.secrets.jso
 USERS_DIR = Path(os.environ.get("SONO_USERS_DIR") or sonopaths.DIGEST / "users")
 
 # Per-user state, relative to state_dir() (plan 5.2). users-migrate.py copies exactly these for the owner. Feeds that carry a
-# user field (nowplaying*.jsonl, streams.jsonl, youtube-listens.jsonl) and shared caches (lfm-cache.json, genre, artist,
+# user field (nowplaying*.jsonl, streams.jsonl, youtube-listens.jsonl) and shared caches (similar-artists.json, genre, artist,
 # embeddings, mix-exclude) stay in digest\ for everyone. Globs are allowed.
 PER_USER_STATE = [
     "discovery/state.json", "discovery/plan-*.tsv", "discovery/trial-mix.tsv", "discovery/trial-mix.m3u",

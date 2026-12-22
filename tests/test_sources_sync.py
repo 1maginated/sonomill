@@ -30,7 +30,7 @@ def fake_users(tmp, settings, cap=3):
 class SyncTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-sources-"))
-        self.s = load_script("sources.py", "sources_under_test")
+        self.s = load_script("sonomill/fetch/sources.py", "sources_under_test")
         self.s.SOURCES_DIR = self.tmp / "sources"
         self.s.SPACE_STATUS = self.s.SOURCES_DIR / "space-status.json"
         self.s.ID_LOCK_DIR = self.tmp / "locks"
@@ -119,7 +119,7 @@ class SyncTest(unittest.TestCase):
 class MirrorNameTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-mirror-name-"))
-        self.s = load_script("sources.py", "sources_mirror_names_under_test")
+        self.s = load_script("sonomill/fetch/sources.py", "sources_mirror_names_under_test")
         self.library = self.tmp / "library"
         self.store = self.library / "_store"
         self.store.mkdir(parents=True)
@@ -167,7 +167,7 @@ class MirrorNameTest(unittest.TestCase):
 class SpaceRowTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-space-row-"))
-        self.fh = load_script("feedhealth.py", "feedhealth_under_test")
+        self.fh = load_script("sonomill/ops/feedhealth.py", "feedhealth_under_test")
         self.status = self.tmp / "space-status.json"
 
     def tearDown(self):

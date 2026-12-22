@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "dashboard"))
 from sonomill.settings import exposure as X  # noqa: E402
-import publicpath  # noqa: E402
+from sonomill.ops import publicpath  # noqa: E402
 import sonopaths  # noqa: E402
 from panels import exposure as P  # noqa: E402
 from sonoweb import settings as SW  # noqa: E402

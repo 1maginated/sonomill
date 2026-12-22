@@ -9,6 +9,8 @@ A rule has one "when" and one or more "then":
                   whether it failed, finished or either. "Failed" fires on the first failure after a good run, not on each retry
   then  playlist  add the new songs to a playlist in Navidrome by name, made if it isn't there. Songs are only ever added. A
                   smart playlist, or one that a list file fills, is refused
+        tag       give the new songs one of the admin's activity tags (activity_tags.tag_songs: the same writer, rules for songs
+                  Sonomill didn't add, and way back as the nightly tag job). "Take the tag off" on the page undoes the last time
         alert     a message to the phone alerts and webhook set in Settings > Services & keys. It names the songs or the job
         job       start the library sync or the backup (scheduler.RUN_NOW), where the built-in scheduler runs the jobs. A rule starts
                   a job at most once an hour, so two rules can't chase each other
@@ -18,8 +20,7 @@ is needed on any kind of install; with no rule switched on it does nothing at al
 rule on only notes the songs already there, so a rule never fires for old songs.
 
 State: digest\automations-state.json: the songs and job runs already seen, what is still to do (an action that failed is tried again
-for a day) and the last LOG_KEEP results, which the page shows. It never writes a song or a tag; Discovery's trial songs count
-once they are kept.
+for a day) and the last LOG_KEEP results, which the page shows. Discovery's trial songs count once they are kept.
 
   python -m sonomill.ops.automations show     the rules and what they did lately
   python -m sonomill.ops.automations run      one check now
@@ -38,15 +39,15 @@ from pathlib import Path
 CONFIG = Path(str(sonopaths.CONFIG_FILE))
 STATE = Path(str(sonopaths.DIGEST)) / "automations-state.json"
 CHECK_S = 300
-MAX_RULES, MAX_THEN = 30, 3
+MAX_RULES, MAX_THEN = 30, 4
 ALBUM_MIN = 4
-GENRE_WAIT_S = 3 * 86400          # a new song without a genre waits this long for the genre rules: genres are often written later
+GENRE_WAIT_S = 3 * 86400          # genre rules look at a new song again for this long: its real genres are often written later
 RETRY_S = 86400                   # an action that failed is tried again for this long
 JOB_GAP_S = 3600
 PLAYLIST_MAX = 500                # songs one check adds to a playlist
 LOG_KEEP = 40
 TRIAL = "Discovery Trial/"
-WHENS, THENS, OUTCOMES = ("songs", "job"), ("playlist", "alert", "job"), ("failed", "finished", "any")
+WHENS, THENS, OUTCOMES = ("songs", "job"), ("playlist", "tag", "alert", "job"), ("failed", "finished", "any")
 WORDS = ("artist", "title", "album", "genre")
 
 
@@ -120,6 +121,13 @@ def check(rule):
             elif not name:
                 errors.append("Give the playlist a name.")
             then.append({"type": t, "name": name})
+        elif t == "tag":
+            name = _text(a.get("name"), 40)
+            if kind == "job":
+                errors.append("Only new songs can get a tag.")
+            elif not name:
+                errors.append("Pick an activity tag.")
+            then.append({"type": t, "name": name})
         elif t == "job":
             if a.get("job") not in startable():
                 errors.append("Only the library sync and the backup can be started by a rule.")
@@ -132,6 +140,22 @@ def check(rule):
         errors.append("Pick what the rule does.")
     out["then"] = then
     return out, errors
+
+
+def tags():
+    """The activity tags a rule can give, from Library > Activity tags."""
+    import activity_tags
+    return activity_tags.tag_names(_config())
+
+
+def tag_gone(rule):
+    """What is wrong with a rule's tag, or "" when it is there (or the rule gives none)."""
+    name = next((a["name"] for a in rule["then"] if a["type"] == "tag"), None)
+    if name is None or name.casefold() in {t.casefold() for t in tags()}:
+        return ""
+    if name.casefold() == "gym":
+        return "Give the Gym tag a playlist or example songs first (Library > Activity tags)."
+    return "There is no activity tag “%s”. Make it first (Library > Activity tags)." % name
 
 
 def save(rule=None, remove=None, path=None):
@@ -190,7 +214,7 @@ def describe(rule):
     else:
         head = "When %s %s" % (job_title(w["job"]) if w.get("job") else "any job",
                                {"failed": "fails", "finished": "finishes", "any": "ends"}[w["outcome"]])
-    does = {"playlist": lambda a: "add them to “%s”" % a["name"], "alert": lambda a: "send a phone alert",
+    does = {"playlist": lambda a: "add them to “%s”" % a["name"], "tag": lambda a: "tag them “%s”" % a["name"], "alert": lambda a: "send a phone alert",
             "job": lambda a: "start %s" % job_title(a["job"])}
     return "%s, %s." % (head, " and ".join(does[a["type"]](a) for a in rule["then"]))
 
@@ -212,7 +236,7 @@ def _write_state(st):
 def library_songs():
     """{song key: {id, title, artist, album, albumartist, genres}} of the owner's own library, without Discovery's trial songs."""
     import ndread
-    import playlistbox
+    from sonomill.mixes import playlistbox
     import songkey
     import users
     con = ndread.connect(row_factory=None)
@@ -233,7 +257,7 @@ def library_songs():
 
 def matches(when, song, album_sizes):
     """Does one new song fit a "songs" rule?"""
-    import playlistbox
+    from sonomill.mixes import playlistbox
     norm = playlistbox.norm
     for k in ("artist", "title", "album"):
         if when.get(k):
@@ -250,19 +274,37 @@ def _album(song):
 
 
 def new_songs(st, songs, now):
-    """-> (new keys, keys that waited for a genre and have one now). Updates what the state has seen."""
+    """-> (new keys, keys of lately arrived songs whose genres changed since the last check). Updates what the state has seen.
+
+    A YouTube song usually arrives with the genre "Music" and gets its real ones that night, so having a genre says nothing:
+    every new song is kept in "waiting" for GENRE_WAIT_S as {since, genres, done: the genre rules that took it}."""
     if not isinstance(st.get("songs"), list):                 # the first check: what is here already isn't new
         st["songs"], st["waiting"] = sorted(songs), {}
         return [], []
-    seen = set(st["songs"])
-    waiting = {k: t for k, t in (st.get("waiting") or {}).items() if k in songs and now - float(t) < GENRE_WAIT_S}
-    ready = [k for k in waiting if songs[k]["genres"]]
+    seen, waiting, changed = set(st["songs"]), {}, []
+    for k, w in (st.get("waiting") or {}).items():
+        w = w if isinstance(w, dict) else {"since": w, "genres": [], "done": []}      # 41f step 1 kept only the time
+        if k not in songs or now - float(w["since"]) >= GENRE_WAIT_S:
+            continue
+        if songs[k]["genres"] != w["genres"]:
+            changed.append(k)
+        waiting[k] = dict(w, genres=songs[k]["genres"])
     fresh = [k for k in songs if k not in seen]
-    for k in ready:
-        waiting.pop(k)
-    waiting.update({k: now for k in fresh if not songs[k]["genres"]})
+    waiting.update({k: {"since": now, "genres": songs[k]["genres"], "done": []} for k in fresh})
     st["songs"], st["waiting"] = sorted(seen | set(fresh)), waiting
-    return fresh, ready
+    return fresh, changed
+
+
+def _taken(st, rule, keys):
+    """The keys a genre rule hasn't had yet, noted as had."""
+    out = []
+    for k in keys:
+        w = st["waiting"].get(k)
+        if w is None or rule in w["done"]:
+            continue
+        w["done"] = w["done"] + [rule]
+        out.append(k)
+    return out
 
 
 def ended_jobs(st, last=None):
@@ -352,8 +394,43 @@ def _songs_text(songs):
     return "%d new song%s: %s%s" % (len(songs), "" if len(songs) == 1 else "s", ", ".join(names), " and %d more" % more if more else "")
 
 
+def tag_songs(name, keys):
+    import activity_tags
+    try:
+        got = activity_tags.tag_songs(name, keys, cfg=_config())
+    except LookupError:
+        raise NotNow(tag_gone({"then": [{"type": "tag", "name": name}]}) or "that tag isn't there") from None
+    n, alone = got["changed"], got["alone"]
+    return "%d song%s tagged “%s”%s" % (n, "" if n == 1 else "s", name,
+                                       ". %d left alone: Sonomill didn't add them (Library > Tagging)" % alone if alone else "")
+
+
+def last_tagged(st, rule):
+    """The newest result of a rule that gave a tag and hasn't been taken back, or None."""
+    return next((r for r in st.get("log") or [] if isinstance(r, dict) and r.get("rule") == rule and r.get("tagged")), None)
+
+
+def untag(rule):
+    """Take the tag off the songs a rule tagged last, only where Sonomill wrote it. -> (how many files, the tag), or None."""
+    import activity_tags
+    from config_lock import lock_config
+    with lock_config(STATE):
+        st = _state()
+        row = last_tagged(st, rule)
+        if row is None:
+            return None
+        name, keys = row["tagged"]["tag"], row["tagged"]["keys"]
+        n = activity_tags.tag_songs(name, keys, on=False, cfg=_config())["changed"]
+        row.pop("tagged")
+        _log(st, time.time(), rule, "“%s” taken off %d song%s again" % (name, n, "" if n == 1 else "s"), True)
+        _write_state(st)
+    return n, name
+
+
 def _do(action, item, st, now):
     """Run one action. -> a sentence for the log."""
+    if action["type"] == "tag":
+        return tag_songs(action["name"], item.get("keys") or [])
     if action["type"] == "playlist":
         n = add_to_playlist(action["name"], item["ids"][:PLAYLIST_MAX])
         return "%d song%s added to “%s”" % (n, "" if n == 1 else "s", action["name"])
@@ -368,9 +445,9 @@ def _do(action, item, st, now):
     return "%s asked to start" % job_title(action["job"])
 
 
-def _log(st, now, rule, text, ok):
+def _log(st, now, rule, text, ok, **more):
     rows = st.get("log") if isinstance(st.get("log"), list) else []
-    st["log"] = ([{"at": int(now), "rule": rule, "text": text[:300], "ok": ok}] + rows)[:LOG_KEEP]
+    st["log"] = ([dict(more, at=int(now), rule=rule, text=text[:300], ok=ok)] + rows)[:LOG_KEEP]
 
 
 def run(now=None, songs=None, last=None, do=None):
@@ -390,16 +467,19 @@ def run(now=None, songs=None, last=None, do=None):
         if any(r["when"]["type"] == "songs" for r in on):
             songs = library_songs() if songs is None else songs
             if songs:                                         # an empty answer is a library that isn't there, not a deleted one
-                fresh, ready = new_songs(st, songs, now)
+                fresh, changed = new_songs(st, songs, now)
                 sizes = {}
                 for s in songs.values():
                     sizes[_album(s)] = sizes.get(_album(s), 0) + 1
                 for r in on:
                     if r["when"]["type"] != "songs":
                         continue
-                    hit = [songs[k] for k in fresh + (ready if r["when"].get("genre") else []) if matches(r["when"], songs[k], sizes)]
+                    genre = r["when"].get("genre")
+                    hit = [k for k in fresh + (changed if genre else []) if matches(r["when"], songs[k], sizes)]
+                    hit = _taken(st, r["id"], hit) if genre else hit
                     if hit:
-                        item = {"rule": r["id"], "ids": [s["id"] for s in hit], "text": _songs_text(hit), "level": "ok"}
+                        got = [songs[k] for k in hit]
+                        item = {"rule": r["id"], "ids": [s["id"] for s in got], "keys": hit, "text": _songs_text(got), "level": "ok"}
                         todo += [dict(item, action=a, since=now) for a in r["then"]]
         if any(r["when"]["type"] == "job" for r in on):
             for name, ok, why, was_ok in ended_jobs(st, last):
@@ -415,7 +495,9 @@ def run(now=None, songs=None, last=None, do=None):
         live, left, done = {r["id"] for r in on}, [], 0
         for item in [t for t in st.get("todo") or [] if isinstance(t, dict) and t.get("rule") in live] + todo:
             try:
-                _log(st, now, item["rule"], do(item["action"], item, st, now), True)
+                a = item["action"]
+                more = {"tagged": {"tag": a["name"], "keys": item.get("keys") or []}} if a["type"] == "tag" else {}
+                _log(st, now, item["rule"], do(a, item, st, now), True, **more)
                 done += 1
             except Exception as e:
                 why = str(e) if isinstance(e, NotNow) else "%s: %s" % (type(e).__name__, str(e)[:120])
@@ -441,7 +523,7 @@ def idle(st=None):
 def choices():
     """What the page offers to pick from: genres in the library (most used first), the playlists songs can be added to and the jobs
     that ran lately. Each list is empty when it can't be read; typing a name works all the same."""
-    out = {"genres": [], "playlists": [], "jobs": [], "start": [{"name": n, "title": job_title(n)} for n in startable()]}
+    out = {"genres": [], "playlists": [], "jobs": [], "tags": [], "start": [{"name": n, "title": job_title(n)} for n in startable()]}
     try:
         count = {}
         for s in library_songs().values():
@@ -460,6 +542,10 @@ def choices():
                 (ndread.user_id(users.OWNER_UID, con),))]
         finally:
             con.close()
+    except Exception:
+        pass
+    try:
+        out["tags"] = tags()
     except Exception:
         pass
     try:

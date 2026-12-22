@@ -36,7 +36,7 @@ def source_counts(uid, srcmod=None):
         return None, None
     if srcmod is None:
         try:
-            import sources as srcmod
+            from sonomill.fetch import sources as srcmod
         except Exception:
             return None, None
     held = set()

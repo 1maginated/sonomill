@@ -64,7 +64,7 @@ def _write(path, mutate, tag):
 
 # ------------------------------------------------------------------------------------------------------------ read
 def _free(path):
-    import diskguard
+    from sonomill.ops import diskguard
     try:
         return round(diskguard.free_gb(path), 1)
     except OSError:
@@ -85,7 +85,7 @@ def folders():
 
 
 def guard():
-    import diskguard
+    from sonomill.ops import diskguard
     return diskguard.settings()
 
 

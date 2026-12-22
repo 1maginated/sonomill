@@ -1676,7 +1676,7 @@ def direct_route(host):
     if not S.web().get("direct_page", True) or not host.split(":")[0].endswith(".ts.net"):
         return out
     try:
-        import publicpath
+        from sonomill.ops import publicpath
         name, port = publicpath._host(), publicpath.PORT_FILE.read_text(encoding="utf-8").strip()
         if name and re.fullmatch(r"[0-9]{2,5}", port) and publicpath.FLAG.exists():
             out["direct"] = "https://%s:%s%s/" % (name, port, base())

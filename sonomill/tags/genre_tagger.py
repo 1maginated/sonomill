@@ -340,6 +340,19 @@ def tempo_external():
 TEMPO_VALUES = set()
 
 
+def activity_labels():
+    """22 Dec 2026 (roadmap 41f): the admin's activity tags apart from Gym, lower case. An automation can put one on a new song
+    before this tagger has seen it: it says when the song fits, not its genre, so the song still gets classified and keeps it."""
+    try:
+        import activity_tags
+        return {n.casefold() for n in activity_tags.tag_names(json.loads(Path(_sp.CONFIG_FILE).read_text(encoding="utf-8-sig")))} - {"gym"}
+    except Exception:
+        return set()
+
+
+ACTIVITY = set()
+
+
 def tag_values(rec):
     """What goes into the Genre tag: up to 3 genres + styles (5 total, de-duplicated) + Gym (unless GYM_EXTERNAL)."""
     vals = []
@@ -397,7 +410,7 @@ def _source_meta(vid):
     """30 Nov 2026: metadata for a SoundCloud / Bandcamp song (extsources.py) from its own sidecar, in fetch_yt_meta's
     shape, so no YouTube lookup is made by a name that is not a YouTube id. None for a YouTube id or without a sidecar."""
     try:
-        import extsources
+        from sonomill.fetch import extsources
     except Exception:
         return None
     if not extsources.is_source_key(vid):
@@ -913,7 +926,8 @@ def run(args):
     log("Seed playlist: %d songs matched%s." % (len(seed_ids), (" (" + seed_err + ")") if seed_err else ""))
     if len(seed_ids) < 8:
         log("Fewer than 8 matched Gym Seed songs; seed tracks remain explicit positives, but they cannot calibrate expansion yet.")
-    global GYM_EXTERNAL, TEMPO_VALUES
+    global GYM_EXTERNAL, TEMPO_VALUES, ACTIVITY
+    ACTIVITY = activity_labels()
     GYM_EXTERNAL = gym_external()
     TEMPO_VALUES = tempo_external()
     if GYM_EXTERNAL:
@@ -943,7 +957,7 @@ def run(args):
                 upgrade.append(vid)
             continue
         existing = read_tags(p)["genre"]
-        real = [g for g in existing if g.strip().lower() not in JUNK_GENRES]
+        real = [g for g in existing if g.strip().lower() not in JUNK_GENRES and g.strip().casefold() not in ACTIVITY]
         if real and vid not in results and not args.overwrite and not _platform_genre_only(vid, real):
             key = ", ".join(real)
             skipped[key] = skipped.get(key, 0) + 1
@@ -1192,6 +1206,13 @@ def run(args):
                 log("Could not read tags of %s: %s" % (vid, e))
                 continue
             values = [g for g in values if g.lower() not in TEMPO_VALUES] + have_tempo[:1]
+        if ACTIVITY:              # keep the activity tags the file has, also the first time the song gets its genres
+            try:
+                have = [g for g in read_tags(files[vid])["genre"] if g.casefold() in ACTIVITY]
+            except Exception as e:
+                log("Could not read tags of %s: %s" % (vid, e))
+                continue
+            values = list(values) + [g for g in have if g.casefold() not in {v.casefold() for v in values}]
         try:
             write_logged(files[vid], vid, values, changes_f, run_id)
         except Exception as e:

@@ -83,7 +83,7 @@ def _con():
 
 
 def _ytdlp_json(args, timeout=60):                  # replaced in tests
-    import sources
+    from sonomill.fetch import sources
     r = subprocess.run(sources._cmd(["--encoding", "utf-8", "-J", "--flat-playlist", "--no-warnings"] + args),
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     return json.loads(r.stdout) if r.stdout.strip().startswith("{") else {}

@@ -68,7 +68,8 @@ def _sig(p):
 def _mods():
     global users, sources
     if users is None or sources is None:
-        import users as u_mod, sources as s_mod
+        import users as u_mod
+        from sonomill.fetch import sources as s_mod
         users = users or u_mod
         sources = sources or s_mod
     return users, sources
@@ -220,8 +221,10 @@ def build():
     try:
         import ndread   # 21 Nov 2026: shared recent snapshot and sonopaths.NDB (review items 3-4)
         con = ndread.connect(row_factory=None)
-        lib, lib_args = ndread.lib_sql("", None, con)   # 21 Nov 2026 (listener isolation): this user's own library only
-        path = dict(con.execute("select id, path from media_file where" + lib, lib_args))
+        from sonomill.audio.mix_detect import every_song   # 22 Dec 2026: mix-detect reads every listener's library
+        path = {r[0]: r[1] for r in every_song(con)}
+        lib, lib_args = ndread.lib_sql("", None, con)   # the anime edits below: the owner's library only, as before
+        path.update(con.execute("select id, path from media_file where" + lib, lib_args))
         meta = con.execute("select id, title, artist, duration from media_file where missing = 0 and" + lib, lib_args).fetchall()
         con.close()
     finally:

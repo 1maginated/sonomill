@@ -38,7 +38,7 @@ class ReadWithoutCookies(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-ck-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.s = load_script("sources.py", "sources_cookies_under_test")
+        self.s = load_script("sonomill/fetch/sources.py", "sources_cookies_under_test")
         self.s.COOKIE_NOTE = self.tmp / "cookies-status.json"
         self.s.sonopaths = types.SimpleNamespace(ytdlp_cookie_args=lambda: ["--cookies-from-browser", "firefox"],
                                                  YTDLP_COOKIES="firefox", MUSIC=self.tmp)

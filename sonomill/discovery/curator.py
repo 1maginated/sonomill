@@ -750,7 +750,7 @@ def apply_vetoes(slate, rejected, local_only, notes):
 def flow_order(c):
     """Reorder one list for smooth transitions (flow.py): same songs, better order. On any problem the ranked order stays."""
     try:
-        import flow
+        from sonomill.mixes import flow
         tracks = ["curator/%s.mp3" % s for s in c["songs"]]
         arc = ARC.get(c["type"])
         before = flow.quality(tracks)

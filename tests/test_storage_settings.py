@@ -17,7 +17,7 @@ for p in (ROOT, ROOT / "dashboard"):
         sys.path.insert(0, str(p))
 
 from sonomill.ops import backup     # noqa: E402
-import diskguard                   # noqa: E402
+from sonomill.ops import diskguard                   # noqa: E402
 import sonopaths                   # noqa: E402
 from sonomill.settings import storage as S       # noqa: E402
 import users                       # noqa: E402

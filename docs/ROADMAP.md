@@ -289,6 +289,13 @@ with any check still to run on the server named.
     *Built 14 Dec: Settings > Alerts (panels/alert_settings.py, config.json "alerts.checks"). Every check is on by
     default until the server check reports which ones are noisy; then those get "off" or "problems only" by default.*
 
+74. A warning for an old copy of a Sonomill script (22 Dec 2026). The owner's sync task ran its own copies of
+    daily-mixes.py and task-wrapper.ps1 from the music folder, 11 days behind the app, and nothing said so: mixes missed
+    eight updates and the taste sources were never read. Check: a script in the music folder, or one a scheduled task
+    runs, with the name of a Sonomill script but other contents, gets a row in the health checks that names the file
+    and says what to do. The copies that hold the owner's own playlist addresses (sync.ps1, playlist.ps1) are left out.
+    Done when an old copy shows up there within a day. After the health checks have moved (31b). (Should)
+
 **Theme D. Personal features out of the repo** (owner, 14 Dec: high priority)
 
 35. Remove what was only for the owner's own setup, each removal listed with why, on its own cleanup PR. **Built** 14 Dec:
@@ -327,6 +334,15 @@ with any check still to run on the server named.
          Extended streaming history); the browser sends only artist, title, play count and last play for songs of the
          last year, and it shapes mixes and Discovery like YouTube history. "Off by default" means off until the
          listener uploads, like every taste source; the admin can switch it off for everyone.
+    42f. Taste sources say when they were last read (found on the owner's server, 22 Dec 2026: Last.fm, MyAnimeList and
+         ListenBrainz showed as connected for 3 to 7 days, "in the next few minutes", and had never been read, because the
+         server's own copy of the sync lacked that step). (Should)
+         **Built** (22 Dec): each source on You > Taste sources shows its last read, and an hour after a read was due the
+         card says the server isn't doing it. The first real read then failed for all three, with only an exception's
+         name to go by, and waited a week: a failed read is now tried again after 10 minutes, then 30, 2 hours, 6 hours
+         and daily, the old data stays, and the card says what the service answered and when the next try is. One real
+         read of each on the server **[PC]**. Next, once
+         the health checks have moved (31b): a row in the admin's health checks, so the admin hears of it as well.
 
 **Theme E. Listener accounts and the listener page**
 
@@ -492,8 +508,11 @@ with any check still to run on the server named.
          **Step 1 built** (22 Dec): Settings > Schedule > Automations. When new songs arrive (by artist, title, album, genre
          or whole albums only) or a job fails or finishes, add the songs to a Navidrome playlist, send a phone alert, or start
          the sync or a backup (`sonomill/ops/automations.py`). The dashboard checks every 5 minutes, so it works the same with
-         the built-in scheduler and with Windows tasks. Followed playlists already sync by themselves. Step 2: a tag as an
-         action, through the activity tags' own writer and undo. Browser check and one rule on the real server **[PC]**.
+         the built-in scheduler and with Windows tasks. Followed playlists already sync by themselves.
+         **Step 2 built** (22 Dec): "Give them an activity tag" as an action, through the activity tags' own writer, with
+         "Take the tag off" for what a rule tagged last. Genre rules now look at a new song again for 3 days, because a
+         YouTube song arrives with the genre "Music" and gets its real genres that night. **Done** once an admin has made
+         a rule on the real server and the card was looked at in a browser **[PC]**.
 44. Admin first-run setup guide (owner, 15 Dec: "very simple onboarding for admins ... when the admin opens the admin
     dashboard for the first time"). Plan in [designs/admin-onboarding.md](designs/admin-onboarding.md), found by running a
     fresh install: a Get started page and Overview card that open by themselves only on a new install, with four required
@@ -612,6 +631,10 @@ with any check still to run on the server named.
     updater's next 15-minute run, so after a reload the page still showed the old version and nothing said an install
     was waiting. Now it starts the updater task at once on Windows, and Settings > Updates shows "queued, starts by" and
     then "Installing" until the run ends; the popup stays away meanwhile. (Should) **Built** (15 Dec, cloud queue).
+    47b. The backup before an update shows that it is working (seen on the owner's server, 22 Dec 2026: on a busy PC the
+         backup step took minutes instead of seconds, and Settings > Updates showed nothing in that time, so it looked
+         stuck). Show the step it is on, since when, and the backup's own progress, and say when a step takes much longer
+         than last time and that this is fine. (Could)
 46. `update-check.json` is tracked in git and copied into every new home (found 15 Dec, same kind as
     `password-resets.json`): untrack it, add it to `home.py`'s skip list, keep the server's own copy. (Should)
     **Built** (PR #186).
@@ -664,6 +687,9 @@ with any check still to run on the server named.
          names, so these stand-ins (and shared_collections.py) also work when imported. That copy misses every later
          change to the mixes: put the new daily-mixes.py stand-in in its place, with the owner's yes, and it follows
          the app from then on **[PC]**. Until then the stand-ins in this area can't go.
+         *Area 7, the rest, in small steps from 22 Dec.* Step 1: the song vectors (embed-songs, embed-opening and embed-compare)
+         in `sonomill/audio/`, and calibrate, flow, playlistbox and skew-report in `sonomill/mixes/`. From here on every
+         stand-in also works when it is imported by its old name.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
          Same site design and tokens, no new colours. (Should)
@@ -749,9 +775,9 @@ with any check still to run on the server named.
          `sonomill/tags/mixid.py` cuts a mix with no chapters at its silences and asks AcoustID about each part that no
          chapter names; Library > Recognise has "Songs inside your mixes" with a Listen to mixes button, and what it
          names counts like a named chapter. Only whole songs can be recognised, not ones a DJ cut or blended. Browser
-         check and a run on the real mixes **[PC]** (needs fpcalc and both AcoustID keys). Still open: the
-         nightly mix-detect reads the owner's library only, so a mix only another listener holds isn't found yet; and a
-         run against the real mixes on the server **[PC]** (`python -m sonomill.listening.mixsongs` shows what matched).
+         check and a run on the real mixes **[PC]** (needs fpcalc and both AcoustID keys). The nightly mix-detect reads
+         every enabled listener's library since 22 Dec, so a mix only a listener holds is found too. Still open: a run
+         against the real mixes on the server **[PC]** (`python -m sonomill.listening.mixsongs` shows what matched).
          Talk comes first (checked 18 Dec): a podcast or long talk video with chapters is classed as a mix too, but
          talkclass still judges it by sound (only a mix with mix words in its title counts as a music sign there), and
          step 2 takes talk out of the video mixes, so a talk file never reaches the mixes list or "mixed in". Step 3
@@ -778,6 +804,13 @@ with any check still to run on the server named.
 
 **Theme K. More sources** (added 17 Dec)
 
+75. Sonomill without a Last.fm key (22 Dec 2026). Since 1 December 2026 Last.fm answers read calls only for a key whose
+    owner pays for Last.fm Pro (error 33); sending plays stays free. Three places read it: the weekly discovery's similar
+    artists, a listener's Last.fm taste source, and the key's Test in Services & keys. (Must)
+    **Built** (22 Dec): discovery asks Deezer's public catalogue (`sonomill/discovery/neighbours.py`), with Last.fm only
+    as an extra for a Pro key; the Test, the key's help and the guides say what Last.fm wants. The taste source's message
+    and once-a-week retry come with 42f. Next: the first sign-in's listening history step and You > Taste sources put
+    ListenBrainz first and offer Last.fm only where the server's key works. One weekly plan on a short week **[PC]**.
 52. Sync Spotify, Tidal, Apple Music and Deezer playlists: paste a playlist link; Sonomill reads only its track list,
     through each service's own interface and within its terms, finds each song through today's sources and keeps it in
     step like a YouTube playlist. Get started (44) offers it once built. Done when a Spotify playlist stays in step in
@@ -822,7 +855,10 @@ with any check still to run on the server named.
     better files, not left beside them.
     **Step 2 built** (22 Dec, PR #349): "Use the better copy" on Library > File check puts the better copy in the other
     one's place, so plays, likes, playlists and the cover stay, with an Undo. It is a press per song; an import doesn't
-    swap by itself. One real swap on the owner's Navidrome **[PC]**.
+    swap by itself. The swap and its Undo were tried on beta 43 (22 Dec) and the main library was right at once.
+    Still to do, small: after a swap or its Undo, a listener with their own library keeps the other copy until the next
+    library sync (up to 8 minutes), because only the main library changes at once. Bring the listeners' libraries in
+    step right after either one, without getting in the way of a sync that is running.
 57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs
     it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
     (Navidrome's players already cover phones). The owner says keep out or plan it.
@@ -1004,6 +1040,10 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
   31c's hero line (#354), which finishes 31c. The rest of the marked spots were already fixed.
 - 65b (preview the onboarding) is PR #360. Next in the cloud: 69 steps 2 and 3, once Home is timed on the owner's server.
   #349 to #357 still need their browser checks **[PC]**.
+- Later on 22 Dec, PRs #358 to #371 are merged: 73 (#358), 65b (#360), 69 (#361 and #364), 31b areas 5 and 6 (#365, #370), 48i
+  steps 3 and 4 (#366, #371), 41f step 1 (#367), 48h (#368) and the AcoustID user key (#369).
+- The original server ran an old copy of daily-mixes.py from its music folder, so its mixes missed every change since 11 Dec. The
+  switch to the app's own script waits for the owner's yes **[PC]**; until then 31b keeps every old name working.
 
 ### Changes this update (21 Dec 2026)
 

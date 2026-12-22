@@ -1,6 +1,6 @@
 // automations.js - Settings > Schedule, the Automations card (22 Dec 2026, roadmap 41f). The admin's own rules: when new songs
-// arrive or a job ends, add the songs to a playlist, send a phone alert or start a job.
-// Data and actions: panels/automations.py (list, save, switch, remove) over sonomill/ops/automations.py, which checks every rule.
+// arrive or a job ends, add the songs to a playlist, give them an activity tag, send a phone alert or start a job.
+// Data and actions: panels/automations.py (list, save, switch, remove, untag) over sonomill/ops/automations.py, which checks every rule.
 import { esc } from '../util.js';
 import { post } from '../api.js';
 import { icon } from '../ui/icon.js';
@@ -43,6 +43,7 @@ function row(r) {
     : `<p class="sx-foot">${r.on ? 'Nothing to do yet.' : 'Off.'}</p>`;
   return `<li class="au-row" data-id="${id}"><div id="au-t-${id}"><b>${esc(r.text)}</b>${last}</div>
     <div class="au-btns"><label class="au-check"><input type="checkbox" data-on aria-describedby="au-t-${id}"${r.on ? ' checked' : ''}> On</label>
+      ${r.tagged ? `<button type="button" class="btn sm" data-untag aria-describedby="au-t-${id}">Take the tag off</button>` : ''}
       <button type="button" class="btn sm" data-edit aria-describedby="au-t-${id}">Edit</button>
       <button type="button" class="btn sm" data-remove aria-describedby="au-t-${id}">Remove</button></div></li>`;
 }
@@ -54,7 +55,8 @@ function form(d, r) {
   const jobs = [...(c.jobs || [])];
   if (w.job && !jobs.some(j => j.name === w.job)) jobs.push({ name: w.job, title: w.job });
   const field = (k, label, list) => `<label class="au-field">${label}<input class="inp plain" data-w="${k}" maxlength="80" autocomplete="off"${list ? ` list="${list}"` : ''} value="${esc(w[k] || '')}"></label>`;
-  const start = act('job');
+  const start = act('job'), tag = (act('tag') || {}).name, tags = [...(c.tags || [])];
+  if (tag && !tags.some(t => t.toLowerCase() === tag.toLowerCase())) tags.push(tag);
   return `<input type="hidden" data-id value="${esc((r && r.id) || '')}">
     <fieldset><legend>When</legend>
       <select class="inp plain" data-kind aria-label="What the rule waits for">
@@ -69,6 +71,9 @@ function form(d, r) {
     <fieldset><legend>Do this</legend>
       <div class="au-do" data-for="songs"><label class="au-check"><input type="checkbox" data-do="playlist"${act('playlist') ? ' checked' : ''}> Add them to a playlist</label>
         <input class="inp plain" data-a="playlist" maxlength="100" list="au-lists" autocomplete="off" aria-label="Playlist name" placeholder="Playlist name" value="${esc((act('playlist') || {}).name || '')}"></div>
+      <div class="au-do" data-for="songs"><label class="au-check"><input type="checkbox" data-do="tag"${tag ? ' checked' : ''}${tags.length ? '' : ' disabled'}> Give them an activity tag</label>
+        ${tags.length ? `<select class="inp plain" data-a="tag" aria-label="Activity tag">${tags.map(t => `<option value="${esc(t)}"${tag && t.toLowerCase() === tag.toLowerCase() ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`
+    : '<p class="sx-foot">You have no activity tags yet. <a href="#/library/tags">Make one in Library</a>.</p>'}</div>
       <div class="au-do"><label class="au-check"><input type="checkbox" data-do="alert"${act('alert') ? ' checked' : ''}> Send a phone alert</label>
         <p class="sx-foot">${d.can_alert ? 'Goes to your phone alerts or webhook, with the names of the songs or the job.' : 'No alert address is set yet. <a href="#/settings/alerts">Set one up in Alerts</a>.'}</p></div>
       <div class="au-do"><label class="au-check"><input type="checkbox" data-do="job"${start ? ' checked' : ''}${d.can_start || start ? '' : ' disabled'}> Start a job</label>
@@ -87,6 +92,7 @@ function read(f, on) {
   const then = [];
   const ticked = t => { const c = f.querySelector(`[data-do="${t}"]`); return c.checked && !c.closest('[hidden]'); };
   if (ticked('playlist')) then.push({ type: 'playlist', name: f.querySelector('[data-a="playlist"]').value.trim() });
+  if (ticked('tag')) then.push({ type: 'tag', name: (f.querySelector('[data-a="tag"]') || {}).value });
   if (ticked('alert')) then.push({ type: 'alert' });
   if (ticked('job')) then.push({ type: 'job', job: (f.querySelector('[data-a="job"]') || {}).value });
   return { id: f.querySelector('[data-id]').value, on, when, then };
@@ -159,6 +165,7 @@ export function mount(root) {
     const li = ev.target.closest('.au-row'), r = li && data.rules.find(x => x.id === li.dataset.id);
     if (!r) return undefined;
     if (ev.target.closest('[data-edit]')) return open(r);
+    if (ev.target.closest('[data-untag]')) return act('untag', { id: r.id }, 'Take the tag off?', 'Take it off');
     if (ev.target.closest('[data-remove]')) return act('remove', { id: r.id }, 'Remove this rule?', 'Remove');
     return undefined;
   });

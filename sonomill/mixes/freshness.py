@@ -81,7 +81,7 @@ def _lists():
     """The owner's playlist files, newest song first in each: every playlist alike (22 Dec 2026, roadmap 73), or only the
     main list where sync.ps1 writes that one (sources.owner_lists)."""
     try:
-        import sources
+        from sonomill.fetch import sources
         found = sources.owner_lists()
     except Exception:
         found = []

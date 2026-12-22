@@ -135,7 +135,7 @@ class Related(te.Base):
 
 class RadioPaths(unittest.TestCase):
     def test_sources_song_gets_its_real_path(self):
-        import extsources
+        from sonomill.fetch import extsources
         from sonomill.mixes import radio
         with mock.patch.object(extsources, "library_rel", lambda k, cfg=None: "Sources/SoundCloud/%s.mp3" % k):
             self.assertEqual(radio._track_path("sc-5"), "Sources/SoundCloud/sc-5.mp3")
@@ -161,7 +161,7 @@ class NspPool(unittest.TestCase):
 class GenreTagger(unittest.TestCase):
     def test_page_genre_is_a_hint_and_no_youtube_lookup(self):
         g = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_under_test")
-        import extsources
+        from sonomill.fetch import extsources
         rec = {"key": "sc-1", "platform": "soundcloud", "title": "Song", "original_title": "Ann - Song (Free DL)",
                "artist": "Ann", "genre": "Hip-hop & Rap"}
         with mock.patch.object(extsources, "source_record", lambda k, cfg=None: rec if k == "sc-1" else {}):

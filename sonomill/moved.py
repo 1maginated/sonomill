@@ -11,6 +11,13 @@ MOVED = {
     "health_alerts.py": "sonomill.ops.health_alerts",
     "morning-check.py": "sonomill.ops.morning_check",
     "runlog.py": "sonomill.ops.runlog",
+    "deps-check.py": "sonomill.ops.deps_check",      # these seven: 22 Dec 2026
+    "diskguard.py": "sonomill.ops.diskguard",
+    "feedhealth.py": "sonomill.ops.feedhealth",
+    "funnelstat.py": "sonomill.ops.funnelstat",
+    "gap-notice.py": "sonomill.ops.gap_notice",
+    "publicpath.py": "sonomill.ops.publicpath",
+    "sysstat.py": "sonomill.ops.sysstat",
     # 15 Dec 2026, second area: lyrics (sonomill/lyrics/)
     "lyrics-align.py": "sonomill.lyrics.align",
     "lyrics-embed.py": "sonomill.lyrics.embed",
@@ -40,6 +47,9 @@ MOVED = {
     "speed-match.py": "sonomill.audio.speed_match",
     "speed-tiers.py": "sonomill.audio.speed_tiers",
     "talkclass.py": "sonomill.audio.talkclass",
+    "embed-compare.py": "sonomill.audio.embed_compare",      # the three embed scripts: 22 Dec 2026
+    "embed-opening.py": "sonomill.audio.embed_opening",
+    "embed-songs.py": "sonomill.audio.embed_songs",
     "tempo_tags.py": "sonomill.audio.tempo_tags",
     # 19 Dec 2026, seventh area: listening and taste (sonomill/listening/)
     "gapplays.py": "sonomill.listening.gapplays",
@@ -95,7 +105,16 @@ MOVED = {
     "mixrefresh.py": "sonomill.mixes.refresh",
     "nsp-pool.py": "sonomill.mixes.owner_pool",
     "radio.py": "sonomill.mixes.radio",
+    "calibrate.py": "sonomill.mixes.calibrate",              # and these four, the same day
+    "flow.py": "sonomill.mixes.flow",
+    "playlistbox.py": "sonomill.mixes.playlistbox",
+    "skew-report.py": "sonomill.mixes.skew_report",
     "songid.py": "sonomill.tags.songid",
+    # 22 Dec 2026, thirteenth area: fetching music (sonomill/fetch/)
+    "extsources.py": "sonomill.fetch.extsources",
+    "prune-removed.py": "sonomill.fetch.prune_removed",
+    "sources.py": "sonomill.fetch.sources",
+    "sync.py": "sonomill.fetch.sync",
 }
 
 

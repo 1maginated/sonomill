@@ -305,7 +305,7 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(s.local_path("E:\\elsewhere"), "E:\\elsewhere")
 
     def test_sysstat(self):
-        import sysstat
+        from sonomill.ops import sysstat
         idle, total = sysstat.cpu_times()
         self.assertGreaterEqual(total, idle)
         m = sysstat.mem()

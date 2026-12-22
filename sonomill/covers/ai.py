@@ -445,7 +445,7 @@ def apply_one(vid, covers, lib=None, mp3=None):
     if not p.exists() or mp3 is None:
         return False
     R._backup_cover(vid, mp3, covers)
-    import extsources
+    from sonomill.fetch import extsources
     buf = io.BytesIO()
     Image.open(p).convert("RGB").resize((1000, 1000), Image.LANCZOS).save(buf, "JPEG", quality=92)
     extsources.embed_cover(mp3, buf.getvalue())

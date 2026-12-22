@@ -134,7 +134,7 @@ def gen_password():
 def public_url():
     """The address listeners put in their app: the Funnel link, else the tailnet address (needs Tailscale)."""
     try:
-        import funnelstat
+        from sonomill.ops import funnelstat
         u = funnelstat.status().get("url")
     except Exception:
         u = None
@@ -356,7 +356,7 @@ def cmd_add(a):
     if _save(users.CONFIG, cfg, a.apply, "add %s" % a.uid) and _save(users.SECRETS, sec, a.apply, "link and receiver token for %s" % a.uid):
         d = users.dir(a.uid); d.mkdir(parents=True, exist_ok=True)
         try:                    # 21 Nov 2026 (handoff item 3): the public URL once the receiver is published under /listen
-            import funnelstat
+            from sonomill.ops import funnelstat
             url = funnelstat.status().get("listen")
         except Exception:
             url = None
@@ -423,7 +423,7 @@ def cmd_check(a):
                    "(python set-nd-login.py --service) and that Navidrome answers" % type(e).__name__, "OWN_LIBRARY")
     # 22 Nov 2026 (DX review): their app streams but sends no plays (u2 on 22 Nov: 27 streams, 0 scrobbles ever)
     try:
-        import feedhealth
+        from sonomill.ops import feedhealth
         ns, first = feedhealth._recent_streams(users, a.uid, con)
         t = con.execute("select max(submission_time) from scrobbles where user_id = ?", (u.get("nd_user_id"),)).fetchone()[0]
         silent = bool(ns) and (not t or t < first)
@@ -432,7 +432,7 @@ def cmd_check(a):
             "; turn on scrobbling in their player app (%s settings) on their phone" % player_setup()[0] if silent else ""), "PLAYS_REPORTED")
     except Exception as e:
         say(True, "plays not checked (%s)" % type(e).__name__, "PLAYS_REPORTED")
-    import sources
+    from sonomill.fetch import sources
     for src in u.get("sources", []):
         obj = sources.source_obj(a.uid, src)
         if obj is None:
@@ -465,7 +465,7 @@ def _leftovers(uid, rec):
     Read-only: looks, counts files, never deletes. state is "exists", "none" or "unknown". Never prints a login or name."""
     mus, lib = users.sonopaths.MUSIC, users.sonopaths.LIB
     try:
-        import sources
+        from sonomill.fetch import sources
         src_root = sources.SOURCES_DIR
     except Exception:
         src_root = mus / "sources"

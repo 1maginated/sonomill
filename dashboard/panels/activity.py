@@ -92,7 +92,7 @@ def _raw_rows(cfg):
 # ---- what the page shows ---------------------------------------------------------------------------------------------
 def _library_genres():
     """{song id: [Genre values]} from daily-mixes-cache.json (the Genre field as the last Daily mixes run read it)."""
-    import calibrate
+    from sonomill.mixes import calibrate
     import sonopaths
     return calibrate.library_genres(sonopaths.MUSIC / "daily-mixes-cache.json")
 

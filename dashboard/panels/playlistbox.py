@@ -18,6 +18,7 @@ import os
 import sys
 import threading
 import time
+from pathlib import Path
 
 import common as c
 from config_lock import lock_config
@@ -46,11 +47,11 @@ _BOX = {"mt": None}
 
 
 def _box():
-    """C:\\navidrome\\playlistbox.py, re-imported when the file changes. 30 Nov 2026 fix: the dashboard process had imported an
+    """sonomill.mixes.playlistbox, re-imported when the file changes. 30 Nov 2026 fix: the dashboard process had imported an
     older copy (before JobBoard existed), so every refresh failed with "module 'playlistbox' has no attribute 'JobBoard'"."""
     import importlib
-    import playlistbox
-    f = c.NAV / "playlistbox.py"
+    from sonomill.mixes import playlistbox
+    f = Path(playlistbox.__file__)
     try:
         mt = f.stat().st_mtime
     except OSError:

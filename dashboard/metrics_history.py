@@ -9,7 +9,7 @@ from pathlib import Path as _P
 if str(_P(__file__).resolve().parents[1]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[1]))
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
-import sysstat
+from sonomill.ops import sysstat
 import ctypes, json, os, shutil, socket, sys, threading, time, urllib.request
 from ctypes import wintypes as wt
 
