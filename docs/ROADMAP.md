@@ -734,7 +734,11 @@ with any check still to run on the server named.
          `sonomill/listening/mixsongs.py` matches each chapter's title to a song in the listener's library by the browser
          listens' rules, and the chapters they heard (up to the player's stop point or the next song) count as plays of
          those songs for taste, recommendations, Radio and the mixes' replay weight. A named chapter that isn't in the
-         library, heard on 2 days or 3 times, joins Discovery's list, five a week at most. Step 4 next. Still open: the
+         library, heard on 2 days or 3 times, joins Discovery's list, five a week at most. Step 4 (22 Dec):
+         `sonomill/tags/mixid.py` cuts a mix with no chapters at its silences and asks AcoustID about each part that no
+         chapter names; Library > Recognise has "Songs inside your mixes" with a Listen to mixes button, and what it
+         names counts like a named chapter. Only whole songs can be recognised, not ones a DJ cut or blended. Browser
+         check and a run on the real mixes **[PC]** (needs fpcalc and both AcoustID keys). Still open: the
          nightly mix-detect reads the owner's library only, so a mix only another listener holds isn't found yet; and a
          run against the real mixes on the server **[PC]** (`python -m sonomill.listening.mixsongs` shows what matched).
          Talk comes first (checked 18 Dec): a podcast or long talk video with chapters is classed as a mix too, but

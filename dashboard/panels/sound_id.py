@@ -8,6 +8,9 @@ writes the accepted suggestions through sonomill.tags.soundid.apply, only into s
 and only when a file hasn't changed since the scan; Undo puts the old tags back. Dismiss keeps a suggestion off the list.
 A scan needs two things, shown on the page until both are there: the program fpcalc (Get it fetches the official release,
 sonomill/ops/fpcalc.py) and an AcoustID key. From 1 January 2027 AcoustID wants the owner's own user key with it.
+
+Songs inside your mixes (22 Dec 2026, roadmap 48i step 4): Listen to mixes runs `python -m sonomill.tags.mixid scan` the same
+way. It names the parts of a long video mix that no chapter names, and writes only digest/mix-found.json.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -26,8 +29,9 @@ TTL = 15
 PAGE, TAB, SLOT, ICON = "library", "recognise", "main", "headphones"
 
 LIST_MAX = 400
+MIX_MAX = 100
 NO_WIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-_job = {"p": None, "t": 0.0}
+_job = {"p": None, "t": 0.0, "what": ""}
 
 
 def _sid():
@@ -64,6 +68,17 @@ def _tail(n=6):
     return [line for line in lines if line.strip()][-n:]
 
 
+def _mixes():
+    try:
+        from sonomill.tags import mixid
+        r = mixid.report(_digest())
+        r["more"] = max(0, len(r["items"]) - MIX_MAX)
+        r["items"] = r["items"][:MIX_MAX]
+        return r
+    except Exception:
+        return None
+
+
 def _needs(sid):
     """What a scan needs and whether it's there: the fpcalc program and the AcoustID key."""
     from sonomill.ops import fpcalc
@@ -89,7 +104,8 @@ def get():
     except Exception:
         recent = []
     data = {"scanned": isinstance(rep, dict), "running": running(), "log": _tail() if running() or _job["t"] else [],
-            "write_others": _switch_on(), "recent": recent, "needs": needs}
+            "write_others": _switch_on(), "recent": recent, "needs": needs, "job": _job["what"] if running() else "",
+            "mixes": _mixes()}
     if not isinstance(rep, dict):
         data.update(items=[], problem="", at=None, checked=0, skipped={}, more=0)
         return {"status": "info", "summary": "No scan yet", "data": data,
@@ -105,17 +121,17 @@ def get():
             "blocks": [{"type": "stats", "items": [c.stat("Recognised", len(items))]}]}
 
 
-def _start(ctx):
+def _start(ctx, what="songs"):
     lf = log_file()
     lf.parent.mkdir(parents=True, exist_ok=True)
     with open(lf, "a", encoding="utf-8") as log:
-        log.write("\n[%s] scan started\n" % time.strftime("%Y-%m-%d %H:%M"))
+        log.write("\n[%s] %s started\n" % (time.strftime("%Y-%m-%d %H:%M"), "scan" if what == "songs" else "listening to mixes"))
         log.flush()
-        _job.update(p=subprocess.Popen([_sys.executable, "-m", "sonomill.tags.soundid", "scan"], cwd=str(c.NAV),
+        _job.update(p=subprocess.Popen([_sys.executable, "-m", "sonomill.tags." + ("soundid" if what == "songs" else "mixid"), "scan"], cwd=str(c.NAV),
                                        stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=NO_WIN,
                                        env=dict(os.environ, PYTHONIOENCODING="utf-8")),
-                    t=time.time())
-    ctx.log("recognise: scan started")
+                    t=time.time(), what=what)
+    ctx.log("recognise: %s started" % ("scan" if what == "songs" else "listening to mixes"))
 
 
 def _plural(n, one, many):
@@ -124,7 +140,7 @@ def _plural(n, one, many):
 
 def act(action, body, ctx):
     """helper: fetch fpcalc from its official release, after asking. scan: the scan in the background (fingerprints go to
-    AcoustID; no song is written). write {paths}: write the
+    AcoustID; no song is written). mixes: the same for the unnamed parts of long video mixes. write {paths}: write the
     suggested tags into those songs, after asking. undo {run}: put the old tags back, after asking. dismiss {path}:
     keep a suggestion off the list (no song changes, so no question)."""
     body = body if isinstance(body, dict) else {}
@@ -149,6 +165,12 @@ def act(action, body, ctx):
         _start(ctx)
         return 200, {"ok": True, "running": True,
                      "message": "Listening to songs with missing tags. No song is changed; the list updates when it ends."}
+    if action == "mixes":
+        if running():
+            return 409, {"error": "Sonomill is already listening. Try again when it's done."}
+        _start(ctx, "mixes")
+        return 200, {"ok": True, "running": True,
+                     "message": "Listening to your mixes. No song is changed; the list updates when it ends."}
     if action == "write":
         paths = body.get("paths")
         if not isinstance(paths, list) or not paths or len(paths) > 500 or not all(isinstance(p, str) and p for p in paths):

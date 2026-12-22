@@ -11,6 +11,8 @@ version; a chapter that names no song, such as "Intro" or "Track 3", matches not
   candidates(now, uid)  chapters they heard whose song is NOT in their library, as listen rows for ytlistens.candidates(), so
                         Discovery can offer the song on its own. Only chapters that name both an artist and a title.
 
+A part no chapter names can be recognised by its sound (sonomill/tags/mixid.py, step 4); those count the same way.
+
 Which files: video mixes only (mixlist.video_mix_stems()), so talk never counts: a podcast with chapters, or a file marked as
 talk in Library > Talk, is left out, and a Talk tab "song" answer doesn't make a chaptered file a mix.
 
@@ -59,7 +61,18 @@ def mixes(path=None):
         keep = mixlist.video_mix_stems()
     except Exception:
         return {}
-    return {k: v for k, v in items.items() if k in keep}
+    found = heard_names(path)
+    return {k: dict(v, found=found.get(k) or []) for k, v in items.items() if k in keep}
+
+
+def heard_names(path=None):
+    """{key: [[start, end, artist, title]]} of the parts sonomill/tags/mixid.py named by their sound (digest/mix-found.json)."""
+    try:
+        items = json.loads((path or CHAPTERS).with_name("mix-found.json").read_text(encoding="utf-8"))["items"]
+        return {k: [[float(p["start"]), float(p["end"]), p["artist"], p["title"]] for p in v["parts"] if p.get("title")]
+                for k, v in items.items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
 
 
 def clean_title(raw):
@@ -73,7 +86,7 @@ def clean_title(raw):
 
 
 def segments(item):
-    """[(start, end, artist, title)] of a mix's chapters that name a song."""
+    """[(start, end, artist, title)] of a mix's chapters that name a song, and of the parts recognised by their sound."""
     import songid
     total = float(item.get("seconds") or 0)
     marks = []
@@ -93,7 +106,8 @@ def segments(item):
         if not name or songid.listen_kind({"title": name, "artist": artist, "duration_ms": (end - start) * 1000})[0] != "music":
             continue
         out.append((start, end, artist, name))
-    return out
+    out += [tuple(f) for f in item.get("found") or [] if not any(s < f[1] and f[0] < e for s, e, _a, _t in out)]
+    return sorted(out)
 
 
 def match_chapter(lib, artist, title, mix_artist="", skip=()):

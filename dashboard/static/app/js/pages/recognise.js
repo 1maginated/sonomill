@@ -3,6 +3,7 @@
 // Songs whose title or artist is missing or a placeholder, with what AcoustID and MusicBrainz found from the audio itself,
 // next to what the file says now. Tick the ones that are right and Write tags (it asks first); Recent changes has an Undo
 // for each write. Dismiss keeps a wrong suggestion off the list. Scan now listens to more songs in the background.
+// Songs inside your mixes (22 Dec 2026, roadmap 48i step 4): the parts of long video mixes that no chapter names.
 import { esc } from '../util.js';
 import { icon } from '../ui/icon.js';
 import { getJSON, post } from '../api.js';
@@ -51,6 +52,21 @@ function needsSection(n) {
     ${line(n.user_key, 'AcoustID user key', 'Free, and your own. AcoustID needs it from 1 January 2027; scans stop finding songs without it.', '<a class="btn" href="#/settings/keys">Add the key</a>')}</div>` });
 }
 
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+function mixesSection(m, running, blocked, job) {
+  if (!m || !m.mixes) return '';
+  const items = m.items || [];
+  const sub = !m.ready ? 'ready after the next nightly run' : !m.at ? 'not listened to yet' : (m.parts ? `${num(m.named)} of ${num(m.parts)} unnamed ${plural(m.parts, 'part', 'parts')} recognised` : 'nothing left to name');
+  const rows = items.map(i => `<div class="rc-row" style="grid-template-columns:1fr"><details><summary><b>${esc(i.title)}</b> <span class="muted">${num(i.songs.length)} ${plural(i.songs.length, 'song', 'songs')}</span></summary>
+      ${i.songs.map(s => `<div class="rc-now">${clock(s.start)} ${esc(s.artist)} – ${esc(s.title)}</div>`).join('')}</details></div>`).join('');
+  return section({ id: 'rc-mixes', ic: 'music', title: 'Songs inside your mixes', cls: 'full', sub,
+    body: `<p class="muted">You have ${num(m.mixes)} long ${plural(m.mixes, 'mix', 'mixes')} with many songs in one file. Chapters name most songs. For the rest, Sonomill can listen to each part and name it, so it counts toward your taste. It sends each part's audio fingerprint and length to AcoustID and changes no song. Songs a DJ cut short or blended together can't be recognised.</p>
+      ${m.problem && !blocked ? `<p class="calm-line">${icon('triangle-alert')}${esc(m.problem)}</p>` : ''}${job === 'mixes' ? `<p class="calm-line">${icon('refresh-cw')}Listening to your mixes. This page updates by itself.</p>` : ''}
+      <div class="lx-btns"><button type="button" class="btn" data-mixes ${running || blocked || !m.ready ? 'disabled' : ''}>Listen to mixes</button></div>
+      ${rows ? `<div class="rc-list lx-gap">${rows}</div>` : ''}${m.more ? `<p class="muted">And ${num(m.more)} more mixes.</p>` : ''}` });
+}
+
 function recentSection(runs) {
   if (!runs || !runs.length) return '';
   const rows = runs.map(r => `<div class="rc-row" style="grid-template-columns:1fr auto"><div>Wrote tags into ${num(r.songs)} ${plural(r.songs, 'song', 'songs')}
@@ -75,19 +91,20 @@ export function mount(root) {
     const d = res.data;
     const at = d.at ? ` Last scan: ${esc(new Date(d.at * 1000).toLocaleString())}.` : '';
     const sw = d.write_others ? '' : '<p class="muted">Only songs Sonomill added can get new tags while Library > Tagging "Write tags into songs Sonomill didn\u2019t add" is off. Turn it on there for a library you brought in.</p>';
-    const job = d.running ? `<p class="calm-line">${icon('refresh-cw')}Listening to songs. This page updates by itself.</p>` : '';
+    const job = d.running && d.job !== 'mixes' ? `<p class="calm-line">${icon('refresh-cw')}Listening to songs. This page updates by itself.</p>` : '';
     const log = d.log && d.log.length ? `<details class="lx-gap"><summary>Scan log</summary><pre class="logview lx-out">${esc(d.log.join('\n'))}</pre></details>` : '';
     const need = needsSection(d.needs);
-    const problem = d.problem && !need ? `<p class="calm-line">${icon('triangle-alert')}${esc(d.problem)}</p>` : '';
+    const blocked = !!need && !(d.needs.helper && d.needs.key);      // the user key alone doesn't hold a scan back: AcoustID says when it does
+    const problem = d.problem && !blocked ? `<p class="calm-line">${icon('triangle-alert')}${esc(d.problem)}</p>` : '';
     const intro = section({ id: 'rc', ic: 'headphones', title: 'Recognise songs', cls: 'full',
       sub: d.items.length ? `${num(d.items.length)} ${plural(d.items.length, 'song', 'songs')} recognised` : (d.scanned ? 'nothing to recognise' : 'no scan yet'),
       body: `<p class="muted">Songs with a missing or placeholder title or artist ("Track 01", "Unknown"), recognised from their sound with AcoustID and MusicBrainz. Scan now sends only each song's audio fingerprint and length to AcoustID and changes no song.${at}</p>
-        ${sw}${problem}${job}<div class="lx-btns"><button type="button" class="btn" data-scan ${d.running || need ? 'disabled' : ''}>Scan now</button></div>${log}` });
+        ${sw}${problem}${job}<div class="lx-btns"><button type="button" class="btn" data-scan ${d.running || blocked ? 'disabled' : ''}>Scan now</button></div>${log}` });
     const list = d.items.length ? section({ id: 'rc-list', ic: 'list-checks', title: 'Found tags', cls: 'full',
       sub: 'tick the ones that are right',
       body: `<div class="rc-list">${d.items.map(row).join('')}</div>${d.more ? `<p class="muted">And ${num(d.more)} more after these.</p>` : ''}
         <div class="lx-btns lx-gap"><button type="button" class="btn" data-all>Tick all</button><button type="button" class="btn pri" data-write disabled>Write tags</button></div>` }) : '';
-    root.innerHTML = grid(need + intro + list + recentSection(d.recent));
+    root.innerHTML = grid(need + intro + list + mixesSection(d.mixes, d.running, blocked, d.job) + recentSection(d.recent));
     wire();
     if (d.running) timer = setTimeout(load, POLL_MS);
   }
@@ -122,6 +139,8 @@ export function mount(root) {
     if (helper) helper.addEventListener('click', () => { helper.textContent = 'Getting it\u2026'; run(helper, 'helper', {}, 'Get fpcalc?', 'Download'); });
     const scan = root.querySelector('[data-scan]');
     if (scan) scan.addEventListener('click', () => run(scan, 'scan', {}));
+    const mixes = root.querySelector('[data-mixes]');
+    if (mixes) mixes.addEventListener('click', () => run(mixes, 'mixes', {}));
     root.querySelectorAll('[data-dismiss]').forEach(b => b.addEventListener('click', () => run(b, 'dismiss', { path: b.dataset.dismiss })));
     root.querySelectorAll('[data-undo]').forEach(b => b.addEventListener('click', () => run(b, 'undo', { run: b.dataset.undo }, 'Put the old tags back?', 'Put them back')));
   }

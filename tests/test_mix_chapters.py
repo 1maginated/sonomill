@@ -129,8 +129,9 @@ class FullRun(TempCase):
         self.assertNotIn("m3", rows)
         self.assertEqual(sorted(self.read), ["longsong001.flac", "mixvid00001.mp3"])
         items = json.loads((self.out / "mix-chapters.json").read_text(encoding="utf-8"))["items"]
-        self.assertEqual(items, {"mixvid00001": {"title": "Chill evening", "artist": "Uploader", "seconds": 3600,
+        self.assertEqual(items, {"mixvid00001": {"title": "Chill evening", "artist": "Uploader", "seconds": 3600, "path": items["mixvid00001"]["path"],
                                                  "chapters": [[0, "a"], [200, "b"], [400, "c"]]}})
+        self.assertTrue((self.lib / items["mixvid00001"]["path"]).is_file())
         self.assertIn("Files with 2 or more chapters: 1.", (self.out / "mix-candidates.md").read_text(encoding="utf-8"))
 
 
