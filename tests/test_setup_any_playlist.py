@@ -124,7 +124,19 @@ class OwnerExtrasWithMultiUserOff(unittest.TestCase):
         return types.SimpleNamespace(OWNER_UID="u1", multiuser=lambda: multi, all=lambda feature=None: [owner, other],
                                      get=lambda uid: {"u1": owner, "u9": other}[uid])
 
+    def test_the_sync_step_reads_them_all_elsewhere(self):
+        rr = self.tmp / "rr.json"
+        self.s.users = self.fake([{"id": "main", "role": "main"}, {"id": "p2", "role": "extra"}], True)
+        with mock.patch.object(self.s.sonopaths, "SCHEDULER", "builtin"):
+            self.assertEqual(self.s.owner_extras(), [])
+            self.assertIsNone(self.s._next_user(rr, False))
+            self.assertEqual(self.s._next_user(rr, True), "u9")
+            self.assertTrue(self.s.managed("u1", {"id": "main", "role": "main"}))
+
     def test_rotation(self):
+        p = mock.patch.object(self.s.sonopaths, "SCHEDULER", "windows")   # sync.ps1 reads main there, so extras are left
+        p.start()
+        self.addCleanup(p.stop)
         rr = self.tmp / "rr.json"
         self.s.users = self.fake([{"id": "main", "role": "main"}], False)
         self.assertIsNone(self.s._next_user(rr, False))              # single user, one playlist: nothing to do here
@@ -137,9 +149,9 @@ class OwnerExtrasWithMultiUserOff(unittest.TestCase):
     def test_scheduler_runs_the_step_when_due(self):
         sched = load_script("scheduler.py", "scheduler_sources_due")
         sched._users = lambda: types.SimpleNamespace(multiuser=lambda: False, OWNER_UID="u1")
-        with mock.patch.dict(sys.modules, {"sources": types.SimpleNamespace(own_sources=lambda uid: [{"id": "p2"}])}):
+        with mock.patch.dict(sys.modules, {"sources": types.SimpleNamespace(owner_extras=lambda: [{"id": "p2"}])}):
             self.assertTrue(sched.condition("sources-due"))
-        with mock.patch.dict(sys.modules, {"sources": types.SimpleNamespace(own_sources=lambda uid: [])}):
+        with mock.patch.dict(sys.modules, {"sources": types.SimpleNamespace(owner_extras=lambda: [])}):
             self.assertFalse(sched.condition("sources-due"))
         sched._users = lambda: types.SimpleNamespace(multiuser=lambda: True, OWNER_UID="u1")
         self.assertTrue(sched.condition("sources-due"))

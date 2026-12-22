@@ -77,6 +77,18 @@ def tag_title(path):
         return ''
 
 
+def by_role():
+    """False where every playlist of the owner's goes by its accepted reads (sources.py by_role, 22 Dec 2026, roadmap 73): then
+    nothing is read live here, and the stale check below stops the run unless each playlist was read in the last day."""
+    try:
+        if NAV not in sys.path:
+            sys.path.insert(0, NAV)
+        import sources
+        return bool(sources.by_role())
+    except Exception:
+        return True
+
+
 def owner_roles():
     """Which of main and Gym are still listed for the owner (sources.py owner_sync_roles); both when it cannot be read."""
     try:
@@ -98,7 +110,7 @@ def main():
     # 30 Nov 2026: a main or Gym playlist removed in Sonomill (sources.py owner-roles) is not read and protects nothing, so the
     # songs only it held become candidates here. Nothing moves without --apply, and the cap below still stops a big run.
     roles = owner_roles()
-    for r in ('main', 'gym'):
+    for r in ('main', 'gym') if by_role() else ():
         if r not in roles:
             print(f'note: the {r} playlist was removed in Sonomill; it is not read and keeps no songs.')
     main_ids = read_playlist(MAIN) if 'main' in roles else []
@@ -123,8 +135,13 @@ def main():
         import sources
         stale = sources.stale_sources()
         others = sources.refs(include_owner_sources=False)
+        # 22 Dec 2026 (roadmap 73): with no read of any playlist of the owner's, every song would look removed
+        unread = not sources.by_role() and not any(sources.membership('u1', s['id']) for s in sources.own_sources('u1'))
     except Exception as e:
         print(f'STOP: could not load the other references ({type(e).__name__}: {e}). Nothing done.')
+        return 2
+    if unread:
+        print('STOP: none of your playlists has been read yet, so every song would look removed. Nothing done.')
         return 2
     if stale:
         print('STOP: no recent accepted read for ' + ', '.join(f'{u}/{s}' for u, s, _a in stale) + '; their songs could look removed. Nothing done.')

@@ -248,6 +248,11 @@ class OwnerSourcesTest(HomeTemp):
 
     def test_owner_roles_default_keeps_both(self):
         import sources
+        with mock.patch.object(sources.sonopaths, "SCHEDULER", "builtin"):
+            self.assertEqual(sources.owner_sync_roles(), [])              # roadmap 73: no playlist is special there
+        p = mock.patch.object(sources.sonopaths, "SCHEDULER", "windows")
+        p.start()
+        self.addCleanup(p.stop)
         with mock.patch.object(users, "owner", return_value={"sources": [{"id": "gym", "role": "gym"}]}):
             self.assertEqual(sources.owner_sync_roles(), ["gym"])
         with mock.patch.object(users, "owner", return_value=users._normalise({"uid": "u1"}, True)):

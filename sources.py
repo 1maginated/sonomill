@@ -14,6 +14,9 @@ This module owns the per-user side:
     still read only by sync.ps1 and prune-removed.py; extras are read here with the owner's cookies, download into
     FULL PLAYLIST V2, and become a list file in the library root ("YouTube - <name>.m3u8"), which nd_admin.py claim gives
     to the owner. refs(include_owner_sources=False) keeps extras in, so prune-removed.py keeps their songs.
+  * 22 Dec 2026 (roadmap 73, the owner: "a playlist is a playlist"): that split only holds on the original server's Windows
+    tasks (by_role()). Everywhere else the owner's playlists are all alike: sync.py reads every one of them through the
+    read guard above, downloads from each in turn and writes each as its own list, and prune goes by those memberships.
 
     python sources.py status                         per-user sources, last accepted read, counts (no links printed)
     python sources.py refresh --uid u2 [--dry-run]   read and (unless --dry-run) accept that user's sources
@@ -62,22 +65,36 @@ OWNER_SYNC_PS1_ROLES = ("main", "gym")
 OWNER_EXTRA_PER_RUN = 6
 
 
+def by_role():
+    """True on the original server's Windows tasks, where sync.ps1 reads the owner's main and Gym from its own links. False on
+    every other install: there no playlist of the owner's is special (22 Dec 2026, roadmap 73)."""
+    return sonopaths.SCHEDULER == "windows"
+
+
 def managed(uid, src):
-    """True when this module reads the source: everyone's, except the owner's main and Gym (sync.ps1's)."""
-    return not (uid == users.OWNER_UID and src.get("role") in OWNER_SYNC_PS1_ROLES)
+    """True when the source goes by its accepted reads (membership): everyone's, except the owner's main and Gym where
+    sync.ps1 reads those."""
+    return not (by_role() and uid == users.OWNER_UID and src.get("role") in OWNER_SYNC_PS1_ROLES)
 
 
 def owner_sync_roles():
     """30 Nov 2026: which of the owner's sync.ps1 playlists (main, Gym) are still listed in users.json. Removing one on My music
     or the admin Listeners page drops it here, and sync.ps1, playlist.ps1 and prune-removed.py stop reading it from their next
     run (python sources.py owner-roles prints "roles: main gym"). If users.json cannot be read, users.py falls back to the
-    built-in owner record, which has both, so a broken file never stops the owner's sync."""
-    return [r for r in OWNER_SYNC_PS1_ROLES if any(s.get("role") == r for s in users.owner().get("sources", []))]
+    built-in owner record, which has both, so a broken file never stops the owner's sync. Empty where sync.ps1 isn't used:
+    every playlist goes by its accepted reads there."""
+    return [] if not by_role() else [r for r in OWNER_SYNC_PS1_ROLES if any(s.get("role") == r for s in users.owner().get("sources", []))]
 
 
 def own_sources(uid):
     """The sources of one user that this module reads (see managed())."""
     return [s for s in users.get(uid).get("sources", []) if managed(uid, s)]
+
+
+def owner_extras():
+    """The owner's playlists that "sources.py sync" downloads: the extras beside sync.ps1's two, and none where sync.py reads
+    all of the owner's playlists itself."""
+    return own_sources(users.OWNER_UID) if by_role() else []
 
 
 def space_floor_gb():
@@ -401,7 +418,7 @@ def _write(uid, sid, ids, m):
 
 
 def refresh(uid, dry=False, log=print):
-    """Read and accept every source of one user that this module reads (own_sources: for the owner, only the extras).
+    """Read and accept every source of one user that goes by its accepted reads (own_sources).
     -> {source id: (accepted, playable ids, note)}."""
     out = {}
     for src in own_sources(uid):
@@ -457,6 +474,8 @@ def stale_sources(skip_owner=True):
             if skip_owner and not managed(u["uid"], src):
                 continue
             t = meta(u["uid"], src["id"]).get("accepted")
+            if not t and not users.source_url(u["uid"], src["id"]):
+                continue                   # an empty slot: no link and never read, so no song can be missing because of it
             age = (time.time() - t) / 3600 if t else None
             if age is None or age > STALE_HOURS:
                 bad.append((u["uid"], src["id"], age))
@@ -551,8 +570,9 @@ def _have():
     return have
 
 
-# 13 Dec 2026 (roadmap item 21, bug 1): the owner's main and Gym playlists are read by the main sync (sync.py, sync.ps1),
-# not by refresh(), so they had no count and the listener page showed 0. The sync now writes this file after every read:
+# 13 Dec 2026 (roadmap item 21, bug 1): on the original server the owner's main and Gym are read by sync.ps1, not through
+# the read guard, so they had no count and the listener page showed 0. sync.ps1 writes this file after every read (elsewhere
+# each playlist's count is in its own .meta.json, roadmap 73):
 #   {"main": {"read": unix time, "count": playable songs, "downloaded": of those, in the archive}, "gym": {...}}
 # A role that was never read is missing, and the page says "not read yet" instead of 0.
 OWNER_COUNTS = sonopaths.MUSIC / "owner-playlist-counts.json"
@@ -613,7 +633,7 @@ def _next_user(state_file, multi=True):
     (multi=False) only the owner's extra playlists are read (21 Dec 2026, onboarding testing B: a single-user install's
     second playlist used to never download)."""
     others = [u["uid"] for u in users.all() if (u["uid"] != users.OWNER_UID and multi) or
-              (u["uid"] == users.OWNER_UID and own_sources(u["uid"]))]
+              (u["uid"] == users.OWNER_UID and owner_extras())]
     if not others:
         return None
     try:
@@ -805,30 +825,51 @@ def mirror_name(uid, name, source_id=None):
     return base
 
 
-def write_mirror(uid, src, ids, log=print):
+def list_name(uid, src):
+    """The name of a source's list file (no extension), and of the playlist in the app. The owner's first playlist keeps the
+    list it already has (sonopaths.MAIN_NAME) on an install that made one; everywhere else a list is named after its
+    playlist (22 Dec 2026, roadmap 73)."""
+    name = src.get("name")
+    if uid == users.OWNER_UID and src.get("role") == "main" and (
+            by_role() or not name or (sonopaths.LIB / (sonopaths.MAIN_NAME + ".m3u8")).exists()):
+        return sonopaths.MAIN_NAME
+    return mirror_name(uid, name or ("Gym" if src.get("role") == "gym" else "YouTube - %s" % src["id"]), src["id"])
+
+
+def owner_lists():
+    """The owner's playlist files that exist, first playlist first: where a song's place in "newest first" comes from
+    (freshness.py, digest.py). On sync.ps1's server only the main list, as before."""
+    if by_role():
+        return [p for p in (sonopaths.MAIN_M3U,) if p.exists()]
+    paths = [sonopaths.LIB / (list_name(users.OWNER_UID, s) + ".m3u8") for s in users.get(users.OWNER_UID).get("sources", [])]
+    return [p for p in dict.fromkeys(paths) if p.exists()]
+
+
+def write_mirror(uid, src, ids, log=print, force=False):
     """The user's source as their own playlist: library\\_playlists\\<uid>\\<name>.m3u8 in the source's order (plan 5.4; the
     owner's equivalent is playlist.ps1's FULL PLAYLIST V2.m3u8). Same guards as playlist.ps1, in this function: nothing is
     written for an empty list, or when it would shrink by 20% and more than 25 tracks. nd_admin.py claim gives it to them.
-    The owner's extras go to library\\YouTube - <name>.m3u8 instead, listing only songs in the owner's folders."""
-    name = mirror_name(uid, src.get("name") or ("YouTube - %s" % src["id"]), src["id"])
+    The owner's go to the library root instead (list_name), listing only songs in the owner's folders. force: write even a
+    much shorter list."""
+    name = list_name(uid, src)
     owner = uid == users.OWNER_UID
     if owner:
         prefix, target = "", sonopaths.LIB / (name + ".m3u8")
     else:
         prefix, target = "../../", sonopaths.LIB / "_playlists" / users.dir(uid).name / (name + ".m3u8")
-    lines = []
+    lines = {}
     for v in ids:
         rel = _rel_on_disk(v)
         if owner and rel and not rel.startswith(users.OWNER_FOLDERS):
             rel = None                     # _store and listener trials are outside the owner's library
-        if rel and (prefix + rel) not in lines:
-            lines.append(prefix + rel)
+        if rel:
+            lines[prefix + rel] = True
     if not lines:
         log("  mirror %s/%s: STOP, no downloaded songs; left unchanged" % (uid, src["id"])); return False
     old = []
     if target.exists():
-        old = [l for l in target.read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
-    if old and len(lines) < int(len(old) * 0.8) and len(old) - len(lines) > 25:
+        old = [l for l in target.read_text(encoding="utf-8-sig").splitlines() if l and not l.startswith("#")]
+    if old and not force and len(lines) < int(len(old) * 0.8) and len(old) - len(lines) > 25:
         log("  mirror %s/%s: STOP, %d tracks would replace %d; left unchanged" % (uid, src["id"], len(lines), len(old))); return False
     text = "#EXTM3U\n#PLAYLIST:" + name + "\n" + "\n".join(lines) + "\n"
     if target.exists() and target.read_text(encoding="utf-8") == text:

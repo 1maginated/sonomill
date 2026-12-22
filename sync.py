@@ -1,17 +1,19 @@
 r"""sync.py (30 Nov 2026, packaging): the owner's playlist sync in Python, so it runs in Docker and on Linux as well as Windows.
 
-A line-by-line port of sync.ps1 plus playlist.ps1 (both kept for the original Windows server until it switches over).
+First a line-by-line port of sync.ps1 plus playlist.ps1 (both kept for the original Windows server until it switches over).
+Since 22 Dec 2026 (roadmap 73, the owner: "a playlist is a playlist") every playlist of the owner's is treated the same.
 The scheduler (scheduler.py, job "library-sync") runs it every 8 minutes, like the old YT Playlist Sync task. What one run does:
 
-  1. reads the owner's main playlist and the Gym playlist (ids and titles only; links come from users.secrets.json,
-     sources "main" and "gym"); a failed main read stops the run (exit 1) and changes nothing
-  1b. keeps music/gym-playlist-ids.txt, with the same 95% short-read guard as before
+  1. reads every playlist the owner added (ids and titles only; links come from users.secrets.json), each through the read
+     guard: one that comes back under 95% of its last size is held until the same count repeats. A playlist that can't be
+     read keeps its last read; when none can be read the run stops (exit 1) and changes nothing
+  1b. keeps music/gym-playlist-ids.txt from the playlist marked "gym", with the same 95% short-read guard as before
   2. promotes Discovery trials that are now in a playlist, moves songs from library/_store, repairs archive.txt,
      reconciles digest/discovery/state.json
-  3. downloads what is new, one song at a time with a per-id lock (3 tries, then gives up; "dead" videos at once),
-     at most GYM_CAP Gym-only songs per run, and stops cleanly when the time budget is used up
-  3b. saves the song counts of both reads in music/owner-playlist-counts.json (the listener page's main and Gym cards)
-  4. rewrites "FULL PLAYLIST V2.m3u8" in YouTube's order when anything arrived (refusing a list 20% and 25+ tracks shorter)
+  3. downloads what is new, taking one song from each playlist in turn, with a per-id lock (3 tries, then gives up; "dead"
+     videos at once), and stops cleanly when the time budget is used up
+  4. writes each playlist as its own list file in its own order (sources.write_mirror; refusing a list 20% and 25+ tracks
+     shorter). All songs share one folder, so a song in two playlists is one file
 
     python sync.py [--dry-run] [--budget SECONDS]
 
@@ -36,9 +38,7 @@ LOG = MUSIC / "sync.log"
 GYM_FILE = MUSIC / "gym-playlist-ids.txt"
 GYM_SHORT = MUSIC / "gym-short-read.txt"
 STATE_FILE = sonopaths.DIGEST / "discovery" / "state.json"
-PLAYLIST_NAME = sonopaths.MAIN_NAME
 MAX_TRIES = 3
-GYM_CAP = 6
 BUDGET_S = 570                     # the scheduler gives this job 600 s
 DEAD = ("Video unavailable", "Private video", "has been removed", "terminated", "not available in your country",
         "blocked it", "copyright")
@@ -136,58 +136,75 @@ def gym_list(gym_ids):
         tmp.replace(GYM_FILE)
 
 
-def write_playlist(order, force=False):
-    """playlist.ps1: FULL PLAYLIST V2.m3u8 in YouTube's order, songs not downloaded left out, trial files referenced in place."""
-    have = {}
-    for d in (FOLDER, TRIAL):
-        if d.exists():
-            for f in d.glob("*.mp3"):
-                have.setdefault(f.stem, "%s/%s" % (d.name, f.name))
-    lines = [have[i] for i in order if i in have]
-    target = LIB / (PLAYLIST_NAME + ".m3u8")
-    if not order:
-        log("playlist: STOP, no video ids; %s.m3u8 left unchanged." % PLAYLIST_NAME)
-        return 2
-    if target.exists() and not force:
-        old = [l for l in target.read_text(encoding="utf-8-sig").splitlines() if l and not l.startswith("#")]
-        if old and len(lines) < int(len(old) * 0.8) and len(old) - len(lines) > 25:
-            log("playlist: STOP, new list has %d tracks, the current one %d. Left unchanged." % (len(lines), len(old)))
-            return 3
-    tmp = target.with_name(target.name + ".tmp")
-    tmp.write_text("#EXTM3U\n" + "".join(l + "\n" for l in lines), encoding="utf-8", newline="\n")
-    tmp.replace(target)
-    log("playlist: wrote %d tracks" % len(lines))
-    return 0
+def owner_playlists():
+    """The owner's playlists that have a link, in the order they are listed. None of them is special (roadmap 73)."""
+    return [s for s in users.owner().get("sources") or [] if users.source_url(users.OWNER_UID, s.get("id"))]
+
+
+def read_all(srcs, dry=False, yt=None, budget_s=BUDGET_S):
+    """Read each playlist and put it through the read guard (sources.accept). -> ({source id: playable ids} of the accepted
+    reads, how many couldn't be read). The one read longest ago goes first and reading stops at half the time budget, so many
+    playlists never leave a run without time to download, and none is left out for good."""
+    t0, got, bad = time.time(), {}, 0
+    for src in sorted(srcs, key=lambda s: sources.meta(users.OWNER_UID, s["id"]).get("accepted") or 0):
+        sid, left = src["id"], budget_s / 2 - (time.time() - t0)
+        if got and left < 20:
+            log("The other playlists wait for the next run (reading took %d s)." % (time.time() - t0))
+            break
+        cls = yt or sources.PLATFORMS.get(src.get("platform") or "youtube")
+        if cls is None:
+            log("Skipped %s: %s playlists can't be read here." % (sid, src.get("platform")))
+            continue
+        order, ids, note = cls(users.source_url(users.OWNER_UID, sid), cookies=bool(src.get("cookies", True))).read()
+        if not order:
+            log("Could not read playlist %s (%s; network or cookies?). Kept as it was." % (src.get("name") or sid, note))
+            bad += 1
+            continue
+        ok, note = sources.accept(users.OWNER_UID, sid, order, dry=dry, playable=len(ids))
+        if ok:
+            got[sid] = ids
+        else:
+            log("Playlist %s: %s" % (src.get("name") or sid, note))
+    return got, bad
+
+
+def in_turn(lists):
+    """One song from each playlist, then the next from each, every song once: a long playlist never holds the others up."""
+    lists = [list(x) for x in lists]
+    return list(dict.fromkeys(l[n] for n in range(max(map(len, lists), default=0)) for l in lists if n < len(l)))
+
+
+def write_lists(srcs, force=False):
+    """Each playlist as its own list file, in its own order (sources.write_mirror, with its guard against a sudden much
+    shorter list). A playlist never read yet has none."""
+    for src in srcs:
+        ids = sources.membership(users.OWNER_UID, src["id"])
+        if ids:
+            sources.write_mirror(users.OWNER_UID, src, ids, log=log, force=force)
 
 
 def run(dry=False, budget_s=BUDGET_S, yt=None):
     t0 = time.time()
-    owner = users.OWNER_UID
-    cookies = True                      # the owner's own playlists use the owner's cookies, as sync.ps1 did
-    yt = yt or sources.PLATFORMS["youtube"]
-    main_url, gym_url = users.source_url(owner, "main"), users.source_url(owner, "gym")
-    if not main_url:
+    srcs = owner_playlists()
+    if not srcs:
         # A new install before its first playlist: nothing to do, not a failure (the dashboard would turn red every 8 min).
-        print("No playlist link for %s/main in users.secrets.json yet; add one to start syncing." % owner)
+        print("No playlist link for %s in users.secrets.json yet; add one to start syncing." % users.OWNER_UID)
         return 0
-    order, ids, note = yt(main_url, cookies=cookies).read()
-    if not ids:
-        log("Could not read playlist (%s; network or cookies?). Skipping." % note)
-        return 1
-    gym_ids = []
-    if gym_url:
-        _, gym_ids, _ = yt(gym_url, cookies=cookies).read()
+    reads, bad = read_all(srcs, dry=dry, yt=yt, budget_s=budget_s)
+    if not reads:
+        return 1 if bad else 0                   # nothing readable is a failure (Get started shows why); a held read isn't
     have = sources._have()
+    wanted = in_turn([i for i in reads.get(s["id"], []) if sources.ID_RE.match(i)] for s in srcs)
     if dry:
-        new = [i for i in ids if i not in have and not (FOLDER / (i + ".mp3")).exists()]
-        print("dry run: %d in the playlist, %d Gym, %d new; nothing changed." % (len(ids), len(gym_ids), len(new)))
+        new = [i for i in wanted if i not in have and not (FOLDER / (i + ".mp3")).exists()]
+        print("dry run: %d playlist(s) read, %d songs, %d new; nothing changed." % (len(reads), len(wanted), len(new)))
         return 0
     for d in (FOLDER, MUSIC):
         d.mkdir(parents=True, exist_ok=True)
-    gym_list(gym_ids)
-    wanted = [i for i in dict.fromkeys(ids + gym_ids) if sources.ID_RE.match(i)]
+    for src in srcs:                             # the genre tagger's Gym songs come from the playlist marked as Gym
+        if src.get("role") == "gym" and src["id"] in reads:
+            gym_list(reads[src["id"]])
     wanted_set = set(wanted)
-    promoted = 0
 
     # 2. A playlist add is a keep signal for a Discovery trial.
     if TRIAL.exists():
@@ -195,9 +212,7 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
             if f.stem in wanted_set:
                 if _id_locked(f.stem):
                     log("Discovery is still handling %s; promotion deferred to the next sync." % f.stem)
-                elif discovery_promote(f.stem, have):
-                    promoted += 1
-                else:
+                elif not discovery_promote(f.stem, have):
                     log("Discovery item %s is in a playlist but could not be promoted; download deferred." % f.stem)
     sources._promote(wanted, log=log)            # songs another listener downloaded first (library/_store)
     for i in wanted:                             # repair archive entries for files that already exist
@@ -209,8 +224,8 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
             if i in wanted_set and (t or {}).get("status") in ("planned", "trial") and (FOLDER / (i + ".mp3")).exists():
                 if _id_locked(i):
                     log("Discovery is still handling %s; state reconciliation deferred." % i)
-                elif discovery_promote(i, have):
-                    promoted += 1
+                else:
+                    discovery_promote(i, have)
     except FileNotFoundError:
         pass
     except (OSError, ValueError, AttributeError):
@@ -221,16 +236,11 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
         fails = {k: int(v) for k, v in json.loads(FAIL_FILE.read_text(encoding="utf-8")).items()}
     except (OSError, ValueError, AttributeError):
         pass
-    todo = [i for i in ids if i not in have and fails.get(i, 0) < MAX_TRIES]
-    main_set = set(ids)
-    todo_gym = [i for i in dict.fromkeys(gym_ids) if i not in main_set and i not in have and fails.get(i, 0) < MAX_TRIES][:GYM_CAP]
-    todo += todo_gym
+    todo = [i for i in wanted if i not in have and fails.get(i, 0) < MAX_TRIES]
     if not todo:
-        if promoted:
-            write_playlist(order)
-            log("No new downloads; refreshed playlist after %d Discovery promotion(s)." % promoted)
+        write_lists(srcs)
         return 0
-    log("Found %d new song(s) (%d Gym-only)." % (len(todo), len(todo_gym)))
+    log("Found %d new song(s) in %d playlist(s)." % (len(todo), len(reads)))
 
     ok = 0
     for i in todo:
@@ -245,7 +255,6 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
         try:
             if (TRIAL / (i + ".mp3")).exists():
                 if discovery_promote(i, have):
-                    promoted += 1
                     log("Reused the existing Discovery path for playlist song %s." % i)
                 else:
                     log("Could not promote Discovery file for %s; download deferred." % i)
@@ -254,7 +263,7 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
                 _archive_add(i, have)
                 discovery_promote(i, have)
                 continue
-            good, err = yt(None, cookies=cookies).download(i, FOLDER, timeout=int(min(300, left - 30)))
+            good, err = (yt or sources.PLATFORMS["youtube"])(None, cookies=True).download(i, FOLDER, timeout=int(min(300, left - 30)))
             if good:
                 ok += 1
                 fails.pop(i, None)
@@ -272,12 +281,7 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
         finally:
             _unlock(lk)
     log("Downloaded %d of %d." % (ok, len(todo)))
-    # 13 Dec 2026 (roadmap item 21): the listener page's count for the owner's main and Gym cards (it showed 0 before)
-    # "downloaded" = in the archive (yt-dlp writes it) or already an .mp3 in the folder
-    got = sources._have() | have | {f.stem for f in FOLDER.glob("*.mp3")}
-    sources.save_owner_counts({"main": ids, "gym": gym_ids}, got, MUSIC / sources.OWNER_COUNTS.name)
-    if ok or promoted:
-        write_playlist(order)
+    write_lists(srcs)
     return 0
 
 
@@ -285,13 +289,14 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true", help="read the playlists and report; change nothing")
     ap.add_argument("--budget", type=int, default=BUDGET_S, help="stop starting downloads after this many seconds")
-    ap.add_argument("--playlist-only", action="store_true", help="only rewrite the .m3u8 from the current playlist order")
+    ap.add_argument("--playlist-only", action="store_true", help="only read the playlists and rewrite their .m3u8 files")
     ap.add_argument("--force", action="store_true", help="with --playlist-only: write even a much shorter list")
     a = ap.parse_args(argv)
     if a.playlist_only:
-        url = users.source_url(users.OWNER_UID, "main")
-        order = sources.PLATFORMS["youtube"](url, cookies=True).read()[0] if url else []
-        return write_playlist(order, force=a.force)
+        srcs = owner_playlists()
+        read_all(srcs)
+        write_lists(srcs, force=a.force)
+        return 0
     return run(dry=a.dry_run, budget_s=a.budget)
 
 

@@ -350,6 +350,15 @@ def _srcmod():
         return None
 
 
+def _by_role(uid, src):
+    """The owner's main or Gym on the original server, whose main sync reads those two from its own links; elsewhere every
+    playlist is alike (roadmap 73)."""
+    sm = _srcmod()
+    if uid != _users().OWNER_UID or src.get("role") not in ("main", "gym"):
+        return False
+    return not sm.managed(uid, src) if sm and hasattr(sm, "managed") else True
+
+
 def sources(uid):
     """The listener's source playlists with sync status. No links: only whether one is saved."""
     u = _users()
@@ -363,7 +372,7 @@ def sources(uid):
         sid, plat = s.get("id"), s.get("platform") or "youtube"
         m = sm.meta(uid, sid) if sm else {}
         ids = sm.membership(uid, sid) if sm else []
-        locked = uid == u.OWNER_UID and s.get("role") in ("main", "gym")      # read by sync.ps1, removable since 30 Nov 2026
+        locked = _by_role(uid, s)                    # read by sync.ps1, removable since 30 Nov 2026
         supported = bool(sm and plat in getattr(sm, "PLATFORMS", {}))
         # 13 Dec 2026 (roadmap item 21, bug 1): one count per card. A listener source uses its accepted count (playable
         # songs, sources.accept); the owner's main and Gym use the main sync's own count file. Never read = None, and
@@ -397,7 +406,7 @@ def sources(uid):
             except Exception:
                 on_disk = None
         out.append({"id": sid, "platform": plat, "platform_name": PLATFORMS.get(plat, (plat,))[0],
-                    "name": s.get("name") or ("Main playlist" if s.get("role") == "main" else sid),
+                    "name": s.get("name") or {"main": "Main playlist", "gym": "Gym"}.get(s.get("role"), sid),
                     "role": s.get("role"), "songs": songs, "downloaded": on_disk,
                     "state": state, "text": text, "removable": True, "main_sync": locked})
     return out
@@ -507,7 +516,7 @@ def add_source(uid, platform, link, name, dry=False):
 def remove_question(uid, src):
     """The confirmation sentence for removing one source (also used by the admin Listeners page's wording)."""
     name = src.get("name") or {"main": "main", "gym": "Gym"}.get(src.get("role"), src.get("id"))
-    if uid == _users().OWNER_UID and src.get("role") in ("main", "gym"):
+    if _by_role(uid, src):
         return ("Remove your %s playlist? The main playlist sync stops reading it from its next run; a run already going "
                 "finishes first. %s Nothing is deleted: songs that only this playlist held become prune candidates, moved "
                 "only if you later approve a prune dry run. To undo, add the playlist link again here." % (
@@ -534,7 +543,7 @@ def remove_source(uid, sid, dry=False):
     if ((sec.get(uid) or {}).get("sources") or {}).pop(sid, None) is not None:
         A._save(u.SECRETS, sec, True, "drop source %s for %s (listener page)" % (sid, uid))
     _fresh()
-    if uid == u.OWNER_UID and src.get("role") in ("main", "gym"):
+    if _by_role(uid, src):
         return "Removed your %s playlist. The main sync stops reading it from its next run." % (
             "main" if src.get("role") == "main" else "Gym")
     return "Stopped reading %s. Its songs stay in your app." % (src.get("name") or sid)
