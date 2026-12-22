@@ -16,7 +16,7 @@ from pathlib import Path
 
 import sonomill.mixes   # first: puts the app folder on the import path
 import sonopaths
-import users
+from sonomill.core import users
 
 AUTO_MARK = "[auto:daily-mixes]"
 

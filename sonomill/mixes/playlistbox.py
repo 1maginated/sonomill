@@ -145,7 +145,8 @@ def load_scope(uid, scope, con=None):
     """-> list of song dicts {id, title, artist, album, genres, year, key} the listener can play, in the chosen scope.
     "server": every song in the libraries the listener can open (Navidrome user_library; their own library if that table
     says nothing). "mine": their starred songs and the songs in playlists they own, limited to those same libraries."""
-    import ndread, users
+    from sonomill.core import ndread
+    from sonomill.core import users
     con = con or ndread.connect()
     nd = users.nd_user_id(uid, con)
     libs = []
@@ -701,7 +702,7 @@ def find_tracks(songs, intent, request, cfg, client=None, liked=None, chat=chat_
 def plan(request, uid=None, scope="server", n=None, cfg=None, con=None, client=None, chat=chat_json,
          wiki=wikipedia_context, log=lambda s: None):
     """The whole box, writing nothing: {request, uid, scope, intent, songs: [{id, artist, title, album}], notes, took}."""
-    import users
+    from sonomill.core import users
     t0 = time.time()
     cfg = dict(cfg or settings())
     if n:
@@ -736,7 +737,7 @@ def playlist_name(title):
 def write_playlist(result, nd=None, api=None):
     """Create or replace "[Box] <title>" for result["uid"] with result's songs. Returns {"name", "id", "replaced", "count"}.
     nd: a recommend_apply.ND-like Subsonic client signed in as the service admin; api: nd_admin.NativeAPI (for owners)."""
-    import users
+    from sonomill.core import users
     from sonomill.accounts import navidrome as nd_admin
     uid, ids = result["uid"], [s["id"] for s in result["songs"]]
     if not ids:
@@ -777,7 +778,7 @@ _hist_lock = threading.Lock()
 
 
 def _history(uid, rec):
-    import users
+    from sonomill.core import users
     try:
         p = users.state_dir(uid) / "playlistbox" / "history.jsonl"
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -788,7 +789,7 @@ def _history(uid, rec):
 
 
 def history(uid, limit=10):
-    import users
+    from sonomill.core import users
     p = users.state_dir(uid) / "playlistbox" / "history.jsonl"
     try:
         rows = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]

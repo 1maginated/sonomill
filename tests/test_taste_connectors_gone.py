@@ -17,7 +17,7 @@ def read(name):
 
 class TasteConnectorsGone(unittest.TestCase):
     def test_features_no_longer_offered(self):
-        import users
+        from sonomill.core import users
         self.assertNotIn("anime", users.FEATURES)
         self.assertNotIn("takeout", users.FEATURES)
         self.assertNotIn("yt-takeout-candidates.tsv", users.PER_USER_STATE)
@@ -26,7 +26,7 @@ class TasteConnectorsGone(unittest.TestCase):
         self.assertNotIn('"takeout"', listeners)
 
     def test_old_feature_keys_in_users_json_are_ignored(self):
-        import users
+        from sonomill.core import users
         rec = users._normalise({"uid": "u2", "features": {"anime": True, "takeout": True, "mixes": True}}, False)
         self.assertNotIn("anime", rec["features"])
         self.assertNotIn("takeout", rec["features"])

@@ -123,7 +123,7 @@ class Panel(unittest.TestCase):
     def build(self, playing, listens=(), starts=()):
         fake_users = mock.MagicMock()
         fake_users.feed_filter.return_value = lambda r: True
-        with mock.patch.object(L, "S") as S, mock.patch.dict(sys.modules, {"users": fake_users}):
+        with mock.patch.object(L, "S") as S, mock.patch("sonomill.core.users", fake_users):
             S.read_starts.return_value = list(starts)
             S._read_db.return_value = ([], [])
             S.lookups.return_value = ({}, {}, {})

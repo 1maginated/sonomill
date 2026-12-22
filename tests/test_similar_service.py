@@ -242,7 +242,7 @@ class LoadTest(unittest.TestCase):
     def test_load_reads_vectors_tempo_and_the_song_table(self):
         import sqlite3
         from unittest import mock
-        import ndread
+        from sonomill.core import ndread
         from sonomill.discovery import similar
         con = sqlite3.connect(":memory:")
         con.execute("create table media_file (id, path, library_id, album_id, artist_id, title, artist)")

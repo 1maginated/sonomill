@@ -207,7 +207,7 @@ def check():
         out.append({"key": "feed:alerts", "name": "phone alerts", "level": "info", "text": "check failed: %s" % type(e).__name__})
     out += _user_checks()
     try:                                     # 21 Nov 2026: listeners' own libraries; nothing shared between people
-        import users as _u
+        from sonomill.core import users as _u
         if _u.multiuser() and len(_u.all()) > 1:
             from sonomill.accounts import library as listener_library
             out.append(listener_library.health_row())
@@ -243,7 +243,7 @@ def _taste_row(now=None):
     """Taste sources a listener connected (Last.fm, ListenBrainz, MyAnimeList) whose read is over an hour late: the job that
     reads them isn't running. One that is read and fails is not here; its card on You > Taste sources says why. None when
     nothing is late."""
-    import users as _u
+    from sonomill.core import users as _u
     from sonomill.listening import taste_sources
     names = {"lastfm": "Last.fm", "listenbrainz": "ListenBrainz", "mal": "MyAnimeList"}
     late, who, since = set(), 0, None
@@ -293,7 +293,7 @@ def _discovery_row():
     """24 Nov 2026 (DSC-03 e): the weekly Discovery run (Sunday 03:05, run-discovery.ps1) had no health row. Reads each run.log:
     bad when a step of the latest run exited non-zero, warn when the newest run is over 8 days old."""
     import datetime
-    import users as _u
+    from sonomill.core import users as _u
     logs = {_u.OWNER_UID: DIGEST / "discovery" / "run.log"}
     for uid in (x["uid"] for x in _u.all() if x.get("enabled", True)):
         if uid != _u.OWNER_UID:
@@ -356,7 +356,7 @@ def _system_disk_row():
         return {"key": "feed:system-disk", "name": "system drive", "level": "info", "text": "could not read free space: %s" % type(e).__name__}
     copies, copy_gb = 0, 0.0
     try:
-        import ndread
+        from sonomill.core import ndread
         for p in ndread.CACHE_DIR.glob("nd-*.db"):
             if p.name != "nd-snapshot.db":
                 copies += 1
@@ -377,7 +377,7 @@ def _user_checks():
     """Multi-user slice 8 (docs/MULTI_USER_PLAN.md 5.10): per-listener health by uid only, never a name and never what
     anyone played. Nothing while multi-user is off, so the owner's report is unchanged until then."""
     try:
-        import users
+        from sonomill.core import users
         if not users.multiuser():
             return []
         others = [u for u in users.all() if u["uid"] != users.OWNER_UID]
@@ -397,7 +397,8 @@ def _user_checks():
     except (OSError, ValueError):
         rx = {}
     try:
-        import ndread, sources
+        import sources
+        from sonomill.core import ndread
         con = ndread.connect(row_factory=None)
     except Exception:
         con, sources = None, None

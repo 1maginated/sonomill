@@ -65,7 +65,7 @@ def _box():
 
 
 def _listeners():
-    import users
+    from sonomill.core import users
     out = []
     for r in users.all():
         if r.get("enabled", True):

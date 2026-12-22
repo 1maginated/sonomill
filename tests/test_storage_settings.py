@@ -20,7 +20,7 @@ from sonomill.ops import backup     # noqa: E402
 from sonomill.ops import diskguard                   # noqa: E402
 import sonopaths                   # noqa: E402
 from sonomill.settings import storage as S       # noqa: E402
-import users                       # noqa: E402
+from sonomill.core import users                       # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("panel_storage_settings_test", ROOT / "dashboard" / "panels" / "storage_settings.py")
 P = importlib.util.module_from_spec(_spec)

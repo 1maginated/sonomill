@@ -26,7 +26,7 @@ from typing import Dict, List, Any, Optional, Tuple
 import sonomill.discovery  # noqa: F401,E402  (puts the app folder on the import path)
 import sonopaths as _sp   # 27 Nov 2026 (REL-01): every location from sonopaths (same values on this server)
 BASE_DIR = _sp.NAV
-import users as _users   # multi-user slice 3: per-user state and trial folder; the owner's paths are unchanged
+from sonomill.core import users as _users   # multi-user slice 3: per-user state and trial folder; the owner's paths are unchanged
 from sonomill.discovery import choices as _choices   # 20 Dec 2026 (roadmap 68): Keep / Not for me from the listener page
 DIGEST_DIR = _users.state_dir() / "discovery"
 SHARED_DIR = BASE_DIR / "digest" / "discovery"   # shared by every user: the similar-artists cache and the STOP switch
@@ -343,7 +343,7 @@ class DiscoveryEngine:
         cols = [c[1] for c in cursor.execute("PRAGMA table_info(media_file)").fetchall()]
         genre_col = "genre" if "genre" in cols else "NULL"
         
-        import ndread   # 21 Nov 2026: only this user's own library (listener isolation)
+        from sonomill.core import ndread   # 21 Nov 2026: only this user's own library (listener isolation)
         lib, lib_args = ndread.lib_sql("", self.uid, conn)
         res = cursor.execute(f"SELECT artist, title, {genre_col}, path FROM media_file WHERE missing = 0 AND" + lib, lib_args).fetchall()
         conn.close()
@@ -351,12 +351,12 @@ class DiscoveryEngine:
 
     def nd_user(self, conn) -> str:
         if self._nd_uid is None:
-            import ndread
+            from sonomill.core import ndread
             self._nd_uid = ndread.user_id(self.uid, conn)
         return self._nd_uid
 
     def mine(self):
-        import users
+        from sonomill.core import users
         return users.feed_filter(self.uid)
 
     def plays_unreported(self) -> bool:
@@ -631,7 +631,7 @@ def _read_tsv(path: Path) -> List[Dict[str, str]]:
 
 def _starred_ids() -> List[str]:
     """This run's listener's starred songs (file stems = video ids), newest star first, from their own library only."""
-    import ndread
+    from sonomill.core import ndread
     con = ndread.connect(row_factory=None)
     try:
         lib, args = ndread.lib_sql("m", None, con)

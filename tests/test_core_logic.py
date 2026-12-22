@@ -144,7 +144,7 @@ class TalkTitles(unittest.TestCase):
 
 class SnapshotReader(unittest.TestCase):
     def test_reads_a_copy_read_only(self):
-        import ndread
+        from sonomill.core import ndread
         with tempfile.TemporaryDirectory() as d:
             src = Path(d) / "src.db"
             c = sqlite3.connect(src); c.execute("create table t(x)"); c.execute("insert into t values (7)"); c.commit(); c.close()

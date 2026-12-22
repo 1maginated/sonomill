@@ -32,7 +32,7 @@ from sonomill.listening import digest
 from sonomill.discovery.recommend_apply import ND, KEYFILE, SNAPS
 
 HERE = Path(str(_sp.NAV))
-import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
+from sonomill.core import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
 SLATE = _users.state_dir() / "brain-slate.json"
 LOG = _users.state_dir() / "curator-apply.log"
 PROTECTED = {"full playlist v2"}
@@ -71,7 +71,7 @@ def _owner_name():
 def db_playlists():
     """[(id, name)] of this run's user's playlists from a consistent snapshot (dry run; needs no login).
     21 Nov 2026 (multi-user slice 6): ndread snapshot instead of opening the live file, and only this user's lists."""
-    import ndread
+    from sonomill.core import ndread
     con = ndread.connect(row_factory=None)
     try:
         return [(r[0], r[1]) for r in con.execute("select id, name from playlist where owner_id = ?", (ndread.user_id(None, con),))]

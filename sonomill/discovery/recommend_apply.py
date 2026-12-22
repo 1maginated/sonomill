@@ -20,7 +20,7 @@ from pathlib import Path
 from sonomill.listening import digest
 
 PREFIX = "[Brain] "
-import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
+from sonomill.core import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
 DATA = _users.state_dir() / "recommendation-dry-run.json"
 SNAPS = _users.state_dir() / "playlist-snapshots"
 KEYFILE = Path(str(_sp.NAV / r"navidrome-login.key"))   # created by set-nd-login.py; *.key is git-ignored
@@ -83,7 +83,7 @@ def main():
     for lane, (name, ids, miss) in lanes.items():
         print("  %-34s %2d songs%s" % (name, len(ids), ("  (%d not found in Navidrome: %s)" % (len(miss), "; ".join(m[:40] for m in miss[:3]))) if miss else ""))
     if not a.apply: print("\nDry run only. Add --apply to write (needs ND_USER and ND_PASS)."); return
-    import users as _users
+    from sonomill.core import users as _users
     from sonomill.accounts import navidrome as nd_admin
     if _users.current() != _users.OWNER_UID:   # 21 Nov 2026: owner-only tool; listeners' lists come from curator_apply.py
         sys.exit("recommend_apply.py writes only the owner's [Brain] lists; nothing was written for %s." % _users.current())

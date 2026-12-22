@@ -36,7 +36,7 @@ from pathlib import Path
 
 import sonomill.fetch  # noqa: F401,E402  (puts the app folder, where sonopaths.py lives, on the import path)
 import sonopaths
-import users
+from sonomill.core import users
 
 SOURCES_DIR = Path(os.environ.get("SONO_SOURCES_DIR") or sonopaths.MUSIC / "sources")
 STORE = sonopaths.MAIN_DIR         # the owner's songs (and songs the owner shares with others)

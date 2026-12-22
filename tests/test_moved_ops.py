@@ -81,8 +81,8 @@ class MovedOpsTest(unittest.TestCase):
             argv = call.call_args[0][0]
             self.assertEqual(argv[1:], ["-m", "sonomill.ops.backup", "status"])
             self.assertEqual(call.call_args[1]["cwd"], str(home))
-            cli.main(["script", "--home", str(home), "users.py", "list"])
-            self.assertEqual(call.call_args[0][0][1:], [str(home / "users.py"), "list"])
+            cli.main(["script", "--home", str(home), "my-own.py", "list"])   # someone's own script runs as it is
+            self.assertEqual(call.call_args[0][0][1:], [str(home / "my-own.py"), "list"])
 
     def test_packaged(self):
         text = (REPO / "pyproject.toml").read_text(encoding="utf-8")

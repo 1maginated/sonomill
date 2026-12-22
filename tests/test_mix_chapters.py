@@ -111,7 +111,7 @@ class FullRun(TempCase):
             self.read.append(Path(path).name)
             return [(0, "a"), (200, "b"), (400, "c")] if Path(path).name.startswith("mixvid") else []
 
-        for p in (mock.patch.object(md, "db_copy", copy), mock.patch.dict(sys.modules, {"ndread": fake_nd}),
+        for p in (mock.patch.object(md, "db_copy", copy), mock.patch("sonomill.core.ndread", fake_nd),
                   mock.patch.object(md, "OUT_TSV", self.out / "mix-candidates.tsv"),
                   mock.patch.object(md, "OUT_MD", self.out / "mix-candidates.md"),
                   mock.patch.object(md, "OUT_CHAPTERS", self.out / "mix-chapters.json"),

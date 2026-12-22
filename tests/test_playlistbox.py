@@ -268,7 +268,7 @@ class Scope(unittest.TestCase):
             insert into playlist values ('p1','Road','ND1'),('p2','[Box] Old','ND1');
             insert into playlist_tracks values (1,'p1','b'),(2,'p2','e');
         """)
-        import users
+        from sonomill.core import users
         self._p = mock.patch.object(users, "nd_user_id", side_effect=lambda uid, con=None: {"u1": "ND1", "u2": "ND2"}.get(uid))
         self._p.start()
 
@@ -333,7 +333,7 @@ class Write(unittest.TestCase):
            "songs": [{"id": "x"}, {"id": "y"}]}
 
     def setUp(self):
-        import users
+        from sonomill.core import users
         self.ps = [mock.patch.object(users, "nd_user_id", return_value="ND2"),
                    mock.patch.object(users, "nd_user_name", return_value="bob"),
                    mock.patch.object(pb, "_history")]

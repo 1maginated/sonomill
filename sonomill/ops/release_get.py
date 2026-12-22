@@ -100,7 +100,7 @@ def best(track, search) -> dict | None:
 
 def owner_user() -> dict:
     """The request queue's user for the owner: an admin, so no approval and no daily limit."""
-    import users
+    from sonomill.core import users
     o = users.owner()
     return {"id": o.get("nd_user_id") or "owner", "username": o.get("nd_username") or o.get("display") or "owner",
             "uid": o.get("uid") or "u1", "is_admin": True}

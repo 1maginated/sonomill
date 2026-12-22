@@ -31,7 +31,7 @@ import sonomill.accounts  # noqa: F401,E402  (puts the app folder on the import 
 import argparse, copy, json, os, re, secrets, shutil, subprocess, sys, time
 from pathlib import Path
 
-import users
+from sonomill.core import users
 
 UID_RE = users.UID_RE
 IP_RE = re.compile(r"^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d{1,3}\.\d{1,3}$")   # 100.64.0.0/10
@@ -120,7 +120,7 @@ def _save(p, obj, apply, what):
 
 
 def _snapshot_user(login):
-    import ndread
+    from sonomill.core import ndread
     con = ndread.connect(max_age=0, row_factory=None)
     return con.execute("select id, is_admin from user where user_name = ?", (login,)).fetchone()
 
@@ -392,7 +392,7 @@ def cmd_check(a):
         say(False, "%s is not in users.json: add them with python users-admin.py add --uid %s ... --apply" % (a.uid, a.uid),
             "NO_SUCH_LISTENER")
         return done()
-    import ndread
+    from sonomill.core import ndread
     con = ndread.connect(max_age=0, row_factory=None)
     row = con.execute("select is_admin from user where id = ?", (u.get("nd_user_id"),)).fetchone()
     say(bool(row), "Navidrome account exists", "ND_ACCOUNT")
@@ -471,7 +471,7 @@ def _leftovers(uid, rec):
         src_root = mus / "sources"
     out = []
     try:
-        import ndread
+        from sonomill.core import ndread
         con = ndread.connect(max_age=0, row_factory=None)
         nd = rec.get("nd_user_id")
         acc = bool(nd) and con.execute("select 1 from user where id = ?", (nd,)).fetchone() is not None

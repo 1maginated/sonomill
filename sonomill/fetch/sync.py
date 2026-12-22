@@ -26,7 +26,7 @@ from pathlib import Path
 import sonomill.fetch  # noqa: F401,E402  (puts the app folder, where sonopaths.py lives, on the import path)
 import sonopaths
 from sonomill.fetch import sources
-import users
+from sonomill.core import users
 
 MUSIC = sonopaths.MUSIC
 LIB = sonopaths.LIB

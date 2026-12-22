@@ -43,7 +43,7 @@ from sonomill.core import sonokeys            # 2 Dec 2026: keys come from Setti
 from sonomill.listening import digest
 from sonomill.discovery import recommend
 
-import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
+from sonomill.core import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
 OUT = _users.state_dir()
 SLATE_JSON = OUT / "brain-slate.json"
 SLATE_MD = OUT / "brain-slate.md"

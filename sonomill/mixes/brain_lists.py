@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 
 HERE = sonomill.mixes.app_folder()
-import users as _users   # multi-user slice 3: per-user registry; the owner's path is unchanged (users.state_dir)
+from sonomill.core import users as _users   # multi-user slice 3: per-user registry; the owner's path is unchanged (users.state_dir)
 PATH = _users.state_dir() / "brain-playlists.json"
 CURATOR = "sonomill.discovery.curator"   # 19 Dec 2026: curator.py moved; run as a module from the app folder
 REBUILD_LOG = _users.state_dir() / "curator-rebuild.log"
@@ -50,7 +50,7 @@ ADOPTED = ["Focus", "Hype Mode", "Wind Down", "Rediscover"]    # approved 31 Oct
 def live_names():
     """Names of the playlists Navidrome holds now (read-only copy of the question; [] when the database cannot be read)."""
     try:
-        import ndread   # 26 Nov 2026 (OPS-08): a fresh snapshot, not a direct read of the live file (which can miss the WAL)
+        from sonomill.core import ndread   # 26 Nov 2026 (OPS-08): a fresh snapshot, not a direct read of the live file (which can miss the WAL)
         con = ndread.connect(max_age=0, row_factory=None)
         try:
             # multi-user slice 6: only this run's user's lists count against their cap

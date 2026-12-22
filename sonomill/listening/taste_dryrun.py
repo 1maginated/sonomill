@@ -145,7 +145,7 @@ def pct(x):
 def main():
     from sonomill.listening import digest
     from sonomill.mixes import radio
-    import users
+    from sonomill.core import users
     t0 = time.time()
     now = time.time()
     prof, new_state, tracks, extra = taste.build(now)

@@ -32,7 +32,7 @@ ARTIST_HOLD_WEEKS = 8       # an artist the listener said "Not for me" to is not
 
 def folder(uid=None):
     """The listener's discovery folder (where state.json lives)."""
-    import users
+    from sonomill.core import users
     return Path(str(users.state_dir(uid))) / "discovery"
 
 

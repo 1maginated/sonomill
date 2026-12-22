@@ -156,7 +156,7 @@ def play_counts(uid=None):
                 dbsnap.snapshot(NDB, d / "n.db")  # audit: dbsnap
             con = sqlite3.connect(str(d / "n.db"))
             try:
-                import ndread
+                from sonomill.core import ndread
                 rows = con.execute("select m.path, count(*) from scrobbles s "
                                    "join media_file m on m.id = s.media_file_id where s.user_id = ? group by m.id",
                                    (ndread.user_id(uid, con),)).fetchall()

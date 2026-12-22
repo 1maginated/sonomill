@@ -33,7 +33,7 @@ def _sc():
 
 
 def _users():
-    import users
+    from sonomill.core import users
     return users
 
 

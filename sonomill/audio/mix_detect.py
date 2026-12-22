@@ -69,9 +69,9 @@ def db_copy(db):
 def every_song(con):
     """[(id, path, title, artist, album, duration)] of the songs in every enabled user's library, the owner's first. A song that is in
     several libraries is listed once (by songkey, so by the key the lists look songs up with)."""
-    import ndread
+    from sonomill.core import ndread
     from sonomill.core import songkey
-    import users
+    from sonomill.core import users
     out = {}
     for u in users.all():
         lib, args = ndread.lib_sql("", u["uid"], con)

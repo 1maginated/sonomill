@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ["SONO_SYNC_WAIT"] = "0"
 
 from sonomill.fetch import sources  # noqa: E402
-import users  # noqa: E402
+from sonomill.core import users  # noqa: E402
 from sonoweb import mydash  # noqa: E402
 
 A, B, C, D = "aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"

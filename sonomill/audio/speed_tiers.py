@@ -72,7 +72,7 @@ def _songid():
 def library_rows(db):
     """[(id, title, artist, stem, plays, order, duration)] from a dbsnap copy."""
     from sonomill.core import dbsnap
-    import ndread   # 21 Nov 2026 (listener isolation): this user's own library and plays only
+    from sonomill.core import ndread   # 21 Nov 2026 (listener isolation): this user's own library and plays only
     tmp = Path(tempfile.mkdtemp(prefix="speed-tiers-")) / "n.db"
     dbsnap.snapshot(db, tmp)
     con = sqlite3.connect(Path(tmp).resolve().as_uri() + "?mode=ro", uri=True)

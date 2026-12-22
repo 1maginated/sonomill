@@ -40,7 +40,7 @@ class StemsBase(unittest.TestCase):
         self.clock = 1_700_000_000 * 10**9                   # explicit mtimes, so every rewrite changes the file signature
         self.users_json = self.tmp / "users.json"
         self.write_users({"u1": []})
-        self.u = load_script("users.py", "users_mixlist_t")
+        self.u = load_script("sonomill/core/users.py", "users_mixlist_t")
         self.u.CONFIG = self.users_json
         self.u.USERS_DIR = self.tmp / "users"
         self.u.state_dir = lambda uid=None: self.tmp / "state" / (uid or "u1")

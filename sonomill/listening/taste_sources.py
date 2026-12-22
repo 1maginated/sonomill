@@ -45,7 +45,7 @@ import sonomill.listening  # noqa: F401,E402  (puts the app folder on the import
 HERE = sonomill.listening.app_folder()
 
 from sonomill.core import safepath  # noqa: E402
-import users as _users  # noqa: E402
+from sonomill.core import users as _users  # noqa: E402
 
 SOURCES = ("listenbrainz", "lastfm", "youtube", "mal", "spotify")      # the page's order: free for every server first
 NAMES = {"lastfm": "Last.fm", "listenbrainz": "ListenBrainz", "youtube": "YouTube history", "mal": "MyAnimeList",

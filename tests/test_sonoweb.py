@@ -160,7 +160,7 @@ class CatalogTest(unittest.TestCase):
         self.assertIsNone(catalog.find_local(lib, "Someone Else", "Paranoia", 80))
 
     def test_shared_pool_reads_every_library(self):
-        with mock.patch("ndread.library_path", return_value="/listeners/u7"):
+        with mock.patch("sonomill.core.ndread.library_path", return_value="/listeners/u7"):
             self.assertEqual(catalog.library_paths("u7", "own"), ["/listeners/u7"])
             self.assertIn("*", catalog.library_paths("u7", "shared"))
 

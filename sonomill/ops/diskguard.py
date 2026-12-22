@@ -40,7 +40,7 @@ _lock = threading.Lock()
 
 def _users_setting(name, default=None):
     try:
-        import users
+        from sonomill.core import users
         return users.setting(name, default)
     except Exception:
         return default

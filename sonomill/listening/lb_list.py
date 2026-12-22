@@ -77,7 +77,7 @@ def plan(uid, names):
 def library_names(rels, song_key, uid=None, con=None):
     """{rel: (artist, title)} for the given library songs, from Navidrome's database (this listener's own library and the
     shared collections that reach their mixes). Songs are matched by their song key, as everywhere else."""
-    import ndread
+    from sonomill.core import ndread
     want = {}
     for rel in rels:
         want.setdefault(song_key(rel), rel)

@@ -14,7 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import ndread  # noqa: E402
+from sonomill.core import ndread  # noqa: E402
 
 OLD = time.time() - 2 * ndread.SWEEP_AGE
 

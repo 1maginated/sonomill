@@ -8,7 +8,7 @@ may run it by its full path; the scheduler and `sonomill script` run the module 
 the app folder with `python -m sonomill.discovery.engine status`. Code that used `import similar` imports
 `from sonomill.discovery import similar`. discovery.py became `engine`, so the package is not sonomill.discovery.discovery.
 
-Like sonomill.listening, they find the app folder (sonopaths.py, users.py, digest.py) through the import path, and their
+Like sonomill.listening, they find the app folder (sonopaths.py) through the import path, and their
 data files (digest/discovery/, digest/brain-slate.json, the recommendation snapshots, ...) stay where they were.
 """
 import importlib.util as _ilu

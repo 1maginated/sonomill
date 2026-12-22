@@ -54,7 +54,7 @@ SEEN = set()
 # users' tokens come from users.secrets.json (users.receiver_tokens(), only while multi-user is on), re-read every minute.
 TOKENS_TTL = 60
 try:                                               # 23 Nov 2026 (multi-user cleanup): the owner's uid comes from users.py
-    from users import OWNER_UID
+    from sonomill.core.users import OWNER_UID
 except Exception:                                  # the receiver still works without users.py (or a broken registry)
     OWNER_UID = "u1"
 STATE = {"token": "", "tokens": {}, "tokens_t": 0.0, "data": DATA, "playing": PLAYING, "by_user": {}, "stats": {"single": 0, "import": 0, "playing_now": 0, "dupes": 0, "rejected": 0, "post_requests": 0, "options": 0, "not_found": 0},
@@ -84,7 +84,7 @@ def tokens():
     if time.time() - STATE["tokens_t"] > TOKENS_TTL or not STATE["tokens"]:
         m = {}
         try:
-            import users
+            from sonomill.core import users
             m = {t: u for t, u in users.receiver_tokens().items() if u != OWNER_UID}
         except Exception:
             m = {}                                 # a registry problem never locks the owner out

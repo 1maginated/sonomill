@@ -1,13 +1,14 @@
 """The parts every other part reads (cleanup stage 4, fourteenth area): writes that survive a power cut (`durable`), the lock
 around config.json (`config_lock`), read-only copies of Navidrome's database (`dbsnap`), paths built from outside input
-(`safepath`), the one key a song is known by (`songkey`) and the keys and contacts for outside services (`sonokeys`).
+(`safepath`), the one key a song is known by (`songkey`), the keys and contacts for outside services (`sonokeys`), the listeners and what each
+may use (`users`) and safe reads of Navidrome's database (`ndread`).
 
 These used to be files in the app folder. Each keeps its old file name as a few lines that hand over the module, because a
 script of your own, or an older copy of one of ours in the music folder, may import it by that name (sonomill/moved.py).
 They import nothing from the other areas when they load, so every area can use them.
 
 Like sonomill.accounts, they find the app folder (sonopaths.py) through the import path, and their data files
-(dashboard/keys.secrets.json, song-key-pins.json, ...) stay where they were.
+(users.json, dashboard/keys.secrets.json, song-key-pins.json, ...) stay where they were.
 """
 import importlib.util as _ilu
 import os as _os

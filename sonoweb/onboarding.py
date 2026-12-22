@@ -65,7 +65,7 @@ def has_history(user, ttl=300):
     if hit and time.time() - hit[0] < ttl:
         return hit[1]
     try:
-        import users
+        from sonomill.core import users
         yes = uid == users.OWNER_UID
         if not yes:
             try:
@@ -213,7 +213,7 @@ def make_events(songs, picks, cfg, now):
 def library_file(song):
     """The song's file under the owner's library folder (where list files may point), or None."""
     import sonopaths
-    import ndread
+    from sonomill.core import ndread
     if song.get("lib") == "/music" or ndread.same(song.get("lib"), ndread.owner_path()):
         return sonopaths.LIB / song["rel"]
     try:

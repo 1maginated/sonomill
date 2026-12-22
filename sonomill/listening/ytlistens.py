@@ -29,7 +29,7 @@ from pathlib import Path
 HERE = sonomill.listening.app_folder()
 DATA = HERE / "digest" / "youtube-listens.jsonl"
 PLAYING = HERE / "digest" / "browser-nowplaying.json"   # 15 Dec 2026 (roadmap 43): listen_receiver.py's "playing now" pings
-import users as _users   # multi-user slice 3: candidates are per user; the owner's path is unchanged
+from sonomill.core import users as _users   # multi-user slice 3: candidates are per user; the owner's path is unchanged
 OUT = _users.state_dir() / "yt-discovery-candidates.tsv"
 NDB = str(_sp.NDB)
 ENABLED = os.environ.get("YT_PLAYS", "1") != "0"
@@ -56,7 +56,7 @@ def read_listens(path=DATA, uid=None):
     owner's (everything written before multi-user slice 4). uid None = every row (song-level readers such as songid)."""
     keep = None
     if uid is not None:
-        import users
+        from sonomill.core import users
         keep = users.feed_filter(uid, by="uid")
     rows = []
     p = Path(path)
@@ -96,7 +96,7 @@ def now_playing(uid=None, path=PLAYING):
     {title, artist, duration_ms, music_service, origin_url, at} or None. uid None = the owner. Not a play: the listen
     itself still arrives later in youtube-listens.jsonl."""
     try:
-        import users
+        from sonomill.core import users
         uid = uid or users.OWNER_UID
     except Exception:
         uid = uid or "u1"
@@ -111,7 +111,7 @@ def now_playing(uid=None, path=PLAYING):
 
 
 def library(db=NDB):
-    import ndread   # 26 Nov 2026 (OPS-08): ndread's shared snapshot of `db` instead of an own copy
+    from sonomill.core import ndread   # 26 Nov 2026 (OPS-08): ndread's shared snapshot of `db` instead of an own copy
     con = ndread.connect(src=db, row_factory=None)
     try:
         # 21 Nov 2026 (listener isolation): only this user's (users.current()) own library
@@ -207,7 +207,7 @@ def plays(now=None, data=DATA, uid=None):
         return []
     try:
         now = now if now is not None else datetime.now(timezone.utc).timestamp()
-        import users
+        from sonomill.core import users
         m, _u = match(read_listens(data, uid=uid or users.current()))   # chapters: worked out from all of this user's listens
         # The receiver deduplicates identical ListenBrainz submissions, but normalize again here:
         # title fallback and repeated imports can otherwise count one listen twice for a song.

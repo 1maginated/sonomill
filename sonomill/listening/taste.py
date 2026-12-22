@@ -224,7 +224,7 @@ def collect(now, uid=None):
     from sonomill.listening import digest
     from sonomill.discovery import recommend
     from sonomill.listening import skipdata
-    import users
+    from sonomill.core import users
     uid = uid or users.current()
     db = digest.load_db(uid)
     songs, nd2vid = digest.build_songs(db)
@@ -313,7 +313,7 @@ def _stars_and_bans(uid, nd2vid, db):
     stars, bans = {}, set()
     times = {}
     try:
-        import ndread
+        from sonomill.core import ndread
         con = ndread.connect(row_factory=None)
         try:
             for mid, at in con.execute("select item_id, starred_at from annotation where item_type = 'media_file' "
@@ -336,12 +336,12 @@ def _stars_and_bans(uid, nd2vid, db):
 
 # ------------------------------------------------------------------------------------------------ the nightly run
 def _state_path(uid=None):
-    import users
+    from sonomill.core import users
     return users.state_dir(uid) / STATE_NAME
 
 
 def profile_path(uid=None):
-    import users
+    from sonomill.core import users
     return users.state_dir(uid) / PROFILE_NAME
 
 
@@ -410,7 +410,7 @@ def to_profile(result, cfg, glue, counts, uid, tracks=None):
 
 def build(now=None, uid=None, state=None, cfg=None, glue=None):
     """-> (profile dict, new UserState, tracks, extra). Writes nothing."""
-    import users
+    from sonomill.core import users
     uid = uid or users.current()
     now = float(now or time.time())
     g, c, _p = settings()
@@ -426,7 +426,7 @@ def save(profile, state, uid=None):
     from sonomill.listening import digest
     digest.atomic_write(profile_path(uid), json.dumps(profile, ensure_ascii=False) + "\n")
     digest.atomic_write(_state_path(uid), state.to_json() + "\n")
-    import users
+    from sonomill.core import users
     digest.atomic_write(users.state_dir(uid) / REPORT_NAME, render(profile))
 
 
@@ -544,7 +544,7 @@ def main(argv=None):
     for p in problems:
         print("taste setting problem:", p)
     if a.show:
-        import users
+        from sonomill.core import users
         try:
             print((users.state_dir() / REPORT_NAME).read_text(encoding="utf-8"))
         except OSError:

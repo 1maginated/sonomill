@@ -76,7 +76,7 @@ def log(msg):
 def uid_for(nd_id):
     """Sonomill uid for a Navidrome user id, or None (not a registered, enabled listener)."""
     try:
-        import users
+        from sonomill.core import users
         uid = users.by_nd_id(nd_id)
         if not uid:
             return None
@@ -91,7 +91,7 @@ def not_listener_note(nd_id):
     """Why a signed-in Navidrome account isn't a Sonomill listener, in one sentence for the page (21 Dec 2026, onboarding
     testing 8: a listener the admin had added read "isn't set up ... yet" while multi-user was off)."""
     try:
-        import users
+        from sonomill.core import users
         uid = users.by_nd_id(nd_id) if nd_id else None
         if uid and uid != users.OWNER_UID and not users.multiuser():
             return ("The admin has added you, but Sonomill is switched to one listener on this server, so it isn't working for "
@@ -621,7 +621,7 @@ def admins_see_titles() -> bool:
     """20 Dec 2026 (roadmap 67): True unless the owner switched on "Hide listeners' song titles from admins"
     (users.json hide_listener_titles). Admin pages then list every listener's song titles, so listeners are told."""
     try:
-        import users
+        from sonomill.core import users
         raw = json.loads(Path(users.CONFIG).read_text(encoding="utf-8-sig"))
     except Exception:
         return True
@@ -1640,7 +1640,7 @@ class Handler(BaseHTTPRequestHandler):
             pend = reqqueue.to_star(u)
             if not pend:
                 return
-            import ndread
+            from sonomill.core import ndread
             con = ndread.connect(row_factory=None, wait=False)          # a page waits for this; a new song gets its star next time
             try:
                 lib, args = ndread.lib_sql("", u["uid"], con, own_only=True)   # their requests land in their own library

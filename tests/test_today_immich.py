@@ -47,7 +47,7 @@ class TodayCard(unittest.TestCase):
                 listen(NOON - 86400, "Yesterday")]
         fake_users = mock.MagicMock()
         fake_users.feed_filter.return_value = lambda r: True
-        with mock.patch.object(L, "S") as S, mock.patch.dict(sys.modules, {"users": fake_users}):
+        with mock.patch.object(L, "S") as S, mock.patch("sonomill.core.users", fake_users):
             S.read_starts.return_value = []
             d = L.build(now=NOON, listens=rows)
         t = d["today"]
@@ -62,7 +62,7 @@ class TodayCard(unittest.TestCase):
     def test_nothing_at_all_is_still_none(self):
         fake_users = mock.MagicMock()
         fake_users.feed_filter.return_value = lambda r: True
-        with mock.patch.object(L, "S") as S, mock.patch.dict(sys.modules, {"users": fake_users}):
+        with mock.patch.object(L, "S") as S, mock.patch("sonomill.core.users", fake_users):
             S.read_starts.return_value = []
             self.assertIsNone(L.build(now=NOON, listens=[]))
 

@@ -7,7 +7,7 @@ lines. Run by name, it runs the module; imported by its old name, it hands over 
 copies of sync.ps1, playlist.ps1, daily-mixes.py and prune-removed.py, in its music folder, still use them that way. The scheduler
 and `sonomill script` run the modules directly (sonomill/moved.py).
 
-They find the app folder (sonopaths.py, users.py, ...) through the import path, and their data files stay where they were.
+They find the app folder (sonopaths.py) through the import path, and their data files stay where they were.
 """
 import importlib.util as _ilu
 import os as _os

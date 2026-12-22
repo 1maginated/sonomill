@@ -128,7 +128,7 @@ def _preview_running():
 def _playlists():
     """Every Navidrome playlist name (any owner) with its song count, for the "learn from a playlist" picker."""
     try:
-        import ndread
+        from sonomill.core import ndread
         con = ndread.connect(row_factory=None)
     except Exception:
         return None
@@ -153,7 +153,7 @@ def _songs_by_id(ids):
     if not ids:
         return {}
     try:
-        import ndread
+        from sonomill.core import ndread
         con = ndread.connect(row_factory=None)
     except Exception:
         return {}
@@ -385,7 +385,7 @@ def _search(body):
     if len(q) > 100:
         raise _Bad("Search for at most 100 characters.")
     try:
-        import ndread
+        from sonomill.core import ndread
         con = ndread.connect(row_factory=None)
     except Exception as e:
         raise _Bad("The Navidrome database cannot be read right now (%s)." % type(e).__name__)

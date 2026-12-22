@@ -68,7 +68,7 @@ def _sig(p):
 def _mods():
     global users, sources
     if users is None or sources is None:
-        import users as u_mod
+        from sonomill.core import users as u_mod
         from sonomill.fetch import sources as s_mod
         users = users or u_mod
         sources = sources or s_mod
@@ -219,7 +219,7 @@ def build():
     rows = [r for r in csv.DictReader(open(TSV, encoding="utf-8"), delimiter="\t") if r.get("class") in CLASSES]
     tmp = Path(tempfile.mkdtemp(prefix="mixlist-"))
     try:
-        import ndread   # 21 Nov 2026: shared recent snapshot and sonopaths.NDB (review items 3-4)
+        from sonomill.core import ndread   # 21 Nov 2026: shared recent snapshot and sonopaths.NDB (review items 3-4)
         con = ndread.connect(row_factory=None)
         from sonomill.audio.mix_detect import every_song   # 22 Dec 2026: mix-detect reads every listener's library
         path = {r[0]: r[1] for r in every_song(con)}

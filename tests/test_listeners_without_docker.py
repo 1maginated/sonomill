@@ -12,7 +12,7 @@ from test_listener_writes import FakeNative, ListenerCase  # noqa: E402  (also p
 
 from sonomill.accounts import library as ll  # noqa: E402
 from sonomill.accounts import navidrome as nd_admin  # noqa: E402
-import ndread  # noqa: E402
+from sonomill.core import ndread  # noqa: E402
 from sonomill.accounts import shared as sc  # noqa: E402
 
 
