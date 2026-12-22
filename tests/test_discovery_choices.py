@@ -192,7 +192,12 @@ class ListenerPage(unittest.TestCase):
                   "const window = {}, document = {querySelector: () => null, querySelectorAll: () => [], getElementById: () => null,"
                   " createElement: any(), body: any(), addEventListener() {}};\n"
                   "%s\nconsole.log(window.SonoDiscovery._card(%s));" % (js, json.dumps(d)))
-        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, encoding="utf-8")
+
+        def node(text):                 # from a file: Windows takes no command line as long as this page's script
+            f = self.tmp / "card.js"
+            f.write_text(text, encoding="utf-8")
+            return subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30, encoding="utf-8")
+        out = node(script)
         self.assertEqual(out.returncode, 0, out.stderr)
         picks, gone = out.stdout.split("<details data-dgone>")
         self.assertIn("Song A", picks)
@@ -200,9 +205,7 @@ class ListenerPage(unittest.TestCase):
         self.assertIn("Not for me (1)", gone)
         self.assertRegex(gone, r"until the weekly check on \w+")
         self.assertRegex(gone, r'(?s)data-dpick="%s".*data-dchoice="none"' % B)
-        d["dropped"] = []
-        self.assertNotIn("Not for me (", subprocess.run(["node", "-e", script.replace('"hidden": true', '"hidden": false')],
-                                                         capture_output=True, text=True, timeout=30, encoding="utf-8").stdout)
+        self.assertNotIn("Not for me (", node(script.replace('"hidden": true', '"hidden": false')).stdout)
 
     def test_a_choice_keeps_the_open_lists_and_the_place_on_the_page(self):
         js = (Path(self.mydash.__file__).parent / "static" / "home.js").read_text(encoding="utf-8")
