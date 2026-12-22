@@ -399,7 +399,8 @@ class Many(unittest.TestCase):
         self.assertEqual((len(r["used"]), r["skipped"]), (4, [(bad, "no")]))
         row = CL.recent(self.dig)[0]
         self.assertEqual((row["run"], row["songs"], row["undone"]), (r["batch"], 4, False))
-        changed = str(self.lib / "Band/First/2.mp3")
+        # the path as it was written: resolved, so not always spelled like self.lib (Windows' short temp names)
+        changed = next(p for p in files if Path(p).parts[-3:] == ("Band", "First", "2.mp3"))
         files[changed] = b"another picture"
         gone = []
         u = CL.undo(r["batch"], self.lib, self.dig, read=lambda p: files[str(p)], remove=lambda p: gone.append(str(p)))
