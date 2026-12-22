@@ -733,7 +733,7 @@ def seed_ladder(now_ts: float, n: int = MIX_SEEDS, sources_out: Optional[list] =
             out.append((vid, float(w), rung))
 
     try:
-        import radio
+        from sonomill.mixes import radio
         top, _recent, _distinct = radio.pick_seeds(radio.read_plays(uid=None), now_ts)
         for vid, w in top:
             add(vid, w, "plays")
@@ -957,7 +957,7 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
     # old exact checks above still apply and every title is used as it comes.
     ident = None
     try:
-        import songid
+        from sonomill.tags import songid
         _held = [(v, t.get("title", ""), t.get("artist", ""), v, 0, i) for i, (v, t) in enumerate(engine.state["tracks"].items())]
         _held += [(c.get("video_id") or "cd%d" % i, c.get("title", ""), c.get("artist", ""), c.get("video_id") or "cd%d" % i, 0, 10_000 + i)
                   for i, c in enumerate(engine.state["cooldown"]) if datetime.datetime.fromisoformat(c["until"]) > now]

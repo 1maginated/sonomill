@@ -1,11 +1,13 @@
 """Moved to sonomill.accounts.shared (cleanup stage 4). This file only forwards to it.
 
-A habit, a task or a guide made before the move may still run this file by name, so it stays as a few lines that run the module.
-Importing this file raises ImportError: import sonomill.accounts.shared instead.
+A task, a guide or a habit made before the move may still run this file by name, so it stays as a few lines that run the
+module. The original server's own copy of daily-mixes.py, in its music folder, still imports it by this name, so an import
+gets the module itself. New code: from sonomill.accounts import shared
 """
-import runpy
-
 if __name__ == "__main__":
+    import runpy
     runpy.run_module("sonomill.accounts.shared", run_name="__main__", alter_sys=True)
 else:
-    raise ImportError("%s moved to sonomill.accounts.shared: import that module instead" % __name__)
+    import importlib
+    import sys
+    sys.modules[__name__] = importlib.import_module("sonomill.accounts.shared")

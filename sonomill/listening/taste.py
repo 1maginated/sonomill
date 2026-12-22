@@ -257,13 +257,13 @@ def collect(now, uid=None):
         stops = []
     stars, bans = _stars_and_bans(uid, nd2vid, db)
     try:  # 11 Dec 2026 (songid.py): liking a slowed, sped-up or nightcore version also likes its original
-        import songid
+        from sonomill.tags import songid
         stars = songid.carry_likes(stars, songid.original_map(uid))
     except Exception:
         pass
     ids, index, matrix, _w, vnote = recommend.vector_data()
     try:
-        skip_ids = __import__("mixlist").stems()
+        skip_ids = __import__("sonomill.mixes.video_mixes", fromlist=["_"]).stems()
     except Exception:
         skip_ids = ()
     tracks = build_tracks(songs, ids, matrix, skip_ids)

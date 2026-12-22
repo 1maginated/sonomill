@@ -97,7 +97,7 @@ def tier_value(name, word):
 def tier_for(stem, fam, tiers):
     """'Light' | 'Heavy' | 'Extreme' | '' for a song (file stem) whose title says family fam, from the measured speeds
     in tiers ({stem: {"speed", "family"}}, songid.load_tiers()). Only a measurement of the same family counts."""
-    import songid
+    from sonomill.tags import songid
     t = (tiers or {}).get(stem) or {}
     if not fam or t.get("family") != fam:
         return ""
@@ -117,7 +117,7 @@ def is_tagged(genres, st):
 # ---------------------------------------------------------------- the title
 def family(title, artist=""):
     """'slowed' | 'sped' | 'nightcore' | None, from the title (and artist) words."""
-    import songid
+    from sonomill.tags import songid
     title, artist = _plain(title), _plain(artist)
     fam = songid.parse(title, artist)["tempo"]
     if fam in FAMILIES:
@@ -248,7 +248,7 @@ def _run(cfg, lib, folder, apply, undo, log, tiers=None):
         return {"time": int(time.time()), "enabled": False, "applied": False, "library": len(files), "changes": 0}
     if tiers is None and st["tiers"]:
         try:
-            import songid
+            from sonomill.tags import songid
             tiers = songid.load_tiers()
         except Exception as e:
             log("measured tiers not read (%s); songs get no tier this run" % e)
@@ -300,7 +300,7 @@ def _run(cfg, lib, folder, apply, undo, log, tiers=None):
 
 def run(apply=False, undo=False, as_json=False, log=print, nightly=False):
     import activity_tags
-    import mixplan
+    from sonomill.mixes import plan as mixplan
     import sonopaths as sp
     if nightly:
         apply = activity_tags.nightly_apply(sp.NAV / "tempo", "tempo tags", "python tempo_tags.py --apply", log)

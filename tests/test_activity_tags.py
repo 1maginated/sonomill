@@ -249,7 +249,7 @@ class WholeRun(unittest.TestCase):
     to durable.atomic_write_json crashed the first --apply)."""
     def test_apply_writes_state_and_report(self):
         import types
-        import mixplan
+        from sonomill.mixes import plan as mixplan
         with tempfile.TemporaryDirectory() as td:
             d = Path(td)
             (d / "lib").mkdir()

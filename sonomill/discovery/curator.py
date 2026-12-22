@@ -37,7 +37,7 @@ import numpy as np
 
 import sonomill.discovery  # noqa: F401,E402  (puts the app folder on the import path)
 HERE = sonomill.discovery.app_folder()
-import brainreg
+from sonomill.mixes import brain_lists as brainreg
 import sonopaths as _sp   # 30 Nov 2026 (packaging): LLM_BASE
 import sonokeys            # 2 Dec 2026: keys come from Settings > Services and keys
 import digest
@@ -154,7 +154,7 @@ def centroid(sids):
 
 def neighbours(vec, exclude=()):
     sims = C["matrix"] @ vec
-    skip = set(exclude) | set(__import__("mixlist").stems())   # 20 Nov 2026: video mixes and loops stay out of brain lists (mixlist.py, PL-02)
+    skip = set(exclude) | set(__import__("sonomill.mixes.video_mixes", fromlist=["_"]).stems())   # 20 Nov 2026: video mixes and loops stay out of brain lists (mixlist.py, PL-02)
     return [C["ids"][i] for i in np.argsort(-sims) if C["ids"][i] not in skip]
 
 
@@ -330,7 +330,7 @@ def gen_unheard():
     # 20 Nov 2026 (song families, docs/SONG_IDENTITY.md): an unplayed slowed / sped-up / remix version of a song you already play
     # is not "hidden in your library"; leave it out. No family data = old behaviour.
     try:
-        fam = __import__("songid").family_map()
+        fam = __import__("sonomill.tags.songid", fromlist=["_"]).family_map()
         cand = [s for s in cand if not (s in fam and fam[s][1] > 0)]
     except Exception:
         pass

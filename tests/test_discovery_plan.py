@@ -9,7 +9,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from sonomill.discovery import engine as d  # noqa: E402
-import songid  # noqa: E402
+from sonomill.tags import songid  # noqa: E402
 from sonomill.discovery import similar  # noqa: E402
 
 NOW = dt.datetime(2026, 11, 30, 3, 5, tzinfo=d.TZ_OFFSET)
@@ -85,7 +85,7 @@ class PlanCase(unittest.TestCase):
 
 class SeedLadder(PlanCase):
     def test_rungs_in_order_and_at_most_n(self):
-        import radio
+        from sonomill.mixes import radio
         with mock.patch.object(radio, "read_plays", return_value=[]), \
              mock.patch.object(radio, "pick_seeds", return_value=([(vid(1), 5.0), ("not-a-youtube-id", 4.0)], set(), 2)), \
              mock.patch.object(d, "_starred_ids", return_value=[vid(2), vid(1)]), \
@@ -94,7 +94,7 @@ class SeedLadder(PlanCase):
         self.assertEqual([(s, r) for s, _w, r in seeds], [(vid(1), "plays"), (vid(2), "stars"), (vid(3), "playlist"), (vid(4), "playlist")])
 
     def test_listener_with_no_plays_seeds_from_playlist_adds(self):
-        import radio
+        from sonomill.mixes import radio
         with mock.patch.object(radio, "read_plays", side_effect=RuntimeError("no scrobbles")), \
              mock.patch.object(d, "_starred_ids", return_value=[]), \
              mock.patch.object(d, "_playlist_adds", return_value=[vid(7), vid(8)]), mock.patch("builtins.print"):

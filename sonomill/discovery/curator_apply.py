@@ -27,7 +27,7 @@ import sys
 import time
 from pathlib import Path
 
-import brainreg
+from sonomill.mixes import brain_lists as brainreg
 import digest
 from sonomill.discovery.recommend_apply import ND, KEYFILE, SNAPS
 

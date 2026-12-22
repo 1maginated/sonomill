@@ -150,7 +150,7 @@ class ListsTest(CollectionCase):
         self.assertEqual(self.lines()[1], 1)
 
 
-_spec = importlib.util.spec_from_file_location("daily_mixes_test", ROOT / "daily-mixes.py")
+_spec = importlib.util.spec_from_file_location("daily_mixes_test", ROOT / "sonomill" / "mixes" / "daily.py")
 DM = importlib.util.module_from_spec(_spec)
 try:
     _spec.loader.exec_module(DM)

@@ -37,7 +37,7 @@ except Exception:
 
 import sonomill.audio  # noqa: F401,E402  (puts the app folder on the import path)
 HERE = sonomill.audio.app_folder()
-import songid                                                     # noqa: E402  (pure; is_talk_title lives there)
+from sonomill.tags import songid                                                     # noqa: E402  (pure; is_talk_title lives there)
 
 import sonopaths                                                  # noqa: E402
 CACHE = sonopaths.AI / "embed-cache"

@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import calibrate as cal  # noqa: E402
 import sonomill.listening as SL  # noqa: E402
+import sonomill.mixes as SM  # noqa: E402
 
 # A library that is 30% phonk; the listener's 90 days are 45% phonk; the ranking is phonk-first (a 3-day phonk binge).
 GEN = {}
@@ -79,7 +80,7 @@ class RadioWiring(unittest.TestCase):
     def test_radio_draw_is_calibrated(self):
         import numpy as np
         from unittest import mock
-        import radio
+        from sonomill.mixes import radio
         from sonomill.discovery import similar
         rng = np.random.default_rng(0)
         ids = ["p%02d" % i for i in range(60)] + ["o%02d" % i for i in range(140)]
@@ -97,10 +98,11 @@ class RadioWiring(unittest.TestCase):
                 mock.patch.object(similar, "build", return_value=(ids, {"m": vec})), \
                 mock.patch.object(similar, "read_jsonl", side_effect=res), \
                 mock.patch.object(radio, "MAX_SHARE", 1.0), \
-                mock.patch.dict(sys.modules, {"mixlist": mock.Mock(stems=lambda: set()), "taste": None,
-                                              "skipdata": None, "freshness": None, "songid": None,
+                mock.patch.dict(sys.modules, {"sonomill.mixes.video_mixes": mock.Mock(stems=lambda: set()),
+                                              "sonomill.mixes.freshness": None, "sonomill.tags.songid": None,
                                               "sonomill.listening.taste": None, "sonomill.listening.skipdata": None}), \
-                mock.patch.object(SL, "taste", None, create=True), mock.patch.object(SL, "skipdata", None, create=True):
+                mock.patch.object(SL, "taste", None, create=True), mock.patch.object(SL, "skipdata", None, create=True), \
+                mock.patch.object(SM, "freshness", None, create=True):
             with mock.patch.object(cal, "ENABLED", False):
                 before, _t, _n = radio.draw("2026-12-09", count=40, now=now)
             after, _t, note = radio.draw("2026-12-09", count=40, now=now)

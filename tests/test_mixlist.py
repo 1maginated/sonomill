@@ -18,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _fixtures import REPO, load_script  # noqa: E402
 
-MIXLIST = os.path.join(REPO, os.environ.get("SONO_MIXLIST_UNDER_TEST") or "mixlist.py")
+MIXLIST = os.path.join(REPO, os.environ.get("SONO_MIXLIST_UNDER_TEST") or "sonomill/mixes/video_mixes.py")
 
 
 def load_any(path, modname):

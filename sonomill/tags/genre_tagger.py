@@ -316,7 +316,7 @@ def gym_external():
     writes Gym. This tagger then never adds or removes the Gym value (it keeps whatever the file has). False = as before."""
     try:
         import activity_tags
-        import mixplan
+        from sonomill.mixes import plan as mixplan
         return activity_tags.gym_handed_over(mixplan.read_config(_sp.CONFIG_FILE))
     except Exception:
         return False
@@ -329,7 +329,7 @@ def tempo_external():
     """9 Dec 2026 (roadmap item 15): while config.json "tempo_tags" is on, tempo_tags.py owns Slowed / Sped Up / Nightcore
     (decided by the title). -> the lower-case values this tagger then never writes and keeps as the file has them; empty = off."""
     try:
-        import mixplan
+        from sonomill.mixes import plan as mixplan
         from sonomill.audio import tempo_tags
         st = tempo_tags.settings(mixplan.read_config(_sp.CONFIG_FILE))
         return set(tempo_tags.tempo_values(st)) if st["enabled"] else set()

@@ -155,7 +155,7 @@ def match(rows, lib=None, idlib=None, chapters=None):
     length is ignored for chapters. A chaptered video whose library file is a single song (under 10 min) keeps the old id match."""
     by_vid, by_title = lib or library()
     try:
-        import songid
+        from sonomill.tags import songid
         sl = idlib or songid.Library(songid.load_library())
     except Exception:
         return match_legacy(rows, (by_vid, by_title))
@@ -241,7 +241,7 @@ def candidates(unmatched, chapters=None):
             k = ("chapter", m.group(1), _song_words(r))
         if not m:   # 20 Nov 2026: one row per song identity (same words and version), not per spelling
             try:
-                import songid
+                from sonomill.tags import songid
                 q = songid.parse(r["title"], r.get("artist") or "")
                 if q["title"]:
                     k = ("song", tuple(sorted(set(q["title"]) | set(q["artist"]))), q["key"])
@@ -262,7 +262,7 @@ def candidates(unmatched, chapters=None):
     # the artist may come back empty; discovery.py then takes it from the video's channel). Balanced rows are unchanged.
     # Play matching (match()) is not touched.
     try:
-        import songid
+        from sonomill.tags import songid
         for e in out:
             if e["artist"] and not (songid.brackets_balanced(e["artist"]) and songid.brackets_balanced(e["title"])):
                 e["artist"], e["title"] = songid.split_title(e["artist"] + " - " + e["title"], "")

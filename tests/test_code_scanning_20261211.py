@@ -146,7 +146,7 @@ class VersionWords(unittest.TestCase):
     """songid.py: the 'only version words' check is quick on long hostile titles (alert 13)."""
 
     def setUp(self):
-        import songid
+        from sonomill.tags import songid
         self.s = songid
 
     def test_same_answers_as_before(self):

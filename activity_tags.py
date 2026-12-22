@@ -366,7 +366,7 @@ def nightly_apply(folder, what, first_cmd, log=print):
 
 def run(apply=False, as_json=False, log=print, nightly=False):
     import sonopaths as sp
-    import mixplan
+    from sonomill.mixes import plan as mixplan
     if nightly:
         apply = nightly_apply(sp.NAV / "activity", "activity tags", "python activity_tags.py --apply", log)
     lock = sp.NAV / "genre-tagger.lock"

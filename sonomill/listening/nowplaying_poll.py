@@ -97,7 +97,7 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
-    import brain_radio as radio
+    from sonomill.mixes import brain_radio as radio
 
     def login():
         """21 Nov 2026 (MU-02): the owner's account is a normal user, so its getNowPlaying shows only the owner's library.
