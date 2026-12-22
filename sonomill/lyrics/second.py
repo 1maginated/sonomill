@@ -223,7 +223,7 @@ def main():
     except Exception:
         pass
     sys.path.insert(0, str(HERE))
-    import ndread   # 26 Nov 2026 (OPS-08): ndread's shared snapshot instead of an own copy
+    from sonomill.core import ndread   # 26 Nov 2026 (OPS-08): ndread's shared snapshot instead of an own copy
     con = ndread.connect(row_factory=None)
     try:
         # all-libraries: lyrics lookup metadata by file stem for every library file, owner's and listeners'; feeds no list or score

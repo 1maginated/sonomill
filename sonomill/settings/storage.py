@@ -29,7 +29,7 @@ BACKUP_SWITCHES = ("enabled", "covers", "music")
 
 
 def _users_file():
-    import users
+    from sonomill.core import users
     return Path(users.CONFIG)
 
 

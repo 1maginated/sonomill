@@ -63,7 +63,7 @@ DISCOVERY_STATE = str(_sp.NAV / "digest/discovery/state.json")
 
 # Multi-user slice 3 (21 Nov 2026, C:\navidrome\docs\MULTI_USER_PLAN.md): per-user state through users.py. For the owner
 # (no SONO_UID) these resolve to exactly the paths above; another user's run uses C:\navidrome\digest\users\<uid>\.
-import users as _users
+from sonomill.core import users as _users
 STATE_FILE = str(_users.state_path("daily-mixes-state.json", legacy=STATE_FILE))
 TRIAL_TSV = str(_users.state_dir() / "discovery" / "trial-mix.tsv")
 DISCOVERY_STATE = str(_users.state_dir() / "discovery" / "state.json")
@@ -556,7 +556,7 @@ def collection_songs(lib, me, dry, cache_path=None):
     {} when the user has none or anything fails: the mixes then stay as they were."""
     try:
         import posixpath
-        import ndread
+        from sonomill.core import ndread
         from sonomill.accounts import shared as sc
         if not sc.mix_choices(me):
             return {}

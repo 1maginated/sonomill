@@ -308,7 +308,7 @@ class FakeND:
 
 class Playlist(unittest.TestCase):
     def setUp(self):
-        import users
+        from sonomill.core import users
         for name, value in (("nd_user_id", "u-me"), ("nd_user_name", "me")):
             p = mock.patch.object(users, name, return_value=value)
             p.start()

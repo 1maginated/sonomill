@@ -18,7 +18,7 @@ import argparse, json, os, sys, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
 import sonopaths
-import users
+from sonomill.core import users
 
 HERE = sonomill.accounts.app_folder()
 KEYFILE = HERE / "navidrome-login.key"              # the owner's own login (Brain Radio's play queue needs it)
@@ -150,10 +150,10 @@ def connect(url=sonopaths.NAVIDROME_URL):
 def wanted_owners(con=None):
     """{playlist id: (uid, Navidrome user id)} for file playlists under library\\_playlists\\<uid>\\ that are not owned by
     that user yet. Reads a snapshot; users without a registry record or without nd_user_id are skipped."""
-    import ndread
+    from sonomill.core import ndread
     con = con or ndread.connect(row_factory=None)
     out = {}
-    import ndread
+    from sonomill.core import ndread
     owner_nd = users.nd_user_id(users.OWNER_UID, con)
     for pid, path, owner in con.execute("select id, path, owner_id from playlist where path != ''"):
         parts = str(path).replace("\\", "/").split("/")
@@ -229,7 +229,7 @@ def main(argv=None):
         if a.if_login and not admin_login():
             print("nd_admin claim: no admin login stored; nothing done"); return 0
         claim(apply=a.apply); return 0
-    import ndread
+    from sonomill.core import ndread
     con = ndread.connect(row_factory=None)
     for owner, n, files in con.execute("select owner_id, count(*), sum(path != '') from playlist group by owner_id"):
         uid = users.by_nd_id(owner, con) or "(not in users.json)"

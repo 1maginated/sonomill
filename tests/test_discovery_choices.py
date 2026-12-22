@@ -151,7 +151,7 @@ class ListenerPage(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="disc-page-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        import users
+        from sonomill.core import users
         from sonoweb import mydash
         self.mydash = mydash
         self.state = self.tmp / "state" / "u7"

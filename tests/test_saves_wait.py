@@ -62,7 +62,8 @@ class Helper(Folder):
     def test_every_save_uses_it(self):
         """A plain os.replace in new code would bring the bug back. These few have their own way: the installer's copies, log
         files that are only renamed when they can be, and loops that wait already."""
-        own = {"sonomill/home.py": 2, "sonomill/core/durable.py": 1, "sonomill/listening/digest.py": 1, "sonomill/lyrics/sync.py": 1,
+        own = {"sonomill/home.py": 2, "sonomill/core/durable.py": 1, "sonomill/core/ndread.py": 1,
+               "sonomill/listening/digest.py": 1, "sonomill/lyrics/sync.py": 1,
                "sonomill/audio/embed_songs.py": 1, "sonomill/audio/embed_opening.py": 1, "sonomill/audio/talkclass.py": 1,
                "sonomill/mixes/brain_lists.py": 1, "dashboard/panels/talk.py": 1}
         found = {}

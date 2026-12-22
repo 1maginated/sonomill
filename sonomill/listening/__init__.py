@@ -8,7 +8,7 @@ the module, because run-digest.ps1, task-wrapper.ps1, the Now Playing poll and r
 path; the scheduler and `sonomill script` run the module directly (sonomill/moved.py). Run one from the app folder with
 `python -m sonomill.listening.taste --show`. Code that used `import skipdata` imports `from sonomill.listening import skipdata`.
 
-Like sonomill.audio, they find the app folder (sonopaths.py, users.py, the taste_layer folder) through the import path, and
+Like sonomill.audio, they find the app folder (sonopaths.py, the taste_layer folder) through the import path, and
 their data files (digest/nowplaying*.jsonl, digest/youtube-listens.jsonl, the receiver's token files, ...) stay where they were.
 """
 import importlib.util as _ilu

@@ -12,7 +12,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import users  # noqa: E402
+from sonomill.core import users  # noqa: E402
 from sonoweb import mydash, ndclient, settings as S  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # one copy of test_sonoweb under unittest and pytest
 from test_sonoweb import ServerTest, Temp, USER, USER2  # noqa: E402

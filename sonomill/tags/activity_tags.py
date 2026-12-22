@@ -487,7 +487,7 @@ def _run(sp, mixplan, apply, as_json, log):
     con = None
     if any(t["source"]["playlist"] for t in tag_rows(cfg)):
         try:
-            import ndread
+            from sonomill.core import ndread
             con = ndread.connect(row_factory=None)
         except Exception as e:
             log("Navidrome database not readable (%s); playlist sources skipped this run" % e)

@@ -126,9 +126,11 @@ MOVED = {
     "config_lock.py": "sonomill.core.config_lock",
     "dbsnap.py": "sonomill.core.dbsnap",
     "durable.py": "sonomill.core.durable",
+    "ndread.py": "sonomill.core.ndread",
     "safepath.py": "sonomill.core.safepath",
     "songkey.py": "sonomill.core.songkey",
     "sonokeys.py": "sonomill.core.sonokeys",
+    "users.py": "sonomill.core.users",
 }
 
 

@@ -140,9 +140,9 @@ def heard_chapters(segs, heard):
 # ------------------------------------------------------------------------------------------------ one listener's evidence
 def _evidence(uid, wanted, now):
     """-> ([(begin, key, heard seconds)] of one listener's plays of the wanted mixes, oldest first)."""
-    import ndread
+    from sonomill.core import ndread
     from sonomill.core import songkey
-    import users
+    from sonomill.core import users
     con = ndread.connect(row_factory=None)
     try:
         scr = con.execute("select s.submission_time, m.path, m.title, m.id from scrobbles s join media_file m on m.id = s.media_file_id "
@@ -231,7 +231,7 @@ _cache = {}
 def _heard(now=None, uid=None):
     """-> (matched [(time, song key)], unmatched [listen rows]) of the chapters one listener heard. Kept for the life of the process
     (one nightly step asks several times); ([], []) on any problem."""
-    import users
+    from sonomill.core import users
     uid = uid or users.current()
     now = float(now if now is not None else time.time())
     if uid in _cache and abs(_cache[uid][0] - now) < 600:

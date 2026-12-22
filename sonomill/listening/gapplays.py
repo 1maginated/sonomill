@@ -69,7 +69,7 @@ def plays(now=None, uid=None):
     if not ENABLED or not switch_on():
         return []
     try:
-        import users
+        from sonomill.core import users
         if (uid or users.current()) != users.OWNER_UID:
             return []
     except Exception:

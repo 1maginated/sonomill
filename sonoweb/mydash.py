@@ -45,7 +45,7 @@ PREFS_FILE = "listener-prefs.json"
 
 
 def _users():
-    import users
+    from sonomill.core import users
     return users
 
 

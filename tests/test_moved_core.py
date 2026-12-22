@@ -1,5 +1,5 @@
 """22 Dec 2026, cleanup stage 4, fourteenth area: the parts every other part reads (durable, config_lock, dbsnap, safepath,
-songkey, sonokeys) moved to sonomill/core/. The original server's music folder holds older copies of a few scripts, and
+songkey, sonokeys, users, ndread) moved to sonomill/core/. The original server's music folder holds older copies of a few scripts, and
 people have scripts of their own, so every old name must still work: imported, imported from, and run by path."""
 import importlib
 import json
@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO), str(REPO / "tests")]
 from _fixtures import TempCase  # noqa: E402
 
-MOVED = ("config_lock", "dbsnap", "durable", "safepath", "songkey", "sonokeys")
+MOVED = ("config_lock", "dbsnap", "durable", "ndread", "safepath", "songkey", "sonokeys", "users")
 
 
 class MovedCore(TempCase):
@@ -57,6 +57,20 @@ class MovedCore(TempCase):
         (cfg.parent / "keys.secrets.json").write_text(json.dumps({}), encoding="utf-8")
         self.ok("from pathlib import Path\nimport sonokeys as k\nassert k.store_file() == Path(%r)" %
                 str(cfg.parent / "keys.secrets.json"), SONO_CONFIG=str(cfg))
+
+    def test_the_listeners_file_stays_where_it_was(self):
+        self.ok("from pathlib import Path\nimport users\nassert (users.HERE, users.CONFIG.name) == (Path(%r), 'users.json')" % str(REPO))
+        r = self.run_py(REPO / "users.py")
+        self.assertEqual((r.returncode, str(REPO / "users.json") in r.stdout), (0, True), r.stderr[-800:])
+
+    def test_the_wrappers_still_get_their_list_of_listeners(self):
+        # run-digest.ps1, run-discovery.ps1 and task-wrapper.ps1, and older copies of them, run `users.py others <feature>`
+        reg = Path(self.tmp) / "users.json"
+        reg.write_text(json.dumps({"multiuser": True, "users": [
+            {"uid": "u1", "role": "owner", "display": "A"},
+            {"uid": "u2", "role": "user", "display": "B", "nd_user_id": "nd-2", "features": {"mixes": True, "digest": False}}]}), encoding="utf-8")
+        got = {f: self.run_py(REPO / "users.py", "others", f, SONO_USERS=str(reg)).stdout.split() for f in ("mixes", "digest")}
+        self.assertEqual(got, {"mixes": ["u2"], "digest": []})
 
     def test_core_needs_no_other_area_to_load(self):
         for f in (REPO / "sonomill" / "core").glob("*.py"):

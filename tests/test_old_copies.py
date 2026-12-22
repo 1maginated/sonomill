@@ -84,7 +84,7 @@ class OldCopies(TempCase):
 
 class TasteRow(unittest.TestCase):
     def row(self, waiting):
-        import users
+        from sonomill.core import users
         from sonomill.listening import taste_sources
         with mock.patch.object(users, "all", return_value=[{"uid": u} for u in waiting]), \
                 mock.patch.object(taste_sources, "waiting", side_effect=lambda uid, now=None: waiting[uid]):

@@ -590,8 +590,8 @@ with any check still to run on the server named.
     the playlist added right on Get started and any playlist counting (#342), the first sync without Firefox (#343),
     listener libraries without Docker (#344), Add someone without Tailscale and its wording (#345), and the welcome
     steps' polish (#346). The layout findings are built too: 21 and half of 20 with 60 (#389), then 19, 22, 23 and the
-    rest of 20 (22 Dec, `tests/test_onboarding_leftovers.py`; browser check at 375 px **[PC]**). Still open: Home on a new
-    install listing Docker and the listen receiver as problems (finding 16, check on a real install).
+    rest of 20 (22 Dec, `tests/test_onboarding_leftovers.py`; browser check at 375 px **[PC]**). Home on a new
+    install no longer lists Docker as a problem (finding 16, #394). Still open: a real fresh install **[PC]**.
     **65b. Preview the onboarding** (owner, 21 Dec: a way to see the onboarding without a fresh install; the owner has
     never seen the listener's): a "Preview" button on Get started and on Listeners > People that opens the welcome
     steps and the admin's guide in a look-only mode. Every step draws with sample data, nothing is saved, no request or
@@ -710,7 +710,8 @@ with any check still to run on the server named.
          `sonomill/tags/`, admin_setup in `sonomill/settings/`, and audiomuse_client (now `audiomuse`) and audiomuse_setup
          in `sonomill/mixes/`. Step 5: the scheduler in `sonomill/ops/`; Docker and `sonomill run` still start it by its
          old name. Step 6, the parts every script reads, goes to the new `sonomill/core/`: durable, config_lock, dbsnap,
-         safepath, songkey and sonokeys first. Next: users and ndread, the last two. sonopaths.py and setup.py stay in the root, and so do updater.py
+         safepath, songkey and sonokeys (#390), then users and ndread. That was the last one: the root holds only entry
+         points, stand-ins, config examples and docs, and the stand-ins go after the next stable release. sonopaths.py and setup.py stay in the root, and so do updater.py
          and updatecheck.py on purpose: the updater must be able to start and roll back whatever state the package is in.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
@@ -1075,6 +1076,14 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - PRs #380 to #389 are merged: Not for me can be taken back (#380), 31b steps 4 and 5 (#381, #384), betas that a slower
   run can't cancel (#382), Gemini fixes in 63's hosted service (#383), four wrong numbers on screen (#385), 74 and 42f's
   health checks (#386), 75's screens (#387), 47b (#388) and 60 (#389).
+- PRs #390 to #396 are merged: 31b step 6's first half (#390), account pages on pipx and Docker (#391), the onboarding
+  leftovers (#392, #394), the update check that couldn't read GitHub's list any more (#393), tests that leave nothing in the
+  app folder (#395) and LM Link on any Worker (#396).
+- From the live test of beta 48: a hosted service's limit per minute is a short break (#397), Taste sources match by the
+  songs' tags and fit a phone (#398), every save waits for a held file and a half-done Discovery check is put right (#399),
+  a script with your own setting is not an old copy (#400). The Beta job tries again when GitHub fails (#401).
+- Updating 0.3.0 to today's code and going back were tried in the cloud with 0.3.0's own updater: both work, and every panel
+  loads. On Windows, with the scheduled tasks, it is still to do **[PC]**.
 
 ### Changes this update (21 Dec 2026)
 

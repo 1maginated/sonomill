@@ -49,7 +49,7 @@ def _path():
     if env:
         return Path(env)
     try:
-        import users
+        from sonomill.core import users
         return Path(users.CONFIG).parent / "password-resets.json"
     except Exception:
         return Path(__file__).resolve().parent.parent / "password-resets.json"

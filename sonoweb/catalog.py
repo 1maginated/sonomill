@@ -29,7 +29,7 @@ def host_root(lib_path):
         return sonopaths.LIB
     if lib_path.startswith("/listeners/"):
         return sonopaths.MUSIC / "listeners" / lib_path.split("/", 2)[2]
-    import ndread                                      # 21 Dec 2026: without Docker, Navidrome's paths are the host's
+    from sonomill.core import ndread                                      # 21 Dec 2026: without Docker, Navidrome's paths are the host's
     if ndread.roots()[0] != ndread.OWNER_LIBRARY_PATH:
         if ndread.same(lib_path, ndread.owner_path()):
             return sonopaths.LIB
@@ -41,7 +41,7 @@ def host_root(lib_path):
 
 def library_paths(uid, pool):
     """Navidrome library paths whose songs onboarding may offer this user."""
-    import ndread
+    from sonomill.core import ndread
     own = ndread.library_path(uid) if uid else ndread.owner_path()
     if pool == "shared":                  # owner's call, 30 Nov 2026: the whole machine (every library, one copy per song)
         return [own, ndread.owner_path(), "*"]
@@ -70,7 +70,7 @@ def clear():
 
 
 def _load(paths):
-    import ndread
+    from sonomill.core import ndread
     from sonomill.listening import digest
     res, ev = digest.read_last(digest.RESULTS), digest.read_last(digest.EVIDENCE)
     con = ndread.connect(row_factory=None)

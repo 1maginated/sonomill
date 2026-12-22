@@ -185,7 +185,7 @@ def trigger_text(j):
 
 # ------------------------------------------------------------------------------------------------ conditions
 def _users():
-    import users
+    from sonomill.core import users
     return users
 
 

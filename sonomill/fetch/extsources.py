@@ -1190,7 +1190,7 @@ PLATFORM_LIST = {"soundcloud": "SoundCloud", "bandcamp": "Bandcamp"}
 
 
 def _mods():
-    import users                         # late: both read users.json; tests pass fakes instead
+    from sonomill.core import users                         # late: both read users.json; tests pass fakes instead
     from sonomill.fetch import sources
     return users, sources
 

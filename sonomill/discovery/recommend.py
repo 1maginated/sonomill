@@ -35,7 +35,7 @@ from sonomill.discovery import similar
 from sonomill.listening import skipdata
 
 
-import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
+from sonomill.core import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
 OUT = _users.state_dir()
 REPORT = OUT / "recommendation-dry-run.md"
 DATA = OUT / "recommendation-dry-run.json"

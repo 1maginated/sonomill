@@ -47,7 +47,7 @@ STORE_PREFIX = "_store/"                              # songs only other listene
 SOURCES_PREFIX = "Sources/"                           # the owner's SoundCloud / Bandcamp songs (extsources.py, 30 Nov 2026)
 LISTENER_PREFIX = "songs/"                            # a listener's own library (/listeners/<uid>/songs, listener_library.py)
 LIBROOT_STORE = Path(str(_sp.LIB / r"_store"))
-import users as _users   # multi-user slice 3: this run's user's Discovery state; the owner's path is unchanged
+from sonomill.core import users as _users   # multi-user slice 3: this run's user's Discovery state; the owner's path is unchanged
 DISCOVERY_STATE = _users.state_dir() / "discovery" / "state.json"
 WINDOW_DAYS = 14          # plays older than this are ignored
 HALF_LIFE = 3.0           # days: a play's weight halves every 3 days
@@ -72,7 +72,7 @@ def read_plays(detail=None, uid=None):
     """[(epoch seconds, song id)] of one user (users.py uid; None = the owner) from Navidrome, offline recovery and
     matched YouTube listens."""
     TMP.mkdir(parents=True, exist_ok=True)
-    import ndread   # 21 Nov 2026: shared recent snapshot (review item 4)
+    from sonomill.core import ndread   # 21 Nov 2026: shared recent snapshot (review item 4)
     con = ndread.connect(src=NDB, row_factory=None)
     try:
         rows = con.execute("select s.submission_time, m.path from scrobbles s "

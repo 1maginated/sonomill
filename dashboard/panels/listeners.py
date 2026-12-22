@@ -23,7 +23,7 @@ import common as c
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
 
-import users as U  # noqa: E402
+from sonomill.core import users as U  # noqa: E402
 
 ID = "listeners"
 TITLE = "Listeners"
@@ -324,7 +324,7 @@ def _activity(r, owner, ndid, held, con):
     if con is not None:
         try:
             since = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(time.time() - 7 * 86400))
-            import ndread   # 21 Nov 2026 (listener isolation): count in this person's own library only
+            from sonomill.core import ndread   # 21 Nov 2026 (listener isolation): count in this person's own library only
             lib, lib_args = ndread.lib_sql("", uid, con, own_only=True)   # shared collections are not songs they added
             paths = [str(p).replace("\\", "/") for (p,) in con.execute("select path from media_file where created_at > ? and" + lib,
                                                                          [since] + lib_args)]
@@ -383,7 +383,7 @@ def _failed_row(fun):
 
 def _nd(fresh=False):
     """Navidrome accounts and per-account play/playlist counts from a snapshot (ndread caches it; fresh: a new one)."""
-    import ndread
+    from sonomill.core import ndread
     con = ndread.connect(max_age=0, row_factory=None) if fresh else ndread.connect(row_factory=None)
     try:
         acc = {r[0]: {"login": r[1], "name": r[2], "admin": bool(r[3])} for r in con.execute("select id, user_name, name, is_admin from user")}
@@ -448,7 +448,7 @@ def get():
         S = None
     health = _health_lines()
     try:
-        import ndread
+        from sonomill.core import ndread
         acon = ndread.connect(row_factory=None)
     except Exception:
         acon = None

@@ -16,7 +16,7 @@ for p in (ROOT, ROOT / "dashboard"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import users  # noqa: E402
+from sonomill.core import users  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("panel_talk_titles_test", ROOT / "dashboard" / "panels" / "talk.py")
 T = importlib.util.module_from_spec(_spec)

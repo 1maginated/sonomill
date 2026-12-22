@@ -66,7 +66,7 @@ class WelcomeStepsForNewListeners(unittest.TestCase):
             rec["added"] = added
         fake = mock.Mock(OWNER_UID="u1", state_dir=lambda uid: pathlib.Path("/nonexistent"), get=lambda uid: rec,
                          source_url=lambda uid, sid: "https://www.youtube.com/playlist?list=PLx")
-        with mock.patch.dict(sys.modules, {"users": fake}):
+        with mock.patch("sonomill.core.users", fake):
             return onb.has_history({"uid": "u5"})
 
     def test_link_from_add_someone_is_not_history(self):
@@ -84,13 +84,13 @@ class ListenerNote(unittest.TestCase):
                          get=lambda u: {"enabled": enabled})
 
     def test_multiuser_off_says_so(self):
-        with mock.patch.dict(sys.modules, {"users": self.fake()}):
+        with mock.patch("sonomill.core.users", self.fake()):
             self.assertIn("multi-user", server.not_listener_note("nd-5"))
 
     def test_paused_and_unknown(self):
-        with mock.patch.dict(sys.modules, {"users": self.fake(multi=True, enabled=False)}):
+        with mock.patch("sonomill.core.users", self.fake(multi=True, enabled=False)):
             self.assertIn("paused", server.not_listener_note("nd-5"))
-        with mock.patch.dict(sys.modules, {"users": self.fake(uid=None)}):
+        with mock.patch("sonomill.core.users", self.fake(uid=None)):
             self.assertIn("Ask the admin to add you", server.not_listener_note("nd-x"))
 
     def test_page_uses_the_note(self):

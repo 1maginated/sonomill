@@ -26,8 +26,7 @@ from pathlib import Path
 import sonomill.fetch  # noqa: F401,E402  (puts the app folder, where sonopaths.py lives, on the import path)
 import sonopaths
 from sonomill.fetch import sources
-import users
-from sonomill.core import durable  # noqa: E402
+from sonomill.core import durable, users  # noqa: E402
 from sonomill.core.durable import replace_retry  # noqa: E402
 
 MUSIC = sonopaths.MUSIC

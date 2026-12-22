@@ -15,7 +15,7 @@ if str(ROOT / "dashboard") not in sys.path:
     sys.path.insert(0, str(ROOT / "dashboard"))
 
 from sonomill.listening import listenstats  # noqa: E402
-import users  # noqa: E402
+from sonomill.core import users  # noqa: E402
 from sonoweb import adminproxy, boxweb, mydash, ndclient, songsearch  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # one copy of the shared test modules under unittest and pytest
 from test_mydash import HomeServerTest, HomeTemp, YT  # noqa: E402

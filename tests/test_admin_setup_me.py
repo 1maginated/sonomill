@@ -24,7 +24,7 @@ for p in (ROOT, ROOT / "dashboard", ROOT / "dashboard" / "panels"):
 
 from sonomill.accounts import login as ndlogin  # noqa: E402
 from sonomill.ops import scheduler  # noqa: E402
-import users  # noqa: E402
+from sonomill.core import users  # noqa: E402
 
 
 class Asked(Exception):

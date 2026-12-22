@@ -10,7 +10,7 @@ Imported by its old name, it hands over the module, unlike the stand-ins of the 
 own copy of daily-mixes.py from its music folder, and that copy imports these by their old names. The scheduler and
 `sonomill script` run the module directly (sonomill/moved.py).
 
-Like sonomill.tags, they find the app folder (sonopaths.py, users.py, ...) through the import path, and their data files
+Like sonomill.tags, they find the app folder (sonopaths.py) through the import path, and their data files
 (daily-mixes-state.json, digest/brain-scores.json, ...) stay where they were.
 """
 import importlib.util as _ilu

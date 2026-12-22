@@ -764,7 +764,7 @@ def load_library(db=NDB, uid=None):
     import shutil, sqlite3, tempfile
     tmp = Path(tempfile.mkdtemp(prefix="songid-"))
     try:
-        import ndread   # 21 Nov 2026: shared recent snapshot (review item 4)
+        from sonomill.core import ndread   # 21 Nov 2026: shared recent snapshot (review item 4)
         con = ndread.connect(src=db, row_factory=None)
         lib, lib_args = ndread.lib_sql("m", uid, con)
         rows = con.execute(

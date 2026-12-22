@@ -229,7 +229,7 @@ def _read_db(uid=None):
     TMP.mkdir(parents=True, exist_ok=True)
     d = Path(tempfile.mkdtemp(prefix="skips-", dir=str(TMP)))
     try:
-        import ndread   # 21 Nov 2026: shared recent snapshot (review item 4); fails closed like dbsnap
+        from sonomill.core import ndread   # 21 Nov 2026: shared recent snapshot (review item 4); fails closed like dbsnap
         con = ndread.connect(src=NDB, row_factory=None)
         try:
             lib, lib_args = ndread.lib_sql("", uid, con)   # 21 Nov 2026: this user's own library only (listener isolation)
@@ -254,7 +254,7 @@ def events(uid=None):
         return _cache["events"][uid]
     ev = []
     try:
-        import users
+        from sonomill.core import users
         mine = users.feed_filter(uid)
         rows = [r for r in read_starts() if mine(r)]
         if rows:

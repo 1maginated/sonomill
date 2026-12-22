@@ -163,7 +163,7 @@ def _linked(nd_id):
 
 
 def _owner_plays():
-    import users
+    from sonomill.core import users
     d = json.loads((Path(str(users.state_dir(users.OWNER_UID))) / "digest.json").read_text(encoding="utf-8-sig"))
     return int(((d.get("history") or {}).get("plays")) or 0)
 
@@ -239,7 +239,7 @@ def _any_playlist(users):
 
 def facts():
     """One read of this install. Every value can be None: that check then shows "can't tell" instead of failing."""
-    import users
+    from sonomill.core import users
     f = {}
     owner = _try(users.owner, {}) or {}
     f["owner_linked"] = _linked(owner.get("nd_user_id")) if owner else None

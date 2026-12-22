@@ -31,7 +31,7 @@ def nd_counts(con, now=None):
 def source_counts(uid, srcmod=None):
     """(songs in their source playlists, how many are on disk) for a listener; (None, None) for the owner, whose main and
     Gym are read by sync.ps1 and have no membership files."""
-    import users
+    from sonomill.core import users
     if uid == users.OWNER_UID:
         return None, None
     if srcmod is None:
@@ -55,7 +55,7 @@ def on_disk(srcmod, vids):
 
 
 def library_songs(con, uid):
-    import ndread
+    from sonomill.core import ndread
     lib, args = ndread.lib_sql("", uid, con)
     return int(con.execute("select count(*) from media_file where missing = 0 and" + lib, args).fetchone()[0])
 
@@ -63,10 +63,10 @@ def library_songs(con, uid):
 def numbers(uid, con=None, now=None, srcmod=None, wait=True):
     """Every number for one listener (see the module docstring). Parts that cannot be read are None. wait=False: a web
     page's call, which reads the snapshot it has rather than waiting for a fresh one (ndread.snapshot_path)."""
-    import users
+    from sonomill.core import users
     own = con is None
     if own:
-        import ndread
+        from sonomill.core import ndread
         con = ndread.connect(row_factory=None, wait=wait)
     try:
         out = {"plays_all": None, "plays_7d": None, "plays_14d": None, "last_play": None, "library_songs": None}

@@ -12,7 +12,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
-import ndread  # noqa: E402
+from sonomill.core import ndread  # noqa: E402
 from test_ndread_snapshot import Sandbox, _db  # noqa: E402
 
 

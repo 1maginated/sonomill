@@ -146,7 +146,7 @@ def run_box(uid, log, con=None):
     from sonomill.mixes import playlistbox
     own = con is None
     if own:
-        import ndread
+        from sonomill.core import ndread
         con = ndread.connect(row_factory=None)
     rows = []
     try:
@@ -170,7 +170,7 @@ def run_box(uid, log, con=None):
 
 def build(uid=None, now=None, box=False, log=print):
     import sonopaths as sp
-    import users
+    from sonomill.core import users
     now = float(now or time.time())
     genre_of = library_genres(sp.MUSIC / "daily-mixes-cache.json")
     lib = shares(list(genre_of), genre_of)
@@ -257,7 +257,7 @@ def main(argv=None):
             stream.reconfigure(errors="replace")
         except (AttributeError, ValueError):
             pass
-    import users
+    from sonomill.core import users
     rep = build(a.user, box=a.box, log=lambda s: print("  ..", s, file=sys.stderr))
     folder = Path(a.out) if a.out else users.state_dir(a.user)
     folder.mkdir(parents=True, exist_ok=True)

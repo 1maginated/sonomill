@@ -39,7 +39,7 @@ def day_of(t):
 
 
 def path(uid):
-    import users
+    from sonomill.core import users
     return users.state_path(FILE, uid=uid)
 
 
@@ -99,7 +99,7 @@ def request(uid, name, now=None, p=None, handled=None):
 
 def handled(uid=None):
     """{mix name: request time} daily-mixes.py has handled for this listener (its state's "refreshed")."""
-    import users
+    from sonomill.core import users
     import sonopaths
     st = users.state_path("daily-mixes-state.json", uid=uid, legacy=str(sonopaths.MUSIC / "daily-mixes-state.json"))
     try:

@@ -151,7 +151,7 @@ def atomic_write(path, text):
 def load_db(uid=None):
     """Read what is needed from a COPY of navidrome.db; the copy is deleted again.
     uid (users.py; None = the owner): plays, stars and playlists are that user's only (multi-user slice 2)."""
-    import ndread   # 26 Nov 2026 (OPS-08): ndread's shared snapshot, not a fixed TMP\digest-nd.db that two runs could share
+    from sonomill.core import ndread   # 26 Nov 2026 (OPS-08): ndread's shared snapshot, not a fixed TMP\digest-nd.db that two runs could share
     con = ndread.connect(row_factory=None)
     try:
         me = ndread.user_id(uid, con)
@@ -605,7 +605,7 @@ def sec_skips(db, nd2vid, S, plays, np_path, now):
     open, unknown) live in skipdata.py so the daily mixes, Radio and this report all mean the same thing by 'skip'."""
     from sonomill.listening import skipdata
     rows = skipdata.read_starts(np_path, skipdata.API_STARTS, plugin_path=skipdata.PLUGIN_STARTS, stream_users=skipdata._stream_users())   # 20 Nov 2026: plus the getNowPlaying poll
-    import users
+    from sonomill.core import users
     mine = users.feed_filter()          # this run's user only (multi-user slice 3)
     rows = [r for r in rows if mine(r)]
     if not rows:
@@ -847,7 +847,7 @@ def main():
     ap = argparse.ArgumentParser(description="Read-only listening-profile digest.")
     ap.add_argument("--k", type=int, default=12, help="number of sound clusters (default 12)")
     ap.add_argument("--no-clusters", action="store_true", help="skip the vector clustering")
-    import users   # multi-user slice 3: the owner's default stays digest; another user (SONO_UID) writes digest\users\<uid>
+    from sonomill.core import users   # multi-user slice 3: the owner's default stays digest; another user (SONO_UID) writes digest\users\<uid>
     ap.add_argument("--out", default=str(users.state_dir()), help="output folder (default C:\\navidrome\\digest)")
     ap.add_argument("--print", action="store_true", help="also print the report")
     ap.add_argument("--nowplaying", default=str(NOWPLAYING), help="Now Playing starts file (default digest\\nowplaying.jsonl)")

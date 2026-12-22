@@ -249,7 +249,7 @@ def build(seed, count, mode, exclude):
 
 
 def main():
-    import users   # multi-user slice 3: Brain Radio is owner-only (plan 7 q1); another user's run stops here
+    from sonomill.core import users   # multi-user slice 3: Brain Radio is owner-only (plan 7 q1); another user's run stops here
     if not users.has(users.current(), "brain_radio"):
         print("brain_radio: owner-only feature; nothing to do for %s" % users.current())
         return 0

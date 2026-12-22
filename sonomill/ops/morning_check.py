@@ -46,7 +46,7 @@ def main(argv=None):
     legacy = [l for l in retired if "Hidden in your library" in l or "Try the edge" in l]
     res.append(("curator ran today", bool(lines), "%d log lines, %d retired (%d legacy)" % (len(lines), len(retired), len(legacy))))
     # 2-3 Navidrome playlists
-    import ndread   # 26 Nov 2026 (OPS-08): ndread's shared snapshot instead of an own copy
+    from sonomill.core import ndread   # 26 Nov 2026 (OPS-08): ndread's shared snapshot instead of an own copy
     con = ndread.connect(row_factory=None)
     try:
         pl = {n: (pid, c) for pid, n, c in con.execute("select id, name, song_count from playlist")}

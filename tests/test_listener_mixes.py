@@ -17,8 +17,8 @@ for p in (ROOT, ROOT / "tests"):
         sys.path.insert(0, str(p))
 
 from _fixtures import TempCase  # noqa: E402
-import ndread  # noqa: E402
-import users  # noqa: E402
+from sonomill.core import ndread  # noqa: E402
+from sonomill.core import users  # noqa: E402
 from sonomill.audio import mix_detect as md  # noqa: E402
 from sonomill.mixes import video_mixes as vm  # noqa: E402
 from sonomill.tags import formats  # noqa: E402

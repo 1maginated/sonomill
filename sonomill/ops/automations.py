@@ -235,10 +235,10 @@ def _write_state(st):
 
 def library_songs():
     """{song key: {id, title, artist, album, albumartist, genres}} of the owner's own library, without Discovery's trial songs."""
-    import ndread
+    from sonomill.core import ndread
     from sonomill.mixes import playlistbox
     from sonomill.core import songkey
-    import users
+    from sonomill.core import users
     con = ndread.connect(row_factory=None)
     try:
         lib, args = ndread.lib_sql("", users.OWNER_UID, con, own_only=True)
@@ -329,7 +329,7 @@ class NotNow(RuntimeError):
 
 def add_to_playlist(name, ids, nd=None, api=None):
     """Add songs to the owner's playlist `name` (made if missing). -> how many were added."""
-    import users
+    from sonomill.core import users
     from sonomill.accounts import navidrome as nd_admin
     owner = users.nd_user_id(users.OWNER_UID)
     owner_name = users.nd_user_name(users.OWNER_UID)
@@ -533,8 +533,8 @@ def choices():
     except Exception:
         pass
     try:
-        import ndread
-        import users
+        from sonomill.core import ndread
+        from sonomill.core import users
         con = ndread.connect(row_factory=None)
         try:
             out["playlists"] = [r[0] for r in con.execute(

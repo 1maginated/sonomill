@@ -36,7 +36,7 @@ from datetime import datetime
 from pathlib import Path
 
 HERE = sonomill.mixes.app_folder()
-import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
+from sonomill.core import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
 from sonomill.core.durable import replace_retry
 OUT = _users.state_dir()
 SCORES = OUT / "brain-scores.json"

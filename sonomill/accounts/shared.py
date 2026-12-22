@@ -43,7 +43,7 @@ from pathlib import Path
 
 from sonomill.core import durable
 import sonopaths
-import users
+from sonomill.core import users
 from sonomill.core.durable import replace_retry  # noqa: E402
 
 SHARED = "_shared"                       # under the listeners folder; never a listener uid (users.UID_RE needs a letter first)
@@ -115,12 +115,12 @@ def folder(c):
 
 def nd_path(c):
     """The collection's library path as Navidrome names it (inside the container, or the host folder without Docker)."""
-    import ndread
+    from sonomill.core import ndread
     return ndread.join(ndread.roots()[1], SHARED, c["slug"])
 
 
 def is_shared_path(path):
-    import ndread
+    from sonomill.core import ndread
     return bool(path) and ndread.under(path, ndread.join(ndread.roots()[1], SHARED))
 
 
@@ -173,7 +173,7 @@ def mix_files(uid, played=None, data=None):
         root = folder(c)
         if not root.is_dir():
             continue
-        import ndread
+        from sonomill.core import ndread
         base = ndread._slash(nd_path(c))                        # compared with collection_played_paths' forward slashes
         for d, dirs, files in os.walk(root):
             dirs[:] = sorted(x for x in dirs if not x.startswith(".") and not (Path(d) == root and x == LISTS_DIR))
@@ -263,7 +263,7 @@ def write_lists(apply=False, log=print, data=None):
 def prune_playlists(api, con=None, apply=False, log=print, keep=None):
     """Delete the Navidrome playlists imported from a collection's lists folder whose file is gone (or, with keep, every
     one under a collection being removed: keep is then the set of collection slugs that stay). Returns the count."""
-    import ndread
+    from sonomill.core import ndread
     from sonomill.accounts import library as listener_library
     con = con or ndread.connect(row_factory=None)
     base = ndread._slash(ndread.join(ndread.roots()[1], SHARED)) + "/"
@@ -541,7 +541,7 @@ def ensure_library(api, c, apply=False, log=print):
 
 
 def own_path(uid):
-    import ndread
+    from sonomill.core import ndread
     return ndread.owner_path() if uid == users.OWNER_UID else ndread.listener_path(uid)
 
 

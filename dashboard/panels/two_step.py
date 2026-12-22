@@ -31,7 +31,7 @@ KEY = "admin_web.require_two_step"
 
 def _accounts():
     """[{"id", "login", "name", "admin"}] of every Navidrome account."""
-    import ndread
+    from sonomill.core import ndread
     con = ndread.connect(row_factory=None)
     try:
         return [{"id": str(r[0]), "login": r[1], "name": r[2] or r[1], "admin": bool(r[3])}
@@ -42,7 +42,7 @@ def _accounts():
 
 def _owner_id():
     try:
-        import users as U
+        from sonomill.core import users as U
         return str(U.nd_user_id(U.OWNER_UID) or "")
     except Exception:
         return ""

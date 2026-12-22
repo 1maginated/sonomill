@@ -30,7 +30,7 @@ import sonomill.accounts  # noqa: F401,E402  (puts the app folder on the import 
 import argparse, errno, json, os, shutil, sys, tempfile
 from pathlib import Path
 import sonopaths
-import users
+from sonomill.core import users
 from sonomill.core.durable import replace_retry  # noqa: E402
 
 LISTENERS = sonopaths.MUSIC / "listeners"     # host side of the /listeners mount
@@ -311,7 +311,7 @@ def setup(uid, apply=False, log=print):
     nd = rec.get("nd_user_id")
     if uid == users.OWNER_UID or not nd:
         raise SystemExit("setup is for a registered listener with a Navidrome account, not the owner")
-    import ndread
+    from sonomill.core import ndread
     path = ndread.listener_path(uid)            # 21 Dec 2026: the host folder when Navidrome runs without Docker
     from sonomill.accounts import shared as sc
     given = sc.settle(uid, apply)               # 17 Dec 2026 (item 48d): a new listener gets the collections that say so
@@ -335,7 +335,7 @@ def setup(uid, apply=False, log=print):
         api._raw("PUT", "/api/user/%s/library" % nd, {"libraryIds": want})
         log("granted library %s%s" % (lib["id"], (" and shared collection(s) %s" % extra) if extra else " only"))
     # the owner (a normal user since MU-02) keeps only the owner's library, whatever Navidrome granted with the new one
-    import ndread
+    from sonomill.core import ndread
     me = users.nd_user_id(users.OWNER_UID)
     acc = next((x for x in api.users() if x["id"] == me), {})
     own = next((l["id"] for l in api._raw("GET", "/api/library") if ndread.same(l.get("path"), ndread.owner_path())), None)
@@ -362,7 +362,7 @@ def check(api=None, con=None):
     LISTENER_OWN_LIBRARY, UNREGISTERED_ACCOUNTS, ORPHAN_LIBRARIES, OWNER_LIBRARY_LEAK, PUBLIC_PLAYLISTS,
     CROSS_LIBRARY_TRACKS, DEFAULT_NEW_USERS, OWNER_IS_ADMIN, OWNER_GRANTS, SHARED_COLLECTIONS.
     17 Dec 2026 (item 48d): a person may also hold the shared collections switched on for them (shared_collections.py)."""
-    import ndread
+    from sonomill.core import ndread
     rows = []
     con = con or ndread.connect(max_age=0, row_factory=None)
     nd_of = {}
