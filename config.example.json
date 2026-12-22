@@ -39,6 +39,8 @@
     "_note": "Daily mixes (daily-mixes.py, mixplan.py). By default one 'Daily - <genre>' mix per listener for each of their top genres (auto_genre_mixes of them). genre_mixes replaces that with a fixed list; themes adds Wild Card themes. Format: mixplan.py.",
     "auto_genre_mixes": 5
   },
+  "automations": {"_note": "Your own 'when this happens, do that' rules. Make them in Settings > Schedule > Automations; each rule is checked when it is read, and one that isn't valid is skipped (sonomill/ops/automations.py, roadmap 41f).",
+    "rules": []},
   "video_mixes": {"_note": "Long YouTube mixes (one video, many songs; mix-detect.py class 'mix', never talk). Where they go for a listener who hasn't picked: list (a 'YouTube mixes' list of their own, kept out of the Daily mixes), mixed (the list, and in the Daily mixes too) or never. Each listener picks on their Home page (mixlist.py, roadmap 48i).",
                   "default": "list"},
   "activity_tags": [],

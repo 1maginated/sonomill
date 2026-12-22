@@ -1,0 +1,1 @@
+- Automations: make your own "when this happens, do that" rules in Settings > Schedule. When new songs arrive (any, or only some artist, genre or whole albums) or a job fails or finishes, Sonomill can add the songs to a playlist, send a phone alert, or start a sync or a backup. (roadmap 41f)

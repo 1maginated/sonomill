@@ -1,0 +1,522 @@
+#!/usr/bin/env python3
+r"""automations.py - "when this happens, do that" rules an admin makes in Settings > Schedule (roadmap 41f, 22 Dec 2026).
+
+A rule has one "when" and one or more "then":
+
+  when  songs     new songs arrived in the admin's library. Narrow it by artist, title or album words, genre, or
+                  "whole albums only" (the song's album has ALBUM_MIN songs or more)
+        job       a job ended (runs.jsonl, so both the built-in scheduler's jobs and Windows scheduled tasks): any job or one, and
+                  whether it failed, finished or either. "Failed" fires on the first failure after a good run, not on each retry
+  then  playlist  add the new songs to a playlist in Navidrome by name, made if it isn't there. Songs are only ever added. A
+                  smart playlist, or one that a list file fills, is refused
+        alert     a message to the phone alerts and webhook set in Settings > Services & keys. It names the songs or the job
+        job       start the library sync or the backup (scheduler.RUN_NOW), where the built-in scheduler runs the jobs. A rule starts
+                  a job at most once an hour, so two rules can't chase each other
+
+Rules are kept in config.json "automations": {"rules": [...]}. The dashboard checks every CHECK_S seconds (start()), so no scheduled task
+is needed on any kind of install; with no rule switched on it does nothing at all. The first check after switching the first
+rule on only notes the songs already there, so a rule never fires for old songs.
+
+State: digest\automations-state.json: the songs and job runs already seen, what is still to do (an action that failed is tried again
+for a day) and the last LOG_KEEP results, which the page shows. It never writes a song or a tag; Discovery's trial songs count
+once they are kept.
+
+  python -m sonomill.ops.automations show     the rules and what they did lately
+  python -m sonomill.ops.automations run      one check now
+"""
+import sonomill.ops  # noqa: F401,E402  (puts the app folder on the import path)
+import sonopaths
+import json
+import os
+import re
+import secrets
+import sys
+import threading
+import time
+from pathlib import Path
+
+CONFIG = Path(str(sonopaths.CONFIG_FILE))
+STATE = Path(str(sonopaths.DIGEST)) / "automations-state.json"
+CHECK_S = 300
+MAX_RULES, MAX_THEN = 30, 3
+ALBUM_MIN = 4
+GENRE_WAIT_S = 3 * 86400          # a new song without a genre waits this long for the genre rules: genres are often written later
+RETRY_S = 86400                   # an action that failed is tried again for this long
+JOB_GAP_S = 3600
+PLAYLIST_MAX = 500                # songs one check adds to a playlist
+LOG_KEEP = 40
+TRIAL = "Discovery Trial/"
+WHENS, THENS, OUTCOMES = ("songs", "job"), ("playlist", "alert", "job"), ("failed", "finished", "any")
+WORDS = ("artist", "title", "album", "genre")
+
+
+# ------------------------------------------------------------------------------------------------ rules
+def _config():
+    try:
+        from config_lock import read_text_retry
+        d = json.loads(read_text_retry(CONFIG) or "{}")
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def rules(cfg=None):
+    """The saved rules that are still valid."""
+    block = (_config() if cfg is None else cfg).get("automations")
+    out = []
+    for r in (block.get("rules") if isinstance(block, dict) else None) or []:
+        clean, errors = check(r)
+        if not errors:
+            out.append(clean)
+    return out
+
+
+def startable():
+    try:
+        import scheduler
+        return tuple(scheduler.RUN_NOW)
+    except Exception:
+        return ()
+
+
+def _text(v, most):
+    return re.sub(r"[\x00-\x1f\x7f]+", " ", str(v or "")).strip()[:most]
+
+
+def check(rule):
+    """-> (the rule with only known, cleaned fields, [what is wrong, as sentences])."""
+    errors = []
+    if not isinstance(rule, dict):
+        return {}, ["That isn't a rule."]
+    out = {"id": rule.get("id") if re.fullmatch(r"[a-f0-9]{8}", str(rule.get("id") or "")) else secrets.token_hex(4),
+           "on": rule.get("on") is not False}
+    w = rule.get("when") if isinstance(rule.get("when"), dict) else {}
+    kind = w.get("type")
+    when = {"type": kind}
+    if kind == "songs":
+        for k in WORDS:
+            if _text(w.get(k), 80):
+                when[k] = _text(w.get(k), 80)
+        if w.get("albums") is True:
+            when["albums"] = True
+    elif kind == "job":
+        when["job"] = _text(w.get("job"), 80)
+        when["outcome"] = w.get("outcome") if w.get("outcome") in OUTCOMES else "failed"
+        if not when["job"] and when["outcome"] != "failed":
+            errors.append("Pick one job to wait for: some jobs finish every few minutes.")
+    else:
+        errors.append("Pick what the rule waits for.")
+    out["when"] = when
+    then, seen = [], set()
+    for a in (rule.get("then") if isinstance(rule.get("then"), list) else [])[:MAX_THEN]:
+        t = a.get("type") if isinstance(a, dict) else None
+        if t not in THENS or t in seen:
+            continue
+        seen.add(t)
+        if t == "playlist":
+            name = _text(a.get("name"), 100)
+            if kind == "job":
+                errors.append("Only new songs can go into a playlist.")
+            elif not name:
+                errors.append("Give the playlist a name.")
+            then.append({"type": t, "name": name})
+        elif t == "job":
+            if a.get("job") not in startable():
+                errors.append("Only the library sync and the backup can be started by a rule.")
+            elif kind == "job" and when.get("job") in ("", a["job"]):
+                errors.append("That job would start itself again each time it ends. Pick another job to wait for.")
+            then.append({"type": t, "job": a.get("job")})
+        else:
+            then.append({"type": t})
+    if not then:
+        errors.append("Pick what the rule does.")
+    out["then"] = then
+    return out, errors
+
+
+def save(rule=None, remove=None, path=None):
+    """Add or change one rule (by its id), or remove one. -> (rule or None, [errors]); nothing is written when there are any."""
+    clean = None
+    if rule is not None:
+        clean, errors = check(rule)
+        if errors:
+            return None, errors
+    from config_lock import lock_config, read_text_retry
+    p = Path(path or CONFIG)
+    with lock_config(p):
+        try:
+            cfg = json.loads(read_text_retry(p) or "{}")
+        except FileNotFoundError:
+            cfg = {}
+        block = cfg.get("automations") if isinstance(cfg.get("automations"), dict) else {}
+        rows = [r for r in block.get("rules") or [] if isinstance(r, dict)]
+        if remove is not None:
+            if not any(r.get("id") == remove for r in rows):
+                return None, ["That rule isn't there any more."]
+            rows = [r for r in rows if r.get("id") != remove]
+        if clean is not None:
+            at = next((i for i, r in enumerate(rows) if r.get("id") == clean["id"]), None)
+            if at is None and len(rows) >= MAX_RULES:
+                return None, ["There can be %d rules at most." % MAX_RULES]
+            rows = rows + [clean] if at is None else rows[:at] + [clean] + rows[at + 1:]
+        block["rules"] = rows
+        cfg["automations"] = block
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(str(tmp), str(p))
+    return clean, []
+
+
+def job_title(name):
+    """A job's name as Settings > Schedule shows it."""
+    try:
+        from sonomill.settings import schedule
+        for j, _d in schedule.merged():
+            if j.get("name") == name:
+                return j.get("title") or name
+    except Exception:
+        pass
+    return name
+
+
+def describe(rule):
+    """One sentence for a rule."""
+    w = rule["when"]
+    if w["type"] == "songs":
+        bits = ["%s has “%s”" % (k, w[k]) for k in ("artist", "title", "album") if w.get(k)]
+        if w.get("genre"):
+            bits.append("genre is %s" % w["genre"])
+        head = "When %s arrive%s" % ("new albums" if w.get("albums") else "new songs", " and " + ", ".join(bits) if bits else "")
+    else:
+        head = "When %s %s" % (job_title(w["job"]) if w.get("job") else "any job",
+                               {"failed": "fails", "finished": "finishes", "any": "ends"}[w["outcome"]])
+    does = {"playlist": lambda a: "add them to “%s”" % a["name"], "alert": lambda a: "send a phone alert",
+            "job": lambda a: "start %s" % job_title(a["job"])}
+    return "%s, %s." % (head, " and ".join(does[a["type"]](a) for a in rule["then"]))
+
+
+# ------------------------------------------------------------------------------------------------ what happened
+def _state():
+    try:
+        d = json.loads(STATE.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_state(st):
+    import durable
+    durable.atomic_write_json(str(STATE), st)
+
+
+def library_songs():
+    """{song key: {id, title, artist, album, albumartist, genres}} of the owner's own library, without Discovery's trial songs."""
+    import ndread
+    import playlistbox
+    import songkey
+    import users
+    con = ndread.connect(row_factory=None)
+    try:
+        lib, args = ndread.lib_sql("", users.OWNER_UID, con, own_only=True)
+        rows = con.execute("select id, path, title, artist, album, album_artist, tags, genre from media_file where missing = 0 and" + lib,
+                           args).fetchall()
+    finally:
+        con.close()
+    out = {}
+    for sid, path, title, artist, album, aa, tags, genre in rows:
+        if TRIAL in str(path).replace("\\", "/"):
+            continue
+        out[songkey.of(path)] = {"id": sid, "title": title or "", "artist": artist or "", "album": album or "",
+                                 "albumartist": aa or "", "genres": playlistbox.genres_of(tags, genre)}
+    return out
+
+
+def matches(when, song, album_sizes):
+    """Does one new song fit a "songs" rule?"""
+    import playlistbox
+    norm = playlistbox.norm
+    for k in ("artist", "title", "album"):
+        if when.get(k):
+            text = " ".join((song["artist"], song["albumartist"])) if k == "artist" else song[k]
+            if not norm(when[k]) or norm(when[k]) not in norm(text):
+                return False
+    if when.get("genre") and norm(when["genre"]) not in {norm(g) for g in song["genres"]}:
+        return False
+    return not when.get("albums") or album_sizes.get(_album(song), 0) >= ALBUM_MIN
+
+
+def _album(song):
+    return (song["album"].strip().lower(), (song["albumartist"] or song["artist"]).strip().lower()) if song["album"].strip() else None
+
+
+def new_songs(st, songs, now):
+    """-> (new keys, keys that waited for a genre and have one now). Updates what the state has seen."""
+    if not isinstance(st.get("songs"), list):                 # the first check: what is here already isn't new
+        st["songs"], st["waiting"] = sorted(songs), {}
+        return [], []
+    seen = set(st["songs"])
+    waiting = {k: t for k, t in (st.get("waiting") or {}).items() if k in songs and now - float(t) < GENRE_WAIT_S}
+    ready = [k for k in waiting if songs[k]["genres"]]
+    fresh = [k for k in songs if k not in seen]
+    for k in ready:
+        waiting.pop(k)
+    waiting.update({k: now for k in fresh if not songs[k]["genres"]})
+    st["songs"], st["waiting"] = sorted(seen | set(fresh)), waiting
+    return fresh, ready
+
+
+def ended_jobs(st, last=None):
+    """[(job, ok, note, was ok before)] that ended since the last check. The first check only notes the last run of each."""
+    if last is None:
+        from sonomill.ops import runlog
+        last = runlog.last()
+    seen, first = st.get("runs") or {}, not isinstance(st.get("runs"), dict)
+    out = []
+    for n, r in last.items():
+        before = seen.get(n) or [None, True]
+        if not first and before[0] != r.get("t"):
+            out.append((n, r.get("ok") is True, _text(r.get("error"), 160), before[1]))
+    st["runs"] = {n: [r.get("t"), r.get("ok") is True] for n, r in last.items()}
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ doing it
+class NotNow(RuntimeError):
+    """An action that can't work until the admin changes something; the text says what."""
+
+
+def add_to_playlist(name, ids, nd=None, api=None):
+    """Add songs to the owner's playlist `name` (made if missing). -> how many were added."""
+    import nd_admin
+    import users
+    owner = users.nd_user_id(users.OWNER_UID)
+    owner_name = users.nd_user_name(users.OWNER_UID)
+    if nd is None:
+        lg = nd_admin.admin_login()
+        if not lg:
+            raise NotNow("Sonomill has no Navidrome sign-in of its own yet (Settings > Get started)")
+        from sonomill.discovery.recommend_apply import ND
+        nd = ND(sonopaths.NAVIDROME_URL, *lg)
+    mine = [p for p in nd.playlists() if p.get("name") == name and p.get("owner") == owner_name]
+    api = api or nd_admin.connect()
+    if mine:
+        pid = mine[0]["id"]
+        info = api.playlist(pid) or {}
+        if info.get("rules"):
+            raise NotNow("“%s” is a smart playlist, so songs can't be added to it" % name)
+        if info.get("path") and info.get("sync"):
+            raise NotNow("“%s” is filled from a list file, which would take the songs out again" % name)
+        have = set(nd.songs(pid))
+        add = [i for i in ids if i not in have]
+        for k in range(0, len(add), 50):
+            nd.call("updatePlaylist", playlistId=pid, songIdToAdd=add[k:k + 50])
+        return len(add)
+    r = nd.call("createPlaylist", name=name, songId=ids[:50])
+    pid = ((r or {}).get("playlist") or {}).get("id")
+    if not pid:
+        raise RuntimeError("Navidrome did not return the new playlist")
+    for k in range(50, len(ids), 50):
+        nd.call("updatePlaylist", playlistId=pid, songIdToAdd=ids[k:k + 50])
+    if api.playlist(pid).get("ownerId") != owner:
+        api.set_owner(pid, owner, public=False)
+    return len(ids)
+
+
+def send_alert(text, level):
+    from sonomill.ops import health_alerts
+    t = health_alerts.targets()
+    if not (t.get("ntfy") or t.get("webhook")):
+        raise NotNow("no phone alert address is set (Settings > Alerts)")
+    if not health_alerts.send(t, "Sonomill", text, level):
+        raise RuntimeError("the alert didn't go through")
+
+
+def builtin_scheduler():
+    try:
+        from sonomill.settings import schedule
+        return schedule.scheduler_running()
+    except Exception:
+        return False
+
+
+def start_job(name):
+    import scheduler
+    if not builtin_scheduler():
+        raise NotNow("Sonomill's own scheduler isn't running here, so a rule can't start jobs")
+    scheduler.request_run(name)
+
+
+def _songs_text(songs):
+    names = ["%s - %s" % (s["artist"], s["title"]) if s["artist"] else s["title"] for s in songs[:5]]
+    more = len(songs) - len(names)
+    return "%d new song%s: %s%s" % (len(songs), "" if len(songs) == 1 else "s", ", ".join(names), " and %d more" % more if more else "")
+
+
+def _do(action, item, st, now):
+    """Run one action. -> a sentence for the log."""
+    if action["type"] == "playlist":
+        n = add_to_playlist(action["name"], item["ids"][:PLAYLIST_MAX])
+        return "%d song%s added to “%s”" % (n, "" if n == 1 else "s", action["name"])
+    if action["type"] == "alert":
+        send_alert(item["text"], item.get("level") or "ok")
+        return "Alert sent: %s" % item["text"]
+    started = st.setdefault("started", {})
+    if now - float(started.get(item["rule"]) or 0) < JOB_GAP_S:
+        return "%s not started again: this rule started it less than an hour ago" % job_title(action["job"])
+    start_job(action["job"])
+    started[item["rule"]] = now
+    return "%s asked to start" % job_title(action["job"])
+
+
+def _log(st, now, rule, text, ok):
+    rows = st.get("log") if isinstance(st.get("log"), list) else []
+    st["log"] = ([{"at": int(now), "rule": rule, "text": text[:300], "ok": ok}] + rows)[:LOG_KEEP]
+
+
+def run(now=None, songs=None, last=None, do=None):
+    """One check: what is new, which rules it fits, and what they do. -> how many actions worked."""
+    now = float(now if now is not None else time.time())
+    do = do or _do
+    from config_lock import lock_config
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    with lock_config(STATE):
+        st = _state()
+        on = [r for r in rules() if r["on"]]
+        for kind, keys in (("songs", ("songs", "waiting")), ("job", ("runs",))):
+            if not any(r["when"]["type"] == kind for r in on):
+                for k in keys:                                # nobody waits for these now, so a later rule starts fresh
+                    st.pop(k, None)
+        todo = []
+        if any(r["when"]["type"] == "songs" for r in on):
+            songs = library_songs() if songs is None else songs
+            if songs:                                         # an empty answer is a library that isn't there, not a deleted one
+                fresh, ready = new_songs(st, songs, now)
+                sizes = {}
+                for s in songs.values():
+                    sizes[_album(s)] = sizes.get(_album(s), 0) + 1
+                for r in on:
+                    if r["when"]["type"] != "songs":
+                        continue
+                    hit = [songs[k] for k in fresh + (ready if r["when"].get("genre") else []) if matches(r["when"], songs[k], sizes)]
+                    if hit:
+                        item = {"rule": r["id"], "ids": [s["id"] for s in hit], "text": _songs_text(hit), "level": "ok"}
+                        todo += [dict(item, action=a, since=now) for a in r["then"]]
+        if any(r["when"]["type"] == "job" for r in on):
+            for name, ok, why, was_ok in ended_jobs(st, last):
+                for r in on:
+                    w = r["when"]
+                    if w["type"] != "job" or w["job"] not in ("", name) or w["outcome"] == ("failed" if ok else "finished"):
+                        continue
+                    if w["outcome"] == "failed" and not was_ok:
+                        continue
+                    text = "%s %s" % (job_title(name), "finished" if ok else "failed" + (": " + why if why else ""))
+                    todo += [{"rule": r["id"], "ids": [], "text": text, "level": "ok" if ok else "warn", "action": a, "since": now}
+                             for a in r["then"]]
+        live, left, done = {r["id"] for r in on}, [], 0
+        for item in [t for t in st.get("todo") or [] if isinstance(t, dict) and t.get("rule") in live] + todo:
+            try:
+                _log(st, now, item["rule"], do(item["action"], item, st, now), True)
+                done += 1
+            except Exception as e:
+                why = str(e) if isinstance(e, NotNow) else "%s: %s" % (type(e).__name__, str(e)[:120])
+                if now - float(item.get("since") or now) < RETRY_S:
+                    if not item.get("told"):
+                        _log(st, now, item["rule"], "Not done yet, trying again for a day: " + why, False)
+                    left.append(dict(item, told=True))
+                else:
+                    _log(st, now, item["rule"], "Given up after a day: " + why, False)
+        st["todo"], st["checked"] = left[-200:], int(now)
+        _write_state(st)
+    return done
+
+
+def idle(st=None):
+    """True when no rule is on and nothing is kept from one, so a check would do nothing."""
+    if any(r["on"] for r in rules()):
+        return False
+    st = _state() if st is None else st
+    return not any(k in st for k in ("songs", "runs")) and not st.get("todo")
+
+
+def choices():
+    """What the page offers to pick from: genres in the library (most used first), the playlists songs can be added to and the jobs
+    that ran lately. Each list is empty when it can't be read; typing a name works all the same."""
+    out = {"genres": [], "playlists": [], "jobs": [], "start": [{"name": n, "title": job_title(n)} for n in startable()]}
+    try:
+        count = {}
+        for s in library_songs().values():
+            for g in s["genres"]:
+                count[g] = count.get(g, 0) + 1
+        out["genres"] = sorted(count, key=lambda g: (-count[g], g.lower()))[:200]
+    except Exception:
+        pass
+    try:
+        import ndread
+        import users
+        con = ndread.connect(row_factory=None)
+        try:
+            out["playlists"] = [r[0] for r in con.execute(
+                "select name from playlist where owner_id = ? and coalesce(rules, '') = '' and coalesce(path, '') = '' order by name collate nocase",
+                (ndread.user_id(users.OWNER_UID, con),))]
+        finally:
+            con.close()
+    except Exception:
+        pass
+    try:
+        from sonomill.ops import runlog
+        out["jobs"] = sorted(({"name": n, "title": job_title(n)} for n in runlog.last()), key=lambda j: j["title"].lower())
+    except Exception:
+        pass
+    return out
+
+
+def status():
+    st = _state()
+    return {"checked": st.get("checked"), "log": [r for r in st.get("log") or [] if isinstance(r, dict)], "waiting": len(st.get("todo") or [])}
+
+
+_started = threading.Event()
+
+
+def start(log=lambda s: None):
+    """The dashboard's thread: one check every CHECK_S seconds."""
+    if _started.is_set():
+        return
+    _started.set()
+
+    def loop():
+        time.sleep(60)
+        told = ""
+        while True:
+            try:
+                if not idle():
+                    run()
+                told = ""
+            except Exception as e:                            # Navidrome's database away for a moment: say so once, try again
+                if type(e).__name__ != told:
+                    told = type(e).__name__
+                    log("automations: check failed (%s)" % told)
+            time.sleep(CHECK_S)
+    threading.Thread(target=loop, name="automations", daemon=True).start()
+
+
+def main(argv=None):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    cmd = (list(sys.argv[1:] if argv is None else argv) or ["show"])[0]
+    if cmd == "run":
+        print("%d action(s) done" % run())
+    elif cmd != "show":
+        print(__doc__)
+        return 2
+    for r in rules():
+        print("%s %s" % ("on " if r["on"] else "off", describe(r)))
+    for row in status()["log"][:10]:
+        print("  %s  %s" % (time.strftime("%Y-%m-%d %H:%M", time.localtime(row.get("at") or 0)), row.get("text")))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

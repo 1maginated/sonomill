@@ -1222,6 +1222,12 @@ if __name__ == "__main__":
             log("update check started")
         except Exception:
             log("update check failed to start: " + traceback.format_exc().splitlines()[-1])
+        try:                                                # 22 Dec 2026 (roadmap 41f): the admin's "when this, do that" rules
+            from sonomill.ops import automations
+            automations.start(log=log)
+            log("automations started")
+        except Exception:
+            log("automations failed to start: " + traceback.format_exc().splitlines()[-1])
     def _reset_sweep():                                 # 14 Dec 2026 (item 27): expiry and the 24-hour reminder for reset requests
         import resetapi
         while True:
