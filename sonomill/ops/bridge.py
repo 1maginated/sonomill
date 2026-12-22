@@ -76,24 +76,47 @@ def in_docker() -> bool:
     return bool(os.path.exists("/.dockerenv") or os.environ.get("SONO_IN_DOCKER"))
 
 
+def split_bind(bind):
+    """The receiver's status "bind" ("100.70.113.119:8766", "[::1]:8766", or an address alone) -> (host, port or None).
+    21 Dec 2026 testing (finding D): the receiver writes host:port, and Connect used to wrap the whole thing in brackets
+    and add the port again (http://[100.70.113.119:8766]:8766)."""
+    import ipaddress
+    b = str(bind or "").strip()
+    if not b:
+        return "", None
+    if b.startswith("["):                                   # [v6]:port or [v6]
+        host, _, rest = b[1:].partition("]")
+        port = rest[1:] if rest.startswith(":") else ""
+        return host, int(port) if port.isdigit() else None
+    try:
+        ipaddress.ip_address(b)                             # a bare address, v4 or v6, no port
+        return b, None
+    except ValueError:
+        pass
+    host, sep, port = b.rpartition(":")
+    if sep and port.isdigit():
+        return host, int(port)
+    return b, None                                          # a host name without a port
+
+
 def receiver_base(nav, env=None, tailscale_ip="127.0.0.1") -> str:
     """http://host:port the plugin should post to (no trailing slash)."""
     env = os.environ if env is None else env
     if env.get("SONO_RECEIVER_URL"):
         return env["SONO_RECEIVER_URL"].rstrip("/")
-    host = ""
+    host, port = "", None
     try:
         st = json.loads(Path(nav).joinpath(*STATUS_REL).read_text(encoding="utf-8"))
-        host = str(st.get("bind") or "")
+        host, port = split_bind(st.get("bind"))
     except (OSError, ValueError, AttributeError):
         pass
     if not host:
-        host = env.get("SONO_LISTEN_BIND") or tailscale_ip or "127.0.0.1"
+        host, port = split_bind(env.get("SONO_LISTEN_BIND") or tailscale_ip or "127.0.0.1")
     if host in ("0.0.0.0", "::", ""):
         host = "127.0.0.1"                      # listening everywhere: Navidrome on the same computer reaches it here
-    if ":" in host and not host.startswith("["):
+    if ":" in host:
         host = "[%s]" % host
-    return "http://%s:%d" % (host, RECEIVER_PORT)
+    return "http://%s:%d" % (host, port or RECEIVER_PORT)
 
 
 def plugin_token(nav, create=True) -> str:

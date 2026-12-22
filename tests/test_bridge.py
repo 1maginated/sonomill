@@ -168,6 +168,18 @@ class Addresses(unittest.TestCase):
             (Path(t) / "digest" / "listen-receiver-status.json").write_text(json.dumps({"bind": "100.70.113.119"}))
             self.assertEqual(bridge.receiver_base(t, {}, "127.0.0.1"), "http://100.70.113.119:8766")
 
+    def test_the_status_file_bind_carries_its_port(self):
+        """21 Dec 2026 testing, finding D: the receiver writes "host:port"; Connect saved http://[host:port]:8766."""
+        cases = {"100.70.113.119:8766": "http://100.70.113.119:8766", "127.0.0.1:9000": "http://127.0.0.1:9000",
+                 "[fd7a:115c::5]:8766": "http://[fd7a:115c::5]:8766", "fd7a:115c::5": "http://[fd7a:115c::5]:8766",
+                 "0.0.0.0:8766": "http://127.0.0.1:8766", "receiver:8766": "http://receiver:8766"}
+        for bind, want in cases.items():
+            with self.subTest(bind=bind), tempfile.TemporaryDirectory() as t:
+                (Path(t) / "digest").mkdir()
+                (Path(t) / "digest" / "listen-receiver-status.json").write_text(json.dumps({"bind": bind}))
+                self.assertEqual(bridge.receiver_base(t, {}, "127.0.0.1"), want)
+                self.assertNotIn("]:8766]", bridge.receiver_base(t, {}, "127.0.0.1"))
+
     def test_listening_everywhere_means_this_computer(self):
         with tempfile.TemporaryDirectory() as t:
             self.assertEqual(bridge.receiver_base(t, {"SONO_LISTEN_BIND": "0.0.0.0"}), "http://127.0.0.1:8766")
