@@ -91,7 +91,7 @@ function discoSection(d) {
 
 export function mount(root) {
   styleOnce();
-  let dead = false, timer = null, hits = null, lastName = '';
+  let dead = false, timer = null, hits = null, lastName = '', findErr = '';   // findErr: the look-up itself failed
   const grid = inner => `<div class="sys-grid lx fw">${inner}</div>`;
   root.innerHTML = grid(section({ id: 'fw', ic: 'users', title: 'Following', cls: 'full', body: '<p class="calm-line">Loading...</p>' }));
 
@@ -101,9 +101,10 @@ export function mount(root) {
     const failed = d.failed && d.failed.length ? `<p class="muted">MusicBrainz didn't answer for ${esc(d.failed.join(', '))}; the next check tries again.</p>` : '';
     const job = d.running ? `<p class="calm-line">${icon('refresh-cw')}Looking for new releases. This page updates by itself.</p>` : '';
     const log = d.log && d.log.length ? `<details class="lx-gap"><summary>Check log</summary><pre class="logview lx-out">${esc(d.log.join('\n'))}</pre></details>` : '';
-    const found = hits === null ? '' : (hits.length
+    const found = findErr ? `<p class="calm-line lx-gap">${icon('triangle-alert')}${esc(findErr)}</p><div class="lx-btns"><button type="button" class="btn" data-again>Try again</button></div>`
+      : hits === null ? '' : (hits.length
       ? `<div class="fw-list lx-gap">${hits.map(h => hitRow(h, followed)).join('')}</div>`
-      : `<p class="muted lx-gap">MusicBrainz found no artist called ${esc(lastName)}.</p>`);
+      : `<p class="muted lx-gap">MusicBrainz has no artist called ${esc(lastName)}. Check the spelling.</p>`);
     const follow = section({ id: 'fw', ic: 'users', title: 'Follow an artist', cls: 'full',
       sub: d.artists.length ? `${num(d.artists.length)} ${plural(d.artists.length, 'artist', 'artists')} followed` : 'no one yet',
       body: `<p class="muted">Sonomill looks up each followed artist on MusicBrainz every night and lists their new albums, EPs and singles here. Live albums, compilations and remixes are left out. Nothing downloads by itself unless you tick Get new releases by themselves for an artist below.${at}</p>
@@ -143,13 +144,18 @@ export function mount(root) {
     if (btn) btn.disabled = true;                      // a button stays disabled while its own request runs
     try {
       const r = await post(`/api/action/${PID}/${action}`, body);
-      if (action === 'find') { hits = r.artists || []; if (r.message) toast(r.message); }
+      if (action === 'find') { findErr = ''; hits = r.artists || []; if (r.message) toast(r.message); }
       else toast(r.message || 'Done');
-    } catch (e) { toast(e.message || String(e)); }
+    } catch (e) {
+      if (action === 'find') { hits = null; findErr = e.message || String(e); }
+      else toast(e.message || String(e));
+    }
     finally { if (!dead) load(); }
   }
 
   function wire() {
+    const again = root.querySelector('[data-again]');
+    if (again) again.addEventListener('click', () => run(again, 'find', { name: lastName }));
     const f = root.querySelector('[data-find]');
     if (f) f.addEventListener('submit', ev => {
       ev.preventDefault();
