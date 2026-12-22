@@ -425,8 +425,8 @@ with any check still to run on the server named.
     artist". It now says MusicBrainz didn't answer and offers Try again, an empty answer is asked again after ten
     minutes, and other names and close spellings are searched too. Browser check **[PC]**.
 71. An easy way to install what Sonomill can't ship (owner's notes, 21 Dec: "an easy way to install or point you
-    somewhere if we can't distribute it"). The owner's screenshot is fpcalc on Library > Recognise. The pattern: where a feature
-    needs a program Sonomill can't bundle (restic, ffmpeg, Lidarr, a model), its screen says what is missing, gives the
+    somewhere if we can't distribute it"). The owner's screenshot is fpcalc on Library > Recognise. The pattern: where
+    a feature needs a program Sonomill can't bundle (restic, ffmpeg, Lidarr, a model), its screen says what is missing, gives the
     one install command for this computer (winget, Homebrew or apt) with a Copy button and the program's own download
     page, and checks again after. (Should)
     **Built for fpcalc** (22 Dec, PR #352): a Get it button downloads the Chromaprint project's own release, checked
