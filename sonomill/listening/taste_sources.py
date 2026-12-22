@@ -51,7 +51,7 @@ SOURCES = ("lastfm", "listenbrainz", "youtube", "mal", "spotify")
 NAMES = {"lastfm": "Last.fm", "listenbrainz": "ListenBrainz", "youtube": "YouTube history", "mal": "MyAnimeList",
          "spotify": "Spotify history"}
 KIND = {"lastfm": "name", "listenbrainz": "name", "youtube": "file", "mal": "name", "spotify": "file"}           # connected by a public user name, or by uploading an export file
-KEYED = {"lastfm": True, "mal": True}                  # read with the server's own key
+KEYED = ("lastfm", "mal")                              # read with the server's own key
 LEVELS = {"off": 0.0, "little": 0.10, "more": 0.20}   # most of a song's score the sources together can make up
 DEFAULT_LEVEL = "little"
 DISCOVERY_SHARE = 0.25                                 # at most a quarter of a listener's weekly trial songs
@@ -66,6 +66,7 @@ NAME_RE = {"lastfm": USER_RE, "mal": re.compile(r"^[A-Za-z0-9_-]{2,16}$"),   # M
            # ListenBrainz uses MusicBrainz names, which allow more; these cover nearly all, and the name is URL-quoted anyway
            "listenbrainz": re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")}
 API = "https://ws.audioscrobbler.com/2.0/"
+LFM_PRO = 33                                           # Last.fm's error for a key without Pro (reads only; scrobbling stays free)
 
 
 class TasteError(Exception):
@@ -306,6 +307,9 @@ def fetch_lastfm(name, now, key, http=None):
             if code == 17:
                 raise TasteError(403, "%s's Last.fm listening is private. Make it public in Last.fm's privacy settings, "
                                       "or disconnect it here." % name)
+            if code == LFM_PRO:
+                raise TasteError(402, "Since 1 December 2026 Last.fm only answers a server whose key belongs to a Last.fm Pro "
+                                      "subscriber, and this server's doesn't. ListenBrainz is free and works here.")
             if code in (10, 26):
                 raise TasteError(403, "Last.fm doesn't accept this server's API key. Ask the admin to check it in Settings > "
                                       "Services and keys.")
@@ -926,11 +930,11 @@ def _due_at(entry):
     return tried + WEEK_S
 
 
-def _failed(entry, now, msg, lasting):
-    """A read that didn't work is not a read: the wait until the next try grows from 10 minutes to a day. lasting: it
-    won't mend by itself (no such user, a private list, a refused key), so once a day is enough."""
+def _failed(entry, now, msg, code=0):
+    """A read that didn't work is not a read: the wait until the next try grows from 10 minutes to a day. What won't mend
+    by itself (no such user, a private list, a missing or refused key) is tried once a day, a key without Pro once a week."""
     n = int(entry.get("fails") or 0)
-    wait = RETRY_S[-1] if lasting else RETRY_S[min(n, len(RETRY_S) - 1)]
+    wait = WEEK_S if code == 402 else RETRY_S[-1] if code in (403, 404) else RETRY_S[min(n, len(RETRY_S) - 1)]
     entry.update(updated_at=now, error=msg, fails=n + 1, retry_at=now + wait)
 
 
@@ -992,9 +996,9 @@ def update(uid, source, now=None, fetch=None, key=None):
             len(data.get("top", [])) + len(data.get("loved", [])) + len(data.get("recent", [])) + len(data.get("picks", []))
         s.update(updated_at=now, read_at=now, error="", matched=n, fails=0, retry_at=None)
     except TasteError as e:
-        _failed(s, now, e.msg, e.code in (403, 404) or not key and KEYED.get(source))
+        _failed(s, now, e.msg, 403 if not key and source in KEYED else e.code)
     except Exception as e:
-        _failed(s, now, _why(NAMES[source], e), False)
+        _failed(s, now, _why(NAMES[source], e))
     d = dict(load(uid))                                     # the listener may have changed something meanwhile
     if source in d["sources"] and d["sources"][source].get("user") == s["user"]:
         d["sources"][source].update({k: s.get(k) for k in ("updated_at", "read_at", "error", "matched", "fails", "retry_at")})

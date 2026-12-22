@@ -16,7 +16,7 @@
   const url = () => (typeof U === "function" ? U("/api/me/taste") : "api/me/taste");
   const LEVEL = { off: "Off", little: "A little", more: "More" };
   const WHAT = {
-    lastfm: "Your public Last.fm profile: your top songs of the last six months, your loved songs and the last 90 days of scrobbles. Nothing is posted to Last.fm and no password is needed.",
+    lastfm: "Your public Last.fm profile: your top songs of the last six months, your loved songs and the last 90 days of scrobbles. Nothing is posted to Last.fm and no password is needed. Since December 2026 Last.fm asks for a Pro subscription on this server's key; ListenBrainz is free.",
     listenbrainz: "Your public ListenBrainz profile: your loved songs, the last 90 days of listens and the songs in the newest Weekly Jams, Weekly Exploration and Daily Jams it made for you. Nothing is posted to ListenBrainz and no token is needed.",
     mal: "Your public MyAnimeList anime list: shows you're watching or scored 8 or more. Sonomill looks up their openings and endings on AnimeThemes; nothing else from your list is kept.",
     youtube: "Music you watched on YouTube and YouTube Music in the last 90 days, from your Google Takeout file. Your browser picks out the songs; searches and other videos stay on your device.",
@@ -115,7 +115,7 @@
 
   function soon(t) {
     const m = Math.round((t - Date.now() / 1000) / 60);
-    return m <= 10 ? "in the next few minutes" : m < 60 ? `in about ${m} minutes` : m < 1380 ? `in about ${Math.round(m / 60)} h` : "tomorrow";
+    return m <= 10 ? "in the next few minutes" : m < 60 ? `in about ${m} minutes` : m < 1380 ? `in about ${Math.round(m / 60)} h` : m < 2880 ? "tomorrow" : `in ${Math.round(m / 1440)} days`;
   }
 
   function state(s) {

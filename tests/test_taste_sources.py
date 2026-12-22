@@ -339,6 +339,11 @@ class Answers(Base):
         self.assertIn("private", self.lastfm(403, b'{"error": 17, "message": "Login required"}').msg)
         key = self.lastfm(403, b'{"error": 10, "message": "Invalid API key"}')
         self.assertEqual((key.code, "doesn't accept this server's API key" in key.msg), (403, True))
+        pro = self.lastfm(403, b'{"error": 33, "message": "Pro Required"}')
+        self.assertEqual((pro.code, "Last.fm Pro" in pro.msg), (402, True))
+        self.connected()
+        TS.update("u2", "lastfm", now=NOW + 60, fetch=mock.Mock(side_effect=pro), key="k")
+        self.assertEqual(TS._due_at(TS.load("u2")["sources"]["lastfm"]), NOW + 60 + TS.WEEK_S, "not an outage")
         self.assertEqual(self.lastfm(500, b"oops").msg, "Last.fm answered with HTTP 500.")
         self.assertIn("wasn't data", self.lastfm(200, b"<html>").msg)
 
