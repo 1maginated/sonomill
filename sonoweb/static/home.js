@@ -351,7 +351,7 @@
     else if (!m.length) grid = `<p class="calm">No playlists yet. Your Daily mixes appear after your first few days of listening.</p>`;
     else grid = `<div class="mixgrid">${m.map((p) => mixCard(p, "mix", `${h(KIND[p.kind])} · ${nf(p.songs)} songs${p.changed ? " · " + h(day(p.changed)) : ""}`)).join("")}</div>`;
     return `<section class="glass thick panel rise" aria-labelledby="hMixT"><div class="hhead"><h2 id="hMixT">Your mixes</h2><span class="muted small">tap one to see its songs or keep a copy</span></div>${grid}</section>
-      <div class="pair">${discoveryCard(disc)}${tasteCard(taste)}</div>`;
+      ${discoveryCard(disc)}${tasteCard(taste)}`;
   }
 
   // numbers count up once when they first appear
