@@ -54,8 +54,29 @@ def _host_port(url, default_port=80):
         return None, None
 
 
+def docker_used(rows=()):
+    """Does this install run anything in Docker? Yes once a container has been listed here (remembered in
+    digest/docker-seen.txt). Docker Desktop that sits installed but closed, on a server that never used it, is no fault
+    (22 Dec 2026, onboarding finding 16)."""
+    import common
+    f = common.DIGEST / "docker-seen.txt"
+    try:
+        if f.exists():
+            return True
+        if rows:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text("Containers were listed here once, so Sonomill warns when Docker stops answering. Delete this file "
+                         "if you no longer use Docker.\n", encoding="utf-8")
+            return True
+    except OSError:
+        return bool(rows)
+    return False
+
+
 def _dashboard_port(cfg):
     try:
+        if os.environ.get("DASH_PORT"):          # what server.py, this very process, listens on
+            return int(os.environ["DASH_PORT"])
         return int((cfg.get("admin_web") or {}).get("dashboard_port") or os.environ.get("SONO_DASH_PORT") or 4540)
     except (TypeError, ValueError):
         return 4540
