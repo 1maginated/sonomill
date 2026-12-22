@@ -208,7 +208,7 @@ def check():
     try:                                     # 21 Nov 2026: listeners' own libraries; nothing shared between people
         import users as _u
         if _u.multiuser() and len(_u.all()) > 1:
-            import listener_library
+            from sonomill.accounts import library as listener_library
             out.append(listener_library.health_row())
     except Exception as e:
         out.append({"key": "users:isolation", "name": "listener isolation", "level": "warn", "text": "check failed: %s" % type(e).__name__})

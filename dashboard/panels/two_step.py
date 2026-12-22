@@ -51,7 +51,7 @@ def _owner_id():
 def _service():
     """The scripts' own Navidrome login (lower case), which never signs in on the page, or ''."""
     try:
-        import nd_admin
+        from sonomill.accounts import navidrome as nd_admin
         k = nd_admin._read_key(nd_admin.SERVICE_KEYFILE)
         return str(k[0]).lower() if k else ""
     except Exception:

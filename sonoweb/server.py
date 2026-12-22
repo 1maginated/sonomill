@@ -383,7 +383,7 @@ def drop_user_sessions(nd_id):
 def scripts_login():
     """The Navidrome login saved for Sonomill's own scripts (nd_admin's navidrome-login.key, the owner's), or ''."""
     try:
-        import nd_admin
+        from sonomill.accounts import navidrome as nd_admin
         k = nd_admin._read_key(nd_admin.KEYFILE)
         return str(k[0]) if k else ""
     except Exception:
@@ -511,7 +511,7 @@ def static_name_ok(name):
 def service_login():
     """The Navidrome login the scripts use (nd_admin's service key file), or ''. Never the owner's own key."""
     try:
-        import nd_admin
+        from sonomill.accounts import navidrome as nd_admin
         k = nd_admin._read_key(nd_admin.SERVICE_KEYFILE)
         return str(k[0]) if k else ""
     except Exception:

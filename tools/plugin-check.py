@@ -10,7 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent  # repo root (this script lives in tools/)
 sys.path.insert(0, str(ROOT))
-import sonopaths, nd_admin            # noqa: E402
+import sonopaths                      # noqa: E402
+from sonomill.accounts import navidrome as nd_admin  # noqa: E402
 from sonomill.discovery.recommend_apply import ND       # noqa: E402
 
 

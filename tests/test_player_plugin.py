@@ -108,7 +108,7 @@ class Switches(_TempConfig):
             self.assertEqual(gapplays.plays(now=10.0, uid="u1"), [])
 
     def test_welcome_text_follows_onboarding_player(self):
-        adm = load_script("users-admin.py", "users_admin_t")
+        adm = load_script("sonomill/accounts/admin.py", "users_admin_t")
         amp = adm.welcome_text("Ann", "ann", "pw", url="https://x")
         self.assertIn("In AmpSonic:", amp)
         self.assertIn("Report completed plays to server", amp)

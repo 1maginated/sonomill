@@ -11,9 +11,9 @@ from unittest import mock
 from _fixtures import TempCase  # noqa: F401  (puts the repo on sys.path)
 from test_listener_writes import FakeNative, ListenerCase
 
-import listener_library as ll  # noqa: E402
-import nd_admin  # noqa: E402
-import shared_collections as sc  # noqa: E402
+from sonomill.accounts import library as ll  # noqa: E402
+from sonomill.accounts import navidrome as nd_admin  # noqa: E402
+from sonomill.accounts import shared as sc  # noqa: E402
 
 
 class Native(FakeNative):

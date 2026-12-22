@@ -74,8 +74,8 @@ _health = {"t": 0.0, "v": {}}
 
 
 def _adm():
-    """users-admin.py (hyphenated name) as a module, reloaded when it changes."""
-    f = c.NAV / "users-admin.py"
+    """sonomill/accounts/admin.py as a module of this page's own, reloaded when it changes."""
+    f = c.NAV / "sonomill" / "accounts" / "admin.py"
     mt = f.stat().st_mtime
     if _admin["mt"] != mt:
         spec = importlib.util.spec_from_file_location("users_admin_dash", f)
@@ -713,7 +713,7 @@ def _link_me(body, ctx):
     Admin tab the account is always the signed-in one; only the dashboard on the server PC itself may name another. The
     password is checked against Navidrome first, never logged and never sent back. An Owner already linked to a different
     account is refused, so a second admin can't take Owner over."""
-    import ndlogin as N
+    from sonomill.accounts import login as N
     login = ctx.user if getattr(ctx, "proxied", False) else str(body.get("username") or "").strip()
     password = body.get("password")
     if not login or not isinstance(password, str) or not password:

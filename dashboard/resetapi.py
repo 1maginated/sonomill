@@ -30,7 +30,7 @@ _adm_cache = {"mt": None, "mod": None}
 def _adm():
     if ADMIN is not None:
         return ADMIN
-    f = NAV / "users-admin.py"
+    f = NAV / "sonomill" / "accounts" / "admin.py"
     mt = f.stat().st_mtime
     if _adm_cache["mt"] != mt:
         if str(NAV) not in sys.path:

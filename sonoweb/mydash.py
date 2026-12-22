@@ -433,7 +433,7 @@ def _fresh():
 
 def _admin():
     import importlib.util
-    f = Path(_users().__file__).resolve().parent / "users-admin.py"
+    f = Path(_users().__file__).resolve().parent / "sonomill" / "accounts" / "admin.py"
     spec = importlib.util.spec_from_file_location("users_admin_sonoweb", f)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)

@@ -308,7 +308,7 @@ def collection_libs(uid=None, con=None):
     like, played = set(), set()
     try:
         import users
-        import shared_collections as sc
+        from sonomill.accounts import shared as sc
         choices = sc.mix_choices(uid or users.current())
         if not choices:
             return like, played

@@ -182,7 +182,7 @@ def _config_of(rec) -> dict:
 
 
 def _connect_api():
-    import nd_admin
+    from sonomill.accounts import navidrome as nd_admin
     return nd_admin.connect(_paths().NAVIDROME_URL)
 
 

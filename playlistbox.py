@@ -740,7 +740,8 @@ def playlist_name(title):
 def write_playlist(result, nd=None, api=None):
     """Create or replace "[Box] <title>" for result["uid"] with result's songs. Returns {"name", "id", "replaced", "count"}.
     nd: a recommend_apply.ND-like Subsonic client signed in as the service admin; api: nd_admin.NativeAPI (for owners)."""
-    import nd_admin, users
+    import users
+    from sonomill.accounts import navidrome as nd_admin
     uid, ids = result["uid"], [s["id"] for s in result["songs"]]
     if not ids:
         raise ValueError("no songs to save")

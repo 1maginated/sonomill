@@ -12,7 +12,7 @@ for p in (ROOT / "dashboard",):
 
 import feedhealth  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("set_nd_login", ROOT / "set-nd-login.py")
+_spec = importlib.util.spec_from_file_location("set_nd_login", ROOT / "sonomill" / "accounts" / "set_login.py")
 NDL = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(NDL)
 
