@@ -489,7 +489,7 @@ class Setup(unittest.TestCase):
         fake = mock.Mock(service_login=mock.Mock(return_value=("svcuser", "S3CRETPW")), admin_login=mock.Mock())
         tmp = Path(tempfile.mkdtemp(prefix="amset-"))
         try:
-            with mock.patch.dict(sys.modules, {"nd_admin": fake}), mock.patch.object(audiomuse_setup, "ENV", tmp / ".env"):
+            with mock.patch("sonomill.accounts.navidrome", fake), mock.patch.object(audiomuse_setup, "ENV", tmp / ".env"):
                 buf = io.StringIO()
                 with redirect_stdout(buf):
                     audiomuse_setup.main([])

@@ -10,10 +10,10 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_listener_writes import FakeNative, ListenerCase  # noqa: E402  (also puts the repo on sys.path)
 
-import listener_library as ll  # noqa: E402
-import nd_admin  # noqa: E402
+from sonomill.accounts import library as ll  # noqa: E402
+from sonomill.accounts import navidrome as nd_admin  # noqa: E402
 import ndread  # noqa: E402
-import shared_collections as sc  # noqa: E402
+from sonomill.accounts import shared as sc  # noqa: E402
 
 
 def con_with(*paths):

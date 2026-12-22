@@ -12,7 +12,7 @@ for p in (ROOT / "dashboard",):
 
 import feedhealth  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("set_nd_login", ROOT / "set-nd-login.py")
+_spec = importlib.util.spec_from_file_location("set_nd_login", ROOT / "sonomill" / "accounts" / "set_login.py")
 NDL = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(NDL)
 
@@ -47,15 +47,26 @@ class SetNdLoginSaysWhatItDid(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "users.json"
             f.write_text(json.dumps({"users": [{"uid": "u1", "nd_user_id": "PASTE-YOUR-ID"}]}), encoding="utf-8")
-            resp = mock.MagicMock()
-            resp.__enter__.return_value.read.return_value = json.dumps({"id": "abc123"}).encode()
             out = io.StringIO()
-            with mock.patch.object(NDL.sonopaths, "NAV", Path(d)), \
-                    mock.patch.object(NDL.urllib.request, "urlopen", return_value=resp), redirect_stdout(out):
-                NDL.fill_owner_id("http://127.0.0.1:4533", "owner", "pw")
+            with mock.patch.object(NDL.sonopaths, "NAV", Path(d)), redirect_stdout(out), \
+                    mock.patch.object(NDL.login, "sign_in", return_value=("ok", {"id": "abc123"})), \
+                    mock.patch.dict(os.environ, {"SONO_ND_USER": "owner", "SONO_ND_PASS": "pw"}):
+                self.assertEqual(NDL.main([]), 0)
+            self.assertEqual((Path(d) / "navidrome-login.key").read_text(encoding="utf-8"), "owner\npw\n")
             self.assertEqual(json.loads(f.read_text(encoding="utf-8"))["users"][0]["nd_user_id"], "abc123")
             self.assertNotIn("Put it into", out.getvalue())
             self.assertIn("Saved it in users.json", out.getvalue())
+
+    def test_a_refused_login_or_no_answer_saves_nothing(self):
+        for state, code, words in (("refused", 1, "refused that login"), ("down", 2, "Could not reach Navidrome")):
+            with tempfile.TemporaryDirectory() as d:
+                out = io.StringIO()
+                with mock.patch.object(NDL.sonopaths, "NAV", Path(d)), redirect_stdout(out), \
+                        mock.patch.object(NDL.login, "sign_in", return_value=(state, {})), \
+                        mock.patch.dict(os.environ, {"SONO_ND_USER": "owner", "SONO_ND_PASS": "pw"}):
+                    self.assertEqual(NDL.main(["--service"]), code)
+                self.assertIn(words, out.getvalue())
+                self.assertEqual(list(Path(d).iterdir()), [])
 
 
 if __name__ == "__main__":

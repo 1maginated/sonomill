@@ -18,8 +18,8 @@ from _fixtures import REPO, TempCase, load_script   # noqa: E402  (also puts the
 
 import sonopaths  # noqa: E402
 import users  # noqa: E402
-import listener_library as ll  # noqa: E402
-import nd_admin  # noqa: E402
+from sonomill.accounts import library as ll  # noqa: E402
+from sonomill.accounts import navidrome as nd_admin  # noqa: E402
 import ndread  # noqa: E402
 import sources  # noqa: E402
 
@@ -423,7 +423,7 @@ class UsersAdminTest(ListenerCase):
                   mock.patch.object(sources, "SOURCES_DIR", self.music / "sources")):
             p.start()
             self.addCleanup(p.stop)
-        self.ua = load_script("users-admin.py", "users_admin_under_test")
+        self.ua = load_script("sonomill/accounts/admin.py", "users_admin_under_test")
         self.before = (self.cfg.read_bytes(), self.sec.read_bytes())
 
     def run_cmd(self, *argv):

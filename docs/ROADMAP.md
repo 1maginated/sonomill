@@ -645,6 +645,9 @@ with any check still to run on the server named.
          `switch`, laptop_ctl.py `client`, laptop_llm.py `llm`, worker_self.py `window`, and worker_settings, _rules,
          _free, _pairing and _version drop their prefix. The Worker computer's own files stay in `worker/`. Check that
          pairing and the Worker window still work on the server right after it installs **[PC]**.
+         *Area 5 built 22 Dec:* listeners' accounts and libraries (6 scripts) in `sonomill/accounts/`: users-admin.py is
+         `admin`, set-nd-login.py `set_login`, ndlogin.py `login`, nd_admin.py `navidrome`, listener_library.py `library`
+         and shared_collections.py `shared`. users.py, the registry every part reads, moves with the last area.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
          Same site design and tokens, no new colours. (Should)

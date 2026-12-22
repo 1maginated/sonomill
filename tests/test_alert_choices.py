@@ -75,7 +75,7 @@ class ChoiceTest(unittest.TestCase):
     def test_every_feedhealth_key_has_a_row(self):
         import re
         keys = set()
-        for f in ("feedhealth.py", "sonomill/ops/backup.py", "listener_library.py", "funnelstat.py", "publicpath.py"):
+        for f in ("feedhealth.py", "sonomill/ops/backup.py", "sonomill/accounts/library.py", "funnelstat.py", "publicpath.py"):
             p = ROOT / f
             if p.exists():
                 keys |= set(re.findall(r'"key": "([a-z]+:[a-z-]+)"', p.read_text(encoding="utf-8")))

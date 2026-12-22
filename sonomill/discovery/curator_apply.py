@@ -55,7 +55,7 @@ def log(msg):
 
 def login():
     """ND_USER/ND_PASS, else the service admin (MU-02), else the owner's key file (nd_admin.admin_login)."""
-    import nd_admin
+    from sonomill.accounts import navidrome as nd_admin
     return nd_admin.admin_login()
 
 
@@ -333,7 +333,7 @@ def _give_to_user(owned):
     another user's run, hand each brain list to that user through the native API (an admin may set ownerId; verified on
     Navidrome 0.64.2 on 21 Nov 2026). Later refreshes by this admin still work. Retried every night until done."""
     me = _users.current()
-    import nd_admin
+    from sonomill.accounts import navidrome as nd_admin
     # MU-02: once the service admin writes, the owner's new lists belong to that account too, so hand them to the owner
     if (me == _users.OWNER_UID and not nd_admin.service_in_use()) or not owned:
         return

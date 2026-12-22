@@ -501,7 +501,7 @@ def _moved(list_path, entry, line):
 def publish(uids, log=print):
     """Link new songs into listeners' libraries and hand new list files to their owners (best effort)."""
     try:
-        import listener_library
+        from sonomill.accounts import library as listener_library
         for uid in sorted(set(u for u in uids if u and u != "u1")):
             listener_library.sync(apply=True, only=uid, log=lambda *a: None)
     except Exception as e:
@@ -510,7 +510,7 @@ def publish(uids, log=print):
 
 def claim(log=print):
     try:
-        import nd_admin
+        from sonomill.accounts import navidrome as nd_admin
         nd_admin.claim(apply=True, log=lambda *a: None)
     except Exception as e:
         log("claim failed: %s" % e)

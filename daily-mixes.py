@@ -581,7 +581,7 @@ def collection_songs(lib, me, dry, cache_path=None):
             sys.path.insert(0, str(_sp.NAV))
         import posixpath
         import ndread
-        import shared_collections as sc
+        from sonomill.accounts import shared as sc
         if not sc.mix_choices(me):
             return {}
         played = ndread.collection_played_paths(me)

@@ -24,7 +24,7 @@ ONE_OFF = re.compile(r"(backtest|_check\.py$|-probe|probe_|patch-|_eval\.py$|lin
 
 
 def files(include_one_off):
-    roots = [(sonopaths.NAV, "*.py"), (sonopaths.NAV / "dashboard", "*.py"), (sonopaths.NAV / "dashboard" / "panels", "*.py"),
+    roots = [(sonopaths.NAV, "*.py"), (sonopaths.NAV / "sonomill", "**/*.py"), (sonopaths.NAV / "sonoweb", "*.py"), (sonopaths.NAV / "dashboard", "*.py"), (sonopaths.NAV / "dashboard" / "panels", "*.py"),
              (sonopaths.MUSIC, "*.py")]
     for root, pat in roots:
         for p in sorted(root.glob(pat)):

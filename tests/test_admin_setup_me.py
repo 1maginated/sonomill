@@ -22,7 +22,7 @@ for p in (ROOT, ROOT / "dashboard", ROOT / "dashboard" / "panels"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import ndlogin  # noqa: E402
+from sonomill.accounts import login as ndlogin  # noqa: E402
 import scheduler  # noqa: E402
 import users  # noqa: E402
 
@@ -86,7 +86,7 @@ class KeyFile(Temp):
             self.assertEqual(ndlogin.sign_in("http://nd", "boss", "pw"), ("down", {}))
 
     def test_no_md5_of_the_password(self):
-        self.assertNotIn("hashlib", (ROOT / "ndlogin.py").read_text(encoding="utf-8"))   # code scanning: no weak hash of a password
+        self.assertNotIn("hashlib", (ROOT / "sonomill" / "accounts" / "login.py").read_text(encoding="utf-8"))   # code scanning: no weak hash of a password
 
 
 START = {"version": 1, "multiuser": False, "users": [

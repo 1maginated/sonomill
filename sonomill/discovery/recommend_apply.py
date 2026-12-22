@@ -83,7 +83,8 @@ def main():
     for lane, (name, ids, miss) in lanes.items():
         print("  %-34s %2d songs%s" % (name, len(ids), ("  (%d not found in Navidrome: %s)" % (len(miss), "; ".join(m[:40] for m in miss[:3]))) if miss else ""))
     if not a.apply: print("\nDry run only. Add --apply to write (needs ND_USER and ND_PASS)."); return
-    import users as _users, nd_admin
+    import users as _users
+    from sonomill.accounts import navidrome as nd_admin
     if _users.current() != _users.OWNER_UID:   # 21 Nov 2026: owner-only tool; listeners' lists come from curator_apply.py
         sys.exit("recommend_apply.py writes only the owner's [Brain] lists; nothing was written for %s." % _users.current())
     user, pw = a.nd_user or os.environ.get("ND_USER"), a.nd_pass or os.environ.get("ND_PASS")

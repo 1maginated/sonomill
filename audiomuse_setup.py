@@ -57,7 +57,7 @@ def main(argv=None):
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--up", action="store_true")
     a = ap.parse_args(argv)
-    import nd_admin
+    from sonomill.accounts import navidrome as nd_admin
     login = nd_admin.service_login() or nd_admin.admin_login()
     cur = read_env()
     env = plan(cur, login)

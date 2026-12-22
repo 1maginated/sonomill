@@ -101,13 +101,13 @@ class ListenerNote(unittest.TestCase):
 class Messages(unittest.TestCase):
     def test_no_script_that_isnt_there(self):
         self.assertFalse((ROOT / "set-nd-login.ps1").exists())
-        for f in ("users-admin.py", "nd_admin.py", "playlistbox.py", "brain_radio.py",
+        for f in ("sonomill/accounts/admin.py", "sonomill/accounts/navidrome.py", "playlistbox.py", "brain_radio.py",
                   "audiomuse_setup.py", "sonoweb/static/account.js", "sonomill/discovery/curator_apply.py",
                   "sonomill/discovery/recommend_apply.py"):
             self.assertNotIn("set-nd-login.ps1", (ROOT / f).read_text(encoding="utf-8"), f)
 
     def test_default_library_message_says_where(self):
-        text = (ROOT / "users-admin.py").read_text(encoding="utf-8")
+        text = (ROOT / "sonomill/accounts/admin.py").read_text(encoding="utf-8")
         self.assertIn("Navidrome marks its first library that way by itself", text)
         self.assertIn("switch off 'Default for new users'", text)
 

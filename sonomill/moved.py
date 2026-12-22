@@ -77,6 +77,13 @@ MOVED = {
     "worker_self.py": "sonomill.worker.window",
     "worker_settings.py": "sonomill.worker.settings",
     "worker_version.py": "sonomill.worker.version",
+    # 22 Dec 2026, eleventh area: listeners' accounts and libraries (sonomill/accounts/)
+    "listener_library.py": "sonomill.accounts.library",
+    "nd_admin.py": "sonomill.accounts.navidrome",
+    "ndlogin.py": "sonomill.accounts.login",
+    "set-nd-login.py": "sonomill.accounts.set_login",
+    "shared_collections.py": "sonomill.accounts.shared",
+    "users-admin.py": "sonomill.accounts.admin",
 }
 
 
