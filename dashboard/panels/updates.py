@@ -41,6 +41,18 @@ def _updater(s):
             "why_not": why}
 
 
+def _lower(text):
+    """For the middle of a sentence; "GitHub" keeps its capital."""
+    return text if text.startswith("GitHub") else text[:1].lower() + text[1:]
+
+
+def again(at, now=None):
+    m = int(((at or 0) - (time.time() if now is None else now)) / 60 + 0.5)
+    if m < 2:
+        return "Sonomill tries again shortly."
+    return "Sonomill tries again in about %s." % ("%d minutes" % m if m < 90 else "%d hours" % int(m / 60 + 0.5))
+
+
 def get():
     s = updatecheck.status()
     s["settings"] = updatecheck.settings()
@@ -54,12 +66,17 @@ def get():
     elif s["newer"]:
         alerts.append({"key": "update-available", "level": "info", "tier": "attention", "link": "#/settings/updates",
                        "text": "Sonomill %s is out (you have %s)." % (s["latest"]["version"], s["installed"])})
+    if s["error"] and s["enabled"] and s["failing"]:
+        alerts.append({"key": "update-check-failing", "level": "warn", "tier": "attention", "link": "#/settings/updates",
+                       "text": "Sonomill can't check for updates: %s." % _lower(s["error"])})
     if prog["state"]:
         summary = "installing %s" % prog["version"] if prog["state"] == "installing" else "%s queued" % prog["version"]
     elif not s["enabled"]:
         summary = "update check off"
     elif s["newer"]:
         summary = "%s is out" % s["latest"]["version"]
+    elif s["error"]:
+        summary = "couldn't check for updates"
     elif s["checked_at"]:
         summary = "up to date (%s)" % s["installed"]
     else:
@@ -76,7 +93,7 @@ def act(action, body, ctx):
         if not s["enabled"]:
             return 200, {"ok": True, "message": "The update check is off.", "data": s}
         if s["error"]:
-            return 200, {"ok": False, "message": "GitHub did not answer. Try again later.", "data": s}
+            return 200, {"ok": False, "message": "%s. %s" % (s["error"], again(s["retry_at"])), "data": s}
         msg = ("Sonomill %s is out." % s["latest"]["version"]) if s["newer"] else "You have the newest version."
         return 200, {"ok": True, "message": msg, "data": s}
     if action == "install":
