@@ -3,7 +3,7 @@ r"""mix-detect.py - PL-02 dry run: which long tracks are multi-song video mixes,
 
 Written on the laptop clone; run it on the server. READ-ONLY: it reads a dbsnap copy of navidrome.db and, with --audio, runs
 ffmpeg's silencedetect on the long files (reading only). It writes nothing but digest\mix-candidates.tsv, digest\mix-candidates.md and,
-since 22 Dec 2026, digest\mix-chapters.json (every file with 2 or more chapters, their times and titles, for mixsongs.py: 48i step 3).
+since 22 Dec 2026, digest\mix-chapters.json (every mix, with its chapters' times and titles, for mixsongs.py and mixid.py: 48i).
 No tag, playlist or database is changed. Applying a label is a later step that needs the owner's choice and approval.
 
 Why: the owner's idea 3 (docs/BACKLOG.md PL-02). Tracks of 10 minutes or more are mostly video mixes, and a mix's single audio
@@ -85,6 +85,13 @@ def find_file(path, lib, index):
     return index[0].get(os.path.splitext(os.path.basename(path or ""))[0])
 
 
+def rel_path(path, lib):
+    try:
+        return Path(path).resolve().relative_to(Path(lib).resolve()).as_posix()
+    except (TypeError, ValueError, OSError):
+        return ""
+
+
 def chapter_marks(path):
     """The file's chapter marks, [(start seconds, title)] ([] when none or unreadable)."""
     from sonomill.tags import formats
@@ -92,7 +99,8 @@ def chapter_marks(path):
 
 
 def write_chapters(marks):
-    """digest/mix-chapters.json: {"items": {song key: {title, artist, seconds, chapters: [[start, title], ...]}}}."""
+    """digest/mix-chapters.json: {"items": {song key: {title, artist, seconds, path, chapters: [[start, title], ...]}}}.
+    Every file with chapters, and every other mix with none ([]). path is relative to the library ("" when the file wasn't found)."""
     OUT_CHAPTERS.parent.mkdir(exist_ok=True)
     tmp = OUT_CHAPTERS.with_name(OUT_CHAPTERS.name + ".tmp")
     tmp.write_text(json.dumps({"built": datetime.now().isoformat(timespec="seconds"), "items": marks}, ensure_ascii=False, indent=1),
@@ -166,11 +174,11 @@ def main(argv=None):
             found_marks = chapter_marks(f)
             chapters = len(found_marks)
             chaptered += chapters >= 2
-            if chapters >= 2:
-                marks[songkey.of(path)] = {"title": title or "", "artist": artist or "", "seconds": round(dur or 0, 1),
-                                           "chapters": [[round(s, 1), t] for s, t in found_marks]}
             if a.audio and f and chapters < 2: gaps = silence_gaps(f)
         cls, why = classify(title or "", album or "", minutes, gaps, a.min_minutes, chapters)
+        if cls == "mix" and minutes >= 6:
+            marks[songkey.of(path)] = {"title": title or "", "artist": artist or "", "seconds": round(dur or 0, 1), "path": rel_path(f, a.lib),
+                                       "chapters": [[round(s, 1), t] for s, t in found_marks] if chapters >= 2 else []}
         if cls:
             found.append({"class": cls, "minutes": round(minutes, 1), "artist": artist or "", "title": title or "",
                           "album": album or "", "gaps": "" if gaps is None else len(gaps), "chapters": chapters,
