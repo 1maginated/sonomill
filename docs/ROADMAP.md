@@ -800,6 +800,13 @@ with any check still to run on the server named.
 
 **Theme K. More sources** (added 17 Dec)
 
+75. Sonomill without a Last.fm key (22 Dec 2026). Since 1 December 2026 Last.fm answers read calls only for a key whose
+    owner pays for Last.fm Pro (error 33); sending plays stays free. Three places read it: the weekly discovery's similar
+    artists, a listener's Last.fm taste source, and the key's Test in Services & keys. (Must)
+    **Built** (22 Dec): discovery asks Deezer's public catalogue (`sonomill/discovery/neighbours.py`), with Last.fm only
+    as an extra for a Pro key; the Test, the key's help and the guides say what Last.fm wants. The taste source's message
+    and once-a-week retry come with 42f. Next: the first sign-in's listening history step and You > Taste sources put
+    ListenBrainz first and offer Last.fm only where the server's key works. One weekly plan on a short week **[PC]**.
 52. Sync Spotify, Tidal, Apple Music and Deezer playlists: paste a playlist link; Sonomill reads only its track list,
     through each service's own interface and within its terms, finds each song through today's sources and keeps it in
     step like a YouTube playlist. Get started (44) offers it once built. Done when a Spotify playlist stays in step in

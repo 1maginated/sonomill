@@ -100,6 +100,9 @@ def _lastfm(http):
     d = _json(text) or {}
     if status == 200 and isinstance(d, dict) and "artists" in d:
         return True, "Last.fm accepted the key."
+    if isinstance(d, dict) and d.get("error") == 33:
+        return False, ("Last.fm wants a Pro subscription on this key's owner since 1 December 2026, so it no longer answers. "
+                       "Sonomill works without it: similar artists come from Deezer, and ListenBrainz is a free taste source.")
     if isinstance(d, dict) and d.get("error"):
         return False, "Last.fm refused it: %s" % str(d.get("message") or "error %s" % d["error"])[:200]
     return _status_reason("Last.fm", status)

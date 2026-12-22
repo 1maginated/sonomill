@@ -200,7 +200,7 @@ Do these once. Each takes a few minutes and they are what keep a server safe for
 checks the first three for you and shows which are still open.
 
 1. **Your contact and keys.** Admin > Settings > **Services & keys**: put your e-mail as the MusicBrainz contact (services
-   ask every app for one). A free Last.fm key improves discovery. Every service is explained in [docs/KEYS.md](docs/KEYS.md).
+   ask every app for one). No other key is needed to start: similar artists for discovery come from Deezer's public catalogue. Every service is explained in [docs/KEYS.md](docs/KEYS.md).
 2. **Backups off the machine.** Sonomill backs up its settings, play history, Navidrome's database and covers every night
    with restic, first to `SONO_BACKUP_DIR`. Add a second disk or a cloud drive and **write down the backup password**
    (`sonomill script backup.py password`). Steps: [docs/BACKUPS.md](docs/BACKUPS.md).

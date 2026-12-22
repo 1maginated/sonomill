@@ -45,7 +45,7 @@ class FakeEngine:
     def __init__(self, tracks=None, lib=None):
         self.state = {"tracks": dict(tracks or {}), "cooldown": [], "weeks": {}}
         self._lib = lib if lib is not None else [("Library Artist", "Library Song", None, "FULL PLAYLIST V2/%s.mp3" % vid(999))]
-        self.lfm = None
+        self.near = None
         self.saved = 0
 
     def get_library_tracks(self):
@@ -106,6 +106,20 @@ class SeedLadder(PlanCase):
         yt = FakeYtdlp(lookups={})
         rc, _eng = self.run_plan(yt, seeds=[])
         self.assertEqual(rc, 0)
+
+    def test_a_short_week_is_filled_with_songs_by_similar_artists(self):
+        """22 Dec 2026: from neighbours.py, with no key; one song per similar artist, the next title when one isn't found."""
+        class Near:
+            def around(self, artist):
+                yield "Moth", ["Nowhere", "Far Out"]
+                yield "Echo", ["Lamp"]
+        eng = FakeEngine(lib=[("Tide", "Blue Hour", None, "FULL PLAYLIST V2/%s.mp3" % vid(999))])
+        eng.near = Near()
+        yt = FakeYtdlp(lookups={"ytsearch5:Moth Far Out audio": [(vid(1), 200, "Moth - Topic", "Far Out")],
+                                "ytsearch5:Echo Lamp audio": [(vid(2), 210, "Echo - Topic", "Lamp")]})
+        self.run_plan(yt, seeds=[], engine=eng, apply=True)
+        self.assertEqual({(t["artist"], t["title"], t["source"], t["why"]) for t in eng.state["tracks"].values()},
+                         {("Moth", "Far Out", "similar", "similar to Tide"), ("Echo", "Lamp", "similar", "similar to Tide")})
 
 
 class MixRows(unittest.TestCase):
