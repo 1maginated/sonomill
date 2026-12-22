@@ -597,7 +597,7 @@ def collection_songs(lib, me, dry, cache_path=None):
             continue
         if owner:
             nd = "%s/%s" % (sc.nd_path(c), p.relative_to(sc.folder(c)).as_posix())
-            line = posixpath.relpath(nd, ndread.OWNER_LIBRARY_PATH)
+            line = posixpath.relpath(ndread._slash(nd), ndread._slash(ndread.owner_path()))   # either slash (no Docker)
         else:
             try:
                 line = Path(os.path.relpath(p, lib)).as_posix()

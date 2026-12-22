@@ -216,15 +216,78 @@ def annotations(con, uid=None):
 # The owner's songs are Navidrome library "/music"; every other listener has their own library "/listeners/<uid>" (hard
 # links built by listener_library.py). A read of `media_file` that feeds one user's lists, scores or stats names that user's
 # library, so no song of one user can reach another's pipeline. lint-userid.py checks it.
-OWNER_LIBRARY_PATH = "/music"
+OWNER_LIBRARY_PATH = "/music"            # the Docker setup's paths (docker-compose.yml); roots() gives this install's
 LISTENER_LIBRARY_ROOT = "/listeners"
+ROOTS_TTL = 600
+_ROOTS = {}
+
+
+def roots(con=None, refresh=False):
+    """(owner library path, listeners root) as Navidrome itself names them. 21 Dec 2026 (onboarding testing, 3): Navidrome
+    run without Docker has no /music or /listeners; its owner library is the folder it was given (library 1) and the
+    listeners' libraries live in the music folder's "listeners" folder on the same computer. config.json "navidrome_paths":
+    {"music": ..., "listeners": ...} sets both by hand. Navidrome's own library list decides otherwise: a /music library
+    means the Docker setup. Anything unreadable keeps the Docker paths (as before)."""
+    cfg = (getattr(sonopaths, "CFG", None) or {}).get("navidrome_paths") or {}
+    if isinstance(cfg, dict) and cfg.get("music") and cfg.get("listeners"):
+        return str(cfg["music"]), str(cfg["listeners"])
+    hit = _ROOTS.get("v")
+    if hit and not refresh and time.time() - hit[0] < ROOTS_TTL:
+        return hit[1]
+    v = (OWNER_LIBRARY_PATH, LISTENER_LIBRARY_ROOT)
+    try:
+        own = con is None
+        c = con or connect(row_factory=None, wait=False)
+        try:
+            paths = [str(r[0]) for r in c.execute("select path from library order by id") if r[0]]
+        finally:
+            if own:
+                c.close()
+        if paths and OWNER_LIBRARY_PATH not in paths:
+            v = (paths[0], str(sonopaths.MUSIC / "listeners"))
+    except Exception:
+        pass
+    _ROOTS["v"] = (time.time(), v)
+    return v
+
+
+def _slash(p):
+    return str(p or "").replace("\\", "/").rstrip("/")
+
+
+def join(root, *parts):
+    """A path under a Navidrome root, written the way that root is (backslashes for a Windows path)."""
+    sep = "\\" if ("\\" in str(root) or re.match(r"^[A-Za-z]:", str(root))) else "/"
+    return sep.join([str(root).rstrip("/\\")] + [str(x).strip("/\\") for x in parts])
+
+
+def under(path, root):
+    """True when a Navidrome path lies inside root (either slash; letter case ignored for a Windows path)."""
+    a, b = _slash(path), _slash(root)
+    if re.match(r"^[A-Za-z]:", b):
+        a, b = a.lower(), b.lower()
+    return bool(b) and a.startswith(b + "/")
+
+
+def same(a, b):
+    a, b = _slash(a), _slash(b)
+    return a.lower() == b.lower() if re.match(r"^[A-Za-z]:", b) else a == b
+
+
+def owner_path(con=None):
+    return roots(con)[0]
+
+
+def listener_path(uid, con=None):
+    """Navidrome's path for a listener's own library: /listeners/<uid> with Docker, the host folder without."""
+    return join(roots(con)[1], uid)
 
 
 def library_path(uid=None):
-    """Container path of a Sonomill user's own Navidrome library (None = this process's user)."""
+    """Navidrome's path of a Sonomill user's own library (None = this process's user)."""
     import users
     uid = uid or users.current()
-    return OWNER_LIBRARY_PATH if uid == users.OWNER_UID else "%s/%s" % (LISTENER_LIBRARY_ROOT, uid)
+    return owner_path() if uid == users.OWNER_UID else listener_path(uid)
 
 
 def library_ids(uid=None, con=None):
@@ -307,7 +370,7 @@ def collection_played_paths(uid=None, con=None):
         out = set()
         for lid, path in con.execute(q, sorted(played) + [me, me]):
             path = str(path).replace("\\", "/")
-            root = str(base.get(lid, "")).rstrip("/")
+            root = _slash(base.get(lid, ""))                    # either slash: Navidrome without Docker has host paths
             out.add(path if path.startswith(root + "/") else root + "/" + path.lstrip("/"))
         return out
     finally:

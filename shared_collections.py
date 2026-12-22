@@ -112,14 +112,14 @@ def folder(c):
 
 
 def nd_path(c):
-    """The collection's library path inside the Navidrome container."""
-    import listener_library
-    return "%s/%s/%s" % (listener_library.CONTAINER_ROOT, SHARED, c["slug"])
+    """The collection's library path as Navidrome names it (inside the container, or the host folder without Docker)."""
+    import ndread
+    return ndread.join(ndread.roots()[1], SHARED, c["slug"])
 
 
 def is_shared_path(path):
-    import listener_library
-    return bool(path) and path.startswith("%s/%s/" % (listener_library.CONTAINER_ROOT, SHARED))
+    import ndread
+    return bool(path) and ndread.under(path, ndread.join(ndread.roots()[1], SHARED))
 
 
 def everyone():
@@ -171,7 +171,8 @@ def mix_files(uid, played=None, data=None):
         root = folder(c)
         if not root.is_dir():
             continue
-        base = nd_path(c)
+        import ndread
+        base = ndread._slash(nd_path(c))                        # compared with collection_played_paths' forward slashes
         for d, dirs, files in os.walk(root):
             dirs[:] = sorted(x for x in dirs if not x.startswith(".") and not (Path(d) == root and x == LISTS_DIR))
             for f in sorted(files):
@@ -262,11 +263,13 @@ def prune_playlists(api, con=None, apply=False, log=print, keep=None):
     one under a collection being removed: keep is then the set of collection slugs that stay). Returns the count."""
     import listener_library, ndread
     con = con or ndread.connect(row_factory=None)
-    base = "%s/%s/" % (listener_library.CONTAINER_ROOT, SHARED)
+    base = ndread._slash(ndread.join(ndread.roots()[1], SHARED)) + "/"
     slugs = None if keep is None else set(keep)
     gone = []
-    for pid, path in con.execute("select id, path from playlist where path like ?", (base + "%",)):
-        rel = str(path).replace("\\", "/")[len(base):].split("/")
+    for pid, path in con.execute("select id, path from playlist where path != ''"):
+        if not ndread.under(path, base):
+            continue
+        rel = ndread._slash(path)[len(base):].split("/")
         if len(rel) < 4 or rel[1] != LISTS_DIR:
             continue
         if slugs is not None:
@@ -535,8 +538,8 @@ def ensure_library(api, c, apply=False, log=print):
 
 
 def own_path(uid):
-    import listener_library, ndread
-    return ndread.OWNER_LIBRARY_PATH if uid == users.OWNER_UID else "%s/%s" % (listener_library.CONTAINER_ROOT, uid)
+    import ndread
+    return ndread.owner_path() if uid == users.OWNER_UID else ndread.listener_path(uid)
 
 
 def grant_all(api, apply=False, log=print, data=None):

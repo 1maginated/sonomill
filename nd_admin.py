@@ -158,7 +158,7 @@ def wanted_owners(con=None):
         parts = str(path).replace("\\", "/").split("/")
         # MU-02: a list file in the owner's library outside _playlists (Daily mixes, FULL PLAYLIST V2.m3u8, the .nsp lists) is
         # the owner's. Once the owner is a normal user the scanner imports new ones as the service admin's. Inert today.
-        if PLAYLISTS_ROOT not in parts and str(path).replace("\\", "/").startswith(ndread.OWNER_LIBRARY_PATH + "/"):
+        if PLAYLISTS_ROOT not in parts and ndread.under(path, ndread.owner_path(con)):
             if owner_nd and owner != owner_nd:
                 out[pid] = (users.OWNER_UID, owner_nd)
             continue

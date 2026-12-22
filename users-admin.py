@@ -406,11 +406,11 @@ def cmd_check(a):
         # 22 Nov 2026 (multi-user readiness): the owner's own library is /music (ndread.OWNER_LIBRARY_PATH), not
         # /listeners/<uid>; checking every user in users.all() used to FAIL the owner and suggest setup for them.
         is_owner = a.uid == users.OWNER_UID
-        own = ndread.OWNER_LIBRARY_PATH if is_owner else "/listeners/%s" % a.uid
+        own = ndread.owner_path() if is_owner else ndread.listener_path(a.uid)   # 21 Dec 2026: host paths without Docker
         import shared_collections
         made = set(path_of.values())                                     # 17 Dec 2026: plus their shared collections
         want = sorted([own] + [p for p in shared_collections.wanted_paths(a.uid) if p in made])
-        good = libs == want
+        good = [ndread._slash(x).lower() for x in libs] == [ndread._slash(x).lower() for x in want]
         fix = ("; any python listener_library.py setup <listener uid> --apply resets the owner to only %s" % own if is_owner
                else "; run python listener_library.py setup %s --apply" % a.uid)
         say(good, "account sees only their own library (granted: %s)%s" % (", ".join(libs) or "none",
@@ -474,12 +474,12 @@ def _leftovers(uid, rec):
         acc = bool(nd) and con.execute("select 1 from user where id = ?", (nd,)).fetchone() is not None
         out.append(("exists" if acc else "none", "Navidrome account (users.json nd_user_id)",
                     "delete or disable it on Navidrome's Users page; until then it can still sign in"))
-        lp = "%s/%s" % (ndread.LISTENER_LIBRARY_ROOT, uid)
+        lp = ndread.listener_path(uid, con)
         hit = con.execute("select id from library where path = ?", (lp,)).fetchone()
         out.append(("exists" if hit else "none", "Navidrome library %s%s" % (lp, " (id %d)" % hit[0] if hit else ""),
                     "remove it in Navidrome's Libraries page; listener_library.py check flags it as ORPHAN_LIBRARIES"))
     except Exception as e:
-        out.append(("unknown", "Navidrome account and library /listeners/%s" % uid, "could not read a DB snapshot (%s)" % type(e).__name__))
+        out.append(("unknown", "Navidrome account and the library of %s" % uid, "could not read a DB snapshot (%s)" % type(e).__name__))
     for p, hint in (
             (mus / "listeners" / uid, "their library: hard links to their songs and lists (the song files stay in _store)"),
             (src_root / uid, "their accepted playlist reads and failed-download counts"),
