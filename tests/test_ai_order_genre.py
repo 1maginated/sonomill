@@ -18,6 +18,13 @@ def refused(code, text=""):
     return urllib.error.HTTPError("u", code, "no", {}, io.BytesIO(text.encode()))
 
 
+# Google's own words (22 Dec 2026): the same sentence for both limits, and a retry time of seconds even for the daily one.
+WORDS = ('[{"error": {"code": 429, "message": "You exceeded your current quota, please check your plan and billing details. '
+         'Please retry in 34.07s.", "status": "RESOURCE_EXHAUSTED", "details": [{"quotaId": "%s-FreeTier"}, '
+         '{"retryDelay": "34s"}]}}]')
+DAY, MINUTE = WORDS % "GenerateRequestsPerDayPerProjectPerModel", WORDS % "GenerateRequestsPerMinutePerProjectPerModel"
+
+
 class ChainTest(Base):
     def chain(self, **kw):
         self.alerts, self.lines = [], []
@@ -41,7 +48,7 @@ class ChainTest(Base):
         def fn(svc):
             calls.append(svc["kind"])
             if svc["kind"] == "hosted":
-                raise refused(429)
+                raise refused(429, DAY)
             return svc["model"]
         self.assertEqual(ch.call(fn), "local-4b")                 # the local model, picked once, answers the same song
         self.assertEqual(calls, ["hosted", "local"])

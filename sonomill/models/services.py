@@ -20,8 +20,10 @@ switched off, not set up (hosted with no address), stopped for today or past the
 Keys: the hosted service uses the Hosted AI key (sonokeys "ai_api_key"), the gateway the FreeLLMAPI key; each key is sent
 only to its own service's address (headers()).
 
-Usage per UTC day (ai-usage.json next to config.json): calls counted per service; a refused key, a used-up allowance or
-a rate limit stops that service until 00:00 UTC ("stop for today"), and the next service in the order takes over.
+Usage per UTC day (ai-usage.json next to config.json): calls counted per service; a refused key or a used-up allowance
+stops that service until 00:00 UTC ("stop for today"), and the next service in the order takes over. "Too many requests"
+(429) comes in two kinds (short_break): a used-up daily allowance stops the day too, and a limit per minute only gives the
+service a short break, after which it is used again.
 
     python -m sonomill.models.services            the list, each job's order and today's use
 """
@@ -33,6 +35,7 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import sonomill.settings  # noqa: F401  (puts the app folder on the import path)
@@ -80,6 +83,15 @@ JOBS = {
 
 REFUSED = {401: "the service refused the key", 403: "the service refused the key",
            402: "the allowance is used up", 429: "the service says too many requests"}
+# A 429 that means "come back tomorrow": Google's quotaId (GenerateRequestsPerDay...), Groq's "requests per day (RPD)",
+# OpenRouter's "free-models-per-day", OpenAI's code for an account with nothing left. Google words the short limit and the
+# daily one the same ("You exceeded your current quota, please check your plan and billing details") and gives a retry
+# time of seconds with both, so only these words tell them apart.
+_DAY_LIMIT = re.compile(r"per[ _-]?day|\bdaily\b|\b[rt]pd\b|insufficient_quota|insufficient credits", re.I)
+_RETRY = (re.compile(r'"retryDelay"\s*:\s*"([\d.]+)s"'),
+          re.compile(r"(?:retry|try again) (?:in|after) ((?:[\d.]+ ?(?:ms|h|m|s)[a-z]* ?)+)", re.I))
+BREAK_S = 60                  # a break when the service doesn't say how long; doubled each time it asks again in a row
+BREAK_MAX_S = 3600            # a longer one is a used-up allowance, whatever it is called
 _URL = re.compile(r"^https?://[^\s/?#@]+(/[^\s?#]*)?$")
 _MODEL = re.compile(r"^[\w.:/@+-]{1,120}$")
 
@@ -268,6 +280,7 @@ def today(now=None):
 def count(kind, now=None):
     d = _day(_load_usage(), now)
     d["calls"][kind] = int(d["calls"].get(kind, 0)) + 1
+    (d.get("breaks") or {}).pop(kind, None)              # it answers again
     _save_usage(d)
     return d["calls"][kind]
 
@@ -285,6 +298,65 @@ def stop_for_today(kind, why, now=None):
 def refusal(status):
     """The "stop for today" reason for an HTTP status from a cloud service, or None when a retry later today may work."""
     return REFUSED.get(int(status or 0))
+
+
+def _said_wait(e):
+    """Seconds the service asked to wait, from Retry-After or its own words, or None."""
+    head = (getattr(e, "headers", None) or {}).get("Retry-After")
+    if head:
+        try:
+            return max(0.0, float(head))
+        except ValueError:
+            try:
+                return max(0.0, parsedate_to_datetime(head).timestamp() - time.time())
+            except (TypeError, ValueError):
+                pass
+    text = chatcall.error_text(e)
+    m = _RETRY[0].search(text)
+    if m:
+        return float(m.group(1))
+    m = _RETRY[1].search(text)
+    if not m:
+        return None
+    unit = {"h": 3600, "m": 60, "s": 1, "ms": 0.001}
+    return sum(float(n) * unit[u.lower()] for n, u in re.findall(r"(\d+(?:\.\d+)?) ?(ms|h|m|s)", m.group(1), re.I))
+
+
+def short_break(e):
+    """For a "too many requests" answer: the seconds to leave the service alone (0 = it didn't say), or None when today's
+    allowance is used up."""
+    if _DAY_LIMIT.search(chatcall.error_text(e)):
+        return None
+    wait = _said_wait(e)
+    if wait is None:
+        return 0
+    return None if wait > BREAK_MAX_S else wait
+
+
+def take_break(kind, seconds, now=None):
+    """Leave a service alone for a while. -> how long. Asked again in a row, a break is at least twice the one before."""
+    now = now if now is not None else time.time()
+    d = _day(_load_usage(), now)
+    b = d.setdefault("breaks", {})
+    n = int((b.get(kind) or {}).get("n", 0)) + 1
+    least = BREAK_S * 2 ** min(n - 1, 6) if n > 1 or not seconds else 0
+    seconds = min(BREAK_MAX_S, max(least, seconds + 1))
+    b[kind] = {"until": now + seconds, "n": n}
+    _save_usage(d)
+    return seconds
+
+
+def on_break(kind, now=None):
+    """Seconds left of a service's short break, 0 when it can be used."""
+    now = now if now is not None else time.time()
+    b = (today(now).get("breaks") or {}).get(kind) or {}
+    return min(BREAK_MAX_S, max(0, float(b.get("until") or 0) - now))
+
+
+def _about(seconds):
+    if seconds < 90:
+        return "%d seconds" % max(1, round(seconds))
+    return "%d minutes" % round(seconds / 60)
 
 
 def skip_today(kind, conf=None, now=None):
@@ -320,21 +392,25 @@ def chain(job, conf=None, now=None):
 class Chain:
     """Walks a job's order for one run. call(fn) runs fn(service) on the first service that is still in play, where
     service is a chain() entry plus "headers" (the service's own key, if any) and "model" (the hosted one's model, or
-    pick_model(base) for this PC and the Worker, asked once). A cloud service that refuses the key, is used up or rate
-    limited is stopped for today (one alert, through alert(text)), and the next service answers the same request. A
+    pick_model(base) for this PC and the Worker, asked once). A cloud service that refuses the key or is used up is
+    stopped for today (one alert, through alert(text)), and the next service answers the same request. One that says "too
+    many requests" for the minute gets a short break: the next service answers until it is over. With nobody else to ask, a
+    job that runs in the background waits for it (wait = the longest wait it accepts, in seconds); otherwise OnBreak. A
     service that doesn't answer is dropped for the rest of this run, as the tagger always did. A busy one (500 to 599), or
     fn raising NoAnswer, hands only this request to the next service; a cloud service that is busy BUSY_MAX times in a
     row is dropped for the run too. Returns fn's result. Raises the last busy answer when nobody answered this one but a
     service is still in play, or NoService once nothing is left."""
 
     BUSY_MAX = 3
+    WAIT_TOTAL = 180                                 # seconds one run may spend waiting for breaks, all together
 
-    def __init__(self, job, conf=None, pick_model=None, log=print, alert=None, now=None):
+    def __init__(self, job, conf=None, pick_model=None, log=print, alert=None, now=None, wait=0, sleep=time.sleep):
         self.job, self.conf, self.log, self.alert, self.now = job, conf or load(), log, alert, now
         self.pick_model = pick_model
         self.left = chain(job, self.conf, now)
         self.used = []
         self.busy = {}                               # kind -> busy answers in a row
+        self.wait, self.sleep, self.waited = wait, sleep, 0
 
     def __bool__(self):
         return bool(self.left)
@@ -376,17 +452,48 @@ class Chain:
         if nxt:
             self.log("%s %s; %s answers this one" % (svc["label"], why, nxt))
 
+    def _break(self, svc, seconds, passed):
+        """The service asked for fewer requests: a short break, and the next one answers until it is over."""
+        k = svc["kind"]
+        seconds = take_break(k, seconds, self.now)
+        passed.append(k)
+        nxt = next((s["label"] for s in self.left if s["kind"] not in passed), "")
+        self.log("%s says too many requests; not asked for %s%s" % (
+            svc["label"], _about(seconds), ("; %s answers until then" % nxt) if nxt else ""))
+
+    def _wait_for_one(self, passed, resting):
+        """Nobody else can answer: sit out the shortest break if this job may. -> True when a service can be asked again."""
+        kind = min(resting, key=resting.get)
+        s = resting[kind]
+        if s > self.wait or self.waited + s > self.WAIT_TOTAL:
+            return False
+        self.log("waiting %s for %s" % (_about(s), LABELS[kind]))
+        self.sleep(s)
+        self.waited += s
+        passed.remove(kind)
+        return True
+
     def call(self, fn):
         passed, last = [], None                      # services that were busy for this request, and the last such error
+        resting, sat_out = {}, set()                 # on a short break: kind -> seconds left; breaks this request waited for
         while True:
             svc = next((s for s in self.left if s["kind"] not in passed), None)
             if svc is None:
+                if resting and last is None and self._wait_for_one(passed, resting):
+                    sat_out.add(min(resting, key=resting.get))
+                    resting = {}
+                    continue
                 break
             if not self._ready(svc):
                 self._drop(svc, "can't be used this run")
                 continue
             if svc["cloud"] and skip_today(svc["kind"], self.conf, self.now):
                 self._drop(svc, "is done for today (%s)" % skip_today(svc["kind"], self.conf, self.now))
+                continue
+            left = on_break(svc["kind"], self.now) if svc["cloud"] and svc["kind"] not in sat_out else 0
+            if left:
+                resting[svc["kind"]] = left
+                passed.append(svc["kind"])
                 continue
             svc.setdefault("headers", headers(svc["kind"], svc["base"] + "/chat/completions", self.conf))
             try:
@@ -396,6 +503,12 @@ class Chain:
                 self._busy(svc, e, passed)
                 continue
             except urllib.error.HTTPError as e:
+                pause = short_break(e) if svc["cloud"] and e.code == 429 else None
+                if pause is not None:
+                    self._break(svc, pause, passed)
+                    resting[svc["kind"]] = on_break(svc["kind"], self.now)
+                    sat_out.discard(svc["kind"])
+                    continue
                 why = refusal(401 if chatcall.refused_key(e) else e.code) if svc["cloud"] else None
                 if why:
                     if stop_for_today(svc["kind"], why, self.now) and self.alert:
@@ -424,11 +537,17 @@ class Chain:
             return out
         if last is not None and self.left:
             raise last
+        if resting:
+            raise OnBreak("%s asked for a short break" % " and ".join(LABELS[k] for k in resting))
         raise NoService("no AI service left in the order for %s" % self.job)
 
 
 class NoService(RuntimeError):
     pass
+
+
+class OnBreak(NoService):
+    """Nothing to ask now, but a service is back within the hour (short_break)."""
 
 
 class NoAnswer(RuntimeError):
@@ -581,6 +700,10 @@ def _test_model(b, model, head, http):
             return False, "The key works, but the service doesn't answer with %s; pick another model name%s" % (model, why)
         if e.code >= 500:
             return None, "The key works, but %s is busy (error %d). Try again in a few minutes." % (model, e.code)
+        pause = short_break(e) if e.code == 429 else None
+        if pause is not None:
+            return None, "The key works, but the service wants fewer requests a minute. Try again in %s." % (
+                _about(pause or BREAK_S))
         return False, "%s: %s%s" % (model, REFUSED.get(e.code) or "answered with error %d" % e.code, why)
     except OSError:
         return None, "The key works, but %s took too long to answer a test question." % model
@@ -652,7 +775,8 @@ def status(conf=None, now=None):
         rows.append({"kind": k, "label": LABELS[k], "what": WHAT[k], "cloud": k in CLOUD, "enabled": s.get("enabled", False),
                      "app": s.get("app"), "url": s.get("url", ""), "model": s.get("model", ""),
                      "daily_limit": s.get("daily_limit"), "address": base(k, conf), "ready": ok, "why_not": why,
-                     "calls_today": int(d["calls"].get(k, 0)), "skip_today": skip_today(k, conf, now), "key": _key_state(k)})
+                     "calls_today": int(d["calls"].get(k, 0)), "skip_today": skip_today(k, conf, now),
+                     "on_break": _about(on_break(k, now)) if k in CLOUD and on_break(k, now) else "", "key": _key_state(k)})
     jobs = [{"id": j, "label": v["label"], "sends": v["sends"], "own": j in conf["order"],
              "order": order_for(j, conf), "now": [c["kind"] for c in chain(j, conf, now)]} for j, v in JOBS.items()]
     return {"services": rows, "default": conf["order"]["default"], "jobs": jobs, "legacy": conf["legacy"]}
