@@ -208,6 +208,7 @@ def build_songs(db):
             "title": m.get("title") or title or v,
             "artist": e["primary"] if resolved else (artist or ""),
             "resolved": resolved,
+            "tag": (artist or "", title or ""),      # as Navidrome shows it: what other services call the song
             "genres": list(r.get("genres") or []),
             "gym": bool(r.get("gym")),
             "bpm": a.get("bpm") if a.get("ok", True) else None,
