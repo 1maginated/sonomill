@@ -76,6 +76,43 @@ class InstallTest(unittest.TestCase):
         self.assertEqual((self.home / "users.json").read_text(), "mine")
         self.assertEqual((self.home / "digest" / "runs.jsonl").read_text(), "data")
 
+    def test_an_installed_beta_knows_its_version(self):
+        """22 Dec 2026: beta 49 installed with pipx said 0.3.0 and offered beta 49 as an update."""
+        import updatecheck
+        from sonomill import __version__
+        self.assertEqual(H.version(), __version__)                               # a git copy: no build file
+        made = Path(H.__file__).with_name(H.BUILD_FILE)
+        read = Path.read_text
+        for said, want in (("0.3.1-beta.49\n", "0.3.1-beta.49"), ("\n", __version__), ("main", __version__)):
+            with mock.patch.object(Path, "read_text", lambda p, *a, **k: said if p == made else read(p, *a, **k)):
+                self.assertEqual(H.version(), want)
+                H.install(self.home, self.src, log=lambda *a: None)
+                self.assertEqual(updatecheck.installed(self.home), want)
+
+    def test_the_build_reads_its_version_from_the_tag_or_the_docker_build(self):
+        self.assertEqual(H.build_version(self.src, {"SONO_BUILD": "v0.3.1-beta.7"}), "0.3.1-beta.7")
+        self.assertEqual(H.build_version(self.src, {"SONO_BUILD": "nightly"}), "")
+        self.assertEqual(H.build_version(self.src, {}), "")                      # no git folder
+        repo = self.tmp / "repo"
+        repo.mkdir()
+
+        def git(*a):
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+                            "-c", "tag.gpgsign=false", *a], check=True, capture_output=True)
+        git("init", "-q")
+        git("commit", "-q", "--allow-empty", "-m", "one")
+        self.assertEqual(H.build_version(repo, {}), "")
+        for t in ("v0.3.1-beta.9", "v0.3.1-beta.10", "site-7"):
+            git("tag", t)
+        self.assertEqual(H.build_version(repo, {}), "0.3.1-beta.10")
+        git("commit", "-q", "--allow-empty", "-m", "two")
+        self.assertEqual(H.build_version(repo, {}), "0.3.1-beta.10")              # after a Beta, before the next one
+        git("tag", "v0.4.0")
+        git("tag", "v0.3.1-beta.11")
+        self.assertEqual(H.build_version(repo, {}), "0.4.0")
+        self.assertIn("SONO_BUILD=${TAG#v}", (REPO / ".github" / "workflows" / "images.yml").read_text(encoding="utf-8"))
+        self.assertIn("ARG SONO_BUILD", (REPO / "Dockerfile").read_text(encoding="utf-8"))
+
     def test_same_name_file_not_written_by_us_is_kept(self):
         self.write(self.home / "a.py", "someone else's")
         self.write(self.home / "a.py.new", "owner's recovery copy")

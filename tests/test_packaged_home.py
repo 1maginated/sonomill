@@ -55,6 +55,17 @@ class PackagedHome(unittest.TestCase):
         self.assertTrue((self.home / "dashboard" / "server.py").is_file())
         self.assertFalse((self.home / "sonomill").exists())
 
+    def test_every_page_reaches_the_home_folder(self):
+        """22 Dec 2026: Settings > Get started said "no such panel", because every file called setup.py was left out."""
+        for folder in ("dashboard", "sonoweb"):
+            here = {p.relative_to(REPO).as_posix() for p in (REPO / folder).rglob("*")
+                    if p.suffix in (".py", ".js", ".css", ".html") and "__pycache__" not in p.parts and not p.name.startswith("_")}
+            shipped = {p.relative_to(self.home).as_posix() for p in (self.home / folder).rglob("*") if p.is_file()}
+            self.assertGreater(len(here), 20)
+            self.assertEqual({f for f in here - shipped if "/_dev/" not in f}, set())
+        self.assertFalse((self.home / "setup.py").exists(), "the build's own setup.py stays out")
+        self.ok("dashboard", "panels.setup")
+
     def test_adding_a_listener(self):
         self.ok("dashboard", "panels.listeners:_adm")
 

@@ -24,6 +24,8 @@ RUN pip install -r /tmp/requirements.txt "yt-dlp>=2026.8.19"
 # The app as shipped (the payload). The entrypoint copies it into the home volume (/sonomill) on every start: an upgrade
 # replaces the app's own files and never touches settings, data or logs (sonomill/home.py).
 COPY . /opt/sonomill
+# Which release or Beta this is, like 0.3.1-beta.50 (images.yml says it; the build has no .git folder to read it from).
+ARG SONO_BUILD=""
 # sed: a copy checked out with Windows line endings would otherwise fail to start (.gitattributes prevents it for git clones)
 RUN pip install --no-deps /opt/sonomill \
  && sed -i 's/\r$//' /opt/sonomill/docker/entrypoint.sh \

@@ -401,7 +401,9 @@ with any check still to run on the server named.
     0.58; 0.30 when the picture can't be read), the on-wallpaper text has a tight halo instead of a wide pale glow, and
     the two Remove buttons sit under their boxes, flush right. Owner checked light mode on beta.37 (21 Dec): "it looks
     fine". *Built 21 Dec, part 2:* four drawn wallpapers, Orbit (ink, paper) and Groove (kiln, rose), drawn by
-    `tools/wallpapers.py` (PR #316). Still to do: a look at the drawn set in light and dark **[PC]**.
+    `tools/wallpapers.py` (PR #316). *22 Dec, part 3 (owner: the old ones are "tacky"):* Dusk, Fern and Night city redrawn
+    in the same style and their own colours, under the same names so saved choices carry over. Still to do: a look at the
+    drawn set in light and dark **[PC]**; new website screenshots, which still show the old Dusk.
 
 67. Admins see every song on the server (owner's notes, 20 Dec: "an admin should be able to see all of whats on the
     server irregardless of whether its theirs or not"). Library > Talk shows only the titles of songs the owner holds

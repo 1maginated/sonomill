@@ -22,7 +22,7 @@ from pathlib import Path
 from sonomill.core.durable import replace_retry
 
 WHICH = ("desktop", "mobile")
-WALLS = ("none", "orbit-night", "orbit-paper", "groove-kiln", "groove-rose", "dusk", "fern", "city", "own")   # 21 Dec: drawn set first (59)
+WALLS = ("none", "orbit-night", "orbit-paper", "groove-kiln", "groove-rose", "dusk", "fern", "city", "own")   # all drawn (59)
 THEMES = ("auto", "light", "dark")
 BOX = {"desktop": (2560, 2560), "mobile": (1440, 3200)}
 MAX_UPLOAD = 15_000_000          # bytes sent; the page shrinks a picture before sending, so this is generous

@@ -56,6 +56,7 @@ jobs:
         run: |
           image="ghcr.io/${REPO,,}"
           docker build \
+            --build-arg "SONO_BUILD=${TAG#v}" \
             --label "org.opencontainers.image.source=https://github.com/$REPO" \
             --label "org.opencontainers.image.title=Sonomill" \
             --label "org.opencontainers.image.description=Turns your playlists into a clean, tagged Navidrome library, with daily mixes and recommendations" \
