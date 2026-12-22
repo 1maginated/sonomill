@@ -63,7 +63,8 @@ NEVER = ("instrumental", "removed")     # removed = an admin took the AI lyrics 
 # Same list lyrics-second.py uses: kinds of track that almost never have words.
 NO_WORDS = re.compile(r"\b(phonk|montagem|hardstyle|jumpstyle|hardtekk|hard ?tekk|ost|soundtrack|ambien[ct]e|ambiance|"
                       r"\d+ ?hours?|character demo|instrumental|beat|type beat|bgm)\b", re.I)
-HEAVY = ("task-wrapper.ps1", "genre-tagger.py", "model-compare.py", "embed-compare.py", "embed-songs.py")
+HEAVY = ("task-wrapper.ps1", "genre-tagger.py", "model-compare.py", "embed-compare.py", "embed-songs.py",
+         "sonomill.tags.genre_tagger", "sonomill.models.compare", "sonomill.audio.embed_compare", "sonomill.audio.embed_songs")
 
 
 # ------------------------------------------------------------------------------------------------ state

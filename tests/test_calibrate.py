@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import calibrate as cal  # noqa: E402
+from sonomill.mixes import calibrate as cal  # noqa: E402
 import sonomill.listening as SL  # noqa: E402
 import sonomill.mixes as SM  # noqa: E402
 

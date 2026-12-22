@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "dashboard"))
 
 import audiomuse_client as amc  # noqa: E402
 import audiomuse_setup  # noqa: E402
-import playlistbox as pb  # noqa: E402
+from sonomill.mixes import playlistbox as pb  # noqa: E402
 
 GENRES = ["Phonk", "Funk", "Brazilian Funk", "Drill", "Lo-Fi", "Classical", "J-Pop", "Gym"]
 

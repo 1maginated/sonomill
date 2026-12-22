@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT))
 from test_ai_services import Base, GEMINI, KEY  # noqa: E402
 from sonomill.models import services as S  # noqa: E402
-import playlistbox as B  # noqa: E402
+from sonomill.mixes import playlistbox as B  # noqa: E402
 
 GENRES = ["phonk", "lo-fi", "house"]
 CFG = dict(B.DEFAULTS, model_url="http://127.0.0.1:1234/v1", model="box-4b",

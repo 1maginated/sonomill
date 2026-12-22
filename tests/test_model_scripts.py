@@ -13,7 +13,7 @@ from _fixtures import REPO, load_script  # noqa: E402
 
 import sonopaths  # noqa: E402
 
-FILES = ("sonomill/models/local.py", "sonomill/models/compare.py", "embed-compare.py")   # 19 Dec 2026: the first two moved
+FILES = ("sonomill/models/local.py", "sonomill/models/compare.py", "sonomill/audio/embed_compare.py")   # 19 Dec 2026: the first two moved
 
 
 class InstallAgnostic(unittest.TestCase):
@@ -211,14 +211,14 @@ class ModelCompare(unittest.TestCase):
 
 class EmbedCompare(unittest.TestCase):
     def setUp(self):
-        self.ec = load_script("embed-compare.py", "embed_compare_test")
+        self.ec = load_script("sonomill/audio/embed_compare.py", "embed_compare_test")
         self.tmp = Path(tempfile.mkdtemp())
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_folders_match_embed_songs(self):
-        es = load_script("embed-songs.py", "embed_songs_paths_test")
+        es = load_script("sonomill/audio/embed_songs.py", "embed_songs_paths_test")
         self.assertEqual(self.ec.CACHE, es.CACHE)        # embed-songs seeds its full cache from this sample cache
         self.assertEqual(self.ec.LIB, es.LIB)
         self.assertEqual(self.ec.OUT, sonopaths.NAV / "embed-compare")

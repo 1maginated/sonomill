@@ -40,6 +40,9 @@ MOVED = {
     "speed-match.py": "sonomill.audio.speed_match",
     "speed-tiers.py": "sonomill.audio.speed_tiers",
     "talkclass.py": "sonomill.audio.talkclass",
+    "embed-compare.py": "sonomill.audio.embed_compare",      # the three embed scripts: 22 Dec 2026
+    "embed-opening.py": "sonomill.audio.embed_opening",
+    "embed-songs.py": "sonomill.audio.embed_songs",
     "tempo_tags.py": "sonomill.audio.tempo_tags",
     # 19 Dec 2026, seventh area: listening and taste (sonomill/listening/)
     "gapplays.py": "sonomill.listening.gapplays",
@@ -95,6 +98,10 @@ MOVED = {
     "mixrefresh.py": "sonomill.mixes.refresh",
     "nsp-pool.py": "sonomill.mixes.owner_pool",
     "radio.py": "sonomill.mixes.radio",
+    "calibrate.py": "sonomill.mixes.calibrate",              # and these four, the same day
+    "flow.py": "sonomill.mixes.flow",
+    "playlistbox.py": "sonomill.mixes.playlistbox",
+    "skew-report.py": "sonomill.mixes.skew_report",
     "songid.py": "sonomill.tags.songid",
 }
 

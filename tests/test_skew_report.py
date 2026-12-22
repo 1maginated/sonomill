@@ -6,12 +6,12 @@ import json
 import sqlite3
 import sys
 import tempfile
-import types
+from unittest import mock
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-spec = importlib.util.spec_from_file_location("skew_report", ROOT / "skew-report.py")
+spec = importlib.util.spec_from_file_location("skew_report", ROOT / "sonomill" / "mixes" / "skew_report.py")
 sr = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sr)
 
@@ -75,18 +75,12 @@ class BoxSongs(unittest.TestCase):
         self.con.execute("create table media_file (id text, path text)")
         self.con.executemany("insert into media_file values (?, ?)",
                              [("nd1", "FULL PLAYLIST V2/a.mp3"), ("nd2", "b.mp3"), ("nd3", "Music/d.mp3")])
-        self.old = sys.modules.get("playlistbox")
-        box = types.ModuleType("playlistbox")
-        box.plan = lambda p, uid, scope, n, log=None: {"intent": {"genres": [], "source": "words"},
-                                                       "songs": [{"id": "nd1"}, {"id": "nd2"}, {"id": "gone"}]}
-        sys.modules["playlistbox"] = box
+        from sonomill.mixes import playlistbox
+        plan = mock.patch.object(playlistbox, "plan", side_effect=lambda p, uid, scope, n, log=None: {
+            "intent": {"genres": [], "source": "words"}, "songs": [{"id": "nd1"}, {"id": "nd2"}, {"id": "gone"}]})
+        plan.start()
+        self.addCleanup(plan.stop)
         self.addCleanup(self.con.close)
-
-    def tearDown(self):
-        if self.old is None:
-            sys.modules.pop("playlistbox", None)
-        else:
-            sys.modules["playlistbox"] = self.old
 
     def test_song_ids_become_file_names(self):
         self.assertEqual(sr.nd_stems(["nd1", "nd3", "gone"], self.con), {"nd1": "a", "nd3": "d"})

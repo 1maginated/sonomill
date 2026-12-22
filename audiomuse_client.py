@@ -149,7 +149,7 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     cmd = argv[0] if argv else "status"
     try:
-        import playlistbox
+        from sonomill.mixes import playlistbox
         url = playlistbox.settings().get("audiomuse_url")
     except Exception:
         url = DEFAULT_URL

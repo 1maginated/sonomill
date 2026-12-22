@@ -212,7 +212,7 @@ def _write_state(st):
 def library_songs():
     """{song key: {id, title, artist, album, albumartist, genres}} of the owner's own library, without Discovery's trial songs."""
     import ndread
-    import playlistbox
+    from sonomill.mixes import playlistbox
     import songkey
     import users
     con = ndread.connect(row_factory=None)
@@ -233,7 +233,7 @@ def library_songs():
 
 def matches(when, song, album_sizes):
     """Does one new song fit a "songs" rule?"""
-    import playlistbox
+    from sonomill.mixes import playlistbox
     norm = playlistbox.norm
     for k in ("artist", "title", "album"):
         if when.get(k):
