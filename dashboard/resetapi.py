@@ -30,11 +30,12 @@ _adm_cache = {"mt": None, "mod": None}
 def _adm():
     if ADMIN is not None:
         return ADMIN
-    f = NAV / "sonomill" / "accounts" / "admin.py"
+    if str(NAV) not in sys.path:
+        sys.path.append(str(NAV))
+    import sonomill.accounts
+    f = Path(sonomill.accounts.__file__).with_name("admin.py")   # in the package: a pipx or Docker home folder has no sonomill/ of its own
     mt = f.stat().st_mtime
     if _adm_cache["mt"] != mt:
-        if str(NAV) not in sys.path:
-            sys.path.append(str(NAV))
         spec = importlib.util.spec_from_file_location("users_admin_reset", f)
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
