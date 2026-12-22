@@ -302,7 +302,7 @@ def ask(question, history, ctx, llm=None, note=None):
             else:
                 out["note"] = "The model gave an empty answer, so here are the facts it was given."
         except Exception as e:
-            out["note"] = "The model did not answer (%s), so here are the facts." % _s(type(e).__name__ + ": " + str(e), 140)
+            out["note"] = "The model did not answer: %s. Here are the facts." % _why_no_answer(e)
     else:
         out["note"] = note or "No AI model is available right now (none set up, loaded or answering), so here are the facts."
     if out["mode"] == "facts":                  # a person reads this one: no raw metric names, just the sections that fit
@@ -401,6 +401,19 @@ def make_llm(base, model, headers=None, timeout=50, max_tokens=400, cloud=False)
 
 
 # ---------------------------------------------------------------- the AI order (21 Dec 2026, roadmap 63 step 3)
+def _why_no_answer(e):
+    """A failed question in words, never an error's code name."""
+    if type(e) is RuntimeError and str(e).strip():       # chain_llm's own sentences
+        return _s(str(e).strip().rstrip("."), 140)
+    if isinstance(e, urllib.error.HTTPError):
+        return "it is busy (error %d)" % e.code if e.code >= 500 else "it refused the question (error %d)" % e.code
+    if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError):
+        return "it took too long"
+    if isinstance(e, OSError):
+        return "it could not be reached"
+    return "its reply could not be read"
+
+
 class _OutOfTime(RuntimeError):
     pass
 
@@ -424,7 +437,11 @@ def ask_order(pick_model=None, log=None):
         ch = S.Chain("ask", conf=conf, pick_model=pick_model, log=log or (lambda s: None), alert=_alert)
     except Exception:
         return None
-    return ch if ch.left and ch.left[0]["cloud"] else None
+    if not ch.left or not ch.left[0]["cloud"]:
+        return None
+    if S.on_break(ch.left[0]["kind"]) and any(not s["cloud"] for s in ch.left):
+        return None                                  # its short break: the old way starts this PC's model when needed
+    return ch
 
 
 def chain_llm(ch, timeout=50, max_tokens=400, clock=time.time):
@@ -452,6 +469,8 @@ def chain_llm(ch, timeout=50, max_tokens=400, clock=time.time):
             return ch.call(one)
         except _OutOfTime:
             raise RuntimeError("the AI services in the order ran out of time") from None
+        except S.OnBreak:
+            raise RuntimeError("the AI service wants fewer requests a minute, try again in a minute") from None
         except S.NoService:
             raise RuntimeError("no AI service in the order answered") from None
         except urllib.error.HTTPError as e:
