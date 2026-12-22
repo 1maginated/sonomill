@@ -144,11 +144,13 @@ class HalfDone(Folder):
         db = self.tmp / "nd.db"
         con = sqlite3.connect(db)
         con.execute("create table media_file (path text, missing int)")
-        con.executemany("insert into media_file values (?, ?)", paths)
+        con.executemany("insert into media_file values (?, ?)", [p[:2] for p in paths])
         con.commit()
         con.close()
-        for k, v in (("DB_COPY", db), ("LIBRARY_DIR", self.tmp)):
-            p = mock.patch.object(E, k, v)
+        tracks = [(artist, title, None, path) for path, _missing, artist, title in ((tuple(p) + ("", ""))[:4] for p in paths)]
+        for where, k, v in ((E, "DB_COPY", db), (E, "LIBRARY_DIR", self.tmp),
+                            (E.DiscoveryEngine, "get_library_tracks", lambda engine: tracks)):
+            p = mock.patch.object(where, k, v)
             p.start()
             self.addCleanup(p.stop)
 
@@ -159,13 +161,52 @@ class HalfDone(Folder):
             (E.TRIAL_DIR / (v + ".mp3")).unlink()
         (self.tmp / "Albums").mkdir()
         (self.tmp / "Albums" / (B + ".mp3")).write_bytes(b"ID3")
-        self.database(("trial/%s.mp3" % A, 0), ("Albums/%s.mp3" % B, 0))       # A: Navidrome hasn't noticed yet
+        self.database(("trial/%s.mp3" % A, 0), ("Albums/%s.mp3" % B, 0), ("keep/%s.mp3" % C, 0, "Else", "Other"))   # A: Navidrome hasn't noticed yet
         self.judge("--apply")
         s = self.state()
         self.assertEqual([s["tracks"][v]["status"] for v in (A, B)], ["removed", "kept"])
         self.assertIn("isn't in your library", s["tracks"][A]["reason"])
         self.assertIn("another folder", s["tracks"][B]["reason"])
         self.assertEqual([c["video_id"] for c in s["cooldown"]], [A])
+
+    def test_a_song_the_library_has_from_another_video_is_kept(self):
+        """The clean-up of 20 November kept the other copy, so "isn't in your library" and a year's wait were both wrong."""
+        for v in (A, B):
+            (E.TRIAL_DIR / (v + ".mp3")).unlink()
+        for v in (C, D):
+            (E.KEEP_DIR / (v + ".mp3")).write_bytes(b"ID3")
+        state = self.state()
+        for v, title in ((A, "Paper Lantern"), (B, "Midnight Drive")):
+            state["tracks"][v]["title"] = title
+        E.STATE_FILE.write_text(json.dumps(state))
+        self.database(("keep/%s.mp3" % C, 0, "Art", "Paper Lantern (Official Video)"),
+                      ("keep/%s.mp3" % D, 0, "Art", "Midnight Drive (Slowed)"))
+        before = E.STATE_FILE.read_text()
+        self.judge()
+        self.assertEqual(E.STATE_FILE.read_text(), before)
+        self.judge("--apply")
+        s = self.state()
+        self.assertEqual([s["tracks"][v]["status"] for v in (A, B)], ["kept", "removed"])       # another version is another song
+        self.assertIn("another video", s["tracks"][A]["reason"])
+        self.assertEqual([c["video_id"] for c in s["cooldown"]], [B])
+
+    def test_the_same_song_on_another_trial_does_not_count(self):
+        (E.TRIAL_DIR / (A + ".mp3")).unlink()
+        (E.KEEP_DIR / (C + ".mp3")).write_bytes(b"ID3")
+        state = self.state()
+        state["tracks"][B]["title"] = "Song A"
+        E.STATE_FILE.write_text(json.dumps(state))
+        self.database(("trial/%s.mp3" % B, 0, "Art", "Song A"), ("keep/%s.mp3" % C, 0, "Else", "Other"))
+        self.judge("--apply")
+        self.assertEqual(self.state()["tracks"][A]["status"], "removed")
+
+    def test_a_library_that_can_not_be_read_ends_no_trial(self):
+        (E.TRIAL_DIR / (A + ".mp3")).unlink()
+        (E.KEEP_DIR / (C + ".mp3")).write_bytes(b"ID3")
+        self.database(("keep/%s.mp3" % C, 0, "Art", "Song A"))
+        with mock.patch.object(E.DiscoveryEngine, "get_library_tracks", side_effect=OSError("busy")):
+            self.judge("--apply")
+        self.assertEqual(self.state()["tracks"][A]["status"], "trial")
 
     def test_a_missing_drive_ends_no_trial(self):
         for v in (A, B):

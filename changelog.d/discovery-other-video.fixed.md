@@ -1,0 +1,1 @@
+- Discovery: a trial song whose file was cleaned up is now marked as kept when your library has the same song from another video. It was marked "isn't in your library" and blocked for a year. A preview of the weekly check now says the same as the real one.
