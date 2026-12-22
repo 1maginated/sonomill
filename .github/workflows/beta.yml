@@ -14,8 +14,11 @@ on:
     branches: [main]
 permissions:
   contents: read
+# One group per commit, not one for all: a group holds a single waiting run, so when eight merges finished their tests within
+# two minutes (22 Dec 2026) the newest commit's run was cancelled by an older commit's that finished 2 seconds later, and no
+# Beta came out. Older commits still skip themselves below, because main has moved on.
 concurrency:
-  group: beta
+  group: beta-${{ github.event.workflow_run.head_sha }}
   cancel-in-progress: false
 jobs:
   beta:
