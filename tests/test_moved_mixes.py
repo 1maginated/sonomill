@@ -5,10 +5,9 @@ music folder and that copy imports them from the app folder."""
 import importlib, importlib.util, json, os, shutil, subprocess, sys, unittest
 from pathlib import Path
 
-from _fixtures import TempCase
-
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO))
+sys.path[:0] = [str(REPO), str(REPO / "tests")]
+from _fixtures import TempCase  # noqa: E402
 
 IMPORTED = {"mixplan": "sonomill.mixes.plan", "mixlist": "sonomill.mixes.video_mixes", "mixrefresh": "sonomill.mixes.refresh",
             "freshness": "sonomill.mixes.freshness", "brain": "sonomill.mixes.brain", "brainreg": "sonomill.mixes.brain_lists",
