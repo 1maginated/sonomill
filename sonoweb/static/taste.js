@@ -120,7 +120,7 @@
 
   function state(s) {
     if (s.kind === "file") return `<span class="muted small">${Number(s.matched || 0).toLocaleString()} songs kept, uploaded ${when(s.updated_at)}.</span>`;
-    const read = s.read_at ? `${Number(s.matched || 0).toLocaleString()} songs read, ${when(s.read_at)}.` : "Not read yet.";
+    const read = s.read_at ? `${Number(s.matched || 0).toLocaleString()} different songs, read ${when(s.read_at)}.` : "Not read yet.";
     if (s.late_since) {      // the server's own job isn't reading it: say so instead of "in the next few minutes"
       return `<span class="err small">${s.error ? h(s.error) + " " : ""}${read} The next read was due ${when(s.late_since)}, so this server isn't doing it. Ask the admin whether the library sync runs the taste step.</span>`;
     }
@@ -155,6 +155,15 @@
       <button class="small-btn" data-disconnect="${h(s.id)}" data-name="${h(s.name)}">Disconnect and delete</button></div></li>`;
   }
 
+  function list(names) { return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]; }
+
+  function again(srcs) {      // only what this page shows, so a new source is never left out
+    const of = (kind) => srcs.filter((s) => s.kind === kind).map((s) => h(s.name));
+    const [read, file] = [of("name"), of("file")];
+    return [read.length ? `${list(read)} ${read.length > 1 ? "are" : "is"} read again once a week.` : "",
+      file.length ? `${list(file)} change${file.length > 1 ? "" : "s"} only when you upload newer files.` : ""].filter(Boolean).join(" ");
+  }
+
   function paint(el, d) {
     const srcs = (d.sources || []).filter((s) => s.allowed || s.connected);
     if (!srcs.length) {
@@ -164,7 +173,7 @@
     const any = srcs.some((s) => s.connected);
     const levels = (d.levels || []).map((l) => `<button type="button" role="radio" data-level="${h(l.id)}" aria-checked="${l.id === d.level}">${h(LEVEL[l.id] || l.id)}</button>`).join("");
     el.innerHTML = `<div class="hhead"><h2 id="tasteT">Taste sources</h2><span class="muted small">what you listen to elsewhere</span></div>
-      <p class="small muted">Connect a service you use and Sonomill leans your mixes toward what you play there. Songs you already played here aren't counted twice. Last.fm and MyAnimeList are read again once a week; YouTube and Spotify history change only when you upload newer files.</p>
+      <p class="small muted">Connect a service you use and Sonomill leans your mixes toward what you play there. Songs you already played here aren't counted twice. ${again(srcs)}</p>
       <ul class="list compact wrap">${srcs.map(row).join("")}</ul>
       ${any ? `<div class="lk"><span class="lbl">How much it counts <span class="muted small">at most ${Math.round(((d.levels || []).find((l) => l.id === "more") || { share: 0.2 }).share * 100)}% of a song's score</span></span>
         <div class="seg" role="radiogroup" aria-label="How much taste sources count">${levels}</div></div>` : ""}
@@ -180,7 +189,7 @@
   }
 
   window.SonoTaste = {
-    _reduce: reduce, _reduceSpotify: reduceSpotify, _state: state, _row: row,     // for tests/test_taste_sources.py
+    _reduce: reduce, _reduceSpotify: reduceSpotify, _state: state, _row: row, _again: again,     // for tests/test_taste_sources.py
     // el = an empty <section> on the You page
     async render(el) {
       el.className = "hcard glass thick rise wide tastecard";
