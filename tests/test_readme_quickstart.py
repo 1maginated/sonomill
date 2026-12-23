@@ -1,4 +1,5 @@
-"""README Quick start is Docker first (design and marketing audit item 5, 17 Dec 2026)."""
+"""README Quick start is Docker first (design and marketing audit item 5, 17 Dec 2026), from the two files attached
+to each release (23 Dec 2026)."""
 import re
 import unittest
 from pathlib import Path
@@ -16,11 +17,11 @@ def quick_start():
 class ReadmeQuickStart(unittest.TestCase):
     def test_docker_commands_come_first(self):
         qs = quick_start()
-        block = re.search(r"```sh\n(.*?)```", qs, re.S)
-        self.assertIsNotNone(block, "Quick start needs a copy-paste shell block")
-        lines = [l.split("#")[0].strip() for l in block.group(1).splitlines()]
-        self.assertEqual(lines, ["git clone https://github.com/1maginated/sonomill", "cd sonomill",
-                                 "cp .env.example .env", "docker compose up -d"])
+        blocks = re.findall(r"```sh\n(.*?)```", qs, re.S)
+        lines = [l.strip() for b in blocks for l in b.splitlines()]
+        release = "https://github.com/1maginated/sonomill/releases/latest/download/"
+        self.assertEqual(lines, ["mkdir sonomill", "cd sonomill", "curl -fLO " + release + "docker-compose.yml",
+                                 "curl -fL -o .env " + release + "env.example", "docker compose up -d"])
         self.assertLess(qs.index("docker compose up -d"), qs.index("Without Docker"))
 
     def test_points_to_get_started_not_json_edits(self):
@@ -29,10 +30,16 @@ class ReadmeQuickStart(unittest.TestCase):
         self.assertNotIn("users.secrets.json", qs)
         self.assertNotIn("users.json", qs)
 
-    def test_ready_made_image_is_named_as_an_option(self):
+    def test_ready_made_image_is_named(self):
         qs = quick_start()
         self.assertIn("ghcr.io/1maginated/sonomill", qs)
         self.assertIn("SONO_IMAGE", (ROOT / ".env.example").read_text(encoding="utf-8"))
+        self.assertIn("ARM", qs)   # the image is built for Intel and AMD only
+
+    def test_env_settings_named_exist(self):
+        env = (ROOT / ".env.example").read_text(encoding="utf-8")
+        for name in set(re.findall(r"`(SONO_[A-Z_]+|TZ)`", quick_start())):
+            self.assertRegex(env, r"(?m)^" + name + "=", name)
 
     def test_existing_library_guide_linked(self):
         self.assertIn("guides/existing-library/", quick_start())

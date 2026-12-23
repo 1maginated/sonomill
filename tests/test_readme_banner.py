@@ -21,7 +21,7 @@ def woff2_ok():
 class ReadmeBannerTest(unittest.TestCase):
     def test_banner_opens_the_readme(self):
         readme = (REPO / "README.md").read_text(encoding="utf-8")
-        top = readme[:readme.index("**Sonomill is the all-in-one companion")]
+        top = readme[:readme.index("Sonomill runs next to [Navidrome]")]
         self.assertIn('src="docs/media/sonomill-banner.webp"', top)
         for old in ("dashboard-today.webp", "listener-home.webp", "listener-find.webp"):
             self.assertNotIn(old, top)

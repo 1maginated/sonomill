@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HTML = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
 JS = (ROOT / "site" / "site.js").read_text(encoding="utf-8")
 README = (ROOT / "README.md").read_text(encoding="utf-8")
+FEATURES = (ROOT / "docs" / "FEATURES.md").read_text(encoding="utf-8")
 
 
 def _meta(name):
@@ -52,11 +53,11 @@ class SiteQuickWins(unittest.TestCase):
 class ReadmeQuickWins(unittest.TestCase):
     def test_screenshots_open_the_readme(self):
         first = README.index("docs/media/sonomill-banner.webp")
-        self.assertLess(first, README.index("## What it does"))
-        self.assertGreater(README.index("docs/media/sonomill-hero.gif"), README.index("## What it does"))
+        self.assertLess(first, README.index("## Quick start"))
+        self.assertGreater(FEATURES.index("media/sonomill-hero.gif"), FEATURES.index("## What it does"))
 
     def test_diagram_starts_from_your_music(self):
-        fits = README[README.index("## How it fits together"):]
+        fits = FEATURES[FEATURES.index("## How it fits together"):]
         self.assertTrue(fits.split("```")[1].strip().startswith("Your music folder"))
 
 
