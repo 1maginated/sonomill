@@ -125,7 +125,7 @@ reveals that run once, not "over the top" scroll effects.
 
 ## 5a. Launch and marketing copy
 
-- The owner posts everything personally; agents draft. Drafts follow [LAUNCH.md](LAUNCH.md) (places, order, norms).
+- The owner posts everything personally; agents draft. Drafts and the launch plan stay outside this repository.
 - Say plainly that Sonomill was built with AI help. Frame it as **your own playlists into your own library**.
 - Every claim in a post must be true on a fresh install today; no star counts, no "fastest", no invented quotes.
 - Run drafts through `humanizer`; a post that reads as AI-written loses trust in self-hosting communities.

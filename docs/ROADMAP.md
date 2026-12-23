@@ -86,7 +86,7 @@ Phase 4 waits for it.
 G1. ~~Audit every PR merged since the last audit (PR #31 onwards).~~ Done 8 Dec, together with G2.
 G2. ~~"Find 20 bugs and fix them" pass over the whole app.~~ Done 8 Dec: PRE-01..14 fixed in PR #71.
 G3. ~~Cut the first release, **v0.1.0**.~~ Done 8 Dec (PR #72, #73).
-G3a. ~~Launch prep.~~ Done 9 Dec: GIF, FAQ, post drafts and the 48 hour plan (PR #88, see LAUNCH.md "Status"), and the
+G3a. ~~Launch prep.~~ Done 9 Dec: GIF, FAQ, post drafts and the 48 hour plan (PR #88), and the
      fresh install on a clean machine passed (laptop Ubuntu 24.04 VM, Docker + pipx): 4 fixes in PR #90, its 8 rough
      edges smoothed in PR #91.
      - README opens with a short GIF or screenshot of the result (a tagged library in a Subsonic app); it has none today.
@@ -103,11 +103,12 @@ G3b. ~~Website findability pass.~~ Done 9 Dec in PR #86 (search titles and descr
      - Finish the vault's pre-launch checklist (playbook 2.7): already there are 404, sitemap, robots, favicon, social
        card and HTTPS. Still to check: a short privacy note (the site sets no cookies and has no analytics; say so),
        alt text, contrast, one call to action.
-G4. Launch: post in the places and order in [LAUNCH.md](LAUNCH.md), with the promo video (item 11). (Should)
+G4. Launch: post in the places and order in the launch plan (kept outside this repository since 23 Dec), with the promo
+    video (item 11). (Should)
 G5. *Proposed (9 Dec):* first two weeks after launch. (Should)
      - Once a week, triage new issues and comments into this roadmap (bug, feature, docs) and answer each one.
      - Ship a 0.1.x fix release for anything a stranger hits on install, using [RELEASING.md](RELEASING.md).
-     - Record stars, visitors and strangers' issues weekly, as LAUNCH.md says; no tracking inside the app.
+     - Record stars, visitors and strangers' issues weekly; no tracking inside the app.
 
 **Phase 4: New features (Later)**
 12. Diagnose and fix phonk/funk skew + generic activity tags and config-driven mixes (TODO-04 + TODO-05). (Should)
@@ -1088,7 +1089,7 @@ use. Security items from the same vault are tracked in the 7 Dec security audit 
 
 - Added item 11c (dashboards in the new design language), the **Pre-release gate** G1 to G4 (PR audit, find 20 bugs,
   first release, launch), and idea I1 (overnight local-model auditor, with a feasibility note).
-- New docs: [RELEASING.md](RELEASING.md) (versions and how to cut a release) and [LAUNCH.md](LAUNCH.md) (where and when
+- New docs: [RELEASING.md](RELEASING.md) (versions and how to cut a release) and a launch plan (where and when
   to post), plus `CHANGELOG.md` at the repo root.
 
 ### Changes this update (9 Dec 2026)
@@ -1100,8 +1101,8 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - *Proposed:* G5 first two weeks after launch. (G3a and G3b were done 9 Dec.)
 - Item 11 (promo) gains cut-down skills (see Phase 3 table). `HOW-WE-BUILD.md` skills table refreshed with the
   skills cloud threads can use.
-- Not added, on purpose: product analytics or usage tracking (a self-hosted app should not phone home), Product Hunt
-  (see LAUNCH.md), and work other threads already own (scheduled scripts, lyrics timing, CodeQL, the hardware table,
+- Not added, on purpose: product analytics or usage tracking (a self-hosted app should not phone home), Product Hunt,
+  and work other threads already own (scheduled scripts, lyrics timing, CodeQL, the hardware table,
   the recommendation skew).
 
 ### Changes this update (11 Dec 2026)
@@ -1241,4 +1242,4 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - Items 29 and 30 need GHCR images and at least one patch release before any automatic install.
 - With admins as owners, every admin password guards the whole server; item 18's alert is how the owner hears of changes.
 - r/selfhosted takes new projects only while they are under about 3 months old (Sonomill went public 1 Dec 2026), so
-  the gate should finish by mid-February 2027 or the launch goes ahead without it (see LAUNCH.md).
+  the gate should finish by mid-February 2027 or the launch goes ahead without it.
