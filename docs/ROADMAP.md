@@ -618,6 +618,26 @@ with any check still to run on the server named.
     settings lists December's switches (A6, PR #314); one screen called Access (A5, PR #320); hosted AI is
     set in one place (A7, PR #357).
     Part B, an owner-only level, is closed: the owner answered on 21 Dec that admins keep full access.
+78. One settings menu, with Navidrome's useful settings in it (owner, 23 Dec 2026: "a user can theoretically never have to
+    access the main" Navidrome dashboard, grouped by "what a user would reach for first", with iOS and Android settings
+    as the model for structure and the look kept Sonomill's; after 0.4.0). Plan, every setting old place to new, and what
+    of Navidrome comes over: docs/designs/settings-menu-78.md. One PR each, in this order:
+    - 78a. Search finds single settings, by the words people use for them. (Must)
+    - 78b. The new menu as a preview beside today's Settings; nothing moves until the owner says yes **[owner]**. (Must)
+    - 78c. The switch: 15 rows in five groups replace the 18 tabs, and old addresses keep working. (Must)
+    - 78d. People, and Sign-in and security: limits, access and two-step in one place each. (Should)
+    - 78e. Music sources: settings that only `config.json` has get a screen. (Should)
+    - 78f. Mixes and Discovery, and the last `config.json`-only settings. (Should)
+    - 78g. The Navidrome page: its address, links that open the right page, its server settings as a list, and a warning
+      when one breaks Sonomill **[PC]**. (Should)
+    - 78h. Library: Navidrome's libraries, scan now, missing files. (Should)
+    - 78i. People: name, email, admin, and each person's apps with their bitrate. (Should)
+    - 78j. Listener page: my apps and their keys, Jellyfin code, sending plays to Last.fm or ListenBrainz **[PC]**. (Could)
+    - 78k. Radio stations, and share links while sharing is on. (Could)
+    - 78l. Navidrome's other plugins: on or off, who for, errors. (Could)
+    - 78m. Change 15 of Navidrome's server settings from Sonomill, with a restart and an automatic way back **[PC]**. (Could)
+    - 78n. Get started, docs, screenshots and the website follow the new menu. (Should)
+    Done when an admin can run the server for a month without opening Navidrome's settings, transcoding aside.
 
 **Theme G. Updates and releases**
 
