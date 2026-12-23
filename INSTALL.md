@@ -221,9 +221,10 @@ Open `http://127.0.0.1:4533` and create the first account. It is the server's ad
 sonomill run
 ```
 
-Open `http://127.0.0.1:4540` on the same computer. **Settings > Get started** opens by itself on a new install. Sign in there
-with the account from step 3, paste your playlist link and press **Start it now**: the first songs show in Navidrome a few
-minutes later. **Settings > Startup** (or `sonomill service install`) starts Sonomill when you sign in to the computer.
+After a minute or two it says "Sonomill is running", or why it couldn't start. Open `http://127.0.0.1:4540` on the same
+computer. **Settings > Get started** opens by itself on a new install. Sign in there with the account from step 3, paste
+your playlist link and press **Start it now**: the first songs show in Navidrome a few minutes later. **Settings >
+Startup** (or `sonomill service install`) starts Sonomill when you sign in to the computer.
 
 Listeners, and you on your phone, use `http://localhost:4541/sonomill/`. Now do the checklist below.
 

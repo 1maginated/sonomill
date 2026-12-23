@@ -1,2 +1,3 @@
 - `sonomill setup` now says to install and start Navidrome, and where to get it, before it says to open it.
 - pipx shows the Beta you have (0.3.1b54 for beta 54) and names the change after `pipx upgrade sonomill`. It used to say 0.3.0 and "unchanged" for every Beta; the upgrade itself did work.
+- `sonomill run` says when Sonomill is running and which page to open, or why the dashboard could not start. It used to print its list of jobs and then nothing.

@@ -34,7 +34,7 @@ which the dashboard's Scheduled tasks panel and feedhealth.py read. Job output g
     python scheduler.py now <job> [--dry-run]                   run one job now in this console and print what it did
     python scheduler.py status                                  the status file in short
 """
-import argparse, copy, datetime as _dt, json, os, re, signal, subprocess, sys, threading, time
+import argparse, copy, datetime as _dt, json, os, re, signal, subprocess, sys, threading, time, urllib.request
 from pathlib import Path
 
 import sonomill.ops  # noqa: E402  (puts the app folder on the import path)
@@ -358,6 +358,15 @@ def run_process(argv, timeout, env=None, out=None, stop=None):
     return proc.returncode, " | ".join(l for l in tail[-3:] if l.strip())
 
 
+def _uptime(url):
+    """How many seconds the dashboard that answers at url/healthz has been up; None when nothing answers."""
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url + "/healthz", timeout=3) as r:
+            return int(json.loads(r.read(10_000))["uptime"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def _others(feature):
     try:
         u = _users()
@@ -646,9 +655,38 @@ class Scheduler:
                 break
             fails = 0 if time.time() - t0 > 600 else fails + 1     # ran 10 min: a fresh start, not a crash loop
             wait = SERVICE_BACKOFF[min(fails, len(SERVICE_BACKOFF) - 1)]
-            set_status(name, state="restarting", last_end=_now(), last_exit=c, restarts=fails, next_run="in %d s" % wait)
+            set_status(name, state="restarting", last_end=_now(), last_exit=c, restarts=fails, next_run="in %d s" % wait,
+                       why=(tail or "")[-300:])
             halt.wait(wait)
         set_status(name, state="stopped", last_end=_now())
+
+    def _announce(self, say=None, uptime=None, every=1.0, slow=120):
+        """23 Dec 2026 (fresh-install test): `sonomill run` printed its job names and then nothing, so it looked stuck. Says when
+        the dashboard can be opened, or why it can't. A dashboard that has been up longer than this program is another Sonomill
+        on the same port; ours then stops with "Port 4540 is busy", and that is what gets said."""
+        say = say or (lambda text: print(text, flush=True))
+        url = "http://127.0.0.1:%s" % os.environ.get("DASH_PORT", "4540")
+        uptime = uptime or (lambda: _uptime(url))
+        name, t0, told = "dashboard", time.time(), set()
+        log_file = LOG_DIR / (name + ".log")
+        say("Starting Sonomill. The first time can take a minute or two ...")
+        while not self.stop.is_set():
+            st = _status["jobs"].get(name) or {}
+            up = uptime() if name in self.svc_running else None
+            if up is not None and up <= time.time() - t0 + 5:
+                say("\nSonomill is running. Open %s on this computer." % url)
+                if sys.stdout and sys.stdout.isatty():
+                    say("Keep this window open: closing it, or pressing Ctrl+C, stops Sonomill.")
+                return True
+            if st.get("state") == "restarting" and "failed" not in told:
+                told.add("failed")
+                say("\nThe dashboard didn't start: %s" % (st.get("why") or "it stopped with code %s" % st.get("last_exit")))
+                say("Sonomill keeps trying. The details are in %s" % log_file)
+            elif not told and time.time() - t0 > slow:
+                told.add("slow")
+                say("\nThe dashboard doesn't answer yet. Sonomill keeps trying. The details are in %s" % log_file)
+            self.stop.wait(every)
+        return False
 
     @staticmethod
     def _fingerprint(job):
@@ -797,6 +835,8 @@ class Scheduler:
             except (ValueError, OSError):
                 pass
         print("scheduler: %d jobs loaded (%s)" % (len(self.jobs), ", ".join(sorted(self.jobs))), flush=True)
+        if "dashboard" in self.service_threads:
+            threading.Thread(target=self._announce, name="announce", daemon=True).start()
         while not self.stop.is_set():
             self.stop.wait(1)
         print("scheduler: stopping", flush=True)
