@@ -1,0 +1,334 @@
+r"""The line across AI covers (23 Dec 2026): sonomill/covers/seams.py measures it, ai.py paints again when there is one, and
+vision.py flags it. Every picture here is made up; the limits themselves were set on covers judged by eye.
+    python -m unittest tests.test_cover_seams -v
+"""
+import functools, io, json, sys, tempfile, unittest
+from datetime import datetime
+from pathlib import Path
+from unittest import mock
+
+import numpy as np
+from PIL import Image, ImageFilter
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from sonomill.covers import ai as A  # noqa: E402
+from sonomill.covers import cloud as C  # noqa: E402
+from sonomill.covers import router as R  # noqa: E402
+from sonomill.covers import seams as Z  # noqa: E402
+from sonomill.covers import settings as S  # noqa: E402
+from sonomill.covers import vision as CV  # noqa: E402
+from sonomill.worker import free as worker_free  # noqa: E402
+
+NIGHT = datetime(2026, 12, 23, 2, 0)
+BOX = (0, 224, 1024, 800)                      # a 16:9 picture on the square canvas
+ROW = {"method": "ai_outpaint", "shape": "wide_title"}
+SEES = {"1": {"class_type": "VAEEncode", "inputs": {"i": "%IMAGE%", "p": "%PROMPT%"}},      # a graph whose model sees the canvas
+        "2": {"class_type": "SetLatentNoiseMask", "inputs": {"m": "%MASK%", "s": "%SEED%"}}}
+
+
+@functools.lru_cache(None)
+def _scene(w, h, seed):
+    """Made-up art: big soft shapes, smaller ones and grain, so it has colour, detail and edges everywhere."""
+    rng = np.random.default_rng(seed)
+    a = np.zeros((h, w, 3), np.float32)
+    for cells, weight in ((5, 0.5), (24, 0.3), (110, 0.2)):
+        small = Image.fromarray(rng.integers(0, 255, (max(2, cells * h // w), cells, 3), dtype=np.uint8))
+        a += weight * np.asarray(small.resize((w, h), Image.BICUBIC), np.float32)
+    return Image.fromarray(np.clip((a - 128) * 1.5 + 128 + rng.normal(0, 5, a.shape), 0, 255).astype(np.uint8))
+
+
+def scene(w=1024, h=1024, seed=5):
+    return _scene(w, h, seed).copy()
+
+
+def old_start(pic=None):
+    """The start used before: the picture on a blurred copy of itself."""
+    return R._fill(pic or scene().crop(BOX), (0, 0, 1024, 576), "blur")
+
+
+class MeasureTest(unittest.TestCase):
+    def test_a_picture_that_runs_on_has_no_line(self):
+        for seed in range(4):
+            m = Z.measure(scene(seed=seed), BOX)
+            self.assertLess(m["score"], Z.SEAM, m)
+            self.assertEqual(Z.issues(m), [])
+
+    def test_the_blurred_backdrop_left_behind(self):
+        m = Z.measure(old_start(), BOX)
+        self.assertGreaterEqual(m["score"], Z.BAD, m)
+        self.assertGreater(m["soft"], 0.6)
+        self.assertEqual(Z.issues(m), ["seam", "low_quality"])
+
+    def test_every_edge_counts_and_part_of_one_is_enough(self):
+        panel = (200, 0, 824, 1024)
+        img = scene()
+        img.paste((250, 250, 250), (824, 300, 1024, 720))                  # 4 tenths of the right edge
+        m = Z.measure(img, panel)
+        self.assertEqual(m["where"], "right")
+        self.assertGreaterEqual(m["score"], Z.SEAM)
+
+    def test_a_change_of_tone_is_a_line(self):
+        a = np.asarray(scene(), np.int16).copy()
+        a[:224] += 30
+        self.assertGreaterEqual(Z.measure(Image.fromarray(a.clip(0, 255).astype(np.uint8)), BOX)["score"], Z.SEAM)
+
+    def test_the_original_pasted_back_24_px_inside(self):
+        a = np.asarray(scene(), np.int16).copy()
+        a[248:776] += 35
+        m = Z.measure(Image.fromarray(a.clip(0, 255).astype(np.uint8)), BOX)
+        self.assertGreater(m["inner"], 0.5)
+        self.assertGreaterEqual(m["score"], Z.SEAM)
+
+    def test_grey_left_behind(self):
+        pic = scene().crop(BOX)
+        m = Z.measure(A.start_picture("grey", pic, 1024, 0, 224), BOX, "grey")
+        self.assertEqual((m["blank"], m["score"]), (1.0, 1.0))
+        self.assertEqual(Z.measure(scene(), BOX, "grey")["blank"], 0.0)
+
+    def test_mirrored_and_softened_has_no_line(self):
+        for box in (BOX, (200, 0, 824, 1024)):
+            out = A.soft_mirror(scene().crop(box), 1024, box[0], box[1])
+            self.assertEqual(out.crop(box).tobytes(), scene().crop(box).tobytes())     # the picture itself is untouched
+            self.assertLess(Z.measure(out, box)["score"], Z.SEAM)
+
+    def test_a_line_the_picture_has_itself_is_not_a_seam(self):
+        art = scene()
+        art.paste((0, 0, 0), (0, 776, 1024, 800))                           # its own black bar, 24 px high, at the bottom
+        cover = A.soft_mirror(art.crop(BOX), 1024, 0, 224)
+        self.assertGreaterEqual(Z.measure(cover, BOX)["score"], Z.SEAM)
+        self.assertLess(Z.measure(cover, BOX, own=cover)["score"], Z.SEAM)
+        self.assertGreaterEqual(Z.measure(old_start(art.crop(BOX)), BOX, own=cover)["score"], Z.BAD)
+
+    def test_size_slack_and_nothing_to_paint(self):
+        half = old_start().resize((512, 512))
+        self.assertGreaterEqual(Z.measure(half, BOX)["score"], Z.BAD)
+        off = (0, 234, 1024, 790)                                          # the box another painter's cover seems to have
+        self.assertLess(Z.measure(old_start(), off)["line"], Z.SEAM)
+        self.assertGreaterEqual(Z.measure(old_start(), off, slack=12)["line"], Z.BAD)
+        self.assertEqual(Z.measure(scene(), (0, 0, 1024, 1024))["score"], 0.0)
+
+
+class FakeComfy:
+    """Paints what `paints(start picture)` gives, and keeps what it was sent."""
+    def __init__(self, paints, cpu=False):
+        self.paints, self.cpu, self.seen, self.graphs = paints, cpu, [], []
+
+    def alive(self):
+        return True
+
+    def on_cpu(self):
+        return self.cpu
+
+    def upload(self, img, name):
+        if not name.endswith("_mask.png"):
+            self.seen.append(img)
+        return name
+
+    def run(self, graph):
+        self.graphs.append(graph)
+        return self.paints(self.seen[-1])
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.cov, cfg, wf = self.tmp / "covers", self.tmp / "config.json", self.tmp / "sees.json"
+        wf.write_text(json.dumps(SEES), encoding="utf-8")
+        cfg.write_text(json.dumps({"comfyui_workflow": str(wf)}), encoding="utf-8")
+        for obj, name, value in ((S, "CONFIG", cfg), (worker_free, "STATE", str(self.tmp / "worker-loaded.json"))):
+            p = mock.patch.object(obj, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        S._cache["v"] = None
+        self.addCleanup(S._cache.update, v=None)
+        S.save({"preset": "best", "ai_where": "local"})
+        self.whole = scene()
+        b = io.BytesIO()
+        self.whole.crop(BOX).resize((1280, 720), Image.LANCZOS).save(b, "JPEG", quality=95)
+        for vid in ("a1", "b2"):
+            R.save_original(vid, b.getvalue(), covers=self.cov)
+            R.queue_ai(vid, dict(ROW, why="t"), covers=self.cov)
+
+    def good(self, _start):
+        """A model that does its job: the scene the picture was cut from."""
+        return self.whole.copy()
+
+    @staticmethod
+    def keeps(start):
+        """A model that hands back what it was shown, which is what caused the lines."""
+        return start.copy()
+
+    def paint(self, comfy):
+        note = {}
+        A.paint("a1", ROW, S.load(True), comfy, self.cov, note)
+        return Image.open(self.cov / "ai-out" / "a1.png").convert("RGB"), note
+
+    def run_job(self, comfy):
+        return A.run(self.cov, log=lambda *_: None, now=NIGHT, comfy=comfy)
+
+
+class PaintTest(Base):
+    def test_the_box_is_where_the_picture_sits(self):
+        self.assertEqual(A.picture_box("a1", ROW, self.cov), BOX)
+        self.assertIsNone(A.picture_box("nope", ROW, self.cov))
+
+    def test_a_good_cover_takes_one_try_from_grey(self):
+        comfy = FakeComfy(self.good)
+        out, note = self.paint(comfy)
+        self.assertEqual((note["start"], note["tries"]), ("grey", 1))
+        self.assertNotIn("finish", note)
+        self.assertEqual(comfy.seen[0].getpixel((500, 20)), (Z.GREY,) * 3)          # not a blurred copy of the picture
+        self.assertTrue(comfy.graphs[0]["1"]["inputs"]["p"].startswith(A.GREY_PROMPT))
+        self.assertEqual(out.tobytes(), self.whole.tobytes())
+
+    def test_a_model_that_keeps_what_it_is_shown_leaves_no_line(self):
+        comfy = FakeComfy(self.keeps)
+        out, note = self.paint(comfy)
+        self.assertEqual((note["start"], note["tries"]), ("mirror", 2))
+        self.assertNotIn("grey", comfy.graphs[1]["1"]["inputs"]["p"])
+        self.assertIn("left as it was", A.how(note))
+        self.assertLess(Z.measure(out, BOX)["score"], Z.SEAM)
+
+    def test_two_bad_tries_are_finished_without_ai(self):
+        out, note = self.paint(FakeComfy(lambda _start: old_start()))
+        self.assertEqual((note["finish"], note["tries"]), ("mirror", 2))
+        self.assertGreaterEqual(note["ai_seam"]["score"], Z.BAD)
+        self.assertLess(Z.measure(out, BOX)["score"], Z.SEAM)
+        self.assertIn("mirrored", A.how(note))
+
+    def test_a_faint_line_keeps_the_ai_picture(self):
+        m = {"score": (Z.SEAM + Z.BAD) / 2, "where": "top"}
+        out, note = A._settle([("grey", self.whole, m)], self.whole.crop(BOX), 0, 224)
+        self.assertIs(out, self.whole)
+        self.assertIn("a line at the top edge", A.how(note))
+
+    def test_graphs_that_blank_the_mask_keep_their_start(self):
+        shipped = A.workflow_graph("i", "m", 1, raw={})
+        self.assertEqual(A._starts(shipped), ("plain", "plain"))
+        self.assertEqual(A._starts(SEES), A.STARTS)
+        self.assertEqual(A._starts(SEES, cpu=True), A.STARTS[:1])
+
+    def test_one_try_on_a_processor(self):
+        comfy = FakeComfy(self.keeps, cpu=True)
+        self.assertEqual(self.paint(comfy)[1]["tries"], 1)
+        self.assertEqual(len(comfy.graphs), 1)
+
+    def test_paste_back_settings_never_bring_the_grey_in(self):
+        for edge in ("keep_original", "blend"):
+            S.save({"ai_edge": edge})
+            out, note = self.paint(FakeComfy(self.good))
+            band = np.asarray(out, np.int16)[150:300] - np.asarray(self.whole, np.int16)[150:300]
+            self.assertLess(np.abs(band).mean(), 6, edge)
+
+    def test_square_pictures_are_painted_once(self):
+        b = io.BytesIO()
+        scene(800, 800).save(b, "JPEG")
+        R.save_original("sq", b.getvalue(), covers=self.cov)
+        comfy, note = FakeComfy(self.good), {}
+        A.paint("sq", {"method": "ai_outpaint", "shape": "wide"}, S.load(True), comfy, self.cov, note)
+        self.assertEqual((note["start"], note["tries"]), ("plain", 1))
+
+    def test_the_cloud_gets_one_try_and_the_same_finish(self):
+        service, note = mock.Mock(), {}
+        service.paint.side_effect = lambda base, seed=None: old_start()
+        A.paint_cloud("a1", ROW, S.load(True), service, self.cov, note)
+        self.assertEqual(service.paint.call_count, 1)
+        self.assertEqual(note["finish"], "mirror")
+        self.assertTrue(issubclass(C.CloudStop, Exception))
+
+
+class RunTest(Base):
+    def test_the_state_says_how_it_went(self):
+        self.run_job(FakeComfy(self.good))
+        s = A.load_state(self.cov)["a1"]
+        self.assertEqual((s["status"], s["start"], s["tries"]), ("review", "grey", 1))
+        json.dumps(s)
+
+    def test_a_line_waits_for_a_look_even_without_the_hold(self):
+        S.save({"hold_ai_for_review": False})
+        faint = {"start": "grey", "tries": 2, "seam": {"score": 0.3, "where": "top"}}
+        with mock.patch.object(A, "_settle", lambda t, *a: (t[0][1], faint)), mock.patch.object(A, "apply_one", return_value=True) as ap:
+            self.run_job(FakeComfy(self.good))
+        ap.assert_not_called()
+        self.assertEqual(A.load_state(self.cov)["a1"]["status"], "review")
+
+    def test_a_busy_worker_between_tries_leaves_the_song_waiting(self):
+        with mock.patch.object(A, "_again", side_effect=A.Paused("a game started")):
+            res = self.run_job(FakeComfy(self.keeps))
+        self.assertEqual((res["done"], res["failed"]), (0, 0))
+        self.assertEqual(A.status(self.cov), {"waiting": 2})
+
+
+class CheckTest(Base):
+    def check(self, img, **kw):
+        (self.cov / "ai-out").mkdir(exist_ok=True)
+        img.save(self.cov / "ai-out" / "a1.png")
+        with mock.patch.object(CV, "text_in_painted", return_value=0):
+            return CV.cpu_check("a1", self.cov, ROW, **kw)
+
+    def test_run_checks_sees_the_line_it_used_to_miss(self):
+        self.assertEqual(self.check(old_start())["issues"], ["seam", "low_quality"])
+        self.assertEqual(self.check(self.whole)["issues"], [])
+        self.assertEqual(CV.painted_mask("a1", self.cov, ROW)[1], BOX)
+
+    def test_covers_checked_the_old_way_are_checked_again(self):
+        self.check(old_start())
+        A.save_state(self.cov, {"a1": {"status": "review", "t": 1}})
+        CV.V.update_notes(self.cov, {"a1": {"check": {"v": 1, "t": 1, "issues": []}}})
+        with mock.patch.object(CV, "text_in_painted", return_value=0):
+            first = CV.run(self.cov, use_model=False, base=None, log=lambda *_: None)
+            again = CV.run(self.cov, use_model=False, base=None, log=lambda *_: None)
+        self.assertEqual((first["checked"], first["check_flags"], again["checked"]), (1, 1, 0))
+
+
+class TrialTest(Base):
+    def setUp(self):
+        super().setUp()
+        (self.cov / "ai-out").mkdir(exist_ok=True)
+        old_start().save(self.cov / "ai-out" / "a1.png")
+        self.whole.save(self.cov / "ai-out" / "b2.png")
+        A.save_state(self.cov, {v: {"status": "review", "t": 9999999999} for v in ("a1", "b2")})
+        self.out = self.tmp / "trial"
+
+    def files(self):
+        return {str(p.relative_to(self.cov)): p.read_bytes() for p in self.cov.rglob("*") if p.is_file()}
+
+    def trial(self, comfy, **kw):
+        return A.trial(self.out, covers=self.cov, comfy=comfy, log=lambda *_: None, **kw)
+
+    def test_it_picks_covers_with_and_without_a_line(self):
+        self.assertEqual(A.trial_pick(self.cov, 2), ["a1", "b2"])
+
+    def test_it_changes_nothing_but_its_own_folder(self):
+        before = self.files()
+        s = self.trial(FakeComfy(self.good), count=2)
+        self.assertEqual(self.files(), before)
+        self.assertEqual((s["painted"], s["line_before"], s["line_after"], s["ai_first_try"]), (2, 1, 0, 2))
+        self.assertEqual((self.out / "before" / "a1.png").read_bytes(), before[str(Path("ai-out") / "a1.png")])
+        for name in ("after/a1.png", "tries/a1-1-grey.png", "sheet-1.jpg", "results.json"):
+            self.assertTrue((self.out / name).is_file(), name)
+
+    def test_it_goes_on_after_a_stop(self):
+        comfy = FakeComfy(self.keeps)
+        with mock.patch.object(A, "_again", side_effect=A.Paused("a game started")):
+            s = self.trial(comfy, count=2)
+        self.assertEqual((s["painted"], s["stopped"]), (0, "a game started"))
+        s = self.trial(FakeComfy(self.good))
+        self.assertEqual((s["painted"], s["stopped"]), (2, None))
+        again = FakeComfy(self.good)
+        self.trial(again)
+        self.assertEqual(again.graphs, [])
+
+    def test_every_start_and_no_covers_folder(self):
+        self.trial(FakeComfy(self.good), ids=["a1"], every=True)
+        self.assertEqual(sorted(p.name for p in (self.out / "tries").iterdir()), ["a1-1-grey.png", "a1-2-mirror.png"])
+        with self.assertRaises(SystemExit):
+            A.trial(self.cov / "x", covers=self.cov, comfy=FakeComfy(self.good))
+
+
+if __name__ == "__main__":
+    unittest.main()

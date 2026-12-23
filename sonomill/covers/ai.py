@@ -22,6 +22,9 @@ example a FLUX.2 klein graph; these placeholders are filled in: "%IMAGE%", "%MAS
     python cover_ai.py run [--limit N] [--dry-run]      # the nightly job
     python cover_ai.py approve <id>|all
     python cover_ai.py adopt                           # covers another painter left in <covers>\out -> Cover review
+    python cover_ai.py trial --out DIR [--count 20]    # paint covers into DIR only, with before and after pictures
+
+23 Dec 2026 (seams): each cover is looked at after it is painted (sonomill/covers/seams.py). See STARTS and paint().
 """
 import argparse, io, json, os, random, sys, time, urllib.parse, urllib.request, uuid
 from datetime import datetime
@@ -33,6 +36,7 @@ from PIL import Image, ImageFilter, ImageStat
 import sonomill.covers  # noqa: E402  (puts the app folder on the import path)
 HERE = sonomill.covers.app_folder()   # the app folder (was this file's folder before the move)
 from sonomill.covers import router as R  # noqa: E402
+from sonomill.covers import seams as Z  # noqa: E402
 from sonomill.covers import settings as S  # noqa: E402
 from sonomill.core.durable import replace_retry  # noqa: E402
 
@@ -247,9 +251,48 @@ def edge_prefill(pic, side, x, y):
     return base
 
 
-def canvas(img, method, info, side=SIDE):
-    """(canvas RGB, mask L) for one picture: the picture or panel scaled to fit, centred, the rest pre-filled with a blur
-    fill and white in the mask (white = paint here)."""
+# 23 Dec 2026, why so many covers had a line across them. An editing model (Qwen-Image, FLUX.2 klein) is shown the whole
+# start picture and keeps what it isn't told to change. It was shown the picture lying on a blurred copy of itself, so it
+# kept that: the blur stayed, or came back as a sharper enlarged copy, with a hard line where the real picture begins.
+# So the start picture is what has to change, not only the seed. The kinds, in the order they are tried:
+#   grey    the empty part is one flat grey and the prompt says to replace it, which is how outpainting is usually set up
+#           for these models. Grey that is left behind is easy to measure.
+#   mirror  the empty part is the picture mirrored outward, softer with distance. It already joins without a line, so there
+#           is none even when the model leaves it as it is.
+#   plain   the start used before (a blurred copy, or a panel's stretched edge colours). Only for graphs that blank the
+#           masked part themselves, like the shipped one: their model never sees the backdrop.
+STARTS = ("grey", "mirror")
+BLANKING = ("VAEEncodeForInpaint", "InpaintModelConditioning")       # nodes that empty the masked part before painting
+GREY_PROMPT = "Replace the solid grey areas with a seamless continuation of the picture. "
+
+
+def soft_mirror(pic, side, x, y):
+    """The square canvas with the picture at (x, y) and the rest filled by mirroring it outward: sharp for the first 10 px,
+    so the colours and shapes run on across the edge, then quickly softer, so mirrored faces and letters can't be read."""
+    pw, ph = pic.size
+    a = np.pad(np.asarray(pic), ((y, side - ph - y), (x, side - pw - x), (0, 0)), mode="symmetric")
+    base = out = Image.fromarray(a)
+    i = np.arange(side)
+    down, across = np.maximum(y - i, i - (y + ph - 1)).clip(0), np.maximum(x - i, i - (x + pw - 1)).clip(0)
+    d = np.maximum(down[:, None], across[None, :]) / side
+    for radius, near, far in ((side / 256, 0.010, 0.025), (side / 96, 0.025, 0.06), (side / 40, 0.06, 0.14)):
+        m = Image.fromarray((np.clip((d - near) / (far - near), 0, 1) * 255).astype(np.uint8))
+        out = Image.composite(base.filter(ImageFilter.GaussianBlur(radius)), out, m)
+    out.paste(pic, (x, y))
+    return out
+
+
+def start_picture(kind, pic, side, x, y):
+    """The canvas for one of STARTS."""
+    if kind == "mirror":
+        return soft_mirror(pic, side, x, y)
+    base = Image.new("RGB", (side, side), (Z.GREY,) * 3)
+    base.paste(pic, (x, y))
+    return base
+
+
+def place(img, method, info, side=SIDE):
+    """The picture or panel scaled to fit the square, and its corner there. -> (picture, x, y)"""
     im = R._rgb(img)
     box = info.get("inset") if method == "smart_outpaint" and info.get("inset") else info["content"]
     pic = im.crop(box)
@@ -258,8 +301,14 @@ def canvas(img, method, info, side=SIDE):
     w, h = pic.size
     k = side / max(w, h)
     pw, ph = max(1, round(w * k)), max(1, round(h * k))
-    pic = pic.resize((pw, ph), Image.LANCZOS)
-    x, y = (side - pw) // 2, (side - ph) // 2
+    return pic.resize((pw, ph), Image.LANCZOS), (side - pw) // 2, (side - ph) // 2
+
+
+def canvas(img, method, info, side=SIDE):
+    """(canvas RGB, mask L) for one picture: the picture or panel scaled to fit, centred, the rest pre-filled with a blur
+    fill and white in the mask (white = paint here)."""
+    pic, x, y = place(img, method, info, side)
+    pw, ph = pic.size
     if method == "smart_outpaint":      # panels: start from the panel's own edge colours, not its paper margin
         base = edge_prefill(pic, side, x, y)
     else:                               # whole pictures: a blurred copy gives the model a real scene to grow
@@ -357,6 +406,9 @@ def workflow_graph(image_name, mask_name, seed, raw=None, prompt=None, shape=Non
     by_shape = raw.get("comfyui_workflow_by_shape") or {}
     path = Path((by_shape.get(shape) if shape and isinstance(by_shape, dict) else None) or raw.get("comfyui_workflow")
                 or WORKFLOW)
+    if not path.is_absolute() and not path.exists():        # started from another folder, like a trial in a copy of the app
+        import sonopaths
+        path = next((d / path for d in (HERE, sonopaths.NAV) if (d / path).exists()), path)
     text = path.read_text(encoding="utf-8-sig")     # Notepad and PowerShell 5 save JSON with a BOM
     fill = {"%IMAGE%": image_name, "%MASK%": mask_name, "%PROMPT%": prompt or PROMPT, "%NEGATIVE%": NEGATIVE,
             "%CHECKPOINT%": str(raw.get("comfyui_checkpoint") or "sd_xl_base_1.0_inpainting_0.1.safetensors")}
@@ -382,14 +434,40 @@ def comfy_url(cfg, raw=None):
 
 
 # --------------------------------------------------------------------------------------------------- one song
-def _canvas_for(vid, row, covers):
+def _source(vid, row, covers):
+    """(shape, info, the original picture) for one queued song."""
     src = R.original_path(vid, covers)
     if src is None:
         raise FileNotFoundError("no original kept")
     im = R._rgb(src)
     shape, info = R.classify(im, has_title=row.get("shape") == "wide_title", text_only=row.get("shape") == "text_card")
+    return shape, info, im
+
+
+def _canvas_for(vid, row, covers):
+    shape, info, im = _source(vid, row, covers)
     base, mask = canvas(im, row.get("method") or "ai_outpaint", info)
     return shape, base, mask
+
+
+def picture_box(vid, row, covers):
+    """Where the kept picture sits on the SIDE canvas: (l, t, r, b). None without the original."""
+    try:
+        _, info, im = _source(vid, row or {}, covers)
+    except FileNotFoundError:
+        return None
+    pic, x, y = place(im, (row or {}).get("method") or "ai_outpaint", info)
+    return x, y, x + pic.size[0], y + pic.size[1]
+
+
+def look(vid, row, covers, img, slack=0):
+    """seams.measure() for a cover painted earlier, or None without the original."""
+    try:
+        _, info, im = _source(vid, row or {}, covers)
+    except FileNotFoundError:
+        return None
+    pic, x, y = place(im, (row or {}).get("method") or "ai_outpaint", info)
+    return Z.measure(img, (x, y, x + pic.size[0], y + pic.size[1]), slack=slack, own=soft_mirror(pic, SIDE, x, y))
 
 
 def _save_out(vid, out, covers):
@@ -400,26 +478,99 @@ def _save_out(vid, out, covers):
     return p
 
 
-def paint_cloud(vid, row, cfg, service, covers):
-    """Like paint(), through a hosted service (sonomill.covers.cloud). The service only sees a 496 px copy of the canvas,
-    so its middle is softer than the original: "repaint" becomes "blend" here, and the original stays in the middle."""
-    shape, base, mask = _canvas_for(vid, row, covers)
+class Paused(Exception):
+    """The computer that paints is wanted for something else: stop here and leave the song in the queue."""
+
+
+def _settle(tries, pic, x, y):
+    """The cover to keep out of the painted ones. tries: [(start, picture, measurement)]. -> (picture, what to note)
+    The one with the least of a line wins. When even that one has a line that is plain to see (seams.BAD), the picture
+    mirrored outward and softened takes its place: no AI in it, but no line either."""
+    start, out, m = min(tries, key=lambda t: t[2]["score"])
+    note = {"start": start, "tries": len(tries), "seam": m}
+    if m["score"] >= Z.BAD:
+        soft = soft_mirror(pic, SIDE, x, y)
+        m2 = Z.measure(soft, (x, y, x + pic.size[0], y + pic.size[1]), own=soft)
+        if m2["score"] < m["score"]:
+            out, note = soft, {"start": start, "tries": len(tries), "seam": m2, "finish": "mirror", "ai_seam": m}
+    return out, note
+
+
+def paint_cloud(vid, row, cfg, service, covers, note=None):
+    """Like paint(), through a hosted service (sonomill.covers.cloud), with one try because each one counts towards the day's
+    number. The service only sees a 496 px copy of the canvas, so its middle is softer than the original: "repaint" becomes
+    "blend" here, and the original stays in the middle."""
+    shape, info, im = _source(vid, row, covers)
+    method = row.get("method") or "ai_outpaint"
+    pic, x, y = place(im, method, info)
+    base, mask = canvas(im, method, info)
     out = service.paint(base, seed=random.randint(1, 2 ** 31))
     if out.size != base.size:
         out = out.resize(base.size, Image.LANCZOS)
     edge = cfg.get("ai_edge")
-    return _save_out(vid, finish(out, base, mask, "blend" if edge not in ("keep_original", "blend") else edge), covers)
+    out = finish(out, base, mask, "blend" if edge not in ("keep_original", "blend") else edge)
+    m = Z.measure(out, (x, y, x + pic.size[0], y + pic.size[1]), own=soft_mirror(pic, SIDE, x, y))
+    out, got = _settle([("plain", out, m)], pic, x, y)
+    if note is not None:
+        note.update(got)
+    return _save_out(vid, out, covers)
 
 
-def paint(vid, row, cfg, comfy, covers):
-    """-> output path. Raises on any failure (the caller records it and moves on)."""
-    shape, base, mask = _canvas_for(vid, row, covers)
-    img_name = comfy.upload(base, "sonomill_%s.png" % vid)
+def _starts(graph, cpu=False):
+    """The start pictures to try with this ComfyUI graph. One try on a processor, where a cover takes about an hour."""
+    kinds = {n.get("class_type") for n in graph.values() if isinstance(n, dict)}
+    starts = ("plain", "plain") if kinds & set(BLANKING) else STARTS
+    return starts[:1] if cpu else starts
+
+
+def paint_tries(vid, row, cfg, comfy, covers, before=None, every=False):
+    """Paint one cover, look at the join, and paint it again from another start picture when there is a line.
+    before(): called ahead of every further try; it may raise Paused. every: try every start, whatever the first one gives.
+    -> (tries as _settle takes them, picture, x, y)"""
+    shape, info, im = _source(vid, row, covers)
+    method = row.get("method") or "ai_outpaint"
+    pic, x, y = place(im, method, info)
+    base, mask = canvas(im, method, info)
+    box = (x, y, x + pic.size[0], y + pic.size[1])
     mask_name = comfy.upload(mask, "sonomill_%s_mask.png" % vid)
-    out = comfy.run(workflow_graph(img_name, mask_name, random.randint(1, 2 ** 31), prompt=PROMPTS.get(shape), shape=shape))
-    if out.size != base.size:
-        out = out.resize(base.size, Image.LANCZOS)
-    return _save_out(vid, finish(out, base, mask, cfg.get("ai_edge")), covers)
+    prompt = PROMPTS.get(shape) or PROMPT
+    probe = workflow_graph("", "", 0, prompt=prompt, shape=shape)
+    slow, own = getattr(comfy, "on_cpu", None), soft_mirror(pic, SIDE, x, y)
+    tries = []
+    starts = _starts(probe, bool(slow and slow()))
+    if not Z._edges(box):                       # square already, or only a sliver to paint: nothing to look at
+        starts = ("plain",)
+    for start in starts:
+        if tries and before:
+            before()
+        first = {"plain": base, "mirror": own}.get(start) or start_picture(start, pic, SIDE, x, y)
+        name = comfy.upload(first, "sonomill_%s.png" % vid)
+        out = comfy.run(workflow_graph(name, mask_name, random.randint(1, 2 ** 31), shape=shape,
+                                       prompt=(GREY_PROMPT if start == "grey" else "") + prompt))
+        if out.size != (SIDE, SIDE):
+            out = out.resize((SIDE, SIDE), Image.LANCZOS)
+        under = base if start == "plain" else own                               # what a paste-back may blend with: never the grey
+        blank = Z.measure(out, box, start)["blank"]
+        out = finish(out, under, mask, cfg.get("ai_edge"))
+        m = Z.measure(out, box, start, own=own)
+        if blank > m["blank"]:                                                  # a blend can hide grey that was left behind
+            m["blank"], m["score"] = blank, max(m["score"], 1.0 if blank > 0.15 else 0.0)
+        if start == "mirror":                                                   # handed back as it was: no line, but no new art either
+            m["as_shown"] = bool(np.abs(np.asarray(out, np.int16) - np.asarray(own, np.int16)).mean() < 3)
+        tries.append((start, out, m))
+        if m["score"] < Z.SEAM and not every:
+            break
+    return tries, pic, x, y
+
+
+def paint(vid, row, cfg, comfy, covers, note=None, before=None):
+    """-> output path. Raises on any failure (the caller records it and moves on). note: a dict that gets how it went
+    ("start", "tries", "seam", and "finish" when the cover was finished without AI)."""
+    tries, pic, x, y = paint_tries(vid, row, cfg, comfy, covers, before)
+    out, got = _settle(tries, pic, x, y)
+    if note is not None:
+        note.update(got)
+    return _save_out(vid, out, covers)
 
 
 BLEND_PX = 64                    # "blend": how far the transition reaches into the kept picture
@@ -545,21 +696,26 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
                     log("stopping, the Worker is not free: %s" % why)
                     break
             vid = row["id"]
+            note = {}
             try:
                 if service is not None:
-                    paint_cloud(vid, row, cfg, service, covers)
+                    paint_cloud(vid, row, cfg, service, covers, note)
                     C.count_one(covers)
                 else:
                     if cfg["ai_where"] == "remote":
                         _mark(url, hold=PAINT_WAIT_S)
-                    paint(vid, row, cfg, comfy, covers)
+                    paint(vid, row, cfg, comfy, covers, note, lambda: _again(cfg, url, worker, log))
                 stat = "review"
-                if not cfg["hold_ai_for_review"]:
+                # a cover that still shows a line waits for a look, also when covers normally go straight into the songs
+                if not cfg["hold_ai_for_review"] and note["seam"]["score"] < Z.SEAM:
                     stat = "applied" if apply_one(vid, covers, lib) else "done"
-                st[vid] = {"status": stat, "t": int(time.time()), "method": row.get("method")}
+                st[vid] = dict({"status": stat, "t": int(time.time()), "method": row.get("method")}, **note)
                 update_state(covers, {vid: st[vid]})
                 done += 1
-                log("cover %s: %s" % (vid, stat))
+                log("cover %s: %s (%s)" % (vid, stat, how(note)))
+            except Paused as e:
+                log("stopping, the Worker is not free: %s" % e)
+                break
             except C.CloudStop as e:
                 C.note_stop(covers, e)
                 log("cloud covers stopped for tonight: %s" % e)
@@ -619,12 +775,154 @@ def _mark(url, hold=0):
         pass
 
 
+def _again(cfg, url, worker, log):
+    """Ahead of a second try at a cover: the same Worker rules as before a new cover."""
+    why = _worker_guard(log) if worker else None
+    if why:
+        raise Paused(why)
+    if cfg["ai_where"] == "remote":
+        _mark(url, hold=PAINT_WAIT_S)
+
+
+def how(note):
+    """One cover's result in a few words, for the log and a trial's results."""
+    m = note.get("seam") or {}
+    left = "a line at the %s edge" % (m.get("where") or "?") if m.get("score", 0) >= Z.SEAM else "no line"
+    tries = "%d %s" % (note.get("tries", 1), "try" if note.get("tries", 1) == 1 else "tries")
+    if note.get("finish"):
+        return "%s after %s with a line, so the sides are the picture mirrored and softened" % (left, tries)
+    return "%s, %s, start %s%s" % (left, tries, note.get("start"), ", which the AI left as it was" if m.get("as_shown") else "")
+
+
 def _unload(url, log):
     try:
         from sonomill.worker import free as WF
         WF.free(["the cover run ended"], kinds=("comfy",), urls=[url], log=log)
     except Exception:
         pass
+
+
+# --------------------------------------------------------------------------------------------------- a trial
+def trial_pick(covers, count=20, seed=20261223):
+    """Songs for a trial, out of the covers this job painted that wait for review: about 7 in 10 with the plainest line or
+    left-over blur, the rest with none, so a change for the worse shows too. Every kind of cover gets its share."""
+    rows, st, by = queue_rows(covers), load_state(covers), {}
+    for vid, s in st.items():
+        p = covers / "ai-out" / (vid + ".png")
+        row = rows.get(vid)
+        if s.get("status") != "review" or s.get("painted") or not row or not p.exists():
+            continue
+        try:
+            with Image.open(p) as im:
+                m = look(vid, row, covers, im)
+            if m and m["where"]:                            # None: nothing was painted beside the picture
+                by.setdefault(row.get("shape") or "other", []).append((m, vid))
+        except (OSError, ValueError):
+            continue
+    rnd, bad, good = random.Random(seed), [], []
+    for shape in sorted(by, key=lambda k: -len(by[k])):
+        seen = by[shape]
+        rnd.shuffle(seen)
+        bad.append([v for m, v in seen if m["score"] >= Z.BAD])
+        good.append([v for m, v in seen if m["score"] < Z.SEAM])
+
+    def deal(lists, n):
+        out = []
+        while len(out) < n and any(lists):
+            for l in lists:
+                if l and len(out) < n:
+                    out.append(l.pop())
+        return out
+    first = deal(bad, round(count * 0.7))
+    return first + deal(good, count - len(first))
+
+
+def trial(out_dir, ids=None, count=20, covers=None, comfy=None, log=print, every=False):
+    """Paint covers into out_dir and nowhere else: the queue, ai-state.json, <covers>\\ai-out and the songs stay as they are.
+    Writes before\\<id>.png (a copy of the cover there now), after\\<id>.png, tries\\<id>-<n>-<start>.png, sheet-<n>.jpg
+    (before left, after right) and results.json. The Worker rules hold; the quiet hours don't, because someone asked for
+    it now. Run it again with the same folder to go on after a stop. -> summary"""
+    import shutil
+    covers, out_dir, cfg = covers_dir(covers), Path(out_dir), S.load(True)
+    if out_dir.resolve() == covers.resolve() or covers.resolve() in out_dir.resolve().parents:
+        raise SystemExit("--out must be outside the covers folder")
+    if cfg["ai_where"] not in ("local", "remote"):
+        raise SystemExit("a trial needs ComfyUI: Settings > Covers > Where it runs is %s" % cfg["ai_where"])
+    for d in ("before", "after", "tries"):
+        (out_dir / d).mkdir(parents=True, exist_ok=True)
+    results = out_dir / "results.json"
+    try:
+        res = json.loads(results.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        res = {"ids": list(ids or trial_pick(covers, count)), "covers": {}}
+        results.write_text(json.dumps(res, indent=1), encoding="utf-8")
+    rows, url = queue_rows(covers), comfy_url(cfg)
+    comfy, worker = comfy or Comfy(url), cfg["ai_where"] == "remote" and _on_worker(url)
+    why = _worker_held(url) if worker else None
+    if not why and not comfy.alive():
+        why = "ComfyUI does not answer at %s" % url
+    try:
+        for vid in res["ids"]:
+            if why or vid in res["covers"]:
+                continue
+            row, old, t0 = rows.get(vid) or {}, covers / "ai-out" / (vid + ".png"), time.time()
+            got = {"shape": row.get("shape")}
+            try:
+                why = _worker_guard(log) if worker else None
+                if why:
+                    continue
+                if old.exists():
+                    shutil.copy2(old, out_dir / "before" / (vid + ".png"))
+                    with Image.open(old) as im:
+                        got["before"] = look(vid, row, covers, im)
+                if cfg["ai_where"] == "remote":
+                    _mark(url, hold=PAINT_WAIT_S)
+                tries, pic, x, y = paint_tries(vid, row, cfg, comfy, covers, lambda: _again(cfg, url, worker, log), every)
+                for n, (start, im, _m) in enumerate(tries, 1):
+                    im.save(out_dir / "tries" / ("%s-%d-%s.png" % (vid, n, start)))
+                im, note = _settle(tries, pic, x, y)
+                im.save(out_dir / "after" / (vid + ".png"))
+                got.update(note, each=[{"start": s, "seam": m} for s, _im, m in tries], seconds=round(time.time() - t0))
+                log("%s: %s" % (vid, how(note)))
+            except Paused as e:
+                why = str(e)
+                continue
+            except Exception as e:
+                got["error"] = str(e)[:200]
+                log("%s: failed (%s)" % (vid, e))
+            res["covers"][vid] = got
+            results.write_text(json.dumps(res, indent=1), encoding="utf-8")
+    finally:
+        if cfg["ai_where"] == "remote":
+            _unload(url, log)
+    c = [v for v in res["covers"].values() if not v.get("error")]
+    res["summary"] = {"asked": len(res["ids"]), "painted": len(c), "failed": len(res["covers"]) - len(c),
+                      "line_before": sum((v.get("before") or {}).get("score", 0) >= Z.SEAM for v in c),
+                      "line_after": sum(v["seam"]["score"] >= Z.SEAM for v in c),
+                      "ai_first_try": sum(v["tries"] == 1 and not v.get("finish") and v["seam"]["score"] < Z.SEAM for v in c),
+                      "ai_second_try": sum(v["tries"] > 1 and not v.get("finish") and v["seam"]["score"] < Z.SEAM for v in c),
+                      "mirror_left_as_it_was": sum(bool(v["seam"].get("as_shown")) for v in c),
+                      "finished_without_ai": sum(bool(v.get("finish")) for v in c), "stopped": why}
+    results.write_text(json.dumps(res, indent=1), encoding="utf-8")
+    _sheets(out_dir, res)
+    log(json.dumps(res["summary"]))
+    return res["summary"]
+
+
+def _sheets(out_dir, res, per=4, px=480):
+    """before | after for every painted cover, `per` to a picture, small enough to look at one by one."""
+    from PIL import ImageDraw
+    done = [v for v in res["ids"] if (out_dir / "after" / (v + ".png")).exists()]
+    for n in range(0, len(done), per):
+        sheet = Image.new("RGB", (px * 4 + 30, (px + 24) * ((min(per, len(done) - n) + 1) // 2)), "white")
+        for i, vid in enumerate(done[n:n + per]):
+            x, y = (i % 2) * (px * 2 + 30), (i // 2) * (px + 24)
+            for k, sub in enumerate(("before", "after")):
+                p = out_dir / sub / (vid + ".png")
+                if p.exists():
+                    sheet.paste(Image.open(p).convert("RGB").resize((px, px), Image.LANCZOS), (x + k * px, y + 20))
+            ImageDraw.Draw(sheet).text((x + 4, y + 4), "%d  %s  before | after" % (n + i + 1, vid), fill="black")
+        sheet.save(out_dir / ("sheet-%d.jpg" % (n // per + 1)), quality=92)
 
 
 def approve(which, covers=None, lib=None, log=print):
@@ -650,8 +948,15 @@ def main(argv=None):
     a = sub.add_parser("approve")
     a.add_argument("which")
     sub.add_parser("adopt", help="bring finished covers from the covers folder's out folder into Cover review (roadmap 62)")
+    t = sub.add_parser("trial", help="paint covers into a folder of your choice, to compare with the ones there now")
+    t.add_argument("--out", required=True)
+    t.add_argument("--count", type=int, default=20)
+    t.add_argument("--ids", default="", help="comma separated; without it, a mix of covers with and without a line")
+    t.add_argument("--every-start", action="store_true", help="try every start picture on every cover")
     args = ap.parse_args(argv)
-    if args.cmd == "status":
+    if args.cmd == "trial":
+        trial(args.out, [i for i in args.ids.split(",") if i.strip()], args.count, every=args.every_start)
+    elif args.cmd == "status":
         print(json.dumps(status()))
     elif args.cmd == "adopt":
         print("%d covers ready for review" % len(adopt_outside(log=print)))

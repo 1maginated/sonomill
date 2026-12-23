@@ -4,8 +4,8 @@ right ones first. Two passes, "a big model judges, a check verifies" (docs/HOW-W
 1. CPU check, every cover waiting for review, about 0.2 s each, no model needed:
    - text in the painted area: the PP-OCRv3 detector (cover_text.py) finds lettering outside the kept picture. AI covers
      must not invent titles or logos.
-   - seam: how sharp the step is across the edge of the kept picture compared with the texture next to it. A frame line,
-     a white border or a hard colour step shows up here.
+   - seam: a line where the kept picture ends, or the blurred backdrop left beside it (sonomill/covers/seams.py). A frame
+     line, a white border or a hard colour step shows up here too.
    A cover with either gets a "check" flag.
 2. Vision model, only flagged covers (an admin flag or a check flag): the original and the AI cover side by side go to
    the configured OpenAI-style server (LM Studio by default) with a short rubric, and the model answers in JSON.
@@ -42,10 +42,13 @@ HERE = sonomill.covers.app_folder()   # the app folder (was this file's folder b
 from sonomill.covers import ai as A  # noqa: E402
 from sonomill.covers import ai_review as V  # noqa: E402
 from sonomill.covers import router as R  # noqa: E402
+from sonomill.covers import seams as Z  # noqa: E402
 
-CHECK_VERSION = 1
-SEAM_RATIO = 3.0          # the step across the edge must be this many times the texture beside it...
-SEAM_MIN = 14.0           # ...and at least this many grey levels, to count as a seam
+# 2 (23 Dec 2026): the seam is measured at the picture's real edge. Version 1 took the edge from the soft mask, which
+# starts 24 px further in, so it looked beside the line and flagged 7 of 197 covers with a strong one. A new number here
+# makes the next "Run checks" look at every waiting cover again.
+CHECK_VERSION = 2
+OUTSIDE_SLACK = 12        # px: another painter rounds the picture's place a little differently
 TEXT_MIN_AREA = 0.002     # a text box smaller than this share of the cover is noise
 MODEL_ISSUES = ("seam", "text_or_logo", "odd_faces", "wrong_style", "low_quality", "other")
 CHECKABLE = {"seam", "text_or_logo"}
@@ -65,47 +68,12 @@ PROMPT = (
 
 # ------------------------------------------------------------------------------------------------- the CPU check
 def painted_mask(vid, covers, row=None):
-    """(mask L at SIDE, keep box (l, t, r, b)) the way cover_ai.paint built it, or (None, None)."""
-    src = R.original_path(vid, covers)
-    if src is None:
-        return None, None
+    """(mask L at SIDE, the kept picture's box (l, t, r, b)) the way ai.paint built them, or (None, None)."""
     row = row or {}
-    im = R._rgb(src)
-    _, info = R.classify(im, has_title=row.get("shape") == "wide_title", text_only=row.get("shape") == "text_card")
-    _, mask = A.canvas(im, row.get("method") or "ai_outpaint", info)
-    a = np.asarray(mask) < 128
-    ys, xs = np.nonzero(a)
-    if not len(xs):
-        return mask, None
-    return mask, (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
-
-
-def seam_score(img, keep, band=6):
-    """Largest ratio of (step across an edge of the kept picture) to (texture just beside it), over the edges that touch
-    the painted area. -> (ratio, step in grey levels)."""
-    g = np.asarray(img.convert("L"), dtype=np.float32)
-    h, w = g.shape
-    l, t, r, b = keep
-    best = (0.0, 0.0)
-
-    def side(outer, inner, inner2):
-        step = float(np.mean(np.abs(outer - inner)))
-        tex = float(np.mean(np.abs(inner - inner2))) + 1.0
-        return step / tex, step
-
-    cands = []
-    if t >= band + 1:
-        cands.append(side(g[t - 2, l:r], g[t + 1, l:r], g[t + band, l:r]))
-    if b <= h - band - 1:
-        cands.append(side(g[b + 1, l:r], g[b - 2, l:r], g[b - band - 1, l:r]))
-    if l >= band + 1:
-        cands.append(side(g[t:b, l - 2], g[t:b, l + 1], g[t:b, l + band]))
-    if r <= w - band - 1:
-        cands.append(side(g[t:b, r + 1], g[t:b, r - 2], g[t:b, r - band - 1]))
-    for c in cands:
-        if c[0] > best[0]:
-            best = c
-    return round(best[0], 2), round(best[1], 1)
+    box = A.picture_box(vid, row, covers)
+    if box is None:
+        return None, None
+    return A._canvas_for(vid, row, covers)[2], box
 
 
 def text_in_painted(img, mask, detector=None):
@@ -128,26 +96,19 @@ def text_in_painted(img, mask, detector=None):
     return n
 
 
-def cpu_check(vid, covers, row=None, detector=None):
+def cpu_check(vid, covers, row=None, detector=None, outside=False):
+    """outside: another program painted this cover (ai.adopt_outside)."""
     p = covers / "ai-out" / (vid + ".png")
     if not p.exists():
         return None
     img = Image.open(p).convert("RGB")
-    mask, keep = painted_mask(vid, covers, row)
+    mask, _box = painted_mask(vid, covers, row)
     out = {"v": CHECK_VERSION, "t": int(time.time()), "issues": []}
     if mask is None:
         out["note"] = "no original kept, so nothing to compare"
         return out
-    if mask.size != img.size:
-        mask = mask.resize(img.size)
-        if keep:
-            k = img.size[0] / A.SIDE
-            keep = tuple(int(v * k) for v in keep)
-    if keep:
-        ratio, step = seam_score(img, keep)
-        out["seam"] = {"ratio": ratio, "step": step}
-        if ratio >= SEAM_RATIO and step >= SEAM_MIN:
-            out["issues"].append("seam")
+    out["seam"] = A.look(vid, row, covers, img, OUTSIDE_SLACK if outside else 0)
+    out["issues"] += Z.issues(out["seam"])
     n = text_in_painted(img, mask, detector)
     out["text"] = n
     if n:
@@ -308,7 +269,7 @@ def run(covers=None, ids=None, use_model=True, log=print, post=None, detector=No
         if i % 10 == 0:
             _progress(covers, step="check", done=i, total=total)
         try:
-            c = cpu_check(vid, covers, rows.get(vid), detector)
+            c = cpu_check(vid, covers, rows.get(vid), detector, bool((st.get(vid) or {}).get("painted")))
         except Exception as e:
             c = {"v": CHECK_VERSION, "t": int(time.time()), "issues": [], "note": "check failed: %s" % str(e)[:100]}
         if c is None:
