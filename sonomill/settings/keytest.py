@@ -267,6 +267,7 @@ def _alert(name, http):
     except OSError as e:
         return _unreachable(service, e)
     if 200 <= status < 300:
+        ha._record("ntfy" if name == "ntfy_url" else "webhook")       # Get started asks "did it arrive?" once one was sent
         return True, "%s took a test alert. Check that it arrived." % service
     return _status_reason(service, status)
 

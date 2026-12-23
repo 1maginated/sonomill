@@ -528,7 +528,10 @@ def fetch_yt_meta(vid, args):
         # has no video to look up; classify it from its own tags instead of asking YouTube for a made-up id.
         return {"id": vid, "error": "not a YouTube id", "temporary": False}
     cmd = [args.ytdlp, "--dump-json", "--skip-download", "--no-playlist", "--no-warnings"]
-    if args.cookies_browser:
+    if args.cookies_browser is None:             # 23 Dec 2026: the same setting as every download; it was always Firefox
+        import sonopaths
+        cmd += sonopaths.ytdlp_cookie_args()
+    elif args.cookies_browser:
         cmd += ["--cookies-from-browser", args.cookies_browser]
     cmd.append("https://www.youtube.com/watch?v=" + vid)
     try:
@@ -813,7 +816,7 @@ def main():
     ap.add_argument("--seed-file", default=str(_sp.NAV / r"gym-seed.txt"), help="text file of seed song file names/IDs, one per line (default: the 51-song Gym seed list)")
     ap.add_argument("--ytdlp", default="yt-dlp")
     ap.add_argument("--ffmpeg", default="ffmpeg")
-    ap.add_argument("--cookies-browser", default="firefox", help="'' to disable")
+    ap.add_argument("--cookies-browser", default=None, help="a browser's name; '' for none (default: the YouTube cookies setting)")
     args = ap.parse_args()
 
     STATE = Path(args.state_dir) if args.state_dir else app_folder()   # the app folder, as before the move

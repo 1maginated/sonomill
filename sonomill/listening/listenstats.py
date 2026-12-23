@@ -82,5 +82,7 @@ def numbers(uid, con=None, now=None, srcmod=None, wait=True):
     finally:
         if own:
             con.close()
+    if own:
+        out["age_s"] = ndread.snapshot_age()             # how old these counts are, for the page's "counted ..." line
     out["in_sources"], out["on_disk"] = source_counts(uid, srcmod)
     return out

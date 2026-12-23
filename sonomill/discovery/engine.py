@@ -27,6 +27,7 @@ import sonomill.discovery  # noqa: F401,E402  (puts the app folder on the import
 import sonopaths as _sp   # 27 Nov 2026 (REL-01): every location from sonopaths (same values on this server)
 BASE_DIR = _sp.NAV
 from sonomill.core import users as _users   # multi-user slice 3: per-user state and trial folder; the owner's paths are unchanged
+from sonomill.fetch import sources as _sources, ytwait as _ytwait
 from sonomill.discovery import choices as _choices   # 20 Dec 2026 (roadmap 68): Keep / Not for me from the listener page
 from sonomill.core.durable import read_text_retry, replace_retry  # noqa: E402
 DIGEST_DIR = _users.state_dir() / "discovery"
@@ -1420,7 +1421,19 @@ def main():
                     if _users.current() != _users.OWNER_UID:
                         cmd = cmd[len(ck):]    # never the owner's cookies for another listener (plan 7 q2)
                         TRIAL_DIR.mkdir(parents=True, exist_ok=True)
+                    mine = bool(ck) and _users.current() == _users.OWNER_UID
+                    if _ytwait.left(mine):       # 22 Dec 2026: YouTube asked this connection to sign in a while ago
+                        print("Downloads wait: YouTube wants this connection to sign in. The songs stay planned for the next run.")
+                        failed.append(vid)
+                        break
                     code, err = run_ytdlp(cmd)
+                    if code and mine and _sources.cookie_trouble(err):    # no Firefox on this PC: like the sync, once without
+                        code, err = run_ytdlp(cmd[len(ck):])
+                    if code and _ytwait.is_bot_check(err):
+                        _ytwait.note(err, mine)
+                        print(f"Failed to download {vid}: YouTube wants this connection to sign in. The rest stays planned for the next run.")
+                        failed.append(vid)
+                        break
                     if code == 0 and trial_path.exists():
                         tag_trial_file(trial_path, t["artist"], t["title"], vid)
                         t["status"] = "trial"

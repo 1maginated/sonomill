@@ -30,8 +30,8 @@ Out of the box the backup goes to a folder on the same computer: `SONO_BACKUP_DI
 (`./sonomill-backups` by default), or `sonomill-backups` next to the home folder with pipx. That copy protects you from
 mistakes and a damaged database, but **not from a dead disk, theft or fire**. Do at least one of these:
 
-- **Another disk.** Point `SONO_BACKUP_DIR` at an external drive or a NAS share (Docker), or set **Admin > Settings >
-  Services & keys > Backup location** to a folder on it (`D:/SonomillBackups`, `/mnt/nas/sonomill`).
+- **Another disk.** Point `SONO_BACKUP_DIR` at an external drive or a NAS share (Docker), or choose the drive and folder
+  in **Admin > Settings > Storage & backups > Backups** (`D:\SonomillBackups`, `/mnt/nas/sonomill`).
 - **A cloud drive through rclone** (Google Drive, OneDrive, Dropbox, Backblaze B2, S3 and about 70 more):
 
   ```sh

@@ -113,6 +113,15 @@ class InstallTest(unittest.TestCase):
         self.assertIn("SONO_BUILD=${TAG#v}", (REPO / ".github" / "workflows" / "images.yml").read_text(encoding="utf-8"))
         self.assertIn("ARG SONO_BUILD", (REPO / "Dockerfile").read_text(encoding="utf-8"))
 
+    def test_the_package_has_the_betas_own_number(self):
+        # 23 Dec 2026: every Beta was "sonomill 0.3.0" to pipx, which then called a real upgrade "unchanged"
+        from sonomill import __version__
+        for said, want in (("0.3.1-beta.54", "0.3.1b54"), ("v0.4.0", "0.4.0"), ("nightly", __version__)):
+            self.assertEqual(H.package_version(self.src, {"SONO_BUILD": said}), want)
+        self.assertEqual(H.package_version(self.src, {}), __version__)
+        self.assertIn("setup(version=package_version(ROOT)", (REPO / "setup.py").read_text(encoding="utf-8"))
+        self.assertNotIn("[tool.setuptools.dynamic]", (REPO / "pyproject.toml").read_text(encoding="utf-8"))   # it would win
+
     def test_same_name_file_not_written_by_us_is_kept(self):
         self.write(self.home / "a.py", "someone else's")
         self.write(self.home / "a.py.new", "owner's recovery copy")

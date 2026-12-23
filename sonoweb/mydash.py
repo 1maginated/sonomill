@@ -315,7 +315,13 @@ def now(user, sub, browser=None, at=None):
     at = time.time() if at is None else at
     res = sub.call("getNowPlaying.view") or {}
     entries = (res.get("nowPlaying") or {}).get("entry") or []
-    mine = [e for e in entries if str(e.get("username") or "") == user["username"]]
+    def on(e):              # 23 Dec 2026: Navidrome keeps a paused song in its list; the admin page's rule: its length + 60 s
+        try:
+            dur, ago = float(e.get("duration") or 0), float(e.get("minutesAgo") or 0) * 60
+        except (TypeError, ValueError):
+            return True
+        return not dur or ago < dur + 60
+    mine = [e for e in entries if str(e.get("username") or "") == user["username"] and on(e)]
     if mine:
         e = min(mine, key=lambda x: int(x.get("minutesAgo") or 0))
         return {"playing": True, "id": e.get("id"), "title": e.get("title") or "", "artist": e.get("artist") or "",

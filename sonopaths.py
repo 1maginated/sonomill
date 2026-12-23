@@ -150,7 +150,20 @@ def local_path(p):
 # 30 Nov 2026 (packaging, section D): settings that used to be fixed to this Windows server.
 # yt-dlp cookies. "firefox" (or "chrome", "edge" ...) reads that browser's cookies like before; a path to a cookies.txt file
 # uses that file (the Docker way: there is no browser in a container); "" or "none" uses no cookies.
-YTDLP_COOKIES = CFG.get("ytdlp_cookies") or ("firefox" if os.name == "nt" else "")
+def _default_cookies(nt=None, env=None):
+    """What no setting means: "firefox" on a Windows computer that has a Firefox profile, as before, else none. 23 Dec 2026
+    (fresh-install test): a PC that never had Firefox was told its cookies couldn't be read. New installs start with "none"
+    in config.json (config.example.json): a browser's cookies are a full login, so the owner turns them on."""
+    if not (os.name == "nt" if nt is None else nt):
+        return ""
+    base = (os.environ if env is None else env).get("APPDATA") or ""
+    try:
+        return "firefox" if base and any((Path(base) / "Mozilla" / "Firefox" / "Profiles").iterdir()) else ""
+    except OSError:
+        return ""
+
+
+YTDLP_COOKIES = CFG.get("ytdlp_cookies") or _default_cookies()
 
 
 def ytdlp_cookie_args(value=None):

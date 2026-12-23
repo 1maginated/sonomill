@@ -63,6 +63,7 @@ EXCLUDES = ["backup-progress.json*", "__pycache__", "*.pyc", "*.log", "*.log.*",
             ".tools",                                      # BUG-05: yt-dlp copy, re-downloaded on start
             "digest/sonoweb-sessions.json"]                # 9 Dec 2026: sign-ins; a restored backup signs everyone in again
 STALE_H = 30
+ND_COPY_MAX_S = 36 * 3600
 
 
 def settings():
@@ -299,9 +300,11 @@ def navidrome_source():
     """Return (source path, needs_snapshot), preferring Navidrome's newest consistent backup."""
     backups = sorted(Path(sonopaths.ND_BACKUPS).glob("navidrome_backup_*.db"), key=lambda p: p.stat().st_mtime) \
         if Path(sonopaths.ND_BACKUPS).exists() else []
-    if backups:
-        return backups[-1], False
     ndb = Path(sonopaths.NDB)
+    # 23 Dec 2026: only while Navidrome still makes them. Once its nightly copy was switched off, the last one it made was
+    # saved every night in place of today's database.
+    if backups and (time.time() - backups[-1].stat().st_mtime < ND_COPY_MAX_S or not ndb.exists()):
+        return backups[-1], False
     return (ndb, True) if ndb.exists() else (None, False)
 
 

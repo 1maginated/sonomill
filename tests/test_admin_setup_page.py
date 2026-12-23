@@ -109,11 +109,51 @@ class GuidePage(unittest.TestCase):
         self.assertIn("data-run-sync", h)
         self.assertNotIn("data-run-sync", self.html(status()))      # 21 Dec 2026 (testing, 12): nothing to sync yet
         self.assertIn('data-do="kept_password"', h)
-        self.assertIn('data-do="alert_seen"', h)
+        self.assertNotIn('data-do="alert_seen"', h)         # 22 Dec 2026: not before a topic is set and a test was sent
+        self.assertNotIn('data-test-alert', h)
+        d = status()
+        step = next(s for s in d["steps"] if s["id"] == "alerts")
+        step.update(can_test=True, tested=False)
+        h1 = self.html(d)
+        self.assertIn("Send a test<", h1)
+        self.assertNotIn('data-do="alert_seen"', h1)
+        step.update(tested=True)
+        h1 = self.html(d)
+        self.assertIn("Send it again<", h1)
+        self.assertIn('data-do="alert_seen"', h1)
+        next(s for s in d["steps"] if s["id"] == "sync")["youtube"] = True
+        self.assertIn('href="#/settings/keys">YouTube cookies<', self.html(d))
         h2 = self.html(status(st={"kept_password": 1, "alert_seen": 1}))
         self.assertNotIn('data-do="kept_password"', h2)
         self.assertNotIn('data-do="alert_seen"', h2)
         self.assertNotIn("data-run-sync", self.html(status(done=("sync",))))
+
+    def test_the_listener_page_is_named_and_linked(self):
+        """23 Dec 2026, from the fresh-install test: "when does the setup tell me the user dash exists?\""""
+        d = dict(status(), listener_page={"enabled": True, "host": "127.0.0.1", "port": 4541, "public_url": ""})
+        out = run("globalThis.location.hostname = '127.0.0.1'; out.r = [%s].map(m.guideHtml);" % ",".join(json.dumps(x) for x in (
+            d, dict(d, listener_page=dict(d["listener_page"], enabled=False)), dict(d, preview=True), status())))["r"]
+        self.assertIn('href="http://127.0.0.1:4541/"', out[0])
+        self.assertIn("Open the listener page", out[0])
+        self.assertIn("switched off", out[1])
+        self.assertNotIn("Your listener page", out[2] + out[3])
+
+    def test_the_backup_folder_can_be_picked(self):
+        """22 Dec 2026, from the fresh-install test (pages/storagesettings.js)."""
+        page = (JS / "pages" / "storagesettings.js").as_uri()
+        drives = [{"name": "C:", "free_gb": 73.1, "folder": "C:\\SonomillBackups", "music": True},
+                  {"name": "E:", "free_gb": 900, "folder": "E:\\SonomillBackups", "music": False}]
+        base = {"folder": "C:\\Users\\x\\sonomill-backups", "online": False, "fixed": "", "same_disk": True, "drives": drives}
+        out = run("const p = await import(%s); out.r = %s.map(p.placeHtml);" % (json.dumps(page), json.dumps(
+            [base, dict(base, drives=drives[:1]), dict(base, fixed="docker", drives=[]), dict(base, folder="", online=True, same_disk=False), None])))["r"]
+        self.assertIn('<option value="E:\\SonomillBackups">E: 900 GB free</option>', out[0])
+        self.assertIn('<option value="C:\\Users\\x\\sonomill-backups" selected>C: 73.1 GB free, your music is here</option>', out[0])
+        self.assertIn('data-save="folder"', out[0])
+        self.assertIn("no other drive right now", out[1])
+        self.assertIn("SONO_BACKUP_DIR", out[2])
+        self.assertNotIn("data-save", out[2])
+        self.assertIn("Choose a drive", out[3])
+        self.assertEqual(out[4], "")
 
     def test_done_says_youre_set_and_drops_the_dismiss_buttons(self):
         h = self.html(status(done=("me", "music", "playlist", "sync")))

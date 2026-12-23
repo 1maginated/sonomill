@@ -15,7 +15,7 @@ import { confirmDialog } from '../ui/confirm.js';
 import { statusPill } from '../ui/pill.js';
 import { pageDef, tabsFor } from '../pages.js';
 import { hrefFor, go } from '../router.js';
-import { previewLink } from '../ui/previewlink.js';
+import { previewLink, listenerUrl } from '../ui/previewlink.js';
 
 const WORD = { done: 'Done', todo: 'Not yet', unknown: "Can't tell", skipped: 'Skipped', later: 'Later' };
 const OPEN = {   // the button that opens a step's own screen
@@ -69,7 +69,10 @@ function stepHtml(s, n, st, steps) {
   const havePlaylist = (steps || []).some(x => x.id === 'playlist' && x.status === 'done');
   if (s.id === 'sync' && open && havePlaylist) acts.push('<button type="button" class="btn pri sm" data-run-sync>Start it now</button>');
   if (s.id === 'backups' && open && !st.kept_password) acts.push('<button type="button" class="btn sm" data-do="kept_password">I\'ve kept the password</button>');
-  if (s.id === 'alerts' && open && !st.alert_seen) acts.push('<button type="button" class="btn sm" data-do="alert_seen">I got the test</button>');
+  // 22 Dec 2026 (from the fresh-install test): first a topic, then a test, then "I got the test"
+  if (s.id === 'alerts' && open && s.can_test) acts.push(`<button type="button" class="btn sm${s.tested ? '' : ' pri'}" data-test-alert>${s.tested ? 'Send it again' : 'Send a test'}</button>`);
+  if (s.id === 'alerts' && open && s.tested && !st.alert_seen) acts.push('<button type="button" class="btn sm" data-do="alert_seen">I got the test</button>');
+  if (s.id === 'sync' && s.youtube) acts.push('<a class="btn sm" data-guide-open href="#/settings/keys">YouTube cookies</a>');
   if (href && open && s.id !== 'me' && s.id !== 'playlist') acts.push(`<a class="btn sm" data-guide-open href="${esc(href)}">${esc(OPEN[s.id] || 'Open')}</a>`);
   if (s.kind === 'recommended' && s.status === 'skipped') acts.push(`<button type="button" class="btn sm" data-do="unskip" data-step="${esc(s.id)}">Undo skip</button>`);
   else if (s.kind === 'recommended' && open) acts.push(`<button type="button" class="btn sm sg-quiet" data-do="skip" data-step="${esc(s.id)}">Skip</button>`);
@@ -109,6 +112,17 @@ function previewHtml(d) {
     <div class="sg-acts"><button type="button" class="btn sm" data-preview="open">Preview as a new admin</button>${previewLink(d.listener_page)}</div>`;
 }
 
+// 23 Dec 2026 (fresh-install test: "when does the setup tell me the user dash exists?")
+function listenerPageHtml(d) {
+  if (d.preview || !d.listener_page) return '';
+  const u = listenerUrl(d.listener_page), on = d.listener_page.enabled;
+  return `<h3 class="sg-h">Your listener page</h3>
+    <p class="sg-lede">This page is for running Sonomill. The listener page is the one for listening: your mixes, your week, and a place to
+      search and ask for songs. Everyone you invite gets their own. Sign in there with your Navidrome account.</p>
+    ${u ? `<div class="sg-acts"><a class="btn sm" href="${esc(u)}" target="_blank" rel="noreferrer">${icon('external-link')}Open the listener page</a></div>`
+      : `<p class="sx-foot">${on ? "To open it, use the server's own computer, or see Settings &gt; Connections for other devices." : 'It is switched off now: Settings &gt; Connections.'}</p>`}`;
+}
+
 export function guideHtml(d) {
   const sm = d.summary, st = d.state || {};
   const req = d.steps.filter(s => s.kind === 'required'), rec = d.steps.filter(s => s.kind === 'recommended');
@@ -127,6 +141,7 @@ export function guideHtml(d) {
     : '<button type="button" class="btn sm" data-do="later">I\'ll do this later</button><button type="button" class="btn sm sg-quiet" data-do="hide">Don\'t show this again</button>');
   return `${d.preview ? previewHtml(d) : ''}${head}
     <h3 class="sg-h">Needed</h3><ol class="sg-list">${req.map((s, i) => stepHtml(s, i + 1, st, d.steps)).join('')}</ol>
+    ${listenerPageHtml(d)}
     <h3 class="sg-h">Recommended</h3><ol class="sg-list" start="5">${rec.map((s, i) => stepHtml(s, i + 1 + req.length, st, d.steps)).join('')}</ol>
     <h3 class="sg-h">Later, when you want</h3><ul class="sg-laters">${later.map(laterHtml).join('')}</ul>
     ${dismiss ? `<div class="sg-acts sg-foot">${dismiss}</div>` : ''}
@@ -139,8 +154,16 @@ export function mount(root) {
       <h3 id="sg-title">Get started</h3><div class="sum">The steps a new Sonomill needs, checked by themselves each time you open this.</div></div></div>
     <div id="sg-body"><p class="calm">Checking your setup…</p></div></section>`;
   const body = root.querySelector('#sg-body');
+  let timer = 0;                    // while songs download, the page looks again by itself
+  const typing = () => [...body.querySelectorAll('input')].some(i => i.value || i === document.activeElement);
+  const again = d => {
+    clearTimeout(timer);
+    if (!alive || pv || !d.steps.some(s => s.id === 'sync' && s.busy && s.status !== 'done')) return;
+    timer = setTimeout(() => (typing() ? again(d) : load()), 15000);
+  };
   const draw = d => {
     if (!alive || !d || !d.steps || !!d.preview !== !!pv) return;      // a real answer that comes back late never replaces the preview
+    again(d);
     body.innerHTML = guideHtml(d);
     // nobody should type a real password or link into a preview
     if (pv) body.querySelectorAll('input').forEach(i => { i.disabled = true; i.required = false; i.placeholder = 'Not needed in the preview'; });
@@ -151,6 +174,16 @@ export function mount(root) {
     try { say('backups', (await post('/api/action/tasks/run_now', { job: 'backup' })).message || 'Started.'); }
     catch (e) { say('backups', e.message || 'The backup did not start.'); }
     finally { btn.disabled = false; }
+  };
+
+  const sendTest = async btn => {
+    btn.disabled = true;
+    say('alerts', 'Sending…');
+    try {
+      const m = (await post('/api/action/alert_settings/test', {})).message || 'Test sent.';
+      await load();
+      say('alerts', m);
+    } catch (e) { say('alerts', e.message || 'The test was not sent.'); btn.disabled = false; }
   };
 
   async function load() {
@@ -228,7 +261,11 @@ export function mount(root) {
 
   async function runSync(btn) {
     btn.disabled = true;
-    try { say('sync', (await post('/api/action/tasks/run_now', { job: 'library-sync' })).message || 'Started.'); }
+    try {
+      say('sync', (await post('/api/action/tasks/run_now', { job: 'library-sync' })).message || 'Started.');
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (alive && !pv && !typing()) load(); }, 60000);      // it starts within a minute
+    }
     catch (e) { say('sync', e.message || 'The sync did not start.'); }
     finally { btn.disabled = false; }
   }
@@ -242,6 +279,7 @@ export function mount(root) {
     if (!b || !body.contains(b)) return;
     if (b.dataset.do) guide(b.dataset.do, b.dataset.step);
     else if (b.hasAttribute('data-run-sync')) runSync(b);
+    else if (b.hasAttribute('data-test-alert')) sendTest(b);
     else if (b.dataset.runJob === 'backup') backUpNow(b);
   };
   const onSubmit = ev => {
@@ -255,5 +293,5 @@ export function mount(root) {
   document.body.dataset.setupGuide = 'open';   // updatepopup.js waits while this is set
   try { sessionStorage.removeItem(GUIDE_BACK_KEY); } catch (e) { /* private mode */ }
   load();
-  return () => { alive = false; delete document.body.dataset.setupGuide; root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit); };
+  return () => { alive = false; clearTimeout(timer); delete document.body.dataset.setupGuide; root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit); };
 }

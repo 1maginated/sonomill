@@ -182,6 +182,46 @@ def _sync_problem():
     return ""
 
 
+SYNC_ALIVE_S = 700      # a run is stopped after 600 s, so an older "downloading" is a run that was cut off
+
+
+def _sync_now():
+    """22 Dec 2026 (from the fresh-install test): what the last sync did, from sync.py's own note, and whether YouTube holds
+    downloads back. Two failed downloads used to show as "No songs downloaded yet"."""
+    from sonomill.fetch import sync, ytwait
+    d = sync.last_status()
+    return {"busy": d.get("state") in ("reading", "downloading") and time.time() - float(d.get("t") or 0) < SYNC_ALIVE_S,
+            "state": d.get("state") or "", "total": int(d.get("total") or 0), "ok": int(d.get("ok") or 0),
+            "failed": int(d.get("failed") or 0), "given_up": int(d.get("given_up") or 0),
+            "error": plain_download_error(d.get("error")), "youtube": ytwait.words()}
+
+
+def _synced():
+    """True once the sync itself brought a song: archive.txt has a line for each. 23 Dec 2026 (fresh-install test): one MP3
+    copied in by hand finished "First sync" while every download failed."""
+    from sonomill.fetch import sources
+    return bool(sources._have())
+
+
+def plain_download_error(err):
+    """yt-dlp's last words about a song as one plain sentence, "" for none."""
+    e = " ".join(str(err or "").replace("ERROR:", "").split())
+    low = e.lower()
+    if not e or "not a bot" in low or low.startswith("waiting:"):
+        return ""                                  # ytwait.words() says it better
+    if "ffmpeg" in low or "ffprobe" in low:
+        return "ffmpeg isn't installed, or this window opened before it was. Install it, then start Sonomill again."
+    if low == "filenotfounderror":
+        return "yt-dlp, the program that downloads, isn't installed."
+    if low == "timeoutexpired":
+        return "It took too long. A slow connection does this."
+    if "age" in low and "sign in" in low:
+        return "YouTube wants a signed-in account for it (age-restricted)."
+    if any(w in low for w in ("getaddrinfo", "timed out", "unable to connect", "connection refused", "name resolution")):
+        return "YouTube couldn't be reached. Check this computer's internet connection."
+    return e.split(" | ")[0][:200]
+
+
 def _cookie_note():
     """The browser-cookie note sources.py leaves when it had to read without cookies (only from the last two days)."""
     d = json.loads((sonopaths.MUSIC / "cookies-status.json").read_text(encoding="utf-8"))
@@ -203,7 +243,8 @@ def _backup_facts():
     if local:
         a, b = _device(repo), _device(sonopaths.LIB)
         same = (a == b) if a is not None and b is not None else None
-    return {"backup_local": local, "backup_same_disk": same, "backup_ok": bool(st.get("ok")) and not st.get("off"),
+    here = st.get("repository") in (None, backup.mask_repo(repo))      # a backup in the folder used before doesn't count
+    return {"backup_local": local, "backup_same_disk": same, "backup_ok": bool(st.get("ok")) and not st.get("off") and here,
             "backup_off": bool(st.get("off")) or not backup.settings().get("enabled", True),
             "restic": bool(_try(backup.restic_bin)), "backup_key_ready": bool(_try(lambda: sonokeys.is_set("backup_password")))}
 
@@ -212,6 +253,16 @@ def _alerts_set():
     from sonomill.ops import health_alerts
     t = health_alerts.targets()
     return bool(t.get("ntfy") or t.get("webhook"))
+
+
+def _alerts_tested():
+    """True once a message went out to the address saved now: a test or an alert sent before the last change to it doesn't
+    count (22 Dec 2026: Get started offered "I got the test" before there was a topic)."""
+    from sonomill.ops import health_alerts
+    t, sent = health_alerts.targets(), health_alerts.delivery()
+    changed = sonokeys.updated()
+    return any(t.get(k) and (sent.get(k) or {}).get("ok_at") and sent[k]["ok_at"] >= (changed.get(key) or 0)
+               for k, key in (("ntfy", "ntfy_url"), ("webhook", "alert_webhook_url")))
 
 
 def _alerts_failing():
@@ -253,9 +304,12 @@ def facts():
     f["songs"] = _try(lambda: _has_audio(lib)) if f["music_exists"] else False
     f["sono_songs"] = _try(lambda: _sono_songs(lib)) if f["music_exists"] else False
     f["sync_problem"] = _try(_sync_problem, "")
+    f["sync"] = _try(_sync_now, {}) or {}
+    f["synced"] = _try(_synced)
     f["cookie_note"] = _try(_cookie_note, "")
     f.update(_try(_backup_facts, {}) or {})
     f["alerts"] = _try(_alerts_set)
+    f["alerts_tested"] = _try(_alerts_tested, True)
     f["alerts_failing"] = _try(_alerts_failing, [])
     f["contact"] = _try(lambda: bool(sonokeys.get("musicbrainz_contact")))
     f["phone"] = _try(_phone_seen)
@@ -312,14 +366,29 @@ def _check(sid, f, st):
         # 21 Dec 2026 (onboarding testing, 2): say why the sync stops, and when it had to read without the browser's cookies
         ck = ("%s's cookies couldn't be read, so Sonomill reads without them. Private playlists need a cookies setting in "
               "Services and keys (YouTube cookies)." % str(f["cookie_note"]).capitalize()) if f.get("cookie_note") else ""
-        if f.get("songs") and ck:
-            return "done", "Songs are in your library. " + ck
+        now = f.get("sync") or {}
+        mine = bool(f.get("songs") and f.get("playlist_link") and f.get("synced") is False)      # songs, but none from the sync
+        if mine:
+            f = dict(f, songs=False)
+        n = now.get("failed", 0) + now.get("given_up", 0)
+        why = now.get("youtube") or (("%d song%s couldn't be downloaded. %s" % (n, "" if n == 1 else "s", now.get("error") or "")).strip()
+                                     if n else "")
+        if f.get("songs") and (why or ck):
+            return "done", "Songs are in your library. " + (why or ck)
+        if not f.get("songs") and f.get("playlist_link") and now.get("busy"):
+            if now.get("state") == "downloading":
+                return "todo", ("Downloading now: %d of %d done. %s" % (now.get("ok", 0), now.get("total", 0), why)).strip()
+            return "todo", why or "Reading your playlist now."
+        if not f.get("songs") and why and not f.get("sync_problem"):
+            return "todo", ("%s %s" % (why, "" if now.get("youtube") else ck)).strip()
         if not f.get("songs") and f.get("sync_problem"):
             return "todo", ("The last sync stopped: %s %s" % (f["sync_problem"], ck)).strip()
         if not f.get("songs") and ck:
             return "todo", "No songs downloaded yet. " + ck
         if f.get("songs"):
             return "done", "Songs are in your library."
+        if mine:
+            return "todo", "Your library has songs, but none from your playlist yet."
         return "todo", "No songs downloaded yet." if f.get("playlist_link") else "Add your playlist first."
     if sid == "startup":
         # Roadmap 64 step 2 (20 Dec 2026): a pipx install can switch the start on in Settings > Startup; Docker and the
@@ -336,7 +405,7 @@ def _check(sid, f, st):
         if f.get("backup_off"):
             return "todo", "Backups are switched off."
         if f.get("backup_same_disk"):
-            return "todo", "Backups go to the same disk as your music, so one broken disk loses both."
+            return "todo", "Backups go to the same disk as your music, so one broken disk loses both. You can choose another drive."
         if not f.get("restic") and f.get("restic") is not None:
             return "todo", "The backup program (restic) isn't installed."
         if not f.get("backup_ok"):
@@ -349,7 +418,10 @@ def _check(sid, f, st):
             return "todo", "No phone alert topic yet."
         if f.get("alerts_failing"):
             return "todo", "The last alert didn't go through. Check the topic, then send a test."
-        return ("done", "Alerts reach your phone.") if st.get("alert_seen") else ("todo", "Send a test and say when it arrives.")
+        if st.get("alert_seen"):
+            return "done", "Alerts reach your phone."
+        return "todo", ("Sent. Press \"I got the test\" when it's on your phone." if f.get("alerts_tested")
+                        else "Your topic is saved. Send a test to see that it reaches your phone.")
     if sid == "contact":
         if f.get("contact") is None:
             return "unknown", "Can't read Services & keys."
@@ -475,6 +547,11 @@ def status(f=None, st=None, path=None):
         if x["id"] == "backups":
             x["key_ready"] = bool(f.get("backup_key_ready"))
             x["can_back_up"] = bool(f.get("restic")) and not f.get("backup_off")
+        elif x["id"] == "alerts":       # 22 Dec 2026: "Send a test" needs a topic, "I got the test" a test that was sent
+            x["can_test"], x["tested"] = bool(f.get("alerts")), bool(f.get("alerts") and f.get("alerts_tested"))
+        elif x["id"] == "sync":
+            x["busy"] = bool((f.get("sync") or {}).get("busy"))
+            x["youtube"] = bool((f.get("sync") or {}).get("youtube"))
     sm = summary(steps)
     if sm["done"] and not st.get("done_at"):
         st = dict(st, done_at=time.time())
@@ -492,7 +569,7 @@ def preview(done=(), state=None):
          "music_free_gb": 120.0, "music_stop_gb": 10.0, "playlist_link": "playlist" in done, "songs": "sync" in done,
          "sono_songs": "sync" in done, "sync_problem": "", "cookie_note": "", "restic": True, "backup_off": False,
          "backup_same_disk": False, "backup_ok": "backups" in done, "backup_key_ready": "backups" in done,
-         "alerts": "alerts" in done, "alerts_failing": [], "contact": "contact" in done, "phone": "phone" in done,
+         "alerts": "alerts" in done, "alerts_tested": "alerts" in done, "alerts_failing": [], "sync": {}, "contact": "contact" in done, "phone": "phone" in done,
          "own_songs": 0, "startup": {"can_switch": True, "on": "startup" in done, "title": ""}}
     return dict(status(f, st), preview=True, new_install=False)
 

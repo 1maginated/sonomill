@@ -1,0 +1,12 @@
+- `sonomill setup` now says to install and start Navidrome, and where to get it, before it says to open it.
+- pipx shows the Beta you have (0.3.1b54 for beta 54) and names the change after `pipx upgrade sonomill`. It used to say 0.3.0 and "unchanged" for every Beta; the upgrade itself did work.
+- `sonomill run` says when Sonomill is running and which page to open, or why the dashboard could not start. It used to print its list of jobs and then nothing.
+- When YouTube asks to "confirm you're not a bot", no song is given up on any more. The run stops, Sonomill waits longer between tries (30 minutes, then up to 6 hours), and Get started, Listeners and Health say what is going on. Songs given up on before get one more try.
+- Get started shows songs that are downloading and songs that couldn't be downloaded, with the reason. It used to say only "No songs downloaded yet".
+- Get started offers "I got the test" for phone alerts only after a test was sent, and can send that test itself.
+- Listeners shows the right time for the last login on computers where Navidrome keeps times in the local time zone.
+- A new install no longer looks for Firefox's cookies. YouTube cookies are off until you set them in Services & keys, and Discovery and the genre tagger now use that setting too.
+- Get started counts "First sync" as done only once the sync brought a song. A file copied in by hand used to be enough.
+- The listener page counts new songs within a minute on a small library, says how old the count is, and no longer shows a song that was paused long ago as "Playing now".
+- Stopping Sonomill while a job runs is no longer shown as a failed job, and a job that did fail shows once on Health, in plain words.
+- Health no longer says "Data at risk" about Navidrome's database when Sonomill's own backup holds it. That backup now copies today's database when Navidrome's own nightly copies have stopped, not the last copy Navidrome made.

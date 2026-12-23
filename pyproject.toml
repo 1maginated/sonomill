@@ -43,5 +43,4 @@ Homepage = "https://github.com/1maginated/sonomill"
 [tool.setuptools]
 packages = ["sonomill", "sonomill.ops", "sonomill.lyrics", "sonomill.covers", "sonomill.settings", "sonomill.tags", "sonomill.audio", "sonomill.listening", "sonomill.discovery", "sonomill.models", "sonomill.worker", "sonomill.accounts", "sonomill.mixes", "sonomill.fetch", "sonomill.core"]
 
-[tool.setuptools.dynamic]
-version = {attr = "sonomill.__version__"}
+# version: setup.py says it, so an installed Beta has its own number (0.3.1b54) and pipx upgrade can name what it changed

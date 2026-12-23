@@ -60,16 +60,73 @@ class SyncPyTest(unittest.TestCase):
             dir=lambda uid: self.tmp / "users" / uid, state_dir=lambda uid=None: self.tmp / "users" / (uid or "u1"), trial_dir=lambda uid=None: lib / "Discovery Trial")
         patch = lambda mod, **kw: [mock.patch.object(mod, k, v) for k, v in kw.items()]
         for p in (patch(sync, MUSIC=m, LIB=lib, FOLDER=main, TRIAL=lib / "Discovery Trial", ARCHIVE=m / "archive.txt",
-                        FAIL_FILE=m / "sync-failures.json", LOG=m / "sync.log", GYM_FILE=m / "gym-playlist-ids.txt",
+                        STATUS_FILE=m / "sync-status.json", FAIL_FILE=m / "sync-failures.json", LOG=m / "sync.log", GYM_FILE=m / "gym-playlist-ids.txt",
                         GYM_SHORT=m / "gym-short-read.txt", STATE_FILE=self.tmp / "state.json", users=users,
                         discovery_promote=lambda vid, have: False)
                   + patch(sources, ARCHIVE=m / "archive.txt", ID_LOCK_DIR=lib / ".id-download-locks", STORE=main,
                           OTHER_STORE=lib / "_store", STORES=(main, lib / "_store"), SOURCES_DIR=m / "sources", users=users)
-                  + patch(sources.sonopaths, LIB=lib, MAIN_NAME="FULL PLAYLIST V2", SCHEDULER="builtin")):
+                  + patch(sync.ytwait, FILE=m / "youtube-wait.json")
+                  + patch(sources.sonopaths, YTDLP_COOKIES="", LIB=lib, MAIN_NAME="FULL PLAYLIST V2", SCHEDULER="builtin")):
             p.start()
             self.addCleanup(p.stop)
         FakeYT.reads = {"MAIN": IDS, "GYM": GYM}
         FakeYT.downloads, FakeYT.fail = [], {}
+
+    BOT = "ERROR: [youtube] x: Sign in to confirm you\u2019re not a bot. Use --cookies-from-browser or --cookies for the authentication."
+
+    def test_youtubes_sign_in_check_costs_no_song_a_try(self):
+        """22 Dec 2026, from the fresh-install test: three runs during such a check put every new song on the give-up list."""
+        W, seen = self.sync.ytwait, []
+
+        class Asked(FakeYT):
+            def download(self, vid, dest, timeout=300):
+                if W.left():
+                    return False, W.WAITING
+                seen.append(vid)
+                W.note(SyncPyTest.BOT)
+                return False, SyncPyTest.BOT
+        for _ in range(5):
+            self.assertEqual(self.sync.run(yt=Asked), 0)
+        self.assertEqual(seen, [IDS[0]], "one question, then the wait: no other song is asked for")
+        self.assertEqual(json.loads(self.sync.FAIL_FILE.read_text()) if self.sync.FAIL_FILE.exists() else {}, {})
+        log = self.sync.LOG.read_text(encoding="utf-8")
+        self.assertEqual(log.count("YouTube wants this connection to sign in"), 1)
+        self.assertNotIn("Failed (", log)
+        self.sync.try_again()                      # Start it now: one more question, and the wait after it is longer
+        self.sync.run(yt=Asked)
+        self.assertEqual(len(seen), 2)
+        self.assertGreater(W.left(), 45 * 60)
+        W.press()
+        self.assertEqual(self.run_sync(), 0)       # YouTube lets songs through again
+        self.assertEqual(sorted(FakeYT.downloads), sorted(IDS + GYM))
+
+    def test_songs_given_up_before_get_one_more_try_once(self):
+        self.sync.MUSIC.mkdir(parents=True)
+        self.sync.FAIL_FILE.write_text(json.dumps({IDS[0]: 3, IDS[1]: 1}))
+        FakeYT.fail = {IDS[0]: "ERROR: HTTP Error 503"}
+        self.run_sync()
+        self.assertEqual(FakeYT.downloads.count(IDS[0]), 1)
+        self.assertEqual(json.loads(self.sync.FAIL_FILE.read_text()), {IDS[0]: 3})
+        self.run_sync()
+        self.assertEqual(FakeYT.downloads.count(IDS[0]), 1, "only once")
+        self.sync.try_again()
+        self.run_sync()
+        self.assertEqual(FakeYT.downloads.count(IDS[0]), 2, "and when the owner presses Start it now")
+
+    def test_the_status_says_what_the_run_did(self):
+        FakeYT.reads = {"MAIN": IDS[:2]}
+        self.links = {"main": "MAIN"}
+        FakeYT.fail = {i: "ERROR: HTTP Error 503" for i in IDS[:2]}
+        for given in (0, 0, 2, 2):
+            self.run_sync()
+            st = self.sync.last_status()
+            self.assertEqual((st["state"], st["given_up"]), ("done", given))
+            self.assertIn("503", st["error"])
+        FakeYT.fail = {}
+        self.sync.try_again()
+        self.run_sync()
+        st = self.sync.last_status()
+        self.assertEqual((st["ok"], st["failed"], st["given_up"], st["error"]), (2, 0, 0, ""))
 
     def test_a_kept_discovery_song_is_handled_once(self):
         """22 Dec 2026: its file stays in the trial folder, so every run started Discovery for it again."""

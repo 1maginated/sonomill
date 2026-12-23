@@ -140,11 +140,8 @@ def set_override(profile):
 # ------------------------------------------------------------------------------------------------ inputs
 def _parse_time(s):
     """Navidrome's starred_at ("2026-11-20 03:04:05.123+00:00", "...T...Z") -> unix seconds (UTC), None if unreadable."""
-    try:
-        return datetime.strptime(str(s).strip()[:19].replace("T", " "), "%Y-%m-%d %H:%M:%S").replace(
-            tzinfo=timezone.utc).timestamp()
-    except (TypeError, ValueError):
-        return None
+    from sonomill.core import ndread
+    return ndread.nd_time(s)
 
 
 def plugin_stops(rows, nd2vid, keep):

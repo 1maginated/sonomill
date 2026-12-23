@@ -5,6 +5,8 @@ r"""sonomill/settings/storage.py, was storage_settings.py (14 Dec 2026, roadmap 
            Sonomill never moves files by itself). The backup location itself is in Services & keys; an off-site one is
            shown masked (backup.mask_repo: its kind and last part, never a user name or key).
   guard    the storage guard's floors (diskguard.py, item 20), saved in users.json "storage_guard"
+  where    22 Dec 2026 (from the fresh-install test): the backup folder can be picked here too, with this computer's drives to
+           choose from. It is the same setting as Services & keys > Backup location; an online location is still set there.
   backup   what goes in and how many backups are kept (backup.py), saved in config.json "backup". The backup's time is
            the "backup" job in Settings > Schedule.
 
@@ -12,6 +14,7 @@ Both files are written under the config lock, with a timestamped copy next to th
 library only.
 """
 import json
+import re
 import time
 from pathlib import Path
 
@@ -96,8 +99,88 @@ def backup_settings():
             "keep": {k: int(b["keep"].get(k, 0)) for k in KEEP_LIMITS}, "check_day": str(b.get("check_day") or "sun")}
 
 
+BACKUP_FOLDER = "SonomillBackups"
+
+
+def _windows_drives():
+    """["C:\\\\", "D:\\\\"]: fixed, removable and network drives that have a letter; CD drives and empty card readers left out."""
+    import ctypes
+    k, out = ctypes.windll.kernel32, []
+    bits = k.GetLogicalDrives()
+    for i in range(26):
+        root = "%s:\\" % chr(65 + i)
+        if bits >> i & 1 and k.GetDriveTypeW(ctypes.c_wchar_p(root)) in (2, 3, 4):
+            out.append(root)
+    return out
+
+
+def _same_disk(a, b):
+    from sonomill.settings import admin_setup
+    x, y = admin_setup._device(a), admin_setup._device(b)
+    return x is not None and x == y
+
+
+def drives():
+    """The drives a backup folder can go on, for the page: [{"name", "free_gb", "folder", "music": the music is on it}]. Only
+    Windows has drive letters; elsewhere the folder is typed."""
+    if sonopaths.os.name != "nt":
+        return []
+    out = []
+    for root in _windows_drives():
+        free = _free(root)
+        if free is not None:
+            out.append({"name": root[:2], "free_gb": free, "folder": root + BACKUP_FOLDER, "music": _same_disk(root, sonopaths.LIB)})
+    return out
+
+
+def backup_place():
+    """Where backups go and what the page may offer: {"folder", "online", "same_disk", "fixed": "" | "docker" | "env", "drives"}."""
+    from sonomill.core import sonokeys
+    from sonomill.ops import backup, bridge
+    repo, local = backup.repository()
+    fixed = "env" if sonokeys.lookup("backup_repository")[1] == "env" else ("docker" if bridge.in_docker() else "")
+    return {"folder": str(repo) if local else "", "online": not local, "fixed": fixed,
+            "same_disk": bool(local and _same_disk(repo, sonopaths.LIB)), "drives": [] if fixed else drives()}
+
+
+def clean_backup_folder(v, is_local=True):
+    """-> the folder as one string, or ValueError with a sentence for people. Nothing is made or moved here."""
+    v = str(v or "").strip().strip('"').strip()
+    if not v:
+        raise ValueError("Pick a drive or type a folder first.")
+    if len(v) > 400 or any(ord(c) < 32 for c in v):
+        raise ValueError("That folder name is too long or has line breaks in it.")
+    if re.match(r"^[A-Za-z][A-Za-z0-9]+:", v):
+        raise ValueError("That's an online location. Set it in Services and keys, Backup location.")
+    p = Path(v)
+    if not p.is_absolute():
+        raise ValueError("Use the whole path, like %s." % ("D:\\" + BACKUP_FOLDER if sonopaths.os.name == "nt" else "/mnt/backup/sonomill"))
+    if v.startswith(("\\\\", "//")) and not is_local:
+        raise ValueError("A network folder can only be set on the server PC itself.")
+    if p == Path(p.anchor):
+        raise ValueError("Pick a folder on that drive, like %s." % (p / BACKUP_FOLDER))
+    if ".." in p.parts:
+        raise ValueError("Use the whole path, without \"..\".")
+    for root, what in ((sonopaths.LIB, "the music folder"), (sonopaths.NAV, "Sonomill's own folder")):
+        if p == Path(root) or Path(root) in p.parents:
+            raise ValueError("Pick a folder outside %s." % what)
+    if not Path(p.anchor).exists():
+        raise ValueError("There's no drive %s on this computer right now." % p.anchor.rstrip("\\/"))
+    if p.exists() and not p.is_dir():
+        raise ValueError("That's a file, not a folder.")
+    near = next((q for q in [p] + list(p.parents) if q.exists()), None)
+    if near is None or not sonopaths.os.access(str(near), sonopaths.os.W_OK):
+        raise ValueError("Sonomill can't write there. Pick a folder it can write to.")
+    return str(p)
+
+
+def save_backup_folder(folder):
+    from sonomill.core import sonokeys
+    sonokeys.set_value("backup_repository", folder)
+
+
 def current():
-    return {"folders": folders(), "guard": guard(), "backup": backup_settings()}
+    return {"folders": folders(), "guard": guard(), "backup": backup_settings(), "place": backup_place()}
 
 
 # ------------------------------------------------------------------------------------------------------------ check
