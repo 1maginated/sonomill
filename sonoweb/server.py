@@ -940,6 +940,7 @@ class Handler(BaseHTTPRequestHandler):
                 code, out = listenweb.take(self, limit_key(self._ip()), ApiError)
                 return self._send(code, out, extra=listenweb.CORS)
             if self.headers.get("X-Sonomill") != "1":
+                self._discard(self._content_length(8_000_000))        # 23 Dec 2026: same reason, see _discard
                 raise ApiError(403, "Missing header.")
             if path.startswith("/api/me/look/picture/") and not path.endswith("/remove"):
                 return self._send(200, self._look_upload(path))       # 14 Dec 2026 (item 26): raw picture bytes, not JSON
