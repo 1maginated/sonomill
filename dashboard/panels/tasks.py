@@ -66,10 +66,8 @@ def _builtin():
         elif ex in (0, None):
             tone, res_txt = ("info", "running") if state == "running" else (("ok", "ok") if ex == 0 else ("", "not run yet"))
         else:
-            tone, res_txt = "bad", "exit %s" % ex
-            failed = [s.get("step") for s in j.get("steps") or [] if s.get("state") == "failed"]
-            alerts.append({"level": "bad", "text": "Task '%s' last result exit %s%s" % (j.get("title") or name, ex,
-                                                                                         (" (" + ", ".join(failed) + ")") if failed else "")})
+            # no alert from here: Health's "scheduled tasks" row (feedhealth.py) says it, and one failure used to show twice
+            tone, res_txt = "bad", {124: "took too long", 127: "couldn't start"}.get(ex, "failed (code %s)" % ex)
         if state in ("disabled", "off (condition)", "runs elsewhere", "not installed", "windows only"):
             tone = "" if tone != "bad" else tone
         if tone == "bad":
@@ -211,6 +209,9 @@ def act(action, body, ctx):
     if age is None or age > 180:
         return 409, {"error": "The scheduler isn't running, so nothing can start. Docker: docker compose up -d scheduler. "
                               "Without Docker: sonomill run.", "scheduler": "down"}
+    if job == "library-sync":                      # 22 Dec 2026: a press gives songs that failed, or wait for YouTube, one more try
+        from sonomill.fetch import sync
+        sync.try_again()
     scheduler.request_run(job)
     ctx.log("tasks: asked the scheduler to start %s now" % job)
     if job == "backup":

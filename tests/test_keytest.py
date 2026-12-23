@@ -14,6 +14,7 @@ for p in (ROOT / "dashboard", ROOT / "dashboard" / "panels"):
         sys.path.insert(0, str(p))
 
 from sonomill.core import sonokeys as K  # noqa: E402
+from sonomill.ops import health_alerts  # noqa: E402
 from sonomill.settings import keytest as T  # noqa: E402
 
 HEX = "0123456789abcdef0123456789abcdef"
@@ -49,6 +50,9 @@ class _Tmp(unittest.TestCase):
         self.env.start()
         self.nav = mock.patch.object(K, "_nav", return_value=self.dir)
         self.nav.start()
+        p = mock.patch.object(health_alerts, "DELIVERY", self.dir / "alerts-delivery.json")     # a test message is recorded
+        p.start()
+        self.addCleanup(p.stop)
 
     def tearDown(self):
         self.nav.stop()

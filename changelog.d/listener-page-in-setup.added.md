@@ -1,0 +1,1 @@
+- Get started, `sonomill setup` and `sonomill run` now tell you about the listener page (mixes, search, requests) and link to it.

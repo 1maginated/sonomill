@@ -69,6 +69,13 @@ def build_version(root, env=None):
     return max((t[1:] for t in r.stdout.split() if t.startswith("v") and _RELEASE.fullmatch(t[1:])), key=order, default="")
 
 
+def package_version(root, env=None):
+    """For setup.py: the package's number, in Python's spelling (0.3.1-beta.54 is 0.3.1b54). It used to be the last release's for
+    every Beta, so pipx said "installed package sonomill 0.3.0" and "unchanged" after an upgrade that did change it (23 Dec 2026)."""
+    from sonomill import __version__
+    return (build_version(root, env) or __version__).replace("-beta.", "b")
+
+
 def default_home():
     """SONO_HOME, else %USERPROFILE%\\Sonomill on Windows and ~/sonomill-home elsewhere.
 

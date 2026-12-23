@@ -640,6 +640,8 @@ def _plain_error(err):
     e = (err or "").lower()
     if "private" in e or "unavailable" in e or "removed" in e:
         return "The video isn't available any more."
+    if "not a bot" in e or "asked this connection to sign in" in e:      # 22 Dec 2026: about the server, not this song
+        return "YouTube isn't letting the server download right now. Request it again later."
     if "sign in" in e or "age" in e:
         return "YouTube wants a signed-in account for this one."
     if "preview" in e or "go+" in e or "locked" in e:

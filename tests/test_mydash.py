@@ -262,6 +262,16 @@ class NowPlayingTest(unittest.TestCase):
         self.assertTrue(n["playing"])
         self.assertEqual((n["id"], n["title"], n["cover"], n["player"]), ("s1", "Low Tide", "al-1", "AmpSonic"))
 
+    def test_a_song_paused_long_ago_is_not_playing(self):
+        """23 Dec 2026: Navidrome keeps a paused song in its list, so Home said "Playing now" while the admin page didn't."""
+        sub = mock.Mock()
+        entry = {"id": "s1", "title": "Low Tide", "artist": "Mara Vell", "username": "lis", "duration": 271}
+        for ago, playing in ((0, True), (5, True), (6, False), (40, False)):
+            sub.call.side_effect = lambda view, **kw: {"nowPlaying": {"entry": [dict(entry, minutesAgo=ago)]}} if view.startswith("getNow") else {}
+            self.assertEqual(mydash.now(dict(USER), sub, browser=(None, None))["playing"], playing, ago)
+        entry.pop("duration")
+        self.assertTrue(mydash.now(dict(USER), sub, browser=(None, None))["playing"], "no length known: left as Navidrome says")
+
     def test_now_falls_back_to_last_album(self):
         sub = mock.Mock()
         def call(view, **kw):

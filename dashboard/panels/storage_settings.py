@@ -3,7 +3,7 @@
 Shows where music, Sonomill's data and the backups live with their free space (read only), and edits the storage guard's
 levels (users.json "storage_guard", diskguard.py) and what the backup keeps (config.json "backup", backup.py). The logic
 lives in sonomill/settings/storage.py. Every save asks first and logs what changed (names, never paths).
-Actions: save {guard: {...}} or {backup: {...}}.
+Actions: save {guard: {...}}, {backup: {...}} or {backup_folder: "D:\\SonomillBackups"}.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -103,4 +103,23 @@ def act(action, body, ctx):
             import admin_alert
             admin_alert.notify(ctx, " and ".join(what))
         return 200, {"ok": True, "message": "Saved. The next backup uses it.", "data": S.current()}
+    if isinstance(body.get("backup_folder"), str):             # 22 Dec 2026 (from the fresh-install test)
+        place = cur["place"]
+        if place["fixed"]:
+            return 400, {"error": "Docker sets the backup folder: change SONO_BACKUP_DIR in .env." if place["fixed"] == "docker" else
+                         "SONO_BACKUP_REPOSITORY sets the backup folder. Change it there."}
+        try:
+            new = S.clean_backup_folder(body["backup_folder"], getattr(ctx, "is_local", False))
+        except ValueError as e:
+            return 400, {"error": str(e)}
+        if not place["online"] and _P(new) == _P(place["folder"]):
+            return 200, {"ok": True, "message": "Backups already go there.", "data": cur}
+        same = " It's on the same disk as your music, so one broken disk still loses both." if S._same_disk(new, S.sonopaths.LIB) else ""
+        ctx.need_confirm(body, "Put backups in %s?%s The next backup starts a new set there. Backups you already have stay where "
+                               "they are, and the backup password stays the same." % (new, same))
+        S.save_backup_folder(new)
+        ctx.log("backup folder changed")
+        import admin_alert
+        admin_alert.notify(ctx, "where backups go")
+        return 200, {"ok": True, "message": "Saved. The next backup goes there.", "data": S.current()}
     return 400, {"error": "Nothing to save."}

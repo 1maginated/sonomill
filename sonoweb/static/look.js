@@ -12,12 +12,11 @@
 // - A phone picture: screens up to 720 px wide show it when "Your picture" is the wallpaper (--wall-m, style.css).
 // - The five colours picked from the wallpaper are tokens --tone-1 .. --tone-5 (with data-tones on <html>), used for the
 //   glass edge, the focus ring and a light card wash only (style.css). Never the brand red.
-// - 20 Dec 2026 (roadmap 59): in light mode the white wash over the wallpaper is only as strong as the picture needs.
-//   scrimA() reads the picture's darker parts and sets --scrim-a (style.css), so a bright picture keeps its colours and
-//   a dark one still gets enough white behind the page's dark text.
-// - 22 Dec 2026 (roadmap 59): on a mostly dark picture, light mode writes the words that sit straight on it ("Made for you",
-//   "Mixes") in white and leaves the wash out (data-wall-dark, style.css), instead of dark words on a greyed picture. In
-//   dark mode a bright picture gets a stronger dark wash (--dim-a), so the light words read there too.
+// - 23 Dec 2026 (roadmap 59): the picture itself is shown as it is. Until then a wash over the whole picture made the words on
+//   it readable, and any picture a little brighter than "mostly dark" got up to 52% white while the built-in ones got 0 to 21%.
+//   Now fit() works out, from the part this screen shows, whether white or near-black words read better on it, how strong the
+//   small backing right behind those words has to be (often none), and how full the glass cards' fill has to be. Each strength
+//   follows the picture smoothly. Dark mode dims every picture the same.
 // No inline styles: the page's CSP allows style-src 'self' only, so values go through element.style.setProperty.
 "use strict";
 (function () {
@@ -75,44 +74,43 @@
     }
     root.toggleAttribute("data-tones", pick.length > 0);
   }
-  // The picture's relative luminance (WCAG's formula) at a share of its pixels [r, g, b, ...], darkest first.
   const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-  const grey = (l) => 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * Math.pow(l, 1 / 2.4) - 0.055);
-  function lumAt(px, share) {
-    const lum = px.map((p) => 0.2126 * lin(p[0]) + 0.7152 * lin(p[1]) + 0.0722 * lin(p[2])).sort((a, b) => a - b);
-    return lum[Math.floor(lum.length * share)];
-  }
   // [x, y, width, height] of the part of a w by h picture that `center / cover` shows on a W by H screen.
   function shown(w, h, W, H) {
     if (!(w > 0 && h > 0 && W > 0 && H > 0)) return [0, 0, w || 1, h || 1];
     const k = Math.min(w / W, h / H), sw = W * k, sh = H * k;
     return [(w - sw) / 2, (h - sh) / 2, sw, sh];
   }
-  // White words read (4.5:1) on at least 70% of the picture as it is.
-  const WHITE_WORDS = 0.18;
-  function wallDark(px) { return !!(px && px.length) && lumAt(px, 0.7) <= WHITE_WORDS; }
-  // How much white the light-mode wash needs under dark words (0.08 to 0.58): enough that the darker parts (30% of the
-  // pixels) reach SCRIM_TARGET, which keeps the page's near-black text above 4.5:1 there. A bright picture gets the least.
-  // 22 Dec 2026: the browser mixes the wash with the picture in screen values, not in luminance. Working it out in luminance
-  // gave a dark picture about half the white it needed, so its headings came out at 2.1:1.
-  const SCRIM_TARGET = 0.24, SCRIM_MIN = 0.08, SCRIM_MAX = 0.58, WASH = 244;
-  function scrimA(px) {
-    if (!px || !px.length) return null;
-    const g = grey(lumAt(px, 0.3)), t = grey(SCRIM_TARGET);
-    const a = g >= t ? SCRIM_MIN : Math.ceil(100 * (t - g) / (WASH - g)) / 100;
-    return Math.max(SCRIM_MIN, Math.min(SCRIM_MAX, a));
+  // Everything below reads at 4.5:1 or better (WCAG). `over` is laid on each pixel the way a browser mixes it: in screen values.
+  const mix = (p, over, a) => over.map((o, i) => a * o + (1 - a) * p[i]);
+  const lumOf = (p) => 0.2126 * lin(p[0]) + 0.7152 * lin(p[1]) + 0.0722 * lin(p[2]);
+  // The least strength (0 to 1, in hundredths) of a layer `over` that makes `text` read on this share of the picture's pixels.
+  function strength(px, text, over, share) {
+    const t = lumOf(text), dark = t < 0.18, edge = dark ? 4.5 * (t + 0.05) - 0.05 : (t + 0.05) / 4.5 - 0.05;
+    const reads = (a) => px.filter((p) => { const l = lumOf(mix(p, over, a)); return dark ? l >= edge : l <= edge; }).length >= share * px.length;
+    let lo = 0, hi = 100;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (reads(m / 100)) hi = m; else lo = m + 1; }
+    return lo / 100;
   }
-  // Dark mode, the other way round: how strong the dark wash (rgb(12 12 14)) at the top of the screen has to be for the light
-  // words to read at 4.5:1 on 70% of the picture. 0.42 is the usual one, and only a bright picture needs more.
-  function dimA(px) {
+  // The same colours are in style.css: the words, their backing (WORD_*), the dark wash (DIM, .30 at the top) and the cards.
+  const INK = [21, 21, 21], WHITE = [255, 255, 255], WORD_LIGHT = [244, 244, 244], DIM = [12, 12, 14], DIM_A = 0.30;
+  const ON_WALL = 0.85, ON_CARD = 0.75;        // the cards blur the picture behind them, so its few darkest or lightest spots even out
+  function fit(px) {
     if (!px || !px.length) return null;
-    const g = grey(lumAt(px, 0.7)), t = grey(0.15);
-    return Math.max(0.42, Math.min(0.70, g <= t ? 0 : Math.ceil(100 * (g - t) / (g - 12)) / 100));
+    const night = px.map((p) => mix(p, DIM, DIM_A));
+    const ink = strength(px, INK, WORD_LIGHT, ON_WALL), white = strength(px, WHITE, DIM, ON_WALL);
+    return { white: white < ink, words: Math.min(white, ink), wordsDark: strength(night, [241, 241, 241], DIM, ON_WALL),
+      card: Math.max(0.42, strength(px, [71, 71, 71], WHITE, ON_CARD)), cardDark: Math.max(0.46, strength(night, [166, 170, 176], [34, 32, 32], ON_CARD)) };
   }
-  function plainWords() { ["--scrim-a", "--dim-a"].forEach((n) => root.style.removeProperty(n)); root.removeAttribute("data-wall-dark"); }
+  const FIT = { "--word-a": "words", "--word-dark-a": "wordsDark", "--card-a": "card", "--card-dark-a": "cardDark" };
+  function setFit(f) {                         // without one (a picture the browser can't read) style.css keeps a plain wash
+    for (const n in FIT) if (f) root.style.setProperty(n, String(f[FIT[n]])); else root.style.removeProperty(n);
+    root.toggleAttribute("data-wall-read", !!f);
+    root.toggleAttribute("data-wall-dark", !!f && f.white);
+  }
   function tint(url) {
     const seq = ++tintSeq;
-    if (!url) { root.style.removeProperty("--tint"); plainWords(); tones([]); return; }
+    if (!url) { root.style.removeProperty("--tint"); setFit(null); tones([]); return; }
     const img = new Image();
     img.onload = () => {
       if (seq !== tintSeq) return;                   // the wallpaper changed again while this one loaded
@@ -125,9 +123,7 @@
         x.drawImage(img, ...shown(img.naturalWidth, img.naturalHeight, window.innerWidth, window.innerHeight), 0, 0, 24, 16);
         const v = x.getImageData(0, 0, 24, 16).data, seen = [];
         for (let i = 0; i < v.length; i += 4) seen.push([v[i], v[i + 1], v[i + 2]]);
-        root.style.setProperty("--scrim-a", String(scrimA(seen)));
-        root.style.setProperty("--dim-a", String(dimA(seen)));
-        root.toggleAttribute("data-wall-dark", wallDark(seen));
+        setFit(fit(seen));
         px.sort((a, b) => b[3] - a[3]);
         const top = px.slice(0, Math.ceil(px.length / 3)), avg = (k) => Math.round(top.reduce((s, p) => s + p[k], 0) / top.length);
         root.style.setProperty("--tint", `rgb(${avg(0)} ${avg(1)} ${avg(2)})`);
@@ -137,7 +133,7 @@
         document.querySelectorAll("[data-swatches]").forEach((el) => {
           el.replaceChildren(...pick.map((p) => { const i = document.createElement("i"); i.style.setProperty("background", `rgb(${p[0]} ${p[1]} ${p[2]})`); return i; }));
         });
-      } catch (e) { plainWords(); tones([]); /* a picture the browser can't read keeps the neutral glass and wash */ }
+      } catch (e) { setFit(null); tones([]); /* a picture the browser can't read keeps the neutral glass and wash */ }
     };
     img.src = url;
   }
@@ -265,7 +261,7 @@
 
   // the Appearance card on the You page (home.js and app.js call this with an empty element)
   window.SonoLook = {
-    _scrimA: scrimA, _dimA: dimA, _wallDark: wallDark, _shown: shown,   // for the tests (tests/test_look_scrim.py)
+    _fit: fit, _shown: shown,   // for the tests (tests/test_look_scrim.py)
     // switch to this listener's look ("" = signed out: the plain default look, and the device forgets who was here)
     use(name) {
       name = String(name || "");

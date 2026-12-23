@@ -352,6 +352,7 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .st-folders { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
 .st-folders li { display: grid; grid-template-columns: minmax(8em, auto) minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline; }
 .st-path { overflow-wrap: anywhere; color: var(--text-2); }
+.st .wk-inline input.st-bk-folder { max-width: 32em; width: 100%; }
 .st .wk-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .st .wk-num input.inp { width: 5.5em; }
 .st .wk-num .faint { white-space: nowrap; }

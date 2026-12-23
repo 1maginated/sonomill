@@ -170,8 +170,10 @@ SERVICES = {
 # Logins kept as files (cookies). Their paths live in config.json; they are full logins, so only the owner changes them.
 COOKIE_SETTINGS = {
     "ytdlp_cookies": {"label": "YouTube cookies", "path": ("ytdlp_cookies",),
-                      "what": "A browser name (firefox, chrome, edge ...) or a cookies.txt file, for age-restricted or members-only "
-                              "videos and fewer bot checks. Empty = no cookies (Docker: a cookies.txt in the home folder).",
+                      "what": "A browser name (firefox, chrome, edge ...) or a cookies.txt file, for private playlists, age-restricted "
+                              "videos, and when YouTube asks to \"confirm you're not a bot\". Empty = no cookies (Docker: a "
+                              "cookies.txt in the home folder). A cookie is a full login to that account, and YouTube may restrict "
+                              "an account used for downloading, so don't use your main one.",
                       "get_url": "https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp"},
     "soundcloud_cookies": {"label": "SoundCloud cookies", "path": ("sources", "soundcloud_cookies"),
                            "what": "Optional cookies.txt for SoundCloud (Go+ or private links you can play).",
@@ -357,7 +359,7 @@ def validate(name, value):
         raise ValueError("That does not look like a key: it is too long or has line breaks in it.")
     if SERVICES[name]["kind"] == "contact" and not _CONTACT.match(v):
         raise ValueError("Use an e-mail address (you@example.com) or a web address that starts with https://.")
-    if SERVICES[name]["kind"] == "secret" and " " in v:
+    if SERVICES[name]["kind"] == "secret" and " " in v and name != "backup_repository":     # a folder may have a space in it
         raise ValueError("Keys have no spaces. Check that only the key was copied.")
     shape = SHAPES.get(name)
     if shape and not shape[0].match(v):
@@ -391,6 +393,12 @@ def set_value(name, value):
         d["_note"] = "Sonomill keys and contacts (Settings > Services and keys). Private: never commit or share this file."
         _write_store(d)
     return v
+
+
+def updated():
+    """{name: unix time} of the last save or removal here, for "was it tested since?" questions."""
+    d = _read_store().get("_updated")
+    return d if isinstance(d, dict) else {}
 
 
 def clear(name):

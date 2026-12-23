@@ -25,7 +25,7 @@ from pathlib import Path
 
 import sonomill.fetch  # noqa: F401,E402  (puts the app folder, where sonopaths.py lives, on the import path)
 import sonopaths
-from sonomill.fetch import sources
+from sonomill.fetch import sources, ytwait
 from sonomill.core import durable, users  # noqa: E402
 from sonomill.core.durable import replace_retry  # noqa: E402
 
@@ -36,6 +36,7 @@ TRIAL = LIB / "Discovery Trial"
 ARCHIVE = sources.ARCHIVE
 FAIL_FILE = MUSIC / "sync-failures.json"
 LOG = MUSIC / "sync.log"
+STATUS_FILE = MUSIC / "sync-status.json"     # what the last run did, for Get started: write_status()
 GYM_FILE = MUSIC / "gym-playlist-ids.txt"
 GYM_SHORT = MUSIC / "gym-short-read.txt"
 STATE_FILE = sonopaths.DIGEST / "discovery" / "state.json"
@@ -46,6 +47,7 @@ DEAD = ("Video unavailable", "Private video", "has been removed", "terminated", 
 
 
 def log(msg):
+    msg = msg.replace("\u2019", "'")   # yt-dlp's curly apostrophe turns into three odd characters in Windows PowerShell 5.1
     try:
         MUSIC.mkdir(parents=True, exist_ok=True)
         if LOG.exists() and LOG.stat().st_size > 1_000_000:
@@ -55,6 +57,35 @@ def log(msg):
     except OSError:
         pass
     print(msg, flush=True)
+
+
+def write_status(state, **kw):
+    """{"t", "state": "reading" | "downloading" | "done", "total", "ok", "failed", "given_up", "error"} for Get started
+    (22 Dec 2026, from the fresh-install test: two failed downloads showed as "No songs downloaded yet"). Only a help."""
+    try:
+        tmp = STATUS_FILE.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(dict(kw, t=int(time.time()), state=state)), encoding="utf-8")
+        replace_retry(tmp, STATUS_FILE)
+    except OSError:
+        pass
+
+
+def last_status():
+    try:
+        d = json.loads(STATUS_FILE.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def try_again():
+    """Get started's "Start it now": songs given up on get one more try, and YouTube's wait ends for one try."""
+    ytwait.press()
+    try:
+        fails = {k: min(int(v), MAX_TRIES - 1) for k, v in json.loads(FAIL_FILE.read_text(encoding="utf-8")).items()}
+        FAIL_FILE.write_text(json.dumps(fails, indent=1), encoding="utf-8")
+    except (OSError, ValueError, AttributeError):
+        pass
 
 
 def _wait(lo, hi):
@@ -201,7 +232,12 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
         # A new install before its first playlist: nothing to do, not a failure (the dashboard would turn red every 8 min).
         print("No playlist link for %s in users.secrets.json yet; add one to start syncing." % users.OWNER_UID)
         return 0
+    before = last_status()
+    if not dry and MUSIC.is_dir():
+        write_status("reading", **{k: before[k] for k in ("total", "ok", "failed", "given_up", "error") if k in before})
     reads, bad = read_all(srcs, dry=dry, yt=yt, budget_s=budget_s)
+    if not reads and not dry and MUSIC.is_dir():
+        write_status("done")
     if not reads:
         return 1 if bad else 0                   # nothing readable is a failure (Get started shows why); a held read isn't
     have = sources._have()
@@ -248,14 +284,22 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
         fails = {k: int(v) for k, v in json.loads(FAIL_FILE.read_text(encoding="utf-8")).items()}
     except (OSError, ValueError, AttributeError):
         pass
-    todo = [i for i in wanted if i not in have and fails.get(i, 0) < MAX_TRIES]
-    if not todo:
+    if ytwait.second_chance(users.OWNER_UID, fails, MAX_TRIES):
+        log("Songs given up on earlier get one more try.")
+        FAIL_FILE.write_text(json.dumps(fails, indent=1), encoding="utf-8")
+    missing = [i for i in wanted if i not in have]
+    todo = [i for i in missing if fails.get(i, 0) < MAX_TRIES]
+    left_out = len(missing) - len(todo)
+    if not todo or ytwait.left(bool(sonopaths.ytdlp_cookie_args())):       # nothing new, or YouTube's wait isn't over yet
         write_lists(srcs)
+        write_status("done", total=len(todo), ok=0, failed=0, given_up=left_out,
+                     error=(before.get("error") or "") if missing else "")
         return 0
     log("Found %d new song(s) in %d playlist(s)." % (len(todo), len(reads)))
 
-    ok = 0
+    ok, bad_songs, last_err = 0, 0, ""
     for i in todo:
+        write_status("downloading", total=len(todo), ok=ok, failed=bad_songs, given_up=left_out, error=last_err)
         left = budget_s - (time.time() - t0)
         if left < 60:                    # a download needs room; the scheduler stops the whole run at 600 s
             log("Time budget of %d s used; the rest waits for the next run." % budget_s)
@@ -281,7 +325,15 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
                 fails.pop(i, None)
                 discovery_promote(i, have)
                 lo, hi = 5, 15
+            elif ytwait.is_waiting(err):         # YouTube's check is about this connection: no song loses a try, and the run stops
+                last_err = err
+                rest = ytwait.left(bool(sonopaths.ytdlp_cookie_args()))
+                log("YouTube wants this connection to sign in, so downloads stop here and no song loses a try.%s See Settings, "
+                    "Services and keys, YouTube cookies." % (" Next try after %s." % time.strftime("%H:%M", time.localtime(
+                        time.time() + rest)) if rest else ""))
+                break
             else:
+                bad_songs, last_err = bad_songs + 1, err
                 if any(w in err for w in DEAD):
                     fails[i], kind, lo, hi = MAX_TRIES, "dead", 2, 2
                 else:
@@ -294,6 +346,8 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
             _unlock(lk)
     log("Downloaded %d of %d." % (ok, len(todo)))
     write_lists(srcs)
+    given = sum(1 for i in missing if i not in have and fails.get(i, 0) >= MAX_TRIES)
+    write_status("done", total=len(todo), ok=ok, failed=bad_songs, given_up=given, error=last_err)
     return 0
 
 

@@ -221,10 +221,11 @@ Open `http://127.0.0.1:4533` and create the first account. It is the server's ad
 sonomill run
 ```
 
-Open `http://127.0.0.1:4540` on the same computer. **Settings > Get started** opens by itself on a new install. Sign in there
-with the account from step 3, paste your playlist link and press **Start it now**: the first songs show in Navidrome a few
-minutes later. **Settings > Startup** (or `sonomill service install`) starts Sonomill when you sign in to the computer,
-without a window, so you can close this one then.
+After a minute or two it says "Sonomill is running", or why it couldn't start. Open `http://127.0.0.1:4540` on the same
+computer. **Settings > Get started** opens by itself on a new install. Sign in there with the account from step 3, paste
+your playlist link and press **Start it now**: the first songs show in Navidrome a few minutes later. **Settings >
+Startup** (or `sonomill service install`) starts Sonomill when you sign in to the computer, without a window, so you can
+close this one then.
 
 `sonomill stop` stops Sonomill, and so does **System > Machines > Stop Sonomill**. `sonomill start` starts it without a window. On
 Windows, `sonomill shortcuts install` (or **Settings > Startup**) puts a Sonomill icon on the desktop and in the Start menu: it opens the
@@ -417,7 +418,7 @@ The scheduler picks the change up within a minute. Triggers: `every` ("30m"), `d
 |---|---|
 | A container is not "healthy" in `docker compose ps` | `docker compose logs --tail 100 <name>`. Most often a folder in `.env` is wrong or not shared with Docker Desktop. |
 | No songs appear | `docker compose exec scheduler python scheduler.py now library-sync` and read its output; job logs are in `digest/scheduler/` in the home folder. Check the playlist link in `users.secrets.json`. |
-| YouTube asks to "confirm you're not a bot" or a video is age-restricted | Export cookies (see step 5) and set `SONO_YTDLP_COOKIES`. |
+| YouTube asks to "confirm you're not a bot" or a video is age-restricted | It often passes by itself: Sonomill waits, tries again less and less often, and no song is lost. If it keeps happening, or for an age-restricted video, set YouTube cookies: in **Settings > Services & keys > YouTube cookies** (a browser name such as `firefox`, or the path of a `cookies.txt`), or with Docker as in step 5. A cookie is a full login to that account, and YouTube may restrict an account used for downloading, so don't use your main one. |
 | The listener page says "admin dashboard is not running" | `docker compose restart dashboard`, then `docker compose logs dashboard`. |
 | Phone can't connect from outside | Follow one recipe in [docs/EXPOSURE.md](docs/EXPOSURE.md); `127.0.0.1` in `SONO_BIND_IP` means this computer only. |
 | Backups fail | `docker compose exec scheduler sonomill script backup.py status`, then [docs/BACKUPS.md](docs/BACKUPS.md). A "wrong password" means the saved password is not the one this backup was made with. |

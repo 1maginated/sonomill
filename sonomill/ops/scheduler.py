@@ -34,7 +34,7 @@ which the dashboard's Scheduled tasks panel and feedhealth.py read. Job output g
     python scheduler.py now <job> [--dry-run]                   run one job now in this console and print what it did
     python scheduler.py status                                  the status file in short
 """
-import argparse, copy, datetime as _dt, json, os, re, signal, subprocess, sys, threading, time
+import argparse, copy, datetime as _dt, json, os, re, signal, subprocess, sys, threading, time, urllib.request
 from pathlib import Path
 
 import sonomill.ops  # noqa: E402  (puts the app folder on the import path)
@@ -319,8 +319,12 @@ def _kill_tree(proc):
             pass
 
 
+STOPPED = 130            # a step that ended because Sonomill was stopped: not a failure, and never the job's last result
+
+
 def run_process(argv, timeout, env=None, out=None, stop=None):
-    """Runs argv with a hard time limit. -> (exit code, last lines of output). 124 on timeout, like the old wrappers."""
+    """Runs argv with a hard time limit. -> (exit code, last lines of output). 124 on timeout, like the old wrappers; STOPPED
+    when Sonomill itself is being stopped (23 Dec 2026: Ctrl+C left two red "exit 124" rows on Health)."""
     kw = {}
     if IS_WIN:
         kw["creationflags"] = 0x08000000 | 0x00000200      # no window, own process group
@@ -351,12 +355,22 @@ def run_process(argv, timeout, env=None, out=None, stop=None):
             proc.wait()
             t.join(5)
             proc.stdout.close()
-            why = "stopped after %d s (time limit)" % timeout if not (stop and stop.is_set()) else "stopped (scheduler shutting down)"
-            return 124, why + (": " + " | ".join(l for l in tail[-2:] if l.strip()) if tail else "")
+            ended = bool(stop and stop.is_set())
+            why = "stopped after %d s (time limit)" % timeout if not ended else "stopped (scheduler shutting down)"
+            return STOPPED if ended else 124, why + (": " + " | ".join(l for l in tail[-2:] if l.strip()) if tail else "")
         time.sleep(0.2)
     t.join(5)
     proc.stdout.close()
     return proc.returncode, " | ".join(l for l in tail[-3:] if l.strip())
+
+
+def _uptime(url):
+    """How many seconds the dashboard that answers at url/healthz has been up; None when nothing answers."""
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url + "/healthz", timeout=3) as r:
+            return int(json.loads(r.read(10_000))["uptime"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def _others(feature):
@@ -449,18 +463,21 @@ def run_job(job, dry=False, echo=False, stop=None, runner=None):
             for attempt in range(1, tries + 1):
                 c, tail = runner(argv, step.get("timeout", 600), env, lambda l, lb=label: log("  %s> %s" % (lb, l)), stop)
                 log("%s: exit %s in %.0fs%s%s" % (label, c, time.time() - t0, " (try %d)" % attempt if tries > 1 else "",
-                                                   (": " + tail) if tail else ""))
+                                                   (": " + tail[:160]) if tail else ""))     # every line is above already
                 if c == 0 or attempt == tries or (stop and stop.is_set()):
                     break
                 waited = 0
                 while waited < float(retry.get("wait", 300)) and not (stop and stop.is_set()):
                     time.sleep(1); waited += 1
-            if c == 124:
+            if c in (124, STOPPED):
                 for lk in step.get("locks") or []:
                     try:
                         (HERE / lk).unlink()
                     except OSError:
                         pass
+            if c == STOPPED:
+                results.append({"step": label, "state": "stopped", "secs": round(time.time() - t0, 1)})
+                break
             okx = [int(x) for x in step.get("ok_exits") or [0]]
             state = "ok" if c == 0 else ("not ready" if c in okx else "failed")
             results.append({"step": label, "state": state, "exit": c, "secs": round(time.time() - t0, 1)})
@@ -475,6 +492,16 @@ def run_job(job, dry=False, echo=False, stop=None, runner=None):
 # ------------------------------------------------------------------------------------------------ status
 def _now():
     return _dt.datetime.now().replace(microsecond=0).isoformat()
+
+
+def failure_text(name, job):
+    """One plain sentence for a job whose last run failed, for Health and the phone."""
+    failed = [str(s.get("step")) for s in job.get("steps") or [] if s.get("state") in ("failed", "crashed")]
+    c = job.get("last_exit")
+    what = {124: "took too long and was stopped", 127: "couldn't start"}.get(c, "failed (code %s)" % c)
+    when = str(job.get("last_end") or "")[11:16]
+    return "%s %s%s%s. The log is on System > Jobs." % (job.get("title") or name, what, " at %s" % when if when else "",
+                                                       ", in the step %s" % ", ".join(failed) if failed else "")
 
 
 def set_status(name, **kw):
@@ -596,6 +623,16 @@ def _record(name, code, results, secs):
 
 
 # ------------------------------------------------------------------------------------------------ the daemon
+def _listener_page():
+    """The listener page's address on this computer, "" when it is off or can't be read."""
+    try:
+        from sonomill.settings import exposure
+        p = exposure.page_address()
+        return "http://127.0.0.1:%s/sonomill/" % p["port"] if p["enabled"] and p["host"] in ("127.0.0.1", "localhost", "0.0.0.0", "") else ""
+    except Exception:
+        return ""
+
+
 class Scheduler:
     def __init__(self, services=True, timed=True, skip=()):
         self.services, self.timed, self.skip = services, timed, set(skip)
@@ -627,6 +664,9 @@ class Scheduler:
             code, results = run_job(job, stop=self.stop)
         except Exception as e:
             code, results = 1, [{"step": "-", "state": "crashed", "why": str(e)[:200]}]
+        if any(r.get("state") == "stopped" for r in results):      # Sonomill is being stopped: the last real result stays
+            set_status(name, state="stopped", next_run=None)
+            return
         _record(name, code, results, time.time() - t0)
         nxt = None
         try:
@@ -669,9 +709,41 @@ class Scheduler:
                 break
             fails = 0 if time.time() - t0 > 600 else fails + 1     # ran 10 min: a fresh start, not a crash loop
             wait = SERVICE_BACKOFF[min(fails, len(SERVICE_BACKOFF) - 1)]
-            set_status(name, state="restarting", last_end=_now(), last_exit=c, restarts=fails, next_run="in %d s" % wait)
+            set_status(name, state="restarting", last_end=_now(), last_exit=c, restarts=fails, next_run="in %d s" % wait,
+                       why=(tail or "")[-300:])
             halt.wait(wait)
         set_status(name, state="stopped", last_end=_now())
+
+    def _announce(self, say=None, uptime=None, every=1.0, slow=120):
+        """23 Dec 2026 (fresh-install test): `sonomill run` printed its job names and then nothing, so it looked stuck. Says when
+        the dashboard can be opened, or why it can't. A dashboard that has been up longer than this program is another Sonomill
+        on the same port; ours then stops with "Port 4540 is busy", and that is what gets said."""
+        say = say or (lambda text: print(text, flush=True))
+        url = "http://127.0.0.1:%s" % os.environ.get("DASH_PORT", "4540")
+        uptime = uptime or (lambda: _uptime(url))
+        name, t0, told = "dashboard", time.time(), set()
+        log_file = LOG_DIR / (name + ".log")
+        say("Starting Sonomill. The first time can take a minute or two ...")
+        while not self.stop.is_set():
+            st = _status["jobs"].get(name) or {}
+            up = uptime() if name in self.svc_running else None
+            if up is not None and up <= time.time() - t0 + 5:
+                say("\nSonomill is running. Open %s on this computer." % url)
+                page = _listener_page()
+                if page:
+                    say("Your listener page, for you and anyone you invite: %s" % page)
+                if sys.stdout and sys.stdout.isatty():
+                    say("Keep this window open: closing it, or pressing Ctrl+C, stops Sonomill.")
+                return True
+            if st.get("state") == "restarting" and "failed" not in told:
+                told.add("failed")
+                say("\nThe dashboard didn't start: %s" % (st.get("why") or "it stopped with code %s" % st.get("last_exit")))
+                say("Sonomill keeps trying. The details are in %s" % log_file)
+            elif not told and time.time() - t0 > slow:
+                told.add("slow")
+                say("\nThe dashboard doesn't answer yet. Sonomill keeps trying. The details are in %s" % log_file)
+            self.stop.wait(every)
+        return False
 
     @staticmethod
     def _fingerprint(job):
@@ -820,6 +892,8 @@ class Scheduler:
             except (ValueError, OSError):
                 pass
         print("scheduler: %d jobs loaded (%s)" % (len(self.jobs), ", ".join(sorted(self.jobs))), flush=True)
+        if "dashboard" in self.service_threads:
+            threading.Thread(target=self._announce, name="announce", daemon=True).start()
         take_stop()                                    # one left from before this start
         while not self.stop.is_set():
             self.stop.wait(1)

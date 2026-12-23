@@ -323,6 +323,8 @@
     const max = Math.max(1, ...days.map((d) => d[1]));
     const spark = days.length ? `<div class="spark" role="img" aria-label="Plays per day, last 14 days: ${days.map((d) => d[1]).join(", ")}">${days.map((d) =>
       `<i data-v="${d[1] / max}" class="${d[1] < max * .35 ? "lo" : ""}" data-tip="${h(new Date(d[0] + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }))}: ${nf(d[1])} plays"></i>`).join("")}</div>` : "";
+    const mins = ok && n.age_s != null ? Math.round(n.age_s / 60) : null;      // 23 Dec 2026: it always said "a minute ago"
+    const counted = mins == null ? "" : mins < 1 ? "counted just now" : `counted ${nf(mins)} min ago`;
     const rows = [];
     if (ok && n.library_songs != null) {
       const left = n.in_sources != null && n.on_disk != null ? Math.max(0, n.in_sources - n.on_disk) : 0;
@@ -335,7 +337,7 @@
     if (sr && sr.skip_rate != null) rows.push([pct(sr.skip_rate), "of songs skipped, as of last night"]);
     if (sr && (sr.artists || []).length) rows.push([sr.artists[0].artist, `your most played artist, ${nf(sr.artists[0].plays)} plays`]);
     return `<article class="weekcard glass rise" aria-labelledby="hWeekT">
-      <div class="hhead"><h2 id="hWeekT">Your week</h2><span class="muted small">counted until a minute ago</span></div>
+      <div class="hhead"><h2 id="hWeekT">Your week</h2><span class="muted small">${counted}</span></div>
       <div class="weekbig"><b class="big" data-count="${p7 ?? ""}">${p7 == null ? "–" : nf(p7)}</b><span class="muted">plays in your music apps, last 7 × 24 hours,<br>${h(cmp)}</span></div>${loading(n) ? `<span class="sr" aria-busy="true">Loading</span>` : ""}
       ${spark}${spark ? `<p class="small muted">Bars: plays per day, counted last night, browser plays included.</p>` : ""}
       ${rows.length ? `<dl class="facts">${rows.map(([k, v]) => `<dt>${h(k)}</dt><dd>${h(v)}</dd>`).join("")}</dl>` : ""}
