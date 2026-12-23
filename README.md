@@ -68,8 +68,8 @@ What playlist sync does to a song:
 
 - **Docker** (recommended): Docker Engine with Compose on Linux or a NAS, or Docker Desktop on Windows/macOS. Nothing else:
   Python, yt-dlp and ffmpeg are in the image.
-- **Or pipx**, for Windows users who will not install Docker: Python 3.11 or newer, ffmpeg (`winget install Gyan.FFmpeg`),
-  and Navidrome running however you like.
+- **Or pipx**, for Windows users who will not install Docker: Git, Python 3.11 or newer, ffmpeg and restic, and Navidrome
+  running however you like. [INSTALL.md](INSTALL.md#b-pipx-no-docker) has the commands, starting from a clean Windows.
 - Optional: a local model server for tagging and playlist names (LM Studio, Ollama, or the bundled Ollama container, CPU or
   NVIDIA GPU). Everything else runs on the CPU. [INSTALL.md](INSTALL.md#hardware) has a hardware table for each setup.
 - To listen away from home: Tailscale, or your own domain with Caddy or nginx; or keep it on your home network.
@@ -102,8 +102,8 @@ Already have a music library? Read
 Sonomill does to your files. [INSTALL.md](INSTALL.md) has every setting, phone access from outside your home, and each
 step as a command. Releases and their notes are on the [Releases page](https://github.com/1maginated/sonomill/releases).
 
-Without Docker: `pipx install git+https://github.com/1maginated/sonomill`, then `sonomill setup` and `sonomill run`
-(`sonomill service install` starts it at logon).
+Without Docker: [INSTALL.md, section B](INSTALL.md#b-pipx-no-docker) goes from a clean Windows or Linux to the first song with
+`pipx install git+https://github.com/1maginated/sonomill`, `sonomill setup` and `sonomill run`.
 
 ## How it fits together
 

@@ -155,42 +155,86 @@ the sync runs every 8 minutes by itself (`python scheduler.py list` shows every 
 
 ## B. pipx (no Docker)
 
-Windows (PowerShell):
+**1. Install the tools.** Windows (PowerShell; `winget` comes with Windows 11 and current Windows 10):
 
 ```powershell
-winget install Python.Python.3.13 Gyan.FFmpeg restic.restic Rclone.Rclone
-py -3.13 -m pip install --user pipx
-py -3.13 -m pipx ensurepath   # then close PowerShell and open a new one
-pipx install git+https://github.com/1maginated/sonomill
-sonomill setup                # copies the app into %USERPROFILE%\Sonomill (or SONO_HOME) and checks the tools
+winget install -e --id Git.Git --source winget
+winget install -e --id Python.Python.3.13 --source winget
+winget install -e --id Gyan.FFmpeg --source winget
+winget install -e --id restic.restic --source winget
+winget install -e --id Rclone.Rclone --source winget
 ```
 
-Linux: install Python 3.11+, ffmpeg, restic and rclone from your package manager (`sudo apt install python3 pipx ffmpeg
-restic rclone`), then the same `pipx install` and `sonomill setup`. On Linux and macOS the home folder is
-`~/sonomill-home` (installs made before 9 Dec 2026 keep `~/sonomill`), so it never clashes with a `git clone` of this
-repository; `sonomill home` prints it.
+A PowerShell window only knows the programs that were there when it opened, so **close it and open a new one**. Then:
 
-For a tested release instead of the newest code, put its tag at the end:
-`pipx install git+https://github.com/1maginated/sonomill@v0.1.0`.
+```powershell
+py -3.13 -m pip install --user pipx
+py -3.13 -m pipx ensurepath
+```
 
-Then:
+Linux: install Python 3.11+, git, pipx, ffmpeg, restic and rclone from your package manager (`sudo apt install git python3 pipx
+ffmpeg restic rclone`), then run `pipx ensurepath`.
 
-1. Run Navidrome however you like: its own installer ([navidrome.org](https://www.navidrome.org/docs/installation/)) or
-   `docker compose up -d navidrome` from a clone of this repository. Set Navidrome's music folder to the folder Sonomill
-   will scan. By default, that is `<Sonomill home>\music\library`; keep Sonomill's `library` setting and Navidrome's
-   music folder (Docker setting: `ND_MUSICFOLDER`) pointed at the same directory. Turn on Navidrome's nightly database backup
-   (`ND_BACKUP_PATH`, `ND_BACKUP_SCHEDULE`, `ND_BACKUP_COUNT`; the compose file has working values).
-2. Start only the dashboard with `sonomill dashboard`. On the Sonomill computer, open `http://127.0.0.1:4540`.
-   **Settings > Server config** edits the shared `dashboard/config.json`; set `music`, `library`, `nd_data` and, if
-   Navidrome is not at `http://127.0.0.1:4533`, `navidrome_url`.
-3. In another PowerShell window, run `sonomill script set-nd-login.py`. It saves the scripts' Navidrome login and fills
-   your user id into `users.json`.
-4. In **Listeners > People**, use **Change link** on Owner's main source to save your YouTube playlist. The link is kept
-   in Sonomill's private secrets file; you do not need to edit JSON.
-5. Stop the dashboard with Ctrl+C, then run `sonomill now library-sync` for the first sync. Start the full service with
-   `sonomill run`; `sonomill service install` (or the switch on Settings > Startup) starts it at logon on Windows or as
-   a systemd user service on Linux.
-6. Open `http://localhost:4541/sonomill/` for listener features and do the checklist below.
+**2. Install Sonomill.** In another **new** window:
+
+```sh
+pipx install git+https://github.com/1maginated/sonomill
+sonomill setup
+```
+
+`sonomill setup` puts the app in its home folder, creates your settings files and lists the tools; none should say
+MISSING. The home folder is `%USERPROFILE%\Sonomill` on Windows and `~/sonomill-home` on Linux and macOS (installs made before
+9 Dec 2026 keep `~/sonomill`), so it never clashes with a `git clone` of this repository. `sonomill home` prints it, and
+`SONO_HOME` changes it. For a tested release instead of the newest code, put its tag at the end:
+`pipx install git+https://github.com/1maginated/sonomill@v0.3.0`.
+
+**3. Run Navidrome** with these two folders, and Sonomill finds everything by itself:
+
+| | Windows | Linux, macOS |
+|---|---|---|
+| Music folder | `%USERPROFILE%\Sonomill\music\library` | `~/sonomill-home/music/library` |
+| Data folder | `%USERPROFILE%\Sonomill\navidrome-data` | `~/sonomill-home/navidrome-data` |
+
+- **Windows, to keep:** download the `windows_amd64_installer.msi` file from
+  [Navidrome's releases](https://github.com/navidrome/navidrome/releases) and give it the two folders when it asks. Navidrome
+  then starts with Windows. Its settings are in `navidrome.ini` in the folder it was installed to.
+- **Windows, to try it out:** download the `windows_amd64.zip` file from the same page, unpack it, and run this in the
+  unpacked folder. Navidrome runs until you close the window.
+
+  ```powershell
+  $env:ND_MUSICFOLDER = "$HOME\Sonomill\music\library"
+  $env:ND_DATAFOLDER = "$HOME\Sonomill\navidrome-data"
+  .\navidrome.exe
+  ```
+- **Anything else:** [Navidrome's own guide](https://www.navidrome.org/docs/installation/), or
+  `docker compose up -d navidrome` from a clone of this repository.
+
+If Navidrome already uses your library, keep its folders and set the same ones in Sonomill: **Settings > Server config**, `library`, `nd_data` and,
+if Navidrome is not at `http://127.0.0.1:4533`, `navidrome_url`. Turn on Navidrome's nightly database backup as well
+(`ND_BACKUP_PATH`, `ND_BACKUP_SCHEDULE`, `ND_BACKUP_COUNT`; the compose file has working values).
+
+Open `http://127.0.0.1:4533` and create the first account. It is the server's admin.
+
+**4. Start Sonomill** and leave the window open:
+
+```sh
+sonomill run
+```
+
+Open `http://127.0.0.1:4540` on the same computer. **Settings > Get started** opens by itself on a new install. Sign in there
+with the account from step 3, paste your playlist link and press **Start it now**: the first songs show in Navidrome a few
+minutes later. **Settings > Startup** (or `sonomill service install`) starts Sonomill when you sign in to the computer.
+
+Listeners, and you on your phone, use `http://localhost:4541/sonomill/`. Now do the checklist below.
+
+<details><summary>The same from the command line</summary>
+
+1. `sonomill script set-nd-login.py` saves the scripts' Navidrome login and fills your user id into `users.json`.
+2. In **Listeners > People** on `http://127.0.0.1:4540`, use **Change link** on Owner's main source to save your playlist. The
+   link is kept in Sonomill's private secrets file; you do not need to edit JSON.
+3. `sonomill now library-sync` runs one sync. Do this while `sonomill run` is stopped.
+
+</details>
 
 With pipx, leave out `docker compose exec scheduler` in these docs: `python X` becomes `sonomill script X`.
 

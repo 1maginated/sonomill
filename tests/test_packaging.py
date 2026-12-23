@@ -258,6 +258,18 @@ class RepoFilesTest(unittest.TestCase):
         py = dict((a.lower(), b) for a, b in re.findall(r'"([A-Za-z0-9_.\-]+)==([^"]+)"', (REPO / "pyproject.toml").read_text()))
         self.assertEqual(req, py)
 
+    def test_the_windows_steps_install_git_before_pipx_needs_it(self):
+        # 23 Dec 2026: "pipx install git+https://..." stops on a clean Windows without Git, and so does pipx itself in the
+        # window that was open while winget ran.
+        for name in ("INSTALL.md", "site/index.html"):
+            text = (REPO / name).read_text(encoding="utf-8")
+            text = text[text.index("winget install"):]
+            order = [text.index(x) for x in ("Git.Git", "Python.Python.3.13", "py -3.13 -m pip install --user pipx",
+                                             "pipx ensurepath", "pipx install git+https")]
+            self.assertEqual(order, sorted(order), name)
+            self.assertIn("new", text[order[1]:order[2]], name)
+            self.assertIn("new", text[order[3]:order[4]], name)
+
     def test_compose_profiles(self):
         text = (REPO / "docker-compose.yml").read_text(encoding="utf-8")
         nav = text.split("\n  navidrome:\n", 1)[1].split("\n  scheduler:\n", 1)[0]

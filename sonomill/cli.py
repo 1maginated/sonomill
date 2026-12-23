@@ -113,14 +113,15 @@ def setup(home, quiet=False):
         (Path(home) / d).mkdir(parents=True, exist_ok=True)
     if made and not quiet:
         log("\nNext steps:")
-        log("  1. For a new Navidrome, point its music folder at Sonomill's library. If Navidrome already uses your library, "
-            "keep that folder and set Sonomill to the same path.")
-        log("  2. Start only the dashboard with  sonomill dashboard  and open http://127.0.0.1:4540 on this computer.")
-        log("     Settings > Get started opens there by itself and checks each step below as you go.")
-        log("  3. Settings > Server config: set your folders and Navidrome URL, then run  sonomill script set-nd-login.py.")
-        log("  4. Listeners > People: add your main playlist.")
-        log("  5. Stop the dashboard, run  sonomill now library-sync  for the first sync, then  sonomill run  to keep it running.")
-        log("  6. Optional AI: run  sonomill script model_presets.py  to see whether the light models suit this computer.")
+        log("  1. For a new Navidrome, use these two folders, and Sonomill finds everything by itself:")
+        log("       music folder  %s" % (Path(home) / "music" / "library"))
+        log("       data folder   %s" % (Path(home) / "navidrome-data"))
+        log("     If Navidrome already uses your library, keep that folder and set the same path in Settings > Server config.")
+        log("  2. Open Navidrome (http://127.0.0.1:4533) and create its first account.")
+        log("  3. Run  sonomill run,  leave it open, and open http://127.0.0.1:4540 on this computer.")
+        log("     Settings > Get started opens there by itself: your account, your playlist, the first sync, backups.")
+        log("  4. Settings > Startup starts Sonomill with this computer from then on.")
+        log("  5. Optional AI: run  sonomill script model_presets.py  to see whether the light models suit this computer.")
         log("  Full guide: INSTALL.md (pipx section).")
     return st
 

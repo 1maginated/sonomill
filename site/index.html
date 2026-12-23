@@ -946,11 +946,14 @@ cp .env.example .env      <span class="c"># set your music folder, TZ</span>
 docker compose up -d      <span class="c"># Navidrome :4533, listener page :4541</span>
                           <span class="c"># (admins: its Admin tab)</span>
 docker compose exec -it scheduler sonomill script set-nd-login.py</pre></div>
-      <div role="tabpanel" id="p-pipx" aria-labelledby="t-pipx" hidden><pre tabindex="0">winget install Python.Python.3.13 Gyan.FFmpeg
+      <div role="tabpanel" id="p-pipx" aria-labelledby="t-pipx" hidden><pre tabindex="0">winget install Git.Git Python.Python.3.13 Gyan.FFmpeg restic.restic
+                          <span class="c"># then open a new PowerShell</span>
 py -3.13 -m pip install --user pipx
+py -3.13 -m pipx ensurepath
+                          <span class="c"># and another new one</span>
 pipx install git+https://github.com/1maginated/sonomill
 sonomill setup            <span class="c"># copies the app into your home folder</span>
-sonomill run              <span class="c"># scheduler, dashboard, listener page</span>
+sonomill run              <span class="c"># then open http://127.0.0.1:4540</span>
 sonomill service install  <span class="c"># optional: start at logon</span></pre></div>
     </div>
   </div>
