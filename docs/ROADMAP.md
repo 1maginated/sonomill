@@ -924,10 +924,21 @@ with any check still to run on the server named.
     swap by itself. The swap and its Undo were tried on beta 43 (22 Dec) and the main library was right at once.
     *Built 22 Dec* (PR #377): a swap, a rename and the Undo of either reach the listeners' own libraries and the shared
     collections right away. One swap and its Undo with a listener's app open **[PC]**.
-78. Three integrations as ideas (owner, 23 Dec 2026: yes to the roadmap; after 0.4.0). None is researched yet.
+80. Three integrations as ideas (owner, 23 Dec 2026: yes to the roadmap; after 0.4.0). None is researched yet.
     a) iPhone Shortcuts start a mix, for instance on arriving at the gym; works best with a player.
     b) AniList as a taste source beside MyAnimeList (42c).
     c) A Discord status that shows what you're playing. (Could)
+82. Release Radar (owner, 23 Dec 2026: "a playlist called like Release Radar that maybe encapsulates all the new songs by
+    artists that you listen to"; after 0.4.0). A playlist for each listener with new releases by the artists they play,
+    in any music app. It can be switched off, since the songs take storage. It builds on item 53, which already follows
+    artists by hand, lists their releases and gets them, but only on the admin side and with no playlist. Needed: the
+    artists come from each listener's own plays, a limit on songs and storage, and a rule for when old ones leave. It
+    needs no player of our own. Done when a new song by an artist a listener plays shows up there by itself. (Should)
+83. Wrapped (owner, 23 Dec 2026: "our own version", with trends "even deeper"; after 0.4.0). Each listener's own look back
+    at their year, maybe every six months too, and a smaller one each month. It builds on the "so far" month card on the
+    listener page's Home, which already counts plays, time, new songs, comebacks and the artist who climbed most. Needed:
+    a finished month kept to look back at, the year's trends, and a page to go through them. Only the listener sees
+    theirs. It needs no player of our own. Done when a listener can open last month and their year. (Should)
 57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs
     it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
     (Navidrome's players already cover phones). The owner says keep out or plan it.
