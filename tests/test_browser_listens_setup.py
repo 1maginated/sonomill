@@ -129,6 +129,11 @@ class TakesPlays(Page):
         self.assertEqual(self.ask("OPTIONS", "/api/me")[0], 404)
         self.assertNotIn("Access-Control-Allow-Origin", self.headers)
 
+    def test_too_big_is_answered_not_cut_off(self):
+        """Refusing without reading the body reset the connection, so the browser never saw why."""
+        for size in (500_001, 5_000_000):
+            self.assertEqual(self.ask("POST", "/listen/", {"x": "y" * size}, headers={"Authorization": "Token " + "a" * 32})[0], 413, size)
+
     def test_too_big_and_receiver_off(self):
         self.assertEqual(self.ask("POST", "/listen/", {"x": "y" * 500_001}, headers={"Authorization": "Token " + "a" * 32})[0], 413)
         self.receiver = "http://127.0.0.1:9"

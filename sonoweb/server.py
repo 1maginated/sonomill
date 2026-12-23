@@ -833,8 +833,28 @@ class Handler(BaseHTTPRequestHandler):
         if n < 0:
             raise ApiError(400, "Bad request.")
         if n > limit:
+            self._discard(n)
             raise ApiError(413, "Too much data.")
         return n
+
+    def _discard(self, n, cap=32_000_000, seconds=3):
+        """23 Dec 2026: take in a body that is refused for its size, and drop it. Left unread, it makes the computer reset the
+        connection, and the sender sees "connection aborted" in place of the answer (a test on Windows caught it). Bounded in
+        size and time, and the connection closes after the answer."""
+        self.close_connection = True
+        end, old = time.time() + seconds, self.connection.gettimeout()
+        try:
+            left = min(n, cap)
+            while left > 0 and time.time() < end:
+                self.connection.settimeout(max(0.1, end - time.time()))
+                got = len(self.rfile.read1(min(65536, left)))
+                if not got:
+                    break
+                left -= got
+        except OSError:
+            pass
+        finally:
+            self.connection.settimeout(old)
 
     def _body(self):
         n = self._content_length(65536)
