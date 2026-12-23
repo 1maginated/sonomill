@@ -470,7 +470,7 @@ def list_facts(c):
 
 def name_prompt(facts):
     body = "\n".join("#%d %s" % (i, json.dumps(f, ensure_ascii=False)) for i, f in enumerate(facts, 1))
-    return ("It is %s in Trinidad. Here are %d playlists the brain chose today, each with facts about its songs.\n\n%s\n\n"
+    return ("It is %s. Here are %d playlists the brain chose today, each with facts about its songs.\n\n%s\n\n"
             "For EACH playlist return {\"n\": <its number>, \"name\": ..., \"reason\": ..., \"coherent\": true or false, \"issue\": ...}.\n"
             "Rules:\n"
             "- name: 2 to 4 words, at most 32 characters, no emoji, no quotes, no colons, different from every other name. Name it the way a "
@@ -805,7 +805,7 @@ def song_rows(c):
 def render(doc):
     ev, nm = doc["evidence"], doc.get("naming", {})
     lines = ["# Brain slate (shadow, nothing was written to Navidrome)", "",
-             "Built %s Trinidad time from %d plays on %d active days; current daypart %s. Names and reasons: %s. Songs are in flow order, "
+             "Built %s from %d plays on %d active days; current daypart %s. Names and reasons: %s. Songs are in flow order, "
              "not rank order." % (doc["built_at"], ev["plays"], ev["active_days"], ev["daypart"],
                                   nm.get("model") or "rule-based (no model answered)"), "",
              "## Today's slate (%d lists)" % len(doc["slate"]), ""]

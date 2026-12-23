@@ -59,6 +59,12 @@ class NoHistoryYet(RuntimeError):
     """30 Nov 2026 (packaging): a new install has no plays yet. brain.py and curator.py exit 3 on it ("not ready"), which the
     built-in scheduler accepts for those steps, so a new install's nightly job is not red until the first songs are played."""
 
+
+class NoSoundData(NoHistoryYet):
+    """23 Dec 2026: no song has sound vectors (sonomill/core/sounddata.py), which nothing on a new install makes yet. The same
+    "not ready" as above: without it the nightly job failed every night from the first play on."""
+
+
 def clamp(v, lo=0.0, hi=1.0):
     return max(lo, min(hi, v))
 
@@ -117,7 +123,7 @@ def vector_data():
     weights, note = similar.pick_models("auto", 0.5)
     ids, mats = similar.build(list(weights))
     if not ids:
-        raise RuntimeError("no audio vectors are available")
+        raise NoSoundData("no song has sound data yet, and these lists are built from it")
     # Concatenation with square-root weights makes a dot product equal the weighted sum of the individual
     # model cosine similarities, even though CLAP and MERT have different dimensions.
     blend = np.hstack([math.sqrt(weight) * mats[model] for model, weight in weights.items()]).astype(np.float32)
@@ -255,8 +261,8 @@ def analyse(now, count, keep_all=False, uid=None):
             annotations.setdefault(sid, {"plays": 0, "starred": False, "rating": 0})["starred"] = True
     except Exception:
         families, carried = {}, set()
+    ids, index, matrix, vector_weights, vector_note = vector_data()      # first: it says "not ready" when there are none
     cluster_of, cluster_info = cluster_data(taste_plays, songs, now)
-    ids, index, matrix, vector_weights, vector_note = vector_data()
     current, cluster_pref, genre_pref, context_pref, daypart = lifts(taste_plays, songs, cluster_of, now)
     # 30 Nov 2026 (section B, taste.py): while the taste layer is on and its profile is fresh, each song's cluster preference
     # is blended with how well it fits the user's short+long taste clusters. Off, missing or stale = exactly the old scoring.
@@ -479,7 +485,7 @@ def render(data):
     generated = datetime.fromtimestamp(data["generated"], TZ).strftime("%a %d %b %Y, %H:%M")
     history = data["history"]
     lines = ["# Recommendation analysis — dry run", "",
-             "Generated %s (Trinidad time). **Nothing was changed:** this report does not create playlists or write to "
+             "Generated %s (this server's time). **Nothing was changed:** this report does not create playlists or write to "
              "Navidrome, music files or tags. It is an evidence-led proposal for review." % generated, "",
              "## Readiness", "",
              ("%d plays, %d distinct songs and %d active listening days. The previous 21-day calendar guardrail is not "

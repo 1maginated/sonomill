@@ -50,6 +50,8 @@ def load_vecs(model):
 
 
 def centred(d, ids):
+    if not ids:                            # 23 Dec 2026: a new install has no vectors, and numpy fails on an empty table
+        return np.zeros((0, 1), dtype=np.float32)
     X = np.array([d[i] for i in ids], dtype=np.float32)
     X = X - X.mean(0)
     return X / (np.linalg.norm(X, axis=1, keepdims=True) + 1e-9)

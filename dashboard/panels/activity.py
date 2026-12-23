@@ -193,6 +193,7 @@ def _mixplan():
 
 
 def _list(owner):
+    from sonomill.core import sounddata
     at = _at()
     cfg = _read_cfg()
     raws = [r for r in _raw_rows(cfg) if str(r.get("name") or "").strip()]
@@ -218,6 +219,7 @@ def _list(owner):
         tags.append(v)
     return {"tags": tags, "library": size, "last_run": last and {k: last.get(k) for k in ("time", "applied", "library")},
             "preview": prev, "preview_running": _preview_running(), "playlists": _playlists(), "owner": owner,
+            "sound_note": sounddata.why(),
             "limits": {"min_examples": at.MIN_EXAMPLES, "threshold": at.DEFAULT_THRESHOLD, "max_share": at.DEFAULT_MAX_SHARE,
                        "max_tags": MAX_TAGS, "max_seeds": MAX_SEEDS}}
 
