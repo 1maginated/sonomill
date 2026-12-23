@@ -916,6 +916,9 @@ class Handler(BaseHTTPRequestHandler):
             if path in ("/api/me/taste/youtube", "/api/me/taste/spotify"):   # items 42b and 42e: history uploads, own limits
                 from sonoweb import tasteweb
                 return self._send(200, tasteweb.upload(self, path.rsplit("/", 1)[1], S, ApiError, log))
+            if path == "/api/home/playlist-file":                     # 23 Dec 2026 (item 52): playlists from a file, own limit
+                from sonoweb import playlistfile
+                return self._send(200, playlistfile.upload(self, S, ApiError, log))
             body = self._body()
             if path == "/api/login":
                 return self._login(body)

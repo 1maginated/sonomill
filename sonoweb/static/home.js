@@ -210,7 +210,7 @@
         <button class="primary" type="submit">Add playlist</button>
         <p class="small muted">YouTube playlists must be public or unlisted. Sonomill reads them every few minutes and downloads a few new songs each time.</p>
       </form>` : `<p class="small muted">Ask the admin to add or remove playlists for you.</p>`;
-    return card("hSrc", "Your source playlists", "where your music comes from", `<div class="srcgrid"><div id="srcBody">${sourcesBody(list)}</div>${form}</div>`, "wide");
+    return card("hSrc", "Your source playlists", "where your music comes from", `<div class="srcgrid"><div id="srcBody">${sourcesBody(list)}</div>${form}</div><div id="srcFile"></div>`, "wide");
   }
 
   const TEMPO_LABEL = { mixed: "Mixed in", fewer: "Fewer", none: "None" };
@@ -502,6 +502,7 @@
     you.innerHTML = `<section class="glass thick panel rise" id="lookCard"></section>${prefsCard(d.prefs)}<section id="pwCard"></section>${sourcesCard(d.sources, d)}<section id="tasteCard"></section>`;
     if (window.SonoLook) window.SonoLook.render(q("#lookCard"));
     if (window.SonoAccount && typeof ME !== "undefined") window.SonoAccount.render(q("#pwCard"), ME);   // 10 Dec 2026: Password card
+    if (d.playlist_files && window.SonoPlaylistFile) window.SonoPlaylistFile.render(q("#srcFile"), (r) => { d.sources = r.sources; render(d); });
     if (window.SonoTaste) window.SonoTaste.render(q("#tasteCard"));   // 15 Dec 2026 (item 42a): Taste sources card
     for (const root of [home, mix, you]) wire(root, d);
     wireCard(document);

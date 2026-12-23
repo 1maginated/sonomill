@@ -33,7 +33,7 @@ LINKS = (
     ("tidal", re.compile(r"^https://(?:listen\.|www\.)?tidal\.com/(?:browse/)?playlist/([0-9a-f-]{36})/?(?:[?#].*)?$", re.I)),
     ("apple", re.compile(r"^https://music\.apple\.com/[a-z]{2}/playlist/(?:[^/?#]+/)?(pl\.[A-Za-z0-9.-]{8,80})/?(?:[?#].*)?$")),
 )
-NAMES = {"deezer": "Deezer", "spotify": "Spotify", "tidal": "Tidal", "apple": "Apple Music"}
+NAMES = {"deezer": "Deezer", "spotify": "Spotify", "tidal": "Tidal", "apple": "Apple Music", "file": "File"}
 NOT_YET = {
     "spotify": "Spotify only lets an app read a playlist when the listener signs in to Spotify, and that isn't built yet.",
     "tidal": "Tidal playlists need a Tidal developer key, and that isn't set up yet.",
@@ -230,6 +230,53 @@ def read_playlist(url, cache_path, get=None, search=None, now=None, lookups=NEW_
         except OSError:
             pass
     return ids, note(service, len(tracks), n)
+
+
+# ------------------------------------------------------------------------------------ a playlist from a file (23 Dec 2026)
+# The listener picks Spotify's own data download, or a CSV from any playlist exporter; the page reads it in the browser and
+# sends the song names (sonoweb/playlistfile.py keeps them). It is matched here like a Deezer playlist. One process searches
+# at most NEW_LOOKUPS_PER_READ songs over all of a listener's files, so six new playlists don't use up a sync run's time.
+FILE_WINDOW_S = 600
+_file_budget = {"t": 0.0, "n": 0}
+
+
+def file_track_id(artist, title):
+    import hashlib
+    key = " ".join(words(artist)) + "|" + " ".join(words(clean_title(title)) or [str(title).strip().lower()])
+    return "file:" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
+
+
+def load_file_list(path):
+    """The kept playlist {"name", "from", "added", "tracks": [[artist, title, album, seconds], ...]}, or {}."""
+    d = load_cache(path)
+    return d if isinstance(d.get("tracks"), list) else {}
+
+
+def found_path(tracks_path):
+    p = Path(tracks_path)
+    return p.with_name(p.name.replace(".tracks.json", ".found.json"))
+
+
+def read_file_list(path, cache_path, search=None, now=None):
+    """-> (video ids in order, note) for a playlist kept from a file. The counts go to <id>.found.json for its card."""
+    from sonomill.core import durable
+    now = now or time.time()
+    rows = load_file_list(path).get("tracks") or []
+    if not rows:
+        return [], "the playlist's file is gone; add it again"
+    tracks = [{"id": file_track_id(r[0], r[1]), "artist": r[0], "title": r[1], "album": r[2], "duration": r[3]} for r in rows]
+    if now - _file_budget["t"] > FILE_WINDOW_S:
+        _file_budget.update(t=now, n=0)
+    cache = load_cache(cache_path)
+    ids, n = match_all(tracks, cache, search=search, now=now, lookups=max(0, NEW_LOOKUPS_PER_READ - _file_budget["n"]))
+    _file_budget["n"] += n["searched"]
+    try:
+        if n["searched"]:
+            save_cache(cache_path, cache)
+        durable.atomic_write_json(str(found_path(path)), {k: n[k] for k in ("matched", "missed", "waiting")})
+    except OSError:
+        pass
+    return ids, note("file", len(tracks), n)
 
 
 def main(argv=None):

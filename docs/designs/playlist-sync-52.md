@@ -54,3 +54,14 @@ docs/PRIVACY.md lists both.
 2. **Tidal and Apple Music (step 3).** Tidal needs a free developer app; Apple needs a paid developer account. Build
    Tidal only, both, or neither for now?
 3. **Get started (44)** offers "Bring a playlist from Deezer" once the owner is happy with step 1 on the live server.
+
+## Playlists from a file (23 Dec 2026)
+
+For a listener who wants every Spotify playlist at once and can live without automatic updates. Spotify's "Account data"
+download holds the playlists the listener made (`Playlist1.json`) and their Liked Songs (`YourLibrary.json`); any CSV with a
+title and an artist column works too. The browser reads the file and sends only the song names (`sonoweb/playlistfile.py`,
+`sonoweb/static/playlistfile.js`). Each playlist becomes a source with platform `file`: the same matcher, read guard and
+downloads as a Deezer playlist. A newer file updates playlists with the same names. One sync run looks up at most 60 songs over
+all of a listener's files. Spotify's file has no song lengths, so a match goes by name and artist alone.
+
+Switch: `listener_dashboard.playlist_files`, on by default; nothing happens until a listener picks a file.
