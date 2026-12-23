@@ -904,6 +904,10 @@ with any check still to run on the server named.
     swap by itself. The swap and its Undo were tried on beta 43 (22 Dec) and the main library was right at once.
     *Built 22 Dec* (PR #377): a swap, a rename and the Undo of either reach the listeners' own libraries and the shared
     collections right away. One swap and its Undo with a listener's app open **[PC]**.
+78. Three integrations as ideas (owner, 23 Dec 2026: yes to the roadmap; after 0.4.0). None is researched yet.
+    a) iPhone Shortcuts start a mix, for instance on arriving at the gym; works best with a player.
+    b) AniList as a taste source beside MyAnimeList (42c).
+    c) A Discord status that shows what you're playing. (Could)
 57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs
     it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
     (Navidrome's players already cover phones). The owner says keep out or plan it.
