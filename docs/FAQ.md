@@ -35,7 +35,9 @@ project's own machines.
 ## Does it need a GPU or a cloud AI service?
 
 No. The core runs on the CPU and calls no AI service. The optional AI extras use a model server on your own machine (LM
-Studio or Ollama, CPU or GPU), or a second computer through the [Worker](WORKER-SETUP.md).
+Studio or Ollama, CPU or GPU), or a second computer through the [Worker](WORKER-SETUP.md). AI covers don't need a graphics card
+either: without one they are slow (about an hour a cover on the project's server), from 32 GB of RAM up, depending on your
+processor and how fast your memory is. A cloud service can paint them instead ([KEYS.md](KEYS.md)).
 
 ## Docker or pipx?
 

@@ -246,7 +246,13 @@ with any check still to run on the server named.
     fix on its own PR, with a test that a cover painted on the Worker shows as Ready. A bug that hurts the owner's use
     badly, so it goes first in the cloud queue once step 1 is back. (Must)
     *Built 20 Dec:* Library > Cover review shows the covers the Worker painted into the out folder (PR #302). Still
-    **[PC]**: switch off the old cover runner (covers-run.py) and check covers reach Ready after a night.
+    **[PC]**: check covers reach Ready after a night. The old cover runner (covers-run.py) stays on until item 77 works
+    on the server, because it is the only one that paints on two computers at once.
+77. AI covers painted by several computers at once (owner, 23 Dec 2026; after 0.4.0). `ai_where` picks one place. The run on
+    the server and the laptop together lives only in the server's own covers-run.py. Wanted: this computer, another
+    computer and the cloud work on one queue together, each with its own switch, hours and busy check; a song is claimed
+    by one lane, so none is painted twice; a slow lane never holds up the others; time left is worked out per lane. Done
+    when that works on the server for a few nights and covers-run.py can go. (Should)
 63. AI services in the order you choose (owner's notes, 20 Dec: "Hosted api key has nothing to test against
     apparently, so is it even being used?"). Today the Hosted AI key is only used when Settings > AI models swaps every
     job over to one hosted service (ai_backend "openai" and ai_url), which is why its Test had nothing to call, and
@@ -828,6 +834,12 @@ with any check still to run on the server named.
     mounts Navidrome's folder read-only into Sonomill, so there the admin copies the file first. Step 3 **[PC]**:
     Connect on the server, the agents line for Instant Mix in navidrome.toml, and checking which call AmpSonic's Instant
     Mix makes.
+76. Better picks for similar songs (owner, 23 Dec 2026, on Instant Mix: "could use some better" similarity tuning; after
+    0.4.0). First make sure the picks are Sonomill's (item 51). Today they are ranked by sound and tempo alone. Step 1: a
+    score on data the server already has (are songs played close together or finished ranked above skipped ones), for
+    today's picks. Step 2: try one thing at a time and keep it only when the score rises: genre overlap; slowed, sped-up
+    and nightcore songs kept with their own kind; a limit per artist and per album; sung against instrumental; what this
+    listener plays and skips together, inside the seed song's library. Radio uses the same scoring. (Should)
 
 **Theme J. Nightly jobs**
 
