@@ -400,6 +400,20 @@ def receiver_tokens():
     return out
 
 
+def listen_token(uid):
+    """One account's own browser-listens token, or None while the receiver would refuse it. The owner's is the file the
+    receiver makes on its first start (listen-receiver.token). Show it only to that person; never log it."""
+    for tok, who in receiver_tokens().items():
+        if who == uid:
+            return tok
+    if uid == OWNER_UID:
+        try:
+            return (HERE / "listen-receiver.token").read_text(encoding="ascii").strip() or None
+        except (OSError, ValueError):
+            return None
+    return None
+
+
 def _summary():
     cfg, err = _load()
     print("users.json     %s%s" % (CONFIG, "" if CONFIG.exists() else " (absent: built-in owner record)"))
