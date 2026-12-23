@@ -62,7 +62,7 @@ class LinkTest(unittest.TestCase):
     def test_not_yet_services_explain(self):
         ids, note = ps.read_playlist("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", "/nonexistent/x.json")
         self.assertEqual(ids, [])
-        self.assertIn("signs in to Spotify", note)
+        self.assertIn("Copy the playlist to YouTube Music for free", note)
 
 
 class DeezerTest(unittest.TestCase):

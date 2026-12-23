@@ -200,6 +200,7 @@ def read_all(srcs, dry=False, yt=None, budget_s=BUDGET_S):
         order, ids, note = cls(users.source_url(users.OWNER_UID, sid), cookies=bool(src.get("cookies", True))).read()
         if not order:
             log("Could not read playlist %s (%s; network or cookies?). Kept as it was." % (src.get("name") or sid, note))
+            sources.note_problem(users.OWNER_UID, sid, note, dry=dry)
             bad += 1
             continue
         ok, note = sources.accept(users.OWNER_UID, sid, order, dry=dry, playable=len(ids))

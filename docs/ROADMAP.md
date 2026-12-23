@@ -882,8 +882,9 @@ with any check still to run on the server named.
     step like a YouTube playlist. Get started (44) offers it once built. Done when a Spotify playlist stays in step in
     Navidrome. (Should)
     **Step 1 built** (18 Dec): public Deezer playlists, matched to YouTube Music songs (`sonomill/ops/playlist_sync.py`).
-    Spotify now reads a playlist only for a signed-in listener, so step 2 (a Spotify sign-in per listener) and step 3
-    (Tidal, Apple Music) wait for the owner's answers in docs/designs/playlist-sync-52.md.
+    **Step 2 built** (23 Dec): Spotify playlists as a copy on YouTube Music that a free transfer service keeps in step, with
+    the steps on the listener page and in Get started; no Premium and no key. A real Spotify account is untried. Step 3
+    (Tidal, Apple Music) waits for the owner's answer in docs/designs/playlist-sync-52.md.
 53. Follow an artist, get new releases: Sonomill checks MusicBrainz for new releases and fetches them, with an option to
     fill in the whole discography. Done when a new album from a followed artist arrives by itself. (Should)
     **Step 1 built** (18 Dec): follow by MusicBrainz id and list new albums, EPs and singles
@@ -912,6 +913,19 @@ with any check still to run on the server named.
     **Step 2 built** (19 Dec): Library > Following has "Get albums with Lidarr" (off by default, shown once Lidarr is set
     up); with it on, each new release has Get with Lidarr and shows what Lidarr is doing with it. Next: a check against
     a real Lidarr **[PC]**, then step 3, the owner's choice whether following an artist lets Lidarr get every new album.
+84. Easy ways for anyone to link their music (owner, 23 Dec 2026: "things that the average person will use", for "somebody
+    who's never self-hosted in their life"; after 0.4.0). Research on YouTube listening, sharing from a phone and Shazam,
+    with steps counted: docs/designs/easy-links-84.md. One PR each, in this order:
+    - 84a. A card that makes one YouTube playlist the inbox: save a song in YouTube, or press Add Song in TikTok, and it
+      arrives. Needs a short check on a phone first **[owner]**. (Must)
+    - 84b. Paste a YouTube, Spotify, Apple Music or Shazam link in Find and get the song. (Must)
+    - 84c. The listener page installs as an app on Android and shows in its Share menu; needs HTTPS. (Should)
+    - 84d. An iPhone Shortcut that does the same; needs somebody with an iPhone. (Should)
+    - 84e. The listener page takes browser listens at its own address, so the admin publishes one address. (Should)
+    - 84f. A Connect button in Web Scrobbler, so nobody pastes an address or a code: ask its makers first **[owner]**. (Should)
+    - 84g. Listening in Android's YouTube app, through an existing app: try it, then a guide **[PC]**. (Could)
+    Shazam needs no step of its own: a press through 84c or 84d, and by itself through 52's Spotify copy.
+    Done when somebody new to all this adds a song from YouTube, TikTok and Spotify on their own phone without help.
 55. Quality upgrades: when a better copy of a song turns up (higher bitrate or lossless), swap it in and keep its play
     counts, likes and playlists. Done when an upgraded song keeps its history. (Could)
     **Step 1 built** (21 Dec, PR #336): Library > Health's "Same song in two files" lists each file's quality and names

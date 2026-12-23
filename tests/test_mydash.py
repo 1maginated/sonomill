@@ -49,7 +49,8 @@ def write_state(root, uid, marker):
 
 
 def fake_sources():
-    m = types.SimpleNamespace(PLATFORMS={"youtube": object})
+    from sonomill.fetch import sources as real
+    m = types.SimpleNamespace(PLATFORMS={"youtube": object, "deezer": object}, problem_text=real.problem_text)
     m.meta = lambda uid, sid: {"accepted": 1e12, "count": 2}
     m.membership = lambda uid, sid: ["id" + uid + sid, "x"]
     m._on_disk = lambda vid: vid == "x"
@@ -159,7 +160,7 @@ class MyDashTest(HomeTemp):
 
     def test_source_link_rules(self):
         for plat, link in [("youtube", "https://evil.example/playlist?list=PLabcdefghijk"), ("soundcloud", "http://soundcloud.com/a/sets/b"),
-                           ("bandcamp", "https://x.bandcamp.com/merch/y"), ("spotify", YT)]:
+                           ("bandcamp", "https://x.bandcamp.com/merch/y"), ("tidal", YT)]:
             with self.assertRaises(ValueError):
                 mydash.add_source("u7", plat, link, "x")
         with self.assertRaises(ValueError):                               # same playlist twice
@@ -168,9 +169,12 @@ class MyDashTest(HomeTemp):
         self.assertIn("Saved", mydash.add_source("u7", "bandcamp", "https://artist.bandcamp.com/album/first", "First"))
         self.assertEqual([x["platform"] for x in mydash.sources("u7")], ["youtube", "soundcloud", "bandcamp"])
         self.assertEqual(mydash.sources("u7")[1]["state"], "waiting")      # read once the server's SoundCloud sync is on
-        with self.assertRaisesRegex(ValueError, "signs in to Spotify"):   # 18 Dec 2026: the real reason, not just "use a link"
+        with self.assertRaisesRegex(ValueError, "Pick Spotify under Where from"):   # 23 Dec 2026: the way that works
             mydash.add_source("u7", "deezer", "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", "x")
-        self.assertIn("Saved", mydash.add_source("u7", "deezer", "https://www.deezer.com/playlist/908622995", "Deezer list"))
+        self.assertIn("finds each song on YouTube Music",
+                      mydash.add_source("u7", "deezer", "https://www.deezer.com/playlist/908622995", "Deezer list", dry=True))
+        self.assertIn("read within a few minutes",
+                      mydash.add_source("u7", "deezer", "https://www.deezer.com/playlist/908622995", "Deezer list"))
         with self.assertRaises(ValueError):
             mydash.remove_source("u7", "nope")
 
