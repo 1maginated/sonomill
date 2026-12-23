@@ -266,6 +266,13 @@ class Install(Base):
         self.assertTrue(any("a" * 40 in c and "checkout" in c for c in self.cmd_text()))
 
 
+def open_now():
+    """An update window that is open right now. "00:00-23:59" is closed for the day's last minute, and a run met it (22 Dec 2026)."""
+    import time
+    h = time.localtime().tm_hour
+    return "%02d:00-%02d:00" % ((h - 1) % 24, (h + 2) % 24)
+
+
 class Tick(Base):
     def config(self, **kw):
         (self.d / "dashboard" / "config.json").write_text(json.dumps({"updates": kw}), encoding="utf-8")
@@ -295,7 +302,7 @@ class Tick(Base):
         self.assertEqual(self.f.cmds, [])
 
     def test_auto_in_window_installs_the_patch_only(self):
-        self.config(auto=True, window="00:00-23:59")
+        self.config(auto=True, window=open_now())
         rec = UP.tick()
         self.assertEqual(rec["tag"], "v0.2.1")
 
@@ -308,14 +315,14 @@ class Tick(Base):
 
     def test_auto_skips_minor_unless_allowed(self):
         UC._fetch = lambda: [{"tag_name": "v0.3.0"}]
-        self.config(auto=True, window="00:00-23:59")
+        self.config(auto=True, window=open_now())
         self.assertIsNone(UP.tick())
-        self.config(auto=True, window="00:00-23:59", allow_minor=True)
+        self.config(auto=True, window=open_now(), allow_minor=True)
         UC.STATE = str(self.d / "check2.json")
         self.assertEqual(UP.tick()["tag"], "v0.3.0")
 
     def test_a_version_that_rolled_back_is_not_retried_by_itself(self):
-        self.config(auto=True, window="00:00-23:59")
+        self.config(auto=True, window=open_now())
         self.f.up_after = set()
         self.assertEqual(UP.tick()["result"], "rolled_back")
         self.f.cmds.clear()
@@ -331,7 +338,7 @@ class WhereTheTestsRun(Base):
 
     def test_a_rolled_back_version_is_not_retried_in_docker_either(self):
         os.environ["SONO_IN_DOCKER"] = "1"
-        (self.d / "dashboard" / "config.json").write_text(json.dumps({"updates": {"auto": True, "window": "00:00-23:59"}}),
+        (self.d / "dashboard" / "config.json").write_text(json.dumps({"updates": {"auto": True, "window": open_now()}}),
                                                           encoding="utf-8")
         self.f.up_after = set()
         self.assertEqual(UP.tick()["result"], "rolled_back")

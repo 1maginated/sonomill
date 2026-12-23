@@ -129,8 +129,10 @@ class ConfigEditor(unittest.TestCase):
 
 class Send(unittest.TestCase):
     def test_send_failure_is_swallowed(self):
-        with mock.patch.dict(sys.modules, {"health_alerts": None, "sonomill.ops.health_alerts": None}):
-            admin_alert._send("t", "x")                       # ImportError inside: must not raise
+        # 22 Dec 2026: this hid the module instead, which does nothing once something has imported it: a real alert went out.
+        with mock.patch("sonomill.ops.health_alerts.send", side_effect=OSError("offline")) as send:
+            admin_alert._send("t", "x", {"ntfy": "https://ntfy.invalid/t"})                       # must not raise
+        send.assert_called_once()
 
 
 class _Confirm(Exception):

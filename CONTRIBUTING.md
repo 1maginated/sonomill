@@ -47,6 +47,8 @@ python -m unittest discover -s tests             # the same command CI runs
 
 The tests run in temporary folders with fakes: no network, music or Navidrome needed. Add a test with every change.
 Use `unittest` (the test files share helpers that pytest imports differently).
+In a folder your own server runs from, the tests run in a temporary copy without its settings, so they can't change it. The copy
+holds the files git knows: `git add` a new test file first.
 
 To try the whole stack, use Docker (`docker compose up -d`, see [INSTALL.md](INSTALL.md)) or
 `pipx install .` then `sonomill setup` and `sonomill run`.

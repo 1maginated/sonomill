@@ -154,6 +154,9 @@ class MakeIntent(unittest.TestCase):
 
     def test_big_model_route_falls_back_to_everyday_model(self):
         chat = fake_chat(lambda n, user: None if n == 1 else self.REPLY)
+        noted = mock.patch("sonomill.worker.free.mark")      # with a Worker set up, "BIG" went into the server's worker-loaded.json
+        noted.start()
+        self.addCleanup(noted.stop)
         it = pb.make_intent("music to read Blue Lock to", GENRES, cfg(knowledge="big_model", big_model="BIG", model="SMALL"),
                             chat=chat, wiki=mock.Mock())
         self.assertEqual([c["model"] for c in chat.calls], ["BIG", "SMALL"])
