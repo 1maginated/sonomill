@@ -112,6 +112,14 @@ class Wording(unittest.TestCase):
         self.make_data()
         self.assertEqual(saying(), set())
 
+    def test_taste_sources_card(self):
+        from sonomill.listening import taste_sources
+        with mock.patch.object(taste_sources, "load", return_value={"level": "little", "sources": {}}), \
+                mock.patch.object(taste_sources, "waiting", return_value={}):
+            self.assertFalse(taste_sources.view("u1", {})["steers_mixes"])
+            self.make_data()
+            self.assertTrue(taste_sources.view("u1", {})["steers_mixes"])
+
     def test_brain_playlists_card(self):
         import brain_slate
         with mock.patch.object(brain_slate.c, "DIGEST", Path(self._t.name)):

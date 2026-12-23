@@ -928,8 +928,8 @@ with any check still to run on the server named.
     Shazam needs no step of its own: a press through 84c or 84d, and by itself through 52's Spotify copy.
     Done when somebody new to all this adds a song from YouTube, TikTok and Spotify on their own phone without help.
 85. Sound data for every install (found 23 Dec 2026 while preparing 0.4.0). The Radio mix, the brain's lists, "New in your
-    rotation", Sonomill's picks in Instant Mix, activity tags that find more songs and Discovery's sound check all need the
-    sound vectors, and only the first server has them: nothing in the default schedule, the Docker files or INSTALL.md makes
+    rotation", Sonomill's picks in Instant Mix, activity tags that find more songs, Discovery's sound check, "More like
+    this" and the part of Taste sources that steers mixes all need the sound vectors, and only the first server has them: nothing in the default schedule, the Docker files or INSTALL.md makes
     them. **Step 0 built** (23 Dec): the nightly job no longer fails without them, and the pages and the website say it.
     First compare two ways: (a) an optional extra that installs the model's own Python (torch and transformers, a few GB)
     and a nightly step for new songs; (b) the sound data AudioMuse-AI already makes for people who run it. Measure on a
