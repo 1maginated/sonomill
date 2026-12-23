@@ -13,8 +13,9 @@ no public sign-up and share links are off. See the [legal notice](../README.md#l
 
 Yes. The author wrote Sonomill with a lot of help from Claude, an AI coding assistant, and is upfront about it. Every
 change goes in through a pull request on GitHub: the author reads its summary, tries it on their own server and goes by
-the test suite, which runs on every one. The project also had a pre-release audit of its recent pull requests and a bug hunt before v0.1.0. The pull
-requests are public, so you can see how each part was made. More in [How we build](HOW-WE-BUILD.md).
+the test suite, which runs on every one. The project also had a pre-release audit of its recent pull requests and a bug
+hunt before v0.1.0. The pull requests are public, so you can see how each part was made. More in
+[How we build](HOW-WE-BUILD.md).
 
 ## How is it different from yt-dlp, ytdl-sub or Lidarr?
 
