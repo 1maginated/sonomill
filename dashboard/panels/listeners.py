@@ -107,17 +107,14 @@ def _run(args, timeout=120):
 
 
 def _local(s):
-    """A Navidrome UTC timestamp ('2026-11-22 14:46:48.9+00:00' or ISO with T/Z) -> 'YYYY-MM-DD HH:MM' in local time.
-    '' for empty; the first 16 characters unchanged if it does not parse. (22 Nov 2026, DX review)"""
+    """A Navidrome timestamp ('2026-11-22 14:46:48.9+00:00', '2026-12-22T23:33:00-04:00', ISO with T/Z) -> 'YYYY-MM-DD HH:MM' in
+    local time. '' for empty; the first 16 characters unchanged if it does not parse. (22 Nov 2026, DX review)"""
     if not s:
         return ""
-    s = str(s)
-    try:
-        from datetime import datetime, timezone
-        d = datetime.strptime(s[:19].replace("T", " "), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-        return d.astimezone().strftime("%Y-%m-%d %H:%M")
-    except ValueError:
-        return s[:16]
+    from datetime import datetime
+    from sonomill.core import ndread
+    t = ndread.nd_time(s)
+    return str(s)[:16] if t is None else datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M")
 
 
 def _tailnet():
@@ -341,7 +338,7 @@ def _activity(r, owner, ndid, held, con):
                 out["lists"] = [{"name": n, "kind": "mix" if (p or "") and "_playlists" in str(p) else "brain"} for n, p in rows][:40]
             u = con.execute("select last_login_at, last_access_at from user where id = ?", (ndid,)).fetchone()
             pl = con.execute("select client, max(last_seen) from player where user_id = ? group by client order by 2 desc limit 4", (ndid,)).fetchall()
-            # 22 Nov 2026 (DX review): Navidrome stores UTC; the rest of the dashboard shows this PC's local time
+            # 22 Nov 2026 (DX review): Navidrome's times carry their own offset (UTC without one); the rest of the dashboard shows this PC's local time
             out["nd"] = {"last_login": _local(u[0]) if u else None, "last_access": _local(u[1]) if u else None,
                          "players": [{"client": p[0] or "?", "last_seen": _local(p[1])} for p in pl]}
         except Exception:
@@ -457,6 +454,11 @@ def get():
     recs =[U._normalise(r, r.get("uid") == U.OWNER_UID) for r in (raw.get("users") or []) if isinstance(r, dict)] or [U.owner()]
     registered_nd = set()
     people = []
+    try:
+        from sonomill.fetch import ytwait
+        youtube = ytwait.words()
+    except Exception:
+        youtube = ""
     for r in recs:
         uid, owner = r["uid"], r["uid"] == U.OWNER_UID
         try:
@@ -493,6 +495,7 @@ def get():
             "token_file": bool(tokfile and tokfile.exists()),
             "state_dir": str(U.state_dir(uid)) if (owner or U.multiuser()) else str(U.dir(uid)),
             "health": health.get(uid),
+            "youtube": youtube if owner else "",      # 22 Dec 2026: why new songs wait, when YouTube asks for a sign-in
             "activity": _activity(r, owner, ndid, held, acon),
         })
     candidates = [{"login": v["login"], "name": v["name"]} for k, v in nd.items() if not v["admin"] and k not in registered_nd]

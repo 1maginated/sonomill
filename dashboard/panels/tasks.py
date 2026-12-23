@@ -211,6 +211,9 @@ def act(action, body, ctx):
     if age is None or age > 180:
         return 409, {"error": "The scheduler isn't running, so nothing can start. Docker: docker compose up -d scheduler. "
                               "Without Docker: sonomill run.", "scheduler": "down"}
+    if job == "library-sync":                      # 22 Dec 2026: a press gives songs that failed, or wait for YouTube, one more try
+        from sonomill.fetch import sync
+        sync.try_again()
     scheduler.request_run(job)
     ctx.log("tasks: asked the scheduler to start %s now" % job)
     if job == "backup":

@@ -1,3 +1,8 @@
 - `sonomill setup` now says to install and start Navidrome, and where to get it, before it says to open it.
 - pipx shows the Beta you have (0.3.1b54 for beta 54) and names the change after `pipx upgrade sonomill`. It used to say 0.3.0 and "unchanged" for every Beta; the upgrade itself did work.
 - `sonomill run` says when Sonomill is running and which page to open, or why the dashboard could not start. It used to print its list of jobs and then nothing.
+- When YouTube asks to "confirm you're not a bot", no song is given up on any more. The run stops, Sonomill waits longer between tries (30 minutes, then up to 6 hours), and Get started, Listeners and Health say what is going on. Songs given up on before get one more try.
+- Get started shows songs that are downloading and songs that couldn't be downloaded, with the reason. It used to say only "No songs downloaded yet".
+- Get started offers "I got the test" for phone alerts only after a test was sent, and can send that test itself.
+- Listeners shows the right time for the last login on computers where Navidrome keeps times in the local time zone.
+- Discovery downloads work on a Windows PC without Firefox.

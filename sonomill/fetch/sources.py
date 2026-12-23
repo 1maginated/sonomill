@@ -38,6 +38,7 @@ import sonomill.fetch  # noqa: F401,E402  (puts the app folder, where sonopaths.
 import sonopaths
 from sonomill.core import users
 from sonomill.core.durable import replace_retry  # noqa: E402
+from sonomill.fetch import ytwait  # noqa: E402
 
 SOURCES_DIR = Path(os.environ.get("SONO_SOURCES_DIR") or sonopaths.MUSIC / "sources")
 STORE = sonopaths.MAIN_DIR         # the owner's songs (and songs the owner shares with others)
@@ -155,8 +156,9 @@ COOKIE_NOTE = None    # set to sonopaths.MUSIC / "cookies-status.json" on first 
 
 
 def cookie_trouble(err):
-    """A short reason when yt-dlp's error text says the browser's cookies couldn't be read, else ""."""
-    m = _COOKIE_RE.search(err or "")
+    """A short reason when yt-dlp's error text says the browser's cookies couldn't be read, else "". YouTube's sign-in check
+    is not that, though its text names --cookies-from-browser too."""
+    m = None if ytwait.is_bot_check(err) else _COOKIE_RE.search(err or "")
     return m.group(0) if m else ""
 
 
@@ -221,6 +223,9 @@ class YouTubePlaylist:
         folder (staging_dir), and only the finished file is moved into dest_dir, in one step. Before, Navidrome could scan
         a half-written mp3 or catch the raw "(Official Video)" tags between the steps. The id goes into archive.txt only once the song is in the library (publish), so a crash
         between download and move never marks a song as done that is not there."""
+        ck = sonopaths.ytdlp_cookie_args() if self.cookies else []   # 30 Nov 2026: config "ytdlp_cookies"
+        if ytwait.left(bool(ck)):                  # 22 Dec 2026: YouTube asked this connection to sign in a while ago
+            return False, ytwait.WAITING
         dest_dir = Path(dest_dir)
         stage = staging_dir(dest_dir)
         staged, final = stage / (vid + ".mp3"), dest_dir / (vid + ".mp3")
@@ -235,7 +240,6 @@ class YouTubePlaylist:
                 "--ppa", "ThumbnailsConvertor+FFmpeg_o:-c:v mjpeg -vf crop=ih:ih", "--sleep-requests", "1.5",
                 "--parse-metadata", "title:%(album)s", "--parse-metadata", "uploader:%(artist)s",
                 "-o", str(stage / "%(id)s.%(ext)s"), "https://www.youtube.com/watch?v=" + vid]
-        ck = sonopaths.ytdlp_cookie_args() if self.cookies else []   # 30 Nov 2026: config "ytdlp_cookies"
         try:
             r = subprocess.run(_cmd(ck + args), capture_output=True, text=True, encoding="utf-8", errors="replace",
                                timeout=timeout)
@@ -260,8 +264,11 @@ class YouTubePlaylist:
                 cover_router.apply_new_cover(vid, staged, log=lambda *_: None)
             except Exception:
                 pass
+            ytwait.clear(bool(ck))
             return publish(staged, final)
         errs = re.findall(r"ERROR:[^\r\n]*", r.stdout + r.stderr)   # 30 Nov 2026: every ERROR line, so sync.py's "dead" check sees all
+        if ytwait.is_bot_check(" ".join(errs)):
+            ytwait.note(" ".join(errs), bool(ck))
         return False, " | ".join(errs) if errs else "no file (exit %s)" % r.returncode
 
 
@@ -715,6 +722,8 @@ def sync(dry=False, log=print, budget_s=SYNC_BUDGET_S):
         fails = json.loads(fails_p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         fails = {}
+    if not dry and ytwait.second_chance(uid, fails, GIVE_UP_AFTER):
+        log("  songs given up on earlier get one more try")
     if owner:
         _promote(wanted, dry=dry, log=log)
     # 23 Nov 2026: ids given up after GIVE_UP_AFTER failures leave BEFORE the cap. They used to be skipped inside the loop,
@@ -760,6 +769,9 @@ def sync(dry=False, log=print, budget_s=SYNC_BUDGET_S):
             ok, err = obj.download(v, dest, timeout=max(30, int(budget_s - (time.time() - t0))))
             if ok:
                 got += 1; fails.pop(v, None)
+            elif ytwait.is_waiting(err):             # about the connection, not this song: no try used, and no more asking now
+                log("  YouTube wants this connection to sign in; downloads wait (%s)" % ytwait.WAITING)
+                break
             else:
                 fails[v] = fails.get(v, 0) + 1; log("  %s failed: %s" % (v, err[:120]))
         finally:

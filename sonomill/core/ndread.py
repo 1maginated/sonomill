@@ -18,6 +18,7 @@ older than SWEEP_AGE that nobody has open (Windows refuses to delete an open fil
   python ndread.py sweep --apply    delete them (never nd-snapshot.db)
 """
 import atexit, os, re, sqlite3, sys, tempfile, threading, time
+from datetime import datetime
 from pathlib import Path
 
 from sonomill.core import dbsnap  # (puts the app folder, where sonopaths.py lives, on the import path)
@@ -181,6 +182,23 @@ def connect(max_age=DEFAULT_MAX_AGE, src=None, row_factory=sqlite3.Row, wait=Tru
     if row_factory is not None:
         con.row_factory = row_factory
     return con
+
+
+_ND_TIME = re.compile(r"^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(?:\.\d+)?\s*(Z|[+-]\d\d:?\d\d)?")
+
+
+def nd_time(s):
+    """A time as Navidrome stores it -> unix seconds, None if unreadable. It carries its own offset: "+00:00" or "Z" on some
+    installs, the computer's own ("2026-12-22T23:33:00.12-04:00") on others; without one it is UTC. (22 Dec 2026, from the
+    fresh-install test: the offset was dropped, so a login showed 4 hours early.)"""
+    m = _ND_TIME.match(str(s or "").strip())
+    if not m:
+        return None
+    off = "+0000" if m.group(3) in (None, "Z") else m.group(3).replace(":", "")
+    try:
+        return datetime.strptime("%s %s %s" % (m.group(1), m.group(2), off), "%Y-%m-%d %H:%M:%S %z").timestamp()
+    except (ValueError, OverflowError):
+        return None
 
 
 # ------------------------------------------------------------------- per-user scoping (21 Nov 2026, multi-user slice 2)

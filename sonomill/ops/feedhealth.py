@@ -229,7 +229,7 @@ def check():
         out.append(_discovery_row())
     except Exception as e:
         out.append({"key": "feed:discovery", "name": "Discovery", "level": "info", "text": "check failed: %s" % type(e).__name__})
-    for key, name, fn in (("feed:taste", "taste sources", _taste_row), ("feed:old-copies", "old script copies", _old_copies_row)):
+    for key, name, fn in (("feed:youtube", "YouTube downloads", _youtube_row), ("feed:taste", "taste sources", _taste_row), ("feed:old-copies", "old script copies", _old_copies_row)):
         try:                                 # 22 Dec 2026 (roadmap 42f, 74)
             r = fn()
             if r:
@@ -237,6 +237,15 @@ def check():
         except Exception as e:
             out.append({"key": key, "name": name, "level": "info", "text": "check failed: %s" % type(e).__name__})
     return out
+
+
+def _youtube_row(now=None):
+    """22 Dec 2026: YouTube's "confirm you're not a bot" holds every download back (sonomill/fetch/ytwait.py). A first one is
+    only worth a line; from the second on the owner should know, so it warns (and reaches the phone). None = nothing wrong."""
+    from sonomill.fetch import ytwait
+    b = ytwait.info(now)
+    return b and {"key": "feed:youtube", "name": "YouTube downloads", "level": "warn" if b["n"] > 1 else "info",
+                  "sig": "signin", "text": ytwait.words(now)}
 
 
 def _taste_row(now=None):
