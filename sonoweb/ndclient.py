@@ -109,7 +109,8 @@ def change_password(username, current, new, base=None, timeout=15):
 
 
 class Subsonic:
-    """Subsonic calls as one user (salt + token auth). Only read calls plus star and playlist writes are used."""
+    """Subsonic calls as one user (salt + token auth). Only read calls plus star, scrobble (a Discovery pick
+    heard on the page) and playlist writes are used."""
 
     def __init__(self, user, base=None, timeout=20):
         self.user, self.base, self.timeout = user, (base or _url()).rstrip("/"), timeout

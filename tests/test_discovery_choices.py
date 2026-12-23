@@ -221,6 +221,35 @@ class ListenerPage(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.mydash.discovery_file("u7", vid)
 
+    def test_the_song_navidrome_knows(self):
+        """Navidrome's id of a pick, from this listener's own library only, and how long counts as a listen."""
+        import sqlite3
+        from sonomill.core import ndread
+        db = self.tmp / "nd.db"
+        with sqlite3.connect(db) as con:
+            con.execute("create table media_file (id, path, duration, missing, library_id)")
+            con.executemany("insert into media_file values (?,?,?,?,?)", [
+                ("other", "trial/%s.mp3" % A, 200, 0, 1), ("mine", "trial/%s.mp3" % A, 200, 0, 7), ("gone", "trial/%s.mp3" % B, 200, 1, 7),
+                ("near", "trial/x%s.mp3" % C, 200, 0, 7), ("long", "trial/longlonglon.mp3", 3000, 0, 7)])
+        con.close()
+        with mock.patch.object(ndread, "connect", lambda *a, **k: sqlite3.connect(db)), mock.patch.object(ndread, "library_ids", lambda *a: [7]):
+            self.assertEqual(self.mydash.discovery_song("u7", A), ("mine", 100))
+            self.assertEqual(self.mydash.discovery_song("u7", "longlonglon"), ("long", 240))
+            self.assertIsNone(self.mydash.discovery_song("u7", B))
+            self.assertIsNone(self.mydash.discovery_song("u7", C), "another song whose file name only ends the same")
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_only_time_really_heard_counts(self):
+        import subprocess
+        js = (Path(self.mydash.__file__).parent / "static" / "home.js").read_text(encoding="utf-8")
+        fn = "function heard(" + js.split("  function heard(", 1)[1].split("\n  }\n", 1)[0] + "\n}\n"
+        f = self.tmp / "heard.js"
+        f.write_text(fn + """const run = (ats, length) => { const d = { at: 0, s: 0, wait: 0, told: false }; for (const t of ats) if (heard(d, t, length)) return t; return null; };
+const secs = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+console.log(JSON.stringify([run(secs(1, 200), 200), run(secs(1, 900), 900), run([...secs(1, 20), ...secs(150, 200)], 200), run(secs(1, 99), 200), run(secs(1, 50), NaN)]));""", encoding="utf-8")
+        out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(json.loads(out.stdout or "null"), [100, 240, None, None, None], out.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
