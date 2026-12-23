@@ -173,7 +173,9 @@
     const any = srcs.some((s) => s.connected);
     const levels = (d.levels || []).map((l) => `<button type="button" role="radio" data-level="${h(l.id)}" aria-checked="${l.id === d.level}">${h(LEVEL[l.id] || l.id)}</button>`).join("");
     el.innerHTML = `<div class="hhead"><h2 id="tasteT">Taste sources</h2><span class="muted small">what you listen to elsewhere</span></div>
-      <p class="small muted">Connect a service you use and Sonomill leans your mixes toward what you play there. Songs you already played here aren't counted twice. ${again(srcs)}</p>
+      <p class="small muted">${d.steers_mixes === false
+        ? "Connect a service you use and Sonomill picks some of your weekly Discovery songs from what you play there. It can't steer your mixes yet: this server has no sound data of its songs."
+        : "Connect a service you use and Sonomill leans your mixes toward what you play there. Songs you already played here aren't counted twice."} ${again(srcs)}</p>
       <ul class="list compact wrap">${srcs.map(row).join("")}</ul>
       ${any ? `<div class="lk"><span class="lbl">How much it counts <span class="muted small">at most ${Math.round(((d.levels || []).find((l) => l.id === "more") || { share: 0.2 }).share * 100)}% of a song's score</span></span>
         <div class="seg" role="radiogroup" aria-label="How much taste sources count">${levels}</div></div>` : ""}

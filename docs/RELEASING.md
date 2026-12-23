@@ -44,7 +44,8 @@ is on `main` today". A release says "this exact code was tested together, here i
    (`0.1.0`, no `v`), press **Run workflow**.
 4. The workflow checks the number matches `sonomill/__init__.py` and the changelog, that no file is left in
    `changelog.d/`, runs the full test suite on Ubuntu
-   and Windows, builds the pip package, then creates tag `v0.1.0` and the Release page. If any check fails, nothing is
+   and Windows, builds the pip package, then creates tag `v0.1.0` and the Release page, with the package and the two
+   files a Docker install needs (`docker-compose.yml` and `env.example`) attached. If any check fails, nothing is
    created; fix it and run it again. Last it builds the Docker image and pushes it to GHCR as `0.1.0` and `latest`
    (see "Docker images" below).
 5. **After**: read the Release page once, and copy the new code to the server as usual (GitHub to `C:\navidrome`).

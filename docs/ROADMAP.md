@@ -86,7 +86,7 @@ Phase 4 waits for it.
 G1. ~~Audit every PR merged since the last audit (PR #31 onwards).~~ Done 8 Dec, together with G2.
 G2. ~~"Find 20 bugs and fix them" pass over the whole app.~~ Done 8 Dec: PRE-01..14 fixed in PR #71.
 G3. ~~Cut the first release, **v0.1.0**.~~ Done 8 Dec (PR #72, #73).
-G3a. ~~Launch prep.~~ Done 9 Dec: GIF, FAQ, post drafts and the 48 hour plan (PR #88, see LAUNCH.md "Status"), and the
+G3a. ~~Launch prep.~~ Done 9 Dec: GIF, FAQ, post drafts and the 48 hour plan (PR #88), and the
      fresh install on a clean machine passed (laptop Ubuntu 24.04 VM, Docker + pipx): 4 fixes in PR #90, its 8 rough
      edges smoothed in PR #91.
      - README opens with a short GIF or screenshot of the result (a tagged library in a Subsonic app); it has none today.
@@ -103,11 +103,12 @@ G3b. ~~Website findability pass.~~ Done 9 Dec in PR #86 (search titles and descr
      - Finish the vault's pre-launch checklist (playbook 2.7): already there are 404, sitemap, robots, favicon, social
        card and HTTPS. Still to check: a short privacy note (the site sets no cookies and has no analytics; say so),
        alt text, contrast, one call to action.
-G4. Launch: post in the places and order in [LAUNCH.md](LAUNCH.md), with the promo video (item 11). (Should)
+G4. Launch: post in the places and order in the launch plan (kept outside this repository since 23 Dec), with the promo
+    video (item 11). (Should)
 G5. *Proposed (9 Dec):* first two weeks after launch. (Should)
      - Once a week, triage new issues and comments into this roadmap (bug, feature, docs) and answer each one.
      - Ship a 0.1.x fix release for anything a stranger hits on install, using [RELEASING.md](RELEASING.md).
-     - Record stars, visitors and strangers' issues weekly, as LAUNCH.md says; no tracking inside the app.
+     - Record stars, visitors and strangers' issues weekly; no tracking inside the app.
 
 **Phase 4: New features (Later)**
 12. Diagnose and fix phonk/funk skew + generic activity tags and config-driven mixes (TODO-04 + TODO-05). (Should)
@@ -921,11 +922,19 @@ with any check still to run on the server named.
     - 84b. Paste a YouTube, Spotify, Apple Music or Shazam link in Find and get the song. (Must)
     - 84c. The listener page installs as an app on Android and shows in its Share menu; needs HTTPS. (Should)
     - 84d. An iPhone Shortcut that does the same; needs somebody with an iPhone. (Should)
-    - 84e. The listener page takes browser listens at its own address, so the admin publishes one address. (Should)
+    - 84e. The listener page takes browser listens at its own address, so the admin publishes one address.
+      **Built** 23 Dec with item 81. (Should)
     - 84f. A Connect button in Web Scrobbler, so nobody pastes an address or a code: ask its makers first **[owner]**. (Should)
     - 84g. Listening in Android's YouTube app, through an existing app: try it, then a guide **[PC]**. (Could)
     Shazam needs no step of its own: a press through 84c or 84d, and by itself through 52's Spotify copy.
     Done when somebody new to all this adds a song from YouTube, TikTok and Spotify on their own phone without help.
+85. Sound data for every install (found 23 Dec 2026 while preparing 0.4.0). The Radio mix, the brain's lists, "New in your
+    rotation", Sonomill's picks in Instant Mix, activity tags that find more songs, Discovery's sound check, "More like
+    this" and the part of Taste sources that steers mixes all need the sound vectors, and only the first server has them: nothing in the default schedule, the Docker files or INSTALL.md makes
+    them. **Step 0 built** (23 Dec): the nightly job no longer fails without them, and the pages and the website say it.
+    First compare two ways: (a) an optional extra that installs the model's own Python (torch and transformers, a few GB)
+    and a nightly step for new songs; (b) the sound data AudioMuse-AI already makes for people who run it. Measure on a
+    computer without a graphics card, then build one. Done when a new install with the extra on gets a Radio mix. (Must)
 55. Quality upgrades: when a better copy of a song turns up (higher bitrate or lossless), swap it in and keep its play
     counts, likes and playlists. Done when an upgraded song keeps its history. (Could)
     **Step 1 built** (21 Dec, PR #336): Library > Health's "Same song in two files" lists each file's quality and names
@@ -938,6 +947,10 @@ with any check still to run on the server named.
     swap by itself. The swap and its Undo were tried on beta 43 (22 Dec) and the main library was right at once.
     *Built 22 Dec* (PR #377): a swap, a rename and the Undo of either reach the listeners' own libraries and the shared
     collections right away. One swap and its Undo with a listener's app open **[PC]**.
+81. Songs you play on YouTube, easy to find on a new install (owner, 23 Dec 2026: "how to set up the browser listens"
+    made apparent to someone who just installed Sonomill). **Built** (23 Dec): every listener has the steps and their own
+    details on their page, Get started has a step for it, and the listener page takes the plays itself, so no second
+    address has to be opened. To check with a real browser and Web Scrobbler **[PC]**. (Must)
 80. Three integrations as ideas (owner, 23 Dec 2026: yes to the roadmap; after 0.4.0). None is researched yet.
     a) iPhone Shortcuts start a mix, for instance on arriving at the gym; works best with a player.
     b) AniList as a taste source beside MyAnimeList (42c).
@@ -956,6 +969,22 @@ with any check still to run on the server named.
 57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs
     it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
     (Navidrome's players already cover phones). The owner says keep out or plan it.
+
+**Theme L. A player of its own** (added 23 Dec, after 0.4.0)
+
+79. A browser player: one endless station, then a Home made of the listener's own data. The owner said yes on 23 Dec to a
+    listening test first, and no player code is written before it passes. Research, the test and its limits:
+    docs/designs/browser-player-79.md. In this order:
+    - 79a. Better new songs: places of their own, seeds from each taste, the Mixes' agreement before sound, one filter, and
+      a replay check. Worth having without a player. (Must)
+    - 79b. The blind test page, off by default. (Must)
+    - 79c. **Gate:** the listening test, up to three sittings of about 40 minutes **[owner]**. Go, stop and in-between limits
+      are fixed in the plan.
+    - 79d. The station. **Second gate:** four weeks of real use. (Should)
+    - 79e. Home. (Should)
+    - 79f. Windows: the same page, installed. (Could)
+    - 79g. Android, only if the player is used daily **[owner]**. (Could)
+    Done when the owner's normal listening at the computer happens in it.
 
 **Cloud queue, in order (14 Dec):** 35 personal removal, 27 forgot password, 40 Find page "Add to", 29 update
 notifications, 30 auto-update with channels, 41a schedule screen, 37 Worker pairing, 39 alert choices, 38 light preset,
@@ -1067,7 +1096,7 @@ use. Security items from the same vault are tracked in the 7 Dec security audit 
 
 - Added item 11c (dashboards in the new design language), the **Pre-release gate** G1 to G4 (PR audit, find 20 bugs,
   first release, launch), and idea I1 (overnight local-model auditor, with a feasibility note).
-- New docs: [RELEASING.md](RELEASING.md) (versions and how to cut a release) and [LAUNCH.md](LAUNCH.md) (where and when
+- New docs: [RELEASING.md](RELEASING.md) (versions and how to cut a release) and a launch plan (where and when
   to post), plus `CHANGELOG.md` at the repo root.
 
 ### Changes this update (9 Dec 2026)
@@ -1079,8 +1108,8 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - *Proposed:* G5 first two weeks after launch. (G3a and G3b were done 9 Dec.)
 - Item 11 (promo) gains cut-down skills (see Phase 3 table). `HOW-WE-BUILD.md` skills table refreshed with the
   skills cloud threads can use.
-- Not added, on purpose: product analytics or usage tracking (a self-hosted app should not phone home), Product Hunt
-  (see LAUNCH.md), and work other threads already own (scheduled scripts, lyrics timing, CodeQL, the hardware table,
+- Not added, on purpose: product analytics or usage tracking (a self-hosted app should not phone home), Product Hunt,
+  and work other threads already own (scheduled scripts, lyrics timing, CodeQL, the hardware table,
   the recommendation skew).
 
 ### Changes this update (11 Dec 2026)
@@ -1220,4 +1249,4 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - Items 29 and 30 need GHCR images and at least one patch release before any automatic install.
 - With admins as owners, every admin password guards the whole server; item 18's alert is how the owner hears of changes.
 - r/selfhosted takes new projects only while they are under about 3 months old (Sonomill went public 1 Dec 2026), so
-  the gate should finish by mid-February 2027 or the launch goes ahead without it (see LAUNCH.md).
+  the gate should finish by mid-February 2027 or the launch goes ahead without it.

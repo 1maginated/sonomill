@@ -173,6 +173,8 @@ def draw(day, recent_radio=(), count=40, model="auto", weight=0.5, now=None, det
         ids, mats = similar.build(list(weights))
     except Exception as e:
         return [], "", "could not load the song vectors (%r)" % (e,)
+    if not ids:
+        return [], "", "no song has sound data yet, and Radio is built from it"
     index = {i: k for k, i in enumerate(ids)}
     seeds = [(s, w) for s, w in seeds if s in index]
     if len(seeds) < MIN_SEEDS:

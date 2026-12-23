@@ -20,7 +20,7 @@ import { previewLink, listenerUrl } from '../ui/previewlink.js';
 const WORD = { done: 'Done', todo: 'Not yet', unknown: "Can't tell", skipped: 'Skipped', later: 'Later' };
 const OPEN = {   // the button that opens a step's own screen
   me: 'Open People', music: 'Open Storage', playlist: 'Open People', sync: 'Open Schedule', backups: 'Open Storage and backups',
-  alerts: 'Open Alerts', contact: 'Open Services and keys', phone: 'Open Connections',
+  alerts: 'Open Alerts', contact: 'Open Services and keys', phone: 'Open Connections', browser: 'Open People',
 };
 
 // '#/listeners/people' for a step's "where", or '' when that screen is hidden here (the /sonomill/admin proxy hides some)
@@ -80,7 +80,10 @@ function stepHtml(s, n, st, steps) {
   if (s.id === 'alerts' && open && s.can_test) acts.push(`<button type="button" class="btn sm${s.tested ? '' : ' pri'}" data-test-alert>${s.tested ? 'Send it again' : 'Send a test'}</button>`);
   if (s.id === 'alerts' && open && s.tested && !st.alert_seen) acts.push('<button type="button" class="btn sm" data-do="alert_seen">I got the test</button>');
   if (s.id === 'sync' && s.youtube) acts.push('<a class="btn sm" data-guide-open href="#/settings/keys">YouTube cookies</a>');
-  if (href && open && s.id !== 'me' && s.id !== 'playlist') acts.push(`<a class="btn sm" data-guide-open href="${esc(href)}">${esc(OPEN[s.id] || 'Open')}</a>`);
+  // 23 Dec 2026 (roadmap 81): the steps are on the listener page, the same card every listener has
+  const own = s.id === 'browser' && open && s.page ? `<a class="btn pri sm" data-guide-open href="${esc(s.page)}" target="_blank" rel="noreferrer">${icon('external-link')}Set it up</a>` : '';
+  if (own) acts.push(own);
+  else if (href && open && s.id !== 'me' && s.id !== 'playlist') acts.push(`<a class="btn sm" data-guide-open href="${esc(href)}">${esc(OPEN[s.id] || 'Open')}</a>`);
   if (s.kind === 'recommended' && s.status === 'skipped') acts.push(`<button type="button" class="btn sm" data-do="unskip" data-step="${esc(s.id)}">Undo skip</button>`);
   else if (s.kind === 'recommended' && open) acts.push(`<button type="button" class="btn sm sg-quiet" data-do="skip" data-step="${esc(s.id)}">Skip</button>`);
   if (s.id === 'backups' && open) {   // 21 Dec 2026 (onboarding testing, 14): Back up now makes the first backup and its
@@ -134,6 +137,7 @@ export function guideHtml(d) {
   const sm = d.summary, st = d.state || {};
   const req = d.steps.filter(s => s.kind === 'required'), rec = d.steps.filter(s => s.kind === 'recommended');
   const later = d.steps.filter(s => s.kind === 'later');
+  for (const s of rec) if (s.id === 'browser') s.page = d.listener_page ? listenerUrl(d.listener_page, undefined, undefined, '?youtube') : '';
   const track = req.map(s => `<span class="sg-seg" data-on="${s.status === 'done' ? 1 : 0}"></span>`).join('');
   const head = sm.done
     ? `<div class="sg-head"><div class="sg-fig">You're set</div><p class="sg-lede">Sonomill has your account, your music folder, your playlist and its first sync.
