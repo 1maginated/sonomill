@@ -331,6 +331,8 @@ def _check(sid, f, st):
             return "done", s.get("title") or "Started another way."
         if s.get("on"):
             return "done", s.get("title") or "Starts by itself."
+        if s.get("old"):
+            return "todo", "The one you have is old: Windows stops it after 3 days, or on battery. Switch it on again to repair it."
         return "todo", "Off. Sonomill stops when this PC restarts, until you start it again."
     if sid == "backups":
         if f.get("backup_off"):

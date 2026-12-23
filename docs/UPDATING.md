@@ -89,6 +89,10 @@ nightly job that's running keeps going. The dashboard never stops anything itsel
   then checks they answer again. ntfy hears about it only if one doesn't come back.
 - **Docker**: the Sonomill Updater on the host runs `docker compose restart` at its next run, within 15 minutes.
 
+**Stop Sonomill** (since 23 Dec 2026) is on the same card where Sonomill's own scheduler runs everything. It stops the
+dashboard, the listener page and every job; Navidrome keeps playing. `sonomill stop` does the same. Start it again with
+`sonomill start`, or with the Sonomill icon on Windows. With Docker, use `docker compose stop` on the host.
+
 Without either (a container with no updater on the host, or Sonomill started in a console window), the card says how
 to restart it by hand.
 
@@ -135,6 +139,7 @@ have upgraded its database. Going back to the older Navidrome then needs the dat
 ## B. pipx (no Docker): 2 steps
 
 ```sh
+sonomill stop
 pipx upgrade sonomill
 sonomill upgrade
 ```

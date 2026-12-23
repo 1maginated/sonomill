@@ -8,7 +8,7 @@ your first playlist takes to download.
 | You installed with | It starts by itself | Start or restart it by hand |
 |---|---|---|
 | Docker | Yes: Docker starts the containers with the computer (`restart: unless-stopped`) | `docker compose up -d` / `docker compose restart` |
-| pipx on Windows | Once **Settings > Startup** (or `sonomill service install`) is on: when you sign in to Windows | `sonomill run` |
+| pipx on Windows | Once **Settings > Startup** (or `sonomill service install`) is on: when you sign in to Windows, without a window | `sonomill start`, or the Sonomill icon / `sonomill stop` then `sonomill start` |
 | pipx on Linux | Once **Settings > Startup** (or `sonomill service install`) is on: when you sign in; with the computer after `sudo loginctl enable-linger <you>` | `systemctl --user restart sonomill` |
 
 **Contents:** [Before you start](#before-you-start) · [A. Docker](#a-docker-recommended) ·
@@ -223,7 +223,12 @@ sonomill run
 
 Open `http://127.0.0.1:4540` on the same computer. **Settings > Get started** opens by itself on a new install. Sign in there
 with the account from step 3, paste your playlist link and press **Start it now**: the first songs show in Navidrome a few
-minutes later. **Settings > Startup** (or `sonomill service install`) starts Sonomill when you sign in to the computer.
+minutes later. **Settings > Startup** (or `sonomill service install`) starts Sonomill when you sign in to the computer,
+without a window, so you can close this one then.
+
+`sonomill stop` stops Sonomill, and so does **System > Machines > Stop Sonomill**. `sonomill start` starts it without a window. On
+Windows, `sonomill shortcuts install` (or **Settings > Startup**) puts a Sonomill icon on the desktop and in the Start menu: it opens the
+dashboard, and starts Sonomill first if it's off. Without a window, what Sonomill says goes to `digest/scheduler/sonomill.log` in its home folder.
 
 Listeners, and you on your phone, use `http://localhost:4541/sonomill/`. Now do the checklist below.
 
@@ -372,7 +377,10 @@ git pull && docker compose up -d --build
 # Docker with a ready-made image (SONO_IMAGE in .env)
 git pull && docker compose pull && docker compose up -d
 # pipx
-pipx upgrade sonomill && sonomill upgrade
+sonomill stop
+pipx upgrade sonomill
+sonomill upgrade
+sonomill start
 ```
 
 **Upgrading a Docker install made before 4 Dec 2026.** Older versions ran the containers as root, so on Linux the
@@ -424,4 +432,4 @@ docker compose down            # stops and removes the containers; your folders 
 ```
 
 Your music, `sonomill-home`, Navidrome's data and the backups are ordinary folders; delete them only if you are sure. With
-pipx: `sonomill service remove` (if you installed the service), then `pipx uninstall sonomill`.
+pipx: `sonomill stop`, `sonomill service remove` and `sonomill shortcuts remove` (if you used them), then `pipx uninstall sonomill`.
