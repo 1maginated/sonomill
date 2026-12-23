@@ -216,6 +216,29 @@ def _funnel():
     return v
 
 
+def _plays_url():
+    """Where a listener's browser sends its YouTube plays, and in plain words how far that address reaches. 23 Dec 2026
+    (roadmap 81): the listener page passes plays on (sonoweb/listenweb.py), so its public address works for them too."""
+    fun = _funnel()
+    if fun.get("listen"):
+        return fun["listen"], "Works anywhere."
+    try:
+        from sonomill.settings import exposure
+        page = exposure.page_address()
+    except Exception:
+        page = {}
+    pub = str(page.get("public_url") or "") if page.get("enabled") else ""
+    if pub.startswith(("https://", "http://")):
+        return pub.rstrip("/") + "/listen/", "Works wherever your listener page opens at its public address."
+    if fun.get("page"):
+        return fun["page"].rstrip("/") + "/listen/", "Works anywhere."
+    ip = U.sonopaths.TAILSCALE_IP
+    if ip.startswith("127.") or ip in ("localhost", "::1"):
+        return "http://%s:8766/" % ip, ("This only works on the server's own computer. Their browser can't reach Sonomill yet: open the "
+                                        "listener page to them first (Settings > Connections).")
+    return "http://%s:8766/" % ip, "Works only where their computer can reach this address: your home network or your Tailscale network."
+
+
 _dir = {"t": 0.0, "v": None}
 _pp_mod = {"m": None, "mtime": 0.0}
 
@@ -1141,15 +1164,15 @@ def _act(action, body, ctx):
     if action == "token":
         uid = _uid(body)
         if uid == U.OWNER_UID:
-            raise _Bad("your token is listen-receiver.token on this PC")
+            raise _Bad("your own steps are on your listener page, under You")
         tok = U.secret(uid, "receiver_token")
         if not tok:
-            raise _Bad("no receiver token for %s" % uid)
-        ctx.need_confirm(body, "Show %s's receiver token on this screen? Send it to them privately." % uid)
+            raise _Bad("%s has no token for browser plays" % uid)
+        ctx.need_confirm(body, "Show %s's own token on this screen? It works like a password for their plays, so send it to them privately." % uid)
         ctx.log("users: token shown for %s" % uid)          # the token itself is never logged
         # the public URL only once the owner has published the receiver under /listen (docs/PUBLIC_LISTENS_PROPOSAL.md)
-        return 200, {"ok": True, "message": "Token shown", "token": tok,
-                     "url": _funnel().get("listen") or "http://%s:8766/" % U.sonopaths.TAILSCALE_IP}
+        url, note = _plays_url()
+        return 200, {"ok": True, "message": "Setup steps ready", "token": tok, "url": url, "url_note": note}
 
     if action == "log":                     # read-only: the last lines of one of the fixed logs in _logs()
         uid = _uid(body)

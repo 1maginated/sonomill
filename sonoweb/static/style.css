@@ -511,3 +511,13 @@ dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
 .tscard .row.end { gap: 8px; flex-wrap: wrap; }
 #codeForm label { margin: 10px 0; }
 @media (max-width: 420px) { .tscard .tscodes { columns: 1; } .tscard .row.end button { min-height: 44px; } }
+
+/* 23 Dec 2026 (roadmap 81): Count what you play on YouTube (listens.js) */
+.listenscard { scroll-margin-top: 90px; }
+.listenscard .lssteps { margin: 10px 0; padding-inline-start: 22px; display: grid; gap: 12px; }
+.listenscard .lssteps button { margin-top: 8px; }
+.listenscard .lsbox { margin-top: 8px; }
+.listenscard .lsbox .row { flex-wrap: nowrap; }
+.listenscard .lsbox input { flex: 1; min-width: 0; margin: 0; user-select: all; }
+.listenscard .lsbox button { margin-top: 0; flex: none; }
+.listenscard summary { cursor: pointer; font-weight: 500; min-height: var(--hit); display: flex; align-items: center; }

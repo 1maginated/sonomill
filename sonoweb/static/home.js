@@ -516,10 +516,11 @@
       <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${sourcesMini(d.sources)}</div>
       ${detailCards(d.stats)}`;
     mix.innerHTML = mixesPage(d.mixes, d.discovery, d.taste);
-    you.innerHTML = `<section class="glass thick panel rise" id="lookCard"></section>${prefsCard(d.prefs)}<section id="pwCard"></section>${sourcesCard(d.sources, d)}<section id="tasteCard"></section>`;
+    you.innerHTML = `<section class="glass thick panel rise" id="lookCard"></section>${prefsCard(d.prefs)}<section id="pwCard"></section>${sourcesCard(d.sources, d)}<section id="listensCard"></section><section id="tasteCard"></section>`;
     if (window.SonoLook) window.SonoLook.render(q("#lookCard"));
     if (window.SonoAccount && typeof ME !== "undefined") window.SonoAccount.render(q("#pwCard"), ME);   // 10 Dec 2026: Password card
     if (window.SonoTaste) window.SonoTaste.render(q("#tasteCard"));   // 15 Dec 2026 (item 42a): Taste sources card
+    if (window.SonoListens) window.SonoListens.render(q("#listensCard"));   // 23 Dec 2026 (roadmap 81): count YouTube plays
     for (const root of [home, mix, you]) wire(root, d);
     wireCard(document);
     countUp(home);

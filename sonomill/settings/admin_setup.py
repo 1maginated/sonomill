@@ -54,6 +54,10 @@ STEPS = [
     ("phone", RECOMMENDED, "Your phone",
      "Add the server to a Subsonic app and turn on \"report plays\", so Sonomill learns from what you play.",
      "settings/connect"),
+    # 23 Dec 2026 (roadmap 81; the owner: make browser listens easy to find on a fresh install)
+    ("browser", RECOMMENDED, "Songs you play on YouTube",
+     "Play music on YouTube on a computer? A free browser add-on tells Sonomill, so those songs shape your mixes too. The steps "
+     "are on your listener page under You, and everyone you invite has them on theirs.", "listeners/people"),
     ("own_songs", RECOMMENDED, "Songs you already have",
      "If your music folder already holds songs, choose whether Sonomill may write tags into them. Off leaves them as they "
      "are, and is the default.", "library/tagging"),
@@ -235,6 +239,11 @@ def _phone_seen():
     return (p.is_file() and p.stat().st_size > 0) or (_try(_owner_plays, 0) or 0) > 0
 
 
+def _browser_seen():
+    p = sonopaths.DIGEST / "youtube-listens.jsonl"
+    return p.is_file() and p.stat().st_size > 0
+
+
 def _backup_facts():
     from sonomill.ops import backup
     repo, local = backup.repository()
@@ -313,6 +322,7 @@ def facts():
     f["alerts_failing"] = _try(_alerts_failing, [])
     f["contact"] = _try(lambda: bool(sonokeys.get("musicbrainz_contact")))
     f["phone"] = _try(_phone_seen)
+    f["browser"] = _try(_browser_seen)
     f["own_songs"] = _try(lambda: _own_songs(lib)) if f["music_exists"] else 0
     f["tag_others_chosen"], f["tag_others"] = _try(_tag_others, (None, None))
     f["renamed"] = _try(_renamed)
@@ -430,6 +440,8 @@ def _check(sid, f, st):
         return ("done", "Contact saved.") if f["contact"] else ("todo", "No contact e-mail yet.")
     if sid == "phone":
         return ("done", "A phone app has played a song.") if f.get("phone") else ("todo", "No plays from a phone app yet.")
+    if sid == "browser":
+        return ("done", "A browser has sent its first song.") if f.get("browser") else ("todo", "No songs from a browser yet.")
     if sid == "own_songs":
         if f.get("tag_others_chosen"):
             return "done", ("Sonomill writes tags into them too." if f.get("tag_others")
@@ -572,6 +584,7 @@ def preview(done=(), state=None):
          "sono_songs": "sync" in done, "sync_problem": "", "cookie_note": "", "restic": True, "backup_off": False,
          "backup_same_disk": False, "backup_ok": "backups" in done, "backup_key_ready": "backups" in done,
          "alerts": "alerts" in done, "alerts_tested": "alerts" in done, "alerts_failing": [], "sync": {}, "contact": "contact" in done, "phone": "phone" in done,
+         "browser": "browser" in done,
          "own_songs": 0, "startup": {"can_switch": True, "on": "startup" in done, "title": ""}}
     return dict(status(f, st), preview=True, new_install=False)
 
