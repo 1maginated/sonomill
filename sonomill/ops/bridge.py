@@ -199,7 +199,17 @@ def _events_on():
         return True
 
 
-def instant_mix(nav, docker, now=None) -> dict:
+def has_sound_data() -> bool:
+    """Are there sound vectors (sonomill/audio/embed_songs.py)? Nothing on a new install makes them yet, and Sonomill's similar songs
+    need them. Without them the receiver answers nothing and Navidrome asks its next source."""
+    try:
+        cache = Path(_paths().AI) / "embed-cache"
+        return any((cache / f).is_file() for f in ("full-clap_general.npz", "full-mert95m.npz"))
+    except Exception:
+        return True
+
+
+def instant_mix(nav, docker, now=None, sound=None) -> dict:
     """Does Sonomill really answer Instant Mix? {"works", "sentence", "how": [step, ...], "code"}. Navidrome only asks when
     "sonomill" is in its agents, and it says nothing when it isn't, so this goes by the last time it asked."""
     now = time.time() if now is None else now
@@ -211,6 +221,10 @@ def instant_mix(nav, docker, now=None) -> dict:
     if answered and now - answered <= FRESH_S:
         return {"works": True, "how": "", "code": "",
                 "sentence": "Instant Mix uses Sonomill's picks. Navidrome last got some %s." % _ago(now - answered)}
+    if not (has_sound_data() if sound is None else sound):
+        return {"works": False, "how": "", "code": "",
+                "sentence": "Instant Mix uses Navidrome's other sources here. Sonomill's own picks need sound data of your songs, and a new "
+                            "install can't make that yet."}
     if asked and now - asked <= FRESH_S:
         return {"works": False, "how": "", "code": "",
                 "sentence": "Navidrome asks Sonomill for Instant Mix songs (last %s), but Sonomill had none to give. It can "

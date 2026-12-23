@@ -251,7 +251,18 @@ class InstantMix(Base):
         f = self.nav / "digest" / "instant-mix.json"
         f.parent.mkdir(exist_ok=True)
         f.write_text(json.dumps(row), encoding="utf-8") if row else f.unlink(missing_ok=True)
-        return bridge.instant_mix(self.nav, docker, now=self.NOW)
+        return bridge.instant_mix(self.nav, docker, now=self.NOW, sound=True)
+
+    def test_without_sound_data_it_promises_nothing(self):
+        """A new install has no sound vectors, so the advice about Navidrome's agents would lead nowhere."""
+        d = bridge.instant_mix(self.nav, True, now=self.NOW, sound=False)
+        self.assertEqual((d["works"], d["how"], d["code"]), (False, "", ""))
+        self.assertIn("other sources", d["sentence"])
+        with mock.patch.object(bridge, "_paths", lambda: mock.Mock(AI=str(self.nav))):
+            self.assertFalse(bridge.has_sound_data())
+            (self.nav / "embed-cache").mkdir()
+            (self.nav / "embed-cache" / "full-clap_general.npz").write_bytes(b"x")
+            self.assertTrue(bridge.has_sound_data())
 
     def test_says_whether_navidrome_really_asks(self):
         good = self.ask(asked=self.NOW - 100, answered=self.NOW - 7300, songs=20)
@@ -280,7 +291,8 @@ class InstantMix(Base):
     def test_the_status_carries_it(self):
         api = FakeNavidrome(self.nd / "plugins")
         self.connect(api)
-        self.assertIn("hasn't asked", self.status(api)["instant_mix"]["sentence"])
+        with mock.patch.object(bridge, "has_sound_data", return_value=True):
+            self.assertIn("hasn't asked", self.status(api)["instant_mix"]["sentence"])
 
 
 if __name__ == "__main__":

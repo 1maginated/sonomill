@@ -302,6 +302,7 @@ Instant Mix uses Sonomill's picks when `sonomill` is first in Navidrome's agents
 (`SONO_ND_AGENTS` in `.env` changes it). Navidrome reads it when its container is made, so after an update that changes it, run
 `docker compose up -d --no-deps navidrome`; a restart isn't enough. Without Docker, put `Agents = "sonomill,deezer,lastfm,listenbrainz"`
 in `navidrome.toml` and restart Navidrome. The same page says whether Navidrome really asks Sonomill.
+Sonomill's picks need sound data of your songs, which a new install can't make yet; until then Navidrome's other sources answer.
 
 **Listener page** (`http://localhost:4541/sonomill/`). Every listener signs in with their Navidrome login. Switch it off
 with `"listener_web": {"enabled": false}` in `dashboard/config.json`. Navidrome admins get the Admin tab (the dashboard);
