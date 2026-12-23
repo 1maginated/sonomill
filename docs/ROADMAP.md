@@ -921,7 +921,8 @@ with any check still to run on the server named.
     - 84b. Paste a YouTube, Spotify, Apple Music or Shazam link in Find and get the song. (Must)
     - 84c. The listener page installs as an app on Android and shows in its Share menu; needs HTTPS. (Should)
     - 84d. An iPhone Shortcut that does the same; needs somebody with an iPhone. (Should)
-    - 84e. The listener page takes browser listens at its own address, so the admin publishes one address. (Should)
+    - 84e. The listener page takes browser listens at its own address, so the admin publishes one address.
+      **Built** 23 Dec with item 81. (Should)
     - 84f. A Connect button in Web Scrobbler, so nobody pastes an address or a code: ask its makers first **[owner]**. (Should)
     - 84g. Listening in Android's YouTube app, through an existing app: try it, then a guide **[PC]**. (Could)
     Shazam needs no step of its own: a press through 84c or 84d, and by itself through 52's Spotify copy.
@@ -938,6 +939,10 @@ with any check still to run on the server named.
     swap by itself. The swap and its Undo were tried on beta 43 (22 Dec) and the main library was right at once.
     *Built 22 Dec* (PR #377): a swap, a rename and the Undo of either reach the listeners' own libraries and the shared
     collections right away. One swap and its Undo with a listener's app open **[PC]**.
+81. Songs you play on YouTube, easy to find on a new install (owner, 23 Dec 2026: "how to set up the browser listens"
+    made apparent to someone who just installed Sonomill). **Built** (23 Dec): every listener has the steps and their own
+    details on their page, Get started has a step for it, and the listener page takes the plays itself, so no second
+    address has to be opened. To check with a real browser and Web Scrobbler **[PC]**. (Must)
 80. Three integrations as ideas (owner, 23 Dec 2026: yes to the roadmap; after 0.4.0). None is researched yet.
     a) iPhone Shortcuts start a mix, for instance on arriving at the gym; works best with a player.
     b) AniList as a taste source beside MyAnimeList (42c).

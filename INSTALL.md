@@ -260,15 +260,11 @@ checks the first three for you and shows which are still open.
 4. **Your phone.** Add the server to your Subsonic app with your listening account and turn on "report plays" (scrobbling),
    so Sonomill can learn from what you play. For listening away from home, pick a recipe in
    [docs/EXPOSURE.md](docs/EXPOSURE.md) (home network, Tailscale, or your own domain with HTTPS).
-5. **Browser listening (optional).** Install [Web Scrobbler](https://github.com/web-scrobbler/web-scrobbler#installation) in the browser you use for YouTube
-   or YouTube Music. In the extension, open **Accounts > ListenBrainz > Use local instance** and set its API URL and
-   token. When the browser and Sonomill run on the same computer, use `http://127.0.0.1:8766/`. The owner's token is
-   `listen-receiver.token` in the Sonomill home folder; run `sonomill home` to find it with pipx, or look under
-   `SONO_HOME_DIR` (default `sonomill-home`) with Docker. For a browser on another device, use the server's reachable
-   LAN or Tailscale address instead and follow [Browser scrobbling from another device](docs/EXPOSURE.md#browser-scrobbling-from-another-device).
-   Each additional listener needs their own token from **Admin > Listeners > People > Show listen token**, which also
-   copies a plain setup message for them. Sonomill stores listens locally and does not forward them to ListenBrainz.
-   Full steps, including listeners outside your home: [docs/BROWSER-LISTENS.md](docs/BROWSER-LISTENS.md).
+5. **Songs you play on YouTube (optional).** If you play music on YouTube or YouTube Music in a browser, a free add-on called
+   [Web Scrobbler](https://github.com/web-scrobbler/web-scrobbler#installation) can tell Sonomill, so those songs shape your mixes too. Open your listener page
+   (`http://localhost:4541/sonomill/`), go to **You > Count what you play on YouTube** and follow the steps there. The page
+   gives you the two details to paste. Everyone you invite has the same steps on their own page. The songs stay on your
+   server; nothing goes to ListenBrainz. More help, including listeners outside your home: [docs/BROWSER-LISTENS.md](docs/BROWSER-LISTENS.md).
 6. **Check it.** Admin > System > Backups lists every safety check. After the first night, everything there should be green.
 
 ## Extras
