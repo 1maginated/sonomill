@@ -833,8 +833,23 @@ class Handler(BaseHTTPRequestHandler):
         if n < 0:
             raise ApiError(400, "Bad request.")
         if n > limit:
+            self._discard(n)
             raise ApiError(413, "Too much data.")
         return n
+
+    def _discard(self, n):
+        """23 Dec 2026: read a refused request's body and throw it away before answering. Closing with it unread resets the
+        connection, and the sender sees "connection aborted" instead of the reason (Windows most often). At most 1 MB and
+        about 2 seconds, so nobody can keep the page busy with it."""
+        left, end = min(n, 1_000_000), time.monotonic() + 2
+        try:
+            while left > 0 and time.monotonic() < end:
+                got = len(self.rfile.read1(min(left, 65536)))
+                if not got:
+                    return
+                left -= got
+        except OSError:
+            pass
 
     def _body(self):
         n = self._content_length(65536)
@@ -920,6 +935,7 @@ class Handler(BaseHTTPRequestHandler):
                 code, out = listenweb.take(self, limit_key(self._ip()), ApiError)
                 return self._send(code, out, extra=listenweb.CORS)
             if self.headers.get("X-Sonomill") != "1":
+                self._discard(self._content_length(8_000_000))
                 raise ApiError(403, "Missing header.")
             if path.startswith("/api/me/look/picture/") and not path.endswith("/remove"):
                 return self._send(200, self._look_upload(path))       # 14 Dec 2026 (item 26): raw picture bytes, not JSON

@@ -6,7 +6,9 @@ to the real receiver (run here on a free port).
 """
 import http.client
 import json
+import select
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -135,6 +137,21 @@ class TakesPlays(Page):
         code, out = self.play("a" * 32)
         self.assertEqual(code, 502)
         self.assertIn("isn't collecting", out["error"])
+
+    def test_refused_bodies_still_get_an_answer(self):
+        """The body is read and thrown away first: closing with it unread resets the connection, and the sender then sees
+        "connection aborted" instead of the reason (on Windows most often)."""
+        tok = {"Authorization": "Token " + "a" * 32}
+        for size in (500_001, 900_000):
+            self.assertEqual(self.ask("POST", "/listen/", {"x": "y" * size}, headers=tok)[0], 413)
+        self.assertEqual(self.ask("POST", "/api/login", {"x": "y" * 300_000}, headers={"X-Sonomill": "1"})[0], 413)
+        self.assertEqual(self.ask("POST", "/api/login", {"x": "y" * 300_000})[0], 403)      # no X-Sonomill header
+        head = "POST /listen/ HTTP/1.0\r\nAuthorization: Token %s\r\nContent-Length: 600000\r\n\r\n" % ("a" * 32)
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as c:
+            c.sendall(head.encode() + b"y" * 300_000)
+            self.assertFalse(select.select([c], [], [], 0.3)[0], "answered before the body was read")
+            c.sendall(b"y" * 300_000)
+            self.assertIn(b" 413 ", c.makefile("rb").readline())
 
 
 class Card(Page):
