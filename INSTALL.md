@@ -204,7 +204,7 @@ sonomill setup
 MISSING. The home folder is `%USERPROFILE%\Sonomill` on Windows and `~/sonomill-home` on Linux and macOS (installs made before
 9 Dec 2026 keep `~/sonomill`), so it never clashes with a `git clone` of this repository. `sonomill home` prints it, and
 `SONO_HOME` changes it. For a tested release instead of the newest code, put its tag at the end:
-`pipx install git+https://github.com/1maginated/sonomill@v0.3.0`.
+`pipx install git+https://github.com/1maginated/sonomill@v0.4.0`.
 
 **3. Run Navidrome** with these two folders, and Sonomill finds everything by itself:
 
@@ -367,7 +367,7 @@ art, because an admin sees every AI cover first. Text-only lyric cards and big t
 installs). Without it those covers are treated as plain pictures. `python -m sonomill.covers.ai status | run --dry-run | approve all`.
 
 **Taste layer.** `"taste": {"enabled": true}` turns on the short- and long-term taste profile and the "New in your rotation"
-mix. It runs in the nightly job; nothing to download.
+mix. It runs in the nightly job, and it needs sound data of your songs, which a new install can't make yet.
 
 **Playlist box.** Needs AudioMuse-AI (AGPL-3.0), which runs as its own Docker stack: `sonomill script audiomuse_setup.py --write`
 writes `audiomuse/.env` with fresh secrets, then `docker compose -f audiomuse/docker-compose.yaml up -d`. Its first scan
