@@ -19,7 +19,7 @@ ORDER = 97
 TTL = 60
 PAGE, TAB, SLOT, ICON = "settings", "bridge", "main", "puzzle"
 SAFE = ("state", "title", "sentence", "docker", "shipped", "copied", "listed", "enabled", "connected", "all_users",
-        "events_on", "outdated", "plugins_folder", "agents_line", "version", "event_url", "similar_url")
+        "events_on", "outdated", "plugins_folder", "instant_mix", "version", "event_url", "similar_url")
 
 
 def _br():
