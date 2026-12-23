@@ -37,9 +37,10 @@ except Exception:
 
 import sonomill.audio  # noqa: F401,E402  (puts the app folder on the import path)
 HERE = sonomill.audio.app_folder()
-import songid                                                     # noqa: E402  (pure; is_talk_title lives there)
+from sonomill.tags import songid                                                     # noqa: E402  (pure; is_talk_title lives there)
 
 import sonopaths                                                  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 CACHE = sonopaths.AI / "embed-cache"
 VECTORS = CACHE / "full-clap_general.npz"
 PROMPTS = CACHE / "talk-prompts.npz"
@@ -202,7 +203,7 @@ def load_meta(path=META):
 
 
 def load_mix_classes(path=MIX_CANDIDATES):
-    """{Navidrome media_file id: (class, reasons)} from mix-detect.py's last run (the owner's library only)."""
+    """{Navidrome media_file id: (class, reasons)} from mix-detect.py's last run."""
     out = {}
     try:
         lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
@@ -239,7 +240,9 @@ def load_overrides(path=OVERRIDES):
 def read_files():
     """{stem: {id, title, artist, album, minutes, uids}} over every enabled user's own library (one read per user, merged by
     stem), plus any mp3 in the two stores the database does not know. Read-only."""
-    import ndread, users, sources
+    from sonomill.core import ndread
+    from sonomill.core import users
+    from sonomill.fetch import sources
     files = {}
     con = ndread.connect()
     try:
@@ -263,7 +266,8 @@ def read_files():
 def source_signals():
     """(marked_sole {stem: 'u1:p2'}, marked_shared {stem: 'u1:p2'}, hints {stem: 'u3:p9'}, holders {stem: set(uid)}),
     all from sources.py so the nightly classifier and mixlist.stems() agree (design "Holdings")."""
-    import sources, users
+    from sonomill.core import users
+    from sonomill.fetch import sources
     hold = sources.holdings()
     sole = {}
     for uid, stems in sources.talk_held().items():
@@ -419,7 +423,7 @@ def write_preview(text, path=PREVIEW):
         bak.write_bytes(path.read_bytes())
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_bytes(text.encode("utf-8"))                     # bytes: no CRLF conversion on this PC
-    os.replace(tmp, path)
+    replace_retry(tmp, path)
 
 
 def dry_run(args):
@@ -569,10 +573,7 @@ def build(args, path=None, off_flag=None, classify=None):
 # ------------------------------------------------------------------------------------------------ --prompts
 def prompts_main(args):
     """Venv Python only. Same guards as embed-songs.py: no model while a pipeline run or embed-songs.py is active or memory is tight."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("embed_songs", str(HERE / "embed-songs.py"))
-    es = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(es)
+    from sonomill.audio import embed_songs as es
     if not args.force:
         free, commit = es.mem_gib()
         if es.pipeline_busy():
@@ -601,7 +602,7 @@ def prompts_main(args):
     vecs = vecs / np.maximum(np.linalg.norm(vecs, axis=1, keepdims=True), 1e-12)
     tmp = PROMPTS.with_name("talk-prompts.tmp.npz")
     np.savez(tmp, texts=np.array(texts), is_talk=np.array([True] * len(TALK_PROMPTS) + [False] * len(MUSIC_PROMPTS)), vecs=vecs)
-    os.replace(tmp, PROMPTS)
+    replace_retry(tmp, PROMPTS)
     print("wrote %s: %d prompts, dim %d" % (PROMPTS, len(texts), vecs.shape[1]))
     return 0
 

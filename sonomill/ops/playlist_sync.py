@@ -7,8 +7,9 @@ read guard, the same downloads, the same membership files.
 
 Step 1 reads Deezer, whose public API needs no key and no sign-in. Spotify, Tidal and Apple Music links are recognised
 (parse_link) so the page can say why they aren't read yet:
-  * Spotify (Feb 2026 Web API change): a playlist's tracks can only be read for the listener's own playlists, with the
-    listener signed in to Spotify. That needs a per-listener Spotify sign-in, which is step 2 and needs the owner's yes.
+  * Spotify (since Feb 2026) answers only an app whose owner pays for Premium, for at most five other people. So a Spotify
+    playlist comes in as a copy on YouTube Music that a transfer service keeps up to date, and Sonomill reads the copy like
+    any YouTube playlist (step 2, 23 Dec 2026; the listener page's Spotify choice). Nothing here talks to Spotify.
   * Tidal and Apple Music need a developer key (Apple's comes with a paid developer account).
 
 Matches are cached per service track id in one shared file, so a song found once is never searched again, and a read
@@ -35,7 +36,7 @@ LINKS = (
 )
 NAMES = {"deezer": "Deezer", "spotify": "Spotify", "tidal": "Tidal", "apple": "Apple Music"}
 NOT_YET = {
-    "spotify": "Spotify only lets an app read a playlist when the listener signs in to Spotify, and that isn't built yet.",
+    "spotify": "Sonomill can't read a Spotify link itself. Copy the playlist to YouTube Music for free, then add the copy's link.",
     "tidal": "Tidal playlists need a Tidal developer key, and that isn't set up yet.",
     "apple": "Apple Music playlists need an Apple developer key, and that isn't set up yet.",
 }
@@ -161,7 +162,7 @@ def load_cache(path):
 
 
 def save_cache(path, cache):
-    import durable
+    from sonomill.core import durable
     if len(cache) > CACHE_KEEP:                   # keep the newest entries
         keep = sorted(cache.items(), key=lambda kv: -float((kv[1] or {}).get("at") or 0))[:CACHE_KEEP]
         cache = dict(keep)

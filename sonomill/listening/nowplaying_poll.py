@@ -97,12 +97,12 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
-    import brain_radio as radio
+    from sonomill.mixes import brain_radio as radio
 
     def login():
         """21 Nov 2026 (MU-02): the owner's account is a normal user, so its getNowPlaying shows only the owner's library.
         The service admin sees every library, so every listener's starts (skip data) keep being recorded."""
-        import nd_admin
+        from sonomill.accounts import navidrome as nd_admin
         svc = nd_admin.service_login()      # 22 Nov 2026 (review fix): the service key itself, never ND_USER/ND_PASS
         if svc:
             from sonomill.discovery.recommend_apply import ND

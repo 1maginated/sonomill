@@ -104,7 +104,7 @@ def get():
     try:   # the dashboard is the owner's: only the owner's starts (multi-user slice 2; no-op with one account)
         if str(c.NAV) not in sys.path:
             sys.path.append(str(c.NAV))
-        import users
+        from sonomill.core import users
         mine = users.feed_filter()
         np = [r for r in np if mine(r)]
     except Exception:

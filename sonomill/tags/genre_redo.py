@@ -12,8 +12,8 @@ again" on that page puts the song's key in <app folder>\genre-redo.json ({"ids":
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
+from sonomill.core.durable import replace_retry
 
 FILE = "genre-redo.json"
 MAX = 5000
@@ -37,7 +37,7 @@ def _save(state, keys) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_name(p.name + ".tmp")
     tmp.write_text(json.dumps({"ids": keys[-MAX:]}, indent=1) + "\n", encoding="utf-8")
-    os.replace(tmp, p)
+    replace_retry(tmp, p)
 
 
 def ask(keys, state) -> int:

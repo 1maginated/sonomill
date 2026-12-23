@@ -69,8 +69,8 @@ class AudioFiles(_Tmp):
 
 class ActivityTagsFiles(_Tmp):
     def test_library_files_keys_every_format(self):
-        import activity_tags as at
-        import songkey
+        from sonomill.tags import activity_tags as at
+        from sonomill.core import songkey
         mp3, flac = self.song(MAIN, "aaaaaaaaaa1.mp3"), self.song("Albums", "Band", "01 Song.flac")
         self.song("Albums", "old.wav")
         files = at.library_files(self.lib)
@@ -82,7 +82,7 @@ class ActivityTagsFiles(_Tmp):
 class TempoTagsFiles(_Tmp):
     def test_run_plans_and_writes_a_flac(self):
         from sonomill.audio import tempo_tags as tt
-        import songkey
+        from sonomill.core import songkey
         flac = self.song("Albums", "Band", "Song (Slowed).flac")
         mp3 = self.song(MAIN, "aaaaaaaaaa1.mp3")
         titles = {str(flac): "Song (Slowed)", str(mp3): "Plain song"}
@@ -111,6 +111,15 @@ class GenreTaggerFiles(_Tmp):
     def test_fetch_yt_meta_skips_names_that_are_not_youtube_ids(self):
         with mock.patch.object(self.gt.subprocess, "run") as run:
             rec = self.gt.fetch_yt_meta("f-0123456789abcdef", argparse.Namespace(ytdlp="yt-dlp", cookies_browser=""))
+        import sonopaths                       # 23 Dec 2026: YouTube tags use the YouTube cookies setting, not always Firefox
+        import types
+        for browser, setting, want in ((None, [], False), (None, ["--cookies", "c.txt"], True), ("", ["--cookies", "c.txt"], False)):
+            seen = []
+            with mock.patch.object(self.gt.subprocess, "run", lambda cmd, **kw: (seen.append(cmd), types.SimpleNamespace(returncode=1, stdout=b"", stderr=b""))[1]), \
+                    mock.patch.object(sonopaths, "ytdlp_cookie_args", lambda: setting):
+                self.gt.fetch_yt_meta("aaaaaaaaaaa", argparse.Namespace(ytdlp="yt-dlp", cookies_browser=browser))
+            self.assertEqual("c.txt" in seen[0], want)
+            self.assertNotIn("firefox", seen[0])
         run.assert_not_called()
         self.assertFalse(rec["temporary"])
         self.assertIn("not a YouTube id", rec["error"])

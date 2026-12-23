@@ -36,7 +36,7 @@ version, and Sonomill's jobs also run on files Navidrome hasn't scanned yet.
 Tests: keys for each kind of name, the same name in two folders, Windows and POSIX paths giving the same key, and a
 check that every key in the owner-style fixtures is unchanged.
 
-Progress: `songkey.py` and its callers (PR #245). Daily Mixes read every format (17 Dec 2026): FLAC, Ogg, Opus and
+Progress: `songkey.py` (now `sonomill/core/songkey.py`) and its callers (PR #245). Daily Mixes read every format (17 Dec 2026): FLAC, Ogg, Opus and
 M4A genres through `sonomill/tags/formats.py`, read only; a song's lyrics are the `.lrc` next to it; MP3s unchanged.
 The writing jobs (genre tagger, ReplayGain, tempo and activity tags) now honour the 48c switch (18 Dec 2026), and so
 do the artist tagger, albums-apply and genre-api-apply (PR #258). The genre tagger, the activity tags and the tempo
@@ -124,6 +124,12 @@ song of a library a person is granted.
 
 Left for later: those songs usually come with proper album art, and the cover jobs are built around single uploads.
 
+**Built (22 Dec 2026)** as "many at once" on File check's No cover list, next to 48f's Find a cover for one song
+(`sonomill/ops/cover_lookup.py`: `look_many`, `use_many`). It only fills in missing art: a song or folder that has a
+picture is never on that list, and nothing repaints art that came with the music. Songs of one album in one folder share
+the cover when the release MusicBrainz found has the album's own name, so an album takes one look. A press writes only
+covers whose picture is on the page, asks first, and is one row with one Undo.
+
 ## Order
 
 48b (its own PR, no approval needed because it changes nothing by itself), then 48a after the owner's yes, then 48c, then 48d. Each is its own PR with tests.
@@ -146,7 +152,12 @@ placeholder ("Track 01", "Unknown", the file's own name), it runs Chromaprint's 
 MusicBrainz recording (a match counts at score 0.85 or more and within 7 seconds of the file's length; a studio album
 is preferred for the album name), and writes `digest\sound-id.json`. Answers are cached per file in
 `digest\sound-id-cache.json`, so each song is looked up once; one run checks at most 200 songs. Needs `fpcalc` on the
-server and an AcoustID key under Settings > Services & keys; without either, the report says which is missing.
+server and an AcoustID key under Settings > Services & keys; without either, the report says which is missing. From
+1 January 2027 AcoustID also wants the person's own user key with every lookup (error 21 without it), so
+that is a second row in Services & keys and a third line on the page.
+Since 22 Dec 2026 (roadmap 71) the page lists both until they are there, and **Get it** fetches `fpcalc` from
+Chromaprint's official release (checksum pinned in `sonomill/ops/fpcalc.py`) into the `helpers` folder. Sonomill ships
+no copy: it is a separate program under the LGPL 2.1.
 
 **Step 2 built (19 Dec 2026):** Library > Recognise (`dashboard/panels/sound_id.py`, `pages/recognise.js`) lists the
 suggestions next to what the file says now, and writes the ones you tick through `formats.write_names` (title, artist

@@ -20,9 +20,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "dashboard"))
 
-import audiomuse_client as amc  # noqa: E402
-import audiomuse_setup  # noqa: E402
-import playlistbox as pb  # noqa: E402
+from sonomill.mixes import audiomuse as amc  # noqa: E402
+from sonomill.mixes import audiomuse_setup  # noqa: E402
+from sonomill.mixes import playlistbox as pb  # noqa: E402
 
 GENRES = ["Phonk", "Funk", "Brazilian Funk", "Drill", "Lo-Fi", "Classical", "J-Pop", "Gym"]
 
@@ -154,6 +154,9 @@ class MakeIntent(unittest.TestCase):
 
     def test_big_model_route_falls_back_to_everyday_model(self):
         chat = fake_chat(lambda n, user: None if n == 1 else self.REPLY)
+        noted = mock.patch("sonomill.worker.free.mark")      # with a Worker set up, "BIG" went into the server's worker-loaded.json
+        noted.start()
+        self.addCleanup(noted.stop)
         it = pb.make_intent("music to read Blue Lock to", GENRES, cfg(knowledge="big_model", big_model="BIG", model="SMALL"),
                             chat=chat, wiki=mock.Mock())
         self.assertEqual([c["model"] for c in chat.calls], ["BIG", "SMALL"])
@@ -268,7 +271,7 @@ class Scope(unittest.TestCase):
             insert into playlist values ('p1','Road','ND1'),('p2','[Box] Old','ND1');
             insert into playlist_tracks values (1,'p1','b'),(2,'p2','e');
         """)
-        import users
+        from sonomill.core import users
         self._p = mock.patch.object(users, "nd_user_id", side_effect=lambda uid, con=None: {"u1": "ND1", "u2": "ND2"}.get(uid))
         self._p.start()
 
@@ -333,7 +336,7 @@ class Write(unittest.TestCase):
            "songs": [{"id": "x"}, {"id": "y"}]}
 
     def setUp(self):
-        import users
+        from sonomill.core import users
         self.ps = [mock.patch.object(users, "nd_user_id", return_value="ND2"),
                    mock.patch.object(users, "nd_user_name", return_value="bob"),
                    mock.patch.object(pb, "_history")]
@@ -486,10 +489,11 @@ class Setup(unittest.TestCase):
     def test_dry_run_prints_no_secret(self):
         import io
         from contextlib import redirect_stdout
+        import sonomill.accounts.navidrome  # noqa: F401  (loaded first, so there is something to patch when this test runs alone)
         fake = mock.Mock(service_login=mock.Mock(return_value=("svcuser", "S3CRETPW")), admin_login=mock.Mock())
         tmp = Path(tempfile.mkdtemp(prefix="amset-"))
         try:
-            with mock.patch.dict(sys.modules, {"nd_admin": fake}), mock.patch.object(audiomuse_setup, "ENV", tmp / ".env"):
+            with mock.patch("sonomill.accounts.navidrome", fake), mock.patch.object(audiomuse_setup, "ENV", tmp / ".env"):
                 buf = io.StringIO()
                 with redirect_stdout(buf):
                     audiomuse_setup.main([])

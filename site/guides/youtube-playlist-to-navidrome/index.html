@@ -57,6 +57,7 @@
     <li><a href="#transfer-vs-download">Playlist transfer or download?</a></li>
     <li><a href="#by-hand">Option 1: by hand with yt-dlp</a></li>
     <li><a href="#sonomill">Option 2: keep it synced with Sonomill</a></li>
+    <li><a href="#spotify">Starting from a Spotify playlist</a></li>
     <li><a href="#compare">Which one to pick</a></li>
     <li><a href="#faq">Questions</a></li>
   </ol>
@@ -99,9 +100,19 @@
 cd sonomill
 cp .env.example .env        <span class="c"># set your music folder here</span>
 docker compose up -d        <span class="c"># Navidrome + Sonomill</span></code></pre>
-<p>Create your Navidrome account at <code>http://localhost:4533</code> and save its login for Sonomill with <code>docker compose exec -it scheduler python set-nd-login.py</code>. Then open the listener page at <code>http://localhost:4541/sonomill/</code>, sign in, and under <strong>Admin &gt; Listeners &gt; People</strong> choose <strong>Change link</strong> to paste your playlist link. The first sync downloads the whole playlist; after that it keeps itself up to date.</p>
+<p>Create your Navidrome account at <code>http://localhost:4533</code> and save its login for Sonomill with <code>docker compose exec -it scheduler sonomill script set-nd-login.py</code>. Then open the listener page at <code>http://localhost:4541/sonomill/</code>, sign in, and under <strong>Admin &gt; Listeners &gt; People</strong> choose <strong>Change link</strong> to paste your playlist link. The first sync downloads the whole playlist; after that it keeps itself up to date.</p>
 <p>No Docker? On Windows you can install it with pipx instead. <a href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">INSTALL.md</a> has both routes, the hardware table and a checklist. The core runs on a 2-core CPU with 4 GB of memory, no graphics card needed.</p>
 <p class="note">Private or age-restricted playlist? Export a <code>cookies.txt</code> from your browser into the Sonomill folder and set <code>SONO_YTDLP_COOKIES</code> in <code>.env</code>. With plain yt-dlp, add <code>--cookies cookies.txt</code>.</p>
+
+<h2 id="spotify">Starting from a Spotify playlist</h2>
+<p>A transfer service can keep a copy of your Spotify playlist on YouTube Music, and Sonomill reads the copy. You don't need Spotify Premium, and changes on Spotify reach your library by themselves:</p>
+<ol>
+  <li>Make a free account at <a href="https://soundiiz.com/">Soundiiz</a> and connect Spotify and YouTube Music there.</li>
+  <li>Choose Sync. Pick your Spotify playlist, a new YouTube Music playlist, "replace" and daily.</li>
+  <li>In YouTube Music, set the new playlist to Unlisted and copy its link.</li>
+  <li>In Sonomill, open <strong>You &gt; Your source playlists</strong>, pick Spotify and paste the link.</li>
+</ol>
+<p>Soundiiz's free plan keeps one playlist of up to 200 songs in step; more playlists need a paid plan. Playlists Spotify makes for you, like Discover Weekly, can't be copied.</p>
 
 <h2 id="compare">Which one to pick</h2>
 <div class="scroll"><table>

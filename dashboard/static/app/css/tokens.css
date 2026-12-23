@@ -25,6 +25,7 @@
   --text: #151515;
   --text-2: #6b6b6b;
   --text-3: #a8a8a8;
+  --text-meta: #6b6b6b;   /* small facts people read: times, counts, notes. 4.5:1 on every surface in both modes */
   --on-ink: #ffffff;
   --on-ink-2: #a6a6a6;
   --white: #ffffff;
@@ -49,6 +50,7 @@
   --sig-ok: #1f9d63;
   --sig-warn: #c98400;
   --sig-bad: #d92d3a;
+  --sig-bad-text: #c42532;   /* the same red for words, which need 4.5:1 */
   /* shape */
   --r-shell: 36px;
   --r-side: 28px;
@@ -109,7 +111,7 @@
   --surface: #222428; --side: #1c1e21; --surface-2: #2a2c30; --surface-3: #33363b;
   --line: rgba(255, 255, 255, .09); --line-strong: rgba(255, 255, 255, .18); --card-edge: rgba(255, 255, 255, .08); --scrim: rgba(0, 0, 0, .56);
   --ink: #f4f4f4; --ink-raised: #dedede; --ink-glow: rgba(255, 255, 255, .08);
-  --text: #f1f1f1; --text-2: #c0c0c0; --text-3: #999da3; --on-ink: #121212; --on-ink-2: #555; --white: #fff;
+  --text: #f1f1f1; --text-2: #c0c0c0; --text-3: #999da3; --text-meta: #a6aab0; --sig-bad-text: #ff7f88; --on-ink: #121212; --on-ink-2: #555; --white: #fff;
   --brand: var(--brand-seal); --brand-strong: var(--brand-rose-300); --on-brand: var(--brand-night); --brand-soft: var(--brand-clay);
   --chart-1: #f1f1f1; --chart-2: #aaa; --chart-3: #555;
   --shadow-shell: 0 30px 80px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .1);

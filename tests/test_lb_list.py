@@ -102,7 +102,7 @@ class LibraryNames(unittest.TestCase):
             ("1", "FULL PLAYLIST V2/aaa.mp3", "Tide", "Blue Hour", 0, 1),
             ("2", "FULL PLAYLIST V2/gone.mp3", "Gone", "Song", 1, 1),
             ("3", "other\\bbb.mp3", "Moth", "Song 1", 0, 1)])
-        import ndread
+        from sonomill.core import ndread
         with mock.patch.object(ndread, "lib_sql", lambda alias="", uid=None, con=None, own_only=False: (" library_id in (?) ", [1])):
             out = lb_list.library_names(["FULL PLAYLIST V2/aaa.mp3", "FULL PLAYLIST V2/gone.mp3", "Discovery/bbb.mp3"],
                                         lambda p: Path(p).stem, uid="u2", con=con)

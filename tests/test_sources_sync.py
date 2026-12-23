@@ -7,6 +7,7 @@ through; bad floor values keep the default; ids given
 up after 3 failures no longer take slots inside the per-run cap; feedhealth.py's "users:space" row (warn, ok, stale, off).
 """
 import json, os, shutil, sys, tempfile, time, types, unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -30,7 +31,10 @@ def fake_users(tmp, settings, cap=3):
 class SyncTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-sources-"))
-        self.s = load_script("sources.py", "sources_under_test")
+        self.s = load_script("sonomill/fetch/sources.py", "sources_under_test")
+        p = mock.patch.object(self.s.ytwait, "FILE", self.tmp / "youtube-wait.json")
+        p.start()
+        self.addCleanup(p.stop)
         self.s.SOURCES_DIR = self.tmp / "sources"
         self.s.SPACE_STATUS = self.s.SOURCES_DIR / "space-status.json"
         self.s.ID_LOCK_DIR = self.tmp / "locks"
@@ -111,15 +115,37 @@ class SyncTest(unittest.TestCase):
         fails = self.s.SOURCES_DIR / "u9" / "fails.json"
         fails.parent.mkdir(parents=True)
         fails.write_text(json.dumps({IDS[0]: 3, IDS[1]: 3, IDS[2]: 3, IDS[3]: 1}), encoding="utf-8")
+        self.s.ytwait.second_chance("u9", {}, 3)       # they had their one more try already
         self.run_sync({})
         self.assertEqual(self.got, [IDS[3], IDS[4], IDS[5]], "the cap of 3 goes to ids still worth trying")
         self.assertTrue(any("3 given up after 3 failed tries" in l for l in self.lines), self.lines)
 
 
+    def test_youtubes_sign_in_check_stops_the_run_and_costs_no_try(self):
+        """22 Dec 2026: it is about the connection, so nothing goes on the listener's give-up list."""
+        def download(obj, vid, dest, timeout=300):
+            self.got.append(vid)
+            return False, "ERROR: Sign in to confirm you're not a bot. Use --cookies"
+        self.s.YouTubePlaylist.download = download
+        for _ in range(4):
+            self.run_sync({})
+        self.assertEqual(self.got, [IDS[0]] * 4, "one song asked for per run, never the next one")
+        self.assertEqual(json.loads((self.s.SOURCES_DIR / "u9" / "fails.json").read_text()), {})
+
+    def test_songs_given_up_on_before_get_one_more_try_once(self):
+        fails = self.s.SOURCES_DIR / "u9" / "fails.json"
+        fails.parent.mkdir(parents=True)
+        fails.write_text(json.dumps({IDS[0]: 3}), encoding="utf-8")
+        self.s.YouTubePlaylist.download = lambda obj, vid, dest, timeout=300: (self.got.append(vid), (vid != IDS[0], "ERROR: x"))[1]
+        self.run_sync({})
+        self.run_sync({})
+        self.assertEqual(self.got.count(IDS[0]), 1)
+
+
 class MirrorNameTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-mirror-name-"))
-        self.s = load_script("sources.py", "sources_mirror_names_under_test")
+        self.s = load_script("sonomill/fetch/sources.py", "sources_mirror_names_under_test")
         self.library = self.tmp / "library"
         self.store = self.library / "_store"
         self.store.mkdir(parents=True)
@@ -167,7 +193,7 @@ class MirrorNameTest(unittest.TestCase):
 class SpaceRowTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-space-row-"))
-        self.fh = load_script("feedhealth.py", "feedhealth_under_test")
+        self.fh = load_script("sonomill/ops/feedhealth.py", "feedhealth_under_test")
         self.status = self.tmp / "space-status.json"
 
     def tearDown(self):

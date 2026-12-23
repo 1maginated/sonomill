@@ -19,8 +19,9 @@ Playlist sync is built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), which fetc
 Sonomill: matching each song to MusicBrainz, the tags, covers and lyrics, the mixes, the listener page and the dashboard.
 Already have a music library? [The guide for existing libraries](https://1maginated.github.io/sonomill/guides/existing-library/) shows how Sonomill fits next to it.
 
-> Built with a lot of help from Claude, an AI coding assistant. Every change goes in as a pull request that the author
-> reads and merges, with the test suite run on Windows and Linux each time. See [Status and contributing](#status-and-contributing).
+> Built with a lot of help from Claude, an AI coding assistant. Every change goes in as a pull request. The author reads its
+> summary, tries it on their own server and goes by the test suite, which runs on Windows and Linux each time. See
+> [Status and contributing](#status-and-contributing).
 
 > Runs on Windows, Linux and a NAS: with Docker, or with pipx where Docker is not wanted. CPU only is fine; a GPU or a second
 > computer for the AI extras is optional. Website: https://1maginated.github.io/sonomill/
@@ -68,8 +69,8 @@ What playlist sync does to a song:
 
 - **Docker** (recommended): Docker Engine with Compose on Linux or a NAS, or Docker Desktop on Windows/macOS. Nothing else:
   Python, yt-dlp and ffmpeg are in the image.
-- **Or pipx**, for Windows users who will not install Docker: Python 3.11 or newer, ffmpeg (`winget install Gyan.FFmpeg`),
-  and Navidrome running however you like.
+- **Or pipx**, for Windows users who will not install Docker: Git, Python 3.11 or newer, ffmpeg and restic, and Navidrome
+  running however you like. [INSTALL.md](INSTALL.md#b-pipx-no-docker) has the commands, starting from a clean Windows.
 - Optional: a local model server for tagging and playlist names (LM Studio, Ollama, or the bundled Ollama container, CPU or
   NVIDIA GPU). Everything else runs on the CPU. [INSTALL.md](INSTALL.md#hardware) has a hardware table for each setup.
 - To listen away from home: Tailscale, or your own domain with Caddy or nginx; or keep it on your home network.
@@ -102,8 +103,8 @@ Already have a music library? Read
 Sonomill does to your files. [INSTALL.md](INSTALL.md) has every setting, phone access from outside your home, and each
 step as a command. Releases and their notes are on the [Releases page](https://github.com/1maginated/sonomill/releases).
 
-Without Docker: `pipx install git+https://github.com/1maginated/sonomill`, then `sonomill setup` and `sonomill run`
-(`sonomill service install` starts it at logon).
+Without Docker: [INSTALL.md, section B](INSTALL.md#b-pipx-no-docker) goes from a clean Windows or Linux to the first song with
+`pipx install git+https://github.com/1maginated/sonomill`, `sonomill setup` and `sonomill run`.
 
 ## How it fits together
 
@@ -145,8 +146,9 @@ Sonomill is a personal project that grew into something shareable. Expect rough 
 something breaks. Common questions (legality, hardware, other tools, telemetry) are answered in [docs/FAQ.md](docs/FAQ.md), and
 [docs/PRIVACY.md](docs/PRIVACY.md) lists what each outside service sees.
 
-Sonomill was built with a lot of help from Claude, an AI coding assistant. The author reads and merges every pull
-request, and the test suite (about 2,000 tests) runs on Windows and Linux for each one; see [CONTRIBUTING.md](CONTRIBUTING.md). Design rules, the logo and brand assets live in [design-system/](design-system/README.md).
+Sonomill was built with a lot of help from Claude, an AI coding assistant. For each pull request
+the author reads the summary, tries it on their own server and goes by the test suite (about 2,000 tests), which runs on Windows
+and Linux; see [CONTRIBUTING.md](CONTRIBUTING.md). Design rules, the logo and brand assets live in [design-system/](design-system/README.md).
 Security problems: [SECURITY.md](SECURITY.md).
 
 Sonomill is free. If it saves you time and you want to say thanks, you can [sponsor its author on GitHub](https://github.com/sponsors/1maginated).

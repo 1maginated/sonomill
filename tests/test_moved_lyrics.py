@@ -6,7 +6,8 @@ import importlib, importlib.util, json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO))
+sys.path[:0] = [str(REPO), str(REPO / "tests")]
+from _fixtures import old_files, start  # noqa: E402
 
 SCRIPTS = {"lyrics-align.py": "sonomill.lyrics.align", "lyrics-embed.py": "sonomill.lyrics.embed",
            "lyrics-eval.py": "sonomill.lyrics.evaluate", "lyrics-second.py": "sonomill.lyrics.second",
@@ -17,21 +18,21 @@ HELPERS = {"lyrics_asr": "sonomill.lyrics.asr", "lyrics_marks": "sonomill.lyrics
 
 class MovedLyricsTest(unittest.TestCase):
     def test_old_scripts_only_forward_to_the_module(self):
-        for old, mod in SCRIPTS.items():
+        for old, mod in old_files(SCRIPTS).items():
             self.assertTrue((REPO / (mod.replace(".", "/") + ".py")).exists(), mod)
             text = (REPO / old).read_text(encoding="utf-8")
             self.assertIn('runpy.run_module("%s", run_name="__main__", alter_sys=True)' % mod, text, old)
             self.assertLess(len(text.splitlines()), 15, old)
 
     def test_old_script_cannot_be_imported(self):
-        for old in SCRIPTS:
+        for old in old_files(SCRIPTS):
             spec = importlib.util.spec_from_file_location("old_" + old[:-3].replace("-", "_"), REPO / old)
             with self.assertRaises(ImportError, msg=old):
                 spec.loader.exec_module(importlib.util.module_from_spec(spec))
 
     def test_old_script_runs_the_module(self):
         for old in SCRIPTS:
-            out = subprocess.run([sys.executable, str(REPO / old), "--help"], cwd=str(REPO), capture_output=True,
+            out = subprocess.run(start(old, SCRIPTS[old]) + ["--help"], cwd=str(REPO), capture_output=True,
                                  text=True, timeout=120)
             self.assertEqual(out.returncode, 0, (old, out.stderr))
             self.assertIn("usage:", out.stdout, old)
@@ -59,12 +60,12 @@ class MovedLyricsTest(unittest.TestCase):
             self.assertNotIn("os.path.dirname(os.path.abspath(__file__))", p.read_text(encoding="utf-8"), p.name)
 
     def test_scheduler_runs_the_module(self):
-        import scheduler
+        from sonomill.ops import scheduler
         argv = scheduler.command({"name": "lyrics", "run": "lyrics-sync.py", "args": ["--limit", "25"]})
         self.assertEqual(argv, [sys.executable, "-m", "sonomill.lyrics.sync", "--limit", "25"])
 
     def test_every_shipped_lyrics_step_is_installed(self):
-        import scheduler
+        from sonomill.ops import scheduler
         jobs = json.loads((REPO / "schedule.default.json").read_text(encoding="utf-8"))["jobs"]
         runs = [st["run"] for j in jobs for st in j["steps"] if st["run"].startswith("lyrics")]
         self.assertGreaterEqual(len(runs), 5)

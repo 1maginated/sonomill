@@ -7,7 +7,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import laptop_ctl as LC  # noqa: E402
+from sonomill.worker import client as LC  # noqa: E402
 from tests.repofiles import files  # noqa: E402  (live installs: only tracked files count)
 
 

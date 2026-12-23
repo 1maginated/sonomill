@@ -39,16 +39,16 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import sys
 import time
 from pathlib import Path
 
 import sonomill.tags  # noqa: F401  (puts the app folder on the import path)
-import songkey
+from sonomill.core import songkey
 import sonopaths
 from sonomill.tags import formats, ownership
+from sonomill.core.durable import replace_retry
 
 TEMPLATE = "{albumartist}/{album}/{disc}{track} {title}"
 SINGLES = "Singles"
@@ -224,7 +224,7 @@ def _write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, path)
+    replace_retry(tmp, path)
 
 
 def main(argv=None) -> int:

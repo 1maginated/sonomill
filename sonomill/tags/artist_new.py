@@ -28,7 +28,7 @@ except Exception:
 
 import sonomill.tags  # noqa: F401,E402  (puts the app folder, where sonopaths lives, on the import path)
 from sonomill.tags import app_folder  # noqa: E402
-import durable    # noqa: E402
+from sonomill.core import durable    # noqa: E402
 import sonopaths  # noqa: E402
 
 ROOT, LIB = str(sonopaths.NAV), str(sonopaths.LIB)
@@ -102,6 +102,9 @@ def unwritten(ids, idx):
 
 
 def main():
+    if {"-h", "--help"} & set(sys.argv[1:]):    # asking what it does must not do it
+        print("usage: artist-new.py\n\n" + __doc__)
+        return 0
     if not os.path.exists(APPROVED):
         print("artist-new: no sign-off yet (artist-tagger-approved.json), nothing to do.")
         return 0

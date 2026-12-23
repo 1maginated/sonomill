@@ -1,0 +1,1 @@
+- Get started has a later step, Get albums with Lidarr, for admins who already run Lidarr: it says where to add Lidarr's address and key and opens Library > Following, where the switch is.

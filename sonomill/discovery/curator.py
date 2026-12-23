@@ -13,6 +13,8 @@ SAFETY: reads a COPY of Navidrome's database and the digest files; writes only d
 dated copies in digest\brain-slate-history\ (newest 30 kept).  No login, no playlist, no Navidrome row, no music file or tag.
 Phase 1 sends only FACTS (artist names, genres, tempo range, never song titles) to a model: the local model if it is
 already loaded (never loaded by this job), then FreeLLMAPI only with --allow-cloud (owner; local-only is the default since 21 Nov 2026).
+21 Dec 2026 (roadmap 63): a cloud service in Settings > AI models' "Playlist names" row takes over from LLM_CHAIN and counts
+as the owner's opt-in; other listeners' lists still never leave this PC.
 
 Run:  python C:\navidrome\curator.py            (build and print a short summary)
       python C:\navidrome\curator.py --debug    (also print every concept's metrics, kept or not)
@@ -35,13 +37,13 @@ import numpy as np
 
 import sonomill.discovery  # noqa: F401,E402  (puts the app folder on the import path)
 HERE = sonomill.discovery.app_folder()
-import brainreg
+from sonomill.mixes import brain_lists as brainreg
 import sonopaths as _sp   # 30 Nov 2026 (packaging): LLM_BASE
-import sonokeys            # 2 Dec 2026: keys come from Settings > Services and keys
-import digest
+from sonomill.core import sonokeys            # 2 Dec 2026: keys come from Settings > Services and keys
+from sonomill.listening import digest
 from sonomill.discovery import recommend
 
-import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
+from sonomill.core import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
 OUT = _users.state_dir()
 SLATE_JSON = OUT / "brain-slate.json"
 SLATE_MD = OUT / "brain-slate.md"
@@ -152,7 +154,7 @@ def centroid(sids):
 
 def neighbours(vec, exclude=()):
     sims = C["matrix"] @ vec
-    skip = set(exclude) | set(__import__("mixlist").stems())   # 20 Nov 2026: video mixes and loops stay out of brain lists (mixlist.py, PL-02)
+    skip = set(exclude) | set(__import__("sonomill.mixes.video_mixes", fromlist=["_"]).stems())   # 20 Nov 2026: video mixes and loops stay out of brain lists (mixlist.py, PL-02)
     return [C["ids"][i] for i in np.argsort(-sims) if C["ids"][i] not in skip]
 
 
@@ -328,7 +330,7 @@ def gen_unheard():
     # 20 Nov 2026 (song families, docs/SONG_IDENTITY.md): an unplayed slowed / sped-up / remix version of a song you already play
     # is not "hidden in your library"; leave it out. No family data = old behaviour.
     try:
-        fam = __import__("songid").family_map()
+        fam = __import__("sonomill.tags.songid", fromlist=["_"]).family_map()
         cand = [s for s in cand if not (s in fam and fam[s][1] > 0)]
     except Exception:
         pass
@@ -468,7 +470,7 @@ def list_facts(c):
 
 def name_prompt(facts):
     body = "\n".join("#%d %s" % (i, json.dumps(f, ensure_ascii=False)) for i, f in enumerate(facts, 1))
-    return ("It is %s in Trinidad. Here are %d playlists the brain chose today, each with facts about its songs.\n\n%s\n\n"
+    return ("It is %s. Here are %d playlists the brain chose today, each with facts about its songs.\n\n%s\n\n"
             "For EACH playlist return {\"n\": <its number>, \"name\": ..., \"reason\": ..., \"coherent\": true or false, \"issue\": ...}.\n"
             "Rules:\n"
             "- name: 2 to 4 words, at most 32 characters, no emoji, no quotes, no colons, different from every other name. Name it the way a "
@@ -498,10 +500,109 @@ def _dump(label, text, first):
         pass
 
 
+# 21 Dec 2026 (roadmap 63 step 3, playlist names): Settings > AI models can put a cloud service in the "Playlist names"
+# row (or the default order). Then the names follow that order instead of LLM_CHAIN: "this PC" is still the curator's
+# local model, used only if already loaded; the hosted service uses its own address, model and key; FreeLLMAPI tries the
+# curator's FreeLLMAPI models in turn; the Worker is skipped (this job never loads a model). A refused or used-up cloud
+# key stops for today with one alert and the next service answers (services.Chain). The 21 Nov owner rule stands: list
+# facts go to a cloud service only on the owner's own run (main()), so another listener's lists stay on this PC.
+def _alert(text):
+    try:
+        from sonomill.ops import health_alerts
+        health_alerts.send(health_alerts.targets(), "Sonomill: playlist names switched AI service", text, "warn")
+    except Exception:                                # no alert targets, offline: the note is enough
+        pass
+
+
+def names_order():
+    """services.Chain("names") when the names' order has a cloud service in it, else None (LLM_CHAIN as before)."""
+    try:
+        from sonomill.models import services as S
+        conf = S.load()
+        if not any(k in S.CLOUD for k in S.order_for("names", conf)):
+            return None
+        return S.Chain("names", conf=conf, alert=_alert)
+    except Exception:
+        return None
+
+
+class _OutOfTime(RuntimeError):
+    pass
+
+
+def _ask_in_order(ch, prompt, local_only, notes, accept, deadline):
+    from sonomill.models import chatcall
+    from sonomill.models import services as S
+    ch.log = notes.append
+    if local_only:                                   # another listener's lists, or --local-only: this PC's model only
+        ch.left = [e for e in ch.left if not e["cloud"]]
+        if not any(e["kind"] == "local" for e in ch.left):
+            ch.left.append({"kind": "local", "label": S.LABELS["local"], "base": "", "model": "", "cloud": False})
+    dumped = []
+    local_model = next(m for k, m in LLM_CHAIN if k == "local")
+    free_models = [m for k, m in LLM_CHAIN if k == "freellm"]
+
+    def one(svc):
+        kind = svc["kind"]
+        if kind == "worker":
+            raise ValueError("the Worker isn't asked for names, since this job never loads a model")
+        models = [local_model] if kind == "local" else free_models if kind == "freellm" else [svc["model"]]
+        for model in models:
+            left = deadline - time.time()
+            if left < 10:
+                raise _OutOfTime()
+            body = {"model": model, "temperature": 0.7, "max_tokens": 6000,
+                    "messages": [{"role": "system", "content": NAME_SYSTEM}, {"role": "user", "content": prompt}]}
+            headers = {"Content-Type": "application/json"}
+            if kind == "local":
+                from sonomill.models import lmgate
+                state, why = lmgate.placement(model)
+                if state != "local":
+                    raise ValueError("%s not loaded, and this job never loads a model" % model if state == "not loaded"
+                                     else (why or state))
+                body["chat_template_kwargs"] = {"enable_thinking": False}
+                url, timeout = (_sp.LLM_BASE or "http://127.0.0.1:1234/v1") + "/chat/completions", min(LOCAL_TIMEOUT, left)
+            else:
+                url, timeout = svc["base"].rstrip("/") + "/chat/completions", min(CLOUD_TIMEOUT, left)
+                headers.update(svc.get("headers") or {})
+            if kind == "hosted":                     # some thought helps a name, but it counts in max_tokens
+                body["reasoning_effort"] = "low"
+            t0 = time.time()
+            text = chatcall.send(lambda b: _post(url, headers, b, timeout), body, svc["base"], cloud=svc["cloud"])
+            label = "%s:%s" % (kind, model)
+            if text.strip():
+                _dump(label, text, first=not dumped)
+                dumped.append(label)
+                if accept is None or accept(text):
+                    notes.append("%s (%s) answered in %.0f s" % (model, svc["label"], time.time() - t0))
+                    return text, label
+                notes.append("%s (%s) answered but not with usable JSON (answer kept in brain-naming-last.txt)" % (
+                    model, svc["label"]))
+            else:
+                notes.append("%s (%s) returned nothing" % (model, svc["label"]))
+        raise ValueError("no usable answer")
+    try:
+        return ch.call(one)
+    except _OutOfTime:
+        notes.append("naming time budget used up")
+    except S.NoService:
+        pass
+    except urllib.error.HTTPError as e:
+        notes.append("naming failed: HTTP %d" % e.code)
+    except Exception as e:                           # never let naming stop the slate
+        notes.append("naming failed: %s" % type(e).__name__)
+    return None, None
+
+
 def ask_model(prompt, local_only, notes, accept=None):
-    """Walk LLM_CHAIN. The local model is used only if it is ALREADY loaded on the server (this job never loads one: RAM is tight and the
+    """Walk the names' AI order when it has a cloud service in it (names_order), else LLM_CHAIN. The local model is used only if it is ALREADY loaded on the server (this job never loads one: RAM is tight and the
     PC has been unstable). Returns (text, "kind:model") or (None, None). Never raises; the key file is never printed."""
     deadline = time.time() + NAME_BUDGET
+    ch = names_order()
+    if ch is not None:
+        notes.append("AI for playlist names: %s first%s" % (ch.first() or "nothing", " (this listener's lists stay on this PC)"
+                                                            if local_only and any(e["cloud"] for e in ch.left) else ""))
+        return _ask_in_order(ch, prompt, local_only, notes, accept, deadline)
     dumped = False
     for kind, model in LLM_CHAIN:
         left = deadline - time.time()
@@ -652,7 +753,7 @@ def apply_vetoes(slate, rejected, local_only, notes):
 def flow_order(c):
     """Reorder one list for smooth transitions (flow.py): same songs, better order. On any problem the ranked order stays."""
     try:
-        import flow
+        from sonomill.mixes import flow
         tracks = ["curator/%s.mp3" % s for s in c["songs"]]
         arc = ARC.get(c["type"])
         before = flow.quality(tracks)
@@ -704,7 +805,7 @@ def song_rows(c):
 def render(doc):
     ev, nm = doc["evidence"], doc.get("naming", {})
     lines = ["# Brain slate (shadow, nothing was written to Navidrome)", "",
-             "Built %s Trinidad time from %d plays on %d active days; current daypart %s. Names and reasons: %s. Songs are in flow order, "
+             "Built %s from %d plays on %d active days; current daypart %s. Names and reasons: %s. Songs are in flow order, "
              "not rank order." % (doc["built_at"], ev["plays"], ev["active_days"], ev["daypart"],
                                   nm.get("model") or "rule-based (no model answered)"), "",
              "## Today's slate (%d lists)" % len(doc["slate"]), ""]
@@ -840,7 +941,10 @@ def main():
     t = time.time()
     # 21 Nov 2026 (multi-user plan 5.9, owner-approved default q6): list facts are derived from listening, so they never go
     # to a cloud model by default, for anyone. Only the owner can opt back in with --allow-cloud.
-    local_only = a.local_only or not (a.allow_cloud and _users.current() == _users.OWNER_UID)
+    # 21 Dec 2026 (roadmap 63): putting a cloud service in Settings > AI models' "Playlist names" row is the owner's opt-in
+    # too, as --allow-cloud is; still only for the owner's own lists.
+    cloud_ok = a.allow_cloud or names_order() is not None
+    local_only = a.local_only or not (cloud_ok and _users.current() == _users.OWNER_UID)
     try:
         doc = build(debug=a.debug, use_llm=not a.no_llm, local_only=local_only)
     except RuntimeError as e:

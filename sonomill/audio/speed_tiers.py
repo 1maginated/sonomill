@@ -64,10 +64,15 @@ def load_module(name, file):
     return m
 
 
+def _songid():
+    from sonomill.tags import songid
+    return songid
+
+
 def library_rows(db):
     """[(id, title, artist, stem, plays, order, duration)] from a dbsnap copy."""
-    import dbsnap
-    import ndread   # 21 Nov 2026 (listener isolation): this user's own library and plays only
+    from sonomill.core import dbsnap
+    from sonomill.core import ndread   # 21 Nov 2026 (listener isolation): this user's own library and plays only
     tmp = Path(tempfile.mkdtemp(prefix="speed-tiers-")) / "n.db"
     dbsnap.snapshot(db, tmp)
     con = sqlite3.connect(Path(tmp).resolve().as_uri() + "?mode=ro", uri=True)
@@ -91,7 +96,7 @@ def find_pairs(rows, min_score=0.80):
     """[(edit row, original row, score)] using songid when it is available."""
     by_id = {r[0]: r for r in rows}
     try:
-        sid = load_module("songid_for_tiers", "songid.py")
+        sid = _songid()
         lib = sid.Library([r[:6] for r in rows])
         pairs = []
         for q in lib.items:
@@ -127,16 +132,12 @@ def find_pairs(rows, min_score=0.80):
 
 PREVIEW_RETRY_DAYS = 30
 PREVIEW_MAX_BYTES = 3 * 1024 * 1024
-_SID = None
 
 
 def fetch_preview(url, dest):
     """Download one preview clip (Deezer's or Apple's media host only, at most 3 MB). True when it is on disk."""
     import urllib.request
-    global _SID
-    if _SID is None:
-        _SID = load_module("songid_for_previews", "songid.py")
-    sid = _SID
+    sid = _songid()
     if not sid.preview_ok(url):
         return False
     try:
@@ -372,7 +373,7 @@ def main(argv=None):
             # a library pair counts unless its measurement came out unsure (then the "original" may be the wrong song)
             paired = {e[0] for e, o, s in pairs if (done.get((e[0], o[0])) or {}).get("match", True)}
             if left > 0:
-                k = measure_previews(rows, paired, done, files, sm, load_module("songid_for_tiers", "songid.py"),
+                k = measure_previews(rows, paired, done, files, sm, _songid(),
                                      left, max(a.seconds, 600), jl)   # the whole edit: the clip can be from late in the song
                 print("Previews: looked at %d songs." % k)
 

@@ -60,8 +60,12 @@ trusted proxy marks the session cookie Secure, and `X-Forwarded-Prefix` tells So
 
 ## Browser scrobbling from another device
 
-On the server itself, Web Scrobbler can use the default `http://127.0.0.1:8766/` address. A browser on another computer needs
-a server address it can reach on port 8766:
+Songs played on YouTube in a browser are counted through the listener page: each listener's own page, under **You > Count what
+you play on YouTube**, shows the address and token to paste into Web Scrobbler. A browser that opens the page can also send
+its plays, so nothing more has to be published. See [BROWSER-LISTENS.md](BROWSER-LISTENS.md).
+
+The receiver behind it can also be reached directly, for setups made before that. On the server itself its address is
+`http://127.0.0.1:8766/`. A browser on another computer needs an address it can reach on port 8766:
 
 - **Docker:** set `SONO_BIND_IP` in `.env` to the server's LAN or Tailscale IP, then run `docker compose up -d`. Docker
   publishes Navidrome, the listener page, and the receiver on that interface.
@@ -69,8 +73,7 @@ a server address it can reach on port 8766:
   when it starts. `SONO_LISTEN_BIND` can override it for a one-off run.
 
 In Web Scrobbler, choose **ListenBrainz > Use local instance**, set API URL to `http://<server-IP>:8766/`, and use the
-listener's own receiver token. For another listener, an admin can show the token in **Admin > Listeners > People > Show listen
-token**. Keep port 8766 on your private LAN or tailnet: do not forward it from your router to the public internet. For a
+listener's own token. Keep port 8766 on your private LAN or tailnet: do not forward it from your router to the public internet. For a
 listener outside your LAN and tailnet, publish the receiver over HTTPS at `/listen/` instead: see
 [BROWSER-LISTENS.md](BROWSER-LISTENS.md#publish-the-receiver-over-https-at-listen).
 
@@ -249,7 +252,9 @@ The Admin tab follows `admin_web.access` in `dashboard/config.json` (7 Dec 2026)
 | `local` | this computer only |
 
 `allow_ranges` adds addresses or ranges that may always open it, for example `["192.168.1.0/24"]` for a LAN, or a tagged
-Tailscale device (tagged devices carry no Tailscale identity headers). Navidrome has no two-step sign-in, so if the page is
-public (Funnel or your own domain), `tailnet` or `local` keeps the admin dashboard off the open internet. The listener
-page also never lets the scripts' service account sign in (`listener_web.blocked_logins` adds more names).
+Tailscale device (tagged devices carry no Tailscale identity headers). If the page is public (Funnel or
+your own domain), `tailnet` or `local` keeps the admin dashboard off the open internet. To keep the Admin tab reachable
+there, ask admins for two-step sign-in: Listeners > Access > **Require it for admins** (`admin_web.require_two_step`) opens
+it only for admins who have it on. The listener
+page also never lets the scripts' service account sign in, and says so once its password is right (`listener_web.blocked_logins`, on Listeners > Access, adds more names).
 

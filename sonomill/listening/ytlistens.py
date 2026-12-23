@@ -9,6 +9,8 @@ apart). Clips under 60 s, videos of 10 min or more and non-music videos are drop
 Chapters (30 Nov 2026): Web Scrobbler scrobbles each chapter of a mix video as its own song, with the mix's link and the chapter's
 length (or none). A video whose listens carry two or more different songs is a chaptered video (chapter_videos()); its listens are
 matched by chapter title, never by the mix's id or its 10-minute length, and each unmatched chapter is its own Discovery candidate.
+Video mixes played in Navidrome (22 Dec 2026, roadmap 48i step 3): the chapters heard whose song isn't in the library (mixsongs.py)
+join the candidates here, by the same rule (3 plays or 2 days); the file's "from" column says "mix" for a song heard only that way.
 The pre-20-Nov matcher is kept as match_legacy() and is used automatically if songid.py cannot load.
 
   plays(now=None)   [(unix time, song id)] of matched plays, shaped like gapplays.plays() (song id = file stem). [] on any problem.
@@ -27,7 +29,7 @@ from pathlib import Path
 HERE = sonomill.listening.app_folder()
 DATA = HERE / "digest" / "youtube-listens.jsonl"
 PLAYING = HERE / "digest" / "browser-nowplaying.json"   # 15 Dec 2026 (roadmap 43): listen_receiver.py's "playing now" pings
-import users as _users   # multi-user slice 3: candidates are per user; the owner's path is unchanged
+from sonomill.core import users as _users   # multi-user slice 3: candidates are per user; the owner's path is unchanged
 OUT = _users.state_dir() / "yt-discovery-candidates.tsv"
 NDB = str(_sp.NDB)
 ENABLED = os.environ.get("YT_PLAYS", "1") != "0"
@@ -54,7 +56,7 @@ def read_listens(path=DATA, uid=None):
     owner's (everything written before multi-user slice 4). uid None = every row (song-level readers such as songid)."""
     keep = None
     if uid is not None:
-        import users
+        from sonomill.core import users
         keep = users.feed_filter(uid, by="uid")
     rows = []
     p = Path(path)
@@ -70,12 +72,31 @@ def read_listens(path=DATA, uid=None):
     return sorted(rows, key=lambda r: r["listened_at"])
 
 
+_NEWEST = {}             # (file, uid) -> (the file's size and change time, the newest listen)
+
+
+def newest_listen(uid=None, path=None):
+    """The newest browser listen of one account, or None. The file is read again only when it has changed (22 Dec 2026,
+    roadmap 69: Home read every listen there ever was on each load)."""
+    path = Path(path or DATA)
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    key, stamp = (str(path), uid), (st.st_size, st.st_mtime_ns)
+    hit = _NEWEST.get(key)
+    if not hit or hit[0] != stamp:
+        rows = read_listens(path, uid)
+        hit = _NEWEST[key] = (stamp, rows[-1] if rows else None)
+    return dict(hit[1]) if hit[1] else None
+
+
 def now_playing(uid=None, path=PLAYING):
     """The song an account's browser started last (Web Scrobbler's "playing now" ping, kept by listen_receiver.py):
     {title, artist, duration_ms, music_service, origin_url, at} or None. uid None = the owner. Not a play: the listen
     itself still arrives later in youtube-listens.jsonl."""
     try:
-        import users
+        from sonomill.core import users
         uid = uid or users.OWNER_UID
     except Exception:
         uid = uid or "u1"
@@ -90,7 +111,7 @@ def now_playing(uid=None, path=PLAYING):
 
 
 def library(db=NDB):
-    import ndread   # 26 Nov 2026 (OPS-08): ndread's shared snapshot of `db` instead of an own copy
+    from sonomill.core import ndread   # 26 Nov 2026 (OPS-08): ndread's shared snapshot of `db` instead of an own copy
     con = ndread.connect(src=db, row_factory=None)
     try:
         # 21 Nov 2026 (listener isolation): only this user's (users.current()) own library
@@ -134,7 +155,7 @@ def match(rows, lib=None, idlib=None, chapters=None):
     length is ignored for chapters. A chaptered video whose library file is a single song (under 10 min) keeps the old id match."""
     by_vid, by_title = lib or library()
     try:
-        import songid
+        from sonomill.tags import songid
         sl = idlib or songid.Library(songid.load_library())
     except Exception:
         return match_legacy(rows, (by_vid, by_title))
@@ -186,7 +207,7 @@ def plays(now=None, data=DATA, uid=None):
         return []
     try:
         now = now if now is not None else datetime.now(timezone.utc).timestamp()
-        import users
+        from sonomill.core import users
         m, _u = match(read_listens(data, uid=uid or users.current()))   # chapters: worked out from all of this user's listens
         # The receiver deduplicates identical ListenBrainz submissions, but normalize again here:
         # title fallback and repeated imports can otherwise count one listen twice for a song.
@@ -220,7 +241,7 @@ def candidates(unmatched, chapters=None):
             k = ("chapter", m.group(1), _song_words(r))
         if not m:   # 20 Nov 2026: one row per song identity (same words and version), not per spelling
             try:
-                import songid
+                from sonomill.tags import songid
                 q = songid.parse(r["title"], r.get("artist") or "")
                 if q["title"]:
                     k = ("song", tuple(sorted(set(q["title"]) | set(q["artist"]))), q["key"])
@@ -228,6 +249,7 @@ def candidates(unmatched, chapters=None):
                 pass
         e = g[k]
         e["n"] += 1
+        e["mix"] = e.get("mix", True) and bool(r.get("mix"))
         e["days"].add(datetime.fromtimestamp(r["listened_at"], TT).date())
         e["first"] = min(e["first"] or r["listened_at"], r["listened_at"])
         e["last"] = max(e["last"], r["listened_at"])
@@ -240,7 +262,7 @@ def candidates(unmatched, chapters=None):
     # the artist may come back empty; discovery.py then takes it from the video's channel). Balanced rows are unchanged.
     # Play matching (match()) is not touched.
     try:
-        import songid
+        from sonomill.tags import songid
         for e in out:
             if e["artist"] and not (songid.brackets_balanced(e["artist"]) and songid.brackets_balanced(e["title"])):
                 e["artist"], e["title"] = songid.split_title(e["artist"] + " - " + e["title"], "")
@@ -251,8 +273,9 @@ def candidates(unmatched, chapters=None):
 
 def write_tsv(cands, path=OUT):
     d = lambda t: datetime.fromtimestamp(t, TT).strftime("%Y-%m-%d")
-    lines = ["artist\ttitle\tplays\tdays\tfirst\tlast\turl"] + [
-        "%s\t%s\t%d\t%d\t%s\t%s\t%s" % (e["artist"].replace("\t", " "), e["title"].replace("\t", " "), e["n"], len(e["days"]), d(e["first"]), d(e["last"]), e["url"])
+    lines = ["artist\ttitle\tplays\tdays\tfirst\tlast\turl\tfrom"] + [
+        "%s\t%s\t%d\t%d\t%s\t%s\t%s\t%s" % (e["artist"].replace("\t", " "), e["title"].replace("\t", " "), e["n"], len(e["days"]), d(e["first"]), d(e["last"]), e["url"],
+                                                "mix" if e.get("mix") else "browser")
         for e in cands]
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -269,14 +292,19 @@ def main():
     except Exception:
         pass
     rows = read_listens(a.data, uid=_users.current())   # this run's user only (multi-user slice 3)
-    if not rows:
+    try:
+        from sonomill.listening import mixsongs
+        inside = mixsongs.candidates(uid=_users.current())
+    except Exception:
+        inside = []
+    if not rows and not inside:
         print("ytlistens: no plays recorded yet (%s)" % a.data)
         return 0
     ch = chapter_videos(rows)
     m, u = match(rows, chapters=ch)
-    c = candidates(u, ch)
-    print("ytlistens: %d plays; %d matched to library songs (%d by video id, %d by title); %d unmatched; %d discovery candidates" % (
-        len(rows), len(m), sum(1 for x in m if x[2] == "id"), sum(1 for x in m if x[2] == "title"), len(u), len(c)))
+    c = candidates(u + inside, ch)
+    print("ytlistens: %d plays; %d matched to library songs (%d by video id, %d by title); %d unmatched; %d songs heard in mixes that aren't in the library; %d discovery candidates" % (
+        len(rows), len(m), sum(1 for x in m if x[2] == "id"), sum(1 for x in m if x[2] == "title"), len(u), len(inside), len(c)))
     for e in c[:10]:
         print("  %dx over %d day(s): %s - %s" % (e["n"], len(e["days"]), e["artist"], e["title"]))
     if not a.no_write:

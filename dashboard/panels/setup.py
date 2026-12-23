@@ -13,6 +13,8 @@ Actions (the dashboard gate runs in server.py first; every admin is an owner, so
   show          {}             -> undoes later and hide
   kept_password {}             -> the admin says they kept the backup password somewhere safe
   alert_seen    {}             -> the admin says the test alert reached their phone
+  preview       {done, state, do, step} -> the guide as a new install shows it, with made-up answers (roadmap 65b). Reads
+                                  nothing from this install and writes nothing; the page keeps done and state itself
 Nothing here changes a setting outside admin-setup.json; each step's own screen does that.
 """
 import sys
@@ -33,7 +35,7 @@ _LABEL = {"done": "done", "todo": "to do", "unknown": "can't tell", "skipped": "
 
 def _mod():
     import importlib
-    import admin_setup
+    from sonomill.settings import admin_setup
     return admin_setup if hasattr(admin_setup, "status") else importlib.reload(admin_setup)
 
 
@@ -70,8 +72,17 @@ def _with_worker(d, state):
     return d
 
 
+def _listener_page():
+    """Where the listener page is, for the link to its own preview (roadmap 65b)."""
+    try:
+        from sonomill.settings import exposure
+        return exposure.page_address()
+    except Exception:
+        return None
+
+
 def get():
-    d = _with_worker(_mod().status(), _worker_state())
+    d = dict(_with_worker(_mod().status(), _worker_state()), listener_page=_listener_page())
     sm = d["summary"]
     items = ["%s (%s): %s" % (s["title"], _LABEL.get(s["status"], s["status"]), s["text"])
              for s in d["steps"] if s["kind"] != "later"]
@@ -85,6 +96,15 @@ def act(action, body, ctx):
     m = _mod()
     if action == "status":
         return 200, m.status()
+    if action == "preview":
+        b = body if isinstance(body, dict) else {}
+        try:
+            done, st = m.preview_step(b.get("done") if isinstance(b.get("done"), list) else [],
+                                      b.get("state") if isinstance(b.get("state"), dict) else {},
+                                      str(b.get("do") or ""), b.get("step") if isinstance(b.get("step"), str) else None)
+        except ValueError as e:
+            return 400, {"error": str(e)}
+        return 200, dict(m.preview(done, st), done=done, sample_state=st)
     if action not in m.ACTIONS:
         return 400, {"error": "unknown action"}
     step = body.get("step") if isinstance(body, dict) else None

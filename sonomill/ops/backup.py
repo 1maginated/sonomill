@@ -44,8 +44,11 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 from pathlib import Path
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 HERE = Path(str(sonopaths.NAV))
 STATUS = HERE / "digest" / "backup-status.json"
@@ -55,11 +58,12 @@ HOST = "sonomill"                                 # fixed: a Docker container ge
 TAG = "sonomill"
 DEFAULTS = {"enabled": True, "covers": True, "music": False,
             "keep": {"daily": 7, "weekly": 4, "monthly": 6}, "check_day": "sun", "timeout_s": 6 * 3600}
-EXCLUDES = ["__pycache__", "*.pyc", "*.log", "*.log.*", "*.lock", "*.tmp", "*.bak", "*.bak-*",
+EXCLUDES = ["backup-progress.json*", "__pycache__", "*.pyc", "*.log", "*.log.*", "*.lock", "*.tmp", "*.bak", "*.bak-*",
             "digest/backup-stage-old", "digest/*-cache.json", "*.npz",
             ".tools",                                      # BUG-05: yt-dlp copy, re-downloaded on start
             "digest/sonoweb-sessions.json"]                # 9 Dec 2026: sign-ins; a restored backup signs everyone in again
 STALE_H = 30
+ND_COPY_MAX_S = 36 * 3600
 
 
 def settings():
@@ -80,7 +84,7 @@ def default_repository():
 
 def repository():
     """(repository, is_local). A restic repository string: a folder, sftp:, s3:, b2:, rclone:<remote>:<path> ..."""
-    import sonokeys
+    from sonomill.core import sonokeys
     repo = sonokeys.get("backup_repository") or default_repository()
     local = not re.match(r"^(sftp|s3|b2|azure|gs|swift|rest|rclone):", repo)
     return repo, local
@@ -97,7 +101,7 @@ def mask_repo(repo):
 
 
 def password(create=False):
-    import sonokeys
+    from sonomill.core import sonokeys
     pw = sonokeys.get("backup_password")
     if not pw and create:
         pw = secrets.token_urlsafe(32)
@@ -160,6 +164,66 @@ def restic(args, timeout=3600, check=False):
     if check and r.returncode != 0:
         raise RuntimeError(_short(r.stderr or r.stdout) or "restic exit %d" % r.returncode)
     return r
+
+
+def restic_live(args, timeout, on_line):
+    """restic() for a long command: on_line(text) gets each line as it comes, instead of all of them at the end. -> the
+    finished process (its stdout is empty: on_line had it)."""
+    exe = restic_bin()
+    if not exe:
+        raise FileNotFoundError("restic is not installed (Windows: winget install restic.restic; Debian/Ubuntu: apt install restic)")
+    cmd = ([sys.executable, exe] if exe.endswith(".py") else [exe]) + list(args)
+    late = []
+    with tempfile.TemporaryFile() as err:                    # a file, so a long list of errors never fills a pipe
+        p = subprocess.Popen(cmd, env=dict(_env(), RESTIC_PROGRESS_FPS="0.5"), stdout=subprocess.PIPE, stderr=err,
+                             creationflags=(0x08000000 if os.name == "nt" else 0))
+        stop = threading.Timer(timeout, lambda: (late.append(1), p.kill()))
+        stop.daemon = True
+        stop.start()
+        try:
+            for raw in p.stdout:
+                on_line(raw.decode("utf-8", "replace"))
+            code = p.wait()
+        finally:
+            stop.cancel()
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+            p.stdout.close()
+        if late:
+            raise subprocess.TimeoutExpired(cmd, timeout)
+        err.seek(0)
+        return subprocess.CompletedProcess(cmd, code, "", err.read().decode("utf-8", "replace"))
+
+
+# 22 Dec 2026 (roadmap 47b): where a running backup is, for the update that waits for it (updater.py reads this file, and
+# Settings > Updates shows it). {"phase": "database" | "files" | "tidy" | "check", "percent": 0-100 or None, "since", "t"}.
+# It is gone when no backup runs. Only a help for the page: a failed write never touches the backup itself.
+def progress_file():
+    return STATUS.with_name("backup-progress.json")
+
+
+_shown = {"phase": None, "since": 0, "t": 0}
+
+
+def show_progress(phase, percent=None):
+    now = time.time()
+    if phase == _shown["phase"] and now - _shown["t"] < 2:
+        return
+    if phase != _shown["phase"]:
+        _shown.update(phase=phase, since=now)
+    _shown["t"] = now
+    p = progress_file()
+    tmp = p.with_name(p.name + ".tmp")
+    try:
+        if phase is None:
+            p.unlink(missing_ok=True)
+            return
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(json.dumps({"phase": phase, "percent": percent, "since": int(_shown["since"]), "t": int(now)}), encoding="utf-8")
+        replace_retry(str(tmp), str(p))
+    except OSError:
+        pass
 
 
 def _short(text, n=300):
@@ -236,9 +300,11 @@ def navidrome_source():
     """Return (source path, needs_snapshot), preferring Navidrome's newest consistent backup."""
     backups = sorted(Path(sonopaths.ND_BACKUPS).glob("navidrome_backup_*.db"), key=lambda p: p.stat().st_mtime) \
         if Path(sonopaths.ND_BACKUPS).exists() else []
-    if backups:
-        return backups[-1], False
     ndb = Path(sonopaths.NDB)
+    # 23 Dec 2026: only while Navidrome still makes them. Once its nightly copy was switched off, the last one it made was
+    # saved every night in place of today's database.
+    if backups and (time.time() - backups[-1].stat().st_mtime < ND_COPY_MAX_S or not ndb.exists()):
+        return backups[-1], False
     return (ndb, True) if ndb.exists() else (None, False)
 
 
@@ -252,7 +318,7 @@ def stage_navidrome():
     if not needs_snapshot:
         return source
     STAGE.mkdir(parents=True, exist_ok=True)
-    import dbsnap
+    from sonomill.core import dbsnap
     dst = STAGE / "navidrome.db"
     dbsnap.snapshot(str(source), str(dst))
     return dst
@@ -298,7 +364,7 @@ def write_status(d):
     STATUS.parent.mkdir(parents=True, exist_ok=True)
     tmp = STATUS.with_name(STATUS.name + ".tmp")
     tmp.write_text(json.dumps(d, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(str(tmp), str(STATUS))
+    replace_retry(str(tmp), str(STATUS))
 
 
 def read_status():
@@ -310,21 +376,26 @@ def read_status():
 
 def _run_locked(cfg, base, t0):
     try:
+        show_progress("database")
         made = ensure_repo()
         inc, exc = paths(cfg)
         args = ["backup", "--json", "--host", HOST, "--tag", TAG]
         for e in exc:
             args += ["--exclude", e]
         args += [str(p) for p in inc]
-        r = restic(args, timeout=int(cfg["timeout_s"]))
         summary = {}
-        for line in (r.stdout or "").splitlines():
+        show_progress("files")
+
+        def on_line(line):
             try:
                 j = json.loads(line)
-            except ValueError:
-                continue
-            if j.get("message_type") == "summary":
-                summary = j
+                if j.get("message_type") == "summary":
+                    summary.update(j)
+                elif j.get("message_type") == "status" and j.get("percent_done") is not None:
+                    show_progress("files", max(0, min(100, round(100 * float(j["percent_done"])))))
+            except (ValueError, TypeError, AttributeError):
+                pass
+        r = restic_live(args, int(cfg["timeout_s"]), on_line)
         # Exit 3: some files could not be read (open elsewhere, often on Windows), but the snapshot was made. BUG-03 (7 Dec 2026):
         # treat it as a warning, not a failure, and still apply retention; a file that is never readable must not stop
         # old snapshots from being cleaned up forever. restic keeps the partial snapshot as a normal one.
@@ -337,12 +408,14 @@ def _run_locked(cfg, base, t0):
                    files=summary.get("total_files_processed"), added_bytes=summary.get("data_added"),
                    total_bytes=summary.get("total_bytes_processed"), duration_s=round(time.time() - t0),
                    new_repository=made, message=msg)
+        show_progress("tidy")
         k = cfg["keep"]
         f = restic(["forget", "--prune", "--host", HOST, "--tag", TAG, "--keep-daily", str(int(k["daily"])),
                     "--keep-weekly", str(int(k["weekly"])), "--keep-monthly", str(int(k["monthly"]))], timeout=3600)
         if f.returncode != 0:
             out["message"] += "; clean-up of old snapshots failed: " + _short(f.stderr, 120)
         if time.strftime("%a").lower().startswith(str(cfg["check_day"]).lower()[:3]):
+            show_progress("check")
             c = restic(["check"], timeout=3600)
             out["checked"] = time.strftime("%Y-%m-%dT%H:%M:%S")
             out["check_ok"] = c.returncode == 0
@@ -362,6 +435,7 @@ def _run_locked(cfg, base, t0):
         print("backup FAILED: %s" % out["message"], file=sys.stderr)
         return 1
     finally:
+        show_progress(None)
         if STAGE.exists():
             shutil.rmtree(STAGE, ignore_errors=True)
 
@@ -487,7 +561,7 @@ def main(argv=None):
         return status(as_json=getattr(a, "json", False))
     if a.cmd == "password" and a.set:
         import getpass
-        import sonokeys
+        from sonomill.core import sonokeys
         v = getpass.getpass("Password of the existing backup: ").strip()
         if not v:
             return 1

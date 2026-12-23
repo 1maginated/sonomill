@@ -5,11 +5,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(1, str(ROOT / "dashboard"))
 
 import updatecheck as UC  # noqa: E402
 import updater as UP  # noqa: E402
@@ -111,6 +114,47 @@ class Install(Base):
         self.assertEqual(self.notes[-1], ("Sonomill updated to 0.2.1", "ok"))
         self.assertEqual(UP.load()["last"]["result"], "done")
         self.assertFalse(Path(UP.LOCK).exists())
+
+    def test_a_plain_checkout_says_that_a_restart_is_due(self):
+        """22 Dec 2026: the page said "is installed" while the old version still ran."""
+        from panels import updates
+        self.assertIsNone(UP.restart_needed())
+        self.assertIn("Restart Sonomill", UP.install("v0.2.1", lay="git")["message"])
+        self.assertEqual(UP.restart_needed(), {"version": "0.2.1", "running": "0.2.0"})
+        self.assertEqual(updates._restart(), UP.restart_needed())
+        UC.installed = lambda: "0.2.1"
+        d = updates.get()
+        self.assertEqual(d["summary"], "restart to use 0.2.1")
+        self.assertIn("0.2.0 still runs", d["alerts"][0]["text"])
+        self.assertIsNone(UP.restart_needed(loaded_at=time.time() + 1))              # it was started again since
+        with mock.patch.object(UP, "restart_needed", create=True):                   # the old updater.py is still in memory
+            del UP.restart_needed
+            self.assertEqual(updates._restart()["version"], "0.2.1")
+
+    def test_an_install_that_restarts_by_itself_asks_for_nothing(self):
+        for lay in ("windows", "docker"):
+            self.assertNotIn("Restart", UP.install("v0.2.1", lay=lay)["message"])
+            self.assertIsNone(UP.restart_needed())
+
+    def test_the_listener_page_is_looked_for_on_its_own_port(self):
+        self.assertEqual(UP._page_urls(), ["http://127.0.0.1:4541/sonomill/api/ping", "http://127.0.0.1:4541/api/ping"])
+        cfg = self.d / "dashboard" / "config.json"
+        cfg.write_text('{"listener_web": {"port": 4641, "host": "192.168.1.9"}}', encoding="utf-8")
+        urls = UP._page_urls()
+        self.assertIn("http://127.0.0.1:4641/api/ping", urls)
+        self.assertIn("http://192.168.1.9:4641/api/ping", urls)
+        self.assertFalse([u for u in urls if "4541" in u])                           # another copy's page must not count
+        (self.d / ".env").write_text("# ports\nSONO_PAGE_PORT=4741   # mine\nSONO_BIND_IP=0.0.0.0\n", encoding="utf-8")
+        self.assertEqual(UP._page_urls("docker")[1:], ["http://127.0.0.1:4741/api/ping"])
+        UP._probe = lambda url: ":4641/" in url
+        self.assertEqual(UP._answering(), ["listener page"])
+        cfg.write_text('{"listener_web": "x"}', encoding="utf-8")
+        self.assertEqual(UP._answering(), [])
+
+    def test_its_own_files_never_show_up_in_git(self):
+        ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        for path in (self.old["STATE"], self.old["REQUEST"], UP.RESTART_REQUEST):
+            self.assertIn(Path(path).name, ignored)
 
     def test_backup_copy_is_in_the_ignored_local_folder(self):
         rec = UP.install("v0.2.1", lay="git")
@@ -222,6 +266,13 @@ class Install(Base):
         self.assertTrue(any("a" * 40 in c and "checkout" in c for c in self.cmd_text()))
 
 
+def open_now():
+    """An update window that is open right now. "00:00-23:59" is closed for the day's last minute, and a run met it (22 Dec 2026)."""
+    import time
+    h = time.localtime().tm_hour
+    return "%02d:00-%02d:00" % ((h - 1) % 24, (h + 2) % 24)
+
+
 class Tick(Base):
     def config(self, **kw):
         (self.d / "dashboard" / "config.json").write_text(json.dumps({"updates": kw}), encoding="utf-8")
@@ -251,7 +302,7 @@ class Tick(Base):
         self.assertEqual(self.f.cmds, [])
 
     def test_auto_in_window_installs_the_patch_only(self):
-        self.config(auto=True, window="00:00-23:59")
+        self.config(auto=True, window=open_now())
         rec = UP.tick()
         self.assertEqual(rec["tag"], "v0.2.1")
 
@@ -264,14 +315,14 @@ class Tick(Base):
 
     def test_auto_skips_minor_unless_allowed(self):
         UC._fetch = lambda: [{"tag_name": "v0.3.0"}]
-        self.config(auto=True, window="00:00-23:59")
+        self.config(auto=True, window=open_now())
         self.assertIsNone(UP.tick())
-        self.config(auto=True, window="00:00-23:59", allow_minor=True)
+        self.config(auto=True, window=open_now(), allow_minor=True)
         UC.STATE = str(self.d / "check2.json")
         self.assertEqual(UP.tick()["tag"], "v0.3.0")
 
     def test_a_version_that_rolled_back_is_not_retried_by_itself(self):
-        self.config(auto=True, window="00:00-23:59")
+        self.config(auto=True, window=open_now())
         self.f.up_after = set()
         self.assertEqual(UP.tick()["result"], "rolled_back")
         self.f.cmds.clear()
@@ -287,7 +338,7 @@ class WhereTheTestsRun(Base):
 
     def test_a_rolled_back_version_is_not_retried_in_docker_either(self):
         os.environ["SONO_IN_DOCKER"] = "1"
-        (self.d / "dashboard" / "config.json").write_text(json.dumps({"updates": {"auto": True, "window": "00:00-23:59"}}),
+        (self.d / "dashboard" / "config.json").write_text(json.dumps({"updates": {"auto": True, "window": open_now()}}),
                                                           encoding="utf-8")
         self.f.up_after = set()
         self.assertEqual(UP.tick()["result"], "rolled_back")

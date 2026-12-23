@@ -1,0 +1,1 @@
+- Library > Health: "Same song in two files" now lists each file's quality (for example FLAC, lossless or MP3, 128 kbps) and says which copy is clearly the better one, so a quality upgrade is easy to spot. Nothing changes by itself (roadmap 55 step 1).

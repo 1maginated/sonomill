@@ -169,7 +169,7 @@ class Preview(_Tmp):
             code, r = P.act("preview", {}, Ctx())
             self.assertEqual(code, 200)
             args = po.call_args[0][0]
-            self.assertTrue(args[1].endswith("activity_tags.py"))
+            self.assertEqual(args[1:], ["-m", "sonomill.tags.activity_tags"])
             self.assertNotIn("--apply", args)
             P.act("preview", {}, Ctx())
             self.assertEqual(po.call_count, 1)                                         # already running
@@ -177,7 +177,7 @@ class Preview(_Tmp):
 
 class Report(unittest.TestCase):
     def test_write_report_counts_only(self):
-        import activity_tags as at
+        from sonomill.tags import activity_tags as at
         with tempfile.TemporaryDirectory() as td:
             rows = [{"name": "Run", "want": {"a", "b"}, "info": {"examples": 9, "expanded": 1, "tagged": 2}}]
             rep = at.write_report(Path(td) / "preview.json", rows, {"Run": {"add": 2, "remove": 0, "deleted": False},
@@ -212,6 +212,17 @@ class TempoCard(_Tmp):
         self.assertEqual(d["library"], 1000)
         self.assertIsNone(d["last_run"])
         self.assertFalse(d["can_undo"])
+
+    def test_the_switch_alone_keeps_the_options(self):
+        P.act("tempo_save", {"mixes": "none", "own_mix": True}, Ctx())
+        code, d = P.act("tempo_save", {"enabled": False}, Ctx())
+        st = d["settings"]
+        self.assertEqual((code, st["enabled"], st["mixes"], st["own_mix"]), (200, False, "none", True))
+
+    def test_the_card_is_on_tagging(self):
+        js = ROOT / "dashboard/static/app/js/pages"
+        self.assertIn("mountTempo(root)", (js / "library.js").read_text(encoding="utf-8"))
+        self.assertNotIn("tempotags.js", (js / "activitytags.js").read_text(encoding="utf-8"))
 
     def test_save_keeps_other_config_and_validates(self):
         code, d = P.act("tempo_save", {"enabled": True, "mixes": "fewer", "fewer_share": 0.3, "own_mix": True, "title_only": False, "tiers": False,

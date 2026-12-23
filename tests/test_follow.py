@@ -189,7 +189,7 @@ class MbGetMaxAgeTest(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-mbage-"))
         self.old = os.environ.get("SONO_MB_CACHE")
         os.environ["SONO_MB_CACHE"] = str(self.tmp / "mb.sqlite")
-        import extsources
+        from sonomill.fetch import extsources
         self.es = extsources
         self.saved = (extsources._http_get, extsources._clock, extsources._sleep)
         self.now = 1_000_000.0
@@ -216,6 +216,52 @@ class MbGetMaxAgeTest(unittest.TestCase):
         self.now += 2 * DAY
         self.assertEqual(self.es.mb_get("release-group", {"artist": "x"}, cfg)["n"], 1)
         self.assertEqual(self.es.mb_get("release-group", {"artist": "x"}, cfg, max_age=DAY)["n"], 2)
+
+    def test_a_search_that_found_nothing_is_asked_again_soon(self):
+        cfg = {"musicbrainz_contact": "test@example.invalid"}
+        answers = [{"count": 0, "artists": []}, {"count": 1, "artists": ["x"]}]
+        self.es._http_get = lambda url, ua: json.dumps(answers.pop(0))
+        self.assertEqual(self.es.mb_get("artist", {"query": "x"}, cfg)["count"], 0)
+        self.now += 60
+        self.assertEqual(self.es.mb_get("artist", {"query": "x"}, cfg)["count"], 0)       # still believed
+        self.now += 3600
+        self.assertEqual(self.es.mb_get("artist", {"query": "x"}, cfg)["count"], 1)       # asked again
+        self.now += 20 * DAY
+        self.assertEqual(self.es.mb_get("artist", {"query": "x"}, cfg)["count"], 1)       # a real answer keeps
+
+
+class FindTest(unittest.TestCase):
+    """Roadmap 70 (22 Dec 2026): "MusicBrainz found no artist called Kendrick Lamar" was a look-up that had failed."""
+    KL = {"id": "381086ea-f511-4aba-bdf9-71c753dc5077", "name": "Kendrick Lamar", "score": 100, "country": "US"}
+
+    def mb(self, *answers):
+        self.asked = []
+        left = list(answers)
+
+        def ask(path, params, max_age=None):
+            self.asked.append(params["query"])
+            return left.pop(0)
+        return ask
+
+    def test_a_failed_look_up_is_never_no_artist(self):
+        for bad in ({"_error": "HTTPError"}, None):
+            with self.assertRaises(follow.NoAnswer) as e:
+                follow.find("Kendrick Lamar", self.mb(bad))
+            self.assertIn("try again", str(e.exception))
+        with self.assertRaises(follow.NoAnswer):                                         # the second question failed
+            follow.find("Kendrick Lamar", self.mb({"count": 0, "artists": []}, {"_error": "HTTPError"}))
+
+    def test_other_names_and_close_spellings(self):
+        self.assertEqual(follow.find("Kendrick Lamar", self.mb({"artists": [self.KL]}))[0]["name"], "Kendrick Lamar")
+        self.assertEqual(self.asked, ['artist:"Kendrick Lamar" OR alias:"Kendrick Lamar"'])
+        hits = follow.find("Kendrik  Lamar", self.mb({"count": 0, "artists": []}, {"artists": [self.KL]}))
+        self.assertEqual((hits[0]["name"], self.asked[1]), ("Kendrick Lamar", "kendrik~ AND lamar~"))
+        self.assertEqual(follow.find("Nobody At All", self.mb({"artists": []}, {"artists": []})), [])
+
+    def test_quotes_cannot_change_the_question(self):
+        follow.find('a" OR artist:"b\\', self.mb({"artists": [self.KL]}))
+        self.assertEqual(self.asked[0].count('"'), 4)
+        self.assertNotIn("\\", self.asked[0])
 
 
 if __name__ == "__main__":

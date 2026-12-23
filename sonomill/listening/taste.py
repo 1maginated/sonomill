@@ -11,7 +11,8 @@ What it adds
 
   Inputs (all this user's own):
     full plays      Navidrome scrobbles, matched browser plays (ytlistens.plays, deduplicated against scrobbles exactly as
-                    digest.merge_browser_plays does) and the owner's recovered gap plays
+                    digest.merge_browser_plays does), the songs heard inside video mixes (mixsongs.py) and the owner's
+                    recovered gap plays
     skips           exact stop points from the Sonomill Bridge plugin (digest\playback-events.jsonl, "ended" with skipped),
                     then skipdata.py's judged skips for anything the plugin did not see; under 30 s counts -0.5, later +0.3
     likes / bans    a star counts as a like (+3), a 1-star rating as a ban (-5)
@@ -139,11 +140,8 @@ def set_override(profile):
 # ------------------------------------------------------------------------------------------------ inputs
 def _parse_time(s):
     """Navidrome's starred_at ("2026-11-20 03:04:05.123+00:00", "...T...Z") -> unix seconds (UTC), None if unreadable."""
-    try:
-        return datetime.strptime(str(s).strip()[:19].replace("T", " "), "%Y-%m-%d %H:%M:%S").replace(
-            tzinfo=timezone.utc).timestamp()
-    except (TypeError, ValueError):
-        return None
+    from sonomill.core import ndread
+    return ndread.nd_time(s)
 
 
 def plugin_stops(rows, nd2vid, keep):
@@ -220,10 +218,10 @@ def build_tracks(songs, ids, matrix, skip_ids=()):
 
 def collect(now, uid=None):
     """Read everything for one user. -> (events, tracks, counts, extra) where extra holds ids/index/matrix for the dry run."""
-    import digest
+    from sonomill.listening import digest
     from sonomill.discovery import recommend
     from sonomill.listening import skipdata
-    import users
+    from sonomill.core import users
     uid = uid or users.current()
     db = digest.load_db(uid)
     songs, nd2vid = digest.build_songs(db)
@@ -234,6 +232,11 @@ def collect(now, uid=None):
         browser = [(float(t), s) for t, s in ytlistens.plays(now, uid=uid) if s in songs]
     except Exception:
         browser = []
+    try:  # 22 Dec 2026 (roadmap 48i step 3): the songs heard inside the video mixes this listener played
+        from sonomill.listening import mixsongs
+        inside = [(float(t), s) for t, s in mixsongs.plays(now, uid=uid) if s in songs]
+    except Exception:
+        inside = []
     try:
         from sonomill.listening import gapplays
         gap = [(float(t), s) for t, s in gapplays.plays(now, uid=uid) if s in songs]
@@ -245,28 +248,29 @@ def collect(now, uid=None):
         judged = []
     try:
         keep = users.feed_filter(uid)
-        rows = skipdata._read_rows(PLAYBACK_EVENTS)
+        rows = skipdata.read_events(PLAYBACK_EVENTS)   # 22 Dec 2026: _read_rows() dropped them all
         stops = plugin_stops(rows, nd2vid, keep)
     except Exception:
         stops = []
     stars, bans = _stars_and_bans(uid, nd2vid, db)
     try:  # 11 Dec 2026 (songid.py): liking a slowed, sped-up or nightcore version also likes its original
-        import songid
+        from sonomill.tags import songid
         stars = songid.carry_likes(stars, songid.original_map(uid))
     except Exception:
         pass
     ids, index, matrix, _w, vnote = recommend.vector_data()
     try:
-        skip_ids = __import__("mixlist").stems()
+        skip_ids = __import__("sonomill.mixes.video_mixes", fromlist=["_"]).stems()
     except Exception:
         skip_ids = ()
     tracks = build_tracks(songs, ids, matrix, skip_ids)
-    events, counts = gather_events(scrobbles, browser, gap, judged, stops, stars, bans, now,
+    events, counts = gather_events(scrobbles, sorted(browser + inside), gap, judged, stops, stars, bans, now,
                                    merge=lambda a, b: digest.merge_browser_plays(a, b, songs))
     picks = onboarding_events(uid, now, tracks)
     votes = mix_events(uid, now, tracks, nd2vid)
     if picks or votes:
         events = sorted(list(events) + picks + votes, key=lambda e: (e.ts, e.track_id))
+    counts["mix_songs"] = len(inside)
     counts["onboarding_picks"] = len(picks)
     counts["mix_votes"] = len(votes)
     counts["vectors"] = vnote
@@ -306,7 +310,7 @@ def _stars_and_bans(uid, nd2vid, db):
     stars, bans = {}, set()
     times = {}
     try:
-        import ndread
+        from sonomill.core import ndread
         con = ndread.connect(row_factory=None)
         try:
             for mid, at in con.execute("select item_id, starred_at from annotation where item_type = 'media_file' "
@@ -329,12 +333,12 @@ def _stars_and_bans(uid, nd2vid, db):
 
 # ------------------------------------------------------------------------------------------------ the nightly run
 def _state_path(uid=None):
-    import users
+    from sonomill.core import users
     return users.state_dir(uid) / STATE_NAME
 
 
 def profile_path(uid=None):
-    import users
+    from sonomill.core import users
     return users.state_dir(uid) / PROFILE_NAME
 
 
@@ -403,7 +407,7 @@ def to_profile(result, cfg, glue, counts, uid, tracks=None):
 
 def build(now=None, uid=None, state=None, cfg=None, glue=None):
     """-> (profile dict, new UserState, tracks, extra). Writes nothing."""
-    import users
+    from sonomill.core import users
     uid = uid or users.current()
     now = float(now or time.time())
     g, c, _p = settings()
@@ -416,10 +420,10 @@ def build(now=None, uid=None, state=None, cfg=None, glue=None):
 
 
 def save(profile, state, uid=None):
-    import digest
+    from sonomill.listening import digest
     digest.atomic_write(profile_path(uid), json.dumps(profile, ensure_ascii=False) + "\n")
     digest.atomic_write(_state_path(uid), state.to_json() + "\n")
-    import users
+    from sonomill.core import users
     digest.atomic_write(users.state_dir(uid) / REPORT_NAME, render(profile))
 
 
@@ -432,9 +436,9 @@ def render(p, title="Taste layer"):
     s = p["sources"]
     L = ["# %s" % title, "", "Built %s. Nothing in the library, its tags or Navidrome was changed." % when, "",
          "Evidence: %d scrobbles, %d extra browser plays, %d recovered gap plays, %d exact plugin skips, %d judged skips, "
-         "%d stars, %d one-star bans; %d library songs with vectors (%s)." % (
+         "%d songs heard inside mixes, %d stars, %d one-star bans; %d library songs with vectors (%s)." % (
              s.get("scrobbles", 0), s.get("browser_added", 0), s.get("gap", 0), s.get("plugin_skips", 0),
-             s.get("judged_skips", 0), s.get("likes", 0), s.get("bans", 0), s.get("library_tracks", 0), s.get("vectors", "")), "",
+             s.get("judged_skips", 0), s.get("mix_songs", 0), s.get("likes", 0), s.get("bans", 0), s.get("library_tracks", 0), s.get("vectors", "")), "",
          "## Taste clusters (strongest 15)", "",
          "| Cluster | Songs | Short | Long | Blended | Burst | Mix |", "| --- | --- | --- | --- | --- | --- | --- |"]
     mix_of = {m["cluster_id"]: m["name"] for m in p["mixes"]}
@@ -537,7 +541,7 @@ def main(argv=None):
     for p in problems:
         print("taste setting problem:", p)
     if a.show:
-        import users
+        from sonomill.core import users
         try:
             print((users.state_dir() / REPORT_NAME).read_text(encoding="utf-8"))
         except OSError:

@@ -15,7 +15,7 @@ if str(ROOT / "dashboard") not in sys.path:
     sys.path.insert(0, str(ROOT / "dashboard"))
 
 from sonomill.listening import listenstats  # noqa: E402
-import users  # noqa: E402
+from sonomill.core import users  # noqa: E402
 from sonoweb import adminproxy, boxweb, mydash, ndclient, songsearch  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # one copy of the shared test modules under unittest and pytest
 from test_mydash import HomeServerTest, HomeTemp, YT  # noqa: E402
@@ -123,6 +123,7 @@ class DashboardProxyGate(unittest.TestCase):
     def setUp(self):
         import tempfile
         import server
+        server.LOG = server.Path(server.os.devnull)   # not the real dashboard.log of the folder the tests run in
         self.server = server
         self.tmp = Path(tempfile.mkdtemp(prefix="dashproxy-"))
         (self.tmp / "proxy.token").write_text("T" * 43, encoding="ascii")
@@ -242,12 +243,17 @@ class OwnerSourcesTest(HomeTemp):
         self.assertTrue(mydash.sources("u1")[0]["removable"])
         mydash.remove_source("u1", "main")
         self.assertEqual(self.rec("u1")["sources"], [])
-        import sources
+        from sonomill.fetch import sources
         with mock.patch.object(users, "owner", return_value=self.rec("u1")):
             self.assertEqual(sources.owner_sync_roles(), [])
 
     def test_owner_roles_default_keeps_both(self):
-        import sources
+        from sonomill.fetch import sources
+        with mock.patch.object(sources.sonopaths, "SCHEDULER", "builtin"):
+            self.assertEqual(sources.owner_sync_roles(), [])              # roadmap 73: no playlist is special there
+        p = mock.patch.object(sources.sonopaths, "SCHEDULER", "windows")
+        p.start()
+        self.addCleanup(p.stop)
         with mock.patch.object(users, "owner", return_value={"sources": [{"id": "gym", "role": "gym"}]}):
             self.assertEqual(sources.owner_sync_roles(), ["gym"])
         with mock.patch.object(users, "owner", return_value=users._normalise({"uid": "u1"}, True)):

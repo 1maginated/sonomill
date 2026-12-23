@@ -4,12 +4,12 @@ genre tagger, and getting LM Studio models loaded, unloaded and put back (on thi
 Link).
 
 These used to be models.py, model_presets.py, localmodels.py, model-compare.py, lmgate.py, lmroom.py and lmwake.py in the
-app folder. Each keeps its old file name as a few lines that run the module, because run-discovery.ps1, a schedule or a
-habit may run it by its full path; the scheduler and `sonomill script` run the module directly (sonomill/moved.py). Run
+app folder. models.py, lmroom.py and model-compare.py stay there as a few lines that run the module, because Windows
+scripts run them by full path; the scheduler and `sonomill script` run every old name's module (sonomill/moved.py). Run
 one from the app folder with `python -m sonomill.models.local`. models.py became `extras`, model_presets.py `presets`,
 localmodels.py `local` and model-compare.py `compare`.
 
-Like sonomill.discovery, they find the app folder (sonopaths.py, laptop_llm.py, ...) through the import path, and their
+Like sonomill.discovery, they find the app folder (sonopaths.py, config.json, ...) through the import path, and their
 data files (digest/lm-room.json, the model-compare folder, config.json, ...) stay where they were.
 """
 import importlib.util as _ilu

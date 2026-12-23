@@ -64,6 +64,9 @@ The shared pieces live in `static/app/js/ui/` (most in `sections.js`). Use them 
 | Component | Where | Use it for |
 |---|---|---|
 | `section({id, ic, title, sub, cls, panel, body})` | `ui/sections.js` | every card on a fixed page: icon, title, one-line summary, a meta slot on the right and a body. `panel` wires action buttons inside it to that panel |
+| `.sys-grid.duo` | `css/redesign.css` | short cards side by side from 1024 px; `.full` on a card takes the whole row |
+| `.cs-two` | `css/redesign.css` | short groups of one form side by side from 1024 px, inside a `.cs` card |
+| `.set-split` | `css/redesign.css` | words on the left, their buttons on the right from 1024 px |
 | `freshness(res)` | `ui/sections.js` | the meta slot: "updated 2 min ago · refreshing" |
 | `waiting(label)` with `tickWaits(root)` | `ui/sections.js` | loading: a spinner and a label that counts seconds, and after 20 s says the server is slow |
 | `unavailable(what)` | `ui/sections.js` | the error state, with a reason |
@@ -93,7 +96,7 @@ Registered in `static/app/js/pages.js`. Each page module exports `mount(root, ct
 | People | Listeners | People, Requests, Add someone, Access |
 | Server | System | Health, Ask, Jobs, Machines, Backups, Logs |
 | Server | Project | Git, Lab, Map |
-| (own link under the groups) | Settings | Appearance, Server config, Covers, Worker, Lyrics, Services & keys, Access & devices, Data sources |
+| (own link under the groups) | Settings | Appearance, Server config, Covers, Worker, Lyrics, Services & keys, About this dashboard, Data sources |
 
 Old addresses still work through `ALIASES` in `pages.js` (`#/todo` opens Home; the To do tab was removed on 14 Dec 2026).
 

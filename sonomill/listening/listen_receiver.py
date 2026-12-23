@@ -38,6 +38,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import sonomill.listening  # noqa: F401,E402  (puts the app folder on the import path)
+from sonomill.core.durable import replace_retry  # noqa: E402
 HERE = sonomill.listening.app_folder()
 DATA = HERE / "digest" / "youtube-listens.jsonl"
 TOKEN_FILE = HERE / "listen-receiver.token"
@@ -45,6 +46,7 @@ PLUGIN_TOKEN_FILE = HERE / "listen-receiver-plugin.token"
 PLUGIN_STARTS = HERE / "digest" / "nowplaying-plugin.jsonl"
 PLUGIN_EVENTS = HERE / "digest" / "playback-events.jsonl"
 PLAYING = HERE / "digest" / "browser-nowplaying.json"
+INSTANT_MIX = HERE / "digest" / "instant-mix.json"
 PLUGIN_SOURCE = "sonomill-navidrome-plugin"
 MAX_BODY = 500_000
 LOCK = threading.Lock()
@@ -54,13 +56,38 @@ SEEN = set()
 # users' tokens come from users.secrets.json (users.receiver_tokens(), only while multi-user is on), re-read every minute.
 TOKENS_TTL = 60
 try:                                               # 23 Nov 2026 (multi-user cleanup): the owner's uid comes from users.py
-    from users import OWNER_UID
+    from sonomill.core.users import OWNER_UID
 except Exception:                                  # the receiver still works without users.py (or a broken registry)
     OWNER_UID = "u1"
 STATE = {"token": "", "tokens": {}, "tokens_t": 0.0, "data": DATA, "playing": PLAYING, "by_user": {}, "stats": {"single": 0, "import": 0, "playing_now": 0, "dupes": 0, "rejected": 0, "post_requests": 0, "options": 0, "not_found": 0},
          "plugin_token": "", "plugin_starts": PLUGIN_STARTS, "plugin_events": PLUGIN_EVENTS, "plugin_last": {},
          "plugin_stats": {"events": 0, "starts": 0, "skips": 0, "ignored": 0, "last": 0},
-         "similar": None, "similar_stats": {"requests": 0, "answered": 0}}
+         "similar": None, "similar_stats": {"requests": 0, "answered": 0}, "instant_mix": INSTANT_MIX}
+
+
+def note_instant_mix(kind, songs, now=None):
+    """23 Dec 2026: when Navidrome last asked for Instant Mix songs, and when it last got some, for Settings > Navidrome plugin.
+    Without "sonomill" in Navidrome's agents it never asks, and nothing says so. Song Path and sonic matches (sonic_*) come
+    without the agents, so they prove nothing here."""
+    if kind not in ("track", "album", "artist"):
+        return
+    now = int(time.time() if now is None else now)
+    path = Path(STATE["instant_mix"])
+    with LOCK:
+        try:
+            old = json.loads(path.read_text(encoding="utf-8"))
+            row = dict(old if isinstance(old, dict) else {}, asked=now)
+        except (OSError, ValueError):
+            row = {"asked": now}
+        if songs:
+            row.update(answered=now, songs=songs)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(row), encoding="utf-8")
+            replace_retry(tmp, path)
+        except OSError:
+            pass
 
 
 def similar_index():
@@ -84,7 +111,7 @@ def tokens():
     if time.time() - STATE["tokens_t"] > TOKENS_TTL or not STATE["tokens"]:
         m = {}
         try:
-            import users
+            from sonomill.core import users
             m = {t: u for t, u in users.receiver_tokens().items() if u != OWNER_UID}
         except Exception:
             m = {}                                 # a registry problem never locks the owner out
@@ -139,7 +166,7 @@ def save_playing(path, who, item, now=None):
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(keep, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(path)
+        replace_retry(tmp, path)
     except OSError:
         return None
     return row
@@ -358,6 +385,7 @@ class H(BaseHTTPRequestHandler):
             out = {"songs": []}
         STATE["similar_stats"]["requests"] += 1
         STATE["similar_stats"]["answered"] += 1 if out["songs"] else 0
+        note_instant_mix(doc.get("kind"), len(out["songs"]))
         self._send(200, out)
 
     def do_OPTIONS(self):
@@ -458,7 +486,7 @@ def write_status(**kw):
         STATUS.parent.mkdir(parents=True, exist_ok=True)
         tmp = STATUS.with_suffix(".tmp")
         tmp.write_text(json.dumps(dict(kw, updated=int(time.time()))), encoding="utf-8")
-        tmp.replace(STATUS)
+        replace_retry(tmp, STATUS)
     except OSError:
         pass
 

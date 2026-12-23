@@ -1,7 +1,7 @@
 r"""Songs that sound like a given song (roadmap step 1): nearest neighbours in embedding space.
 
 Usage (system Python is enough; only numpy is needed):
-  python C:\navidrome\similar.py <song id or part of its title> [-n 20] [--model auto|clap_general|mert95m|blend]
+  python -m sonomill.discovery.similar <song id or part of its title> [-n 20] [--model auto|clap_general|mert95m|blend]
                                  [--weight 0.5] [--no-bpm] [--playlist "Radio - name"]
 
   --model auto   blend of general CLAP and MERT when both cover the library, else whichever covers more
@@ -50,6 +50,8 @@ def load_vecs(model):
 
 
 def centred(d, ids):
+    if not ids:                            # 23 Dec 2026: a new install has no vectors, and numpy fails on an empty table
+        return np.zeros((0, 1), dtype=np.float32)
     X = np.array([d[i] for i in ids], dtype=np.float32)
     X = X - X.mean(0)
     return X / (np.linalg.norm(X, axis=1, keepdims=True) + 1e-9)
@@ -83,7 +85,7 @@ def top(q, ids, mats, weights, bpm, n, use_tempo):
 
 def pick_models(choice, weight):
     cov = {m: len(load_vecs(m)) for m in MODELS}
-    import songkey   # 48a: the same songs embed-songs.py works on, every format
+    from sonomill.core import songkey   # 48a: the same songs embed-songs.py works on, every format
     total = len(songkey.songs_for_vectors(LIBDIR))
     note = "vectors: " + ", ".join("%s %d/%d" % (m, c, total) for m, c in cov.items())
     if choice == "blend" or (choice == "auto" and all(c >= 0.95 * total for c in cov.values())):

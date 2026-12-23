@@ -16,8 +16,12 @@ right ones first. Two passes, "a big model judges, a check verifies" (docs/HOW-W
 Results go to <covers>\ai-review.json (cover_ai_review.update_notes). Nothing is written to songs, the queue or the night
 job's state. Model: config.json "cover_vision_model", else localmodels' BIG model, else SMALL (qwen/qwen3.5-4b, a
 vision model). With ai_backend "off" only the CPU check runs.
+AI order (21 Dec 2026, roadmap 63 step 3): when Settings > AI models puts a cloud service in the "Cover checks" row (or the
+default order), the pictures go to the services in that order (covers_order): a hosted vision model with its own key,
+then this PC with the model above. A refused or used-up key stops for today with one alert, and the next service checks
+the same cover. Without a cloud service in the row, nothing changes.
 
-    python cover_vision.py run [--ids a,b] [--no-model]     # what the page's "Run checks" button starts
+    python -m sonomill.covers.vision run [--ids a,b] [--no-model]     # what the page's "Run checks" button starts
 """
 import argparse
 import base64
@@ -26,6 +30,7 @@ import json
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -181,19 +186,55 @@ def model_name(cfg=None):
         return ""
 
 
-def ask(jpeg, model, base, timeout=180, post=None):
-    """The model's raw answer text. post(url, body) -> dict is replaced in tests."""
+def ask(jpeg, model, base, timeout=180, post=None, headers=None, cloud=False):
+    """The model's raw answer text. post(url, body) -> dict is replaced in tests. headers: the service's own key. cloud: a
+    hosted service looks."""
     body = {"model": model, "temperature": 0, "max_tokens": 300, "messages": [{"role": "user", "content": [
         {"type": "text", "text": PROMPT},
         {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}}]}]}
+    body["reasoning_effort"] = "none"          # thinking counts in max_tokens and can use up all of it: an empty answer
     url = base.rstrip("/") + "/chat/completions"
-    if post is None:
-        req = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json"})
+
+    def real(url, b):
+        req = urllib.request.Request(url, json.dumps(b).encode(), dict({"Content-Type": "application/json"}, **(headers or {})))
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            res = json.loads(r.read().decode("utf-8", "replace"))
-    else:
-        res = post(url, body)
+            return json.loads(r.read().decode("utf-8", "replace"))
+    from sonomill.models import chatcall
+    res = chatcall.send(lambda b: (post or real)(url, b), body, base, cloud)
     return (((res.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
+
+
+def _alert(text):
+    try:
+        from sonomill.ops import health_alerts
+        health_alerts.send(health_alerts.targets(), "Sonomill: cover checks switched AI service", text, "warn")
+    except Exception:                          # no alert targets, offline: the log line is enough
+        pass
+
+
+def covers_order(local_base, local_model, log=print, conf=None):
+    """services.Chain("covers") when the cover checks' order has a cloud service in it, else None (as before). "This PC"
+    and "the Worker" there use the cover vision model (model_name); this PC's address is the configured model server."""
+    try:
+        from sonomill.models import services as S
+        conf = conf or S.load()
+        if not any(k in S.CLOUD for k in S.order_for("covers", conf)):
+            return None
+        ch = S.Chain("covers", conf=conf, log=log, alert=_alert, wait=90)
+    except Exception:
+        return None
+    for e in list(ch.left):
+        if e["kind"] == "local":
+            if not (local_base and local_model):
+                ch.left.remove(e)
+                continue
+            e.update(base=local_base.rstrip("/"), model=local_model)
+        elif e["kind"] == "worker" and not e.get("model"):
+            if not local_model:
+                ch.left.remove(e)
+                continue
+            e["model"] = local_model
+    return ch if ch.left else None
 
 
 def parse_answer(text):
@@ -250,9 +291,10 @@ def _progress(covers, **kv):
         pass
 
 
-def run(covers=None, ids=None, use_model=True, log=print, post=None, detector=None, cfg=None, base="auto"):
+def run(covers=None, ids=None, use_model=True, log=print, post=None, detector=None, cfg=None, base="auto", order="auto"):
     """CPU check on every cover waiting for review that has no current check, then the vision model on the flagged ones
-    (or on `ids`, always). -> summary dict."""
+    (or on `ids`, always). -> summary dict. order: a covers_order() chain, None, or "auto" (read Settings > AI models when
+    base is "auto" too)."""
     covers = A.covers_dir(covers)
     rows = A.queue_rows(covers)
     st = A.load_state(covers)
@@ -274,11 +316,48 @@ def run(covers=None, ids=None, use_model=True, log=print, post=None, detector=No
         notes = V.update_notes(covers, {vid: {"check": c}})
         summary["checked"] += 1
         summary["check_flags"] += bool(c["issues"])
-    if base == "auto":                     # the configured model server; None = no server (CPU check only)
+    auto = base == "auto"
+    if auto:                               # the configured model server; None = no server (CPU check only)
         import sonopaths
         base = sonopaths.LLM_BASE
     model = model_name(cfg) if use_model and base else ""
-    if not model:
+    if order == "auto":
+        order = covers_order(base, model, log) if (auto and use_model) else None
+    if order is not None:
+        summary["model"] = order.first()
+        log("AI for cover checks: %s first" % order.first())
+        from sonomill.models import services as S
+        targets = want if want else [v for v in ready if V.flag_of(notes.get(v)) and not (notes.get(v) or {}).get("vision")]
+        for i, vid in enumerate(targets):
+            _progress(covers, step="vision", done=i, total=len(targets), model=order.first())
+            note = notes.get(vid) or {}
+            used = {}
+            try:
+                jpeg = pair_image(vid, covers)
+
+                def one(svc):
+                    used["model"] = svc["model"]
+                    text = ask(jpeg, svc["model"], svc["base"], post=post, headers=svc.get("headers"), cloud=svc["cloud"])
+                    if not text:
+                        raise S.NoAnswer("an empty answer")
+                    return text
+                ans = parse_answer(order.call(one))
+            except S.NoService:
+                log("vision: no AI service left in the order; %d cover(s) not asked" % (len(targets) - i))
+                break
+            except (S.NoAnswer, urllib.error.HTTPError) as e:   # every service was busy or said nothing: ask next time
+                log("vision %s: %s; asked again on the next run" % (vid, e))
+                summary["no_answer"] = summary.get("no_answer", 0) + 1
+                continue
+            except Exception as e:
+                log("vision %s: %s" % (vid, e))
+                ans = None
+            res = combine(ans, note.get("check"))
+            res.update(model=used.get("model", ""), t=int(time.time()), note=(ans or {}).get("note", ""))
+            notes = V.update_notes(covers, {vid: {"vision": res}})
+            summary["asked"] += 1
+            summary[res["verdict"]] += 1
+    elif not model:
         summary["model"] = None
         log("vision model: none configured (or ai_backend off); CPU check only")
     else:

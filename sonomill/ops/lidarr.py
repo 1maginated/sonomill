@@ -23,8 +23,9 @@ root folder with that folder's default quality and metadata profiles, unless --r
                                                                  want one album and search for it now (adds its
                                                                  artist with no other albums wanted when needed)
 """
-import argparse, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, json, re, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
+from sonomill.core.durable import replace_retry
 
 MBID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 URL = re.compile(r"^https?://[^\s/?#@]+(:\d{1,5})?(/[^\s?#]*)?$")
@@ -61,7 +62,7 @@ def switch_on(keys=None) -> bool:
 
 def set_switch(on) -> bool:
     """Saves the switch under the config lock, with a backup copy of config.json. -> True when it changed."""
-    from config_lock import lock_config
+    from sonomill.core.config_lock import lock_config
     path, want = _config_file(), bool(on)
     with lock_config(path):
         raw = _read_config(path)
@@ -73,7 +74,7 @@ def set_switch(on) -> bool:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
+        replace_retry(tmp, path)
         return True
 
 
@@ -82,7 +83,7 @@ class LidarrError(Exception):
 
 
 def settings():
-    import sonokeys
+    from sonomill.core import sonokeys
     return (sonokeys.get("lidarr_url") or "").strip(), (sonokeys.get("lidarr_api_key") or "").strip()
 
 

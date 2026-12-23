@@ -12,6 +12,10 @@ Nothing here stops a process. The dashboard only writes a request, and whatever 
               how to restart by hand.
 
 Timed jobs are never stopped: a running sync or nightly job finishes, and the scheduler keeps its place.
+
+Stop (23 Dec 2026, from the fresh-install test): once Sonomill runs without a window there is nothing to close, so the same
+card can stop it where its own scheduler runs everything. Docker and Windows' own tasks stop it their own way, and the card
+says how.
 """
 import time
 from datetime import datetime
@@ -24,7 +28,7 @@ SERVICES = ("dashboard", "listener-page")
 
 
 def _scheduler():
-    import scheduler
+    from sonomill.ops import scheduler
     return scheduler
 
 
@@ -81,6 +85,19 @@ def request(by="", now=None):
         return True, "Asked the Sonomill Updater to restart the dashboard and the listener page at its next run, " \
                      "within 15 minutes."
     return False, r["why"]
+
+
+def can_stop(now=None, sched_status=None, upd_layout=None):
+    """-> {"ok": can the card stop Sonomill here?, "text": how to start it again, or how to stop it by hand}."""
+    lay = upd_layout or _updater().layout()
+    if lay in ("container", "docker"):
+        return {"ok": False, "text": "To stop Sonomill, run docker compose stop on the host. docker compose up -d starts it again."}
+    st = sched_status if sched_status is not None else (_scheduler().read_status() or {})
+    if route(now, st, {}, lay)["how"] != "scheduler":
+        return {"ok": False, "text": "Windows' scheduled tasks run Sonomill here, so stop it in Task Scheduler." if lay == "windows" else ""}
+    import os
+    return {"ok": True, "text": "To start it again, run sonomill start on the server%s." % (
+        ", or click the Sonomill icon if you made one" if os.name == "nt" else "")}
 
 
 def last(sched_status=None, upd_state=None):

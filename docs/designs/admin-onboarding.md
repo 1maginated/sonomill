@@ -35,7 +35,7 @@ After that, what Sonomill needs. **Required** means Sonomill doesn't do its main
 |---|---|---|---|---|
 | 1 | Link your account and save the scripts' login | Required | Owner (`u1`) linked to a Navidrome account, and `navidrome-login.key` (the scripts' login) | Terminal only: `set-nd-login.py` |
 | 2 | Music folder | Required | Sonomill's `library` and Navidrome's music folder are the same folder, with free space | `.env` (Docker) or Settings > Server config (pipx) |
-| 3 | First playlist | Required | A link on Owner's main source | Listeners > People > Change link |
+| 3 | First playlist | Required (recommended when the music folder already holds your own songs, 20 Dec, roadmap 65 A1) | A link on any of Owner's playlists (21 Dec) | Right on Get started (21 Dec); Listeners > People |
 | 4 | First sync | Required | The scheduler running; one `library-sync` | Terminal: `scheduler.py now library-sync`, then `sonomill run` |
 | 5 | Backups | Recommended (owner, 15 Dec) | restic, a backup folder (best on another disk), the password kept somewhere safe, one run | Settings > Storage and backups, terminal `backup.py password` |
 | 6 | Phone alerts | Recommended | An ntfy topic, a test message; a check-in address is optional | Settings > Alerts |
@@ -96,6 +96,10 @@ already does it. Nothing new is built where a screen exists; the guide links to 
    links Server config (pipx) or names the `.env` line (Docker); the guide never moves files.
 3. **Your first playlist.** The same "Change link" box as Listeners > People, inline, with the cookies note for private
    playlists. Done when the link is saved.
+   21 Dec 2026 (onboarding testing, owner: "a playlist is a playlist"): the form is on Get started itself, so adding the
+   playlist no longer leaves the guide, and any of the owner's playlists completes the step. The first one goes into the
+   slot library-sync reads, whichever button added it; later ones are read by sources.py, which now runs for the owner's
+   own playlists with multi-user off too. A screen opened from the guide shows "Back to Get started" for an hour.
 4. **First sync.** "Start it now" writes a one-job request that the scheduler picks up (the same pattern as
    `update-request.json`), then shows songs arriving. If the scheduler isn't running, the step says so and gives the one
    command for this install type (Docker or pipx). Done when the library has songs and Navidrome counts them.

@@ -26,6 +26,7 @@ def get():
 class LocalPanels(unittest.TestCase):
     def setUp(self):
         import server
+        server.LOG = server.Path(server.os.devnull)   # not the real dashboard.log of the folder the tests run in
         self.server = server
         self.tmp = Path(tempfile.mkdtemp(prefix="localpanels-"))
         (self.tmp / "my_lab.py").write_text(PANEL, encoding="utf-8")

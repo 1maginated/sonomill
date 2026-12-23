@@ -3,7 +3,10 @@ r"""The `sonomill` command (pipx install) and the Docker entrypoint.
     sonomill setup [--home DIR]        install or upgrade the app into the home folder, create settings files from the
                                        examples, check the tools (Python packages, ffmpeg, yt-dlp)
     sonomill run                       start the scheduler with every service (dashboard, listen receiver, ...) in this console
-    sonomill service install|remove    start `sonomill run` at logon: one Windows scheduled task, or a systemd user service
+    sonomill start | stop              start Sonomill in the background, without a window; stop it
+    sonomill service install|remove    start it when you sign in: one Windows scheduled task (no window), or a systemd user service
+    sonomill open                      open the dashboard in the browser, starting Sonomill first if it's off
+    sonomill shortcuts install|remove  Windows: the same as an icon on the desktop and in the Start menu
     sonomill doctor                    the tool check again
     sonomill jobs | now <job>          the scheduler's job list / run one job now
     sonomill script <file.py> [args]   run any Sonomill script from the home folder (e.g. sonomill script users.py)
@@ -12,10 +15,10 @@ r"""The `sonomill` command (pipx install) and the Docker entrypoint.
 Docker entrypoint words (docker/entrypoint.sh): scheduler, dashboard, receiver, test.
 The home folder is SONO_HOME, else %USERPROFILE%\Sonomill (Windows) or ~/sonomill-home (~/sonomill for installs made before 9 Dec 2026). Code and state live there together.
 """
-import argparse, os, re, shutil, subprocess, sys
+import argparse, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
-from sonomill import __version__, home as H
+from sonomill import home as H
 
 
 def _home(a):
@@ -37,7 +40,7 @@ def _py(home, script, args, replace=False):
 
 def doctor(home):
     ok = True
-    print("Sonomill %s, home %s" % (__version__, home))
+    print("Sonomill %s, home %s" % (H.version(), home))
     path = os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")
     for tool in ("ffmpeg", "ffprobe", "yt-dlp"):
         p = shutil.which(tool, path=path)
@@ -49,6 +52,8 @@ def doctor(home):
                 pass
         print("  %-8s %s" % (tool, p or "MISSING"))
         ok = ok and bool(p)
+    deno = shutil.which("deno", path=path)
+    print("  %-8s %s" % ("deno", deno or "missing (yt-dlp runs YouTube's scripts with it; some playlists won't download: pipx reinstall sonomill)"))
     restic = _which_tool("restic", path)
     print("  %-8s %s" % ("restic", restic or "MISSING"))
     ok = ok and bool(restic)
@@ -81,7 +86,7 @@ def _backup_uses_rclone(home):
     if changed:
         os.environ[name] = str(Path(home) / "dashboard" / "keys.secrets.json")
     try:
-        import sonokeys
+        from sonomill.core import sonokeys
         repository = sonokeys.get("backup_repository") or ""
         return str(repository).lower().startswith("rclone:")
     except (ImportError, OSError, ValueError):
@@ -107,26 +112,32 @@ def setup(home, quiet=False):
     log = (lambda *a: None) if quiet else print
     st = H.install(home, log=log)
     log("Sonomill %s in %s: %d added, %d updated, %d removed, %d unchanged" % (
-        __version__, home, st["added"], st["updated"], st["removed"], st["unchanged"]))
+        H.version(), home, st["added"], st["updated"], st["removed"], st["unchanged"]))
     made = H.first_run_files(home, log=log)
     for d in ("digest", "music/library"):
         (Path(home) / d).mkdir(parents=True, exist_ok=True)
     if made and not quiet:
         log("\nNext steps:")
-        log("  1. For a new Navidrome, point its music folder at Sonomill's library. If Navidrome already uses your library, "
-            "keep that folder and set Sonomill to the same path.")
-        log("  2. Start only the dashboard with  sonomill dashboard  and open http://127.0.0.1:4540 on this computer.")
-        log("     Settings > Get started opens there by itself and checks each step below as you go.")
-        log("  3. Settings > Server config: set your folders and Navidrome URL, then run  sonomill script set-nd-login.py.")
-        log("  4. Listeners > People: add your main playlist.")
-        log("  5. Stop the dashboard, run  sonomill now library-sync  for the first sync, then  sonomill run  to keep it running.")
-        log("  6. Optional AI: run  sonomill script model_presets.py  to see whether the light models suit this computer.")
+        log("  1. Install and start Navidrome, the music server Sonomill works with:")
+        log("       https://github.com/navidrome/navidrome/releases  (Windows: the windows_amd64 installer or zip)")
+        log("     For a new Navidrome, use these two folders, and Sonomill finds everything by itself:")
+        log("       music folder  %s" % (Path(home) / "music" / "library"))
+        log("       data folder   %s" % (Path(home) / "navidrome-data"))
+        log("     If Navidrome already uses your library, keep that folder and set the same path in Settings > Server config.")
+        log("  2. While Navidrome runs, open http://127.0.0.1:4533 and create its first account.")
+        log("  3. Run  sonomill run,  leave it open, and open http://127.0.0.1:4540 on this computer.")
+        log("     Settings > Get started opens there by itself: your account, your playlist, the first sync, backups.")
+        log("     The page for listening, with your mixes and search, is http://127.0.0.1:4541/sonomill/")
+        log("  4. Settings > Startup starts Sonomill with this computer from then on, without a window.")
+        if os.name == "nt":
+            log("     For an icon on the desktop and in the Start menu:  sonomill shortcuts install")
+        log("  5. Optional AI: run  sonomill script model_presets.py  to see whether the light models suit this computer.")
         log("  Full guide: INSTALL.md (pipx section).")
     return st
 
 
 def service_argv(home):
-    """The command a logon task or systemd unit runs, as a list (paths with spaces are quoted per OS by the callers)."""
+    """The command a systemd unit runs, as a list (its paths with spaces are quoted by the caller)."""
     exe = shutil.which("sonomill")
     base = [exe] if exe else [sys.executable, "-m", "sonomill"]
     return base + ["run", "--home", str(home)]
@@ -143,13 +154,24 @@ def service(home, action, call=subprocess.call, say=print, nt=None):
     (sonomill/ops/startup.py), which runs the same steps from the dashboard."""
     argv = service_argv(home)
     if (os.name == "nt") if nt is None else nt:
-        if action == "install":
-            cmd = ["schtasks", "/Create", "/F", "/SC", "ONLOGON", "/RL", "LIMITED", "/TN", "Sonomill",
-                   "/TR", subprocess.list2cmdline(argv), "/DELAY", "0001:00"]
-        else:
+        from sonomill.ops import startup
+        if action != "install":
             cmd = ["schtasks", "/Delete", "/F", "/TN", "Sonomill"]
-        say(subprocess.list2cmdline(cmd))
-        return call(cmd)
+            say(subprocess.list2cmdline(cmd))
+            return call(cmd)
+        # 23 Dec 2026: from a description (/XML), because the command line can't lift Windows' 3-day limit or its battery rules
+        fd, xml = tempfile.mkstemp(prefix="sonomill-task-", suffix=".xml")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(startup.task_xml(home).encode("utf-16"))
+            cmd = ["schtasks", "/Create", "/F", "/TN", "Sonomill", "/XML", xml]
+            say(subprocess.list2cmdline(cmd))
+            code = call(cmd)
+        finally:
+            os.unlink(xml)
+        if code != 0:
+            say("Windows refused the task. Open PowerShell as administrator, once, and run: sonomill service install")
+        return code
     unit = Path.home() / ".config" / "systemd" / "user" / "sonomill.service"
     if action == "install":
         unit.parent.mkdir(parents=True, exist_ok=True)
@@ -163,15 +185,35 @@ def service(home, action, call=subprocess.call, say=print, nt=None):
     return 0
 
 
+def _background(a, home):
+    home = Path(home).absolute()            # its own files first, also when this is typed inside a source copy, which has a sonopaths.py too
+    sys.path.insert(0, str(home))
+    from sonomill.ops import background as B
+    if a.cmd == "run":
+        return B.supervise(home)
+    if a.cmd == "shortcuts":
+        if os.name != "nt":
+            print("Shortcuts are for Windows. On this computer, bookmark %s" % B.url())
+            return 2
+        ok, text = B.shortcuts(home, a.action == "install")
+    else:
+        ok, text = {"start": B.start, "stop": B.stop, "open": B.open_dashboard}[a.cmd](home)
+    print(text, flush=True)
+    return 0 if ok else 1
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="sonomill", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--version", action="version", version="sonomill " + __version__)
+    ap.add_argument("--version", action="version", version="sonomill " + H.version())
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("setup", "run", "doctor", "jobs", "home", "upgrade"):
+    for name in ("setup", "run", "doctor", "jobs", "home", "upgrade", "start", "stop", "open"):
         p = sub.add_parser(name)
         p.add_argument("--home")
         if name == "setup":
             p.add_argument("--quiet", action="store_true")
+        if name == "run":
+            p.add_argument("--background", action="store_true", help="without a window, and again if it ever fails (what the sign-in task runs)")
+    p = sub.add_parser("shortcuts"); p.add_argument("action", choices=["install", "remove"]); p.add_argument("--home")
     p = sub.add_parser("service"); p.add_argument("action", choices=["install", "remove"]); p.add_argument("--home")
     p = sub.add_parser("now"); p.add_argument("job"); p.add_argument("--dry-run", action="store_true"); p.add_argument("--home")
     p = sub.add_parser("script"); p.add_argument("file"); p.add_argument("args", nargs=argparse.REMAINDER); p.add_argument("--home")
@@ -184,6 +226,10 @@ def main(argv=None):
 
     if a.cmd in ("setup", "upgrade"):
         setup(home, quiet=getattr(a, "quiet", False))
+        from sonomill.ops import startup
+        said = startup.repair(home)
+        if said:
+            print(said, flush=True)
         return 0 if a.cmd == "upgrade" or getattr(a, "quiet", False) else doctor(home)
     if a.cmd == "home":
         print(home)
@@ -193,7 +239,13 @@ def main(argv=None):
     if not (home / "scheduler.py").exists():
         print("Sonomill is not set up in %s yet: run  sonomill setup" % home)
         return 2
+    if a.cmd in ("start", "stop", "open", "shortcuts") or (a.cmd == "run" and a.background):
+        return _background(a, home)
     if a.cmd == "run":
+        from sonomill.ops import startup
+        said = startup.repair(home)
+        if said:
+            print(said, flush=True)
         return _py(home, "scheduler.py", ["run"], replace=True)
     if a.cmd == "scheduler":
         return _py(home, "scheduler.py", ["run", "--skip-services", "dashboard,listen-receiver"], replace=True)

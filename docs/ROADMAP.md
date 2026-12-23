@@ -32,6 +32,13 @@ Codex PRs #21 to #26 (3 Dec) were built from an earlier copy of this same list (
 
 - **TODO-02 slowed tiers:** implemented in `songid.py` and documented, but only half wired: not scheduled, the audio measurer is not in the repo, and only 62 versions had a speed on 20 Nov. It affects song matching, not tags or mixes.
 - **TODO-08 helper:** a new helper is committed (`laptop-helper/`), with a manual 5-step install (token, copy, install.ps1, firewall rule, `laptop_ip`). The owner's running v2 agent and its power scripts are not committed.
+- **The owner's notes doc getting cluttered** (owner's notes, 21 Dec: "a way to remove items from this doc that you
+  already read"): Claude can read the doc but its Drive connector may refuse to edit a file it didn't make, so the
+  simplest way that keeps the doc the owner's: one line near the bottom, `PLACED (on the roadmap)`, and the owner moves
+  an entry below it (or deletes it) once a reply says where it went. Claude reads only what is above that line, and
+  keeps its own list of every entry and the roadmap item it became in the project's files
+  (`sonomill-notes-placed.md`), so nothing is placed twice or missed. If the owner would rather Claude do the moving, a
+  new doc made by Claude's connector (shared with them) can be edited by Claude; the owner would then write there.
 - **TODO-01 similarity:** found. `brain.py` is the multi-signal scorer; lyrics are the one missing signal.
 - **Liquid Glass doc:** found. The spec is `dashboard/DEVELOPMENT.md` ("Liquid glass and hover feedback" and "Edge refraction", 14 Nov), `dashboard/DESIGN.md` (glass tokens table), `dashboard/static/app/css/glass.css` header, and the "Glass" section of `design-system/docs/BRAND.md`. No separate skill or prompt file was found in the repo, project files, project memory, or a name search of the laptop user folder (the server was not searched).
 
@@ -79,7 +86,7 @@ Phase 4 waits for it.
 G1. ~~Audit every PR merged since the last audit (PR #31 onwards).~~ Done 8 Dec, together with G2.
 G2. ~~"Find 20 bugs and fix them" pass over the whole app.~~ Done 8 Dec: PRE-01..14 fixed in PR #71.
 G3. ~~Cut the first release, **v0.1.0**.~~ Done 8 Dec (PR #72, #73).
-G3a. ~~Launch prep.~~ Done 9 Dec: GIF, FAQ, post drafts and the 48 hour plan (PR #88, see LAUNCH.md "Status"), and the
+G3a. ~~Launch prep.~~ Done 9 Dec: GIF, FAQ, post drafts and the 48 hour plan (PR #88), and the
      fresh install on a clean machine passed (laptop Ubuntu 24.04 VM, Docker + pipx): 4 fixes in PR #90, its 8 rough
      edges smoothed in PR #91.
      - README opens with a short GIF or screenshot of the result (a tagged library in a Subsonic app); it has none today.
@@ -96,11 +103,12 @@ G3b. ~~Website findability pass.~~ Done 9 Dec in PR #86 (search titles and descr
      - Finish the vault's pre-launch checklist (playbook 2.7): already there are 404, sitemap, robots, favicon, social
        card and HTTPS. Still to check: a short privacy note (the site sets no cookies and has no analytics; say so),
        alt text, contrast, one call to action.
-G4. Launch: post in the places and order in [LAUNCH.md](LAUNCH.md), with the promo video (item 11). (Should)
+G4. Launch: post in the places and order in the launch plan (kept outside this repository since 23 Dec), with the promo
+    video (item 11). (Should)
 G5. *Proposed (9 Dec):* first two weeks after launch. (Should)
      - Once a week, triage new issues and comments into this roadmap (bug, feature, docs) and answer each one.
      - Ship a 0.1.x fix release for anything a stranger hits on install, using [RELEASING.md](RELEASING.md).
-     - Record stars, visitors and strangers' issues weekly, as LAUNCH.md says; no tracking inside the app.
+     - Record stars, visitors and strangers' issues weekly; no tracking inside the app.
 
 **Phase 4: New features (Later)**
 12. Diagnose and fix phonk/funk skew + generic activity tags and config-driven mixes (TODO-04 + TODO-05). (Should)
@@ -120,8 +128,12 @@ G5. *Proposed (9 Dec):* first two weeks after launch. (Should)
     one version of a song per daily mix, Radio list and recommendation lane, and a liked version also likes its original.
 16. Lyrics transcription and lyrics as a similarity signal (TODO-01). (Could) **Built 10 Dec, merged (PR #101, fix #108):** Qwen3-ASR with
     Whisper fallback, marked AI files that real lyrics replace, lyrics vectors blended into recommendations at share 0
-    until `lyrics-eval.py` shows a gain, Settings > Lyrics. See `docs/LYRICS.md`. Still open: run `lyrics-eval.py` on the
-    server's real plays for the measured gain (the done-when test below) before the share goes above 0.
+    until `lyrics-eval.py` shows a gain, Settings > Lyrics. See `docs/LYRICS.md`. ~~Still open: run `lyrics-eval.py` on the
+    server's real plays for the measured gain (the done-when test below) before the share goes above 0.~~ **Done 21 Dec:**
+    `lyrics-eval.py` on the server's real plays: share 0.3 lifted the hit rate from 4.5% to 6.3% over 56 days, a 28-day
+    run agreed, and the mean rank stayed flat. The owner left the call to Claude ("whatever you think is the best
+    value"): 0.3 on the owner's server (Settings > Lyrics), and the shipped default stays 0, since the evidence is from
+    one library.
 
 **Phase 5: open work sorted by theme (Now)**
 
@@ -234,6 +246,14 @@ with any check still to run on the server named.
     the server (a Codex prompt the owner runs, since the weekly limit is used) that answers each of those. Step 2: the
     fix on its own PR, with a test that a cover painted on the Worker shows as Ready. A bug that hurts the owner's use
     badly, so it goes first in the cloud queue once step 1 is back. (Must)
+    *Built 20 Dec:* Library > Cover review shows the covers the Worker painted into the out folder (PR #302). Still
+    **[PC]**: check covers reach Ready after a night. The old cover runner (covers-run.py) stays on until item 77 works
+    on the server, because it is the only one that paints on two computers at once.
+77. AI covers painted by several computers at once (owner, 23 Dec 2026; after 0.4.0). `ai_where` picks one place. The run on
+    the server and the laptop together lives only in the server's own covers-run.py. Wanted: this computer, another
+    computer and the cloud work on one queue together, each with its own switch, hours and busy check; a song is claimed
+    by one lane, so none is painted twice; a slow lane never holds up the others; time left is worked out per lane. Done
+    when that works on the server for a few nights and covers-run.py can go. (Should)
 63. AI services in the order you choose (owner's notes, 20 Dec: "Hosted api key has nothing to test against
     apparently, so is it even being used?"). Today the Hosted AI key is only used when Settings > AI models swaps every
     job over to one hosted service (ai_backend "openai" and ai_url), which is why its Test had nothing to call, and
@@ -246,12 +266,29 @@ with any check still to run on the server named.
     one first where privacy or cost matters; (3) each job lists what it sends (song titles, artists, a cover picture),
     and a hosted service gets a daily limit and a "stop for today" on a refused or used-up key, with one alert, like
     the cloud covers (58); (4) the Test on Services & keys (61) calls the hosted service whenever it is in any order.
+    Also (owner's notes, 21 Dec: "Hosted api key still says nothing to test against"): the key is entered in Services &
+    keys and its address in Settings > AI models, so a key with no address has nothing to call. Next: the key, the
+    address and the model of a hosted service go in one place (its row in the AI services list), and Services & keys'
+    row says "Add its address in Settings > AI models" with a link while the address is missing
+    (`sonomill/settings/keytest.py:162`).
     Pushback: a hosted model is not a drop-in for everything. The genre tagger's prompts and the artist lookup's
     checks were tuned on the local models, so each job keeps its "check verifies" step, and a job moves to a hosted
     model only after model-compare (`sonomill.models.compare`) shows it does at least as well on the same test set.
     FreeLLMAPI stays "a gateway you run yourself" (its own readme calls it personal use), never a default. Free tiers
     change without notice, so the docs say so. Done when the owner's Gemini key runs genre tagging first with the
     local model as the fallback, and a refused key falls back without failing the night. (Should)
+    *Built 21 Dec:* step 1, the list, the order and a Test in Settings > AI models (PR #315); step 2, genre tagging
+    follows the order and falls back on a refused key (PR #321, merged). Step 3 built 21 Dec, one PR each: the
+    playlist box (#328), playlist names (#329, still only the owner's own mixes leave this PC), the Ask box (#330) and
+    cover checks (#331, the CPU check still verifies a hosted verdict). Each follows the order only when a cloud service
+    is in its row, so nothing changes until the owner puts one there. Next: the compare before Gemini goes first
+    (`python -m sonomill.models.compare --url <hosted address> --models <model>`, server), then real runs **[PC]**.
+    *Built 22 Dec:* a hosted service's address, model and key go in one row in Settings > AI models, and Services & keys
+    links there while a key has no address (PR #357).
+    *Built 22 Dec, after the first runs on Gemini (beta.45):* the playlist box, the Ask box and the cover checks work on it
+    (`sonomill/models/chatcall.py` leaves out only what a service refuses and keeps "don't think"), a busy service hands
+    one request to the next, and Test asks the model itself. **[PC]**: Test, one playlist box request, one Ask box question
+    and one cover check on Gemini.
 
 **Theme C. Alerts and health**
 
@@ -262,6 +299,16 @@ with any check still to run on the server named.
     a short guide to setting up ntfy on a phone. Uses what the separate server check of the ntfy alerts finds. (Should)
     *Built 14 Dec: Settings > Alerts (panels/alert_settings.py, config.json "alerts.checks"). Every check is on by
     default until the server check reports which ones are noisy; then those get "off" or "problems only" by default.*
+
+74. A warning for an old copy of a Sonomill script (22 Dec 2026). The owner's sync task ran its own copies of
+    daily-mixes.py and task-wrapper.ps1 from the music folder, 11 days behind the app, and nothing said so: mixes missed
+    eight updates and the taste sources were never read. Check: a script in the music folder, or one a scheduled task
+    runs, with the name of a Sonomill script but other contents, gets a row in the health checks that names the file
+    and says what to do. The copies that hold the owner's own playlist addresses (sync.ps1, playlist.ps1) are left out.
+    Done when an old copy shows up there within a day. After the health checks have moved (31b). (Should)
+    **Built** (22 Dec): the health check "old script copies" (`sonomill/ops/old_copies.py`) compares by text, also for scripts
+    a Windows task runs from another folder, and docs/UPDATING.md says what to do. A comment "sonomill: keep this copy"
+    silences one that was changed on purpose. What it finds on the owner's server **[PC]**.
 
 **Theme D. Personal features out of the repo** (owner, 14 Dec: high priority)
 
@@ -301,6 +348,15 @@ with any check still to run on the server named.
          Extended streaming history); the browser sends only artist, title, play count and last play for songs of the
          last year, and it shapes mixes and Discovery like YouTube history. "Off by default" means off until the
          listener uploads, like every taste source; the admin can switch it off for everyone.
+    42f. Taste sources say when they were last read (found on the owner's server, 22 Dec 2026: Last.fm, MyAnimeList and
+         ListenBrainz showed as connected for 3 to 7 days, "in the next few minutes", and had never been read, because the
+         server's own copy of the sync lacked that step). (Should)
+         **Built** (22 Dec): each source on You > Taste sources shows its last read, and an hour after a read was due the
+         card says the server isn't doing it. The first real read then failed for all three, with only an exception's
+         name to go by, and waited a week: a failed read is now tried again after 10 minutes, then 30, 2 hours, 6 hours
+         and daily, the old data stays, and the card says what the service answered and when the next try is. One real
+         read of each on the server **[PC]**. The
+         admin hears of it too since 22 Dec: the health check "taste sources" warns when a read is over an hour late.
 
 **Theme E. Listener accounts and the listener page**
 
@@ -316,6 +372,8 @@ with any check still to run on the server named.
 40b. Request any album or artist in Find (added 17 Dec): Find also searches MusicBrainz for music that isn't on the
      server. A listener asks for an album, an admin approves, and it arrives through the sources in 52 to 54. Done when
      an approved request shows up in the library. (Could)
+     **Built** (22 Dec, PR #348): Find has an Albums chip; an admin's OK sends the whole album through the request
+     queue. Browser check and one real album **[PC]**.
 43. Browser songs show under Now playing as soon as they start (bug, owner 14 Dec): Web Scrobbler's "playing now" ping is
     ignored today, so a browser song appears only after the listen is sent, about halfway through. Also check on the
     server that the listen receiver runs and Web Scrobbler's token still matches after the 14 Dec folder switch **[PC]**.
@@ -348,8 +406,12 @@ with any check still to run on the server named.
     *Built 20 Dec, part 1:* the light-mode wash now follows the picture (`look.js` reads the picture's darker parts
     and sets only as much white as keeps the page's text at 4.5:1 there, from 0.08 for a bright picture up to the old
     0.58; 0.30 when the picture can't be read), the on-wallpaper text has a tight halo instead of a wide pale glow, and
-    the two Remove buttons sit under their boxes, flush right. Still to do: the drawn wallpaper set; browser check
-    **[PC]**.
+    the two Remove buttons sit under their boxes, flush right. Owner checked light mode on beta.37 (21 Dec): "it looks
+    fine". *Built 21 Dec, part 2:* four drawn wallpapers, Orbit (ink, paper) and Groove (kiln, rose), drawn by
+    `tools/wallpapers.py` (PR #316). *22 Dec, part 3 (owner: the old ones are "tacky"):* Dusk, Fern and Night city redrawn
+    in the same style and their own colours, under the same names so saved choices carry over. Words on a dark
+    wallpaper in light mode are white, with no wash over the picture (PR #411). Still to do: a look at the
+    drawn set in light and dark **[PC]**; new website screenshots, which still show the old Dusk.
 
 67. Admins see every song on the server (owner's notes, 20 Dec: "an admin should be able to see all of whats on the
     server irregardless of whether its theirs or not"). Library > Talk shows only the titles of songs the owner holds
@@ -359,6 +421,7 @@ with any check still to run on the server named.
     so once to listeners (Listeners > Access and the listener page's privacy note), so nobody is surprised. Keep the
     count-only view as a switch for a shared server where listeners expect privacy (off by default). Done when the
     Talk tab lists every listener's songs by name and the listener note says admins can see titles. (Should)
+    *Built 20 Dec:* admins see every song on the server on Library > Talk (PR #300).
 68. Discovery on the listener page does something (owner's notes, 20 Dec: "too close to playlist panel and doesn't
     really serve a purpose"). Today the Discovery card on Mixes lists this week's picks with no way to act, and sits
     tight under Your mixes. Plan: more room between the two, and each pick gets Play, **Keep** (it stays in the
@@ -366,6 +429,67 @@ with any check still to run on the server named.
     it as a "less like this", the way Spotify's Discover Weekly hide works), with the days left on its trial and an
     undo toast. Done when a listener can keep or drop a pick from the card, and the next week's picks take it into
     account. Browser check at phone and desktop. (Should)
+    *Built 20 Dec:* Play, Keep and Not for me on each Discovery pick (PR #301). Tried on the owner's server 22 Dec: the
+    choice is saved for the right song, and Undo works. Two finds, *built 22 Dec*: a choice closed the opened "Show all"
+    list and moved the page, and after the few seconds of Undo there was no way back. The lists and the page now stay as
+    they are, and "Not for me" on the card lists the dropped songs with Take back, until the weekly check it names.
+    Browser check **[PC]**.
+69. The listener page opens slowly (owner's notes, 21 Dec: "User dash takes like 10s+ to load when loading on first
+    open or even on refresh"). What a load does, from the code: the page asks for `/api/me`, then Home asks for
+    `/api/home`, which builds every card one after another in one request (`sonoweb/mydash.overview`): the play counts
+    open a Navidrome database snapshot (`ndread.connect`), the stats parse the listener's `digest.json`, the sources
+    check every song in their source playlists on disk (`listenstats.source_counts`, one file check per song, store and
+    listener), and three Navidrome calls follow (playlists, playing now, recent albums). Likely causes, to confirm with
+    a timing: (a) when the shared snapshot is more than 5 minutes old, the request itself copies navidrome.db, and on
+    Windows, if another reader holds the old snapshot open, `ndread.snapshot_path` retries the swap for 10.5 seconds
+    (0.5 + 1 + ... + 3) before using a private copy, so the shared one never gets fresh and every load pays again;
+    that alone matches "10s+ even on refresh"; (b) the file checks on a large source list; (c) a slow Navidrome call.
+    Measure first: `home-load-timing.py` (project files, sonomill-diagnosis-2026-12) prints the snapshot's age and how
+    long `snapshot_path()` and each card take, cold and on refresh; DevTools > Network gives `/api/me`, `/api/home`
+    and `/api/route`. Plan, the usual way dashboards stay fast (stale-while-revalidate): (1) a request never copies the
+    database or waits on a locked file: it reads the snapshot it has, and a background refresh makes the next one; (2)
+    Home answers from a per-listener copy built at most a minute ago and refreshes it after answering, with the
+    source counts cached by the membership files' times; (3) the page shows the hero and mixes first and fills the
+    other cards as they come; (4) a `Server-Timing` header on `/api/home` so a slow card shows in the browser. Done when
+    Home opens in under a second on a refresh and under 2 seconds cold on the owner's server. **[PC]** timing. (Must:
+    it is the first thing every listener sees)
+    *21 Dec:* the first fix, Home never waiting on a database copy, plus the Server-Timing header and a log line for a
+    slow load, is PR #318 (merged 21 Dec).
+    *22 Dec:* measured in the cloud with a made-up library of 2,700 songs. Counting the downloaded songs asked the disk about
+    each song on its own, twice: 9.6 s of Home, first open and refresh alike, on a disk that takes 1 ms per look. A Navidrome
+    that takes 1.5 s per answer held the whole page for 3.1 s. Now each folder is listed once, the first answer waits at most
+    0.4 s and the late cards follow one by one, from the last good copy where there is one; both cases open in under half a
+    second. On the Tailscale address, a direct path that doesn't answer costs its 2 s once in ten minutes, not on every load.
+    Still **[PC]**: the real timing on the owner's server, and a browser look at the late cards.
+
+70. Artist recognition (owner's notes, 21 Dec, on beta.41: "the artist recognition isn't so good, it got Drake though").
+    The owner's screenshot shows Library > Following not finding Kendrick Lamar. (Should)
+    **Built** (22 Dec, PR #351): MusicBrainz limits how often it can be asked, and a failed look-up was shown as "no such
+    artist". It now says MusicBrainz didn't answer and offers Try again, an empty answer is asked again after ten
+    minutes, and other names and close spellings are searched too. Browser check **[PC]**.
+71. An easy way to install what Sonomill can't ship (owner's notes, 21 Dec: "an easy way to install or point you
+    somewhere if we can't distribute it"). The owner's screenshot is fpcalc on Library > Recognise. The pattern: where
+    a feature needs a program Sonomill can't bundle (restic, ffmpeg, Lidarr, a model), its screen says what is missing, gives the
+    one install command for this computer (winget, Homebrew or apt) with a Copy button and the program's own download
+    page, and checks again after. (Should)
+    **Built for fpcalc** (22 Dec, PR #352): a Get it button downloads the Chromaprint project's own release, checked
+    against a pinned SHA-256. One real download on Windows **[PC]**. The other programs follow when one is missed.
+72. Slowed and sped-up tags are not activity tags (owner's notes, 21 Dec: "more of a permanent tag by Sonomill than a
+    custom tag you can seed"). The card sits on Library > Activity tags, whose other tags are seeded by hand. Move it to
+    where Sonomill's automatic tags live (Library > Tagging), as a read-only line with the counts and a switch, and say
+    on Activity tags that speed tags are automatic. Part of the dashboard audit (66). (Could)
+    **Built** (22 Dec, PR #355). Browser check **[PC]**.
+73. One kind of playlist in code (owner, 21 Dec: "a playlist is a playlist ... code wise there shouldn't actually be a
+    difference"). The page no longer shows a "main" playlist (#342), but the code still has one: library-sync reads one
+    playlist and names its list after the main playlist (Main Playlist, or FULL PLAYLIST V2 on the original server);
+    prune's "fewer than 50 songs" guard and Discovery's "promote to main playlist" use it; and the original server's
+    sync.ps1 reads its own link. Plan: library-sync reads every playlist of the owner, each becomes its own list named
+    after it, prune guards each one, and Discovery promotes into a playlist the owner picks (the first one by default).
+    The songs keep one folder. sync.ps1 is retired first (Theme A). (Should)
+    **Built, waiting for the owner's merge** (22 Dec, PR #358): the sync reads every playlist, each has its own list and
+    its own read guard, and prune goes by all of them. Discovery needs no choice of playlist: "promoting" a song only
+    moves its file into the one shared folder. The original server's sync.ps1 keeps the old split until it is retired
+    (Theme A). A real install with two playlists **[PC]**.
 
 **Theme F. Setup and settings** (owner, 14 Dec: "most things should be configurable")
 
@@ -398,6 +522,14 @@ with any check still to run on the server named.
     41f. Build-your-own automations (added 17 Dec): simple when-this-then-that rules, for example "when a new album
          arrives, tag it and add it to a playlist" or "when a followed playlist changes, sync it", built on the
          scheduler behind Settings > Schedule. Done when an admin makes a rule without editing a file. (Could)
+         **Step 1 built** (22 Dec): Settings > Schedule > Automations. When new songs arrive (by artist, title, album, genre
+         or whole albums only) or a job fails or finishes, add the songs to a Navidrome playlist, send a phone alert, or start
+         the sync or a backup (`sonomill/ops/automations.py`). The dashboard checks every 5 minutes, so it works the same with
+         the built-in scheduler and with Windows tasks. Followed playlists already sync by themselves.
+         **Step 2 built** (22 Dec): "Give them an activity tag" as an action, through the activity tags' own writer, with
+         "Take the tag off" for what a rule tagged last. Genre rules now look at a new song again for 3 days, because a
+         YouTube song arrives with the genre "Music" and gets its real genres that night. **Done** once an admin has made
+         a rule on the real server and the card was looked at in a browser **[PC]**.
 44. Admin first-run setup guide (owner, 15 Dec: "very simple onboarding for admins ... when the admin opens the admin
     dashboard for the first time"). Plan in [designs/admin-onboarding.md](designs/admin-onboarding.md), found by running a
     fresh install: a Get started page and Overview card that open by themselves only on a new install, with four required
@@ -416,6 +548,11 @@ with any check still to run on the server named.
     settings"): a layout pass over Settings so short sections share a row on a wide screen and long ones take the
     full width, the way System already does. Done when no Settings page shows a mostly empty column at 1440 px.
     Browser check. (Could)
+    Also (owner's notes, 21 Dec): the times on Settings > Schedule clip (likely `.sc-short`, 8em, in redesign.css). The
+    owner's PC testing session has this pass.
+    **Built** (22 Dec, PR #389): short cards and form groups share a row from 1024 px, controls
+    sit on the right of their words, and the Schedule times show in full. It also covers onboarding finding 21 and the
+    Connections part of 20; the others are under 65.
 61. Services & keys says whether each key works (owner's notes, 19 Dec: "it should only be green if Sonomill can ping
     the service"): a **Test** for each row that makes one small call to that service with what was entered (Last.fm,
     MusicBrainz contact, MyAnimeList, hosted AI, AcoustID, Lidarr, Cloudflare, backup repository, ntfy) and shows
@@ -444,6 +581,8 @@ with any check still to run on the server named.
     `sonomill service install|remove`); Docker and the original server's own scheduled tasks are only described. A
     "Start with this PC" step in Get started links it, and INSTALL.md opens with how Sonomill starts on each system.
     A real switch on Windows and Linux and a reboot still to do **[PC]**.
+    *Built 20 Dec:* step 1, **Restart Sonomill** in System > Machines, after asking (PR #303). Press it once on the
+    server **[PC]**.
 65. Onboarding review (owner's notes, 20 Dec: "evaluate the new current feature set and direction against the current
     user and admin onboarding"). Many switches arrived after the admin's Get started page (44) and the listener's
     first-login steps were written: existing libraries and the write-into-files switch (48c), Tidy names (48g), File
@@ -452,13 +591,60 @@ with any check still to run on the server named.
     when it needs a real choice or a key, move the rest to "later, in Settings", and drop steps for features that
     moved or were removed. Done when every first-run step matches a feature that exists and a fresh install finishes
     setup without a dead end. Fresh install **[PC]**. (Should, with 66)
+    *Built 21 Dec:* the review (PR #307, docs/designs/onboarding-review-65.md); first login's optional "Bring your
+    listening history" step (L1, PR #308); an admin with their own music library can finish Get started (A1, PR
+    #312); the AI extras line is up to date (A3, with 63 in PR #315). The Lidarr step (A2) is built too,
+    under Later. Still open: the fresh-install check **[PC]**.
+    *21 Dec, the fresh-install run:* the owner's PC testing session went through both flows on a second, empty copy
+    (findings in the project files, sonomill-testing-2026-12-21). Built from it: a false two-step code prompt (#340),
+    the playlist added right on Get started and any playlist counting (#342), the first sync without Firefox (#343),
+    listener libraries without Docker (#344), Add someone without Tailscale and its wording (#345), and the welcome
+    steps' polish (#346). The layout findings are built too: 21 and half of 20 with 60 (#389), then 19, 22, 23 and the
+    rest of 20 (22 Dec, `tests/test_onboarding_leftovers.py`; browser check at 375 px **[PC]**). Home on a new
+    install no longer lists Docker as a problem (finding 16, #394). Still open: a real fresh install **[PC]**.
+    **65b. Preview the onboarding** (owner, 21 Dec: a way to see the onboarding without a fresh install; the owner has
+    never seen the listener's): a "Preview" button on Get started and on Listeners > People that opens the welcome
+    steps and the admin's guide in a look-only mode. Every step draws with sample data, nothing is saved, no request or
+    mix is made, and a banner says it is a preview with a Close. Listeners get the same from You > Redo my starting
+    picks, which already works for real. Done when the owner can walk both flows from the live server without changing
+    anything. Browser check **[PC]**. (Should)
+    **Built, waiting for the owner's merge** (22 Dec, PR #360): "Preview as a new admin" on Get started, and a listener's
+    first sign-in at the listener page's `?preview=welcome`, linked there and on Listeners > People. Both run the real
+    pages with made-up data. Browser check **[PC]**.
 66. Dashboard audit (owner's notes, 20 Dec: settings that "no longer or don't make sense together", things that are
     hard to find or in the wrong place, and making sure another admin can't break something). Method: list every
     setting and button with its page, what it changes and who can change it (owner or any Navidrome admin); sort them
     by the task an admin has in mind (tree test, as in card sorting); flag pairs that contradict each other, settings
     in the wrong place and owner-only changes another admin can reach. Output a short report with one fix per finding,
-    each on its own PR, done together with 60 (layout) and 65 (onboarding). Done when the report's fixes are merged and
-    an admin who isn't the owner can't change owner-only settings. (Should)
+    each on its own PR, done together with 60 (layout) and 65 (onboarding). Done when the report's fixes are merged
+    (owner, 21 Dec: "Admins keep full access", so there is no owner-only level; the owner hears about security changes
+    instead, A1 to A4). (Should)
+    *Built 21 Dec:* the audit (PR #309, docs/designs/dashboard-audit-66.md); changing the alert topic tells the old
+    topic (A2, PR #310); Settings > Connections alerts the owner like Server config (A1, PR #311); backups or the
+    storage guard going off, and the write-into-files switch going on, alert the owner (A3 and A4, PR #313); All
+    settings lists December's switches (A6, PR #314); one screen called Access (A5, PR #320); hosted AI is
+    set in one place (A7, PR #357).
+    Part B, an owner-only level, is closed: the owner answered on 21 Dec that admins keep full access.
+78. One settings menu, with Navidrome's useful settings in it (owner, 23 Dec 2026: "a user can theoretically never have to
+    access the main" Navidrome dashboard, grouped by "what a user would reach for first", with iOS and Android settings
+    as the model for structure and the look kept Sonomill's; after 0.4.0). Plan, every setting old place to new, and what
+    of Navidrome comes over: docs/designs/settings-menu-78.md. One PR each, in this order:
+    - 78a. Search finds single settings, by the words people use for them. (Must)
+    - 78b. The new menu as a preview beside today's Settings; nothing moves until the owner says yes **[owner]**. (Must)
+    - 78c. The switch: 15 rows in five groups replace the 18 tabs, and old addresses keep working. (Must)
+    - 78d. People, and Sign-in and security: limits, access and two-step in one place each. (Should)
+    - 78e. Music sources: settings that only `config.json` has get a screen. (Should)
+    - 78f. Mixes and Discovery, and the last `config.json`-only settings. (Should)
+    - 78g. The Navidrome page: its address, links that open the right page, its server settings as a list, and a warning
+      when one breaks Sonomill **[PC]**. (Should)
+    - 78h. Library: Navidrome's libraries, scan now, missing files. (Should)
+    - 78i. People: name, email, admin, and each person's apps with their bitrate. (Should)
+    - 78j. Listener page: my apps and their keys, Jellyfin code, sending plays to Last.fm or ListenBrainz **[PC]**. (Could)
+    - 78k. Radio stations, and share links while sharing is on. (Could)
+    - 78l. Navidrome's other plugins: on or off, who for, errors. (Could)
+    - 78m. Change 15 of Navidrome's server settings from Sonomill, with a restart and an automatic way back **[PC]**. (Could)
+    - 78n. Get started, docs, screenshots and the website follow the new menu. (Should)
+    Done when an admin can run the server for a month without opening Navidrome's settings, transcoding aside.
 
 **Theme G. Updates and releases**
 
@@ -487,6 +673,13 @@ with any check still to run on the server named.
     updater's next 15-minute run, so after a reload the page still showed the old version and nothing said an install
     was waiting. Now it starts the updater task at once on Windows, and Settings > Updates shows "queued, starts by" and
     then "Installing" until the run ends; the popup stays away meanwhile. (Should) **Built** (15 Dec, cloud queue).
+    47b. The backup before an update shows that it is working (seen on the owner's server, 22 Dec 2026: on a busy PC the
+         backup step took minutes instead of seconds, and Settings > Updates showed nothing in that time, so it looked
+         stuck). Show the step it is on, since when, and the backup's own progress, and say when a step takes much longer
+         than last time and that this is fine. (Could)
+         **Built** (22 Dec): Settings > Updates names the step it is on, since when and how long it took last time; the
+         backup shows what it does and its percent; a step far over its usual time says so. One real update on the server
+         **[PC]** (the update after the one that brings this, since the installed updater runs the install).
 46. `update-check.json` is tracked in git and copied into every new home (found 15 Dec, same kind as
     `password-resets.json`): untrack it, add it to `home.py`'s skip list, keep the server's own copy. (Should)
     **Built** (PR #186).
@@ -501,6 +694,13 @@ with any check still to run on the server named.
          (SEC-11; deleting can't be undone). (Should)
 56. Two-step sign-in (added 17 Dec): an optional second step at sign-in for admin and listener accounts. Done when an
     admin can turn it on for their own account. (Could)
+    **Built** (21 Dec, PR #335): any account turns it on for itself on the You page (an authenticator app code after
+    the password, ten one-time recovery codes; QR code drawn in the browser). It covers the listener page and the Admin
+    tab; the music apps keep the password alone, since Navidrome has no second step. A lost phone: `python -m
+    sonoweb.twostep off USERNAME` on the server. Design: docs/designs/two-step-56.md (later: who has it on, under
+    Listeners > Access; a switch to require it for admins; passkeys). Browser check with a real app **[PC]**.
+    **Built** (22 Dec, PR #350): Listeners > Access shows who has it on, turns it off for a lost phone, and can require
+    it for admins (off by default). Passkeys stay an idea. Browser check **[PC]**.
 
 **Theme I. Brand and launch**
 
@@ -518,12 +718,42 @@ with any check still to run on the server named.
          `sonomill.discovery.engine`. Code that started them by file now runs the module.
          *Area 3 built 19 Dec:* AI and models (7 scripts) in `sonomill/models/`: localmodels.py is `local`,
          model_presets.py `presets`, models.py `extras`, model-compare.py `compare`, plus lmgate, lmroom and lmwake.
+         *Area 4 built 20 Dec:* the Worker, server side (9 scripts) in `sonomill/worker/`: laptop_switch.py is
+         `switch`, laptop_ctl.py `client`, laptop_llm.py `llm`, worker_self.py `window`, and worker_settings, _rules,
+         _free, _pairing and _version drop their prefix. The Worker computer's own files stay in `worker/`. Check that
+         pairing and the Worker window still work on the server right after it installs **[PC]**.
+         *Area 5 built 22 Dec:* listeners' accounts and libraries (6 scripts) in `sonomill/accounts/`: users-admin.py is
+         `admin`, set-nd-login.py `set_login`, ndlogin.py `login`, nd_admin.py `navidrome`, listener_library.py `library`
+         and shared_collections.py `shared`. users.py, the registry every part reads, moves with the last area.
+         *Area 6 built 22 Dec:* mixes, Radio and the brain (10 scripts) in `sonomill/mixes/`: daily-mixes.py is `daily`,
+         mixplan.py `plan`, mixrefresh.py `refresh`, mixlist.py `video_mixes`, brainreg.py `brain_lists`, nsp-pool.py
+         `owner_pool`, and freshness, brain, radio and brain_radio keep their names; songid.py is `sonomill.tags.songid`.
+         The original server runs its own copy of daily-mixes.py from its music folder, which imports these by their old
+         names, so these stand-ins (and shared_collections.py) also work when imported. That copy misses every later
+         change to the mixes. *Done 22 Dec, with the owner's yes:* the stand-in took its place, and two real runs worked
+         for the owner and both listeners, so the mixes follow the app from now on. Its sync.ps1, playlist.ps1,
+         prune-removed.py and task-wrapper.ps1 are still copies of their own, so the old names keep working.
+         *Area 7, the rest, in small steps from 22 Dec.* Step 1: the song vectors (embed-songs, embed-opening and embed-compare)
+         in `sonomill/audio/`, and calibrate, flow, playlistbox and skew-report in `sonomill/mixes/`. From here on every
+         stand-in also works when it is imported by its old name. Step 2: seven upkeep scripts (feedhealth, diskguard,
+         publicpath and the like) in `sonomill/ops/`, and lint-userid in `tools/`. Step 3: sync, sources, extsources and
+         prune-removed in the new `sonomill/fetch/`. Step 4: digest in `sonomill/listening/`, activity_tags in
+         `sonomill/tags/`, admin_setup in `sonomill/settings/`, and audiomuse_client (now `audiomuse`) and audiomuse_setup
+         in `sonomill/mixes/`. Step 5: the scheduler in `sonomill/ops/`; Docker and `sonomill run` still start it by its
+         old name. Step 6, the parts every script reads, goes to the new `sonomill/core/`: durable, config_lock, dbsnap,
+         safepath, songkey and sonokeys (#390), then users and ndread. That was the last one: the root holds only entry
+         points, stand-ins, config examples and docs. *22 Dec, the owner's word:* the 45 stand-ins nothing starts any more go
+         now; the 65 that a Windows script, a schedule, an older script copy, a guide or a server's own script uses by path
+         go after the next stable release (tests/test_root_files.py names each caller). sonopaths.py and setup.py stay in the root, and so do updater.py
+         and updatecheck.py on purpose: the updater must be able to start and roll back whatever state the package is in.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
          Same site design and tokens, no new colours. (Should)
          *README part built 19 Dec:* the owner picked the README's three screenshots; they are now one designed
          banner (`docs/media/sonomill-banner.webp`, drawn by `design-system/scripts/readme-banner/banner.py`).
-         Still open: the website hero line and its cards.
+         *Hero line built 22 Dec* (PR #354): "The Navidrome companion." on two lines. The owner's pictures (22 Dec)
+         show that the screenshots pointed at were the README's three, so with the banner above 31c is built. Browser
+         check of the hero **[PC]**.
 11. Promo video, paused until about 19 Dec (PR #127). G4 launch waits for 31 and 11.
 48. Existing music libraries (owner, 16 Dec: "a section for users who already have music"). Today Mixes, genres and
     the tag jobs read MP3s only, cover and tag jobs touch only songs Sonomill added, and listeners can't share one
@@ -544,6 +774,10 @@ with any check still to run on the server named.
          song. **Step 2 built** (19 Dec): Library > Recognise lists the matches next to what each file says, writes
          the title, artist and album you tick (after asking; only where the 48c switch allows, and only into files
          unchanged since the scan), with Undo and Dismiss. Browser check and a run on real files **[PC]**.
+         *22 Dec:* "505" was offered as "Red Right Hand" as if it were sure. AcoustID's score only says that the sound
+         fits a fingerprint someone sent in, not that its title is right. A match that the file's own title or artist
+         speaks against, or that AcoustID also knows under another title, is now marked "Listen first" and left out of
+         Tick all. **[PC]**: the marks on that song, on a phone and a desktop.
     48f. Duplicates and library health report (added 17 Dec): one page listing the same song twice, missing covers,
          broken files and songs with no genre, each with a fix or ignore. Uses 48a's path keys. Done when every
          duplicate and broken file shows once, with a fix. (Should)
@@ -566,6 +800,10 @@ with any check still to run on the server named.
          asks for a look while the switch is on. **Done** (browser check **[PC]**).
     48h. Covers for songs Sonomill didn't add (Could, later). Called 48e in the 17 Dec plan; renamed when 48e above was
          added.
+         **Built** (22 Dec), on Library > File check's No cover list, where Find a cover already did one song at a time:
+         "Find covers" looks up the whole list in the background (songs of one album share its cover), the pictures show in
+         the rows, and "Use the covers found" writes them after asking, with one Undo for all. Songs Sonomill didn't add
+         need 48c's switch, as before. Browser check and a real brought-along library **[PC]**.
     48i. Video mixes as their own kind of song (owner's notes doc, 18 Dec). A compilation video (one file, many songs)
          gets a Mix label and a "YouTube mixes" list of its own, and each listener chooses whether mixes reach their
          Daily mixes (never, in the mixes list only, or mixed in), the same kind of choice as 48d's.
@@ -589,7 +827,17 @@ with any check still to run on the server named.
          column). Step 2, the list and each listener's choice (18 Dec): files classed "mix" (never talk) are video mixes;
          each listener picks never, list (the default, as the owner chose) or mixed in, once on Home or any time in
          Preferences, and daily-mixes.py writes their "YouTube mixes" list and lets mixes into their Daily mixes only on
-         "mixed in". Writing a Mix tag into the files waits for the owner's yes (48c's switch). Steps 3 and 4 next.
+         "mixed in". Writing a Mix tag into the files waits for the owner's yes (48c's switch). Step 3 (22 Dec):
+         `sonomill/listening/mixsongs.py` matches each chapter's title to a song in the listener's library by the browser
+         listens' rules, and the chapters they heard (up to the player's stop point or the next song) count as plays of
+         those songs for taste, recommendations, Radio and the mixes' replay weight. A named chapter that isn't in the
+         library, heard on 2 days or 3 times, joins Discovery's list, five a week at most. Step 4 (22 Dec):
+         `sonomill/tags/mixid.py` cuts a mix with no chapters at its silences and asks AcoustID about each part that no
+         chapter names; Library > Recognise has "Songs inside your mixes" with a Listen to mixes button, and what it
+         names counts like a named chapter. Only whole songs can be recognised, not ones a DJ cut or blended. Browser
+         check and a run on the real mixes **[PC]** (needs fpcalc and both AcoustID keys). The nightly mix-detect reads
+         every enabled listener's library since 22 Dec, so a mix only a listener holds is found too. Still open: a run
+         against the real mixes on the server **[PC]** (`python -m sonomill.listening.mixsongs` shows what matched).
          Talk comes first (checked 18 Dec): a podcast or long talk video with chapters is classed as a mix too, but
          talkclass still judges it by sound (only a mix with mix words in its title counts as a music sign there), and
          step 2 takes talk out of the video mixes, so a talk file never reaches the mixes list or "mixed in". Step 3
@@ -600,9 +848,19 @@ with any check still to run on the server named.
     up, and let the installer add it. Done when Instant Mix in any player uses Sonomill's picks. (Should)
     **Step 1 built** (18 Dec, cloud queue): the receiver answers the plugin's similar-songs URL on `/similar` (same
     token as `/plugin`) with Sonomill's sound vectors and tempo filter, by Navidrome song ID, for a song, an album, an
-    artist (at most half by that artist) and Song Path. Answers stay inside the seed song's own Navidrome library. Step
-    2: the installer copies the plugin and fills in both URLs and the token. Step 3 **[PC]**: Navidrome on the server,
-    and checking which call AmpSonic's Instant Mix makes.
+    artist (at most half by that artist) and Song Path. Answers stay inside the seed song's own Navidrome library.
+    **Step 2 built** (21 Dec, PR #326): Settings > Navidrome plugin, and a later step in Get started. Connect copies the
+    plugin into Navidrome's plugins folder, asks Navidrome to look again, sets both URLs and the receiver's token and
+    switches it on, through Navidrome's own admin interface with no restart (checked against Navidrome 0.65.0). Docker
+    mounts Navidrome's folder read-only into Sonomill, so there the admin copies the file first. Step 3 **[PC]**:
+    Connect on the server, the agents line for Instant Mix in navidrome.toml, and checking which call AmpSonic's Instant
+    Mix makes.
+76. Better picks for similar songs (owner, 23 Dec 2026, on Instant Mix: "could use some better" similarity tuning; after
+    0.4.0). First make sure the picks are Sonomill's (item 51). Today they are ranked by sound and tempo alone. Step 1: a
+    score on data the server already has (are songs played close together or finished ranked above skipped ones), for
+    today's picks. Step 2: try one thing at a time and keep it only when the score rises: genre overlap; slowed, sped-up
+    and nightcore songs kept with their own kind; a limit per artist and per album; sung against instrumental; what this
+    listener plays and skips together, inside the seed song's library. Radio uses the same scoring. (Should)
 
 **Theme J. Nightly jobs**
 
@@ -612,19 +870,43 @@ with any check still to run on the server named.
 
 **Theme K. More sources** (added 17 Dec)
 
+75. Sonomill without a Last.fm key (22 Dec 2026). Since 1 December 2026 Last.fm answers read calls only for a key whose
+    owner pays for Last.fm Pro (error 33); sending plays stays free. Three places read it: the weekly discovery's similar
+    artists, a listener's Last.fm taste source, and the key's Test in Services & keys. (Must)
+    **Built** (22 Dec): discovery asks Deezer's public catalogue (`sonomill/discovery/neighbours.py`), with Last.fm only
+    as an extra for a Pro key; the Test, the key's help and the guides say what Last.fm wants. The taste source's message
+    and once-a-week retry come with 42f. The first sign-in's listening history step and You > Taste sources put ListenBrainz
+    first and offer Last.fm only where the server's key works: a read that Last.fm refuses, or answers, counts as the key's
+    test. One weekly plan on a short week, and both screens on a phone **[PC]**.
 52. Sync Spotify, Tidal, Apple Music and Deezer playlists: paste a playlist link; Sonomill reads only its track list,
     through each service's own interface and within its terms, finds each song through today's sources and keeps it in
     step like a YouTube playlist. Get started (44) offers it once built. Done when a Spotify playlist stays in step in
     Navidrome. (Should)
     **Step 1 built** (18 Dec): public Deezer playlists, matched to YouTube Music songs (`sonomill/ops/playlist_sync.py`).
-    Spotify now reads a playlist only for a signed-in listener, so step 2 (a Spotify sign-in per listener) and step 3
-    (Tidal, Apple Music) wait for the owner's answers in docs/designs/playlist-sync-52.md.
+    **Step 2 built** (23 Dec): Spotify playlists as a copy on YouTube Music that a free transfer service keeps in step, with
+    the steps on the listener page and in Get started; no Premium and no key. A real Spotify account is untried. Step 3
+    (Tidal, Apple Music) waits for the owner's answer in docs/designs/playlist-sync-52.md.
 53. Follow an artist, get new releases: Sonomill checks MusicBrainz for new releases and fetches them, with an option to
     fill in the whole discography. Done when a new album from a followed artist arrives by itself. (Should)
     **Step 1 built** (18 Dec): follow by MusicBrainz id and list new albums, EPs and singles
     (`python -m sonomill.ops.follow`); plan in docs/designs/follow-artists-53.md. **Step 2 built** (19 Dec): Library >
     Following (follow by name with a namesake picker, the new-release list with Clear and Clear all, Check now) and a
-    nightly step (run-digest.ps1 and the scheduler). Next: fetching through the request queue. Browser check **[PC]**.
+    nightly step (run-digest.ps1 and the scheduler). **Step 3 built** (21 Dec, PR #327): "Get it" on a release that is
+    out reads its track list from MusicBrainz, finds each song on YouTube Music and files it in the request queue as the
+    owner's request, so the album arrives like any requested song. Browser check and a real album **[PC]**.
+    **Step 4a built** (21 Dec, PR #333): "Get new releases by themselves" per followed artist (off by default): after
+    each check, that artist's releases that are out and not in the library are got without a press, to Lidarr when its
+    switch is on, the request queue otherwise, three a night at most. **Step 4b built** (21 Dec, PR #334): "Fill in a
+    discography": the artist's studio albums counted on MusicBrainz, the admin confirms the count, then the ones not in
+    the library are got the same way, 40 a fill. Browser check of both and one real artist overnight **[PC]**; then 53
+    is done by the roadmap's own test.
+    **Step 4c** (owner's notes, 21 Dec: "I should be able to choose which albums and songs I want, instead of just
+    importing all"): Fill in a discography and Get it first show the albums, each with its songs, all ticked, and only
+    the ticked ones are got; Lidarr's album monitoring and Plex's "choose tracks" work this way. The owner also asked
+    whether an imported album's YouTube copies go: not yet, they stay next to it; 55 step 2 keeps the better copy and
+    moves the plays and likes onto it. (Should)
+    **Step 4c built** (22 Dec, PR #356): both show the albums with their songs to tick. Albums already here or already
+    requested start unticked. With Lidarr on, albums go whole. Browser check **[PC]**.
 54. Send album requests to Lidarr: for people who already run Lidarr, hand requests and followed artists to it instead
     of downloading inside Sonomill. Done when a request made in Sonomill shows up in Lidarr. (Could)
     **Step 1 built** (18 Dec): the Lidarr connection and a command line to add an artist or want one album
@@ -632,11 +914,77 @@ with any check still to run on the server named.
     **Step 2 built** (19 Dec): Library > Following has "Get albums with Lidarr" (off by default, shown once Lidarr is set
     up); with it on, each new release has Get with Lidarr and shows what Lidarr is doing with it. Next: a check against
     a real Lidarr **[PC]**, then step 3, the owner's choice whether following an artist lets Lidarr get every new album.
+84. Easy ways for anyone to link their music (owner, 23 Dec 2026: "things that the average person will use", for "somebody
+    who's never self-hosted in their life"; after 0.4.0). Research on YouTube listening, sharing from a phone and Shazam,
+    with steps counted: docs/designs/easy-links-84.md. One PR each, in this order:
+    - 84a. A card that makes one YouTube playlist the inbox: save a song in YouTube, or press Add Song in TikTok, and it
+      arrives. Needs a short check on a phone first **[owner]**. (Must)
+    - 84b. Paste a YouTube, Spotify, Apple Music or Shazam link in Find and get the song. (Must)
+    - 84c. The listener page installs as an app on Android and shows in its Share menu; needs HTTPS. (Should)
+    - 84d. An iPhone Shortcut that does the same; needs somebody with an iPhone. (Should)
+    - 84e. The listener page takes browser listens at its own address, so the admin publishes one address.
+      **Built** 23 Dec with item 81. (Should)
+    - 84f. A Connect button in Web Scrobbler, so nobody pastes an address or a code: ask its makers first **[owner]**. (Should)
+    - 84g. Listening in Android's YouTube app, through an existing app: try it, then a guide **[PC]**. (Could)
+    Shazam needs no step of its own: a press through 84c or 84d, and by itself through 52's Spotify copy.
+    Done when somebody new to all this adds a song from YouTube, TikTok and Spotify on their own phone without help.
+85. Sound data for every install (found 23 Dec 2026 while preparing 0.4.0). The Radio mix, the brain's lists, "New in your
+    rotation", Sonomill's picks in Instant Mix, activity tags that find more songs, Discovery's sound check, "More like
+    this" and the part of Taste sources that steers mixes all need the sound vectors, and only the first server has them: nothing in the default schedule, the Docker files or INSTALL.md makes
+    them. **Step 0 built** (23 Dec): the nightly job no longer fails without them, and the pages and the website say it.
+    First compare two ways: (a) an optional extra that installs the model's own Python (torch and transformers, a few GB)
+    and a nightly step for new songs; (b) the sound data AudioMuse-AI already makes for people who run it. Measure on a
+    computer without a graphics card, then build one. Done when a new install with the extra on gets a Radio mix. (Must)
 55. Quality upgrades: when a better copy of a song turns up (higher bitrate or lossless), swap it in and keep its play
     counts, likes and playlists. Done when an upgraded song keeps its history. (Could)
+    **Step 1 built** (21 Dec, PR #336): Library > Health's "Same song in two files" lists each file's quality and names
+    the clearly better copy. Next: step 2, the swap with history kept, after checking Navidrome 0.65's move detection
+    across an extension change on a real Navidrome (plan in docs/designs/quality-upgrades-55.md). Step 2 also answers the
+    owner's question of 21 Dec: when an album is imported (53 step 4b/4c), its YouTube copies are swapped for the
+    better files, not left beside them.
+    **Step 2 built** (22 Dec, PR #349): "Use the better copy" on Library > File check puts the better copy in the other
+    one's place, so plays, likes, playlists and the cover stay, with an Undo. It is a press per song; an import doesn't
+    swap by itself. The swap and its Undo were tried on beta 43 (22 Dec) and the main library was right at once.
+    *Built 22 Dec* (PR #377): a swap, a rename and the Undo of either reach the listeners' own libraries and the shared
+    collections right away. One swap and its Undo with a listener's app open **[PC]**.
+81. Songs you play on YouTube, easy to find on a new install (owner, 23 Dec 2026: "how to set up the browser listens"
+    made apparent to someone who just installed Sonomill). **Built** (23 Dec): every listener has the steps and their own
+    details on their page, Get started has a step for it, and the listener page takes the plays itself, so no second
+    address has to be opened. To check with a real browser and Web Scrobbler **[PC]**. (Must)
+80. Three integrations as ideas (owner, 23 Dec 2026: yes to the roadmap; after 0.4.0). None is researched yet.
+    a) iPhone Shortcuts start a mix, for instance on arriving at the gym; works best with a player.
+    b) AniList as a taste source beside MyAnimeList (42c).
+    c) A Discord status that shows what you're playing. (Could)
+82. Release Radar (owner, 23 Dec 2026: "a playlist called like Release Radar that maybe encapsulates all the new songs by
+    artists that you listen to"; after 0.4.0). A playlist for each listener with new releases by the artists they play,
+    in any music app. It can be switched off, since the songs take storage. It builds on item 53, which already follows
+    artists by hand, lists their releases and gets them, but only on the admin side and with no playlist. Needed: the
+    artists come from each listener's own plays, a limit on songs and storage, and a rule for when old ones leave. It
+    needs no player of our own. Done when a new song by an artist a listener plays shows up there by itself. (Should)
+83. Wrapped (owner, 23 Dec 2026: "our own version", with trends "even deeper"; after 0.4.0). Each listener's own look back
+    at their year, maybe every six months too, and a smaller one each month. It builds on the "so far" month card on the
+    listener page's Home, which already counts plays, time, new songs, comebacks and the artist who climbed most. Needed:
+    a finished month kept to look back at, the year's trends, and a page to go through them. Only the listener sees
+    theirs. It needs no player of our own. Done when a listener can open last month and their year. (Should)
 57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs
     it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
     (Navidrome's players already cover phones). The owner says keep out or plan it.
+
+**Theme L. A player of its own** (added 23 Dec, after 0.4.0)
+
+79. A browser player: one endless station, then a Home made of the listener's own data. The owner said yes on 23 Dec to a
+    listening test first, and no player code is written before it passes. Research, the test and its limits:
+    docs/designs/browser-player-79.md. In this order:
+    - 79a. Better new songs: places of their own, seeds from each taste, the Mixes' agreement before sound, one filter, and
+      a replay check. Worth having without a player. (Must)
+    - 79b. The blind test page, off by default. (Must)
+    - 79c. **Gate:** the listening test, up to three sittings of about 40 minutes **[owner]**. Go, stop and in-between limits
+      are fixed in the plan.
+    - 79d. The station. **Second gate:** four weeks of real use. (Should)
+    - 79e. Home. (Should)
+    - 79f. Windows: the same page, installed. (Could)
+    - 79g. Android, only if the player is used daily **[owner]**. (Could)
+    Done when the owner's normal listening at the computer happens in it.
 
 **Cloud queue, in order (14 Dec):** 35 personal removal, 27 forgot password, 40 Find page "Add to", 29 update
 notifications, 30 auto-update with channels, 41a schedule screen, 37 Worker pairing, 39 alert choices, 38 light preset,
@@ -748,7 +1096,7 @@ use. Security items from the same vault are tracked in the 7 Dec security audit 
 
 - Added item 11c (dashboards in the new design language), the **Pre-release gate** G1 to G4 (PR audit, find 20 bugs,
   first release, launch), and idea I1 (overnight local-model auditor, with a feasibility note).
-- New docs: [RELEASING.md](RELEASING.md) (versions and how to cut a release) and [LAUNCH.md](LAUNCH.md) (where and when
+- New docs: [RELEASING.md](RELEASING.md) (versions and how to cut a release) and a launch plan (where and when
   to post), plus `CHANGELOG.md` at the repo root.
 
 ### Changes this update (9 Dec 2026)
@@ -760,8 +1108,8 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - *Proposed:* G5 first two weeks after launch. (G3a and G3b were done 9 Dec.)
 - Item 11 (promo) gains cut-down skills (see Phase 3 table). `HOW-WE-BUILD.md` skills table refreshed with the
   skills cloud threads can use.
-- Not added, on purpose: product analytics or usage tracking (a self-hosted app should not phone home), Product Hunt
-  (see LAUNCH.md), and work other threads already own (scheduled scripts, lyrics timing, CodeQL, the hardware table,
+- Not added, on purpose: product analytics or usage tracking (a self-hosted app should not phone home), Product Hunt,
+  and work other threads already own (scheduled scripts, lyrics timing, CodeQL, the hardware table,
   the recommendation skew).
 
 ### Changes this update (11 Dec 2026)
@@ -806,6 +1154,59 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - New item 37b: the Worker reports its version so the dashboard can say whether it's in step with the server. Alerts
   now record whether they reached ntfy (PR #198), and Get started shows whether the Worker is connected.
 
+### Changes this update (22 Dec 2026)
+
+- PRs #340 to #357 are merged. Built since the last update: 40b albums in Find (#348), 53 step 4c (#356), 55 step 2 (#349),
+  56's later parts (#350), 63's one place for a hosted service (#357), 70 (#351), 71 for fpcalc (#352) and 72 (#355).
+  73 is PR #358.
+- From the owner's marked-up pictures: Discovery at full width and no sideways scrollbar in the side menu (#353), and
+  31c's hero line (#354), which finishes 31c. The rest of the marked spots were already fixed.
+- 65b (preview the onboarding) is PR #360. Next in the cloud: 69 steps 2 and 3, once Home is timed on the owner's server.
+  #349 to #357 still need their browser checks **[PC]**.
+- Later on 22 Dec, PRs #358 to #371 are merged: 73 (#358), 65b (#360), 69 (#361 and #364), 31b areas 5 and 6 (#365, #370), 48i
+  steps 3 and 4 (#366, #371), 41f step 1 (#367), 48h (#368) and the AcoustID user key (#369).
+- The original server ran an old copy of daily-mixes.py from its music folder, so its mixes missed every change since 11 Dec.
+  Switched to the app's own script the same day; the old copy also hid that the taste sources were never read (42f, 74).
+- PRs #372 to #379 are merged: 41f step 2 (#372), 31b steps 1 to 3 (#373 to #375), the mix finder for every listener (#376),
+  55's follow-up (#377), 42f (#378) and 75, similar artists without Last.fm (#379).
+- PRs #380 to #389 are merged: Not for me can be taken back (#380), 31b steps 4 and 5 (#381, #384), betas that a slower
+  run can't cancel (#382), Gemini fixes in 63's hosted service (#383), four wrong numbers on screen (#385), 74 and 42f's
+  health checks (#386), 75's screens (#387), 47b (#388) and 60 (#389).
+- PRs #390 to #396 are merged: 31b step 6's first half (#390), account pages on pipx and Docker (#391), the onboarding
+  leftovers (#392, #394), the update check that couldn't read GitHub's list any more (#393), tests that leave nothing in the
+  app folder (#395) and LM Link on any Worker (#396).
+- From the live test of beta 48: a hosted service's limit per minute is a short break (#397), Taste sources match by the
+  songs' tags and fit a phone (#398), every save waits for a held file and a half-done Discovery check is put right (#399),
+  a script with your own setting is not an old copy (#400). The Beta job tries again when GitHub fails (#401).
+- 22 Dec: users and ndread moved (#402), Gym songs kept from Discovery are in All my music (#403), Discovery knows a song
+  you already have (#404), a used-up Gemini day says when it is back (#405), small text is easier to read (#406).
+- From the release tests for 0.4.0: Get started and the version on pipx and Docker (#408), a git update says to restart and the
+  updater checks every page (#409).
+- Updating 0.3.0 to today's code and going back were tried in the cloud with 0.3.0's own updater: both work, and every panel
+  loads. On Windows, with the scheduled tasks, it is still to do **[PC]**.
+
+### Changes this update (21 Dec 2026)
+
+- Night of 21 Dec, after the owner's fresh-install testing: PRs #340 to #346 fix what it found (see 65). New items 70
+  (artist recognition), 71 (installing what Sonomill can't ship), 72 (speed tags off Activity tags) and 73 (one kind of
+  playlist in code), 53 step 4c (choose albums and songs), 65b (preview the onboarding), and notes on 55, 60 and 63
+  from the owner's notes doc.
+
+- Evening of 21 Dec: 53 step 4a (#333) and 4b (#334), 56 two-step sign-in (#335) and 55 step 1 (#336) built. The
+  owner's notes doc had nothing new. 69 steps 2 and 3 wait on the timing from #318 on the owner's server.
+
+- Later on 21 Dec: 16 done (lyrics share 0.3 on the owner's server from the measured gain, default stays 0). 51 step 2
+  (#326), 53 step 3 (#327) and 63 step 3 (#328 to #331) built.
+
+- Built marks for 62, 64 step 1, 65, 66, 67 and 68 (PRs #300 to #314). 66 part B closed: admins keep full access
+  (owner, 21 Dec), so no owner-only level is built.
+- 59 part 1 checked by the owner on beta.37; 59 part 2 built (#316). 63 step 2 (genre tagging follows the order) is
+  #321.
+- From the owner's notes doc: new item 69 (the listener page opens slowly; a timing first, then the fix), and a direct
+  answer on keeping the notes doc short (a PLACED line the owner moves entries below). Every other entry in the doc
+  was already placed (48i, 58, 59, 60, 61, 31c, 62 to 68; "two Health tabs" was settled when Library > Health became
+  Library > File check).
+
 ### Changes this update (20 Dec 2026)
 
 - From the owner's notes doc: new items 62 (AI covers missing from Cover review, first in the queue), 63 (AI services
@@ -848,4 +1249,4 @@ roadmap. Verdict: no rethink; the order still holds. Changes:
 - Items 29 and 30 need GHCR images and at least one patch release before any automatic install.
 - With admins as owners, every admin password guards the whole server; item 18's alert is how the owner hears of changes.
 - r/selfhosted takes new projects only while they are under about 3 months old (Sonomill went public 1 Dec 2026), so
-  the gate should finish by mid-February 2027 or the launch goes ahead without it (see LAUNCH.md).
+  the gate should finish by mid-February 2027 or the launch goes ahead without it.

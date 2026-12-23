@@ -133,7 +133,7 @@ class RealFilesTest(TempCase):
 class CallersTest(unittest.TestCase):
     """The genre tagger, the activity tags and the tempo tags all go through formats."""
     def test_writers_and_readers_use_formats(self):
-        import activity_tags as at
+        from sonomill.tags import activity_tags as at
         from _fixtures import load_script
         gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_formats_test")
         from sonomill.audio import tempo_tags as tt

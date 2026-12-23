@@ -1,0 +1,1 @@
+- Repo cleanup, area 7 step 4: the listening digest, activity tags, the Get started checks and the two AudioMuse scripts moved from the app folder's root into `sonomill/`. Old names used by a Windows script or a schedule keep working.

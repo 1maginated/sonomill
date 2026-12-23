@@ -12,7 +12,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import users  # noqa: E402
+from sonomill.core import users  # noqa: E402
 from sonoweb import mydash, ndclient, settings as S  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # one copy of test_sonoweb under unittest and pytest
 from test_sonoweb import ServerTest, Temp, USER, USER2  # noqa: E402
@@ -49,7 +49,8 @@ def write_state(root, uid, marker):
 
 
 def fake_sources():
-    m = types.SimpleNamespace(PLATFORMS={"youtube": object})
+    from sonomill.fetch import sources as real
+    m = types.SimpleNamespace(PLATFORMS={"youtube": object, "deezer": object}, problem_text=real.problem_text)
     m.meta = lambda uid, sid: {"accepted": 1e12, "count": 2}
     m.membership = lambda uid, sid: ["id" + uid + sid, "x"]
     m._on_disk = lambda vid: vid == "x"
@@ -159,7 +160,7 @@ class MyDashTest(HomeTemp):
 
     def test_source_link_rules(self):
         for plat, link in [("youtube", "https://evil.example/playlist?list=PLabcdefghijk"), ("soundcloud", "http://soundcloud.com/a/sets/b"),
-                           ("bandcamp", "https://x.bandcamp.com/merch/y"), ("spotify", YT)]:
+                           ("bandcamp", "https://x.bandcamp.com/merch/y"), ("tidal", YT)]:
             with self.assertRaises(ValueError):
                 mydash.add_source("u7", plat, link, "x")
         with self.assertRaises(ValueError):                               # same playlist twice
@@ -168,9 +169,12 @@ class MyDashTest(HomeTemp):
         self.assertIn("Saved", mydash.add_source("u7", "bandcamp", "https://artist.bandcamp.com/album/first", "First"))
         self.assertEqual([x["platform"] for x in mydash.sources("u7")], ["youtube", "soundcloud", "bandcamp"])
         self.assertEqual(mydash.sources("u7")[1]["state"], "waiting")      # read once the server's SoundCloud sync is on
-        with self.assertRaisesRegex(ValueError, "signs in to Spotify"):   # 18 Dec 2026: the real reason, not just "use a link"
+        with self.assertRaisesRegex(ValueError, "Pick Spotify under Where from"):   # 23 Dec 2026: the way that works
             mydash.add_source("u7", "deezer", "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", "x")
-        self.assertIn("Saved", mydash.add_source("u7", "deezer", "https://www.deezer.com/playlist/908622995", "Deezer list"))
+        self.assertIn("finds each song on YouTube Music",
+                      mydash.add_source("u7", "deezer", "https://www.deezer.com/playlist/908622995", "Deezer list", dry=True))
+        self.assertIn("read within a few minutes",
+                      mydash.add_source("u7", "deezer", "https://www.deezer.com/playlist/908622995", "Deezer list"))
         with self.assertRaises(ValueError):
             mydash.remove_source("u7", "nope")
 
@@ -262,6 +266,16 @@ class NowPlayingTest(unittest.TestCase):
         self.assertTrue(n["playing"])
         self.assertEqual((n["id"], n["title"], n["cover"], n["player"]), ("s1", "Low Tide", "al-1", "AmpSonic"))
 
+    def test_a_song_paused_long_ago_is_not_playing(self):
+        """23 Dec 2026: Navidrome keeps a paused song in its list, so Home said "Playing now" while the admin page didn't."""
+        sub = mock.Mock()
+        entry = {"id": "s1", "title": "Low Tide", "artist": "Mara Vell", "username": "lis", "duration": 271}
+        for ago, playing in ((0, True), (5, True), (6, False), (40, False)):
+            sub.call.side_effect = lambda view, **kw: {"nowPlaying": {"entry": [dict(entry, minutesAgo=ago)]}} if view.startswith("getNow") else {}
+            self.assertEqual(mydash.now(dict(USER), sub, browser=(None, None))["playing"], playing, ago)
+        entry.pop("duration")
+        self.assertTrue(mydash.now(dict(USER), sub, browser=(None, None))["playing"], "no length known: left as Navidrome says")
+
     def test_now_falls_back_to_last_album(self):
         sub = mock.Mock()
         def call(view, **kw):
@@ -318,10 +332,10 @@ class NowPlayingTest(unittest.TestCase):
         self.assertEqual(mydash.now(dict(USER), self._sub(), browser=(None, last), at=10 ** 9)["song"], "Night Drive")
 
     def test_browser_reads_only_this_listeners_rows(self):
-        with mock.patch("sonomill.listening.ytlistens.read_listens", return_value=[{"title": "a", "listened_at": 1}]) as rl, \
+        with mock.patch("sonomill.listening.ytlistens.newest_listen", return_value={"title": "a", "listened_at": 1}) as rl, \
                 mock.patch("sonomill.listening.ytlistens.now_playing", return_value=None) as np_:
             ping, last = mydash._browser("u7")
-        rl.assert_called_once_with(uid="u7")
+        rl.assert_called_once_with("u7")
         np_.assert_called_once_with("u7")
         self.assertEqual(last["title"], "a")
 
@@ -413,6 +427,14 @@ class HomeServerTest(HomeTemp):
         ck2, _ = self.login("lis2")
         st, d, _ = self.call("GET", "/api/home", cookie=ck2)
         self.assertNotIn("LIS7", json.dumps(d))
+
+    def test_the_second_question_answers_only_the_late_parts(self):
+        ck, _ = self.login("lis")
+        st, d, _ = self.call("GET", "/api/home?late=mixes&uid=u8", cookie=ck)
+        self.assertEqual((st, sorted(d)), (200, ["enabled", "mixes"]))
+        self.assertEqual([m["name"] for m in d["mixes"]], ["Mine LIS7"])
+        self.assertIn("prefs", self.call("GET", "/api/home?late=prefs", cookie=ck)[1])      # not a late part: the whole answer
+        self.assertEqual(self.call("GET", "/api/home?late=mixes")[0], 401)
 
     def test_posts_ignore_a_uid_in_the_body(self):
         ck, _ = self.login("lis")

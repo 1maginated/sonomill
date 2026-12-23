@@ -22,7 +22,7 @@ Used by C:\navidrome\freshness.py (the weighted draw of the daily mixes), C:\nav
 Switch it all off with the environment variable MIX_SKIPS=0 or ENABLED = False. No capture file, no starts or
 any error means factor 1.0 for every song, which is exactly how the mixes behaved before.
 
-Look at the numbers:  python C:\navidrome\skipdata.py
+Look at the numbers:  python -m sonomill.listening.skipdata
 """
 import sonomill.listening  # noqa: F401,E402  (puts the app folder on the import path)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
@@ -65,7 +65,7 @@ _cache = {"events": {}, "net": {}}   # per user (multi-user slice 2): {uid: valu
 
 
 def _stem(song):
-    import songkey   # 17 Dec 2026 (48a): one key rule for every format
+    from sonomill.core import songkey   # 17 Dec 2026 (48a): one key rule for every format
     return songkey.of(song)
 
 
@@ -86,6 +86,24 @@ def _read_rows(path):
                         r.setdefault("player", "")
                         rows.append(r)
     except FileNotFoundError:
+        return []
+    return rows
+
+
+def read_events(path):
+    """The Sonomill Bridge plugin's events (listen_receiver.py, digest\\playback-events.jsonl), oldest first. They carry
+    "received", not the "t" a start row has, so _read_rows() would drop every one."""
+    rows = []
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(r, dict):
+                    rows.append(r)
+    except OSError:
         return []
     return rows
 
@@ -211,7 +229,7 @@ def _read_db(uid=None):
     TMP.mkdir(parents=True, exist_ok=True)
     d = Path(tempfile.mkdtemp(prefix="skips-", dir=str(TMP)))
     try:
-        import ndread   # 21 Nov 2026: shared recent snapshot (review item 4); fails closed like dbsnap
+        from sonomill.core import ndread   # 21 Nov 2026: shared recent snapshot (review item 4); fails closed like dbsnap
         con = ndread.connect(src=NDB, row_factory=None)
         try:
             lib, lib_args = ndread.lib_sql("", uid, con)   # 21 Nov 2026: this user's own library only (listener isolation)
@@ -236,7 +254,7 @@ def events(uid=None):
         return _cache["events"][uid]
     ev = []
     try:
-        import users
+        from sonomill.core import users
         mine = users.feed_filter(uid)
         rows = [r for r in read_starts() if mine(r)]
         if rows:

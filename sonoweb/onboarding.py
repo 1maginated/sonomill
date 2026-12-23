@@ -12,10 +12,11 @@ from a fixed list and artists from YouTube Music, previews are skipped, and the 
 
 Tables live in the request database (reqqueue.connect): onboarding (one row per Navidrome user) and onb_events.
 """
-import json, time
+import json, re, time
 from pathlib import Path
 
 from . import catalog, reqqueue, settings as S
+from sonomill.core.durable import replace_retry
 
 FIXED_GENRES = ["Hip Hop", "Pop", "R&B", "Rock", "Indie", "Electronic", "House", "Drum & Bass", "Phonk", "Trap", "Drill",
                 "Afrobeats", "Dancehall", "Reggae", "Latin", "K-Pop", "J-Pop", "Anime", "Metal", "Jazz", "Soul", "Gospel",
@@ -51,6 +52,7 @@ def state(user, con=None):
 
 
 _HIST = {}
+ONBOARDING_SINCE = "2026-12-01"    # listeners added from this day on came with the welcome steps
 
 
 def has_history(user, ttl=300):
@@ -64,7 +66,7 @@ def has_history(user, ttl=300):
     if hit and time.time() - hit[0] < ttl:
         return hit[1]
     try:
-        import users
+        from sonomill.core import users
         yes = uid == users.OWNER_UID
         if not yes:
             try:
@@ -77,7 +79,11 @@ def has_history(user, ttl=300):
                 rec = users.get(uid)
             except KeyError:
                 rec = {}
-            yes = any(users.source_url(uid, s.get("id")) for s in rec.get("sources") or [])
+            # 21 Dec 2026 (onboarding testing, 4): Add someone asks for a playlist link, so a link alone no longer counts for a
+            # listener added since the welcome steps came (1 Dec 2026); older records keep the 30 Nov rule
+            added = str(rec.get("added") or "")
+            if not added or added < ONBOARDING_SINCE:
+                yes = any(users.source_url(uid, s.get("id")) for s in rec.get("sources") or [])
     except Exception:
         yes = True
     _HIST[uid] = (time.time(), yes)
@@ -128,18 +134,39 @@ def artists(user, chosen):
     return {"mode": "server", "artists": catalog.artists_for(songs, chosen)}
 
 
+def _fold(s):
+    return "".join(ch for ch in str(s or "").lower() if ch.isalnum())
+
+
+def suggestable(name, genres):
+    """21 Dec 2026 (onboarding testing, 10): YouTube Music's artist search for a genre also returns its own auto channels
+    ("Hip Hop Romanesc - Topic") and channels named after a genre ("Hip Hop Beats"). Neither is an artist to follow.
+    genres: the genre searched, or every genre the listener picked."""
+    n = str(name or "").strip()
+    if not n or n.lower().endswith(" - topic"):
+        return False
+    low = n.lower()
+    for g in ([genres] if isinstance(genres, str) else list(genres or [])):
+        words = [w for w in re.findall(r"[a-z0-9]+", str(g or "").lower()) if len(w) > 2 or w.isdigit()]
+        if words and all(re.search(r"\b%s\b" % re.escape(w), low) for w in words):
+            return False
+    return True
+
+
 def online_artists(chosen, per_genre=6):
     out, seen = [], set()
     try:
         from . import songsearch
         yt = songsearch._ytmusic()
         for g in list(chosen)[:6]:
-            for a in yt.search(g, filter="artists", limit=per_genre)[:per_genre]:
-                name = a.get("artist") or a.get("title") or ""
-                if name and name.lower() not in seen:
-                    seen.add(name.lower())
-                    out.append({"artist": name, "count": 0, "cover": "", "online": True,
-                                "thumb": songsearch._thumb(a.get("thumbnails"))})
+            for a in yt.search(g, filter="artists", limit=per_genre + 4)[:per_genre + 4]:
+                name = (a.get("artist") or a.get("title") or "").strip()
+                key = a.get("browseId") or _fold(name)
+                if not suggestable(name, chosen) or key in seen or _fold(name) in seen:
+                    continue
+                seen.update({key, _fold(name)})
+                out.append({"artist": name, "count": 0, "cover": "", "online": True,
+                            "thumb": songsearch._thumb(a.get("thumbnails"))})
     except Exception:
         pass
     return out
@@ -187,10 +214,11 @@ def make_events(songs, picks, cfg, now):
 def library_file(song):
     """The song's file under the owner's library folder (where list files may point), or None."""
     import sonopaths
-    if song.get("lib") == "/music":
+    from sonomill.core import ndread
+    if song.get("lib") == "/music" or ndread.same(song.get("lib"), ndread.owner_path()):
         return sonopaths.LIB / song["rel"]
     try:
-        import sources
+        from sonomill.fetch import sources
         rel = sources._rel_on_disk(song["sid"])
         return sonopaths.LIB / rel if rel else None
     except Exception:
@@ -215,8 +243,7 @@ def write_starter(uid, mix):
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_name(f.name + ".tmp")
     tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    import os
-    os.replace(tmp, f)
+    replace_retry(tmp, f)
     return len(lines) - 1
 
 
@@ -259,8 +286,8 @@ def finish(user, picks, starter_requests=None, now=None, con=None, writer=None, 
             msg = "Your Starter Mix is ready with %d songs. It shows up in your player within a few minutes." % n_mix
         elif filed:
             msg = "Your first %d songs are on the way. Your Starter Mix fills up as they arrive." % filed
-        else:
-            msg = "All set. More songs arrive overnight."
+        else:                                          # 21 Dec 2026 (onboarding testing, 9): say it plainly
+            msg = "Your picks are saved, but none of them gave songs on this server yet."
         return {"mix": n_mix, "requests": filed, "message": msg}
     finally:
         if own:

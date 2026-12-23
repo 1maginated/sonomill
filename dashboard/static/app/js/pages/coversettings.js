@@ -12,7 +12,7 @@ import { section, bodyOf, subOf, seg, wireSeg, waiting, tickWaits, unavailable }
 const PRESET_SUB = {
   light: 'CPU only, never AI. Two tiny detectors (faces and text, under 3 MB) download once; about 0.1 s a cover.',
   balanced: 'Like Light, but illustrated title cards get AI outpaint when AI is on.',
-  best: 'AI outpaint wherever a crop would lose something. Needs a GPU here or on another computer.',
+  best: 'AI outpaint wherever a crop would lose something. Quick on a graphics card, here or on another computer. Without one it is slow, or use the cloud service.',
   custom: 'Pick the method for each shape yourself.',
 };
 const OFFICIAL = [['off', 'Off'], ['official_uploads', 'Official uploads only'], ['all_matches', 'Every strict match']];
@@ -92,7 +92,7 @@ function formHtml(d, draft) {
         <label for="cs-night">Most AI covers a night<input class="inp plain" id="cs-night" type="number" min="0" max="10000" value="${esc(draft.ai_per_night)}"></label>
         <label class="cs-check"><input type="checkbox" id="cs-live" ${draft.ai_live_action ? 'checked' : ''}> <span><b>Also on live action</b><small>AI may draw odd faces at the edges of real people.</small></span></label>
         <label for="cs-hours">Quiet hours (this computer's time)<input class="inp plain" id="cs-hours" value="${esc(draft.ai_quiet_hours)}" placeholder="01:00-07:00" pattern="[0-2][0-9]:[0-5][0-9]-[0-2][0-9]:[0-5][0-9]"></label>
-        <label class="cs-check"><input type="checkbox" id="cs-quiet" ${draft.ai_quiet_hours_only ? 'checked' : ''}> <span><b>Only in quiet hours</b><small>Keeps the GPU free while people listen.</small></span></label>
+        <label class="cs-check"><input type="checkbox" id="cs-quiet" ${draft.ai_quiet_hours_only ? 'checked' : ''}> <span><b>Only in quiet hours</b><small>Keeps the computer free while people listen.</small></span></label>
         <label class="cs-check"><input type="checkbox" id="cs-hold" ${draft.hold_ai_for_review ? 'checked' : ''}> <span><b>Hold AI covers for review</b><small>They wait on the Covers page until an admin approves them.</small></span></label>
       </div>
     </div>
@@ -110,9 +110,9 @@ function redoHtml(d) {
     ? `<p class="muted">AI covers: ${ai.waiting || 0} waiting, ${ai.review || 0} ready for review, ${ai.applied || 0} written${ai.failed ? `, ${ai.failed} failed` : ''}. They are painted each night at 01:30.</p>` : '';
   // 9 Dec 2026 (cover review v2): the review lives on its own page now, with batch decisions, flags, checks and keys
   const approve = (ai.review || ai.waiting || ai.applied) ? `<a class="btn" href="#/library/review">${ai.review ? `Review ${ai.review} AI covers` : 'Open cover review'}</a>` : '';
-  return `<p>${d.originals} original thumbnails kept.</p>${aiLine}${res}
+  return `<div class="set-split"><div><p>${d.originals} original thumbnails kept.</p>${aiLine}${res}</div>
     ${r.running ? `<div class="calm">${icon('clock')}<span>A ${r.running.apply ? 'redo' : 'preview'} is running. This page updates when it finishes.</span></div>` : `
-    <div class="cs-actions"><button type="button" class="btn" id="cs-preview">Preview</button><button type="button" class="btn" id="cs-redo">Redo all covers</button>${approve}</div>`}`;
+    <div class="cs-actions"><button type="button" class="btn" id="cs-preview">Preview</button><button type="button" class="btn" id="cs-redo">Redo all covers</button>${approve}</div>`}</div>`;
 }
 
 export function mount(root) {

@@ -97,7 +97,7 @@ def tier_value(name, word):
 def tier_for(stem, fam, tiers):
     """'Light' | 'Heavy' | 'Extreme' | '' for a song (file stem) whose title says family fam, from the measured speeds
     in tiers ({stem: {"speed", "family"}}, songid.load_tiers()). Only a measurement of the same family counts."""
-    import songid
+    from sonomill.tags import songid
     t = (tiers or {}).get(stem) or {}
     if not fam or t.get("family") != fam:
         return ""
@@ -117,7 +117,7 @@ def is_tagged(genres, st):
 # ---------------------------------------------------------------- the title
 def family(title, artist=""):
     """'slowed' | 'sped' | 'nightcore' | None, from the title (and artist) words."""
-    import songid
+    from sonomill.tags import songid
     title, artist = _plain(title), _plain(artist)
     fam = songid.parse(title, artist)["tempo"]
     if fam in FAMILIES:
@@ -157,12 +157,12 @@ def read_tags(path):
 
 
 def write_genres(path, genres):
-    import activity_tags
+    from sonomill.tags import activity_tags
     activity_tags.write_genres(path, genres)
 
 
 def _key(path):
-    import songkey   # an MP3 keeps its file name as before; other formats get songkey's key (48a)
+    from sonomill.core import songkey   # an MP3 keeps its file name as before; other formats get songkey's key (48a)
     return songkey.of(path)
 
 
@@ -244,11 +244,11 @@ def _run(cfg, lib, folder, apply, undo, log, tiers=None):
     from sonomill.tags import formats   # roadmap 48a (18 Dec 2026): every format, not only MP3
     files = formats.audio_files(lib)
     if not st["enabled"]:
-        log("tempo tags are off (Admin > Library > Activity tags); nothing changed")
+        log("tempo tags are off (Admin > Library > Tagging); nothing changed")
         return {"time": int(time.time()), "enabled": False, "applied": False, "library": len(files), "changes": 0}
     if tiers is None and st["tiers"]:
         try:
-            import songid
+            from sonomill.tags import songid
             tiers = songid.load_tiers()
         except Exception as e:
             log("measured tiers not read (%s); songs get no tier this run" % e)
@@ -287,7 +287,7 @@ def _run(cfg, lib, folder, apply, undo, log, tiers=None):
            "renamed": renamed, "why": why, "left_alone": alone,
            "examples": examples}
     try:
-        import durable
+        from sonomill.core import durable
         folder.mkdir(parents=True, exist_ok=True)
         durable.atomic_write_json(str(folder / ("last-run.json" if apply else "preview.json")), rep)
     except Exception as e:
@@ -299,8 +299,8 @@ def _run(cfg, lib, folder, apply, undo, log, tiers=None):
 
 
 def run(apply=False, undo=False, as_json=False, log=print, nightly=False):
-    import activity_tags
-    import mixplan
+    from sonomill.tags import activity_tags
+    from sonomill.mixes import plan as mixplan
     import sonopaths as sp
     if nightly:
         apply = activity_tags.nightly_apply(sp.NAV / "tempo", "tempo tags", "python tempo_tags.py --apply", log)

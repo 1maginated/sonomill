@@ -8,6 +8,11 @@ One list of what needs a look in the library, each item once, with the fix Sonom
              one song, never listed.
   same_song  two files that songid.py calls the same song (same core words, same version: slowed, sped up, remix,
              live... and lengths within 3 s), but with different audio. Never fixed by itself: listen first.
+             Roadmap 55 step 1 (21 Dec 2026): each file's quality is listed ("FLAC, lossless", "MP3, 128 kbps"), and
+             when one copy is clearly better (lossless against lossy, or a lossy bitrate at least half again higher
+             and 64 kbps more) the item names it as "better" and says so, so a quality upgrade is easy to spot.
+             Step 2 (22 Dec 2026): "Use the better copy" puts it in the other one's place with its history
+             (sonomill/ops/better_copy.py); a pair swapped that way is no longer listed.
   broken     a file mutagen can't read or that has no length, and every song replaygain-scan.py marked silent or
              unreadable (digest's replaygain-bad.json), with its reason.
   no_cover   no picture in the file and no cover image (cover.jpg, folder.jpg, ...) in its folder.
@@ -40,8 +45,9 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import songkey  # noqa: E402
+from sonomill.core import songkey  # noqa: E402
 from sonomill.tags import formats, ownership  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 KINDS = ("copies", "same_song", "broken", "no_cover", "no_genre")
 SIDECARS = ("cover.jpg", "cover.jpeg", "cover.png", "cover.webp", "folder.jpg", "folder.jpeg", "folder.png",
@@ -50,6 +56,8 @@ LENGTH_TOLERANCE_S = 3.0
 FIX = {
     "copies": "Keep one copy and move the others to the quarantine folder.",
     "same_song": "Listen to both and keep the one you want; nothing is changed for you.",
+    "same_song_better": "One copy sounds better on paper. Listen to both; if it's the same recording, Use the better "
+                        "copy puts it in the other one's place and keeps the plays, likes and playlists.",
     "redownload": "Download it again from YouTube; the song stays as it is until a good copy is in.",
     "replace": "Replace the file with a good copy.",
     "make_cover": "Find a cover on the Cover Art Archive, or let the cover step make one.",
@@ -57,6 +65,52 @@ FIX = {
     "tag_genre": "The genre tagger can fill it in.",
     "tag_genre_off": "The genre tagger can fill it in once Library > Tagging lets Sonomill write into songs it didn't add.",
 }
+
+
+LOSSLESS = {".flac", ".wav", ".aiff", ".aif", ".alac"}
+NAMES = {".mp3": "MP3", ".flac": "FLAC", ".ogg": "Ogg Vorbis", ".oga": "Ogg", ".opus": "Opus", ".m4a": "AAC",
+         ".mp4": "AAC", ".aac": "AAC", ".wav": "WAV", ".aiff": "AIFF", ".aif": "AIFF", ".wma": "WMA", ".webm": "WebM"}
+
+
+def quality(path, reader=None) -> dict:
+    """{"fmt", "lossless", "kbps" (None when unknown), "label"} of one audio file (roadmap 55 step 1). An .m4a that
+    holds Apple Lossless counts as lossless. reader: mutagen.File or a stand-in."""
+    ext = Path(path).suffix.lower()
+    q = {"fmt": NAMES.get(ext, ext.lstrip(".").upper() or "?"), "lossless": ext in LOSSLESS, "kbps": None}
+    try:
+        if reader is None:
+            from mutagen import File as reader
+        info = getattr(reader(str(path)), "info", None)
+    except Exception:
+        info = None
+    if info is not None:
+        br = int(getattr(info, "bitrate", 0) or 0)
+        q["kbps"] = round(br / 1000) if br else None
+        codec = str(getattr(info, "codec", "") or "").lower()
+        if ext in (".m4a", ".mp4") and codec == "alac":
+            q.update(fmt="ALAC", lossless=True)
+    q["label"] = "%s, %s" % (q["fmt"], "lossless" if q["lossless"] else ("%d kbps" % q["kbps"] if q["kbps"] else "bitrate unknown"))
+    return q
+
+
+def better(a, b) -> int:
+    """1 when quality a is clearly better than b, -1 when b is, 0 when neither is clearly better."""
+    if a["lossless"] != b["lossless"]:
+        return 1 if a["lossless"] else -1
+    if a["lossless"] or not a["kbps"] or not b["kbps"]:
+        return 0
+    hi, lo = max(a["kbps"], b["kbps"]), min(a["kbps"], b["kbps"])
+    if hi >= lo * 1.5 and hi - lo >= 64:
+        return 1 if a["kbps"] > b["kbps"] else -1
+    return 0
+
+
+def best_of(quals) -> str | None:
+    """The path whose quality is clearly better than every other one's, or None."""
+    for path, q in quals.items():
+        if all(better(q, o) == 1 for op, o in quals.items() if op != path):
+            return path
+    return None
 
 
 def _broken_fix(key, path) -> str:
@@ -128,9 +182,11 @@ def _load_json(path, default):
         return default
 
 
-def scan(lib, main_dir, bad=None, ignore=(), songid=None, clock=time.time) -> dict:
+def scan(lib, main_dir, bad=None, ignore=(), songid=None, clock=time.time, reader=None, swapped=()) -> dict:
     """The report as a dict: {"at", "files", "counts", "ignored", "items": [...], "ignored_items": [...]}. bad is replaygain-bad.json's dict;
-    ignore a collection of item ids; songid the songid module (None: imported, and same_song skipped if that fails)."""
+    ignore a collection of item ids; songid the songid module (None: imported, and same_song skipped if that fails);
+    reader mutagen.File or a stand-in for the same_song items' quality (roadmap 55 step 1); swapped the
+    {(song, better copy)} paths in lower case that better_copy.py already swapped (step 2)."""
     lib = Path(lib)
     songs = songkey.songs_for_vectors(main_dir, root=str(lib))
     may_write = ownership.writable_filter(lib)
@@ -202,7 +258,7 @@ def scan(lib, main_dir, bad=None, ignore=(), songid=None, clock=time.time) -> di
     # same song, different audio (songid's rules; copies already listed are left out)
     if songid is None:
         try:
-            import songid as songid  # noqa: PLW0127
+            from sonomill.tags import songid  # noqa: PLW0127
         except Exception:
             songid = None
     if songid is not None and tagged:
@@ -225,22 +281,37 @@ def scan(lib, main_dir, bad=None, ignore=(), songid=None, clock=time.time) -> di
                 group.append(p)
             if len(group) < 2:
                 continue
+            seen.update(x["id"] for x in group)
+            if swapped:                          # step 2: a song made from another one in this group needs no look
+                here = {rel_of[x["id"]].lower() for x in group}
+                group = [x for x in group if not any(a == rel_of[x["id"]].lower() and b in here for a, b in swapped)]
+                if len(group) < 2:
+                    continue
             keys = sorted(x["id"] for x in group)
-            seen.update(keys)
-            items.append({"kind": "same_song", "id": "same_song:" + "+".join(keys), "keys": keys,
-                          "paths": sorted(rel_of[k] for k in keys),
-                          "detail": "%s: %d files" % (group[0]["raw"] or keys[0], len(keys)),
-                          "fix": "same_song", "fix_text": FIX["same_song"]})
+            paths = sorted(rel_of[k] for k in keys)
+            quals = {rel: quality(lib / rel, reader) for rel in paths}           # roadmap 55 step 1
+            top = best_of(quals)
+            it = {"kind": "same_song", "id": "same_song:" + "+".join(keys), "keys": keys, "paths": paths,
+                  "detail": "%s: %d files" % (group[0]["raw"] or keys[0], len(keys)),
+                  "quality": {rel: q["label"] for rel, q in quals.items()},
+                  "fix": "same_song", "fix_text": FIX["same_song_better" if top else "same_song"]}
+            if top:
+                it["better"] = top
+                it["detail"] += "; the %s copy is the better one (%s)" % (quals[top]["fmt"], quals[top]["label"].split(", ", 1)[-1])
+            items.append(it)
 
     ignore = set(ignore or ())
     kept = [it for it in items if it["id"] not in ignore]
     order = {k: i for i, k in enumerate(KINDS)}
     kept.sort(key=lambda it: (order[it["kind"]], it["paths"][0].lower()))
     counts = {k: sum(1 for it in kept if it["kind"] == k) for k in KINDS}
-    return {"at": int(clock()), "files": len(songs), "counts": counts, "ignored": len(items) - len(kept), "items": kept,
+    return {"at": int(clock()), "checks": CHECKS, "files": len(songs), "counts": counts, "ignored": len(items) - len(kept), "items": kept,
             "ignored_items": [it for it in items if it["id"] in ignore]}
 
 
+# What a scan can put on an item. One more with every new kind of fix that only a fresh scan offers, so File check can say
+# that an older report needs a new scan (22 Dec 2026, live test of beta 43). 2: a better copy, to swap in (roadmap 55).
+CHECKS = 2
 TITLES = {"copies": "Copies of the same audio", "same_song": "Same song in two files", "broken": "Broken files",
           "no_cover": "No cover", "no_genre": "No genre"}
 
@@ -270,11 +341,13 @@ def main(argv=None) -> int:
     lib, main_dir, digest, nav = _paths()
     bad = _load_json(nav / "replaygain-bad.json", {})
     ignore = _load_json(digest / "library-health-ignore.json", {}).get("ids", [])
-    rep = scan(lib, main_dir, bad=bad if isinstance(bad, dict) else {}, ignore=ignore)
+    from sonomill.ops import better_copy
+    rep = scan(lib, main_dir, bad=bad if isinstance(bad, dict) else {}, ignore=ignore,
+               swapped=better_copy.swapped_pairs(digest))
     digest.mkdir(parents=True, exist_ok=True)
     tmp = digest / "library-health.json.tmp"
     tmp.write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, digest / "library-health.json")
+    replace_retry(tmp, digest / "library-health.json")
     md = markdown(rep)
     (digest / "library-health.md").write_text(md, encoding="utf-8")
     if a.print:

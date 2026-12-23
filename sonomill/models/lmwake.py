@@ -295,7 +295,7 @@ if __name__ == "__main__":
     import sys
     import sonomill.models  # noqa: F401  (puts the app folder on the import path)
     import sonopaths
-    import sonokeys
+    from sonomill.core import sonokeys
     b = sonopaths.llm_base()
     hdr = sonokeys.llm_headers((b or "") + "/models") if b else {}
     m = sys.argv[2] if len(sys.argv) > 2 else sonopaths.LLM_MODEL

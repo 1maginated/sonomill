@@ -5,6 +5,7 @@ mix-detect reads them for every track of 6 min or more and classes a file with 2
     python -m unittest tests.test_mix_chapters -v
 """
 import csv
+import json
 import os
 import shutil
 import sqlite3
@@ -22,6 +23,7 @@ for p in (ROOT, ROOT / "tests"):
 from _fixtures import TempCase  # noqa: E402
 from sonomill.tags import formats  # noqa: E402
 from sonomill.audio import mix_detect as md  # noqa: E402
+from sonomill.core import ndread  # noqa: E402,F401  (loaded, so a test can put a stand-in in its place)
 
 
 class Tags(dict):
@@ -110,9 +112,10 @@ class FullRun(TempCase):
             self.read.append(Path(path).name)
             return [(0, "a"), (200, "b"), (400, "c")] if Path(path).name.startswith("mixvid") else []
 
-        for p in (mock.patch.object(md, "db_copy", copy), mock.patch.dict(sys.modules, {"ndread": fake_nd}),
+        for p in (mock.patch.object(md, "db_copy", copy), mock.patch("sonomill.core.ndread", fake_nd),
                   mock.patch.object(md, "OUT_TSV", self.out / "mix-candidates.tsv"),
                   mock.patch.object(md, "OUT_MD", self.out / "mix-candidates.md"),
+                  mock.patch.object(md, "OUT_CHAPTERS", self.out / "mix-chapters.json"),
                   mock.patch.object(formats, "chapters", chapters)):
             p.start()
             self.addCleanup(p.stop)
@@ -126,6 +129,10 @@ class FullRun(TempCase):
         self.assertEqual((rows["m2"]["class"], rows["m2"]["chapters"]), ("long_song", "0"))
         self.assertNotIn("m3", rows)
         self.assertEqual(sorted(self.read), ["longsong001.flac", "mixvid00001.mp3"])
+        items = json.loads((self.out / "mix-chapters.json").read_text(encoding="utf-8"))["items"]
+        self.assertEqual(items, {"mixvid00001": {"title": "Chill evening", "artist": "Uploader", "seconds": 3600, "path": items["mixvid00001"]["path"],
+                                                 "chapters": [[0, "a"], [200, "b"], [400, "c"]]}})
+        self.assertTrue((self.lib / items["mixvid00001"]["path"]).is_file())
         self.assertIn("Files with 2 or more chapters: 1.", (self.out / "mix-candidates.md").read_text(encoding="utf-8"))
 
 

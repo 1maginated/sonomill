@@ -17,6 +17,8 @@ import ssl
 import sys
 import urllib.error
 import urllib.request
+
+import admin_alert
 from pathlib import Path
 
 from sonomill.settings import exposure as X
@@ -52,7 +54,7 @@ def _fast(s):
     v = {"enabled": s["fast_path.enabled"], "windows": sys.platform == "win32", "host": None, "caddy_found": False,
          "port": None, "redirect_on": False}
     try:
-        import publicpath
+        from sonomill.ops import publicpath
         v["host"] = publicpath._host()
         v["caddy_found"] = (publicpath.CADDY / "Caddyfile").exists()
         v["port"] = publicpath.port()
@@ -73,7 +75,16 @@ def get():
     if s["listener_web.public_url"]:
         summary += "; listeners use " + s["listener_web.public_url"]
     return {"status": "info" if setup else "idle", "summary": summary, "blocks": [], "alerts": [],
-            "data": {"settings": s, "fields": _fields(), "locked": X.locked(), "docker": _docker(), "fast": fast}}
+            "data": {"settings": s, "fields": _fields(), "locked": X.locked(), "docker": _docker(), "fast": fast,
+                     "dash_port": _dash_port()}}
+
+
+def _dash_port():
+    """The port this dashboard runs on (server.py: DASH_PORT, else 4540), so the page names the real one."""
+    try:
+        return int(os.environ.get("DASH_PORT") or 4540)
+    except ValueError:
+        return 4540
 
 
 def _allowed(ctx):
@@ -138,6 +149,9 @@ def act(action, body, ctx):
         if errors:
             return 400, {"error": "; ".join(errors)}
         ctx.log("connection settings: %s" % ", ".join(diff))
+        guard = [k for k in diff if admin_alert.is_guard(k)]
+        if guard:                      # roadmap 66 A1 (20 Dec 2026): the same alert as Settings > Server config sends
+            admin_alert.notify(ctx, ", ".join(guard))
         return 200, {"ok": True, "restart": restart,
                      "message": "Saved. Restart Sonomill for the new address or port." if restart else "Saved. It applies within a minute."}
     if action == "check_ip":

@@ -27,7 +27,7 @@ def _append(row):
     DIGEST.mkdir(parents=True, exist_ok=True)
     line = json.dumps(row, ensure_ascii=False)
     try:
-        import durable
+        from sonomill.core import durable
         durable.append_line(str(LOG), line)
     except Exception:
         with open(LOG, "a", encoding="utf-8") as f:

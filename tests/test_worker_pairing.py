@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 for p in (ROOT, ROOT / "dashboard"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
-import worker_pairing as W  # noqa: E402
+from sonomill.worker import pairing as W  # noqa: E402
 
 LAN = "192.168.1.20"
 
@@ -132,7 +132,7 @@ class Codes(Base):
         W._recent.clear()
 
     def test_laptop_ctl_reads_the_paired_port(self):
-        import laptop_ctl
+        from sonomill.worker import client as laptop_ctl
         import sonopaths
         with mock.patch.dict(os.environ, {}, clear=False), mock.patch.dict(sonopaths.CFG, {"laptop_agent_port": "8190"}):
             os.environ.pop("LAPTOP_AGENT_PORT", None)
@@ -203,18 +203,18 @@ class PairCommand(unittest.TestCase):
         self.assertIsNotNone(helper, "workersettings.js marks the helper with // pairserver:start and // pairserver:end")
         script = helper.group(0) + r"""
 console.log(JSON.stringify([
-  pairServer('desktop-b9654ov.tail288c26.ts.net', 4540), pairServer('192.168.1.5', 4600), pairServer('localhost', 4540),
+  pairServer('my-pc.tail1234.ts.net', 4540), pairServer('192.168.1.5', 4600), pairServer('localhost', 4540),
   pairServer('127.0.0.1', 4540), pairServer('[::1]', 4540), pairServer('', 4540), pairServer('box.lan', undefined),
-  pairServer('desktop-b9654ov.tail288c26.ts.net', 4540, 'https://desktop-b9654ov.tail288c26.ts.net', '/sonomill/'),
-  pairServer('100.70.113.119', 4540, 'http://100.70.113.119:8090', '/'),
+  pairServer('my-pc.tail1234.ts.net', 4540, 'https://my-pc.tail1234.ts.net', '/sonomill/'),
+  pairServer('100.64.0.19', 4540, 'http://100.64.0.19:8090', '/'),
   pairServer('localhost', 4540, 'http://localhost:8090', '/sonomill/')]));
 """
         out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
-        self.assertEqual(json.loads(out.stdout), ["desktop-b9654ov.tail288c26.ts.net:4540", "192.168.1.5:4600", None, None,
+        self.assertEqual(json.loads(out.stdout), ["my-pc.tail1234.ts.net:4540", "192.168.1.5:4600", None, None,
                                                   None, None, "box.lan:4540",
-                                                  "https://desktop-b9654ov.tail288c26.ts.net/sonomill",
-                                                  "http://100.70.113.119:8090", None])
+                                                  "https://my-pc.tail1234.ts.net/sonomill",
+                                                  "http://100.64.0.19:8090", None])
 
     def test_page_passes_the_admin_tab_address(self):
         js = self.JS.read_text(encoding="utf-8")
@@ -226,6 +226,7 @@ class Route(Base):
         super().setUp()
         try:
             import server
+            server.LOG = server.Path(server.os.devnull)   # not the real dashboard.log of the folder the tests run in
         except Exception as e:                       # the dashboard needs packages this test box may not have
             self.skipTest("dashboard server not importable: %s" % e)
         self.server = server
@@ -284,9 +285,9 @@ class Route(Base):
             seen.update(ip=ip, code=code)
             return 200, {"ok": True, "token": "t" * 43}
         with mock.patch.object(W, "redeem", fake):
-            st, out = self.post({"code": "K7QM-3XRD", "port": 8190}, {"X-Sonomill-Proxy": tok, "X-Sonomill-Pair": "100.73.221.87"})
+            st, out = self.post({"code": "K7QM-3XRD", "port": 8190}, {"X-Sonomill-Proxy": tok, "X-Sonomill-Pair": "100.64.0.87"})
         self.assertEqual(st, 200)
-        self.assertEqual(seen, {"ip": "100.73.221.87", "code": "K7QM-3XRD"})
+        self.assertEqual(seen, {"ip": "100.64.0.87", "code": "K7QM-3XRD"})
 
     def test_adminproxy_pair_reaches_the_dashboard(self):
         tok = self._proxy_token()
@@ -297,10 +298,10 @@ class Route(Base):
             seen.update(ip=ip, port=port, address=address)
             return 200, {"ok": True, "token": "t" * 43}
         with mock.patch.object(W, "redeem", fake), mock.patch.object(adminproxy, "token", lambda: tok):
-            st, out = adminproxy.pair({"code": "K7QM-3XRD", "port": 8190, "address": LAN}, "100.73.221.87",
+            st, out = adminproxy.pair({"code": "K7QM-3XRD", "port": 8190, "address": LAN}, "100.64.0.87",
                                       port=self.httpd.server_address[1])
         self.assertEqual((st, out.get("ok")), (200, True))
-        self.assertEqual(seen, {"ip": "100.73.221.87", "port": 8190, "address": LAN})
+        self.assertEqual(seen, {"ip": "100.64.0.87", "port": 8190, "address": LAN})
 
     def test_a_pairing_header_needs_a_valid_token_and_an_address(self):
         tok = self._proxy_token()
@@ -329,17 +330,17 @@ class Route(Base):
         token goes with it, and the dashboard sees the Worker's address, not the listener page's."""
         tok = self._proxy_token()
         from sonoweb import adminproxy
-        import worker_self
+        from sonomill.worker import window as worker_self
         seen = {}
 
         def fake(body, auth, client, log):
             seen.update(body=body, auth=auth, client=client)
             return 200, {"ok": True, "state": "free"}
         with mock.patch.object(worker_self, "handle", fake), mock.patch.object(adminproxy, "token", lambda: tok):
-            st, out = adminproxy.worker_self({"op": "status"}, "100.73.221.87", "Bearer " + "w" * 43,
+            st, out = adminproxy.worker_self({"op": "status"}, "100.64.0.87", "Bearer " + "w" * 43,
                                              port=self.httpd.server_address[1])
             self.assertEqual((st, out.get("state")), (200, "free"))
-            self.assertEqual(seen, {"body": {"op": "status"}, "auth": "Bearer " + "w" * 43, "client": "100.73.221.87"})
+            self.assertEqual(seen, {"body": {"op": "status"}, "auth": "Bearer " + "w" * 43, "client": "100.64.0.87"})
         with mock.patch.object(worker_self, "handle", fake), mock.patch.object(adminproxy, "token", lambda: "Q" * 43):
             st, _ = adminproxy.worker_self({"op": "status"}, LAN, "Bearer x", port=self.httpd.server_address[1])
         self.assertEqual(st, 403)

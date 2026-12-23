@@ -6,7 +6,8 @@ import importlib, importlib.util, json, re, subprocess, sys, unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO))
+sys.path[:0] = [str(REPO), str(REPO / "tests")]
+from _fixtures import old_files  # noqa: E402
 
 SCRIPTS = {"taste.py": "sonomill.listening.taste", "taste_dryrun.py": "sonomill.listening.taste_dryrun",
            "taste_sources.py": "sonomill.listening.taste_sources", "listenstats.py": "sonomill.listening.listenstats",
@@ -28,13 +29,13 @@ def importable(mod):
 
 class MovedListeningTest(unittest.TestCase):
     def test_old_scripts_only_forward_to_the_module(self):
-        for old, mod in SCRIPTS.items():
+        for old, mod in old_files(SCRIPTS).items():
             text = (REPO / old).read_text(encoding="utf-8")
             self.assertIn('runpy.run_module("%s", run_name="__main__", alter_sys=True)' % mod, text, old)
             self.assertLess(len(text.splitlines()), 15, old)
 
     def test_old_script_cannot_be_imported(self):
-        for old in SCRIPTS:
+        for old in old_files(SCRIPTS):
             spec = importlib.util.spec_from_file_location("old_" + old[:-3].replace("-", "_"), REPO / old)
             with self.assertRaises(ImportError, msg=old):
                 spec.loader.exec_module(importlib.util.module_from_spec(spec))
@@ -92,7 +93,7 @@ class MovedListeningTest(unittest.TestCase):
             self.assertEqual(moved.module_for(old), SCRIPTS[old])
 
     def test_poll_counts_as_running_either_way(self):
-        src = (REPO / "feedhealth.py").read_text(encoding="utf-8")
+        src = (REPO / "sonomill" / "ops" / "feedhealth.py").read_text(encoding="utf-8")
         self.assertIn('_proc_running("sonomill.listening.nowplaying_poll")', src)
 
     def test_packaged(self):

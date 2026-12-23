@@ -13,7 +13,7 @@ from panels import laptop_power  # noqa: E402
 
 class LaptopPowerTest(unittest.TestCase):
     def test_missing_http_status_reports_unreachable_agent(self):
-        with mock.patch("laptop_ctl._req", return_value=(None, {"error": "TimeoutError"})):
+        with mock.patch("sonomill.worker.client._req", return_value=(None, {"error": "TimeoutError"})):
             data, problem = laptop_power._fetch()
         self.assertIsNone(data)
         self.assertEqual(problem, "no answer")

@@ -28,12 +28,12 @@ _job = {"p": None, "what": None, "t": 0.0}
 
 def _sc():
     import importlib
-    import shared_collections
+    from sonomill.accounts import shared as shared_collections
     return importlib.reload(shared_collections)
 
 
 def _users():
-    import users
+    from sonomill.core import users
     return users
 
 

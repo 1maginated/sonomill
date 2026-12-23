@@ -21,8 +21,30 @@ function foldersHtml(list) {
       <span class="num st-path">${esc(f.path)}</span>
       <span class="muted">${f.offsite ? 'set in Services &amp; keys' : esc(gb(f.free_gb))}</span></li>`).join('')}</ul>
     <p class="sx-foot">Sonomill never moves files by itself. To move the music folder, change it in <a href="#/settings/server">Server config</a>
-      and in Navidrome's own settings together (INSTALL.md shows how). The backup location and password are in
-      <a href="#/settings/keys">Services &amp; keys</a>.</p>`;
+      and in Navidrome's own settings together (INSTALL.md shows how). Choose where backups go under Backups. The backup password
+      is in <a href="#/settings/keys">Services &amp; keys</a>.</p>`;
+}
+
+// 22 Dec 2026 (from the fresh-install test): the backup folder can be picked here, not only typed in Services & keys
+export function placeHtml(p) {
+  if (!p) return '';
+  const online = `An online drive (Google Drive, OneDrive, S3 and more) is set in <a href="#/settings/keys">Services &amp; keys</a>, Backup location.`;
+  if (p.fixed) {
+    return `<div class="cs-block"><h4>Where backups go</h4><p class="sx-foot">${p.fixed === 'docker'
+      ? 'Docker sets the folder: change <b>SONO_BACKUP_DIR</b> in .env to one on another drive, then start Sonomill again.'
+      : 'The environment variable <b>SONO_BACKUP_REPOSITORY</b> sets this. Change it there.'} ${online}</p></div>`;
+  }
+  const others = p.drives.filter(d => !d.music), mine = p.drives.find(d => p.folder.toLowerCase().startsWith(d.name.toLowerCase()));
+  const pick = p.drives.length ? `<label class="wk-inline" for="st-bk-drive"><span>Drive</span><select class="inp plain" id="st-bk-drive">
+      ${mine ? '' : '<option value="">Choose a drive</option>'}${p.drives.map(d => `<option value="${esc(d === mine ? p.folder : d.folder)}"${d === mine ? ' selected' : ''}>${esc(d.name)} ${esc(gb(d.free_gb))}${d.music ? ', your music is here' : ''}</option>`).join('')}
+    </select></label>` : '';
+  const now = p.online ? 'Backups go to an online drive now. Saving a folder here changes that.'
+    : p.same_disk ? 'Backups are on the same disk as your music now, so one broken disk loses both.' : 'Backups go to another disk than your music.';
+  return `<div class="cs-block"><h4>Where backups go</h4><p class="sx-foot">${now}</p>${pick}
+    <label class="wk-inline" for="st-bk-folder"><span>Folder</span><input class="inp plain st-bk-folder" id="st-bk-folder" type="text" maxlength="400" spellcheck="false"
+      autocomplete="off" value="${esc(p.folder)}"></label>
+    <p class="sx-foot">${p.drives.length && !others.length ? 'This computer has no other drive right now. Plug one in and open this page again. ' : ''}${online}</p>
+    <div class="cs-actions"><button type="button" class="btn" data-save="folder">Save the backup folder</button></div></div>`;
 }
 
 function guardHtml(g) {
@@ -35,8 +57,8 @@ function guardHtml(g) {
     <div class="cs-actions"><button type="button" class="btn pri" data-save="guard">Save the storage guard</button></div>`;
 }
 
-function backupHtml(b) {
-  return `<label class="cs-check"><input type="checkbox" id="st-bk-on" ${b.enabled ? 'checked' : ''}>
+function backupHtml(b, place) {
+  return `${placeHtml(place)}<label class="cs-check"><input type="checkbox" id="st-bk-on" ${b.enabled ? 'checked' : ''}>
       <span><b>Back up every night</b><small>Settings, logins, play history and taste. The time is the backup job in <a href="#/settings/schedule">Schedule</a>.</small></span></label>
     <label class="cs-check"><input type="checkbox" id="st-bk-covers" ${b.covers ? 'checked' : ''}>
       <span><b>Include covers</b><small>Your cover art, with the originals that Redo covers rebuilds from.</small></span></label>
@@ -52,10 +74,10 @@ function backupHtml(b) {
 }
 
 export function mount(root) {
-  root.innerHTML = `<div class="cs st sys-grid">
+  root.innerHTML = `<div class="cs st sys-grid duo">
     ${section({ id: 'st-folders', ic: 'folder', title: 'Folders', sub: 'where things live, and the room left', cls: 'full', body: waiting('Loading') })}
-    ${section({ id: 'st-guard', ic: 'hard-drive', title: 'Storage guard', sub: 'keeps jobs from filling a drive', cls: 'full', body: waiting('Loading') })}
-    ${section({ id: 'st-backup', ic: 'shield', title: 'Backups', sub: 'what goes in, and how many are kept', cls: 'full', body: waiting('Loading') })}
+    ${section({ id: 'st-guard', ic: 'hard-drive', title: 'Storage guard', sub: 'keeps jobs from filling a drive', body: waiting('Loading') })}
+    ${section({ id: 'st-backup', ic: 'shield', title: 'Backups', sub: 'what goes in, and how many are kept', body: waiting('Loading') })}
   </div>`;
   tickWaits(root);
   let gone = false;
@@ -63,7 +85,7 @@ export function mount(root) {
   const draw = d => {
     bodyOf(root, 'st-folders').innerHTML = foldersHtml(d.folders);
     bodyOf(root, 'st-guard').innerHTML = guardHtml(d.guard);
-    bodyOf(root, 'st-backup').innerHTML = backupHtml(d.backup);
+    bodyOf(root, 'st-backup').innerHTML = backupHtml(d.backup, d.place);
   };
   const load = async () => {
     try {
@@ -106,10 +128,13 @@ export function mount(root) {
   const onClick = ev => {
     const b = ev.target.closest('[data-save]');
     if (!b || b.disabled) return;
-    if (b.dataset.save === 'guard') save({ guard: readGuard() }, 'Change the storage guard?');
+    if (b.dataset.save === 'folder') save({ backup_folder: root.querySelector('#st-bk-folder').value }, 'Change where backups go?');
+    else if (b.dataset.save === 'guard') save({ guard: readGuard() }, 'Change the storage guard?');
     else save({ backup: readBackup() }, 'Change the backups?');
   };
+  const onChange = ev => { if (ev.target.id === 'st-bk-drive' && ev.target.value) root.querySelector('#st-bk-folder').value = ev.target.value; };
   root.addEventListener('click', onClick);
+  root.addEventListener('change', onChange);
   load();
-  return () => { gone = true; root.removeEventListener('click', onClick); };
+  return () => { gone = true; root.removeEventListener('click', onClick); root.removeEventListener('change', onChange); };
 }

@@ -8,7 +8,7 @@ your first playlist takes to download.
 | You installed with | It starts by itself | Start or restart it by hand |
 |---|---|---|
 | Docker | Yes: Docker starts the containers with the computer (`restart: unless-stopped`) | `docker compose up -d` / `docker compose restart` |
-| pipx on Windows | Once **Settings > Startup** (or `sonomill service install`) is on: when you sign in to Windows | `sonomill run` |
+| pipx on Windows | Once **Settings > Startup** (or `sonomill service install`) is on: when you sign in to Windows, without a window | `sonomill start`, or the Sonomill icon / `sonomill stop` then `sonomill start` |
 | pipx on Linux | Once **Settings > Startup** (or `sonomill service install`) is on: when you sign in; with the computer after `sudo loginctl enable-linger <you>` | `systemctl --user restart sonomill` |
 
 **Contents:** [Before you start](#before-you-start) · [A. Docker](#a-docker-recommended) ·
@@ -46,11 +46,11 @@ a 6-core Ryzen 5 PRO 4650G, 32 GB of DDR4 and no graphics card, and a laptop wit
 | Setup | CPU | RAM | Graphics card | What it gives you |
 |---|---|---|---|---|
 | **Core only** | 2 cores | 4 GB | none | Downloads, MusicBrainz tags, covers (Light preset), lyrics, daily mixes, the listener page, backups |
-| **AI on the CPU, light models** (light preset) | 4 cores | 8 GB | none | Genre tagging, the playlist box and the Ask box with Qwen3.5 2B. Answers are weaker than the 4B's; not measured on Sonomill's jobs yet. Switch in Settings > AI models or with `python model_presets.py --apply light`, which also suggests a preset for your computer |
+| **AI on the CPU, light models** (light preset) | 4 cores | 8 GB | none | Genre tagging, the playlist box and the Ask box with Qwen3.5 2B. Answers are weaker than the 4B's; not measured on Sonomill's jobs yet. Switch in Settings > AI models or with `sonomill script model_presets.py --apply light`, which also suggests a preset for your computer |
 | **AI on the CPU, small models** (repo defaults) | 4 cores | 16 GB | none | Genre tagging with Qwen3.5 4B (4.7 GB loaded, about 17 s a song) and the Ask box with a 9B |
 | **AI on the CPU, large models** (the project's server) | 6 cores | 32 GB | none | Tagging with Qwen3.6 35B-A3B (19.2 GB, about 22 s a song), artist lookup with a 27B (18.9 GB, about 95 s an artist, at night), playlist box recipes with MiniCPM5 15B (9.2 GB, about 10 s). One large model is loaded at a time |
 | **Playlist box** (adds AudioMuse-AI) | x86 with AVX2 (Intel 4th gen, AMD Zen or newer) or ARM64 | 4 GB more | none | Describe-a-playlist and sound search. Uses up to 6 cores (`AUDIOMUSE_WORKER_CPUS`); the first scan of a large library takes hours |
-| **AI on a graphics card** (AI covers) | any | 16 GB | NVIDIA, 8 GB | Cover outpainting in ComfyUI: Qwen-Image-Edit-2511 (Q4) used about 6.8 GB and took 85 to 110 s a cover on the RTX 5060 |
+| **AI covers** (ComfyUI) | any | 16 GB with a graphics card, 32 GB or more without | optional; NVIDIA with 8 GB for speed | Cover outpainting. With a card: Qwen-Image-Edit-2511 (Q4) used about 6.8 GB and took 85 to 110 s a cover on the RTX 5060. Without one it works but is slow: about an hour a cover on the project's server (from memory, not timed). Your processor and how fast your memory is (DDR4 or DDR5) decide. To skip that: **Settings > Covers > Where it runs > Cloud service**, with a free daily allowance ([docs/KEYS.md](docs/KEYS.md)) |
 | **Second computer** ([Sonomill Worker](docs/WORKER-SETUP.md)) | any | 16 GB or more | optional, 8 GB | Runs the AI jobs above on a laptop or desktop when it is idle, so the server can stay on the core row. A job only starts with 12 GB of RAM (8 GB on a desktop profile) and 3 GB of video memory free |
 | **Promo video render** (contributors only) | any | 16 GB | NVIDIA, 8 GB | Rendering the project's promo video on the laptop. Not needed to run Sonomill |
 
@@ -63,8 +63,8 @@ Notes:
 - A model bigger than your free memory will not load. Keep the large-model row to one model at a time, or send them to a
   Worker.
 - To use the large-model row, name your models in the `local_models` block of `config.json` (for example `big` and
-  `tagger`), then run `python localmodels.py`: it checks that every model Sonomill asks for is really on your AI server.
-  `model-compare.py` and `embed-compare.py` try other text and audio models on a sample of your own library first.
+  `tagger`), then run `sonomill script localmodels.py`: it checks that every model Sonomill asks for is really on your AI server.
+  `sonomill script model-compare.py` and `sonomill script embed-compare.py` try other text and audio models on a sample of your own library first.
 
 ## A. Docker (recommended)
 
@@ -129,8 +129,8 @@ then run `docker compose pull` before `docker compose up -d`. Images are publish
 To save a login for Sonomill's scripts from the command line:
 
 ```sh
-docker compose exec -it scheduler python set-nd-login.py            # your listening account
-docker compose exec -it scheduler python set-nd-login.py --service  # optional: a separate admin only the scripts use
+docker compose exec -it scheduler sonomill script set-nd-login.py            # your listening account
+docker compose exec -it scheduler sonomill script set-nd-login.py --service  # a separate admin only the scripts use; needed before you add listeners
 ```
 
 The first command also puts your Navidrome user id into `users.json`. (If a container named `navidrome` already runs on
@@ -155,44 +155,94 @@ the sync runs every 8 minutes by itself (`python scheduler.py list` shows every 
 
 ## B. pipx (no Docker)
 
-Windows (PowerShell):
+**1. Install the tools.** Windows (PowerShell; `winget` comes with Windows 11 and current Windows 10):
 
 ```powershell
-winget install Python.Python.3.13 Gyan.FFmpeg restic.restic Rclone.Rclone
-py -3.13 -m pip install --user pipx
-py -3.13 -m pipx ensurepath   # then close PowerShell and open a new one
-pipx install git+https://github.com/1maginated/sonomill
-sonomill setup                # copies the app into %USERPROFILE%\Sonomill (or SONO_HOME) and checks the tools
+winget install -e --id Git.Git --source winget
+winget install -e --id Python.Python.3.13 --source winget
+winget install -e --id Gyan.FFmpeg --source winget
+winget install -e --id restic.restic --source winget
+winget install -e --id Rclone.Rclone --source winget
 ```
 
-Linux: install Python 3.11+, ffmpeg, restic and rclone from your package manager (`sudo apt install python3 pipx ffmpeg
-restic rclone`), then the same `pipx install` and `sonomill setup`. On Linux and macOS the home folder is
-`~/sonomill-home` (installs made before 9 Dec 2026 keep `~/sonomill`), so it never clashes with a `git clone` of this
-repository; `sonomill home` prints it.
+A PowerShell window only knows the programs that were there when it opened, so **close it and open a new one**. Then:
 
-For a tested release instead of the newest code, put its tag at the end:
-`pipx install git+https://github.com/1maginated/sonomill@v0.1.0`.
+```powershell
+py -3.13 -m pip install --user pipx
+py -3.13 -m pipx ensurepath
+```
 
-Then:
+Linux: install Python 3.11+, git, pipx, ffmpeg, restic and rclone from your package manager (`sudo apt install git python3 pipx
+ffmpeg restic rclone`), then run `pipx ensurepath`.
 
-1. Run Navidrome however you like: its own installer ([navidrome.org](https://www.navidrome.org/docs/installation/)) or
-   `docker compose up -d navidrome` from a clone of this repository. Set Navidrome's music folder to the folder Sonomill
-   will scan. By default, that is `<Sonomill home>\music\library`; keep Sonomill's `library` setting and Navidrome's
-   music folder (Docker setting: `ND_MUSICFOLDER`) pointed at the same directory. Turn on Navidrome's nightly database backup
-   (`ND_BACKUP_PATH`, `ND_BACKUP_SCHEDULE`, `ND_BACKUP_COUNT`; the compose file has working values).
-2. Start only the dashboard with `sonomill dashboard`. On the Sonomill computer, open `http://127.0.0.1:4540`.
-   **Settings > Server config** edits the shared `dashboard/config.json`; set `music`, `library`, `nd_data` and, if
-   Navidrome is not at `http://127.0.0.1:4533`, `navidrome_url`.
-3. In another PowerShell window, run `sonomill script set-nd-login.py`. It saves the scripts' Navidrome login and fills
-   your user id into `users.json`.
-4. In **Listeners > People**, use **Change link** on Owner's main source to save your YouTube playlist. The link is kept
-   in Sonomill's private secrets file; you do not need to edit JSON.
-5. Stop the dashboard with Ctrl+C, then run `sonomill now library-sync` for the first sync. Start the full service with
-   `sonomill run`; `sonomill service install` (or the switch on Settings > Startup) starts it at logon on Windows or as
-   a systemd user service on Linux.
-6. Open `http://localhost:4541/sonomill/` for listener features and do the checklist below.
+**2. Install Sonomill.** In another **new** window:
 
-With pipx, every `docker compose exec scheduler python X` in these docs becomes `sonomill script X`.
+```sh
+pipx install git+https://github.com/1maginated/sonomill
+sonomill setup
+```
+
+`sonomill setup` puts the app in its home folder, creates your settings files and lists the tools; none should say
+MISSING. The home folder is `%USERPROFILE%\Sonomill` on Windows and `~/sonomill-home` on Linux and macOS (installs made before
+9 Dec 2026 keep `~/sonomill`), so it never clashes with a `git clone` of this repository. `sonomill home` prints it, and
+`SONO_HOME` changes it. For a tested release instead of the newest code, put its tag at the end:
+`pipx install git+https://github.com/1maginated/sonomill@v0.3.0`.
+
+**3. Run Navidrome** with these two folders, and Sonomill finds everything by itself:
+
+| | Windows | Linux, macOS |
+|---|---|---|
+| Music folder | `%USERPROFILE%\Sonomill\music\library` | `~/sonomill-home/music/library` |
+| Data folder | `%USERPROFILE%\Sonomill\navidrome-data` | `~/sonomill-home/navidrome-data` |
+
+- **Windows, to keep:** download the `windows_amd64_installer.msi` file from
+  [Navidrome's releases](https://github.com/navidrome/navidrome/releases) and give it the two folders when it asks. Navidrome
+  then starts with Windows. Its settings are in `navidrome.ini` in the folder it was installed to.
+- **Windows, to try it out:** download the `windows_amd64.zip` file from the same page, unpack it, and run this in the
+  unpacked folder. Navidrome runs until you close the window.
+
+  ```powershell
+  $env:ND_MUSICFOLDER = "$HOME\Sonomill\music\library"
+  $env:ND_DATAFOLDER = "$HOME\Sonomill\navidrome-data"
+  .\navidrome.exe
+  ```
+- **Anything else:** [Navidrome's own guide](https://www.navidrome.org/docs/installation/), or
+  `docker compose up -d navidrome` from a clone of this repository.
+
+If Navidrome already uses your library, keep its folders and set the same ones in Sonomill: **Settings > Server config**, `library`, `nd_data` and,
+if Navidrome is not at `http://127.0.0.1:4533`, `navidrome_url`. Turn on Navidrome's nightly database backup as well
+(`ND_BACKUP_PATH`, `ND_BACKUP_SCHEDULE`, `ND_BACKUP_COUNT`; the compose file has working values).
+
+Open `http://127.0.0.1:4533` and create the first account. It is the server's admin.
+
+**4. Start Sonomill** and leave the window open:
+
+```sh
+sonomill run
+```
+
+After a minute or two it says "Sonomill is running", or why it couldn't start. Open `http://127.0.0.1:4540` on the same
+computer. **Settings > Get started** opens by itself on a new install. Sign in there with the account from step 3, paste
+your playlist link and press **Start it now**: the first songs show in Navidrome a few minutes later. **Settings >
+Startup** (or `sonomill service install`) starts Sonomill when you sign in to the computer, without a window, so you can
+close this one then.
+
+`sonomill stop` stops Sonomill, and so does **System > Machines > Stop Sonomill**. `sonomill start` starts it without a window. On
+Windows, `sonomill shortcuts install` (or **Settings > Startup**) puts a Sonomill icon on the desktop and in the Start menu: it opens the
+dashboard, and starts Sonomill first if it's off. Without a window, what Sonomill says goes to `digest/scheduler/sonomill.log` in its home folder.
+
+Listeners, and you on your phone, use `http://localhost:4541/sonomill/`. Now do the checklist below.
+
+<details><summary>The same from the command line</summary>
+
+1. `sonomill script set-nd-login.py` saves the scripts' Navidrome login and fills your user id into `users.json`.
+2. In **Listeners > People** on `http://127.0.0.1:4540`, use **Change link** on Owner's main source to save your playlist. The
+   link is kept in Sonomill's private secrets file; you do not need to edit JSON.
+3. `sonomill now library-sync` runs one sync. Do this while `sonomill run` is stopped.
+
+</details>
+
+With pipx, leave out `docker compose exec scheduler` in these docs: `python X` becomes `sonomill script X`.
 
 ## After installing: the checklist
 
@@ -200,7 +250,7 @@ Do these once. Each takes a few minutes and they are what keep a server safe for
 checks the first three for you and shows which are still open.
 
 1. **Your contact and keys.** Admin > Settings > **Services & keys**: put your e-mail as the MusicBrainz contact (services
-   ask every app for one). A free Last.fm key improves discovery. Every service is explained in [docs/KEYS.md](docs/KEYS.md).
+   ask every app for one). No other key is needed to start: similar artists for discovery come from Deezer's public catalogue. Every service is explained in [docs/KEYS.md](docs/KEYS.md).
 2. **Backups off the machine.** Sonomill backs up its settings, play history, Navidrome's database and covers every night
    with restic, first to `SONO_BACKUP_DIR`. Add a second disk or a cloud drive and **write down the backup password**
    (`sonomill script backup.py password`). Steps: [docs/BACKUPS.md](docs/BACKUPS.md).
@@ -210,15 +260,11 @@ checks the first three for you and shows which are still open.
 4. **Your phone.** Add the server to your Subsonic app with your listening account and turn on "report plays" (scrobbling),
    so Sonomill can learn from what you play. For listening away from home, pick a recipe in
    [docs/EXPOSURE.md](docs/EXPOSURE.md) (home network, Tailscale, or your own domain with HTTPS).
-5. **Browser listening (optional).** Install [Web Scrobbler](https://github.com/web-scrobbler/web-scrobbler#installation) in the browser you use for YouTube
-   or YouTube Music. In the extension, open **Accounts > ListenBrainz > Use local instance** and set its API URL and
-   token. When the browser and Sonomill run on the same computer, use `http://127.0.0.1:8766/`. The owner's token is
-   `listen-receiver.token` in the Sonomill home folder; run `sonomill home` to find it with pipx, or look under
-   `SONO_HOME_DIR` (default `sonomill-home`) with Docker. For a browser on another device, use the server's reachable
-   LAN or Tailscale address instead and follow [Browser scrobbling from another device](docs/EXPOSURE.md#browser-scrobbling-from-another-device).
-   Each additional listener needs their own token from **Admin > Listeners > People > Show listen token**, which also
-   copies a plain setup message for them. Sonomill stores listens locally and does not forward them to ListenBrainz.
-   Full steps, including listeners outside your home: [docs/BROWSER-LISTENS.md](docs/BROWSER-LISTENS.md).
+5. **Songs you play on YouTube (optional).** If you play music on YouTube or YouTube Music in a browser, a free add-on called
+   [Web Scrobbler](https://github.com/web-scrobbler/web-scrobbler#installation) can tell Sonomill, so those songs shape your mixes too. Open your listener page
+   (`http://localhost:4541/sonomill/`), go to **You > Count what you play on YouTube** and follow the steps there. The page
+   gives you the two details to paste. Everyone you invite has the same steps on their own page. The songs stay on your
+   server; nothing goes to ListenBrainz. More help, including listeners outside your home: [docs/BROWSER-LISTENS.md](docs/BROWSER-LISTENS.md).
 6. **Check it.** Admin > System > Backups lists every safety check. After the first night, everything there should be green.
 
 ## Extras
@@ -248,21 +294,31 @@ Tailscale address, restrict the agent port (8189 by default) to the Sonomill ser
 `python worker/create-token.py`. Start with [the Sonomill Worker setup guide](docs/WORKER-SETUP.md); local LM Studio
 or bundled Ollama work without a second computer.
 
-**The Navidrome plugin** (Sonomill Bridge, `navidrome-plugin/dist/sonomill.ndp`) records exact plays and skips. Copy it
-into `<SONO_ND_DATA>/plugins`, and in Navidrome (**Settings > Plugins > Sonomill Bridge**) set its event URL to
-`http://receiver:8766/plugin` (the containers share a network; pipx: the receiver's address) and its auth token to the
-contents of `<Sonomill home>/listen-receiver-plugin.token`. With pipx, run `sonomill home` to find that folder; with Docker,
-use the host folder set by `SONO_HOME_DIR` (default `sonomill-home`).
+**The Navidrome plugin** (Sonomill Bridge, `navidrome-plugin/dist/sonomill.ndp`) records exact plays and skips from
+every player. Open **Settings > Navidrome plugin** and press **Connect**: Sonomill copies the plugin into Navidrome's
+plugins folder, points it at the receiver with its own token and switches it on, through Navidrome's admin interface
+(Navidrome 0.64 or newer, no restart). The same from a shell, in the home folder: `python -m sonomill.ops.bridge connect`. With
+Docker, Navidrome's data folder is read-only to Sonomill, so first copy `sonomill.ndp` from `navidrome-plugin/dist` in
+Sonomill's home folder (`SONO_HOME_DIR`, default `sonomill-home`) into `<SONO_ND_DATA>/plugins`, then press Connect.
+Instant Mix uses Sonomill's picks when `sonomill` is first in Navidrome's agents. This repository's `docker-compose.yml` sets that
+(`SONO_ND_AGENTS` in `.env` changes it). Navidrome reads it when its container is made, so after an update that changes it, run
+`docker compose up -d --no-deps navidrome`; a restart isn't enough. Without Docker, put `Agents = "sonomill,deezer,lastfm,listenbrainz"`
+in `navidrome.toml` and restart Navidrome. The same page says whether Navidrome really asks Sonomill.
+Sonomill's picks need sound data of your songs, which a new install can't make yet; until then Navidrome's other sources answer.
 
 **Listener page** (`http://localhost:4541/sonomill/`). Every listener signs in with their Navidrome login. Switch it off
 with `"listener_web": {"enabled": false}` in `dashboard/config.json`. Navidrome admins get the Admin tab (the dashboard);
 switch that off with `"admin_web": {"enabled": false}`. Its address, path and proxies are in
 [docs/EXPOSURE.md](docs/EXPOSURE.md).
 
-**More listeners.** Create their Navidrome account, then add them from Admin > Listeners > Add someone, or:
+**More listeners.** First give Sonomill a Navidrome admin of its own that only its jobs use: make the account in
+Navidrome, then run `sonomill script set-nd-login.py --service` (from a copy of the repository: `python -m sonomill.accounts.set_login --service`).
+In Navidrome's Libraries page, switch off "Default for new users" on your music library, so a new account sees nothing
+until its own library is made. Then switch on multi-user in Admin > Listeners > Access and add them from Admin >
+Listeners > Add someone, or:
 
 ```sh
-python users-admin.py add --uid u2 --display "Name" --youtube <playlist link> --nd-login <their login>
+sonomill script users-admin.py add --uid u2 --display "Name" --youtube <playlist link> --nd-login <their login>
 python listener_library.py setup u2 --apply
 ```
 
@@ -295,7 +351,7 @@ installs). Without it those covers are treated as plain pictures. `python -m son
 **Taste layer.** `"taste": {"enabled": true}` turns on the short- and long-term taste profile and the "New in your rotation"
 mix. It runs in the nightly job; nothing to download.
 
-**Playlist box.** Needs AudioMuse-AI (AGPL-3.0), which runs as its own Docker stack: `python audiomuse_setup.py --write`
+**Playlist box.** Needs AudioMuse-AI (AGPL-3.0), which runs as its own Docker stack: `sonomill script audiomuse_setup.py --write`
 writes `audiomuse/.env` with fresh secrets, then `docker compose -f audiomuse/docker-compose.yaml up -d`. Its first scan
 of a large library takes hours. Then switch on `"playlist_box": {"enabled": true}`.
 
@@ -321,7 +377,10 @@ git pull && docker compose up -d --build
 # Docker with a ready-made image (SONO_IMAGE in .env)
 git pull && docker compose pull && docker compose up -d
 # pipx
-pipx upgrade sonomill && sonomill upgrade
+sonomill stop
+pipx upgrade sonomill
+sonomill upgrade
+sonomill start
 ```
 
 **Upgrading a Docker install made before 4 Dec 2026.** Older versions ran the containers as root, so on Linux the
@@ -358,13 +417,13 @@ The scheduler picks the change up within a minute. Triggers: `every` ("30m"), `d
 |---|---|
 | A container is not "healthy" in `docker compose ps` | `docker compose logs --tail 100 <name>`. Most often a folder in `.env` is wrong or not shared with Docker Desktop. |
 | No songs appear | `docker compose exec scheduler python scheduler.py now library-sync` and read its output; job logs are in `digest/scheduler/` in the home folder. Check the playlist link in `users.secrets.json`. |
-| YouTube asks to "confirm you're not a bot" or a video is age-restricted | Export cookies (see step 5) and set `SONO_YTDLP_COOKIES`. |
+| YouTube asks to "confirm you're not a bot" or a video is age-restricted | It often passes by itself: Sonomill waits, tries again less and less often, and no song is lost. If it keeps happening, or for an age-restricted video, set YouTube cookies: in **Settings > Services & keys > YouTube cookies** (a browser name such as `firefox`, or the path of a `cookies.txt`), or with Docker as in step 5. A cookie is a full login to that account, and YouTube may restrict an account used for downloading, so don't use your main one. |
 | The listener page says "admin dashboard is not running" | `docker compose restart dashboard`, then `docker compose logs dashboard`. |
 | Phone can't connect from outside | Follow one recipe in [docs/EXPOSURE.md](docs/EXPOSURE.md); `127.0.0.1` in `SONO_BIND_IP` means this computer only. |
 | Backups fail | `docker compose exec scheduler sonomill script backup.py status`, then [docs/BACKUPS.md](docs/BACKUPS.md). A "wrong password" means the saved password is not the one this backup was made with. |
 | Everything stopped at once | Is Docker running? Start Docker Desktop from the Start menu or tray (not from another app's terminal) and see "Keeping Docker itself running" in [docs/HEALTH.md](docs/HEALTH.md). |
 
-Anything else: `python feedhealth.py` lists every check with what is wrong, and you can open an issue on GitHub.
+Anything else: `sonomill script feedhealth.py` lists every check with what is wrong, and you can open an issue on GitHub.
 
 ## Uninstalling
 
@@ -373,4 +432,4 @@ docker compose down            # stops and removes the containers; your folders 
 ```
 
 Your music, `sonomill-home`, Navidrome's data and the backups are ordinary folders; delete them only if you are sure. With
-pipx: `sonomill service remove` (if you installed the service), then `pipx uninstall sonomill`.
+pipx: `sonomill stop`, `sonomill service remove` and `sonomill shortcuts remove` (if you used them), then `pipx uninstall sonomill`.

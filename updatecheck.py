@@ -18,7 +18,8 @@ Settings, in dashboard/config.json (Admin > Settings > Updates edits them):
   allow_minor  Stable only: also install 0.x -> 0.y by itself (patch updates only by default)
 GitHub sees your server's IP address and that something asked for the release list, nothing else (docs/PRIVACY.md).
 
-The answer is kept in <Sonomill folder>\update-check.json. A failed check tries again after 6 hours, not a week.
+The answer is kept in <Sonomill folder>\update-check.json. A failed check says why, and tries again after an hour (Beta) or
+6 hours (Stable), or when GitHub says its limit is over.
 The release page link is built from the tag, never taken from the reply.
 
     python updatecheck.py status | check [--force]
@@ -28,14 +29,17 @@ import sys as _sys
 from pathlib import Path as _P
 if str(_P(__file__).resolve().parents[0]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[0]))
-import json, os, re, subprocess, threading, time, urllib.request
+import json, os, re, subprocess, threading, time, urllib.error, urllib.request
 
 REPO = "1maginated/sonomill"
 API = "https://api.github.com/repos/%s/releases?per_page=30" % REPO
+LATEST = "https://api.github.com/repos/%s/releases/latest" % REPO
 PAGE = "https://github.com/%s/releases/tag/%%s" % REPO
 WEEK_S = 7 * 24 * 3600
 BETA_S = 3600                           # Beta gets a pre-release after each merge, so it looks every hour
-RETRY_S = 6 * 3600
+RETRY_S = 6 * 3600                      # after a failed check on Stable; Beta tries again after an hour
+FAILING_S = 2 * 24 * 3600               # checks that keep failing this long get a row on System > Health
+MAX_BYTES = 8_000_000
 LOOP_S = 3600
 CHANNELS = ("stable", "beta")
 DEFAULTS = {"check": True, "channel": "stable", "auto": False, "window": "03:00-05:00", "allow_minor": False}
@@ -208,7 +212,7 @@ def save(changes):
         return settings(), err
     path = _P(CONFIG)
     try:
-        from config_lock import lock_config
+        from sonomill.core.config_lock import lock_config
     except Exception:
         lock_config = None
     import contextlib
@@ -247,8 +251,51 @@ def _save(d):
 def _fetch():
     req = urllib.request.Request(API, headers={"Accept": "application/vnd.github+json",
                                                 "User-Agent": "Sonomill/%s update-check" % installed()})
+    return _read(req)
+
+
+def _fetch_latest():
+    """[the newest release that is no Beta], asked only when 30 Betas or more have pushed it off the list above."""
+    req = urllib.request.Request(LATEST, headers={"Accept": "application/vnd.github+json",
+                                                   "User-Agent": "Sonomill/%s update-check" % installed()})
+    try:
+        return [_read(req)]
+    except urllib.error.HTTPError as e:
+        if e.code == 404:               # the project has no such release
+            return []
+        raise
+
+
+def _read(req):
+    """22 Dec 2026: this used to read 1,000,000 bytes and no more. The notes of 30 Betas grew past that, the cut-off answer
+    was no JSON, and every server said "could not reach GitHub"."""
     with urllib.request.urlopen(req, timeout=15) as r:
-        return json.loads(r.read(1_000_000).decode("utf-8"))
+        raw = r.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError("the release list is over %d bytes" % MAX_BYTES)
+    return json.loads(raw.decode("utf-8"))
+
+
+def why_failed(e, now):
+    """(what went wrong, in words for the page; when GitHub says to try again, or None)."""
+    if isinstance(e, urllib.error.HTTPError):
+        h = e.headers or {}
+        again = None
+        try:
+            if h.get("Retry-After"):
+                again = now + int(h["Retry-After"])
+            elif h.get("X-RateLimit-Remaining") == "0" and h.get("X-RateLimit-Reset"):
+                again = float(h["X-RateLimit-Reset"])
+        except (TypeError, ValueError):
+            pass
+        if again is not None and e.code in (403, 429):
+            return "GitHub's hourly limit for this internet address is used up", min(max(again, now + 60), now + 24 * 3600)
+        return "GitHub answered with an error (HTTP %d)" % e.code, None
+    if isinstance(e, ValueError):       # bad JSON, a cut-off answer, wrong text encoding
+        return "GitHub answered, but Sonomill couldn't read its list of releases", None
+    if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError):
+        return "GitHub didn't answer in time", None
+    return "This server couldn't connect to GitHub", None
 
 
 def _targets():
@@ -267,6 +314,7 @@ def _send(title, text):
 # ---- the check -------------------------------------------------------------------------------------------------------
 def status(now=None, st=None, cfg=None):
     """What the dashboard shows. Never touches the network."""
+    now = time.time() if now is None else now
     st = load() if st is None else st
     cfg = settings() if cfg is None else cfg
     have = installed()
@@ -281,36 +329,45 @@ def status(now=None, st=None, cfg=None):
             # the updater will install it by itself in the window (Settings > Updates > auto)
             "auto": bool(is_newer and cfg.get("auto") and allowed(have, latest.get("version"), cfg["channel"],
                                                                    cfg.get("allow_minor"))[0]),
-            "checked_at": st.get("checked_at"), "error": st.get("error"), "notified": st.get("notified")}
+            "checked_at": st.get("checked_at"), "error": st.get("error"),
+            "retry_at": st.get("retry_at") if st.get("error") else None,
+            "failing": bool(st.get("error") and now - (st.get("error_since") or now) >= FAILING_S), "notified": st.get("notified")}
 
 
-def _due(st, cfg, now):
+def _due(st, cfg, now, retry_s=None):
     if st.get("channel") != cfg["channel"]:
         return True
     last_ok, last_try = st.get("checked_at") or 0, st.get("tried_at") or 0
     if st.get("error"):
-        return now - last_try >= RETRY_S
+        if now >= (st.get("retry_at") or 0):       # none: the failure was written by a version before 22 Dec 2026
+            return True
+        return bool(retry_s and not st.get("limited") and now - last_try >= retry_s)
     return now - last_ok >= (BETA_S if cfg["channel"] == "beta" else WEEK_S)
 
 
-def check(now=None, force=False, log=None):
-    """Ask GitHub when a check is due (or force), announce a newer version once, and return status()."""
+def check(now=None, force=False, log=None, retry_s=None):
+    """Ask GitHub when a check is due (or force), announce a newer version once, and return status(). retry_s: try a failed
+    check again after this long already (the updater, inside its install window), unless GitHub named a time itself."""
     now = time.time() if now is None else now
     with _lock:
         cfg = settings()
         st = load()
         if not cfg["check"]:
             return status(now, st, cfg)
-        if force or _due(st, cfg, now):
+        if force or _due(st, cfg, now, retry_s):
             st["tried_at"] = now
             try:
                 rels = _fetch()
+                if cfg["channel"] == "stable" and isinstance(rels, list) and rels and not pick(rels, "stable"):
+                    rels = rels + _fetch_latest()
                 st.update(latest=pick(rels, cfg["channel"]), releases=usable(rels, cfg["channel"]), channel=cfg["channel"],
-                          checked_at=now, error=None)
+                          checked_at=now, error=None, error_since=None, retry_at=None, limited=False)
             except Exception as e:
-                st["error"] = "could not reach GitHub"
+                why, again = why_failed(e, now)
+                st.update(error=why, error_since=st.get("error_since") or now, limited=again is not None,
+                          retry_at=again or now + (BETA_S if cfg["channel"] == "beta" else RETRY_S))
                 if log:
-                    log("update check failed: %s" % type(e).__name__)
+                    log("update check failed: %s (%s)" % (why, type(e).__name__))
                 if st.get("channel") != cfg["channel"]:
                     st.update(channel=cfg["channel"], latest=None)
             _save(st)

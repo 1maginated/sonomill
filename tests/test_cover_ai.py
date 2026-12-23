@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 from sonomill.covers import ai as A  # noqa: E402
 from sonomill.covers import router as R  # noqa: E402
 from sonomill.covers import settings as S  # noqa: E402
+from sonomill.worker import free as worker_free  # noqa: E402
 
 NIGHT = datetime(2026, 12, 2, 2, 0)
 NOON = datetime(2026, 12, 2, 12, 0)
@@ -45,6 +46,39 @@ class FakeComfy:
         return Image.new("RGB", (A.SIDE, A.SIDE), (255, 0, 0))
 
 
+class WithoutAGraphicsCard(unittest.TestCase):
+    """23 Dec 2026: ComfyUI on the processor works, but 15 minutes a cover was too short, so every one failed three times."""
+    def comfy(self, devices, running=()):
+        calls, c = [], A.Comfy("http://127.0.0.1:1")
+
+        def req(path, data=None, headers=None, timeout=None):
+            calls.append((path, json.loads(data) if data else None))
+            return json.dumps({"/system_stats": {"devices": [{"type": d} for d in devices]}, "/prompt": {"prompt_id": "mine"},
+                               "/queue": {"queue_running": [[0, r] for r in running]}}.get(path, {})).encode()
+        c._req = req
+        return c, calls
+
+    def waited(self, devices, running=()):
+        c, calls = self.comfy(devices, running)
+        clock = [0]
+        with mock.patch.object(A.time, "time", lambda: clock[0]), mock.patch.object(A.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + 300)):
+            with self.assertRaises(TimeoutError):
+                c.run({})
+        return clock[0], calls
+
+    def test_a_processor_gets_longer(self):
+        self.assertEqual(self.waited(["cuda"])[0], 900)
+        self.assertEqual(self.waited(["cpu"])[0], 3 * 3600)
+        self.assertEqual(self.waited(["cuda", "cpu"])[0], 900)
+        self.assertEqual(self.waited([])[0], 900)
+
+    def test_only_our_own_late_job_is_stopped(self):
+        mine, other = self.waited(["cuda"], ["mine"])[1], self.waited(["cuda"], ["other"])[1]
+        self.assertIn(("/interrupt", {"prompt_id": "mine"}), mine)
+        self.assertIn(("/queue", {"delete": ["mine"]}), other)
+        self.assertNotIn("/interrupt", [p for p, _ in other])
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -52,6 +86,8 @@ class Base(unittest.TestCase):
         self.cfg.write_text("{}", encoding="utf-8")
         self.cov = Path(self.tmp.name) / "covers"
         p = mock.patch.object(S, "CONFIG", self.cfg)
+        p.start(); self.addCleanup(p.stop)
+        p = mock.patch.object(worker_free, "STATE", str(Path(self.tmp.name) / "worker-loaded.json"))   # not the real one
         p.start(); self.addCleanup(p.stop)
         S._cache["v"] = None
         for vid in ("a1", "b2", "c3"):
@@ -186,7 +222,7 @@ class QueueTest(Base):
         A.run(self.cov, log=lambda *_: None, now=NIGHT, comfy=FakeComfy())
         lib = Path(self.tmp.name) / "lib"; lib.mkdir()
         (lib / "a1.mp3").write_bytes(b"x")
-        with mock.patch.object(R, "_backup_cover") as bk, mock.patch("extsources.embed_cover") as emb:
+        with mock.patch.object(R, "_backup_cover") as bk, mock.patch("sonomill.fetch.extsources.embed_cover") as emb:
             self.assertEqual(A.approve("all", self.cov, lib=lib, log=lambda *_: None), 1)
         bk.assert_called_once()
         emb.assert_called_once()

@@ -21,6 +21,7 @@ from pathlib import Path
 
 import sonomill.audio  # noqa: F401,E402  (puts the app folder on the import path)
 import sonopaths  # noqa: E402
+from sonomill.fetch import ytwait  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("rg", str(Path(__file__).with_name("replaygain_scan.py")))
 rg = importlib.util.module_from_spec(spec)
@@ -94,6 +95,9 @@ def main(argv=None):
             rg.save_bad(bad)
             log(f"{sid}: file no longer in the library, entry removed")
             continue
+        if ytwait.left(bool(sonopaths.ytdlp_cookie_args())) and not a.force:
+            log("YouTube asked this connection to sign in a while ago; repairs wait for the next run")
+            break
         if rg.busy() and not a.force:
             log(f"{sid}: skipped, a pipeline step holds a lock (not counted as a try)")
             break
@@ -103,6 +107,13 @@ def main(argv=None):
         new, out = download(sid, TMP / sid)
         why = ""
         m = None
+        if new is None and ytwait.is_bot_check(out):      # 22 Dec 2026: about this connection, not the song: no try used
+            ytwait.note(out, bool(sonopaths.ytdlp_cookie_args()))
+            e["tries"] -= 1
+            rg.save_bad(bad)
+            shutil.rmtree(TMP / sid, ignore_errors=True)
+            log("YouTube wants this connection to sign in; the rest waits for the next run (not counted as a try)")
+            break
         if new is None:
             if DEAD.search(out or ""):
                 e["status"], e["note"] = "gave_up", "video unavailable on YouTube"

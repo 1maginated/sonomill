@@ -194,6 +194,56 @@ class Panel(Base):
         self.assertEqual(P.act("dismiss", {"path": "Mine/b.flac"}, self.ctx)[1]["message"], "Off the list.")
         self.assertEqual(P.act("nope", {}, self.ctx)[0], 404)
 
+    def test_what_a_scan_needs(self):
+        rep = json.loads(S.report_path(self.dig).read_text(encoding="utf-8"))
+        S.report_path(self.dig).write_text(json.dumps(dict(rep, problem=S.NO_HELPER)), encoding="utf-8")
+        with mock.patch.object(S, "fpcalc_path", return_value=None), mock.patch.object(S, "api_key", return_value=""):
+            d = P.get()["data"]
+            self.assertEqual((d["needs"]["helper"], d["needs"]["key"], d["problem"]), (False, False, S.NO_HELPER))
+        with mock.patch.object(S, "fpcalc_path", return_value="/x/fpcalc"), mock.patch.object(S, "api_key", return_value="k"):
+            d = P.get()["data"]
+            self.assertEqual((d["needs"]["helper"], d["needs"]["key"], d["problem"]), (True, True, ""))
+
+    def test_the_user_key_is_asked_for_and_sent(self):
+        S.report_path(self.dig).write_text(json.dumps({"at": 1, "items": [], "problem": S.NO_USER_KEY}), encoding="utf-8")
+        with mock.patch.object(S, "fpcalc_path", return_value="/x"), mock.patch.object(S, "api_key", return_value="k"):
+            with mock.patch.object(S, "user_key", return_value=""):
+                d = P.get()["data"]
+                self.assertEqual((d["needs"]["user_key"], d["problem"]), (False, S.NO_USER_KEY))
+            with mock.patch.object(S, "user_key", return_value="mine"):
+                self.assertEqual(P.get()["data"]["problem"], "")
+        sent = []
+        post = lambda url, form: sent.append(form) or {"status": "ok", "results": []}   # noqa: E731
+        S.lookup(200, "fp", "app", post=post, user="mine")
+        S.lookup(200, "fp", "app", post=post, user="")
+        self.assertEqual([f.get("user") for f in sent], ["mine", None])
+        with self.assertRaises(S.KeyRefused) as e:
+            S.lookup(200, "fp", "app", user="", post=lambda u, f: {"status": "error", "error": {"code": 21, "message": "user key required"}})
+        self.assertEqual(str(e.exception), S.NO_USER_KEY)
+
+    def test_acoustids_reason_is_read_from_an_error_answer(self):
+        import io
+        import urllib.error
+        err = lambda body: urllib.error.HTTPError(S.API, 400, "Bad Request", {}, io.BytesIO(body))   # noqa: E731
+        with mock.patch.object(S.urllib.request, "urlopen", side_effect=err(b'{"status": "error", "error": {"code": 4, "message": "invalid API key"}}')):
+            with self.assertRaises(S.KeyRefused):
+                S.lookup(200, "fp", "app", user="x")
+        with mock.patch.object(S.urllib.request, "urlopen", side_effect=err(b"<html>")), self.assertRaises(urllib.error.HTTPError):
+            S.lookup(200, "fp", "app", user="x")
+
+    def test_get_it_asks_first(self):
+        from sonomill.ops import fpcalc
+        with mock.patch.object(S, "fpcalc_path", return_value=None), mock.patch.object(S, "api_key", return_value=""), \
+                mock.patch.object(fpcalc, "install", return_value="/x/fpcalc") as inst:
+            with self.assertRaises(_Confirm) as e:
+                P.act("helper", {}, self.ctx)
+            self.assertIn("Chromaprint project on GitHub", str(e.exception))
+            inst.assert_not_called()
+            code, r = P.act("helper", {"confirmed": True}, self.ctx)
+            self.assertEqual((code, r["message"]), (200, "fpcalc is ready. Next, add your AcoustID key."))
+            inst.side_effect = fpcalc.Failed("The download didn't work just now.")
+            self.assertEqual(P.act("helper", {"confirmed": True}, self.ctx), (502, {"error": "The download didn't work just now."}))
+
     def test_wiring(self):
         self.assertEqual((P.PAGE, P.TAB), ("library", "recognise"))
         self.assertIn("{ id: 'recognise', title: 'Recognise' }", (ROOT / "dashboard/static/app/js/pages.js").read_text(encoding="utf-8"))

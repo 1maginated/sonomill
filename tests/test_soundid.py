@@ -53,6 +53,35 @@ class BestTest(unittest.TestCase):
         self.assertEqual(sid.best([{"score": 0.9, "recordings": [r]}], 200)["artist"], "A feat. B")
 
 
+    def test_other_titles_for_the_same_sound(self):
+        got = sid.best([{"score": 0.95, "recordings": [rec("a", "505", "Arctic Monkeys"), rec("b", "505 (Live)", "Arctic Monkeys"),
+                                                       rec("c", "Red Right Hand", "Arctic Monkeys", 200, [{"title": "X", "type": "Album"}])]},
+                        {"score": 0.5, "recordings": [rec("d", "Too unsure to count", "Nobody")]}], 200)
+        self.assertEqual((got["title"], got["also"]), ("Red Right Hand", ["505"]))
+
+
+class DoubtTest(unittest.TestCase):
+    """22 Dec 2026: Recognise offered "Red Right Hand" for a file tagged "505" as if it were sure."""
+
+    def doubt(self, title, artist, found_title, found_artist, path="/m/dQw4w9WgXcQ.mp3", **found):
+        return sid.doubt(path, {"title": title, "artist": artist}, dict({"title": found_title, "artist": found_artist}, **found))
+
+    def test_the_files_own_words_speak_against_it(self):
+        self.assertIn('called "505"', self.doubt("505", "Arctic Monkeys", "Red Right Hand", "Arctic Monkeys"))
+        self.assertIn("another artist", self.doubt("", "Arctic Monkeys", "Red Right Hand", "Nick Cave"))
+        self.assertIn("another title", self.doubt("Arctic Monkeys - 505", "", "Red Right Hand", "Arctic Monkeys",
+                                                  path="/m/Arctic Monkeys - 505.mp3"))
+        self.assertIn('also knows this sound as "505"', self.doubt("", "", "Red Right Hand", "Arctic Monkeys", also=["505"]))
+
+    def test_nothing_against_it(self):
+        for args in (("505", "Arctic Monkeys", "505", "Arctic Monkeys"), ("Track 01", "", "Teardrop", "Massive Attack"),
+                     ("01", "Massive Attack", "Teardrop", "Massive Attack"), ("dQw4w9WgXcQ", "", "Teardrop", "Massive Attack"),
+                     ("7", "", "Teardrop", "Massive Attack"), ("", "Beyonce", "Halo", "Beyonc\u00e9 feat. Someone")):
+            self.assertEqual(self.doubt(*args), "", args)
+        self.assertEqual(self.doubt("Massive Attack - Teardrop", "", "Teardrop", "Massive Attack",
+                                    path="/m/Massive Attack - Teardrop.mp3"), "")
+
+
 class FakeRun:
     def __init__(self):
         self.calls = []

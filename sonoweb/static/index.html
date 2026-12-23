@@ -43,6 +43,14 @@
       <button class="primary" type="submit">Sign in</button>
       <p class="err" id="loginErr" role="alert"></p>
     </form>
+    <form id="codeForm" hidden>
+      <p class="muted">Two-step sign-in is on for this account. Type the 6-digit code from your authenticator app.</p>
+      <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required></label>
+      <button class="primary" type="submit">Sign in</button>
+      <p class="err" id="codeErr" role="alert"></p>
+      <p class="small muted">Lost your phone? Type one of your recovery codes instead.</p>
+      <div class="row end"><button class="linkbtn" type="button" id="codeBack">Back to the password</button></div>
+    </form>
     <div class="row end"><button class="linkbtn" type="button" id="forgotBtn">Forgot password?</button></div>
     <div id="resetBox" hidden></div>
   </section>
@@ -52,7 +60,7 @@
   <dialog id="mixDlg" class="glass thick addsheet mixsheet" aria-labelledby="mixDlgT"></dialog>
 
   <section id="onb" class="card glass thick" hidden>
-    <ol class="steps" id="onbSteps"><li>Genres</li><li>Artists</li><li>Keep or skip</li><li>Done</li></ol>
+    <ol class="steps" id="onbSteps"><li>Genres</li><li>Artists</li><li>History</li><li>Keep or skip</li><li>Done</li></ol>
     <div id="onbBody"></div>
     <div class="row end" id="onbNav"></div>
   </section>
@@ -64,7 +72,7 @@
 
   <section id="find" class="view" hidden>
     <div class="findhead glass thick rise">
-      <h1 class="ptitle">Find a song</h1>
+      <h1 class="ptitle" id="findTitle">Find a song</h1>
       <form id="searchForm" class="searchbar" role="search">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="q" type="search" placeholder="Songs or artists" aria-label="Search songs or artists" autocomplete="off">
@@ -99,7 +107,7 @@
       <div><h1 class="ptitle" id="meName"></h1><p class="muted" id="meRole"></p></div>
       <div class="row end"><a class="as-btn" id="adminSettings" href="admin/#/settings" hidden>Server settings</a><button id="redo">Redo my starting picks</button><button id="reset">Reset my starting taste</button><button id="logout">Sign out</button></div>
     </div>
-    <p class="msg" id="meMsg" role="status"></p>
+    <p class="msg onwall" id="meMsg" role="status"></p>
     <div id="youBody"></div>
   </section>
 </main>
@@ -108,7 +116,10 @@
 <script src="static/app.js"></script>
 <script src="static/box.js"></script>
 <script src="static/account.js"></script>
+<script src="static/qrcode.js"></script>
+<script src="static/twostep.js"></script>
 <script src="static/taste.js"></script>
+<script src="static/listens.js"></script>
 <script src="static/reset.js"></script>
 <script src="static/sheets.js"></script>
 <script src="static/addto.js"></script>

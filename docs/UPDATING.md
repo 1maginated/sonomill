@@ -36,6 +36,9 @@ Each install, in order:
 5. Waits up to 3 minutes for everything from step 3 to answer again.
 6. If step 4 or 5 fails, it goes back to the commit from before the same way.
 
+A plain checkout that you start yourself (layout `git`) has nothing that restarts it: the new files are there, and
+Settings > Updates says so until you restart Sonomill.
+
 You get one ntfy (or webhook) message either way. A version that had to be rolled back isn't tried again by itself.
 `python updater.py status` shows the last run; `python updater.py rollback` goes back to the commit from before it.
 
@@ -73,7 +76,7 @@ The updater needs a checkout of this repository. To turn an older, hand-copied f
 4. Personal dashboard panels go to `local/panels/`. Docker changes go to `docker-compose.override.yml`, for example a
    second address for Navidrome. If your containers were made under another project name, set `COMPOSE_PROJECT_NAME` in
    `.env`, or Docker tries to make a second container with the same name.
-5. Run `pip install -r requirements.txt`, `python deps-check.py` and `python updater.py status`, then start everything.
+5. Run `pip install -r requirements.txt`, `python -m sonomill.ops.deps_check` and `python updater.py status`, then start everything.
 
 ## Restarting Sonomill (since 20 Dec 2026)
 
@@ -85,6 +88,10 @@ nightly job that's running keeps going. The dashboard never stops anything itsel
 - **Windows scheduled tasks**: the Sonomill Updater stops and starts the dashboard and listener page tasks at once,
   then checks they answer again. ntfy hears about it only if one doesn't come back.
 - **Docker**: the Sonomill Updater on the host runs `docker compose restart` at its next run, within 15 minutes.
+
+**Stop Sonomill** (since 23 Dec 2026) is on the same card where Sonomill's own scheduler runs everything. It stops the
+dashboard, the listener page and every job; Navidrome keeps playing. `sonomill stop` does the same. Start it again with
+`sonomill start`, or with the Sonomill icon on Windows. With Docker, use `docker compose stop` on the host.
 
 Without either (a container with no updater on the host, or Sonomill started in a console window), the card says how
 to restart it by hand.
@@ -132,6 +139,7 @@ have upgraded its database. Going back to the older Navidrome then needs the dat
 ## B. pipx (no Docker): 2 steps
 
 ```sh
+sonomill stop
 pipx upgrade sonomill
 sonomill upgrade
 ```
@@ -167,7 +175,7 @@ git pull --ff-only
 
 # 3. New or newer Python packages, then a check
 py -3.13 -m pip install -r requirements.txt
-python deps-check.py
+python -m sonomill.ops.deps_check
 
 # 4. Start the tasks again
 Start-ScheduledTask 'Navidrome Dashboard'; Start-ScheduledTask 'Sonomill Listener Page'
@@ -188,6 +196,26 @@ Start-ScheduledTask 'Navidrome Dashboard'; Start-ScheduledTask 'Sonomill Listene
 ```
 
 Go back to the main branch with `git checkout main` once the fix is out.
+
+### Old copies of Sonomill's scripts
+
+A server that began before Sonomill had its own scheduler can still run copies of a few scripts from the music folder, or from
+another folder a scheduled task names. Updates replace the files in the app folder only, so such a copy stays as old as the day
+it was made. The health check "old script copies" names each one; `python -m sonomill.ops.old_copies` prints where they are.
+
+For each file it names, first save a copy of it somewhere else. Then:
+
+- **A `.py` script** (`daily-mixes.py`, `prune-removed.py`): replace it with the file of the same name from the app folder. That
+  file is a few lines that start the app's own code, so later updates reach it. It finds the app through `sonomill-home.txt`
+  beside it: one line with the app folder's path.
+- **`task-wrapper.ps1`**: compare the two files. If you never changed yours, replace it with the app folder's.
+- **A script that differs in one to three lines only** (a model name, a folder): Health mentions it without a warning, since
+  that is most likely your own setting. When an update changes more of the app's file, the warning comes.
+- **A script you changed on purpose**: add a comment with `sonomill: keep this copy` to it, and the check leaves it alone.
+- **`sync.ps1` and `playlist.ps1` are never named, and must not be replaced**: yours hold your playlist addresses, the app's
+  files hold a placeholder, and downloads would stop.
+
+Watch the next run (`task-out.txt` in the music folder). To go back, put the saved file back.
 
 ### If git stops on `password-resets.json` or `update-check.json`
 
@@ -217,4 +245,5 @@ simply checked again.
 ## Keeping yt-dlp current
 
 YouTube breaks old yt-dlp versions often. Docker updates it each time the scheduler starts. On Windows:
-`winget upgrade yt-dlp.yt-dlp`. With pipx: `pipx upgrade yt-dlp` if you installed it that way.
+`winget upgrade yt-dlp.yt-dlp`. With pipx: `pipx runpip sonomill install -U "yt-dlp[default,deno]"` (Sonomill uses the copy in its own
+folder before any other).

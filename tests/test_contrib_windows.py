@@ -1,6 +1,7 @@
 r"""Cleanup stage 3: the original Windows scheduled-task setup is optional and lives in contrib/windows. The built-in
 scheduler is the supported way to run Sonomill; these scripts only register Windows tasks for servers that want them."""
 import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -71,8 +72,13 @@ class ContribWindows(unittest.TestCase):
         self.assertNotIn("tempo_tags.py') 300 '--apply'", src)
 
     def test_hardware_monitor_hint_names_the_new_path(self):
-        src = (ROOT / "dashboard" / "panels" / "server_power.py").read_text(encoding="utf-8")
-        self.assertIn(r"contrib\\windows\\Register-HwMonitorTask.ps1", src)
+        sys.path[:0] = [str(ROOT), str(ROOT / "dashboard")]
+        self.addCleanup(lambda: [sys.path.remove(p) for p in (str(ROOT), str(ROOT / "dashboard"))])
+        import common
+        from panels import server_power
+        script = common.NAV / "contrib" / "windows" / "Register-HwMonitorTask.ps1"      # this install's folder, not a fixed one
+        self.assertIn(str(script), server_power.SETUP)
+        self.assertTrue((ROOT / "contrib" / "windows" / script.name).is_file())
 
 
 if __name__ == "__main__":

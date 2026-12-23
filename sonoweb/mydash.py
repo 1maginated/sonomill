@@ -17,11 +17,15 @@ step. Every section is built on its own: a broken file shows "unavailable" for t
 """
 import json
 import re
+import threading
 import time
+from concurrent import futures
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from sonoweb import settings as S
+from sonomill.core.durable import replace_retry
 
 PLATFORMS = {
     "youtube": ("YouTube", re.compile(r"^https://(www\.|m\.|music\.)?youtube\.com/playlist\?list=[A-Za-z0-9_-]{10,64}(&[A-Za-z0-9_=&-]*)?$"),
@@ -34,6 +38,10 @@ PLATFORMS = {
     "deezer": ("Deezer", re.compile(r"^https://(www\.)?deezer\.com/([a-z]{2}(-[a-z]{2})?/)?playlist/\d{1,15}/?(\?[A-Za-z0-9_=&.-]*)?$"),
                "a public Deezer playlist link like https://www.deezer.com/playlist/1234567890"),
 }
+# 23 Dec 2026 (roadmap item 52 step 2): Spotify is a choice in the form, not a platform. Spotify lets no free app read a
+# playlist, so the listener has a transfer service copy it to YouTube Music and adds the copy; it is stored and read as a
+# YouTube playlist, with "via": "spotify" so the card can say where it really comes from.
+VIA = {"spotify": ("Spotify (through YouTube)", "Spotify, through YouTube")}
 POOLS = ("default", "shared", "own")
 TEMPO_CHOICES = ("default", "mixed", "fewer", "none")   # 9 Dec 2026 (roadmap item 15): Slowed / Sped Up songs in my mixes
 VIDEO_CHOICES = ("never", "list", "mixed")              # 18 Dec 2026 (roadmap 48i step 2): long YouTube mixes (mixlist.py)
@@ -41,7 +49,7 @@ PREFS_FILE = "listener-prefs.json"
 
 
 def _users():
-    import users
+    from sonomill.core import users
     return users
 
 
@@ -141,7 +149,7 @@ def numbers(uid):
     """30 Nov 2026: the headline numbers, from the same helper the admin Listeners page uses (C:\\navidrome\\listenstats.py),
     so both pages agree: Navidrome plays for 7 days, 14 days and all time, library songs, and source songs on disk."""
     from sonomill.listening import listenstats
-    return listenstats.numbers(uid, srcmod=_srcmod())
+    return listenstats.numbers(uid, srcmod=_srcmod(), wait=False)   # 21 Dec 2026 (69): never wait on a database copy
 
 
 # ------------------------------------------------------------------------------------------------------------ taste
@@ -175,7 +183,8 @@ def taste(uid):
 # ------------------------------------------------------------------------------------------------------------ discovery
 def discovery(uid):
     """This listener's Discovery songs on trial, newest first, with the days left on each trial and any Keep / Not for me
-    they chose (20 Dec 2026, roadmap 68: picks they dropped are left out), and how past weeks went."""
+    they chose (20 Dec 2026, roadmap 68: picks they dropped are listed apart, to take back until the weekly run settles
+    them at settles_at), and how past weeks went."""
     u = _users()
     try:
         rec = u.get(uid)
@@ -191,20 +200,28 @@ def discovery(uid):
     tracks = st.get("tracks") or {}
     chosen = choices.pending(d, tracks)
     now = datetime.now().astimezone()
-    picks = []
+    said = choices.read(d)
+    picks, dropped = [], []
     for vid, t in tracks.items():
-        if t.get("status") != "trial" or not t.get("title") or chosen.get(vid) == "drop":
+        if t.get("status") != "trial" or not t.get("title"):
+            continue
+        if chosen.get(vid) == "drop":
+            dropped.append({"id": vid, "artist": t.get("artist") or "", "title": t["title"], "added": str(said[vid].get("at") or 0),
+                            "days_left": choices.days_left(t, now, trial_days), "kept": False, "hidden": True})
             continue
         picks.append({"id": vid, "artist": t.get("artist") or "", "title": t["title"], "added": str(t.get("added") or ""),
                       "days_left": choices.days_left(t, now, trial_days), "kept": chosen.get(vid) == "keep"})
     picks.sort(key=lambda p: p["added"], reverse=True)
-    for p in picks:
+    dropped.sort(key=lambda p: float(p["added"]), reverse=True)
+    for p in picks + dropped:
         p.pop("added")
+    settles = choices.settles_at(now) if dropped or picks else None
     counts = {}
     for t in tracks.values():
         s = str(t.get("status") or "?")
         counts[s] = counts.get(s, 0) + 1
     return {"on": on, "per_week": per_week, "trial_days": trial_days, "picks": picks[:40], "total_picks": len(picks),
+            "dropped": dropped[:40], "settles_at": int(settles.timestamp()) if settles else None,
             "age_s": _age(d / "state.json"), "outcomes": {k: v for k, v in counts.items() if k != "replaced"}}
 
 
@@ -233,6 +250,24 @@ def discovery_file(uid, vid):
     if f is None or f.resolve().parent != folder:
         raise ValueError("That song hasn't finished downloading yet. Try again later.")
     return str(f)
+
+
+PLAYED_S = 240              # what counts as a listen, as in Navidrome's own players: half the song, or 4 minutes
+
+
+def discovery_song(uid, vid):
+    """(Navidrome's id, seconds that count as a listen) of a pick in this listener's own library, or None while Navidrome hasn't
+    found the file yet."""
+    from sonomill.core import ndread
+    con = ndread.connect()
+    try:
+        where, args = ndread.lib_sql("m", uid, con, own_only=True)
+        rows = con.execute("select m.id, m.path, m.duration from media_file m where m.missing = 0 and m.path like ? and" + where,
+                           ("%" + str(vid) + ".mp3", *args)).fetchall()
+    finally:
+        con.close()
+    rows = [r for r in rows if re.split(r"[\\/]", r[1])[-1] == str(vid) + ".mp3"]          # "_" in an id is a wildcard to LIKE
+    return (rows[0][0], min(PLAYED_S, (rows[0][2] or 0) / 2 or PLAYED_S)) if rows else None
 
 
 # ------------------------------------------------------------------------------------------------------------ mixes
@@ -281,8 +316,7 @@ def _browser(uid):
         from sonomill.listening import ytlistens
         if not ytlistens.ENABLED:
             return None, None
-        rows = ytlistens.read_listens(uid=uid)
-        return ytlistens.now_playing(uid), (rows[-1] if rows else None)
+        return ytlistens.now_playing(uid), ytlistens.newest_listen(uid)
     except Exception:
         return None, None
 
@@ -303,7 +337,13 @@ def now(user, sub, browser=None, at=None):
     at = time.time() if at is None else at
     res = sub.call("getNowPlaying.view") or {}
     entries = (res.get("nowPlaying") or {}).get("entry") or []
-    mine = [e for e in entries if str(e.get("username") or "") == user["username"]]
+    def on(e):              # 23 Dec 2026: Navidrome keeps a paused song in its list; the admin page's rule: its length + 60 s
+        try:
+            dur, ago = float(e.get("duration") or 0), float(e.get("minutesAgo") or 0) * 60
+        except (TypeError, ValueError):
+            return True
+        return not dur or ago < dur + 60
+    mine = [e for e in entries if str(e.get("username") or "") == user["username"] and on(e)]
     if mine:
         e = min(mine, key=lambda x: int(x.get("minutesAgo") or 0))
         return {"playing": True, "id": e.get("id"), "title": e.get("title") or "", "artist": e.get("artist") or "",
@@ -344,10 +384,19 @@ def _main_name():
 
 def _srcmod():
     try:
-        import sources
+        from sonomill.fetch import sources
         return sources
     except Exception:
         return None
+
+
+def _by_role(uid, src):
+    """The owner's main or Gym on the original server, whose main sync reads those two from its own links; elsewhere every
+    playlist is alike (roadmap 73)."""
+    sm = _srcmod()
+    if uid != _users().OWNER_UID or src.get("role") not in ("main", "gym"):
+        return False
+    return not sm.managed(uid, src) if sm and hasattr(sm, "managed") else True
 
 
 def sources(uid):
@@ -363,7 +412,7 @@ def sources(uid):
         sid, plat = s.get("id"), s.get("platform") or "youtube"
         m = sm.meta(uid, sid) if sm else {}
         ids = sm.membership(uid, sid) if sm else []
-        locked = uid == u.OWNER_UID and s.get("role") in ("main", "gym")      # read by sync.ps1, removable since 30 Nov 2026
+        locked = _by_role(uid, s)                    # read by sync.ps1, removable since 30 Nov 2026
         supported = bool(sm and plat in getattr(sm, "PLATFORMS", {}))
         # 13 Dec 2026 (roadmap item 21, bug 1): one count per card. A listener source uses its accepted count (playable
         # songs, sources.accept); the owner's main and Gym use the main sync's own count file. Never read = None, and
@@ -389,18 +438,32 @@ def sources(uid):
             state = "ok" if ago < 36 * 3600 else "warn"
             songs = int(m["count"]) if isinstance(m.get("count"), int) else len(ids)
             text = "Last read %s, %d songs." % (_ago(ago), songs)
+            if ago > PROBLEM_AFTER_S and _problem(sm, m):    # one failed read in between isn't worth a word
+                state, text = "warn", text + " " + _problem(sm, m)
+        elif _problem(sm, m):                                # 23 Dec 2026: a private playlist used to say "waiting" for good
+            state, text = "bad", _problem(sm, m)
         else:
             state, text = "waiting", "Waiting for the first read (every few minutes)."
         if not locked and sm and ids and supported and hasattr(sm, "_on_disk"):
-            try:
-                on_disk = sum(1 for v in ids if sm._on_disk(v))
-            except Exception:
-                on_disk = None
-        out.append({"id": sid, "platform": plat, "platform_name": PLATFORMS.get(plat, (plat,))[0],
-                    "name": s.get("name") or ("Main playlist" if s.get("role") == "main" else sid),
+            from sonomill.listening import listenstats
+            on_disk = listenstats.on_disk(sm, ids)
+        out.append({"id": sid, "platform": plat,
+                    "platform_name": VIA[s["via"]][1] if s.get("via") in VIA else PLATFORMS.get(plat, (plat,))[0],
+                    "name": s.get("name") or {"main": "Main playlist", "gym": "Gym"}.get(s.get("role"), sid),
                     "role": s.get("role"), "songs": songs, "downloaded": on_disk,
                     "state": state, "text": text, "removable": True, "main_sync": locked})
     return out
+
+
+PROBLEM_AFTER_S = 6 * 3600
+
+
+def _problem(sm, m):
+    """Why the newest read failed, in plain words, or "" (sources.note_problem writes it, an accepted read clears it)."""
+    p = m.get("problem")
+    if not isinstance(p, dict) or not hasattr(sm, "problem_text"):
+        return ""
+    return sm.problem_text(p.get("why"))
 
 
 def _ago(s):
@@ -419,11 +482,15 @@ def _fresh():
     for c in ("_cache", "_scache"):
         if isinstance(getattr(u, c, None), dict):
             getattr(u, c)["key"] = None
+    with _HOME_LOCK:                                 # what Home kept may show the playlist or choice from before the write
+        _HOME["gen"] += 1
+        _HOME["runs"].clear(); _HOME["kept"].clear()
 
 
 def _admin():
     import importlib.util
-    f = Path(_users().__file__).resolve().parent / "users-admin.py"
+    import sonomill.accounts
+    f = Path(sonomill.accounts.__file__).with_name("admin.py")   # in the package: a pipx or Docker home folder has no sonomill/ of its own
     spec = importlib.util.spec_from_file_location("users_admin_sonoweb", f)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
@@ -441,8 +508,11 @@ def add_source(uid, platform, link, name, dry=False):
     cfg = S.dash()
     if not cfg["self_sources"]:
         raise ValueError("Adding playlists yourself is switched off on this server. Ask the admin.")
+    via = platform if platform in VIA else ""
+    if via:
+        platform = "youtube"
     if platform not in PLATFORMS:
-        raise ValueError("Pick YouTube, SoundCloud, Bandcamp or Deezer.")
+        raise ValueError("Pick YouTube, Spotify, SoundCloud, Bandcamp or Deezer.")
     label, rx, hint = PLATFORMS[platform]
     link = str(link or "").strip()
     if not rx.match(link):
@@ -451,6 +521,9 @@ def add_source(uid, platform, link, name, dry=False):
             svc = playlist_sync.parse_link(link)[0]
         except Exception:
             svc = None
+        if svc == "spotify":
+            raise ValueError("That's the Spotify link. Paste the link of the copy on YouTube Music instead." if via else
+                             playlist_sync.NOT_YET[svc] + " Pick Spotify under Where from for the steps.")
         if svc in getattr(playlist_sync, "NOT_YET", {}):
             raise ValueError(playlist_sync.NOT_YET[svc] + " Deezer playlists work today.")
         raise ValueError("Use %s." % hint)
@@ -486,6 +559,7 @@ def add_source(uid, platform, link, name, dry=False):
         import sonopaths
         if any(f.stem.lower() == shown.lower() for f in Path(str(sonopaths.LIB)).glob("*.m3u8")):
             raise ValueError("A list called %s already exists in your library. Pick another name." % shown)
+    reads = platform in getattr(sm, "PLATFORMS", {})          # 23 Dec 2026: Deezer said "once the sync is on" though it is read
     if dry:
         if owner_yt:
             return ("Add '%s'? From the next 8-minute syncs it is read with your YouTube cookies (a few songs per run), its "
@@ -493,21 +567,27 @@ def add_source(uid, platform, link, name, dry=False):
         if platform == "youtube":
             return ("Add '%s'? Sonomill reads it every few minutes and downloads a few new songs each time into your library. "
                     "It must be public or unlisted." % name)
+        if reads:
+            return ("Add '%s'? Sonomill reads its song list every few minutes, finds each song on YouTube Music and downloads a "
+                    "few new ones each time. It must be public." % name)
         return "Save '%s'? %s playlists are read once the server's %s sync is on for listeners." % (name, label, label)
     sec.setdefault(uid, {}).setdefault("sources", {})[sid] = link      # the link first, so a source never exists without one
     A._save(u.SECRETS, sec, True, "source %s for %s (listener page)" % (sid, uid))
-    srcs.append({"platform": platform, "id": sid, "role": "extra", "cookies": owner_yt, "name": name})
+    srcs.append(dict({"platform": platform, "id": sid, "role": "extra", "cookies": owner_yt, "name": name},
+                     **({"via": via} if via else {})))
     A._save(u.CONFIG, raw, True, "add source %s for %s (listener page)" % (sid, uid))
     _fresh()
     if platform == "youtube":
         return "Added %s. It's read within a few minutes, then its songs arrive a few at a time." % name
+    if reads:
+        return "Saved %s. It's read within a few minutes, then its songs arrive a few at a time." % name
     return "Saved %s. %s playlists are read once the server's %s sync is on for listeners." % (name, label, label)
 
 
 def remove_question(uid, src):
     """The confirmation sentence for removing one source (also used by the admin Listeners page's wording)."""
     name = src.get("name") or {"main": "main", "gym": "Gym"}.get(src.get("role"), src.get("id"))
-    if uid == _users().OWNER_UID and src.get("role") in ("main", "gym"):
+    if _by_role(uid, src):
         return ("Remove your %s playlist? The main playlist sync stops reading it from its next run; a run already going "
                 "finishes first. %s Nothing is deleted: songs that only this playlist held become prune candidates, moved "
                 "only if you later approve a prune dry run. To undo, add the playlist link again here." % (
@@ -534,7 +614,7 @@ def remove_source(uid, sid, dry=False):
     if ((sec.get(uid) or {}).get("sources") or {}).pop(sid, None) is not None:
         A._save(u.SECRETS, sec, True, "drop source %s for %s (listener page)" % (sid, uid))
     _fresh()
-    if uid == u.OWNER_UID and src.get("role") in ("main", "gym"):
+    if _by_role(uid, src):
         return "Removed your %s playlist. The main sync stops reading it from its next run." % (
             "main" if src.get("role") == "main" else "Gym")
     return "Stopped reading %s. Its songs stay in your app." % (src.get("name") or sid)
@@ -571,7 +651,7 @@ def _tempo_prefs(uid):
     daily-mixes.py reads the same file (users.state_dir()/listener-prefs.json)."""
     p = (_read_json(_prefs_file(uid), {}) or {}).get("tempo_in_mixes")
     try:
-        import mixplan
+        from sonomill.mixes import plan as mixplan
         import sonopaths
         from sonomill.audio import tempo_tags
         st = tempo_tags.settings(mixplan.read_config(sonopaths.CONFIG_FILE))
@@ -586,8 +666,8 @@ def _video_prefs(uid):
     video_asked is False until they pick, so Home asks them once (owner, 18 Dec 2026: each listener decides)."""
     p = (_read_json(_prefs_file(uid), {}) or {}).get("video_mixes")
     try:
-        import mixlist
-        import mixplan
+        from sonomill.mixes import video_mixes as mixlist
+        from sonomill.mixes import plan as mixplan
         import sonopaths
         default = mixlist.video_default(mixplan.read_config(sonopaths.CONFIG_FILE))
     except Exception:
@@ -609,7 +689,7 @@ def save_prefs(uid, changes):
         f.parent.mkdir(parents=True, exist_ok=True)
         tmp = f.with_name(f.name + ".tmp")
         tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
-        tmp.replace(f)
+        replace_retry(tmp, f)
         msgs.append("starting picks")
     if "tempo_in_mixes" in changes:
         v = str(changes["tempo_in_mixes"])
@@ -621,7 +701,7 @@ def save_prefs(uid, changes):
         f.parent.mkdir(parents=True, exist_ok=True)
         tmp = f.with_name(f.name + ".tmp")
         tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
-        tmp.replace(f)
+        replace_retry(tmp, f)
         msgs.append("slowed versions")
     if "video_mixes" in changes:
         v = str(changes["video_mixes"])
@@ -633,7 +713,7 @@ def save_prefs(uid, changes):
         f.parent.mkdir(parents=True, exist_ok=True)
         tmp = f.with_name(f.name + ".tmp")
         tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
-        tmp.replace(f)
+        replace_retry(tmp, f)
         msgs.append("YouTube mixes")
     if "discovery" in changes or "discovery_per_week" in changes:
         if uid == u.OWNER_UID:
@@ -663,20 +743,103 @@ def save_prefs(uid, changes):
 
 
 # ------------------------------------------------------------------------------------------------------------ all
-def overview(user, sub=None):
-    """Everything the Home tab shows, each part on its own so one broken file never blanks the page."""
+# 22 Dec 2026 (roadmap 69): Home's first answer never waits long for a slow part. These parts can be slow (Navidrome, or a
+# library on a slow disk); one that isn't ready after FIRST_ANSWER_S comes from the last good copy, or as {"loading": True}, and
+# is named in "late". The page draws what it has and asks for the late parts, which join the read that is already running.
+LATE = ("now", "mixes", "numbers", "sources")
+FIRST_ANSWER_S = 0.4
+KEPT_S = {"now": 120}                                # how old a copy may be shown while the real one loads; others: a day
+JOIN_S = 30                                          # a read that finished this recently answers the page's second question
+_HOME_LOCK = threading.Lock()
+_HOME = {"gen": 0, "runs": {}, "kept": {}}           # runs, kept: (uid, Navidrome id, part) -> the read / (time, last good value)
+
+
+def _one(fn):
+    t = time.perf_counter()
+    try:
+        got = fn()
+    except Exception as e:                           # noqa: BLE001  shown as "unavailable" on that card only
+        got = {"error": "Couldn't read this right now (%s)." % type(e).__name__}
+    return got, round((time.perf_counter() - t) * 1000, 1)
+
+
+def _run(pool, key, fn, joined=False):
+    """Start one late part, or join the same listener's read of it when that one still runs (joined: or just finished), so
+    pressing refresh while Navidrome hangs never stacks up reads. -> Future of (value, milliseconds)."""
+    with _HOME_LOCK:
+        run = _HOME["runs"].get(key)
+        if run and (not run["f"].done() or (joined and time.time() - run["end"] < JOIN_S)):
+            return run["f"]
+        gen, run = _HOME["gen"], {"end": 0.0}
+
+        def work():
+            got = _one(fn)
+            with _HOME_LOCK:
+                run["end"] = time.time()
+                if gen == _HOME["gen"] and not (isinstance(got[0], dict) and "error" in got[0]):
+                    _HOME["kept"][key] = (run["end"], got[0])
+            return got
+        run["f"] = pool.submit(work)
+        _HOME["runs"][key] = run
+        return run["f"]
+
+
+def _late_parts(user, sub):
     uid = user["uid"]
-    out = {"name": user.get("name") or user["username"]}
-    parts = [("numbers", lambda: numbers(uid)), ("stats", lambda: stats(uid)), ("taste", lambda: taste(uid)), ("discovery", lambda: discovery(uid)),
-             ("sources", lambda: sources(uid)), ("prefs", lambda: prefs(uid))]
+    parts = {"numbers": lambda: numbers(uid), "sources": lambda: sources(uid)}
     if sub is not None:
-        parts.append(("mixes", lambda: mixes(user, sub)))
-        parts.append(("now", lambda: now(user, sub)))
-    for key, fn in parts:
+        parts.update(mixes=lambda: mixes(user, sub), now=lambda: now(user, sub))
+    return parts
+
+
+def late(user, sub, keys, timing=None):
+    """The parts Home's first answer named as late, once they are there: {part: value}."""
+    parts = {k: fn for k, fn in _late_parts(user, sub).items() if k in keys}
+    return _gather(user, parts, {}, timing, None, joined=True)[0]
+
+
+def _gather(user, slow, quick, timing, wait, joined=False):
+    """-> ({part: value}, the parts still loading after `wait` seconds). wait None = wait for all of them."""
+    start, out, behind = time.perf_counter(), {}, []
+    pool = ThreadPoolExecutor(max_workers=max(1, len(slow)))
+    try:
+        runs = {k: _run(pool, (user["uid"], user.get("id"), k), fn, joined) for k, fn in slow.items()}
+    finally:
+        pool.shutdown(wait=False)                    # a read that is late goes on; its threads end with it
+    for key, fn in quick.items():
+        out[key], ms = _one(fn)
+        if timing is not None:
+            timing[key] = ms
+    for key, f in runs.items():
         try:
-            out[key] = fn()
-        except Exception as e:                       # noqa: BLE001  shown as "unavailable" on that card only
-            out[key] = {"error": "Couldn't read this right now (%s)." % type(e).__name__}
+            left = None if wait is None else max(0.0, start + wait - time.perf_counter())
+            out[key], ms = f.result(timeout=left)
+        except futures.TimeoutError:
+            behind.append(key)
+            ms = round((time.perf_counter() - start) * 1000, 1)
+            with _HOME_LOCK:
+                at, value = _HOME["kept"].get((user["uid"], user.get("id"), key), (0, None))
+            fresh = value is not None and time.time() - at < KEPT_S.get(key, 86400)
+            out[key] = value if fresh else {"loading": True}
+        if timing is not None:
+            timing[key] = ms
+    if timing is not None:
+        timing["total"] = round((time.perf_counter() - start) * 1000, 1)
+    return out, behind
+
+
+def overview(user, sub=None, timing=None, wait=None):
+    """Everything the Home tab shows, each part on its own so one broken file never blanks the page. timing: a dict that
+    gets each part's milliseconds and the whole's as "total" (21 Dec 2026, roadmap 69: sent as Server-Timing, logged when
+    the whole is slow). wait: seconds to wait for the parts that can be slow (LATE above); None = until all are there."""
+    uid = user["uid"]
+    quick = {"stats": lambda: stats(uid), "taste": lambda: taste(uid), "discovery": lambda: discovery(uid), "prefs": lambda: prefs(uid)}
+    out = {"name": user.get("name") or user["username"]}
+    got, behind = _gather(user, _late_parts(user, sub), quick, timing, wait)
+    out.update(got)
+    if behind:
+        out["late"] = behind
     out["platforms"] = [{"id": k, "name": v[0]} for k, v in PLATFORMS.items()]
+    out["platforms"][1:1] = [{"id": k, "name": v[0]} for k, v in VIA.items()]
     out["self_sources"] = S.dash()["self_sources"]
     return out

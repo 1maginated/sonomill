@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 def _increment(path, count):
-    from config_lock import lock_config
+    from sonomill.core.config_lock import lock_config
 
     for _ in range(count):
         with lock_config(path):
@@ -42,7 +42,7 @@ class ReadRetryTest(unittest.TestCase):
     """BUG-11 (7 Dec 2026): a brief PermissionError while another process replaces config.json is retried."""
     def test_transient_permission_error_is_retried(self):
         from unittest import mock
-        import config_lock
+        from sonomill.core import config_lock
         import sonopaths
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "config.json"

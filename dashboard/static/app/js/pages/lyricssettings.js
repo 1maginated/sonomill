@@ -48,11 +48,11 @@ function nowHtml(d) {
   const want = s.engine === 'whisper' ? 'whisper' : 'qwen';
   const ready = e[want] || e[want === 'qwen' ? 'whisper' : 'qwen'];
   const missing = s.transcribe_on && !ready;
-  return `<p class="ly-lead">${esc(lines.join(' '))}</p>
+  return `<div class="set-split"><div><p class="ly-lead">${esc(lines.join(' '))}</p>
     ${d.venv ? '<p class="ly-need">Transcription runs in its own Python (the <code>lyrics-venv</code> folder in the AI folder), so the list below may not match what it has.</p>' : ''}
     ${missing ? `<p class="ly-need"><b>No transcription engine is installed on this server.</b> Run <code>${esc(INSTALL[want])}</code>, then the next nightly run starts.</p>` : ''}
-    <ul class="ly-engines" aria-label="Installed engines">${[['qwen', 'Qwen3-ASR'], ['whisper', 'Whisper'], ['demucs', 'Voice separation'], ['sentence_transformers', 'Lyrics vectors without LM Studio']]
-      .map(([k, t]) => `<li><span class="ly-mark" aria-hidden="true">${e[k] ? '✓' : '–'}</span><span>${esc(t)}</span><span class="muted">${e[k] ? 'installed' : `not installed: <code>${esc(INSTALL[k])}</code>`}</span></li>`).join('')}</ul>`;
+    </div><ul class="ly-engines" aria-label="Installed engines">${[['qwen', 'Qwen3-ASR'], ['whisper', 'Whisper'], ['demucs', 'Voice separation'], ['sentence_transformers', 'Lyrics vectors without LM Studio']]
+      .map(([k, t]) => `<li><span class="ly-mark" aria-hidden="true">${e[k] ? '✓' : '–'}</span><span>${esc(t)}</span><span class="muted">${e[k] ? 'installed' : `not installed: <code>${esc(INSTALL[k])}</code>`}</span></li>`).join('')}</ul></div>`;
 }
 
 function numberRow(d, draft, k) {
@@ -68,7 +68,7 @@ function check(id, on, title, sub) {
 function formHtml(d, draft) {
   const changed = !same(draft, d.settings);
   const t = draft.transcribe_on, sim = draft.similarity_on;
-  return `
+  return `<div class="cs-two">
     <div class="cs-block"><h4>Transcribe lyrics</h4>
       ${check('ly-t-on', t, 'Write lyrics for songs that have none', t
         ? 'Each night, songs with no lyrics from any site get words from the singing itself. Real lyrics always replace them.'
@@ -103,6 +103,7 @@ function formHtml(d, draft) {
         </div>
         <p class="sx-foot">At 0 the vectors are made but not used. Run <code>python -m sonomill.lyrics.evaluate</code> to see which share predicts your next day's songs best before raising it. Songs without lyrics are never pushed down.</p>
       </div>
+    </div>
     </div>
     <div class="cs-actions"><button type="button" class="btn pri" id="ly-save" ${changed ? '' : 'disabled'}>Save</button>
       <button type="button" class="btn" id="ly-reset" ${changed ? '' : 'disabled'}>Undo changes</button></div>`;

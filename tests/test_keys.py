@@ -12,7 +12,7 @@ for p in (ROOT / "dashboard", ROOT / "dashboard" / "panels"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import sonokeys as K  # noqa: E402
+from sonomill.core import sonokeys as K  # noqa: E402
 
 SECRET = "0123456789abcdef0123456789ab3456"
 ENV_KEYS = ["SONO_" + k.upper() for k in K.SERVICES] + ["SONO_YTDLP_COOKIES"]
@@ -93,10 +93,11 @@ class Store(_Tmp):
 
     def test_ai_key_goes_only_to_the_configured_service(self):
         K.set_value("ai_api_key", SECRET)
-        with mock.patch("sonopaths.llm_base", return_value="https://openrouter.example/api/v1"):
+        with mock.patch.dict("sonopaths.CFG", {"ai_backend": "openai", "ai_url": "https://openrouter.example/api/v1"}):
             self.assertEqual(K.llm_headers("https://openrouter.example/api/v1/chat/completions"), {"Authorization": "Bearer " + SECRET})
             self.assertEqual(K.llm_headers("http://192.168.1.20:1234/v1/chat/completions"), {})
             self.assertEqual(K.llm_headers("https://openrouter.example.evil/v1"), {})
+        self.assertEqual(K.llm_headers("http://127.0.0.1:1234/v1/chat/completions"), {})   # LM Studio needs no key (21 Dec)
 
 
 class _Ctx:
@@ -173,7 +174,7 @@ class NoBuiltInContact(unittest.TestCase):
         self.assertEqual(cfg["sources"]["musicbrainz_contact"], "")
 
     def test_extsources_user_agent_uses_sonokeys(self):
-        import extsources as E
+        from sonomill.fetch import extsources as E
         with mock.patch.object(K, "get", return_value=""):
             self.assertIn(K.PROJECT_URL, E._user_agent({"musicbrainz_contact": "no-contact"}))
             self.assertIn("me@example.org", E._user_agent({"musicbrainz_contact": "me@example.org"}))

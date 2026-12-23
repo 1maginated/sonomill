@@ -9,7 +9,6 @@ import { icon } from '../ui/icon.js';
 import { statusPill } from '../ui/pill.js';
 import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/confirm.js';
-import { tempoSection, mountTempo } from './tempotags.js';
 import { section, bodyOf, metaOf, unavailable, waiting, tickWaits, seg, wireSeg, ago, num, plural } from '../ui/sections.js';
 
 const URL_ACT = a => '/api/action/activity/' + a;
@@ -76,12 +75,11 @@ export function mount(root) {
     ${section({ id: 'at', ic: 'activity', title: 'Activity tags', cls: 'full',
       sub: 'Labels for what people do while listening, like Gym, Study or Run. Each one learns from songs you pick and goes into the Genre field.', body: waiting('Loading') })}
     ${section({ id: 'ate', ic: 'sliders', title: 'Add a tag', cls: 'full', body: '' })}
-    ${tempoSection()}</div>`;
+    <p class="sx-foot full">Slowed, Sped Up and Nightcore are tagged automatically from the song title. They are on <a href="#/library">Library > Tagging</a>.</p></div>`;
   const body = bodyOf(root, 'at'), meta = metaOf(root, 'at');
   const edSec = root.querySelector('#sx-ate'), ed = bodyOf(root, 'ate'), edTitle = root.querySelector('#sx-ate-t'), edSub = root.querySelector('#sx-ate-s');
   edSec.hidden = true;
   const stopW = tickWaits(root);
-  const stopTempo = mountTempo(root);
 
   async function load() {
     try {
@@ -101,7 +99,7 @@ export function mount(root) {
     meta.textContent = lr && lr.time ? (lr.applied ? 'last run ' : 'last preview ') + ago(Date.now() / 1000 - lr.time) : 'not run yet';
     const list = d.tags.length
       ? `<ul class="at-list">${d.tags.map(t => row(t, d.library, d.preview)).join('')}</ul>`
-      : '<p class="calm">No activity tags yet. Add one, give it a playlist or about ten songs that fit, and tonight’s run finds the rest.</p>';
+      : '<p class="calm">No activity tags yet. Add one, give it a playlist or about ten songs that fit, and tonight’s run ' + (d.sound_note ? 'tags those songs.</p>' : 'finds the rest.</p>');
     const pv = d.preview_running ? `<span class="at-pv" role="status"><span class="spin" aria-hidden="true"></span> Preview running. It changes no files.</span>`
       : (d.preview && d.preview.time ? `<span class="at-pv faint">Preview ${esc(ago(Date.now() / 1000 - d.preview.time))}</span>` : '');
     body.innerHTML = `${list}
@@ -111,7 +109,7 @@ export function mount(root) {
         <button type="button" class="btn" data-preview ${d.preview_running || !d.tags.length ? 'disabled' : ''}>${icon('search')} Preview changes</button>${pv}
       </div>
       <p class="sx-foot">The nightly run adds the tag to songs that sound like the examples and removes it only from songs it tagged itself. Tags typed by hand stay.
-        A tag needs ${d.limits.min_examples} examples before it finds more songs.</p>`;
+        A tag needs ${d.limits.min_examples} examples before it finds more songs.</p>${d.sound_note ? `<p class="sx-foot"><b>Only your examples get the tag for now.</b> Finding more songs: ${esc(d.sound_note.charAt(0).toLowerCase() + d.sound_note.slice(1))}</p>` : ''}`;
   }
 
   // ---- editor ----
@@ -263,7 +261,7 @@ export function mount(root) {
   root.addEventListener('keydown', onKey);
   load();
   return () => {
-    alive = false; clearTimeout(poll); clearTimeout(undoT); clearTimeout(searchT); stopW(); stopTempo();
+    alive = false; clearTimeout(poll); clearTimeout(undoT); clearTimeout(searchT); stopW();
     root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit);
     root.removeEventListener('input', onInput); root.removeEventListener('keydown', onKey);
   };

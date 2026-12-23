@@ -8,22 +8,22 @@ Safety model (as promised in recommend.py's report):
   * Writes no music file, tag or Navidrome database row directly: it only calls Navidrome's own playlist API (createPlaylist / deletePlaylist).
   * The login is read from the ND_USER / ND_PASS environment variables (or --nd-user/--nd-pass); the password is never printed or saved.
   * Refuses a recommendation file older than 36 h (run recommend.py first).
-Usage:  python recommend_apply.py            (dry run)
-        python recommend_apply.py --apply    (write the three playlists)
-        python recommend_apply.py --remove   (delete the [Brain] playlists; with --apply semantics: dry run unless --apply)"""
+Usage:  python -m sonomill.discovery.recommend_apply            (dry run)
+        python -m sonomill.discovery.recommend_apply --apply    (write the three playlists)
+        python -m sonomill.discovery.recommend_apply --remove   (delete the [Brain] playlists; with --apply semantics: dry run unless --apply)"""
 import sonomill.discovery  # noqa: F401,E402  (puts the app folder on the import path)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import argparse, hashlib, json, os, secrets, sys, time, urllib.parse, urllib.request
 from datetime import datetime
 from pathlib import Path
 
-import digest
+from sonomill.listening import digest
 
 PREFIX = "[Brain] "
-import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
+from sonomill.core import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
 DATA = _users.state_dir() / "recommendation-dry-run.json"
 SNAPS = _users.state_dir() / "playlist-snapshots"
-KEYFILE = Path(str(_sp.NAV / r"navidrome-login.key"))   # created by set-nd-login.ps1; *.key is git-ignored
+KEYFILE = Path(str(_sp.NAV / r"navidrome-login.key"))   # created by set-nd-login.py; *.key is git-ignored
 LANES = {"for_you_now": "For you now", "hidden_in_your_library": "Hidden in your library", "try_the_edge": "Try the edge"}
 
 
@@ -77,13 +77,14 @@ def main():
     age = (time.time() - float(g)) / 3600 if isinstance(g, (int, float)) or str(g).replace(".", "").isdigit() else \
         (datetime.now() - datetime.fromisoformat(str(g).split("+")[0].replace("Z", "")[:19])).total_seconds() / 3600 if g else 0
     if not a.remove and age > a.max_age_hours:
-        sys.exit("Refused: the recommendations are %.0f h old (limit %.0f h). Run: python C:\\navidrome\\recommend.py" % (age, a.max_age_hours))
+        sys.exit("Refused: the recommendations are %.0f h old (limit %.0f h). Run: python -m sonomill.discovery.recommend" % (age, a.max_age_hours))
     lanes = {} if a.remove else plan_lanes(data)
     print("MODE:", "APPLY" if a.apply else "DRY RUN (nothing will be written)", "|", "remove" if a.remove else "write", "[Brain] playlists")
     for lane, (name, ids, miss) in lanes.items():
         print("  %-34s %2d songs%s" % (name, len(ids), ("  (%d not found in Navidrome: %s)" % (len(miss), "; ".join(m[:40] for m in miss[:3]))) if miss else ""))
     if not a.apply: print("\nDry run only. Add --apply to write (needs ND_USER and ND_PASS)."); return
-    import users as _users, nd_admin
+    from sonomill.core import users as _users
+    from sonomill.accounts import navidrome as nd_admin
     if _users.current() != _users.OWNER_UID:   # 21 Nov 2026: owner-only tool; listeners' lists come from curator_apply.py
         sys.exit("recommend_apply.py writes only the owner's [Brain] lists; nothing was written for %s." % _users.current())
     user, pw = a.nd_user or os.environ.get("ND_USER"), a.nd_pass or os.environ.get("ND_PASS")
@@ -91,7 +92,7 @@ def main():
         user, pw = nd_admin.admin_login() or (None, None)
     if not user or not pw:
         if a.if_login:
-            print("skipped: no Navidrome login yet (run C:\\navidrome\\set-nd-login.ps1 once to enable the nightly refresh). Nothing was written."); return
+            print("skipped: no Navidrome login yet (run python -m sonomill.accounts.set_login once to enable the nightly refresh). Nothing was written."); return
         sys.exit("No Navidrome login: set ND_USER and ND_PASS (or use --nd-user/--nd-pass). Nothing was written.")
     nd = ND(a.nd_url, user, pw); nd.call("ping")
     existing = nd.playlists()

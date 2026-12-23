@@ -59,7 +59,7 @@ class AdminReach(unittest.TestCase):                       # SEC-10
         self.assertFalse(SW.admin_reach_ok(TAIL, "203.0.113.9", H(Host=TS, Tailscale_User_Login="me@example.com")))
 
     def test_direct_tailnet_peer(self):
-        self.assertTrue(SW.admin_reach_ok(TAIL, "100.70.1.2", H(Host="100.70.113.119:4541")))
+        self.assertTrue(SW.admin_reach_ok(TAIL, "100.70.1.2", H(Host="100.64.0.19:4541")))
         self.assertFalse(SW.admin_reach_ok(TAIL, "192.168.1.5", H(Host="192.168.1.10:4541")))
 
     def test_xff_is_never_believed(self):
@@ -138,6 +138,7 @@ class Dashboard(unittest.TestCase):                        # SEC-03, SEC-04
     @classmethod
     def setUpClass(cls):
         import server as D
+        D.LOG = D.Path(D.os.devnull)   # not the real dashboard.log of the folder the tests run in
         cls.D = D
 
     def test_git_routes_are_gone(self):
@@ -158,7 +159,7 @@ class Dashboard(unittest.TestCase):                        # SEC-03, SEC-04
 
 class BoxErrors(unittest.TestCase):                        # SEC-06
     def run_job(self, exc):
-        import playlistbox
+        from sonomill.mixes import playlistbox
         def planner(*a, **k):
             raise exc
         b = playlistbox.JobBoard(planner=planner)

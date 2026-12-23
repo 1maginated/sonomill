@@ -12,14 +12,19 @@
 // - A phone picture: screens up to 720 px wide show it when "Your picture" is the wallpaper (--wall-m, style.css).
 // - The five colours picked from the wallpaper are tokens --tone-1 .. --tone-5 (with data-tones on <html>), used for the
 //   glass edge, the focus ring and a light card wash only (style.css). Never the brand red.
-// - 20 Dec 2026 (roadmap 59): in light mode the white wash over the wallpaper is only as strong as the picture needs.
-//   scrimA() reads the picture's darker parts and sets --scrim-a (style.css), so a bright picture keeps its colours and
-//   a dark one still gets enough white behind the page's dark text.
+// - 23 Dec 2026 (roadmap 59): the picture itself is shown as it is. Until then a wash over the whole picture made the words on
+//   it readable, and any picture a little brighter than "mostly dark" got up to 52% white while the built-in ones got 0 to 21%.
+//   Now fit() works out, from the part this screen shows, whether white or near-black words read better on it, how strong the
+//   small backing right behind those words has to be (often none), and how full the glass cards' fill has to be. Each strength
+//   follows the picture smoothly. Dark mode dims every picture the same.
 // No inline styles: the page's CSP allows style-src 'self' only, so values go through element.style.setProperty.
 "use strict";
 (function () {
   const BASEKEY = "sono.look", WHO = "sono.look.who", root = document.documentElement;
-  const WALLS = { none: "Plain", dusk: "Dusk", fern: "Fern", city: "Night city" };
+  // 21 Dec 2026 (roadmap 59 part 2): every built-in wallpaper is drawn by tools/wallpapers.py. Dusk, Fern and Night city were
+  // redrawn on 22 Dec under the names they had, so a look saved with one of them shows the new drawing.
+  const WALLS = { none: "Plain", "orbit-night": "Orbit, ink", "orbit-paper": "Orbit, paper", "groove-kiln": "Groove, kiln",
+    "groove-rose": "Groove, rose", dusk: "Dusk", fern: "Fern", city: "Night city" };
   const DEF = { theme: "auto", wall: "none", glass: 60, large: false, calm: false };
   const NOACCT = { enabled: true, keep: false, desktop: null, mobile: null };
   let L = Object.assign({}, DEF), own = "", ownM = "", who = "", KEY = "", OWN = "", OWNM = "", ACCT = "";
@@ -69,21 +74,43 @@
     }
     root.toggleAttribute("data-tones", pick.length > 0);
   }
-  // How much white the light-mode wash needs (0.08 to 0.58), from the picture's pixels [r, g, b, ...]: enough that the
-  // darker parts (the 30th percentile of relative luminance, WCAG's formula) reach SCRIM_TARGET under the wash, which
-  // keeps the page's near-black text above 4.5:1 there. A bright picture gets the least; the old fixed wash was 0.30.
-  const SCRIM_TARGET = 0.26, SCRIM_MIN = 0.08, SCRIM_MAX = 0.58;
-  function scrimA(px) {
+  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  // [x, y, width, height] of the part of a w by h picture that `center / cover` shows on a W by H screen.
+  function shown(w, h, W, H) {
+    if (!(w > 0 && h > 0 && W > 0 && H > 0)) return [0, 0, w || 1, h || 1];
+    const k = Math.min(w / W, h / H), sw = W * k, sh = H * k;
+    return [(w - sw) / 2, (h - sh) / 2, sw, sh];
+  }
+  // Everything below reads at 4.5:1 or better (WCAG). `over` is laid on each pixel the way a browser mixes it: in screen values.
+  const mix = (p, over, a) => over.map((o, i) => a * o + (1 - a) * p[i]);
+  const lumOf = (p) => 0.2126 * lin(p[0]) + 0.7152 * lin(p[1]) + 0.0722 * lin(p[2]);
+  // The least strength (0 to 1, in hundredths) of a layer `over` that makes `text` read on this share of the picture's pixels.
+  function strength(px, text, over, share) {
+    const t = lumOf(text), dark = t < 0.18, edge = dark ? 4.5 * (t + 0.05) - 0.05 : (t + 0.05) / 4.5 - 0.05;
+    const reads = (a) => px.filter((p) => { const l = lumOf(mix(p, over, a)); return dark ? l >= edge : l <= edge; }).length >= share * px.length;
+    let lo = 0, hi = 100;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (reads(m / 100)) hi = m; else lo = m + 1; }
+    return lo / 100;
+  }
+  // The same colours are in style.css: the words, their backing (WORD_*), the dark wash (DIM, .30 at the top) and the cards.
+  const INK = [21, 21, 21], WHITE = [255, 255, 255], WORD_LIGHT = [244, 244, 244], DIM = [12, 12, 14], DIM_A = 0.30;
+  const ON_WALL = 0.85, ON_CARD = 0.75;        // the cards blur the picture behind them, so its few darkest or lightest spots even out
+  function fit(px) {
     if (!px || !px.length) return null;
-    const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-    const lum = px.map((p) => 0.2126 * lin(p[0]) + 0.7152 * lin(p[1]) + 0.0722 * lin(p[2])).sort((a, b) => a - b);
-    const L = lum[Math.floor(lum.length * 0.3)];
-    const a = L >= SCRIM_TARGET ? SCRIM_MIN : (SCRIM_TARGET - L) / (1 - L);
-    return Math.round(Math.max(SCRIM_MIN, Math.min(SCRIM_MAX, a)) * 100) / 100;
+    const night = px.map((p) => mix(p, DIM, DIM_A));
+    const ink = strength(px, INK, WORD_LIGHT, ON_WALL), white = strength(px, WHITE, DIM, ON_WALL);
+    return { white: white < ink, words: Math.min(white, ink), wordsDark: strength(night, [241, 241, 241], DIM, ON_WALL),
+      card: Math.max(0.42, strength(px, [71, 71, 71], WHITE, ON_CARD)), cardDark: Math.max(0.46, strength(night, [166, 170, 176], [34, 32, 32], ON_CARD)) };
+  }
+  const FIT = { "--word-a": "words", "--word-dark-a": "wordsDark", "--card-a": "card", "--card-dark-a": "cardDark" };
+  function setFit(f) {                         // without one (a picture the browser can't read) style.css keeps a plain wash
+    for (const n in FIT) if (f) root.style.setProperty(n, String(f[FIT[n]])); else root.style.removeProperty(n);
+    root.toggleAttribute("data-wall-read", !!f);
+    root.toggleAttribute("data-wall-dark", !!f && f.white);
   }
   function tint(url) {
     const seq = ++tintSeq;
-    if (!url) { root.style.removeProperty("--tint"); root.style.removeProperty("--scrim-a"); tones([]); return; }
+    if (!url) { root.style.removeProperty("--tint"); setFit(null); tones([]); return; }
     const img = new Image();
     img.onload = () => {
       if (seq !== tintSeq) return;                   // the wallpaper changed again while this one loaded
@@ -92,7 +119,11 @@
         const x = c.getContext("2d"); x.drawImage(img, 0, 0, 24, 16);
         const d = x.getImageData(0, 0, 24, 16).data, px = [];
         for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2], d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11]);
-        root.style.setProperty("--scrim-a", String(scrimA(px)));
+        // the words are judged on the part this screen shows: a phone sees the middle third of a wide picture
+        x.drawImage(img, ...shown(img.naturalWidth, img.naturalHeight, window.innerWidth, window.innerHeight), 0, 0, 24, 16);
+        const v = x.getImageData(0, 0, 24, 16).data, seen = [];
+        for (let i = 0; i < v.length; i += 4) seen.push([v[i], v[i + 1], v[i + 2]]);
+        setFit(fit(seen));
         px.sort((a, b) => b[3] - a[3]);
         const top = px.slice(0, Math.ceil(px.length / 3)), avg = (k) => Math.round(top.reduce((s, p) => s + p[k], 0) / top.length);
         root.style.setProperty("--tint", `rgb(${avg(0)} ${avg(1)} ${avg(2)})`);
@@ -102,7 +133,7 @@
         document.querySelectorAll("[data-swatches]").forEach((el) => {
           el.replaceChildren(...pick.map((p) => { const i = document.createElement("i"); i.style.setProperty("background", `rgb(${p[0]} ${p[1]} ${p[2]})`); return i; }));
         });
-      } catch (e) { root.style.removeProperty("--scrim-a"); tones([]); /* a picture the browser can't read keeps the neutral glass and wash */ }
+      } catch (e) { setFit(null); tones([]); /* a picture the browser can't read keeps the neutral glass and wash */ }
     };
     img.src = url;
   }
@@ -230,7 +261,7 @@
 
   // the Appearance card on the You page (home.js and app.js call this with an empty element)
   window.SonoLook = {
-    _scrimA: scrimA,                                  // for the tests (tests/test_look_scrim.py)
+    _fit: fit, _shown: shown,   // for the tests (tests/test_look_scrim.py)
     // switch to this listener's look ("" = signed out: the plain default look, and the device forgets who was here)
     use(name) {
       name = String(name || "");

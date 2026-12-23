@@ -21,8 +21,9 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from sonoweb import catalog, ndclient, onboarding, reqqueue, settings as S, songsearch   # noqa: E402
-import safepath   # noqa: E402  (11 Dec 2026, code scanning: static files go through safepath.inside)
+from sonoweb import catalog, listenweb, ndclient, onboarding, reqqueue, settings as S, songsearch, twostep   # noqa: E402
+from sonomill.core import safepath   # noqa: E402  (11 Dec 2026, code scanning: static files go through safepath.inside)
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
 COOKIE = "sonomill_sid"
@@ -50,6 +51,19 @@ def header_value(v):
     return str(v).replace("\r", "").replace("\n", "")
 
 
+HOME_SLOW_MS = 2000      # 21 Dec 2026 (roadmap 69): a Home load slower than this is logged with each card's time
+
+
+def home_timing(timing, slow_ms=HOME_SLOW_MS, logf=None):
+    """The Server-Timing header for GET /api/home ("numbers;dur=12.3, stats;dur=0.4, ..."), so the browser's Network tab
+    shows which card is slow; a slow load is also written to the log. Only card names and times: nothing about the
+    listener. "total" is the whole load: some cards load side by side, so their times don't add up to it."""
+    total = timing.get("total", sum(timing.values()))
+    if total >= slow_ms:
+        (logf or log)("slow Home load: %.0f ms (%s)" % (total, ", ".join("%s %.0f" % kv for kv in timing.items() if kv[0] != "total")))
+    return ", ".join("%s;dur=%.1f" % (k, v) for k, v in timing.items() if re.match(r"^[a-z_]+$", k))
+
+
 def log(msg):
     line = "%s %s" % (time.strftime("%Y-%m-%d %H:%M:%S"), msg)
     try:
@@ -63,7 +77,7 @@ def log(msg):
 def uid_for(nd_id):
     """Sonomill uid for a Navidrome user id, or None (not a registered, enabled listener)."""
     try:
-        import users
+        from sonomill.core import users
         uid = users.by_nd_id(nd_id)
         if not uid:
             return None
@@ -72,6 +86,22 @@ def uid_for(nd_id):
         return uid if users.get(uid).get("enabled", True) else None
     except Exception:
         return None
+
+
+def not_listener_note(nd_id):
+    """Why a signed-in Navidrome account isn't a Sonomill listener, in one sentence for the page (21 Dec 2026, onboarding
+    testing 8: a listener the admin had added read "isn't set up ... yet" while multi-user was off)."""
+    try:
+        from sonomill.core import users
+        uid = users.by_nd_id(nd_id) if nd_id else None
+        if uid and uid != users.OWNER_UID and not users.multiuser():
+            return ("The admin has added you, but Sonomill is switched to one listener on this server, so it isn't working for "
+                    "you yet. Ask the admin to switch on multi-user (Listeners > Access).")
+        if uid and not users.get(uid).get("enabled", True):
+            return "Sonomill is paused for your login. Ask the admin if that's a mistake."
+    except Exception:
+        pass
+    return "Your login isn't set up as a Sonomill listener yet. Ask the admin to add you."
 
 
 def _key(sid):
@@ -147,7 +177,7 @@ def _save_sessions_locked():
             os.chmod(str(tmp), 0o600)
         except OSError:
             pass
-        os.replace(str(tmp), str(path))
+        replace_retry(str(tmp), str(path))
     except OSError as e:
         log("could not save sign-ins (%s)" % type(e).__name__)
 
@@ -292,6 +322,49 @@ def fail_add(ip):
         FAILS.setdefault(ip, []).append(now)
 
 
+# 21 Dec 2026 (roadmap 56): two-step sign-in. A password that works for an account with the second step on gets a ticket,
+# not a session: the page then sends the ticket and a code to /api/login/code. A ticket lives TICKET_SECONDS, works only
+# from the address that got it, takes TICKET_TRIES codes, and every wrong code also counts on that address's sign-in
+# limit. Kept in memory only (keyed by a hash of the ticket), so a restart just means typing the password again.
+TICKETS = {}
+TICKET_SECONDS = 300
+TICKET_TRIES = 5
+ENROLL = {}                # Navidrome user id -> (key being set up, time); taken back after ENROLL_SECONDS
+ENROLL_SECONDS = 900
+_TLOCK = threading.Lock()
+
+
+def _thash(t):
+    return hashlib.sha256(("sonomill-2step-ticket:" + (t or "")).encode("utf-8")).hexdigest()
+
+
+def ticket_new(user, ip, now=None):
+    now = time.time() if now is None else now
+    t = secrets.token_urlsafe(32)
+    with _TLOCK:
+        for k, v in list(TICKETS.items()):
+            if now - v["t"] > TICKET_SECONDS:
+                TICKETS.pop(k, None)
+        TICKETS[_thash(t)] = {"user": user, "t": now, "ip": ip, "tries": 0}
+    return t
+
+
+def ticket_get(t, ip, now=None):
+    """The pending sign-in for this ticket and address, or None (unknown, expired, other address, out of tries)."""
+    now = time.time() if now is None else now
+    with _TLOCK:
+        e = TICKETS.get(_thash(t))
+        if e and (now - e["t"] > TICKET_SECONDS or e["tries"] >= TICKET_TRIES):
+            TICKETS.pop(_thash(t), None)                     # spent: the password has to be typed again
+            return None
+        return e if e and e["ip"] == ip else None
+
+
+def ticket_used(t):
+    with _TLOCK:
+        TICKETS.pop(_thash(t), None)
+
+
 def fail_clear(key):
     with _SLOCK:
         FAILS.pop(limit_key(key), None)
@@ -311,7 +384,7 @@ def drop_user_sessions(nd_id):
 def scripts_login():
     """The Navidrome login saved for Sonomill's own scripts (nd_admin's navidrome-login.key, the owner's), or ''."""
     try:
-        import nd_admin
+        from sonomill.accounts import navidrome as nd_admin
         k = nd_admin._read_key(nd_admin.KEYFILE)
         return str(k[0]) if k else ""
     except Exception:
@@ -439,7 +512,7 @@ def static_name_ok(name):
 def service_login():
     """The Navidrome login the scripts use (nd_admin's service key file), or ''. Never the owner's own key."""
     try:
-        import nd_admin
+        from sonomill.accounts import navidrome as nd_admin
         k = nd_admin._read_key(nd_admin.SERVICE_KEYFILE)
         return str(k[0]) if k else ""
     except Exception:
@@ -535,11 +608,21 @@ def still_admin(sess, now=None):
 
 
 
+TWO_STEP_FIRST = ("This server asks admins for two-step sign-in. Turn it on under You, Two-step sign-in, and the Admin tab "
+                  "opens again.")
+
+
+def needs_two_step(user) -> bool:
+    """22 Dec 2026 (roadmap 56): True for an admin without two-step sign-in while admin_web.require_two_step is on. They
+    keep the listener page, where they turn it on; everything that needs an admin waits until then."""
+    return bool(S.admin()["require_two_step"]) and reqqueue.role(user) == "admin" and not twostep.is_on(user.get("id"))
+
+
 def admins_see_titles() -> bool:
     """20 Dec 2026 (roadmap 67): True unless the owner switched on "Hide listeners' song titles from admins"
     (users.json hide_listener_titles). Admin pages then list every listener's song titles, so listeners are told."""
     try:
-        import users
+        from sonomill.core import users
         raw = json.loads(Path(users.CONFIG).read_text(encoding="utf-8-sig"))
     except Exception:
         return True
@@ -552,6 +635,7 @@ class ApiError(Exception):
 
 
 class Handler(BaseHTTPRequestHandler):
+    server_timing = None             # 21 Dec 2026 (roadmap 69): set by GET /api/home
     timeout = 10
 
     server_version = "Sonomill"
@@ -697,6 +781,11 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(401, "Please sign in.")
         if reqqueue.role(s["user"]) != "admin" or not still_admin(s):
             raise ApiError(403, "Only admins can open the admin dashboard.")
+        if needs_two_step(s["user"]):                  # 22 Dec 2026 (roadmap 56): the page opens on the card that turns it on
+            if page:
+                self.send_response(303); self.send_header("Location", header_value(self.prefix_used + "/?two-step"))
+                self.send_header("Content-Length", "0"); self.end_headers(); return
+            raise ApiError(403, TWO_STEP_FIRST)
         if method == "POST":
             if self.headers.get("X-Dash") != "1":
                 raise ApiError(403, "Missing header.")
@@ -744,8 +833,28 @@ class Handler(BaseHTTPRequestHandler):
         if n < 0:
             raise ApiError(400, "Bad request.")
         if n > limit:
+            self._discard(n)
             raise ApiError(413, "Too much data.")
         return n
+
+    def _discard(self, n, cap=32_000_000, seconds=3):
+        """23 Dec 2026: take in a body that is refused for its size, and drop it. Left unread, it makes the computer reset the
+        connection, and the sender sees "connection aborted" in place of the answer (a test on Windows caught it). Bounded in
+        size and time, and the connection closes after the answer."""
+        self.close_connection = True
+        end, old = time.time() + seconds, self.connection.gettimeout()
+        try:
+            left = min(n, cap)
+            while left > 0 and time.time() < end:
+                self.connection.settimeout(max(0.1, end - time.time()))
+                got = len(self.rfile.read1(min(65536, left)))
+                if not got:
+                    break
+                left -= got
+        except OSError:
+            pass
+        finally:
+            self.connection.settimeout(old)
 
     def _body(self):
         n = self._content_length(65536)
@@ -770,8 +879,10 @@ class Handler(BaseHTTPRequestHandler):
                 u["uid"] = uid
         if admin and (reqqueue.role(u) != "admin" or not still_admin(s)):
             raise ApiError(403, "Only admins can do that.")
+        if admin and needs_two_step(u):
+            raise ApiError(403, TWO_STEP_FIRST)
         if listener and not u.get("uid"):
-            raise ApiError(403, "Your login isn't set up as a Sonomill listener yet. Ask the admin to add you.")
+            raise ApiError(403, not_listener_note(u.get("id")))
         return s
 
     def _q(self):
@@ -789,9 +900,13 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/admin" or path.startswith("/admin/"):           # 30 Nov 2026 (admin split)
                 return self._admin_proxy("GET", path)
+            if path in listenweb.PATHS:
+                return self._send(200, {"message": "This address is for Web Scrobbler. Paste it there, under ListenBrainz."})
             if not path.startswith("/api/"):
                 return self._static(path)
-            return self._send(200, self.route_get(path))
+            self.server_timing = None                     # one handler serves many requests on a kept-alive connection
+            body = self.route_get(path)
+            return self._send(200, body, extra={"Server-Timing": self.server_timing} if self.server_timing else None)
         except ApiError as e:
             if path and path.startswith("/admin"):          # 30 Nov 2026: why the Admin tab stays on "Loading the dashboard"
                 log("admin %s %d %s (%s)" % (self.command, e.code, path[:100], e.msg))
@@ -807,6 +922,11 @@ class Handler(BaseHTTPRequestHandler):
             log("GET %s: %s\n%s" % (path, e, traceback.format_exc()))
             return self._send(500, {"error": "Something went wrong on the server."})
 
+    def do_OPTIONS(self):
+        """Only for Web Scrobbler's address: a browser may ask first whether the add-on may send its token there."""
+        ok = (self._path() or "") in listenweb.PATHS
+        self._send(200 if ok else 404, {} if ok else {"error": "Not found."}, extra=listenweb.CORS if ok else None)
+
     def do_POST(self):
         path = self._path() or ""
         try:
@@ -816,7 +936,11 @@ class Handler(BaseHTTPRequestHandler):
                 if len(data) != n:
                     raise ApiError(400, "Bad request.")
                 return self._admin_proxy("POST", path, data)
+            if path in listenweb.PATHS:                                   # 23 Dec 2026 (roadmap 81): Web Scrobbler, its own token
+                code, out = listenweb.take(self, limit_key(self._ip()), ApiError)
+                return self._send(code, out, extra=listenweb.CORS)
             if self.headers.get("X-Sonomill") != "1":
+                self._discard(self._content_length(8_000_000))        # 23 Dec 2026: same reason, see _discard
                 raise ApiError(403, "Missing header.")
             if path.startswith("/api/me/look/picture/") and not path.endswith("/remove"):
                 return self._send(200, self._look_upload(path))       # 14 Dec 2026 (item 26): raw picture bytes, not JSON
@@ -828,6 +952,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._login(body)
             if path == "/api/me/password":
                 return self._password(body)
+            if path == "/api/login/code":                             # 21 Dec 2026 (roadmap 56): the second step
+                return self._login_code(body)
+            if path.startswith("/api/me/two-step/"):                   # 21 Dec 2026 (roadmap 56): turn it on or off
+                return self._send(200, self._two_step(path.rsplit("/", 1)[1], body))
             if path == "/api/worker/pair":                            # 16 Dec 2026: a Worker's installer, no login
                 return self._worker_pair(body)
             if path == "/api/worker/self":                            # 16 Dec 2026: the Worker window, its own token
@@ -896,18 +1024,59 @@ class Handler(BaseHTTPRequestHandler):
         name, pw = str(body.get("username") or "").strip(), str(body.get("password") or "")
         if not name or not pw:
             raise ApiError(400, "Enter your username and password.")
-        if is_blocked_login(name):                     # 7 Dec 2026 (SEC-02): the scripts' service account never signs in here
-            fail_add(ip)
-            log("sign-in refused for a blocked login from %s" % ip)
-            raise ApiError(401, "That username or password didn't work. It's the same login as your music app.")
         try:
             u = ndclient.login(name, pw)
         except ndclient.NDError as e:
             if e.code in (401, 403):
                 fail_add(ip)
-                log("sign-in refused from %s" % ip)
+                log("sign-in refused from %s: Navidrome said the username or password is wrong" % ip)
                 raise ApiError(401, "That username or password didn't work. It's the same login as your music app.")
+            if e.code == 429:                          # Navidrome's own limit, by default 5 sign-ins in 20 seconds per address
+                log("sign-in from %s: Navidrome allows no more sign-ins for the moment" % ip)
+                raise ApiError(429, "Navidrome is getting too many sign-ins at once. Your password may be fine: wait half a "
+                                    "minute and try again.")
+            log("sign-in from %s: no answer from Navidrome (%s)" % (ip, e))
             raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+        # 7 Dec 2026 (SEC-02): the scripts' service account and the blocked logins never sign in here. 22 Dec 2026: only
+        # somebody with the right password is told so; it used to read as a wrong password, which nobody could solve.
+        if is_blocked_login(name) or is_blocked_login(u["username"]):
+            fail_add(ip)
+            log("sign-in refused for a blocked login from %s" % ip)
+            raise ApiError(403, "That password is right, but this account isn't allowed to sign in here. It is either the one "
+                                "Sonomill's own jobs use or on the blocked list. Use your own account, or ask the admin.")
+        if twostep.is_on(u["id"]):                     # 21 Dec 2026 (roadmap 56): the password was right; now the code
+            log("sign-in %s from %s: password ok, waiting for the second step" % (u["username"], ip))
+            return self._send(200, {"step": "code", "two_step": True, "ticket": ticket_new(u, ip)})
+        return self._signed_in(u, ip)
+
+    def _login_code(self, body):
+        """21 Dec 2026 (roadmap 56): POST /api/login/code {ticket, code}: the second step. code is the authenticator app's
+        6 digits or one of the account's recovery codes (used up when it works). Wrong codes count on the ticket and on
+        the address's sign-in limit; after TICKET_TRIES the password has to be typed again."""
+        ip = self._ip()
+        if not fail_ok(ip):
+            raise ApiError(429, "Too many tries. Wait a few minutes and try again.")
+        t, code = str(body.get("ticket") or ""), str(body.get("code") or "").strip()
+        e = ticket_get(t, ip) if t else None
+        if e is None:
+            raise ApiError(401, "That sign-in timed out. Type your password again.")
+        if not code or len(code) > 40:
+            raise ApiError(400, "Enter the 6-digit code from your authenticator app.")
+        kind = twostep.check(e["user"]["id"], code)
+        if not kind:
+            with _TLOCK:
+                e["tries"] += 1
+            fail_add(ip)
+            log("sign-in %s from %s: wrong second-step code" % (e["user"]["username"], ip))
+            raise ApiError(401, "That code didn't work. Type the newest code from your app." if e["tries"] < TICKET_TRIES
+                           else "That code didn't work. Type your password again.")
+        ticket_used(t)
+        if kind == "recovery":
+            log("sign-in %s from %s used a recovery code (%d left)" % (
+                e["user"]["username"], ip, twostep.status(e["user"]["id"])["recovery_left"]))
+        return self._signed_in(e["user"], ip)
+
+    def _signed_in(self, u, ip):
         old = self._sid()
         if old:                                        # a new sign-in replaces the session this browser had
             drop_session(old)
@@ -980,6 +1149,58 @@ class Handler(BaseHTTPRequestHandler):
             " You were signed out on %d other device%s." % (others, "" if others == 1 else "s") if others else "")
         return self._send(200, {"ok": True, "signed_out": others, "message": msg}, extra={"Set-Cookie": cookie})
 
+    def _two_step(self, action, body):
+        """21 Dec 2026 (roadmap 56): the You page's Two-step sign-in card, for the signed-in account only.
+        start: a new key (QR code and text), kept in memory until confirm; confirm {code}: turn it on with a code from
+        the app, answer the recovery codes once; off {code} and recovery {code}: need a current code or a recovery code,
+        so a session left open on a shared computer can't remove the second step. Wrong codes are limited per account and
+        count on the address's sign-in limit."""
+        s = self._session()
+        u = s["user"]
+        uid, ip, acct = str(u["id"]), self._ip(), "2s:" + str(u["id"])
+        if action == "start":
+            if twostep.is_on(uid):
+                raise ApiError(400, "Two-step sign-in is already on.")
+            key = twostep.new_secret()
+            with _TLOCK:
+                ENROLL[uid] = (key, time.time())
+            return {"ok": True, "key": key, "uri": twostep.otpauth_uri(key, u["username"])}
+        if action not in ("confirm", "off", "recovery"):
+            raise ApiError(404, "Not found.")
+        if not fail_ok(acct, 6) or not fail_ok(ip):
+            raise ApiError(429, "Too many tries. Wait 10 minutes and try again.")
+        code = str(body.get("code") or "").strip()
+        if not code or len(code) > 40:
+            raise ApiError(400, "Enter the 6-digit code from your authenticator app.")
+        if action == "confirm":
+            with _TLOCK:
+                key, t0 = ENROLL.get(uid, (None, 0))
+            if not key or time.time() - t0 > ENROLL_SECONDS:
+                raise ApiError(400, "That setup timed out. Press Turn on again for a new QR code.")
+            try:
+                codes = twostep.enable(uid, u["username"], key, code)
+            except ValueError as e:
+                fail_add(acct); fail_add(ip)
+                raise ApiError(400, str(e))
+            with _TLOCK:
+                ENROLL.pop(uid, None)
+            fail_clear(acct)
+            log("two-step sign-in on for %s from %s" % (u["username"], ip))
+            return {"ok": True, "recovery": codes, "status": twostep.status(uid),
+                    "message": "Two-step sign-in is on. Keep the recovery codes somewhere safe: each works once."}
+        if not twostep.check(uid, code):
+            fail_add(acct); fail_add(ip)
+            raise ApiError(401, "That code didn't work. Type the newest code from your app, or a recovery code.")
+        fail_clear(acct)
+        if action == "off":
+            twostep.disable(uid)
+            log("two-step sign-in off for %s from %s" % (u["username"], ip))
+            return {"ok": True, "status": twostep.status(uid), "message": "Two-step sign-in is off. You can remove Sonomill from your authenticator app."}
+        codes = twostep.new_recovery_codes(uid)
+        log("new recovery codes for %s from %s" % (u["username"], ip))
+        return {"ok": True, "recovery": codes, "status": twostep.status(uid),
+                "message": "New recovery codes. The old ones no longer work."}
+
     def _look_upload(self, path):
         """14 Dec 2026 (item 26): POST /api/me/look/picture/<desktop|mobile> with the picture's bytes as the body. The
         session's own account only; lookweb re-encodes it (no EXIF or GPS kept) and enforces the per-account cap."""
@@ -1028,11 +1249,15 @@ class Handler(BaseHTTPRequestHandler):
         # they can still open it from Me > Redo my starting picks
         done = st["done"] or (not st.get("started") and onboarding.has_history(u))
         req = S.requests()
-        return {"user": public_user(u), "admin_dashboard": bool(S.admin()["enabled"] and reqqueue.role(u) == "admin"), "onboarding": {"enabled": S.onboarding()["enabled"], "done": done},
+        return {"user": public_user(u), "admin_dashboard": bool(S.admin()["enabled"] and reqqueue.role(u) == "admin"),
+                "admin_two_step": needs_two_step(u),         # 22 Dec 2026 (roadmap 56): the You page's card says so
+                 "onboarding": {"enabled": S.onboarding()["enabled"], "done": done},
                 "admins_see_titles": admins_see_titles(),     # 20 Dec 2026 (roadmap 67): the You page says so
                 "requests": {"enabled": req["enabled"] and (req["who"] != "off" or reqqueue.role(u) == "admin"),
-                             "youtube_music": req["youtube_music"], "soundcloud": req["soundcloud"],
+                             "youtube_music": req["youtube_music"], "soundcloud": req["soundcloud"], "albums": req["albums"],
                              "max_minutes": req["max_minutes"]},
+                "two_step": twostep.status(u["id"]) if u.get("id") else {"on": False},   # 21 Dec 2026 (roadmap 56)
+                "listener_note": "" if u.get("uid") else not_listener_note(u.get("id")),
                 "password_change": {"enabled": S.dash()["password_change"], "min_length": S.dash()["password_min_length"],
                                     "scripts_login": bool(u["username"]) and scripts_login().strip().lower() == u["username"].strip().lower()}}
 
@@ -1061,7 +1286,14 @@ class Handler(BaseHTTPRequestHandler):
             if not S.dash()["enabled"]:
                 return {"enabled": False}
             from sonoweb import mydash
-            return dict(mydash.overview(s["user"], ndclient.Subsonic(s["user"])), enabled=True)
+            timing = {}
+            sub, asked = ndclient.Subsonic(s["user"]), [k for k in one("late").split(",") if k in mydash.LATE]
+            # 22 Dec 2026 (roadmap 69): the page's second question, for the parts its first answer named as late
+            out = mydash.late(s["user"], sub, asked, timing=timing) if asked else \
+                mydash.overview(s["user"], sub, timing=timing, wait=mydash.FIRST_ANSWER_S)
+            out = dict(out, enabled=True)
+            self.server_timing = home_timing(timing)
+            return out
         if path == "/api/me":
             return self._me(self._session())
         if path == "/api/me/look" or path.startswith("/api/me/look/picture/"):     # 14 Dec 2026 (item 26)
@@ -1069,6 +1301,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/me/taste":                                   # 15 Dec 2026 (item 42a): taste sources
             from sonoweb import tasteweb
             return tasteweb.get(self, S, ApiError)
+        if path == "/api/me/listens":                                 # 23 Dec 2026 (roadmap 81): count YouTube plays
+            s = self._session(listener=True)
+            return listenweb.view(self, s, S.web(), reqqueue.role(s["user"]) == "admin")
         if path == "/api/onboarding/genres":
             s = self._session(listener=True)
             return onboarding.genres(s["user"])
@@ -1157,6 +1392,24 @@ class Handler(BaseHTTPRequestHandler):
             name, songs = songsearch.artist_top(term)
             get, _here = songsearch.fold(songs, catalog.load(s["user"]["uid"], "own"))
             return {"artist": name, "songs": [offer(s, r) for r in get]}
+        if path == "/api/search/albums":                              # 21 Dec 2026 (roadmap 40b): any album, from MusicBrainz
+            s = self._session(listener=True)
+            term = one("q").strip()[:120]
+            if not term or not S.requests()["albums"]:
+                return {"get": [], "here": []}
+            if not songsearch.allowed(s["user"]["id"]):
+                raise ApiError(429, "That's a lot of searches. Wait a minute and try again.")
+            from sonoweb import albums
+            try:
+                rows = albums.search(term)
+            except albums.NoAnswer as e:               # not the same as "no albums found"
+                raise ApiError(503, str(e))
+            try:
+                have = albums.server_albums(ndclient.Subsonic(s["user"]), term)
+            except ndclient.NDError:
+                have = []
+            get, here = albums.fold_here(rows, have)
+            return {"get": [offer(s, r) for r in get], "here": [dict(r, url=None) for r in here]}
         if path == "/api/requests":
             s = self._session()
             u = s["user"]
@@ -1191,6 +1444,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/me/taste":                                   # 15 Dec 2026 (item 42a): taste sources
             from sonoweb import tasteweb
             return tasteweb.post(self, body, S, ApiError, log)
+        if path == "/api/me/listens":                                 # 23 Dec 2026 (roadmap 81)
+            return listenweb.post(self._session(listener=True), body, ApiError, log)
         if path.startswith("/api/box/"):                              # describe-a-playlist box (sonoweb/boxweb.py)
             from sonoweb import boxweb
             return boxweb.route_post(self, path, body, ApiError)
@@ -1242,13 +1497,16 @@ class Handler(BaseHTTPRequestHandler):
                     log("discovery %s by %s" % (choice, s["user"]["username"]))
                     return {"ok": True, "message": msg}
                 if path == "/api/home/discovery/play":               # 20 Dec 2026 (item 68): Play a pick on this page
-                    f = mydash.discovery_file(uid, str(body.get("id") or "")[:20])
+                    vid = str(body.get("id") or "")[:20]
+                    f = mydash.discovery_file(uid, vid)
                     with _SLOCK:
                         while len(s["previews"]) >= MAX_PREVIEWS_PER_SESSION:
                             s["previews"].pop(next(iter(s["previews"])), None)
                         key = secrets.token_urlsafe(9)
-                        s["previews"][key] = {"file": f, "t": time.time()}
+                        s["previews"][key] = {"file": f, "t": time.time(), "pick": vid}
                     return {"ok": True, "preview": key}
+                if path == "/api/home/discovery/played":             # 23 Dec 2026: a pick heard here counts as a listen
+                    return self._pick_played(s, uid, str(body.get("preview") or ""))
                 if path == "/api/home/source/remove":
                     if body.get("confirmed") is not True:
                         return {"ok": False, "confirm": mydash.remove_source(uid, str(body.get("id") or "")[:20], dry=True)}
@@ -1301,6 +1559,13 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(400, "That result has expired. Search again.")
             item = dict(item, long=bool(body.get("long")))
             ok, res = reqqueue.submit(s["user"], item)
+            return dict(res, ok=ok)
+        if path == "/api/request/album":                              # 21 Dec 2026 (roadmap 40b)
+            s = self._session(listener=True)
+            item = s["offers"].get(str(body.get("token") or ""))
+            if not item or item.get("source") != "mb" or not S.requests()["albums"]:
+                raise ApiError(400, "That result has expired. Search again.")
+            ok, res = reqqueue.submit_album(s["user"], item)
             return dict(res, ok=ok)
         if path == "/api/request/bulk":
             s = self._session(listener=True)
@@ -1395,6 +1660,28 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 left -= len(chunk)
 
+    def _pick_played(self, s, uid, key):
+        """Tell Navidrome, as this listener, that they heard a Discovery pick on this page. Until 23 Dec 2026 nothing did, so the
+        weekly check could drop a song they only played here. Once per Play, and only after enough time to have heard it."""
+        from sonoweb import mydash
+        with _SLOCK:
+            e = s["previews"].get(key)
+            if not isinstance(e, dict) or not e.get("pick") or e.get("counted"):
+                return {"ok": True, "counted": False}
+        song = mydash.discovery_song(uid, e["pick"])
+        if not song or time.time() - e["t"] < song[1] * .9:
+            return {"ok": True, "counted": False}
+        with _SLOCK:
+            if e.get("counted"):
+                return {"ok": True, "counted": False}
+            e["counted"] = True
+        try:
+            ndclient.Subsonic(s["user"]).call("scrobble.view", id=song[0], time=int(e["t"] * 1000), submission="true")
+        except ndclient.NDError:
+            e["counted"] = False                       # the page asks again
+            raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+        return {"ok": True, "counted": True}
+
     def _proxy_cover(self, s, cid):
         import urllib.request
         sub = ndclient.Subsonic(s["user"])
@@ -1415,8 +1702,8 @@ class Handler(BaseHTTPRequestHandler):
             pend = reqqueue.to_star(u)
             if not pend:
                 return
-            import ndread
-            con = ndread.connect(row_factory=None)
+            from sonomill.core import ndread
+            con = ndread.connect(row_factory=None, wait=False)          # a page waits for this; a new song gets its star next time
             try:
                 lib, args = ndread.lib_sql("", u["uid"], con, own_only=True)   # their requests land in their own library
                 ids, done = [], []
@@ -1451,7 +1738,7 @@ def direct_route(host):
     if not S.web().get("direct_page", True) or not host.split(":")[0].endswith(".ts.net"):
         return out
     try:
-        import publicpath
+        from sonomill.ops import publicpath
         name, port = publicpath._host(), publicpath.PORT_FILE.read_text(encoding="utf-8").strip()
         if name and re.fullmatch(r"[0-9]{2,5}", port) and publicpath.FLAG.exists():
             out["direct"] = "https://%s:%s%s/" % (name, port, base())

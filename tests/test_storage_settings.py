@@ -17,10 +17,10 @@ for p in (ROOT, ROOT / "dashboard"):
         sys.path.insert(0, str(p))
 
 from sonomill.ops import backup     # noqa: E402
-import diskguard                   # noqa: E402
+from sonomill.ops import diskguard                   # noqa: E402
 import sonopaths                   # noqa: E402
 from sonomill.settings import storage as S       # noqa: E402
-import users                       # noqa: E402
+from sonomill.core import users                       # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("panel_storage_settings_test", ROOT / "dashboard" / "panels" / "storage_settings.py")
 P = importlib.util.module_from_spec(_spec)
@@ -109,6 +109,72 @@ class Read(_Tmp):
         self.assertNotIn("AKIAKEY", json.dumps(d))
         self.assertIsNone(bk["free_gb"])
         self.assertEqual([f for f in d["folders"] if f["key"] == "library"][0]["free_gb"], 123.5)
+
+
+class BackupPlace(_Tmp):
+    """22 Dec 2026, from the fresh-install test: the backup folder is picked on the page, with the computer's drives to choose from."""
+    def setUp(self):
+        super().setUp()
+        self.new = self.dir / "other disk" / "SonomillBackups"
+        self.new.parent.mkdir()
+        self.saved = []
+        for p in (mock.patch.object(backup, "repository", side_effect=lambda: (self.saved[-1] if self.saved else str(self.dir / "old"), True)),
+                  mock.patch.object(S.sonopaths, "LIB", self.dir / "music"), mock.patch.object(S.sonopaths, "NAV", self.dir / "home"),
+                  mock.patch("sonomill.ops.bridge.in_docker", return_value=False),
+                  mock.patch("sonomill.core.sonokeys.lookup", return_value=("", "")),
+                  mock.patch("sonomill.core.sonokeys.set_value", side_effect=lambda n, v: self.saved.append(v))):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_a_folder_is_saved_after_a_yes(self):
+        body = {"backup_folder": '"%s"' % self.new}
+        with self.assertRaises(_Confirm) as c:
+            P.act("save", body, Ctx())
+        self.assertIn(str(self.new), str(c.exception))
+        self.assertIn("same disk as your music", str(c.exception))         # one temp folder, one disk
+        self.assertIn("stay where they are", str(c.exception))
+        self.assertEqual(self.saved, [])
+        ctx = Ctx()
+        with mock.patch("admin_alert.notify") as told:
+            code, res = P.act("save", dict(body, confirmed=True), ctx)
+        self.assertEqual((code, self.saved), (200, [str(self.new)]))
+        self.assertEqual(res["data"]["place"]["folder"], str(self.new))
+        self.assertTrue(told.called)
+        self.assertNotIn(str(self.new), " ".join(ctx.logs), "the log never holds a path")
+        self.assertFalse(self.new.exists(), "the backup makes it, not the page")
+        self.assertEqual(P.act("save", body, Ctx())[1]["message"], "Backups already go there.")
+
+    def test_folders_that_would_not_work_are_refused(self):
+        (self.dir / "file").write_text("x")
+        for bad, word in (("", "Pick a drive"), ("backups", "whole path"), ("rclone:gdrive:sonomill", "online"), (self.dir.anchor, "folder on that drive"),
+                          (self.dir / "music" / "b", "outside the music folder"), (self.dir / "home", "outside Sonomill's own folder"),
+                          (self.dir / "file", "a file"), (str(self.new) + "/../x", "whole path"), ("a" * 500, "too long")):
+            with self.assertRaises(ValueError, msg=bad) as c:
+                S.clean_backup_folder(str(bad))
+            self.assertIn(word, str(c.exception))
+        with self.assertRaises(ValueError):
+            S.clean_backup_folder("//nas/share/backups", is_local=False)
+
+    def test_docker_and_the_environment_decide_for_themselves(self):
+        with mock.patch("sonomill.ops.bridge.in_docker", return_value=True):
+            self.assertEqual(S.backup_place()["fixed"], "docker")
+            code, res = P.act("save", {"backup_folder": str(self.new), "confirmed": True}, Ctx())
+            self.assertEqual(code, 400)
+            self.assertIn("SONO_BACKUP_DIR", res["error"])
+
+    def test_windows_drives_are_offered_with_their_room(self):
+        with mock.patch.object(S.sonopaths, "os", mock.Mock(wraps=S.sonopaths.os)) as o, \
+                mock.patch.object(S, "_windows_drives", return_value=["C:\\", "E:\\"]), \
+                mock.patch.object(S, "_same_disk", side_effect=lambda a, b: str(a).startswith("C")):
+            o.name = "nt"
+            self.assertEqual(S.drives(), [{"name": "C:", "free_gb": 123.5, "folder": "C:\\SonomillBackups", "music": True},
+                                          {"name": "E:", "free_gb": 123.5, "folder": "E:\\SonomillBackups", "music": False}])
+
+    def test_a_folder_may_have_a_space_in_it(self):
+        from sonomill.core import sonokeys
+        self.assertEqual(sonokeys.validate("backup_repository", "D:/My backups"), "D:/My backups")
+        with self.assertRaises(ValueError):
+            sonokeys.validate("lastfm_api_key", "a b")
 
 
 class Save(_Tmp):

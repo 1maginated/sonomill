@@ -1,0 +1,1 @@
+- With the laptop off, the dashboard log no longer gets the same "could not unload" line twice a minute, and Sonomill stops trying after 7 days without an answer.

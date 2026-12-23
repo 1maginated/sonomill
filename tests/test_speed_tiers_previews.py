@@ -15,7 +15,7 @@ from _fixtures import load_script  # noqa: E402
 
 ST = load_script("sonomill/audio/speed_tiers.py", "speed_tiers_previews_under_test")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import songid  # noqa: E402
+from sonomill.tags import songid  # noqa: E402
 
 CLIP = "https://cdnt-preview.dzcdn.net/api/1/1/a/b/c/0/abc.mp3"
 ROWS = [("id-orig", "Midnight Rain", "Some Artist", "orig000001", 3, 1, 200.0),

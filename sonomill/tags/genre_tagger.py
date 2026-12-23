@@ -140,6 +140,7 @@ JUNK_GENRES = {"music", "entertainment", "people & blogs", "film & animation", "
 
 # Roadmap 48a (18 Dec 2026): every format sonomill/tags/formats.py writes (MP3, FLAC, Ogg, Opus, M4A, MP4).
 from sonomill.tags.formats import EXTS as AUDIO_EXTS   # noqa: E402  (model-compare.py lists files with it too)
+from sonomill.core.durable import replace_retry  # noqa: E402
 SIDECARS = (".lrc", ".txt")
 FEATURES = ("rms_db", "centroid", "onset", "bass")
 ONE_SIDED = {"rms_db", "onset"}   # being *more* intense than the seeds is fine
@@ -315,8 +316,8 @@ def gym_external():
     """9 Dec 2026 (roadmap item 12): True when config.json's Gym activity tag has a source, so activity_tags.py learns and
     writes Gym. This tagger then never adds or removes the Gym value (it keeps whatever the file has). False = as before."""
     try:
-        import activity_tags
-        import mixplan
+        from sonomill.tags import activity_tags
+        from sonomill.mixes import plan as mixplan
         return activity_tags.gym_handed_over(mixplan.read_config(_sp.CONFIG_FILE))
     except Exception:
         return False
@@ -329,7 +330,7 @@ def tempo_external():
     """9 Dec 2026 (roadmap item 15): while config.json "tempo_tags" is on, tempo_tags.py owns Slowed / Sped Up / Nightcore
     (decided by the title). -> the lower-case values this tagger then never writes and keeps as the file has them; empty = off."""
     try:
-        import mixplan
+        from sonomill.mixes import plan as mixplan
         from sonomill.audio import tempo_tags
         st = tempo_tags.settings(mixplan.read_config(_sp.CONFIG_FILE))
         return set(tempo_tags.tempo_values(st)) if st["enabled"] else set()
@@ -338,6 +339,19 @@ def tempo_external():
 
 
 TEMPO_VALUES = set()
+
+
+def activity_labels():
+    """22 Dec 2026 (roadmap 41f): the admin's activity tags apart from Gym, lower case. An automation can put one on a new song
+    before this tagger has seen it: it says when the song fits, not its genre, so the song still gets classified and keeps it."""
+    try:
+        from sonomill.tags import activity_tags
+        return {n.casefold() for n in activity_tags.tag_names(json.loads(Path(_sp.CONFIG_FILE).read_text(encoding="utf-8-sig")))} - {"gym"}
+    except Exception:
+        return set()
+
+
+ACTIVITY = set()
 
 
 def tag_values(rec):
@@ -389,7 +403,7 @@ def heartbeat():
 
 
 def video_id(path):
-    import songkey   # <youtube id>.mp3 or sc-/bc-<id>.mp3 keep their name; other files: songkey.py (48a)
+    from sonomill.core import songkey   # <youtube id>.mp3 or sc-/bc-<id>.mp3 keep their name; other files: songkey.py (48a)
     return songkey.of(path)
 
 
@@ -397,7 +411,7 @@ def _source_meta(vid):
     """30 Nov 2026: metadata for a SoundCloud / Bandcamp song (extsources.py) from its own sidecar, in fetch_yt_meta's
     shape, so no YouTube lookup is made by a name that is not a YouTube id. None for a YouTube id or without a sidecar."""
     try:
-        import extsources
+        from sonomill.fetch import extsources
     except Exception:
         return None
     if not extsources.is_source_key(vid):
@@ -487,7 +501,7 @@ def undo(state, which="all", run_id=""):
             f.write(json.dumps(dict(rows[i], undone=int(time.time())), ensure_ascii=False) + "\n")
     tmp = log_f.with_suffix(".tmp")
     tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in keep), encoding="utf-8")
-    os.replace(tmp, log_f)
+    replace_retry(tmp, log_f)
     log("Undo: %d file(s) put back. A later genre pass tags a song again only when its verdict changes." % done)
     return done
 
@@ -508,13 +522,16 @@ def lyrics_snippet(path, n=350):
 
 # --------------------------------------------------------------------------- YouTube metadata
 def fetch_yt_meta(vid, args):
-    import songkey
+    from sonomill.core import songkey
     if not songkey.YOUTUBE_ID.match(str(vid)):
         # 18 Dec 2026 (48a): a song whose name isn't a YouTube id (someone's own "Artist - Song.flac", keyed by its path)
         # has no video to look up; classify it from its own tags instead of asking YouTube for a made-up id.
         return {"id": vid, "error": "not a YouTube id", "temporary": False}
     cmd = [args.ytdlp, "--dump-json", "--skip-download", "--no-playlist", "--no-warnings"]
-    if args.cookies_browser:
+    if args.cookies_browser is None:             # 23 Dec 2026: the same setting as every download; it was always Firefox
+        import sonopaths
+        cmd += sonopaths.ytdlp_cookie_args()
+    elif args.cookies_browser:
         cmd += ["--cookies-from-browser", args.cookies_browser]
     cmd.append("https://www.youtube.com/watch?v=" + vid)
     try:
@@ -609,7 +626,7 @@ def http_json(url, body=None, headers=None, timeout=300):
     data = json.dumps(body).encode("utf-8") if body is not None else None
     h = {"Content-Type": "application/json"}
     try:
-        import sonokeys                     # 2 Dec 2026: the installer's hosted-AI key, sent only to the configured ai_url
+        from sonomill.core import sonokeys                     # 2 Dec 2026: the installer's hosted-AI key, sent only to the configured ai_url
         h.update(sonokeys.llm_headers(url))
     except ImportError:
         pass
@@ -641,7 +658,7 @@ def pick_model(base):
     raise RuntimeError("no tagger model: the 4B named in localmodels.py is not in LM Studio and nothing is loaded; pass --model")
 
 
-def llm_classify(base, model, prompt):
+def llm_classify(base, model, prompt, headers=None, cloud=False):
     body = {
         "model": model, "temperature": 0, "max_tokens": 500,
         "reasoning_effort": "none",       # LM Studio: stops Qwen3.x spending the token budget on hidden thinking
@@ -651,13 +668,8 @@ def llm_classify(base, model, prompt):
                             "json_schema": {"name": "track", "strict": True, "schema": LLM_SCHEMA}},
     }
     url = base.rstrip("/") + "/chat/completions"
-    try:
-        resp = http_json(url, body)
-    except urllib.error.HTTPError as e:
-        if e.code != 400:
-            raise
-        body.pop("response_format")          # model/server without structured output
-        resp = http_json(url, body)
+    from sonomill.models import chatcall     # leaves out what a server or model refuses, and asks again
+    resp = chatcall.send(lambda b: http_json(url, b, headers), body, base, cloud)
     text = resp["choices"][0]["message"]["content"] or ""
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
     m = re.search(r"\{.*\}", text, re.S)
@@ -683,6 +695,34 @@ def llm_classify(base, model, prompt):
         "gym": max(0, min(100, int(j.get("gym") or 0))),
         "confidence": max(0, min(100, int(j.get("confidence") or 0))),
     }
+
+
+def ai_services():
+    from sonomill.models import services
+    return services
+
+
+def _alert(text):
+    try:
+        from sonomill.ops import health_alerts
+        health_alerts.send(health_alerts.targets(), "Sonomill: genre tagging switched AI service", text, "warn")
+    except Exception:                                # no alert targets, offline: the log line is enough
+        pass
+
+
+def ai_chain(args):
+    """The services genre tagging tries this run (sonomill.models.services.Chain). --lm-url pins one address as before;
+    --model names the model on this PC and the Worker (task-wrapper.ps1 passes one); a hosted service keeps the model
+    set for it in Settings > AI models."""
+    S = ai_services()
+    ch = S.Chain("genre", pick_model=pick_model, log=log, alert=_alert, wait=90)
+    if args.lm_url:
+        ch.left = [{"kind": "local", "label": args.lm_url, "base": args.lm_url.rstrip("/"), "model": "", "cloud": False}]
+    if args.model != "auto":
+        for c in ch.left:
+            if not c["cloud"]:
+                c["model"] = args.model
+    return ch
 
 
 def build_prompt(tags, meta, lyr, feat, hints):
@@ -765,7 +805,9 @@ def main():
     ap.add_argument("--no-llm", action="store_true")
     ap.add_argument("--no-youtube", action="store_true")
     ap.add_argument("--threshold", type=float, default=GYM_THRESHOLD)
-    ap.add_argument("--lm-url", default=_sp.LLM_BASE or "http://localhost:1234/v1")   # 30 Nov 2026: config "ai_backend"
+    # 21 Dec 2026 (roadmap 63 step 2): with no --lm-url the tagger follows "Genre tagging" in Settings > AI models (first
+    # service, then the next when one refuses or doesn't answer); --lm-url still pins one address, as before.
+    ap.add_argument("--lm-url", default=None)
     ap.add_argument("--model", default="auto")
     ap.add_argument("--nd-url", default=_sp.NAVIDROME_URL)
     ap.add_argument("--nd-user", default=None)
@@ -774,7 +816,7 @@ def main():
     ap.add_argument("--seed-file", default=str(_sp.NAV / r"gym-seed.txt"), help="text file of seed song file names/IDs, one per line (default: the 51-song Gym seed list)")
     ap.add_argument("--ytdlp", default="yt-dlp")
     ap.add_argument("--ffmpeg", default="ffmpeg")
-    ap.add_argument("--cookies-browser", default="firefox", help="'' to disable")
+    ap.add_argument("--cookies-browser", default=None, help="a browser's name; '' for none (default: the YouTube cookies setting)")
     args = ap.parse_args()
 
     STATE = Path(args.state_dir) if args.state_dir else app_folder()   # the app folder, as before the move
@@ -882,7 +924,8 @@ def run(args):
     log("Seed playlist: %d songs matched%s." % (len(seed_ids), (" (" + seed_err + ")") if seed_err else ""))
     if len(seed_ids) < 8:
         log("Fewer than 8 matched Gym Seed songs; seed tracks remain explicit positives, but they cannot calibrate expansion yet.")
-    global GYM_EXTERNAL, TEMPO_VALUES
+    global GYM_EXTERNAL, TEMPO_VALUES, ACTIVITY
+    ACTIVITY = activity_labels()
     GYM_EXTERNAL = gym_external()
     TEMPO_VALUES = tempo_external()
     if GYM_EXTERNAL:
@@ -912,7 +955,7 @@ def run(args):
                 upgrade.append(vid)
             continue
         existing = read_tags(p)["genre"]
-        real = [g for g in existing if g.strip().lower() not in JUNK_GENRES]
+        real = [g for g in existing if g.strip().lower() not in JUNK_GENRES and g.strip().casefold() not in ACTIVITY]
         if real and vid not in results and not args.overwrite and not _platform_genre_only(vid, real):
             key = ", ".join(real)
             skipped[key] = skipped.get(key, 0) + 1
@@ -938,14 +981,18 @@ def run(args):
     log("Style vocabulary: %d names (%d added from genre-vocab.json)." % (len(style_index), vocab_n))
     unknown_f = STATE / "genre-unknown.tsv"
 
-    # ---- LLM availability
+    # ---- LLM availability (21 Dec 2026, roadmap 63 step 2: the services in Settings > AI models, in the job's order)
     llm_model = None
+    ai = None
     if not args.no_llm:
-        try:
-            llm_model = args.model if args.model != "auto" else pick_model(args.lm_url)
-            log("LM Studio model: %s" % llm_model)
-        except Exception as e:
-            log("LM Studio not reachable (%s). Songs will be analysed but classified on a later run." % e)
+        ai = ai_chain(args)
+        if ai:
+            llm_model = "order"
+            log("AI for genre tagging: %s" % ", then ".join(
+                "%s%s" % (c["label"], (" (%s)" % c["model"]) if c.get("model") else "") for c in ai.left))
+        else:
+            log("No AI service for genre tagging is on (Settings > AI models). Songs will be analysed but classified on a "
+                "later run.")
 
     # ---- phase A: audio features (seeds + todo) and YouTube metadata (todo)
     need_audio = [v for v in list(seed_ids) + todo if v not in audio_c]
@@ -1005,12 +1052,15 @@ def run(args):
 
         llm = None
         if llm_model:
+            prompt = build_prompt(tags, meta, lyrics_snippet(path), feat, hints)
             try:
-                llm = llm_classify(args.lm_url, llm_model,
-                                   build_prompt(tags, meta, lyrics_snippet(path), feat, hints))
+                llm = ai.call(lambda svc: llm_classify(svc["base"], svc["model"], prompt, svc.get("headers"),
+                                                       svc["cloud"]))
+            except ai_services().NoService as e:
+                log("LLM call failed for %s: %s" % (vid, e))
+                llm_model = None           # every service in the order is gone; stop for this run
             except Exception as e:
                 log("LLM call failed for %s: %s" % (vid, e))
-                llm_model = None           # server probably went away; stop for this run
         if not args.no_llm and llm is None:
             continue                       # LLM unavailable or unusable: retry on a later run
 
@@ -1155,6 +1205,13 @@ def run(args):
                 log("Could not read tags of %s: %s" % (vid, e))
                 continue
             values = [g for g in values if g.lower() not in TEMPO_VALUES] + have_tempo[:1]
+        if ACTIVITY:              # keep the activity tags the file has, also the first time the song gets its genres
+            try:
+                have = [g for g in read_tags(files[vid])["genre"] if g.casefold() in ACTIVITY]
+            except Exception as e:
+                log("Could not read tags of %s: %s" % (vid, e))
+                continue
+            values = list(values) + [g for g in have if g.casefold() not in {v.casefold() for v in values}]
         try:
             write_logged(files[vid], vid, values, changes_f, run_id)
         except Exception as e:

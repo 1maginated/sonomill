@@ -10,9 +10,9 @@ from unittest import mock
 
 from test_shared_collections import CollectionCase, Ctx, P, _Confirm
 
-import listener_library as ll  # noqa: E402
-import ndread  # noqa: E402
-import shared_collections as sc  # noqa: E402
+from sonomill.accounts import library as ll  # noqa: E402
+from sonomill.core import ndread  # noqa: E402
+from sonomill.accounts import shared as sc  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -150,7 +150,7 @@ class ListsTest(CollectionCase):
         self.assertEqual(self.lines()[1], 1)
 
 
-_spec = importlib.util.spec_from_file_location("daily_mixes_test", ROOT / "daily-mixes.py")
+_spec = importlib.util.spec_from_file_location("daily_mixes_test", ROOT / "sonomill" / "mixes" / "daily.py")
 DM = importlib.util.module_from_spec(_spec)
 try:
     _spec.loader.exec_module(DM)

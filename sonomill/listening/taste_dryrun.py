@@ -9,7 +9,7 @@ Builds tonight's taste profile in memory (nothing saved) and runs today's scorin
   * the taste layer's own mixes, and a what-if: a made-up binge of 30 plays yesterday, to show "New in your rotation" appears
 Writes only digest\taste-dryrun.md and digest\taste-dryrun.json (this user's state folder). Never a playlist, tag or file.
 
-Run:  python taste.py --dry-run      (or python taste_dryrun.py)
+Run:  python taste.py --dry-run      (or python -m sonomill.listening.taste_dryrun)
 """
 import sonomill.listening  # noqa: F401,E402  (puts the app folder on the import path)
 import json
@@ -64,7 +64,7 @@ def spearman(a, b):
 def todays_mixes(r_old, r_new):
     """How today's Daily mix lists (daily-mixes-state.json) would score under each brain: mean weight 0.45..1.75."""
     try:
-        import brain
+        from sonomill.mixes import brain
         state = json.loads(brain.MIX_STATE.read_text(encoding="utf-8"))
     except Exception as e:
         return [], "today's Daily mix lists not readable (%s)" % type(e).__name__
@@ -143,9 +143,9 @@ def pct(x):
 
 
 def main():
-    import digest
-    import radio
-    import users
+    from sonomill.listening import digest
+    from sonomill.mixes import radio
+    from sonomill.core import users
     t0 = time.time()
     now = time.time()
     prof, new_state, tracks, extra = taste.build(now)

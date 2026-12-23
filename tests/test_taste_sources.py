@@ -61,6 +61,62 @@ class Base(unittest.TestCase):
         TS.update(uid, "lastfm", now=NOW, fetch=lambda n, now, key: TS.fetch_lastfm(n, now, "k", http=lfm_pages()), key="k")
 
 
+class LastfmReady(Base):
+    """22 Dec 2026 (roadmap 75): Last.fm is offered only where the server can read it, and a listener's read tells."""
+
+    def setUp(self):
+        super().setUp()
+        from sonomill.core import sonokeys
+        self.keys, self.tested = {"lastfm_api_key": "k" * 32}, []
+        for m in (mock.patch.object(sonokeys, "get", lambda n: self.keys.get(n, "")),
+                  mock.patch.object(sonokeys, "last_test", lambda n: {"ok": self.tested[-1]} if self.tested else None),
+                  mock.patch.object(sonokeys, "record_test", lambda n, ok, why, at=None: self.tested.append(ok))):
+            m.start()
+            self.addCleanup(m.stop)
+
+    def ready(self):
+        return {s["id"]: s["ready"] for s in TS.view("u2")["sources"]}
+
+    def read(self, answer):
+        TS.connect("u2", "lastfm", "ana", now=NOW - 10)
+
+        def fetch(name, now, key):
+            if isinstance(answer, Exception):
+                raise answer
+            return {"top": [], "loved": [], "recent": []}
+        TS.update("u2", "lastfm", now=NOW, fetch=fetch)
+
+    def test_a_refused_key_stops_the_offer_and_an_answer_brings_it_back(self):
+        self.assertEqual([s["id"] for s in TS.view("u2")["sources"]][:2], ["listenbrainz", "lastfm"])
+        self.assertTrue(self.ready()["lastfm"])                            # nobody has tried yet
+        self.read(TS.TasteError(402, "Pro only"))
+        self.assertFalse(self.ready()["lastfm"])
+        self.assertTrue(self.ready()["listenbrainz"])
+        self.read(TS.TasteError(402, "Pro only"))
+        self.read(TS.TasteError(404, "no such user"))                       # says nothing about the key
+        self.assertEqual(self.tested, [False])                             # written once, when it was news
+        self.read(None)
+        self.assertEqual(self.tested, [False, True])
+        self.assertTrue(self.ready()["lastfm"])
+
+    def test_no_key(self):
+        self.keys.clear()
+        self.assertFalse(self.ready()["lastfm"])
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_the_page_shows_no_form_for_it(self):
+        import subprocess
+        js = (Path(__file__).resolve().parents[1] / "sonoweb" / "static" / "taste.js").read_text(encoding="utf-8")
+        rows = [{"id": "lastfm", "name": "Last.fm", "kind": "name", "connected": False, "ready": r} for r in (False, True)]
+        script = "const window = {};\n%s\nconsole.log(JSON.stringify(%s.map(window.SonoTaste._row)));" % (js, json.dumps(rows))
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        off, on = json.loads(out.stdout)
+        self.assertNotIn("<form", off)
+        self.assertIn("can't read Last.fm right now", off)
+        self.assertIn("<form", on)
+
+
 class Connect(Base):
     def test_nothing_is_connected_by_default(self):
         self.assertEqual(TS.load("u2")["sources"], {})
@@ -83,7 +139,7 @@ class Connect(Base):
         self.assertEqual(e["user"], "ana")
         self.assertTrue(TS.due(e, NOW))
         self.assertEqual(TS.load("u3")["sources"], {})
-        self.assertTrue(TS.view("u2")["sources"][0]["pending"])
+        self.assertTrue(TS.view("u2")["sources"][1]["pending"])
 
     def test_disconnect_deletes_the_data_at_once(self):
         self.connected()
@@ -204,9 +260,236 @@ class View(Base):
     def test_view_shows_counts_never_the_data(self):
         self.connected()
         v = TS.view("u2", cfg={})
-        row = v["sources"][0]
+        row = v["sources"][1]
         self.assertEqual((row["id"], row["user"], row["connected"]), ("lastfm", "ana", True))
         self.assertNotIn("Blue Hour", json.dumps(v))
+
+
+class LastRead(Base):
+    """22 Dec 2026: three sources showed as connected for days on a server whose sync never read them."""
+    def row(self, now):
+        return TS.view("u2", cfg={}, now=now)["sources"][1]
+
+    def test_a_source_that_was_never_read_says_so_after_an_hour(self):
+        TS.connect("u2", "lastfm", "ana", now=NOW, cfg={})
+        self.assertEqual((self.row(NOW + 600)["read_at"], self.row(NOW + 600)["late_since"]), (None, None))
+        self.assertEqual(self.row(NOW + 7 * DAY)["late_since"], NOW)
+        self.assertEqual(TS.waiting("u2", NOW + 7 * DAY, {}), {"lastfm": NOW})
+        self.on = False
+        self.assertEqual(TS.waiting("u2", NOW + 7 * DAY, {}), {}, "switched off by the admin: not late")
+
+    def test_a_weekly_read_that_does_not_come(self):
+        self.connected()
+        read = self.row(NOW)["read_at"]
+        self.assertEqual(read, TS.load("u2")["sources"]["lastfm"]["updated_at"])
+        self.assertIsNone(self.row(read + TS.WEEK_S + 600)["late_since"])
+        self.assertEqual(self.row(read + 9 * DAY)["late_since"], read + TS.WEEK_S)
+
+    def fail(self, now, error=None):
+        def down(n, at, key):
+            raise error or OSError("down")
+        TS.update("u2", "lastfm", now=now, fetch=down, key="k")
+        return TS.load("u2")["sources"]["lastfm"]
+
+    def test_a_failed_read_is_not_a_read_and_the_wait_grows(self):
+        self.connected()
+        read = self.row(NOW)["read_at"]
+        now, waits = read + 7 * DAY, []
+        for _ in range(7):
+            entry = self.fail(now)
+            waits.append(TS._due_at(entry) - now)
+            self.assertFalse(TS.due(entry, now + waits[-1] - 1))
+            self.assertTrue(TS.due(entry, now + waits[-1]))
+            now += waits[-1]
+        self.assertEqual(waits, [600, 1800, 7200, 21600, DAY, DAY, DAY])
+        self.assertEqual((entry["read_at"], self.row(now)["read_at"]), (read, read))
+        self.assertEqual(self.row(now)["next_at"], now)
+        TS.update("u2", "lastfm", now=now, fetch=lambda n, at, key: {"top": []}, key="k")
+        entry = TS.load("u2")["sources"]["lastfm"]
+        self.assertEqual((entry["error"], entry["fails"], entry["read_at"], TS._due_at(entry)), ("", 0, now, now + TS.WEEK_S))
+
+    def test_what_will_not_mend_by_itself_is_tried_once_a_day(self):
+        self.connected()
+        entry = self.fail(NOW + DAY, TS.TasteError(404, "Last.fm has no user called ana."))
+        self.assertEqual(TS._due_at(entry), NOW + 2 * DAY)
+        TS.ask_update("u2", "lastfm", now=NOW + DAY + 60)
+        self.assertTrue(TS.due(TS.load("u2")["sources"]["lastfm"], NOW + DAY + 60), "Update now doesn't wait")
+
+    def test_a_failure_noted_by_an_older_version_is_tried_again_soon(self):
+        e = {"user": "ana", "updated_at": NOW, "wanted_at": NOW - 5, "error": "Last.fm couldn't be reached (HTTPError)."}
+        self.assertTrue(TS.due(e, NOW + 600))
+
+    def test_an_entry_from_an_older_version(self):
+        self.connected()
+        d = TS.load("u2")
+        good = d["sources"]["lastfm"].pop("read_at")
+        TS._save("u2", d)
+        self.assertEqual(self.row(NOW)["read_at"], good)
+        d["sources"]["lastfm"].update(updated_at=good + 50, error="It failed.")
+        TS._save("u2", d)
+        self.assertEqual(self.row(NOW)["read_at"], good, "from the kept data")
+
+    def test_an_uploaded_history_is_never_late(self):
+        TS.import_youtube("u2", yt_rows(), NOW, {})
+        self.assertEqual(TS.waiting("u2", NOW + 300 * DAY, {}), {})
+
+    def test_status_says_when(self):
+        import contextlib
+        import io
+        TS.connect("u2", "lastfm", "ana", now=NOW - 7 * DAY, cfg={})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.object(TS.time, "time", lambda: NOW):
+            TS.main(["status", "--uid", "u2"])
+        self.assertIn("Last.fm (not read yet, a read has been due since ", out.getvalue())
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_the_page_says_it_plainly(self):
+        import subprocess
+        import time
+        js = (Path(__file__).resolve().parents[1] / "sonoweb" / "static" / "taste.js").read_text(encoding="utf-8")
+        now = time.time()
+        base = {"id": "lastfm", "name": "Last.fm", "kind": "name", "matched": 1200, "error": "", "pending": False,
+                "read_at": None, "late_since": None}
+        rows = [dict(base, pending=True), dict(base, pending=True, late_since=now - 7 * DAY),
+                dict(base, read_at=now - 9 * DAY, late_since=now - 2 * DAY), dict(base, read_at=now - 2 * DAY),
+                dict(base, read_at=now - 8 * DAY, error="Last.fm couldn't be reached from this server.", next_at=now + 1800),
+                dict(base, error="It failed.", next_at=now + DAY)]
+        script = "const window = {};\n%s\nconsole.log(JSON.stringify(%s.map(window.SonoTaste._state)));" % (js, json.dumps(rows))
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        soon, never, late, fine, failed, first = json.loads(out.stdout)
+        self.assertIn("in the next few minutes", soon)
+        self.assertIn("Not read yet. The next read was due 7 days ago, so this server isn't doing it.", never)
+        self.assertIn("1,200 different songs, read 9 days ago. The next read was due 2 days ago", late)
+        self.assertIn("1,200 different songs, read 2 days ago.", fine)
+        self.assertIn("What was read 8 days ago still counts. Next try in about 30 minutes.", failed)
+        self.assertIn("It failed. Nothing has been read yet. Next try tomorrow.", first)
+
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_the_intro_names_every_source_shown(self):
+        import subprocess
+        js = (Path(__file__).resolve().parents[1] / "sonoweb" / "static" / "taste.js").read_text(encoding="utf-8")
+        rows = [{"id": s, "name": TS.NAMES[s], "kind": TS.KIND[s]} for s in TS.SOURCES]
+        script = "const window = {};\n%s\nconst r = %s; const f = window.SonoTaste._again; console.log(JSON.stringify([f(r), " \
+                 "f(r.filter((s) => s.id === 'listenbrainz'))]));" % (js, json.dumps(rows))
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        every, one = json.loads(out.stdout)
+        for name in TS.NAMES.values():
+            self.assertIn(name, every)
+        self.assertEqual(one, "ListenBrainz is read again once a week.")
+
+    def test_text_keeps_its_width_beside_a_form(self):
+        css = (Path(__file__).resolve().parents[1] / "sonoweb" / "static" / "style.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"\.tastecard \.taste-src \.what \{ flex: 1 1 2\d\dpx; \}")
+
+
+class CleanNames(Base):
+    """22 Dec 2026, live test: a YouTube song's title in the library list is its video title, which no other service uses."""
+    RAW = {"v": {"artist": "Tide", "title": "Tide - Tide - Blue Hour (Official Video)", "tag": ("Tide", "Blue Hour")},
+           "w": {"artist": "Uploads4U", "title": "Moth - Far Out [HQ]", "tag": ("Moth", "Far Out")}}
+
+    def rows(self):
+        return {"recent": [{"artist": "Moth", "title": "Far Out", "uts": NOW - 7200}] * 3,
+                "loved": [{"artist": "Tide", "title": "Blue Hour"}], "picks": [{"artist": "Tide", "title": "Blue Hour",
+                                                                                "list": "weekly-jams"}]}
+
+    def setUp(self):
+        super().setUp()
+        TS.connect("u2", "listenbrainz", "ana", now=NOW - 10)
+        with mock.patch.object(TS, "_lb_pick_strength", lambda r: 0.6), mock.patch.object(TS, "_lb_pick_why", lambda r: "picked"):
+            TS.update("u2", "listenbrainz", now=NOW, fetch=lambda n, now, key: self.rows())
+
+    def test_songs_are_matched_by_their_tags(self):
+        with mock.patch.object(TS, "_lb_pick_strength", lambda r: 0.6), mock.patch.object(TS, "_lb_pick_why", lambda r: "picked"):
+            sig = TS.signals("u2", self.RAW)
+            self.assertEqual(sig["v"], (1.0, "you loved this on ListenBrainz"))
+            self.assertEqual(sig["w"][1], "you play this on ListenBrainz")
+            # the same three plays, already counted here: known by the tag too
+            self.assertNotIn("w", TS.signals("u2", self.RAW, sonomill_plays=[(NOW - 7200 + 5, "w")]))
+
+    def test_the_library_list_keeps_the_tags(self):
+        from sonomill.listening import digest
+        meta = {"abcdefghijk": {"title": "Tide - Tide - Blue Hour (Official Video)"}}
+        with mock.patch.object(digest, "read_last", lambda p: meta if p == digest.META else {}), \
+                mock.patch.object(digest, "full_positions", lambda: {}):
+            songs, _ = digest.build_songs({"songs": [("n1", "Everything/abcdefghijk.mp3", "Blue Hour", "Tide", 200, "")]})
+        s = songs["abcdefghijk"]
+        self.assertEqual((s["title"], s["tag"]), (meta["abcdefghijk"]["title"], ("Tide", "Blue Hour")))
+
+    def test_songs_without_tags_match_as_before(self):
+        self.assertEqual(TS.song_keys({"artist": "Tide", "title": "Blue Hour"}), [("tide", "blue hour")])
+        self.assertEqual(TS.song_keys({"artist": "", "title": "x", "tag": ("", "")}), [])
+
+    def test_the_page_counts_songs_not_rows(self):
+        row = next(r for r in TS.view("u2", now=NOW)["sources"] if r["id"] == "listenbrainz")
+        self.assertEqual(row["matched"], 2)                       # 5 rows: 3 plays of one song, one loved, the same one picked
+
+
+class Answers(Base):
+    """What each service really sent, in the sentence the listener reads."""
+    def opener(self, *answers):
+        import io
+        import urllib.error
+        left = list(answers)
+
+        class Reply(io.BytesIO):
+            status = 200
+
+        def open_(req, timeout=0):
+            status, body = left.pop(0)
+            if status >= 400:
+                raise urllib.error.HTTPError(req.full_url, status, "x", {}, io.BytesIO(body))
+            r = Reply(body)
+            r.status = status
+            return r
+        return open_
+
+    def lastfm(self, status, body):
+        with self.assertRaises(TS.TasteError) as e:
+            TS.fetch_lastfm("ana", NOW, "k", http=lambda p, k: TS._http(p, k, self.opener((status, body))))
+        return e.exception
+
+    def test_lastfm_explains_itself_in_the_body_of_an_http_error(self):
+        self.assertIn("no user called ana", self.lastfm(404, b'{"error": 6, "message": "User not found"}').msg)
+        self.assertIn("private", self.lastfm(403, b'{"error": 17, "message": "Login required"}').msg)
+        key = self.lastfm(403, b'{"error": 10, "message": "Invalid API key"}')
+        self.assertEqual((key.code, "doesn't accept this server's API key" in key.msg), (403, True))
+        pro = self.lastfm(403, b'{"error": 33, "message": "Pro Required"}')
+        self.assertEqual((pro.code, "Last.fm Pro" in pro.msg), (402, True))
+        self.connected()
+        TS.update("u2", "lastfm", now=NOW + 60, fetch=mock.Mock(side_effect=pro), key="k")
+        self.assertEqual(TS._due_at(TS.load("u2")["sources"]["lastfm"]), NOW + 60 + TS.WEEK_S, "not an outage")
+        self.assertEqual(self.lastfm(500, b"oops").msg, "Last.fm answered with HTTP 500.")
+        self.assertIn("wasn't data", self.lastfm(200, b"<html>").msg)
+
+    def get(self, *answers):
+        self.slept = []
+        return TS._get_json(TS.LB_API + "user/ana/listens", None, self.opener(*answers), self.slept.append)
+
+    def test_an_empty_answer_is_nothing_not_an_error(self):
+        self.assertEqual(self.get((204, b"")), (204, None))
+        self.assertEqual(self.get((200, b'{"a": 1}')), (200, {"a": 1}))
+
+    def test_a_web_page_is_named_with_its_service(self):
+        with self.assertRaises(TS.TasteError) as e:
+            self.get((200, b"<html>hello"))
+        self.assertIn("ListenBrainz's answer wasn't data", e.exception.msg)
+
+    def test_a_busy_service_is_asked_once_more(self):
+        self.assertEqual(self.get((503, b""), (200, b"[]")), (200, []))
+        self.assertEqual(self.slept, [TS.BUSY_WAIT_S])
+        self.assertEqual(self.get((503, b""), (503, b"")), (503, None))
+        self.assertEqual(self.get((404, b"")), (404, None))
+        self.assertEqual(self.slept, [])
+
+    def test_unexpected_errors_are_sentences(self):
+        import urllib.error
+        self.assertEqual(TS._why("Last.fm", TimeoutError()), "Last.fm didn't answer in time.")
+        self.assertEqual(TS._why("Last.fm", urllib.error.URLError(OSError(11001, "getaddrinfo failed"))),
+                         "Last.fm couldn't be reached from this server.")
+        self.assertIn("(KeyError)", TS._why("Last.fm", KeyError("x")))
 
 
 DAY = 86400
@@ -350,12 +633,13 @@ class Web(Base):
 
     def test_connect_level_disconnect(self):
         v = self.post({"action": "connect", "source": "lastfm", "user": "ana", "uid": "u3"})
-        self.assertTrue(v["sources"][0]["connected"] and v["sources"][0]["pending"])
+        row = next(s for s in v["sources"] if s["id"] == "lastfm")
+        self.assertTrue(row["connected"] and row["pending"])
         self.assertEqual(TS.load("u3")["sources"], {})                    # "uid" in the body is ignored
         self.assertEqual(self.post({"action": "level", "level": "more"})["level"], "more")
         self.assertEqual([lv["id"] for lv in v["levels"]], ["off", "little", "more"])
         v = self.post({"action": "disconnect", "source": "lastfm"})
-        self.assertFalse(v["sources"][0]["connected"])
+        self.assertFalse(any(s["connected"] for s in v["sources"]))
 
     def test_errors_become_api_errors(self):
         with self.assertRaises(FakeApiError) as e:
@@ -375,8 +659,8 @@ class Web(Base):
 
     def test_get_shows_own_view(self):
         self.post({"action": "connect", "source": "lastfm", "user": "ana"})
-        self.assertEqual(self.web.get(FakeHandler("u2"), FakeSettings(), FakeApiError)["sources"][0]["user"], "ana")
-        self.assertEqual(self.web.get(FakeHandler("u3"), FakeSettings(), FakeApiError)["sources"][0]["user"], "")
+        self.assertEqual(self.web.get(FakeHandler("u2"), FakeSettings(), FakeApiError)["sources"][1]["user"], "ana")
+        self.assertEqual(self.web.get(FakeHandler("u3"), FakeSettings(), FakeApiError)["sources"][1]["user"], "")
 
 
 class Paths(Base):
@@ -644,7 +928,7 @@ class MyAnimeList(Base):
         self.assertIn("Client ID", TS.load("u2")["sources"]["mal"]["error"])
 
     def test_key_is_registered(self):
-        import sonokeys
+        from sonomill.core import sonokeys
         self.assertEqual(sonokeys.SERVICES["mal_client_id"]["kind"], "secret")
         self.assertIn("taste_sources.py", sonokeys.SERVICES["mal_client_id"]["used_by"])
 

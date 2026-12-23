@@ -12,9 +12,10 @@ no public sign-up and share links are off. See the [legal notice](../README.md#l
 ## Was it built with AI?
 
 Yes. The author wrote Sonomill with a lot of help from Claude, an AI coding assistant, and is upfront about it. Every
-change goes in through a pull request on GitHub that the author reads and merges, the test suite runs on every pull
-request, and the project had a pre-release audit of its recent pull requests and a bug hunt before v0.1.0. The pull
-requests are public, so you can see how each part was made. More in [How we build](HOW-WE-BUILD.md).
+change goes in through a pull request on GitHub: the author reads its summary, tries it on their own server and goes by
+the test suite, which runs on every one. The project also had a pre-release audit of its recent pull requests and a bug
+hunt before v0.1.0. The pull requests are public, so you can see how each part was made. More in
+[How we build](HOW-WE-BUILD.md).
 
 ## How is it different from yt-dlp, ytdl-sub or Lidarr?
 
@@ -35,7 +36,9 @@ project's own machines.
 ## Does it need a GPU or a cloud AI service?
 
 No. The core runs on the CPU and calls no AI service. The optional AI extras use a model server on your own machine (LM
-Studio or Ollama, CPU or GPU), or a second computer through the [Worker](WORKER-SETUP.md).
+Studio or Ollama, CPU or GPU), or a second computer through the [Worker](WORKER-SETUP.md). AI covers don't need a graphics card
+either: without one they are slow (about an hour a cover on the project's server), from 32 GB of RAM up, depending on your
+processor and how fast your memory is. A cloud service can paint them instead ([KEYS.md](KEYS.md)).
 
 ## Docker or pipx?
 
@@ -51,12 +54,33 @@ with what happened. The playlist box needs AudioMuse-AI, which needs an x86 CPU 
 
 No. There is no telemetry and no analytics, and it never contacts the project. Sonomill talks only to the services it
 uses for your library: YouTube, SoundCloud or Bandcamp for the songs you added, MusicBrainz for tags, LRCLIB for lyrics,
-Deezer and iTunes for how slowed a song is, and whatever you set up yourself (backups, alerts, a Last.fm key).
+Deezer and iTunes for how slowed a song is, Deezer for artists like yours, and whatever you set up yourself (backups,
+alerts, a service's key).
 [PRIVACY.md](PRIVACY.md) lists what each one sees.
 
 ## Can it import Spotify playlists?
 
-Not yet. A Spotify playlist import is planned but not built. SoundCloud and Bandcamp links work today.
+Yes, through a copy on YouTube Music that a transfer service keeps up to date. Nobody needs Spotify Premium, and the
+server needs no key:
+
+1. Make a free account at [Soundiiz](https://soundiiz.com/) and connect Spotify and YouTube Music there.
+2. Choose Sync. Pick your Spotify playlist, a new YouTube Music playlist, "replace" and daily.
+3. In YouTube Music, set the new playlist to Unlisted and copy its link.
+4. On the listener page, open You > Your source playlists, pick Spotify and paste that link.
+
+When you add or remove a song on Spotify, the copy follows on the service's next run, and Sonomill follows the copy a few
+minutes later.
+
+What to know first:
+
+- Soundiiz's free plan keeps one playlist of up to 200 songs in step. Its paid plan, or TuneMyMusic's, does up to 20
+  ([Soundiiz prices](https://soundiiz.com/pricing), [TuneMyMusic prices](https://www.tunemymusic.com/plans), checked
+  23 Dec 2026).
+- Playlists that Spotify makes (Discover Weekly, Daily Mix, Top 50) can't be copied: Spotify closed them to other apps.
+- For Liked Songs, add them to a playlist of your own first.
+
+Why not a Spotify sign-in? Since February 2026 Spotify answers a small app only when its owner pays for Premium, and then
+for at most five other people. The details are in [the design note](designs/playlist-sync-52.md).
 
 ## Which apps can I listen with?
 

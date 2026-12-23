@@ -22,7 +22,7 @@ except ImportError:
 
 class StatusFileWrites(unittest.TestCase):
     def setUp(self):
-        import scheduler
+        from sonomill.ops import scheduler
         self.s = scheduler
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-g3a-"))
         self._saved, self._jobs = scheduler.STATUS_FILE, dict(scheduler._status)
@@ -38,13 +38,13 @@ class StatusFileWrites(unittest.TestCase):
 
     def test_the_file_is_replaced_while_the_lock_is_held(self):
         held = []
-        real = Path.replace
+        real = self.s.replace_retry
 
         def spy(path, target):
             held.append(self.s._status_lock.locked())
             return real(path, target)
 
-        with mock.patch.object(Path, "replace", spy):
+        with mock.patch.object(self.s, "replace_retry", spy):
             self.s.set_status("nowplaying-poll", state="running")
         self.assertEqual(held, [True], "two writers sharing the .tmp file must take turns")
 
@@ -65,7 +65,7 @@ class StatusFileWrites(unittest.TestCase):
 @unittest.skipUnless(HAVE_APS, "apscheduler is not installed (pip install -r requirements.txt)")
 class HeartbeatRunsLate(unittest.TestCase):
     def test_reload_job_is_never_dropped_for_being_late(self):
-        import scheduler
+        from sonomill.ops import scheduler
         added = {}
 
         class FakeSched:
@@ -103,7 +103,7 @@ class HeartbeatRunsLate(unittest.TestCase):
 
 class PollInAnotherContainer(unittest.TestCase):
     def rows(self, status):
-        import feedhealth
+        from sonomill.ops import feedhealth
         with tempfile.TemporaryDirectory() as d:
             if status is not None:
                 (Path(d) / "scheduler-status.json").write_text(json.dumps(status), encoding="utf-8")

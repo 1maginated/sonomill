@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 try:
-    import digest
+    from sonomill.listening import digest
 except ImportError:                 # digest.py needs numpy
     digest = None
 

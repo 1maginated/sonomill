@@ -11,13 +11,16 @@ let ME = null;
 const BASE = new URL(".", document.baseURI).pathname;
 const U = (p) => BASE + p.replace(/^\//, "");
 
+// 22 Dec 2026 (roadmap 65b): ?preview=welcome walks through the first sign-in with sample data; static/preview.js answers
+// every api() call then, so nothing reaches the server.
 async function api(path, body) {
+  if (window.SonoPreview) return window.SonoPreview.answer(path, body);
   const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Sonomill": "1" },
                                           body: JSON.stringify(body) };
   const r = await fetch(U(path), Object.assign({ credentials: "same-origin" }, opt));
   let d = {};
   try { d = await r.json(); } catch (e) { /* empty body */ }
-  if (r.status === 401 && path !== "/api/login") { show("login"); throw new Error(d.error || "Please sign in."); }
+  if (r.status === 401 && !path.startsWith("/api/login")) { show("login"); throw new Error(d.error || "Please sign in."); }
   if (!r.ok) throw new Error(d.error || "Something went wrong. Try again.");
   return d;
 }
@@ -59,6 +62,7 @@ let VIEW = "";
 const calm = () => document.documentElement.hasAttribute("data-calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
 function show(view, opts = {}) {
   view = ALIAS[view] || view;
+  if (window.SonoPreview && view !== "onb") return window.SonoPreview.end();
   const first = VIEW !== view;
   const go = () => {
     for (const id of VIEWS) $("#" + id).hidden = id !== view;
@@ -111,13 +115,27 @@ $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target; $("#loginErr").textContent = "";
   f.querySelector("button").disabled = true;
-  try { ME = await api("/api/login", { username: f.username.value, password: f.password.value }); f.password.value = ""; start(); }
+  try {
+    const r = await api("/api/login", { username: f.username.value, password: f.password.value }); f.password.value = "";
+    // roadmap 56: only a "code" step asks for a code. A normal sign-in answers with the same /api/me data, whose two_step is
+    // the account's status ({on: false}), so testing r.two_step alone asked everyone for a code (21 Dec 2026 testing, finding 1).
+    if (r.step === "code" && r.ticket && window.SonoTwoStep) { window.SonoTwoStep.ask(r.ticket, (me) => { ME = me; start(); }); return; }
+    ME = r; start();
+  }
   catch (err) { $("#loginErr").textContent = err.message; }
   finally { f.querySelector("button").disabled = false; }
 });
 $$("button.tab").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
 
 let STARTED_AS = null;
+// 23 Dec 2026: Find says up front that it gets albums too, when the server allows it. Before, only a chip after a search did.
+function findWords() {
+  const albums = ME.requests.enabled && ME.requests.albums && ME.user.listener, set = (el, on, off) => { el.textContent = albums ? on : off; };
+  set($("#findTitle"), "Find a song or album", "Find a song");
+  set($("#findPill span"), "Request a song or album", "Search or request a song");
+  $("#q").placeholder = albums ? "Songs, artists or albums" : "Songs or artists";
+  $("#q").setAttribute("aria-label", albums ? "Search songs, artists or albums" : "Search songs or artists");
+}
 function start() {
   // 10 Dec 2026: the look (wallpaper, theme) is per listener, and a different listener signing in on a page that already
   // showed someone (their session ran out, so no sign-out happened) starts from a fresh page, so nothing of the last
@@ -132,13 +150,16 @@ function start() {
   $("#adminTab").hidden = !ME.user.is_admin || !!ME.admin_dashboard;
   $("#homeTab").hidden = !ME.user.listener;        // 30 Nov 2026 (#17): the listener's own dashboard is the first page
   $("#mixesTab").hidden = !ME.user.listener;
+  findWords();
   if (window.SonoReset) window.SonoReset.signedIn();   // 14 Dec 2026 (item 27): "Was it you?" for an open reset request
+  if (window.SonoTwoStep && window.SonoTwoStep.wanted(ME)) return show("you", { focus: false });   // 22 Dec 2026 (roadmap 56)
   if (ME.user.listener && ME.onboarding.enabled && !ME.onboarding.done) return onbStart();
+  if (ME.user.listener && window.SonoListens && window.SonoListens.asked()) return window.SonoListens.open();   // ?youtube, from Get started
   show(ME.user.listener ? "home" : (ME.user.is_admin ? "admin" : "me"), { focus: false });
 }
 
 // ------------------------------------------------------------------------------------------- onboarding
-const ONB = { step: 0, genres: [], artists: [], online: [], kept: [], skipped: [], wish: "", mode: "server", previews: [], i: 0 };
+const ONB = { step: 0, genres: [], artists: [], online: [], kept: [], skipped: [], wish: "", mode: "server", previews: [], i: 0, history: false };
 function steps(n) { $$("#onbSteps li").forEach((li, i) => li.classList.toggle("on", i === n)); }
 function navButtons(btns) {
   const nav = $("#onbNav"); nav.innerHTML = "";
@@ -146,15 +167,16 @@ function navButtons(btns) {
 }
 function toggleIn(arr, v) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); }
 
-async function onbStart() {
+// keep: Back from Artists keeps the genres already picked (21 Dec 2026, onboarding testing 18)
+async function onbStart(keep) {
   show("onb"); steps(0);
-  Object.assign(ONB, { genres: [], artists: [], online: [], kept: [], skipped: [], wish: "" });
+  if (keep !== true) Object.assign(ONB, { genres: [], artists: [], online: [], kept: [], skipped: [], wish: "" });
   $("#onbBody").innerHTML = "<p class='muted'>Loading genres...</p>";
   const d = await api("/api/onboarding/genres"); ONB.mode = d.mode;
   $("#onbBody").innerHTML = `<h1>What do you like?</h1>
     <p class="muted">Pick 3 or more. ${d.mode === "server" ? "These are the genres this server has." : "This server is still small, so these come from a general list."}</p>
-    <div class="grid" id="gGrid">${d.genres.map((g) => `<button class="tile" data-g="${esc(g.genre)}" aria-pressed="false">${esc(g.genre)}${g.count ? `<small>${g.count} songs</small>` : ""}</button>`).join("")}</div>
-    <label>Anything you like that isn't here? <textarea id="wish" maxlength="300" placeholder="For example: Afro house, 90s R&B"></textarea></label>`;
+    <div class="grid" id="gGrid">${d.genres.map((g) => { const on = ONB.genres.includes(g.genre); return `<button class="tile${on ? " on" : ""}" data-g="${esc(g.genre)}" aria-pressed="${on}">${esc(g.genre)}${g.count ? `<small>${g.count} songs</small>` : ""}</button>`; }).join("")}</div>
+    <label>Anything you like that isn't here? <textarea id="wish" maxlength="300" placeholder="For example: Afro house, 90s R&B">${esc(ONB.wish || "")}</textarea></label>`;
   $$("#gGrid .tile").forEach((b) => b.onclick = () => { toggleIn(ONB.genres, b.dataset.g); b.classList.toggle("on"); b.setAttribute("aria-pressed", b.classList.contains("on")); });
   navButtons([["Skip setup", onbSkip], ["Next", onbArtists, true]]);
 }
@@ -170,7 +192,7 @@ async function onbArtists() {
     <div class="grid" id="aGrid">${d.artists.map((a) => artistTile(a)).join("") || "<p class='muted'>No artists to suggest yet. Search above.</p>"}</div>`;
   bindArtistTiles($("#aGrid"));
   let t; $("#aq").oninput = (e) => { clearTimeout(t); t = setTimeout(() => artistSearch(e.target.value), 400); };
-  navButtons([["Back", onbStart], ["Next", onbPreviews, true]]);
+  navButtons([["Back", () => onbStart(true)], ["Next", onbHistory, true]]);
 }
 function artistTile(a) {
   const on = a.online ? ONB.online.includes(a.artist) : ONB.artists.includes(a.artist);
@@ -188,8 +210,42 @@ async function artistSearch(q) {
   } catch (e) { toast(e.message); }
 }
 
+// 20 Dec 2026 (roadmap 65, finding L1): the listener's own history is the strongest early signal, and on a new or small
+// server the only real one, so first login offers the two sources that take just a public name (the same
+// POST /api/me/taste connect as You > Taste sources). The file uploads (YouTube, Spotify) stay on the You page. The step is
+// left out when the admin switched both sources off, and skipping it changes nothing.
+// 22 Dec 2026 (roadmap 75): ListenBrainz first, since it is free for every server; Last.fm only where the server can read it
+// (ready: Last.fm wants a Pro subscription on the server's key since 1 December 2026).
+const HIST_NAME = { listenbrainz: "Your ListenBrainz user name", lastfm: "Your Last.fm user name" };
+async function onbHistory() {
+  steps(2); ONB.history = false;
+  let d;
+  try { d = await api("/api/me/taste"); } catch (e) { return onbPreviews(); }
+  const srcs = (d.sources || []).filter((s) => HIST_NAME[s.id] && ((s.allowed && s.ready !== false) || s.connected));
+  if (!srcs.length) return onbPreviews();
+  ONB.history = true;
+  const row = (s) => s.connected
+    ? `<li class="taste-src"><b>${esc(s.name)}</b> <span class="muted">Connected as ${esc(s.user)}.</span></li>`
+    : `<li class="taste-src"><form class="row" data-hist="${esc(s.id)}"><label>${esc(HIST_NAME[s.id])}
+        <input name="user" maxlength="64" autocomplete="off" spellcheck="false"></label><button>Connect</button></form></li>`;
+  $("#onbBody").innerHTML = `<h1>Bring your listening history</h1>
+    <p class="muted">Optional. If you use ${srcs.map((s) => esc(s.name)).join(" or ")}, add your public user name and your mixes start from what you
+    already play. No password is needed and nothing is posted there. You can add a YouTube or Spotify history file later on
+    the You page, under Taste sources.</p><ul class="plain" id="histList">${srcs.map(row).join("")}</ul>`;
+  $$("#histList form").forEach((f) => f.onsubmit = async (e) => {
+    e.preventDefault();
+    const user = f.user.value.trim(); if (!user) return;
+    try {
+      const r = await api("/api/me/taste", { action: "connect", source: f.dataset.hist, user });
+      const s = (r.sources || []).find((x) => x.id === f.dataset.hist);
+      f.closest("li").innerHTML = `<b>${esc(s ? s.name : "")}</b> <span class="muted">Connected as ${esc(user)}. Sonomill reads it within a few minutes.</span>`;
+    } catch (err) { toast(err.message); }
+  });
+  navButtons([["Back", onbArtists], ["Next", onbPreviews, true]]);
+}
+
 async function onbPreviews() {
-  steps(2);
+  steps(3);
   if (ONB.mode !== "server") return onbFinish();
   $("#onbBody").innerHTML = "<p class='muted'>Picking songs for you...</p>";
   const d = await api("/api/onboarding/previews", { genres: ONB.genres, artists: ONB.artists });
@@ -204,16 +260,16 @@ function drawPreview() {
     <div class="preview"><div class="now"><b>${esc(p.title)}</b><br><span class="muted">${esc(p.artist)}</span></div>
     <div class="bar"><i id="pbar"></i></div>
     <div class="row"><button id="skipBtn">Skip</button><button id="keepBtn" class="primary">Keep</button><button id="pauseBtn">Pause</button></div></div>`;
-  pl.src = U("/api/preview/") + encodeURIComponent(p.preview);
+  if (p.preview) pl.src = U("/api/preview/") + encodeURIComponent(p.preview);     // none in the look-only preview (65b)
   const startAt = p.duration > ONB.sec * 2 ? Math.min(p.duration * 0.3, p.duration - ONB.sec) : 0;
   pl.onloadedmetadata = () => { try { pl.currentTime = startAt; } catch (e) { /* not seekable */ } };
   pl.ontimeupdate = () => { const el = $("#pbar"); const t = pl.currentTime - startAt; if (el) el.style.width = Math.min(100, 100 * t / ONB.sec) + "%"; if (t >= ONB.sec) pl.pause(); };
-  pl.play().catch(() => {});
+  if (p.preview) pl.play().catch(() => {}); else $("#pauseBtn").disabled = true;
   const next = (kept) => { (kept ? ONB.kept : ONB.skipped).push(p.sid); ONB.i++; drawPreview(); };
   $("#keepBtn").onclick = () => next(true);
   $("#skipBtn").onclick = () => next(false);
   $("#pauseBtn").onclick = (e) => { if (pl.paused) { pl.play(); e.target.textContent = "Pause"; } else { pl.pause(); e.target.textContent = "Play"; } };
-  navButtons([["Back", onbArtists], ["Finish now", onbFinish]]);
+  navButtons([["Back", ONB.history ? onbHistory : onbArtists], ["Finish now", onbFinish]]);
 }
 
 // 30 Nov 2026 fix: Skip writes nothing (no Starter Mix, no picks in the taste profile) and goes straight to Home
@@ -224,16 +280,19 @@ async function onbSkip() {
 }
 
 async function onbFinish() {
-  $("#player").pause(); steps(3);
+  $("#player").pause(); steps(4);
   ONB.wish = ($("#wish") || {}).value || ONB.wish;
   $("#onbBody").innerHTML = "<p class='muted'>Making your Starter Mix...</p>"; navButtons([]);
   try {
     const d = await api("/api/onboarding/finish", { genres: ONB.genres, artists: ONB.artists, online_artists: ONB.online,
                                                     kept: ONB.kept, skipped: ONB.skipped, wish: ONB.wish });
     ME.onboarding.done = true;
-    $("#onbBody").innerHTML = `<h1>You're all set</h1><p>${esc(d.message)}</p>
-      <p class="muted">Look for <b>Starter Mix</b> in your music app. New songs arrive overnight, and anything you ask for shows up in <b>Requested</b>.</p>`;
-    navButtons([["Search for songs", () => show("search"), true]]);
+    // 21 Dec 2026 (onboarding testing, 9): name the Starter Mix only when one was made
+    const next = d.mix ? "Look for <b>Starter Mix</b> in your music app. New songs arrive overnight, and anything you ask for shows up in <b>Requested</b>."
+      : d.requests ? "Your songs arrive one at a time in <b>Requested</b> in your music app. Your Starter Mix fills up as they come."
+      : "Search for songs you like and ask for them. Your mixes start from what you play.";
+    $("#onbBody").innerHTML = `<h1>You're all set</h1><p>${esc(d.message)}</p><p class="muted">${next}</p>`;
+    navButtons([["Count what I play on YouTube", () => window.SonoListens.open()], ["Search for songs", () => show("find"), true]]);   // roadmap 81
   } catch (e) { $("#onbBody").innerHTML = `<p class="err">${esc(e.message)}</p>`; navButtons([["Try again", onbFinish, true]]); }
 }
 
@@ -250,7 +309,7 @@ async function runSearch(q, now) {
   if (!q) { $("#results").innerHTML = ""; return; }
   $("#results").innerHTML = `<h3 class="section-title">On this server</h3><ul class="list" id="rServer"><li class="muted">Searching...</li></ul>
     ${ME.requests.enabled && ME.user.listener ? `<h3 class="section-title">Get it</h3>
-    <div class="row">${ME.requests.youtube_music ? '<button class="chip on" data-src="ytm">YouTube Music</button>' : ""}${ME.requests.soundcloud ? '<button class="chip" data-src="sc">SoundCloud</button>' : ""}<button class="chip" id="topBtn">Artist's top 10</button></div>
+    <div class="row">${ME.requests.youtube_music ? '<button class="chip on" data-src="ytm">YouTube Music</button>' : ""}${ME.requests.soundcloud ? '<button class="chip" data-src="sc">SoundCloud</button>' : ""}<button class="chip" id="topBtn">Artist's top 10</button>${ME.requests.albums ? '<button class="chip" id="albumBtn">Albums</button>' : ""}</div>
     <ul class="list" id="rOnline"><li class="muted">Searching online...</li></ul>` : ""}`;
   try {
     const d = await api("/api/search?q=" + encodeURIComponent(q));
@@ -261,6 +320,7 @@ async function runSearch(q, now) {
   let src = ME.requests.youtube_music ? "ytm" : "sc";
   $$("[data-src]").forEach((b) => b.onclick = () => { src = b.dataset.src; $$("[data-src]").forEach((x) => x.classList.toggle("on", x === b)); online(q, src, seq); });
   $("#topBtn").onclick = () => artistTop(q, seq);
+  if ($("#albumBtn")) $("#albumBtn").onclick = () => { $$("[data-src]").forEach((x) => x.classList.remove("on")); albumSearch(q, seq); };
   onlineTimer = setTimeout(() => online(q, src, seq), now ? 0 : 400);
 }
 function serverRow(s) {
@@ -300,6 +360,29 @@ async function artistTop(q, seq) {
       catch (err) { toast(err.message); e.target.disabled = false; }
     };
     bindRequest(el);
+  } catch (e) { el.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
+}
+// 21 Dec 2026 (roadmap 40b): any album, from MusicBrainz. One album is the day's "album or top 10" request, an admin OKs
+// it like a song, and its songs then arrive one at a time in Requested.
+async function albumSearch(q, seq) {
+  const el = $("#rOnline"); el.innerHTML = "<li class='muted'>Looking up albums...</li>";
+  try {
+    const d = await api("/api/search/albums?q=" + encodeURIComponent(q));
+    if (seq !== searchSeq) return;
+    const here = d.here.map((a) => `<li><div class="what"><b>${esc(a.title)}</b><span>${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · already in your library</span></div></li>`).join("");
+    const rows = d.get.map((a) => `<li><div class="what"><b>${esc(a.title)}</b><span>${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""}${a.kind && a.kind !== "Album" ? " · " + esc(a.kind) : ""}</span></div>
+        <button class="primary" data-album="${esc(a.token)}">Request album</button></li>`).join("");
+    const note = d.get.length ? `<li class="muted small">A whole album counts as your one album or top 10 request today.</li>` : "";
+    el.innerHTML = (note + rows + here) || "<li class='muted'>No albums found for those words.</li>";
+    $$("button[data-album]", el).forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const r = await api("/api/request/album", { token: b.dataset.album });
+        toast(r.message); b.textContent = r.ok ? STATUS[r.state] || "Requested" : "Request album";
+        if (!r.ok) b.disabled = false;
+        loadQuota(); loadOnway();
+      } catch (e) { toast(e.message); b.disabled = false; }
+    });
   } catch (e) { el.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
 }
 function bindRequest(el) {
@@ -354,7 +437,7 @@ async function loadOnway() {
   const el = $("#onwayList"); el.innerHTML = "<li class='muted'>Loading...</li>";
   try {
     const d = await api("/api/requests");
-    el.innerHTML = d.mine.map((r) => `<li><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)}${r.reason ? " · " + esc(r.reason) : ""}${r.kind === "grow" ? " · picked for you" : ""}</span></div>
+    el.innerHTML = d.mine.map((r) => `<li><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)}${r.reason ? " · " + esc(r.reason) : ""}${r.kind === "grow" ? " · picked for you" : r.kind === "albumreq" ? " · whole album" : ""}</span></div>
       <span class="status ${r.state}">${STATUS[r.state] || r.state}</span></li>`).join("")
       || "<li class='muted'>Nothing on the way. Search for a song and tap Request.</li>";
   } catch (e) { el.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
@@ -387,7 +470,7 @@ async function loadAdmin() {
 }
 const LIMIT_LABELS = { enabled: "Requests on", who: "Who can request", per_day: "Songs a day per person", per_week: "Songs a week per person",
   bulk_per_day: "Album or top 10 requests a day", per_hour_server: "Downloads an hour (whole server)", storage_cap_gb: "Storage cap for requests (GB)",
-  max_minutes: "Longest song (minutes)", youtube_music: "YouTube Music results", soundcloud: "SoundCloud results", grow_enabled: "Nightly new songs",
+  max_minutes: "Longest song (minutes)", youtube_music: "YouTube Music results", soundcloud: "SoundCloud results", albums: "Whole albums (from MusicBrainz)", grow_enabled: "Nightly new songs",
   grow_per_night: "Nightly new songs per person", trusted: "Trusted users (skip approval)", banned: "Blocked users", blocked_terms: "Blocked words",
   pool: "Starter Mix songs from", previews: "Keep-or-skip songs", starter_size: "Starter Mix size", popular_row: "Popular on this server" };
 async function loadLimits(el) {
@@ -419,7 +502,7 @@ function loadMe() {
   $("#meName").textContent = ME.user.name;
   $("#meAvatar").textContent = String(ME.user.name || "?").trim().charAt(0).toUpperCase();
   $("#meRole").textContent = { admin: "Admin", trusted: "Trusted listener", user: "Listener" }[ME.user.role] +
-    (ME.user.listener ? "" : ". Your login isn't set up as a Sonomill listener yet, so search and requests are off.");
+    (ME.user.listener ? "" : ". " + (ME.listener_note || "Your login isn't set up as a Sonomill listener yet.") + " Search and requests are off until then.");
   $("#redo").hidden = $("#reset").hidden = !ME.user.listener;
   if (!ME.user.listener && window.SonoLook) {      // PRE-08: no Home data to wait for; the Appearance card still works
     $("#youBody").innerHTML = '<section class="glass thick panel" id="lookCard"></section><section id="pwCard"></section>';
@@ -439,19 +522,34 @@ $("#logout").onclick = async () => { await api("/api/logout", {}).catch(() => {}
 async function goDirect() {
   if (!location.hostname.endsWith(".ts.net") || /[?&]funnel\b/.test(location.search)) return false;
   try { if (sessionStorage.getItem("sono.funnel")) return false; } catch (e) { /* storage blocked */ }
+  // 22 Dec 2026 (roadmap 69): where the direct path doesn't answer (some home routers), every load and refresh waited 2 s
+  // for it. That is remembered for 10 minutes, so only the first load asks.
+  const NO = "sono.nodirect";
+  try { if (Date.now() - (+localStorage.getItem(NO) || 0) < 600000) return false; } catch (e) { /* storage blocked */ }
+  const no = () => { try { localStorage.setItem(NO, String(Date.now())); } catch (e) { /* storage blocked */ } return false; };
+  let tried = false;
   try {
     const r = await (await fetch(U("/api/route"), { cache: "no-store" })).json();
     if (!r.direct) return false;
+    tried = true;
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 2000);
     const p = await fetch(r.direct + "api/ping", { mode: "cors", cache: "no-store", signal: ctl.signal });
     clearTimeout(t);
-    if (!p.ok || !(await p.json()).sonomill) return false;
-    location.replace(r.direct + location.hash);
+    if (!p.ok || !(await p.json()).sonomill) return no();
+    location.replace(r.direct + location.search + location.hash);
     return true;
-  } catch (e) { return false; }
+  } catch (e) { return tried ? no() : false; }
+}
+function onbPreview() {
+  const s = document.createElement("script");
+  s.src = "static/preview.js"; s.onload = () => window.SonoPreview.start(); s.onerror = () => show("login");
+  document.head.append(s);
 }
 (async () => {
+  if (/[?&]preview=welcome\b/.test(location.search)) return onbPreview();
   if (/[?&]funnel\b/.test(location.search)) { try { sessionStorage.setItem("sono.funnel", "1"); } catch (e) { /* ignore */ } }
+  // asked while the direct path is tried, so the page doesn't wait for one and then the other
+  const me = fetch(U("/api/me"), { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (await goDirect()) return;
-  try { ME = await api("/api/me"); start(); } catch (e) { show("login"); }
+  try { ME = await me; if (ME) start(); else show("login"); } catch (e) { show("login"); }
 })();

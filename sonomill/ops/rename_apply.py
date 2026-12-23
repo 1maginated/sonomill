@@ -21,6 +21,10 @@ How a rename runs:
     the song's name moves with it. Folders left empty are removed (undo makes them again).
   * No tag is written. Navidrome keeps plays, ratings and playlist places for a moved file whose tags don't change in
     the same scan; its folder watcher sees the moves within seconds.
+  * Playlist files (.m3u, .m3u8) in the library name songs by path, so their lines are pointed at the new paths
+    (sonomill/ops/list_paths.py, 22 Dec 2026): Navidrome would drop a renamed song from such a playlist otherwise.
+  * Listeners' own libraries and shared collections that hold a renamed song get its new name in the same step, and
+    the old name goes, so the song isn't there twice (accounts/library.py follow).
 Undo moves every song of the newest rename back, the same way, and pins each key back.
 """
 from __future__ import annotations
@@ -33,10 +37,11 @@ import time
 from pathlib import Path
 
 import sonomill.tags  # noqa: F401  (puts the app folder on the import path)
-import songkey
+from sonomill.core import songkey
 import sonopaths
-from sonomill.ops import rename_plan
+from sonomill.ops import list_paths, rename_plan
 from sonomill.tags import ownership
+from sonomill.core.durable import replace_retry
 
 TMP_PREFIX = ".sonomill-rename-"
 UNDO_PREFIX = "rename-undo-"
@@ -52,7 +57,7 @@ def _write(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
-    os.replace(tmp, path)
+    replace_retry(tmp, path)
 
 
 def _prune(folder: Path, lib: Path) -> None:
@@ -180,6 +185,8 @@ def apply(lib, preview: dict, digest, clock=time.time, move=os.replace, pin=song
     for e in entries:
         e["moved"] = id(e) in ok
     skipped += [{"from": e["from"], "why": why} for e, why in failed]
+    list_paths.repoint(lib, {e["from"]: e["to"] for e in done})      # playlist files name songs by path (22 Dec 2026)
+    list_paths.mirrors_follow(lib, dict(m for e in done for m in _moves(e)))
     record.update(status="done", moved=len(done), skipped=skipped)
     _write(undo, record)
     return {"moved": len(done), "skipped": skipped, "undo": undo.name}
@@ -210,6 +217,8 @@ def undo(lib, digest, clock=time.time, move=os.replace, pin=songkey.pin) -> dict
         if failed:
             pin({str(lib / e["from"]): str(lib / e["to"]) for e, _ in failed}, str(lib))
         skipped += [{"from": e["to"], "why": why} for e, why in failed]
+        list_paths.repoint(lib, {e["to"]: e["from"] for e in done})
+        list_paths.mirrors_follow(lib, {b: a for e in done for a, b in _moves(e)})
         rec.update(status="undone", undone_at=int(clock()), undone=len(done), undo_skipped=skipped)
         _write(f, rec)
         return {"moved": len(done), "skipped": skipped, "undo": f.name}

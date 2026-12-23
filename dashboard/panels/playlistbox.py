@@ -14,13 +14,14 @@ Actions (the dashboard gate, this PC or the tailnet plus X-Dash, runs in server.
   switch {enabled?, knowledge?}     -> settings        the on/off switch and the world-knowledge source, in config.json
 """
 import json
-import os
 import sys
 import threading
 import time
+from pathlib import Path
 
 import common as c
-from config_lock import lock_config
+from sonomill.core.config_lock import lock_config
+from sonomill.core.durable import replace_retry
 
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
@@ -46,11 +47,11 @@ _BOX = {"mt": None}
 
 
 def _box():
-    """C:\\navidrome\\playlistbox.py, re-imported when the file changes. 30 Nov 2026 fix: the dashboard process had imported an
+    """sonomill.mixes.playlistbox, re-imported when the file changes. 30 Nov 2026 fix: the dashboard process had imported an
     older copy (before JobBoard existed), so every refresh failed with "module 'playlistbox' has no attribute 'JobBoard'"."""
     import importlib
-    import playlistbox
-    f = c.NAV / "playlistbox.py"
+    from sonomill.mixes import playlistbox
+    f = Path(playlistbox.__file__)
     try:
         mt = f.stat().st_mtime
     except OSError:
@@ -64,7 +65,7 @@ def _box():
 
 
 def _listeners():
-    import users
+    from sonomill.core import users
     out = []
     for r in users.all():
         if r.get("enabled", True):
@@ -75,7 +76,7 @@ def _listeners():
 def get():
     box = _box()
     s = box.settings(refresh=True)
-    from audiomuse_client import Client, scan_status
+    from sonomill.mixes.audiomuse import Client, scan_status
     am = scan_status(Client(s["audiomuse_url"]))
     jobs = _board().recent()
     hist = {}
@@ -121,7 +122,7 @@ def _save(body, ctx):
 
 
 def _scan(ctx):
-    from audiomuse_client import Client, Unavailable
+    from sonomill.mixes.audiomuse import Client, Unavailable
     try:
         r = Client(_box().settings()["audiomuse_url"]).start_scan()
     except Unavailable as e:
@@ -150,7 +151,7 @@ def _switch(body, ctx):
         cfg["playlist_box"] = blk
         tmp = cfg_path.with_suffix(".json.tmp-playlistbox")
         tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, cfg_path)
+        replace_retry(tmp, cfg_path)
     ctx.log("playlist box settings: %s" % blk)
     s = box.settings(refresh=True)
     return 200, {"enabled": s["enabled"], "knowledge": s["knowledge"]}

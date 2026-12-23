@@ -1,12 +1,13 @@
-"""15 Dec 2026, cleanup stage 4 (third area, covers): the cover pipeline lives in sonomill/covers/. cover_ai.py (a schedule step),
-cover_router.py and cover_vision.py keep their old file names as forwarders, and the scheduler and `sonomill script` run the
-module instead. cover_ai_review, cover_settings, cover_text and covers_common were only ever imported, so their old files are
+"""15 Dec 2026, cleanup stage 4 (third area, covers): the cover pipeline lives in sonomill/covers/. cover_ai.py (a schedule step)
+keeps its old file name as a forwarder, and the scheduler and `sonomill script` run the module for it, cover_router.py and
+cover_vision.py. cover_ai_review, cover_settings, cover_text and covers_common were only ever imported, so their old files are
 gone. The classic review tools (covers-apply.py, covers_checker*.py, covers_precheck.py) were removed on 15 Dec 2026."""
 import importlib, importlib.util, json, os, subprocess, sys, unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO))
+sys.path[:0] = [str(REPO), str(REPO / "tests")]
+from _fixtures import old_files, start  # noqa: E402
 
 SCRIPTS = {"cover_ai.py": "sonomill.covers.ai", "cover_router.py": "sonomill.covers.router",
            "cover_vision.py": "sonomill.covers.vision"}
@@ -16,21 +17,21 @@ HELPERS = {"cover_ai_review": "sonomill.covers.ai_review", "cover_settings": "so
 
 class MovedCoversTest(unittest.TestCase):
     def test_old_scripts_only_forward_to_the_module(self):
-        for old, mod in SCRIPTS.items():
+        for old, mod in old_files(SCRIPTS).items():
             self.assertTrue((REPO / (mod.replace(".", "/") + ".py")).exists(), mod)
             text = (REPO / old).read_text(encoding="utf-8")
             self.assertIn('runpy.run_module("%s", run_name="__main__", alter_sys=True)' % mod, text, old)
             self.assertLess(len(text.splitlines()), 15, old)
 
     def test_old_script_cannot_be_imported(self):
-        for old in SCRIPTS:
+        for old in old_files(SCRIPTS):
             spec = importlib.util.spec_from_file_location("old_" + old[:-3].replace("-", "_"), REPO / old)
             with self.assertRaises(ImportError, msg=old):
                 spec.loader.exec_module(importlib.util.module_from_spec(spec))
 
     def test_old_script_runs_the_module(self):
         for old in SCRIPTS:
-            out = subprocess.run([sys.executable, str(REPO / old), "--help"], cwd=str(REPO), capture_output=True,
+            out = subprocess.run(start(old, SCRIPTS[old]) + ["--help"], cwd=str(REPO), capture_output=True,
                                  text=True, timeout=120)
             self.assertEqual(out.returncode, 0, (old, out.stderr))
             self.assertIn("usage:", out.stdout, old)
@@ -60,7 +61,7 @@ class MovedCoversTest(unittest.TestCase):
             self.assertNotIn("Path(__file__).resolve().parent", src, p.name)
 
     def test_scheduler_runs_the_module(self):
-        import scheduler
+        from sonomill.ops import scheduler
         argv = scheduler.command({"name": "outpaint", "run": "cover_ai.py", "args": ["run"]})
         self.assertEqual(argv, [sys.executable, "-m", "sonomill.covers.ai", "run"])
         jobs = json.loads((REPO / "schedule.default.json").read_text(encoding="utf-8"))["jobs"]

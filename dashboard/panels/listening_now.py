@@ -69,7 +69,7 @@ def browser_plays(since, now, rows=(), listens=None):
         if listens is None:
             if not ytlistens.ENABLED:
                 return []
-            import users
+            from sonomill.core import users
             listens = ytlistens.read_listens(uid=users.current())
     except Exception:
         return []
@@ -107,7 +107,7 @@ def browser_ping(now, playing=None):
             from sonomill.listening import ytlistens
             if not ytlistens.ENABLED:
                 return None
-            import users
+            from sonomill.core import users
             playing = ytlistens.now_playing(users.current())
         except Exception:
             return None
@@ -128,7 +128,7 @@ def build(now=None, listens=None, playing=None):
     now = now or time.time()
     rows = S.read_starts()
     try:   # the dashboard is the owner's: only the owner's starts (multi-user slice 2; no-op with one account)
-        import users
+        from sonomill.core import users
         rows = [r for r in rows if users.feed_filter()(r)]
     except Exception:
         pass

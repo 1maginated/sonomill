@@ -30,7 +30,7 @@ const STATE = { waiting: 'Waiting for OK', queued: 'In the queue', downloading: 
 const LABEL = {
   enabled: 'Switched on', who: 'Who can request', per_day: 'Songs a day per person', per_week: 'Songs a week per person',
   bulk_per_day: 'Album or top 10 requests a day', per_hour_server: 'Downloads an hour (whole server)', storage_cap_gb: 'Storage cap (GB)',
-  max_minutes: 'Longest song (minutes)', youtube_music: 'YouTube Music results', soundcloud: 'SoundCloud results', grow_enabled: 'Nightly new songs',
+  max_minutes: 'Longest song (minutes)', youtube_music: 'YouTube Music results', soundcloud: 'SoundCloud results', albums: 'Whole albums (from MusicBrainz)', grow_enabled: 'Nightly new songs',
   grow_per_night: 'Nightly new songs per person', trusted: 'Trusted (skip approval)', banned: 'Blocked users', blocked_terms: 'Blocked words',
   pool: 'Starter Mix songs from', previews: 'Keep-or-skip songs', starter_size: 'Starter Mix size', popular_row: 'Popular on this server',
   self_sources: 'Listeners add their own playlists', max_sources: 'Most playlists per listener', discovery_max_per_week: 'Most Discovery songs a week',
@@ -85,7 +85,7 @@ export function mount(root, ctx) {
     const stats = `<div class="kpis">${kpi(n.waiting, 'waiting for OK')}${kpi(n.queued + n.downloading, 'in progress')}${kpi(n.ready, 'ready')}
       ${kpi(`${d.last_hour} / ${d.per_hour_server}`, 'downloads this hour')}${kpi(`${d.storage_gb} / ${d.storage_cap_gb} GB`, 'requested music')}</div>`;
     const seg = `<div class="toggle" role="group" aria-label="Which requests"><button type="button" data-show="waiting" aria-pressed="${show === 'waiting'}">Waiting (${d.waiting.length})</button><button type="button" data-show="recent" aria-pressed="${show === 'recent'}">Recent</button></div>`;
-    const list = `<ul class="rq-list">${rows.map(r => `<li><div class="t"><b>${esc(r.artist)} - ${esc(r.title)}</b><span>${esc(r.who || '')} · ${esc(r.source || '')} · ${esc(when(r.created))}${r.reason ? ' · ' + esc(r.reason) : ''}</span></div>
+    const list = `<ul class="rq-list">${rows.map(r => `<li><div class="t"><b>${esc(r.artist)} - ${esc(r.title)}${r.source === 'mb' ? ' (whole album)' : ''}</b><span>${esc(r.who || '')} · ${esc(r.source || '')} · ${esc(when(r.created))}${r.reason ? ' · ' + esc(r.reason) : ''}</span></div>
           ${r.state === 'waiting' ? `<button type="button" class="btn" data-deny="${r.id}">Deny</button><button type="button" class="btn pri" data-ok="${r.id}">Approve</button>` : `<span class="muted">${esc(STATE[r.state] || r.state)}</span>`}</li>`).join('')
           || `<li class="empty">${show === 'waiting' ? 'Nothing is waiting for your OK.' : 'No requests yet.'}</li>`}</ul>`;
     const blocks = BLOCKS.map(([b, t]) => {

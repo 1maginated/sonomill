@@ -44,17 +44,21 @@ from pathlib import Path
 import sonomill.listening  # noqa: F401,E402  (puts the app folder on the import path)
 HERE = sonomill.listening.app_folder()
 
-import safepath  # noqa: E402
-import users as _users  # noqa: E402
+from sonomill.core import safepath  # noqa: E402
+from sonomill.core import users as _users  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
-SOURCES = ("lastfm", "listenbrainz", "youtube", "mal", "spotify")
+SOURCES = ("listenbrainz", "lastfm", "youtube", "mal", "spotify")      # the page's order: free for every server first
 NAMES = {"lastfm": "Last.fm", "listenbrainz": "ListenBrainz", "youtube": "YouTube history", "mal": "MyAnimeList",
          "spotify": "Spotify history"}
 KIND = {"lastfm": "name", "listenbrainz": "name", "youtube": "file", "mal": "name", "spotify": "file"}           # connected by a public user name, or by uploading an export file
+KEYED = ("lastfm", "mal")                              # read with the server's own key
 LEVELS = {"off": 0.0, "little": 0.10, "more": 0.20}   # most of a song's score the sources together can make up
 DEFAULT_LEVEL = "little"
 DISCOVERY_SHARE = 0.25                                 # at most a quarter of a listener's weekly trial songs
 WEEK_S = 7 * 86400
+RETRY_S = (600, 1800, 7200, 21600, 86400)              # after a failed read: tried again in 10 minutes, then 30, 2 h, 6 h, daily
+LATE_S = 3600                                          # the sync runs every 8 minutes: a read an hour overdue isn't being done
 RECENT_DAYS = 90
 SAME_PLAY_S = 600                                      # a scrobble this close to a Sonomill play of the same song is ours
 TOP_LIMIT, LOVED_LIMIT, RECENT_PAGES = 200, 200, 5     # Last.fm pages of 200; 1000 recent scrobbles at most
@@ -63,6 +67,7 @@ NAME_RE = {"lastfm": USER_RE, "mal": re.compile(r"^[A-Za-z0-9_-]{2,16}$"),   # M
            # ListenBrainz uses MusicBrainz names, which allow more; these cover nearly all, and the name is URL-quoted anyway
            "listenbrainz": re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")}
 API = "https://ws.audioscrobbler.com/2.0/"
+LFM_PRO = 33                                           # Last.fm's error for a key without Pro (reads only; scrobbling stays free)
 
 
 class TasteError(Exception):
@@ -109,15 +114,17 @@ def _write(p, data):
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, p)
+        replace_retry(tmp, p)
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
 
 
 def load(uid=None):
-    """{"level": "off|little|more", "sources": {source: {"user", "connected_at", "updated_at", "wanted_at", "matched",
-    "error"}}}. Missing or unreadable means nothing is connected."""
+    """{"level": "off|little|more", "sources": {source: {"user", "connected_at", "updated_at", "read_at", "wanted_at",
+    "matched", "error", "fails", "retry_at"}}}. updated_at is the last try, read_at the last one that worked, fails the
+    tries in a row that didn't and retry_at the next one after those. Missing or unreadable means
+    nothing is connected."""
     d = _read(_index_path(uid), {})
     level = d.get("level") if d.get("level") in LEVELS else DEFAULT_LEVEL
     src = {k: v for k, v in (d.get("sources") or {}).items() if k in SOURCES and isinstance(v, dict)}
@@ -162,7 +169,7 @@ def connect(uid, source, name, now=None, cfg=None):
             pass
         old = {}
     d["sources"][source] = {"user": name, "connected_at": old.get("connected_at") or now, "updated_at": old.get("updated_at"),
-                            "wanted_at": now, "matched": old.get("matched", 0), "error": ""}
+                            "read_at": _read_at(uid, source, old), "wanted_at": now, "matched": old.get("matched", 0), "error": ""}
     _save(uid, d)
     return d
 
@@ -226,7 +233,7 @@ def forget_user(uid):
 # ------------------------------------------------------------------------------------------------ Last.fm
 def _ua():
     try:
-        import sonokeys
+        from sonomill.core import sonokeys
         return sonokeys.user_agent("taste")
     except Exception:
         return "Sonomill (https://github.com/1maginated/sonomill)"
@@ -235,16 +242,55 @@ def _ua():
 def _http(params, key, opener=None):
     q = dict(params, api_key=key, format="json")
     req = urllib.request.Request(API + "?" + urllib.parse.urlencode(q), headers={"User-Agent": _ua()})
-    with (opener or urllib.request.urlopen)(req, timeout=15) as r:
-        return json.load(r)
+    try:
+        with (opener or urllib.request.urlopen)(req, timeout=15) as r:
+            status, body = 200, r.read()
+    except urllib.error.HTTPError as e:                # Last.fm sends its own error number in the body of a 4xx
+        status, body = e.code, e.read()
+    d = _parsed(body)
+    if isinstance(d, dict) and (status == 200 or d.get("error")):
+        return d
+    raise TasteError(502, "Last.fm answered with HTTP %s." % status if status != 200 else
+                     "Last.fm's answer wasn't data, most likely a web page or an empty reply.")
+
+
+def _parsed(body):
+    try:
+        return json.loads(body)
+    except ValueError:                                 # also UnicodeDecodeError
+        return None
 
 
 def _lfm_key():
     try:
-        import sonokeys
+        from sonomill.core import sonokeys
         return sonokeys.get("lastfm_api_key") or ""
     except Exception:
         return ""
+
+
+def lastfm_ready():
+    """False when this server is known not to get an answer from Last.fm: no key, or the newest test of today's key failed
+    (since 1 December 2026 reads want a Pro subscription on the key's owner). True while nobody has tried."""
+    try:
+        from sonomill.core import sonokeys
+        if not sonokeys.get("lastfm_api_key"):
+            return False
+        return (sonokeys.last_test("lastfm_api_key") or {}).get("ok") is not False
+    except Exception:
+        return True
+
+
+def _note_key(ok, why):
+    """What a listener's read just showed about the server's Last.fm key, kept as that key's test result (Services & keys),
+    so the page stops offering Last.fm, or offers it again, without anyone pressing Test. Written only when it is news."""
+    try:
+        from sonomill.core import sonokeys
+        if ok == lastfm_ready() or not sonokeys.get("lastfm_api_key"):
+            return
+        sonokeys.record_test("lastfm_api_key", ok, why)
+    except Exception:
+        pass
 
 
 def _tracks(rows, with_date=False):
@@ -286,7 +332,15 @@ def fetch_lastfm(name, now, key, http=None):
             if code == 17:
                 raise TasteError(403, "%s's Last.fm listening is private. Make it public in Last.fm's privacy settings, "
                                       "or disconnect it here." % name)
-            raise TasteError(502, "Last.fm didn't answer properly (error %s). It will try again later." % code)
+            if code == LFM_PRO:
+                raise TasteError(402, "Since 1 December 2026 Last.fm only answers a server whose key belongs to a Last.fm Pro "
+                                      "subscriber, and this server's doesn't. ListenBrainz is free and works here.")
+            if code in (10, 26):
+                raise TasteError(403, "Last.fm doesn't accept this server's API key. Ask the admin to check it in Settings > "
+                                      "Services and keys.")
+            if code == 29:
+                raise TasteError(502, "Last.fm asked Sonomill to slow down.")
+            raise TasteError(502, "Last.fm didn't answer properly (error %s)." % code)
         return d or {}
 
     top = _tracks((ask({"method": "user.gettoptracks", "user": name, "period": "6month", "limit": TOP_LIMIT})
@@ -329,9 +383,9 @@ def _lb_status(status, name):
     if status == 404:
         raise TasteError(404, "ListenBrainz has no user called %s." % name)
     if status == 429:
-        raise TasteError(503, "ListenBrainz asked Sonomill to slow down. It will try again later.")
+        raise TasteError(503, "ListenBrainz asked Sonomill to slow down.")
     if status not in (200, 204):
-        raise TasteError(502, "ListenBrainz didn't answer properly (HTTP %s). It will try again later." % status)
+        raise TasteError(502, "ListenBrainz didn't answer properly (HTTP %s)." % status)
 
 
 def _lb_song(meta):
@@ -573,20 +627,38 @@ MAL_GOOD = 8                                           # a score of 8 or more co
 
 def _mal_key():
     try:
-        import sonokeys
+        from sonomill.core import sonokeys
         return sonokeys.get("mal_client_id") or ""
     except Exception:
         return ""
 
 
-def _get_json(url, headers=None, opener=None):
-    """(status, json or None). HTTP errors come back as their status, never raised."""
+HOSTS = {"api.listenbrainz.org": "ListenBrainz", "api.myanimelist.net": "MyAnimeList", "api.animethemes.moe": "AnimeThemes"}
+BUSY = (429, 502, 503, 504)
+BUSY_WAIT_S = 5
+
+
+def _get_json(url, headers=None, opener=None, sleep=time.sleep):
+    """(status, json or None). HTTP errors come back as their status, never raised; a service that is busy for a moment is
+    asked once more. An empty answer is None (ListenBrainz sends one, HTTP 204, when it has nothing). An answer that
+    isn't JSON raises TasteError with the service's name."""
     req = urllib.request.Request(url, headers=dict(headers or {}, **{"User-Agent": _ua(), "Accept": "application/json"}))
-    try:
-        with (opener or urllib.request.urlopen)(req, timeout=20) as r:
-            return r.status if hasattr(r, "status") else 200, json.load(r)
-    except urllib.error.HTTPError as e:
-        return e.code, None
+    for last in (False, True):
+        try:
+            with (opener or urllib.request.urlopen)(req, timeout=20) as r:
+                status, body = getattr(r, "status", 200), r.read()
+        except urllib.error.HTTPError as e:
+            if e.code in BUSY and not last:
+                sleep(BUSY_WAIT_S)
+                continue
+            return e.code, None
+        if not body.strip():
+            return status, None
+        d = _parsed(body)
+        if d is None:
+            raise TasteError(502, "%s's answer wasn't data, most likely a web page (HTTP %s)."
+                             % (HOSTS.get(urllib.parse.urlsplit(url).hostname, "The service"), status))
+        return status, d
 
 
 def _mal_list(name, key, get):
@@ -599,8 +671,11 @@ def _mal_list(name, key, get):
         if status in (401, 403):
             raise TasteError(403, "%s's anime list on MyAnimeList isn't public. Make it public in MyAnimeList's list "
                                   "settings, or disconnect it here." % name)
+        if status == 400:
+            raise TasteError(403, "MyAnimeList refused the request (HTTP 400), most often because of a wrong Client ID. Ask "
+                                  "the admin to check it in Settings > Services and keys.")
         if status != 200 or not isinstance(d, dict):
-            raise TasteError(502, "MyAnimeList didn't answer properly (%s). It will try again later." % status)
+            raise TasteError(502, "MyAnimeList didn't answer properly (HTTP %s)." % status)
         rows = d.get("data") or []
         for r in rows:
             node, ls = r.get("node") or {}, r.get("list_status") or {}
@@ -626,7 +701,7 @@ def _themes(shows, get):
                                     "include": "resources,animethemes.song.artists", "page[size]": 100})
         status, d = get(THEMES_API + "?" + q, {})
         if status != 200 or not isinstance(d, dict):
-            raise TasteError(502, "AnimeThemes didn't answer properly (%s). It will try again later." % status)
+            raise TasteError(502, "AnimeThemes didn't answer properly (HTTP %s)." % status)
         for a in d.get("anime") or []:
             mal = next((r.get("external_id") for r in a.get("resources") or [] if r.get("site") == "MyAnimeList"), None)
             show = by_id.get(mal) if isinstance(mal, int) else None
@@ -705,12 +780,24 @@ def norm_artist(s):
     return norm(s)
 
 
+def song_keys(s):
+    """Every (artist, title) a library song can be known by elsewhere, the file's own tags first. digest.build_songs()
+    keeps a YouTube song's video title ("Tide - Tide - Blue Hour") as its title, which no other service calls it."""
+    a, t = s.get("tag") or ("", "")
+    out = []
+    for artist, title in ((a, t), (s.get("artist"), t), (a, s.get("title")), (s.get("artist"), s.get("title"))):
+        k = (norm_artist(artist), norm(title))
+        if k[0] and k[1] and k not in out:
+            out.append(k)
+    return out
+
+
 def _plays_index(songs, sonomill_plays):
     out = {}
     for t, sid in sonomill_plays or ():
         s = songs.get(sid)
-        if s:
-            out.setdefault((norm_artist(s.get("artist")), norm(s.get("title"))), []).append(float(t))
+        for k in song_keys(s) if s else ():
+            out.setdefault(k, []).append(float(t))
     return out
 
 
@@ -804,13 +891,16 @@ def signals(uid, songs, sonomill_plays=None):
         return {}
     out = {}
     for sid, s in songs.items():
-        a, t = norm_artist(s.get("artist")), norm(s.get("title"))
-        hit = tracks.get((a, t))
-        if hit:
-            out[sid] = hit
-        elif a in artists:
-            v, where = artists[a]
-            out[sid] = (v, "you play %s %s" % (s.get("artist") or "this artist", where))
+        hits = [tracks[k] for k in song_keys(s) if k in tracks]
+        if hits:
+            out[sid] = max(hits, key=lambda h: h[0])
+            continue
+        for name in (s.get("artist"), (s.get("tag") or ("",))[0]):
+            a = norm_artist(name)
+            if a and a in artists:
+                v, where = artists[a]
+                out[sid] = (v, "you play %s %s" % (name, where))
+                break
     return out
 
 
@@ -870,12 +960,60 @@ def discovery_limit(weekly_cap):
 
 
 # ------------------------------------------------------------------------------------------------ updates
+def _due_at(entry):
+    """When the next read of a source connected by name is due (epoch seconds; 0 = it has waited from the start)."""
+    asked, tried = entry.get("wanted_at") or 0, entry.get("updated_at") or 0
+    if not tried or asked > tried:
+        return asked or entry.get("connected_at") or 0
+    if entry.get("error"):
+        return entry.get("retry_at") or tried + RETRY_S[0]
+    return tried + WEEK_S
+
+
+def _failed(entry, now, msg, code=0):
+    """A read that didn't work is not a read: the wait until the next try grows from 10 minutes to a day. What won't mend
+    by itself (no such user, a private list, a missing or refused key) is tried once a day, a key without Pro once a week."""
+    n = int(entry.get("fails") or 0)
+    wait = WEEK_S if code == 402 else RETRY_S[-1] if code in (403, 404) else RETRY_S[min(n, len(RETRY_S) - 1)]
+    entry.update(updated_at=now, error=msg, fails=n + 1, retry_at=now + wait)
+
+
+def _why(name, e):
+    """An unexpected error as a sentence."""
+    if isinstance(e, urllib.error.HTTPError):
+        return "%s answered with HTTP %s." % (name, e.code)
+    if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError):
+        return "%s didn't answer in time." % name
+    if isinstance(e, OSError):
+        return "%s couldn't be reached from this server." % name
+    return "%s's answer couldn't be read (%s)." % (name, type(e).__name__)
+
+
 def due(entry, now, source="lastfm"):
     if not entry or KIND.get(source) != "name":        # an uploaded file is only replaced by a new upload
         return False
-    if entry.get("wanted_at") and (not entry.get("updated_at") or entry["wanted_at"] > entry["updated_at"]):
-        return True
-    return not entry.get("updated_at") or now - entry["updated_at"] >= WEEK_S
+    return not entry.get("updated_at") or now >= _due_at(entry)
+
+
+def _read_at(uid, source, entry):
+    """When this source was last read with success, or None. Entries written before 22 Dec 2026 have no read_at: a try
+    without an error was a read, and after an error the kept data says when it was fetched."""
+    if entry.get("read_at"):
+        return entry["read_at"]
+    if entry.get("updated_at") and not entry.get("error"):
+        return entry["updated_at"]
+    return (_read(data_path(uid, source), {}).get("fetched_at") or None) if entry.get("updated_at") else None
+
+
+def waiting(uid, now=None, cfg=None):
+    """{source: due since} for the sources whose read is more than an hour overdue: the job that reads them isn't
+    running. On one server that lasted a week, while the page said "in the next few minutes" (22 Dec 2026)."""
+    now = now or time.time()
+    out = {}
+    for source, s in load(uid)["sources"].items():
+        if KIND[source] == "name" and allowed(source, cfg) and now - _due_at(s) > LATE_S:
+            out[source] = _due_at(s)
+    return out
 
 
 def update(uid, source, now=None, fetch=None, key=None):
@@ -887,6 +1025,8 @@ def update(uid, source, now=None, fetch=None, key=None):
         return None
     if not allowed(source) or KIND.get(source) != "name":
         return s
+    s["read_at"] = _read_at(uid, source, s)
+    own_key = source == "lastfm" and key is None            # the server's key, not one a caller brought
     try:
         fetch = fetch or {"mal": fetch_mal, "listenbrainz": fetch_listenbrainz}.get(source, fetch_lastfm)
         if key is None:
@@ -895,14 +1035,18 @@ def update(uid, source, now=None, fetch=None, key=None):
         _write(data_path(uid, source), data)
         n = len(data.get("themes", [])) if source == "mal" else \
             len(data.get("top", [])) + len(data.get("loved", [])) + len(data.get("recent", [])) + len(data.get("picks", []))
-        s.update(updated_at=now, error="", matched=n)
+        s.update(updated_at=now, read_at=now, error="", matched=n, fails=0, retry_at=None)
+        if own_key:
+            _note_key(True, "Last.fm answered when a listener's profile was read.")
     except TasteError as e:
-        s.update(updated_at=now, error=e.msg)
+        _failed(s, now, e.msg, 403 if not key and source in KEYED else e.code)
+        if own_key and e.code == 402:
+            _note_key(False, e.msg)
     except Exception as e:
-        s.update(updated_at=now, error="%s couldn't be reached (%s). It will try again later." % (NAMES[source], type(e).__name__))
+        _failed(s, now, _why(NAMES[source], e))
     d = dict(load(uid))                                     # the listener may have changed something meanwhile
     if source in d["sources"] and d["sources"][source].get("user") == s["user"]:
-        d["sources"][source].update({k: s[k] for k in ("updated_at", "error", "matched")})
+        d["sources"][source].update({k: s.get(k) for k in ("updated_at", "read_at", "error", "matched", "fails", "retry_at")})
         _save(uid, d)
     return s
 
@@ -919,17 +1063,41 @@ def update_due(now=None, uids=None):
     return done
 
 
-def view(uid, cfg=None):
-    """What the listener page shows. Never the data itself, only counts and times."""
+def song_count(uid, source):
+    """Different songs in what was read from a source: a song played 40 times is one, and one that is also a pick too."""
+    data = _read(data_path(uid, source), {})
+    return len({(norm_artist(r.get("artist")), norm(r.get("title")))
+                for part in ("recent", "top", "loved", "picks", "themes") for r in data.get(part) or []})
+
+
+def view(uid, cfg=None, now=None):
+    """What the listener page shows. Never the data itself, only counts and times. late_since: when a read that hasn't
+    happened was due, None while all is well. ready: False when this server can't read that source for anyone."""
     d = load(uid)
+    late = waiting(uid, now, cfg)
     rows = []
     for source in SOURCES:
         s = d["sources"].get(source)
         rows.append({"id": source, "name": NAMES[source], "kind": KIND[source], "allowed": allowed(source, cfg), "connected": bool(s),
+                     "ready": source != "lastfm" or lastfm_ready(),
                      "user": (s or {}).get("user", ""), "updated_at": (s or {}).get("updated_at"),
+                     "read_at": _read_at(uid, source, s) if s else None, "late_since": late.get(source),
+                     "next_at": _due_at(s) if s and KIND[source] == "name" else None,
                      "pending": bool(s and (s.get("wanted_at") or 0) > (s.get("updated_at") or 0)),
-                     "matched": (s or {}).get("matched", 0), "error": (s or {}).get("error", "")})
-    return {"level": d["level"], "levels": [{"id": k, "share": v} for k, v in LEVELS.items()], "sources": rows}
+                     "matched": (song_count(uid, source) if KIND[source] == "name" else s.get("matched", 0)) if s else 0,
+                     "error": (s or {}).get("error", "")})
+    from sonomill.core import sounddata        # 23 Dec 2026: without it only Discovery uses these sources (recommend.py needs it)
+    return {"level": d["level"], "levels": [{"id": k, "share": v} for k, v in LEVELS.items()], "sources": rows,
+            "steers_mixes": sounddata.have()}
+
+
+def _said(s):
+    """One source for `status`: its error, or when it was last read, and since when a read is overdue."""
+    day = lambda t: time.strftime("%Y-%m-%d %H:%M", time.localtime(t))
+    text = "read %s" % day(s["read_at"]) if s["read_at"] else "not read yet"
+    if s["error"]:
+        text = "%s %s, next try %s" % (s["error"], text, day(s["next_at"]))
+    return text + (", a read has been due since %s" % day(s["late_since"]) if s["late_since"] else "")
 
 
 def main(argv=None):
@@ -960,7 +1128,7 @@ def main(argv=None):
     for uid in uids:
         v = view(uid)
         on = [s for s in v["sources"] if s["connected"]]
-        print("%s: level %s, %s" % (uid, v["level"], ", ".join("%s (%s)" % (s["name"], s["error"] or "ok") for s in on) or "nothing connected"))
+        print("%s: level %s, %s" % (uid, v["level"], ", ".join("%s (%s)" % (s["name"], _said(s)) for s in on) or "nothing connected"))
     return 0
 
 

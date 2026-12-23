@@ -7,7 +7,7 @@ finished answer at once (stale-while-revalidate), so a slow source can never mak
 """
 import ctypes, hashlib, os, re, shutil, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import sysstat
+from sonomill.ops import sysstat
 from ctypes import wintypes as wt
 
 _lock = threading.Lock()

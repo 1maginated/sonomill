@@ -75,10 +75,10 @@ class ChoiceTest(unittest.TestCase):
     def test_every_feedhealth_key_has_a_row(self):
         import re
         keys = set()
-        for f in ("feedhealth.py", "sonomill/ops/backup.py", "listener_library.py", "funnelstat.py", "publicpath.py"):
+        for f in ("sonomill/ops/feedhealth.py", "sonomill/ops/backup.py", "sonomill/accounts/library.py", "sonomill/ops/funnelstat.py",
+                  "sonomill/ops/publicpath.py"):
             p = ROOT / f
-            if p.exists():
-                keys |= set(re.findall(r'"key": "([a-z]+:[a-z-]+)"', p.read_text(encoding="utf-8")))
+            keys |= set(re.findall(r'"key": "([a-z]+:[a-z-]+)"', p.read_text(encoding="utf-8")))
         named = {k for k, _n, _w in H.CATALOG}
         self.assertTrue(keys)
         self.assertEqual(sorted(keys - named), [])
@@ -159,7 +159,7 @@ class SaveTest(unittest.TestCase):
 
 class DiskGuardTest(unittest.TestCase):
     def test_storage_guard_follows_its_row(self):
-        import diskguard
+        from sonomill.ops import diskguard
         sent = []
         with mock.patch.object(H, "targets", lambda: {"ntfy": "https://ntfy.sh/t"}), \
                 mock.patch.object(H, "send", lambda t, title, text, level: sent.append(level)):

@@ -56,6 +56,13 @@ class DoctorBackupToolsTest(unittest.TestCase):
         self.assertIn("restic   restic", output)
         self.assertIn("rclone   rclone", output)
 
+    def test_deno_is_named_but_not_required(self):
+        tools = {name: name for name in ("ffmpeg", "ffprobe", "yt-dlp", "restic", "rclone")}
+        result, output = self._doctor("", tools)
+        self.assertEqual(result, 0)
+        self.assertIn("deno     missing", output)
+        self.assertIn("deno     deno", self._doctor("", dict(tools, deno="deno"))[1])
+
 
 class FirstRunGuidanceTest(unittest.TestCase):
     def test_setup_preserves_existing_navidrome_library_guidance(self):
@@ -66,6 +73,8 @@ class FirstRunGuidanceTest(unittest.TestCase):
              contextlib.redirect_stdout(output):
             cli.setup(Path(home))
         text = output.getvalue()
+        self.assertLess(text.index("Install and start Navidrome"), text.index("127.0.0.1:4533"))   # 23 Dec 2026: said nowhere
+        self.assertIn("https://github.com/navidrome/navidrome/releases", text)
         self.assertIn("For a new Navidrome", text)
         self.assertIn("If Navidrome already uses your library, keep that folder", text)
 

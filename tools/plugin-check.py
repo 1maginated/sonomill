@@ -10,7 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent  # repo root (this script lives in tools/)
 sys.path.insert(0, str(ROOT))
-import sonopaths, nd_admin            # noqa: E402
+import sonopaths                      # noqa: E402
+from sonomill.accounts import navidrome as nd_admin  # noqa: E402
 from sonomill.discovery.recommend_apply import ND       # noqa: E402
 
 
@@ -24,7 +25,7 @@ def tail(path, n=5):
 def main():
     ok = True
     url = os.environ.get("SONO_NAVIDROME_URL") or "http://%s:4533" % sonopaths.TAILSCALE_IP
-    import brain_radio
+    from sonomill.mixes import brain_radio
     for name, fn in (("owner login", lambda: brain_radio.server_login()),
                      ("service login", lambda: ND(url, *nd_admin.service_login()))):
         try:

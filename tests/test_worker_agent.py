@@ -70,7 +70,7 @@ class LegacyPortTest(unittest.TestCase):
     """14 Dec 2026: the retired v2 agent's port is gone; LAPTOP_GIT_AGENT_PORT no longer changes anything."""
     def test_no_legacy_port(self):
         import importlib
-        import laptop_ctl
+        from sonomill.worker import client as laptop_ctl
         with mock.patch.dict(os.environ, {"LAPTOP_AGENT_PORT": "8190", "LAPTOP_GIT_AGENT_PORT": "8189"}, clear=False):
             mod = importlib.reload(laptop_ctl)
         self.addCleanup(importlib.reload, laptop_ctl)

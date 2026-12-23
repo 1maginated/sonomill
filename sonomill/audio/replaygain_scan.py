@@ -16,6 +16,7 @@ from pathlib import Path
 
 import sonomill.audio  # noqa: F401,E402  (puts the app folder on the import path)
 import sonopaths  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 NAV = Path(sonopaths.NAV)
 LIB = Path(sonopaths.LIB)
@@ -53,13 +54,13 @@ def song_files():
 
 def key(path):
     """The song's id in the cache: an MP3's file name as before, songkey's key for other formats."""
-    import songkey
+    from sonomill.core import songkey
     return songkey.of(path)
 
 
 def repairable(path):
     """True when repair-bad-audio can fetch a fresh copy: a YouTube download Sonomill made (<YouTube id>.mp3)."""
-    import songkey
+    from sonomill.core import songkey
     return Path(path).suffix.lower() == ".mp3" and bool(songkey.YOUTUBE_ID.match(Path(path).stem))
 
 
@@ -74,7 +75,7 @@ def _save(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=0), encoding="utf-8")
-    tmp.replace(path)
+    replace_retry(tmp, path)
 
 
 def load_cache():

@@ -14,7 +14,7 @@ for p in (ROOT, ROOT / "tests"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import songkey  # noqa: E402
+from sonomill.core import songkey  # noqa: E402
 import sonopaths  # noqa: E402
 
 MAIN = sonopaths.MAIN_NAME
@@ -75,7 +75,7 @@ class SongsForVectors(unittest.TestCase):
 
 class Callers(unittest.TestCase):
     def test_scripts_use_the_shared_list(self):
-        for name in ("embed-songs.py", "embed-opening.py", "sonomill/discovery/similar.py"):
+        for name in ("sonomill/audio/embed_songs.py", "sonomill/audio/embed_opening.py", "sonomill/discovery/similar.py"):
             src = (ROOT / name).read_text(encoding="utf-8")
             self.assertIn("songkey.songs_for_vectors(", src, name)
             self.assertNotIn('glob("*.mp3")', src, name)

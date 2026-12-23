@@ -16,7 +16,7 @@ server.py calls route_get / route_post for paths under /api/box; the page part i
 """
 import threading
 
-import playlistbox
+from sonomill.mixes import playlistbox
 
 _BOARD = None
 _BLOCK = threading.Lock()
@@ -36,7 +36,7 @@ def _sound():
     import time
     if time.time() - _SOUND["t"] > 30 or _SOUND["v"] is None:
         try:
-            from audiomuse_client import Client, scan_status
+            from sonomill.mixes.audiomuse import Client, scan_status
             st = scan_status(Client(playlistbox.settings()["audiomuse_url"]))
             _SOUND["v"] = {k: st.get(k) for k in ("up", "status", "progress")}
         except Exception:

@@ -132,6 +132,10 @@ services:
       ND_TRANSCODINGCACHESIZE: "0"
       # 21 Nov 2026 (docs/MULTI_USER_PLAN.md q10, owner-approved): no public share links once other listeners have accounts.
       ND_ENABLESHARING: "false"
+      # 23 Dec 2026 (roadmap 51): where Navidrome looks for artist pictures, biographies and similar songs, in this order. Sonomill
+      # first, so Instant Mix uses its picks; it answers nothing else. Navidrome skips a name whose plugin isn't there or that has
+      # no key, and asks the next one. Your own list: SONO_ND_AGENTS in .env.
+      ND_AGENTS: "${SONO_ND_AGENTS:-sonomill,deezer,lastfm,listenbrainz}"
       # Navidrome under a path of a shared host name (https://music.example.com/navidrome): SONO_ND_BASEURL=/navidrome.
       ND_BASEURL: "${SONO_ND_BASEURL:-}"
     healthcheck:
@@ -199,7 +203,7 @@ services:
       start_period: 30s
 
   ollama:
-    image: ollama/ollama:0.40.22
+    image: ollama/ollama:0.40.24
     profiles: ["ollama"]
     restart: unless-stopped
     volumes:
@@ -209,7 +213,7 @@ services:
         aliases: ["ollama"]
 
   ollama-gpu:
-    image: ollama/ollama:0.40.22
+    image: ollama/ollama:0.40.24
     profiles: ["gpu"]
     restart: unless-stopped
     volumes:

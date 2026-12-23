@@ -1,0 +1,1 @@
+- The listener page has four new built-in wallpapers drawn in Sonomill's own style: Orbit (a tilted ring round a sun disc) in ink and paper, and Groove (a record's grooves under a halftone sun) in kiln red and rose. They come first in the wallpaper picker. The picker shows small copies, so opening it loads less.

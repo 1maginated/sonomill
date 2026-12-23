@@ -18,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _fixtures import REPO, load_script  # noqa: E402
 
-MIXLIST = os.path.join(REPO, os.environ.get("SONO_MIXLIST_UNDER_TEST") or "mixlist.py")
+MIXLIST = os.path.join(REPO, os.environ.get("SONO_MIXLIST_UNDER_TEST") or "sonomill/mixes/video_mixes.py")
 
 
 def load_any(path, modname):
@@ -40,11 +40,11 @@ class StemsBase(unittest.TestCase):
         self.clock = 1_700_000_000 * 10**9                   # explicit mtimes, so every rewrite changes the file signature
         self.users_json = self.tmp / "users.json"
         self.write_users({"u1": []})
-        self.u = load_script("users.py", "users_mixlist_t")
+        self.u = load_script("sonomill/core/users.py", "users_mixlist_t")
         self.u.CONFIG = self.users_json
         self.u.USERS_DIR = self.tmp / "users"
         self.u.state_dir = lambda uid=None: self.tmp / "state" / (uid or "u1")
-        self.s = load_script("sources.py", "sources_mixlist_t")
+        self.s = load_script("sonomill/fetch/sources.py", "sources_mixlist_t")
         self.s.users = self.u
         self.s.SOURCES_DIR = self.tmp / "sources"
         self.s.OWNER_MAIN_IDS = self.tmp / "playlist-ids.txt"

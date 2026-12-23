@@ -9,15 +9,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import admin_setup as A  # noqa: E402
+from sonomill.settings import admin_setup as A  # noqa: E402
 from sonomill import home as H  # noqa: E402
 
 FRESH = {"owner_linked": False, "scripts_login": False, "music_exists": True, "music_writable": True,
-         "music_free_gb": 60.0, "music_stop_gb": 10.0, "main_link": False, "songs": False, "backup_local": True,
+         "music_free_gb": 60.0, "music_stop_gb": 10.0, "playlist_link": False, "songs": False, "backup_local": True,
          "backup_same_disk": True, "backup_ok": False, "backup_off": False, "restic": False, "alerts": False,
          "contact": False, "phone": False, "own_songs": 0, "tag_others_chosen": False, "tag_others": False}
-READY = dict(FRESH, owner_linked=True, scripts_login=True, main_link=True, songs=True, backup_same_disk=False,
-             backup_ok=True, restic=True, alerts=True, contact=True, phone=True,
+READY = dict(FRESH, owner_linked=True, scripts_login=True, playlist_link=True, songs=True, backup_same_disk=False,
+             backup_ok=True, restic=True, alerts=True, contact=True, phone=True, browser=True,
              startup={"how": "windows", "can_switch": True, "on": True, "title": "Starts when you sign in"})
 
 
@@ -79,11 +79,11 @@ class NewInstall(unittest.TestCase):
         self.assertTrue(A.is_new(FRESH, {}))
 
     def test_existing_install_is_not_new(self):
-        for k in ("main_link", "songs", "backup_ok"):
+        for k in ("playlist_link", "songs", "backup_ok"):
             self.assertFalse(A.is_new(dict(FRESH, **{k: True}), {}), k)
 
     def test_unreadable_counts_as_not_new(self):
-        self.assertFalse(A.is_new(dict(FRESH, main_link=None), {}))
+        self.assertFalse(A.is_new(dict(FRESH, playlist_link=None), {}))
         self.assertFalse(A.is_new({}, {}))
 
     def test_closed_guide_does_not_reopen(self):
@@ -100,7 +100,9 @@ class State(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_required_step_cannot_be_skipped(self):
-        for sid in ("me", "music", "playlist", "sync"):
+        # 20 Dec 2026 (roadmap 65 A1): "playlist" can be skipped where it is optional (a library of your own); on an empty
+        # folder the skip doesn't count (tests/test_admin_setup_existing_library.py).
+        for sid in ("me", "music", "sync"):
             with self.assertRaises(ValueError):
                 A.apply({}, "skip", sid)
 
@@ -161,14 +163,15 @@ class Helpers(unittest.TestCase):
 
     def test_facts_never_raise(self):
         f = A.facts()
-        for k in ("owner_linked", "scripts_login", "music_exists", "main_link", "songs", "alerts", "contact", "phone",
+        for k in ("owner_linked", "scripts_login", "music_exists", "playlist_link", "songs", "alerts", "contact", "phone",
                   "own_songs", "tag_others_chosen"):
             self.assertIn(k, f)
 
     def test_every_step_links_a_real_dashboard_route(self):
         known = {"library/tagging", "library/names", "listeners/people", "listeners/add", "settings/storage", "settings/schedule", "settings/alerts",
                  "settings/keys", "settings/connect", "settings/models", "settings/worker", "settings/updates",
-                 "settings/startup"}
+                 "settings/startup", "library/follow",                     # library/follow: Lidarr (65 A2, 21 Dec)
+                 "settings/bridge"}                                        # the Navidrome plugin (51 step 2, 21 Dec)
         for sid, _k, _t, _w, where in A.STEPS:
             self.assertIn(where, known, sid)
 

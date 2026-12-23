@@ -278,7 +278,7 @@ class NewSound(unittest.TestCase):
 
 class RadioSeeds(_TempConfig):
     def test_seeds_follow_taste_and_drop_skipped(self):
-        import radio
+        from sonomill.mixes import radio
         now = NOW
         plays = [(now - 3600 * k, "liked") for k in range(3)] + [(now - 3600 * k, "skipped") for k in range(4)] + \
                 [(now - 7200, "x%d" % i) for i in range(5)]

@@ -5,7 +5,7 @@ import common as c
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
 try:
-    import brainreg as R
+    from sonomill.mixes import brain_lists as R
 except Exception:           # the panel must still draw if the registry module is broken
     R = None
 
@@ -36,11 +36,16 @@ def _outcome(e):
 
 
 def get():
+    from sonomill.core import sounddata
     path = c.DIGEST / "brain-slate.json"
     d = c.read_json(path, None)
+    if not d and sounddata.why():
+        return {"status": "info", "summary": "not on this install yet", "alerts": [],
+                "blocks": [{"type": "text", "tone": "info", "text": "Lists that Sonomill makes from your taste. " + sounddata.why() +
+                            " Your Daily mixes don't need it."}]}
     if not d:
         return {"status": "warn", "summary": "no slate yet", "alerts": [],
-                "blocks": [{"type": "text", "tone": "warn", "text": "digest\\brain-slate.json not found. Run: python C:\\navidrome\\curator.py"}]}
+                "blocks": [{"type": "text", "tone": "warn", "text": "digest\\brain-slate.json not found yet. The weekly curator writes it; to run it now: sonomill script curator.py"}]}
     age = c.file_age(path)
     slate, rejected = d.get("slate", []), d.get("rejected", [])
     songs = sum(len(x.get("song_rows", [])) for x in slate)

@@ -29,7 +29,7 @@ def _switch():
         import sys
         if str(_sp.NAV) not in sys.path:
             sys.path.append(str(_sp.NAV))
-        import laptop_switch as LS
+        from sonomill.worker import switch as LS
         LS._c[0] = 0.0   # bypass the 2 s cache: this panel must show the state the button just set
         return {"enabled": LS.enabled(), **LS.state()}
     except Exception:
@@ -74,7 +74,7 @@ def _ping():
 def _note_version(status):
     """15 Dec 2026 (roadmap 37b): keep what the Worker says it runs (worker_version.py). Never raises."""
     try:
-        import worker_version
+        from sonomill.worker import version as worker_version
         worker_version.record(status)
     except Exception:
         pass
@@ -83,7 +83,7 @@ def _note_version(status):
 def _version_stat():
     """The Machines stat for the Worker's files: Up to date, Update recommended or Not checked yet."""
     try:
-        import worker_version
+        from sonomill.worker import version as worker_version
         v = worker_version.compare()
     except Exception:
         return None
@@ -99,7 +99,7 @@ def _gather():
     avg_ms, loss_pct = _ping()
 
     try:
-        import laptop_ctl as LC
+        from sonomill.worker import client as LC
         agent_port = LC.PORT
     except Exception:
         LC = None
@@ -135,7 +135,7 @@ def _gather():
 def get():
     sw = _switch()
     try:
-        import laptop_switch as LS
+        from sonomill.worker import switch as LS
         if not LS.configured():     # 8 Dec 2026 (PRE-12): no Worker computer set up, so nothing to switch or probe
             return {"status": "info", "summary": "no Worker set up", "alerts": [],
                     "blocks": [{"type": "text", "text": "No Worker computer is set up (laptop_ip is empty). It is optional: "
@@ -235,7 +235,7 @@ def get():
     kv_items = []
     agent_port = 8189
     try:
-        import laptop_ctl as LC
+        from sonomill.worker import client as LC
         agent_port = LC.PORT
     except Exception:
         pass
@@ -332,7 +332,7 @@ def act(action, body, ctx):
         import sys
         if str(_sp.NAV) not in sys.path:
             sys.path.append(str(_sp.NAV))
-        import laptop_switch as LS
+        from sonomill.worker import switch as LS
         cur = LS.enabled()
         if cur:
             ctx.need_confirm(body, OFF_WARNING)      # switching OFF stops cover jobs and the laptop brain (plan 6.3)

@@ -2,7 +2,7 @@
 r"""curator_apply.py (31 Oct 2026): brain stage 3, phase 4 - turns the day's slate (digest\brain-slate.json) into real Navidrome playlists.
 
 SAFETY MODEL
-  * DRY RUN by default: prints what it would do. Nothing is written without --apply, and --apply needs the login (set-nd-login.ps1, once).
+  * DRY RUN by default: prints what it would do. Nothing is written without --apply, and --apply needs the login (python -m sonomill.accounts.set_login, once).
   * The brain only touches playlists it created itself: their Navidrome ids are in digest\brain-playlists.json under "owned". Every other playlist
     (FULL PLAYLIST V2, Daily mixes, rule lists, Focus, Hype Mode, Wind Down, Rediscover, the [Brain] lists) is never written, renamed or deleted here.
   * Playlists are made through Navidrome's own API (createPlaylist / updatePlaylist / deletePlaylist), never as files.
@@ -27,12 +27,12 @@ import sys
 import time
 from pathlib import Path
 
-import brainreg
-import digest
+from sonomill.mixes import brain_lists as brainreg
+from sonomill.listening import digest
 from sonomill.discovery.recommend_apply import ND, KEYFILE, SNAPS
 
 HERE = Path(str(_sp.NAV))
-import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
+from sonomill.core import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
 SLATE = _users.state_dir() / "brain-slate.json"
 LOG = _users.state_dir() / "curator-apply.log"
 PROTECTED = {"full playlist v2"}
@@ -55,7 +55,7 @@ def log(msg):
 
 def login():
     """ND_USER/ND_PASS, else the service admin (MU-02), else the owner's key file (nd_admin.admin_login)."""
-    import nd_admin
+    from sonomill.accounts import navidrome as nd_admin
     return nd_admin.admin_login()
 
 
@@ -71,7 +71,7 @@ def _owner_name():
 def db_playlists():
     """[(id, name)] of this run's user's playlists from a consistent snapshot (dry run; needs no login).
     21 Nov 2026 (multi-user slice 6): ndread snapshot instead of opening the live file, and only this user's lists."""
-    import ndread
+    from sonomill.core import ndread
     con = ndread.connect(row_factory=None)
     try:
         return [(r[0], r[1]) for r in con.execute("select id, name from playlist where owner_id = ?", (ndread.user_id(None, con),))]
@@ -333,7 +333,7 @@ def _give_to_user(owned):
     another user's run, hand each brain list to that user through the native API (an admin may set ownerId; verified on
     Navidrome 0.64.2 on 21 Nov 2026). Later refreshes by this admin still work. Retried every night until done."""
     me = _users.current()
-    import nd_admin
+    from sonomill.accounts import navidrome as nd_admin
     # MU-02: once the service admin writes, the owner's new lists belong to that account too, so hand them to the owner
     if (me == _users.OWNER_UID and not nd_admin.service_in_use()) or not owned:
         return
@@ -414,9 +414,9 @@ def main():
     lg = login()
     if a.apply and not lg:
         if a.if_login:
-            log("curator_apply: no Navidrome login yet (run set-nd-login.ps1 once); nothing written")
+            log("curator_apply: no Navidrome login yet (run python -m sonomill.accounts.set_login once); nothing written")
             return
-        sys.exit("No Navidrome login. Run C:\\navidrome\\set-nd-login.ps1 once. Nothing was written.")
+        sys.exit("No Navidrome login. Run python -m sonomill.accounts.set_login once. Nothing was written.")
     nd = None
     if lg:
         nd = ND(a.nd_url, *lg)

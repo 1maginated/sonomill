@@ -13,7 +13,8 @@ PORT = int(os.environ.get("DASH_PORT", "4540"))
 LOG = HERE / "dashboard.log"
 sys.path.insert(0, str(HERE))
 import common  # noqa: E402
-import safepath  # noqa: E402  (11 Dec 2026: common put the repo folder on sys.path)
+from sonomill.core import safepath  # noqa: E402  (11 Dec 2026: common put the repo folder on sys.path)
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 START = time.time()
 STATE = {"tailscale": None, "bound": [], "names": frozenset()}   # names: this PC's MagicDNS names (NET-03 Host allowlist)
@@ -319,6 +320,17 @@ def _refresh_in_background(pid):
     threading.Thread(target=go, daemon=True).start()
 
 
+_forgot = {}     # pid -> when an action last changed that panel's state
+
+
+def forget(pid):
+    """Drop a panel's cached answer after an action. 21 Dec 2026 (onboarding testing, 15): a background refresh that had
+    started before the action could store the old answer right after, so Home showed "Setup: 1 of 4" after "Don't show this
+    again"; run_panel() now keeps only answers computed after the last forget()."""
+    _forgot[pid] = time.time()
+    _results.pop(pid, None)
+
+
 def run_panel(pid, fresh=False):
     """A panel's get() result. Stale-while-revalidate: a cached result past its TTL is returned at once (with stale_s, its age)
     and refreshed in the background; only the first call ever, or fresh=True (after an action), waits for get()."""
@@ -357,7 +369,8 @@ def run_panel(pid, fresh=False):
         res.setdefault("folders", folders_for(pid))
         res.update({"id": pid, "title": p["title"], "ttl": p["ttl"],
                     "updated": time.time(), "ms": int((time.time() - t0) * 1000)})
-        _results[pid] = (time.time(), res)
+        if t0 >= _forgot.get(pid, 0):
+            _results[pid] = (time.time(), res)
         return res
 
 
@@ -381,7 +394,8 @@ _ai_cache = {"t": 0.0, "v": None}
 def _ai_state():
     """The AI backend's state, checked at most every 20 s."""
     if _ai_cache["v"] is None or time.time() - _ai_cache["t"] > 20:
-        import askbox, sonopaths, sonokeys
+        import askbox, sonopaths
+        from sonomill.core import sonokeys
         base = sonopaths.llm_base()
         hdr = sonokeys.llm_headers((base or "") + "/models") if base else {}
         _ai_cache.update(t=time.time(), v=askbox.backend_state(base, sonopaths.AI_BACKEND, hdr))
@@ -393,13 +407,19 @@ def _ask_llm(proxied=False):
     (roadmap item 24, lmwake.py): when LM Studio isn't running on this PC or the named model isn't loaded, that is started in
     the background (config "assistant": {"wake": true}, the default) and this question gets the facts with "Starting the AI
     model"; the next one gets the model."""
-    import askbox, sonopaths, sonokeys
+    import askbox, sonopaths
+    from sonomill.core import sonokeys
+    if str(HERE.parent) not in sys.path:
+        sys.path.append(str(HERE.parent))
+    # 21 Dec 2026 (roadmap 63 step 3): a cloud service first in the Ask box's order answers, this PC's model after it
+    ch = askbox.ask_order(pick_model=lambda b: common.assistant_model() or sonopaths.LLM_MODEL or
+                          ((_ai_state().get("loaded") or [""])[0]))
+    if ch is not None:
+        return askbox.chain_llm(ch, timeout=askbox.timeout_for(proxied)), None
     base = sonopaths.llm_base()
     if not base:
         return None, None
     model = common.assistant_model() or sonopaths.LLM_MODEL
-    if str(HERE.parent) not in sys.path:
-        sys.path.append(str(HERE.parent))
     from sonomill.models import lmwake
     wake, idle_min = common.assistant_wake()
     ready, note = lmwake.prepare(base, model, sonokeys.llm_headers(base + "/models"), sonopaths.AI_BACKEND, wake=wake,
@@ -740,7 +760,7 @@ class Handler(BaseHTTPRequestHandler):
         body = self._json(2048)
         if body is None:
             return self._send(400, {"error": "bad json"})
-        import worker_pairing
+        from sonomill.worker import pairing as worker_pairing
         code, out = worker_pairing.redeem(body.get("code"), client, body.get("port"),
                                           body.get("name"), body.get("profile"), body.get("address"))
         log("worker pairing from %s%s: %s" % (client, " via the listener page" if client != self.client_address[0] else "",
@@ -764,7 +784,7 @@ class Handler(BaseHTTPRequestHandler):
         body = self._json(1024)
         if body is None:
             return self._send(400, {"error": "bad json"})
-        import worker_self
+        from sonomill.worker import window as worker_self
         code, out = worker_self.handle(body, self.headers.get("Authorization"), client, log)
         if code != 200:
             log("worker window from %s: %s" % (client, code))
@@ -919,7 +939,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             log("action %s/%s error: %s" % (pid, act, traceback.format_exc().splitlines()[-1]))
             return self._send(500, {"error": "action failed"})
-        _results.pop(pid, None)             # the next fetch of this panel recomputes instead of serving the old state (21 Nov 2026: only
+        forget(pid)                         # the next fetch of this panel recomputes instead of serving the old state (21 Nov 2026: only
                                             # this panel; clearing every cache made the next view wait for all the slow panels again)
         log("action %s/%s from %s -> %s" % (pid, act, self.client_address[0], code))
         return self._send(code, res)
@@ -943,7 +963,7 @@ class Handler(BaseHTTPRequestHandler):
             log("reset %s error: %s" % (op, traceback.format_exc().splitlines()[-1]))
             return self._send(500, {"error": "reset failed"})
         if code == 200 and op in ("finish", "answer"):
-            _results.pop("listeners", None)
+            forget("listeners")
         return self._send(code, res)
 
     def do_POST(self):
@@ -1014,7 +1034,7 @@ class Handler(BaseHTTPRequestHandler):
                 dest = Path(dest_s)
                 with open(tmp_s, "wb") as fh:
                     fh.write(raw)
-                os.replace(tmp_s, dest_s)
+                replace_retry(tmp_s, dest_s)
                 for other in ("jpg", "mp4", "webm"):
                     old = safepath.inside(STATIC_APP, "%s.%s" % (stem, other)) if other != ext else None
                     try:
@@ -1194,7 +1214,7 @@ if __name__ == "__main__":
         except Exception:
             log("events journal failed: " + traceback.format_exc().splitlines()[-1])
         try:                                                # 14 Dec 2026: unload Sonomill's models on the Worker when it is paused, busy or unused
-            import worker_free
+            from sonomill.worker import free as worker_free
             worker_free.start(log=log)
             log("worker model watcher started")
         except Exception:
@@ -1205,6 +1225,12 @@ if __name__ == "__main__":
             log("update check started")
         except Exception:
             log("update check failed to start: " + traceback.format_exc().splitlines()[-1])
+        try:                                                # 22 Dec 2026 (roadmap 41f): the admin's "when this, do that" rules
+            from sonomill.ops import automations
+            automations.start(log=log)
+            log("automations started")
+        except Exception:
+            log("automations failed to start: " + traceback.format_exc().splitlines()[-1])
     def _reset_sweep():                                 # 14 Dec 2026 (item 27): expiry and the 24-hour reminder for reset requests
         import resetapi
         while True:

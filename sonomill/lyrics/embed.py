@@ -34,6 +34,7 @@ import sonomill.lyrics  # noqa: F401,E402  (puts the app folder, where sonopaths
 import sonopaths  # noqa: E402
 from sonomill.lyrics import marks as lyrics_marks  # noqa: E402
 from sonomill.lyrics import settings as lyrics_settings  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 CACHE = Path(sonopaths.AI) / "embed-cache" / "full-lyrics.npz"
 AUDIO_EXTS = (".mp3", ".m4a", ".flac", ".opus", ".ogg", ".wav")
@@ -75,7 +76,7 @@ def _save(cache, model, keep):
     tmp = Path(str(cache) + ".tmp.npz")
     np.savez(tmp, model=np.array(model), ids=np.array(ids), hashes=np.array([keep[i][0] for i in ids]),
              vecs=np.array([keep[i][1] for i in ids], dtype=np.float32) if ids else np.zeros((0, 0), dtype=np.float32))
-    os.replace(tmp, cache)
+    replace_retry(tmp, cache)
     return len(ids)
 
 

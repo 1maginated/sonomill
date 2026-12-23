@@ -37,8 +37,31 @@ def _updater(s):
     if s["latest"]:
         ok, why = updatecheck.allowed(s["installed"], s["latest"]["version"], s["channel"], manual=True)
     return {"layout": lay, "seen_at": seen, "running": bool(seen and time.time() - seen < SEEN_S),
-            "last": st.get("last"), "request": updater.pending(), "progress": updater.progress(), "can_install": ok,
+            "restart": _restart(), "last": st.get("last"), "request": updater.pending(), "progress": updater.progress(), "can_install": ok,
             "why_not": why}
+
+
+def _restart():
+    """This file is read again when it changes, updater.py only when the dashboard starts. So right after the update that brings
+    restart_needed(), the old updater.py is still the one in memory, and that alone says a restart is due."""
+    if hasattr(updater, "restart_needed"):
+        return updater.restart_needed()
+    last = updater.load().get("last") or {}
+    if last.get("result") == "done" and last.get("layout") == "git":
+        return {"version": last.get("to_version"), "running": last.get("from_version")}
+    return None
+
+
+def _lower(text):
+    """For the middle of a sentence; "GitHub" keeps its capital."""
+    return text if text.startswith("GitHub") else text[:1].lower() + text[1:]
+
+
+def again(at, now=None):
+    m = int(((at or 0) - (time.time() if now is None else now)) / 60 + 0.5)
+    if m < 2:
+        return "Sonomill tries again shortly."
+    return "Sonomill tries again in about %s." % ("%d minutes" % m if m < 90 else "%d hours" % int(m / 60 + 0.5))
 
 
 def get():
@@ -46,7 +69,10 @@ def get():
     s["settings"] = updatecheck.settings()
     s["updater"] = _updater(s)
     alerts = []
-    prog = s["updater"]["progress"]
+    prog, restart = s["updater"]["progress"], s["updater"]["restart"]
+    if restart and not prog["state"]:
+        alerts.append({"key": "update-restart", "level": "info", "tier": "attention", "link": "#/settings/updates",
+                       "text": "Sonomill %s is installed, but %s still runs. Restart Sonomill." % (restart["version"], restart["running"])})
     if s["newer"] and prog["state"]:
         alerts.append({"key": "update-available", "level": "info", "tier": "attention", "link": "#/settings/updates",
                        "text": ("Installing Sonomill %s." if prog["state"] == "installing" else
@@ -54,12 +80,19 @@ def get():
     elif s["newer"]:
         alerts.append({"key": "update-available", "level": "info", "tier": "attention", "link": "#/settings/updates",
                        "text": "Sonomill %s is out (you have %s)." % (s["latest"]["version"], s["installed"])})
+    if s["error"] and s["enabled"] and s["failing"]:
+        alerts.append({"key": "update-check-failing", "level": "warn", "tier": "attention", "link": "#/settings/updates",
+                       "text": "Sonomill can't check for updates: %s." % _lower(s["error"])})
     if prog["state"]:
         summary = "installing %s" % prog["version"] if prog["state"] == "installing" else "%s queued" % prog["version"]
+    elif restart:
+        summary = "restart to use %s" % restart["version"]
     elif not s["enabled"]:
         summary = "update check off"
     elif s["newer"]:
         summary = "%s is out" % s["latest"]["version"]
+    elif s["error"]:
+        summary = "couldn't check for updates"
     elif s["checked_at"]:
         summary = "up to date (%s)" % s["installed"]
     else:
@@ -76,7 +109,7 @@ def act(action, body, ctx):
         if not s["enabled"]:
             return 200, {"ok": True, "message": "The update check is off.", "data": s}
         if s["error"]:
-            return 200, {"ok": False, "message": "GitHub did not answer. Try again later.", "data": s}
+            return 200, {"ok": False, "message": "%s. %s" % (s["error"], again(s["retry_at"])), "data": s}
         msg = ("Sonomill %s is out." % s["latest"]["version"]) if s["newer"] else "You have the newest version."
         return 200, {"ok": True, "message": msg, "data": s}
     if action == "install":

@@ -18,8 +18,8 @@ for p in (ROOT, ROOT / "dashboard", ROOT / "dashboard" / "panels"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import ndread  # noqa: E402
-import users  # noqa: E402
+from sonomill.core import ndread  # noqa: E402
+from sonomill.core import users  # noqa: E402
 
 
 class StarterUsers(unittest.TestCase):

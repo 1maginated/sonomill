@@ -19,9 +19,10 @@ import shutil
 import time
 import warnings
 from pathlib import Path
+from sonomill.core.durable import replace_retry
 
 WHICH = ("desktop", "mobile")
-WALLS = ("none", "dusk", "fern", "city", "own")
+WALLS = ("none", "orbit-night", "orbit-paper", "groove-kiln", "groove-rose", "dusk", "fern", "city", "own")   # all drawn (59)
 THEMES = ("auto", "light", "dark")
 BOX = {"desktop": (2560, 2560), "mobile": (1440, 3200)}
 MAX_UPLOAD = 15_000_000          # bytes sent; the page shrinks a picture before sending, so this is generous
@@ -109,7 +110,7 @@ def _write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_bytes(data)
-    os.replace(tmp, path)
+    replace_retry(tmp, path)
 
 
 def _version(p):

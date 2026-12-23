@@ -1,0 +1,1 @@
+- Library > Recognise: Scan now works again while only the AcoustID user key is missing. AcoustID asks for that key from 1 January 2027; until then a scan runs without it.

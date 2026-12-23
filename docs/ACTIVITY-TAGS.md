@@ -31,7 +31,7 @@ Tags are listed in `config.json`:
 | `mix` | `true` gives the tag its own `Daily - <name>` mix. A `high` tag's mix plays warm-up, peak, ease-off. |
 | `count`, `cooldown` | Size of that mix (default 40) and how many days a song rests after it played there (default 4). |
 
-`daily-mixes.py` (through `mixplan.py`) treats every tag as a context, never as a genre: tags are left out when it
+`sonomill/mixes/daily.py` (through `plan.py`) treats every tag as a context, never as a genre: tags are left out when it
 ranks a listener's top genres for the automatic genre mixes, and out of the "Genre Blends" and "Off the Beaten Path"
 themes.
 
@@ -43,13 +43,15 @@ tags work in the mixes once songs carry them, for example when an admin adds the
 1. **Config.** A tag row may have a `source`: `{"playlist": "<Navidrome playlist name>", "seeds": ["<song id>", ...]}`
    (either or both; the owner can also add `"ids_file"`, a text file of song ids on the server), plus `threshold`
    (default 0.50, the Gym value) and `max_share` (default 0.25 of the library).
-2. **Classifier.** `activity_tags.py`: logistic regression (numpy, CPU) on the same CLAP + MERT vectors Radio uses,
+2. **Classifier.** (Needs sound data, which a new install can't make yet: until then only the examples get the tag.) `activity_tags.py`: logistic regression (numpy, CPU) on the same CLAP + MERT vectors Radio uses,
    the source songs as positives, out-of-fold probabilities. With fewer than 8 example songs only the examples get the
    tag. A tag never covers more than `max_share` of the library: the threshold rises until it fits, and the run says so.
 3. **Writer.** It adds or removes only its own tag value in the Genre field and removes only values it added itself
    (`activity/state.json`). Every change goes to `activity/changes.jsonl`. Deleting a tag takes its values off on the
    next run; tags typed by hand stay. It runs nightly (`schedule.default.json`, after the taste step) and shares
    `genre-tagger.lock` with the genre tagger.
+   An automation (Settings > Schedule) can give a tag to new songs as they arrive. Those songs always carry it (`by_rule`
+   in `activity/state.json`), are not examples to learn from, and lose it with "Take the tag off" on the rule.
 4. **Admin UI.** Library > Activity tags (`dashboard/panels/activity.py`, `pages/activitytags.js`): each tag shows how
    much of the library carries it, with a tick at its limit, and what the last run and the last preview did. Admins add
    a tag, pick a Navidrome playlist and search for seed songs, set energy and a daily mix, and fine-tune strictness and

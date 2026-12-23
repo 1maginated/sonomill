@@ -1,6 +1,6 @@
 r"""Services and keys (2 Dec 2026): data and actions for Settings > Services and keys (static/app/js/pages/keys.js).
 
-Every install brings its own keys and contact: nothing defaults to the project owner's. The values live in sonokeys.py's store
+Every install brings its own keys and contact: nothing defaults to the project owner's. The values live in sonomill.core.sonokeys's store
 (dashboard\keys.secrets.json, git-ignored, 0600 on Linux/macOS), an environment variable SONO_<ID> wins over it.
 
 Rules:
@@ -10,6 +10,8 @@ Rules:
     set every key and the cookie files too. (Immich, the one exception, was removed on 14 Dec 2026 with the Photos page,
     roadmap item 35; ADMIN_HIDDEN stays for any later owner-only key.) A change to a cookie file or a formerly owner-only key
     from anywhere but this PC alerts the owner (admin_alert.py), naming the setting, never the value.
+  * 20 Dec 2026 (roadmap 66, A2): a change to an alert target (phone alerts, webhook, heartbeat) from anywhere but this PC
+    sends one alert to the targets as they were before it, so changing the topic can't silence the owner's phone unseen.
   * get() is cached and does not know who is asking, so it carries only counts. The rows come from the "list" action.
 
 Actions (the dashboard gate, this PC or the tailnet plus X-Dash, runs in server.py first):
@@ -29,7 +31,8 @@ import sys
 
 import admin_alert
 import common as c
-from config_lock import lock_config
+from sonomill.core.config_lock import lock_config
+from sonomill.core.durable import replace_retry
 
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
@@ -51,7 +54,7 @@ class _Bad(Exception):
 
 def _sk():
     import importlib
-    import sonokeys
+    from sonomill.core import sonokeys
     return sonokeys if hasattr(sonokeys, "SERVICES") else importlib.reload(sonokeys)
 
 
@@ -106,7 +109,10 @@ def _cookie_rows(owner):
         v = _cookie_value(cfg, s["path"])
         env = os.environ.get("SONO_" + cid.upper()) if cid == "ytdlp_cookies" else None
         if cid == "ytdlp_cookies" and not v and not env:
-            v = "firefox" if os.name == "nt" else ""            # sonopaths' default on Windows
+            import sonopaths
+            v = sonopaths._default_cookies()
+        if v.lower() == "none":                                  # what a new install starts with: the same as not set
+            v = ""
         row = {"id": cid, "label": s["label"], "what": s["what"], "get_url": s["get_url"], "set": bool(env or v),
                "source": "env" if env else ("config.json" if v else ""), "editable": owner and not env}
         if owner:                                                # a path on this PC; admins only learn whether one is set
@@ -148,7 +154,7 @@ def _cookie(body, ctx):
         f.parent.mkdir(parents=True, exist_ok=True)
         tmp = f.with_suffix(".json.tmp-keys")
         tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, f)
+        replace_retry(tmp, f)
     ctx.log("keys: %s %s" % (cid, "set" if v else "cleared"))       # the path is not logged
     admin_alert.notify(ctx, sk.COOKIE_SETTINGS[cid]["label"])
     return 200, {"ok": True, "message": "%s %s. Used from the next run." % (sk.COOKIE_SETTINGS[cid]["label"], "saved" if v else "turned off"),
@@ -180,6 +186,7 @@ def act(action, body, ctx):
                          "store": "dashboard/keys.secrets.json"}
         if action == "set":
             name = _check_id(sk, body, ctx)
+            before = (admin_alert.current_targets(), sk.get(name)) if name in admin_alert.ALERT_KEYS else None
             if sk.lookup(name)[1] == "env":
                 raise _Bad("%s is set by the environment variable SONO_%s, which wins. Change it there (Docker: .env)." % (
                     sk.SERVICES[name]["label"], name.upper()))
@@ -190,14 +197,19 @@ def act(action, body, ctx):
             ctx.log("keys: %s saved" % name)                     # never the value
             if sk.SERVICES[name].get("local_only"):
                 admin_alert.notify(ctx, sk.SERVICES[name]["label"])
+            if before is not None and sk.get(name) != before[1]:  # roadmap 66 A2: tell the phone that was getting alerts
+                admin_alert.notify_old_targets(ctx, sk.SERVICES[name]["label"], before[0])
             return 200, {"ok": True, "message": "%s saved." % sk.SERVICES[name]["label"], "row": _row(sk, name, ctx)}
         if action == "clear":
             name = _check_id(sk, body, ctx)
             ctx.need_confirm(body, "Remove the %s saved here? Features that use it stop using it from their next run." % sk.SERVICES[name]["label"])
+            before = (admin_alert.current_targets(), sk.get(name)) if name in admin_alert.ALERT_KEYS else None
             sk.clear(name)
             ctx.log("keys: %s removed" % name)
             if sk.SERVICES[name].get("local_only"):
                 admin_alert.notify(ctx, sk.SERVICES[name]["label"])
+            if before is not None and sk.get(name) != before[1]:
+                admin_alert.notify_old_targets(ctx, sk.SERVICES[name]["label"], before[0])
             row = _row(sk, name, ctx)
             still = {"env": " The environment variable %s still sets one." % row["env"],
                      "older key file": " An older key file next to the project still sets one; delete that file to stop it."}.get(row["source"], "")

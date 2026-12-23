@@ -6,10 +6,13 @@ Design: `reports/New user onboarding and song search.md` in the project files.
 ## What it does
 
 - **First login onboarding** (about 2 minutes, every step skippable): pick genres the server actually has (genres with
-  fewer than 20 songs are hidden), then artists (search adds artists the server doesn't have yet), then about 12 keep-or-skip
+  fewer than 20 songs are hidden), then artists (search adds artists the server doesn't have yet), then an optional public Last.fm or ListenBrainz name
+  (the same Taste sources the You page has), then about 12 keep-or-skip
   30-second previews. Finishing writes a **Starter Mix** list (50 songs, at most 3 per artist) and files a few starter
   requests for outside artists. Picks become taste-layer events that fade with a 14-day half-life, so real listening takes
   over within two to three weeks. "Reset my starting taste" deletes only those events.
+  Add `?preview=welcome` to the page's address to walk through it with sample data (`static/preview.js`): no sign-in, and
+  nothing reaches the server.
 - **Search**: "On this server" first (Navidrome's own search as the listener, so only their library), then "Get it" from
   YouTube Music (ytmusicapi; yt-dlp search if it is missing) and SoundCloud (yt-dlp). Results the listener already has are
   folded into "On this server". "Artist's top 10" requests an artist's top songs at once.
@@ -80,7 +83,7 @@ The first page a listener sees after signing in. `sonoweb/mydash.py` (data) + `s
 
     GET  /api/home                -> stats, taste, mixes, discovery, sources, prefs (each part on its own; a broken file shows "unavailable" on that card only)
     POST /api/home/prefs          {discovery, discovery_per_week, onboarding_pool}
-    POST /api/home/source/add     {platform: youtube|soundcloud|bandcamp, link, name}
+    POST /api/home/source/add     {platform: youtube|spotify|soundcloud|bandcamp|deezer, link, name}
     POST /api/home/source/remove  {id}
 
 - Stats come from the listener's own nightly digest (`users.state_dir(uid)/digest.json`, browser plays included), taste from `taste-profile.json` ("New in your rotation" = burst clusters), Discovery from `discovery/trial-mix.tsv` and `state.json`, mixes from their own Navidrome playlists (getPlaylists also returns other people's public lists; those are dropped by owner).

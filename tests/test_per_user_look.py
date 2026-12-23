@@ -142,6 +142,7 @@ class ProxyTellsThePageWhoIsSignedIn(unittest.TestCase):
     def test_sono_js_carries_the_username(self):
         import sys
         sys.path.insert(0, str(ROOT / "sonoweb"))
+        self.addCleanup(sys.path.remove, str(ROOT / "sonoweb"))      # or a later test's "import server" finds the wrong one
         import adminproxy
         js = adminproxy.sono_js("/sonomill", {"username": "david", "name": "David R"}).decode()
         cfg = json.loads(js.split("globalThis.SONO_ADMIN = ", 1)[1].split(";\n", 1)[0])

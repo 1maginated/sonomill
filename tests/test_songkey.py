@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import songkey  # noqa: E402
+from sonomill.core import songkey  # noqa: E402
 
 OWNER_STYLE = ["FULL PLAYLIST V2/dQw4w9WgXcQ.mp3", "Main Playlist/abc_DEF-123.mp3", "_store/u2/x1y2z3a4b5c.mp3",
                "Sources/SoundCloud/sc-12345.mp3", "Sources/Bandcamp/bc-artist-song.mp3", "Discovery Trial/aaaaaaaaaaa.mp3",
@@ -57,9 +57,9 @@ class CallersTest(unittest.TestCase):
     """The helpers that used to strip '.mp3' themselves now give songkey's answer."""
     def test_helpers_match_songkey(self):
         from _fixtures import load_script
-        import digest
-        import activity_tags
-        skew = load_script("skew-report.py", "skew_report_songkey_test")
+        from sonomill.listening import digest
+        from sonomill.tags import activity_tags
+        skew = load_script("sonomill/mixes/skew_report.py", "skew_report_songkey_test")
         gt = load_script("sonomill/tags/genre_tagger.py", "genre_tagger_songkey_test")
         for p in OWNER_STYLE + ["Album A/01 Intro.flac", "Sources/SoundCloud/sc-1.m4a"]:
             want = songkey.of(p)

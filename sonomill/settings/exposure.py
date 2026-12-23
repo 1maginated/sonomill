@@ -7,13 +7,13 @@ Settings > Connections (dashboard/panels/exposure.py, pages/exposuresettings.js)
 The options live where the programs already read them, so nothing else changes:
   listener_web  setup, public_url, base_path, host, port, trusted_proxies, blocked_logins, session_hours,
                 login_fails_per_10min, direct_page                     (sonoweb/settings.py)
-  admin_web     access, allow_ranges                                   (sonoweb/settings.py)
+  admin_web     access, allow_ranges, require_two_step                             (sonoweb/settings.py)
   fast_path     enabled, host, caddy_dir, local_port                   (publicpath.py)
 Keys are spelled "block.key". An environment variable (Docker: .env) wins over the file: SONO_WEB_<KEY>, SONO_ADMIN_<KEY>,
 SONO_FAST_<KEY>; such a key is shown as locked, with the variable's name, and save() refuses it.
 Only keys this module knows are written; every other key in those blocks is kept. Standard library only.
 
-    python -m sonomill.settings.exposure      print the settings in force (python exposure_settings.py still works)
+    python -m sonomill.settings.exposure      print the settings in force
 """
 import ipaddress
 import json
@@ -23,8 +23,9 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import sonomill.settings  # noqa: F401,E402  (puts the app folder, where config_lock.py lives, on the import path)
-from config_lock import lock_config  # noqa: E402
+import sonomill.settings  # noqa: F401,E402  (puts the app folder on the import path)
+from sonomill.core.config_lock import lock_config  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 ENV_PREFIX = {"listener_web": "SONO_WEB_", "admin_web": "SONO_ADMIN_", "fast_path": "SONO_FAST_"}
 SETUPS = ("", "local", "lan", "tailscale", "funnel", "domain")
@@ -57,6 +58,9 @@ EDITABLE = {
                          "label": "Who can open the Admin tab"},
     "admin_web.allow_ranges": {"kind": "ranges", "default": [], "label": "Always allowed addresses",
                                "help": "Addresses or ranges that may always open the Admin tab, e.g. 192.168.1.0/24."},
+    "admin_web.require_two_step": {"kind": "bool", "default": False, "label": "Two-step sign-in for admins",
+                                   "help": "On: the Admin tab opens only for admins who have two-step sign-in on "
+                                           "(Listeners > Access)."},
     "fast_path.enabled": {"kind": "bool", "default": True, "label": "Fast song path",
                           "help": "Off: songs always go through the listener address (Funnel), and the redirect is removed "
                                   "within a minute."},
@@ -270,13 +274,22 @@ def save(changes, path=None):
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
+        replace_retry(tmp, path)
     try:
         from sonoweb import settings as _sw         # the listener page in this process (tests) sees the change at once
         _sw.reset()
     except Exception:
         pass
     return load(path), []
+
+
+def page_address(path=None):
+    """What the dashboard needs to link to the listener page (22 Dec 2026, roadmap 65b): is it on, where it
+    listens, and its public address, if any. The dashboard's ui/previewlink.js makes the link from where it is open."""
+    s = load(path)
+    from sonoweb import settings as S
+    return {"enabled": bool(S.web()["enabled"]), "host": s["listener_web.host"], "port": s["listener_web.port"],
+            "public_url": s["listener_web.public_url"]}
 
 
 def needs_restart(keys):

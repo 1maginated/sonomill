@@ -9,9 +9,10 @@ from pathlib import Path as _P
 if str(_P(__file__).resolve().parents[1]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[1]))
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
-import sysstat
+from sonomill.ops import sysstat
 import ctypes, json, os, shutil, socket, sys, threading, time, urllib.request
 from ctypes import wintypes as wt
+from sonomill.core.durable import replace_retry
 
 PATH = str(_sp.NAV / "digest/metrics-history.jsonl")
 KEEP_LINES = 14 * 24 * 60
@@ -82,7 +83,7 @@ def _laptop_on():
     try:
         if str(_sp.NAV) not in sys.path:
             sys.path.append(str(_sp.NAV))
-        import laptop_switch as LS
+        from sonomill.worker import switch as LS
         return bool(LS.enabled())
     except Exception:
         return True
@@ -114,7 +115,7 @@ def _trim():
         tmp = PATH + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             f.writelines(lines[-KEEP_LINES:])
-        os.replace(tmp, PATH)
+        replace_retry(tmp, PATH)
     except Exception:
         pass
 

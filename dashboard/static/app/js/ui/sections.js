@@ -75,6 +75,12 @@ export function waiting(label = 'Loading') {
 export function tickWaits(root) {
   const t = setInterval(() => {
     root.querySelectorAll('.sx-wait').forEach(w => {
+      // a card further down loads when you scroll to it (api.js watch), so its wait starts when it is first on screen
+      if (!w.dataset.seen) {
+        const r = w.getBoundingClientRect();
+        if (r.bottom <= 0 || r.top >= window.innerHeight) return;
+        w.dataset.seen = '1'; w.dataset.since = String(Date.now());
+      }
       const s = Math.round((Date.now() - Number(w.dataset.since)) / 1000), el = w.querySelector('.w-t');
       if (s >= 3 && el) el.textContent = el.textContent.replace(/(\.\.\.|, \d+ s\.\.\.)$/, '') + ', ' + s + ' s...';
       if (s >= 20 && !w.dataset.slow) { w.dataset.slow = '1'; w.insertAdjacentHTML('beforeend', '<span class="muted"> The server is slow to answer; it keeps trying.</span>'); }

@@ -62,7 +62,7 @@ class LinkTest(unittest.TestCase):
     def test_not_yet_services_explain(self):
         ids, note = ps.read_playlist("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", "/nonexistent/x.json")
         self.assertEqual(ids, [])
-        self.assertIn("signs in to Spotify", note)
+        self.assertIn("Copy the playlist to YouTube Music for free", note)
 
 
 class DeezerTest(unittest.TestCase):
@@ -168,7 +168,7 @@ class CacheTest(unittest.TestCase):
 class SourcesPlatformTest(unittest.TestCase):
     def test_service_playlist_reads_and_downloads_like_youtube(self):
         from _fixtures import load_script
-        s = load_script("sources.py", "sources_pls_test")
+        s = load_script("sonomill/fetch/sources.py", "sources_pls_test")
         self.assertIs(s.PLATFORMS["deezer"], s.ServicePlaylist)
         calls = []
         orig = ps.read_playlist

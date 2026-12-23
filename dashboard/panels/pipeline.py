@@ -3,6 +3,7 @@ from pathlib import Path as _P
 if str(_P(__file__).resolve().parents[2]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[2]))
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
+import os
 import re
 import time
 from collections import Counter
@@ -20,9 +21,34 @@ SEARCH_BUDGET = 600  # Tavily searches per month (from the report)
 CURRENT_VERDICT = 3  # genre verdict version the scheduled tagger is redoing everything to
 
 
+_keys = {"at": 0.0, "root": "", "keys": []}
+
+
+def library_keys(ttl=300):
+    """The key of every song file in the library, in the formats Sonomill tags (one per file). 22 Dec 2026: the measured
+    songs and the verdicts are kept after a song leaves the library, so counting those lists whole said "ReplayGain
+    measured 110%"; every count on this page now looks only at songs that are here."""
+    from sonomill.core import songkey
+    from sonomill.tags import formats
+    root = str(c.LIB)
+    if _keys["root"] == root and time.time() - _keys["at"] < ttl:
+        return _keys["keys"]
+    out = []
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        rel = os.path.relpath(folder, root)
+        for f in files:
+            if not f.startswith(".") and os.path.splitext(f)[1].lower() in formats.EXTS:
+                out.append(songkey.of(f if rel == "." else os.path.join(rel, f)))
+    _keys.update(at=time.time(), root=root, keys=out)
+    return out
+
+
 def get():
     blocks, alerts = [], []
     status = "ok"
+    keys = library_keys()
+    here = set(keys)
 
     # ---- genres
     rows = c.read_jsonl(c.NAV / "genre-results.jsonl")
@@ -30,10 +56,12 @@ def get():
     for r in rows:
         if r.get("id"):
             latest[r["id"]] = r
+    if here:                                         # verdicts of songs that left the library don't count
+        latest = {k: r for k, r in latest.items() if k in here}
     total = len(latest)
     cur = sum(1 for r in latest.values() if (r.get("v") or 0) >= CURRENT_VERDICT)
     gym = sum(1 for r in latest.values() if r.get("gym"))
-    lib = c.count_files(c.LIB)
+    lib = len(keys)
     blocks.append({"type": "stats", "title": "Genres", "items": [
         c.stat("With a verdict", total),
         c.stat(f"At verdict v{CURRENT_VERDICT}", cur, f"{total - cur} still on older verdicts" if total else None),
@@ -76,12 +104,14 @@ def get():
 
     # ---- ReplayGain / bad audio
     rg = c.read_json(str(_sp.AI / r"replaygain-cache.json"), {}) or {}
+    measured = sum(1 for k in keys if k in rg) if hasattr(rg, "__contains__") else None
     bad = c.read_json(c.NAV / "replaygain-bad.json", {}) or {}
     gave = 0
     if isinstance(bad, dict):
+        bad = {k: v for k, v in bad.items() if k in here} if here else bad
         gave = sum(1 for v in bad.values() if isinstance(v, dict) and (v.get("gave_up") or v.get("status") == "gave_up"))
     blocks.append({"type": "stats", "title": "ReplayGain", "items": [
-        c.stat("Songs measured", len(rg) if hasattr(rg, "__len__") else "?"),
+        c.stat("Songs measured", measured if measured is not None else "?"),
         c.stat("Flagged bad audio", len(bad) if hasattr(bad, "__len__") else "?", f"{gave} given up" if gave else None,
                "warn" if gave else None),
     ]})
@@ -92,7 +122,7 @@ def get():
     # "data" (UI-01, 20 Nov 2026): the figures above, structured for the Library page (this panel stays their owner)
     data = {"library": lib, "verdicts": total, "current": cur, "verdict_version": CURRENT_VERDICT, "gym": gym, "top_genres": top,
             "artist_tiers": dict(tiers), "evidence_songs": len(ev), "web_answers": len(web), "search_used": used, "search_budget": SEARCH_BUDGET,
-            "rg_measured": len(rg) if hasattr(rg, "__len__") else None, "bad_audio": len(bad) if hasattr(bad, "__len__") else None, "gave_up": gave}
+            "rg_measured": measured, "bad_audio": len(bad) if hasattr(bad, "__len__") else None, "gave_up": gave}
     data.update(others())
     return {"status": status, "summary": f"{cur}/{total} genre verdicts current, {tiers.get('verified', 0)} artists verified",
             "blocks": blocks, "alerts": alerts, "data": data}
@@ -161,6 +191,9 @@ def act(action, body, ctx):
     changed = own.set_write_others(on)
     _others_cache.pop("n", None)
     ctx.log("library tagging: write tags into songs Sonomill didn't add %s" % ("on" if on else "off"))
+    if on and changed:                 # roadmap 66 A4 (20 Dec 2026): Sonomill may now change the owner's own files
+        import admin_alert
+        admin_alert.notify(ctx, "\"Write tags into songs Sonomill didn't add\" (switched on)")
     return 200, {"ok": True, "changed": changed, "tag_others": on,
                  "message": "Sonomill now writes tags into your own songs too." if on else
                  "Sonomill now leaves your own songs as they are."}

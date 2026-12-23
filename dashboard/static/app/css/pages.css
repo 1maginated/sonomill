@@ -19,7 +19,7 @@
   border: 1.5px solid var(--line-strong); color: var(--text-2); white-space: nowrap; }
 .ls-tag.ink { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
 .card.dark .ls-tag { color: var(--on-ink-2); border-color: var(--on-ink-2); }
-.ls-src { font-size: var(--fs-caption); color: var(--text-3); margin: var(--s3) 0 0; }
+.ls-src { font-size: var(--fs-caption); color: var(--text-meta); margin: var(--s3) 0 0; }
 .ls-foot { margin: var(--s4) var(--s2) 0; }
 
 /* ---------- Listening: 14 days ---------- */
@@ -50,7 +50,7 @@
 .cv-step { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: var(--s4); border-radius: var(--r-tile); background: var(--surface-2);
   color: inherit; min-height: 44px; }
 a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
-.cv-step .cv-n { font-size: var(--fs-caption); font-weight: 700; color: var(--text-3); }
+.cv-step .cv-n { font-size: var(--fs-caption); font-weight: 700; color: var(--text-meta); }
 .cv-step b { font-size: var(--fs-figure); line-height: var(--lh-figure); font-family: var(--display); font-weight: var(--fw-press); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .cv-step .cv-l { font-weight: 700; }
 .cv-step i { font-style: normal; font-size: var(--fs-caption); color: var(--text-2); }
@@ -102,6 +102,11 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .cs .switchrow > div { flex: 1 1 280px; min-width: 0; }
 .cs .switchrow > select.inp { flex: 0 0 auto; width: auto; }
 .cs .cs-block > .seg, .cs .switchrow > .seg { width: fit-content; max-width: 100%; }
+.cs .switchrow > .seg { flex: 0 1 auto; }
+/* Settings > Appearance and the time zone card: the words, then a control as wide as it needs (22 Dec 2026, roadmap 60) */
+.ap .switchrow > div:first-child:not(.muted) { flex: 1 1 280px; min-width: 0; }
+.ap .switchrow > select.inp { flex: 0 0 auto; width: auto; min-width: 14em; max-width: 100%; }
+@media (max-width: 767px) { .ap .switchrow > select.inp { width: 100%; min-width: 0; } }
 @media (max-width: 767px) { .cs .switchrow > select.inp { width: 100%; } }
 .cs-grid > label.cs-check { display: flex; }
 .cs-check input { margin-top: 3px; flex: none; }
@@ -127,7 +132,7 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .wk-grid > label { align-content: space-between; }
 .wk-num { display: flex; align-items: center; gap: var(--s2); }
 .wk-num input.inp { width: 7em; font-variant-numeric: tabular-nums; }
-.wk-inline input.inp:not([type="number"]) { max-width: 16em; }
+.wk-inline input.inp:not([type="number"]), .wk-inline select.inp { max-width: 16em; }
 .wk-progs { margin-top: var(--s3); }
 .wk-progs textarea.inp { width: 100%; max-width: 32em; font: inherit; resize: vertical; }
 .wk-more > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); cursor: pointer; list-style: none; }
@@ -150,6 +155,21 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .md-row small + small { margin-top: var(--s1); }
 .md-row code { overflow-wrap: anywhere; }
 @media (pointer: coarse), (max-width: 767px) { .md-row { min-height: 44px; } }
+/* ---------- AI services: Settings > AI models (21 Dec 2026, roadmap 63; pages/modelsettings.js, uses the Worker pieces) ---------- */
+.ai-svc { display: grid; gap: var(--s2); padding-block: var(--s3); border-top: 1px solid var(--line); }
+.ai-svc:first-child { border-top: 0; padding-top: 0; }
+.ai-svc .cs-check b { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.ai-svc code { overflow-wrap: anywhere; }
+.ai-svc .wk-actions { margin-top: var(--s1); }
+.ai-res { min-width: 0; overflow-wrap: anywhere; }
+.ai-order { margin: var(--s3) 0 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
+.ai-order li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); }
+.ai-moves { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.ai-h { margin: var(--s5) 0 var(--s2); font-size: var(--fs-body); font-weight: var(--fw-strong); }
+.ai-jobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s4) var(--s5); }
+.ai-job { display: grid; gap: var(--s1); align-content: start; }
+.ai-job select.inp { max-width: 100%; }
+@media (pointer: coarse), (max-width: 767px) { .ai-svc .btn, .ai-svc .inp, .ai-order .btn, .ai-job .inp { min-height: 44px; } }
 
 /* ---------- Lyrics: Settings > Lyrics (9 Dec 2026, pages/lyricssettings.js; roadmap 16; shares the .cs and .wk form pieces) ---------- */
 .ly-lead { margin: 0; font-size: var(--fs-lead); line-height: var(--lh-lead); text-wrap: pretty; overflow-wrap: anywhere; }
@@ -164,6 +184,7 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .ly-sub .switchrow { gap: var(--s2) var(--s4); flex-wrap: wrap; }
 .ly-sub .switchrow > div:first-child { flex: 1 1 18em; min-width: 0; }
 .ly-sub .sx-foot { margin: 0; }
+.ly-sub .wk-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .ly-models { margin-top: var(--s2); }
 .ly-models > summary h4 { margin: 0; }
 .ly-models > summary .muted { min-width: 0; overflow-wrap: anywhere; }
@@ -199,7 +220,7 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .crv-states [role="tab"] .fig { font-family: var(--display); font-weight: 600; font-size: var(--fs-figure); line-height: var(--lh-figure);
   color: var(--text); font-variant-numeric: tabular-nums; }
 .crv-states [role="tab"] span { font-size: var(--fs-small); line-height: var(--lh-small); font-weight: 600; }
-.crv-states [role="tab"] i { font-style: normal; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.crv-states [role="tab"] i { font-style: normal; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-meta); }
 .crv-states [role="tab"]:hover { border-color: var(--line-strong); }
 .crv-states [role="tab"][aria-selected="true"] { background: var(--ink); color: var(--on-ink-2); border-color: var(--ink); }
 .crv-states [role="tab"][aria-selected="true"] .fig, .crv-states [role="tab"][aria-selected="true"] span { color: var(--on-ink); }
@@ -225,7 +246,7 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .crv-pair figure { margin: 0; display: grid; gap: var(--s1); }
 .crv-pair img { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; border-radius: var(--r-frame); background: var(--surface-2); display: block; }
 .crv-pair.solo img { aspect-ratio: 16 / 9; }
-.crv-pair figcaption { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.crv-pair figcaption { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-meta); }
 .crv-open { position: absolute; inset: 0; border: 0; background: transparent; cursor: zoom-in; border-radius: var(--r-frame); }
 .crv-meta { display: flex; gap: var(--s2); align-items: flex-start; }
 .crv-chk { display: grid; place-items: center; width: 24px; height: 24px; flex: none; }
@@ -331,6 +352,10 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .st-folders { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
 .st-folders li { display: grid; grid-template-columns: minmax(8em, auto) minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline; }
 .st-path { overflow-wrap: anywhere; color: var(--text-2); }
+.st .wk-inline input.st-bk-folder { max-width: 32em; width: 100%; }
+.st .wk-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.st .wk-num input.inp { width: 5.5em; }
+.st .wk-num .faint { white-space: nowrap; }
 @media (max-width: 767px) {
   .st-folders li { grid-template-columns: minmax(0, 1fr) auto; }
   .st-path { grid-column: 1 / -1; grid-row: 2; }
@@ -365,12 +390,15 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .sg-quiet { border-color: transparent; background: transparent; }
 .sg-form { display: grid; gap: var(--s2); margin-top: var(--s3); max-width: 360px; }
 .sg-lab { font-size: var(--fs-small); font-weight: 600; }
+.sg-opt { font-weight: 400; color: var(--text-2); }
 .sg-form .inp { background: var(--surface); border: 1px solid var(--line-strong); }
 .sg-later { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
 .sg-later div { display: grid; gap: 2px; font-size: var(--fs-small); line-height: var(--lh-small); }
 .sg-later span { color: var(--text-2); }
 .sg-badge { margin: var(--s1) 0 0; }
 .sg-foot { margin-top: var(--s5); }
+.sg-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s3) var(--s4); margin-bottom: var(--s4); border-radius: var(--r-row); background: var(--surface-2); }
+.sg-preview p { margin: 0; flex: 1 1 260px; font-size: var(--fs-body); line-height: var(--lh-body); }
 .td-setup { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--gap); }
 .td-setup[hidden] { display: none !important; }
 .td-setup p { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); }
@@ -380,3 +408,8 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
   .sg-form .inp { font-size: var(--fs-lead); }
 }
 .h-setup { margin-bottom: var(--gap); }
+
+/* 21 Dec 2026 (onboarding testing, A): "Back to Get started" above a screen opened from the guide (app.js) */
+.guideback { margin: 0 0 var(--s3); }
+.guideback[hidden] { display: none; }
+.guideback .btn { gap: var(--s1); }

@@ -23,7 +23,8 @@ import common as c
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
 
-import users as U  # noqa: E402
+from sonomill.core import users as U  # noqa: E402
+from sonomill.moved import module_for  # noqa: E402
 
 ID = "listeners"
 TITLE = "Listeners"
@@ -57,6 +58,17 @@ FEATURE_INFO = {
     "brain_radio": ("Brain Radio", "Owner only."),
     "dashboard": ("Dashboard", "Owner only."),
 }
+NEEDS_SOUND = ("brain", "recommend", "radio", "brain_radio")      # built from the sound vectors (sonomill/core/sounddata.py)
+
+
+def feature_rows():
+    """The features as the page lists them. One that has nothing to work with yet says so, instead of looking on and doing nothing."""
+    from sonomill.core import sounddata
+    why = sounddata.why()
+    return [{"id": f, "label": FEATURE_INFO[f][0], "help": FEATURE_INFO[f][1] + (" " + why if why and f in NEEDS_SOUND else ""),
+             "owner_only": f in OWNER_ONLY} for f in U.FEATURES]
+
+
 BUDGET_INFO = {   # key: (label, help, min, max)
     "max_songs": ("Song cap", "Most songs they can hold; new downloads stop above it (health warns at 80%).", 0, 20000),
     "downloads_per_run": ("Downloads per sync run", "New songs fetched per 8-minute sync run that serves them.", 0, 30),
@@ -74,8 +86,9 @@ _health = {"t": 0.0, "v": {}}
 
 
 def _adm():
-    """users-admin.py (hyphenated name) as a module, reloaded when it changes."""
-    f = c.NAV / "users-admin.py"
+    """sonomill/accounts/admin.py as a module of this page's own, reloaded when it changes."""
+    import sonomill.accounts
+    f = Path(sonomill.accounts.__file__).with_name("admin.py")   # in the package: a pipx or Docker home folder has no sonomill/ of its own
     mt = f.stat().st_mtime
     if _admin["mt"] != mt:
         spec = importlib.util.spec_from_file_location("users_admin_dash", f)
@@ -94,8 +107,9 @@ def _raw():
 
 def _run(args, timeout=120):
     """A project script as a child process; returns (exit code, output lines). Never shells out."""
+    mod = module_for(args[0])               # a script that moved into the package runs as its module, from the same folder
     try:
-        p = subprocess.run([PY] + args, cwd=str(c.NAV), capture_output=True, text=True, encoding="utf-8", errors="replace",
+        p = subprocess.run([PY] + (["-m", mod] + args[1:] if mod else args), cwd=str(c.NAV), capture_output=True, text=True, encoding="utf-8", errors="replace",
                            timeout=timeout, creationflags=NO_WIN, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         out = (p.stdout or "") + (p.stderr or "")
         return p.returncode, [l for l in out.splitlines() if l.strip()][-60:]
@@ -104,17 +118,14 @@ def _run(args, timeout=120):
 
 
 def _local(s):
-    """A Navidrome UTC timestamp ('2026-11-22 14:46:48.9+00:00' or ISO with T/Z) -> 'YYYY-MM-DD HH:MM' in local time.
-    '' for empty; the first 16 characters unchanged if it does not parse. (22 Nov 2026, DX review)"""
+    """A Navidrome timestamp ('2026-11-22 14:46:48.9+00:00', '2026-12-22T23:33:00-04:00', ISO with T/Z) -> 'YYYY-MM-DD HH:MM' in
+    local time. '' for empty; the first 16 characters unchanged if it does not parse. (22 Nov 2026, DX review)"""
     if not s:
         return ""
-    s = str(s)
-    try:
-        from datetime import datetime, timezone
-        d = datetime.strptime(s[:19].replace("T", " "), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-        return d.astimezone().strftime("%Y-%m-%d %H:%M")
-    except ValueError:
-        return s[:16]
+    from datetime import datetime
+    from sonomill.core import ndread
+    t = ndread.nd_time(s)
+    return str(s)[:16] if t is None else datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M")
 
 
 def _tailnet():
@@ -169,6 +180,14 @@ def _funnel_row(fun, has_tailscale):
             else "no Tailscale Funnel on this PC; listeners use your LAN address or your own domain (docs/EXPOSURE.md)"}
 
 
+def _listener_page():
+    try:
+        from sonomill.settings import exposure
+        return exposure.page_address()
+    except Exception:
+        return None
+
+
 def _setup(ts, fun, direct):
     """What this install actually has (10 Dec 2026, owner: settings shift with each install's needs), so the Access tab shows
     only the boxes that apply. grant: the Tailscale grant matters only with Tailscale, and only while guests have to come in
@@ -200,7 +219,7 @@ def _funnel():
         return _fun["v"]
     v = {"url": None, "on": False, "target": None, "extra": [], "listen": None}
     try:                                    # 21 Nov 2026 (handoff item 3): one parser, in C:\navidrome\funnelstat.py
-        import funnelstat
+        from sonomill.ops import funnelstat
         v.update(funnelstat.status())
     except Exception:
         pass
@@ -208,17 +227,39 @@ def _funnel():
     return v
 
 
+def _plays_url():
+    """Where a listener's browser sends its YouTube plays, and in plain words how far that address reaches. 23 Dec 2026
+    (roadmap 81): the listener page passes plays on (sonoweb/listenweb.py), so its public address works for them too."""
+    fun = _funnel()
+    if fun.get("listen"):
+        return fun["listen"], "Works anywhere."
+    try:
+        from sonomill.settings import exposure
+        page = exposure.page_address()
+    except Exception:
+        page = {}
+    pub = str(page.get("public_url") or "") if page.get("enabled") else ""
+    if pub.startswith(("https://", "http://")):
+        return pub.rstrip("/") + "/listen/", "Works wherever your listener page opens at its public address."
+    if fun.get("page"):
+        return fun["page"].rstrip("/") + "/listen/", "Works anywhere."
+    ip = U.sonopaths.TAILSCALE_IP
+    if ip.startswith("127.") or ip in ("localhost", "::1"):
+        return "http://%s:8766/" % ip, ("This only works on the server's own computer. Their browser can't reach Sonomill yet: open the "
+                                        "listener page to them first (Settings > Connections).")
+    return "http://%s:8766/" % ip, "Works only where their computer can reach this address: your home network or your Tailscale network."
+
+
 _dir = {"t": 0.0, "v": None}
 _pp_mod = {"m": None, "mtime": 0.0}
 
 
 def _pp():
-    """C:\\navidrome\\publicpath.py, re-imported when the file changes, so a fix there shows without restarting the dashboard."""
+    """sonomill.ops.publicpath, re-imported when the file changes, so a fix there shows without restarting the dashboard."""
     import importlib
-    p = c.NAV / "publicpath.py"
-    mt = p.stat().st_mtime
+    from sonomill.ops import publicpath
+    mt = os.stat(publicpath.__file__).st_mtime
     if _pp_mod["m"] is None:                         # the dashboard may hold an older copy already (feedhealth imports it)
-        import publicpath
         _pp_mod.update(m=importlib.reload(publicpath), mtime=mt)
     elif mt != _pp_mod["mtime"]:
         _pp_mod.update(m=importlib.reload(_pp_mod["m"]), mtime=mt)
@@ -316,7 +357,7 @@ def _activity(r, owner, ndid, held, con):
     if con is not None:
         try:
             since = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(time.time() - 7 * 86400))
-            import ndread   # 21 Nov 2026 (listener isolation): count in this person's own library only
+            from sonomill.core import ndread   # 21 Nov 2026 (listener isolation): count in this person's own library only
             lib, lib_args = ndread.lib_sql("", uid, con, own_only=True)   # shared collections are not songs they added
             paths = [str(p).replace("\\", "/") for (p,) in con.execute("select path from media_file where created_at > ? and" + lib,
                                                                          [since] + lib_args)]
@@ -331,7 +372,7 @@ def _activity(r, owner, ndid, held, con):
                 out["lists"] = [{"name": n, "kind": "mix" if (p or "") and "_playlists" in str(p) else "brain"} for n, p in rows][:40]
             u = con.execute("select last_login_at, last_access_at from user where id = ?", (ndid,)).fetchone()
             pl = con.execute("select client, max(last_seen) from player where user_id = ? group by client order by 2 desc limit 4", (ndid,)).fetchall()
-            # 22 Nov 2026 (DX review): Navidrome stores UTC; the rest of the dashboard shows this PC's local time
+            # 22 Nov 2026 (DX review): Navidrome's times carry their own offset (UTC without one); the rest of the dashboard shows this PC's local time
             out["nd"] = {"last_login": _local(u[0]) if u else None, "last_access": _local(u[1]) if u else None,
                          "players": [{"client": p[0] or "?", "last_seen": _local(p[1])} for p in pl]}
         except Exception:
@@ -359,7 +400,7 @@ def _failed_row(fun):
         f = _fl["v"]
     else:
         try:
-            import funnelstat
+            from sonomill.ops import funnelstat
             f = funnelstat.failed_logins()
         except Exception as e:
             f = {"error": type(e).__name__}
@@ -373,10 +414,10 @@ def _failed_row(fun):
                                                 ". If this keeps climbing, turn the public link off." if warn and fun.get("on") else "")}
 
 
-def _nd():
-    """Navidrome accounts and per-account play/playlist counts from a snapshot (ndread caches it)."""
-    import ndread
-    con = ndread.connect(row_factory=None)
+def _nd(fresh=False):
+    """Navidrome accounts and per-account play/playlist counts from a snapshot (ndread caches it; fresh: a new one)."""
+    from sonomill.core import ndread
+    con = ndread.connect(max_age=0, row_factory=None) if fresh else ndread.connect(row_factory=None)
     try:
         acc = {r[0]: {"login": r[1], "name": r[2], "admin": bool(r[3])} for r in con.execute("select id, user_name, name, is_admin from user")}
         from sonomill.listening import listenstats        # 30 Nov 2026: the same counts My music shows (C:\navidrome\listenstats.py)
@@ -397,7 +438,7 @@ def _health_lines():
         return _health["v"]
     v = {}
     try:
-        import feedhealth
+        from sonomill.ops import feedhealth
         for r in feedhealth._user_checks():
             if str(r.get("key", "")).startswith("users:"):
                 v[r["key"][6:]] = {"level": r.get("level"), "text": r.get("text")}
@@ -421,26 +462,37 @@ def _enforcing():
 
 
 def get():
+    from sonomill.listening import listenstats
     raw = _raw()
     err = U.load_error()
     try:
         nd = _nd()
         nd_err = None
+        # 21 Dec 2026 (onboarding testing, 17): an account linked or made a moment ago isn't in a 5-minute-old snapshot yet,
+        # and People said "No Navidrome account" until the next one; take a fresh snapshot when a registered account is missing
+        want = {r.get("nd_user_id") for r in (raw.get("users") or []) if isinstance(r, dict) and r.get("nd_user_id")}
+        if want - set(nd):
+            nd = _nd(fresh=True)
     except Exception as e:
         nd, nd_err = {}, str(e)[:160]
     try:
-        import sources as S
+        from sonomill.fetch import sources as S
     except Exception:
         S = None
     health = _health_lines()
     try:
-        import ndread
+        from sonomill.core import ndread
         acon = ndread.connect(row_factory=None)
     except Exception:
         acon = None
     recs =[U._normalise(r, r.get("uid") == U.OWNER_UID) for r in (raw.get("users") or []) if isinstance(r, dict)] or [U.owner()]
     registered_nd = set()
     people = []
+    try:
+        from sonomill.fetch import ytwait
+        youtube = ytwait.words()
+    except Exception:
+        youtube = ""
     for r in recs:
         uid, owner = r["uid"], r["uid"] == U.OWNER_UID
         try:
@@ -456,7 +508,7 @@ def get():
             held.update(ids)
             # 13 Dec 2026 (roadmap item 21): the owner's main and Gym counts come from the main sync, like the listener page;
             # a source never read shows no count instead of 0
-            oc = S.owner_counts().get(s.get("role")) if S and owner and s.get("role") in ("main", "gym") and hasattr(S, "owner_counts") else None
+            oc = S.owner_counts().get(s.get("role")) if S and owner and not S.managed(uid, s) and hasattr(S, "owner_counts") else None
             if oc:
                 m = {"accepted": oc.get("read"), "count": oc.get("count")}
             srcs.append({"id": s["id"], "role": s.get("role"), "platform": s.get("platform"), "name": s.get("name") or "",
@@ -470,13 +522,14 @@ def get():
             "features": r["features"], "budgets": r["budgets"], "delivery": r.get("delivery"), "sources": srcs,
             "songs": None if owner else len(held),
             # 23 Nov 2026 (UI-05): "held" counts playlist entries; this is how many of them are already downloaded
-            "songs_on_disk": None if owner or not S else sum(1 for v in held if S._on_disk(v)),
+            "songs_on_disk": None if owner or not S else listenstats.on_disk(S, held),
             "account": {"found": bool(a), "login": a.get("login"), "admin": a.get("admin"), "plays14": a.get("plays14", 0), "plays7": a.get("plays7", 0), "plays_all": a.get("plays_all", 0),
                         "last_play": a.get("last_play"), "playlists": a.get("playlists", 0)},
             "token": None if owner else bool(U.secret(uid, "receiver_token")),
             "token_file": bool(tokfile and tokfile.exists()),
             "state_dir": str(U.state_dir(uid)) if (owner or U.multiuser()) else str(U.dir(uid)),
             "health": health.get(uid),
+            "youtube": youtube if owner else "",      # 22 Dec 2026: why new songs wait, when YouTube asks for a sign-in
             "activity": _activity(r, owner, ndid, held, acon),
         })
     candidates = [{"login": v["login"], "name": v["name"]} for k, v in nd.items() if not v["admin"] and k not in registered_nd]
@@ -512,20 +565,23 @@ def get():
         "ramp": bool(raw.get("new_listener_ramp")), "hide_titles": raw.get("hide_listener_titles") is True,
         "devices": devices, "enforcing": _enforcing(), "tailnet": ts, "tailscale": bool(ts), "server_ip": U.sonopaths.TAILSCALE_IP,
         "people": people, "candidates": candidates, "nd_error": nd_err, "load_error": err,
-        "features": [{"id": f, "label": FEATURE_INFO[f][0], "help": FEATURE_INFO[f][1], "owner_only": f in OWNER_ONLY} for f in U.FEATURES],
+        "features": feature_rows(),
         "budgets": [{"id": k, "label": v[0], "help": v[1], "min": v[2], "max": v[3]} for k, v in BUDGET_INFO.items()],
         "new_user": {"features": U.NEW_USER_FEATURES, "budgets": U.NEW_USER_BUDGETS},
         "checks": checks, "grant": GRANT % U.sonopaths.TAILSCALE_IP, "public_url": fun["url"], "setup": setup,
+        "listener_page": _listener_page(),             # 22 Dec 2026 (roadmap 65b): the link to the first sign-in's preview
         # 24 Nov 2026 (MU-08 DX check-back): the fast song path for the Access tab's "Fast song path" box (port editable there).
         # No URL is sent: listeners use the Funnel address only.
         "direct": None if not direct.get("configured") else {
-            "port": direct.get("port"), "service": bool(direct.get("service")), "https_ok": bool(direct.get("https_ok")),
+            "port": direct.get("port"), "local_port": direct.get("local_port"), "service": bool(direct.get("service")), "https_ok": bool(direct.get("https_ok")),
             "error": direct.get("error"), "cert_days": direct.get("cert_days"),
             "redirect": bool((direct.get("front") or {}).get("redirect")), "to_port": (direct.get("front") or {}).get("to_port"),
             "front_up": bool((direct.get("front") or {}).get("up")),
             "sync_age_min": round(direct["sync"]["age_min"], 1) if direct.get("sync") else None},
-        # 22 Nov 2026 (one-step onboarding): the settings a listener turns on in AmpSonic, from users-admin.AMPSONIC
-        "ampsonic": [{"setting": s, "value": v, "why": w, "must": m} for s, v, w, m in getattr(_adm(), "AMPSONIC", [])],
+        # 22 Nov 2026 (one-step onboarding): the settings a listener turns on in their player app. The same app as in the
+        # welcome message: config.json "players" "onboarding_player" (22 Dec 2026: this page always said AmpSonic)
+        "player": _player(),
+        "dash_port": _dash_port(),
         "min_password": getattr(_adm(), "MIN_PASSWORD", 12),
         # 14 Dec 2026 (item 27): waiting "Forgot password?" requests, approved or denied on Listeners > People
         "resets": _resets(),
@@ -535,6 +591,20 @@ def get():
     return {"status": status, "summary": summary, "alerts": alerts, "data": data,
             "blocks": [{"type": "kv", "items": [["Multi-user", "on" if on else "off"], ["Other listeners", str(n_other)],
                                                  ["Dashboard devices", str(len(devices))]]}]}
+
+
+def _player():
+    """{app, rows} for the "Player app settings" table; app is "" when the welcome message names no app."""
+    app, rows = _adm().player_setup()
+    return {"app": "" if app.startswith("your ") else app,
+            "rows": [{"setting": s, "value": v, "why": w, "must": m} for s, v, w, m in rows]}
+
+
+def _dash_port():
+    try:
+        return int(os.environ.get("DASH_PORT") or 4540)
+    except ValueError:
+        return 4540
 
 
 def reset_alerts(rows):
@@ -600,6 +670,18 @@ def _find(cfg, uid):
         if r.get("uid") == uid:
             return r
     raise _Bad("no listener %r" % uid)
+
+
+def _empty_main(uid, rec, links):
+    """21 Dec 2026 (onboarding testing, B): the owner's first playlist goes into the empty slot that library-sync reads (role
+    "main"), whatever button added it, so it downloads from the next sync even with multi-user off. None when that slot already
+    has a link, when this is not the owner, or on the original server's Windows tasks, where sync.ps1 reads its own link."""
+    if uid != U.OWNER_UID or U.sonopaths.SCHEDULER == "windows":
+        return None
+    if "sources" not in rec:                     # a users.json without the owner's list: the built-in main and Gym slots
+        rec["sources"] = [dict(x) for x in U._OWNER["sources"]]
+    main = next((x for x in rec["sources"] if x.get("role") == "main"), None)
+    return main if main is not None and not links.get(main.get("id")) else None
 
 
 def _uid(body):
@@ -687,7 +769,7 @@ def _link_me(body, ctx):
     Admin tab the account is always the signed-in one; only the dashboard on the server PC itself may name another. The
     password is checked against Navidrome first, never logged and never sent back. An Owner already linked to a different
     account is refused, so a second admin can't take Owner over."""
-    import ndlogin as N
+    from sonomill.accounts import login as N
     login = ctx.user if getattr(ctx, "proxied", False) else str(body.get("username") or "").strip()
     password = body.get("password")
     if not login or not isinstance(password, str) or not password:
@@ -740,7 +822,9 @@ def _act(action, body, ctx):
             raise _Bad("unknown switch")
         cfg = _raw()
         if key == "multiuser" and on:
-            if not cfg.get("owner_device_ips"):
+            # 21 Dec 2026 (onboarding testing, 5): only a tailnet has other devices to keep out; without Tailscale the dashboard
+            # answers only on this computer and through the Admin tab's sign-in (the Access row says "not needed")
+            if not cfg.get("owner_device_ips") and _tailnet():
                 raise _Bad("Set your own devices under Access first, so only you can use the dashboard once others are on.")
             if not cfg.get("owner_pool_rule"):
                 raise _Bad("Turn on 'Keep my music separate' first, so other listeners' songs stay out of your smart lists.")
@@ -780,7 +864,7 @@ def _act(action, body, ctx):
         try:
             r = json.loads(lines[-1])
         except (IndexError, ValueError):
-            raise _Bad("publicpath.py --set-port gave no answer: %s" % " ".join(lines[-2:])[:300])
+            raise _Bad("the port check gave no answer: %s" % " ".join(lines[-2:])[:300])
         _dir.update(t=0.0, v=None)                       # show the new state on the next refresh
         ctx.log("direct path: outside port %s -> %d (%s)" % (cur, n, "ok" if r.get("ok") else "saved, checks failing"))
         if not r.get("saved"):
@@ -916,7 +1000,7 @@ def _act(action, body, ctx):
         if body.get("confirmed") is not True:
             code, lines = _run(args, 60)
             if code:
-                raise _Bad(" ".join(lines[-2:]) or "users-admin.py add failed")
+                raise _Bad(" ".join(lines[-2:]) or "adding them failed")
             # 22 Nov 2026 (review fix): name the Navidrome changes the library step makes (listener_library.py setup)
             ctx.need_confirm(body, "Add %s as %s? Their playlist is read without your cookies, they get Daily mixes, Brain lists, "
                                    "Discovery and browser listens, and a receiver token is made for them. In Navidrome this also "
@@ -926,7 +1010,7 @@ def _act(action, body, ctx):
         code, lines = _run(args + ["--apply"], 60)
         ctx.log("users: add %s -> %s" % (uid, code))
         if code:
-            raise _Bad(" ".join(lines[-2:]) or "users-admin.py add failed")
+            raise _Bad(" ".join(lines[-2:]) or "adding them failed")
         # 21 Nov 2026 (listener isolation): their own Navidrome library, granted to them alone, so they never see yours
         lcode, llines = _run(["listener_library.py", "setup", uid, "--apply"], 90)
         ctx.log("users: library for %s -> %s" % (uid, lcode))
@@ -945,21 +1029,35 @@ def _act(action, body, ctx):
         uid = _uid(body)
         owner = uid == U.OWNER_UID
         import sonopaths
-        import sources as S
+        from sonomill.fetch import sources as S
         if not hasattr(S, "mirror_name"):           # the server still holds the sources.py from before 25 Nov 2026
             raise _Bad("restart the Navidrome Dashboard task first: it still runs the old sources.py")
         link = str(body.get("youtube") or "").strip()
         if not YT_RE.match(link):
+            if re.match(r"^https://open\.spotify\.com/", link):      # 23 Dec 2026 (roadmap 52 step 2)
+                raise _Bad("a Spotify link can't be read directly. Copy the playlist to YouTube Music for free, then add the "
+                           "copy's link. The steps are on the listener page: You > Your source playlists > Spotify")
             raise _Bad("use a YouTube playlist link like https://www.youtube.com/playlist?list=...")
         cfg = _raw()
         rec = _find(cfg, uid)
-        srcs = rec.setdefault("sources", [])
         A = _adm()
         sec = A._load(U.SECRETS)
         links = (sec.get(uid) or {}).get("sources") or {}
         if _list_id(link) in {_list_id(v) for v in links.values()}:
             raise _Bad("%s already has this playlist" % (rec.get("display") or uid))
         name = re.sub(r"\s+", " ", str(body.get("name") or "").strip())[:60]
+        slot = _empty_main(uid, rec, links)
+        if slot is not None:
+            name = name or slot.get("name") or "My playlist"
+            ctx.need_confirm(body, "Add the playlist '%s'? From the next 8-minute sync its songs download into your library, "
+                                   "and it shows up in your app as '%s'." % (name, S.list_name(uid, dict(slot, name=name))))
+            sec.setdefault(uid, {}).setdefault("sources", {})[slot["id"]] = link
+            A._save(U.SECRETS, sec, True, "source %s for %s (dashboard)" % (slot["id"], uid))
+            slot["name"] = name
+            _save_cfg(cfg, "first playlist for %s (dashboard)" % uid)
+            ctx.log("users: first playlist %s/%s" % (uid, slot["id"]))
+            return 200, {"ok": True, "message": "Added '%s'. Its songs start arriving with the next sync." % name}
+        srcs = rec.setdefault("sources", [])
         if not name:
             name = "YouTube %d" % (len(srcs) + 1)
         fname = S.mirror_name(uid, name).lower()
@@ -976,7 +1074,7 @@ def _act(action, body, ctx):
         if owner:
             ctx.need_confirm(body, "Add the playlist '%s' to your sources? From the next 8-minute syncs it is read with your cookies "
                                    "(a few songs per run), its songs download into %s, and it shows up in your app as "
-                                   "'%s'. Its songs are kept by prune like your main playlist's." % (name, sonopaths.MAIN_NAME, shown))
+                                   "'%s'. Prune keeps its songs." % (name, sonopaths.MAIN_NAME, shown))
         else:
             ctx.need_confirm(body, "Add the playlist '%s' to %s? From the next 8-minute sync it is read without your cookies, "
                                    "its songs download into their library (sharing their download budget and song cap), and it shows "
@@ -1000,7 +1098,7 @@ def _act(action, body, ctx):
         src = next((s for s in rec.get("sources", []) if s.get("id") == sid), None)
         if not src:
             raise _Bad("no playlist %r for %s" % (sid, uid))
-        if uid == U.OWNER_UID and src.get("role") in ("main", "gym"):
+        if uid == U.OWNER_UID and src.get("role") in ("main", "gym") and U.sonopaths.SCHEDULER == "windows":
             # 30 Nov 2026: removable too. sync.ps1 asks sources.py owner-roles each run and stops reading a removed one.
             from sonoweb import mydash
             ctx.need_confirm(body, mydash.remove_question(uid, src))
@@ -1033,11 +1131,15 @@ def _act(action, body, ctx):
             # $Playlist / $GymPlaylist lines, so a link saved here would report success and change nothing.
             raise _Bad("this server's main and Gym links are read by sync.ps1 (Windows scheduled tasks): change $Playlist or "
                        "$GymPlaylist at the top of sync.ps1. With the built-in scheduler they are set here.")
-        ctx.need_confirm(body, "Replace the '%s' playlist link? If the new playlist is much shorter than the old one, Sonomill waits "
-                               "for a second read with the same songs before it uses it. That stops a bad read from emptying your list." %
-                               (src.get("name") or rec.get("display") or uid))
         A = _adm()
         sec = A._load(U.SECRETS)
+        shown = src.get("name") or rec.get("display") or uid
+        if ((sec.get(uid) or {}).get("sources") or {}).get(sid):
+            ctx.need_confirm(body, "Replace the '%s' playlist link? If the new playlist is much shorter than the old one, Sonomill "
+                                   "waits for a second read with the same songs before it uses it. That stops a bad read from emptying "
+                                   "your list." % shown)
+        else:                                    # 21 Dec 2026 (onboarding testing, 13): nothing to replace yet
+            ctx.need_confirm(body, "Use this playlist for '%s'? Its songs start downloading with the next sync." % shown)
         sec.setdefault(uid, {}).setdefault("sources", {})[sid] = link
         A._save(U.SECRETS, sec, True, "link for %s (dashboard)" % uid)
         ctx.log("users: link %s" % uid)
@@ -1076,15 +1178,15 @@ def _act(action, body, ctx):
     if action == "token":
         uid = _uid(body)
         if uid == U.OWNER_UID:
-            raise _Bad("your token is listen-receiver.token on this PC")
+            raise _Bad("your own steps are on your listener page, under You")
         tok = U.secret(uid, "receiver_token")
         if not tok:
-            raise _Bad("no receiver token for %s" % uid)
-        ctx.need_confirm(body, "Show %s's receiver token on this screen? Send it to them privately." % uid)
+            raise _Bad("%s has no token for browser plays" % uid)
+        ctx.need_confirm(body, "Show %s's own token on this screen? It works like a password for their plays, so send it to them privately." % uid)
         ctx.log("users: token shown for %s" % uid)          # the token itself is never logged
         # the public URL only once the owner has published the receiver under /listen (docs/PUBLIC_LISTENS_PROPOSAL.md)
-        return 200, {"ok": True, "message": "Token shown", "token": tok,
-                     "url": _funnel().get("listen") or "http://%s:8766/" % U.sonopaths.TAILSCALE_IP}
+        url, note = _plays_url()
+        return 200, {"ok": True, "message": "Setup steps ready", "token": tok, "url": url, "url_note": note}
 
     if action == "log":                     # read-only: the last lines of one of the fixed logs in _logs()
         uid = _uid(body)

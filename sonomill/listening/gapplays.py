@@ -13,7 +13,7 @@ Only about 53 of the roughly 440 gap plays are covered (the phone lists no more 
 cannot be tied to songs and is shown only as a count on the dashboard.
 
 Switch off: environment variable GAP_PLAYS=0 (or ENABLED = False). Any problem returns [] (the old behaviour).
-Look at it:  python C:\navidrome\gapplays.py
+Look at it:  python -m sonomill.listening.gapplays
 """
 import json
 import os
@@ -69,7 +69,7 @@ def plays(now=None, uid=None):
     if not ENABLED or not switch_on():
         return []
     try:
-        import users
+        from sonomill.core import users
         if (uid or users.current()) != users.OWNER_UID:
             return []
     except Exception:

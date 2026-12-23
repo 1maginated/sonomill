@@ -76,6 +76,52 @@ class InstallTest(unittest.TestCase):
         self.assertEqual((self.home / "users.json").read_text(), "mine")
         self.assertEqual((self.home / "digest" / "runs.jsonl").read_text(), "data")
 
+    def test_an_installed_beta_knows_its_version(self):
+        """22 Dec 2026: beta 49 installed with pipx said 0.3.0 and offered beta 49 as an update."""
+        import updatecheck
+        from sonomill import __version__
+        self.assertEqual(H.version(), __version__)                               # a git copy: no build file
+        made = Path(H.__file__).with_name(H.BUILD_FILE)
+        read = Path.read_text
+        for said, want in (("0.3.1-beta.49\n", "0.3.1-beta.49"), ("\n", __version__), ("main", __version__)):
+            with mock.patch.object(Path, "read_text", lambda p, *a, **k: said if p == made else read(p, *a, **k)):
+                self.assertEqual(H.version(), want)
+                H.install(self.home, self.src, log=lambda *a: None)
+                self.assertEqual(updatecheck.installed(self.home), want)
+
+    def test_the_build_reads_its_version_from_the_tag_or_the_docker_build(self):
+        self.assertEqual(H.build_version(self.src, {"SONO_BUILD": "v0.3.1-beta.7"}), "0.3.1-beta.7")
+        self.assertEqual(H.build_version(self.src, {"SONO_BUILD": "nightly"}), "")
+        self.assertEqual(H.build_version(self.src, {}), "")                      # no git folder
+        repo = self.tmp / "repo"
+        repo.mkdir()
+
+        def git(*a):
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+                            "-c", "tag.gpgsign=false", *a], check=True, capture_output=True)
+        git("init", "-q")
+        git("commit", "-q", "--allow-empty", "-m", "one")
+        self.assertEqual(H.build_version(repo, {}), "")
+        for t in ("v0.3.1-beta.9", "v0.3.1-beta.10", "site-7"):
+            git("tag", t)
+        self.assertEqual(H.build_version(repo, {}), "0.3.1-beta.10")
+        git("commit", "-q", "--allow-empty", "-m", "two")
+        self.assertEqual(H.build_version(repo, {}), "0.3.1-beta.10")              # after a Beta, before the next one
+        git("tag", "v0.4.0")
+        git("tag", "v0.3.1-beta.11")
+        self.assertEqual(H.build_version(repo, {}), "0.4.0")
+        self.assertIn("SONO_BUILD=${TAG#v}", (REPO / ".github" / "workflows" / "images.yml").read_text(encoding="utf-8"))
+        self.assertIn("ARG SONO_BUILD", (REPO / "Dockerfile").read_text(encoding="utf-8"))
+
+    def test_the_package_has_the_betas_own_number(self):
+        # 23 Dec 2026: every Beta was "sonomill 0.3.0" to pipx, which then called a real upgrade "unchanged"
+        from sonomill import __version__
+        for said, want in (("0.3.1-beta.54", "0.3.1b54"), ("v0.4.0", "0.4.0"), ("nightly", __version__)):
+            self.assertEqual(H.package_version(self.src, {"SONO_BUILD": said}), want)
+        self.assertEqual(H.package_version(self.src, {}), __version__)
+        self.assertIn("setup(version=package_version(ROOT)", (REPO / "setup.py").read_text(encoding="utf-8"))
+        self.assertNotIn("[tool.setuptools.dynamic]", (REPO / "pyproject.toml").read_text(encoding="utf-8"))   # it would win
+
     def test_same_name_file_not_written_by_us_is_kept(self):
         self.write(self.home / "a.py", "someone else's")
         self.write(self.home / "a.py.new", "owner's recovery copy")
@@ -221,6 +267,18 @@ class RepoFilesTest(unittest.TestCase):
         py = dict((a.lower(), b) for a, b in re.findall(r'"([A-Za-z0-9_.\-]+)==([^"]+)"', (REPO / "pyproject.toml").read_text()))
         self.assertEqual(req, py)
 
+    def test_the_windows_steps_install_git_before_pipx_needs_it(self):
+        # 23 Dec 2026: "pipx install git+https://..." stops on a clean Windows without Git, and so does pipx itself in the
+        # window that was open while winget ran.
+        for name in ("INSTALL.md", "site/index.html"):
+            text = (REPO / name).read_text(encoding="utf-8")
+            text = text[text.index("winget install"):]
+            order = [text.index(x) for x in ("Git.Git", "Python.Python.3.13", "py -3.13 -m pip install --user pipx",
+                                             "pipx ensurepath", "pipx install git+https")]
+            self.assertEqual(order, sorted(order), name)
+            self.assertIn("new", text[order[1]:order[2]], name)
+            self.assertIn("new", text[order[3]:order[4]], name)
+
     def test_compose_profiles(self):
         text = (REPO / "docker-compose.yml").read_text(encoding="utf-8")
         nav = text.split("\n  navidrome:\n", 1)[1].split("\n  scheduler:\n", 1)[0]
@@ -234,8 +292,13 @@ class RepoFilesTest(unittest.TestCase):
         # BUG-05 (7 Dec 2026): yt-dlp updates go to the home volume (writable by the non-root user), never into the image
         entry = (REPO / "docker" / "entrypoint.sh").read_text(encoding="utf-8")
         self.assertIn("SONO_YTDLP_UPDATE", text)
-        self.assertIn('--target "$TOOLS.new" yt-dlp', entry)
+        self.assertIn('--no-deps --target "$TOOLS.new" yt-dlp yt-dlp-ejs deno', entry)
         self.assertIn('PATH="$TOOLS/bin:$PATH"', entry)
+
+    def test_yt_dlp_comes_with_what_it_needs_for_youtube(self):
+        # 23 Dec 2026: the plain package has neither its YouTube scripts nor a program to run them
+        for name in ("pyproject.toml", "Dockerfile"):
+            self.assertIn('"yt-dlp[default,deno]>=', (REPO / name).read_text(encoding="utf-8"), name)
 
     def test_new_folders_are_handed_to_the_container_user(self):
         # G3a (9 Dec 2026): on Linux, Docker creates missing bind folders as root; init-folders hands them to PUID:PGID
@@ -305,7 +368,7 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(s.local_path("E:\\elsewhere"), "E:\\elsewhere")
 
     def test_sysstat(self):
-        import sysstat
+        from sonomill.ops import sysstat
         idle, total = sysstat.cpu_times()
         self.assertGreaterEqual(total, idle)
         m = sysstat.mem()

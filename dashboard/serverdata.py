@@ -12,7 +12,7 @@ import common as c
 # 13 Dec 2026 (roadmap item 20): taken from the storage guard's warn floors (diskguard.py, users.json "storage_guard") instead
 # of being fixed; by default still C: 15 and D: 50.
 try:
-    import diskguard as _dg
+    from sonomill.ops import diskguard as _dg
     LOW_GB = _dg.letter_warn_floors()
 except Exception:
     LOW_GB = {"C": 15, "D": 50}
@@ -54,8 +54,29 @@ def _host_port(url, default_port=80):
         return None, None
 
 
+def docker_used(rows=()):
+    """Does this install run anything in Docker? Yes once a container has been listed here (remembered in
+    digest/docker-seen.txt). Docker Desktop that sits installed but closed, on a server that never used it, is no fault
+    (22 Dec 2026, onboarding finding 16)."""
+    import common
+    f = common.DIGEST / "docker-seen.txt"
+    try:
+        if f.exists():
+            return True
+        if rows:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text("Containers were listed here once, so Sonomill warns when Docker stops answering. Delete this file "
+                         "if you no longer use Docker.\n", encoding="utf-8")
+            return True
+    except OSError:
+        return bool(rows)
+    return False
+
+
 def _dashboard_port(cfg):
     try:
+        if os.environ.get("DASH_PORT"):          # what server.py, this very process, listens on
+            return int(os.environ["DASH_PORT"])
         return int((cfg.get("admin_web") or {}).get("dashboard_port") or os.environ.get("SONO_DASH_PORT") or 4540)
     except (TypeError, ValueError):
         return 4540

@@ -34,7 +34,7 @@ from pathlib import Path
 
 import sonomill.lyrics  # noqa: F401,E402  (puts the app folder, where sonopaths lives, on the import path)
 import sonopaths   # 27 Nov 2026 (REL-01)
-import sonokeys    # 2 Dec 2026: LRCLIB and lyrics.ovh get this install's own contact in the User-Agent
+from sonomill.core import sonokeys    # 2 Dec 2026: LRCLIB and lyrics.ovh get this install's own contact in the User-Agent
 from sonomill.lyrics import marks as lyrics_marks  # 9 Dec 2026 (roadmap 16): our own transcriptions give way to real lyrics and are never copied on
 
 
@@ -223,7 +223,7 @@ def main():
     except Exception:
         pass
     sys.path.insert(0, str(HERE))
-    import ndread   # 26 Nov 2026 (OPS-08): ndread's shared snapshot instead of an own copy
+    from sonomill.core import ndread   # 26 Nov 2026 (OPS-08): ndread's shared snapshot instead of an own copy
     con = ndread.connect(row_factory=None)
     try:
         # all-libraries: lyrics lookup metadata by file stem for every library file, owner's and listeners'; feeds no list or score
@@ -245,7 +245,7 @@ def main():
             continue
         todo.append((stem, path))
     try:
-        import songid
+        from sonomill.tags import songid
         fam = songid.family_map()
     except Exception:
         fam = {}

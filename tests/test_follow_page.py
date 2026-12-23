@@ -112,6 +112,9 @@ class Panel(unittest.TestCase):
         self.assertEqual((code, r["artists"]), (200, hits))
         f.assert_called_once_with("Nova")
         self.assertEqual(P.act("find", {"name": " "}, self.ctx)[0], 400)
+        with mock.patch.object(follow, "find", side_effect=follow.NoAnswer(follow.BUSY)):
+            code, r = P.act("find", {"name": "Kendrick Lamar"}, self.ctx)
+        self.assertEqual((code, r["error"]), (503, follow.BUSY))
         with mock.patch.object(follow, "find", side_effect=OSError("down")):
             code, r = P.act("find", {"name": "Nova"}, self.ctx)
         self.assertEqual(code, 502)
@@ -230,7 +233,7 @@ class Wiring(unittest.TestCase):
         job = next(j for j in rows["jobs"] if j["name"] == "nightly-digest")
         step = next(s for s in job["steps"] if s["name"] == "follow")
         self.assertEqual((step["run"], step["args"], step.get("soft")), ("sonomill.ops.follow", ["check"], True))
-        import scheduler
+        from sonomill.ops import scheduler
         self.assertTrue(scheduler.installed(step))
         self.assertEqual(scheduler.command(step)[1:], ["-m", "sonomill.ops.follow", "check"])
         self.assertIsNone(scheduler._moved("../evil.py"))

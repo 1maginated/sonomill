@@ -9,10 +9,10 @@ Safety (same pattern as artist-tagger.py):
   * Before each file is changed its old genres go to genre-api-tags-backup.jsonl (flushed to disk). After the write the file is re-read: genres as planned, other frames and audio length unchanged; a failed check restores the file at once.
   * --rollback all | ID1,ID2 | --run RUNID   restores from the backup.   --selftest does write -> verify -> rollback on COPIES of two songs.
   * Refuses to run while the YT Playlist Sync task is running or the genre tagger's lock is fresh. Every action is logged to genre-api-apply-log.jsonl. Per-run cap --limit (default 200).
-usage: python genre-api-apply.py                       dry run: summary + genre-api-final.tsv
-       python genre-api-apply.py --selftest
-       python genre-api-apply.py --apply --only ID1,ID2 --no-db-backup      test batch
-       python genre-api-apply.py --apply --limit 200 --navidrome-db PATH
+usage: python -m sonomill.tags.genre_api_apply                       dry run: summary + genre-api-final.tsv
+       python -m sonomill.tags.genre_api_apply --selftest
+       python -m sonomill.tags.genre_api_apply --apply --only ID1,ID2 --no-db-backup      test batch
+       python -m sonomill.tags.genre_api_apply --apply --limit 200 --navidrome-db PATH
 """
 import sonomill.tags  # noqa: F401,E402  (puts the app folder, where sonopaths lives, on the import path)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
@@ -21,7 +21,7 @@ try: sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception: pass
 
 ROOT, LIB = str(_sp.NAV), str(_sp.LIB)
-import durable
+from sonomill.core import durable
 P = lambda n: os.path.join(ROOT, n)
 PROPOSALS, FINAL, BACKUP, LOGF, LOCK = P("genre-api-proposals.tsv"), P("genre-api-final.tsv"), P("genre-api-tags-backup.jsonl"), P("genre-api-apply-log.jsonl"), P("genre-api-apply.lock")
 MIN_SONGS = 3
@@ -163,7 +163,7 @@ def main():
     if holder: print("Another run is active (PID %d)." % holder); return 2
     if a.navidrome_db:
         dst = P("genre-api-navidrome-db-%s.db" % run)
-        import dbsnap
+        from sonomill.core import dbsnap
         dbsnap.snapshot(a.navidrome_db, dst)  # audit: dbsnap
         print("Copied the Navidrome database to " + dst)
     only = set(a.only.split(",")) if a.only else None; done = skipped = failed = 0

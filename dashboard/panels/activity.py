@@ -1,7 +1,7 @@
 r"""Activity tags (9 Dec 2026, roadmap item 12): data and actions for Library > Activity tags (static/app/js/pages/activitytags.js).
 
 Owner decisions (docs/ACTIVITY-TAGS.md): admins make the tags for the whole server; a tag learns from a Navidrome playlist
-or about 10 seed songs (C:\navidrome\activity_tags.py, nightly, holds genre-tagger.lock); the tag goes into the Genre field.
+or about 10 seed songs (sonomill/tags/activity_tags.py, nightly, holds genre-tagger.lock); the tag goes into the Genre field.
 This panel only edits config.json "activity_tags" and starts a dry run. It never writes a music file itself.
 
 Who: the owner and Navidrome admins through the listener page. The one owner-only part of a row, "ids_file" (a path on this
@@ -22,7 +22,6 @@ Slowed and sped-up versions (roadmap item 15, 9 Dec 2026; tempo_tags.py, config.
   tempo_undo    {confirmed}                   -> {}          switch off, then put back what the runs changed (tempo\changes.jsonl)
 """
 import json
-import os
 import re
 import subprocess
 import sys
@@ -30,7 +29,8 @@ import time
 from pathlib import Path
 
 import common as c
-from config_lock import lock_config
+from sonomill.core.config_lock import lock_config
+from sonomill.core.durable import replace_retry
 
 if str(c.NAV) not in sys.path:
     sys.path.append(str(c.NAV))
@@ -54,7 +54,7 @@ class _Bad(Exception):
 
 def _at():
     import importlib
-    import activity_tags
+    from sonomill.tags import activity_tags
     return activity_tags if hasattr(activity_tags, "tag_rows") else importlib.reload(activity_tags)
 
 
@@ -81,7 +81,7 @@ def _write_cfg(cfg):
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".json.tmp-activity")
     tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, f)
+    replace_retry(tmp, f)
 
 
 def _raw_rows(cfg):
@@ -92,7 +92,7 @@ def _raw_rows(cfg):
 # ---- what the page shows ---------------------------------------------------------------------------------------------
 def _library_genres():
     """{song id: [Genre values]} from daily-mixes-cache.json (the Genre field as the last Daily mixes run read it)."""
-    import calibrate
+    from sonomill.mixes import calibrate
     import sonopaths
     return calibrate.library_genres(sonopaths.MUSIC / "daily-mixes-cache.json")
 
@@ -128,7 +128,7 @@ def _preview_running():
 def _playlists():
     """Every Navidrome playlist name (any owner) with its song count, for the "learn from a playlist" picker."""
     try:
-        import ndread
+        from sonomill.core import ndread
         con = ndread.connect(row_factory=None)
     except Exception:
         return None
@@ -153,7 +153,7 @@ def _songs_by_id(ids):
     if not ids:
         return {}
     try:
-        import ndread
+        from sonomill.core import ndread
         con = ndread.connect(row_factory=None)
     except Exception:
         return {}
@@ -188,11 +188,12 @@ def _view(raw, info, owner):
 
 def _mixplan():
     import importlib
-    import mixplan
+    from sonomill.mixes import plan as mixplan
     return mixplan if hasattr(mixplan, "activity_tags") else importlib.reload(mixplan)
 
 
 def _list(owner):
+    from sonomill.core import sounddata
     at = _at()
     cfg = _read_cfg()
     raws = [r for r in _raw_rows(cfg) if str(r.get("name") or "").strip()]
@@ -218,6 +219,7 @@ def _list(owner):
         tags.append(v)
     return {"tags": tags, "library": size, "last_run": last and {k: last.get(k) for k in ("time", "applied", "library")},
             "preview": prev, "preview_running": _preview_running(), "playlists": _playlists(), "owner": owner,
+            "sound_note": sounddata.why(),
             "limits": {"min_examples": at.MIN_EXAMPLES, "threshold": at.DEFAULT_THRESHOLD, "max_share": at.DEFAULT_MAX_SHARE,
                        "max_tags": MAX_TAGS, "max_seeds": MAX_SEEDS}}
 
@@ -385,7 +387,7 @@ def _search(body):
     if len(q) > 100:
         raise _Bad("Search for at most 100 characters.")
     try:
-        import ndread
+        from sonomill.core import ndread
         con = ndread.connect(row_factory=None)
     except Exception as e:
         raise _Bad("The Navidrome database cannot be read right now (%s)." % type(e).__name__)
@@ -407,7 +409,7 @@ def _preview(ctx):
     (folder / "preview.running").write_text(str(int(time.time())), encoding="utf-8")
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     with open(folder / "preview.log", "w", encoding="utf-8") as log:
-        subprocess.Popen([sys.executable, str(c.NAV / "activity_tags.py")], cwd=str(c.NAV), stdout=log, stderr=subprocess.STDOUT,
+        subprocess.Popen([sys.executable, "-m", "sonomill.tags.activity_tags"], cwd=str(c.NAV), stdout=log, stderr=subprocess.STDOUT,
                          stdin=subprocess.DEVNULL, creationflags=flags)
     ctx.log("activity tags: preview started")
     return 200, {"ok": True, "message": "Preview started. It changes no files; results show here in a minute or two."}

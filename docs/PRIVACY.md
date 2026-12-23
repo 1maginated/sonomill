@@ -4,7 +4,7 @@ Read this to know which outside services a Sonomill install talks to and what ea
 on 11 Dec 2026, wallpapers on 14 Dec 2026 (v0.2.0 plus the work after it).
 
 **Short version.** Sonomill has no telemetry, no analytics and no account. It never contacts the project or its author;
-the one thing it asks GitHub is the list of Sonomill releases, once a week (below).
+the one thing it asks GitHub is the list of Sonomill releases, once a week, or every hour on the Beta channel (below).
 Everything it learns about your listening stays on your server. It does talk to the services it uses to build your
 library, and each of those sees your server's IP address and the song or artist names it is asked about.
 
@@ -16,8 +16,10 @@ library, and each of those sees your server's IP address and the song or artist 
 | MusicBrainz and Cover Art Archive | Tagging new songs, finding covers | Song titles, artist names and release ids |
 | LRCLIB and lyrics.ovh | Finding lyrics | Song title and artist |
 | Deezer and iTunes search | The weekly speed-tier job | Title words of slowed, sped-up and nightcore songs, to find the original's length. Since 11 Dec 2026 it also downloads the original's 30-second preview clip, measures it on your server and deletes it right away. |
-| GitHub (`api.github.com`) | Once a week, the update check (since 14 Dec 2026) | Your server's IP address and that it asked for Sonomill's release list. Nothing about your library, listeners or settings is sent. |
+| GitHub (`api.github.com`) | Once a week, or every hour on the Beta channel: the update check (since 14 Dec 2026) | Your server's IP address and that it asked for Sonomill's release list. Nothing about your library, listeners or settings is sent. |
 | Deezer (`api.deezer.com`) and YouTube Music search | When a listener added a Deezer playlist (since 18 Dec 2026), at each read | Deezer sees the playlist's id. YouTube Music sees "artist song" for each song not looked up before, to find it there. |
+| Spotify | Never | Nothing. Sonomill doesn't contact Spotify. A listener who wants a Spotify playlist has a transfer service of their choice (Soundiiz, TuneMyMusic) copy it to YouTube Music, and Sonomill reads that copy like any YouTube playlist. The service sees the listener's Spotify and YouTube playlists under its own privacy policy; it learns nothing about your server. |
+| Deezer (`api.deezer.com`) | The weekly discovery, only when YouTube Mixes left the week short (since 22 Dec 2026) | The names of up to ten artists you have most songs of, and of artists like them, to find songs by similar artists. No key, no user name, nothing about plays. `similar_artists` under `discovery` in config.json switches it off. |
 | Wikipedia | The playlist box, when its knowledge setting is "wikipedia" (the default) | Artist or genre names from your request |
 
 Every request to MusicBrainz, Cover Art Archive, LRCLIB and Wikipedia carries a contact in its User-Agent, because those
@@ -28,23 +30,24 @@ when you set none ([KEYS.md](KEYS.md)).
 
 | Service | What it sees |
 |---|---|
-| Last.fm (your API key) | Artist names, to find similar artists for discovery |
+| Last.fm (your API key, from an account with Last.fm Pro) | Names of artists Deezer doesn't know, to find similar artists for discovery |
 | Last.fm, for a listener who connects it (since 15 Dec 2026) | The public Last.fm user name that listener typed, read with your API key about once a week. Nothing is posted to Last.fm. |
 | MyAnimeList, for a listener who connects it (since 15 Dec 2026) | The public MyAnimeList user name that listener typed, with your MyAnimeList Client ID, about once a week. Nothing is posted to MyAnimeList. |
 | ListenBrainz, for a listener who connects it (since 19 Dec 2026) | The public ListenBrainz user name that listener typed, about once a week, with no key or token. Nothing is posted to ListenBrainz. |
 | AnimeThemes, for a listener who connects MyAnimeList | The MyAnimeList numbers of the shows that listener is watching or scored 8 or more, to look up their openings and endings. No key and no user name are sent. |
-| AcoustID (your key, since 18 Dec 2026) | When you run the sound check on songs whose tags are missing: each song's audio fingerprint and length. No file name, tag or path. |
+| AcoustID (your keys, since 18 Dec 2026) | When you run the sound check on songs whose tags are missing, or on the unnamed parts of your long mixes: the audio fingerprint and length of each song or part. No file name, tag or path. |
 | Your backup storage (restic: a folder, rclone, SFTP, S3, B2) | Your library and settings, encrypted with a password made on your server ([BACKUPS.md](BACKUPS.md)) |
 | ntfy, a Discord or Slack webhook, healthchecks.io or Uptime Kuma | The text of an alert (which job or check failed) or a bare check-in ping |
 | Cloudflare Workers AI (your token, since 18 Dec 2026) | Only when Settings > Covers sends cover AI to the cloud service: each cover's thumbnail, shrunk to 496 px, and a fixed prompt. No title, file name or path. Cloudflare lists the model as zero data retention. |
-| A hosted AI service (`SONO_AI_URL`) | The prompts of the AI features you switched on, which can include song titles and your playlist box text. Local LM Studio and Ollama keep this on your own machines. |
-| Hugging Face, Ollama's model library, GitHub | Model downloads for the AI extras you switch on. The download says which model, nothing about your library. |
+| A hosted AI service (Settings > AI models, or `SONO_AI_URL`) | Only for the jobs whose order lists it: the prompts of those AI features, which can include song titles and your playlist box text. Settings > AI models shows what each job sends. Local LM Studio and Ollama keep this on your own machines. |
+| Hugging Face, Ollama's model library, GitHub | Model downloads for the AI extras you switch on, and the fpcalc program when you press Get it on Library > Recognise. The download says which file, nothing about your library. |
 | Your own Lidarr (since 18 Dec 2026) | The MusicBrainz ids of the artists and albums you hand to it, with your Lidarr API key. Lidarr then does its own searching and downloading under its own settings. |
 
 ## What never leaves your server
 
 - Plays, skips, stars and ratings, from Navidrome, the Sonomill Bridge plugin or the browser extension.
 - Listener accounts, passwords and keys. Keys you paste in Settings are stored in `dashboard/keys.secrets.json`.
+- Two-step sign-in (since 21 Dec 2026): each account's authenticator key, sealed with `two-step.key`, and hashes of its recovery codes, in `two-step.secrets.json` in Sonomill's home folder. The QR code is drawn in your browser; the key goes to no other site.
 - The taste profile, mixes and recommendations, which are built on your server from the data above.
 
 Each listener's plays stay in their own data: one listener's history never shapes another's mixes.

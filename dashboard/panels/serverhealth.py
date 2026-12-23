@@ -62,7 +62,7 @@ def get():
             status = _worse(status, "warn")
             alerts.append({"level": "warn", "text": f"Container {ct['name']} unhealthy: {st}"})
 
-    if data["docker_ok"] is False:          # None = no docker command here (PRE-14)
+    if data["docker_ok"] is False and sd.docker_used(containers):          # None = no docker command here (PRE-14)
         status = _worse(status, "warn")
         alerts.append({"level": "warn", "text": "Docker not available or failed to query"})
 
@@ -165,7 +165,7 @@ def _feed_checks():
     if str(c.NAV) not in sys.path:
         sys.path.append(str(c.NAV))
     try:
-        import feedhealth
+        from sonomill.ops import feedhealth
         return feedhealth.check()
     except Exception as e:
         return [{"key": "feed:error", "name": "feed checks", "level": "warn", "text": "Feed check failed: %s" % e}]
@@ -275,7 +275,7 @@ def feed():
         dsk = fk.disk(letter)
         if dsk and dsk["free_gb"] < floor:
             alerts.append({"key": "disk-low:" + letter, "level": "warn", "text": "%s: has only %.0f GB free" % (letter, dsk["free_gb"]), "link": "#/server/services"})
-    if dk["ok"] is False:
+    if sd.docker_used(dk["rows"]) and dk["ok"] is False:
         alerts.append({"key": "docker-unavailable", "level": "warn", "text": "Docker not available or failed to query", "link": "#/server/services"})
     st = stability_alert()
     if st:

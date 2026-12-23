@@ -59,6 +59,28 @@ class _Tmp(unittest.TestCase):
         return p
 
 
+class LibraryCounts(_Tmp):
+    def test_only_songs_that_are_here_count(self):
+        """22 Dec 2026: Library said "ReplayGain measured 110%", because songs that left the library stayed in the cache."""
+        import common
+        P = load_script("dashboard/panels/pipeline.py", "pipeline_counts")
+        from sonomill.core import songkey
+        self.song(MAIN, "aaaaaaaaaaa.mp3")
+        self.song(MAIN, "bbbbbbbbbbb.mp3")
+        self.song("My Albums", "Band", "01.flac")
+        self.song("My Albums", "._01.flac")
+        flac = songkey.of("My Albums/Band/01.flac")
+        (self.dir / "ai").mkdir()
+        (self.dir / "ai" / "replaygain-cache.json").write_text(json.dumps(
+            {k: {} for k in ("aaaaaaaaaaa", flac, "gone0000001", "gone0000002", "gone0000003")}), encoding="utf-8")
+        (self.dir / "genre-results.jsonl").write_text("".join(json.dumps({"id": k, "v": 3}) + "\n" for k in ("aaaaaaaaaaa", "gone0000001")),
+                                                      encoding="utf-8")
+        with mock.patch.object(common, "LIB", self.lib), mock.patch.object(common, "NAV", self.dir), \
+                mock.patch.object(P._sp, "AI", self.dir / "ai"), mock.patch.object(P, "others", lambda: {}):
+            d = P.get()["data"]
+        self.assertEqual((d["library"], d["rg_measured"], d["verdicts"], d["current"]), (3, 2, 1, 1))
+
+
 class Ownership(_Tmp):
     def test_sonomills_folders(self):
         for rel in (MAIN + "/a.mp3", "full playlist v2/a.mp3", "_store/x/a.flac", "Discovery Trial/a.mp3", "Sources/a.mp3",
@@ -113,7 +135,7 @@ class Ownership(_Tmp):
 
 class ActivityTags(_Tmp):
     def test_apply_changes_skips_and_holds(self):
-        import activity_tags as at
+        from sonomill.tags import activity_tags as at
         mine, theirs = self.song(MAIN, "aaaaaaaaaa1.mp3"), self.song("My Albums", "aaaaaaaaaa2.mp3")
         files = {"aaaaaaaaaa1": [mine], "aaaaaaaaaa2": [theirs]}
         genres = {str(mine): ["Pop"], str(theirs): ["Pop", "Study"]}
@@ -128,7 +150,7 @@ class ActivityTags(_Tmp):
         self.assertEqual(state["tags"]["Study"]["added"], ["aaaaaaaaaa1", "aaaaaaaaaa2"])
 
     def test_without_a_filter_nothing_changes(self):
-        import activity_tags as at
+        from sonomill.tags import activity_tags as at
         theirs = self.song("My Albums", "aaaaaaaaaa2.mp3")
         with mock.patch.object(at, "read_genres", return_value=["Pop"]), mock.patch.object(at, "write_genres") as wg:
             at.apply_changes({"aaaaaaaaaa2": [theirs]}, [("Study", {"aaaaaaaaaa2"})], {}, True, lambda m: None)
@@ -271,8 +293,11 @@ class LibraryTaggingSwitch(_Tmp):
         self.song(MAIN, "c.mp3")
         self.libpatch = mock.patch.object(self.P._sp, "LIB", self.lib)
         self.libpatch.start()
+        self.alert = mock.patch("admin_alert.notify")      # a real alert went to a server's owner from here (22 Dec 2026)
+        self.alert.start()
 
     def tearDown(self):
+        self.alert.stop()
         self.libpatch.stop()
         super().tearDown()
 
@@ -306,7 +331,7 @@ class LibraryTaggingSwitch(_Tmp):
 
 class GetStartedStep(unittest.TestCase):
     def test_own_songs_step(self):
-        import admin_setup as A
+        from sonomill.settings import admin_setup as A
         base = {"own_songs": 0, "tag_others_chosen": False, "tag_others": False}
 
         def step(**f):

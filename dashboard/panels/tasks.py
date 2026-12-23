@@ -32,7 +32,8 @@ SCRIPT = (
 
 def _builtin():
     """30 Nov 2026 (packaging): the jobs of scheduler.py, from digest/scheduler-status.json (Docker, Linux, pipx installs)."""
-    import sonopaths, scheduler
+    import sonopaths
+    from sonomill.ops import scheduler
     st = scheduler.read_status()
     if not st:
         return {"status": "warn", "summary": "scheduler not running",
@@ -65,10 +66,8 @@ def _builtin():
         elif ex in (0, None):
             tone, res_txt = ("info", "running") if state == "running" else (("ok", "ok") if ex == 0 else ("", "not run yet"))
         else:
-            tone, res_txt = "bad", "exit %s" % ex
-            failed = [s.get("step") for s in j.get("steps") or [] if s.get("state") == "failed"]
-            alerts.append({"level": "bad", "text": "Task '%s' last result exit %s%s" % (j.get("title") or name, ex,
-                                                                                         (" (" + ", ".join(failed) + ")") if failed else "")})
+            # no alert from here: Health's "scheduled tasks" row (feedhealth.py) says it, and one failure used to show twice
+            tone, res_txt = "bad", {124: "took too long", 127: "couldn't start"}.get(ex, "failed (code %s)" % ex)
         if state in ("disabled", "off (condition)", "runs elsewhere", "not installed", "windows only"):
             tone = "" if tone != "bad" else tone
         if tone == "bad":
@@ -194,20 +193,28 @@ def _heartbeat_age(st):
 def act(action, body, ctx):
     """15 Dec 2026 (roadmap 44b, Get started step 4 "First sync"):
       run_now {job}  -> ask the built-in scheduler to start that job within a minute. Only the jobs in scheduler.RUN_NOW
-                        (the library sync). Nothing runs in the dashboard itself; it writes digest/job-request.json.
+                        (the library sync, and the backup since 21 Dec 2026). Nothing runs in the dashboard itself; it writes
+                        digest/job-request.json.
     """
     if action != "run_now":
         return 400, {"error": "unknown action"}
-    import scheduler
+    from sonomill.ops import scheduler
     job = str((body or {}).get("job") or "library-sync")
     if job not in scheduler.RUN_NOW:
-        return 400, {"error": "Only the library sync can be started from here."}
+        return 400, {"error": "Only the library sync and the backup can be started from here."}
     if _kind() != "builtin":
-        return 400, {"error": "This server runs its jobs as Windows scheduled tasks: start 'YT Playlist Sync' in Task Scheduler."}
+        return 400, {"error": "This server runs its jobs as Windows scheduled tasks: start %s in Task Scheduler." %
+                     ("'YT Playlist Sync'" if job == "library-sync" else "the backup task")}
     age = _heartbeat_age(scheduler.read_status())
     if age is None or age > 180:
         return 409, {"error": "The scheduler isn't running, so nothing can start. Docker: docker compose up -d scheduler. "
                               "Without Docker: sonomill run.", "scheduler": "down"}
+    if job == "library-sync":                      # 22 Dec 2026: a press gives songs that failed, or wait for YouTube, one more try
+        from sonomill.fetch import sync
+        sync.try_again()
     scheduler.request_run(job)
     ctx.log("tasks: asked the scheduler to start %s now" % job)
+    if job == "backup":
+        return 200, {"ok": True, "message": "The backup starts within a minute. The first one can take a while; this step turns "
+                                            "Done when it finishes, and its password is then in Services and keys."}
     return 200, {"ok": True, "message": "The sync starts within a minute. New songs show up as they download."}

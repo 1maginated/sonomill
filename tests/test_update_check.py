@@ -1,10 +1,14 @@
 """Roadmap item 29: update notifications (updatecheck.py and the updates panel). No network: every fetch is faked."""
+import contextlib
+import io
 import json
 import os
 import sys
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -39,6 +43,7 @@ class Base(unittest.TestCase):
                 raise OSError("offline")
             return self.releases
         self.old = (U.STATE, U.CONFIG, U._fetch, U.installed, U._send, U._targets)
+        self.real_fetch = U._fetch
         U._targets = lambda: self.targets
         U.STATE, U.CONFIG, U._fetch = str(self.state), str(self.cfg), fetch
         U.installed = lambda: "0.2.0"
@@ -159,7 +164,7 @@ class Check(Base):
         U.check(now=1000)
         self.offline = True
         s = U.check(now=1000 + U.WEEK_S)
-        self.assertEqual(s["error"], "could not reach GitHub")
+        self.assertEqual(s["error"], "This server couldn't connect to GitHub")
         self.assertEqual(s["latest"]["version"], "0.2.1")
         U.check(now=1000 + U.WEEK_S + 60)
         self.assertEqual(len(self.calls), 2, "no hammering right after a failure")
@@ -167,6 +172,64 @@ class Check(Base):
         s = U.check(now=1000 + U.WEEK_S + U.RETRY_S)
         self.assertEqual(len(self.calls), 3)
         self.assertIsNone(s["error"])
+
+    def test_beta_retries_after_an_hour_and_the_updater_sooner(self):
+        self.config(channel="beta")
+        self.offline = True
+        s = U.check(now=1000)
+        self.assertEqual((s["retry_at"], s["failing"]), (1000 + U.BETA_S, False))
+        U.check(now=1000 + 900)
+        self.assertEqual(len(self.calls), 1)
+        U.check(now=1000 + 900, retry_s=840)                # the updater's tick inside the install window
+        self.assertEqual(len(self.calls), 2)
+        self.assertTrue(U.status(now=1000 + U.FAILING_S)["failing"], "counted from the first failure")
+        self.offline = False
+        s = U.check(now=1900 + U.BETA_S)
+        self.assertEqual((s["error"], s["retry_at"], s["failing"]), (None, None, False))
+
+    def test_a_failure_saved_by_an_older_version_is_tried_at_once(self):
+        U._save({"error": "could not reach GitHub", "tried_at": 1000, "checked_at": 900, "channel": "stable"})
+        self.assertIsNone(U.check(now=1001)["error"])
+
+    def test_githubs_limit_waits_for_the_time_github_names(self):
+        def limited():
+            self.calls.append(1)
+            raise urllib.error.HTTPError(U.API, 403, "rate limit", {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "3000"}, None)
+        U._fetch = limited
+        s = U.check(now=1000)
+        self.assertIn("hourly limit", s["error"])
+        self.assertEqual(s["retry_at"], 3000)
+        U.check(now=2500, retry_s=840)
+        self.assertEqual(len(self.calls), 1, "not before GitHub allows it")
+        U.check(now=3000)
+        self.assertEqual(len(self.calls), 2)
+
+    def test_the_reason_is_the_real_one(self):
+        E = urllib.error
+        for e, words in ((ValueError("cut off"), "couldn't read"), (TimeoutError(), "in time"), (E.URLError(TimeoutError()), "in time"),
+                         (E.URLError(OSError("no route")), "couldn't connect"), (E.HTTPError(U.API, 502, "bad", {}, None), "HTTP 502"),
+                         (E.HTTPError(U.API, 403, "no", {}, None), "HTTP 403")):
+            why, again = U.why_failed(e, 1000)
+            self.assertIn(words, why)
+            self.assertIsNone(again)
+        self.assertEqual(U.why_failed(E.HTTPError(U.API, 429, "slow", {"Retry-After": "120"}, None), 1000)[1], 1120)
+
+    def test_a_release_list_over_a_million_bytes_is_read(self):
+        """22 Dec 2026: 30 Betas with long notes made the list 1,003,076 bytes, and a read of 1,000,000 cut it off."""
+        big = json.dumps([rel("v0.2.%d" % i) | {"body": "x" * 40000} for i in range(30)]).encode()
+        self.assertGreater(len(big), 1_000_000)
+        with mock.patch.object(U.urllib.request, "urlopen", lambda req, timeout: contextlib.closing(io.BytesIO(big))):
+            self.assertEqual(len(self.real_fetch()), 30)
+            with mock.patch.object(U, "MAX_BYTES", 1000), self.assertRaises(ValueError):
+                self.real_fetch()
+
+    def test_stable_finds_its_release_behind_thirty_betas(self):
+        self.releases = [rel("v0.3.1-beta.%d" % i, pre=True) for i in range(30, 0, -1)]
+        with mock.patch.object(U, "_fetch_latest", return_value=[rel("v0.3.0")]) as latest:
+            self.assertEqual(U.check(now=1000)["latest"]["version"], "0.3.0")
+            self.config(channel="beta")
+            self.assertEqual(U.check(now=1001)["latest"]["version"], "0.3.1-beta.30")
+        latest.assert_called_once()
 
     def test_failed_notification_is_tried_again(self):
         self.targets = {"ntfy": "x"}

@@ -160,7 +160,7 @@ class CatalogTest(unittest.TestCase):
         self.assertIsNone(catalog.find_local(lib, "Someone Else", "Paranoia", 80))
 
     def test_shared_pool_reads_every_library(self):
-        with mock.patch("ndread.library_path", return_value="/listeners/u7"):
+        with mock.patch("sonomill.core.ndread.library_path", return_value="/listeners/u7"):
             self.assertEqual(catalog.library_paths("u7", "own"), ["/listeners/u7"])
             self.assertIn("*", catalog.library_paths("u7", "shared"))
 
@@ -307,7 +307,7 @@ class QueueTest(Temp):
         reqqueue.add_to_list("u7", "song", f)
         f.replace(self.lib / "FULL PLAYLIST V2" / f.name)          # sync.ps1 moved it once the owner added it
         g = self.lib / "_store" / "m0000000001.mp3"; g.write_bytes(b"x")
-        with mock.patch("sources.STORES", (self.lib / "FULL PLAYLIST V2", self.lib / "_store")):
+        with mock.patch("sonomill.fetch.sources.STORES", (self.lib / "FULL PLAYLIST V2", self.lib / "_store")):
             reqqueue.add_to_list("u7", "grow", g)
             reqqueue.add_to_list("u7", "song", g)
         txt = (self.lib / "_playlists" / "u7" / "Requested.m3u8").read_text(encoding="utf-8")
@@ -464,6 +464,7 @@ class ServerTest(Temp):
 
     def setUp(self):
         super().setUp()
+        onboarding._HIST.clear()          # "has listened before" is kept for a while per uid; another test file may have set it
         from http.server import ThreadingHTTPServer
         self.server.SESSIONS.clear(); self.server.FAILS.clear()
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), self.server.Handler)
@@ -528,6 +529,24 @@ class ServerTest(Temp):
             self.call("POST", "/api/login", {"username": "lis", "password": "nope"})
         self.assertEqual(self.call("POST", "/api/login", {"username": "lis", "password": "pw"})[0], 429)
 
+    def test_a_refusal_says_why(self):
+        """22 Dec 2026: a right password was called wrong for the jobs' account, and Navidrome's own limit read as down."""
+        def sign_in(pw="pw"):
+            st, d, ck = self.call("POST", "/api/login", {"username": "lis", "password": pw})
+            self.assertIsNone(ck)
+            return st, d["error"]
+        with mock.patch.object(self.server, "service_login", return_value="LIS"):
+            st, why = sign_in()
+            self.assertEqual(st, 403)
+            self.assertIn("password is right", why)
+            self.assertEqual(sign_in("nope"), (401, "That username or password didn't work. It's the same login as your music app."))
+        for code, want, words in ((429, 429, "wait half a minute"), (None, 503, "isn't answering")):
+            with mock.patch.object(ndclient, "login", side_effect=ndclient.NDError("x", code)):
+                st, why = sign_in()
+            self.assertEqual(st, want)
+            self.assertIn(words, why)
+        self.assertEqual(sum(len(v) for v in self.server.FAILS.values()), 2)      # only the two refusals count as wrong tries
+
     def test_admin_routes_need_admin(self):
         ck, _ = self.login()
         self.assertEqual(self.call("GET", "/api/admin/requests", cookie=ck)[0], 403)
@@ -553,6 +572,38 @@ class ServerTest(Temp):
         st, d, _ = self.call("GET", "/api/requests", cookie=ck)
         self.assertEqual(d["mine"][0]["state"], "waiting")
         self.assertEqual(d["quota"]["day"], 24)
+
+    def test_a_discovery_pick_heard_on_the_page_counts_once(self):
+        """23 Dec 2026: Navidrome was never told about these plays, so the weekly check could drop a song somebody did play."""
+        from sonoweb import mydash, ndclient
+        ck, _ = self.login()
+        f = self.lib / "pick.mp3"; f.write_bytes(b"ID3")
+        told, song, fail, clock = [], [("nd-1", 100)], [False], [time.time()]
+
+        def call(me, view, **extra):
+            if fail[0]:
+                raise ndclient.NDError("down")
+            told.append((view, me.user["username"], extra))
+            return {}
+        played = lambda key: self.call("POST", "/api/home/discovery/played", {"preview": key}, cookie=ck)[:2]
+        with mock.patch.object(mydash, "discovery_file", lambda uid, vid: str(f)), mock.patch.object(mydash, "discovery_song", lambda uid, vid: song[0]), \
+                mock.patch.object(ndclient.Subsonic, "call", call), mock.patch.object(self.server.time, "time", lambda: clock[0]):
+            key = self.call("POST", "/api/home/discovery/play", {"id": "abcdefghijk"}, cookie=ck)[1]["preview"]
+            start = clock[0]
+            self.assertEqual(played(key), (200, {"ok": True, "counted": False}), "nobody heard half of it in no time")
+            clock[0] += 95
+            fail[0] = True
+            self.assertEqual(played(key)[0], 503)
+            fail[0] = False
+            self.assertEqual(played(key), (200, {"ok": True, "counted": True}))
+            self.assertEqual(played(key), (200, {"ok": True, "counted": False}))
+            self.assertEqual(told, [("scrobble.view", "lis", {"id": "nd-1", "time": int(start * 1000), "submission": "true"})])
+            self.assertEqual(played("made-up")[1]["counted"], False)
+            song[0] = None                                       # Navidrome hasn't found the file yet
+            key = self.call("POST", "/api/home/discovery/play", {"id": "abcdefghijk"}, cookie=ck)[1]["preview"]
+            clock[0] += 500
+            self.assertEqual(played(key)[1]["counted"], False)
+        self.assertEqual(len(told), 1)
 
     def test_preview_only_for_offered_songs(self):
         ck, _ = self.login()

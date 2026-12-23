@@ -183,7 +183,7 @@ def tracks(s, pid, err):
 def refresh_state(user, name):
     """28c: can this listener refresh this mix now? -> None when the mix isn't one that can be refreshed, else
     {left: refreshes left today, pending: a refresh is on its way}."""
-    import mixrefresh
+    from sonomill.mixes import refresh as mixrefresh
     if not user.get("uid") or not mixrefresh.refreshable(name):
         return None
     try:
@@ -195,7 +195,7 @@ def refresh_state(user, name):
 
 def refresh(s, body, err, log=lambda m: None):
     """28c: "Refresh now" on one of the listener's Daily mixes."""
-    import mixrefresh
+    from sonomill.mixes import refresh as mixrefresh
     pid = str(body.get("playlist") or "")
     if not LIST_RE.match(pid):
         raise err(400, "Pick a playlist.")
@@ -277,9 +277,16 @@ def feedback(s, body, err, log=lambda m: None):
     n = mixfeedback.record(user, pid, name, vote, ids)
     log("mix vote %s on a %s list (%d songs) for %s" % (vote, _kind(name), n, user["username"]))
     msg = FEEDBACK_SAID[vote] % ("the ones in " + name if vote != "none" else name)
-    if vote != "none" and not _taste_on():
+    if vote != "none" and not _sound_data():
+        msg = "Saved, but it can't steer your mixes yet: this server has no sound data of its songs."
+    elif vote != "none" and not _taste_on():
         msg += " It starts counting once the owner switches on taste learning."
     return {"ok": True, "vote": "" if vote == "none" else vote, "message": msg}
+
+
+def _sound_data():
+    from sonomill.core import sounddata           # 23 Dec 2026: the brain, which reads the votes, needs it
+    return sounddata.have()
 
 
 def _taste_on():

@@ -17,8 +17,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import admin_setup  # noqa: E402
-import feedhealth  # noqa: E402
+from sonomill.settings import admin_setup  # noqa: E402
+from sonomill.ops import feedhealth  # noqa: E402
 from sonomill.ops import health_alerts as H  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("panel_alert_settings_delivery", ROOT / "dashboard" / "panels" / "alert_settings.py")
@@ -87,7 +87,7 @@ class RecordTest(_Tmp):
         self.assertEqual(H._why(ValueError()), "sending failed (ValueError)")
 
     def test_a_broken_record_never_stops_the_send(self):
-        with mock.patch.object(H, "_post", return_value=200), mock.patch.object(H.os, "replace", side_effect=OSError("locked")), \
+        with mock.patch.object(H, "_post", return_value=200), mock.patch.object(H, "replace_retry", side_effect=OSError("locked")), \
                 mock.patch("sys.stderr"):
             self.assertEqual(H.send({"ntfy": "https://ntfy.sh/x"}, "t", "x"), 1)
 

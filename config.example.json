@@ -5,8 +5,12 @@
   "ai": "D:\\sonomill-ai",
   "tailscale_ip": "",
   "laptop_ip": "",
-  "_main_playlist_note": "The name of your main playlist: its folder in the library, its list file and the playlist your app shows. Empty: an install that already has a 'FULL PLAYLIST V2' folder keeps that name, a new one uses 'Main Playlist'. Renaming later does not move songs: rename the folder and the .m3u8 file to match, then let Navidrome rescan.",
+  "_lm_link_device_note": "Only when LM Studio's LM Link connects this server to more than one computer: the Worker's name as `lms link status` shows it. Empty: the one that is connected.",
+  "lm_link_device": "",
+  "_main_playlist_note": "The name of the folder your downloaded songs share, and of your first playlist's list if you don't name that playlist (every other playlist is listed under its own name). Empty: an install that already has a 'FULL PLAYLIST V2' folder keeps that name, a new one uses 'Main Playlist'. Renaming later does not move songs: rename the folder and the .m3u8 file to match, then let Navidrome rescan.",
   "main_playlist": "",
+  "_ytdlp_cookies_note": "For private playlists, age-restricted videos, and when YouTube asks to confirm you're not a bot: a browser name (firefox, chrome, edge ...) or the path of a cookies.txt file. none: no cookies. A cookie is a full login to that account, and YouTube may restrict an account used for downloading. Admin > Settings > Services & keys.",
+  "ytdlp_cookies": "none",
   "_timezone_note": "The time zone days and hours are counted in (plays per day, streaks, 'today', listening hours, Discovery's trial days). An IANA name such as 'Europe/London' or 'America/Port_of_Spain'. Empty: this computer's own zone (Docker: the TZ variable). Admin > Settings > Server.",
   "timezone": "",
   "_clean_tags_note": "New YouTube downloads get Artist and Title split from the video title ('Artist - Song (Official Video)' becomes Artist 'Artist', Title 'Song'); the full title and the channel stay in SONOMILL_ORIGINAL_TITLE and SONOMILL_UPLOADER. false keeps yt-dlp's raw tags (channel as Artist, whole video title as Title).",
@@ -39,6 +43,8 @@
     "_note": "Daily mixes (daily-mixes.py, mixplan.py). By default one 'Daily - <genre>' mix per listener for each of their top genres (auto_genre_mixes of them). genre_mixes replaces that with a fixed list; themes adds Wild Card themes. Format: mixplan.py.",
     "auto_genre_mixes": 5
   },
+  "automations": {"_note": "Your own 'when this happens, do that' rules. Make them in Settings > Schedule > Automations; each rule is checked when it is read, and one that isn't valid is skipped (sonomill/ops/automations.py, roadmap 41f).",
+    "rules": []},
   "video_mixes": {"_note": "Long YouTube mixes (one video, many songs; mix-detect.py class 'mix', never talk). Where they go for a listener who hasn't picked: list (a 'YouTube mixes' list of their own, kept out of the Daily mixes), mixed (the list, and in the Daily mixes too) or never. Each listener picks on their Home page (mixlist.py, roadmap 48i).",
                   "default": "list"},
   "activity_tags": [],
@@ -68,6 +74,10 @@
     "soundcloud_discovery": true,
     "bandcamp_discovery": true,
     "discovery_youtube_mix": true
+  },
+  "discovery": {
+    "_note": "similar_artists (22 Dec 2026): in a week the YouTube Mixes leave short, the weekly discovery asks Deezer's public catalogue for artists like yours (no key). false switches it off.",
+    "similar_artists": true
   },
   "listener_web": {
     "_note": "Sonomill listener page (sonoweb, 30 Nov 2026): sign in with the Navidrome login; onboarding, search and song requests. Private by default; publish behind HTTPS or Tailscale.",
@@ -134,7 +144,9 @@
     "_access_note": "Who may open the Admin tab: any (wherever the page is reachable), tailnet (only through Tailscale; public Funnel visitors are refused) or local (this computer only). allow_ranges adds addresses or CIDR ranges that always may, e.g. your LAN.",
     "access": "any",
     "allow_ranges": [],
-    "recheck_minutes": 10
+    "recheck_minutes": 10,
+    "_require_two_step_note": "true = the Admin tab opens only for admins with two-step sign-in on (they turn it on under You). Also on Listeners > Access.",
+    "require_two_step": false
   },
   "fast_path": {
     "_note": "Optional, Windows + Caddy: send songs from a Funnel address to a forwarded port (docs/EXPOSURE.md, Fast song path). Empty host = duckdns.domain in caddy_dir; empty caddy_dir = C:\\caddy.",
@@ -143,10 +155,11 @@
     "caddy_dir": "",
     "local_port": 8443
   },
-  "_model_preset_note": "standard or light. Set it in Settings > AI models or with python model_presets.py --apply light, which also fills local_models, playlist_box model, assistant model and cover_processing ai_where, and keeps the old values in model_preset_prev for switching back.",
+  "_model_preset_note": "standard or light. Set it in Settings > AI models or with python -m sonomill.models.presets --apply light, which also fills local_models, playlist_box model, assistant model and cover_processing ai_where, and keeps the old values in model_preset_prev for switching back.",
   "model_preset": "standard",
+  "_ai_services_note": "Optional (roadmap 63): ai_services {local, worker, hosted, freellm} each {enabled, ...; hosted: url, model, daily_limit} and ai_order {default: [...], genre|playlistbox|names|ask|covers: [...]}. Set them in Settings > AI models. Left out, the list is built from ai_backend / ai_url / ai_model.",
   "local_models": {
-    "_note": "Exact model ids for localmodels.py (python localmodels.py checks they are all on your AI server). Empty keeps the default: small is the Qwen3.5 4B, tagger follows small, big/artist/laptop_big are unused. A 32 GB CPU server might set big and tagger to a 35B-A3B MoE; laptop_big is a model on laptop_ip.",
+    "_note": "Exact model ids for localmodels.py (python -m sonomill.models.local checks they are all on your AI server). Empty keeps the default: small is the Qwen3.5 4B, tagger follows small, big/artist/laptop_big are unused. A 32 GB CPU server might set big and tagger to a 35B-A3B MoE; laptop_big is a model on laptop_ip.",
     "big": "",
     "small": "",
     "tagger": "",

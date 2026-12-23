@@ -30,6 +30,9 @@ digest/
 worker-loaded.json
 password-resets.json
 update-check.json
+update-run.json
+update-request.json
+updater-restart.json
 *-cache.json
 *.npz
 __pycache__/
@@ -100,3 +103,6 @@ embed-compare/
 
 # --- admin Get started guide state (admin_setup.py, roadmap 44, 15 Dec 2026): per install, never shipped ---
 admin-setup.json
+
+# --- helper programs fetched on the owner's press (sonomill/ops/fpcalc.py, roadmap 71) ---
+/helpers/

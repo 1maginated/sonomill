@@ -302,7 +302,7 @@ class Nightly(unittest.TestCase):
 
     def test_nightly_uses_the_tempo_folder_gate(self):
         from unittest import mock
-        import activity_tags
+        from sonomill.tags import activity_tags
         with mock.patch.object(activity_tags, "nightly_apply", return_value=False) as gate, \
                 mock.patch.object(tt, "_run", return_value={}) as inner:
             tt.run(nightly=True, log=lambda m: None)

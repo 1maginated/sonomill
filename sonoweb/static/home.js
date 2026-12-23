@@ -29,7 +29,9 @@
     if (s < 172800) return Math.round(s / 3600) + " h ago";
     return Math.round(s / 86400) + " days ago";
   }
-  const unavailable = (part) => `<p class="muted">${h((part && part.error) || "Unavailable right now.")}</p>`;
+  // 22 Dec 2026 (roadmap 69): a part the server is still reading comes as {loading: true}; its card shows bars until it is there
+  const loading = (part) => !!(part && part.loading);
+  const unavailable = (part) => loading(part) ? (typeof skel === "function" ? skel(2) : "") : `<p class="muted">${h((part && part.error) || "Unavailable right now.")}</p>`;
   const card = (id, title, sub, body, cls = "") => `<section class="hcard glass thick rise ${cls}" id="${id}" aria-labelledby="${id}-t">
       <div class="hhead"><h2 id="${id}-t">${h(title)}</h2>${sub ? `<span class="muted small">${sub}</span>` : ""}</div>${body}</section>`;
 
@@ -92,7 +94,8 @@
   const KIND = { rotation: "New in your rotation", daily: "Daily mixes", discovery: "Discovery", sonomill: "From Sonomill", box: "Playlist box", other: "Your other playlists" };
   // 20 Dec 2026 (roadmap 68): each pick can be played here, kept for good, or dropped ("Not for me") with Undo on the
   // toast. A dropped pick leaves the card and the listener's lists now; the weekly judge settles both choices, and the
-  // next week's picks take them into account (sonomill/discovery/choices.py).
+  // next week's picks take them into account (sonomill/discovery/choices.py). Until then the card lists the dropped ones
+  // with Take back (22 Dec 2026), and a choice leaves the open lists and the page's place as they are.
   const daysLeft = (n) => (n == null ? "" : n <= 0 ? "decided on the next weekly run" : n === 1 ? "1 day left on trial" : `${n} days left on trial`);
   function discRow(p) {
     const name = h(p.title);
@@ -106,22 +109,49 @@
       <div class="what"><b>${name}</b><span>${h(p.artist)}${state ? " · " + h(state) : ""}</span></div>
       <span class="dacts">${acts}</span></li>`;
   }
+  function goneRow(p) {
+    const name = h(p.title);
+    return `<li data-dpick="${h(p.id)}" data-title="${name}"><div class="what"><b>${name}</b><span>${h(p.artist)}</span></div>
+      <span class="dacts"><button type="button" class="small-btn" data-dchoice="none" aria-label="Take back Not for me on ${name}">Take back</button></span></li>`;
+  }
+  const checkDay = (t) => (t ? " on " + new Date(t * 1000).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) : "");
+  const allPicks = (d) => (d.picks || []).concat(d.dropped || []);
   function discoveryCard(d) {
     if (!d || d.error) return card("hDisc", "Discovery", "", unavailable(d));
     if (!d.on) return card("hDisc", "Discovery", "", `<p class="calm">Discovery is off. Turn it on under Preferences to get new songs to try each week.</p>`);
     const o = d.outcomes || {};
     const counts = [["trial", "on trial"], ["kept", "kept"], ["removed", "dropped"]].filter(([k]) => o[k]).map(([k, l]) => `${nf(o[k])} ${l}`).join(" · ");
-    const picks = (d.picks || []).filter((p) => !p.hidden);
+    const picks = allPicks(d).filter((p) => !p.hidden), gone = allPicks(d).filter((p) => p.hidden);
     return card("hDisc", "Discovery", `${nf(d.per_week)} new songs a week`,
       `<p class="small muted">New songs to try, also in your Discovery list. Keep one to hold on to it, or choose Not for me and it leaves now. Songs you leave alone stay if you play them during their ${nf(d.trial_days || 14)}-day trial.</p>
-       ${picks.length ? `<ul class="list compact dpicks">${picks.slice(0, 8).map(discRow).join("")}</ul>${picks.length > 8 ? `<details><summary>Show all ${picks.length}</summary><ul class="list compact dpicks">${picks.slice(8).map(discRow).join("")}</ul></details>` : ""}`
+       ${picks.length ? `<ul class="list compact dpicks">${picks.slice(0, 8).map(discRow).join("")}</ul>${picks.length > 8 ? `<details data-dmore><summary>Show all ${picks.length}</summary><ul class="list compact dpicks">${picks.slice(8).map(discRow).join("")}</ul></details>` : ""}`
         : `<p class="calm">New picks arrive on Monday.</p>`}
+       ${gone.length ? `<details data-dgone><summary>Not for me (${gone.length})</summary>
+         <p class="small muted">You can take these back until the weekly check${h(checkDay(d.settles_at))}. After that a song is removed and isn't picked again for a year.</p>
+         <ul class="list compact dpicks">${gone.map(goneRow).join("")}</ul></details>` : ""}
        ${counts ? `<p class="small muted">So far: ${counts}.</p>` : ""}`, "wide");
   }
 
+  window.SonoDiscovery = { _card: discoveryCard };        // tests read the card without a browser
   // Play uses the page's own player; one pick plays at a time, and the card can be redrawn while it plays.
   const DPLAY = { id: null };
   const dplayer = () => document.getElementById("player");
+  // A pick heard here counts as a listen, like in any player: half of it, or 4 minutes. Only time really played counts, not a jump ahead.
+  function heard(d, at, length) {
+    const step = at - d.at; d.at = at;
+    if (step > 0 && step < 2) d.s += step;
+    return !d.told && d.s >= d.wait && length > 0 && d.s >= Math.min(240, length / 2);
+  }
+  async function tellHeard(d) {
+    d.told = true;
+    try { const r = await call("/api/home/discovery/played", { preview: d.key }); if (r.counted === false) throw 0; }
+    catch (e) { d.told = false; d.wait = d.s + 30; if (++d.tries > 5) d.told = true; }      // Navidrome busy, or it hasn't seen the song yet
+  }
+  if (dplayer()) dplayer().addEventListener("timeupdate", () => {
+    const pl = dplayer(), d = DPLAY.heard;
+    if (DPLAY.id && d && heard(d, pl.currentTime, pl.duration)) tellHeard(d);
+  });
+  window.SonoDiscovery._heard = heard;
   function markPlaying() {
     qa("[data-dplay]").forEach((b) => {
       const on = b.closest("[data-dpick]").dataset.dpick === DPLAY.id;
@@ -136,7 +166,11 @@
     markPlaying();
     const redraw = (focusId) => {
       const old = q("#hDisc"); if (!old) return;
+      const open = ["data-dmore", "data-dgone"].filter((k) => { const el = q(`details[${k}]`, old); return el && el.open; });
+      const x = window.scrollX, y = window.scrollY;
       old.outerHTML = discoveryCard(d.discovery);
+      open.forEach((k) => { const el = q(`#hDisc details[${k}]`); if (el) el.open = true; });
+      window.scrollTo(x, y);
       wireDiscovery(document, d);
       const row = focusId && q(`#hDisc [data-dpick="${CSS.escape(focusId)}"] .dacts button`);
       const to = row || q("#hDisc button"); if (to) to.focus({ preventScroll: true });
@@ -152,43 +186,62 @@
         try {
           const r = await call("/api/home/discovery/play", { id });
           pl.src = (typeof U === "function" ? U("/api/preview/") : "api/preview/") + encodeURIComponent(r.preview);
+          DPLAY.heard = { key: r.preview, at: 0, s: 0, wait: 0, tries: 0, told: false };
           await pl.play(); DPLAY.id = id; markPlaying();
         } catch (err) { say(err.message || "That song can't play right now."); }
         finally { b.disabled = false; }
         return;
       }
       const choice = b.dataset.dchoice; if (!choice) return;
-      const pick = (d.discovery.picks || []).find((p) => p.id === id); if (!pick) return;
-      const before = !!pick.kept;
+      const pick = allPicks(d.discovery).find((p) => p.id === id); if (!pick) return;
+      const before = { kept: !!pick.kept, hidden: !!pick.hidden };
+      const rows = [...li.parentElement.children], next = rows[rows.indexOf(li) + 1] || rows[rows.indexOf(li) - 1];
       if (DPLAY.id === id && choice === "drop") stopPlay();
-      if (choice === "drop") pick.hidden = true; else pick.kept = choice === "keep";
-      const undo = () => { pick.kept = before; pick.hidden = false; redraw(id); };
+      pick.hidden = choice === "drop"; pick.kept = choice === "keep";
+      const undo = () => { Object.assign(pick, before); redraw(id); };
       const send = async () => {
         try { await call("/api/home/discovery/choose", { id, choice }); }
         catch (err) { say(err.message); undo(); }
       };
-      const msg = choice === "drop" ? `${title} won't come back` : choice === "keep" ? `Keeping ${title}` : `${title} is back on trial`;
+      const msg = choice === "drop" ? `${title} leaves your lists. You can take it back under Not for me` : choice === "keep" ? `Keeping ${title}` : `${title} is back on trial`;
       if (typeof undoable === "function") undoable(msg, send, undo); else { say(msg); send(); }
-      redraw(choice === "drop" ? null : id);
+      redraw(pick.hidden !== before.hidden ? next && next.dataset.dpick : id);      // the row moved: go on from the next one
     });
   }
 
-  function sourcesCard(list, d) {
+  function sourcesBody(list) {
     const body = Array.isArray(list) ? (list.length ? `<ul class="list compact wrap" id="srcList">${list.map((s) => `<li>
         <span class="dot ${s.state}" aria-hidden="true"></span>
         <div class="what"><b>${h(s.name)}</b><span>${h(s.platform_name)} · ${h(s.text)}${s.downloaded != null ? ` · ${nf(s.downloaded)} of ${nf(s.songs)} downloaded` : ""}</span></div>
         ${s.removable ? `<button class="small-btn" data-rm="${h(s.id)}" data-name="${h(s.name)}">Remove</button>` : ""}</li>`).join("")}</ul>`
       : `<p class="calm">No playlists yet. Add one below and its songs arrive in your library.</p>`) : unavailable(list);
+    // 20 Dec 2026 (roadmap 67): admin pages show every song on the server unless the owner hides listeners' titles
+    const seen = typeof ME !== "undefined" && ME && ME.admins_see_titles ? `<p class="small muted">The server's admins can see the titles of the songs in your library.</p>` : "";
+    return body + seen;
+  }
+  // 23 Dec 2026 (roadmap 52 step 2): a Spotify playlist comes in as a copy on YouTube Music. The steps show when Spotify is
+  // picked; the two service links open in a new tab and nothing about the listener is in them.
+  const SPOTIFY_STEPS = `<div class="srcsteps" id="srcSpotify" hidden>
+        <p><b>Keep a Spotify playlist in step, without Premium</b></p>
+        <ol>
+          <li>Make a free account at <a href="https://soundiiz.com/" target="_blank" rel="noopener noreferrer">Soundiiz</a> and connect Spotify and YouTube Music there.</li>
+          <li>In Soundiiz, choose Sync. Pick your Spotify playlist, a new YouTube Music playlist, "replace" and daily.</li>
+          <li>In YouTube Music, edit the new playlist and set it to Unlisted.</li>
+          <li>Copy its link with Share and paste it below.</li>
+        </ol>
+        <p class="small muted">Soundiiz's free plan keeps one playlist of up to 200 songs in step. For more playlists, its paid plan or <a href="https://www.tunemymusic.com/features/sync" target="_blank" rel="noopener noreferrer">TuneMyMusic's</a> does up to 20. Changes on Spotify arrive the next time the copy is updated.</p>
+        <p class="small muted">Playlists Spotify makes, like Discover Weekly and Daily Mix, can't be copied: Spotify closed them to other apps. For Liked Songs, add them to a playlist of your own first.</p>
+      </div>`;
+  function sourcesCard(list, d) {
     const form = d.self_sources ? `<form id="srcForm" class="srcform">
         <label>Where from <select name="platform">${(d.platforms || []).map((p) => `<option value="${h(p.id)}">${h(p.name)}</option>`).join("")}</select></label>
-        <label>Playlist link <input name="link" type="url" inputmode="url" required placeholder="https://..." autocomplete="off"></label>
+        ${SPOTIFY_STEPS}
+        <label><span id="srcLinkL">Playlist link</span> <input name="link" type="url" inputmode="url" required placeholder="https://..." autocomplete="off"></label>
         <label>Name in your app <input name="name" maxlength="60" placeholder="e.g. Gym" autocomplete="off"></label>
         <button class="primary" type="submit">Add playlist</button>
         <p class="small muted">YouTube playlists must be public or unlisted. Sonomill reads them every few minutes and downloads a few new songs each time.</p>
       </form>` : `<p class="small muted">Ask the admin to add or remove playlists for you.</p>`;
-    // 20 Dec 2026 (roadmap 67): admin pages show every song on the server unless the owner hides listeners' titles
-    const seen = typeof ME !== "undefined" && ME && ME.admins_see_titles ? `<p class="small muted">The server's admins can see the titles of the songs in your library.</p>` : "";
-    return card("hSrc", "Your source playlists", "where your music comes from", `<div class="srcgrid"><div>${body}${seen}</div>${form}</div>`, "wide");
+    return card("hSrc", "Your source playlists", "where your music comes from", `<div class="srcgrid"><div id="srcBody">${sourcesBody(list)}</div>${form}</div>`, "wide");
   }
 
   const TEMPO_LABEL = { mixed: "Mixed in", fewer: "Fewer", none: "None" };
@@ -204,7 +257,7 @@
     ["never", "Nowhere", "No list, and none in your Daily mixes. They stay in your library."]];
   function videoAsk(p) {
     if (!p || p.error || p.video_asked) return "";
-    return card("hVideo", "Long YouTube mixes", "one video with many songs in it", `<p>Where should mixes like these go?</p>
+    return card("hVideo", "Long YouTube mixes", "one video with many songs in it", `<p>Where should mixes like these go? Either way, the songs you hear in one count toward your taste.</p>
       <div class="vchoice">${VIDEO_OPTS.map(([v, l, why]) => `<button type="button" class="${v === p.video_default ? "primary" : "small-btn"}" data-video="${v}">${h(l)}<span class="small muted">${h(why)}</span></button>`).join("")}</div>
       <p class="small muted">You can change this later in Preferences.</p>`, "wide");
   }
@@ -293,7 +346,7 @@
   }
 
   function weekCard(n, s) {
-    const ok = n && !n.error, sr = s && !s.error && s.ready ? s : null;
+    const ok = n && !n.error && !loading(n), sr = s && !s.error && s.ready ? s : null;
     const p7 = ok ? +n.plays_7d || 0 : null, prev = ok && n.plays_14d != null ? Math.max(0, (+n.plays_14d || 0) - p7) : null;
     const diff = p7 != null && prev != null ? p7 - prev : null;
     const cmp = diff == null ? "in your music apps" : diff === 0 ? "the same as the week before" : `${nf(Math.abs(diff))} ${diff > 0 ? "more" : "fewer"} than the week before`;
@@ -301,6 +354,8 @@
     const max = Math.max(1, ...days.map((d) => d[1]));
     const spark = days.length ? `<div class="spark" role="img" aria-label="Plays per day, last 14 days: ${days.map((d) => d[1]).join(", ")}">${days.map((d) =>
       `<i data-v="${d[1] / max}" class="${d[1] < max * .35 ? "lo" : ""}" data-tip="${h(new Date(d[0] + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }))}: ${nf(d[1])} plays"></i>`).join("")}</div>` : "";
+    const mins = ok && n.age_s != null ? Math.round(n.age_s / 60) : null;      // 23 Dec 2026: it always said "a minute ago"
+    const counted = mins == null ? "" : mins < 1 ? "counted just now" : `counted ${nf(mins)} min ago`;
     const rows = [];
     if (ok && n.library_songs != null) {
       const left = n.in_sources != null && n.on_disk != null ? Math.max(0, n.in_sources - n.on_disk) : 0;
@@ -309,12 +364,12 @@
     const st = sr && sr.streak;   // 10 Dec 2026 (idea from navidrome-stat): days in a row with music
     if (st && st.longest) rows.push([st.current === 1 ? "1 day" : `${nf(st.current)} days`, st.current
       ? `in a row with music${st.longest > st.current ? `, your best is ${nf(st.longest)}` : ", your best yet"}`
-      : `since your last listen; your best run is ${nf(st.longest)} ${st.longest === 1 ? "day" : "days"}`]);
+      : `in a row with music, as of last night; your best is ${nf(st.longest)}`]);
     if (sr && sr.skip_rate != null) rows.push([pct(sr.skip_rate), "of songs skipped, as of last night"]);
     if (sr && (sr.artists || []).length) rows.push([sr.artists[0].artist, `your most played artist, ${nf(sr.artists[0].plays)} plays`]);
     return `<article class="weekcard glass rise" aria-labelledby="hWeekT">
-      <div class="hhead"><h2 id="hWeekT">Your week</h2><span class="muted small">counted until a minute ago</span></div>
-      <div class="weekbig"><b class="big" data-count="${p7 ?? ""}">${p7 == null ? "–" : nf(p7)}</b><span class="muted">plays in your music apps, last 7 × 24 hours,<br>${h(cmp)}</span></div>
+      <div class="hhead"><h2 id="hWeekT">Your week</h2><span class="muted small">${counted}</span></div>
+      <div class="weekbig"><b class="big" data-count="${p7 ?? ""}">${p7 == null ? "–" : nf(p7)}</b><span class="muted">plays in your music apps, last 7 × 24 hours,<br>${h(cmp)}</span></div>${loading(n) ? `<span class="sr" aria-busy="true">Loading</span>` : ""}
       ${spark}${spark ? `<p class="small muted">Bars: plays per day, counted last night, browser plays included.</p>` : ""}
       ${rows.length ? `<dl class="facts">${rows.map(([k, v]) => `<dt>${h(k)}</dt><dd>${h(v)}</dd>`).join("")}</dl>` : ""}
     </article>`;
@@ -338,21 +393,21 @@
   }
 
   function sourcesMini(list) {
-    const body = Array.isArray(list) ? (list.length ? `<ul class="rows">${list.slice(0, 4).map((s) => `<li><span class="glyph" aria-hidden="true">${/sound/i.test(s.platform_name || "") ? ICON.cloud : /band|deezer/i.test(s.platform_name || "") ? ICON.list : ICON.yt}</span>
+    const body = Array.isArray(list) ? (list.length ? `<ul class="rows said">${list.slice(0, 4).map((s) => `<li><span class="glyph" aria-hidden="true">${/sound/i.test(s.platform_name || "") ? ICON.cloud : /band|deezer/i.test(s.platform_name || "") ? ICON.list : ICON.yt}</span>
         <div class="what"><b>${h(s.name)}</b><span>${h(s.platform_name)}${s.songs != null ? " · " + nf(s.songs) + " songs" : ""}</span></div>
         <span class="status ${h(s.state)}"><span class="dot ${h(s.state)}" aria-hidden="true"></span>${h(s.text)}</span></li>`).join("")}</ul>`
       : `<p class="calm">No playlists yet. Add one under You and its songs arrive in your library.</p>`) : unavailable(list);
-    return `<article class="glass thick panel rise" aria-labelledby="hSrcT"><div class="hhead"><h2 id="hSrcT">Where your music comes from</h2><button class="linkbtn" data-go="you">Manage ${ICON.arrow}</button></div>${body}</article>`;
+    return `<article class="glass thick panel rise" id="hSrcMini" aria-labelledby="hSrcT"><div class="hhead"><h2 id="hSrcT">Where your music comes from</h2><button class="linkbtn" data-go="you">Manage ${ICON.arrow}</button></div>${body}</article>`;
   }
 
-  function mixesPage(m, disc, taste) {
+  function mixesPanel(m) {
     let grid;
     if (!m || m.error) grid = unavailable(m);
     else if (!m.length) grid = `<p class="calm">No playlists yet. Your Daily mixes appear after your first few days of listening.</p>`;
     else grid = `<div class="mixgrid">${m.map((p) => mixCard(p, "mix", `${h(KIND[p.kind])} · ${nf(p.songs)} songs${p.changed ? " · " + h(day(p.changed)) : ""}`)).join("")}</div>`;
-    return `<section class="glass thick panel rise" aria-labelledby="hMixT"><div class="hhead"><h2 id="hMixT">Your mixes</h2><span class="muted small">tap one to see its songs or keep a copy</span></div>${grid}</section>
-      <div class="pair">${discoveryCard(disc)}${tasteCard(taste)}</div>`;
+    return `<section class="glass thick panel rise" id="hMixes" aria-labelledby="hMixT"><div class="hhead"><h2 id="hMixT">Your mixes</h2><span class="muted small">tap one to see its songs or keep a copy</span></div>${grid}</section>`;
   }
+  const mixesPage = (m, disc, taste) => mixesPanel(m) + discoveryCard(disc) + tasteCard(taste);
 
   // numbers count up once when they first appear
   function countUp(root) {
@@ -366,10 +421,43 @@
   }
 
   // ---------------------------------------------------------------------------------------------- wiring
+  function wireRemove(root, d) {
+    qa("[data-rm]", root).forEach((b) => b.addEventListener("click", async () => {
+      b.disabled = true;
+      try { const r = await ask("/api/home/source/remove", { id: b.dataset.rm }); if (r) { say(r.message); d.sources = r.sources; render(d); } }
+      catch (err) { say(err.message); } finally { b.disabled = false; }
+    }));
+  }
+  function wireCard(root) {
+    qa("[data-go]", root).forEach((b) => b.addEventListener("click", () => { const t = q(`.tab[data-view="${b.dataset.go}"]`); if (t) t.click(); }));
+    const more = q("#hMore", root);
+    if (more) more.addEventListener("click", () => { const t = q('.tab[data-view="find"]'); if (t) t.click(); const i = q("#q"); if (i) { i.value = more.dataset.q; i.dispatchEvent(new Event("input")); } });
+    const love = q("#hLove", root);
+    if (love) love.addEventListener("click", async () => {
+      const on = love.getAttribute("aria-pressed") !== "true";
+      love.disabled = true;
+      try { const r = await call("/api/home/love", { id: love.dataset.id, on }); love.setAttribute("aria-pressed", on); love.querySelector("span").textContent = on ? "Loved" : "Love"; say(r.message); }
+      catch (e) { say(e.message); } finally { love.disabled = false; }
+    });
+  }
+  function wireSpotify(sf) {
+    const steps = q("#srcSpotify", sf), label = q("#srcLinkL", sf);
+    const paint = () => {
+      const on = sf.platform.value === "spotify";
+      steps.hidden = !on;
+      label.textContent = on ? "Link of the YouTube Music copy" : "Playlist link";
+    };
+    sf.platform.addEventListener("change", paint);
+    sf.link.addEventListener("input", () => {          // a Spotify link pasted under another choice: show the steps at once
+      if (sf.platform.value !== "spotify" && /^https:\/\/open\.spotify\.com\//.test(sf.link.value.trim())) { sf.platform.value = "spotify"; paint(); }
+    });
+    paint();
+  }
   function wire(root, d) {
     applySizes(root); wireTips(root);
     wireDiscovery(root, d);
     const sf = q("#srcForm", root);
+    if (sf) wireSpotify(sf);
     if (sf) sf.addEventListener("submit", async (e) => {
       e.preventDefault();
       const b = sf.querySelector("button"); b.disabled = true;
@@ -378,11 +466,7 @@
         if (r) { say(r.message); d.sources = r.sources; render(d); }
       } catch (err) { say(err.message); } finally { b.disabled = false; }
     });
-    qa("[data-rm]", root).forEach((b) => b.addEventListener("click", async () => {
-      b.disabled = true;
-      try { const r = await ask("/api/home/source/remove", { id: b.dataset.rm }); if (r) { say(r.message); d.sources = r.sources; render(d); } }
-      catch (err) { say(err.message); } finally { b.disabled = false; }
-    }));
+    wireRemove(root, d);
     qa("[data-video]", root).forEach((b) => b.addEventListener("click", async () => {
       qa("[data-video]", root).forEach((x) => { x.disabled = true; });
       try { const r = await call("/api/home/prefs", { video_mixes: b.dataset.video }); d.prefs = r.prefs; say("Saved. Your lists follow it from the next daily update."); render(d); }
@@ -460,25 +544,46 @@
       <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${sourcesMini(d.sources)}</div>
       ${detailCards(d.stats)}`;
     mix.innerHTML = mixesPage(d.mixes, d.discovery, d.taste);
-    you.innerHTML = `<section class="glass thick panel rise" id="lookCard"></section>${prefsCard(d.prefs)}<section id="pwCard"></section>${sourcesCard(d.sources, d)}<section id="tasteCard"></section>`;
+    you.innerHTML = `<section class="glass thick panel rise" id="lookCard"></section>${prefsCard(d.prefs)}<section id="pwCard"></section>${sourcesCard(d.sources, d)}<section id="listensCard"></section><section id="tasteCard"></section>`;
     if (window.SonoLook) window.SonoLook.render(q("#lookCard"));
     if (window.SonoAccount && typeof ME !== "undefined") window.SonoAccount.render(q("#pwCard"), ME);   // 10 Dec 2026: Password card
     if (window.SonoTaste) window.SonoTaste.render(q("#tasteCard"));   // 15 Dec 2026 (item 42a): Taste sources card
+    if (window.SonoListens) window.SonoListens.render(q("#listensCard"));   // 23 Dec 2026 (roadmap 81): count YouTube plays
     for (const root of [home, mix, you]) wire(root, d);
-    qa("[data-go]").forEach((b) => b.addEventListener("click", () => { const t = q(`.tab[data-view="${b.dataset.go}"]`); if (t) t.click(); }));
-    const more = q("#hMore");
-    if (more) more.addEventListener("click", () => { const t = q('.tab[data-view="find"]'); if (t) t.click(); const i = q("#q"); if (i) { i.value = more.dataset.q; i.dispatchEvent(new Event("input")); } });
-    const love = q("#hLove");
-    if (love) love.addEventListener("click", async () => {
-      const on = love.getAttribute("aria-pressed") !== "true";
-      love.disabled = true;
-      try { const r = await call("/api/home/love", { id: love.dataset.id, on }); love.setAttribute("aria-pressed", on); love.querySelector("span").textContent = on ? "Loved" : "Love"; say(r.message); }
-      catch (e) { say(e.message); } finally { love.disabled = false; }
-    });
+    wireCard(document);
     countUp(home);
     requestsCard();
     const view = q("#app").dataset.view;
     if (window.replay && !d._replayed) { d._replayed = true; window.replay(q("#" + view)); }
+  }
+
+  // 22 Dec 2026 (roadmap 69): the first answer never waits for a slow part; each late one is asked for on its own and only its
+  // own cards are drawn again, so nothing somebody is typing or reading on the page is touched.
+  function swap(sel, html) {
+    const old = q(sel); if (!old) return;
+    const box = document.createElement("template"); box.innerHTML = html.trim();
+    const el = box.content.firstElementChild; el.classList.remove("rise");
+    old.replaceWith(el);
+    applySizes(el); wireTips(el); wireCard(el); countUp(el);
+  }
+  const REDRAW = {
+    now: (d) => swap(".nowcard", heroCard(d.now)),
+    numbers: (d) => swap(".weekcard", weekCard(d.numbers, d.stats)),
+    mixes: (d) => { swap(".shelfwrap", shelf(d.mixes)); swap("#hMixes", mixesPanel(d.mixes)); },
+    sources: (d) => {
+      swap("#hSrcMini", sourcesMini(d.sources));
+      const el = q("#srcBody"); if (el) { el.innerHTML = sourcesBody(d.sources); wireRemove(el, d); }
+    },
+  };
+  function fetchLate(d) {
+    const parts = (d.late || []).filter((k) => REDRAW[k]); d.late = [];
+    return Promise.all(parts.map(async (k) => {
+      const had = d[k];
+      let got; try { got = (await call("/api/home?late=" + k))[k]; } catch (e) { got = loading(had) ? { error: e.message } : had; }
+      if (d !== DATA || d[k] !== had) return;              // loaded again, or changed on the page, while this was on its way
+      d[k] = got || { error: "Unavailable right now." };
+      if (JSON.stringify(got) !== JSON.stringify(had)) REDRAW[k](d);      // the copy that was shown was right
+    }));
   }
 
   let DATA = null, at = 0, busy = null;
@@ -492,7 +597,7 @@
         const d = await call("/api/home");
         if (!d.enabled) { root.innerHTML = "<p class='calm glass thick panel'>The Home page is switched off on this server.</p>"; return; }
         q("#homeHello").textContent = "Home for " + (d.name || "");
-        DATA = d; at = Date.now(); render(d); root.dataset.drawn = "1";
+        DATA = d; at = Date.now(); render(d); root.dataset.drawn = "1"; fetchLate(d);
       } catch (e) { root.innerHTML = `<p class="err glass thick panel">${h(e.message)}</p>`; }
       finally { busy = null; }
     })();

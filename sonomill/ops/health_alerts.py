@@ -26,7 +26,6 @@ import sonopaths  # noqa: E402
 
 import argparse
 import json
-import os
 import re
 import sys
 import time
@@ -34,6 +33,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 HERE = Path(str(sonopaths.NAV))
 STATE = HERE / "digest" / "alerts-state.json"
@@ -57,6 +57,9 @@ CATALOG = [
     ("feed:plugin", "Navidrome plugin", "No song start from the Navidrome plugin for a while."),
     ("feed:alerts", "Alert delivery", "The last alert or check-in didn't go through. It's retried with the next reminder."),
     ("feed:discovery", "Discovery", "The weekly Discovery run failed or found nothing."),
+    ("feed:youtube", "YouTube downloads", "YouTube asks this connection to sign in, so new songs wait."),
+    ("feed:taste", "Taste sources", "Last.fm, ListenBrainz or MyAnimeList of a listener isn't being read."),
+    ("feed:old-copies", "Old script copies", "A task or the music folder uses an old copy of a Sonomill script, which updates don't reach."),
     ("feed:deps", "Dependencies", "A program Sonomill needs is missing or not at the pinned version."),
     ("feed:public", "Public link", "The public Navidrome link (Tailscale Funnel) is down."),
     ("feed:direct", "Direct link", "The direct listener link (router, DuckDNS, Caddy) is down."),
@@ -155,7 +158,7 @@ def save_choices(changes, path=None):
     clean, checks, errors = check_choices(changes)
     if errors:
         return errors
-    from config_lock import lock_config, read_text_retry
+    from sonomill.core.config_lock import lock_config, read_text_retry
     path = Path(path or sonopaths.CONFIG_FILE)
     with lock_config(path):
         try:
@@ -177,12 +180,12 @@ def save_choices(changes, path=None):
         cfg["alerts"] = a
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(str(tmp), str(path))
+        replace_retry(str(tmp), str(path))
     return []
 
 
 def targets():
-    import sonokeys
+    from sonomill.core import sonokeys
     return {"ntfy": sonokeys.get("ntfy_url"), "webhook": sonokeys.get("alert_webhook_url"),
             "heartbeat": sonokeys.get("heartbeat_url")}
 
@@ -274,7 +277,7 @@ def _record(kind, err=None, now=None):
         DELIVERY.parent.mkdir(parents=True, exist_ok=True)
         tmp = DELIVERY.with_name(DELIVERY.name + ".tmp")
         tmp.write_text(json.dumps(d, indent=1), encoding="utf-8")
-        os.replace(str(tmp), str(DELIVERY))
+        replace_retry(str(tmp), str(DELIVERY))
     except Exception as e:  # noqa: BLE001
         print("couldn't note the delivery: %s" % type(e).__name__, file=sys.stderr)
 
@@ -314,7 +317,7 @@ def _save_state(st):
     STATE.parent.mkdir(parents=True, exist_ok=True)
     tmp = STATE.with_name(STATE.name + ".tmp")
     tmp.write_text(json.dumps(st, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(str(tmp), str(STATE))
+    replace_retry(str(tmp), str(STATE))
 
 
 def _sig(lvl, r):
@@ -362,7 +365,7 @@ def plan(rows, state, cfg, now=None):
 
 
 def checks():
-    import feedhealth
+    from sonomill.ops import feedhealth
     return feedhealth.check()
 
 

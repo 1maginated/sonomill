@@ -1,4 +1,5 @@
-// tempotags.js - "Slowed and sped-up versions" card on Library > Activity tags (9 Dec 2026, roadmap item 15).
+// tempotags.js - "Slowed and sped-up versions" card on Library > Tagging (9 Dec 2026, roadmap item 15; on Activity
+// tags until 22 Dec, but these tags are Sonomill's own and nobody seeds them, roadmap 72). The switch saves at once.
 // Data and actions: panels\activity.py (tempo, tempo_save, tempo_preview, tempo_undo); the nightly writer is tempo_tags.py.
 // The title of each song decides whether it is Slowed, Sped Up or Nightcore; this card turns that on or off, names the three
 // values, sets how many of these songs the daily mixes get by default (each listener can override it on their own page) and
@@ -25,7 +26,7 @@ const toggle = (label, on) => `<div class="toggle" role="group" aria-label="${es
 
 export function tempoSection() {
   return section({ id: 'tt', ic: 'gauge', title: 'Slowed and sped-up versions', cls: 'full',
-    sub: 'Marks slowed, sped-up and nightcore uploads in the Genre field, going by the song title, so every player can show and filter them.',
+    sub: 'Automatic. Marks slowed, sped-up and nightcore uploads in the Genre field, going by the song title, so every player can show and filter them.',
     body: waiting('Loading') });
 }
 
@@ -66,7 +67,7 @@ function examples(r) {
 }
 
 export function mountTempo(root) {
-  let alive = true, data = null, mode = 'mixed', enabled = true, poll = 0;
+  let alive = true, data = null, mode = 'mixed', enabled = true, poll = 0, open = false;
   const body = bodyOf(root, 'tt'), meta = metaOf(root, 'tt');
 
   async function load() {
@@ -91,12 +92,12 @@ export function mountTempo(root) {
     body.innerHTML = `${strip(d)}
       <form class="tt-form" autocomplete="off" novalidate>
         <div class="switchrow"><div><b>Tag these versions</b><div class="muted">Off leaves every file as it is now.</div></div>${toggle('Tag these versions', enabled)}</div>
+        <details class="at-more" data-ttopt ${open ? 'open' : ''}><summary>Options</summary><div class="tt-form">
         <div class="tt-field"><span class="kx-lab" id="tt-mx-l">In daily mixes, by default</span>${seg('In daily mixes', MODES, mode, 'ttmx')}
           <p class="sx-foot tt-hint">${esc(hint)} Each listener can change this for their own mixes on their Home page.</p></div>
         <label class="at-check"><input type="checkbox" name="own_mix" ${s.own_mix ? 'checked' : ''}> <span>Make a Daily - ${esc(s.names.slowed)} mix</span></label>
         <label class="at-check"><input type="checkbox" name="tiers" ${s.tiers ? 'checked' : ''}> <span>Add the measured tier, such as ${esc(s.names.slowed)} (Heavy)</span></label>
         <p class="sx-foot">Light, Heavy or Extreme, from how much the song is really slowed or sped up against its original. Songs not measured yet get only ${esc(s.names.slowed)}.</p>
-        <details class="at-more"><summary>Tag names and the Fewer share</summary>
           <div class="tt-names">${FAM.map(([f, l]) => `<div class="at-field"><label class="kx-lab" for="tt-n-${f}">${esc(l)}</label>
             <input class="inp plain" id="tt-n-${f}" name="n_${f}" maxlength="40" required value="${esc(s.names[f])}"></div>`).join('')}
             <div class="at-field"><label class="kx-lab" for="tt-share">Fewer keeps up to (%)</label>
@@ -104,9 +105,10 @@ export function mountTempo(root) {
           </div>
           <label class="at-check"><input type="checkbox" name="keep_unbacked" ${s.title_only ? '' : 'checked'}> <span>Keep a tag the title does not mention</span></label>
           <p class="sx-foot">Renaming changes the value on every tagged song at the next run. Off by default: a Slowed or Nightcore
-            tag the AI guessed without the title saying so is removed.</p></details>
+            tag the AI guessed without the title saying so is removed.</p>
         <p class="at-err" role="alert" hidden></p>
-        <div class="at-foot"><button type="submit" class="btn pri">Save changes</button>
+        <div class="at-foot"><button type="submit" class="btn pri">Save options</button></div></div></details>
+        <div class="at-foot">
           <button type="button" class="btn" data-ttpv ${d.running ? 'disabled' : ''}>${icon('search')} Preview changes</button>
           ${d.running ? '<span class="at-pv" role="status"><span class="spin" aria-hidden="true"></span> Running. A preview changes no files.</span>' : ''}</div>
       </form>
@@ -125,7 +127,7 @@ export function mountTempo(root) {
     const names = Object.fromEntries(FAM.map(([k]) => [k, String(fd.get('n_' + k) || '').trim()]));
     if (Object.values(names).some(v => !v)) { err.textContent = 'Give each of the three tags a name.'; err.hidden = false; return; }
     try {
-      const r = await post(URL_ACT('tempo_save'), { enabled, mixes: mode, own_mix: !!fd.get('own_mix'), tiers: !!fd.get('tiers'), title_only: !fd.get('keep_unbacked'), names,
+      const r = await post(URL_ACT('tempo_save'), { mixes: mode, own_mix: !!fd.get('own_mix'), tiers: !!fd.get('tiers'), title_only: !fd.get('keep_unbacked'), names,
         fewer_share: Number(fd.get('fewer_share')) / 100 });
       toast(r.message || 'Saved', 6000);
       await load();
@@ -147,9 +149,16 @@ export function mountTempo(root) {
     const t = ev.target;
     if (!body.contains(t)) return;
     const tg = t.closest('[data-on]');
-    if (tg) {
-      enabled = tg.dataset.on === '1';
-      tg.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === tg)));
+    if (tg) {                                           // saved at once; the options below keep what is typed but not saved
+      const on = tg.dataset.on === '1', both = [...tg.parentElement.querySelectorAll('button')];
+      if (on === enabled) return;
+      both.forEach(b => { b.disabled = true; });
+      try {
+        const r = await post(URL_ACT('tempo_save'), { enabled: on });
+        enabled = on;
+        toast(r.message || 'Saved', 6000);
+      } catch (e) { toast(e.message || 'Not saved.'); }
+      both.forEach(b => { b.disabled = false; b.setAttribute('aria-pressed', String((b.dataset.on === '1') === enabled)); });
       return;
     }
     if (t.closest('[data-ttpv]')) {
@@ -159,8 +168,10 @@ export function mountTempo(root) {
     if (t.closest('[data-ttundo]')) return undo();
   };
   const onSubmit = ev => { const f = ev.target.closest('.tt-form'); if (!f) return; ev.preventDefault(); ev.stopPropagation(); submit(f); };
+  const onToggle = ev => { if (ev.target.matches && ev.target.matches('[data-ttopt]')) open = ev.target.open; };
+  root.addEventListener('toggle', onToggle, true);
   root.addEventListener('click', onClick);
   root.addEventListener('submit', onSubmit, true);
   load();
-  return () => { alive = false; clearTimeout(poll); root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit, true); };
+  return () => { alive = false; clearTimeout(poll); root.removeEventListener('toggle', onToggle, true); root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit, true); };
 }

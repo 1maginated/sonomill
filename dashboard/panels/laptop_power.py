@@ -8,7 +8,7 @@ from collections import deque
 import common as c
 
 ID = "laptop_power"
-TITLE = "Laptop power and clocks (pizza)"
+TITLE = "Laptop power and clocks"
 ORDER = 8
 TTL = 5
 # UI placement (UI redesign phase 3): where the new app at /next shows this panel
@@ -24,7 +24,7 @@ def _switch_on():
         import sys
         if str(_sp.NAV) not in sys.path:
             sys.path.append(str(_sp.NAV))
-        import laptop_switch as LS
+        from sonomill.worker import switch as LS
         return bool(LS.enabled())
     except Exception:
         return True
@@ -33,7 +33,7 @@ def _switch_on():
 def _fetch():
     """Returns (data, problem). problem is None, 'old' (agent has no /stats yet) or a short reason."""
     try:
-        import laptop_ctl as LC
+        from sonomill.worker import client as LC
         code, data = LC._req("GET", "/stats", timeout=4)
         if code == 200 and isinstance(data, dict):
             return data, None

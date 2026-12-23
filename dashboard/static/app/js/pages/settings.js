@@ -1,4 +1,6 @@
-// settings.js - Settings: All settings (an index of every setting, 9 Dec 2026), Appearance, Covers, Worker, Schedule, Services & keys (pages/keys.js), Updates, Access & devices, Data sources.
+// settings.js - Settings: All settings (an index of every setting, 9 Dec 2026), Appearance, Covers, Worker, Schedule, Services & keys (pages/keys.js), Updates, About this dashboard, Data sources.
+// 21 Dec 2026 (roadmap 66, A5): "Access and devices" became "About this dashboard" (same #/settings/access address), so only
+// Listeners > Access is called Access.
 // Redesign (21 Nov 2026): panels are data sources now. Data sources lists each one, where the app shows it and how fresh it is;
 // it never draws panels as live cards; a panel that names no page is only listed here (18 Dec 2026).
 import { esc, age } from '../util.js';
@@ -18,6 +20,7 @@ import { mount as alertSettings } from './alertsettings.js';
 import { mount as updateSettings } from './updatesettings.js';
 import { mount as setupGuide } from './setupguide.js';
 import { mount as startupSettings } from './startupsettings.js';
+import { mount as bridgeSettings } from './bridgesettings.js';
 
 // 9 Dec 2026: All settings. One list of every setting in the dashboard, grouped the way an admin thinks about them, with the page
 // it lives on. Settings that belong beside their work (activity tags, request limits, backups) stay where they are and are linked
@@ -28,18 +31,25 @@ export const SETTINGS_INDEX = [
     { page: 'settings', tab: 'covers', icon: 'image', name: 'Covers', desc: 'How new songs get their square cover: presets, crop and fill, official album art, AI outpaint.' },
     { page: 'settings', tab: 'lyrics', icon: 'music', name: 'Lyrics', desc: 'AI lyrics for songs that have none, and lyrics as a signal in recommendations.' },
     { page: 'library', tab: 'tags', icon: 'activity', name: 'Activity tags', desc: 'Tags such as Gym or Study that you make, and the playlists they learn from.' },
-    { page: 'library', tab: 'tags', icon: 'gauge', name: 'Slowed and sped-up versions', desc: 'Slowed, Sped Up and Nightcore tags, and how many of these songs go into daily mixes.' },
+    { page: 'library', tab: 'tagging', icon: 'gauge', name: 'Slowed and sped-up versions', desc: 'Slowed, Sped Up and Nightcore tags, and how many of these songs go into daily mixes.' },
     { page: 'library', tab: 'playlist', icon: 'sparkles', name: 'Playlist box', desc: 'Describe-a-playlist service and its model.' },
+    // 20 Dec 2026 (roadmap 66, finding A6): the switches that came with December's library work
+    { page: 'library', tab: 'tagging', icon: 'file-text', name: 'Write tags into your own songs', desc: 'Whether Sonomill may write tags into songs it didn\'t add. Off by default.' },
+    { page: 'library', tab: 'names', icon: 'folder', name: 'Tidy file names', desc: 'Rename and sort the songs you brought from their tags, with a preview and Undo.' },
+    { page: 'library', tab: 'health', icon: 'scan-eye', name: 'File check', desc: 'Broken or untagged songs, songs without covers, and what to do about each.' },
+    { page: 'library', tab: 'follow', icon: 'users', name: 'Following and Lidarr', desc: 'Artists you follow, their new releases, and getting albums with Lidarr.' },
   ] },
   { title: 'People', items: [
     { page: 'listeners', tab: 'requests', icon: 'list-checks', name: 'Song requests', desc: 'Approve requests and set how many each listener may ask for.' },
     { page: 'listeners', tab: 'add', icon: 'plus', name: 'Add someone', desc: 'Give a new listener a library and playlists.' },
-    { page: 'listeners', tab: 'access', icon: 'lock', name: 'Who can sign in', desc: 'Multi-user switch and the devices allowed in.' },
+    { page: 'listeners', tab: 'collections', icon: 'folder-open', name: 'Shared collections', desc: 'Music you share with chosen people, and whether it gets its own playlist.' },
+    { page: 'listeners', tab: 'access', icon: 'lock', name: 'Who can sign in', desc: 'Multi-user switch, the devices allowed in, and logins that may never sign in.' },
   ] },
   { title: 'Server', items: [
-    { page: 'settings', tab: 'connect', icon: 'network', name: 'Connections', desc: 'How listeners reach this server (home network, Tailscale, Funnel or your own domain), who can open the Admin tab, and the fast song path.' },
+    { page: 'settings', tab: 'connect', icon: 'network', name: 'Connections', desc: 'How listeners reach this server (home network, Tailscale, Funnel or your own domain), who can open the Admin tab, sign-in limits and the fast song path.' },
     { page: 'settings', tab: 'worker', icon: 'bot', name: 'Worker', desc: 'The helper on another computer: when it may run, pause, freeing its memory, pairing, and what falls back to the server.' },
     { page: 'settings', tab: 'schedule', icon: 'clock', name: 'Job times', desc: 'When the nightly digest, AI covers, backup and the other jobs run, or switch one off.' },
+    { page: 'settings', tab: 'schedule', icon: 'zap', name: 'Automations', desc: 'Your own rules: when new songs arrive or a job ends, add to a playlist, send a phone alert or start a job.' },
     { page: 'settings', tab: 'storage', icon: 'hard-drive', name: 'Storage and backups', desc: 'Where music, data and backups live, the free space that stops jobs, and how many backups are kept.' },
     { page: 'settings', tab: 'alerts', icon: 'bell', name: 'Alerts', desc: 'Which problems reach your phone, how often you are reminded, a test message and the ntfy setup.' },
     { page: 'settings', tab: 'keys', icon: 'lock', name: 'Services and keys', desc: 'Your own API keys and contact details for MusicBrainz, Last.fm and AI services.' },
@@ -48,12 +58,13 @@ export const SETTINGS_INDEX = [
     { page: 'system', tab: 'backups', icon: 'hard-drive', name: 'Backups', desc: 'What is backed up, where to, and when.' },
     { page: 'settings', tab: 'updates', icon: 'refresh-cw', name: 'Updates', desc: 'Whether Sonomill checks GitHub for a newer version each week, and the Stable or Beta channel.' },
     { page: 'settings', tab: 'startup', icon: 'power', name: 'Start with this PC', desc: 'Whether Sonomill starts by itself when this computer starts, and how.' },
+    { page: 'settings', tab: 'bridge', icon: 'puzzle', name: 'Navidrome plugin', desc: 'The Sonomill Bridge: plays and skips from every player, and Sonomill\'s picks for Song Path and sonic matches.' },
     { page: 'settings', tab: 'models', icon: 'cpu', name: 'AI models', desc: 'Standard or light models, and which suits this computer\'s memory and graphics card.' },
   ] },
   { title: 'This dashboard', items: [
     { page: 'settings', tab: 'setup', icon: 'circle-check', name: 'Get started', desc: 'The steps a new Sonomill needs: your account, the music folder, your playlist, the first sync, backups and alerts.' },
     { page: 'settings', tab: 'config', icon: 'sliders', name: 'Appearance', desc: 'Theme, wallpaper, glass, text size, start page and the Today sections. Saved in this browser.' },
-    { page: 'settings', tab: 'access', icon: 'shield', name: 'Access and devices', desc: 'Which device you are viewing from and the dashboard version.' },
+    { page: 'settings', tab: 'access', icon: 'shield', name: 'About this dashboard', desc: 'Which device you are viewing from and the dashboard version.' },
     { page: 'settings', tab: 'modules', icon: 'puzzle', name: 'Data sources', desc: 'Every panel feeding the pages, where it shows and whether it loads.' },
   ] },
 ];
@@ -92,7 +103,7 @@ function modules(root) {
     const html = panels.map(p => {
       const f = fp[p.id], w = shownAt(p);
       const st = f ? (f.error ? statusPill('bad', 'Error') + `<br><span class="faint">${esc(f.error)}</span>` : `fresh, ${esc(age(f.age))} old`) : '<span class="faint">not read yet</span>';
-      return `<tr><td data-h="Source"><b>${esc(p.title || p.id)}</b><br><code>${esc(p.id)}</code></td><td data-h="Shown on"><a href="${esc(w.href)}">${esc(w.label)}</a></td>` +
+      return `<tr><td data-h="Source"><span><b>${esc(p.title || p.id)}</b><br><code>${esc(p.id)}</code></span></td><td data-h="Shown on"><a href="${esc(w.href)}">${esc(w.label)}</a></td>` +
         `<td data-h="Kind">${p.has_feed ? 'live summary' : 'on request'}${p.has_act ? ', has buttons' : ''}</td><td data-h="Status">${st}</td></tr>`;
     }).join('');
     if (body.__h !== html) { body.innerHTML = html; body.__h = html; }
@@ -105,7 +116,7 @@ function modules(root) {
 function access(root) {
   const info = store.get('info') || {};
   const token = ls.has('navdash.agtok');
-  root.innerHTML = `<section class="card"><div class="chead"><span class="ico">${icon('shield')}</span><div class="ct"><h3>Access and devices</h3><div class="sum">Read-only. Nothing secret is shown here.</div></div></div>
+  root.innerHTML = `<section class="card"><div class="chead"><span class="ico">${icon('shield')}</span><div class="ct"><h3>About this dashboard</h3><div class="sum">Read-only. Nothing secret is shown here.</div></div></div>
     <div class="kvgrid"><span>Viewing from</span><b>${esc(info.viewer || 'unknown')}</b>
     <span>Listening on</span><b class="num">${esc((info.bound || []).join(', ') || 'unknown')}</b>
     <span>Dashboard version</span><b>${esc(info.version || 'unknown')}</b>
@@ -118,7 +129,7 @@ function access(root) {
 function config(root) {
   const sig = prefs.signal(), bd = prefs.backdrop(), gl = Math.max(0, Math.min(100, Number(prefs.glass()) || 0)), rf = prefs.refract() !== false;
   const lens = Math.max(0, Math.min(64, Number(prefs.glassLens()) || 0)), reflection = Math.max(0, Math.min(100, Number(prefs.glassReflection()) || 0));
-  root.innerHTML = `<section class="card"><div class="chead"><span class="ico">${icon('sliders')}</span><div class="ct"><h3>Configuration</h3><div class="sum">Stored in this browser only.</div></div></div>
+  root.innerHTML = `<section class="card ap"><div class="chead"><span class="ico">${icon('sliders')}</span><div class="ct"><h3>Configuration</h3><div class="sum">Stored in this browser only.</div></div></div>
     <div class="switchrow"><div><b>Status colour</b><div class="muted">Green, amber and red on the status dot and the edge of alert rows only. Shapes and words are always shown.</div></div>
     <div class="toggle" role="group" aria-label="Status colour"><button type="button" data-sig="hue" aria-pressed="${sig === 'hue'}">Colour</button><button type="button" data-sig="mono" aria-pressed="${sig !== 'hue'}">Monochrome</button></div></div>
     <div class="switchrow"><div><b>Liquid glass</b><div class="muted">How clear and glassy the panels are. 0 is the old frosted look; higher lets the backdrop picture show through, with a thinner blur and a bright edge. Lower it if text is hard to read over a busy picture.</div></div>
@@ -135,10 +146,10 @@ function config(root) {
     <label class="wallpaper-palette"><input type="checkbox" id="wallpaper-palette" ${prefs.wallpaperPalette() ? 'checked' : ''}> <span><b>Match wallpaper colours</b><small>Use the wallpaper’s colours for highlights and charts. Text colours stay tuned for contrast.</small></span></label></div></section>`;
   const extra = document.createElement('div');
   extra.className = 'uiprefs';
-  extra.innerHTML = '<div class="switchrow"><div><b>Theme</b><div class="muted">Choose light, dark, or follow this device.</div></div><select class="inp" id="ui-theme" aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>' +
-    '<div class="switchrow"><div><b>Density</b><div class="muted">Tighter cards and spacing show more at once.</div></div><select class="inp" id="ui-density" aria-label="Dashboard density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div>' +
-    '<div class="switchrow"><div><b>Text size</b><div class="muted">Increase default text size.</div></div><select class="inp" id="ui-text-size" aria-label="Text size"><option value="normal">Normal</option><option value="large">Large</option></select></div>' +
-    '<div class="switchrow"><div><b>Start page</b><div class="muted">Used when opening the dashboard without a page link.</div></div><select class="inp" id="ui-home" aria-label="Start page"><option value="overview">Home, Today</option><option value="listening">Listening</option><option value="library">Library</option><option value="system">System</option></select></div>' +
+  extra.innerHTML = '<div class="switchrow"><div><b>Theme</b><div class="muted">Choose light, dark, or follow this device.</div></div><select class="inp plain" id="ui-theme" aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>' +
+    '<div class="switchrow"><div><b>Density</b><div class="muted">Tighter cards and spacing show more at once.</div></div><select class="inp plain" id="ui-density" aria-label="Dashboard density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div>' +
+    '<div class="switchrow"><div><b>Text size</b><div class="muted">Increase default text size.</div></div><select class="inp plain" id="ui-text-size" aria-label="Text size"><option value="normal">Normal</option><option value="large">Large</option></select></div>' +
+    '<div class="switchrow"><div><b>Start page</b><div class="muted">Used when opening the dashboard without a page link.</div></div><select class="inp plain" id="ui-home" aria-label="Start page"><option value="overview">Home, Today</option><option value="listening">Listening</option><option value="library">Library</option><option value="system">System</option></select></div>' +
     '<fieldset class="ovprefs"><legend>Today sections</legend><label><input type="checkbox" data-overview="needs"> Needs you</label><label><input type="checkbox" data-overview="safety"> Safety</label><label><input type="checkbox" data-overview="music"> Music</label><label><input type="checkbox" data-overview="server"> Server</label><label><input type="checkbox" data-overview="running"> Running now</label></fieldset>';
   root.querySelector('.card').appendChild(extra);
   extra.querySelector('#ui-theme').value = prefs.theme();
@@ -227,6 +238,7 @@ export function mount(root, ctx) {
   if (t === 'setup') return setupGuide(root);          // 15 Dec 2026: Settings > Get started (pages/setupguide.js, roadmap 44c)
   if (t === 'updates') return updateSettings(root);    // 14 Dec 2026: Settings > Updates (pages/updatesettings.js, roadmap 29)
   if (t === 'startup') return startupSettings(root);   // 20 Dec 2026: Settings > Startup (pages/startupsettings.js, roadmap 64)
+  if (t === 'bridge') return bridgeSettings(root);     // 21 Dec 2026: Settings > Navidrome plugin (pages/bridgesettings.js, roadmap 51)
   if (t === 'server') {
     let dispose = null, gone = false;
     import('./serverconfig.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
@@ -243,9 +255,14 @@ export function mount(root, ctx) {
     return () => { gone = true; if (dispose) dispose(); };
   }
   if (t === 'schedule') {                   // 14 Dec 2026: Settings > Schedule, the job times (pages/schedulesettings.js, roadmap 41a)
-    let dispose = null, gone = false;
-    import('./schedulesettings.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
-    return () => { gone = true; if (dispose) dispose(); };
+    // 22 Dec 2026 (roadmap 41f): Automations, the "when this happens, do that" rules, on a card under them (pages/automations.js)
+    const times = document.createElement('div'), rules = document.createElement('div');
+    root.replaceChildren(times, rules);
+    const off = [];
+    let gone = false;
+    import('./schedulesettings.js').then(m => { if (!gone) off.push(m.mount(times, ctx)); });
+    import('./automations.js').then(m => { if (!gone) off.push(m.mount(rules, ctx)); });
+    return () => { gone = true; off.forEach(f => f && f()); };
   }
   if (t === 'keys') {                       // 2 Dec 2026: Services and keys (pages/keys.js, loaded only when opened)
     let dispose = null, gone = false;

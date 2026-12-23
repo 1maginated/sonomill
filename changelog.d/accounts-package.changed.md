@@ -1,0 +1,1 @@
+- Repo cleanup, area 5: listeners' accounts and libraries (adding and checking a listener, the scripts' Navidrome login, Navidrome's admin interface, each listener's own library and shared collections) moved from six root scripts into `sonomill/accounts/`. Old names used by a Windows script or a schedule keep working.

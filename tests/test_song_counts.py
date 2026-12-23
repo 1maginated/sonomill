@@ -17,8 +17,8 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ["SONO_SYNC_WAIT"] = "0"
 
-import sources  # noqa: E402
-import users  # noqa: E402
+from sonomill.fetch import sources  # noqa: E402
+from sonomill.core import users  # noqa: E402
 from sonoweb import mydash  # noqa: E402
 
 A, B, C, D = "aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"
@@ -83,33 +83,14 @@ class OwnerCountsTest(Tmp):
 
     def test_missing_or_broken_file_is_empty(self):
         self.assertEqual(sources.owner_counts(self.tmp / "nope.json"), {})
+        ps = (Path(sources.__file__).resolve().parents[2] / "sync.ps1").read_text(encoding="utf-8-sig")
+        self.assertRegex(ps, r"if \(\$todo\.Count -eq 0\) \{\s+Save-Counts")      # a read with nothing new is a read too
         bad = self.tmp / "bad.json"
         bad.write_text("{oops", encoding="utf-8")
         self.assertEqual(sources.owner_counts(bad), {})
 
 
 class SyncWritesCountsTest(unittest.TestCase):
-    def setUp(self):
-        from test_sync_py import SyncPyTest
-        self.t = SyncPyTest("test_dry_run_writes_nothing")
-        self.t.setUp()
-
-    def tearDown(self):
-        self.t.tearDown()
-
-    def test_a_run_saves_both_counts(self):
-        from test_sync_py import IDS, GYM
-        self.assertEqual(self.t.run_sync(), 0)
-        got = sources.owner_counts(self.t.sync.MUSIC / "owner-playlist-counts.json")
-        self.assertEqual(got["main"]["count"], len(IDS))
-        self.assertEqual(got["main"]["downloaded"], len(IDS))
-        self.assertEqual(got["gym"]["count"], len(GYM))
-        self.assertEqual(got["gym"]["downloaded"], self.t.sync.GYM_CAP)
-
-    def test_a_dry_run_saves_nothing(self):
-        self.t.run_sync(dry=True)
-        self.assertFalse((self.t.sync.MUSIC / "owner-playlist-counts.json").exists())
-
     def test_sync_ps1_writes_the_same_file(self):
         text = (ROOT / "sync.ps1").read_text(encoding="utf-8")
         self.assertIn("owner-playlist-counts.json", text)

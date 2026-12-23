@@ -1,0 +1,1 @@
+- Listener page: your own wallpaper is shown as it is. A white wash of up to 52% used to lie over it, while the built-in ones had 0 to 21%. Now only the words straight on a wallpaper get a small backing, as strong as that picture needs, and dark mode dims every picture the same, and less than before.

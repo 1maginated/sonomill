@@ -4,10 +4,10 @@ The admin follows an artist by name; Sonomill finds them on MusicBrainz (the fre
 artist's MusicBrainz id, so two artists with one name don't mix. A check looks at each followed artist's albums, EPs
 and singles and lists the ones that came out since the artist was followed and that Sonomill hasn't listed before. The
 list is digest\new-releases.json. Step 2 (19 Dec): the dashboard's Library > Following page (panels/follow_artists.py)
-follows by name, shows the list with Clear, and the nightly run calls `check`. Step 3 fetches what the admin picks, and
-step 4 adds "fill in the whole discography".
+follows by name, shows the list with Clear, and the nightly run calls `check`. Step 3 (21 Dec, release_get.py) requests
+the songs of the release the admin picks, and step 4 adds "fill in the whole discography".
 
-Nothing here downloads or changes the library. MusicBrainz asks for one request a second per server: every call goes
+Nothing in this file downloads or changes the library. MusicBrainz asks for one request a second per server: every call goes
 through extsources' shared gate. Answers are kept a day, not the usual 30, so news shows up.
 
 Live recordings, compilations, remixes, DJ mixes and demos are left out by default (they swamp the list for most
@@ -18,6 +18,12 @@ artists); the follow's "types" can add them back.
   python -m sonomill.ops.follow list                who is followed
   python -m sonomill.ops.follow remove NAME|MBID
   python -m sonomill.ops.follow check               look for new releases now
+  python -m sonomill.ops.follow get RELEASE-GROUP    request a listed release's songs (step 3, sonomill/ops/release_get.py)
+  python -m sonomill.ops.follow auto NAME|MBID on|off   get this artist's new releases by themselves (step 4, off by default)
+
+Step 4 (21 Dec 2026): a follow can say "get new releases by themselves" ("auto": true; off by default). After each
+check, release_get.auto_get() gets those artists' releases that are out and not in the library yet, through Lidarr when
+"Get albums with Lidarr" is on and through the request queue otherwise, a few per run so the nightly step stays short.
 """
 from __future__ import annotations
 
@@ -33,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import durable  # noqa: E402
+from sonomill.core import durable  # noqa: E402
 
 PRIMARY = ("Album", "EP", "Single")
 SKIP_SECONDARY = ("Live", "Compilation", "Remix", "DJ-mix", "Demo", "Mixtape/Street", "Interview", "Spokenword",
@@ -62,9 +68,30 @@ def report_path(digest=None) -> Path:
     return Path(digest or _digest()) / "new-releases.json"
 
 
+class NoAnswer(RuntimeError):
+    """MusicBrainz didn't answer (busy, rate limited, offline). Never the same as "no such artist" (roadmap 70)."""
+
+
+BUSY = "MusicBrainz didn't answer just now. It limits how often it can be asked, so try again in a minute."
+
+
+def _asked(ans) -> dict:
+    """A MusicBrainz answer, or NoAnswer when the look-up itself failed."""
+    if not isinstance(ans, dict) or ans.get("_error"):
+        raise NoAnswer(BUSY)
+    return ans
+
+
 def _mb_default(path, params, max_age=None):
-    import extsources
+    from sonomill.fetch import extsources
     return extsources.mb_get(path, params, extsources.settings(), max_age=max_age)
+
+
+def _mb_soon(path, params, max_age=None):
+    """For somebody waiting at the page (22 Dec 2026): the same three tries with shorter waits between them. Find took 14
+    seconds on the owner's server while MusicBrainz was busy, 9 of them only waiting."""
+    from sonomill.fetch import extsources
+    return extsources.mb_get(path, params, extsources.settings(), max_age=max_age, waits=extsources.MB_WAITS_SOON)
 
 
 def fold(s) -> str:
@@ -94,15 +121,21 @@ def save(data, digest=None):
     durable.atomic_write_json(str(follows_path(digest)), {"artists": data["artists"]})
 
 
-def find(name, mb=_mb_default, limit=5) -> list:
+def find(name, mb=_mb_soon, limit=5) -> list:
     """MusicBrainz artists called name, best match first: [{id, name, score, about}]. "about" is MusicBrainz's own note
-    that tells namesakes apart (country, type, "UK rapper")."""
+    that tells namesakes apart (country, type, "UK rapper"). Other names an artist goes by count too, and when nobody has
+    the name as typed, close spellings are tried. [] only when MusicBrainz answered and has nobody; NoAnswer when it
+    didn't answer (22 Dec 2026, roadmap 70: a failed look-up used to read as "no artist called Kendrick Lamar")."""
     name = (name or "").strip()
     if not name:
         return []
-    ans = mb("artist", {"query": 'artist:"%s"' % name.replace('"', ""), "limit": limit}) or {}
+    q = re.sub(r'["\\\\]', " ", name).strip()
+    found = _asked(mb("artist", {"query": 'artist:"%s" OR alias:"%s"' % (q, q), "limit": limit})).get("artists") if q else []
+    words = fold(name).split()
+    if not found and words:
+        found = _asked(mb("artist", {"query": " AND ".join(w + ("~" if len(w) > 3 else "") for w in words), "limit": limit})).get("artists")
     out = []
-    for a in ans.get("artists") or []:
+    for a in found or []:
         if not MBID_RE.match(str(a.get("id") or "")):
             continue
         bits = [a.get("disambiguation"), a.get("type"), a.get("country")]
@@ -124,7 +157,7 @@ def add(name="", mbid="", since="", digest=None, mb=_mb_default, clock=time.time
         if not MBID_RE.match(mbid):
             raise ValueError("that isn't a MusicBrainz artist id")
         if not name:
-            got = mb("artist/" + mbid, {}) or {}
+            got = _asked(mb("artist/" + mbid, {}))
             name = got.get("name") or ""
             if not name:
                 raise ValueError("MusicBrainz doesn't know that artist id")
@@ -145,6 +178,23 @@ def add(name="", mbid="", since="", digest=None, mb=_mb_default, clock=time.time
     data["artists"].append(entry)
     save(data, digest)
     return entry
+
+
+def set_auto(key, on, digest=None) -> dict | None:
+    """Step 4: "get new releases by themselves" for one followed artist (by id or name). -> the artist, or None when
+    not followed. Off by default; turning it on gets only releases from the follow's own "since" day on, never the
+    back catalogue."""
+    data = load(digest)
+    k = fold(key)
+    hit = next((a for a in data["artists"] if a["id"] == key or fold(a["name"]) == k), None)
+    if hit is None:
+        return None
+    if bool(on):
+        hit["auto"] = True
+    else:
+        hit.pop("auto", None)
+    save(data, digest)
+    return hit
 
 
 def remove(key, digest=None) -> bool:
@@ -296,6 +346,12 @@ def main(argv=None):
     r = sub.add_parser("remove")
     r.add_argument("key")
     sub.add_parser("check")
+    g = sub.add_parser("get")
+    g.add_argument("rg")
+    g.add_argument("--songs", default="", help="only these MusicBrainz recording ids, with commas between")
+    au = sub.add_parser("auto")
+    au.add_argument("key")
+    au.add_argument("value", choices=("on", "off"))
     ns = ap.parse_args(argv)
     try:
         if ns.cmd == "find":
@@ -319,7 +375,21 @@ def main(argv=None):
                                                 " - already in the library" if i["have"] else ""))
             if rep["failed"]:
                 print("MusicBrainz didn't answer for: " + ", ".join(rep["failed"]))
-    except ValueError as e:
+            from sonomill.ops import release_get           # step 4: releases of artists set to "by themselves"
+            for line in release_get.auto_get():
+                print("  " + line)
+        elif ns.cmd == "auto":
+            a = set_auto(ns.key, ns.value == "on")
+            if a is None:
+                print("Not following that artist.", file=sys.stderr)
+                return 1
+            print("%s: new releases %s." % (a["name"], "arrive by themselves" if a.get("auto") else "wait for Get it"))
+        elif ns.cmd == "get":
+            from sonomill.ops import release_get
+            res = release_get.get(ns.rg, only=[s for s in ns.songs.split(",") if s] or None)
+            print(res["msg"])
+            return 0 if res.get("ok") else 1
+    except (ValueError, NoAnswer) as e:
         print(str(e), file=sys.stderr)
         return 2
     return 0

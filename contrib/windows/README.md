@@ -2,6 +2,9 @@
 
 > Legacy and optional. The built-in scheduler (`scheduler.py` with `schedule.default.json`) is the supported way to run
 > Sonomill. These scripts stay for servers that already use Windows scheduled tasks. Run them from the app folder.
+>
+> One copy per computer: the task names are fixed, so running these scripts from a second Sonomill folder replaces the first
+> one's tasks. Try a second copy with pipx or `sonomill run`, or on a virtual machine.
 
 Most people should use Docker or pipx ([INSTALL.md](../../INSTALL.md)). This is how the very first Sonomill server runs: about 19 Windows
 scheduled tasks instead of the built-in scheduler. It is kept for that server and for anyone who wants the same layout.
@@ -27,10 +30,10 @@ Start Docker Desktop once and let it finish setting up.
 git clone https://github.com/1maginated/sonomill C:\sonomill
 cd C:\sonomill
 py -3.13 -m pip install -r requirements.txt
-python deps-check.py
+python -m sonomill.ops.deps_check
 ```
 
-`deps-check.py` lists anything that is missing.
+`sonomill.ops.deps_check` lists anything that is missing.
 
 ## 3. Choose your folders
 
@@ -104,7 +107,7 @@ powershell -ExecutionPolicy Bypass -File contrib\windows\Register-TempoTiersTask
 
 The nightly digest also writes Slowed / Sped Up / Nightcore and your activity tags into the Genre field, but only after you
 have written them once by hand (`python tempo_tags.py --apply`, then `python activity_tags.py --apply`). Until then each night
-is a dry run that refreshes the preview in Library > Activity tags. `Register-TempoTiersTask.ps1` adds the weekly speed
+is a dry run that refreshes the previews in Library > Tagging and Library > Activity tags. `Register-TempoTiersTask.ps1` adds the weekly speed
 measuring that gives slowed songs their tier ([TEMPO-TAGS.md](../../docs/TEMPO-TAGS.md)).
 
 Then open the listener page at `http://localhost:4541/sonomill/` and sign in with a Navidrome admin login; the dashboard
@@ -119,7 +122,7 @@ Install a Subsonic app and add the server `http://<this PC>:4533` with your list
 Create their Navidrome account, then:
 
 ```powershell
-python users-admin.py add --uid u2 --display "Name" --youtube <playlist link> --nd-login <their login>
+python -m sonomill.accounts.admin add --uid u2 --display "Name" --youtube <playlist link> --nd-login <their login>
 python listener_library.py setup u2 --apply
 ```
 
@@ -128,7 +131,7 @@ Every command is a dry run until you add `--apply`.
 ## Checking that everything works
 
 ```powershell
-python feedhealth.py
+python -m sonomill.ops.feedhealth
 ```
 
 It checks every scheduled job, the feeds, the backups and the free space, and it changes nothing.

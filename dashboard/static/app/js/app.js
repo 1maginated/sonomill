@@ -44,9 +44,10 @@ function buildShell() {
         <header class="head"><button type="button" class="ib menubtn" data-act="drawer" aria-label="Open menu" aria-expanded="false" aria-controls="side">${icon('menu', 'lg')}</button>
           <div class="ttl"><h1 id="ptitle"></h1><span id="phealth"></span></div><div class="tools" id="tools"></div></header>
         <div id="tabs"></div>
+        <div id="guideback" class="guideback" hidden><a class="btn sm" href="#/settings/setup">${icon('chevron-left')}Back to Get started</a></div>
         <main class="page" id="page" tabindex="-1" aria-labelledby="ptitle"></main>
       </div></div></div>`;
-  ['shell', 'side', 'nav', 'navwrap', 'navind', 'tabs', 'page', 'tools', 'ptitle', 'phealth', 'viewer', 'scrim', 'skip'].forEach(i => { el[i] = document.getElementById(i); });
+  ['shell', 'side', 'nav', 'navwrap', 'navind', 'tabs', 'guideback', 'page', 'tools', 'ptitle', 'phealth', 'viewer', 'scrim', 'skip'].forEach(i => { el[i] = document.getElementById(i); });
   el.skip.addEventListener('click', () => el.page.focus());
   el.scrim.addEventListener('click', () => closeDrawer());
   host.addEventListener('click', onAct);
@@ -166,7 +167,7 @@ function pageMenu(anchor) {
 }
 function identMenu(anchor) {
   const info = store.get('info') || {};
-  openMenu(anchor, [{ header: 'Viewing from ' + (info.viewer || 'unknown') }, { label: 'Access & devices', icon: 'shield', href: '#/settings/access' },
+  openMenu(anchor, [{ header: 'Viewing from ' + (info.viewer || 'unknown') }, { label: 'About this dashboard', icon: 'shield', href: '#/settings/access' },
     { label: 'Cover review', icon: 'image', href: '#/library/review' }], { alignLeft: true });
 }
 
@@ -256,6 +257,10 @@ async function onRoute(r) {
   el.tabs.innerHTML = tabs.length > 1 ? tabsHtml(tabs, tab, t => hrefFor(r.page, t.id === tabs[0].id ? '' : t.id)) : '';
   wireTabs(el.tabs);
   renderChrome();
+  // 21 Dec 2026 (onboarding testing, A): a screen opened from Get started shows a way back to the steps for the next hour
+  let back = 0;
+  try { back = Number(sessionStorage.getItem('sono.guideBack')) || 0; } catch (x) { back = 0; }
+  if (el.guideback) el.guideback.hidden = !(back && Date.now() - back < 3600e3 && !(r.page === 'settings' && tab === 'setup'));
   el.page.innerHTML = '';
   enter();
   const my = ++seq;

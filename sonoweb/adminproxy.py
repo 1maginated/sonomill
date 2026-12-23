@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 from sonoweb import settings as S
+from sonomill.core.durable import replace_retry
 
 MOUNT = "/admin"                  # under the page prefix: /sonomill/admin/
 TOKEN_FILE = S.CONFIG.parent / "proxy.token"
@@ -41,7 +42,7 @@ def token():
     t = secrets.token_urlsafe(32)
     tmp = TOKEN_FILE.with_name(TOKEN_FILE.name + ".tmp")
     tmp.write_text(t, encoding="ascii")
-    tmp.replace(TOKEN_FILE)
+    replace_retry(tmp, TOKEN_FILE)
     return t
 
 

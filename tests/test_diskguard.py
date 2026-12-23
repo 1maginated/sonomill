@@ -14,7 +14,7 @@ from unittest import mock
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-import diskguard  # noqa: E402
+from sonomill.ops import diskguard  # noqa: E402
 
 
 def setting_from(d):
@@ -172,7 +172,7 @@ class DriveLetters(unittest.TestCase):
 
 class SchedulerHolds(unittest.TestCase):
     def setUp(self):
-        import scheduler
+        from sonomill.ops import scheduler
         self.s = scheduler
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-sched-guard-"))
         for n in ("a.py", "b.py"):
@@ -233,7 +233,7 @@ class TasksPanel(unittest.TestCase):
     def test_held_job_shows_as_held(self):
         sys.path.insert(0, str(REPO / "dashboard"))
         sys.path.insert(0, str(REPO / "dashboard" / "panels"))
-        import scheduler
+        from sonomill.ops import scheduler
         import tasks
         st = {"updated": "2099-01-01T00:00:00", "jobs": {"cover-ai": {"title": "Cover AI", "state": "idle", "last_exit": 0,
               "last_end": "2099-01-01T00:00:00", "steps": [{"step": "run", "state": "held", "why": "the library drive has 3.0 GB free"}]}}}

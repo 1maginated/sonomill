@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-import songid  # noqa: E402
+from sonomill.tags import songid  # noqa: E402
 
 
 def lib_of(rows):
@@ -144,7 +144,7 @@ class DailyMixesOnePerSong(unittest.TestCase):
             import mutagen  # noqa: F401
         except ImportError:
             self.skipTest("mutagen not installed")
-        spec = importlib.util.spec_from_file_location("daily_mixes_for_links", ROOT / "daily-mixes.py")
+        spec = importlib.util.spec_from_file_location("daily_mixes_for_links", ROOT / "sonomill" / "mixes" / "daily.py")
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         return mod

@@ -14,6 +14,7 @@ import sonomill.models  # noqa: F401,E402  (puts the app folder on the import pa
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import datetime, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 STATE = Path(str(_sp.NAV / "digest/lm-room.json"))
 LOG = Path(str(_sp.NAV / "digest/lm-room.log"))
@@ -39,7 +40,7 @@ def free_gb():
                     ("tpf", ctypes.c_ulonglong), ("apf", ctypes.c_ulonglong), ("tv", ctypes.c_ulonglong), ("av", ctypes.c_ulonglong),
                     ("ex", ctypes.c_ulonglong)]
     if os.name != "nt":   # 30 Nov 2026 (packaging): Linux/Docker
-        import sysstat
+        from sonomill.ops import sysstat
         mm = sysstat.mem()
         return mm[1] / 2 ** 30 if mm else 0.0
     m = MS(); m.l = ctypes.sizeof(MS); ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
@@ -107,7 +108,7 @@ def _write_state(rows):
     if rows:
         tmp = STATE.with_suffix(".tmp")
         tmp.write_text(json.dumps(rows, indent=1), encoding="utf-8")
-        os.replace(tmp, STATE)
+        replace_retry(tmp, STATE)
     elif STATE.exists():
         STATE.unlink()
 

@@ -34,6 +34,7 @@ import sonomill.covers  # noqa: E402  (puts the app folder on the import path)
 HERE = sonomill.covers.app_folder()   # the app folder (was this file's folder before the move)
 from sonomill.covers import router as R  # noqa: E402
 from sonomill.covers import settings as S  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 WORKFLOW = HERE / "cover_ai_workflow.json"
 SIDE = 1024                      # canvas the model paints (FLUX.2 klein and SDXL both like 1024)
@@ -72,7 +73,7 @@ def save_state(covers, st):
     p = _state_path(covers)
     tmp = p.with_name(p.name + ".tmp")
     tmp.write_text(json.dumps(st, indent=1), encoding="utf-8")
-    os.replace(tmp, p)
+    replace_retry(tmp, p)
 
 
 _STATE_LOCK = __import__("threading").Lock()
@@ -294,6 +295,26 @@ class Comfy:
         except Exception:
             return False
 
+    def on_cpu(self):
+        """Does this ComfyUI paint on the processor (no graphics card, or started with --cpu)? It works, only much slower."""
+        try:
+            kinds = [d.get("type") for d in json.loads(self._req("/system_stats", timeout=5)).get("devices") or []]
+        except Exception:
+            return False
+        return bool(kinds) and all(k == "cpu" for k in kinds)
+
+    def _drop(self, pid):
+        """Take our own unfinished job out of ComfyUI, so it doesn't hold up the next one. Never anybody else's."""
+        for path, body in (("/queue", {"delete": [pid]}), ("/interrupt", {"prompt_id": pid})):
+            try:
+                if path == "/interrupt":                # an older ComfyUI ignores prompt_id and would stop whatever runs
+                    running = json.loads(self._req("/queue")).get("queue_running") or []
+                    if not any(len(r) > 1 and r[1] == pid for r in running):
+                        continue
+                self._req(path, json.dumps(body).encode(), {"Content-Type": "application/json"})
+            except Exception:
+                pass
+
     def upload(self, img, name):
         buf = io.BytesIO()
         img.save(buf, "PNG")
@@ -303,7 +324,9 @@ class Comfy:
         out = json.loads(self._req("/upload/image", body, {"Content-Type": "multipart/form-data; boundary=" + b}))
         return out.get("name") or name
 
-    def run(self, graph, wait_s=900):
+    def run(self, graph, wait_s=None):
+        if wait_s is None:
+            wait_s = CPU_WAIT_S if self.on_cpu() else PAINT_WAIT_S
         pid = json.loads(self._req("/prompt", json.dumps({"prompt": graph, "client_id": self.client}).encode(),
                                    {"Content-Type": "application/json"}))["prompt_id"]
         t0 = time.time()
@@ -318,7 +341,8 @@ class Comfy:
             if h and (h.get("status") or {}).get("status_str") == "error":
                 raise RuntimeError("ComfyUI reported an error")
             time.sleep(2)
-        raise TimeoutError("ComfyUI did not finish in %d s" % wait_s)
+        self._drop(pid)
+        raise TimeoutError("ComfyUI did not finish in %d minutes" % (wait_s // 60))
 
 
 def _raw_config():
@@ -445,7 +469,7 @@ def apply_one(vid, covers, lib=None, mp3=None):
     if not p.exists() or mp3 is None:
         return False
     R._backup_cover(vid, mp3, covers)
-    import extsources
+    from sonomill.fetch import extsources
     buf = io.BytesIO()
     Image.open(p).convert("RGB").resize((1000, 1000), Image.LANCZOS).save(buf, "JPEG", quality=92)
     extsources.embed_cover(mp3, buf.getvalue())
@@ -556,11 +580,12 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
 # someone uses: the run respects the Worker rules there (laptop_llm.py, docs/WORKER.md), pauses or stops like any Worker job,
 # and unloads its models when it pauses, stops or ends (worker_free.py). A local ComfyUI (ai_where "local") is unchanged.
 PAINT_WAIT_S = 900
+CPU_WAIT_S = 3 * 3600        # 23 Dec 2026: 15 minutes was too short for a processor, so every cover failed three times and was given up
 
 
 def _on_worker(url):
     try:
-        import laptop_switch as LS
+        from sonomill.worker import switch as LS
         return LS.configured() and LS.is_laptop(url)
     except Exception:
         return False
@@ -569,8 +594,8 @@ def _on_worker(url):
 def _worker_held(url):
     """Reason the Worker may not take a cover now, or None. A ComfyUI that still holds our model is held to the "running" rules."""
     try:
-        import laptop_llm as LL
-        import worker_free as WF
+        from sonomill.worker import llm as LL
+        from sonomill.worker import free as WF
         phase = "running" if WF.urls_marked("comfy", url) else "idle"
         ok, bad = LL.check(phase, fresh=True)
         return None if ok else "; ".join(bad)
@@ -580,7 +605,7 @@ def _worker_held(url):
 
 def _worker_guard(log):
     try:
-        import laptop_llm as LL
+        from sonomill.worker import llm as LL
         return LL.guard(note=log)
     except Exception as e:
         return "the Worker check failed (%s)" % type(e).__name__
@@ -588,7 +613,7 @@ def _worker_guard(log):
 
 def _mark(url, hold=0):
     try:
-        import worker_free as WF
+        from sonomill.worker import free as WF
         WF.mark("comfy", url=url, hold=hold)
     except Exception:
         pass
@@ -596,7 +621,7 @@ def _mark(url, hold=0):
 
 def _unload(url, log):
     try:
-        import worker_free as WF
+        from sonomill.worker import free as WF
         WF.free(["the cover run ended"], kinds=("comfy",), urls=[url], log=log)
     except Exception:
         pass

@@ -15,9 +15,9 @@ artist-tagger.py's own (it marks a file that pass has finished), so its later, b
 A file that already has SONOMILL_ORIGINAL_TITLE is left alone, so running it twice changes nothing. config.json
 "clean_tags": false (or SONO_CLEAN_TAGS=0) keeps yt-dlp's raw tags. Only .mp3 files (what the YouTube download makes).
 
-    python tagclean.py <file.mp3> [...]          clean these files now (e.g. songs downloaded before 9 Dec 2026)
-    python tagclean.py --dry-run <file.mp3> ...  show what would change, write nothing
-    python tagclean.py --undo <file.mp3> [...]   put yt-dlp's raw Title, Album and Artist back (from the SONOMILL_* frames)
+    python -m sonomill.tags.tagclean <file.mp3> [...]          clean these files now (e.g. songs downloaded before 9 Dec 2026)
+    python -m sonomill.tags.tagclean --dry-run <file.mp3> ...  show what would change, write nothing
+    python -m sonomill.tags.tagclean --undo <file.mp3> [...]   put yt-dlp's raw Title, Album and Artist back (from the SONOMILL_* frames)
 """
 import os, sys
 from pathlib import Path
@@ -38,11 +38,11 @@ def enabled():
 def split(title, channel):
     """(artist, title) for a video title and its channel, with the same rules as extsources and Discovery."""
     try:
-        from extsources import clean_title
+        from sonomill.fetch.extsources import clean_title
         title = clean_title(title)
     except Exception:
         pass
-    import songid
+    from sonomill.tags import songid
     artist, song = songid.split_title(title, channel)
     return (artist or channel or "").strip(), (song or title or "").strip()
 
@@ -113,6 +113,9 @@ def evidence_fields(path_or_tags):
 
 def main(argv=None):
     files = list(argv if argv is not None else sys.argv[1:])
+    if {"-h", "--help"} & set(files):
+        print("usage: tagclean.py [--dry-run | --undo] FILE [FILE ...]\n\n" + __doc__)
+        return 0
     mode = files.pop(0) if files and files[0] in ("--dry-run", "--undo") else ""
     if not files:
         print(__doc__)

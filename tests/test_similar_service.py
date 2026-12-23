@@ -2,6 +2,7 @@
 import io
 import json
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -195,6 +196,9 @@ class ReceiverTest(unittest.TestCase):
         idx.refresh(wait=True)
         lr.STATE["similar"] = idx
         lr.STATE["similar_stats"] = {"requests": 0, "answered": 0}
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        lr.STATE["instant_mix"] = self.mix = Path(tmp.name) / "digest" / "instant-mix.json"
 
     def tearDown(self):
         lr.STATE.clear()
@@ -215,6 +219,15 @@ class ReceiverTest(unittest.TestCase):
             self.assertEqual(code, 200, path)
             self.assertEqual(ids(out), ["nd-a2", "nd-a3"])
         self.assertEqual(lr.STATE["similar_stats"], {"requests": 3, "answered": 3})
+        d = json.loads(self.mix.read_text(encoding="utf-8"))
+        self.assertEqual((d["asked"], d["songs"]), (d["answered"], 2))
+
+    def test_what_shows_that_navidrome_asks(self):
+        lr.note_instant_mix("sonic_path", 5, now=10)
+        self.assertFalse(self.mix.exists(), "Song Path works without the agents, so it proves nothing")
+        lr.note_instant_mix("artist", 9, now=20)
+        lr.note_instant_mix("track", 0, now=30)
+        self.assertEqual(json.loads(self.mix.read_text(encoding="utf-8")), {"asked": 30, "answered": 20, "songs": 9})
 
     def test_similar_refuses_other_tokens_and_reads_the_body(self):
         body = json.dumps({"kind": "track", "seed": {"id": "nd-a1"}}).encode()
@@ -242,7 +255,7 @@ class LoadTest(unittest.TestCase):
     def test_load_reads_vectors_tempo_and_the_song_table(self):
         import sqlite3
         from unittest import mock
-        import ndread
+        from sonomill.core import ndread
         from sonomill.discovery import similar
         con = sqlite3.connect(":memory:")
         con.execute("create table media_file (id, path, library_id, album_id, artist_id, title, artist)")

@@ -10,7 +10,7 @@ What each test sends, and where (a key only ever goes to its own service):
   mal_client_id          one anime search on api.myanimelist.net
   acoustid_key           a lookup with an empty fingerprint on api.acoustid.org: a wrong key is refused before the
                          fingerprint is read, so "invalid fingerprint" means the key was accepted
-  ai_api_key             GET <ai_url>/models, only when ai_backend is "openai" and ai_url is set (sonokeys.llm_headers)
+  ai_api_key             GET <hosted service address>/models (Settings > AI models; sonomill.models.services)
   freellm_key            GET /v1/models on the FreeLLMAPI gateway on this PC (port 31415)
   cloudflare_*           one Workers AI model search on api.cloudflare.com with the account ID and token together
   lidarr_*               Lidarr's system status at the saved address
@@ -28,7 +28,7 @@ import urllib.parse
 import urllib.request
 
 import sonomill.settings  # noqa: F401  (puts the app folder on the import path)
-import sonokeys  # noqa: E402
+from sonomill.core import sonokeys  # noqa: E402
 
 TIMEOUT = 15
 SENDS = {"ntfy_url", "alert_webhook_url"}                    # a test sends a real message: only on the owner's press
@@ -100,6 +100,9 @@ def _lastfm(http):
     d = _json(text) or {}
     if status == 200 and isinstance(d, dict) and "artists" in d:
         return True, "Last.fm accepted the key."
+    if isinstance(d, dict) and d.get("error") == 33:
+        return False, ("Last.fm wants a Pro subscription on this key's owner since 1 December 2026, so it no longer answers. "
+                       "Sonomill works without it: similar artists come from Deezer, and ListenBrainz is a free taste source.")
     if isinstance(d, dict) and d.get("error"):
         return False, "Last.fm refused it: %s" % str(d.get("message") or "error %s" % d["error"])[:200]
     return _status_reason("Last.fm", status)
@@ -122,7 +125,12 @@ def _mal(http):
 
 
 def _acoustid(http):
-    body = urllib.parse.urlencode({"client": sonokeys.get("acoustid_key"), "duration": 60, "fingerprint": "", "format": "json"})
+    if not sonokeys.get("acoustid_key"):
+        return False, "AcoustID needs the application key too (AcoustID key, the row above)."
+    form = {"client": sonokeys.get("acoustid_key"), "duration": 60, "fingerprint": "", "format": "json"}
+    if sonokeys.get("acoustid_user_key"):
+        form["user"] = sonokeys.get("acoustid_user_key")
+    body = urllib.parse.urlencode(form)
     try:
         status, text = http("POST", "https://api.acoustid.org/v2/lookup", {"Content-Type": "application/x-www-form-urlencoded"},
                             body.encode("ascii"))
@@ -132,6 +140,8 @@ def _acoustid(http):
     err = d.get("error") if isinstance(d, dict) else None
     if isinstance(err, dict) and (err.get("code") == 4 or "api key" in str(err.get("message") or "").lower()):
         return False, "AcoustID refused the key: %s" % str(err.get("message") or "invalid API key")[:200]
+    if isinstance(err, dict) and err.get("code") == 21:
+        return False, "AcoustID needs your own user key too. Add it in the AcoustID user key row."
     if isinstance(d, dict) and (d.get("status") == "ok" or err):
         return True, "AcoustID accepted the key."
     return _status_reason("AcoustID", status)
@@ -153,17 +163,15 @@ def _models(service, url, headers, http):
 
 
 def _hosted_ai(http):
-    import sonopaths
-    if not (sonopaths.CFG.get("ai_url") or "").strip():       # LM Studio and Ollama need no key; it is only for ai_url
-        return None, ("Nothing to test against yet: this key is only sent to ai_url with ai_backend \"openai\" "
-                      "(Settings > AI models).")
-    base = sonopaths.llm_base()
-    url = (base or "").rstrip("/") + "/models"
-    headers = sonokeys.llm_headers(url) if base else {}
-    if not headers:
-        return None, ("Nothing to test against yet: this key is only sent to ai_url with ai_backend \"openai\" "
-                      "(Settings > AI models).")
-    return _models("The hosted AI service", url, headers, http)
+    """21 Dec 2026 (roadmap 63): the hosted service in Settings > AI models (or the old ai_backend "openai" / ai_url, which
+    that list starts from). The key goes only to that service's own address."""
+    from sonomill.models import services
+    conf = services.load()
+    b = services.base("hosted", conf)
+    if not b:
+        return None, "No address yet, so this key has nowhere to go. Add the service's address in Settings > AI models."
+    url = b.rstrip("/") + "/models"
+    return _models("The hosted AI service", url, services.headers("hosted", url, conf), http)
 
 
 def _freellm(http):
@@ -259,12 +267,14 @@ def _alert(name, http):
     except OSError as e:
         return _unreachable(service, e)
     if 200 <= status < 300:
+        ha._record("ntfy" if name == "ntfy_url" else "webhook")       # Get started asks "did it arrive?" once one was sent
         return True, "%s took a test alert. Check that it arrived." % service
     return _status_reason(service, status)
 
 
 TESTERS = {
     "musicbrainz_contact": _musicbrainz, "lastfm_api_key": _lastfm, "mal_client_id": _mal, "acoustid_key": _acoustid,
+    "acoustid_user_key": _acoustid,
     "ai_api_key": _hosted_ai, "freellm_key": _freellm, "cloudflare_account_id": _cloudflare, "cloudflare_ai_token": _cloudflare,
     "lidarr_url": _lidarr, "lidarr_api_key": _lidarr, "heartbeat_url": _heartbeat,
     "backup_repository": None, "backup_password": None,

@@ -123,7 +123,7 @@ def _mix_stems():
 def hide_listener_titles() -> bool:
     """users.json "hide_listener_titles" (roadmap 67, off by default): True keeps other listeners' titles a count only."""
     try:
-        import users as U
+        from sonomill.core import users as U
         raw = json.loads(Path(U.CONFIG).read_text(encoding="utf-8-sig"))
     except Exception:
         return False
@@ -132,7 +132,7 @@ def hide_listener_titles() -> bool:
 
 def _owner_held(items):
     """Stems the owner holds. Uses each item's holders[] when it has one; sources.holdings() only for items that have none."""
-    import users as U
+    from sonomill.core import users as U
     owner = U.OWNER_UID
     held, unknown = set(), []
     for stem, it in items.items():
@@ -144,7 +144,7 @@ def _owner_held(items):
             unknown.append(stem)
     if unknown:
         try:
-            import sources as S
+            from sonomill.fetch import sources as S
             hold = S.holdings()
             held |= {s for s in unknown if owner in hold.get(s, set())}
         except Exception:
@@ -297,8 +297,8 @@ def _trim(entry, depth=PREV_DEPTH):
 
 def _owner_library_title(stem):
     """The title of the owner's own song with this file stem, or None when the owner's library has no such file."""
-    import ndread
-    import users as U
+    from sonomill.core import ndread
+    from sonomill.core import users as U
     con = ndread.connect()
     try:
         lib, args = ndread.lib_sql("", U.OWNER_UID, con)
@@ -372,8 +372,8 @@ def _search(body):
     q = " ".join(str(body.get("q") or "").split())[:80]
     if len(q) < 2:
         return 200, {"ok": True, "rows": []}
-    import ndread
-    import users as U
+    from sonomill.core import ndread
+    from sonomill.core import users as U
     _, talk = _read(TALK)
     items = (talk.get("items") or {}) if isinstance(talk, dict) and isinstance(talk.get("items") or {}, dict) else {}
     _, ovs = _entries()

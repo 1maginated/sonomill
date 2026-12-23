@@ -28,9 +28,10 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import durable  # noqa: E402
+from sonomill.core import durable  # noqa: E402
 from sonomill.ops import library_health as LH  # noqa: E402
 from sonomill.tags import ownership  # noqa: E402
+from sonomill.core.durable import replace_retry  # noqa: E402
 
 QUAR_NAME = "duplicates-quarantine"
 SIDE_EXTS = (".lrc", ".txt", ".jpg", ".jpeg", ".png", ".webp")
@@ -70,11 +71,22 @@ def _write(path: Path, doc) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, path)
+    replace_retry(tmp, path)
 
 
 def _run_id(clock):
     return time.strftime("%Y%m%d-%H%M%S", time.localtime(clock()))
+
+
+def new_run(digest, clock=time.time):
+    """(run id, its record file) for a fix that starts now; a second one in the same second gets "-2"."""
+    run = _run_id(clock)
+    record_file = runs_dir(digest) / (run + ".json")
+    n = 1
+    while record_file.exists():
+        n += 1
+        record_file = runs_dir(digest) / ("%s-%d.json" % (run, n))
+    return record_file.stem, record_file
 
 
 def keep_one(item, keep, lib, music, digest, move=durable.move_into_place, clock=time.time):
@@ -95,13 +107,7 @@ def keep_one(item, keep, lib, music, digest, move=durable.move_into_place, clock
         raise ValueError("%s is one of Sonomill's own songs, so it stays. Keep it and move the others instead."
                          % own[0])
     keep_hash = LH.audio_digest(keep_abs)
-    run = _run_id(clock)
-    record_file = runs_dir(digest) / (run + ".json")
-    n = 1
-    while record_file.exists():
-        n += 1
-        record_file = runs_dir(digest) / ("%s-%d.json" % (run, n))
-    run = record_file.stem
+    run, record_file = new_run(digest, clock)
     dest_root = music / QUAR_NAME / run
     moves, skipped = [], []
     record = {"run": run, "at": int(clock()), "item": item.get("id"), "kept": keep, "status": "done", "moves": moves}
@@ -157,7 +163,8 @@ def _trim(digest):
 
 
 def recent(digest, limit=10) -> list:
-    """The newest fixes first: [{"run", "at", "kept", "moved", "status"}]."""
+    """The newest fixes first: [{"run", "at", "kept", "moved", "status", "paths"}], a better copy's swap
+    also with "kind": "better" and "label", the new file's quality."""
     out = []
     for f in sorted(runs_dir(digest).glob("*.json"), reverse=True):
         try:
@@ -165,6 +172,14 @@ def recent(digest, limit=10) -> list:
         except (OSError, ValueError):
             continue
         if not isinstance(d, dict):
+            continue
+        if d.get("kind") == "better":           # roadmap 55 step 2: the better copy took these songs' places
+            swaps = d.get("swaps") or []
+            out.append({"run": f.stem, "at": d.get("at"), "kept": d.get("kept"), "status": d.get("status"), "kind": "better",
+                        "moved": len(swaps), "paths": [s.get("old") for s in swaps],
+                        "label": (swaps[0].get("label") if swaps else "") or ""})
+            if len(out) >= limit:
+                break
             continue
         moves = d.get("moves") or []
         out.append({"run": f.stem, "at": d.get("at"), "kept": d.get("kept"), "status": d.get("status"),
@@ -188,6 +203,9 @@ def undo(run, lib, digest, move=durable.move_into_place) -> dict:
         raise ValueError("That fix isn't on record.")
     if rec.get("status") != "done":
         return {"ok": False, "moved": 0, "skipped": [], "message": "That fix was already undone."}
+    if rec.get("kind") == "better":
+        from sonomill.ops import better_copy
+        return better_copy.undo(rec, f, lib, move=move)
     back, skipped, left = 0, [], []
     for m in rec.get("moves") or []:
         src, dst = Path(m.get("to", "")), _inside(lib, m.get("from", ""))
@@ -229,7 +247,8 @@ def main(argv=None) -> int:
     lib, _music, digest = _paths()
     if a.cmd == "list":
         for r in recent(digest, 50):
-            print("%s  %-7s  kept %s, moved %d" % (r["run"], r["status"], r["kept"], r["moved"]))
+            print("%s  %-7s  %s %s, moved %d" % (r["run"], r["status"], "used" if r.get("kind") == "better" else "kept",
+                                                 r["kept"], r["moved"]))
         return 0
     run = a.run
     if not run:

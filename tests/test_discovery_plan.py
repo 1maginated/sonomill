@@ -9,7 +9,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from sonomill.discovery import engine as d  # noqa: E402
-import songid  # noqa: E402
+from sonomill.tags import songid  # noqa: E402
 from sonomill.discovery import similar  # noqa: E402
 
 NOW = dt.datetime(2026, 11, 30, 3, 5, tzinfo=d.TZ_OFFSET)
@@ -45,7 +45,7 @@ class FakeEngine:
     def __init__(self, tracks=None, lib=None):
         self.state = {"tracks": dict(tracks or {}), "cooldown": [], "weeks": {}}
         self._lib = lib if lib is not None else [("Library Artist", "Library Song", None, "FULL PLAYLIST V2/%s.mp3" % vid(999))]
-        self.lfm = None
+        self.near = None
         self.saved = 0
 
     def get_library_tracks(self):
@@ -85,7 +85,7 @@ class PlanCase(unittest.TestCase):
 
 class SeedLadder(PlanCase):
     def test_rungs_in_order_and_at_most_n(self):
-        import radio
+        from sonomill.mixes import radio
         with mock.patch.object(radio, "read_plays", return_value=[]), \
              mock.patch.object(radio, "pick_seeds", return_value=([(vid(1), 5.0), ("not-a-youtube-id", 4.0)], set(), 2)), \
              mock.patch.object(d, "_starred_ids", return_value=[vid(2), vid(1)]), \
@@ -94,7 +94,7 @@ class SeedLadder(PlanCase):
         self.assertEqual([(s, r) for s, _w, r in seeds], [(vid(1), "plays"), (vid(2), "stars"), (vid(3), "playlist"), (vid(4), "playlist")])
 
     def test_listener_with_no_plays_seeds_from_playlist_adds(self):
-        import radio
+        from sonomill.mixes import radio
         with mock.patch.object(radio, "read_plays", side_effect=RuntimeError("no scrobbles")), \
              mock.patch.object(d, "_starred_ids", return_value=[]), \
              mock.patch.object(d, "_playlist_adds", return_value=[vid(7), vid(8)]), mock.patch("builtins.print"):
@@ -106,6 +106,20 @@ class SeedLadder(PlanCase):
         yt = FakeYtdlp(lookups={})
         rc, _eng = self.run_plan(yt, seeds=[])
         self.assertEqual(rc, 0)
+
+    def test_a_short_week_is_filled_with_songs_by_similar_artists(self):
+        """22 Dec 2026: from neighbours.py, with no key; one song per similar artist, the next title when one isn't found."""
+        class Near:
+            def around(self, artist):
+                yield "Moth", ["Nowhere", "Far Out"]
+                yield "Echo", ["Lamp"]
+        eng = FakeEngine(lib=[("Tide", "Blue Hour", None, "FULL PLAYLIST V2/%s.mp3" % vid(999))])
+        eng.near = Near()
+        yt = FakeYtdlp(lookups={"ytsearch5:Moth Far Out audio": [(vid(1), 200, "Moth - Topic", "Far Out")],
+                                "ytsearch5:Echo Lamp audio": [(vid(2), 210, "Echo - Topic", "Lamp")]})
+        self.run_plan(yt, seeds=[], engine=eng, apply=True)
+        self.assertEqual({(t["artist"], t["title"], t["source"], t["why"]) for t in eng.state["tracks"].values()},
+                         {("Moth", "Far Out", "similar", "similar to Tide"), ("Echo", "Lamp", "similar", "similar to Tide")})
 
 
 class MixRows(unittest.TestCase):
@@ -217,6 +231,19 @@ class Plan(PlanCase):
         self.assertEqual(eng.state["tracks"][vid(30)]["slot"], "listen")
         self.assertTrue({t["slot"] for t in eng.state["tracks"].values()} <= {"listen", "match", "fresh", "version", "fallback"})
 
+    def test_songs_heard_in_a_video_mix_are_offered_on_their_own_a_few_a_week(self):
+        rows = ["artist\ttitle\tplays\tdays\tfirst\tlast\turl\tfrom"]
+        lookups = {}
+        for i in range(8):
+            rows.append("Set Artist%d\tSet Song%d\t2\t2\t2026-11-20\t2026-11-22\t\tmix" % (i, i))
+            lookups["ytsearch5:Set Artist%d Set Song%d audio" % (i, i)] = [
+                (vid(40 + i), 200, "Best Of", "Another tune"), (vid(50 + i), 200, "Set Artist%d" % i, "Set Song%d (Slowed)" % i),
+                (vid(60 + i), 200, "Set Artist%d" % i, "Set Artist%d - Set Song%d" % (i, i))]
+        (self.tmp / "live.tsv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        _rc, eng = self.run_plan(FakeYtdlp(lookups=lookups), [], apply=True)
+        got = {v: t for v, t in eng.state["tracks"].items() if t["source"] == "video-mix"}
+        self.assertEqual(sorted(got), [vid(60 + i) for i in range(d.MIX_SONG_CAP)], "the song itself, not another tune or a slowed copy")
+
     def test_bad_browser_split_is_named_from_the_real_title(self):
         (self.tmp / "live.tsv").write_text(
             "artist\ttitle\tplays\tdays\tfirst\tlast\turl\nMONTAGEM X (Blue Lock manga\tanime edit)\t5\t4\t2026-11-18\t2026-11-23\thttps://youtu.be/%s\n" % vid(31),
@@ -274,7 +301,7 @@ class Placement(unittest.TestCase):
 
     def setUp(self):
         import numpy as np
-        import flow
+        from sonomill.mixes import flow
         self.flow, self.np = flow, np
         saved = dict(flow._cache)
         self.addCleanup(lambda: (flow._cache.clear(), flow._cache.update(saved)))

@@ -19,10 +19,14 @@ import argparse, json, os, re, sqlite3, sys, threading, time
 from pathlib import Path
 
 from . import settings as S
+from sonomill.core.durable import replace_retry
 
 STATES = ("waiting", "queued", "downloading", "ready", "failed", "denied")
 OPEN = ("waiting", "queued", "downloading")
-LIST_NAME = {"song": "Requested", "bulk": "Requested", "starter": "Requested", "grow": "New for you"}
+LIST_NAME = {"song": "Requested", "bulk": "Requested", "starter": "Requested", "grow": "New for you", "album": "Requested"}
+# 21 Dec 2026 (roadmap 40b): a whole album is one row (source "mb", the MusicBrainz release group) that a listener asks for
+# with kind "albumreq"; once approved, the worker files its songs as kind "album" requests, which need no second OK and
+# don't count against the daily song limit (the album took the day's "album or top 10" request).
 OWNER_LIST_PREFIX = "Sonomill - "
 _LOCK = threading.RLock()
 STALE_DOWNLOAD_S = 3600
@@ -86,6 +90,8 @@ def role(user, cfg=None):
 
 def needs_approval(user, kind, cfg=None):
     cfg = cfg or S.requests()
+    if kind == "album":                              # the songs of an album that was already approved as a whole
+        return False
     if kind == "grow":
         return bool(cfg["grow_needs_approval"]) and role(user, cfg) != "admin"
     r = role(user, cfg)
@@ -177,7 +183,7 @@ def submit(user, item, kind="song", now=None, con=None, cfg=None):
             if kind == "starter":
                 if q["starter"] is not None and q["starter"] <= 0:
                     return False, {"message": "Your starter requests are used up. Search for more songs any time."}
-            elif q["day"] is not None and (q["day"] <= 0 or q["week"] <= 0):
+            elif kind != "album" and q["day"] is not None and (q["day"] <= 0 or q["week"] <= 0):
                 return False, {"message": "You've reached today's request limit (%d a day, %d a week). Try again tomorrow."
                                % (cfg["per_day"], cfg["per_week"])}
             key = item_key(item)
@@ -209,6 +215,81 @@ def submit(user, item, kind="song", now=None, con=None, cfg=None):
     finally:
         if own:
             con.close()
+
+
+def submit_album(user, album, now=None, con=None, cfg=None):
+    """File one album request ({"ext_id": release group id, "artist", "title"} from albums.search). -> (ok, {"message",
+    "state", "id"}). Same roles and limits as a song; it uses the day's "album or top 10" request (bulk_per_day)."""
+    cfg = cfg or S.requests()
+    now = now or time.time()
+    own = con is None
+    con = con or connect()
+    try:
+        with _LOCK:
+            if not cfg["enabled"]:
+                return False, {"message": "Requests are switched off on this server."}
+            r = role(user, cfg)
+            if cfg["who"] == "off" and r != "admin":
+                return False, {"message": "Only admins can request music on this server."}
+            if not user.get("uid"):
+                return False, {"message": "Your login isn't set up as a Sonomill listener yet. Ask the admin to add you."}
+            if user["username"] in cfg["banned"]:
+                return False, {"message": "Requests are turned off for your account. Ask the admin if that's a mistake."}
+            if not re.match(r"^[0-9a-f-]{36}$", str(album.get("ext_id") or "")):
+                return False, {"message": "That album can't be requested."}
+            q = quota_left(con, user, now, cfg)
+            if q["bulk"] is not None and q["bulk"] <= 0:
+                return False, {"message": "You've used today's album or top 10 request. Try again tomorrow."}
+            hay = _fold("%s %s" % (album.get("artist"), album.get("title")))
+            for term in cfg["blocked_terms"]:
+                if _fold(term) and re.search(r"\b%s\b" % re.escape(_fold(term)), hay):
+                    return False, {"message": "The admin has blocked requests like this one."}
+            key = "mb:" + album["ext_id"]
+            row = con.execute("select * from requests where key = ?", (key,)).fetchone()
+            hold = needs_approval(user, "albumreq", cfg)
+            new_state = "waiting" if hold else "queued"
+            if row is None:
+                cur = con.execute("insert into requests (key, source, ext_id, url, artist, title, duration, state, created, "
+                                  "updated) values (?,?,?,?,?,?,?,?,?,?)",
+                                  (key, "mb", album["ext_id"], "", album.get("artist") or "", album.get("title") or "", 0,
+                                   new_state, now, now))
+                rid, state = cur.lastrowid, new_state
+            else:
+                rid, state = row["id"], row["state"]
+                if state in ("failed", "denied", "ready") or (state == "waiting" and not hold):
+                    state = new_state             # an album asked for again (or by someone new) is read again
+                    con.execute("update requests set state = ?, reason = '', updated = ? where id = ?", (state, now, rid))
+            if not con.execute("select 1 from wants where request_id = ? and nd_user = ?", (rid, user["id"])).fetchone():
+                con.execute("insert into wants (request_id, nd_user, username, uid, kind, created) values (?,?,?,?,?,?)",
+                            (rid, user["id"], user["username"], user["uid"], "albumreq", now))
+            _log(con, user["username"], "bulk", "album %s - %s (%s) -> %s" % (album.get("artist"), album.get("title"), key, state))
+            con.commit()
+            msg = {"waiting": "Album requested. An admin needs to OK it first.",
+                   "queued": "Album requested. Its songs are being looked up and will arrive one at a time."}.get(
+                state, "Album requested.")
+            return True, {"message": msg, "state": state, "id": rid}
+    finally:
+        if own:
+            con.close()
+
+
+def expand_album(row, wants, request_release=None, log=print):
+    """The worker's step for an approved album: file its songs as each asker's requests. -> (ok, summary)."""
+    if request_release is None:
+        from sonomill.ops import release_get
+        request_release = release_get.request_release
+    done, msgs = 0, []
+    for w in wants:
+        user = {"id": w["nd_user"], "username": w["username"], "uid": w["uid"], "is_admin": False}
+        res = request_release(row["ext_id"], submit=lambda u, it: submit(u, it, kind="album"), user=user, log=log)
+        if "tracks" not in res:                      # MusicBrainz didn't answer: try again later
+            return None, res.get("msg") or "MusicBrainz didn't answer."
+        done += res.get("requested") or 0
+        msgs.append(res.get("msg") or "")
+    return (done > 0), (msgs[0] if msgs else "")
+
+
+EXPANDERS = {"mb": expand_album}
 
 
 def mine(user, con=None, limit=60):
@@ -304,7 +385,7 @@ def _owner_in(wants):
 
 def download_youtube(req, owner, log=print):
     """-> (ok, absolute file path or "", error). An id already on disk is reused, never downloaded twice."""
-    import sources
+    from sonomill.fetch import sources
     vid = req["ext_id"]
     if not sources.ID_RE.match(vid or ""):
         return False, "", "not a YouTube id"
@@ -333,7 +414,8 @@ def download_youtube(req, owner, log=print):
 def download_soundcloud(req, owner, log=print):
     """Through extsources: probe, preview check, download into the quarantine, tags + MusicBrainz, then move into the
     owner's Sources\\SoundCloud or the shared _store. -> (ok, path, error)."""
-    import extsources, sonopaths
+    import sonopaths
+    from sonomill.fetch import extsources
     cfg = extsources.settings()
     if not cfg.get("soundcloud"):
         return False, "", "SoundCloud is switched off (sources.soundcloud)"
@@ -397,7 +479,7 @@ def add_to_list(uid, kind, path):
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_name(f.name + ".tmp")
     tmp.write_text("\n".join(lines + [e]) + "\n", encoding="utf-8")
-    os.replace(tmp, f)
+    replace_retry(tmp, f)
     return True
 
 
@@ -408,7 +490,7 @@ def _moved(list_path, entry, line):
     if not s or s.startswith("#") or (list_path.parent / s).exists():
         return line
     try:
-        import sources
+        from sonomill.fetch import sources
         for d in sources.STORES:
             p = d / Path(s).name
             if p.exists():
@@ -421,7 +503,7 @@ def _moved(list_path, entry, line):
 def publish(uids, log=print):
     """Link new songs into listeners' libraries and hand new list files to their owners (best effort)."""
     try:
-        import listener_library
+        from sonomill.accounts import library as listener_library
         for uid in sorted(set(u for u in uids if u and u != "u1")):
             listener_library.sync(apply=True, only=uid, log=lambda *a: None)
     except Exception as e:
@@ -430,7 +512,7 @@ def publish(uids, log=print):
 
 def claim(log=print):
     try:
-        import nd_admin
+        from sonomill.accounts import navidrome as nd_admin
         nd_admin.claim(apply=True, log=lambda *a: None)
     except Exception as e:
         log("claim failed: %s" % e)
@@ -474,6 +556,8 @@ def work_one(now=None, con=None, downloaders=None, publisher=None, log=print):
             con.execute("update requests set state = 'downloading', started = ?, updated = ? where id = ?", (now, now, row["id"]))
             con.commit()
         wants = [dict(w) for w in con.execute("select * from wants where request_id = ?", (row["id"],))]
+        if row["source"] in EXPANDERS:               # roadmap 40b: an approved album becomes song requests
+            return _expand(con, row, wants, log)
         owner = _owner_in(wants)
         fn = downloaders.get(row["source"])
         try:
@@ -507,6 +591,25 @@ def work_one(now=None, con=None, downloaders=None, publisher=None, log=print):
             con.close()
 
 
+def _expand(con, row, wants, log):
+    try:
+        ok, msg = EXPANDERS[row["source"]](dict(row), wants, log=log)
+    except Exception as e:
+        ok, msg = False, "%s: %s" % (type(e).__name__, e)
+    with _LOCK:
+        if ok is None:                               # nothing known yet: back in the queue, tried again in an hour
+            con.execute("update requests set state = 'queued', reason = ?, updated = ?, created = ? where id = ?",
+                        (msg[:200], time.time(), time.time() + 3600, row["id"]))
+            con.commit()
+            return "busy"
+        state = "ready" if ok else "failed"
+        con.execute("update requests set state = ?, reason = ?, updated = ? where id = ?", (state, msg[:300], time.time(), row["id"]))
+        con.execute("update wants set listed = 1 where request_id = ?", (row["id"],))   # its songs are listed one by one
+        _log(con, "", "album" if ok else "failed", "%s - %s: %s" % (row["artist"], row["title"], msg))
+        con.commit()
+    return state
+
+
 def deliver_late(con=None, publisher=None, log=print):
     """Songs that were already ready when someone else asked: add them to that person's list too."""
     publisher = publisher or publish
@@ -514,7 +617,8 @@ def deliver_late(con=None, publisher=None, log=print):
     con = con or connect()
     try:
         rows = con.execute("select w.*, r.file from wants w join requests r on r.id = w.request_id where r.state = 'ready' "
-                           "and w.listed = 0").fetchall()
+                           "and w.listed = 0 and r.source not in (%s)" % ",".join("?" * len(EXPANDERS)),
+                           list(EXPANDERS)).fetchall()
         uids = []
         for w in rows:
             try:
@@ -536,6 +640,8 @@ def _plain_error(err):
     e = (err or "").lower()
     if "private" in e or "unavailable" in e or "removed" in e:
         return "The video isn't available any more."
+    if "not a bot" in e or "asked this connection to sign in" in e:      # 22 Dec 2026: about the server, not this song
+        return "YouTube isn't letting the server download right now. Request it again later."
     if "sign in" in e or "age" in e:
         return "YouTube wants a signed-in account for this one."
     if "preview" in e or "go+" in e or "locked" in e:

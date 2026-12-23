@@ -12,8 +12,8 @@ mean an interruption.  The mix has three lanes: familiar current taste, unplayed
 labelled exploration.  Before any playlist is created, the owner reviews several reports and can correct the
 weights or say more/less like a recommendation.
 
-Run: python C:\navidrome\recommend.py
-     python C:\navidrome\recommend.py --count 24 --no-write
+Run: python -m sonomill.discovery.recommend
+     python -m sonomill.discovery.recommend --count 24 --no-write
 """
 import argparse
 import json
@@ -30,12 +30,12 @@ import numpy as np
 import sonomill.discovery  # noqa: F401,E402  (puts the app folder on the import path)
 HERE = sonomill.discovery.app_folder()
 
-import digest
+from sonomill.listening import digest
 from sonomill.discovery import similar
 from sonomill.listening import skipdata
 
 
-import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
+from sonomill.core import users as _users   # multi-user slice 3: per-user state; the owner's paths are unchanged (users.state_dir)
 OUT = _users.state_dir()
 REPORT = OUT / "recommendation-dry-run.md"
 DATA = OUT / "recommendation-dry-run.json"
@@ -58,6 +58,12 @@ LAST_ROWS = []   # every scored song from the latest analyse(); brain.py reads i
 class NoHistoryYet(RuntimeError):
     """30 Nov 2026 (packaging): a new install has no plays yet. brain.py and curator.py exit 3 on it ("not ready"), which the
     built-in scheduler accepts for those steps, so a new install's nightly job is not red until the first songs are played."""
+
+
+class NoSoundData(NoHistoryYet):
+    """23 Dec 2026: no song has sound vectors (sonomill/core/sounddata.py), which nothing on a new install makes yet. The same
+    "not ready" as above: without it the nightly job failed every night from the first play on."""
+
 
 def clamp(v, lo=0.0, hi=1.0):
     return max(lo, min(hi, v))
@@ -117,7 +123,7 @@ def vector_data():
     weights, note = similar.pick_models("auto", 0.5)
     ids, mats = similar.build(list(weights))
     if not ids:
-        raise RuntimeError("no audio vectors are available")
+        raise NoSoundData("no song has sound data yet, and these lists are built from it")
     # Concatenation with square-root weights makes a dot product equal the weighted sum of the individual
     # model cosine similarities, even though CLAP and MERT have different dimensions.
     blend = np.hstack([math.sqrt(weight) * mats[model] for model, weight in weights.items()]).astype(np.float32)
@@ -232,7 +238,13 @@ def analyse(now, count, keep_all=False, uid=None):
         youtube_plays = [(float(t), sid) for t, sid in ytlistens.plays(now, uid=uid) if sid in songs]
     except Exception:
         pass
-    taste_plays = server_plays + youtube_plays
+    mix_plays = []
+    try:  # 22 Dec 2026 (roadmap 48i step 3): the songs heard inside the video mixes this listener played
+        from sonomill.listening import mixsongs
+        mix_plays = [(float(t), sid) for t, sid in mixsongs.plays(now, uid=uid) if sid in songs]
+    except Exception:
+        pass
+    taste_plays = server_plays + youtube_plays + mix_plays
     if not taste_plays:
         raise NoHistoryYet("no matched Navidrome or YouTube listening history exists yet")
     annotations = {nd2vid[mid]: {"plays": int(pc or 0), "starred": bool(st), "rating": int(rate or 0)}
@@ -241,7 +253,7 @@ def analyse(now, count, keep_all=False, uid=None):
     # original here, and the lanes hold one version of a song. No songid data = exactly the old behaviour.
     families, carried = {}, set()
     try:
-        import songid
+        from sonomill.tags import songid
         families = songid.family_map(uid)
         starred = {sid for sid, a in annotations.items() if a["starred"]}
         carried = songid.carry_likes(starred, songid.original_map(uid)) - starred
@@ -249,8 +261,8 @@ def analyse(now, count, keep_all=False, uid=None):
             annotations.setdefault(sid, {"plays": 0, "starred": False, "rating": 0})["starred"] = True
     except Exception:
         families, carried = {}, set()
+    ids, index, matrix, vector_weights, vector_note = vector_data()      # first: it says "not ready" when there are none
     cluster_of, cluster_info = cluster_data(taste_plays, songs, now)
-    ids, index, matrix, vector_weights, vector_note = vector_data()
     current, cluster_pref, genre_pref, context_pref, daypart = lifts(taste_plays, songs, cluster_of, now)
     # 30 Nov 2026 (section B, taste.py): while the taste layer is on and its profile is fresh, each song's cluster preference
     # is blended with how well it fits the user's short+long taste clusters. Off, missing or stale = exactly the old scoring.
@@ -429,7 +441,7 @@ def analyse(now, count, keep_all=False, uid=None):
     explore_n = max(2, count - familiar_n - hidden_n)
     picks = rows
     if families:   # rows are best first, so each song keeps its best-scored version
-        import songid
+        from sonomill.tags import songid
         picks = songid.one_per_family(rows, families, key=lambda r: r["id"])
     familiar = choose(picks, familiar_n, [], index, matrix, max(3, familiar_n // 2))
     used = {r["id"] for r in familiar}
@@ -473,7 +485,7 @@ def render(data):
     generated = datetime.fromtimestamp(data["generated"], TZ).strftime("%a %d %b %Y, %H:%M")
     history = data["history"]
     lines = ["# Recommendation analysis — dry run", "",
-             "Generated %s (Trinidad time). **Nothing was changed:** this report does not create playlists or write to "
+             "Generated %s (this server's time). **Nothing was changed:** this report does not create playlists or write to "
              "Navidrome, music files or tags. It is an evidence-led proposal for review." % generated, "",
              "## Readiness", "",
              ("%d plays, %d distinct songs and %d active listening days. The previous 21-day calendar guardrail is not "

@@ -7,7 +7,8 @@ settings() re-reads the file at most every 30 s, so the running server notices a
 """
 import json, os, time
 from pathlib import Path
-from config_lock import lock_config, read_text_retry
+from sonomill.core.config_lock import lock_config, read_text_retry
+from sonomill.core.durable import replace_retry
 
 HERE = Path(__file__).resolve().parent
 CONFIG = Path(os.environ.get("SONO_DASH_CONFIG") or os.environ.get("SONO_CONFIG") or HERE.parent / "dashboard" / "config.json")   # tests point this elsewhere
@@ -96,6 +97,7 @@ ADMIN_DEFAULTS = {                # 30 Nov 2026 (admin split): the owner's dashb
     "access": "any",
     "allow_ranges": [],
     "recheck_minutes": 10,        # 7 Dec 2026 (SEC-05): re-ask Navidrome whether a signed-in admin is still an admin
+    "require_two_step": False,    # 22 Dec 2026 (roadmap 56): the Admin tab opens only for admins with two-step sign-in on
 }
 
 REQ_DEFAULTS = {
@@ -116,6 +118,7 @@ REQ_DEFAULTS = {
     "online_results": 10,
     "youtube_music": True,        # "Get it" sources
     "soundcloud": True,
+    "albums": True,               # 21 Dec 2026 (roadmap 40b): whole albums from MusicBrainz in Find (approved like songs)
     "grow_enabled": True,         # nightly "growing your library"
     "grow_per_night": 5,
     "grow_per_night_new": 8,      # during the first new_user_days
@@ -235,7 +238,7 @@ def reset():
 # Admin-editable keys (the page's Limits tab). Anything else stays a file edit.
 EDITABLE = {
     "requests": ("enabled", "who", "per_day", "per_week", "bulk_per_day", "per_hour_server", "storage_cap_gb",
-                 "max_minutes", "youtube_music", "soundcloud", "grow_enabled", "grow_per_night", "trusted", "banned",
+                 "max_minutes", "youtube_music", "soundcloud", "albums", "grow_enabled", "grow_per_night", "trusted", "banned",
                  "blocked_terms"),
     "onboarding": ("enabled", "pool", "previews", "starter_size", "popular_row"),
     "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week", "password_change",
@@ -267,6 +270,6 @@ def save_block(name, changes):
             bak.write_bytes(CONFIG.read_bytes())
         tmp = CONFIG.with_name(CONFIG.name + ".tmp")
         tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, CONFIG)
+        replace_retry(tmp, CONFIG)
     reset()
     return {"requests": requests, "onboarding": onboarding, "listener_dashboard": dash}[name](True)

@@ -4,10 +4,12 @@ Covers .github/scripts/beta_tag.py (which tag, when none) on real temporary git 
 the Beta tag a checkout sits on, the hourly Beta check, and the quieter news for a Beta the updater installs itself."""
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -98,6 +100,26 @@ class BetaTag(Repo):
         self.assertIn("### Fixed", text)
         self.assertIn("- Mixes close when you click outside.", text)
         self.assertIn("Stable", text)
+
+    def test_notes_say_only_what_the_last_beta_did_not_have(self):
+        """22 Dec 2026: every Beta repeated all waiting lines, until GitHub's list was too long for a server to read."""
+        self.commit("0.3.0", "one", fragment=("one.fixed.md", "- One old thing."))
+        run(self.repo, "tag", "v0.3.1-beta.9")
+        self.commit("0.3.0", "two", fragment=("two.fixed.md", "- Two new thing."))
+        run(self.repo, "tag", "v0.3.1-beta.10")
+        self.commit("0.3.0", "three", fragment=("three.added.md", "- Three newest thing."))
+        text = B.notes(self.repo, "v0.3.1-beta.11", "abc")
+        self.assertIn("New since 0.3.1-beta.10:", text)
+        self.assertIn("Three newest", text)
+        self.assertNotIn("One old", text)
+        self.assertNotIn("Two new", text)
+        self.assertIn("/tree/v0.3.1-beta.11/changelog.d", text)
+
+    def test_notes_have_a_limit(self):
+        self.commit("0.3.0", "lots", fragment=("lots.fixed.md", "\n".join("- Line %d %s" % (i, "y" * 90) for i in range(400))))
+        text = B.notes(self.repo, "v0.3.1-beta.1", "abc")
+        self.assertLess(len(text), B.MAX_NOTES + 400)
+        self.assertIn("There is more", text)
 
     def test_notes_without_lines(self):
         self.commit("0.3.0", "tests only")
@@ -214,6 +236,42 @@ class Files(unittest.TestCase):
         for line in wf.splitlines():
             if "uses:" in line and "uses: ./" not in line:   # ./ = a workflow of this repository (images.yml)
                 self.assertRegex(line, r"@[0-9a-f]{40}", "actions are pinned to a commit")
+
+    def test_several_merges_in_a_row_cannot_cancel_the_newest_beta(self):
+        """22 Dec 2026: with one group for all, an older commit's run that came last cancelled the waiting run of the newest."""
+        wf = (ROOT / ".github" / "workflows" / "beta.yml").read_text(encoding="utf-8")
+        self.assertIn("group: beta-${{ github.event.workflow_run.head_sha }}", wf)
+        self.assertIn("cancel-in-progress: false", wf)
+
+    @unittest.skipIf(os.name == "nt" or not shutil.which("bash"), "the job runs on Ubuntu")
+    def test_a_github_error_does_not_lose_the_beta(self):
+        """22 Dec 2026: one error 500 from GitHub, and six merges had no Beta. The step runs here with a stand-in for gh."""
+        wf = (ROOT / ".github" / "workflows" / "beta.yml").read_text(encoding="utf-8")
+        step = textwrap.dedent(wf.split("id: publish")[1].split("run: |\n")[1].split("\n  images:")[0])
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            for name, text in (("sleep", "#!/bin/sh\n"), ("gh", """#!/bin/sh
+echo "$2" >> "$CALLS"
+if [ "$2" = view ]; then [ -e "$CALLS.made" ] && echo false; exit 0; fi
+n=$(grep -c create "$CALLS")
+[ "$n" = "$LATE" ] && touch "$CALLS.made"
+[ "$n" -ge "$GOOD" ]
+""")):
+                (t / name).write_text(text)
+                (t / name).chmod(0o755)
+            (t / "step.sh").write_text(step)
+
+            def run(good, late=0):
+                calls, out = t / ("calls-%s-%s" % (good, late)), t / ("out-%s-%s" % (good, late))
+                out.touch()
+                env = dict(os.environ, PATH="%s:%s" % (t, os.environ["PATH"]), TAG="v0.3.1-beta.9", SHA="abc", CALLS=str(calls),
+                           GOOD=str(good), LATE=str(late), GITHUB_OUTPUT=str(out))
+                r = subprocess.run(["bash", "-e", str(t / "step.sh")], env=env, capture_output=True, text=True, timeout=30)
+                return r.returncode, calls.read_text().split().count("create"), out.read_text().strip()
+            self.assertEqual(run(1), (0, 1, "tag=v0.3.1-beta.9"))
+            self.assertEqual(run(3), (0, 3, "tag=v0.3.1-beta.9"))
+            self.assertEqual(run(99, late=2), (0, 2, "tag=v0.3.1-beta.9"))       # an error, but the Beta was made
+            self.assertEqual(run(99), (1, 4, ""))
 
     def test_docs_explain_the_beta_channel(self):
         text = (ROOT / "docs" / "UPDATING.md").read_text(encoding="utf-8")

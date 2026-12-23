@@ -38,7 +38,7 @@ class CloudStop(Exception):
 
 
 def keys():
-    import sonokeys
+    from sonomill.core import sonokeys
     return (sonokeys.get("cloudflare_account_id") or "").strip(), (sonokeys.get("cloudflare_ai_token") or "").strip()
 
 
@@ -65,7 +65,7 @@ def load_usage(covers):
 
 
 def _save_usage(covers, d):
-    from durable import atomic_write_json
+    from sonomill.core.durable import atomic_write_json
     usage_path(covers).parent.mkdir(parents=True, exist_ok=True)
     atomic_write_json(str(usage_path(covers)), d)
 

@@ -33,7 +33,7 @@ class ListenerPairRoute(Temp):
         self.addCleanup(self.httpd.server_close)
         self.addCleanup(self.httpd.shutdown)
         self.seen = []
-        self.answer = (200, {"ok": True, "token": "t" * 43, "address": "100.73.221.87", "port": 8189})
+        self.answer = (200, {"ok": True, "token": "t" * 43, "address": "100.64.0.87", "port": 8189})
 
         def fake(payload, client, port=None, timeout=20):
             self.seen.append((payload, client))
@@ -54,14 +54,14 @@ class ListenerPairRoute(Temp):
         c.close()
         return r.status, out
 
-    BODY = {"code": "K7QM-3XRD", "port": 8189, "address": "100.73.221.87", "name": "LAPTOP", "profile": "laptop"}
-    SERVE = {"X-Forwarded-For": "100.73.221.87", "Tailscale-User-Login": "owner@example.com"}
+    BODY = {"code": "K7QM-3XRD", "port": 8189, "address": "100.64.0.87", "name": "LAPTOP", "profile": "laptop"}
+    SERVE = {"X-Forwarded-For": "100.64.0.87", "Tailscale-User-Login": "owner@example.com"}
 
     def test_passes_the_pairing_on_with_the_workers_tailscale_address(self):
         st, out = self.post(dict(self.BODY, extra="dropped"), self.SERVE)
         self.assertEqual(st, 200)
         self.assertEqual(out["token"], "t" * 43)
-        self.assertEqual(self.seen, [(self.BODY, "100.73.221.87")])
+        self.assertEqual(self.seen, [(self.BODY, "100.64.0.87")])
 
     def test_never_over_funnel(self):
         st, out = self.post(self.BODY, dict(self.SERVE, **{"Tailscale-Funnel-Request": "?1"}))
@@ -88,10 +88,10 @@ class ListenerPairRoute(Temp):
     def test_reached_under_the_sonomill_prefix_and_with_serve_stripping_it(self):
         # install.ps1 posts to https://<pc>.ts.net/sonomill/api/worker/pair. Tailscale Serve (--set-path /sonomill) strips
         # the prefix, so the page gets /api/worker/pair with a .ts.net Host; a proxy that keeps it sends /sonomill/...
-        served = dict(self.SERVE, Host="desktop-b9654ov.tail288c26.ts.net")
+        served = dict(self.SERVE, Host="my-pc.tail1234.ts.net")
         self.assertEqual(self.post(self.BODY, served)[0], 200)
         self.assertEqual(self.post(self.BODY, self.SERVE, path="/sonomill/api/worker/pair")[0], 200)
-        self.assertEqual([c for _, c in self.seen], ["100.73.221.87", "100.73.221.87"])
+        self.assertEqual([c for _, c in self.seen], ["100.64.0.87", "100.64.0.87"])
 
 class ListenerWorkerWindowRoute(ListenerPairRoute):
     """16 Dec 2026: the Worker window (worker-window.pyw) asks at the address the Worker was paired with."""
@@ -108,7 +108,7 @@ class ListenerWorkerWindowRoute(ListenerPairRoute):
         self.addCleanup(p.stop)
 
     def ask(self, body, headers=None, auth="Bearer " + "w" * 43):
-        h = dict(self.SERVE, Host="desktop-b9654ov.tail288c26.ts.net")
+        h = dict(self.SERVE, Host="my-pc.tail1234.ts.net")
         if auth:
             h["Authorization"] = auth
         h.update(headers or {})
@@ -117,7 +117,7 @@ class ListenerWorkerWindowRoute(ListenerPairRoute):
     def test_passes_the_window_on_with_its_token_and_address(self):
         st, out = self.ask({"op": "pause", "minutes": 60, "extra": "dropped"})
         self.assertEqual((st, out["state"]), (200, "free"))
-        self.assertEqual(self.window, [({"op": "pause", "minutes": 60}, "100.73.221.87", "Bearer " + "w" * 43)])
+        self.assertEqual(self.window, [({"op": "pause", "minutes": 60}, "100.64.0.87", "Bearer " + "w" * 43)])
 
     def test_needs_a_token_and_never_over_funnel(self):
         self.assertEqual(self.ask({"op": "status"}, auth="")[0], 401)

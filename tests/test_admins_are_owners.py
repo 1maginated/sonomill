@@ -15,7 +15,7 @@ for p in (ROOT / "dashboard", ROOT / "dashboard" / "panels"):
         sys.path.insert(0, str(p))
 
 import admin_alert  # noqa: E402
-import sonokeys as K  # noqa: E402
+from sonomill.core import sonokeys as K  # noqa: E402
 import sonopaths  # noqa: E402
 from panels import server_config  # noqa: E402
 
@@ -129,8 +129,10 @@ class ConfigEditor(unittest.TestCase):
 
 class Send(unittest.TestCase):
     def test_send_failure_is_swallowed(self):
-        with mock.patch.dict(sys.modules, {"health_alerts": None, "sonomill.ops.health_alerts": None}):
-            admin_alert._send("t", "x")                       # ImportError inside: must not raise
+        # 22 Dec 2026: this hid the module instead, which does nothing once something has imported it: a real alert went out.
+        with mock.patch("sonomill.ops.health_alerts.send", side_effect=OSError("offline")) as send:
+            admin_alert._send("t", "x", {"ntfy": "https://ntfy.invalid/t"})                       # must not raise
+        send.assert_called_once()
 
 
 class _Confirm(Exception):

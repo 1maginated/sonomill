@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "dashboard"))
 
-import songid                                  # noqa: E402
+from sonomill.tags import songid                                  # noqa: E402
 
 
 def _lib(rows):
@@ -144,7 +144,7 @@ class TalkTitles(unittest.TestCase):
 
 class SnapshotReader(unittest.TestCase):
     def test_reads_a_copy_read_only(self):
-        import ndread
+        from sonomill.core import ndread
         with tempfile.TemporaryDirectory() as d:
             src = Path(d) / "src.db"
             c = sqlite3.connect(src); c.execute("create table t(x)"); c.execute("insert into t values (7)"); c.commit(); c.close()
@@ -164,6 +164,7 @@ class DashboardAccess(unittest.TestCase):
 
     def _h(self, ip, host):
         import server
+        server.LOG = server.Path(server.os.devnull)   # not the real dashboard.log of the folder the tests run in
         h = server.Handler.__new__(server.Handler)
         h.client_address, h.headers = (ip, 5555), {"Host": host}
         return h
@@ -177,6 +178,7 @@ class DashboardAccess(unittest.TestCase):
     def test_tailnet_range(self):
         # 30 Nov 2026 (release prep): independent of this server's users.json owner_device_ips list
         import server
+        server.LOG = server.Path(server.os.devnull)   # not the real dashboard.log of the folder the tests run in
         from unittest import mock
         ip5, ip9 = ".".join(("100", "64", "0", "5")), ".".join(("100", "64", "0", "9"))   # built, so the export scrub leaves them
         with mock.patch.object(server, "_owner_device_ips", lambda: []):

@@ -27,6 +27,7 @@ from pathlib import Path
 
 import sonomill.tags  # noqa: F401  (puts the app folder, where sonopaths.py lives, on the import path)
 import sonopaths
+from sonomill.core.durable import replace_retry
 
 KEY = "tag_others"
 OWN_FOLDERS = ("_store", "_playlists", "_trials", "_quarantine", "Discovery Trial", "Sources")
@@ -103,7 +104,7 @@ def note(n_alone) -> str:
 
 
 def set_write_others(on) -> bool:
-    from config_lock import lock_config
+    from sonomill.core.config_lock import lock_config
     path = _config_file()
     want = bool(on)
     with lock_config(path):
@@ -116,5 +117,5 @@ def set_write_others(on) -> bool:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
+        replace_retry(tmp, path)
         return True

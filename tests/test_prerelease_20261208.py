@@ -14,7 +14,7 @@ for p in (ROOT / "dashboard", ROOT / "dashboard" / "panels"):
         sys.path.insert(0, str(p))
 
 import serverdata as sd  # noqa: E402
-import feedhealth  # noqa: E402
+from sonomill.ops import feedhealth  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("worker_agent_pre", ROOT / "worker" / "worker-agent.py")
 WA = importlib.util.module_from_spec(_spec)
@@ -86,11 +86,23 @@ class FeedTexts(unittest.TestCase):
     def test_no_navidrome_backup_reads_as_none_yet(self):
         # PRE-03: "Newest Navidrome DB backup is never old" on a fresh install
         with tempfile.TemporaryDirectory() as d:
-            with mock.patch.object(feedhealth, "ND_BACKUPS", Path(d) / "backup"):
+            with mock.patch.object(feedhealth, "ND_BACKUPS", Path(d) / "backup"), \
+                    mock.patch.object(feedhealth, "_own_backup_age_h", return_value=None), \
+                    mock.patch.object(feedhealth.sonopaths, "SCHEDULER", "windows"):
                 row = feedhealth._nd_backup_row()
         self.assertEqual(row["level"], "warn")
         self.assertTrue(row["text"].startswith("No Navidrome database backup yet"), row["text"])
         self.assertNotIn("never old", row["text"])
+
+    def test_sonomills_own_backup_covers_the_database(self):
+        """23 Dec 2026 (fresh-install test): "Data at risk" on a new install, though Sonomill's own backup holds the database."""
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(feedhealth, "ND_BACKUPS", Path(d) / "backup"), \
+                mock.patch.object(feedhealth.sonopaths, "SCHEDULER", "builtin"):
+            for age, level, words in ((None, "info", "Backups step in Get started"), (5, "ok", "in Sonomill's own backup"), (90, "info", "isn't backed up")):
+                with mock.patch.object(feedhealth, "_own_backup_age_h", return_value=age):
+                    row = feedhealth._nd_backup_row()
+                self.assertEqual(row["level"], level)
+                self.assertIn(words, row["text"])
 
     def test_system_disk_label_fits_the_os(self):
         # PRE-04: the free-space row said "C:" on Linux and macOS
@@ -132,7 +144,7 @@ class WorkerFullscreen(unittest.TestCase):
              mock.patch.object(WA, "_idle_seconds", return_value=1):
             st = WA._status("")
         self.assertEqual(st["notif_state"], 3)
-        import worker_rules as WR, worker_settings as WS
+        from sonomill.worker import rules as WR, settings as WS
         bad = WR.evaluate(st, WS.clean({}), "idle")
         self.assertTrue(any("fullscreen" in b for b in bad), bad)
 
@@ -205,7 +217,7 @@ class OwnerOnlyAlerts(unittest.TestCase):
 
     def test_laptop_switch_is_off_until_a_worker_is_set_up(self):
         # PRE-12: a missing switch file meant ON, so every install probed laptop_ip 127.0.0.1 and warned "Laptop not reachable"
-        import laptop_switch as LS
+        from sonomill.worker import switch as LS
         with tempfile.TemporaryDirectory() as d, mock.patch.object(LS, "PATH", str(Path(d) / "laptop-switch.json")):
             LS._c[0] = 0.0
             with mock.patch.object(LS, "LAPTOP_HOST", "127.0.0.1"):

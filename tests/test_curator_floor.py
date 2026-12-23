@@ -54,7 +54,7 @@ def fill_context(extra_ids=("ghost1", "ghost2", "ghost3")):
 
 class MissingSongs(unittest.TestCase):
     def setUp(self):
-        self.p = mock.patch("mixlist.stems", return_value=set())
+        self.p = mock.patch("sonomill.mixes.video_mixes.stems", return_value=set())
         self.p.start()
         self.known = fill_context()
 

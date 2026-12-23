@@ -14,8 +14,9 @@ from datetime import datetime
 
 import admin_alert
 
-from config_lock import lock_config
+from sonomill.core.config_lock import lock_config
 import sonopaths
+from sonomill.core.durable import replace_retry
 
 ID = "server_config"
 TITLE = "Server configuration"
@@ -26,8 +27,8 @@ PAGE, TAB, SLOT, ICON = "settings", "server", "main", "sliders"
 _MAX_BYTES = 64 * 1024
 _KEEP_BACKUPS = 10
 _BACKUP_TAG = ".bak-server-config-"
-# Settings that decide who gets in or hold a login. Changing them is allowed for every admin; the owner just hears about it.
-GUARD = ("admin_web", "listener_web.blocked_logins", "listener_web.trusted_proxies", "ytdlp_cookies")
+# Settings that decide who gets in or hold a login: admin_alert.GUARD, shared with Settings > Connections (roadmap 66 A1).
+GUARD = admin_alert.GUARD
 _MISSING = object()
 
 
@@ -50,7 +51,7 @@ def changed_keys(old, new, prefix="", depth=2):
 
 def _cookie_paths():
     try:
-        import sonokeys
+        from sonomill.core import sonokeys
         return [tuple(v["path"]) for v in sonokeys.COOKIE_SETTINGS.values()]
     except Exception:
         return [("ytdlp_cookies",)]
@@ -63,7 +64,7 @@ def _dig(d, path):
 
 
 def _is_guard(name):
-    return any(name == g or name.startswith(g + ".") or g.startswith(name + ".") for g in GUARD)
+    return admin_alert.is_guard(name)
 
 
 def _prune_backups(path):
@@ -149,7 +150,7 @@ def _set_timezone(body, ctx):
             _prune_backups(path)
         tmp = path.with_name(path.name + ".tmp-server-config")
         tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
+        replace_retry(tmp, path)
         revision = hashlib.sha256(path.read_bytes()).hexdigest()
     ctx.log("time zone set to %s" % (name or "this computer's own zone"))
     return 200, {"ok": True, "revision": revision, "timezone": _zone_info(),
@@ -208,7 +209,7 @@ def act(action, body, ctx):
             _prune_backups(path)
         tmp = path.with_name(path.name + ".tmp-server-config")
         tmp.write_text(rendered, encoding="utf-8")
-        os.replace(tmp, path)
+        replace_retry(tmp, path)
         new_revision = hashlib.sha256(path.read_bytes()).hexdigest()
     changed = changed_keys(before, config)
     shown = ", ".join(changed[:20]) + (" and %d more" % (len(changed) - 20) if len(changed) > 20 else "")

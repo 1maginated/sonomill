@@ -13,7 +13,8 @@ for p in (ROOT / "dashboard", ROOT / "dashboard" / "panels"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import sonokeys as K  # noqa: E402
+from sonomill.core import sonokeys as K  # noqa: E402
+from sonomill.ops import health_alerts  # noqa: E402
 from sonomill.settings import keytest as T  # noqa: E402
 
 HEX = "0123456789abcdef0123456789abcdef"
@@ -49,6 +50,9 @@ class _Tmp(unittest.TestCase):
         self.env.start()
         self.nav = mock.patch.object(K, "_nav", return_value=self.dir)
         self.nav.start()
+        p = mock.patch.object(health_alerts, "DELIVERY", self.dir / "alerts-delivery.json")     # a test message is recorded
+        p.start()
+        self.addCleanup(p.stop)
 
     def tearDown(self):
         self.nav.stop()
@@ -105,6 +109,8 @@ class Testers(_Tmp):
         r = T.run("lastfm_api_key", http=bad)
         self.assertIs(r["ok"], False)
         self.assertIn("Invalid API key", r["why"])
+        pro = Fake({"ws.audioscrobbler.com": (403, {"error": 33, "message": "Pro Required"})})
+        self.assertIn("Pro subscription", T.run("lastfm_api_key", http=pro)["why"])
         good = Fake({"ws.audioscrobbler.com": (200, {"artists": {"artist": [{"name": "x"}]}})})
         self.assertIs(T.run("lastfm_api_key", http=good)["ok"], True)
         self.assertEqual(good.hosts(), {"ws.audioscrobbler.com"})
@@ -127,6 +133,16 @@ class Testers(_Tmp):
         self.assertIn(b"client=AbCdEf1234", f.calls[0].data)
         f = Fake({"api.acoustid.org": (400, {"status": "error", "error": {"code": 3, "message": "invalid fingerprint"}})})
         self.assertIs(T.run("acoustid_key", http=f)["ok"], True)
+        f = Fake({"api.acoustid.org": (400, {"status": "error", "error": {"code": 21, "message": "user key required"}})})
+        r = T.run("acoustid_key", http=f)                                    # from 1 January 2027
+        self.assertIs(r["ok"], False)
+        self.assertIn("user key", r["why"])
+
+    def test_acoustid_user_key_needs_the_application_key(self):
+        K.set_value("acoustid_user_key", "ZyXwVu9876")
+        r = T.run("acoustid_user_key", http=Fake({}))
+        self.assertIs(r["ok"], False)
+        self.assertIn("application key", r["why"])
 
     def test_contact(self):
         K.set_value("musicbrainz_contact", "me@example.org")

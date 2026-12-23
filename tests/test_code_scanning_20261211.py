@@ -16,7 +16,7 @@ class Inside(unittest.TestCase):
     """safepath.inside: one place that builds a path from outside input and refuses anything that leaves the folder."""
 
     def setUp(self):
-        import safepath
+        from sonomill.core import safepath
         self.sp = safepath
         self.tmp = tempfile.TemporaryDirectory()
         self.base = Path(self.tmp.name) / "base"
@@ -56,6 +56,7 @@ class DashboardPaths(unittest.TestCase):
 
     def setUp(self):
         import server
+        server.LOG = server.Path(server.os.devnull)   # not the real dashboard.log of the folder the tests run in
         self.s = server
         self.tmp = tempfile.TemporaryDirectory()
         self.root = os.path.realpath(self.tmp.name)
@@ -108,6 +109,11 @@ class WebhookHosts(unittest.TestCase):
     def setUp(self):
         from sonomill.ops import health_alerts
         self.h = health_alerts
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        p = mock.patch.object(health_alerts, "DELIVERY", Path(tmp.name) / "alerts-delivery.json")
+        p.start()
+        self.addCleanup(p.stop)
 
     def _body(self, url):
         sent = []
@@ -146,7 +152,7 @@ class VersionWords(unittest.TestCase):
     """songid.py: the 'only version words' check is quick on long hostile titles (alert 13)."""
 
     def setUp(self):
-        import songid
+        from sonomill.tags import songid
         self.s = songid
 
     def test_same_answers_as_before(self):
@@ -169,8 +175,9 @@ class TlsFloor(unittest.TestCase):
     """publicpath.py: the certificate check never speaks anything older than TLS 1.2 (alert 54)."""
 
     def test_context_sets_a_tls12_floor(self):
-        import ssl, publicpath
-        src = (ROOT / "publicpath.py").read_text(encoding="utf-8")
+        import ssl
+        from sonomill.ops import publicpath
+        src = (ROOT / "sonomill" / "ops" / "publicpath.py").read_text(encoding="utf-8")
         self.assertIn("minimum_version = ssl.TLSVersion.TLSv1_2", src)     # stated, not left to the Python default
         made = []
         real = ssl.create_default_context

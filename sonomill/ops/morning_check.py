@@ -37,7 +37,7 @@ def main(argv=None):
     except Exception:
         pass
     sys.path.insert(0, str(HERE))
-    import dbsnap
+    from sonomill.core import dbsnap
     res = []
     today = time.strftime("%Y-%m-%d")
     # 1 curator
@@ -46,7 +46,7 @@ def main(argv=None):
     legacy = [l for l in retired if "Hidden in your library" in l or "Try the edge" in l]
     res.append(("curator ran today", bool(lines), "%d log lines, %d retired (%d legacy)" % (len(lines), len(retired), len(legacy))))
     # 2-3 Navidrome playlists
-    import ndread   # 26 Nov 2026 (OPS-08): ndread's shared snapshot instead of an own copy
+    from sonomill.core import ndread   # 26 Nov 2026 (OPS-08): ndread's shared snapshot instead of an own copy
     con = ndread.connect(row_factory=None)
     try:
         pl = {n: (pid, c) for pid, n, c in con.execute("select id, name, song_count from playlist")}
@@ -97,7 +97,7 @@ def main(argv=None):
     res.append(("Now Playing poll recorded starts", n_np > 0, "%d starts in 24 h (0 is fine if nothing was played)" % n_np))
     # 8 feeds (21 Nov 2026): listen receiver, Now Playing poll, Navidrome DB backup; same rules as the Server health card
     try:
-        import feedhealth
+        from sonomill.ops import feedhealth
         for a in feedhealth.check():
             res.append(("feed: " + a["name"], a["level"] in ("ok", "info"), a["text"]))
     except Exception as e:
