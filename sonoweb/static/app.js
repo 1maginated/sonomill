@@ -128,6 +128,14 @@ $("#loginForm").addEventListener("submit", async (e) => {
 $$("button.tab").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
 
 let STARTED_AS = null;
+// 23 Dec 2026: Find says up front that it gets albums too, when the server allows it. Before, only a chip after a search did.
+function findWords() {
+  const albums = ME.requests.enabled && ME.requests.albums && ME.user.listener, set = (el, on, off) => { el.textContent = albums ? on : off; };
+  set($("#findTitle"), "Find a song or album", "Find a song");
+  set($("#findPill span"), "Request a song or album", "Search or request a song");
+  $("#q").placeholder = albums ? "Songs, artists or albums" : "Songs or artists";
+  $("#q").setAttribute("aria-label", albums ? "Search songs, artists or albums" : "Search songs or artists");
+}
 function start() {
   // 10 Dec 2026: the look (wallpaper, theme) is per listener, and a different listener signing in on a page that already
   // showed someone (their session ran out, so no sign-out happened) starts from a fresh page, so nothing of the last
@@ -142,6 +150,7 @@ function start() {
   $("#adminTab").hidden = !ME.user.is_admin || !!ME.admin_dashboard;
   $("#homeTab").hidden = !ME.user.listener;        // 30 Nov 2026 (#17): the listener's own dashboard is the first page
   $("#mixesTab").hidden = !ME.user.listener;
+  findWords();
   if (window.SonoReset) window.SonoReset.signedIn();   // 14 Dec 2026 (item 27): "Was it you?" for an open reset request
   if (window.SonoTwoStep && window.SonoTwoStep.wanted(ME)) return show("you", { focus: false });   // 22 Dec 2026 (roadmap 56)
   if (ME.user.listener && ME.onboarding.enabled && !ME.onboarding.done) return onbStart();

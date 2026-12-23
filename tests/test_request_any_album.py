@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_per_user_look import NODE, run_node  # noqa: E402
 from test_sonoweb import ADMIN, OWNER, USER, USER2, Temp, item  # noqa: E402
 
 from sonoweb import albums, reqqueue  # noqa: E402
@@ -147,6 +148,26 @@ class Page(unittest.TestCase):
         self.assertIn("/api/request/album", app)
         srv = (root / "sonoweb" / "server.py").read_text(encoding="utf-8")
         self.assertIn('item.get("source") != "mb"', srv)      # an album request names a result this server returned
+
+    @unittest.skipUnless(NODE, "node is not installed")
+    def test_find_says_it_gets_albums(self):
+        """23 Dec 2026: albums were only a chip after a search, so nobody could tell. The words change only where they can be asked for."""
+        app = (Path(__file__).resolve().parents[1] / "sonoweb" / "static" / "app.js").read_text(encoding="utf-8")
+        fn = "function findWords() {" + app.split("function findWords() {", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
+        got = run_node("""const els = {}, $ = (k) => els[k] = els[k] || { setAttribute(n, v) { this[n] = v; } };
+let ME; const out = [];
+""" + fn + """for (const [enabled, albums, listener] of [[true, true, true], [true, false, true], [false, true, true], [true, true, false]]) {
+  ME = { requests: { enabled, albums }, user: { listener } }; findWords();
+  out.push([els["#findTitle"].textContent, els["#findPill span"].textContent, els["#q"].placeholder, els["#q"]["aria-label"]]);
+}
+console.log(JSON.stringify(out));""")
+        self.assertEqual(got[0], ["Find a song or album", "Request a song or album", "Songs, artists or albums", "Search songs, artists or albums"])
+        html = (Path(__file__).resolve().parents[1] / "sonoweb" / "static" / "index.html").read_text(encoding="utf-8")
+        for words in got[1:]:
+            self.assertEqual(words, ["Find a song", "Search or request a song", "Songs or artists", "Search songs or artists"])
+        for w in got[1]:
+            self.assertIn(w, html)                          # what the page says before it knows
+        self.assertIn("\n  findWords();\n", app)
 
 
 if __name__ == "__main__":

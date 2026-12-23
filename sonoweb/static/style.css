@@ -20,31 +20,45 @@
   --lg: .6;
   --g-blur: calc(6px + var(--lg) * 20px);
   --g-sheen: color-mix(in srgb, var(--tint, #fff) 30%, rgb(255 255 255 / .6));
-  /* 20 Dec 2026 (roadmap 59): the light wash follows the picture (look.js sets --scrim-a from its darker parts, 0.08 to
-     0.58); .30 is the old fixed strength, kept for a picture look.js can't read */
-  --scrim: linear-gradient(180deg, rgb(244 244 244 / var(--scrim-a, .30)), rgb(244 244 244 / min(.58, calc(var(--scrim-a, .30) + .12))));
+  /* behind a sheet, and over a picture look.js can't read. A picture it can read is shown as it is (data-wall-read, below) */
+  --scrim: linear-gradient(180deg, rgb(244 244 244 / .30), rgb(244 244 244 / .42));
   --page-text: 16px;
   font-family: var(--font);
 }
-:root[data-theme="dark"] { --g-sheen: color-mix(in srgb, var(--tint, #fff) 24%, rgb(255 255 255 / .06)); --scrim: linear-gradient(180deg, rgb(12 12 14 / var(--dim-a, .42)), rgb(12 12 14 / .70)); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --g-sheen: color-mix(in srgb, var(--tint, #fff) 24%, rgb(255 255 255 / .06)); --scrim: linear-gradient(180deg, rgb(12 12 14 / var(--dim-a, .42)), rgb(12 12 14 / .70)); } }
+:root[data-theme="dark"] { --g-sheen: color-mix(in srgb, var(--tint, #fff) 24%, rgb(255 255 255 / .06)); --scrim: linear-gradient(180deg, rgb(12 12 14 / .42), rgb(12 12 14 / .70)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --g-sheen: color-mix(in srgb, var(--tint, #fff) 24%, rgb(255 255 255 / .06)); --scrim: linear-gradient(180deg, rgb(12 12 14 / .42), rgb(12 12 14 / .70)); } }
 :root[data-large] { --page-text: 17px; }
-/* 22 Dec 2026 (roadmap 59): words straight on the wallpaper. In light mode a mostly dark picture (data-wall-dark, look.js) gets
-   white words and no wash, and its cards a fuller fill so their own dark text still reads. In dark mode a bright picture gets a stronger dark wash (--dim-a). */
-:root { --on-wall: var(--text); --on-wall-2: var(--text-2); --wall-halo: color-mix(in srgb, var(--shell-solid) 60%, transparent); }
+/* 23 Dec 2026 (roadmap 59): the wallpaper is shown as it is, without a white wash. look.js reads it (fit()) and sets how strong the
+   small backing behind the words straight on it has to be (--word-a, 0 where they read anyway), white words where those read better
+   (data-wall-dark), and how full the cards' fill has to be (--card-a). Dark mode dims every picture the same, .30 to .42. */
+:root { --on-wall: var(--text); --on-wall-2: var(--text-2); --word-bg: 244 244 244; --word-now: var(--word-a, 0);
+        --wall-halo: color-mix(in srgb, var(--shell-solid) 60%, transparent); }
+:root[data-wall] { --on-wall-2: var(--text); }
 :root[data-wall][data-theme="light"] {
   /* small grey words on glass: darker over a picture, because the glass lets it through */
   --text-2: #474747; --text-meta: #474747;
 }
-:root[data-wall-dark][data-theme="light"] {
-  --on-wall: #fff; --on-wall-2: #fff; --wall-halo: rgb(0 0 0 / .6); --wall-wash: linear-gradient(transparent, transparent);
-  --g-fill: rgb(255 255 255 / .74); --g-fill-2: rgb(255 255 255 / .84);
+:root[data-wall-read][data-theme="light"] {
+  --wall-wash: linear-gradient(transparent, transparent);
+  --g-fill: rgb(255 255 255 / var(--card-a, .42)); --g-fill-2: rgb(255 255 255 / max(.72, calc(var(--card-a, .42) + .1)));
+}
+:root[data-wall-dark][data-theme="light"] { --on-wall: #fff; --on-wall-2: #fff; --word-bg: 12 12 14; --wall-halo: rgb(0 0 0 / .6); }
+:root[data-wall-read][data-theme="dark"] {
+  --word-bg: 12 12 14; --word-now: var(--word-dark-a, 0); --wall-wash: linear-gradient(180deg, rgb(12 12 14 / .30), rgb(12 12 14 / .42));
+  --g-fill: rgb(34 32 32 / var(--card-dark-a, .46)); --g-fill-2: rgb(44 42 42 / max(.74, calc(var(--card-dark-a, .46) + .04)));
 }
 @media (prefers-color-scheme: light) {
   :root[data-wall]:not([data-theme]) { --text-2: #474747; --text-meta: #474747; }
-  :root[data-wall-dark]:not([data-theme]) {
-    --on-wall: #fff; --on-wall-2: #fff; --wall-halo: rgb(0 0 0 / .6); --wall-wash: linear-gradient(transparent, transparent);
-    --g-fill: rgb(255 255 255 / .74); --g-fill-2: rgb(255 255 255 / .84);
+  :root[data-wall-read]:not([data-theme]) {
+    --wall-wash: linear-gradient(transparent, transparent);
+    --g-fill: rgb(255 255 255 / var(--card-a, .42)); --g-fill-2: rgb(255 255 255 / max(.72, calc(var(--card-a, .42) + .1)));
+  }
+  :root[data-wall-dark]:not([data-theme]) { --on-wall: #fff; --on-wall-2: #fff; --word-bg: 12 12 14; --wall-halo: rgb(0 0 0 / .6); }
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-wall-read]:not([data-theme]) {
+    --word-bg: 12 12 14; --word-now: var(--word-dark-a, 0); --wall-wash: linear-gradient(180deg, rgb(12 12 14 / .30), rgb(12 12 14 / .42));
+    --g-fill: rgb(34 32 32 / var(--card-dark-a, .46)); --g-fill-2: rgb(44 42 42 / max(.74, calc(var(--card-dark-a, .46) + .04)));
   }
 }
 @media (prefers-contrast: more) { :root[data-wall][data-theme="light"], :root[data-wall]:not([data-theme]) { --text-2: var(--text); --text-meta: var(--text); } }
@@ -112,6 +126,11 @@ h3 { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--
 .ptitle { margin: 0; }
 /* 20 Dec 2026 (roadmap 59): a tight halo instead of a wide pale glow, so the picture around the words keeps its colours */
 .onwall, .calm.onwall, .sect, .shelfwrap > .muted { color: var(--on-wall); text-shadow: 0 1px 2px var(--wall-halo), 0 0 10px color-mix(in srgb, var(--wall-halo) 75%, transparent); }
+/* their own backing, only as strong as this picture needs */
+:root[data-wall-read] :is(.sect > *, .ptitle.onwall, .calm.onwall, .msg.onwall, .shelfwrap > .muted) {
+  background: rgb(var(--word-bg) / var(--word-now)); border-radius: var(--r-pill); padding: 3px 12px; justify-self: start; width: fit-content; }
+:root[data-wall-read] .sect { gap: 6px; align-items: center; margin-inline: -8px 0; }
+:root[data-wall-read] :is(.ptitle.onwall, .calm.onwall, .msg.onwall) { margin-inline-start: -12px; }
 .sect .linkbtn { color: inherit; text-shadow: inherit; } .sect .muted, .shelfwrap > .muted, .calm.onwall { color: var(--on-wall-2); }
 :root .sect :focus-visible { outline-color: var(--on-wall); }
 .card { padding: var(--s6); }
