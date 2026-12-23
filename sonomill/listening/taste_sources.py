@@ -1086,7 +1086,9 @@ def view(uid, cfg=None, now=None):
                      "pending": bool(s and (s.get("wanted_at") or 0) > (s.get("updated_at") or 0)),
                      "matched": (song_count(uid, source) if KIND[source] == "name" else s.get("matched", 0)) if s else 0,
                      "error": (s or {}).get("error", "")})
-    return {"level": d["level"], "levels": [{"id": k, "share": v} for k, v in LEVELS.items()], "sources": rows}
+    from sonomill.core import sounddata        # 23 Dec 2026: without it only Discovery uses these sources (recommend.py needs it)
+    return {"level": d["level"], "levels": [{"id": k, "share": v} for k, v in LEVELS.items()], "sources": rows,
+            "steers_mixes": sounddata.have()}
 
 
 def _said(s):
