@@ -172,10 +172,10 @@ def draw():
     glass(c, (660, 92, 1300, 492), 26, IMG / "dashboard-today.webp", pad=9)
     glass(c, (1312, 214, 1532, 654), 34, IMG / "listener-home.webp", pad=8)
     glass(c, (622, 356, 822, 756), 32, IMG / "listener-find.webp", pad=8)
-    headline(c, 64, 166, [("Daily mixes and".upper(), False), ("a home page".upper(), True), ("for everyone.".upper(), False)], 74)
+    headline(c, 64, 150, [("The all-in-one".upper(), False), ("companion for".upper(), True), ("Navidrome.".upper(), False)], 80)
     d = ImageDraw.Draw(c)
     sub = font("Manrope-var.woff2", 20, 600)
-    for i, line in enumerate(("Runs next to Navidrome on your own server.", "Each person's mixes come from what they play.")):
+    for i, line in enumerate(("Daily mixes from what you play, an account for", "everyone at home, and a server that backs itself up.")):
         d.text((px(64), px(440 + i * 30)), line, font=sub, fill=MUTE)
     x = 64
     for bold, rest in (("MIT", "open source"), ("CPU only", "works"), ("Docker,", "pipx or Windows")):

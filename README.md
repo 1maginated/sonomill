@@ -5,15 +5,14 @@
 
 # Sonomill
 
-**Daily mixes and a home page for everyone on your Navidrome server.**
-
 <p align="center">
-  <img src="docs/media/sonomill-banner.webp" width="880" alt="Sonomill, daily mixes and a home page for everyone, with demo data: the admin dashboard's Today page says music is up and everything is safe, and two phones show the listener page, Home with the song playing now and a Your week card, and Find a song listing four songs on the server">
+  <img src="docs/media/sonomill-banner.webp" width="880" alt="Sonomill, the all-in-one companion for Navidrome, with demo data: the admin dashboard's Today page says music is up and everything is safe, and two phones show the listener page, Home with the song playing now and a Your week card, and Find a song listing four songs on the server">
 </p>
 
-Sonomill runs next to [Navidrome](https://www.navidrome.org/). Everyone on your server gets daily mixes from what they play
-and their own home page, and you can fill the library from your own files or the playlists you follow. It's free and
-self-hosted, and you keep listening in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer and others).
+**Sonomill is the all-in-one companion for [Navidrome](https://www.navidrome.org/).** Everyone on your server gets daily
+mixes from what they play and their own home page, and you can fill the library from your own files or the playlists you
+follow. It's free and self-hosted, and you keep listening in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer
+and others).
 
 - **Mixes made from your own plays.** New ones every day for each person, without the loops, podcasts and hour-long mixes.
 - **A page for each listener.** They sign in with their Navidrome login to see their week, open their mixes, find a song or
@@ -24,8 +23,9 @@ self-hosted, and you keep listening in any Subsonic app (AmpSonic, Symfonium, pl
 It can also add songs from YouTube, SoundCloud and Bandcamp playlists you choose, using [yt-dlp](https://github.com/yt-dlp/yt-dlp).
 Each song gets proper tags, a square cover and lyrics. [Everything it does](docs/FEATURES.md) has the full list.
 
-> Built with a lot of help from Claude, an AI coding assistant. Every change goes in as a pull request that the author
-> reads and merges, with the test suite run on Windows and Linux each time. See [Status and contributing](#status-and-contributing).
+> Built with a lot of help from Claude, an AI coding assistant. Every change goes in as a pull request. The author reads its
+> summary, tries it on their own server and goes by the test suite, which runs on Windows and Linux each time. See
+> [Status and contributing](#status-and-contributing).
 
 ## Quick start
 
@@ -93,8 +93,9 @@ Sonomill is a personal project that grew into something shareable. Expect rough 
 something breaks. Common questions (legality, hardware, other tools, telemetry) are answered in [docs/FAQ.md](docs/FAQ.md), and
 [docs/PRIVACY.md](docs/PRIVACY.md) lists what each outside service sees.
 
-Sonomill was built with a lot of help from Claude, an AI coding assistant. The author reads and merges every pull
-request, and the test suite (about 2,000 tests) runs on Windows and Linux for each one; see [CONTRIBUTING.md](CONTRIBUTING.md). Design rules, the logo and brand assets live in [design-system/](design-system/README.md).
+Sonomill was built with a lot of help from Claude, an AI coding assistant. For each pull request
+the author reads the summary, tries it on their own server and goes by the test suite (about 2,000 tests), which runs on Windows
+and Linux; see [CONTRIBUTING.md](CONTRIBUTING.md). Design rules, the logo and brand assets live in [design-system/](design-system/README.md).
 Security problems: [SECURITY.md](SECURITY.md).
 
 ## License
