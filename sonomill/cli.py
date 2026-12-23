@@ -49,6 +49,8 @@ def doctor(home):
                 pass
         print("  %-8s %s" % (tool, p or "MISSING"))
         ok = ok and bool(p)
+    deno = shutil.which("deno", path=path)
+    print("  %-8s %s" % ("deno", deno or "missing (yt-dlp runs YouTube's scripts with it; some playlists won't download: pipx reinstall sonomill)"))
     restic = _which_tool("restic", path)
     print("  %-8s %s" % ("restic", restic or "MISSING"))
     ok = ok and bool(restic)

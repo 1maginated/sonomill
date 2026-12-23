@@ -53,11 +53,12 @@ python -m sonomill.cli setup --home "$HOME_DIR" --quiet
 
 # BUG-05 (7 Dec 2026): YouTube breaks old yt-dlp versions, and a rebuilt image reuses its cached pip layer. The scheduler
 # (the only container that downloads) keeps a current yt-dlp in the home volume, which the non-root user can write, and
-# puts it first on PATH. SONO_YTDLP_UPDATE=0 keeps the image's version. Offline or failed: the image's version is used.
+# puts it first on PATH, with the YouTube scripts of the same day and deno, which runs them. --no-deps: this folder goes ahead of
+# the image's packages, so nothing else may be in it. SONO_YTDLP_UPDATE=0 keeps the image's version. Offline or failed: the image's version is used.
 TOOLS="$HOME_DIR/.tools/yt-dlp"
 if [ "$1" = "scheduler" ] && [ "${SONO_YTDLP_UPDATE:-1}" = "1" ]; then
   if timeout 180 python -m pip install -q --disable-pip-version-check --no-warn-script-location --upgrade \
-       --target "$TOOLS.new" yt-dlp >/dev/null 2>&1 && PYTHONPATH="$TOOLS.new" python -m yt_dlp --version >/dev/null 2>&1; then
+       --no-deps --target "$TOOLS.new" yt-dlp yt-dlp-ejs deno >/dev/null 2>&1 && PYTHONPATH="$TOOLS.new" python -m yt_dlp --version >/dev/null 2>&1; then
     rm -rf "$TOOLS.old"; [ -d "$TOOLS" ] && mv "$TOOLS" "$TOOLS.old"; mv "$TOOLS.new" "$TOOLS"; rm -rf "$TOOLS.old"
   else
     rm -rf "$TOOLS.new"
