@@ -9,7 +9,7 @@ import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { section, bodyOf, subOf, waiting, unavailable } from '../ui/sections.js';
 
-const URL_ACT = '/api/action/startup/set';
+const URL_ACT = '/api/action/startup/set', URL_SHORT = '/api/action/startup/shortcuts';
 const HOW = { windows: 'Windows scheduled task', systemd: 'systemd user service', docker: 'Docker', tasks: 'scheduled tasks', git: 'git checkout' };
 
 async function setOn(on) {
@@ -26,12 +26,13 @@ async function setOn(on) {
   }
 }
 
-function bodyHtml(d) {
+export function bodyHtml(d) {
   const lead = `<p>${codeText(d.sentence || '')}</p>`;
   if (!d.can_switch) return lead;
   return `<div class="set-split">${lead}<label class="cs-check"><input type="checkbox" id="st-on" ${d.on ? 'checked' : ''}> <span><b>Start Sonomill with this PC</b><small>${d.on
     ? 'On. Switch off to start it yourself with sonomill run.'
-    : 'Off. Sonomill stops when this PC restarts, until you start it again.'}</small></span></label></div>`;
+    : 'Off. Sonomill stops when this PC restarts, until you start it again.'}</small></span></label>${d.how === 'windows' && d.shortcuts != null
+    ? `<label class="cs-check"><input type="checkbox" id="st-short" ${d.shortcuts ? 'checked' : ''}> <span><b>Sonomill icon on the desktop and in the Start menu</b><small>It opens this dashboard, and starts Sonomill first if it's off.</small></span></label>` : ''}</div>`;
 }
 
 export function mount(root) {
@@ -53,9 +54,9 @@ export function mount(root) {
   };
   const change = async e => {
     const t = e.target;
-    if (t.id !== 'st-on' || busy) return;
+    if ((t.id !== 'st-on' && t.id !== 'st-short') || busy) return;
     busy = true; t.disabled = true;
-    try { const r = await setOn(t.checked); if (r) toast(r.message || 'Saved'); }
+    try { const r = await (t.id === 'st-short' ? post(URL_SHORT, { on: t.checked }) : setOn(t.checked)); if (r) toast(r.message || 'Saved'); }
     catch (err) { toast('Not changed: ' + ((err.data && err.data.error) || err.message || err)); }
     finally { busy = false; if (!gone) load(); }
   };

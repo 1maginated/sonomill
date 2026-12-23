@@ -1,0 +1,2 @@
+- **pipx on Windows:** "Start with this PC" no longer stops after 3 days, and also works on battery. Those are Windows' defaults for a scheduled task, and Sonomill now sets its own. A task from an older version is repaired the next time you run `sonomill upgrade` or `sonomill run`; if Windows refuses, Settings > Startup and Get started say what to do.
+- "Start with this PC" on Windows runs without a console window. Closing that window used to stop Sonomill. If Sonomill ever stops with an error, it now starts again by itself.

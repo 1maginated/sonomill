@@ -72,8 +72,8 @@ class Switch(unittest.TestCase):
         run = Runner({"schtasks": (0, "SUCCESS")})
         ok, out = startup.switch("C:/Users/a/Sonomill", True, run=run, nt=True)
         self.assertTrue(ok)
-        self.assertEqual(run.calls[0][:6], ["schtasks", "/Create", "/F", "/SC", "ONLOGON", "/RL"])
-        self.assertIn("run --home", run.calls[0][run.calls[0].index("/TR") + 1])
+        self.assertEqual(run.calls[0][:6], ["schtasks", "/Create", "/F", "/TN", "Sonomill", "/XML"])
+        self.assertFalse(Path(run.calls[0][6]).exists(), "the description file is gone afterwards")
         ok, _ = startup.switch("C:/Users/a/Sonomill", False, run=run, nt=True)
         self.assertEqual(run.calls[1], ["schtasks", "/Delete", "/F", "/TN", "Sonomill"])
 
@@ -81,6 +81,7 @@ class Switch(unittest.TestCase):
         ok, out = startup.switch("C:/Users/a/Sonomill", True, run=Runner({"schtasks": (1, "ERROR: Access is denied.")}), nt=True)
         self.assertFalse(ok)
         self.assertIn("Access is denied", out)
+        self.assertIn("as administrator", out)
 
     def test_the_cli_prints_and_calls_as_before(self):
         calls, said = [], []
@@ -133,6 +134,16 @@ class Panel(unittest.TestCase):
         code, r = P.act("set", {"on": True, "confirmed": True}, ctx)
         self.assertEqual((code, r["on"], self.switched), (200, True, [True]))
         self.assertEqual(P.act("set", {"on": True}, Ctx())[1]["changed"], False)     # already on: no question
+
+    def test_the_icon_is_a_switch_of_its_own(self):
+        from sonomill.ops import background
+        with mock.patch.object(background, "shortcuts", return_value=(True, "made")) as made, mock.patch.object(background, "has_shortcuts", return_value=False):
+            self.assertIs(P.get()["data"]["shortcuts"], False)
+            self.assertEqual(P.act("shortcuts", {"on": True}, Ctx()), (200, {"ok": True, "message": "made"}))
+        self.assertIs(made.call_args.args[1], True)
+        self.assertEqual(self.switched, [], "the sign-in task is not touched")
+        with mock.patch.object(startup, "status", lambda home, **k: {"how": "systemd", "can_switch": True, "on": False, "sentence": "", "title": ""}):
+            self.assertEqual(P.act("shortcuts", {"on": True}, Ctx())[0], 400)
 
     def test_refusals(self):
         self.assertEqual(P.act("set", {"on": "yes"}, Ctx())[0], 400)

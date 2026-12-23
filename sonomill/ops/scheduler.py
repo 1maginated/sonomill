@@ -56,6 +56,7 @@ RUN_NOW = ("library-sync", "backup")     # 21 Dec 2026: Get started's Back up no
 # left alone: a running one finishes, and the scheduler itself keeps going. A request older than RESTART_MAX_AGE_S is dropped.
 RESTART_FILE = sonopaths.DIGEST / "restart-request.json"
 RESTART_MAX_AGE_S = 3600
+STOP_FILE = sonopaths.DIGEST / "stop-request.json"
 LOG_DIR = sonopaths.DIGEST / "scheduler"
 IS_WIN = os.name == "nt"
 MISFIRE_GRACE = 3600
@@ -581,6 +582,28 @@ def take_restart(path=None, now=None):
     return req if 0 <= now - at <= RESTART_MAX_AGE_S else None
 
 
+def request_stop(by="", path=None, now=None):
+    """Ask the running Sonomill to stop altogether: the dashboard's Stop button and `sonomill stop` (23 Dec 2026)."""
+    return request_restart(by, path or STOP_FILE, now)
+
+
+def take_stop(path=None, now=None):
+    """A stop request -> {"by", "at"} or None. run() drops one left from before it started."""
+    f = Path(path) if path else STOP_FILE
+    return take_restart(f, now) if f.exists() else None
+
+
+def alive(st=None, now=None):
+    """Is a scheduler that runs the services at work? Its heartbeat is at most 3 minutes old and it didn't say it stopped."""
+    st = (read_status() or {}) if st is None else st
+    s = (st.get("jobs") or {}).get("_scheduler") or {}
+    try:
+        age = ((_dt.datetime.now() if now is None else now) - _dt.datetime.fromisoformat(str(s.get("heartbeat")))).total_seconds()
+    except (TypeError, ValueError):
+        return False
+    return bool(st.get("services")) and age <= 180 and s.get("state") != "stopped"
+
+
 def read_status():
     try:
         return json.loads(STATUS_FILE.read_text(encoding="utf-8"))
@@ -871,14 +894,20 @@ class Scheduler:
         print("scheduler: %d jobs loaded (%s)" % (len(self.jobs), ", ".join(sorted(self.jobs))), flush=True)
         if "dashboard" in self.service_threads:
             threading.Thread(target=self._announce, name="announce", daemon=True).start()
+        take_stop()                                    # one left from before this start
         while not self.stop.is_set():
             self.stop.wait(1)
+            if self.services and not self.stop.is_set() and take_stop():
+                print("scheduler: stopping, asked for from the dashboard or the command line", flush=True)
+                self.stop.wait(2)                      # let the dashboard finish answering the press
+                self.stop.set()
         print("scheduler: stopping", flush=True)
         self.sched.shutdown(wait=False)
         for t, halt, _ in self.service_threads.values():
             halt.set()
         for t, halt, _ in self.service_threads.values():
             t.join(15)
+        set_status("_scheduler", state="stopped", stopped=_now())
         return 0
 
 

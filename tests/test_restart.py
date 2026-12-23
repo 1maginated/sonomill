@@ -161,6 +161,23 @@ class Panel(unittest.TestCase):
             code, body = self.P.act("restart", {}, Ctx())
         self.assertEqual((code, body["error"]), (409, "Restart it by hand."))
 
+    def test_stop_asks_first_and_says_how_to_start_again(self):
+        """23 Dec 2026: without a window there is nothing to close, so the card can stop Sonomill."""
+        c = Ctx()
+        with mock.patch.object(R, "can_stop", return_value={"ok": True, "text": "To start it again, run sonomill start."}), \
+                mock.patch.object(scheduler, "request_stop") as req, mock.patch.object(R, "route", return_value={"how": "scheduler", "why": ""}):
+            code, body = self.P.act("stop", {}, c)
+            items = [i["id"] for b in self.P.get()["blocks"] if b["type"] == "actions" for i in b["items"]]
+        self.assertEqual((code, items), (200, ["restart", "stop"]))
+        self.assertIn("sonomill start", c.asked[0])
+        req.assert_called_once_with(by="milique")
+        with mock.patch.object(R, "can_stop", return_value={"ok": False, "text": "docker compose stop"}), mock.patch.object(scheduler, "request_stop") as req:
+            self.assertEqual(self.P.act("stop", {}, Ctx())[0], 409)
+        far = Ctx()
+        far.proxied = False
+        self.assertEqual(self.P.act("stop", {}, far)[0], 403)
+        req.assert_not_called()
+
     def test_button_only_when_something_can_restart(self):
         with mock.patch.object(R, "route", return_value={"how": None, "why": "by hand"}), \
              mock.patch.object(R, "last", return_value=None):
