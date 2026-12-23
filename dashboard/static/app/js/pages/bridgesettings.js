@@ -23,10 +23,12 @@ async function connect() {
   }
 }
 
-function bodyHtml(d) {
+export function bodyHtml(d) {
   const out = [`<p>${esc(d.sentence || '')}</p>`];
   if (d.state === 'on') {
-    out.push(`<p class="muted">Instant Mix in apps that ask Navidrome for similar songs also needs Sonomill first in Navidrome's agents: <code>${esc(d.agents_line || '')}</code> in navidrome.toml, then restart Navidrome.</p>`);
+    const m = d.instant_mix || {};                   // whether Navidrome really asks Sonomill, and what to do when it doesn't
+    if (m.sentence) out.push(`<p>${esc(m.sentence)}</p>`);
+    if (m.how) out.push(`<p class="muted">${esc(m.how)}</p><p><code>${esc(m.code || '')}</code></p>`);
   }
   if (d.event_url && CAN_CONNECT.includes(d.state)) {
     out.push(`<p class="muted">Navidrome will send plays to <code>${esc(d.event_url)}</code>.</p>`);

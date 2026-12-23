@@ -33,6 +33,7 @@ import re
 import secrets
 import shutil
 import sys
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -48,7 +49,11 @@ STATUS_REL = ("digest", "listen-receiver-status.json")
 RECEIVER_PORT = 8766
 MIN_VERSION = (0, 64)
 OURS = ("event_url", "similar_url", "auth_token")
-AGENTS_LINE = 'Agents = "sonomill,deezer,lastfm,listenbrainz"'
+AGENTS = "sonomill,deezer,lastfm,listenbrainz"        # docker-compose.yml sets the same (SONO_ND_AGENTS)
+AGENTS_LINE = 'Agents = "%s"' % AGENTS
+INSTANT_MIX_REL = ("digest", "instant-mix.json")       # written by listen_receiver.py
+FRESH_S = 30 * 86400
+RECREATE = "docker compose up -d --no-deps navidrome"  # a restart keeps the old environment
 
 
 def _paths():
@@ -194,6 +199,42 @@ def _events_on():
         return True
 
 
+def instant_mix(nav, docker, now=None) -> dict:
+    """Does Sonomill really answer Instant Mix? {"works", "sentence", "how": [step, ...], "code"}. Navidrome only asks when
+    "sonomill" is in its agents, and it says nothing when it isn't, so this goes by the last time it asked."""
+    now = time.time() if now is None else now
+    try:
+        d = json.loads(Path(nav).joinpath(*INSTANT_MIX_REL).read_text(encoding="utf-8"))
+        asked, answered = float(d.get("asked") or 0), float(d.get("answered") or 0)
+    except (OSError, ValueError, TypeError, AttributeError):
+        asked = answered = 0.0
+    if answered and now - answered <= FRESH_S:
+        return {"works": True, "how": "", "code": "",
+                "sentence": "Instant Mix uses Sonomill's picks. Navidrome last got some %s." % _ago(now - answered)}
+    if asked and now - asked <= FRESH_S:
+        return {"works": False, "how": "", "code": "",
+                "sentence": "Navidrome asks Sonomill for Instant Mix songs (last %s), but Sonomill had none to give. It can "
+                            "only answer for songs whose sound it has analysed." % _ago(now - asked)}
+    sentence = "Navidrome hasn't asked Sonomill for Instant Mix songs%s. Start an Instant Mix in your player, then look here again." % (
+        " in the last month" if asked else " yet")
+    if docker:
+        return {"works": False, "sentence": sentence, "code": RECREATE,
+                "how": "If this doesn't change, Navidrome's container was made before Sonomill was one of its sources. Make it again from "
+                       "the folder that holds docker-compose.yml; your music and accounts stay. If .env has SONO_ND_AGENTS, sonomill "
+                       "has to be first in it. A Navidrome with a compose file of its own needs ND_AGENTS=%s there." % AGENTS}
+    return {"works": False, "sentence": sentence, "code": AGENTS_LINE,
+            "how": "If this doesn't change, put the line below in navidrome.toml and restart Navidrome. If only Navidrome runs in Docker, with "
+                   "Sonomill's docker-compose.yml, run  %s  in its folder instead. With a compose file of your own, first add "
+                   "ND_AGENTS=%s to it." % (RECREATE, AGENTS)}
+
+
+def _ago(s) -> str:
+    for n, word in ((86400, "day"), (3600, "hour"), (60, "minute")):
+        if s >= n:
+            return "%d %s%s ago" % (s // n, word, "" if s // n == 1 else "s")
+    return "just now"
+
+
 def status(api=None, nav=None, nd_data=None, env=None, version=None) -> dict:
     """What the Bridge looks like right now. Reads only (the token file is not made here)."""
     sp = _paths()
@@ -203,7 +244,7 @@ def status(api=None, nav=None, nd_data=None, env=None, version=None) -> dict:
     ship = shipped_file(nav)
     out = {"state": "unknown", "docker": docker, "shipped": bool(ship), "copied": False, "listed": False, "enabled": False,
            "connected": False, "all_users": False, "events_on": _events_on(), "plugins_folder": str(plugins_folder(nd_data)),
-           "agents_line": AGENTS_LINE, "version": "", "event_url": "", "similar_url": ""}
+           "instant_mix": instant_mix(nav, docker), "version": "", "event_url": "", "similar_url": ""}
     want = wanted(nav, plugin_token(nav, create=False), env, getattr(sp, "TAILSCALE_IP", "127.0.0.1"))
     out["event_url"], out["similar_url"] = want["event_url"], want["similar_url"]
     ship_sha = sha256(ship) if ship else ""

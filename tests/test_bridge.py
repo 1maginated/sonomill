@@ -243,5 +243,45 @@ class GetStarted(unittest.TestCase):
         self.assertEqual(out["bridge"]["status"], "later")
 
 
+class InstantMix(Base):
+    """23 Dec 2026: Navidrome only asks Sonomill for Instant Mix when "sonomill" is one of its agents, and says nothing when it isn't."""
+    NOW = 1_800_000_000
+
+    def ask(self, docker=False, **row):
+        f = self.nav / "digest" / "instant-mix.json"
+        f.parent.mkdir(exist_ok=True)
+        f.write_text(json.dumps(row), encoding="utf-8") if row else f.unlink(missing_ok=True)
+        return bridge.instant_mix(self.nav, docker, now=self.NOW)
+
+    def test_says_whether_navidrome_really_asks(self):
+        good = self.ask(asked=self.NOW - 100, answered=self.NOW - 7300, songs=20)
+        self.assertEqual((good["works"], good["how"]), (True, ""))
+        self.assertIn("2 hours ago", good["sentence"])
+        empty = self.ask(asked=self.NOW - 100)
+        self.assertEqual((empty["works"], empty["how"]), (False, ""))
+        self.assertIn("1 minute ago", empty["sentence"])
+        for row in ({}, {"asked": self.NOW - 40 * 86400, "answered": self.NOW - 40 * 86400}, {"asked": "x"}):
+            never = self.ask(**row)
+            self.assertFalse(never["works"])
+            self.assertEqual(never["code"], bridge.AGENTS_LINE)
+
+    def test_docker_gets_its_own_way(self):
+        d = self.ask(docker=True)
+        self.assertEqual(d["code"], "docker compose up -d --no-deps navidrome")
+        self.assertNotIn("navidrome.toml", d["how"])
+        self.assertIn("ND_AGENTS=" + bridge.AGENTS, d["how"])
+
+    def test_docker_installs_ask_sonomill_first(self):
+        compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertIn('ND_AGENTS: "${SONO_ND_AGENTS:-%s}"' % bridge.AGENTS, compose)
+        self.assertTrue(bridge.AGENTS.startswith("sonomill,"))
+        self.assertIn("SONO_ND_AGENTS=" + bridge.AGENTS, (ROOT / ".env.example").read_text(encoding="utf-8"))
+
+    def test_the_status_carries_it(self):
+        api = FakeNavidrome(self.nd / "plugins")
+        self.connect(api)
+        self.assertIn("hasn't asked", self.status(api)["instant_mix"]["sentence"])
+
+
 if __name__ == "__main__":
     unittest.main()

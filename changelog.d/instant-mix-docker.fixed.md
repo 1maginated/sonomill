@@ -1,0 +1,2 @@
+- **Docker:** Instant Mix uses Sonomill's picks. Navidrome was never told to ask Sonomill, and nothing said so. After the update, run `docker compose up -d --no-deps navidrome` once in the folder that holds `docker-compose.yml`; a restart isn't enough.
+- Settings > Navidrome plugin says whether Navidrome really asks Sonomill for Instant Mix, and when it last did.
