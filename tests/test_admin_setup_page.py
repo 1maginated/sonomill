@@ -79,9 +79,19 @@ class GuidePage(unittest.TestCase):
         h = self.html(status())
         self.assertIn("0<span> of 4</span>", h)
         self.assertIn("Next: This is me.", h)
-        self.assertEqual(h.count('class="sg-step"'), 11)   # four needed, seven recommended (48g step 4: Tidy file names; 64: Start with this PC)
+        self.assertEqual(h.count('class="sg-step"'), 12)   # four needed, eight recommended (48g step 4: Tidy file names; 64: Start with this PC; 81: YouTube plays)
         self.assertEqual(h.count('class="sg-later"'), 7)   # 65 A2 (21 Dec): Get albums with Lidarr; 51 step 2: the plugin
         self.assertIn("stay red until the first sync", h)
+
+    def test_the_youtube_step_opens_the_steps_on_the_listener_page(self):
+        page = {"enabled": True, "host": "0.0.0.0", "port": 4541, "public_url": "https://m.example.com/sonomill"}
+        proxied = {"home": "/sonomill/", "hidePages": [], "hideTabs": {}}
+        self.assertIn('href="/sonomill/?youtube"', self.html(dict(status(), listener_page=page), admin=proxied))
+        loop = dict(page, host="127.0.0.1")          # this dashboard is open somewhere else: the public address
+        self.assertIn('href="https://m.example.com/sonomill/?youtube"', self.html(dict(status(), listener_page=loop)))
+        off = self.html(dict(status(), listener_page=dict(page, enabled=False)))
+        self.assertNotIn("?youtube", off)            # no page to open: the step still opens People
+        self.assertIn("Open People", off)
 
     def test_status_is_written_not_only_drawn(self):
         h = self.html(status(done=("me",), skipped=("alerts",)))
