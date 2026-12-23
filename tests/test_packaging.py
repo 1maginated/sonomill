@@ -283,8 +283,13 @@ class RepoFilesTest(unittest.TestCase):
         # BUG-05 (7 Dec 2026): yt-dlp updates go to the home volume (writable by the non-root user), never into the image
         entry = (REPO / "docker" / "entrypoint.sh").read_text(encoding="utf-8")
         self.assertIn("SONO_YTDLP_UPDATE", text)
-        self.assertIn('--target "$TOOLS.new" yt-dlp', entry)
+        self.assertIn('--no-deps --target "$TOOLS.new" yt-dlp yt-dlp-ejs deno', entry)
         self.assertIn('PATH="$TOOLS/bin:$PATH"', entry)
+
+    def test_yt_dlp_comes_with_what_it_needs_for_youtube(self):
+        # 23 Dec 2026: the plain package has neither its YouTube scripts nor a program to run them
+        for name in ("pyproject.toml", "Dockerfile"):
+            self.assertIn('"yt-dlp[default,deno]>=', (REPO / name).read_text(encoding="utf-8"), name)
 
     def test_new_folders_are_handed_to_the_container_user(self):
         # G3a (9 Dec 2026): on Linux, Docker creates missing bind folders as root; init-folders hands them to PUID:PGID

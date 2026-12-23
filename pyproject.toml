@@ -28,8 +28,10 @@ dependencies = [
   "smartcrop==0.6.0",
   "tzdata==2026.6",
   "ytmusicapi==1.12.4",
-  # Not pinned: YouTube breaks old yt-dlp versions. Upgrade with  pipx upgrade sonomill  (or  pipx runpip sonomill install -U yt-dlp).
-  "yt-dlp>=2026.8.19",
+  # Not pinned: YouTube breaks old yt-dlp versions. Upgrade with  pipx upgrade sonomill  (or  pipx runpip sonomill install -U "yt-dlp[default,deno]").
+  # default brings yt-dlp's YouTube scripts (yt-dlp-ejs), deno the program that runs them. Without both yt-dlp finds fewer formats,
+  # and may find none for playlists read with a login (23 Dec 2026).
+  "yt-dlp[default,deno]>=2026.8.19",
 ]
 
 [project.scripts]

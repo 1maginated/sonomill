@@ -56,6 +56,13 @@ class DoctorBackupToolsTest(unittest.TestCase):
         self.assertIn("restic   restic", output)
         self.assertIn("rclone   rclone", output)
 
+    def test_deno_is_named_but_not_required(self):
+        tools = {name: name for name in ("ffmpeg", "ffprobe", "yt-dlp", "restic", "rclone")}
+        result, output = self._doctor("", tools)
+        self.assertEqual(result, 0)
+        self.assertIn("deno     missing", output)
+        self.assertIn("deno     deno", self._doctor("", dict(tools, deno="deno"))[1])
+
 
 class FirstRunGuidanceTest(unittest.TestCase):
     def test_setup_preserves_existing_navidrome_library_guidance(self):

@@ -240,4 +240,5 @@ simply checked again.
 ## Keeping yt-dlp current
 
 YouTube breaks old yt-dlp versions often. Docker updates it each time the scheduler starts. On Windows:
-`winget upgrade yt-dlp.yt-dlp`. With pipx: `pipx upgrade yt-dlp` if you installed it that way.
+`winget upgrade yt-dlp.yt-dlp`. With pipx: `pipx runpip sonomill install -U "yt-dlp[default,deno]"` (Sonomill uses the copy in its own
+folder before any other).
