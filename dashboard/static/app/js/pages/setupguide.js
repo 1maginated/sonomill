@@ -55,6 +55,13 @@ function playlistForm() {
       <label class="sg-lab" for="sg-pl-name">Name <span class="sg-opt">(optional)</span></label>
       <input class="inp plain" id="sg-pl-name" name="name" maxlength="60" autocomplete="off">
       <p class="sx-foot">Any playlist works. You can add more later on Listeners &gt; People.</p>
+      <details class="more-d"><summary>My playlist is on Spotify</summary>
+        <ol class="sx-foot">
+          <li>Make a free account at <a href="https://soundiiz.com/" target="_blank" rel="noopener noreferrer">Soundiiz</a> and connect Spotify and YouTube Music there. Spotify Premium isn't needed.</li>
+          <li>Choose Sync. Pick your playlist, a new YouTube Music playlist, "replace" and daily.</li>
+          <li>In YouTube Music, set the new playlist to Unlisted, copy its link and paste it above.</li>
+        </ol>
+        <p class="sx-foot">The free plan keeps one playlist of up to 200 songs in step.</p></details>
       <div class="sg-acts"><button type="submit" class="btn pri sm">Add playlist</button></div></form>`;
 }
 

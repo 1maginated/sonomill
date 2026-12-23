@@ -83,7 +83,7 @@ The first page a listener sees after signing in. `sonoweb/mydash.py` (data) + `s
 
     GET  /api/home                -> stats, taste, mixes, discovery, sources, prefs (each part on its own; a broken file shows "unavailable" on that card only)
     POST /api/home/prefs          {discovery, discovery_per_week, onboarding_pool}
-    POST /api/home/source/add     {platform: youtube|soundcloud|bandcamp, link, name}
+    POST /api/home/source/add     {platform: youtube|spotify|soundcloud|bandcamp|deezer, link, name}
     POST /api/home/source/remove  {id}
 
 - Stats come from the listener's own nightly digest (`users.state_dir(uid)/digest.json`, browser plays included), taste from `taste-profile.json` ("New in your rotation" = burst clusters), Discovery from `discovery/trial-mix.tsv` and `state.json`, mixes from their own Navidrome playlists (getPlaylists also returns other people's public lists; those are dropped by owner).

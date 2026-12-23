@@ -38,6 +38,10 @@ PLATFORMS = {
     "deezer": ("Deezer", re.compile(r"^https://(www\.)?deezer\.com/([a-z]{2}(-[a-z]{2})?/)?playlist/\d{1,15}/?(\?[A-Za-z0-9_=&.-]*)?$"),
                "a public Deezer playlist link like https://www.deezer.com/playlist/1234567890"),
 }
+# 23 Dec 2026 (roadmap item 52 step 2): Spotify is a choice in the form, not a platform. Spotify lets no free app read a
+# playlist, so the listener has a transfer service copy it to YouTube Music and adds the copy; it is stored and read as a
+# YouTube playlist, with "via": "spotify" so the card can say where it really comes from.
+VIA = {"spotify": ("Spotify (through YouTube)", "Spotify, through YouTube")}
 POOLS = ("default", "shared", "own")
 TEMPO_CHOICES = ("default", "mixed", "fewer", "none")   # 9 Dec 2026 (roadmap item 15): Slowed / Sped Up songs in my mixes
 VIDEO_CHOICES = ("never", "list", "mixed")              # 18 Dec 2026 (roadmap 48i step 2): long YouTube mixes (mixlist.py)
@@ -416,16 +420,32 @@ def sources(uid):
             state = "ok" if ago < 36 * 3600 else "warn"
             songs = int(m["count"]) if isinstance(m.get("count"), int) else len(ids)
             text = "Last read %s, %d songs." % (_ago(ago), songs)
+            if ago > PROBLEM_AFTER_S and _problem(sm, m):    # one failed read in between isn't worth a word
+                state, text = "warn", text + " " + _problem(sm, m)
+        elif _problem(sm, m):                                # 23 Dec 2026: a private playlist used to say "waiting" for good
+            state, text = "bad", _problem(sm, m)
         else:
             state, text = "waiting", "Waiting for the first read (every few minutes)."
         if not locked and sm and ids and supported and hasattr(sm, "_on_disk"):
             from sonomill.listening import listenstats
             on_disk = listenstats.on_disk(sm, ids)
-        out.append({"id": sid, "platform": plat, "platform_name": PLATFORMS.get(plat, (plat,))[0],
+        out.append({"id": sid, "platform": plat,
+                    "platform_name": VIA[s["via"]][1] if s.get("via") in VIA else PLATFORMS.get(plat, (plat,))[0],
                     "name": s.get("name") or {"main": "Main playlist", "gym": "Gym"}.get(s.get("role"), sid),
                     "role": s.get("role"), "songs": songs, "downloaded": on_disk,
                     "state": state, "text": text, "removable": True, "main_sync": locked})
     return out
+
+
+PROBLEM_AFTER_S = 6 * 3600
+
+
+def _problem(sm, m):
+    """Why the newest read failed, in plain words, or "" (sources.note_problem writes it, an accepted read clears it)."""
+    p = m.get("problem")
+    if not isinstance(p, dict) or not hasattr(sm, "problem_text"):
+        return ""
+    return sm.problem_text(p.get("why"))
 
 
 def _ago(s):
@@ -470,8 +490,11 @@ def add_source(uid, platform, link, name, dry=False):
     cfg = S.dash()
     if not cfg["self_sources"]:
         raise ValueError("Adding playlists yourself is switched off on this server. Ask the admin.")
+    via = platform if platform in VIA else ""
+    if via:
+        platform = "youtube"
     if platform not in PLATFORMS:
-        raise ValueError("Pick YouTube, SoundCloud, Bandcamp or Deezer.")
+        raise ValueError("Pick YouTube, Spotify, SoundCloud, Bandcamp or Deezer.")
     label, rx, hint = PLATFORMS[platform]
     link = str(link or "").strip()
     if not rx.match(link):
@@ -480,6 +503,9 @@ def add_source(uid, platform, link, name, dry=False):
             svc = playlist_sync.parse_link(link)[0]
         except Exception:
             svc = None
+        if svc == "spotify":
+            raise ValueError("That's the Spotify link. Paste the link of the copy on YouTube Music instead." if via else
+                             playlist_sync.NOT_YET[svc] + " Pick Spotify under Where from for the steps.")
         if svc in getattr(playlist_sync, "NOT_YET", {}):
             raise ValueError(playlist_sync.NOT_YET[svc] + " Deezer playlists work today.")
         raise ValueError("Use %s." % hint)
@@ -515,6 +541,7 @@ def add_source(uid, platform, link, name, dry=False):
         import sonopaths
         if any(f.stem.lower() == shown.lower() for f in Path(str(sonopaths.LIB)).glob("*.m3u8")):
             raise ValueError("A list called %s already exists in your library. Pick another name." % shown)
+    reads = platform in getattr(sm, "PLATFORMS", {})          # 23 Dec 2026: Deezer said "once the sync is on" though it is read
     if dry:
         if owner_yt:
             return ("Add '%s'? From the next 8-minute syncs it is read with your YouTube cookies (a few songs per run), its "
@@ -522,14 +549,20 @@ def add_source(uid, platform, link, name, dry=False):
         if platform == "youtube":
             return ("Add '%s'? Sonomill reads it every few minutes and downloads a few new songs each time into your library. "
                     "It must be public or unlisted." % name)
+        if reads:
+            return ("Add '%s'? Sonomill reads its song list every few minutes, finds each song on YouTube Music and downloads a "
+                    "few new ones each time. It must be public." % name)
         return "Save '%s'? %s playlists are read once the server's %s sync is on for listeners." % (name, label, label)
     sec.setdefault(uid, {}).setdefault("sources", {})[sid] = link      # the link first, so a source never exists without one
     A._save(u.SECRETS, sec, True, "source %s for %s (listener page)" % (sid, uid))
-    srcs.append({"platform": platform, "id": sid, "role": "extra", "cookies": owner_yt, "name": name})
+    srcs.append(dict({"platform": platform, "id": sid, "role": "extra", "cookies": owner_yt, "name": name},
+                     **({"via": via} if via else {})))
     A._save(u.CONFIG, raw, True, "add source %s for %s (listener page)" % (sid, uid))
     _fresh()
     if platform == "youtube":
         return "Added %s. It's read within a few minutes, then its songs arrive a few at a time." % name
+    if reads:
+        return "Saved %s. It's read within a few minutes, then its songs arrive a few at a time." % name
     return "Saved %s. %s playlists are read once the server's %s sync is on for listeners." % (name, label, label)
 
 
@@ -789,5 +822,6 @@ def overview(user, sub=None, timing=None, wait=None):
     if behind:
         out["late"] = behind
     out["platforms"] = [{"id": k, "name": v[0]} for k, v in PLATFORMS.items()]
+    out["platforms"][1:1] = [{"id": k, "name": v[0]} for k, v in VIA.items()]
     out["self_sources"] = S.dash()["self_sources"]
     return out

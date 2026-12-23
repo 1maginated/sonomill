@@ -407,6 +407,7 @@ def accept(uid, sid, ids, dry=False, playable=None):
     else:
         note = "accepted %d ids (was %d)" % (len(ids), len(old))
     m.pop("short_count", None)
+    m.pop("problem", None)
     m.update(accepted=int(time.time()), count=len(ids) if playable is None else int(playable), count_all=len(ids))
     m.setdefault("first_accepted", m["accepted"])      # 21 Nov 2026: the listener's start, for the first-days ramp
     if not dry:
@@ -426,6 +427,34 @@ def _write(uid, sid, ids, m):
     replace_retry(tmp, p_meta)
 
 
+def note_problem(uid, sid, why, dry=False):
+    """23 Dec 2026 (roadmap 52): keep why a read failed ("problem" in the source's meta), so the playlist's card can say it
+    instead of "waiting" for good. The next accepted read clears it (accept)."""
+    if dry:
+        return
+    m = meta(uid, sid)
+    m["problem"] = {"at": int(time.time()), "why": re.sub(r"\b[A-Z]{2}[A-Za-z0-9_-]{10,}", "(playlist)", str(why or ""))[:200]}   # links stay in users.secrets.json
+    try:
+        _write(uid, sid, None, m)
+    except OSError:
+        pass
+
+
+def problem_text(why):
+    """A failed read in plain words, for the person whose playlist it is."""
+    w = str(why or "")
+    low = w.lower()
+    if low.startswith("deezer "):                  # playlist_sync's own reasons are plain already
+        return w
+    if ytwait.is_bot_check(w):
+        return "YouTube is refusing this server right now. It's tried again by itself."
+    if "does not exist" in low or "private" in low or "unviewable" in low:
+        return "YouTube doesn't show this playlist to others. Set it to Unlisted or Public in YouTube Music, and it's read within a few minutes."
+    if low.startswith("no ids") and "error" not in low:
+        return "The playlist is empty so far. It's read again every few minutes."
+    return "The last read failed. It's tried again every few minutes."
+
+
 def refresh(uid, dry=False, log=print):
     """Read and accept every source of one user that goes by its accepted reads (own_sources).
     -> {source id: (accepted, playable ids, note)}."""
@@ -437,6 +466,8 @@ def refresh(uid, dry=False, log=print):
             out[sid] = (False, [], "no link or unknown platform"); log("  %s/%s: no link or unknown platform" % (uid, sid)); continue
         all_ids, playable, why = obj.read()
         ok, note = accept(uid, sid, all_ids, dry=dry, playable=len(playable)) if all_ids else (False, why)
+        if not all_ids:
+            note_problem(uid, sid, why, dry=dry)
         out[sid] = (ok, playable, note)
         log("  %s/%s: %s" % (uid, sid, note))
     return out

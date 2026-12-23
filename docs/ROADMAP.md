@@ -850,8 +850,9 @@ with any check still to run on the server named.
     step like a YouTube playlist. Get started (44) offers it once built. Done when a Spotify playlist stays in step in
     Navidrome. (Should)
     **Step 1 built** (18 Dec): public Deezer playlists, matched to YouTube Music songs (`sonomill/ops/playlist_sync.py`).
-    Spotify now reads a playlist only for a signed-in listener, so step 2 (a Spotify sign-in per listener) and step 3
-    (Tidal, Apple Music) wait for the owner's answers in docs/designs/playlist-sync-52.md.
+    **Step 2 built** (23 Dec): Spotify playlists as a copy on YouTube Music that a free transfer service keeps in step, with
+    the steps on the listener page and in Get started; no Premium and no key. A real Spotify account is untried. Step 3
+    (Tidal, Apple Music) waits for the owner's answer in docs/designs/playlist-sync-52.md.
 53. Follow an artist, get new releases: Sonomill checks MusicBrainz for new releases and fetches them, with an option to
     fill in the whole discography. Done when a new album from a followed artist arrives by itself. (Should)
     **Step 1 built** (18 Dec): follow by MusicBrainz id and list new albums, EPs and singles

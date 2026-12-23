@@ -202,10 +202,24 @@
     const seen = typeof ME !== "undefined" && ME && ME.admins_see_titles ? `<p class="small muted">The server's admins can see the titles of the songs in your library.</p>` : "";
     return body + seen;
   }
+  // 23 Dec 2026 (roadmap 52 step 2): a Spotify playlist comes in as a copy on YouTube Music. The steps show when Spotify is
+  // picked; the two service links open in a new tab and nothing about the listener is in them.
+  const SPOTIFY_STEPS = `<div class="srcsteps" id="srcSpotify" hidden>
+        <p><b>Keep a Spotify playlist in step, without Premium</b></p>
+        <ol>
+          <li>Make a free account at <a href="https://soundiiz.com/" target="_blank" rel="noopener noreferrer">Soundiiz</a> and connect Spotify and YouTube Music there.</li>
+          <li>In Soundiiz, choose Sync. Pick your Spotify playlist, a new YouTube Music playlist, "replace" and daily.</li>
+          <li>In YouTube Music, edit the new playlist and set it to Unlisted.</li>
+          <li>Copy its link with Share and paste it below.</li>
+        </ol>
+        <p class="small muted">Soundiiz's free plan keeps one playlist of up to 200 songs in step. For more playlists, its paid plan or <a href="https://www.tunemymusic.com/features/sync" target="_blank" rel="noopener noreferrer">TuneMyMusic's</a> does up to 20. Changes on Spotify arrive the next time the copy is updated.</p>
+        <p class="small muted">Playlists Spotify makes, like Discover Weekly and Daily Mix, can't be copied: Spotify closed them to other apps. For Liked Songs, add them to a playlist of your own first.</p>
+      </div>`;
   function sourcesCard(list, d) {
     const form = d.self_sources ? `<form id="srcForm" class="srcform">
         <label>Where from <select name="platform">${(d.platforms || []).map((p) => `<option value="${h(p.id)}">${h(p.name)}</option>`).join("")}</select></label>
-        <label>Playlist link <input name="link" type="url" inputmode="url" required placeholder="https://..." autocomplete="off"></label>
+        ${SPOTIFY_STEPS}
+        <label><span id="srcLinkL">Playlist link</span> <input name="link" type="url" inputmode="url" required placeholder="https://..." autocomplete="off"></label>
         <label>Name in your app <input name="name" maxlength="60" placeholder="e.g. Gym" autocomplete="off"></label>
         <button class="primary" type="submit">Add playlist</button>
         <p class="small muted">YouTube playlists must be public or unlisted. Sonomill reads them every few minutes and downloads a few new songs each time.</p>
@@ -409,10 +423,24 @@
       catch (e) { say(e.message); } finally { love.disabled = false; }
     });
   }
+  function wireSpotify(sf) {
+    const steps = q("#srcSpotify", sf), label = q("#srcLinkL", sf);
+    const paint = () => {
+      const on = sf.platform.value === "spotify";
+      steps.hidden = !on;
+      label.textContent = on ? "Link of the YouTube Music copy" : "Playlist link";
+    };
+    sf.platform.addEventListener("change", paint);
+    sf.link.addEventListener("input", () => {          // a Spotify link pasted under another choice: show the steps at once
+      if (sf.platform.value !== "spotify" && /^https:\/\/open\.spotify\.com\//.test(sf.link.value.trim())) { sf.platform.value = "spotify"; paint(); }
+    });
+    paint();
+  }
   function wire(root, d) {
     applySizes(root); wireTips(root);
     wireDiscovery(root, d);
     const sf = q("#srcForm", root);
+    if (sf) wireSpotify(sf);
     if (sf) sf.addEventListener("submit", async (e) => {
       e.preventDefault();
       const b = sf.querySelector("button"); b.disabled = true;
