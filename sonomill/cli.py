@@ -124,6 +124,7 @@ def setup(home, quiet=False):
         log("  2. While Navidrome runs, open http://127.0.0.1:4533 and create its first account.")
         log("  3. Run  sonomill run,  leave it open, and open http://127.0.0.1:4540 on this computer.")
         log("     Settings > Get started opens there by itself: your account, your playlist, the first sync, backups.")
+        log("     The page for listening, with your mixes and search, is http://127.0.0.1:4541/sonomill/")
         log("  4. Settings > Startup starts Sonomill with this computer from then on.")
         log("  5. Optional AI: run  sonomill script model_presets.py  to see whether the light models suit this computer.")
         log("  Full guide: INSTALL.md (pipx section).")

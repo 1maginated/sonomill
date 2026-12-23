@@ -125,12 +125,14 @@ class NoDatabase(RuntimeError):
 
 
 _REFRESHING = threading.Lock()
+SMALL_DB = 60_000_000    # copying a database this size takes well under a second
+SMALL_MAX_AGE, SMALL_WAIT_S = 45, 1.5
 
 
 def _refresh_in_background(max_age):
     """21 Dec 2026 (roadmap 69): make a fresh shared snapshot on another thread, one at a time per process."""
     if not _REFRESHING.acquire(blocking=False):
-        return
+        return None
     def run():
         try:
             snapshot_path(max_age)
@@ -138,7 +140,14 @@ def _refresh_in_background(max_age):
             pass                                    # the next read tries again
         finally:
             _REFRESHING.release()
-    threading.Thread(target=run, name="ndread-refresh", daemon=True).start()
+    t = threading.Thread(target=run, name="ndread-refresh", daemon=True)
+    t.start()
+    return t
+
+
+def snapshot_age():
+    """Seconds since the shared snapshot was made, None when there is none: for "counted 3 min ago" on a page."""
+    return _age(SHARED)
 
 
 def snapshot_path(max_age=DEFAULT_MAX_AGE, src=None, wait=True):
@@ -146,14 +155,25 @@ def snapshot_path(max_age=DEFAULT_MAX_AGE, src=None, wait=True):
 
     wait=False (21 Dec 2026, roadmap 69, for web pages): when the shared snapshot exists but is older than max_age, return
     it at once and refresh it on another thread, so a page never waits on copying the database, or on the up to 10.5 s
-    of retries when another reader holds the old snapshot open on Windows. Only a missing snapshot is made right away."""
+    of retries when another reader holds the old snapshot open on Windows. Only a missing snapshot is made right away.
+    23 Dec 2026 (fresh-install test): with a small database, such as a new install's, the page's copy is renewed after 45 s,
+    and the page gives that 1.5 s, so the first song shows up in "songs in your library" at once and not minutes later."""
     src = Path(src or sonopaths.NDB)
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     age = _age(SHARED)
+    small = False
+    if not wait and src == sonopaths.NDB:
+        try:
+            small = src.stat().st_size < SMALL_DB
+        except OSError:
+            pass
+        max_age = min(max_age, SMALL_MAX_AGE) if small else max_age
     if age is not None and age <= max_age and src == sonopaths.NDB:
         return SHARED
     if not wait and age is not None and src == sonopaths.NDB:
-        _refresh_in_background(max_age)
+        t = _refresh_in_background(max_age)
+        if t and small:
+            t.join(SMALL_WAIT_S)
         return SHARED
     if not src.exists():
         raise NoDatabase("Navidrome hasn't made its database yet (%s). It appears once Navidrome has started; on a new install "

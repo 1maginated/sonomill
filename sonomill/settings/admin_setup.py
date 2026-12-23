@@ -196,6 +196,13 @@ def _sync_now():
             "error": plain_download_error(d.get("error")), "youtube": ytwait.words()}
 
 
+def _synced():
+    """True once the sync itself brought a song: archive.txt has a line for each. 23 Dec 2026 (fresh-install test): one MP3
+    copied in by hand finished "First sync" while every download failed."""
+    from sonomill.fetch import sources
+    return bool(sources._have())
+
+
 def plain_download_error(err):
     """yt-dlp's last words about a song as one plain sentence, "" for none."""
     e = " ".join(str(err or "").replace("ERROR:", "").split())
@@ -298,6 +305,7 @@ def facts():
     f["sono_songs"] = _try(lambda: _sono_songs(lib)) if f["music_exists"] else False
     f["sync_problem"] = _try(_sync_problem, "")
     f["sync"] = _try(_sync_now, {}) or {}
+    f["synced"] = _try(_synced)
     f["cookie_note"] = _try(_cookie_note, "")
     f.update(_try(_backup_facts, {}) or {})
     f["alerts"] = _try(_alerts_set)
@@ -359,6 +367,9 @@ def _check(sid, f, st):
         ck = ("%s's cookies couldn't be read, so Sonomill reads without them. Private playlists need a cookies setting in "
               "Services and keys (YouTube cookies)." % str(f["cookie_note"]).capitalize()) if f.get("cookie_note") else ""
         now = f.get("sync") or {}
+        mine = bool(f.get("songs") and f.get("playlist_link") and f.get("synced") is False)      # songs, but none from the sync
+        if mine:
+            f = dict(f, songs=False)
         n = now.get("failed", 0) + now.get("given_up", 0)
         why = now.get("youtube") or (("%d song%s couldn't be downloaded. %s" % (n, "" if n == 1 else "s", now.get("error") or "")).strip()
                                      if n else "")
@@ -376,6 +387,8 @@ def _check(sid, f, st):
             return "todo", "No songs downloaded yet. " + ck
         if f.get("songs"):
             return "done", "Songs are in your library."
+        if mine:
+            return "todo", "Your library has songs, but none from your playlist yet."
         return "todo", "No songs downloaded yet." if f.get("playlist_link") else "Add your playlist first."
     if sid == "startup":
         # Roadmap 64 step 2 (20 Dec 2026): a pipx install can switch the start on in Settings > Startup; Docker and the

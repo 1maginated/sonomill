@@ -66,10 +66,8 @@ def _builtin():
         elif ex in (0, None):
             tone, res_txt = ("info", "running") if state == "running" else (("ok", "ok") if ex == 0 else ("", "not run yet"))
         else:
-            tone, res_txt = "bad", "exit %s" % ex
-            failed = [s.get("step") for s in j.get("steps") or [] if s.get("state") == "failed"]
-            alerts.append({"level": "bad", "text": "Task '%s' last result exit %s%s" % (j.get("title") or name, ex,
-                                                                                         (" (" + ", ".join(failed) + ")") if failed else "")})
+            # no alert from here: Health's "scheduled tasks" row (feedhealth.py) says it, and one failure used to show twice
+            tone, res_txt = "bad", {124: "took too long", 127: "couldn't start"}.get(ex, "failed (code %s)" % ex)
         if state in ("disabled", "off (condition)", "runs elsewhere", "not installed", "windows only"):
             tone = "" if tone != "bad" else tone
         if tone == "bad":

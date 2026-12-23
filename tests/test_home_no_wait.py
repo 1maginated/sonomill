@@ -52,6 +52,18 @@ class NoWait(Sandbox):
             self.assertTrue(done.wait(10))
         self.assertLess(time.time() - os.stat(ndread.SHARED).st_mtime, 60)
 
+    def test_a_new_installs_first_song_shows_at_once(self):
+        """23 Dec 2026 (fresh-install test): "0 songs in your library" minutes after the first song. A small database is copied
+        in no time, so the page waits for a fresh one, up to 1.5 s."""
+        self.make_old_shared()
+        self.assertGreater(ndread.snapshot_age(), 3000)
+        ndread.snapshot_path(wait=False)
+        self.assertLess(ndread.snapshot_age(), 60)
+        self.make_old_shared()
+        with mock.patch.object(ndread, "SMALL_DB", 0), mock.patch.object(ndread, "_refresh_in_background") as bg:
+            ndread.snapshot_path(wait=False)
+        bg.return_value.join.assert_not_called()
+
     def test_one_refresh_at_a_time(self):
         started = []
         with ndread._REFRESHING:                                       # a refresh is already running

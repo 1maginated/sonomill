@@ -9,6 +9,7 @@ unchanged and pending jobs and stops a switched-off service.
 """
 import importlib.util
 import json, os, shutil, sys, tempfile, textwrap, time, unittest
+from unittest import mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -228,6 +229,32 @@ class SchedulerTest(unittest.TestCase):
         time.sleep(4.5)
         self.assertFalse((self.tmp / "child.txt").exists(), "the child process was stopped with its parent")
 
+    def test_a_stop_is_not_a_failure(self):
+        """23 Dec 2026 (fresh-install test): Ctrl+C left two red "exit 124" rows on Health."""
+        import threading
+        stop, ran = threading.Event(), []
+        (self.tmp / "my.lock").write_text("1")
+        s = self.script("slow.py", "import time; time.sleep(30)")
+        after = self.script("after.py", "import pathlib; pathlib.Path(%r).write_text('ran')" % str(self.tmp / "after.txt"))
+        threading.Timer(1, stop.set).start()
+        job = self.job([{"name": "slow", "run": s, "locks": ["my.lock"], "retry": {"times": 2, "wait": 0}}, {"name": "after", "run": after}])
+        code, res = self.s.run_job(job, stop=stop)
+        self.assertEqual((code, [r["state"] for r in res]), (0, ["stopped"]))
+        self.assertFalse((self.tmp / "my.lock").exists())
+        self.assertFalse((self.tmp / "after.txt").exists())
+        self.s.set_status(job["name"], state="idle", last_exit=0)
+        sch = self.s.Scheduler(services=False)
+        with mock.patch.object(self.s, "run_job", lambda *a, **k: (code, res)), mock.patch.object(self.s, "_record", lambda *a: ran.append(a)):
+            sch._timed(job)
+        st = json.loads(self.s.STATUS_FILE.read_text(encoding="utf-8"))["jobs"][job["name"]]
+        self.assertEqual((st["state"], st["last_exit"], ran), ("stopped", 0, []))
+
+    def test_a_failure_reads_as_a_sentence(self):
+        j = {"title": "Playlist sync and tagging", "last_exit": 124, "last_end": "2026-12-22T23:50:08", "steps": [{"step": "sync", "state": "failed"}]}
+        self.assertEqual(self.s.failure_text("library-sync", j),
+                         "Playlist sync and tagging took too long and was stopped at 23:50, in the step sync. The log is on System > Jobs.")
+        self.assertIn("nightly failed (code 3).", self.s.failure_text("nightly", {"last_exit": 3}))
+
     def test_per_user_args_if_env_and_placeholders(self):
         s = self.script("who.py", "import os, sys; print('uid=%s args=%s k=%s' % (os.environ.get('SONO_UID'), sys.argv[1:], os.environ.get('K')))\n")
         (self.tmp / "apply.flag").write_text("x")
@@ -316,7 +343,7 @@ class SaysWhenItRuns(unittest.TestCase):
         self.st.update(state="restarting", last_exit=3)
         self.assertTrue(self.announce([None, 1, None]))
         self.assertIn("stopped with code 3", self.said[1])
-        self.assertIn("is running", self.said[-1])
+        self.assertTrue(any("is running" in x for x in self.said[2:]), self.said)
 
     def test_a_slow_start_is_said_once(self):
         self.assertFalse(self.announce([None, None, None], slow=-1))

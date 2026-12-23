@@ -75,6 +75,17 @@ class BackupTest(unittest.TestCase):
     def calls(self):
         return [json.loads(l) for l in self.log.read_text().splitlines()]
 
+    def test_an_old_navidrome_copy_is_not_todays_database(self):
+        """23 Dec 2026: with Navidrome's nightly copies switched off, the last one it made was saved every night."""
+        f, live = self.nd / "backup" / "navidrome_backup_2026.db", self.nd / "navidrome.db"
+        live.write_bytes(b"live")
+        with mock.patch.object(backup.sonopaths, "NDB", live):
+            self.assertEqual(backup.navidrome_source(), (f, False))
+            os.utime(f, (time.time() - 3 * 86400,) * 2)
+            self.assertEqual(backup.navidrome_source(), (live, True))
+            live.unlink()
+            self.assertEqual(backup.navidrome_source(), (f, False), "an old copy beats none")
+
     def test_first_run_makes_the_repo_and_a_password_and_saves_the_right_folders(self):
         self.assertEqual(backup.run(), 0)
         calls = self.calls()

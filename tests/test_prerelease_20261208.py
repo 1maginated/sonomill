@@ -86,11 +86,23 @@ class FeedTexts(unittest.TestCase):
     def test_no_navidrome_backup_reads_as_none_yet(self):
         # PRE-03: "Newest Navidrome DB backup is never old" on a fresh install
         with tempfile.TemporaryDirectory() as d:
-            with mock.patch.object(feedhealth, "ND_BACKUPS", Path(d) / "backup"):
+            with mock.patch.object(feedhealth, "ND_BACKUPS", Path(d) / "backup"), \
+                    mock.patch.object(feedhealth, "_own_backup_age_h", return_value=None), \
+                    mock.patch.object(feedhealth.sonopaths, "SCHEDULER", "windows"):
                 row = feedhealth._nd_backup_row()
         self.assertEqual(row["level"], "warn")
         self.assertTrue(row["text"].startswith("No Navidrome database backup yet"), row["text"])
         self.assertNotIn("never old", row["text"])
+
+    def test_sonomills_own_backup_covers_the_database(self):
+        """23 Dec 2026 (fresh-install test): "Data at risk" on a new install, though Sonomill's own backup holds the database."""
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(feedhealth, "ND_BACKUPS", Path(d) / "backup"), \
+                mock.patch.object(feedhealth.sonopaths, "SCHEDULER", "builtin"):
+            for age, level, words in ((None, "info", "Backups step in Get started"), (5, "ok", "in Sonomill's own backup"), (90, "info", "isn't backed up")):
+                with mock.patch.object(feedhealth, "_own_backup_age_h", return_value=age):
+                    row = feedhealth._nd_backup_row()
+                self.assertEqual(row["level"], level)
+                self.assertIn(words, row["text"])
 
     def test_system_disk_label_fits_the_os(self):
         # PRE-04: the free-space row said "C:" on Linux and macOS

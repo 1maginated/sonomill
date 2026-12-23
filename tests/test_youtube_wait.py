@@ -186,8 +186,34 @@ class GetStarted(_Tmp):
         out = admin_setup.status(f={"playlist_link": True, "songs": False, "sync": now}, st={"done_at": 1})
         self.assertTrue(next(s for s in out["steps"] if s["id"] == "sync")["youtube"])
 
+    def test_a_song_copied_in_by_hand_does_not_finish_the_first_sync(self):
+        """23 Dec 2026: one MP3 in the folder said "First sync: Done" while every download failed."""
+        f = {"playlist_link": True, "songs": True, "synced": False, "sync": {}}
+        self.assertEqual(admin_setup._check("sync", f, {}), ("todo", "Your library has songs, but none from your playlist yet."))
+        self.assertEqual(admin_setup._check("sync", dict(f, sync={"youtube": "YouTube wants"}), {}), ("todo", "YouTube wants"))
+        self.assertEqual(admin_setup._check("sync", dict(f, synced=True), {})[0], "done")
+        self.assertEqual(admin_setup._check("sync", dict(f, playlist_link=False), {})[0], "done", "a library without a playlist is fine")
+        self.assertEqual(admin_setup._check("sync", dict(f, synced=None), {})[0], "done", "what can't be read never undoes a step")
+
     def test_nothing_wrong_reads_as_before(self):
         self.assertEqual(self.step(), ("todo", "No songs downloaded yet."))
+
+
+class CookiesDefault(unittest.TestCase):
+    """23 Dec 2026: a PC that never had Firefox was told "Firefox's cookies couldn't be read"."""
+    def test_firefox_only_where_it_has_a_profile(self):
+        import sonopaths
+        with tempfile.TemporaryDirectory() as t:
+            env = {"APPDATA": t}
+            self.assertEqual(sonopaths._default_cookies(True, env), "")
+            (Path(t) / "Mozilla" / "Firefox" / "Profiles").mkdir(parents=True)
+            self.assertEqual(sonopaths._default_cookies(True, env), "")
+            (Path(t) / "Mozilla" / "Firefox" / "Profiles" / "x.default").mkdir()
+            self.assertEqual(sonopaths._default_cookies(True, env), "firefox")
+            self.assertEqual(sonopaths._default_cookies(False, env), "")
+            self.assertEqual(sonopaths._default_cookies(True, {}), "")
+        cfg = json.loads((ROOT / "config.example.json").read_text(encoding="utf-8"))
+        self.assertEqual(sonopaths.ytdlp_cookie_args(cfg["ytdlp_cookies"]), [], "a new install starts without")
 
 
 class PhoneAlerts(unittest.TestCase):

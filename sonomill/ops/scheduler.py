@@ -318,8 +318,12 @@ def _kill_tree(proc):
             pass
 
 
+STOPPED = 130            # a step that ended because Sonomill was stopped: not a failure, and never the job's last result
+
+
 def run_process(argv, timeout, env=None, out=None, stop=None):
-    """Runs argv with a hard time limit. -> (exit code, last lines of output). 124 on timeout, like the old wrappers."""
+    """Runs argv with a hard time limit. -> (exit code, last lines of output). 124 on timeout, like the old wrappers; STOPPED
+    when Sonomill itself is being stopped (23 Dec 2026: Ctrl+C left two red "exit 124" rows on Health)."""
     kw = {}
     if IS_WIN:
         kw["creationflags"] = 0x08000000 | 0x00000200      # no window, own process group
@@ -350,8 +354,9 @@ def run_process(argv, timeout, env=None, out=None, stop=None):
             proc.wait()
             t.join(5)
             proc.stdout.close()
-            why = "stopped after %d s (time limit)" % timeout if not (stop and stop.is_set()) else "stopped (scheduler shutting down)"
-            return 124, why + (": " + " | ".join(l for l in tail[-2:] if l.strip()) if tail else "")
+            ended = bool(stop and stop.is_set())
+            why = "stopped after %d s (time limit)" % timeout if not ended else "stopped (scheduler shutting down)"
+            return STOPPED if ended else 124, why + (": " + " | ".join(l for l in tail[-2:] if l.strip()) if tail else "")
         time.sleep(0.2)
     t.join(5)
     proc.stdout.close()
@@ -457,18 +462,21 @@ def run_job(job, dry=False, echo=False, stop=None, runner=None):
             for attempt in range(1, tries + 1):
                 c, tail = runner(argv, step.get("timeout", 600), env, lambda l, lb=label: log("  %s> %s" % (lb, l)), stop)
                 log("%s: exit %s in %.0fs%s%s" % (label, c, time.time() - t0, " (try %d)" % attempt if tries > 1 else "",
-                                                   (": " + tail) if tail else ""))
+                                                   (": " + tail[:160]) if tail else ""))     # every line is above already
                 if c == 0 or attempt == tries or (stop and stop.is_set()):
                     break
                 waited = 0
                 while waited < float(retry.get("wait", 300)) and not (stop and stop.is_set()):
                     time.sleep(1); waited += 1
-            if c == 124:
+            if c in (124, STOPPED):
                 for lk in step.get("locks") or []:
                     try:
                         (HERE / lk).unlink()
                     except OSError:
                         pass
+            if c == STOPPED:
+                results.append({"step": label, "state": "stopped", "secs": round(time.time() - t0, 1)})
+                break
             okx = [int(x) for x in step.get("ok_exits") or [0]]
             state = "ok" if c == 0 else ("not ready" if c in okx else "failed")
             results.append({"step": label, "state": state, "exit": c, "secs": round(time.time() - t0, 1)})
@@ -483,6 +491,16 @@ def run_job(job, dry=False, echo=False, stop=None, runner=None):
 # ------------------------------------------------------------------------------------------------ status
 def _now():
     return _dt.datetime.now().replace(microsecond=0).isoformat()
+
+
+def failure_text(name, job):
+    """One plain sentence for a job whose last run failed, for Health and the phone."""
+    failed = [str(s.get("step")) for s in job.get("steps") or [] if s.get("state") in ("failed", "crashed")]
+    c = job.get("last_exit")
+    what = {124: "took too long and was stopped", 127: "couldn't start"}.get(c, "failed (code %s)" % c)
+    when = str(job.get("last_end") or "")[11:16]
+    return "%s %s%s%s. The log is on System > Jobs." % (job.get("title") or name, what, " at %s" % when if when else "",
+                                                       ", in the step %s" % ", ".join(failed) if failed else "")
 
 
 def set_status(name, **kw):
@@ -582,6 +600,16 @@ def _record(name, code, results, secs):
 
 
 # ------------------------------------------------------------------------------------------------ the daemon
+def _listener_page():
+    """The listener page's address on this computer, "" when it is off or can't be read."""
+    try:
+        from sonomill.settings import exposure
+        p = exposure.page_address()
+        return "http://127.0.0.1:%s/sonomill/" % p["port"] if p["enabled"] and p["host"] in ("127.0.0.1", "localhost", "0.0.0.0", "") else ""
+    except Exception:
+        return ""
+
+
 class Scheduler:
     def __init__(self, services=True, timed=True, skip=()):
         self.services, self.timed, self.skip = services, timed, set(skip)
@@ -613,6 +641,9 @@ class Scheduler:
             code, results = run_job(job, stop=self.stop)
         except Exception as e:
             code, results = 1, [{"step": "-", "state": "crashed", "why": str(e)[:200]}]
+        if any(r.get("state") == "stopped" for r in results):      # Sonomill is being stopped: the last real result stays
+            set_status(name, state="stopped", next_run=None)
+            return
         _record(name, code, results, time.time() - t0)
         nxt = None
         try:
@@ -675,6 +706,9 @@ class Scheduler:
             up = uptime() if name in self.svc_running else None
             if up is not None and up <= time.time() - t0 + 5:
                 say("\nSonomill is running. Open %s on this computer." % url)
+                page = _listener_page()
+                if page:
+                    say("Your listener page, for you and anyone you invite: %s" % page)
                 if sys.stdout and sys.stdout.isatty():
                     say("Keep this window open: closing it, or pressing Ctrl+C, stops Sonomill.")
                 return True

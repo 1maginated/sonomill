@@ -109,7 +109,10 @@ def _cookie_rows(owner):
         v = _cookie_value(cfg, s["path"])
         env = os.environ.get("SONO_" + cid.upper()) if cid == "ytdlp_cookies" else None
         if cid == "ytdlp_cookies" and not v and not env:
-            v = "firefox" if os.name == "nt" else ""            # sonopaths' default on Windows
+            import sonopaths
+            v = sonopaths._default_cookies()
+        if v.lower() == "none":                                  # what a new install starts with: the same as not set
+            v = ""
         row = {"id": cid, "label": s["label"], "what": s["what"], "get_url": s["get_url"], "set": bool(env or v),
                "source": "env" if env else ("config.json" if v else ""), "editable": owner and not env}
         if owner:                                                # a path on this PC; admins only learn whether one is set

@@ -15,7 +15,7 @@ import { confirmDialog } from '../ui/confirm.js';
 import { statusPill } from '../ui/pill.js';
 import { pageDef, tabsFor } from '../pages.js';
 import { hrefFor, go } from '../router.js';
-import { previewLink } from '../ui/previewlink.js';
+import { previewLink, listenerUrl } from '../ui/previewlink.js';
 
 const WORD = { done: 'Done', todo: 'Not yet', unknown: "Can't tell", skipped: 'Skipped', later: 'Later' };
 const OPEN = {   // the button that opens a step's own screen
@@ -112,6 +112,17 @@ function previewHtml(d) {
     <div class="sg-acts"><button type="button" class="btn sm" data-preview="open">Preview as a new admin</button>${previewLink(d.listener_page)}</div>`;
 }
 
+// 23 Dec 2026 (fresh-install test: "when does the setup tell me the user dash exists?")
+function listenerPageHtml(d) {
+  if (d.preview || !d.listener_page) return '';
+  const u = listenerUrl(d.listener_page), on = d.listener_page.enabled;
+  return `<h3 class="sg-h">Your listener page</h3>
+    <p class="sg-lede">This page is for running Sonomill. The listener page is the one for listening: your mixes, your week, and a place to
+      search and ask for songs. Everyone you invite gets their own. Sign in there with your Navidrome account.</p>
+    ${u ? `<div class="sg-acts"><a class="btn sm" href="${esc(u)}" target="_blank" rel="noreferrer">${icon('external-link')}Open the listener page</a></div>`
+      : `<p class="sx-foot">${on ? "To open it, use the server's own computer, or see Settings &gt; Connections for other devices." : 'It is switched off now: Settings &gt; Connections.'}</p>`}`;
+}
+
 export function guideHtml(d) {
   const sm = d.summary, st = d.state || {};
   const req = d.steps.filter(s => s.kind === 'required'), rec = d.steps.filter(s => s.kind === 'recommended');
@@ -130,6 +141,7 @@ export function guideHtml(d) {
     : '<button type="button" class="btn sm" data-do="later">I\'ll do this later</button><button type="button" class="btn sm sg-quiet" data-do="hide">Don\'t show this again</button>');
   return `${d.preview ? previewHtml(d) : ''}${head}
     <h3 class="sg-h">Needed</h3><ol class="sg-list">${req.map((s, i) => stepHtml(s, i + 1, st, d.steps)).join('')}</ol>
+    ${listenerPageHtml(d)}
     <h3 class="sg-h">Recommended</h3><ol class="sg-list" start="5">${rec.map((s, i) => stepHtml(s, i + 1 + req.length, st, d.steps)).join('')}</ol>
     <h3 class="sg-h">Later, when you want</h3><ul class="sg-laters">${later.map(laterHtml).join('')}</ul>
     ${dismiss ? `<div class="sg-acts sg-foot">${dismiss}</div>` : ''}

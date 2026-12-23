@@ -331,11 +331,26 @@ def _discovery_row():
     return dict(row, level="ok", text="last run %s, every step exit 0" % newest.strftime("%d %b %H:%M"))
 
 
+def _own_backup_age_h():
+    """Hours since Sonomill's own backup last finished, None when it never did or its last run failed."""
+    from sonomill.ops import backup
+    st = backup.read_status() or {}
+    return _age_h(backup.STATUS) if st.get("ok") and not st.get("off") else None
+
+
 def _nd_backup_row():
     """Navidrome's own nightly database backup (ND_BACKUP_SCHEDULE). 8 Dec 2026 (PRE-03): with none yet it said
     "Newest Navidrome DB backup is never old"."""
     files = sorted(ND_BACKUPS.glob("navidrome_backup_*.db"), key=lambda p: p.stat().st_mtime) if ND_BACKUPS.exists() else []
     age = _age_h(files[-1]) if files else None
+    if age is None or age > BACKUP_MAX_H:        # 23 Dec 2026: Sonomill's nightly backup holds a safe copy of this database too
+        own = _own_backup_age_h()
+        if own is not None and own <= BACKUP_MAX_H + 4:
+            return {"key": "feed:nd-backup", "name": "Navidrome DB backup", "level": "ok",
+                    "text": "Navidrome's database is in Sonomill's own backup, %s old. Navidrome's own nightly copy is off." % _fmt_h(own)}
+        if age is None and getattr(sonopaths, "SCHEDULER", "windows") == "builtin":
+            return {"key": "feed:nd-backup", "name": "Navidrome DB backup", "level": "info",      # feed:backup asks for the backup
+                    "text": "Navidrome's database isn't backed up yet. Sonomill's nightly backup includes it: finish the Backups step in Get started."}
     if age is None:
         return {"key": "feed:nd-backup", "name": "Navidrome DB backup", "level": "warn",
                 "text": "No Navidrome database backup yet in %s (Navidrome writes one each night when ND_BACKUP_SCHEDULE "
@@ -553,7 +568,7 @@ def _task_checks():
                 rows.append({"key": "feed:tasks", "name": "scheduled tasks", "level": "bad", "text": "the Sonomill scheduler has no status file (not running?)"})
             elif bad:
                 rows.append({"key": "feed:tasks", "name": "scheduled tasks", "level": "bad", "sig": ",".join(sorted(n for n, _ in bad)),
-                             "text": "; ".join("%s exit %s (%s)" % (n, j.get("last_exit"), j.get("last_end")) for n, j in bad)[:400]})
+                             "text": " ".join(scheduler.failure_text(n, j) for n, j in bad)[:400]})
             else:
                 rows.append({"key": "feed:tasks", "name": "scheduled tasks", "level": "ok", "text": "%d scheduler jobs, all last results fine" % len([n for n in (st.get("jobs") or {}) if not n.startswith("_")])})
         except Exception as e:

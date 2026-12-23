@@ -128,6 +128,16 @@ class GuidePage(unittest.TestCase):
         self.assertNotIn('data-do="alert_seen"', h2)
         self.assertNotIn("data-run-sync", self.html(status(done=("sync",))))
 
+    def test_the_listener_page_is_named_and_linked(self):
+        """23 Dec 2026, from the fresh-install test: "when does the setup tell me the user dash exists?\""""
+        d = dict(status(), listener_page={"enabled": True, "host": "127.0.0.1", "port": 4541, "public_url": ""})
+        out = run("globalThis.location.hostname = '127.0.0.1'; out.r = [%s].map(m.guideHtml);" % ",".join(json.dumps(x) for x in (
+            d, dict(d, listener_page=dict(d["listener_page"], enabled=False)), dict(d, preview=True), status())))["r"]
+        self.assertIn('href="http://127.0.0.1:4541/"', out[0])
+        self.assertIn("Open the listener page", out[0])
+        self.assertIn("switched off", out[1])
+        self.assertNotIn("Your listener page", out[2] + out[3])
+
     def test_the_backup_folder_can_be_picked(self):
         """22 Dec 2026, from the fresh-install test (pages/storagesettings.js)."""
         page = (JS / "pages" / "storagesettings.js").as_uri()
