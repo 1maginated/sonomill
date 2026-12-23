@@ -1,1 +1,0 @@
-- pipx and Docker installs come with the two helpers yt-dlp needs for YouTube (its scripts and deno, which runs them; about 100 MB). Without them it found fewer formats and could fail on playlists read with a login. `sonomill doctor` lists deno.

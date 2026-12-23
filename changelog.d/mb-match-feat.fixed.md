@@ -1,1 +1,0 @@
-- Find a cover (Library > File check) and the source downloads' MusicBrainz check now match songs with a featured artist in the title, such as "Wish feat. Trippie Redd" by Diplo: the featured part is left out of the search and the title compare, since MusicBrainz keeps it in the artist credit. Title, artist, length and score must still all agree.

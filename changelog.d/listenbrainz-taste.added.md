@@ -1,1 +1,0 @@
-- Listeners can connect ListenBrainz under You > Taste sources by their public user name: their loved songs, recent listens and the newest Weekly Jams, Weekly Exploration and Daily Jams now shape their mixes and Discovery. To send plays to ListenBrainz, they add their token in Navidrome's Personal settings; Sonomill keeps no token.

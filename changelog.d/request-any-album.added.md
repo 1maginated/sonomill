@@ -1,1 +1,0 @@
-- Find can request any album: Albums looks it up on MusicBrainz (albums and EPs), leaves out the ones you already have, and a request waits for an admin's OK like a song. It uses your one album or top 10 request of the day. Once approved, its songs arrive one at a time in Requested. Admins can switch Whole albums off in the request limits.

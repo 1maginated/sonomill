@@ -1,1 +1,0 @@
-- Reinstalling the Worker on a computer that already runs one no longer stops at "TCP port 8189 is unavailable": the installer finds what holds the port, stops it when it is an older Sonomill Worker (from any folder), and otherwise names the program and its process number.

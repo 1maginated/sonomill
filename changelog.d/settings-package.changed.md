@@ -1,1 +1,0 @@
-- The schedule, storage and connections settings modules moved into `sonomill/settings/`.

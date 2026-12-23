@@ -1,1 +1,0 @@
-- The playlist box follows Settings > AI models: put a hosted service (for example Gemini) first in the Playlist box row and the box asks it, with the box's own models as the fallback. A refused or used-up key stops that service until tomorrow with one alert, and the next one answers the same request. Without a cloud service in the box's row, nothing changes.

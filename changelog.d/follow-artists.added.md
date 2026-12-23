@@ -1,1 +1,0 @@
-- Follow an artist: `python -m sonomill.ops.follow add NAME` follows an artist by their MusicBrainz id, and `check` lists their new albums, EPs and singles since the day you followed them (roadmap 53 step 1). Nothing downloads yet.

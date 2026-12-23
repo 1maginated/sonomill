@@ -1,1 +1,0 @@
-- Songs you play in the browser (Web Scrobbler) now show on your Home page too: as Playing now while they play, and as the last song you played when they're newer than your last album in Navidrome. Before, only the admin dashboard showed them.

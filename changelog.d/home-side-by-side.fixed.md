@@ -1,1 +1,0 @@
-- Home on the listener page asks Navidrome for your mixes and what's playing at the same time as it reads the other cards, not one after the other. When Navidrome is down or slow, Home waits once instead of twice.

@@ -1,1 +1,0 @@
-- Running the tests in a live server's folder is safe: they run in a temporary copy without that server's settings, so they no longer change its files, call its Worker or send the owner alerts about settings nobody changed.

@@ -1,1 +1,0 @@
-- "All my music" now includes a song you kept from Discovery when the only playlist it is in is your Gym playlist. It was left out because the list only looked for Gym songs in the main music folder.

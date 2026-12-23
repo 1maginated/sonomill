@@ -1,1 +1,0 @@
-- Library > Following: "Fill in a discography" for a followed artist. Sonomill counts their studio albums on MusicBrainz, says how many seem to be in your library already, and asks before it gets the rest, through Lidarr when "Get albums with Lidarr" is on and the request queue otherwise (roadmap 53 step 4b).

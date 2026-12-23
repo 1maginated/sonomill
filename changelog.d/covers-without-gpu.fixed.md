@@ -1,1 +1,0 @@
-- AI covers work without a graphics card. Sonomill gave up on a cover after 15 minutes, which a processor often needs longer than; a ComfyUI that runs on the processor now gets up to 3 hours a cover. A cover that takes too long is also stopped in ComfyUI, so it no longer holds up the next one. The hardware table says that a card is optional.

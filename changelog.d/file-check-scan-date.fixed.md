@@ -1,1 +1,0 @@
-- Library > File check shows when the library was last scanned as a date and time, not a long number.

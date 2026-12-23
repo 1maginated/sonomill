@@ -1,1 +1,0 @@
-- Repo cleanup, eighth area: discovery and recommendations (the discovery engine, the recommendations and their playlists, the brain's curator and the lists it applies, and "songs that sound like this") moved into `sonomill/discovery/`. Old names used by a Windows script or a schedule keep working.

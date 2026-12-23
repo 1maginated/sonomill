@@ -1,1 +1,0 @@
-- The Worker computer now reports which Worker files it runs. Settings > Worker and System > Machines say whether they match the server's ("Up to date") or the Worker should be updated by running install.ps1 again ("Update recommended"). A Worker installed before this change shows "Update recommended" until it is reinstalled once; it keeps working meanwhile.

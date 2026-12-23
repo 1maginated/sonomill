@@ -1,1 +1,0 @@
-- Alerts now record whether each message actually reached ntfy, the webhook or the check-in address. Settings > Alerts shows when the last one went through or that it failed (and why), Health warns while the last send has failed, and Get started reopens its Phone alerts step until a message gets through again. Before, the dashboard only knew that an address was set.

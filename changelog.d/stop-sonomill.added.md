@@ -1,2 +1,0 @@
-- Stop Sonomill: a button beside Restart on System > Machines, and `sonomill stop`. `sonomill start` starts it again without a window.
-- **Windows:** a Sonomill icon on the desktop and in the Start menu, from Settings > Startup or `sonomill shortcuts install`. It opens the dashboard, and starts Sonomill first if it's off.

@@ -1,1 +1,0 @@
-- Listeners > Collections: each shared collection now has a Mixes choice (never, only what they play, or like their own music), and you can set it differently for one person. Never stays the default.

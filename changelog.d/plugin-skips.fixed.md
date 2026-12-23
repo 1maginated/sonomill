@@ -1,1 +1,0 @@
-- Skips reported by the Sonomill Bridge plugin with their exact stop point now reach your taste profile. They were being dropped when the file was read.

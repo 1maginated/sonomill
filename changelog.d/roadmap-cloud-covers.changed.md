@@ -1,1 +1,0 @@
-- Roadmap: new item 58, cover AI through a hosted image service with your own key, for PCs without a graphics card.
