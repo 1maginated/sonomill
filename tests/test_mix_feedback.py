@@ -28,6 +28,8 @@ class DbBase(T.Base):
         env.start()
         self.addCleanup(env.stop)
         self.s = {"user": dict(USER)}
+        s = mock.patch.object(P, "_sound_data", lambda: True)
+        s.start(); self.addCleanup(s.stop)
         m = mock.patch.object(P, "_taste_on", lambda: True)
         m.start()
         self.addCleanup(m.stop)
@@ -109,6 +111,13 @@ class Endpoint(DbBase):
         with mock.patch.object(P, "_taste_on", lambda: False):
             r = P.feedback(self.s, {"playlist": "d1", "vote": "more"}, T.Err)
         self.assertIn("switches on taste learning", r["message"])
+
+    def test_no_sound_data_says_so(self):
+        """A new install can't use a vote yet, so it doesn't promise that the next mixes change."""
+        with mock.patch.object(P, "_sound_data", lambda: False):
+            r = P.feedback(self.s, {"playlist": "d1", "vote": "more"}, T.Err)
+            self.assertIn("can't steer your mixes yet", r["message"])
+            self.assertNotIn("can't", P.feedback(self.s, {"playlist": "d1", "vote": "none"}, T.Err)["message"])
 
 
 class TasteGlue(DbBase):

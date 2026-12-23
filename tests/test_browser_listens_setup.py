@@ -6,7 +6,9 @@ to the real receiver (run here on a free port).
 """
 import http.client
 import json
+import select
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -128,6 +130,23 @@ class TakesPlays(Page):
         self.assertIn("Authorization", self.headers.get("Access-Control-Allow-Headers", ""))
         self.assertEqual(self.ask("OPTIONS", "/api/me")[0], 404)
         self.assertNotIn("Access-Control-Allow-Origin", self.headers)
+
+    def test_too_big_is_answered_not_cut_off(self):
+        """Refusing without reading the body reset the connection, so the browser never saw why."""
+        for size in (500_001, 5_000_000):
+            self.assertEqual(self.ask("POST", "/listen/", {"x": "y" * size}, headers={"Authorization": "Token " + "a" * 32})[0], 413, size)
+
+    def test_other_refusals_read_the_body_too(self):
+        """From PR 439: a login that is too big, and a request without the page's own header."""
+        big = {"x": "y" * 300_000}
+        self.assertEqual(self.ask("POST", "/api/login", big, headers={"X-Sonomill": "1"})[0], 413)
+        self.assertEqual(self.ask("POST", "/api/login", big)[0], 403)
+        head = "POST /listen/ HTTP/1.0\r\nAuthorization: Token %s\r\nContent-Length: 600000\r\n\r\n" % ("a" * 32)
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as c:
+            c.sendall(head.encode() + b"y" * 300_000)
+            self.assertFalse(select.select([c], [], [], 0.3)[0], "answered before the body was read")
+            c.sendall(b"y" * 300_000)
+            self.assertIn(b" 413 ", c.makefile("rb").readline())
 
     def test_too_big_and_receiver_off(self):
         self.assertEqual(self.ask("POST", "/listen/", {"x": "y" * 500_001}, headers={"Authorization": "Token " + "a" * 32})[0], 413)

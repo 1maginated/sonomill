@@ -519,6 +519,8 @@ def spherical_kmeans(X, k, seed=0, iters=60, restarts=8):
 def sec_clusters(plays, S, k, now, cp):
     from sonomill.discovery import similar  # vectors, centring (same blend as radio.py: 50/50 CLAP + MERT)
     ids, mats = similar.build(MODELS)
+    if not ids:
+        return {"error": "no song has sound data yet"}, None
     if len(ids) < 100 or any(m not in mats for m in MODELS):
         return {"error": "vectors cover only %d songs" % len(ids)}, None
     X = np.hstack([math.sqrt(0.5) * mats[m] for m in MODELS]).astype(np.float32)
@@ -673,7 +675,7 @@ def collect_signals(D):
 def render(D):
     h, L = D["history"], []
     gen = datetime.fromtimestamp(D["generated"], TZ).strftime("%a %d %b %Y, %H:%M")
-    L += ["# Listening profile digest", "", "Generated %s (Trinidad time). Read-only: built from a copy of Navidrome's database "
+    L += ["# Listening profile digest", "", "Generated %s (this server's time). Read-only: built from a copy of Navidrome's database "
           "and the existing caches; no model, no web request, no file changed." % gen, ""]
     # ---- how much to trust it
     L += ["## 1. How much history there is", ""]
@@ -838,7 +840,7 @@ def render(D):
               "and a song skipped again and again without ever being finished is the strongest. Starts are only known from %s onward; log lines are "
               "lost if the Navidrome container is recreated before the nightly copy runs." % sk["first"], ""]
     L += ["---", "Data notes: plays outside the library (%d) were ignored; genres are the latest saved verdicts; artists are the evidence file's "
-          "primary artist where verified or likely, else the tag in Navidrome; times are Trinidad time (UTC-4). Source files are read, never written." % D["library"]["plays_outside_library"]]
+          "primary artist where verified or likely, else the tag in Navidrome; times are in this server's time zone (Settings > Server). Source files are read, never written." % D["library"]["plays_outside_library"]]
     return "\n".join(L) + "\n"
 
 

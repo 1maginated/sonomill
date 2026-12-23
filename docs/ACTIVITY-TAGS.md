@@ -43,7 +43,7 @@ tags work in the mixes once songs carry them, for example when an admin adds the
 1. **Config.** A tag row may have a `source`: `{"playlist": "<Navidrome playlist name>", "seeds": ["<song id>", ...]}`
    (either or both; the owner can also add `"ids_file"`, a text file of song ids on the server), plus `threshold`
    (default 0.50, the Gym value) and `max_share` (default 0.25 of the library).
-2. **Classifier.** `activity_tags.py`: logistic regression (numpy, CPU) on the same CLAP + MERT vectors Radio uses,
+2. **Classifier.** (Needs sound data, which a new install can't make yet: until then only the examples get the tag.) `activity_tags.py`: logistic regression (numpy, CPU) on the same CLAP + MERT vectors Radio uses,
    the source songs as positives, out-of-fold probabilities. With fewer than 8 example songs only the examples get the
    tag. A tag never covers more than `max_share` of the library: the threshold rises until it fits, and the run says so.
 3. **Writer.** It adds or removes only its own tag value in the Genre field and removes only values it added itself

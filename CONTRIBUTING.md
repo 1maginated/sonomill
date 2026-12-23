@@ -5,7 +5,7 @@ Thanks for helping. Bug reports, fixes, docs and ideas are all welcome. Everyone
 
 ## How changes get in
 
-Sonomill's author reviews and merges every pull request for now. If the project grows, maintenance may open up to
+Sonomill's author merges every pull request for now. If the project grows, maintenance may open up to
 community maintainers later; that will be announced here when it happens.
 
 - **Small fixes** (a bug, a typo, a doc that is wrong): open a pull request straight away.

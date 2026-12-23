@@ -258,7 +258,7 @@ class InstantMix(Base):
         d = bridge.instant_mix(self.nav, True, now=self.NOW, sound=False)
         self.assertEqual((d["works"], d["how"], d["code"]), (False, "", ""))
         self.assertIn("other sources", d["sentence"])
-        with mock.patch.object(bridge, "_paths", lambda: mock.Mock(AI=str(self.nav))):
+        with mock.patch("sonopaths.AI", self.nav):
             self.assertFalse(bridge.has_sound_data())
             (self.nav / "embed-cache").mkdir()
             (self.nav / "embed-cache" / "full-clap_general.npz").write_bytes(b"x")

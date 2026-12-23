@@ -58,6 +58,17 @@ FEATURE_INFO = {
     "brain_radio": ("Brain Radio", "Owner only."),
     "dashboard": ("Dashboard", "Owner only."),
 }
+NEEDS_SOUND = ("brain", "recommend", "radio", "brain_radio")      # built from the sound vectors (sonomill/core/sounddata.py)
+
+
+def feature_rows():
+    """The features as the page lists them. One that has nothing to work with yet says so, instead of looking on and doing nothing."""
+    from sonomill.core import sounddata
+    why = sounddata.why()
+    return [{"id": f, "label": FEATURE_INFO[f][0], "help": FEATURE_INFO[f][1] + (" " + why if why and f in NEEDS_SOUND else ""),
+             "owner_only": f in OWNER_ONLY} for f in U.FEATURES]
+
+
 BUDGET_INFO = {   # key: (label, help, min, max)
     "max_songs": ("Song cap", "Most songs they can hold; new downloads stop above it (health warns at 80%).", 0, 20000),
     "downloads_per_run": ("Downloads per sync run", "New songs fetched per 8-minute sync run that serves them.", 0, 30),
@@ -554,7 +565,7 @@ def get():
         "ramp": bool(raw.get("new_listener_ramp")), "hide_titles": raw.get("hide_listener_titles") is True,
         "devices": devices, "enforcing": _enforcing(), "tailnet": ts, "tailscale": bool(ts), "server_ip": U.sonopaths.TAILSCALE_IP,
         "people": people, "candidates": candidates, "nd_error": nd_err, "load_error": err,
-        "features": [{"id": f, "label": FEATURE_INFO[f][0], "help": FEATURE_INFO[f][1], "owner_only": f in OWNER_ONLY} for f in U.FEATURES],
+        "features": feature_rows(),
         "budgets": [{"id": k, "label": v[0], "help": v[1], "min": v[2], "max": v[3]} for k, v in BUDGET_INFO.items()],
         "new_user": {"features": U.NEW_USER_FEATURES, "budgets": U.NEW_USER_BUDGETS},
         "checks": checks, "grant": GRANT % U.sonopaths.TAILSCALE_IP, "public_url": fun["url"], "setup": setup,
