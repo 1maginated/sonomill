@@ -1000,6 +1000,9 @@ def _act(action, body, ctx):
             raise _Bad("restart the Navidrome Dashboard task first: it still runs the old sources.py")
         link = str(body.get("youtube") or "").strip()
         if not YT_RE.match(link):
+            if re.match(r"^https://open\.spotify\.com/", link):      # 23 Dec 2026 (roadmap 52 step 2)
+                raise _Bad("a Spotify link can't be read directly. Copy the playlist to YouTube Music for free, then add the "
+                           "copy's link. The steps are on the listener page: You > Your source playlists > Spotify")
             raise _Bad("use a YouTube playlist link like https://www.youtube.com/playlist?list=...")
         cfg = _raw()
         rec = _find(cfg, uid)

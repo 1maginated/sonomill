@@ -59,7 +59,27 @@ alerts, a service's key).
 
 ## Can it import Spotify playlists?
 
-Not yet. A Spotify playlist import is planned but not built. SoundCloud and Bandcamp links work today.
+Yes, through a copy on YouTube Music that a transfer service keeps up to date. Nobody needs Spotify Premium, and the
+server needs no key:
+
+1. Make a free account at [Soundiiz](https://soundiiz.com/) and connect Spotify and YouTube Music there.
+2. Choose Sync. Pick your Spotify playlist, a new YouTube Music playlist, "replace" and daily.
+3. In YouTube Music, set the new playlist to Unlisted and copy its link.
+4. On the listener page, open You > Your source playlists, pick Spotify and paste that link.
+
+When you add or remove a song on Spotify, the copy follows on the service's next run, and Sonomill follows the copy a few
+minutes later.
+
+What to know first:
+
+- Soundiiz's free plan keeps one playlist of up to 200 songs in step. Its paid plan, or TuneMyMusic's, does up to 20
+  ([Soundiiz prices](https://soundiiz.com/pricing), [TuneMyMusic prices](https://www.tunemymusic.com/plans), checked
+  23 Dec 2026).
+- Playlists that Spotify makes (Discover Weekly, Daily Mix, Top 50) can't be copied: Spotify closed them to other apps.
+- For Liked Songs, add them to a playlist of your own first.
+
+Why not a Spotify sign-in? Since February 2026 Spotify answers a small app only when its owner pays for Premium, and then
+for at most five other people. The details are in [the design note](designs/playlist-sync-52.md).
 
 ## Which apps can I listen with?
 

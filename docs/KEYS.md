@@ -34,7 +34,7 @@ Installs from before December 2026 keep working: an older key file next to Sonom
 | Alert webhook | A Discord or Slack incoming webhook, or any address that takes JSON | yes | Settings, or `SONO_ALERT_WEBHOOK_URL` | Same as above. |
 | Check-in address | A healthchecks.io ping URL or an Uptime Kuma push monitor | yes | Settings, or `SONO_HEARTBEAT_URL` | Nobody notices when the whole machine is down. |
 | Lidarr (only if you already run it) | Its address and its API key (Lidarr > Settings > General > Security) | yes | Settings, or `SONO_LIDARR_URL` and `SONO_LIDARR_API_KEY` | Sonomill downloads requested albums itself, as now. The key is sent only to the Lidarr address. |
-| Spotify | Not built yet. A playlist import is planned; it will get a row here. | | | |
+| Spotify playlists (through a copy on YouTube Music) | Nothing in Sonomill. The listener makes an account at a transfer service such as [Soundiiz](https://soundiiz.com/pricing) and signs in to Spotify and YouTube Music there; Sonomill never sees those logins | one playlist of up to 200 songs; more is paid | You > Your source playlists > Spotify shows the steps | Spotify playlists don't come in. |
 
 Made for you, per install (nothing to enter): the listen-receiver tokens for Web Scrobbler and the Navidrome plugin, the
 admin proxy token, and AudioMuse-AI's passwords (`audiomuse_setup.py`).

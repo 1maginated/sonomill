@@ -357,6 +357,7 @@ table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); } td,
 .srcform { display: grid; gap: 4px; margin-top: 10px; }
 .srcform label { margin: 4px 0; } .srcform select { width: 100%; }
 .srcgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.srcsteps { margin: 6px 0; } .srcsteps p { margin: 6px 0; } .srcsteps ol { margin: 6px 0; padding-inline-start: 1.4em; display: grid; gap: 6px; }
 /* 10 Dec 2026: Password card on You (static/account.js). The bar fills toward the shortest allowed length. */
 .pwform label { margin: 10px 0; }
 .pwform .pwshow { margin: 14px 0 4px; font-weight: 500; }
