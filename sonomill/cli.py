@@ -183,6 +183,8 @@ def service(home, action, call=subprocess.call, say=print, nt=None):
 
 
 def _background(a, home):
+    home = Path(home).absolute()            # its own files first, also when this is typed inside a source copy, which has a sonopaths.py too
+    sys.path.insert(0, str(home))
     from sonomill.ops import background as B
     if a.cmd == "run":
         return B.supervise(home)
