@@ -21,4 +21,4 @@ Rules:
 - Raw colours live only in token files. Never put the brand colour in app chrome.
 - Never start Docker from an agent shell.
 - Backup copies (`*.bak-*`) never go inside served folders (`site/`, `dashboard/static/`, `sonoweb/static/`).
-- Never commit secrets, keys, router or personal data. The owner reviews and merges every PR.
+- Never commit secrets, keys, router or personal data. The owner merges every PR.

@@ -19,8 +19,9 @@ Playlist sync is built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), which fetc
 Sonomill: matching each song to MusicBrainz, the tags, covers and lyrics, the mixes, the listener page and the dashboard.
 Already have a music library? [The guide for existing libraries](https://1maginated.github.io/sonomill/guides/existing-library/) shows how Sonomill fits next to it.
 
-> Built with a lot of help from Claude, an AI coding assistant. Every change goes in as a pull request that the author
-> reads and merges, with the test suite run on Windows and Linux each time. See [Status and contributing](#status-and-contributing).
+> Built with a lot of help from Claude, an AI coding assistant. Every change goes in as a pull request. The author reads its
+> summary, tries it on their own server and goes by the test suite, which runs on Windows and Linux each time. See
+> [Status and contributing](#status-and-contributing).
 
 > Runs on Windows, Linux and a NAS: with Docker, or with pipx where Docker is not wanted. CPU only is fine; a GPU or a second
 > computer for the AI extras is optional. Website: https://1maginated.github.io/sonomill/
@@ -145,8 +146,9 @@ Sonomill is a personal project that grew into something shareable. Expect rough 
 something breaks. Common questions (legality, hardware, other tools, telemetry) are answered in [docs/FAQ.md](docs/FAQ.md), and
 [docs/PRIVACY.md](docs/PRIVACY.md) lists what each outside service sees.
 
-Sonomill was built with a lot of help from Claude, an AI coding assistant. The author reads and merges every pull
-request, and the test suite (about 2,000 tests) runs on Windows and Linux for each one; see [CONTRIBUTING.md](CONTRIBUTING.md). Design rules, the logo and brand assets live in [design-system/](design-system/README.md).
+Sonomill was built with a lot of help from Claude, an AI coding assistant. For each pull request
+the author reads the summary, tries it on their own server and goes by the test suite (about 2,000 tests), which runs on Windows
+and Linux; see [CONTRIBUTING.md](CONTRIBUTING.md). Design rules, the logo and brand assets live in [design-system/](design-system/README.md).
 Security problems: [SECURITY.md](SECURITY.md).
 
 ## License
