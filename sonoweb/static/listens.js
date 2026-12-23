@@ -35,7 +35,7 @@
   function stepsHtml(d, here, token) {
     const a = address(d, here);
     return `<ol class="lssteps">
-      <li><a href="${INSTALL}" target="_blank" rel="noopener">Install Web Scrobbler</a>, a free add-on for Chrome, Edge, Firefox, Brave and Opera. Safari and the YouTube phone app can't use it.</li>
+      <li><a href="${INSTALL}" target="_blank" rel="noopener">Install Web Scrobbler</a>, a free add-on for Chrome, Edge, Firefox, Brave and Opera. It can't hear the YouTube phone app.</li>
       <li>Click the puzzle-piece icon next to the address bar, then <b>Web Scrobbler</b>, then the gear. Open <b>Accounts</b>.</li>
       <li>Find <b>ListenBrainz</b> and choose <b>Use local instance</b>. You don't need a ListenBrainz account, and nothing is sent there.</li>
       <li>Paste these two and save.${token ? `${box("API URL", a.url, "lsUrl")}${box("Token", token, "lsTok")}<p class="muted small">The token is like a password for your plays. Keep it to yourself.</p>`

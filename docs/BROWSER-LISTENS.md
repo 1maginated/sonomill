@@ -17,8 +17,8 @@ in a browser.
 
 ## For listeners
 
-You need a computer browser (Chrome, Edge, Firefox, Brave or Opera). Firefox for Android can also run the add-on. Safari
-and the YouTube phone app can't.
+You need a computer browser (Chrome, Edge, Firefox, Brave or Opera). Firefox for Android can also run the add-on. It
+can't hear the YouTube phone app.
 
 Everything you need is on your listener page, the one where you see your mixes: open **You** and find **Count what you play on
 YouTube**. Open it in the same browser you play YouTube in, because the address it shows is the one that works there.

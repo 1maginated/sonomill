@@ -921,7 +921,8 @@ with any check still to run on the server named.
     - 84b. Paste a YouTube, Spotify, Apple Music or Shazam link in Find and get the song. (Must)
     - 84c. The listener page installs as an app on Android and shows in its Share menu; needs HTTPS. (Should)
     - 84d. An iPhone Shortcut that does the same; needs somebody with an iPhone. (Should)
-    - 84e. The listener page takes browser listens at its own address, so the admin publishes one address. (Should)
+    - 84e. The listener page takes browser listens at its own address, so the admin publishes one address.
+      **Built** 23 Dec with item 81. (Should)
     - 84f. A Connect button in Web Scrobbler, so nobody pastes an address or a code: ask its makers first **[owner]**. (Should)
     - 84g. Listening in Android's YouTube app, through an existing app: try it, then a guide **[PC]**. (Could)
     Shazam needs no step of its own: a press through 84c or 84d, and by itself through 52's Spotify copy.
