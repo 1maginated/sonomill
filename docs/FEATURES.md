@@ -4,9 +4,10 @@ The [README](../README.md) has the short version. This is the full list, with a 
 
 ## What it does
 
-- **Daily mixes.** Playlists built every day from what you actually play, which leave out long mixes, loops and podcasts.
+- **Daily mixes.** Playlists built every day from what you actually play, which leave out long mixes and loops.
 - **Taste layer** (switch `taste.enabled`). Weighs this week's listening against months of it, so a one-day binge gets its
-  own "New in your rotation" mix the next morning without taking over your Daily Mixes.
+  own "New in your rotation" mix the next morning without taking over your Daily Mixes. It needs sound data of your songs,
+  which a new install can't make yet.
 - **Several listeners.** Each person gets their own Navidrome account, their own library and their own playlists. Nobody sees anyone else's songs or plays.
 - **Listener page** (`:4541`). Everyone signs in with their Navidrome login: onboarding, song search and requests (admins
   approve them), and a Home tab with their own stats, mixes and Discovery. Navidrome admins also get the dashboard there.
@@ -30,7 +31,7 @@ The [README](../README.md) has the short version. This is the full list, with a 
   Sonomill's private receiver, so browser plays can appear in listening history and inform the taste profile. See the
   [browser listens guide](BROWSER-LISTENS.md), with steps for listeners and admins.
 - **Navidrome in Docker.** It serves the library to any Subsonic app, with lyrics, covers and play counts.
-- **Optional extras:** weekly Discovery picks from YouTube Mix radios, a talk-vs-music classifier that keeps podcasts out of mixes, a second lyrics source, and cover cropping.
+- **Optional extras:** weekly Discovery picks from YouTube Mix radios, a talk-vs-music check that keeps podcasts out of mixes (it needs sound data too), a second lyrics source, and cover cropping.
 
 What playlist sync does to a song:
 

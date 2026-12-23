@@ -9,7 +9,7 @@ Sonomill runs on your own computer: Windows, Linux or a NAS, with Docker Compose
 - Playlist sync: new songs in a YouTube playlist are downloaded with yt-dlp on a schedule; songs removed from the playlist leave the library.
 - SoundCloud and Bandcamp links, held in quarantine until promoted.
 - MusicBrainz tags, synced lyrics and clean covers (original covers are kept so a crop can be redone).
-- Daily mixes built from what each listener actually plays, leaving out long mixes, loops and podcasts.
+- Daily mixes built from what each listener actually plays, leaving out long mixes and loops.
 - Several listeners: each Navidrome user gets their own library, playlists and a listener page; Navidrome admins get the Admin tab.
 - Nightly encrypted backups (restic) and health alerts.
 - Private by default: everything listens on 127.0.0.1, admin-created accounts only, share links off.

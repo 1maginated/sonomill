@@ -14,7 +14,7 @@ mixes from what they play and their own home page, and you can fill the library 
 follow. It's free and self-hosted, and you keep listening in any Subsonic app (AmpSonic, Symfonium, play:Sub, Substreamer
 and others).
 
-- **Mixes made from your own plays.** New ones every day for each person, without the loops, podcasts and hour-long mixes.
+- **Mixes made from your own plays.** New ones every day for each person, without the loops and hour-long mixes.
 - **A page for each listener.** They sign in with their Navidrome login to see their week, open their mixes, find a song or
   ask you for one.
 - **A server you don't have to watch.** Nightly backups to another disk or a cloud drive, and an alert on your phone when
