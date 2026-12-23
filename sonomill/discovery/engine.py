@@ -56,6 +56,7 @@ TZ_OFFSET = _sp.TZ          # 10 Dec 2026: config "timezone" (was a fixed UTC-4,
 WEEKLY_CAP = int(_users.get(_users.current())["budgets"].get("trial_per_week") or 20)
 MIX_SONG_CAP = 5   # 22 Dec 2026 (roadmap 48i step 3): at most this many of a week's songs come from the video mixes you played
 # 24 Nov 2026 (DSC-03 b): the judge read a hardcoded 14 days and ignored the Listeners card's "Trial length (days)".
+SAME_PLAY_S = 600   # a browser listen this close to a Navidrome play of the same song is the same play (mixsongs.DUP_S)
 TRIAL_DAYS = int(_users.get(_users.current())["budgets"].get("trial_days") or 14)
 
 def get_now() -> datetime.datetime:
@@ -480,6 +481,7 @@ class DiscoveryEngine:
             placeholders = ",".join("?" * len(mf_ids))
             scrob_rows = cursor.execute(f"SELECT submission_time FROM scrobbles WHERE media_file_id IN ({placeholders}) AND user_id = ?", (*mf_ids, me)).fetchall()
             signals["scrobbles"] = len(scrob_rows)
+            signals["times"] = [ts for (ts,) in scrob_rows]
             for (ts,) in scrob_rows:
                 dt = datetime.datetime.fromtimestamp(ts, TZ_OFFSET)
                 signals["days"].add(dt.date().isoformat())
@@ -558,6 +560,17 @@ class DiscoveryEngine:
                             signals["skips"] += 1
         return signals
 
+    def browser_plays(self, video_id: str, since: float, scrobbled=()) -> List[float]:
+        """23 Dec 2026: when this listener played a trial song in the browser (YouTube, through Web Scrobbler) since `since`. The judge
+        only knew Navidrome's plays, so a song replayed on YouTube counted as never played and was removed. A listen within
+        SAME_PLAY_S of a Navidrome play of the song is that play, seen twice."""
+        if getattr(self, "_browser", None) is None:
+            from sonomill.listening import ytlistens
+            self._browser = {}
+            for t, vid in ytlistens.plays(uid=self.uid):          # [] when it is switched off (YT_PLAYS=0) or can't be read
+                self._browser.setdefault(vid, []).append(t)
+        return [t for t in sorted(self._browser.get(video_id, [])) if t >= since and not any(abs(t - x) <= SAME_PLAY_S for x in scrobbled)]
+
     def judge(self, video_id: str) -> Tuple[str, str]:
         t = self.state["tracks"][video_id]
         if t["status"] != "trial": return t["status"], "Already decided"
@@ -589,15 +602,17 @@ class DiscoveryEngine:
                 t["rollover"] = True
                 return "trial", "Low activity rollover (+7 days)"
             
-            scrobs = signals["scrobbles"]
-            days = len(signals["days"])
+            browser = self.browser_plays(video_id, added_dt.timestamp(), signals.get("times", ()))
+            scrobs = signals["scrobbles"] + len(browser)
+            days = len(signals["days"] | {datetime.datetime.fromtimestamp(b, TZ_OFFSET).date().isoformat() for b in browser})
+            plays = f"{scrobs} plays" + (f" ({len(browser)} in the browser)" if browser else "")
             skips = signals["skips"]
             ratio = scrobs / (scrobs + skips) if (scrobs + skips) > 0 else 0
             
             if scrobs >= 3 and days >= 2 and ratio >= 0.6:
-                return "kept", f"Score: {scrobs} plays, {days} days, {ratio:.2f} ratio"
+                return "kept", f"Score: {plays}, {days} days, {ratio:.2f} ratio"
             else:
-                return "removed", f"Failed: {scrobs} plays, {days} days, {ratio:.2f} ratio"
+                return "removed", f"Failed: {plays}, {days} days, {ratio:.2f} ratio"
                 
         return "trial", "Trial ongoing"
 

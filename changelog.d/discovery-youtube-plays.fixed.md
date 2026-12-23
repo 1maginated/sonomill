@@ -1,0 +1,1 @@
+- Discovery's weekly check counts songs you replay on YouTube (with Web Scrobbler) while they are on trial. It only knew Navidrome's plays, so such a song counted as never played, was removed, and wasn't picked again for a year.
