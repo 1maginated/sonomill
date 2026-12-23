@@ -962,6 +962,22 @@ with any check still to run on the server named.
     it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
     (Navidrome's players already cover phones). The owner says keep out or plan it.
 
+**Theme L. A player of its own** (added 23 Dec, after 0.4.0)
+
+79. A browser player: one endless station, then a Home made of the listener's own data. The owner said yes on 23 Dec to a
+    listening test first, and no player code is written before it passes. Research, the test and its limits:
+    docs/designs/browser-player-79.md. In this order:
+    - 79a. Better new songs: places of their own, seeds from each taste, the Mixes' agreement before sound, one filter, and
+      a replay check. Worth having without a player. (Must)
+    - 79b. The blind test page, off by default. (Must)
+    - 79c. **Gate:** the listening test, up to three sittings of about 40 minutes **[owner]**. Go, stop and in-between limits
+      are fixed in the plan.
+    - 79d. The station. **Second gate:** four weeks of real use. (Should)
+    - 79e. Home. (Should)
+    - 79f. Windows: the same page, installed. (Could)
+    - 79g. Android, only if the player is used daily **[owner]**. (Could)
+    Done when the owner's normal listening at the computer happens in it.
+
 **Cloud queue, in order (14 Dec):** 35 personal removal, 27 forgot password, 40 Find page "Add to", 29 update
 notifications, 30 auto-update with channels, 41a schedule screen, 37 Worker pairing, 39 alert choices, 38 light preset,
 28 mixes, 41b to 41e, 25a's SHA pins, 26 (after the owner's yes). Added 15 Dec: 45, 46, then 44a to 44d (the owner said yes to
