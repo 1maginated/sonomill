@@ -277,9 +277,16 @@ def feedback(s, body, err, log=lambda m: None):
     n = mixfeedback.record(user, pid, name, vote, ids)
     log("mix vote %s on a %s list (%d songs) for %s" % (vote, _kind(name), n, user["username"]))
     msg = FEEDBACK_SAID[vote] % ("the ones in " + name if vote != "none" else name)
-    if vote != "none" and not _taste_on():
+    if vote != "none" and not _sound_data():
+        msg = "Saved, but it can't steer your mixes yet: this server has no sound data of its songs."
+    elif vote != "none" and not _taste_on():
         msg += " It starts counting once the owner switches on taste learning."
     return {"ok": True, "vote": "" if vote == "none" else vote, "message": msg}
+
+
+def _sound_data():
+    from sonomill.core import sounddata           # 23 Dec 2026: the brain, which reads the votes, needs it
+    return sounddata.have()
 
 
 def _taste_on():

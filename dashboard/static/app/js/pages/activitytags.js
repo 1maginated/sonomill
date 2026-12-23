@@ -99,7 +99,7 @@ export function mount(root) {
     meta.textContent = lr && lr.time ? (lr.applied ? 'last run ' : 'last preview ') + ago(Date.now() / 1000 - lr.time) : 'not run yet';
     const list = d.tags.length
       ? `<ul class="at-list">${d.tags.map(t => row(t, d.library, d.preview)).join('')}</ul>`
-      : '<p class="calm">No activity tags yet. Add one, give it a playlist or about ten songs that fit, and tonight’s run finds the rest.</p>';
+      : '<p class="calm">No activity tags yet. Add one, give it a playlist or about ten songs that fit, and tonight’s run ' + (d.sound_note ? 'tags those songs.</p>' : 'finds the rest.</p>');
     const pv = d.preview_running ? `<span class="at-pv" role="status"><span class="spin" aria-hidden="true"></span> Preview running. It changes no files.</span>`
       : (d.preview && d.preview.time ? `<span class="at-pv faint">Preview ${esc(ago(Date.now() / 1000 - d.preview.time))}</span>` : '');
     body.innerHTML = `${list}
@@ -109,7 +109,7 @@ export function mount(root) {
         <button type="button" class="btn" data-preview ${d.preview_running || !d.tags.length ? 'disabled' : ''}>${icon('search')} Preview changes</button>${pv}
       </div>
       <p class="sx-foot">The nightly run adds the tag to songs that sound like the examples and removes it only from songs it tagged itself. Tags typed by hand stay.
-        A tag needs ${d.limits.min_examples} examples before it finds more songs.</p>`;
+        A tag needs ${d.limits.min_examples} examples before it finds more songs.</p>${d.sound_note ? `<p class="sx-foot"><b>Only your examples get the tag for now.</b> Finding more songs: ${esc(d.sound_note.charAt(0).toLowerCase() + d.sound_note.slice(1))}</p>` : ''}`;
   }
 
   // ---- editor ----

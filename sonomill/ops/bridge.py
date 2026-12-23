@@ -200,13 +200,9 @@ def _events_on():
 
 
 def has_sound_data() -> bool:
-    """Are there sound vectors (sonomill/audio/embed_songs.py)? Nothing on a new install makes them yet, and Sonomill's similar songs
-    need them. Without them the receiver answers nothing and Navidrome asks its next source."""
-    try:
-        cache = Path(_paths().AI) / "embed-cache"
-        return any((cache / f).is_file() for f in ("full-clap_general.npz", "full-mert95m.npz"))
-    except Exception:
-        return True
+    """Are there sound vectors? Without them the receiver answers nothing and Navidrome asks its next source."""
+    from sonomill.core import sounddata
+    return sounddata.have()
 
 
 def instant_mix(nav, docker, now=None, sound=None) -> dict:
