@@ -136,6 +136,22 @@
   // Play uses the page's own player; one pick plays at a time, and the card can be redrawn while it plays.
   const DPLAY = { id: null };
   const dplayer = () => document.getElementById("player");
+  // A pick heard here counts as a listen, like in any player: half of it, or 4 minutes. Only time really played counts, not a jump ahead.
+  function heard(d, at, length) {
+    const step = at - d.at; d.at = at;
+    if (step > 0 && step < 2) d.s += step;
+    return !d.told && d.s >= d.wait && length > 0 && d.s >= Math.min(240, length / 2);
+  }
+  async function tellHeard(d) {
+    d.told = true;
+    try { const r = await call("/api/home/discovery/played", { preview: d.key }); if (r.counted === false) throw 0; }
+    catch (e) { d.told = false; d.wait = d.s + 30; if (++d.tries > 5) d.told = true; }      // Navidrome busy, or it hasn't seen the song yet
+  }
+  if (dplayer()) dplayer().addEventListener("timeupdate", () => {
+    const pl = dplayer(), d = DPLAY.heard;
+    if (DPLAY.id && d && heard(d, pl.currentTime, pl.duration)) tellHeard(d);
+  });
+  window.SonoDiscovery._heard = heard;
   function markPlaying() {
     qa("[data-dplay]").forEach((b) => {
       const on = b.closest("[data-dpick]").dataset.dpick === DPLAY.id;
@@ -170,6 +186,7 @@
         try {
           const r = await call("/api/home/discovery/play", { id });
           pl.src = (typeof U === "function" ? U("/api/preview/") : "api/preview/") + encodeURIComponent(r.preview);
+          DPLAY.heard = { key: r.preview, at: 0, s: 0, wait: 0, tries: 0, told: false };
           await pl.play(); DPLAY.id = id; markPlaying();
         } catch (err) { say(err.message || "That song can't play right now."); }
         finally { b.disabled = false; }

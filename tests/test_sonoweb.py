@@ -573,6 +573,38 @@ class ServerTest(Temp):
         self.assertEqual(d["mine"][0]["state"], "waiting")
         self.assertEqual(d["quota"]["day"], 24)
 
+    def test_a_discovery_pick_heard_on_the_page_counts_once(self):
+        """23 Dec 2026: Navidrome was never told about these plays, so the weekly check could drop a song somebody did play."""
+        from sonoweb import mydash, ndclient
+        ck, _ = self.login()
+        f = self.lib / "pick.mp3"; f.write_bytes(b"ID3")
+        told, song, fail, clock = [], [("nd-1", 100)], [False], [time.time()]
+
+        def call(me, view, **extra):
+            if fail[0]:
+                raise ndclient.NDError("down")
+            told.append((view, me.user["username"], extra))
+            return {}
+        played = lambda key: self.call("POST", "/api/home/discovery/played", {"preview": key}, cookie=ck)[:2]
+        with mock.patch.object(mydash, "discovery_file", lambda uid, vid: str(f)), mock.patch.object(mydash, "discovery_song", lambda uid, vid: song[0]), \
+                mock.patch.object(ndclient.Subsonic, "call", call), mock.patch.object(self.server.time, "time", lambda: clock[0]):
+            key = self.call("POST", "/api/home/discovery/play", {"id": "abcdefghijk"}, cookie=ck)[1]["preview"]
+            start = clock[0]
+            self.assertEqual(played(key), (200, {"ok": True, "counted": False}), "nobody heard half of it in no time")
+            clock[0] += 95
+            fail[0] = True
+            self.assertEqual(played(key)[0], 503)
+            fail[0] = False
+            self.assertEqual(played(key), (200, {"ok": True, "counted": True}))
+            self.assertEqual(played(key), (200, {"ok": True, "counted": False}))
+            self.assertEqual(told, [("scrobble.view", "lis", {"id": "nd-1", "time": int(start * 1000), "submission": "true"})])
+            self.assertEqual(played("made-up")[1]["counted"], False)
+            song[0] = None                                       # Navidrome hasn't found the file yet
+            key = self.call("POST", "/api/home/discovery/play", {"id": "abcdefghijk"}, cookie=ck)[1]["preview"]
+            clock[0] += 500
+            self.assertEqual(played(key)[1]["counted"], False)
+        self.assertEqual(len(told), 1)
+
     def test_preview_only_for_offered_songs(self):
         ck, _ = self.login()
         f = self.lib / "FULL PLAYLIST V2" / "ph00.mp3"; f.write_bytes(b"ID3" + b"\x00" * 5000)

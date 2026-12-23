@@ -1461,13 +1461,16 @@ class Handler(BaseHTTPRequestHandler):
                     log("discovery %s by %s" % (choice, s["user"]["username"]))
                     return {"ok": True, "message": msg}
                 if path == "/api/home/discovery/play":               # 20 Dec 2026 (item 68): Play a pick on this page
-                    f = mydash.discovery_file(uid, str(body.get("id") or "")[:20])
+                    vid = str(body.get("id") or "")[:20]
+                    f = mydash.discovery_file(uid, vid)
                     with _SLOCK:
                         while len(s["previews"]) >= MAX_PREVIEWS_PER_SESSION:
                             s["previews"].pop(next(iter(s["previews"])), None)
                         key = secrets.token_urlsafe(9)
-                        s["previews"][key] = {"file": f, "t": time.time()}
+                        s["previews"][key] = {"file": f, "t": time.time(), "pick": vid}
                     return {"ok": True, "preview": key}
+                if path == "/api/home/discovery/played":             # 23 Dec 2026: a pick heard here counts as a listen
+                    return self._pick_played(s, uid, str(body.get("preview") or ""))
                 if path == "/api/home/source/remove":
                     if body.get("confirmed") is not True:
                         return {"ok": False, "confirm": mydash.remove_source(uid, str(body.get("id") or "")[:20], dry=True)}
@@ -1620,6 +1623,28 @@ class Handler(BaseHTTPRequestHandler):
                 except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                     return
                 left -= len(chunk)
+
+    def _pick_played(self, s, uid, key):
+        """Tell Navidrome, as this listener, that they heard a Discovery pick on this page. Until 23 Dec 2026 nothing did, so the
+        weekly check could drop a song they only played here. Once per Play, and only after enough time to have heard it."""
+        from sonoweb import mydash
+        with _SLOCK:
+            e = s["previews"].get(key)
+            if not isinstance(e, dict) or not e.get("pick") or e.get("counted"):
+                return {"ok": True, "counted": False}
+        song = mydash.discovery_song(uid, e["pick"])
+        if not song or time.time() - e["t"] < song[1] * .9:
+            return {"ok": True, "counted": False}
+        with _SLOCK:
+            if e.get("counted"):
+                return {"ok": True, "counted": False}
+            e["counted"] = True
+        try:
+            ndclient.Subsonic(s["user"]).call("scrobble.view", id=song[0], time=int(e["t"] * 1000), submission="true")
+        except ndclient.NDError:
+            e["counted"] = False                       # the page asks again
+            raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+        return {"ok": True, "counted": True}
 
     def _proxy_cover(self, s, cid):
         import urllib.request

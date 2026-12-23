@@ -248,6 +248,24 @@ def discovery_file(uid, vid):
     return str(f)
 
 
+PLAYED_S = 240              # what counts as a listen, as in Navidrome's own players: half the song, or 4 minutes
+
+
+def discovery_song(uid, vid):
+    """(Navidrome's id, seconds that count as a listen) of a pick in this listener's own library, or None while Navidrome hasn't
+    found the file yet."""
+    from sonomill.core import ndread
+    con = ndread.connect()
+    try:
+        where, args = ndread.lib_sql("m", uid, con, own_only=True)
+        rows = con.execute("select m.id, m.path, m.duration from media_file m where m.missing = 0 and m.path like ? and" + where,
+                           ("%" + str(vid) + ".mp3", *args)).fetchall()
+    finally:
+        con.close()
+    rows = [r for r in rows if re.split(r"[\\/]", r[1])[-1] == str(vid) + ".mp3"]          # "_" in an id is a wildcard to LIKE
+    return (rows[0][0], min(PLAYED_S, (rows[0][2] or 0) / 2 or PLAYED_S)) if rows else None
+
+
 # ------------------------------------------------------------------------------------------------------------ mixes
 ROTATION_RE = re.compile(r"^New in your rotation", re.I)
 
