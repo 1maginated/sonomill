@@ -96,9 +96,12 @@
   <li>gives each person in your house their own playlists, library and daily mixes.</li>
 </ul>
 <h3>Set it up with Docker</h3>
-<pre><code>git clone https://github.com/1maginated/sonomill
+<pre><code>mkdir sonomill
 cd sonomill
-cp .env.example .env        <span class="c"># set your music folder here</span>
+curl -fLO https://github.com/1maginated/sonomill/releases/latest/download/docker-compose.yml
+curl -fL -o .env https://github.com/1maginated/sonomill/releases/latest/download/env.example
+                            <span class="c"># Windows PowerShell: curl.exe instead of curl</span>
+                            <span class="c"># then set your music folder in .env</span>
 docker compose up -d        <span class="c"># Navidrome + Sonomill</span></code></pre>
 <p>Create your Navidrome account at <code>http://localhost:4533</code> and save its login for Sonomill with <code>docker compose exec -it scheduler sonomill script set-nd-login.py</code>. Then open the listener page at <code>http://localhost:4541/sonomill/</code>, sign in, and under <strong>Admin &gt; Listeners &gt; People</strong> choose <strong>Change link</strong> to paste your playlist link. The first sync downloads the whole playlist; after that it keeps itself up to date.</p>
 <p>No Docker? On Windows you can install it with pipx instead. <a href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">INSTALL.md</a> has both routes, the hardware table and a checklist. The core runs on a 2-core CPU with 4 GB of memory, no graphics card needed.</p>

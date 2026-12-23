@@ -940,9 +940,12 @@ footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
         </div>
         <button class="copy" type="button" id="copy">Copy</button>
       </div>
-      <div role="tabpanel" id="p-docker" aria-labelledby="t-docker"><pre tabindex="0">git clone https://github.com/1maginated/sonomill
+      <div role="tabpanel" id="p-docker" aria-labelledby="t-docker"><pre tabindex="0">mkdir sonomill
 cd sonomill
-cp .env.example .env      <span class="c"># set your music folder, TZ</span>
+curl -fLO https://github.com/1maginated/sonomill/releases/latest/download/docker-compose.yml
+curl -fL -o .env https://github.com/1maginated/sonomill/releases/latest/download/env.example
+                          <span class="c"># Windows PowerShell: curl.exe instead of curl</span>
+                          <span class="c"># then set your music folder and TZ in .env</span>
 docker compose up -d      <span class="c"># Navidrome :4533, listener page :4541</span>
                           <span class="c"># (admins: its Admin tab)</span>
 docker compose exec -it scheduler sonomill script set-nd-login.py</pre></div>
