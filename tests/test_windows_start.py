@@ -4,6 +4,7 @@ window that stopped Sonomill when it was closed. Here everything is faked; OnGit
 computers only, so the test suite never touches the tasks or the desktop of somebody's own PC."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -208,8 +209,10 @@ class OnGitHub(unittest.TestCase):
                 s.bind(("127.0.0.1", 0))
                 port = str(s.getsockname()[1])
             home = Path(t) / "Sono mill"
-            env = dict(os.environ, SONO_HOME=str(home), DASH_PORT=port, PYTHONPATH=str(ROOT), PYTHONIOENCODING="utf-8")
-            for k in ("SONO_CONFIG", "SONO_USERS", "SONO_KEYS_FILE", "SONO_PAYLOAD"):
+            site = Path(t) / "site"                  # like pipx: only the package is on the path, and the app files are in the home folder
+            shutil.copytree(ROOT / "sonomill", site / "sonomill", ignore=shutil.ignore_patterns("__pycache__"))
+            env = dict(os.environ, SONO_HOME=str(home), DASH_PORT=port, PYTHONPATH=str(site), SONO_PAYLOAD=str(ROOT), PYTHONIOENCODING="utf-8")
+            for k in ("SONO_CONFIG", "SONO_USERS", "SONO_KEYS_FILE"):
                 env.pop(k, None)
 
             def sono(*args):
