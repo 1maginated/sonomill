@@ -190,19 +190,9 @@ class VisionTest(Base):
         self.assertEqual(CV.combine({"verdict": "problem", "issues": ["odd_faces"], "note": ""}, clean)["verdict"], "problem")
         self.assertEqual(CV.combine(None, clean)["verdict"], "unsure")
 
-    def test_seam_score_finds_a_frame_edge(self):
-        img = Image.new("RGB", (A.SIDE, A.SIDE), (40, 90, 160))
-        keep = (0, 224, A.SIDE, 800)
-        self.assertLess(CV.seam_score(img, keep)[0], CV.SEAM_RATIO)
-        d = ImageDraw.Draw(img)
-        d.rectangle((0, 0, A.SIDE, 223), fill=(230, 230, 230))               # a hard step where the original begins
-        ratio, step = CV.seam_score(img, keep)
-        self.assertGreaterEqual(ratio, CV.SEAM_RATIO)
-        self.assertGreaterEqual(step, CV.SEAM_MIN)
-
     def test_run_checks_then_asks_only_flagged(self):
         Image.new("RGB", (A.SIDE, A.SIDE), (40, 90, 160)).save(self.cov / "ai-out" / "r2.png")
-        _, keep = CV.painted_mask("r1", self.cov, A.queue_rows(self.cov)["r1"])
+        keep = A.look("r1", A.queue_rows(self.cov)["r1"], self.cov, Image.new("RGB", (A.SIDE, A.SIDE)))[2]
         img = Image.new("RGB", (A.SIDE, A.SIDE), (40, 90, 160))
         ImageDraw.Draw(img).rectangle((0, 0, A.SIDE, keep[1] - 1), fill=(250, 250, 250))   # a white band up to the kept picture
         img.save(self.cov / "ai-out" / "r1.png")

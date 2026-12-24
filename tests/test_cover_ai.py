@@ -115,7 +115,8 @@ class QueueTest(Base):
     def test_run_paints_and_holds_for_review(self):
         S.save({"preset": "best", "ai_where": "remote", "ai_per_night": 2, "ai_edge": "keep_original"})
         fake = FakeComfy()
-        res = A.run(self.cov, log=lambda *_: None, now=NIGHT, comfy=fake)
+        with mock.patch.object(A.Z, "mend", lambda img, box: img):         # the fake's flat red stays flat red
+            res = A.run(self.cov, log=lambda *_: None, now=NIGHT, comfy=fake)
         self.assertEqual(res["done"], 2)                       # ai_per_night caps it
         self.assertEqual(A.status(self.cov), {"waiting": 1, "review": 2})
         out = Image.open(self.cov / "ai-out" / "a1.png")
