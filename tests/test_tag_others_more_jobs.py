@@ -22,7 +22,7 @@ from sonomill.tags import ownership  # noqa: E402
 from _fixtures import load_script  # noqa: E402
 
 MAIN = sonopaths.LEGACY_MAIN_NAME
-REASON = "song Sonomill didn't add (Library > Tagging switch is off)"
+REASON = "song Sonomill didn't add (Library > Overview switch is off)"
 
 
 class _Tmp(unittest.TestCase):

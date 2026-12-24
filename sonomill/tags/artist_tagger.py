@@ -260,7 +260,7 @@ def build_plan(lib, tiers=None, new_only=False):
         if why: skips.setdefault(why.split(":")[0], []).append(i); continue
         path = idx.get(i)
         if not path: skips.setdefault("file not in library", []).append(i); continue
-        if not may_write(path): skips.setdefault("song Sonomill didn't add (Library > Tagging switch is off)", []).append(i); continue
+        if not may_write(path): skips.setdefault("song Sonomill didn't add (Library > Overview switch is off)", []).append(i); continue
         try: fr = read_frames(path)
         except Exception as e: skips.setdefault("unreadable file", []).append(i); continue
         if new_only and fr["UPLOADER"] is not None and d["tier"] != "review":

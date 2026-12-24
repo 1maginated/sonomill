@@ -175,7 +175,7 @@ def main():
         if done >= a.limit: break
         path = idx.get(r[0])
         if not path: skipped += 1; log({"run": run, "event": "skip", "id": r[0], "msg": "file not found"}); continue
-        if not may_write(path): skipped += 1; log({"run": run, "event": "skip", "id": r[0], "msg": "song Sonomill didn't add (Library > Tagging switch is off)"}); continue
+        if not may_write(path): skipped += 1; log({"run": run, "event": "skip", "id": r[0], "msg": "song Sonomill didn't add (Library > Overview switch is off)"}); continue
         old = read_state(path)["TCON"]; cur = [g.strip() for g in r[3].split(",") if g.strip()]   # 20 Nov 2026: "" used to give [''] and skip every genre-less song
         oldset = {g.casefold() for g in old}
         add = [g.strip() for g in r[5].split(",") if g.strip() and g.strip().casefold() not in oldset]

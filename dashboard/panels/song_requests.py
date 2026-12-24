@@ -89,7 +89,11 @@ def feed():
         res = get()
     except Exception:
         return {}
-    return {"alerts": [dict(a, tier="attention") for a in res.get("alerts") or []]}
+    out = {"alerts": [dict(a, tier="attention") for a in res.get("alerts") or []]}
+    n = ((res.get("data") or {}).get("counts") or {}).get("waiting")
+    if n is not None:
+        out["metrics"] = {"requests_waiting": n}     # the count beside Listeners > Requests (roadmap 86e)
+    return out
 
 
 # ------------------------------------------------------------------------------------------------------------ actions

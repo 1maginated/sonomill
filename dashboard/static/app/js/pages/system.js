@@ -1,5 +1,6 @@
 // system.js - System (dashboard redesign, 21 Nov 2026). One page for the machine and its upkeep, in tabs:
 //   Health   open alerts grouped by consequence (data at risk, not answering, worth a look; dashboard notices last), and history
+//   Navidrome  the music server: is it up, how fast it answers, track starts and players (navidrome.js)
 //   Ask      read-only questions about all of the above, answered from the dashboard's own data (widgets/ask.js, askbox.py)
 //   Jobs     what is running, stuck or finished, with the time each one last reported, plus every scheduled task
 //   Machines the server (load, temperatures, power, disks, services, containers, Restart Sonomill) and the laptop
@@ -14,6 +15,7 @@ import { lineHtml } from '../blocks/line.js';
 import { hydrate } from '../blocks/hydrate.js';
 import { tierList, TIER } from '../blocks/events.js';
 import { history, logs } from './events.js';
+import { navidrome } from './navidrome.js';
 import { section, bodyOf, subOf, put, text, num, plural, dur, ago, unavailable, pick, block, blockTitled, checkRow, statList, watchPanel, waiting, tickWaits, seg, wireSeg, freshness, metaOf } from '../ui/sections.js';
 
 const metric = (f, k) => { const m = f && f.metrics && f.metrics[k]; return m && m.value !== undefined ? m.value : null; };
@@ -224,6 +226,6 @@ function ask(root) {
 }
 
 export function mount(root, { tab }) {
-  const views = { health, ask, jobs, machines, backups, logs };
+  const views = { health, machines, navidrome, jobs, backups, logs, ask };
   return (views[tab] || health)(root);
 }

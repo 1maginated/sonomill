@@ -1,4 +1,4 @@
-// tempotags.js - "Slowed and sped-up versions" card on Library > Tagging (9 Dec 2026, roadmap item 15; on Activity
+// tempotags.js - "Slowed and sped-up versions" card on Library > Overview (9 Dec 2026, roadmap item 15; on Activity
 // tags until 22 Dec, but these tags are Sonomill's own and nobody seeds them, roadmap 72). The switch saves at once.
 // Data and actions: panels\activity.py (tempo, tempo_save, tempo_preview, tempo_undo); the nightly writer is tempo_tags.py.
 // The title of each song decides whether it is Slowed, Sped Up or Nightcore; this card turns that on or off, names the three

@@ -1,7 +1,7 @@
 r"""Roadmap 48c (18 Dec 2026): the switch "Write tags into songs Sonomill didn't add" (sonomill/tags/ownership.py).
 
 Off unless config.json "tag_others" is true. While it is off, the genre tagger, ReplayGain, the tempo tags and the activity
-tags write only into songs inside Sonomill's own folders. Library > Tagging shows the switch (dashboard/panels/pipeline.py)
+tags write only into songs inside Sonomill's own folders. Library > Overview shows the switch (dashboard/panels/pipeline.py)
 and Get started offers it as a step (admin_setup.py). Everything runs in a temporary folder.
     python -m unittest tests.test_tag_others -v
 """

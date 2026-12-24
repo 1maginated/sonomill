@@ -8,7 +8,7 @@ after folding, length within 7 s, score 90+), and the release it names is looked
 kept as a candidate, square and JPEG, and the page shows it.
 
 "Use this cover" asks first, then writes the picture into the song file (MP3, FLAC and M4A; Ogg and Opus files are
-left alone, as they are everywhere else in Sonomill). Songs Sonomill didn't add need Library > Tagging's switch
+left alone, as they are everywhere else in Sonomill). Songs Sonomill didn't add need Library > Overview's switch
 "Write tags into songs Sonomill didn't add" (sonomill/tags/ownership.py), as for every write into the person's files.
 Each write is recorded, and Undo takes the picture out again while the file still carries exactly the picture written.
 

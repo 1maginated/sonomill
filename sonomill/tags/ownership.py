@@ -1,7 +1,7 @@
 r"""Whose songs are these? (roadmap 48c, 18 Dec 2026)
 
 The library folder can hold songs Sonomill added (its own folders) and songs the person brought with them (everything
-else). Library > Tagging has one switch, "Write tags into songs Sonomill didn't add", saved as config.json "tag_others".
+else). Library > Overview has one switch, "Write tags into songs Sonomill didn't add", saved as config.json "tag_others".
 It is off unless it is set to true: then the genre tagger, ReplayGain, the tempo tags and the activity tags write only
 into Sonomill's own songs, and leave the person's own files exactly as they are. The owner chose off by default, offered
 in Get started (17 Dec 2026).
@@ -99,7 +99,7 @@ def note(n_alone) -> str:
     """The one line a job prints when it left songs alone ('' when none)."""
     if not n_alone:
         return ""
-    return ("%d song%s Sonomill didn't add left as they are (Library > Tagging: \"Write tags into songs Sonomill didn't "
+    return ("%d song%s Sonomill didn't add left as they are (Library > Overview: \"Write tags into songs Sonomill didn't "
             "add\" is off)." % (n_alone, "" if n_alone == 1 else "s"))
 
 

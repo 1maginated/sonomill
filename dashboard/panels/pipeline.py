@@ -16,7 +16,7 @@ ORDER = 30
 TTL = 60
 # UI placement (UI redesign phase 3): where the new app at /next shows this panel
 PAGE, TAB, SLOT, ICON = "library", None, "main", "disc-3"   # UI-01 (20 Nov 2026): the hand-built Library page mounts this card
-OTHERS_KEY = "tag_others"   # roadmap 48c: Library > Tagging's switch, kept in config.json (sonomill/tags/ownership.py)
+OTHERS_KEY = "tag_others"   # roadmap 48c: Library > Overview's switch, kept in config.json (sonomill/tags/ownership.py)
 SEARCH_BUDGET = 600  # Tavily searches per month (from the report)
 CURRENT_VERDICT = 3  # genre verdict version the scheduled tagger is redoing everything to
 
@@ -169,7 +169,7 @@ def others(ttl=600):
 
 
 def act(action, body, ctx):
-    """tag_others {value: on|off}: Library > Tagging's switch. Asks first (ctx.need_confirm)."""
+    """tag_others {value: on|off}: Library > Overview's switch. Asks first (ctx.need_confirm)."""
     if action != "tag_others":
         return 404, {"error": "unknown action"}
     v = body.get("value") if isinstance(body, dict) else None
