@@ -1,0 +1,1 @@
+- Headings in the admin's menus and lists are written normally ("To check") instead of in capitals.
