@@ -1,6 +1,6 @@
 # Registers the Task Scheduler task "Sonomill Health Alerts" (24 Dec 2026): runs `python -m sonomill.ops.health_alerts` every
 # 10 minutes, hidden (pythonw), like the built-in scheduler's "health-alerts" job. It calls your check-in address and sends what
-# broke to your phone (ntfy) or webhook; the addresses come from Settings > Services & keys. Details: docs\HEALTH.md.
+# broke to your phone (ntfy) or webhook; the addresses come from Settings > Services and keys. Details: docs\HEALTH.md.
 # Only for servers that run Sonomill with Windows tasks. Its own task, so it still speaks up when the dashboard is down.
 # Re-running this script replaces the task. Remove it with: Unregister-ScheduledTask -TaskName 'Sonomill Health Alerts' -Confirm:$false
 $Nav = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # the app folder (this script lives in contrib\windows)

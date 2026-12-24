@@ -67,8 +67,8 @@ def delivery_alerts(t=None, d=None):
     for kind, _at, why in bad:
         what = "check-in" if kind == "heartbeat" else "alert"
         out.append({"key": "alerts-not-delivered-" + kind, "level": "warn", "link": "#/settings/alerts",
-                    "text": "The last %s didn't reach %s: %s. Check the address in Settings > Services & keys, then send a "
-                            "test from Settings > Alerts." % (what, NAMES[kind], why)})
+                    "text": "The last %s didn't reach %s: %s. Check the address in Settings > Services and keys, then send a "
+                            "test from Settings > Notifications." % (what, NAMES[kind], why)})
     return out
 
 
@@ -91,7 +91,7 @@ def get():
         alerts.insert(0, {"key": "alerts-not-running", "level": "warn", "link": "#/settings/alerts", "text": idle})
     if not (t["ntfy"] or t["webhook"]):
         alerts.append({"key": "alerts-no-target", "level": "info", "link": "#/settings/alerts",
-                       "text": "No phone alerts are set up yet, so problems only show here. Settings > Alerts explains how."})
+                       "text": "No phone alerts are set up yet, so problems only show here. Settings > Notifications explains how."})
     data = {"enabled": bool(cfg.get("enabled", True)), "min_level": cfg.get("min_level") if cfg.get("min_level") in ("warn", "bad") else "warn",
             "repeat_hours": cfg.get("repeat_hours") or 24, "checks": rows, "targets": t,
             "delivery": _delivery(t)}
@@ -140,7 +140,7 @@ def act(action, body, ctx):
     if action == "test":
         t = H.targets()
         if not (t.get("ntfy") or t.get("webhook")):
-            return 400, {"error": "No alert address is set. Add your ntfy topic in Settings > Services & keys first."}
+            return 400, {"error": "No alert address is set. Add your ntfy topic in Settings > Services and keys first."}
         n = H.send(t, "Sonomill: test alert", "If you can read this, Sonomill's alerts reach you.", "ok")
         ctx.log("alerts: test sent to %d target(s)" % n)
         if not n:

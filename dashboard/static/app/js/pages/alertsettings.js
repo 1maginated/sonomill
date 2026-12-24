@@ -58,7 +58,7 @@ function guide(t) {
       <li>Install the free <b>ntfy</b> app on your phone (Android or iPhone). No account is needed.</li>
       <li>In the app, tap <b>+</b> and subscribe to a topic with a long name nobody could guess, for example
         <code>sonomill-</code> followed by random letters. Anyone who knows the name can read the alerts.</li>
-      <li>Open <a href="#/settings/keys">Settings, Services &amp; keys</a> and paste <code>https://ntfy.sh/</code> and your topic
+      <li>Open <a href="#/settings/keys">Settings, Services and keys</a> and paste <code>https://ntfy.sh/</code> and your topic
         name as <b>Phone alerts (ntfy)</b>.</li>
       <li>Come back here and press <b>Send a test</b>. It should arrive within a few seconds.</li>
     </ol>

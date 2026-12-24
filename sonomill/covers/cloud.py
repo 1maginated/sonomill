@@ -138,7 +138,7 @@ class Cloudflare:
             a, t = keys()
             account, token = account if account is not None else a, token if token is not None else t
         if not account or not token:
-            raise CloudStop("No Cloudflare account ID and token in Settings > Services & keys.")
+            raise CloudStop("No Cloudflare account ID and token in Settings > Services and keys.")
         if not all(c.isalnum() for c in account):
             raise CloudStop("The Cloudflare account ID should be letters and numbers only.")
         self.url, self.token, self.post = API % account, token, post or _post
@@ -181,7 +181,7 @@ def main(argv=None):
     cov = A.covers_dir()
     d = load_usage(cov)
     print("Cloud covers sent today (UTC): %d" % sent_today(cov))
-    print("Key set: %s" % ("yes" if configured() else "no (Settings > Services & keys)"))
+    print("Key set: %s" % ("yes" if configured() else "no (Settings > Services and keys)"))
     if d.get("stopped"):
         print("Last stop: %s (%s)" % (d["stopped"].get("why"),
                                       datetime.fromtimestamp(d["stopped"].get("t", 0)).strftime("%Y-%m-%d %H:%M")))

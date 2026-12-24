@@ -172,7 +172,7 @@ class JobRunsTest(_Tmp):
         self.assertIn("Register-HealthAlertsTask.ps1", text)
         text = self.said(ran=now - 3 * 3600, now=now, windows=False)
         self.assertIn("3 h", text)
-        self.assertIn("Settings > Schedule", text)
+        self.assertIn("Settings > System > Schedule", text)
 
     def test_never_ran(self):
         H.STATE.unlink()

@@ -469,7 +469,7 @@ class Chain:
         if svc.get("model"):
             return True
         if svc["cloud"]:
-            self.log("%s: no model name set in Settings > AI models; skipped" % svc["label"])
+            self.log("%s: no model name set in Settings > AI and Worker; skipped" % svc["label"])
             return False
         if self.pick_model is None:
             return True

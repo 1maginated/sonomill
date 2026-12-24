@@ -761,7 +761,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(403, "The Worker window only works from a computer on your home network or Tailscale.")
         auth = self.headers.get("Authorization") or ""
         if not auth.startswith("Bearer ") or len(auth) > 512:
-            raise ApiError(401, "This Worker's token is missing. Pair it again from Settings > Worker on the server.")
+            raise ApiError(401, "This Worker's token is missing. Pair it again from Settings > AI and Worker on the server.")
         if not isinstance(body, dict):
             raise ApiError(400, "Bad request.")
         keep = {k: body.get(k) for k in ("op", "minutes") if k in body}

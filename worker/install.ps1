@@ -119,8 +119,8 @@ try {
 $sourceDir = $PSScriptRoot
 if (-not (Test-Path -LiteralPath (Join-Path $sourceDir 'worker-agent.py'))) { Fail 'Keep install.ps1 beside worker-agent.py.' }
 if ($Server -and -not $TokenFile) {
-    if (-not $PairCode) { $PairCode = Read-Host 'Pairing code from Settings > Worker on the server (such as K7QM-3XRD)' }
-    if (-not $PairCode.Trim()) { Fail 'No pairing code. Press "Pair a Worker" in Settings > Worker on the server, then run this again.' }
+    if (-not $PairCode) { $PairCode = Read-Host 'Pairing code from Settings > AI and Worker on the server (such as K7QM-3XRD)' }
+    if (-not $PairCode.Trim()) { Fail 'No pairing code. Press "Pair a Worker" in Settings > AI and Worker on the server, then run this again.' }
     $pairBody = @{ code = $PairCode.Trim(); port = $Port; address = $BindAddress; name = $env:COMPUTERNAME; profile = $WorkerProfile } | ConvertTo-Json
     # 16 Dec 2026 (owner's run on beta.13): a bare host:4540 times out when the dashboard listens on the server PC only.
     # With no https:// given, try the address the Sonomill page usually opens with (Tailscale Serve: https://<host>/sonomill)
@@ -151,7 +151,7 @@ if ($Server -and -not $TokenFile) {
     }
     if (-not $paired) {
         Fail ("Couldn't reach the Sonomill server at " + ($unreached -join ' or ') + ". Copy the command from " +
-              "Settings > Worker again, which shows the address that page opens with, and check that the page opens in a " +
+              "Settings > AI and Worker again, which shows the address that page opens with, and check that the page opens in a " +
               "browser on this computer (with Tailscale on, if you use it).")
     }
     $token = [string]$paired.token
@@ -329,8 +329,8 @@ if ($lms) { Write-Output 'LM Studio commands were found and added to services.js
 else { Write-Output 'LM Studio was not found on PATH; configure its command in services.json if you want service controls.' }
 if ($comfyFound) { Write-Output "ComfyUI was found in $comfyFound and added to services.json." }
 elseif ($services.comfy -and -not $services.comfy.start) { Write-Output 'ComfyUI was not found in its usual folders; Sonomill leaves it off. Add its commands to services.json to use it.' }
-if (-not $Server) { Write-Output "On the Sonomill server, set laptop_ip to $BindAddress (Settings > Server config)." }
-Write-Output "On the Sonomill server, open Settings > Worker and choose '$(if ($WorkerProfile -eq 'desktop') { 'Always-on desktop' } else { 'Laptop' })' (or run: python -m sonomill.worker.settings set profile=$WorkerProfile)."
+if (-not $Server) { Write-Output "On the Sonomill server, set laptop_ip to $BindAddress (Settings > System > Configuration file)." }
+Write-Output "On the Sonomill server, open Settings > AI and Worker and choose '$(if ($WorkerProfile -eq 'desktop') { 'Always-on desktop' } else { 'Laptop' })' (or run: python -m sonomill.worker.settings set profile=$WorkerProfile)."
 if ($oldTask -and -not $oldIsOurs) { Write-Output "A task named '$oldTaskName' that is not this helper's was left unchanged." }
 if (-not $RegisterTask) {
     Write-Output "Start it with: `"$python`" `"$agentPath`" --config `"$configPath`""

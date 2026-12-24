@@ -162,7 +162,7 @@ class Panel(unittest.TestCase):
 
     def test_page_and_tab(self):
         js = (ROOT / "dashboard" / "static" / "app" / "js" / "pages.js").read_text(encoding="utf-8")
-        self.assertIn("{ id: 'startup', title: 'Startup' }", js)
+        self.assertIn("{ id: 'startup', title: 'Startup',", js)
         page = (ROOT / "dashboard" / "static" / "app" / "js" / "pages" / "startupsettings.js").read_text(encoding="utf-8")
         self.assertIn("/api/action/startup/set", page)
 

@@ -643,10 +643,11 @@ with any check still to run on the server named.
     - 78a. Search finds single settings, by the words people use for them. (Must) **Built** (24 Dec): the list is
       `sonomill/settings/catalogue.py`, about 250 settings with their values; `tests/test_settings_catalogue.py` fails when a
       stored setting has no entry. A look in a real browser at 375 px and desktop **[PC]**.
-    - 78b. The new menu as a preview beside today's Settings; nothing moves until the owner says yes **[owner]**. (Must) **Preview
-      built** (24 Dec): Settings > New menu (preview), `sonomill/settings/menu.py`. The owner's yes and the eight-things check
-      are open.
-    - 78c. The switch: 15 rows in five groups replace the 18 tabs, and old addresses keep working. (Must)
+    - 78b. The new menu as a preview; the owner saw it on 24 Dec and said yes. (Must) **Built** (24 Dec, PR #459). The
+      eight-things check is still open.
+    - 78c. The switch: 15 rows in five groups replace the 18 tabs, and old addresses keep working. (Must) **Built** (24 Dec):
+      `sonomill/settings/menu.py` and `pages/settingsmenu.js`. The screens behind it are the same ones; 78d to 78f gather
+      their settings. A look in a real browser at 375 px and desktop **[PC]**.
     - 78d. People, and Sign-in and security: limits, access and two-step in one place each. (Should)
     - 78e. Music sources: settings that only `config.json` has get a screen. (Should)
     - 78f. Mixes and Discovery, and the last `config.json`-only settings. (Should)

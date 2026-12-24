@@ -1,7 +1,7 @@
-r"""sonomill/settings/menu.py - the new settings menu: 15 rows in five groups, each with its value in force (24 Dec 2026, roadmap 78b).
+r"""sonomill/settings/menu.py - the Settings menu: 15 rows in five groups, each with its value in force (24 Dec 2026, roadmap 78b and 78c).
 
-A preview beside today's Settings (docs/designs/settings-menu-78.md, section 1). Nothing has moved: a row lists the settings that
-belong to it, and each one opens where it is today. dashboard/panels/settings_menu.py serves it, pages/settingsmenu.js draws it.
+docs/designs/settings-menu-78.md, section 1. A row lists the settings that belong to it, and each one opens the screen that holds
+it. dashboard/panels/settings_menu.py serves it, pages/settingsmenu.js draws it.
 
 GROUPS is the order; ROW_OF says which row a setting belongs to, first by its key, then by the screen it is on today.
 tests/test_settings_menu.py fails when a setting has no row.
@@ -38,7 +38,7 @@ SCREEN_ROW = {
     "settings/setup": "system", "listeners/people": "people", "listeners/add": "people", "listeners/requests": "people",
     "listeners/collections": "people", "listeners/access": "people", "library/tagging": "mixes", "library/names": "library",
     "library/follow": "sources", "library/tags": "mixes", "library/playlist": "mixes", "system/machines": "system", "system/backups": "storage",
-    "system/ask": "ai",
+    "system/ask": "ai", "settings/access": "system", "settings/modules": "system", "library/health": "library",
 }
 NAME_ROW = {"Turn off two-step for a lost phone": "security", "Devices that can open the dashboard": "security",
             "Outside port of the fast song path": "connections", "Laptop on or off": "ai"}
@@ -59,7 +59,8 @@ SCREEN_PART = {"settings/covers": "New covers", "settings/lyrics": "Lyrics", "se
                "settings/startup": "Start-up", "settings/bridge": "Plugin", "settings/models": "Models", "settings/config": "Look",
                "settings/setup": "Setup guide", "listeners/people": "People", "listeners/add": "People", "listeners/collections": "Shared collections",
                "listeners/access": "Who gets in", "library/names": "Your own files", "library/tagging": "Your own files", "library/follow": "Following and Lidarr",
-               "library/tags": "Activity tags", "system/machines": "Worker", "system/backups": "Backups", "system/ask": "Ask box"}
+               "library/tags": "Activity tags", "system/machines": "Worker", "system/backups": "Backups", "system/ask": "Ask box",
+               "settings/access": "About", "settings/modules": "Data sources", "library/health": "Your own files"}
 
 # rarely used: folded away at the end of a row's page. A key, or the start of one ending in "."
 ADVANCED = (
@@ -93,7 +94,7 @@ def part(e):
 
 def advanced(e):
     k = e["key"]
-    return e["name"] == "Configuration file" or bool(k and any(k == a or k.startswith(a) for a in ADVANCED))
+    return e["name"] in ("Configuration file", "Data sources") or bool(k and any(k == a or k.startswith(a) for a in ADVANCED))
 
 
 # ---- the sentence on each row --------------------------------------------------------------------------------------------

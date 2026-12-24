@@ -37,7 +37,7 @@ def load_config(path=None):
     except OSError:
         token = ""
     if len(token) < 40:
-        return server, "", "This computer's Worker token is missing. Pair it again from Settings > Worker on the server."
+        return server, "", "This computer's Worker token is missing. Pair it again from Settings > AI and Worker on the server."
     return server, token, ""
 
 

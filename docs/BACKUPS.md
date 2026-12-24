@@ -31,7 +31,7 @@ Out of the box the backup goes to a folder on the same computer: `SONO_BACKUP_DI
 mistakes and a damaged database, but **not from a dead disk, theft or fire**. Do at least one of these:
 
 - **Another disk.** Point `SONO_BACKUP_DIR` at an external drive or a NAS share (Docker), or choose the drive and folder
-  in **Admin > Settings > Storage & backups > Backups** (`D:\SonomillBackups`, `/mnt/nas/sonomill`).
+  in **Admin > Settings > Storage and backups > Backups** (`D:\SonomillBackups`, `/mnt/nas/sonomill`).
 - **A cloud drive through rclone** (Google Drive, OneDrive, Dropbox, Backblaze B2, S3 and about 70 more):
 
   ```sh

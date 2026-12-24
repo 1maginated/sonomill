@@ -348,7 +348,7 @@ def not_running(t=None, ran=None, now=None, windows=None):
     if windows:
         return what + ', so problems only show here. To add its Windows task, run once: powershell -ExecutionPolicy Bypass -File "%s"' % (
             HERE / "contrib" / "windows" / "Register-HealthAlertsTask.ps1")
-    return what + ", so problems only show here. Check that the scheduler runs (Settings > Schedule)."
+    return what + ", so problems only show here. Check that the scheduler runs (Settings > System > Schedule)."
 
 
 def _sig(lvl, r):
@@ -421,7 +421,7 @@ def main(argv=None):
     if not a.dry_run:
         heartbeat(t["heartbeat"])
     if not (t["ntfy"] or t["webhook"]):
-        print("no alert target set (Settings > Services & keys: Phone alerts or Alert webhook); check-in only")
+        print("no alert target set (Settings > Services and keys: Phone alerts or Alert webhook); check-in only")
         return 0
     state = _load_state()
     if not a.dry_run:

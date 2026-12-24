@@ -182,7 +182,7 @@ def redeem(code, client_ip, port, name="", profile="", address=None, now=None):
         return 400, {"error": "bad port"}
     if not 1024 <= port <= 65535:
         return 400, {"error": "the Worker's port must be between 1024 and 65535"}
-    no = (401, {"error": "That code didn't work. Make a new one in Settings > Worker on the server and try again."})
+    no = (401, {"error": "That code didn't work. Make a new one in Settings > AI and Worker on the server and try again."})
     if len(norm(code)) != 8:
         return no
     with _lock:
