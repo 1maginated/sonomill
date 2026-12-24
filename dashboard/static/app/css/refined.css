@@ -135,7 +135,11 @@
 .sm-row:focus-visible, .sm-set:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink); }
 .sm-row:hover .sx-go { transform: translateX(3px); }
 .sm-about + .sm-about { margin-top: calc(-1 * var(--s3)); }
-.sm-page .sx-gt { margin: var(--s4) 0 var(--s1); }
+/* a line and room above each group, like the groups in the sidebar; the first one needs none */
+.sm-menu section { border-top: 1px solid var(--line-strong); padding-top: var(--s4); }
+.sm-menu section .sx-gt { color: var(--text); margin-bottom: var(--s1); }
+.sm-page .sx-gt { color: var(--text); margin: var(--s4) 0 var(--s1); }
+.sm-page .sx-list + .sx-gt { border-top: 1px solid var(--line-strong); padding-top: var(--s4); }
 .sm-n { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sm-n b { font-weight: 600; }
 .sm-n .muted, .sm-v { font-size: var(--fs-small); }
