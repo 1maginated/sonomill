@@ -635,7 +635,9 @@ with any check still to run on the server named.
     access the main" Navidrome dashboard, grouped by "what a user would reach for first", with iOS and Android settings
     as the model for structure and the look kept Sonomill's; after 0.4.0). Plan, every setting old place to new, and what
     of Navidrome comes over: docs/designs/settings-menu-78.md. One PR each, in this order:
-    - 78a. Search finds single settings, by the words people use for them. (Must)
+    - 78a. Search finds single settings, by the words people use for them. (Must) **Built** (24 Dec): the list is
+      `sonomill/settings/catalogue.py`, about 250 settings with their values; `tests/test_settings_catalogue.py` fails when a
+      stored setting has no entry. A look in a real browser at 375 px and desktop **[PC]**.
     - 78b. The new menu as a preview beside today's Settings; nothing moves until the owner says yes **[owner]**. (Must)
     - 78c. The switch: 15 rows in five groups replace the 18 tabs, and old addresses keep working. (Must)
     - 78d. People, and Sign-in and security: limits, access and two-step in one place each. (Should)

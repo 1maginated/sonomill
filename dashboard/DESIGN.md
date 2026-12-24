@@ -104,7 +104,7 @@ opens. A tab with a `count` shows that feed figure beside its name when it is ab
 Old addresses still work through `ALIASES` in `pages.js` (`#/todo` opens Home; the To do tab was removed on 14 Dec 2026).
 
 "Today refined" shell (8 Dec 2026, owner's pick from the dashboard mockups):
-- One command bar in the header (Ctrl K or /) finds pages, tabs, panels and alerts and runs the quick actions. There is no separate Search or Quick actions button.
+- One command bar in the header (Ctrl K or /) finds pages, tabs, single settings, panels and alerts and runs the quick actions. A setting shows its value and place, and opens on its control, marked for a moment. A new setting needs a line in `sonomill/settings/catalogue.py` (name, the other words people use, where it is); a test fails without one. There is no separate Search or Quick actions button.
 - The sidebar's current page carries a sliding pill (`.nav-ind`, moved by `moveInd()` in `app.js`) with the page's tabs listed under it. From 1280 px up the tab row under the title is hidden because the sidebar shows the same links; the icon rail and the phone drawer keep the tab row.
 - Page titles, numbers and the now-playing title use Oswald (`--display`, from tokens.css); everything you read stays Manrope. Sizes come only from the `--fs-*` / `--lh-*` scale (9 Dec 2026).
 - Motion lives in `refined.css`: each new page or tab adds `.enter` to the page for 1.6 s, so the title and cards rise in once, bars grow and progress fills. The Home status dot breathes when all is well. Everything stops for `prefers-reduced-motion`.
