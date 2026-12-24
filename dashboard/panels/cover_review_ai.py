@@ -3,11 +3,14 @@
 The page where an admin goes through the AI covers the night job painted: original next to the result, the state of every
 cover in the queue, filters by state, kind, flag and vision verdict, batch use / skip, flags, undo, and a "Run checks"
 button that starts sonomill.covers.vision (CPU check on every new cover, then the vision model on the flagged ones).
-Data and rules: sonomill/covers/ai_review.py and sonomill/covers/vision.py. Shown on the Admin tab too (Navidrome admins), so
+"In songs" (24 Dec 2026, roadmap 89) lists every cover Sonomill put into a song, painted, cropped, filled, official or found,
+each with the picture before it and an Undo; with "Hold AI covers for review" off, new AI covers go there by themselves.
+Data and rules: sonomill/covers/ai_review.py, changes.py and vision.py. Shown on the Admin tab too (Navidrome admins), so
 nothing here is owner-only. Decisions only ever touch covers that are waiting for review; the night job's queue is never
 changed. Pictures come from GET /api/cover-review/img (dashboard/server.py).
-Actions: list {status, kind, flag, vision, order, q, offset, limit}; decide {ids, action: approve|skip}; undo {id};
-flag {ids, issue or null}; checks {ids?}.
+Actions: list {status, kind, flag, vision, order, q, offset, limit} (status applied: {how, q, order}); decide {ids, action:
+approve|skip}; undo {ids}, again {ids}, crop {ids}: one cover each; measure {ids}: look for lines on covers painted before new
+ones went in by themselves; flag {ids, issue or null}; checks {ids?}.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -21,6 +24,7 @@ ORDER = 13
 TTL = 15
 PAGE, TAB, SLOT, ICON = "library", "review", "main", "image"
 ROOT = _P(__file__).resolve().parents[2]
+ADOPT_MAX = 20          # covers of another painter that opening the page may write into songs; the rest follow on the next look
 BATCH_MAX = 60          # covers written per request; the page sends bigger batches in steps and shows progress
 PAGE_MAX = 96
 
@@ -38,7 +42,8 @@ def _quiet():
         from sonomill.covers import settings as S
         cfg = S.load(True)
         return {"hours": cfg.get("ai_quiet_hours", "01:00-07:00") if cfg.get("ai_quiet_hours_only") else "",
-                "per_night": cfg.get("ai_per_night"), "hold": bool(cfg.get("hold_ai_for_review")), "ai_on": S.ai_on(cfg)}
+                "per_night": cfg.get("ai_per_night"), "hold": bool(cfg.get("hold_ai_for_review")), "ai_on": S.ai_on(cfg),
+                "since": cfg.get("ai_unheld_since") or 0}
     except Exception:
         return {}
 
@@ -48,15 +53,35 @@ def _vision_state(cov):
     return {"running": CV.running(cov), "last": CV.last_result(cov), "model": CV.model_name() or None}
 
 
+def _counts(its, mine):
+    """The numbers on the tiles. "In songs" counts every cover Sonomill put in, not only the AI ones."""
+    from sonomill.covers import ai_review as V
+    from sonomill.covers import changes as C
+    out = V.counts(its)
+    out["songs"] = C.counts(mine)
+    out["status"]["applied"] = out["songs"]["in"]
+    return out
+
+
+def _older(its, night):
+    """Covers that still wait although new ones go in by themselves; None while every AI cover waits."""
+    from sonomill.covers import ai_review as V
+    if night.get("hold", True):
+        return None
+    old = V.older(its, night.get("since") or time.time())
+    return old if old["n"] else None
+
+
 def get():
     from sonomill.covers import ai_review as V
+    from sonomill.covers import changes as C
     cov = _covers()
     if cov is None:
         return {"data": None, "status": "warn", "summary": "the covers folder isn't set", "alerts": [], "blocks": []}
     its = V.items(cov)
-    c = V.counts(its)
-    data = {"counts": c, "last_painted": V.last_painted(its), "night": _quiet(), "vision": _vision_state(cov),
-            "labels": {"kind": V.KINDS, "issue": V.ISSUES}}
+    c, night = _counts(its, C.items(cov)), _quiet()
+    data = {"counts": c, "last_painted": V.last_painted(its), "night": night, "older": _older(its, night),
+            "vision": _vision_state(cov), "labels": {"kind": V.KINDS, "issue": V.ISSUES}}
     ready = c["status"].get("review", 0)
     summ = "%d ready for review" % ready + (", %d flagged" % c["flagged"] if c["flagged"] else "")
     if c["status"].get("waiting"):
@@ -71,7 +96,7 @@ def feed():
         return {}
     from sonomill.covers import ai as A
     st = A.load_state(cov)
-    return {"metrics": {"covers_to_review": sum(1 for s in st.values() if isinstance(s, dict) and s.get("status") == "review")}}
+    return {"metrics": {"covers_to_review": sum(1 for s in st.values() if isinstance(s, dict) and s.get("status") == "review" and not s.get("undone"))}}
 
 
 def _ids(body, limit=PAGE_MAX * 10):
@@ -98,21 +123,46 @@ def _spawn_checks(cov, ids):
     subprocess.Popen(args, **kw)
 
 
+def _one(action, vid, cov, ctx, brief=False):
+    """undo, again or crop for one cover. The answer holds the cover as it is now, so the page redraws one card.
+    brief: only the words, for a page that takes back many in a row."""
+    from sonomill.covers import ai_review as V
+    from sonomill.covers import changes as C
+    try:
+        if action == "undo":
+            ok, msg = V.undo(vid, cov)
+            if not ok:
+                return 409, {"error": msg}
+        elif action == "again":
+            vid, msg = C.again(vid, cov), "The cover is in the song again."
+        else:
+            vid, msg = C.plain_crop(vid, cov), "The song has a plain crop of its thumbnail now."
+    except ValueError as e:
+        return 409, {"error": str(e)}
+    ctx.log("cover review: %s %s" % (action, vid))
+    if brief:
+        return 200, {"ok": True, "message": msg}
+    mine = C.items(cov)
+    return 200, {"ok": True, "message": msg, "item": next(iter(C.named([i for i in mine if i["id"] == vid])), None),
+                 "counts": _counts(V.items(cov), mine)}
+
+
 def act(action, body, ctx):
     from sonomill.covers import ai_review as V
+    from sonomill.covers import changes as C
     cov = _covers()
     if cov is None:
         return 400, {"error": "the covers folder isn't set"}
     if action == "list":
         try:                                        # 20 Dec 2026 (roadmap 62): covers the Worker's older runner painted
             from sonomill.covers import ai as A
-            got = A.adopt_outside(cov)
-            if got:
-                ctx.log("cover review: %d covers from the out folder are ready for review" % len(got))
+            A.adopt_outside(cov, lambda m: ctx.log("cover review: " + m), most=ADOPT_MAX)
         except Exception as e:
             ctx.log("cover review: covers in the out folder were not checked (%s)" % e)
-        its = V.items(cov)
-        sel = V.select(its, status=str(body.get("status", "review")), kind=str(body.get("kind") or ""),
+        its, mine, night = V.items(cov), C.items(cov), _quiet()
+        applied = body.get("status") == "applied"
+        sel = C.select(mine, str(body.get("how") or ""), str(body.get("order") or "new"),
+                       str(body.get("q") or "")[:64]) if applied else V.select(its, status=str(body.get("status", "review")), kind=str(body.get("kind") or ""),
                        flag=str(body.get("flag") or ""), vision=str(body.get("vision") or ""),
                        order=str(body.get("order") or "new"), q=str(body.get("q") or "")[:64])
         try:
@@ -120,8 +170,10 @@ def act(action, body, ctx):
             lim = max(1, min(PAGE_MAX, int(body.get("limit") or 48)))
         except (TypeError, ValueError):
             return 400, {"error": "offset and limit must be numbers"}
-        return 200, {"ok": True, "total": len(sel), "items": sel[off:off + lim], "all_ids": [i["id"] for i in sel][:2000],
-                     "counts": V.counts(its), "labels": {"kind": V.KINDS, "issue": V.ISSUES}}
+        page = sel[off:off + lim]
+        return 200, {"ok": True, "total": len(sel), "items": C.named(page) if applied else page,
+                     "all_ids": [i["id"] for i in sel][:2000], "counts": _counts(its, mine), "older": _older(its, night),
+                     "labels": {"kind": V.KINDS, "issue": V.ISSUES}}
     if action == "decide":
         what = body.get("action")
         ids = _ids(body, BATCH_MAX)
@@ -130,14 +182,17 @@ def act(action, body, ctx):
         res = V.decide(ids, what, cov)
         ctx.log("cover review: %s %d (%d missing, %d not waiting)" % (what, len(res["done"]), len(res["missing"]), len(res["not_waiting"])))
         return 200, dict(res, ok=True)
-    if action == "undo":
+    if action in ("undo", "again", "crop"):
         ids = _ids(body, 1)
         if not ids:
             return 400, {"error": "give the id"}
-        ok, msg = V.undo(ids[0], cov)
-        if ok:
-            ctx.log("cover review: undo %s" % ids[0])
-        return (200 if ok else 409), ({"ok": True, "message": msg} if ok else {"error": msg})
+        return _one(action, ids[0], cov, ctx, bool(body.get("brief")))
+    if action == "measure":
+        ids = _ids(body, BATCH_MAX)
+        if not ids:
+            return 400, {"error": "give ids"}
+        n = V.measure(ids, cov)["done"]
+        return 200, {"ok": True, "done": n, "older": _older(V.items(cov), _quiet())}
     if action == "flag":
         ids = _ids(body)
         issue = body.get("issue")

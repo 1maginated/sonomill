@@ -89,7 +89,10 @@ DEFAULTS = {
     "ai_quiet_hours_only": True,
     "ai_quiet_hours": "01:00-07:00",  # when the AI job may run (cover_ai.py), this computer's local time
     "ai_per_night": 50,
-    "hold_ai_for_review": True,      # AI covers wait on the Covers page until an admin approves them
+    # AI covers wait on Library > Cover review until an admin approves them. False: they go into the songs by themselves,
+    # except one that shows a line, and the page lists them with an Undo (24 Dec 2026, roadmap 89)
+    "hold_ai_for_review": True,
+    "ai_unheld_since": 0,            # when it was switched off; written by save(). Covers painted before then still wait
     # 13 Dec 2026 (roadmap item 19, bug 7): how the kept picture meets the painted part. repaint = the model's picture as it
     # is (no seam; the kept part may be a little softer); keep_original = paste the original back (sharpest kept part, but a
     # visible edge where it meets the painted part); blend = a wider, colour-matched transition between the two
@@ -103,7 +106,7 @@ CHOICES = {
     "ai_model": ("flux2_klein_4b", "sdxl_controlnet"),
     "ai_edge": ("repaint", "keep_original", "blend"),
 }
-EDITABLE = tuple(DEFAULTS)
+EDITABLE = tuple(k for k in DEFAULTS if k != "ai_unheld_since")
 PLACES = ("local", "remote", "cloud")
 _HOURS = re.compile(r"^\s*([01]\d|2[0-3]):[0-5]\d\s*-\s*([01]\d|2[0-3]):[0-5]\d\s*$")
 
@@ -145,7 +148,7 @@ def clean(blk):
             v = _bool(v, d)
         elif isinstance(d, int):
             try:
-                v = max(0, min(10000, int(float(v))))
+                v = max(0, min(10 ** 12 if k == "ai_unheld_since" else 10000, int(float(v))))
             except (TypeError, ValueError):
                 v = d
         out[k] = v
@@ -209,8 +212,8 @@ def for_place(cfg, place):
 def resolve(method, cfg, content="unknown"):
     """A chosen method -> the one that really runs, given AI availability and content ("art" | "live" | "unknown")."""
     fill = cfg["fill"] + "_fill"
-    if content == "unknown" and cfg["hold_ai_for_review"]:
-        content = "art"        # nothing tells art from live action yet; an admin sees every AI cover before it is used
+    if content == "unknown":
+        content = "art"        # nothing tells art from live action yet. An admin sees every AI cover, before or after it is used
     ai_ok = ai_on(cfg) and (content == "art" or cfg["ai_live_action"])
     if method in AI_METHODS and not ai_ok:
         fb = FALLBACK[method]
@@ -292,8 +295,10 @@ def save(changes):
         if new.get("preset") in PRESETS and new["preset"] != cur["preset"]:
             new["shapes"] = dict(PRESETS[new["preset"]])
         new = clean(new)
+        if not new["hold_ai_for_review"] and (cur["hold_ai_for_review"] or not cur["ai_unheld_since"]):
+            new["ai_unheld_since"] = int(time.time())
         diff = sorted(k for k in EDITABLE if new[k] != cur[k])
-        if not diff:
+        if new == cur:
             return new, []
         raw[BLOCK] = new
         if CONFIG.exists():

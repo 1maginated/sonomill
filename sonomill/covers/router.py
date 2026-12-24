@@ -353,8 +353,10 @@ def apply_new_cover(vid, mp3, cfg=None, covers=None, log=print):
     """After a new song is downloaded: keep its original thumbnail, then give it the cover the admin's settings ask for.
     CPU covers are embedded at once; AI covers keep the downloader's centre crop for now and join the AI queue; official
     art (when switched on) replaces everything. Best effort: any failure leaves the downloader's cover in place.
+    Every cover written is noted (changes.py), so Library > Cover review lists it with an Undo.
     -> the plan dict."""
     import io
+    from sonomill.covers import changes
     from sonomill.covers import settings as cover_settings
     cfg = cfg or cover_settings.load()
     if not cfg["enabled"]:
@@ -371,16 +373,14 @@ def apply_new_cover(vid, mp3, cfg=None, covers=None, log=print):
             if cfg["official_art"] == "all_matches" or official:
                 jpg = _official_art(title, name, secs)
                 if jpg:
-                    from sonomill.fetch import extsources
-                    extsources.embed_cover(mp3, jpg)
+                    changes.write(vid, mp3, jpg, "official", "official_art", covers)
                     log("cover %s: official art" % vid)
                     return {"method": "official_art", "ai": False, "why": "official album art from Cover Art Archive"}
         plan, img = render(vid, cfg, covers, **hints)
         if img is not None:
-            from sonomill.fetch import extsources
             buf = io.BytesIO()
             img.save(buf, "JPEG", quality=92)
-            extsources.embed_cover(mp3, buf.getvalue())
+            changes.write(vid, mp3, buf.getvalue(), changes.how_of(plan["method"]), plan["method"], covers)
         elif plan.get("ai"):
             queue_ai(vid, plan, covers)
         log("cover %s: %s (%s)" % (vid, plan["method"], plan.get("why")))
@@ -397,6 +397,7 @@ def redo(lib=None, covers=None, apply=False, limit=0, log=print):
     new CPU cover is embedded. AI covers join the AI queue. -> {"methods": {...}, "changed": n, "no_original": n}."""
     import io
     from collections import Counter
+    from sonomill.covers import changes
     from sonomill.covers import settings as cover_settings
     if lib is None:
         import sonopaths
@@ -417,11 +418,9 @@ def redo(lib=None, covers=None, apply=False, limit=0, log=print):
                 continue
             mp3 = _os.path.join(dp, fn)
             if img is not None:
-                _backup_cover(vid, mp3, covers)
-                from sonomill.fetch import extsources
                 buf = io.BytesIO()
                 img.save(buf, "JPEG", quality=92)
-                extsources.embed_cover(mp3, buf.getvalue())
+                changes.write(vid, mp3, buf.getvalue(), changes.how_of(plan["method"]), plan["method"], covers)
                 changed += 1
             elif plan.get("ai"):
                 queue_ai(vid, plan, covers)
@@ -433,18 +432,24 @@ def redo(lib=None, covers=None, apply=False, limit=0, log=print):
 
 
 def _backup_cover(vid, mp3, covers=None):
+    """Keep the song's picture in <covers>\\backup, unless one is kept already. -> True when there is one to go back to, False when
+    the song had no picture, None when its tags can't be read."""
     try:
         from mutagen.id3 import ID3
         pics = ID3(str(mp3)).getall("APIC")
     except Exception:
-        return
+        return None
     if not pics:
-        return
+        return False
     d = orig_dir(covers).parent / "backup"
     d.mkdir(parents=True, exist_ok=True)
     p = d / (vid + ".jpg")
     if not p.exists():
-        p.write_bytes(pics[0].data)
+        from sonomill.core.durable import replace_retry
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_bytes(pics[0].data)
+        replace_retry(tmp, p)                                  # never half a picture: this is the only way back
+    return True
 
 
 if __name__ == "__main__":

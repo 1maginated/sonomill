@@ -95,12 +95,26 @@ class SettingsTest(Base):
         S.save({"ai_live_action": True})
         self.assertEqual(S.decide("wide_title", S.load(True), content="live")["method"], "ai_outpaint")
 
-    def test_unknown_content_counts_as_art_only_while_ai_is_reviewed(self):
+    def test_unknown_content_counts_as_art_with_and_without_review(self):
         S.save({"preset": "best", "ai_where": "remote"})
         self.assertEqual(S.decide("wide_title", S.load(True))["method"], "ai_outpaint")
         self.assertEqual(S.decide("inset_rect", S.load(True))["method"], "smart_outpaint")
-        S.save({"hold_ai_for_review": False})
-        self.assertEqual(S.decide("wide_title", S.load(True))["method"], "blur_fill")
+        S.save({"hold_ai_for_review": False})                  # 89: new songs stopped getting AI covers when this went off
+        self.assertEqual(S.decide("wide_title", S.load(True))["method"], "ai_outpaint")
+        self.assertEqual(S.decide("wide_title", S.load(True), content="live")["method"], "blur_fill")
+
+    def test_the_moment_review_goes_off_is_noted(self):
+        self.assertTrue(S.load(True)["hold_ai_for_review"])
+        self.assertEqual(S.load(True)["ai_unheld_since"], 0)
+        S.save({"hold_ai_for_review": False, "ai_unheld_since": 5})             # not something a page can set
+        t = S.load(True)["ai_unheld_since"]
+        self.assertLess(abs(t - time.time()), 5)
+        S.save({"fill": "mirror"})
+        self.assertEqual(S.load(True)["ai_unheld_since"], t)                    # other changes leave it alone
+        with mock.patch("time.time", return_value=t + 500):
+            S.save({"hold_ai_for_review": True})
+            S.save({"hold_ai_for_review": False})
+        self.assertEqual(S.load(True)["ai_unheld_since"], t + 500)
 
     def test_balanced_auto(self):
         S.save({"preset": "balanced", "ai_where": "local"})
