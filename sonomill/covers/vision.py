@@ -67,15 +67,6 @@ PROMPT = (
 
 
 # ------------------------------------------------------------------------------------------------- the CPU check
-def painted_mask(vid, covers, row=None):
-    """(mask L at SIDE, the kept picture's box (l, t, r, b)) the way ai.paint built them, or (None, None)."""
-    row = row or {}
-    box = A.picture_box(vid, row, covers)
-    if box is None:
-        return None, None
-    return A._canvas_for(vid, row, covers)[2], box
-
-
 def text_in_painted(img, mask, detector=None):
     """Number of text boxes that sit mostly in the painted area, or None without the detector."""
     try:
@@ -96,18 +87,18 @@ def text_in_painted(img, mask, detector=None):
     return n
 
 
-def cpu_check(vid, covers, row=None, detector=None, outside=False):
-    """outside: another program painted this cover (ai.adopt_outside)."""
+def cpu_check(vid, covers, row=None, detector=None, state=None):
+    """state: the cover's entry in ai-state.json: who painted it, and where its picture sits."""
     p = covers / "ai-out" / (vid + ".png")
     if not p.exists():
         return None
     img = Image.open(p).convert("RGB")
-    mask, _box = painted_mask(vid, covers, row)
+    seam, mask, _box = A.look(vid, row, covers, img, state, OUTSIDE_SLACK if (state or {}).get("painted") else 0)
     out = {"v": CHECK_VERSION, "t": int(time.time()), "issues": []}
     if mask is None:
         out["note"] = "no original kept, so nothing to compare"
         return out
-    out["seam"] = A.look(vid, row, covers, img, OUTSIDE_SLACK if outside else 0)
+    out["seam"] = seam
     out["issues"] += Z.issues(out["seam"])
     n = text_in_painted(img, mask, detector)
     out["text"] = n
@@ -269,7 +260,7 @@ def run(covers=None, ids=None, use_model=True, log=print, post=None, detector=No
         if i % 10 == 0:
             _progress(covers, step="check", done=i, total=total)
         try:
-            c = cpu_check(vid, covers, rows.get(vid), detector, bool((st.get(vid) or {}).get("painted")))
+            c = cpu_check(vid, covers, rows.get(vid), detector, st.get(vid))
         except Exception as e:
             c = {"v": CHECK_VERSION, "t": int(time.time()), "issues": [], "note": "check failed: %s" % str(e)[:100]}
         if c is None:

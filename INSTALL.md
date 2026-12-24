@@ -351,9 +351,9 @@ default. While "Hold AI covers for review" is on, pictures Sonomill cannot tell 
 art, because an admin sees every AI cover first. Text-only lyric cards and big titles are found by a small text detector
 (PP-OCRv3, Apache-2.0, 2.4 MB, fetched once with the face model; `SONOMILL_TEXTDET_MODEL` points at a local copy for offline
 installs). Without it those covers are treated as plain pictures. `python -m sonomill.covers.ai status | run --dry-run | approve all`.
-Each painted cover is checked for a line where the picture ends. With a graph that shows the model the whole canvas
-(Qwen-Image, FLUX.2 klein), it starts from flat grey and, if there is a line, once more from the picture mirrored outward; a
-line that is still plain to see is replaced by the mirrored, softened picture. A cover can so take twice as long.
+A sharp picture on a blurred copy of itself is cut out first. Each painted cover is checked for a line where the picture
+ends; one with a line is painted once more, so a cover can take twice as long, and the better of the two stays. With a graph
+that shows the model the whole canvas (Qwen-Image, FLUX.2 klein), painting starts from flat grey.
 `python -m sonomill.covers.ai trial --out FOLDER` paints 20 covers into a folder only, to compare before and after.
 
 **Taste layer.** `"taste": {"enabled": true}` turns on the short- and long-term taste profile and the "New in your rotation"

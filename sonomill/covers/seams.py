@@ -13,8 +13,12 @@ painted part beside it:
          backdrop the painter started from is still there.
   blank  share of the painted part that is still the plain grey the painter started from (only when that was the start).
 
-score() puts them on one scale. SEAM and BAD were set on 48 covers judged by eye on 23 Dec 2026 (24 of Sonomill's own, 24
-of an older painter's): see tests/test_cover_seams.py for the made-up pictures that stand in for them.
+A line along a short stretch counts for more when its jump is big. Not measured: whether the painted part is any good. A
+reflection of the picture, for one, joins without a line, which is why the painter no longer makes those.
+
+_score() puts them on one scale. SEAM and BAD were set on 48 covers judged by eye on 23 Dec 2026 (24 of Sonomill's own, 24
+of an older painter's) and checked against the 20 of the first trial: see tests/test_cover_seams.py for the made-up pictures
+that stand in for them.
 """
 import numpy as np
 from PIL import Image
@@ -25,10 +29,12 @@ MIN_BAND = 24               # px of painted part an edge needs beside it, else t
 INNER = 24                  # px inside the edge where a pasted-back original starts (ai.FEATHER)
 STEP = 3.0                  # a jump smaller than this many grey levels isn't visible
 TIMES = 2.5                 # and it must be this many times the usual jump nearby
+STRONG = 18.0               # a jump this big is plain to see even along a short stretch,
+SHORT = 2.5                 # which then counts this many times its length
 DETAIL = 2.5                # the picture's own detail an edge piece needs before "soft" says anything about it
 SOFT = 0.3                  # painted part with less than this share of the picture's detail
 NEAR = 30                   # px each side of the edge "soft" looks at: a background that softens further out is fine
-GREY = 128                  # the plain start (ai.start_picture "grey")
+GREY = 128                  # the grey start (ai.grey_start)
 SEAM = 0.25                 # score from here on: a line worth looking at (the painter tries again, the check flags it)
 BAD = 0.40                  # score from here on: plain to see
 
@@ -74,7 +80,12 @@ def _line(s, c):
     if len(around) < 4:
         return 0.0
     here, usual = at(c), np.maximum(np.median(around, 0), 0.8)
-    return float(((here >= STEP) & (here >= TIMES * usual) & (here >= np.percentile(around, 90, axis=0))).mean())
+    hit = (here >= STEP) & (here >= TIMES * usual) & (here >= np.percentile(around, 90, axis=0))
+    run, most, last = 0, 0, -9
+    for i in np.flatnonzero(hit & (here >= STRONG)):                # a short line is plain to see too when the jump is big
+        run = run + 1 if i - 1 == last else 1
+        most, last = max(most, run), i
+    return float(max(hit.mean(), min(1.0, SHORT * most / n)))
 
 
 def _soft(lap, c):
@@ -125,6 +136,46 @@ def measure(img, box, start=None, slack=0, own=None):
         res["blank"] = round(_blank(a, box), 2)
     res["score"] = round(max(_score(res["line"], res["inner"], res["soft"]), 1.0 if res["blank"] > 0.15 else 0.0), 2)
     return res
+
+
+def _step(s, c):
+    """How much bigger the colour jump at row c is than the jumps around it, in grey levels, over the whole edge."""
+    h, w, _ = s.shape
+    n = w // PIECE
+    p = s[max(0, c - 40):c + 40, :n * PIECE]
+    p, c = p.reshape(len(p), n, PIECE, 3).mean(2), min(c, 40)
+    at = lambda r: np.abs(p[r - 3:r].mean(0) - p[r:r + 3].mean(0)).mean(1)
+    around = [at(c + d) for d in range(-30, 31, 5) if abs(d) > 6 and 3 <= c + d <= len(p) - 3]
+    return float((at(c) - np.median(around, 0)).clip(0).mean()) if around else 0.0
+
+
+REACH, SHIFT = 220, 36      # mend(): px the change fades out over, and the most grey levels it changes
+
+
+def mend(img, box):
+    """Take a difference in tone out of the join: beside each edge the painted part is shifted to the picture's own tone,
+    piece by piece, fading out over REACH px. The picture isn't touched. Where the two sides show different things the
+    difference says nothing about tone, so it hardly counts there. An edge it doesn't help stays as it was."""
+    a = np.asarray(img.convert("RGB"), np.float32).copy()
+    x = np.arange(-84, 85) / 28.0
+    bell = np.exp(-0.5 * x * x)
+    even = lambda v: np.convolve(np.pad(v, 84, mode="edge"), bell, "valid")
+    for _name, pos, lo, hi, axis, inward in _edges(box):
+        v = a if axis == 0 else a.transpose(1, 0, 2)
+        v = v if inward > 0 else v[::-1]
+        c = pos if inward > 0 else v.shape[0] - pos
+        part = v[:, lo:hi]
+        d = np.median(part[c + 1:c + 9], 0) - np.median(part[c - 9:c - 1], 0)
+        weight = np.exp(-(np.abs(d).mean(1) / 45.0) ** 2)
+        total = np.maximum(even(weight), 1e-3)
+        d = np.stack([even(d[:, k] * weight) / total for k in range(3)], 1).clip(-SHIFT, SHIFT)
+        n = min(c, REACH)
+        fade = 0.5 + 0.5 * np.cos(np.pi * np.arange(n - 1, -1, -1) / n)
+        new = part.copy()
+        new[c - n:c] = (new[c - n:c] + d[None] * fade[:, None, None]).clip(0, 255)
+        if _step(new, c) < _step(part, c):
+            part[c - n:c] = new[c - n:c]                        # part is a view: this changes a
+    return Image.fromarray(a.round().astype(np.uint8))
 
 
 def _score(line, inner, soft):

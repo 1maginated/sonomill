@@ -35,6 +35,7 @@ from PIL import Image, ImageFilter, ImageStat
 
 import sonomill.covers  # noqa: E402  (puts the app folder on the import path)
 HERE = sonomill.covers.app_folder()   # the app folder (was this file's folder before the move)
+from sonomill.covers import panel  # noqa: E402
 from sonomill.covers import router as R  # noqa: E402
 from sonomill.covers import seams as Z  # noqa: E402
 from sonomill.covers import settings as S  # noqa: E402
@@ -254,21 +255,22 @@ def edge_prefill(pic, side, x, y):
 # 23 Dec 2026, why so many covers had a line across them. An editing model (Qwen-Image, FLUX.2 klein) is shown the whole
 # start picture and keeps what it isn't told to change. It was shown the picture lying on a blurred copy of itself, so it
 # kept that: the blur stayed, or came back as a sharper enlarged copy, with a hard line where the real picture begins.
-# So the start picture is what has to change, not only the seed. The kinds, in the order they are tried:
+# So the start picture is what has to change, not only the seed. The kinds:
 #   grey    the empty part is one flat grey and the prompt says to replace it, which is how outpainting is usually set up
 #           for these models. Grey that is left behind is easy to measure.
-#   mirror  the empty part is the picture mirrored outward, softer with distance. It already joins without a line, so there
-#           is none even when the model leaves it as it is.
 #   plain   the start used before (a blurred copy, or a panel's stretched edge colours). Only for graphs that blank the
 #           masked part themselves, like the shipped one: their model never sees the backdrop.
-STARTS = ("grey", "mirror")
+# 24 Dec 2026: a second start, the picture mirrored outward, was tried on 20 real covers and dropped. The model often left
+# the reflection in (an upside-down title, a second mouth), and that has no line to measure. A second try is grey again,
+# with another seed.
+STARTS = ("grey", "grey")
 BLANKING = ("VAEEncodeForInpaint", "InpaintModelConditioning")       # nodes that empty the masked part before painting
 GREY_PROMPT = "Replace the solid grey areas with a seamless continuation of the picture. "
 
 
 def soft_mirror(pic, side, x, y):
-    """The square canvas with the picture at (x, y) and the rest filled by mirroring it outward: sharp for the first 10 px,
-    so the colours and shapes run on across the edge, then quickly softer, so mirrored faces and letters can't be read."""
+    """The square canvas with the picture at (x, y) and the rest filled by mirroring it outward, softer with distance. Never
+    a cover: it is what a join without a line looks like, for seams.measure(own=...), and what a paste-back blends with."""
     pw, ph = pic.size
     a = np.pad(np.asarray(pic), ((y, side - ph - y), (x, side - pw - x), (0, 0)), mode="symmetric")
     base = out = Image.fromarray(a)
@@ -282,20 +284,29 @@ def soft_mirror(pic, side, x, y):
     return out
 
 
-def start_picture(kind, pic, side, x, y):
-    """The canvas for one of STARTS."""
-    if kind == "mirror":
-        return soft_mirror(pic, side, x, y)
+def grey_start(pic, side, x, y):
+    """The canvas for the "grey" start."""
     base = Image.new("RGB", (side, side), (Z.GREY,) * 3)
     base.paste(pic, (x, y))
     return base
 
 
-def place(img, method, info, side=SIDE):
-    """The picture or panel scaled to fit the square, and its corner there. -> (picture, x, y)"""
+def place(img, method, info, side=SIDE, panels=True):
+    """The picture or panel scaled to fit the square, and its corner there. -> (picture, x, y)
+    A sharp panel on a blurred copy of itself is cut out first (panel.py), whatever the method: with some of the uploader's
+    blur still beside it, the model would carry on the blur. A panel that is almost square is cropped to the square.
+    panels=False: where covers painted before 24 Dec 2026 have their picture."""
     im = R._rgb(img)
-    box = info.get("inset") if method == "smart_outpaint" and info.get("inset") else info["content"]
-    pic = im.crop(box)
+    whole = im.crop(info["content"])
+    found = panel.find(whole) if panels else None
+    if found:
+        pic = whole.crop(found)
+        w, h = pic.size
+        if R.SQUARE_LO <= w / h <= R.SQUARE_HI:
+            m = min(w, h)
+            pic = pic.crop(((w - m) // 2, (h - m) // 2, (w - m) // 2 + m, (h - m) // 2 + m))
+    else:
+        pic = im.crop(info["inset"]) if method == "smart_outpaint" and info.get("inset") else whole
     if method == "smart_outpaint":
         pic = trim_gutter(pic)
     w, h = pic.size
@@ -304,10 +315,10 @@ def place(img, method, info, side=SIDE):
     return pic.resize((pw, ph), Image.LANCZOS), (side - pw) // 2, (side - ph) // 2
 
 
-def canvas(img, method, info, side=SIDE):
+def canvas(img, method, info, side=SIDE, panels=True):
     """(canvas RGB, mask L) for one picture: the picture or panel scaled to fit, centred, the rest pre-filled with a blur
     fill and white in the mask (white = paint here)."""
-    pic, x, y = place(img, method, info, side)
+    pic, x, y = place(img, method, info, side, panels)
     pw, ph = pic.size
     if method == "smart_outpaint":      # panels: start from the panel's own edge colours, not its paper margin
         base = edge_prefill(pic, side, x, y)
@@ -444,30 +455,22 @@ def _source(vid, row, covers):
     return shape, info, im
 
 
-def _canvas_for(vid, row, covers):
-    shape, info, im = _source(vid, row, covers)
-    base, mask = canvas(im, row.get("method") or "ai_outpaint", info)
-    return shape, base, mask
+def _old_place(vid, row, covers, state):
+    """(canvas picture, x, y, mask) for a cover painted earlier. Its state has "box" when it was painted with panels cut out."""
+    _, info, im = _source(vid, row or {}, covers)
+    method, panels = (row or {}).get("method") or "ai_outpaint", bool((state or {}).get("box"))
+    return place(im, method, info, panels=panels) + (canvas(im, method, info, panels=panels)[1],)
 
 
-def picture_box(vid, row, covers):
-    """Where the kept picture sits on the SIDE canvas: (l, t, r, b). None without the original."""
+def look(vid, row, covers, img, state=None, slack=0):
+    """seams.measure() for a cover painted earlier, with its mask and the box of its picture: (measurement, mask, box).
+    (None, None, None) without the original."""
     try:
-        _, info, im = _source(vid, row or {}, covers)
+        pic, x, y, mask = _old_place(vid, row, covers, state)
     except FileNotFoundError:
-        return None
-    pic, x, y = place(im, (row or {}).get("method") or "ai_outpaint", info)
-    return x, y, x + pic.size[0], y + pic.size[1]
-
-
-def look(vid, row, covers, img, slack=0):
-    """seams.measure() for a cover painted earlier, or None without the original."""
-    try:
-        _, info, im = _source(vid, row or {}, covers)
-    except FileNotFoundError:
-        return None
-    pic, x, y = place(im, (row or {}).get("method") or "ai_outpaint", info)
-    return Z.measure(img, (x, y, x + pic.size[0], y + pic.size[1]), slack=slack, own=soft_mirror(pic, SIDE, x, y))
+        return None, None, None
+    box = (x, y, x + pic.size[0], y + pic.size[1])
+    return Z.measure(img, box, slack=slack, own=soft_mirror(pic, SIDE, x, y)), mask, box
 
 
 def _save_out(vid, out, covers):
@@ -482,18 +485,12 @@ class Paused(Exception):
     """The computer that paints is wanted for something else: stop here and leave the song in the queue."""
 
 
-def _settle(tries, pic, x, y):
-    """The cover to keep out of the painted ones. tries: [(start, picture, measurement)]. -> (picture, what to note)
-    The one with the least of a line wins. When even that one has a line that is plain to see (seams.BAD), the picture
-    mirrored outward and softened takes its place: no AI in it, but no line either."""
+def _best(tries, box):
+    """The painted cover to keep: the one with the least of a line. tries: [(start, picture, measurement)],
+    box: where the kept picture sits
+    -> (picture, what to note). A cover that still shows one is kept too, and flagged: it waits for a look."""
     start, out, m = min(tries, key=lambda t: t[2]["score"])
-    note = {"start": start, "tries": len(tries), "seam": m}
-    if m["score"] >= Z.BAD:
-        soft = soft_mirror(pic, SIDE, x, y)
-        m2 = Z.measure(soft, (x, y, x + pic.size[0], y + pic.size[1]), own=soft)
-        if m2["score"] < m["score"]:
-            out, note = soft, {"start": start, "tries": len(tries), "seam": m2, "finish": "mirror", "ai_seam": m}
-    return out, note
+    return out, {"start": start, "tries": len(tries), "seam": m, "box": list(box)}
 
 
 def paint_cloud(vid, row, cfg, service, covers, note=None):
@@ -509,8 +506,9 @@ def paint_cloud(vid, row, cfg, service, covers, note=None):
         out = out.resize(base.size, Image.LANCZOS)
     edge = cfg.get("ai_edge")
     out = finish(out, base, mask, "blend" if edge not in ("keep_original", "blend") else edge)
-    m = Z.measure(out, (x, y, x + pic.size[0], y + pic.size[1]), own=soft_mirror(pic, SIDE, x, y))
-    out, got = _settle([("plain", out, m)], pic, x, y)
+    box = (x, y, x + pic.size[0], y + pic.size[1])
+    out = Z.mend(out, box)
+    out, got = _best([("plain", out, Z.measure(out, box, own=soft_mirror(pic, SIDE, x, y)))], box)
     if note is not None:
         note.update(got)
     return _save_out(vid, out, covers)
@@ -524,26 +522,28 @@ def _starts(graph, cpu=False):
 
 
 def paint_tries(vid, row, cfg, comfy, covers, before=None, every=False):
-    """Paint one cover, look at the join, and paint it again from another start picture when there is a line.
-    before(): called ahead of every further try; it may raise Paused. every: try every start, whatever the first one gives.
-    -> (tries as _settle takes them, picture, x, y)"""
+    """Paint one cover, look at the join, and paint it again when there is a line.
+    before(): called ahead of every further try; it may raise Paused. every: make every try, whatever the first one gives.
+    -> (tries, box), as _best takes them"""
     shape, info, im = _source(vid, row, covers)
     method = row.get("method") or "ai_outpaint"
     pic, x, y = place(im, method, info)
     base, mask = canvas(im, method, info)
     box = (x, y, x + pic.size[0], y + pic.size[1])
+    if not np.asarray(mask).any():              # it fills the square: nothing to paint, so the picture stays as sharp as it is
+        return [("none", base, Z.measure(base, box))], box
     mask_name = comfy.upload(mask, "sonomill_%s_mask.png" % vid)
     prompt = PROMPTS.get(shape) or PROMPT
     probe = workflow_graph("", "", 0, prompt=prompt, shape=shape)
     slow, own = getattr(comfy, "on_cpu", None), soft_mirror(pic, SIDE, x, y)
     tries = []
     starts = _starts(probe, bool(slow and slow()))
-    if not Z._edges(box):                       # square already, or only a sliver to paint: nothing to look at
+    if not Z._edges(box):                       # only a sliver to paint, nothing to look at
         starts = ("plain",)
     for start in starts:
         if tries and before:
             before()
-        first = {"plain": base, "mirror": own}.get(start) or start_picture(start, pic, SIDE, x, y)
+        first = base if start == "plain" else grey_start(pic, SIDE, x, y)
         name = comfy.upload(first, "sonomill_%s.png" % vid)
         out = comfy.run(workflow_graph(name, mask_name, random.randint(1, 2 ** 31), shape=shape,
                                        prompt=(GREY_PROMPT if start == "grey" else "") + prompt))
@@ -551,23 +551,20 @@ def paint_tries(vid, row, cfg, comfy, covers, before=None, every=False):
             out = out.resize((SIDE, SIDE), Image.LANCZOS)
         under = base if start == "plain" else own                               # what a paste-back may blend with: never the grey
         blank = Z.measure(out, box, start)["blank"]
-        out = finish(out, under, mask, cfg.get("ai_edge"))
+        out = Z.mend(finish(out, under, mask, cfg.get("ai_edge")), box)
         m = Z.measure(out, box, start, own=own)
         if blank > m["blank"]:                                                  # a blend can hide grey that was left behind
             m["blank"], m["score"] = blank, max(m["score"], 1.0 if blank > 0.15 else 0.0)
-        if start == "mirror":                                                   # handed back as it was: no line, but no new art either
-            m["as_shown"] = bool(np.abs(np.asarray(out, np.int16) - np.asarray(own, np.int16)).mean() < 3)
         tries.append((start, out, m))
         if m["score"] < Z.SEAM and not every:
             break
-    return tries, pic, x, y
+    return tries, box
 
 
 def paint(vid, row, cfg, comfy, covers, note=None, before=None):
     """-> output path. Raises on any failure (the caller records it and moves on). note: a dict that gets how it went
-    ("start", "tries", "seam", and "finish" when the cover was finished without AI)."""
-    tries, pic, x, y = paint_tries(vid, row, cfg, comfy, covers, before)
-    out, got = _settle(tries, pic, x, y)
+    ("start", "tries", "seam")."""
+    out, got = _best(*paint_tries(vid, row, cfg, comfy, covers, before))
     if note is not None:
         note.update(got)
     return _save_out(vid, out, covers)
@@ -789,9 +786,7 @@ def how(note):
     m = note.get("seam") or {}
     left = "a line at the %s edge" % (m.get("where") or "?") if m.get("score", 0) >= Z.SEAM else "no line"
     tries = "%d %s" % (note.get("tries", 1), "try" if note.get("tries", 1) == 1 else "tries")
-    if note.get("finish"):
-        return "%s after %s with a line, so the sides are the picture mirrored and softened" % (left, tries)
-    return "%s, %s, start %s%s" % (left, tries, note.get("start"), ", which the AI left as it was" if m.get("as_shown") else "")
+    return "%s, %s, start %s" % (left, tries, note.get("start"))
 
 
 def _unload(url, log):
@@ -814,7 +809,7 @@ def trial_pick(covers, count=20, seed=20261223):
             continue
         try:
             with Image.open(p) as im:
-                m = look(vid, row, covers, im)
+                m = look(vid, row, covers, im, s)[0]
             if m and m["where"]:                            # None: nothing was painted beside the picture
                 by.setdefault(row.get("shape") or "other", []).append((m, vid))
         except (OSError, ValueError):
@@ -856,7 +851,7 @@ def trial(out_dir, ids=None, count=20, covers=None, comfy=None, log=print, every
     except (OSError, ValueError):
         res = {"ids": list(ids or trial_pick(covers, count)), "covers": {}}
         results.write_text(json.dumps(res, indent=1), encoding="utf-8")
-    rows, url = queue_rows(covers), comfy_url(cfg)
+    rows, states, url = queue_rows(covers), load_state(covers), comfy_url(cfg)
     comfy, worker = comfy or Comfy(url), cfg["ai_where"] == "remote" and _on_worker(url)
     why = _worker_held(url) if worker else None
     if not why and not comfy.alive():
@@ -874,13 +869,13 @@ def trial(out_dir, ids=None, count=20, covers=None, comfy=None, log=print, every
                 if old.exists():
                     shutil.copy2(old, out_dir / "before" / (vid + ".png"))
                     with Image.open(old) as im:
-                        got["before"] = look(vid, row, covers, im)
+                        got["before"] = look(vid, row, covers, im, states.get(vid))[0]
                 if cfg["ai_where"] == "remote":
                     _mark(url, hold=PAINT_WAIT_S)
-                tries, pic, x, y = paint_tries(vid, row, cfg, comfy, covers, lambda: _again(cfg, url, worker, log), every)
+                tries, box = paint_tries(vid, row, cfg, comfy, covers, lambda: _again(cfg, url, worker, log), every)
                 for n, (start, im, _m) in enumerate(tries, 1):
                     im.save(out_dir / "tries" / ("%s-%d-%s.png" % (vid, n, start)))
-                im, note = _settle(tries, pic, x, y)
+                im, note = _best(tries, box)
                 im.save(out_dir / "after" / (vid + ".png"))
                 got.update(note, each=[{"start": s, "seam": m} for s, _im, m in tries], seconds=round(time.time() - t0))
                 log("%s: %s" % (vid, how(note)))
@@ -899,10 +894,9 @@ def trial(out_dir, ids=None, count=20, covers=None, comfy=None, log=print, every
     res["summary"] = {"asked": len(res["ids"]), "painted": len(c), "failed": len(res["covers"]) - len(c),
                       "line_before": sum((v.get("before") or {}).get("score", 0) >= Z.SEAM for v in c),
                       "line_after": sum(v["seam"]["score"] >= Z.SEAM for v in c),
-                      "ai_first_try": sum(v["tries"] == 1 and not v.get("finish") and v["seam"]["score"] < Z.SEAM for v in c),
-                      "ai_second_try": sum(v["tries"] > 1 and not v.get("finish") and v["seam"]["score"] < Z.SEAM for v in c),
-                      "mirror_left_as_it_was": sum(bool(v["seam"].get("as_shown")) for v in c),
-                      "finished_without_ai": sum(bool(v.get("finish")) for v in c), "stopped": why}
+                      "ai_first_try": sum(v["tries"] == 1 and v["seam"]["score"] < Z.SEAM for v in c),
+                      "ai_second_try": sum(v["tries"] > 1 and v["seam"]["score"] < Z.SEAM for v in c),
+                      "nothing_to_paint": sum(v["start"] == "none" for v in c), "stopped": why}
     results.write_text(json.dumps(res, indent=1), encoding="utf-8")
     _sheets(out_dir, res)
     log(json.dumps(res["summary"]))
@@ -952,10 +946,10 @@ def main(argv=None):
     t.add_argument("--out", required=True)
     t.add_argument("--count", type=int, default=20)
     t.add_argument("--ids", default="", help="comma separated; without it, a mix of covers with and without a line")
-    t.add_argument("--every-start", action="store_true", help="try every start picture on every cover")
+    t.add_argument("--every-try", action="store_true", help="make both tries on every cover")
     args = ap.parse_args(argv)
     if args.cmd == "trial":
-        trial(args.out, [i for i in args.ids.split(",") if i.strip()], args.count, every=args.every_start)
+        trial(args.out, [i for i in args.ids.split(",") if i.strip()], args.count, every=args.every_try)
     elif args.cmd == "status":
         print(json.dumps(status()))
     elif args.cmd == "adopt":

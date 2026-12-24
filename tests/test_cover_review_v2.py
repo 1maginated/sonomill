@@ -192,7 +192,7 @@ class VisionTest(Base):
 
     def test_run_checks_then_asks_only_flagged(self):
         Image.new("RGB", (A.SIDE, A.SIDE), (40, 90, 160)).save(self.cov / "ai-out" / "r2.png")
-        _, keep = CV.painted_mask("r1", self.cov, A.queue_rows(self.cov)["r1"])
+        keep = A.look("r1", A.queue_rows(self.cov)["r1"], self.cov, Image.new("RGB", (A.SIDE, A.SIDE)))[2]
         img = Image.new("RGB", (A.SIDE, A.SIDE), (40, 90, 160))
         ImageDraw.Draw(img).rectangle((0, 0, A.SIDE, keep[1] - 1), fill=(250, 250, 250))   # a white band up to the kept picture
         img.save(self.cov / "ai-out" / "r1.png")
