@@ -11,9 +11,9 @@ Needs the docker command and Navidrome in a container (name: navidrome, or SONO_
 Where there is no docker command (inside the Sonomill container, or Navidrome installed without Docker), it says so and
 exits 0: the Sonomill Bridge plugin and the now-playing poll record plays and skips there instead.
 
-  python nowplaying-capture.py                 capture from the navidrome container
-  python nowplaying-capture.py --from-file F   parse a saved log file instead (for testing)
-  python nowplaying-capture.py --dry-run       show what would be added, write nothing
+  python -m sonomill.listening.nowplaying_capture                 capture from the navidrome container
+  python -m sonomill.listening.nowplaying_capture --from-file F   parse a saved log file instead (for testing)
+  python -m sonomill.listening.nowplaying_capture --dry-run       show what would be added, write nothing
 """
 import argparse
 import json

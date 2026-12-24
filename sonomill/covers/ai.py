@@ -17,6 +17,7 @@ The ComfyUI graph is a workflow file in ComfyUI's API format. The shipped one (c
 nodes (an SDXL-style inpainting checkpoint). An admin can point config.json "comfyui_workflow" at their own file, for
 example a FLUX.2 klein graph; these placeholders are filled in: "%IMAGE%", "%MASK%", "%PROMPT%", "%NEGATIVE%", "%SEED%",
 "%CHECKPOINT%" (config.json "comfyui_checkpoint"). The first SaveImage output is taken as the result.
+Below, cover_ai.py is the old name: run `sonomill script cover_ai.py status`, or `python -m sonomill.covers.ai status` in the app folder.
 
     python cover_ai.py status
     python cover_ai.py run [--limit N] [--dry-run]      # the nightly job

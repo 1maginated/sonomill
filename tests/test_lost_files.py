@@ -6,8 +6,10 @@ in temp folders; the git one makes its own small repository.
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -180,7 +182,9 @@ class ThisRepo(unittest.TestCase):
                 w = ROOT / "dashboard" if args == "server.py" else ROOT
                 with_tasks.append({"n": reg.name, "a": [{"x": "pythonw.exe", "g": args, "w": str(w)}]})
         self.assertGreater(len(with_tasks), 4)
-        rows = L.find([{"n": p.name, "files": [str(p)]} for p in files] + with_tasks, L.Disk(ROOT), ROOT)
+        with tempfile.TemporaryDirectory() as music:                         # task-wrapper.ps1 runs the one in the music folder
+            shutil.copy(ROOT / "contrib" / "windows" / "old-name.py", Path(music) / "daily-mixes.py")
+            rows = L.find([{"n": p.name, "files": [str(p)]} for p in files] + with_tasks, L.Disk(ROOT), music)
         self.assertEqual([(r["job"], r["file"], r["in"]) for r in rows], [])
 
 

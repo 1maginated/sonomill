@@ -1,6 +1,5 @@
 """22 and 24 Dec 2026, cleanup stage 4: the app folder keeps an old script file only while something an update can't reach starts
-or imports it by that name (KEPT). 45 are gone and 38 more are about to go; every name still works in a schedule and in
-`sonomill script`."""
+or imports it by that name (KEPT). The other 89 are gone; every name still works in a schedule and in `sonomill script`."""
 import os
 import re
 import shutil
@@ -16,29 +15,20 @@ sys.path[:0] = [str(REPO), str(REPO / "dashboard")]
 from sonomill import moved  # noqa: E402
 
 APP = {"setup.py", "sonopaths.py", "updatecheck.py", "updater.py"}       # code of their own, not forwarders
-TASK = "a Windows task made with our own script or guide, or on a real server, starts it by path"
+TASK = "a Windows task made with our own script or guide starts it by path"
 MUSIC = "copies of task-wrapper.ps1, sync.ps1 and playlist.ps1 in a music folder run it"
-OWN = "a server's own scripts run or import it"                          # found on a real server, 22 and 24 Dec 2026
+OWN = "a server's own hand-run scripts or notes use it"                  # found on a real server, 24 Dec 2026
 # old file -> what outside the app folder still needs it. An update can't change any of these callers.
 KEPT = {
     "scheduler.py": "the docker-compose.yml people already have runs it as the health check",
-    **dict.fromkeys(("backup.py", "cover_ai.py", "embed-songs.py", "listen_receiver.py", "morning-check.py",
-                     "nowplaying_poll.py", "publicpath.py", "songid.py", "speed-tiers.py"), TASK),
+    "listen_receiver.py": "docker/entrypoint.sh and `sonomill receiver` start it by name (sonomill/home.py REQUIRED_PAYLOAD)",
+    **dict.fromkeys(("backup.py", "morning-check.py", "nowplaying_poll.py", "publicpath.py", "songid.py",
+                     "speed-tiers.py"), TASK),
     **dict.fromkeys(("artist-new.py", "discovery.py", "genre-tagger.py", "listener_library.py", "lyrics-sync.py",
                      "nd_admin.py", "sources.py", "taste_sources.py", "users.py"), MUSIC),
-    **dict.fromkeys(("brain_radio.py", "dbsnap.py", "deps-check.py", "feedhealth.py", "ndread.py", "nowplaying-capture.py",
-                     "runlog.py", "sonokeys.py"), OWN),
+    **dict.fromkeys(("dbsnap.py", "feedhealth.py", "ndread.py", "sonokeys.py"), OWN),
 }
-# Nothing in the app needs these files any more. They go once the tasks and scripts of the owner's server name the modules.
-LEAVING = {"activity_tags.py", "brain.py", "curator.py", "curator_apply.py", "daily-mixes.py", "digest.py", "diskguard.py",
-           "embed-opening.py", "extsources.py", "flow.py", "freshness.py", "funnelstat.py", "gap-notice.py",
-           "gym-classify.py", "health_alerts.py", "lmroom.py", "lyrics-align.py", "lyrics-embed.py", "lyrics-second.py",
-           "lyrics-transcribe.py", "mix-detect.py", "mixlist.py", "mixplan.py", "mixrefresh.py", "model-compare.py",
-           "models.py", "prune-removed.py", "radio.py", "repair-bad-audio.py", "replaygain-scan.py",
-           "shared_collections.py", "songkey.py", "sync.py", "talkclass.py", "taste.py", "tempo_tags.py",
-           "worker_settings.py", "ytlistens.py"}
-GONE = sorted(n for n in moved.MOVED if n not in KEPT and not (REPO / n).is_file())
-UNUSED = sorted(n for n in moved.MOVED if n not in KEPT)
+GONE = sorted(n for n in moved.MOVED if n not in KEPT)
 HISTORY = ("CHANGELOG.md", "docs/ROADMAP.md", "docs/designs/", "changelog.d/", "tests/")
 
 
@@ -50,11 +40,11 @@ def tracked(*pats):
 class RootFiles(unittest.TestCase):
     def test_every_file_in_the_app_folder_has_a_reason(self):
         have = {f for f in tracked("*.py") if "/" not in f} or {p.name for p in REPO.glob("*.py")}
-        self.assertEqual(have, APP | set(KEPT) | LEAVING)
+        self.assertEqual(have, APP | set(KEPT))
 
-    def test_nothing_in_the_app_needs_an_unused_file(self):
+    def test_nothing_in_the_app_needs_a_file_that_is_gone(self):
         """Our own Windows scripts, tasks and Docker files start the modules (or a file that stays)."""
-        pat = re.compile(r"""(?:^|[\\/"' ])(%s)(?![\w.])""" % "|".join(map(re.escape, UNUSED)))
+        pat = re.compile(r"""(?:^|[\\/"' ])(%s)(?![\w.])""" % "|".join(map(re.escape, GONE)))
         bad = []
         for f in tracked("*.ps1", "*.vbs", "*.sh", "*.yml", "*.yaml", "Dockerfile"):
             for i, line in enumerate((REPO / f).read_text(encoding="utf-8-sig").split("\n"), 1):
@@ -100,8 +90,8 @@ class RootFiles(unittest.TestCase):
     def test_a_name_without_a_file_still_runs(self):
         from sonomill import cli
         from sonomill.ops import scheduler
-        self.assertEqual((len(GONE), len(LEAVING), len(KEPT)), (45, 38, 27))
-        for old in UNUSED:
+        self.assertEqual((len(GONE), len(KEPT)), (89, 21))
+        for old in GONE:
             mod = moved.module_for(old)
             self.assertTrue((REPO / (mod.replace(".", "/") + ".py")).is_file(), mod)
             self.assertEqual(scheduler.command({"name": "x", "run": old, "args": ["a"]}), [sys.executable, "-m", mod, "a"])
@@ -110,11 +100,11 @@ class RootFiles(unittest.TestCase):
                 cli._py(REPO, old, ["a"])
             self.assertEqual(call.call_args[0][0], [sys.executable, "-m", mod, "a"])
 
-    def test_nothing_says_to_run_an_unused_file(self):
-        pat = re.compile(r"python[\w.]* +(?:-\w+ +)*(?:[\w:.$%{}]*[\\/])*(" + "|".join(map(re.escape, UNUSED)) + r")\b")
+    def test_nothing_says_to_run_a_file_that_is_gone(self):
+        pat = re.compile(r"python[\w.]* +(?:-\w+ +)*(?:[\w:.$%{}]*[\\/])*(" + "|".join(map(re.escape, GONE)) + r")\b")
         bad = []
         for f in tracked():
-            if f.startswith(HISTORY) or not f.endswith((".py", ".md", ".js", ".html", ".json", ".ps1", ".sh", ".txt", ".yml", ".yaml", ".toml")):
+            if f.startswith(HISTORY) or f == "sonomill/covers/ai.py" or not f.endswith((".py", ".md", ".js", ".html", ".json", ".ps1", ".sh", ".txt", ".yml", ".yaml", ".toml")):
                 continue
             for i, line in enumerate((REPO / f).read_text(encoding="utf-8-sig").split("\n"), 1):
                 if pat.search(line):

@@ -3,7 +3,7 @@ around config.json (`config_lock`), read-only copies of Navidrome's database (`d
 (`safepath`), the one key a song is known by (`songkey`), the keys and contacts for outside services (`sonokeys`), the listeners and what each
 may use (`users`) and safe reads of Navidrome's database (`ndread`).
 
-These used to be files in the app folder. dbsnap.py, ndread.py, songkey.py, sonokeys.py and users.py stay there as a few
+These used to be files in the app folder. dbsnap.py, ndread.py, sonokeys.py and users.py stay there as a few
 lines that hand over the module, because older copies of our scripts in the music folder, or a server's own scripts, import or run
 them by that name (sonomill/moved.py).
 They import nothing from the other areas when they load, so every area can use them.
