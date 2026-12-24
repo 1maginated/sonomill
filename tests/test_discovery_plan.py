@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from sonomill.discovery import engine as d  # noqa: E402
 from sonomill.tags import songid  # noqa: E402
-from sonomill.discovery import similar  # noqa: E402
+from sonomill.discovery import newsongs, similar  # noqa: E402
 
 NOW = dt.datetime(2026, 11, 30, 3, 5, tzinfo=d.TZ_OFFSET)
 COHORT = d.get_cohort(NOW)
@@ -74,6 +74,8 @@ class PlanCase(unittest.TestCase):
                 m["load_library"].return_value = []
         p = mock.patch.object(songid, "load_tiers", return_value={}); p.start(); self.addCleanup(p.stop)
         p = mock.patch.object(songid, "load_measured", return_value={}); p.start(); self.addCleanup(p.stop)
+        for target, name, value in ((newsongs, "heard_before", (set(), [])), (d, "taste_groups", {}), (d, "_browser_songs", [])):
+            p = mock.patch.object(target, name, return_value=value); p.start(); self.addCleanup(p.stop)
 
     def run_plan(self, yt, seeds, engine=None, apply=False):
         engine = engine or FakeEngine()

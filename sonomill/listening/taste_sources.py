@@ -955,6 +955,29 @@ def discovery_picks(uid, known, limit):
     return out
 
 
+def heard_songs(uid, before=None):
+    """[(artist, title)] this listener has played on the services they connected (24 Dec 2026, roadmap 79a), so Discovery
+    doesn't call them new. Songs a service only suggests, and MyAnimeList's openings, aren't plays. before: only what was
+    played earlier than this time, where the source says when."""
+    d, out = load(uid), []
+
+    def add(rows, when):
+        for r in rows or []:
+            at = r.get(when) if when else None
+            if before is None or (at is not None and float(at) < before):
+                out.append((r["artist"], r["title"]))
+    for src in ("lastfm", "listenbrainz"):
+        if src in d["sources"] and allowed(src):
+            data = _read(data_path(uid, src), {})
+            add(data.get("recent"), "uts")
+            add(data.get("loved"), None)
+            add(data.get("top"), None)
+    for src in ("youtube", "spotify"):
+        if src in d["sources"] and allowed(src):
+            add(_read(data_path(uid, src), {}).get("songs"), "last")
+    return out
+
+
 def discovery_limit(weekly_cap):
     return int(weekly_cap * DISCOVERY_SHARE)
 

@@ -42,6 +42,21 @@ Read in the code on 23 Dec 2026 (`sonomill/discovery/engine.py`). Without these 
    songs, the most played songs and the Mix's own order. If it can't beat the Mix's own order, use that order. The recipe is then
    frozen until the test ends. The same check should give the sound match a random baseline, which `lyrics/evaluate.py` lacks.
 
+**As built (24 Dec 2026),** in `sonomill/discovery/newsongs.py`, which the weekly plan and the test share:
+
+1. Replayed songs take at most half of a week. The rest of them fill a week that would stay short.
+2. Each taste with a twentieth of the last two weeks' plays gets a seed, then the bigger tastes get more. Songs played at least
+   twice on YouTube that aren't in the library count as one more taste.
+3. A song's points are its place in each Mix, added up over the seeds, with a seed's weight damped by its square root. Sound is
+   compared with the closest taste, adds at most a quarter, and drops a song that is like none of them.
+4. `Filter` also turns down songs already played in the browser or on a connected service, and a second version of a song
+   picked that week. One song per artist and channel a week, and Not for me, were there already.
+5. `python -m sonomill.discovery.replay_check` hides the last four weeks and compares the recipe with the Mix's own order, the
+   most viewed songs and chance, and sound with chance. **Not run yet on real listening.** If the recipe doesn't beat the Mix's
+   own order, set `DISCOVERY_RANK=mix`. "Most played" became most viewed on YouTube, since nobody here has played a new song yet.
+   Two limits: the Mix lists are read today, not four weeks ago, and the sound bonus isn't part of the recipe's row, because
+   the candidates would have to be downloaded to be heard.
+
 Reacting to skips, bringing loved songs back and mixing old with new belong to the station (79d). New sound models, learning
 which source to trust, transitions and language models can wait.
 

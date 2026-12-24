@@ -51,10 +51,11 @@ def _sound_affinity(seeds, index, matrix):
 
 
 def evaluate(days, sound, lyrics, weights=(0.0, 0.1, 0.2, 0.3), k=50):
-    """-> {weight: {"hit_rate", "mean_rank", "days"}} over the days that have seeds and targets with sound vectors."""
+    """-> {weight: {"hit_rate", "mean_rank", "days"}}, and the same under "random" for chance alone, over the days that have seeds and targets with sound vectors."""
     s_index, s_matrix = sound
     l_index, l_matrix = lyrics
     acc = {w: {"hits": [], "ranks": []} for w in weights}
+    chance = []
     for seeds, targets in days:
         base = _sound_affinity(seeds, s_index, s_matrix)
         targets = {t for t in targets if t in base}
@@ -67,11 +68,16 @@ def evaluate(days, sound, lyrics, weights=(0.0, 0.1, 0.2, 0.3), k=50):
             order = [sid for sid in sorted(aff, key=lambda x: -aff[x]) if sid not in seed_ids]
             pos = {sid: n for n, sid in enumerate(order)}
             top = set(order[:k])
+            if w == weights[0]:
+                chance.append(min(1.0, k / max(1, len(order))))
             acc[w]["hits"].append(len(targets & top) / len(targets))
             acc[w]["ranks"].append(float(np.mean([pos[t] / max(len(order) - 1, 1) for t in targets if t in pos])))
-    return {w: {"hit_rate": round(float(np.mean(v["hits"])), 4) if v["hits"] else 0.0,
+    out = {w: {"hit_rate": round(float(np.mean(v["hits"])), 4) if v["hits"] else 0.0,
                 "mean_rank": round(float(np.mean(v["ranks"])), 4) if v["ranks"] else 1.0,
                 "days": len(v["hits"])} for w, v in acc.items()}
+    if chance:                                    # 24 Dec 2026 (roadmap 79a): what a random order gives, to read the others against
+        out["random"] = {"hit_rate": round(float(np.mean(chance)), 4), "mean_rank": 0.5, "days": len(chance)}
+    return out
 
 
 def real_data(uid, days, now):
@@ -101,7 +107,7 @@ def main(argv=None):
     lines = ["# Lyrics signal replay (%s)" % time.strftime("%Y-%m-%d %H:%M"), "",
              "Last %d days, top %d; %s; lyrics vectors for %d songs." % (a.days, a.k, note, len(lyrics[0])), "",
              "| lyrics weight | hit rate @%d | mean rank (0 = top) | days |" % a.k, "|---|---|---|---|"]
-    lines += ["| %.2f | %.1f%% | %.3f | %d |" % (w, 100 * v["hit_rate"], v["mean_rank"], v["days"]) for w, v in r.items()]
+    lines += ["| %s | %.1f%% | %.3f | %d |" % ("random order" if w == "random" else "%.2f" % w, 100 * v["hit_rate"], v["mean_rank"], v["days"]) for w, v in r.items()]
     text = "\n".join(lines) + "\n"
     print(text)
     if a.out:
