@@ -573,6 +573,29 @@ class ServerTest(Temp):
         self.assertEqual(d["mine"][0]["state"], "waiting")
         self.assertEqual(d["quota"]["day"], 24)
 
+    def test_a_pasted_link_is_requested_like_a_search_result(self):
+        """24 Dec 2026 (roadmap 84b)."""
+        from sonoweb import songlink
+        ck, _ = self.login()
+        song = {"artist": "Artist", "title": "Title", "duration": 200}
+        found = {"song": song, "results": [item(best=True), item("bbbbbbbbbbb", title="Title (Live)", best=False)]}
+        link = lambda: self.call("POST", "/api/search/link", {"text": "https://youtu.be/abcdefghijk"}, cookie=ck)[:2]
+        with mock.patch.object(songlink, "find", return_value=found), mock.patch.object(catalog, "load", return_value=[]):
+            st, d = link()
+        self.assertEqual((st, d["song"], [r["best"] for r in d["get"]], d["here"]), (200, song, [True, False], []))
+        self.assertIsNone(d["get"][0]["url"])
+        self.assertEqual(self.call("GET", "/api/requests", cookie=ck)[1]["mine"], [])        # pasting asks for nothing
+        st, r, _ = self.call("POST", "/api/request", {"token": d["get"][0]["token"]}, cookie=ck)
+        self.assertEqual((st, r["ok"], r["state"]), (200, True, "waiting"))
+        have = [{"sid": "zzzzzzzzzzz", "nd_id": "n1", "artist": "Artist", "title": "Title", "duration": 201}]
+        with mock.patch.object(songlink, "find", return_value=dict(found, results=[item("bbbbbbbbbbb", title="Title (Live)", dur=300, best=True)])), \
+             mock.patch.object(catalog, "load", return_value=have):
+            _, d = link()
+        self.assertEqual(([r["title"] for r in d["here"]], [r["best"] for r in d["get"]]), (["Title"], [False]))
+        with mock.patch.object(songlink, "find", side_effect=songlink.Ask("Type it.")):
+            self.assertEqual(link(), (200, {"ask": "Type it.", "get": [], "here": []}))
+        self.assertEqual(self.call("POST", "/api/search/link", {"text": "x"})[0], 401)
+
     def test_a_discovery_pick_heard_on_the_page_counts_once(self):
         """23 Dec 2026: Navidrome was never told about these plays, so the weekly check could drop a song somebody did play."""
         from sonoweb import mydash, ndclient

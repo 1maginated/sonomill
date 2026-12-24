@@ -1575,6 +1575,22 @@ class Handler(BaseHTTPRequestHandler):
             item = dict(item, long=bool(body.get("long")))
             ok, res = reqqueue.submit(s["user"], item)
             return dict(res, ok=ok)
+        if path == "/api/search/link":                                # 24 Dec 2026 (roadmap 84b): a pasted link; POST keeps it out of proxy logs
+            s = self._session(listener=True)
+            from sonoweb import songlink
+            if not songsearch.allowed(s["user"]["id"]):
+                raise ApiError(429, "That's a lot of searches. Wait a minute and try again.")
+            try:
+                got = songlink.find(str(body.get("text") or ""))
+            except songlink.Ask as e:
+                return {"ask": str(e), "get": [], "here": []}
+            local, song = catalog.load(s["user"]["uid"], "own"), got["song"]
+            get, here = songsearch.fold(got["results"], local)
+            hit = song["artist"] and catalog.find_local(local, song["artist"], song["title"], song["duration"])
+            if hit and not any(r.get("best") for r in here):       # they have the song, from another upload than the one found
+                here = [dict(song, best=True)] + [r for r in here if r.get("nd_id") != hit["nd_id"]]
+                get = [dict(r, best=False) for r in get]
+            return {"song": song, "get": [offer(s, r) for r in get], "here": [dict(r, url=None) for r in here]}
         if path == "/api/request/album":                              # 21 Dec 2026 (roadmap 40b)
             s = self._session(listener=True)
             item = s["offers"].get(str(body.get("token") or ""))
