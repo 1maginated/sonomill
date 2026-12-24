@@ -67,8 +67,11 @@
 .subnav a[aria-current="true"] { color: var(--text); background: var(--surface-2); font-weight: 700; }
 @media (pointer: coarse) { .subnav a { min-height: 44px; } }
 /* 24 Dec 2026 (roadmap 86): the count beside a section, and on the button that stands in for the tab row when the sections have
-   headings (secbtn). The headings are the sidebar's own .grp, in full ink here because the rows under them are grey */
-.subnav .grp { color: var(--text); }
+   headings (secbtn). Each group is set apart inside its page (owner, 24 Dec: "couldn't even see any kind of visual separation"):
+   a line and room above it, its heading in full ink, and its pages stepped in under it. The sidebar's own headings (Music, People,
+   Server) are grey with no line, so the two levels don't look alike */
+.subnav .grp { color: var(--text); border-top: 1px solid var(--line-strong); margin: var(--s2) 0 0 var(--s3); padding: var(--s3) 0 var(--s1); }
+.subnav .grp ~ a { margin-left: var(--s3); width: auto; }
 .subnav .end { margin-left: auto; }
 .seg .badge, .secbtn .badge { margin-left: var(--s2); }
 /* the full sidebar shows the sections, so the tab row under the title steps aside; the icon rail and the drawer keep it */
