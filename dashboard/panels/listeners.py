@@ -180,6 +180,14 @@ def _funnel_row(fun, has_tailscale):
             else "no Tailscale Funnel on this PC; listeners use your LAN address or your own domain (docs/EXPOSURE.md)"}
 
 
+def _navidrome():
+    try:
+        from sonomill.settings import ndserver
+        return ndserver.place()
+    except Exception:
+        return None
+
+
 def _listener_page():
     try:
         from sonomill.settings import exposure
@@ -569,6 +577,7 @@ def get():
         "budgets": [{"id": k, "label": v[0], "help": v[1], "min": v[2], "max": v[3]} for k, v in BUDGET_INFO.items()],
         "new_user": {"features": U.NEW_USER_FEATURES, "budgets": U.NEW_USER_BUDGETS},
         "checks": checks, "grant": GRANT % U.sonopaths.TAILSCALE_IP, "public_url": fun["url"], "setup": setup,
+        "navidrome": _navidrome(),                     # 24 Dec 2026 (roadmap 78g): where Navidrome opens in a browser
         "listener_page": _listener_page(),             # 22 Dec 2026 (roadmap 65b): the link to the first sign-in's preview
         # 24 Nov 2026 (MU-08 DX check-back): the fast song path for the "Fast song path" box in Settings > Connections (port editable there).
         # No URL is sent: listeners use the Funnel address only.

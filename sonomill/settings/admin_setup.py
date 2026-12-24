@@ -78,7 +78,7 @@ STEPS = [
     # 21 Dec 2026 (roadmap 51 step 2): the Sonomill Bridge plugin, put into Navidrome and connected with one button
     ("bridge", LATER, "Every player's plays",
      "Put the Sonomill plugin into Navidrome, so plays and skips from every app reach Sonomill, not only the phone app "
-     "that reports them.", "settings/bridge"),
+     "that reports them.", "settings/navidrome"),
 ]
 KINDS = {s[0]: s[1] for s in STEPS}
 # Required steps that _kind() makes optional on some installs (roadmap 65 A1): they can be skipped, and a skip only counts

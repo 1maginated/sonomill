@@ -230,7 +230,8 @@ MISSING. The home folder is `%USERPROFILE%\Sonomill` on Windows and `~/sonomill-
 
 If Navidrome already uses your library, keep its folders and set the same ones in Sonomill: **Settings > System > Configuration file**, `library`, `nd_data` and,
 if Navidrome is not at `http://127.0.0.1:4533`, `navidrome_url`. Turn on Navidrome's nightly database backup as well
-(`ND_BACKUP_PATH`, `ND_BACKUP_SCHEDULE`, `ND_BACKUP_COUNT`; the compose file has working values).
+(`ND_BACKUP_PATH`, `ND_BACKUP_SCHEDULE`, `ND_BACKUP_COUNT`; the compose file has working values). **Settings > Navidrome** lists
+how Navidrome is set up and warns when one of its settings stops something in Sonomill.
 
 Open `http://127.0.0.1:4533` and create the first account. It is the server's admin.
 

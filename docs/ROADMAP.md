@@ -665,7 +665,9 @@ with any check still to run on the server named.
       ComfyUI address on Covers, and the other services to watch on Alerts (`sonomill/settings/watch.py`). What is left in the
       file: folders, the bandcampsync program and tuning values. A look in a real browser **[PC]**.
     - 78g. The Navidrome page: its address, links that open the right page, its server settings as a list, and a warning
-      when one breaks Sonomill **[PC]**. (Should)
+      when one breaks Sonomill. (Should) **Built** (24 Dec): `sonomill/settings/ndserver.py` and `pages/navidromesettings.js`,
+      with the plugin on the same page. Still to check against a real Navidrome **[PC]**: that `/api/config` answers in the
+      shape we read, and that every link opens its page in Docker, on a sub-path and through Tailscale.
     - 78h. Library: Navidrome's libraries, scan now, missing files. (Should)
     - 78i. People: name, email, admin, and each person's apps with their bitrate. (Should)
     - 78j. Listener page: my apps and their keys, Jellyfin code, sending plays to Last.fm or ListenBrainz **[PC]**. (Could)

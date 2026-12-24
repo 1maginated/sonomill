@@ -34,7 +34,7 @@ ROW_OF = {
 SCREEN_ROW = {
     "settings/covers": "covers", "settings/lyrics": "lyrics", "settings/worker": "ai", "settings/schedule": "system", "settings/storage": "storage",
     "settings/connect": "connections", "settings/alerts": "notifications", "settings/keys": "services", "settings/updates": "system",
-    "settings/startup": "system", "settings/server": "system", "settings/bridge": "navidrome", "settings/models": "ai", "settings/config": "appearance",
+    "settings/startup": "system", "settings/server": "system", "settings/navidrome": "navidrome", "settings/models": "ai", "settings/config": "appearance",
     "settings/setup": "system", "settings/sources": "sources", "settings/mixes": "mixes", "settings/people": "people", "settings/security": "security", "listeners/people": "people", "listeners/add": "people",
     "listeners/collections": "people", "library/tagging": "mixes", "library/names": "library",
     "library/follow": "sources", "library/tags": "mixes", "library/playlist": "mixes", "system/machines": "system", "system/backups": "storage",
@@ -56,7 +56,7 @@ NAME_PART = {"Turn off two-step for a lost phone": "Two-step sign-in", "Folders"
              "Restart Sonomill": "Restart", "Configuration file": "Configuration file"}
 SCREEN_PART = {"settings/covers": "New covers", "settings/lyrics": "Lyrics", "settings/worker": "Worker", "settings/schedule": "Schedule",
                "settings/connect": "Getting in", "settings/alerts": "Alerts", "settings/keys": "Services", "settings/updates": "Updates",
-               "settings/startup": "Start-up", "settings/bridge": "Plugin", "settings/models": "Models", "settings/config": "Look",
+               "settings/startup": "Start-up", "settings/navidrome": "Navidrome", "settings/models": "Models", "settings/config": "Look",
                "settings/setup": "Setup guide", "listeners/people": "People", "listeners/add": "People", "listeners/collections": "Shared collections",
                "settings/security": "Who gets in", "library/names": "Your own files", "library/tagging": "Your own files", "library/follow": "Following and Lidarr",
                "library/tags": "Activity tags", "system/machines": "Worker", "system/backups": "Backups", "system/ask": "Ask box",
@@ -188,7 +188,9 @@ def _system(s):
 
 def _navidrome(s):
     from sonomill.ops import bridge
-    return {"on": "Plugin connected"}.get(bridge.status()["state"], "Plugin not connected")
+    from sonomill.settings import ndserver
+    n = len(ndserver.server()["warnings"])
+    return {"on": "Plugin connected"}.get(bridge.status()["state"], "Plugin not connected") + (", %s to look at" % _n(n, "setting") if n else "")
 
 
 def _services(s):

@@ -13,6 +13,8 @@
   "ytdlp_cookies": "none",
   "_timezone_note": "The time zone days and hours are counted in (plays per day, streaks, 'today', listening hours, Discovery's trial days). An IANA name such as 'Europe/London' or 'America/Port_of_Spain'. Empty: this computer's own zone (Docker: the TZ variable). Admin > Settings > Server.",
   "timezone": "",
+  "_navidrome_address_note": "The address that opens Navidrome in a browser, for the links on Admin > Settings > Navidrome. Empty: Sonomill works it out. Not navidrome_url, which is Sonomill's own way to it.",
+  "navidrome_address": "",
   "_clean_tags_note": "New YouTube downloads get Artist and Title split from the video title ('Artist - Song (Official Video)' becomes Artist 'Artist', Title 'Song'); the full title and the channel stay in SONOMILL_ORIGINAL_TITLE and SONOMILL_UPLOADER. false keeps yt-dlp's raw tags (channel as Artist, whole video title as Title).",
   "clean_tags": true,
   "players": {
