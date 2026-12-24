@@ -186,12 +186,15 @@
     "cloud_task": "quick"
   },
   "cover_processing": {
-    "_note": "How a thumbnail becomes a square cover (sonomill/covers/settings.py; Admin tab > Settings > Covers). preset: light (CPU only, no AI) | balanced | best | custom (uses shapes). official_art: off | official_uploads | all_matches. ai_where: off | local | remote (remote uses comfyui_url, else the laptop's ComfyUI). Original thumbnails are always kept in <covers>/orig so covers can be redone.",
+    "_note": "How a thumbnail becomes a square cover (sonomill/covers/settings.py; Admin tab > Settings > Covers). preset: light (CPU only, no AI) | balanced | best | custom (uses shapes). official_art: off | official_uploads | all_matches. ai_where: off | local | remote | cloud (remote uses comfyui_url, else the laptop's ComfyUI). ai_also: more places that paint at the same time, any of local, remote, cloud; ai_hours: hours per place when there is more than one, like {\"remote\": \"02:00-05:00\"}; ai_local_busy: true = no new cover on this computer while it is busy. Original thumbnails are always kept in <covers>/orig so covers can be redone.",
     "enabled": true,
     "preset": "light",
     "official_art": "off",
     "fill": "blur",
     "ai_where": "off",
+    "ai_also": [],
+    "ai_hours": {},
+    "ai_local_busy": false,
     "ai_model": "flux2_klein_4b",
     "ai_live_action": false,
     "ai_quiet_hours_only": true,
