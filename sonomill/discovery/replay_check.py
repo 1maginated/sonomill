@@ -223,13 +223,16 @@ def main(argv=None):
     ap.add_argument("--weeks", type=int, default=4, help="how many of the last weeks to hide")
     ap.add_argument("--out", default="", help="also write the report here")
     a = ap.parse_args(argv)
-    from sonomill.core import users
+    from sonomill.core import ndread, users
     from sonomill.listening import ytlistens
     from sonomill.mixes import radio
     from sonomill.tags import songid
     cutoff = time.time() - max(1, a.weeks) * 7 * DAY
-    r = run(radio.read_plays(uid=None), ytlistens.unmatched_plays(), cutoff, engine.taste_groups(),
-            newsongs.heard_before(users.current(), before=cutoff), songid.load_library())
+    try:
+        plays, library = radio.read_plays(uid=None), songid.load_library()
+    except ndread.NoDatabase as e:
+        sys.exit(str(e))
+    r = run(plays, ytlistens.unmatched_plays(), cutoff, engine.taste_groups(), newsongs.heard_before(users.current(), before=cutoff), library)
     text = report(r, a.weeks)
     print(text)
     if a.out:
