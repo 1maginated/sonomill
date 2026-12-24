@@ -94,6 +94,62 @@ process.exit(0);
         self.assertIn("1 step left", menu)
         self.assertIn('data-act="search"', menu)
 
+    def rows_drawn(self, items, title="Storage and backups", rid="storage"):
+        script = """
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }; globalThis.location = { hash: '#/settings/menu' };
+const { rowHtml } = await import(%s);
+console.log(rowHtml({ id: %s, title: %s, icon: 'server', value: '', items: %s }));
+process.exit(0);
+""" % (json.dumps((JS / "pages" / "settingsmenu.js").as_uri()), json.dumps(rid), json.dumps(title), json.dumps(items))
+        r = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def test_a_row_says_where_a_setting_is_only_when_it_is_elsewhere(self):
+        def item(name, part, page="settings", tab="storage"):
+            return {"key": "", "name": name, "page": page, "tab": tab, "find": ["#x"], "words": "", "value": "", "part": part, "advanced": False}
+        h = self.rows_drawn([item("Folders", "Folders"), item("Watch free space", "Free space"), item("Music drive: warn below", "Free space"),
+                             item("Back up every night", "Backups"), item("See the last backup", "Backups", "system", "backups")])
+        self.assertNotIn("Settings, Storage and backups", h)     # its own screen, once under every line until 24 Dec 2026
+        self.assertEqual(h.count("System, Backups"), 1)          # the one that leads elsewhere says so
+        self.assertNotIn(">Folders</h4>", h)                     # a heading over one setting of the same name
+        self.assertEqual(h.count("Folders"), 1)
+        self.assertIn(">Free space</h4>", h)
+        # a whole part on another page: its heading says where, once, and only the odd one out says it itself
+        h = self.rows_drawn([item("Pause a person", "People", "listeners", "people"), item("Add someone", "People", "listeners", "add"),
+                             item("A person's limits", "People", "listeners", "people")], "People", "people")
+        self.assertEqual((h.count("Listeners, People"), h.count("Listeners, Add")), (1, 1))
+        self.assertIn(">People<span", h)
+        h = self.rows_drawn([item("Transcribe lyrics", "Lyrics", tab="lyrics"), item("Lyrics engine", "Lyrics", tab="lyrics")], "Lyrics", "lyrics")
+        self.assertNotIn("<h4", h)                               # the row's own title is right above it
+
+    def test_a_picked_row_opens_at_its_top_and_back_finds_the_place(self):
+        script = """
+const { spotOf, isPick, topOf, nudge } = await import(%s);
+const a = href => ({ getAttribute: () => href }), on = (x, more) => ({ target: { closest: () => x }, button: 0, ...more }), row = a('#/settings/menu/covers');
+console.log(JSON.stringify({
+  spots: [{ page: 'settings', tab: 'menu', sub: '' }, { page: 'settings', tab: 'menu', sub: 'covers' }, { page: 'library', tab: 'follow' }].map(spotOf),
+  picks: [on(row), on(row, { ctrlKey: true }), on(a('#/settings')), on(null)].map(e => isPick(e, null)),
+  back: isPick(on(row), { contains: x => x === row }),
+  tops: [topOf(0, 160, 32, false), topOf(1400, 160, 32, false), topOf(90, 160, 32, false), topOf(1400, 160, 32, true)],
+  list: [[10, 60], [300, 350], [580, 630]].map(([top, bottom]) => nudge({ top: 100, bottom: 600 }, { top, bottom })),
+}));
+""" % json.dumps((JS / "spots.js").as_uri())
+        r = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        d = json.loads(r.stdout)
+        self.assertEqual(len(set(d["spots"])), 3)                   # each row keeps a place of its own, on wide screens too
+        self.assertEqual(d["picks"], [True, False, False, False])   # a new tab, the way back to the menu and other links aren't picks
+        self.assertFalse(d["back"])                                 # "Settings, Covers" above a screen goes back to where the row was left
+        self.assertEqual(d["tops"], [0, 128, 90, 0])                # never further down than the top of the menu; a phone starts at 0
+        self.assertEqual(d["list"], [-146, 0, 86])                  # up to the row, in sight already, down to the row
+
+    def test_the_menu_scrolls_by_itself_only_where_it_stands_beside_the_page(self):
+        css = (ROOT / "dashboard" / "static" / "app" / "css" / "refined.css").read_text(encoding="utf-8")
+        at = css.index("overscroll-behavior: contain", css.index(".sm-list { min-height"))
+        self.assertIn("@media (min-width: 1024px) and (min-height: 480px) {", css[at - 900:at])
+        self.assertEqual(css.count(".sm-list { min-height"), 1)
+
     def app(self, hashes):
         """The page registry and the router, asked by node: where each address goes, the screens and the rows."""
         script = """
