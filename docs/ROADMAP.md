@@ -317,6 +317,9 @@ with any check still to run on the server named.
     **Built** (22 Dec): the health check "old script copies" (`sonomill/ops/old_copies.py`) compares by text, also for scripts
     a Windows task runs from another folder, and docs/UPDATING.md says what to do. A comment "sonomill: keep this copy"
     silences one that was changed on purpose. What it finds on the owner's server **[PC]**.
+88. A warning when a job needs a file that is gone (24 Dec 2026: the owner's artist lookup stopped for days after an update
+    removed an old script it started). **Built** 24 Dec (PR #451): the health check "missing job files"
+    (`sonomill/ops/lost_files.py`), and an update that would remove a file your own jobs use waits for you. (Must)
 
 **Theme D. Personal features out of the repo** (owner, 14 Dec: high priority)
 
@@ -875,6 +878,8 @@ with any check still to run on the server named.
     today's picks. Step 2: try one thing at a time and keep it only when the score rises: genre overlap; slowed, sped-up
     and nightcore songs kept with their own kind; a limit per artist and per album; sung against instrumental; what this
     listener plays and skips together, inside the seed song's library. Radio uses the same scoring. (Should)
+    **Step 1 built** (24 Dec, PR #452): `python -m sonomill.audio.similar_score`, which only reads. Its first run on real
+    listening is still to do **[PC]**.
 
 **Theme J. Nightly jobs**
 
