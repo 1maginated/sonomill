@@ -4,8 +4,8 @@ an instant Starter Mix. Every step can be skipped.
 Picks become taste-layer events with their own fading (settings onboarding.half_life_days, 14 by default), stored here
 and read by taste.py (onboarding_events). Genre pick = a small boost (w_genre) on up to 10 of that genre's songs, artist
 pick = w_artist on the artist's top 5 server songs, keep = like (w_keep), skip = mild dislike (w_skip). They never enter
-the 90-day long memory at full strength: after two to three weeks real listening has taken over. "Reset my starting
-taste" deletes only these events.
+the 90-day long memory at full strength: after two to three weeks real listening has taken over. "Clear them"
+(You > Your starting picks) deletes only these events.
 
 When the pool holds fewer than min_server_songs songs (a brand-new server, or pool "own" for a new listener), genres come
 from a fixed list and artists from YouTube Music, previews are skipped, and the Starter Mix fills from starter requests.
@@ -92,7 +92,7 @@ def has_history(user, ttl=300):
 
 def skip(user, now=None, con=None):
     """"Skip setup": mark onboarding done and write nothing else. No Starter Mix, no picks, no taste events, no requests.
-    Picks from an earlier run stay as they were (Reset my starting taste clears them)."""
+    Picks from an earlier run stay as they were (Clear them, on You, deletes them)."""
     now = now or time.time()
     own = con is None
     con = con or connect()

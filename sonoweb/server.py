@@ -1246,7 +1246,7 @@ class Handler(BaseHTTPRequestHandler):
         u = s["user"]
         st = onboarding.state(u) if u.get("uid") else {"done": True, "picks": {}}
         # 30 Nov 2026 fix: listeners who already have plays, sources or songs never get the setup on their own;
-        # they can still open it from Me > Redo my starting picks
+        # they can still open it from You > Your starting picks > Pick again
         done = st["done"] or (not st.get("started") and onboarding.has_history(u))
         req = S.requests()
         return {"user": public_user(u), "admin_dashboard": bool(S.admin()["enabled"] and reqqueue.role(u) == "admin"),

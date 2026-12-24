@@ -105,10 +105,15 @@
     <div class="youhead glass thick rise">
       <span class="avatar" id="meAvatar" aria-hidden="true"></span>
       <div><h1 class="ptitle" id="meName"></h1><p class="muted" id="meRole"></p></div>
-      <div class="row end"><a class="as-btn" id="adminSettings" href="admin/#/settings" hidden>Server settings</a><button id="redo">Redo my starting picks</button><button id="reset">Reset my starting taste</button><button id="logout">Sign out</button></div>
+      <div class="row end"><a class="as-btn" id="adminSettings" href="admin/#/settings" hidden>Server settings</a><button id="logout">Sign out</button></div>
     </div>
     <p class="msg onwall" id="meMsg" role="status"></p>
     <div id="youBody"></div>
+    <div class="glass thick panel rise" id="startPicks" hidden>
+      <div class="hhead"><h2>Your starting picks</h2><span class="muted small">the songs you chose when you joined</span></div>
+      <p class="muted small">They steer your mixes until your own listening takes over. Pick again any time, or clear them. Your plays and hearts stay either way.</p>
+      <div class="row"><button id="redo">Pick again</button><button id="reset">Clear them</button></div>
+    </div>
   </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
