@@ -12,9 +12,9 @@ spacing and small details differ a little from a browser.
 ## The short version
 
 1. **Built, waiting for 0.4.0:** Restart and Stop first on Machines (#442), a listener's playlists first on You (#443),
-   and an empty Library that says what to do next (#444).
-2. **Needs the owner's pick:** the Library, System and Listeners menus. Library has 11 tabs in the order they were
-   added. The same pages would sit under three headings.
+   an empty Library that says what to do next (#444), and a new admin landing on the setup guide (#447).
+2. **Built, the owner's pick:** the Library, System and Listeners menus (#446). Library had 11 tabs in the order they were
+   added. Its pages now sit under three headings.
 3. **Left alone on purpose:** the admin Home and the listener's Home and Find. They already open with what people come for.
 
 ## The rules used
