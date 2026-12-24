@@ -55,7 +55,7 @@ library (a new listener then starts from YouTube Music picks).
 | Navidrome sign-in, Subsonic as the listener | `sonoweb/ndclient.py` |
 | What the server holds (snapshot + Sonomill genres) | `sonoweb/catalog.py` |
 | Onboarding, Starter Mix, taste events | `sonoweb/onboarding.py` (read by `taste.py onboarding_events`) |
-| Search | `sonoweb/songsearch.py` |
+| Search | `sonoweb/songsearch.py`; a pasted link: `sonoweb/songlink.py` |
 | Queue, quotas, worker, lists | `sonoweb/reqqueue.py` (SQLite `digest\requests\requests.db`) |
 | Nightly growth | `sonoweb/grow.py` |
 | HTTP server and page | `sonoweb/server.py`, `sonoweb/static/` |

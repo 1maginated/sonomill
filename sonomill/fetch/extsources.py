@@ -810,6 +810,8 @@ def mb_get(path, params, cfg, retries=3, max_age=None, waits=MB_WAITS):
             try:
                 body = _http_get(url, ua)
             except Exception as e:                    # 503 = slow down; anything else: try again a little later
+                if getattr(e, "code", None) == 404:   # an id or link MusicBrainz doesn't have: asking again changes nothing
+                    return {"_error": type(e).__name__, "_missing": True}
                 if attempt + 1 == retries:
                     return {"_error": type(e).__name__}
                 _sleep(waits[min(attempt, len(waits) - 1)])

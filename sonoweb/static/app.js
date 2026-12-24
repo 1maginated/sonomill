@@ -148,6 +148,7 @@ function findWords() {
   set($("#findPill span"), "Request a song or album", "Search or request a song");
   $("#q").placeholder = albums ? "Songs, artists or albums" : "Songs or artists";
   $("#q").setAttribute("aria-label", albums ? "Search songs, artists or albums" : "Search songs or artists");
+  $("#linkHint").hidden = !(ME.requests.enabled && ME.user.listener);
 }
 function start() {
   // 10 Dec 2026: the look (wallpaper, theme) is per listener, and a different listener signing in on a page that already
@@ -320,6 +321,7 @@ async function runSearch(q, now) {
   runSearch._last = q; const seq = ++searchSeq; clearTimeout(onlineTimer);
   $("#results").hidden = !q;
   if (!q) { $("#results").innerHTML = ""; return; }
+  if (LINK.test(q)) return linkSearch(q, seq);
   $("#results").innerHTML = `<h3 class="section-title">On this server</h3><ul class="list" id="rServer"><li class="muted">Searching...</li></ul>
     ${ME.requests.enabled && ME.user.listener ? `<h3 class="section-title">Get it</h3>
     <div class="row">${ME.requests.youtube_music ? '<button class="chip on" data-src="ytm">YouTube Music</button>' : ""}${ME.requests.soundcloud ? '<button class="chip" data-src="sc">SoundCloud</button>' : ""}<button class="chip" id="topBtn">Artist's top 10</button>${ME.requests.albums ? '<button class="chip" id="albumBtn">Albums</button>' : ""}</div>
@@ -335,6 +337,29 @@ async function runSearch(q, now) {
   $("#topBtn").onclick = () => artistTop(q, seq);
   if ($("#albumBtn")) $("#albumBtn").onclick = () => { $$("[data-src]").forEach((x) => x.classList.remove("on")); albumSearch(q, seq); };
   onlineTimer = setTimeout(() => online(q, src, seq), now ? 0 : 400);
+}
+// 24 Dec 2026 (roadmap 84b): a link pasted from another app, with or without the words shared around it. The server says
+// which song it is (sonoweb/songlink.py) and never opens the address. Pasting asks for nothing: the listener presses Request.
+const LINK = /https?:\/\/\S|(^|[^\w./@-])([a-z0-9-]+\.)*(youtube\.com|youtu\.be|spotify\.com|spotify\.link|apple\.com|shazam\.com|shz\.am|tiktok\.com)\/\S|\bspotify:[a-z]+:\w/i;
+async function linkSearch(text, seq) {
+  const el = $("#results"), li = (cls, words) => `<li class="${cls}">${esc(words)}</li>`;
+  const page = (rows) => { el.innerHTML = `<h3 class="section-title">From your link</h3><ul class="list">${rows}</ul>`; };
+  if (!(ME.requests.enabled && ME.user.listener)) return page(li("muted", "Links work where songs can be requested. Type the song's name to search this server."));
+  page(li("muted", "Finding the song..."));
+  try {
+    const d = await api("/api/search/link", { text });
+    if (seq !== searchSeq) return;
+    if (d.ask) { page(li("muted", d.ask)); if (document.activeElement === $("#q")) $("#q").select(); return; }   // typing replaces the link
+    const have = (r) => `<li><span class="cover"></span><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)} · already in your library</span></div></li>`;
+    const best = d.here.filter((r) => r.best).map(have).join("") + d.get.filter((r) => r.best).map(onlineRow).join("");
+    const rest = d.get.filter((r) => !r.best).map(onlineRow).join("") + d.here.filter((r) => !r.best).map(have).join("");
+    const name = d.song.title + (d.song.artist ? " by " + d.song.artist : "");
+    page(best || li("muted", rest ? `${name}. Pick the right one below.` : `${name}. Nothing found online for it.`));
+    if (rest) el.insertAdjacentHTML("beforeend", `<h3 class="section-title">${best ? "Other versions" : "Songs that fit"}</h3><ul class="list">${rest}</ul>`);
+    el.insertAdjacentHTML("beforeend", '<div class="row"><button class="chip" type="button" id="linkWords">Search these words instead</button></div>');
+    $("#linkWords").onclick = () => { $("#q").value = [d.song.artist, d.song.title].filter(Boolean).join(" "); runSearch($("#q").value, true); };
+    bindRequest(el);
+  } catch (e) { if (seq === searchSeq) page(li("err", e.message)); }
 }
 function serverRow(s) {
   // 14 Dec 2026 (item 40): "Add to" one of your playlists, a new one or your liked songs (static/addto.js)
