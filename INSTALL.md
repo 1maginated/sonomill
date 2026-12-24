@@ -358,8 +358,12 @@ original thumbnail is kept in `<covers>/orig`, so **Redo covers** can rebuild th
 AI outpaint (Balanced, Best or Custom, with "Where it runs" set) needs ComfyUI. The nightly `cover-ai` job paints the
 waiting covers in the quiet hours, up to the nightly limit; with "Hold AI covers for review" on they wait under **Review AI
 covers** until an admin picks Use it or Skip. The default graph (`cover_ai_workflow.json`) uses core nodes and an
-SDXL-style inpainting checkpoint (`"comfyui_checkpoint"`); point `"comfyui_workflow"` at your own API-format graph for
-FLUX.2 klein (Apache-2.0) or anything else, and use `"comfyui_workflow_by_shape"` (for example
+SDXL-style inpainting checkpoint (`"comfyui_checkpoint"`). More than one place can paint at the same time: tick the others
+under **Paint here too, at the same time**. This computer, another computer and the cloud service then share one queue, no
+cover is painted twice, each can have its own hours, and a place that is slow, busy or switched off doesn't hold up the
+others. "Most AI covers a night" counts them all together. **Redo covers** shows what each place is doing and how long a
+cover takes there (`python -m sonomill.covers.lanes` prints the same).
+To use another graph, point `"comfyui_workflow"` at your own API-format graph for FLUX.2 klein (Apache-2.0) or anything else, and use `"comfyui_workflow_by_shape"` (for example
 `{"inset_rect": "flux2-klein.json", "wide_title": "my-other-graph.json"}`) to give each cover shape its own graph. Check the
 licence of any model you plug in: Qwen-Image 2.1, for one, is under a research-only licence, so Sonomill never uses it by
 default. While "Hold AI covers for review" is on, pictures Sonomill cannot tell apart (art or live action) are treated as

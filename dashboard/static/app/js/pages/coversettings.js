@@ -17,6 +17,7 @@ const PRESET_SUB = {
 };
 const OFFICIAL = [['off', 'Off'], ['official_uploads', 'Official uploads only'], ['all_matches', 'Every strict match']];
 const WHERE = [['off', 'Off'], ['local', 'This computer'], ['remote', 'Another computer'], ['cloud', 'Cloud service']];
+const PLACE = { local: 'This computer', remote: 'Another computer', cloud: 'Cloud service' };
 const EDGE = { repaint: 'Repaint the whole cover (no seam)', keep_original: 'Keep the original sharp (may show an edge)', blend: 'Blend the edge' };
 const MODEL = { flux2_klein_4b: 'FLUX.2 klein 4B (8.4 GB GPU)', sdxl_controlnet: 'SDXL + ControlNet (8 GB GPU)' };
 
@@ -50,11 +51,46 @@ function shapeRows(d, draft) {
   }).join('')}</ul>`;
 }
 
+// 24 Dec 2026 (roadmap 77): more places that paint at the same time, each with its own hours (sonomill/covers/lanes.py)
+const also = draft => (draft.ai_also || []).filter(p => p !== draft.ai_where);
+const dur = s => s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1).replace('.0', '')} h`;
+
+function alsoHtml(draft) {
+  if (draft.ai_where === 'off') return '';
+  const more = also(draft), all = [draft.ai_where, ...more];
+  const quiet = draft.ai_quiet_hours_only ? draft.ai_quiet_hours : 'any time';
+  const ticks = Object.keys(PLACE).filter(p => p !== draft.ai_where).map(p =>
+    `<label class="cs-check"><input type="checkbox" data-also="${p}" ${more.includes(p) ? 'checked' : ''}> <span><b>${PLACE[p]}</b></span></label>`).join('');
+  const busy = all.includes('local') ? `<label class="cs-check cs-gap"><input type="checkbox" id="cs-busy" ${draft.ai_local_busy ? 'checked' : ''}> <span><b>Wait while this computer is busy</b><small>No new cover starts here while its processor or memory is nearly full, or its ComfyUI has other work.</small></span></label>` : '';
+  const hours = more.length ? `<div class="cs-grid cs-gap">${all.map(p =>
+    `<label for="cs-h-${p}">${PLACE[p]}: its own hours<input class="inp plain" id="cs-h-${p}" data-hours="${p}" value="${esc((draft.ai_hours || {})[p] || '')}" placeholder="${esc(quiet)}" pattern="[0-2][0-9]:[0-5][0-9]-[0-2][0-9]:[0-5][0-9]"></label>`).join('')}</div>` : '';
+  return `<fieldset class="cs-also cs-gap"><legend>Paint here too, at the same time</legend>
+    <p class="muted">They share one queue and no cover is painted twice. A place that is slow or busy doesn't hold up the others.</p>
+    <div class="cs-ticks">${ticks}</div>${hours}</fieldset>${busy}`;
+}
+
+// what each place did in the last run, or is doing now, with the time left per place
+function lanesHtml(d) {
+  const l = d.lanes || {}, rows = l.places || [];
+  if (!rows.some(r => r.state !== 'idle' || r.done || r.failed || r.usual_s || r.why)) return '';
+  const line = r => {
+    const say = [];
+    if (r.state === 'painting') say.push(r.left_s ? `painting, about ${dur(r.left_s)} left on this cover` : 'painting');
+    else if (r.state === 'waiting') say.push('waiting' + (r.why ? `: ${r.why}` : ''));
+    else if (r.why) say.push(r.why);
+    if (r.done || r.failed) say.push(`${r.done} painted${r.failed ? `, ${r.failed} failed` : ''} ${l.running ? 'in this run' : 'in the last run'}`);
+    if (r.usual_s) say.push(`about ${dur(r.usual_s)} a cover`);
+    return `<li><b>${esc(PLACE[r.place] || r.label)}</b><span class="muted">${esc(say.join(' · ') || 'nothing yet')}</span></li>`;
+  };
+  return `<ul class="cs-lanes">${rows.map(line).join('')}</ul>${l.running && l.left_s ? `<p class="muted">About ${dur(l.left_s)} of painting for the ${l.waiting} waiting covers, with the places painting now.</p>` : ''}`;
+}
+
 // 18 Dec 2026 (roadmap 58): a hosted image service with the owner's own key, for a PC with no graphics card
 function cloudHtml(d, draft) {
   const c = d.cloud || {};
-  const uses = draft.ai_where === 'cloud' || ((draft.ai_where === 'local' || draft.ai_where === 'remote') && draft.ai_cloud_fallback);
-  const fallback = (draft.ai_where === 'local' || draft.ai_where === 'remote')
+  const on = draft.ai_where !== 'off', paints = on && (draft.ai_where === 'cloud' || also(draft).includes('cloud'));
+  const uses = paints || (on && draft.ai_cloud_fallback);
+  const fallback = on && !paints
     ? `<label class="cs-check cs-gap"><input type="checkbox" id="cs-cloudfb" ${draft.ai_cloud_fallback ? 'checked' : ''}> <span><b>Use the cloud service when ComfyUI is down</b><small>ComfyUI stays first whenever it answers.</small></span></label>` : '';
   if (!uses) return fallback;
   return `${fallback}
@@ -84,7 +120,8 @@ function formHtml(d, draft) {
     <div class="cs-block"><h4>AI outpaint</h4>
       ${draft.preset === 'light' ? '<p class="muted">The Light preset never uses AI. Pick Balanced, Best or Custom to use it.</p>' : ''}
       <div class="switchrow"><div><b>Where it runs</b><div class="muted">The model downloads only when this is on.</div></div>${seg('Where AI outpaint runs', WHERE, draft.ai_where, 'where')}</div>
-      ${draft.ai_where === 'remote' ? `<p class="muted cs-gap">ComfyUI address: <code>${esc(d.comfyui_url || 'not set')}</code>. Set it as "comfyui_url" in config.json.</p>` : ''}
+      ${alsoHtml(draft)}
+      ${draft.ai_where === 'remote' || (ai && also(draft).includes('remote')) ? `<p class="muted cs-gap">ComfyUI address: <code>${esc(d.comfyui_url || 'not set')}</code>. Set it as "comfyui_url" in config.json.</p>` : ''}
       ${cloudHtml(d, draft)}
       <div class="cs-grid" ${ai ? '' : 'hidden'}>
         <label for="cs-model" ${draft.ai_where === 'cloud' ? 'hidden' : ''}>Model<select class="inp plain" id="cs-model">${Object.entries(MODEL).map(([v, t]) => `<option value="${v}" ${draft.ai_model === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -110,7 +147,7 @@ function redoHtml(d) {
     ? `<p class="muted">AI covers: ${ai.waiting || 0} waiting, ${ai.review || 0} ready for review, ${ai.applied || 0} written${ai.failed ? `, ${ai.failed} failed` : ''}. They are painted each night at 01:30.</p>` : '';
   // 9 Dec 2026 (cover review v2): the review lives on its own page now, with batch decisions, flags, checks and keys
   const approve = (ai.review || ai.waiting || ai.applied) ? `<a class="btn" href="#/library/review">${ai.review ? `Review ${ai.review} AI covers` : 'Open cover review'}</a>` : '';
-  return `<div class="set-split"><div><p>${d.originals} original thumbnails kept.</p>${aiLine}${res}</div>
+  return `<div class="set-split"><div><p>${d.originals} original thumbnails kept.</p>${aiLine}${lanesHtml(d)}${res}</div>
     ${r.running ? `<div class="calm">${icon('clock')}<span>A ${r.running.apply ? 'redo' : 'preview'} is running. This page updates when it finishes.</span></div>` : `
     <div class="cs-actions"><button type="button" class="btn" id="cs-preview">Preview</button><button type="button" class="btn" id="cs-redo">Redo all covers</button>${approve}</div>`}</div>`;
 }
@@ -132,19 +169,23 @@ export function mount(root) {
     const p = b.querySelector('[aria-label="Cover style"]');
     if (p) wireSeg(p, 'preset', v => { draft.preset = v; if (d.presets[v]) draft.shapes = Object.assign({}, d.presets[v]); draw(); });
     const w = b.querySelector('[aria-label="Where AI outpaint runs"]');
-    if (w) wireSeg(w, 'where', v => { draft.ai_where = v; draw(); });
+    if (w) wireSeg(w, 'where', v => {
+      if ((draft.ai_also || []).includes(v)) draft.ai_also = Object.keys(PLACE).filter(p => p !== v && (p === draft.ai_where || draft.ai_also.includes(p)));
+      draft.ai_where = v; draw();
+    });
     bodyOf(root, 'cs-redo').innerHTML = redoHtml(d);
   };
-  const load = async () => {
+  const load = async quiet => {                 // quiet: only the numbers below, so a form being filled in is left alone
     try {
       const res = await getJSON('/api/panel/cover_settings?fresh=1');
       if (gone) return;
       d = res.data;
       if (!d) throw new Error(res.summary || 'no data');
       if (!draft || JSON.stringify(draft) === JSON.stringify(d.settings)) draft = JSON.parse(JSON.stringify(d.settings));
-      draw();
+      if (quiet) bodyOf(root, 'cs-redo').innerHTML = redoHtml(d); else draw();
       clearTimeout(timer);
-      if (d.redo && d.redo.running) timer = setTimeout(load, 5000);
+      if (d.redo && d.redo.running) timer = setTimeout(() => load(), 5000);
+      else if (d.lanes && d.lanes.running) timer = setTimeout(() => load(true), 30000);
     } catch (e) {
       bodyOf(root, 'cs-style').innerHTML = unavailable('the cover settings (' + (e.message || e) + ')');
       bodyOf(root, 'cs-redo').innerHTML = '';
@@ -165,6 +206,11 @@ export function mount(root) {
     else if (t.id === 'cs-hours') draft.ai_quiet_hours = t.value.trim();
     else if (t.id === 'cs-quiet') draft.ai_quiet_hours_only = t.checked;
     else if (t.id === 'cs-hold') draft.hold_ai_for_review = t.checked;
+    else if (t.dataset.also) draft.ai_also = Object.keys(PLACE).filter(p => p === t.dataset.also ? t.checked : also(draft).includes(p));
+    else if (t.dataset.hours) {
+      draft.ai_hours = Object.assign({}, draft.ai_hours);
+      if (t.value.trim()) draft.ai_hours[t.dataset.hours] = t.value.trim(); else delete draft.ai_hours[t.dataset.hours];
+    } else if (t.id === 'cs-busy') draft.ai_local_busy = t.checked;
     else if (t.id === 'cs-cloudfb') draft.ai_cloud_fallback = t.checked;
     else if (t.id === 'cs-cloudday') draft.ai_cloud_per_day = Math.max(0, Math.min(10000, parseInt(t.value, 10) || 0));
     else return;

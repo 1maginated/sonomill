@@ -254,6 +254,12 @@ with any check still to run on the server named.
     computer and the cloud work on one queue together, each with its own switch, hours and busy check; a song is claimed
     by one lane, so none is painted twice; a slow lane never holds up the others; time left is worked out per lane. Done
     when that works on the server for a few nights and covers-run.py can go. (Should)
+    *Built 24 Dec 2026:* `sonomill/covers/lanes.py` runs one lane per place over one queue. A song is claimed in
+    `<covers>\ai-lanes.json` first, also between two runs; Settings > Covers has "Paint here too, at the same time", hours
+    per place and "Wait while this computer is busy", and shows what each place does and its time per cover. A place that
+    isn't free is looked at again every 5 minutes while it has hours left. Also fixed: a computer that went away during the
+    night used up a try of every song still waiting, and three such nights gave them up. Next **[PC]**: a few nights on the
+    server with the laptop, then remove covers-run.py and the old "Outpaint run" card (`dashboard/panels/covers.py`).
 63. AI services in the order you choose (owner's notes, 20 Dec: "Hosted api key has nothing to test against
     apparently, so is it even being used?"). Today the Hosted AI key is only used when Settings > AI models swaps every
     job over to one hosted service (ai_backend "openai" and ai_url), which is why its Test had nothing to call, and
