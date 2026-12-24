@@ -119,13 +119,26 @@ $("#loginForm").addEventListener("submit", async (e) => {
     const r = await api("/api/login", { username: f.username.value, password: f.password.value }); f.password.value = "";
     // roadmap 56: only a "code" step asks for a code. A normal sign-in answers with the same /api/me data, whose two_step is
     // the account's status ({on: false}), so testing r.two_step alone asked everyone for a code (21 Dec 2026 testing, finding 1).
-    if (r.step === "code" && r.ticket && window.SonoTwoStep) { window.SonoTwoStep.ask(r.ticket, (me) => { ME = me; start(); }); return; }
-    ME = r; start();
+    if (r.step === "code" && r.ticket && window.SonoTwoStep) { window.SonoTwoStep.ask(r.ticket, signedIn); return; }
+    signedIn(r);
   }
   catch (err) { $("#loginErr").textContent = err.message; }
   finally { f.querySelector("button").disabled = false; }
 });
 $$("button.tab").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
+
+// 24 Dec 2026 (roadmap 86): right after signing in, an admin who opened /admin/ goes back there, and on an install whose setup isn't
+// finished they go to Admin > Get started. Everyone else, and every later visit, starts on their own pages.
+function adminFirst(me, search, hash) {
+  if (!me.admin_dashboard) return "";
+  if (/[?&]admin\b/.test(search)) return "admin/" + (/^#\/[\w/-]*$/.test(hash) ? hash : "");
+  return me.setup_first ? "admin/#/settings/setup" : "";
+}
+function signedIn(me) {
+  ME = me;
+  const to = adminFirst(me, location.search, location.hash);
+  if (to) location.replace(U(to)); else start();
+}
 
 let STARTED_AS = null;
 // 23 Dec 2026: Find says up front that it gets albums too, when the server allows it. Before, only a chip after a search did.
