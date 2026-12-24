@@ -77,6 +77,9 @@ a.ck:hover { background: var(--surface-2); text-decoration: none; }
 .a-safety .ck .ck-t { grid-column: 2; }
 
 /* ---------- figures ---------- */
+/* ---------- Library with no songs yet (24 Dec 2026, roadmap 86) ---------- */
+.lb-empty p { margin: var(--s1) 0 var(--s3); max-width: 64ch; }
+@media (max-width: 767px) { .lb-empty .btn { flex: 1 1 auto; min-height: 44px; } }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--s2); }
 .kpi { display: flex; flex-direction: column; gap: 2px; padding: var(--s3) var(--s4); border-radius: var(--r-tile); background: var(--surface-2); min-width: 0; }
 .kpi b { font-size: var(--fs-figure); line-height: var(--lh-figure); font-family: var(--display); font-weight: var(--fw-press); letter-spacing: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
