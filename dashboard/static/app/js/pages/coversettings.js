@@ -132,7 +132,7 @@ function formHtml(d, draft) {
         <label class="cs-check"><input type="checkbox" id="cs-live" ${draft.ai_live_action ? 'checked' : ''}> <span><b>Also on live action</b><small>AI may draw odd faces at the edges of real people.</small></span></label>
         <label for="cs-hours">Quiet hours (this computer's time)<input class="inp plain" id="cs-hours" value="${esc(draft.ai_quiet_hours)}" placeholder="01:00-07:00" pattern="[0-2][0-9]:[0-5][0-9]-[0-2][0-9]:[0-5][0-9]"></label>
         <label class="cs-check"><input type="checkbox" id="cs-quiet" ${draft.ai_quiet_hours_only ? 'checked' : ''}> <span><b>Only in quiet hours</b><small>Keeps the computer free while people listen.</small></span></label>
-        <label class="cs-check"><input type="checkbox" id="cs-hold" ${draft.hold_ai_for_review ? 'checked' : ''}> <span><b>Hold AI covers for review</b><small>They wait on the Covers page until an admin approves them.</small></span></label>
+        <label class="cs-check"><input type="checkbox" id="cs-hold" ${draft.hold_ai_for_review ? 'checked' : ''}> <span><b>Hold AI covers for review</b><small>${draft.hold_ai_for_review ? 'They wait under Library > Cover review until you press Use.' : 'They go into the songs by themselves, and Library > Cover review lists them with an Undo. One with a visible line still waits. Sonomill can\'t tell a photo from a drawing, so real people can get odd faces.'}</small></span></label>
       </div>
     </div>
     <div class="cs-actions"><button type="button" class="btn pri" id="cs-save" ${JSON.stringify(draft) === JSON.stringify(d.settings) ? 'disabled' : ''}>Save</button>

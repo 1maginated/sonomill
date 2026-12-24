@@ -23,6 +23,7 @@ import sonomill.settings  # noqa: F401  (puts the app folder on the import path)
 _TUNING = "a tuning value; it stays in the configuration file"
 _FOLDER = "a folder or address written at install; a wrong value breaks the server"
 NO_SCREEN = {
+    "covers.ai_unheld_since": "Sonomill writes it when \"Hold AI covers for review\" is switched off",
     **{"config." + k: _FOLDER for k in ("nav", "music", "nd_data", "ai", "tailscale_ip", "laptop_ip", "main_playlist")},
     **{"taste." + k: _TUNING for k in ("short_half_life_days", "long_half_life_days", "short_weight", "cluster_similarity",
                                        "new_track_similarity")},
@@ -96,7 +97,7 @@ _at("settings/covers",
     ("covers.ai_cloud_fallback", "Use the cloud when ComfyUI is down", ("#cs-cloudfb", "AI outpaint"), "cloudflare backup fallback ai covers"),
     ("covers.ai_quiet_hours", "Quiet hours for AI covers", ("#cs-hours", "AI outpaint"), "night time window when outpaint runs"),
     ("covers.ai_quiet_hours_only", "AI covers only in quiet hours", ("#cs-quiet", "AI outpaint"), "night daytime outpaint"),
-    ("covers.hold_ai_for_review", "Hold AI covers for review", ("#cs-hold", "AI outpaint"), "approve check before use outpaint"),
+    ("covers.hold_ai_for_review", "Hold AI covers for review", ("#cs-hold", "AI outpaint"), "approve check before use outpaint auto apply by themselves undo"),
     ("covers.ai_also", "More computers painting AI covers", ("[data-also]", "AI outpaint"), "several computers together laptop share outpaint"),
     ("covers.ai_hours", "Hours for each computer's AI covers", ("[data-hours]", "AI outpaint"), "time window laptop outpaint"),
     ("covers.ai_local_busy", "Wait while this computer is busy", ("#cs-busy", "AI outpaint"), "cpu gaming slow outpaint"))

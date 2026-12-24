@@ -48,7 +48,6 @@ from sonomill.covers import seams as Z  # noqa: E402
 # starts 24 px further in, so it looked beside the line and flagged 7 of 197 covers with a strong one. A new number here
 # makes the next "Run checks" look at every waiting cover again.
 CHECK_VERSION = 2
-OUTSIDE_SLACK = 12        # px: another painter rounds the picture's place a little differently
 TEXT_MIN_AREA = 0.002     # a text box smaller than this share of the cover is noise
 MODEL_ISSUES = ("seam", "text_or_logo", "odd_faces", "wrong_style", "low_quality", "other")
 CHECKABLE = {"seam", "text_or_logo"}
@@ -93,7 +92,7 @@ def cpu_check(vid, covers, row=None, detector=None, state=None):
     if not p.exists():
         return None
     img = Image.open(p).convert("RGB")
-    seam, mask, _box = A.look(vid, row, covers, img, state, OUTSIDE_SLACK if (state or {}).get("painted") else 0)
+    seam, mask, _box = A.look(vid, row, covers, img, state, A.OUTSIDE_SLACK if (state or {}).get("painted") else 0)
     out = {"v": CHECK_VERSION, "t": int(time.time()), "issues": []}
     if mask is None:
         out["note"] = "no original kept, so nothing to compare"

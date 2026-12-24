@@ -5,7 +5,8 @@ the kept original thumbnail: the picture (or the cropped panel) in the middle, t
 and marked in a mask. ComfyUI paints the masked part. The result goes to <covers>\ai-out\<id>.png, and then:
   * hold_ai_for_review on (default): it waits there. `cover_ai.py approve <id|all>` (or the dashboard) writes it into the
     MP3, after saving the old cover in <covers>\backup.
-  * hold_ai_for_review off: it is written into the MP3 at once, with the same backup.
+  * hold_ai_for_review off: it is written into the MP3 at once, with the same backup, unless it shows a line. Library > Cover
+    review lists it, with an Undo (changes.py).
 
 Admin settings (cover_settings.py): ai_where off | local (ComfyUI on this computer, http://127.0.0.1:8188) | remote
 (config.json "comfyui_url", else the laptop's ComfyUI) | cloud (a hosted service with the owner's key, sonomill/covers/cloud.py;
@@ -36,6 +37,7 @@ from PIL import Image, ImageFilter, ImageStat
 
 import sonomill.covers  # noqa: E402  (puts the app folder on the import path)
 HERE = sonomill.covers.app_folder()   # the app folder (was this file's folder before the move)
+from sonomill.covers import changes  # noqa: E402
 from sonomill.covers import panel  # noqa: E402
 from sonomill.covers import router as R  # noqa: E402
 from sonomill.covers import seams as Z  # noqa: E402
@@ -118,7 +120,7 @@ def queue_rows(covers):
     return rows
 
 
-FINISHED = ("done", "review", "applied", "failed", "rejected")
+FINISHED = ("done", "review", "applied", "failed", "rejected", "replaced")     # replaced: a Redo put a crop over the AI cover
 
 
 def queue(covers):
@@ -150,14 +152,22 @@ def _newer(a, b):
 # 602 in ai-out\, newest 14 Dec. adopt_outside() brings such a cover in as "review": it is copied to ai-out\ (the file in
 # out\ stays) and waits for a decision like any other. Only songs still waiting in the queue are taken, and only a picture
 # made after the song was queued, so a Redo (which queues a song again) still gets a new picture.
+# 24 Dec 2026 (roadmap 89): with "Hold AI covers for review" off, one made after it was switched off goes into its song when it
+# shows no line. Older ones, and those with a line, wait as before.
 OUTSIDE = ("out",)
+OUTSIDE_SLACK = 12        # px: another painter rounds the picture's place a little differently
 
 
-def adopt_outside(covers=None, log=None):
-    """Bring finished covers another painter left in OUTSIDE into the review flow. -> the ids taken, oldest queue first."""
+def adopt_outside(covers=None, log=None, lib=None, most=0):
+    """Bring finished covers another painter left in OUTSIDE into the review flow, or straight into their songs. most: write at
+    most this many into songs and leave the rest for the next call (the page asks, and shouldn't wait for hundreds).
+    -> the ids taken, oldest queue first."""
     import shutil
     covers = covers_dir(covers)
-    taken = {}
+    taken, cfg, songs, used = {}, S.load(), None, 0
+    if not cfg["hold_ai_for_review"] and not cfg["ai_unheld_since"]:
+        S.save({})                                              # switched off before the time was noted: it counts from now
+        cfg = S.load(True)
     for row in queue(covers):
         vid = str(row.get("id") or "")
         if not R._SAFE_ID.match(vid) or (covers / "ai-out" / (vid + ".png")).exists():
@@ -171,15 +181,35 @@ def adopt_outside(covers=None, log=None):
                     im.verify()                            # a half-written or broken file stays where it is
             except (OSError, ValueError, SyntaxError):
                 continue
+            by_itself = not cfg["hold_ai_for_review"] and p.stat().st_mtime >= cfg["ai_unheld_since"]
+            if by_itself and most and used >= most:
+                break
             (covers / "ai-out").mkdir(parents=True, exist_ok=True)
             shutil.copy2(p, covers / "ai-out" / (vid + ".png"))
-            # Always held for review, whatever hold_ai_for_review says: another program painted it with its own settings.
             taken[vid] = {"status": "review", "t": int(time.time()), "method": row.get("method"), "painted": sub}
+            if by_itself:
+                used += 1
+                seam = look_file(vid, row, covers, taken[vid])
+                if seam:
+                    taken[vid]["seam"] = seam
+                if seam and not Z.issues(seam):
+                    if songs is None:
+                        from sonomill.covers import ai_review
+                        songs = ai_review.mp3_index(lib)
+                    try:
+                        taken[vid]["status"] = "applied" if vid in songs and apply_one(vid, covers, lib, songs[vid]) else "done"
+                    except Exception as e:                      # a file that can't be written: this one waits for a look
+                        (log or print)("cover %s: left for review (%s)" % (vid, type(e).__name__))
+                update_state(covers, {vid: taken[vid]})         # one by one: a stop halfway must not write a cover twice
             break
     if taken:
-        update_state(covers, taken)
-        if log:
-            log("%d covers painted outside this job are ready for review" % len(taken))
+        update_state(covers, {v: s for v, s in taken.items() if s["status"] == "review"})
+        applied = sum(s["status"] == "applied" for s in taken.values())
+        waits = sum(s["status"] == "review" for s in taken.values())
+        if log and applied:
+            log("%d covers painted outside this job went into their songs" % applied)
+        if log and waits:
+            log("%d covers painted outside this job are ready for review" % waits)
     return list(taken)
 
 
@@ -554,6 +584,15 @@ def look(vid, row, covers, img, state=None, slack=0):
     return Z.measure(img, box, slack=slack, own=soft_mirror(pic, SIDE, x, y)), mask, box
 
 
+def look_file(vid, row, covers, state=None):
+    """look() for the cover in ai-out: the measurement, or None when it can't be made (no original, a broken file)."""
+    try:
+        with Image.open(covers / "ai-out" / (vid + ".png")) as im:
+            return look(vid, row, covers, im.convert("RGB"), state, OUTSIDE_SLACK if (state or {}).get("painted") else 0)[0]
+    except (OSError, ValueError, SyntaxError):
+        return None
+
+
 def _save_out(vid, out, covers):
     d = covers / "ai-out"
     d.mkdir(parents=True, exist_ok=True)
@@ -691,17 +730,16 @@ def _find_mp3(vid, lib=None):
 
 
 def apply_one(vid, covers, lib=None, mp3=None):
-    """Write <covers>\\ai-out\\<id>.png into the song's MP3 (old cover saved first). -> True when written.
+    """Write <covers>\\ai-out\\<id>.png into the song's MP3 (old cover saved first, and noted). -> True when written.
     mp3: the song's path when the caller already knows it (the review page passes it, so a batch does not walk the library each time)."""
     p = covers / "ai-out" / (vid + ".png")
     mp3 = mp3 or _find_mp3(vid, lib)
     if not p.exists() or mp3 is None:
         return False
-    R._backup_cover(vid, mp3, covers)
-    from sonomill.fetch import extsources
     buf = io.BytesIO()
-    Image.open(p).convert("RGB").resize((1000, 1000), Image.LANCZOS).save(buf, "JPEG", quality=92)
-    extsources.embed_cover(mp3, buf.getvalue())
+    with Image.open(p) as im:
+        im.convert("RGB").resize((1000, 1000), Image.LANCZOS).save(buf, "JPEG", quality=92)
+    changes.write(vid, mp3, buf.getvalue(), "ai", (load_state(covers).get(vid) or {}).get("method"), covers)
     return True
 
 
@@ -720,7 +758,7 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
     covers = covers_dir(covers)
     if not dry and not place:
         try:
-            adopt_outside(covers, log)                  # 62: before anything is painted, so none is painted twice
+            adopt_outside(covers, log, lib)             # 62: before anything is painted, so none is painted twice
         except Exception as e:
             log("covers painted elsewhere were not checked: %s" % e)
     if not S.ai_on(cfg):
@@ -798,7 +836,10 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
                 stat = "review"
                 # a cover that still shows a line waits for a look, also when covers normally go straight into the songs
                 if not cfg["hold_ai_for_review"] and note["seam"]["score"] < Z.SEAM:
-                    stat = "applied" if apply_one(vid, covers, lib) else "done"
+                    try:
+                        stat = "applied" if apply_one(vid, covers, lib) else "done"
+                    except Exception as e:                       # the song's file is in use: no reason to paint it again
+                        log("cover %s: painted, but not put into the song (%s): it waits for review" % (vid, type(e).__name__))
                 st[vid] = dict({"status": stat, "t": int(time.time()), "method": row.get("method")}, **note)
                 update_state(covers, {vid: st[vid]})
                 done += 1
@@ -1018,11 +1059,13 @@ def _sheets(out_dir, res, per=4, px=480):
 def approve(which, covers=None, lib=None, log=print):
     covers = covers_dir(covers)
     st = load_state(covers)
-    ids = [v for v, s in st.items() if s.get("status") == "review"] if which == "all" else [which]
+    # "all" leaves out the covers someone took out of their songs again: those stay out until that person picks them
+    ids = [v for v, s in st.items() if s.get("status") == "review" and not s.get("undone")] if which == "all" else [which]
     n = 0
     for vid in ids:
         if apply_one(vid, covers, lib):
-            update_state(covers, {vid: dict(st.get(vid) or {}, status="applied", t=int(time.time()))})
+            s = {k: v for k, v in (st.get(vid) or {}).items() if k != "undone"}
+            update_state(covers, {vid: dict(s, status="applied", t=int(time.time()))})
             n += 1
     log("%d AI covers written into the MP3s" % n)
     return n

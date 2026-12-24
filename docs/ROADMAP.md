@@ -321,6 +321,11 @@ with any check still to run on the server named.
 88. A warning when a job needs a file that is gone (24 Dec 2026: the owner's artist lookup stopped for days after an update
     removed an old script it started). **Built** 24 Dec (PR #451): the health check "missing job files"
     (`sonomill/ops/lost_files.py`), and an update that would remove a file your own jobs use waits for you. (Must)
+89. Covers that go into the songs by themselves, and one list of every change (owner, 24 Dec 2026: "the admin should still have
+    a place to see all the generated covers or tweaked covers, but they auto apply to songs"). **Built** 24 Dec:
+    `sonomill/covers/changes.py` records every write, Library > Cover review > In songs lists them with Undo and Use it again,
+    and "Hold AI covers for review" off no longer stops AI covers for new songs. Covers already waiting are looked at again
+    for lines before "Use the good ones" takes them. Still open: the count of held-back covers on the owner's server **[PC]**. (Must)
 
 **Theme D. Personal features out of the repo** (owner, 14 Dec: high priority)
 

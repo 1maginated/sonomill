@@ -367,8 +367,11 @@ default), and where AI outpaint runs (off, this computer, or ComfyUI on another 
 original thumbnail is kept in `<covers>/orig`, so **Redo covers** can rebuild them all when the settings change
 (`python -m sonomill.covers.router redo` previews, `--apply` writes and keeps each old cover in `<covers>/backup`).
 AI outpaint (Balanced, Best or Custom, with "Where it runs" set) needs ComfyUI. The nightly `cover-ai` job paints the
-waiting covers in the quiet hours, up to the nightly limit; with "Hold AI covers for review" on they wait under **Review AI
-covers** until an admin picks Use it or Skip. The default graph (`cover_ai_workflow.json`) uses core nodes and an
+waiting covers in the quiet hours, up to the nightly limit; with "Hold AI covers for review" on (the default) they wait under
+**Library > Cover review** until an admin picks Use or Skip. Off, they go into the songs by themselves, except one that shows a
+line. **In songs** on that page lists every cover Sonomill put into a song, also crops, fills, official art and found covers,
+with an Undo (`<covers>/changes.jsonl` is the record). The old pictures of crops, fills and official art take at most 500 MB in
+`<covers>/backup`; the oldest go first, and then a plain crop of the kept thumbnail stands in for Undo. The default graph (`cover_ai_workflow.json`) uses core nodes and an
 SDXL-style inpainting checkpoint (`"comfyui_checkpoint"`). More than one place can paint at the same time: tick the others
 under **Paint here too, at the same time**. This computer, another computer and the cloud service then share one queue, no
 cover is painted twice, each can have its own hours, and a place that is slow, busy or switched off doesn't hold up the
@@ -377,8 +380,8 @@ cover takes there (`python -m sonomill.covers.lanes` prints the same).
 To use another graph, point `"comfyui_workflow"` at your own API-format graph for FLUX.2 klein (Apache-2.0) or anything else, and use `"comfyui_workflow_by_shape"` (for example
 `{"inset_rect": "flux2-klein.json", "wide_title": "my-other-graph.json"}`) to give each cover shape its own graph. Check the
 licence of any model you plug in: Qwen-Image 2.1, for one, is under a research-only licence, so Sonomill never uses it by
-default. While "Hold AI covers for review" is on, pictures Sonomill cannot tell apart (art or live action) are treated as
-art, because an admin sees every AI cover first. Text-only lyric cards and big titles are found by a small text detector
+default. Sonomill cannot tell art from live action, so every picture is treated as art and real people can get odd faces at the
+edges; Undo takes such a cover out. Text-only lyric cards and big titles are found by a small text detector
 (PP-OCRv3, Apache-2.0, 2.4 MB, fetched once with the face model; `SONOMILL_TEXTDET_MODEL` points at a local copy for offline
 installs). Without it those covers are treated as plain pictures. `python -m sonomill.covers.ai status | run --dry-run | approve all`.
 A sharp picture on a blurred copy of itself is cut out first. Each painted cover is checked for a line where the picture

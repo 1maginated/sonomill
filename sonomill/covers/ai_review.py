@@ -6,6 +6,8 @@ Reads what the AI outpaint job (cover_ai.py) leaves in the covers folder and let
   * the kind of cover (wide title art, panel, text card, wide picture), from the queue row cover_router wrote.
   * flags: an admin flag with an issue type, or a flag from the CPU check / vision review (cover_vision.py).
   * batch decisions (approve = write into the MP3 with the old cover backed up first; skip = keep the song's cover) and undo.
+  * with "Hold AI covers for review" off, the covers painted before it was switched off: measure() looks at them again for
+    lines, and older() says which are fine to use. The list of every cover in a song is changes.py.
   * small JPEG previews of the original thumbnail, the AI result and the cover in the song now, cached on disk.
 
 Nothing here paints covers or touches the night job's queue. Decisions go through cover_ai.update_state, which re-reads
@@ -20,7 +22,9 @@ import time
 from pathlib import Path
 
 from sonomill.covers import ai as A
+from sonomill.covers import changes as C
 from sonomill.covers import router as R
+from sonomill.covers import seams as Z
 from sonomill.core.durable import replace_retry
 
 REVIEW_FILE = "ai-review.json"
@@ -105,7 +109,7 @@ def mp3_index(lib=None, fresh=False):
 
 def _mp3(vid, lib=None):
     p = mp3_index(lib).get(vid)
-    if p is not None and not p.exists():
+    if (p is None and time.time() - _MP3["t"] > 30) or (p is not None and not p.exists()):      # new since the last walk, or moved
         p = mp3_index(lib, fresh=True).get(vid)
     return p
 
@@ -120,10 +124,19 @@ def flag_of(note):
     v = note.get("vision") or {}
     if v.get("verdict") in ("problem", "unsure") and v.get("t", 0) > cleared:
         return {"issue": (v.get("issues") or ["other"])[0], "by": "vision", "verdict": v["verdict"]}
-    c = note.get("check") or {}
-    if c.get("issues") and c.get("t", 0) > cleared:
-        return {"issue": c["issues"][0], "by": "check"}
+    for c in (note.get("check") or {}, note.get("line") or {}):
+        if c.get("issues") and c.get("t", 0) > cleared:
+            return {"issue": c["issues"][0], "by": "check"}
     return None
+
+
+def _measured(s, note):
+    """The newest look for a line at this very picture: {"t", "issues"}, from measure() or from the job that painted it, or
+    None. One made before the picture was painted says nothing about it."""
+    line, seam = note.get("line") or {}, s.get("seam")
+    if line and line.get("t", 0) >= (s.get("t") or 0):
+        return line
+    return {"t": s.get("t") or 0, "issues": Z.issues(seam)} if isinstance(seam, dict) and "score" in seam else None
 
 
 def items(covers=None):
@@ -152,7 +165,12 @@ def items(covers=None):
         if s.get("error"):
             it["error"] = s["error"]
             it["fails"] = s.get("fails", 0)
-        f = flag_of(note)
+        if s.get("undone"):
+            it["undone"] = s["undone"]
+        line = _measured(s, note)
+        if status == "review":
+            it["measured"] = line is not None
+        f = flag_of(dict(note, line=line))
         if f:
             it["flag"] = f
         if note.get("vision"):
@@ -232,13 +250,42 @@ def decide(ids, action, covers=None, lib=None):
         if mp3 is None or not A.apply_one(vid, covers, lib, mp3=mp3):
             out["missing"].append(vid)
             continue
+        s = {k: v for k, v in s.items() if k != "undone"}
         A.update_state(covers, {vid: dict(s, status="applied", t=int(time.time()))})
         out["done"].append(vid)
     return out
 
 
+def measure(ids, covers=None):
+    """Look for a line on covers that wait for review, with today's check, and keep what it says as a flag. Covers painted before
+    24 Dec 2026 passed an older check that missed nearly every line. -> {"done": n}"""
+    covers = A.covers_dir(covers)
+    rows, st, found = A.queue_rows(covers), A.load_state(covers), {}
+    for vid in ids:
+        s = st.get(vid) or {}
+        if s.get("status") != "review":
+            continue
+        m = A.look_file(vid, rows.get(vid), covers, s)
+        # one that can't be measured gets a flag too, because nobody knows whether it is fine
+        found[vid] = {"line": {"t": int(time.time()), "score": m["score"] if m else None, "issues": Z.issues(m) if m else ["other"]}}
+    if found:
+        update_notes(covers, found)
+    return {"done": len(found)}
+
+
+def older(all_items, since):
+    """The covers that wait although new ones go into the songs by themselves, because they were painted before that was so.
+    -> {"n", "todo": ids not looked at yet, "ok": ids without a flag, "held": how many have one}. A cover someone took out of
+    its song again isn't one of them."""
+    its = [i for i in all_items if i["status"] == "review" and not i.get("undone") and i["t"] < since]
+    todo = [i["id"] for i in its if not i.get("measured")]
+    ok = [i["id"] for i in its if i.get("measured") and not i.get("flag")]
+    return {"n": len(its), "todo": todo, "ok": ok, "held": len(its) - len(todo) - len(ok)}
+
+
 def undo(vid, covers=None, lib=None):
-    """Put a decided cover back to 'ready for review'. A written cover gets the song's old cover back from the backup.
+    """Take back a decision. A skipped cover goes back to 'ready for review'. A cover in a song, AI or not, comes out again and
+    the song gets its old cover back (changes.undo).
     -> (ok, message)"""
     covers = A.covers_dir(covers)
     st = A.load_state(covers)
@@ -246,18 +293,10 @@ def undo(vid, covers=None, lib=None):
     if s.get("status") == "rejected":
         A.update_state(covers, {vid: dict(s, status="review", t=int(time.time()))})
         return True, "Back in review."
-    if s.get("status") != "applied":
-        return False, "That cover has no decision to undo."
-    bak = covers / "backup" / (vid + ".jpg")
-    mp3 = _mp3(vid, lib)
-    if mp3 is None:
-        return False, "The song wasn't found in the library."
-    if not bak.exists():
-        return False, "There is no backup of the old cover, so it can't be put back."
-    from sonomill.fetch import extsources
-    extsources.embed_cover(mp3, bak.read_bytes())
-    A.update_state(covers, {vid: dict(s, status="review", t=int(time.time()))})
-    return True, "The old cover is back in the song."
+    try:
+        return True, C.undo(vid, covers, lib)
+    except ValueError as e:
+        return False, str(e)
 
 
 def set_flag(ids, issue, covers=None):
@@ -285,6 +324,9 @@ def _source(vid, which, covers, lib=None):
     if which == "backup":
         p = covers / "backup" / (vid + ".jpg")
         return p if p.exists() else None
+    if which == "undone":
+        p = covers / "undone" / (vid + ".jpg")
+        return p if p.exists() else None
     if which == "now":
         return _mp3(vid, lib)
     return None
@@ -301,16 +343,27 @@ def _now_cover(mp3):
 
 def thumb(vid, which, size=512, covers=None, lib=None):
     """JPEG bytes of one picture, at most size px on the long side, or None. Cached in <covers>\\review-thumbs."""
-    if not R._SAFE_ID.match(vid or "") or which not in ("orig", "ai", "now", "backup"):
+    if not R._SAFE_ID.match(vid or "") or which not in ("orig", "ai", "now", "backup", "undone", "found"):
         return None
     size = min(SIZES, key=lambda s: abs(s - int(size or 512)))
     covers = A.covers_dir(covers)
-    # only ids this install queued for AI: the name used for every path below comes from our own files, not the request
-    known = {v: v for v in list(A.queue_rows(covers)) + list(A.load_state(covers))}
-    vid = known.get(vid)
+    # only ids on record here: the name used for every path below comes from our own files, not the request
+    found, asked, vid = {}, vid, None
+    for names in (lambda: C.load(covers), lambda: A.load_state(covers), lambda: A.queue_rows(covers), C.found_covers,
+                  lambda: [n[:-4] for n in os.listdir(covers / "backup")] if (covers / "backup").is_dir() else []):
+        known = names()
+        vid = next((v for v in known if v == asked), None) if asked in known else None
+        if vid is not None:
+            found = known if names is C.found_covers else {}
+            break
     if vid is None or not R._SAFE_ID.match(vid) or vid.strip(".") == "":
         return None
-    src = _source(vid, which, covers, lib)
+    if vid in found:
+        from sonomill.ops import cover_lookup
+        src = (cover_lookup.song_path(C._lib(lib), found[vid]["rel"]) if which == "now"
+               else cover_lookup._files(C._digest(), found[vid]["key"])[1] if which == "found" else None)
+    else:
+        src = _source(vid, which, covers, lib)
     if src is None:
         return None
     cache = covers / THUMBS / ("%s-%s-%d.jpg" % (vid, which, size))
@@ -324,7 +377,7 @@ def thumb(vid, which, size=512, covers=None, lib=None):
     from PIL import Image
     try:
         if which == "now":
-            data = _now_cover(src)
+            data = cover_lookup._picture(src) if vid in found else _now_cover(src)
             if not data:
                 return None
             im = Image.open(io.BytesIO(data))
