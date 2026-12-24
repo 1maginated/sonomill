@@ -865,7 +865,7 @@ class ListenBrainz(Base):
         self.assertIn("Personal settings", js)
         from sonoweb import settings as S
         self.assertTrue(S.DASH_DEFAULTS["taste_listenbrainz"])
-        self.assertIn("taste_listenbrainz", (root / "dashboard" / "static" / "app" / "js" / "pages" / "requests.js")
+        self.assertIn("taste_listenbrainz", (root / "dashboard" / "static" / "app" / "js" / "pages" / "peoplesettings.js")
                       .read_text(encoding="utf-8"))
 
 

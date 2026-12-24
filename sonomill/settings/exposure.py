@@ -60,7 +60,7 @@ EDITABLE = {
                                "help": "Addresses or ranges that may always open the Admin tab, e.g. 192.168.1.0/24."},
     "admin_web.require_two_step": {"kind": "bool", "default": False, "label": "Two-step sign-in for admins",
                                    "help": "On: the Admin tab opens only for admins who have two-step sign-in on "
-                                           "(Listeners > Access)."},
+                                           "(Settings > Sign-in and security)."},
     "fast_path.enabled": {"kind": "bool", "default": True, "label": "Fast song path",
                           "help": "Off: songs always go through the listener address (Funnel), and the redirect is removed "
                                   "within a minute."},

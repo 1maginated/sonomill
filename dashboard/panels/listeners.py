@@ -153,7 +153,7 @@ def _tailnet():
 
 
 def _devices_check(devices, enforcing, has_tailscale):
-    """The Access row "Dashboard limited to your devices". 9 Dec 2026 (first-install rough edges): without Tailscale there is
+    """The checklist row "Dashboard limited to your devices". 9 Dec 2026 (first-install rough edges): without Tailscale there is
     no tailnet to trust, so a new install no longer reads "every tailnet device is trusted"; the dashboard then only answers
     on this computer and through the Admin tab's Navidrome admin sign-in."""
     if devices:
@@ -189,7 +189,7 @@ def _listener_page():
 
 
 def _setup(ts, fun, direct):
-    """What this install actually has (10 Dec 2026, owner: settings shift with each install's needs), so the Access tab shows
+    """What this install actually has (10 Dec 2026, owner: settings shift with each install's needs), so Settings > Sign-in and security shows
     only the boxes that apply. grant: the Tailscale grant matters only with Tailscale, and only while guests have to come in
     over it (no public Funnel link) or someone from another tailnet is already shared in."""
     others = sum(1 for d in ts or [] if not d.get("mine"))
@@ -296,7 +296,7 @@ def _direct_row(d):
         return {"id": "direct", "level": "bad", "name": name,
                 "text": "Caddy service stopped: the Funnel address is down for listeners too. Start-Service Caddy (admin) or roll back: tailscale funnel --bg 4533"}
     bad = [w for ok, w in ((d.get("https_ok"), "outside port %s does not answer (%s): the ISP may have moved it; enter the router's "
-                                               "External Port under Fast song path (Access tab)" % (p, d.get("error") or "?")),
+                                               "External Port under Settings > Connections > Fast song path" % (p, d.get("error") or "?")),
                            (d.get("dns_ok") is not False, "DuckDNS name does not match the outside IP"),
                            (not (d.get("lan") or {}).get("why"), (d.get("lan") or {}).get("why"))) if not ok]
     if bad:
@@ -570,7 +570,7 @@ def get():
         "new_user": {"features": U.NEW_USER_FEATURES, "budgets": U.NEW_USER_BUDGETS},
         "checks": checks, "grant": GRANT % U.sonopaths.TAILSCALE_IP, "public_url": fun["url"], "setup": setup,
         "listener_page": _listener_page(),             # 22 Dec 2026 (roadmap 65b): the link to the first sign-in's preview
-        # 24 Nov 2026 (MU-08 DX check-back): the fast song path for the Access tab's "Fast song path" box (port editable there).
+        # 24 Nov 2026 (MU-08 DX check-back): the fast song path for the "Fast song path" box in Settings > Connections (port editable there).
         # No URL is sent: listeners use the Funnel address only.
         "direct": None if not direct.get("configured") else {
             "port": direct.get("port"), "local_port": direct.get("local_port"), "service": bool(direct.get("service")), "https_ok": bool(direct.get("https_ok")),
@@ -823,9 +823,9 @@ def _act(action, body, ctx):
         cfg = _raw()
         if key == "multiuser" and on:
             # 21 Dec 2026 (onboarding testing, 5): only a tailnet has other devices to keep out; without Tailscale the dashboard
-            # answers only on this computer and through the Admin tab's sign-in (the Access row says "not needed")
+            # answers only on this computer and through the Admin tab's sign-in (the checklist row says "not needed")
             if not cfg.get("owner_device_ips") and _tailnet():
-                raise _Bad("Set your own devices under Access first, so only you can use the dashboard once others are on.")
+                raise _Bad("Set your own devices under Settings > Sign-in and security first, so only you can use the dashboard once others are on.")
             if not cfg.get("owner_pool_rule"):
                 raise _Bad("Turn on 'Keep my music separate' first, so other listeners' songs stay out of your smart lists.")
         sentence = {("multiuser", True): "Switch multi-user ON? From the next runs, the sync, nightly digest and Monday Discovery also work for every enabled listener.",

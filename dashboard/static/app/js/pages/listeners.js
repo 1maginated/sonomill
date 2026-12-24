@@ -1,38 +1,17 @@
 // listeners.js - Listeners (21 Nov 2026, multi-user): who uses Sonomill, what each person gets, and the switches that keep
 // your own music, dashboard and devices yours. Data and every write come from panels\listeners.py; each write asks first
 // (the server answers 409 with a sentence, this page shows it, then sends the same call with confirmed: true).
-// Tabs: People (each listener, their features and budgets), Requests and Collections (own modules), Add someone, Access
-// (switches, your devices, security checklist).
+// Tabs: People (each listener, their features and budgets), Requests and Collections (own modules), Add someone. What holds for
+// everyone is in Settings: People (pages/peoplesettings.js) and Sign-in and security (pages/securitysettings.js), 24 Dec 2026, 78d.
 import { esc, copyText } from '../util.js';
 import { icon } from '../ui/icon.js';
-import { getJSON, post } from '../api.js';
-import { confirmDialog } from '../ui/confirm.js';
+import { post } from '../api.js';
 import { toast } from '../ui/toast.js';
 import { previewLink } from '../ui/previewlink.js';
-import { section, bodyOf, subOf, metaOf, put, text, num, unavailable, watchPanel, waiting, tickWaits, freshness, ago, checkRow } from '../ui/sections.js';
-
-const PID = 'listeners';
-
-// one write: ask the server, show its confirmation sentence if it wants one, then send again with confirmed: true
-async function act(action, body) {
-  try { return await post(`/api/action/${PID}/${action}`, body); }
-  catch (e) {
-    if (e.status === 409 && e.data && e.data.needs_confirm) {
-      const ok = await confirmDialog({ title: 'Please confirm', message: e.data.needs_confirm, confirmLabel: 'Yes, go ahead' });
-      if (!ok) return null;
-      return post(`/api/action/${PID}/${action}`, Object.assign({}, body, { confirmed: true }));
-    }
-    throw e;
-  }
-}
+import { section, metaOf, put, text, num, unavailable, watchPanel, waiting, tickWaits, freshness, ago, checkRow } from '../ui/sections.js';
+import { PID, setupOf, toggle, runIn } from './listenershared.js';
 
 const when = t => (t ? ago(Date.now() / 1000 - t) : 'never');
-// 10 Dec 2026: what this install has (panels\listeners.py _setup), so boxes that cannot apply stay hidden. An older server sends
-// no "setup": fall back to the fields it does send.
-const setupOf = d => d.setup || { tailscale: !!d.tailscale, public_link: !!d.public_url, shared_in: (d.tailnet || []).filter(t => !t.mine).length,
-  fast_path: !!d.direct, grant: !!d.tailscale && (!d.public_url || (d.tailnet || []).some(t => !t.mine)) };
-const outBox = lines => (lines && lines.length ? `<pre class="logview lx-out">${esc(lines.join('\n'))}</pre>` : '');
-const toggle = (label, attr, on) => `<div class="toggle" role="group" aria-label="${esc(label)}"><button type="button" ${attr}="1" aria-pressed="${!!on}">On</button><button type="button" ${attr}="0" aria-pressed="${!on}">Off</button></div>`;
 
 // ---------------------------------------------------------------- People
 // 22 Nov 2026 (multi-user readiness, item 19): with many listeners every card's long part (playlists, activity, settings,
@@ -126,9 +105,11 @@ function people(root, d) {
       `<button type="button" class="btn sm" role="listitem" data-jump="${esc(p.uid)}">${esc(p.display)}${p.owner ? '' : ' <span class="faint">' + esc(p.uid) + '</span>'}${
         !p.enabled ? ' <span class="tag">Paused</span>' : ''}${p.health && p.health.level === 'warn' ? ' ' + icon('triangle-alert') : ''}</button>`).join('')}</div>` : ''}
     ${!others.length ? `<p class="calm-line lx-gap">${icon('info')}No other listeners yet. <a href="#/listeners/add">Add someone</a>: Sonomill makes their Navidrome account for you.</p>` : ''}
+    <div class="switchrow lx-gap"><div><b>What holds for everyone</b><div class="muted">Song requests, what people can do, and what new people get.</div></div>
+      <a class="btn" href="#/settings/people">Settings for people</a></div>
     <div class="switchrow lx-gap"><div><b>What a new listener sees</b><div class="muted">Walk through the welcome steps of a first sign-in with sample music. Nothing is saved.</div></div>
       ${previewLink(d.listener_page, 'Preview')}</div>
-    ${on ? `<div class="switchrow lx-gap"><div><b>Pause everyone</b><div class="muted">Stops every sync, mix, digest and Discovery run for other listeners at once (multi-user off). Your own runs carry on exactly as before. Their songs, lists and accounts stay; they can still log in and play. Turn it back on under Access.</div></div>
+    ${on ? `<div class="switchrow lx-gap"><div><b>Pause everyone</b><div class="muted">Stops every sync, mix, digest and Discovery run for other listeners at once (multi-user off). Your own runs carry on exactly as before. Their songs, lists and accounts stay; they can still log in and play. Turn it back on in <a href="#/settings/people">Settings, People</a>.</div></div>
       <button type="button" class="btn" data-do="pauseall">Pause everyone</button></div><div class="lx-res" aria-live="polite"></div>` : ''}`;
   return resetCard(d) + section({ id: 'sum', ic: 'users', title: 'Listeners', sub: on ? 'multi-user is on' : 'multi-user is off', cls: 'full', body: head }) +
     d.people.map(p => personCard(p, d)).join('');
@@ -170,7 +151,7 @@ function preBox(d, st) {
   const keep = ['funnel', 'sharing', 'devices', 'pool'];
   const rows = st.pre ? st.pre.map(preRow).join('') : `<div class="ck" data-l="off"><span class="dot" data-s="off" aria-hidden="true"></span><span class="ck-n">Navidrome checks</span><span class="ck-t">checking…</span></div>`;
   return rows + d.checks.filter(c => keep.includes(c.id)).map(c => checkRow(c)).join('') +
-    checkRow({ id: 'mu', name: 'Multi-user', level: d.multiuser ? 'ok' : 'info', text: d.multiuser ? 'on: their runs start with the next sync' : 'off: you switch it on at the end (Access tab)' });
+    checkRow({ id: 'mu', name: 'Multi-user', level: d.multiuser ? 'ok' : 'info', text: d.multiuser ? 'on: their runs start with the next sync' : 'off: you switch it on at the end (Settings, People)' });
 }
 
 function welcomeBox(r) {
@@ -203,16 +184,16 @@ function addTab(d, st) {
       : 'Their account must already exist in Navidrome as a normal user.'}</li>
     <li><b>3. Send them the welcome message</b> it shows (server link, login, password, app settings): copy it into a private chat. The password is shown only once.</li>
     <li><b>4. They set up ${app ? esc(app) : 'their music app'}</b> with the settings below. The one that matters: <b>${esc(report)}</b>.</li>
-    <li><b>5. Check:</b> after they have played a few songs, press <b>Check setup</b> on their card; every line should be ok. ${d.multiuser ? '' : 'Then switch <b>Multi-user</b> on (Access tab): their songs arrive over the next sync runs, their lists after the 3:30 digest.'}</li></ol>`;
+    <li><b>5. Check:</b> after they have played a few songs, press <b>Check setup</b> on their card; every line should be ok. ${d.multiuser ? '' : 'Then switch <b>Multi-user</b> on (<a href="#/settings/people">Settings, People</a>): their songs arrive over the next sync runs, their lists after the 3:30 digest.'}</li></ol>`;
   const pick = d.candidates.length
     ? `<select class="inp" id="lx-login" aria-label="Their Navidrome account">${d.candidates.map(c => `<option value="${esc(c.login)}">${esc(c.login)}${c.name && c.name !== c.login ? ' (' + esc(c.name) + ')' : ''}</option>`).join('')}</select>`
     : `<input class="inp plain" id="lx-login" type="text" autocomplete="off" placeholder="their Navidrome login" aria-label="Their Navidrome login">`;
   const conn = d.public_url
     ? `<p class="muted lx-gap"><b>How they connect:</b> no VPN needed. In any Subsonic player app (or a browser) the server is <code>${esc(d.public_url)}</code> with their own login. <button type="button" class="btn sm" data-copyurl="${esc(d.public_url)}">Copy link</button></p>` +
-      // 24 Nov 2026 (MU-08): no direct link to copy any more. Songs from this address already go the fast way (Access tab, Fast song path).
-      (d.direct ? `<p class="muted lx-gap"><b>Fast songs:</b> give them only this link. Songs from it are sent the fast direct way by themselves whenever that path is up (Access tab, Fast song path).</p>` : '')
+      // 24 Nov 2026 (MU-08): no direct link to copy any more. Songs from this address already go the fast way (Settings, Connections, Fast song path).
+      (d.direct ? `<p class="muted lx-gap"><b>Fast songs:</b> give them only this link. Songs from it are sent the fast direct way by themselves whenever that path is up (Settings, Connections, Fast song path).</p>` : '')
     : setupOf(d).tailscale
-      ? `<p class="calm-line lx-gap">${icon('triangle-alert')}The public link is off, so they need Tailscale: first lock it down (Access tab, Tailscale grant), then share only this PC with them.</p>`
+      ? `<p class="calm-line lx-gap">${icon('triangle-alert')}The public link is off, so they need Tailscale: first lock it down (<a href="#/settings/security">Settings, Sign-in and security</a>, Tailscale grant), then share only this PC with them.</p>`
       : `<p class="calm-line lx-gap">${icon('info')}They reach Navidrome the way you set it up: your LAN address, or your own domain if you added one. <a href="https://github.com/1maginated/sonomill/blob/main/docs/EXPOSURE.md" target="_blank" rel="noopener">Ways to reach it</a>.</p>`;
   const extras = `<p class="muted lx-gap"><b>Optional, later:</b> more YouTube playlists on their card; and songs they play on YouTube in a browser. They can set that up themselves on their listener page, under <b>You</b>, or you can send the steps with <b>Count their YouTube plays</b>.</p>`;
   const modeSw = `<div class="switchrow"><div><b>Their Navidrome account</b><div class="muted">${create
@@ -240,112 +221,6 @@ function addTab(d, st) {
     section({ id: 'amp', ic: 'headphones', title: `${app || 'Music app'} settings`, sub: 'step 4: what they turn on in the app', cls: 'full', body: ampTable(d) });
 }
 
-// ---------------------------------------------------------------- Access
-// 24 Nov 2026 (MU-08 DX check-back): the fast song path and its outside port. The ISP moves the port now and then; the owner
-// types the router's new External Port here instead of editing C:\caddy\public-port.txt (panels\listeners.py set_port).
-function fastPath(d) {
-  const f = d.direct;
-  if (!f) return '';
-  const now = f.port == null ? { l: 'info', t: `Could not read the fast path state (${f.error || '?'}); the port can still be saved below.` }
-    : !f.service ? { l: 'bad', t: 'Caddy service stopped: the Funnel address is down for listeners too. Start it on the server (Start-Service Caddy, admin).' }
-    : !f.https_ok ? { l: 'warn', t: `Outside port ${f.port} does not answer from outside (${f.error || '?'}). The ISP has probably moved it: enter the new one below. Songs play through Funnel (slower) meanwhile.` }
-    : f.redirect && f.to_port === f.port ? { l: 'ok', t: `Songs go direct on outside port ${f.port}.` }
-    : { l: 'info', t: `Port ${f.port} answers; the redirect turns on at the next sync.` };
-  const sync = f.sync_age_min == null ? 'no sync reported yet' : `last sync ${f.sync_age_min < 1 ? 'under a minute' : Math.round(f.sync_age_min) + ' min'} ago`;
-  const steps = `<ol class="lx-steps lx-gap"><li>Open your router's port mapping page (its name differs per router, for example <b>Forward Rules &gt; PCP Configuration</b>), and read the outside or <b>External Port</b> on the row for this PC's LAN address and internal port ${esc(String(f.local_port || 8443))}.</li>
-    <li>Type it below and press <b>Save port</b>. It is checked from outside and songs switch to it at once; nothing to restart.</li>
-    <li>Listeners change nothing: they only ever use the Funnel address.</li></ol>`;
-  return section({ id: 'fast', ic: 'zap', title: 'Fast song path', sub: `outside port ${f.port}; ${sync}`, cls: 'full',
-    body: `<div class="cks">${checkRow({ id: 'fastnow', name: 'Now', level: now.l, text: now.t })}</div>${steps}
-      <div class="lx-form lx-gap"><label class="lx-num"><span><b>Outside port</b><small>External Port from the router's PCP row (1024 to 65535).</small></span>
-      <input class="inp plain" id="lx-port" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" value="${esc(String(f.port || ''))}" aria-label="Outside port"></label></div>
-      <div class="lx-btns"><button type="button" class="btn pri" data-do="setport">Save port</button></div><div class="lx-res" aria-live="polite"></div>` });
-}
-
-// 21 Dec 2026 (roadmap 66, A5): "Logins that may never sign in here" moved here from Settings > Connections, next to the other
-// sign-in settings. The value is still listener_web.blocked_logins, read and saved through the Connections panel
-// (panels\exposure.py), which asks first and tells the owner when it changes from anywhere but this PC.
-const BLK = 'listener_web.blocked_logins';
-const blk = { names: null, help: '', locked: '', err: '' };
-function blockedBody() {
-  if (blk.err) return unavailable('the sign-in settings (' + blk.err + ')');
-  if (blk.names === null) return waiting('Reading the sign-in settings');
-  return `<label class="cx-field" for="lx-blk"><span><b>Navidrome usernames, separated by commas</b></span>
-      <input class="inp plain" id="lx-blk" type="text" value="${esc(blk.names.join(', '))}" spellcheck="false" autocapitalize="off" autocomplete="off"
-        ${blk.locked ? 'disabled' : ''} aria-describedby="lx-blk-h">
-      <small id="lx-blk-h">${esc(blk.help)}${blk.locked ? ' ' + esc(blk.locked) : ''}</small></label>
-    <div class="lx-btns"><button type="button" class="btn" data-do="blocked" ${blk.locked ? 'disabled' : ''}>Save</button></div>
-    <div class="lx-res" aria-live="polite"></div>`;
-}
-async function loadBlocked() {
-  try {
-    const r = await getJSON('/api/panel/exposure?fresh=1');
-    const d = r && r.data;
-    if (!d || !d.settings) throw new Error('no data');
-    const f = (d.fields || []).find(x => x.key === BLK) || {};
-    const v = d.settings[BLK];
-    blk.names = Array.isArray(v) ? v : []; blk.help = f.help || ''; blk.err = '';
-    blk.locked = d.locked && d.locked[BLK] ? `Set by ${d.locked[BLK]} in the ${d.docker ? '.env file' : 'environment'}; change it there.` : '';
-  } catch (e) { blk.err = e.message || String(e); }
-}
-
-// 22 Dec 2026 (roadmap 56): who has two-step sign-in on, the "require it for admins" switch, and turning it off for a lost
-// phone. Data and actions: panels\two_step.py; the listener page enforces the switch.
-const TWO = { d: null, err: '' };
-function twoStepBody() {
-  if (TWO.err) return unavailable('two-step sign-in (' + TWO.err + ')');
-  if (!TWO.d) return waiting('Reading who has it on');
-  const d = TWO.d;
-  const people = d.people.map(p => {
-    const since = p.on && p.since ? ` since ${new Date(p.since * 1000).toLocaleDateString()}` : '';
-    const text = p.on ? `On${since}. ${num(p.recovery_left)} recovery ${p.recovery_left === 1 ? 'code' : 'codes'} left.`
-      : p.admin && d.required ? 'Off. The Admin tab stays closed for them until they turn it on.' : 'Off.';
-    return `<div class="switchrow lx-gap"><div><b>${esc(p.name)}${p.admin ? ' (admin)' : ''}</b><div class="muted">${esc(text)}</div></div>${p.on
-      ? `<button type="button" class="btn" data-two-off="${esc(p.id)}" aria-label="Turn off two-step sign-in for ${esc(p.name)}">Lost phone</button>` : ''}</div>`;
-  }).join('');
-  return `<div class="switchrow"><div><b>Require it for admins</b><div class="muted">On: the Admin tab opens only for admins who have two-step sign-in on. They can still use the listener page, where they turn it on under You. This dashboard's own address on the server isn't affected.${d.locked ? ` Set by ${esc(d.locked)}; change it there.` : ''}</div></div>${d.locked ? '' : toggle('Require two-step sign-in for admins', 'data-two', d.required)}</div>
-    ${d.error ? unavailable('the account list (' + d.error + ')') : people}
-    <p class="muted lx-gap">Everyone turns it on for themselves, on the listener page under You. Lost phone turns it off for someone who can't get a code any more.</p>`;
-}
-async function loadTwoStep() {
-  try {
-    const r = await getJSON('/api/panel/two_step?fresh=1');
-    if (!r || !r.data) throw new Error('no data');
-    TWO.d = r.data; TWO.err = '';
-  } catch (e) { TWO.err = e.message || String(e); }
-}
-
-function accessTab(d) {
-  const setup = setupOf(d);
-  const allow = new Set(d.devices);
-  const seen = new Set(d.tailnet.map(t => t.ip));
-  const rows = d.tailnet.map(t => `<label class="lx-feat${t.mine ? '' : ' lock'}"><input type="checkbox" data-ip="${esc(t.ip)}" ${allow.has(t.ip) ? 'checked' : ''} ${t.mine ? '' : 'disabled'}>
-      <span><b>${esc(t.name)}${t.self ? ' (this PC)' : ''}</b><small>${esc(t.ip)} · ${esc(t.os)} · ${t.mine ? (t.online ? 'online' : 'offline') : "someone else's device: cannot be allowed"}</small></span></label>`).join('') +
-    d.devices.filter(ip => !seen.has(ip)).map(ip => `<label class="lx-feat"><input type="checkbox" data-ip="${esc(ip)}" checked><span><b>${esc(ip)}</b><small>in the list, not seen on the tailnet now</small></span></label>`).join('');
-  const sw = `<div class="switchrow"><div><b>Multi-user</b><div class="muted">On: the 8-minute sync, the 3:30 digest and Monday Discovery also work for every active listener. Off: only you, exactly as before; their songs stay protected.</div></div>${toggle('Multi-user', 'data-mu', d.multiuser)}</div>
-    ${d.env_override ? `<p class="calm-line">${icon('info')}SONO_MULTIUSER=${esc(d.env_override)} is set in this process's environment and wins over the file.</p>` : ''}
-    <div class="switchrow lx-gap"><div><b>Keep my music separate</b><div class="muted">Your smart lists and Mood mixes include only files under your main playlist folder and Discovery Trial. Other listeners' songs download into library\\_store, which your Navidrome library skips (library\\.ndignore); each listener plays them from their own library.</div></div>${toggle('Keep my music separate', 'data-pool', d.pool_rule)}</div>
-    <div class="switchrow lx-gap"><div><b>Gentle start for new listeners</b><div class="muted">On: for someone's first 3 days, at most 3 of their songs download per 8-minute run (normally 6), so a big first playlist does not crowd the night jobs.</div></div>${toggle('Gentle start for new listeners', 'data-ramp', d.ramp)}</div>
-    <div class="switchrow lx-gap"><div><b>Hide listeners' song titles from admins</b><div class="muted">Off: admin pages such as Library, Talk list every song on the server, whoever's library it is in, and listeners are told that admins can see their titles. On: other listeners' songs show only as a count.</div></div>${toggle("Hide listeners' song titles from admins", 'data-hide', d.hide_titles)}</div>`;
-  const checks = d.checks.map(c => checkRow(c)).join('');
-  const grant = `<p class="muted">Tailscale admin console, Access controls: replace any allow-all rule (<code>"src": ["*"]</code>) with this, keeping your ssh and tagOwners sections. Then Machines, this PC, Share, with their e-mail.</p>
-    <pre class="logview lx-out">${esc(d.grant)}</pre><div class="lx-btns"><button type="button" class="btn" data-do="copygrant">Copy grant</button></div>
-    <p class="muted lx-gap">Test from their device: <code>Test-NetConnection ${esc(d.server_ip)} -Port 4533</code> and <code>-Port 8766</code> must work; ${Number(d.dash_port) || 4540}, 2283, 22, 445, 3389 and 8085 must fail.</p>`;
-  return section({ id: 'sw', ic: 'power', title: 'Switches', sub: 'each one asks before it changes anything', cls: 'full', body: sw + '<div class="lx-res" aria-live="polite"></div>' }) +
-    fastPath(d) +
-    // 9 Dec 2026: without Tailscale there is no tailnet to pick devices from. 10 Dec 2026: the box is left out then (the
-    // checklist's "Dashboard limited to your devices" row says who can open the dashboard); it comes back with Tailscale.
-    (!d.tailscale && !d.devices.length ? ''
-      : section({ id: 'dev', ic: 'lock', title: 'Your devices', sub: d.devices.length ? `${d.devices.length} allowed; ${d.enforcing ? 'enforced' : 'saved, enforced after a dashboard restart'}` : 'none set: every device on your tailnet can open it', cls: 'full',
-      body: `<p class="muted">Only ticked devices (and this PC) can use the dashboard.</p><div class="lx-feats lx-gap">${rows || unavailable('tailscale status did not answer.')}</div>
-        <div class="lx-btns"><button type="button" class="btn pri" data-do="devices">Save devices</button></div><div class="lx-res" aria-live="polite"></div>` })) +
-    section({ id: 'blk', ic: 'lock', title: 'Logins that may never sign in here', sub: 'listener page and Admin tab', cls: 'full', body: blockedBody() }) +
-    section({ id: 'two', ic: 'shield', title: 'Two-step sign-in', sub: 'a code from a phone after the password, on the listener page and Admin tab', cls: 'full', body: twoStepBody() }) +
-    section({ id: 'chk', ic: 'shield', title: 'Security checklist', sub: 'before you share this PC', cls: 'full', body: `<div class="cks">${checks}</div>` }) +
-    // 10 Dec 2026: only when guests come in over Tailscale (no public link) or someone from another tailnet is shared in already
-    (setup.grant ? section({ id: 'grant', ic: 'network', title: 'Tailscale grant', sub: setup.shared_in ? `${setup.shared_in} shared-in device(s); only Navidrome and the listen receiver for them` : 'only Navidrome and the listen receiver for shared-in people', cls: 'full', body: grant }) : '');
-}
-
 // ---------------------------------------------------------------- page
 export function mount(root, ctx) {
   const tab = ctx.tab || 'people';
@@ -369,36 +244,16 @@ export function mount(root, ctx) {
     const d = res && res.data;
     if (!d) { put(grid, section({ id: 'load', ic: 'users', title: 'Listeners', cls: 'full', body: unavailable('The listeners source sent no data.') })); return; }
     if (grid.querySelector('.lx-dirty') || grid.__busy) return;          // never wipe a form you are editing
-    put(grid, tab === 'add' ? addTab(d, st) : tab === 'access' ? accessTab(d) : people(grid, d));
-    if (tab === 'access' && blk.names === null && !blk.err && !grid.__blkLoading) {
-      grid.__blkLoading = true;
-      loadBlocked().then(() => { grid.__blkLoading = false; const b = bodyOf(grid, 'blk'); if (b && !b.closest('.lx-dirty')) b.innerHTML = blockedBody(); });
-    }
-    if (tab === 'access' && !grid.__twoAsked) {
-      grid.__twoAsked = true;
-      loadTwoStep().then(() => { const b = bodyOf(grid, 'two'); if (b) b.innerHTML = twoStepBody(); });
-    }
-    const m = metaOf(grid, tab === 'add' ? 'steps' : tab === 'access' ? 'sw' : 'sum'); if (m) text(m, freshness(res));
+    put(grid, tab === 'add' ? addTab(d, st) : people(grid, d));
+    const m = metaOf(grid, tab === 'add' ? 'steps' : 'sum'); if (m) text(m, freshness(res));
   };
   const w = watchPanel(root, PID, 30, draw, () => { if (!last) put(grid, section({ id: 'load', ic: 'users', title: 'Listeners', cls: 'full', body: unavailable('The listeners source did not answer.') })); });
   const again = () => { grid.querySelectorAll('.lx-dirty').forEach(x => x.classList.remove('lx-dirty')); w.refresh(); };
   if (tab === 'add') precheck();
 
   async function run(btn, action, body, res) {
-    grid.__busy = true; btn.disabled = true;
-    const box = res || btn.closest('.sx-body').querySelector('.lx-res');
-    if (box) box.innerHTML = waiting('Working');
-    try {
-      const r = await act(action, body);
-      if (!r) { if (box) box.innerHTML = ''; return null; }
-      if (box) box.innerHTML = `<p class="calm-line">${icon(r.ok === false ? 'triangle-alert' : 'circle-check')}${esc(r.message || 'Done')}</p>${outBox(r.lines)}`;
-      toast(r.message || 'Done');
-      return r;
-    } catch (e) {
-      if (box) box.innerHTML = `<p class="calm-line">${icon('triangle-alert')}${esc(e.message || e)}</p>`;
-      toast(e.message || String(e));
-      return null;
-    } finally { btn.disabled = false; grid.__busy = false; }
+    grid.__busy = true;
+    try { return await runIn(btn, action, body, res); } finally { grid.__busy = false; }
   }
 
   const onInput = e => {
@@ -428,62 +283,10 @@ export function mount(root, ctx) {
     box.insertAdjacentHTML('beforeend', welcomeBox(r));
   };
   const onClick = async e => {
-    const sb = e.target.closest('[data-do="blocked"]');
-    if (sb) {
-      const names = (grid.querySelector('#lx-blk').value || '').split(',').map(x => x.trim()).filter(Boolean);
-      const body = { changes: { [BLK]: names } };
-      sb.disabled = true; grid.__busy = true;
-      const box = sb.closest('.sx-body').querySelector('.lx-res');
-      try {
-        let r;
-        try { r = await post('/api/action/exposure/save', body); }
-        catch (err) {
-          if (!(err.status === 409 && err.data && err.data.needs_confirm)) throw err;
-          if (!(await confirmDialog({ title: 'Save the logins that may never sign in?', message: err.data.needs_confirm, confirmLabel: 'Save' }))) return;
-          r = await post('/api/action/exposure/save', Object.assign({ confirmed: true }, body));
-        }
-        toast((r && r.message) || 'Saved');
-        sb.closest('.sx').classList.remove('lx-dirty');
-        blk.names = null; await loadBlocked();
-        const b = bodyOf(grid, 'blk'); if (b) b.innerHTML = blockedBody();
-      } catch (err) {
-        const msg = (err.data && err.data.error) || err.message || String(err);
-        if (box) box.innerHTML = `<p class="calm-line">${icon('triangle-alert')}${esc(msg)}</p>`;
-        toast('Not saved: ' + msg);
-      } finally { sb.disabled = false; grid.__busy = false; }
-      return;
-    }
-    const two = e.target.closest('[data-two], [data-two-off]');
-    if (two) {                                         // 22 Dec 2026 (roadmap 56): saved through panels\two_step.py
-      if (two.dataset.two !== undefined && two.getAttribute('aria-pressed') === 'true') return;
-      const off = two.dataset.twoOff !== undefined;
-      const action = off ? 'off' : 'require', body = off ? { id: two.dataset.twoOff } : { on: two.dataset.two === '1' };
-      two.disabled = true;
-      try {
-        let r;
-        try { r = await post('/api/action/two_step/' + action, body); }
-        catch (err) {
-          if (!(err.status === 409 && err.data && err.data.needs_confirm)) throw err;
-          const title = off ? 'Turn off two-step sign-in?' : body.on ? 'Require it for admins?' : 'Stop requiring it?';
-          if (!(await confirmDialog({ title, message: err.data.needs_confirm, confirmLabel: off ? 'Turn it off' : body.on ? 'Require it' : 'Stop requiring it' }))) return;
-          r = await post('/api/action/two_step/' + action, Object.assign({ confirmed: true }, body));
-        }
-        toast((r && r.message) || 'Saved');
-        await loadTwoStep();
-        const b = bodyOf(grid, 'two'); if (b) b.innerHTML = twoStepBody();
-      } catch (err) { toast((err.data && err.data.error) || err.message || String(err)); }
-      finally { two.disabled = false; }
-      return;
-    }
-    const tg = e.target.closest('[data-en], [data-mu], [data-pool], [data-ramp], [data-hide]');
+    const tg = e.target.closest('[data-en]');
     if (tg) {
-      const grp = tg.parentElement;
-      if (tg.dataset.en !== undefined) { grp.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === tg))); tg.closest('.sx').classList.add('lx-dirty'); return; }
-      const key = tg.dataset.mu !== undefined ? 'multiuser' : tg.dataset.ramp !== undefined ? 'new_listener_ramp' : tg.dataset.hide !== undefined ? 'hide_listener_titles' : 'owner_pool_rule';
-      const on = (tg.dataset.mu || tg.dataset.pool || tg.dataset.ramp || tg.dataset.hide) === '1';
-      if (tg.getAttribute('aria-pressed') === 'true') return;
-      const r = await run(tg, 'switch', { key, on });
-      if (r) again();
+      tg.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === tg)));
+      tg.closest('.sx').classList.add('lx-dirty');
       return;
     }
     const mb = e.target.closest('[data-mode]');
@@ -502,13 +305,6 @@ export function mount(root, ctx) {
     const d = last && last.data; if (!d) return;
     const card = b.closest('[data-uid]'), uid = card && card.dataset.uid;
     const k = b.dataset.do;
-    if (k === 'copygrant') { copyText(d.grant); toast('Grant copied'); return; }
-    if (k === 'setport') {                              // 24 Nov 2026: the outside port of the fast song path
-      const inp = grid.querySelector('#lx-port');
-      const r = await run(b, 'set_port', { port: (inp && inp.value || '').trim() });
-      if (r) { if (inp) inp.closest('.sx').classList.remove('lx-dirty'); w.refresh(); }
-      return;
-    }
     if (k === 'pauseall') { if (await run(b, 'switch', { key: 'multiuser', on: false })) again(); return; }
     if (k === 'reset_approve' || k === 'reset_deny') { if (await run(b, k, { id: b.dataset.rid })) again(); return; }
     if (k === 'log') {
@@ -561,11 +357,6 @@ export function mount(root, ctx) {
     }
     if (k === 'forget') { if (await run(b, 'forget_token_file', { uid })) again(); return; }
     if (k === 'remove') { if (await run(b, 'remove', { uid })) again(); return; }
-    if (k === 'devices') {
-      const ips = Array.from(grid.querySelectorAll('[data-ip]:checked')).map(x => x.dataset.ip);
-      if (await run(b, 'devices', { ips })) again();
-      return;
-    }
     if (k === 'add' && st.mode === 'create') {
       const v = id => (grid.querySelector(id) || {}).value || '';
       const r = await run(b, 'add', { create: true, uid: v('#lx-uid').trim(), display: v('#lx-disp').trim(), nd_login: v('#lx-login').trim().toLowerCase(),

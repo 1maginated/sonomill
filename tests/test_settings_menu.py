@@ -110,7 +110,7 @@ process.exit(0);
         d = self.app(["#/settings", "#/settings/all", "#/setup"] + ["#/settings/" + t for t in OLD_TABS])
         self.assertEqual(d["at"][:3], [{"page": "settings", "tab": ""}, {"page": "settings", "tab": ""}, {"page": "settings", "tab": "setup"}])
         self.assertEqual(d["at"][3:], [{"page": "settings", "tab": t} for t in OLD_TABS])
-        self.assertEqual([t["id"] for t in d["tabs"]], ["menu"] + OLD_TABS)
+        self.assertEqual([t["id"] for t in d["tabs"] if t["id"] not in ("people", "security")], ["menu"] + OLD_TABS)     # 78d added two
         self.assertEqual(d["sub"], "ai")
 
     def test_each_screen_goes_back_to_its_row(self):
@@ -138,7 +138,7 @@ class Reach(unittest.TestCase):
         """The owner once found Covers only by searching (9 Dec 2026): two taps from the menu reach every screen."""
         at = {"%s/%s" % (e["page"], e["tab"]) for e in C.entries()}
         want = {"settings/" + t for t in OLD_TABS} | {"library/tagging", "library/names", "library/health", "library/follow", "library/tags", "library/playlist",
-                                                      "listeners/people", "listeners/requests", "listeners/add", "listeners/collections", "listeners/access",
+                                                      "listeners/people", "listeners/add", "listeners/collections", "settings/people", "settings/security",
                                                       "system/backups", "system/machines", "system/ask"}
         self.assertEqual(want - at, set())
 

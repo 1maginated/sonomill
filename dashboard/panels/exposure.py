@@ -50,7 +50,7 @@ def _fields():
 
 
 def _fast(s):
-    """Cheap facts about the fast song path (no network): its full checks live in Listeners > Access."""
+    """Cheap facts about the fast song path (no network): its full checks are the listeners panel's."""
     v = {"enabled": s["fast_path.enabled"], "windows": sys.platform == "win32", "host": None, "caddy_found": False,
          "port": None, "redirect_on": False}
     try:

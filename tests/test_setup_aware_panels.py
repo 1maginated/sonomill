@@ -67,8 +67,8 @@ class SetupView(unittest.TestCase):
 
 
 class PageUsesSetup(unittest.TestCase):
-    def test_access_tab_gates_grant_on_setup(self):
-        js = (JS / "listeners.js").read_text(encoding="utf-8")
+    def test_security_screen_gates_grant_on_setup(self):
+        js = (JS / "securitysettings.js").read_text(encoding="utf-8")
         self.assertIn("setup.grant", js)
 
     def test_requests_tab_uses_section_cards(self):

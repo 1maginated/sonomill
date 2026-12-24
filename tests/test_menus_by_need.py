@@ -25,7 +25,7 @@ OLD = {"library/tagging": "library/tagging", "library/covers": "library/covers",
        "system/health": "system/health", "system/ask": "system/ask", "system/jobs": "system/jobs",
        "system/machines": "system/machines", "system/backups": "system/backups", "system/logs": "system/logs",
        "listeners/people": "listeners/people", "listeners/requests": "listeners/requests",
-       "listeners/collections": "listeners/collections", "listeners/add": "listeners/add", "listeners/access": "listeners/access",
+       "listeners/collections": "listeners/collections", "listeners/add": "listeners/add", "listeners/access": "settings/security",
        "navidrome/": "system/navidrome", "navidrome/listening": "listening/", "covers/": "library/covers"}
 
 
@@ -47,7 +47,7 @@ const old = %s, opens = {};
 for (const a of Object.keys(old)) { const [p, t] = a.split('/'); const r = resolve(p, t); opens[a] = r.page + '/' + r.tab; }
 const lib = tabsFor('library'), ppl = tabsFor('listeners'), href = t => '#/x/' + t.id;
 const waits = t => ({ review: 7, requests: 2 }[t.id] || 0);
-console.log(JSON.stringify({ opens, tabs: Object.fromEntries(['library', 'system', 'listeners'].map(p => [p, PAGES[p].tabs])),
+console.log(JSON.stringify({ opens, tabs: Object.fromEntries(['library', 'system', 'listeners', 'settings'].map(p => [p, PAGES[p].tabs])),
   nav: shownAt({ id: 'navidrome', page: 'navidrome' }), button: tabsHtml(lib, 'covers', href, waits), quiet: tabsHtml(lib, 'covers', href),
   items: sectionItems(lib, 'covers', href, waits), row: tabsHtml(ppl, 'people', href, waits) }));
 """ % (json.dumps((JS / "pages.js").as_uri()), json.dumps((JS / "ui" / "tabs.js").as_uri()), json.dumps(OLD)))
@@ -71,7 +71,7 @@ console.log(JSON.stringify({ opens, tabs: Object.fromEntries(['library', 'system
         self.assertEqual([t["title"] for t in self.r["tabs"]["system"]],
                          ["Health", "Machines", "Navidrome", "Jobs", "Backups", "Logs", "Ask"])
         self.assertEqual([t["title"] for t in self.r["tabs"]["listeners"]],
-                         ["People", "Requests", "Add someone", "Collections", "Access"])
+                         ["People", "Requests", "Add someone", "Collections"])
         self.assertEqual(self.r["nav"], {"href": "#/system/navidrome", "label": "System, Navidrome"})
 
     def test_a_phone_gets_one_button_with_every_section_behind_it(self):

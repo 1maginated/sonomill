@@ -82,7 +82,7 @@ class TalkTitles(unittest.TestCase):
         self.assertIn("The server's admins can see the titles of the songs in your library.", js)
 
     def test_switch_on_the_listeners_page(self):
-        js = (ROOT / "dashboard" / "static" / "app" / "js" / "pages" / "listeners.js").read_text(encoding="utf-8")
+        js = (ROOT / "dashboard" / "static" / "app" / "js" / "pages" / "peoplesettings.js").read_text(encoding="utf-8")
         self.assertIn("'hide_listener_titles'", js)
         self.assertIn("data-hide", js)
         py = (ROOT / "dashboard" / "panels" / "listeners.py").read_text(encoding="utf-8")
