@@ -133,8 +133,9 @@ class NativeAPI:
         return self._raw("PUT", "/api/plugin/%s" % plugin_id, body)
 
     def config(self):
-        """Navidrome's own settings (GET /api/config), read only. 404 when DevUIShowConfig is off. Admin only."""
-        return self._raw("GET", "/api/config")
+        """Navidrome's own settings, read only. Admin only. The slash at the end belongs to the address: Navidrome's route is
+        "/config/*", so without it the answer is 404 (seen on 0.65.0), the same as when DevUIShowConfig is off."""
+        return self._raw("GET", "/api/config/")
 
     def libraries(self):
         return self._raw("GET", "/api/library?_end=1000")

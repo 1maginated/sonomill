@@ -1,12 +1,14 @@
 """Settings > Navidrome (roadmap 78g, 24 Dec 2026): its address, the links into it, its server settings and their warnings.
     python -m unittest tests.test_navidrome_settings -v
 """
+import http.server
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -17,6 +19,7 @@ for p in (ROOT, ROOT / "dashboard"):
         sys.path.insert(0, str(p))
 import sonopaths  # noqa: E402
 from panels import navidrome_settings as P  # noqa: E402
+from sonomill.accounts import navidrome as nd_admin  # noqa: E402
 from sonomill.settings import exposure  # noqa: E402
 from sonomill.settings import menu  # noqa: E402
 from sonomill.settings import ndserver as S  # noqa: E402
@@ -185,6 +188,28 @@ class ServerSettings(Case):
         with mock.patch("sonomill.ops.bridge.in_docker", lambda: False):
             self.assertTrue(S.server(Api())["docker"])
             self.assertFalse(S.server(Api(changed(DataFolder="D:\\NavidromeData")))["docker"])
+
+    def test_it_asks_at_the_address_navidrome_answers_on(self):
+        # Navidrome 0.65.0 has the route "/config/*": without the slash it answers 404, and the page then blamed DevUIShowConfig
+        class Navidrome(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_a):
+                pass
+
+            def do_GET(self):
+                ok = self.path == "/api/config/"
+                self.send_response(200 if ok else 404)
+                self.end_headers()
+                self.wfile.write(json.dumps({"id": "config", "configFile": "", "config": CONFIG}).encode() if ok else b"")
+
+        web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Navidrome)
+        self.addCleanup(web.server_close)
+        self.addCleanup(web.shutdown)
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        api = nd_admin.NativeAPI.__new__(nd_admin.NativeAPI)
+        api.url, api.token, api.timeout = "http://127.0.0.1:%d" % web.server_port, "t", 10
+        s = S.server(api)
+        self.assertEqual(s["state"], "ok")
+        self.assertEqual({r["name"]: r["off"] for r in S.links(s["pages"])}["Share links"], "EnableSharing")     # sharing is off there
 
     def test_when_they_cannot_be_read_it_says_why(self):
         s = S.server(Api(error=RuntimeError("GET /api/config -> HTTP 404")))

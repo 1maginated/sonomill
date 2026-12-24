@@ -666,8 +666,9 @@ with any check still to run on the server named.
       file: folders, the bandcampsync program and tuning values. A look in a real browser **[PC]**.
     - 78g. The Navidrome page: its address, links that open the right page, its server settings as a list, and a warning
       when one breaks Sonomill. (Should) **Built** (24 Dec): `sonomill/settings/ndserver.py` and `pages/navidromesettings.js`,
-      with the plugin on the same page. Still to check against a real Navidrome **[PC]**: that `/api/config` answers in the
-      shape we read, and that every link opens its page in Docker, on a sub-path and through Tailscale.
+      with the plugin on the same page. Checked on a real Navidrome 0.65.0 (24 Dec): the list is at `/api/config/`, and
+      without the slash the answer is 404; its shape is the one we read. Still to check **[PC]**: that every link opens its
+      page in Docker and on a sub-path.
     - 78h. Library: Navidrome's libraries, scan now, missing files. (Should) **Built** (24 Dec): Settings > Library starts a scan,
       renames libraries, sets what new accounts get and adds a folder; Library > File check lists missing files
       (`sonomill/settings/ndlibrary.py`). Moving a library stays in Navidrome, because a wrong folder makes every song in it
