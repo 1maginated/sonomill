@@ -1,9 +1,11 @@
-"""22 Dec 2026, cleanup stage 4: the app folder keeps an old script file only while something outside the package starts it or
-imports it by that name. The other 45 forwarders are gone; their names still work in a schedule and in `sonomill script`."""
+"""22 and 24 Dec 2026, cleanup stage 4: the app folder keeps an old script file only while something an update can't reach starts
+or imports it by that name. The other 83 are gone; their names still work in a schedule and in `sonomill script`."""
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -13,40 +15,18 @@ sys.path[:0] = [str(REPO), str(REPO / "dashboard")]
 from sonomill import moved  # noqa: E402
 
 APP = {"setup.py", "sonopaths.py", "updatecheck.py", "updater.py"}       # code of their own, not forwarders
-OLD_MIXES = "older copies of daily-mixes.py in a music folder import it"
-# old file -> what still needs it: a file here that names it, or words when the caller is outside this repository
+TASK = "a Windows task made with our own script or guide, or on a real server, starts it by path"
+MUSIC = "copies of task-wrapper.ps1, sync.ps1 and playlist.ps1 in a music folder run it"
+OWN = "a server's own scripts run or import it"                          # found on a real server, 22 and 24 Dec 2026
+# old file -> what outside the app folder still needs it. An update can't change any of these callers.
 KEPT = {
-    "activity_tags.py": "run-digest.ps1", "artist-new.py": "task-wrapper.ps1", "brain.py": "run-digest.ps1",
-    "curator.py": "run-digest.ps1", "curator_apply.py": "run-digest.ps1", "daily-mixes.py": "task-wrapper.ps1",
-    "digest.py": "run-digest.ps1", "discovery.py": "run-discovery.ps1", "extsources.py": "run-digest.ps1",
-    "funnelstat.py": "boot-check.ps1", "gap-notice.py": "run-digest.ps1", "genre-tagger.py": "task-wrapper.ps1",
-    "gym-classify.py": "sync.ps1", "listen_receiver.py": "docker/entrypoint.sh", "listener_library.py": "task-wrapper.ps1",
-    "lmroom.py": "run-discovery.ps1", "lyrics-align.py": "run-digest.ps1", "lyrics-embed.py": "run-digest.ps1",
-    "lyrics-second.py": "run-digest.ps1", "lyrics-sync.py": "task-wrapper.ps1", "lyrics-transcribe.py": "run-digest.ps1",
-    "mix-detect.py": "run-digest.ps1", "mixlist.py": "run-digest.ps1", "nd_admin.py": "task-wrapper.ps1",
-    "nowplaying-capture.py": "run-digest.ps1", "nowplaying_poll.py": "contrib/windows/Register-NowPlayingPollTask.ps1",
-    "replaygain-scan.py": "run-digest.ps1", "scheduler.py": "docker/entrypoint.sh",
-    "songid.py": "contrib/windows/Register-TempoTiersTask.ps1", "sources.py": "task-wrapper.ps1",
-    "speed-tiers.py": "contrib/windows/Register-TempoTiersTask.ps1", "talkclass.py": "run-digest.ps1", "taste.py": "run-digest.ps1",
-    "taste_sources.py": "task-wrapper.ps1", "tempo_tags.py": "run-digest.ps1", "users.py": "task-wrapper.ps1",
-    "worker_settings.py": "worker/install.ps1", "ytlistens.py": "run-discovery.ps1",
-    # schedule steps: the scheduler and the Windows tasks of 0.3.0 start these by file
-    "backup.py": "schedule.default.json", "cover_ai.py": "schedule.default.json", "diskguard.py": "schedule.default.json",
-    "health_alerts.py": "schedule.default.json", "models.py": "schedule.default.json", "morning-check.py": "schedule.default.json",
-    "sync.py": "schedule.default.json",
-    # callers outside this repository
-    "flow.py": OLD_MIXES, "freshness.py": OLD_MIXES, "mixplan.py": OLD_MIXES, "mixrefresh.py": OLD_MIXES, "ndread.py": OLD_MIXES,
-    "radio.py": OLD_MIXES, "shared_collections.py": OLD_MIXES, "songkey.py": OLD_MIXES,
-    "prune-removed.py": "older copies of playlist.ps1 run it", "repair-bad-audio.py": "older copies of run-digest.ps1 run it",
-    "runlog.py": "run-digest.ps1 of 0.3.0 runs it",
-    "publicpath.py": "docs/EXPOSURE.md had people make a Windows task that runs it every minute",
-    "embed-songs.py": "nothing here starts it at night, so a server's own task may", "embed-opening.py": "the same",
-    "model-compare.py": "a server's own run-model-compare.ps1 runs it",
-    # found on a real server (22 Dec 2026): scripts of its own that updates never touch
-    "deps-check.py": "a server's own backup script runs it first, and stops without it",
-    "brain_radio.py": "a server's own Brain Radio job imports it",
-    "dbsnap.py": "scripts an admin runs by hand import it", "feedhealth.py": "scripts an admin runs by hand import it",
-    "sonokeys.py": "scripts an admin runs by hand import it",
+    "scheduler.py": "the docker-compose.yml people already have runs it as the health check",
+    **dict.fromkeys(("backup.py", "cover_ai.py", "embed-songs.py", "listen_receiver.py", "morning-check.py",
+                     "nowplaying_poll.py", "publicpath.py", "songid.py", "speed-tiers.py"), TASK),
+    **dict.fromkeys(("artist-new.py", "discovery.py", "genre-tagger.py", "listener_library.py", "lyrics-sync.py",
+                     "nd_admin.py", "sources.py", "taste_sources.py", "users.py"), MUSIC),
+    **dict.fromkeys(("brain_radio.py", "dbsnap.py", "deps-check.py", "feedhealth.py", "ndread.py", "nowplaying-capture.py",
+                     "runlog.py", "sonokeys.py"), OWN),
 }
 GONE = sorted(n for n in moved.MOVED if n not in KEPT)
 HISTORY = ("CHANGELOG.md", "docs/ROADMAP.md", "docs/designs/", "changelog.d/", "tests/")
@@ -62,15 +42,55 @@ class RootFiles(unittest.TestCase):
         have = {f for f in tracked("*.py") if "/" not in f} or {p.name for p in REPO.glob("*.py")}
         self.assertEqual(have, APP | set(KEPT))
 
-    def test_the_reasons_still_hold(self):
-        for old, why in KEPT.items():
-            if " " not in why:
-                self.assertIn(old, (REPO / why).read_text(encoding="utf-8-sig"), (old, why))
+    def test_nothing_in_the_app_needs_a_file_that_is_gone(self):
+        """Our own Windows scripts, tasks and Docker files start the modules (or a file that stays)."""
+        pat = re.compile(r"""(?:^|[\\/"' ])(%s)(?![\w.])""" % "|".join(map(re.escape, GONE)))
+        bad = []
+        for f in tracked("*.ps1", "*.vbs", "*.sh", "*.yml", "*.yaml", "Dockerfile"):
+            for i, line in enumerate((REPO / f).read_text(encoding="utf-8-sig").split("\n"), 1):
+                code = line.split(" #")[0]
+                if not code.strip().startswith("#") and "Description" not in code and "$Music" not in code and "exit code" not in code and pat.search(code):
+                    bad.append("%s:%d %s" % (f, i, code.strip()[:120]))
+        self.assertEqual(bad, [])
+
+    def test_the_windows_scripts_name_real_modules(self):
+        n = 0
+        for f in ("run-digest.ps1", "run-discovery.ps1", "boot-check.ps1"):
+            text = (REPO / f).read_text(encoding="utf-8-sig")
+            self.assertIn("Set-Location -LiteralPath $Nav", text, f)       # python -m looks from the folder it runs in
+            for mod in re.findall(r"""(?<=['" ])sonomill\.\w+\.\w+""", text):
+                self.assertTrue((REPO / (mod.replace(".", "/") + ".py")).is_file(), (f, mod))
+                n += 1
+        self.assertGreater(n, 30)
+
+    @unittest.skipUnless(os.name == "nt", "the nightly and weekly Windows scripts, run for real")
+    def test_the_windows_scripts_start_their_steps(self):
+        """Both run from another folder, in a stand-in app whose modules only note how they were started."""
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / "an app"
+            note = ("import os, sys\nfrom pathlib import Path\nopen(Path(%r), 'a').write(' '.join([__spec__.name if __spec__ else 'file'] + sys.argv[1:]"
+                    " + [os.environ.get('SONO_UID', '')]).strip() + '\\n')\n" % str(Path(tmp) / "calls.txt"))
+            for mod in set(moved.MOVED.values()) | {"sonomill.ops.follow", "sonoweb.grow"}:
+                f = app / (mod.replace(".", "/") + ".py")
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(note + ("print('u2')\n" if mod == "sonomill.core.users" else ""), encoding="utf-8")
+            for f in ("run-digest.ps1", "run-discovery.ps1"):
+                shutil.copy(REPO / f, app / f)
+                p = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(app / f)],
+                                   cwd=tmp, capture_output=True, text=True, timeout=240)
+                self.assertEqual(p.returncode, 0, (f, p.stdout[-800:], p.stderr[-800:]))
+            calls = (Path(tmp) / "calls.txt").read_text().splitlines()
+        for want in ("sonomill.listening.nowplaying_capture", "sonomill.listening.digest", "sonomill.listening.digest u2",
+                     "sonomill.audio.replaygain_scan --nightly", "sonomill.fetch.extsources covers all --apply",
+                     "sonomill.mixes.video_mixes --build", "sonomill.discovery.curator_apply --apply --if-login u2",
+                     "sonomill.discovery.engine plan --apply", "sonomill.discovery.engine fetch --apply u2",
+                     "sonomill.listening.ytlistens u2", "sonomill.models.lmroom restore"):
+            self.assertIn(want, calls)
 
     def test_a_name_without_a_file_still_runs(self):
         from sonomill import cli
         from sonomill.ops import scheduler
-        self.assertGreaterEqual(len(GONE), 45)
+        self.assertEqual((len(GONE), len(KEPT)), (83, 27))
         for old in GONE:
             mod = moved.module_for(old)
             self.assertTrue((REPO / (mod.replace(".", "/") + ".py")).is_file(), mod)

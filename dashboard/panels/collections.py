@@ -56,7 +56,7 @@ def _start(args, what, ctx):
     with open(f, "a", encoding="utf-8") as log:
         log.write("\n[%s] %s\n" % (time.strftime("%Y-%m-%d %H:%M"), what))
         log.flush()
-        _job.update(p=subprocess.Popen([sys_executable(), str(c.NAV / "shared_collections.py")] + args, cwd=str(c.NAV),
+        _job.update(p=subprocess.Popen([sys_executable(), "-m", "sonomill.accounts.shared"] + args, cwd=str(c.NAV),
                                        stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=NO_WIN,
                                        env=dict(os.environ, PYTHONIOENCODING="utf-8")),
                     what=what, t=time.time())
@@ -70,7 +70,7 @@ def sys_executable():
 def _run(args, timeout=120):
     """A quick shared_collections.py step (grants), waited for. Returns (exit code, output lines)."""
     try:
-        p = subprocess.run([sys_executable(), str(c.NAV / "shared_collections.py")] + args, cwd=str(c.NAV),
+        p = subprocess.run([sys_executable(), "-m", "sonomill.accounts.shared"] + args, cwd=str(c.NAV),
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
                            creationflags=NO_WIN, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         out = (p.stdout or "") + (p.stderr or "")

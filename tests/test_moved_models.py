@@ -28,10 +28,10 @@ class MovedModelsTest(unittest.TestCase):
             with self.assertRaises(ImportError, msg=old):
                 spec.loader.exec_module(importlib.util.module_from_spec(spec))
 
-    def test_old_script_runs_the_module_from_any_folder(self):
-        # run-discovery.ps1 runs lmroom.py by its full path; schedule.default.json runs models.py and lmroom.py by name
-        for old, args in (("models.py", ["list"]), ("lmroom.py", ["--help"])):
-            out = subprocess.run([sys.executable, str(REPO / old)] + args, cwd=str(REPO / "tests"), capture_output=True,
+    def test_the_modules_run(self):
+        # the old files are gone (24 Dec 2026): run-discovery.ps1 and the schedule start the modules
+        for old, args in (("sonomill.models.extras", ["list"]), ("sonomill.models.lmroom", ["--help"])):
+            out = subprocess.run([sys.executable, "-m", old] + args, cwd=str(REPO), capture_output=True,
                                  text=True, timeout=120)
             self.assertEqual(out.returncode, 0, (old, out.stderr[-800:]))
             self.assertTrue(out.stdout.strip(), old)

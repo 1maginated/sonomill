@@ -27,9 +27,9 @@ class NightBudget(unittest.TestCase):
         self.assertGreater(night - after, 0)
 
     def test_the_lyrics_steps_share_the_night(self):
-        for line in ("Invoke-Lyrics 'lyrics-align' ($Nav + '\\lyrics-align.py') 900 300 '--budget {0}'",
-                     "Invoke-Lyrics 'lyrics-embed' ($Nav + '\\lyrics-embed.py') 780 120 '--budget {0}'",
-                     "Invoke-Lyrics 'lyrics-transcribe' ($Nav + '\\lyrics-transcribe.py') 2100 300 '--cap {0}'"):
+        for line in ("Invoke-Lyrics 'lyrics-align' '-m' 900 300 'sonomill.lyrics.align --budget {0}'",
+                     "Invoke-Lyrics 'lyrics-embed' '-m' 780 120 'sonomill.lyrics.embed --budget {0}'",
+                     "Invoke-Lyrics 'lyrics-transcribe' '-m' 2100 300 'sonomill.lyrics.transcribe --cap {0}'"):
             self.assertIn(line, SRC)
         self.assertNotRegex(SRC, r"Invoke-Extra 'lyrics-(align|embed|transcribe)'")
 

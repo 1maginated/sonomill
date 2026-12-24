@@ -1,10 +1,10 @@
 r"""worker_settings.py (7 Dec 2026): the rules for the Sonomill Worker, the second machine (a laptop or an always-on desktop)
 that takes heavy jobs such as the bigger local model. One "worker" block in dashboard\config.json; docs/WORKER.md explains it.
 
-    python worker_settings.py status               the settings now in force and whether the Worker is paused
-    python worker_settings.py pause [minutes]      stop sending jobs to the Worker (no minutes = until resume)
-    python worker_settings.py resume
-    python worker_settings.py set cpu_max_pct=60 fallback=server,cloud
+    python -m sonomill.worker.settings status               the settings now in force and whether the Worker is paused
+    python -m sonomill.worker.settings pause [minutes]      stop sending jobs to the Worker (no minutes = until resume)
+    python -m sonomill.worker.settings resume
+    python -m sonomill.worker.settings set cpu_max_pct=60 fallback=server,cloud
 
 Every limit is read in this order: the "worker" block, then the old covers-gate.json "laptop_llm" block, then the profile's
 default. The laptop profile's defaults are the rules laptop_llm.py had hard-coded, so an install without a "worker" block

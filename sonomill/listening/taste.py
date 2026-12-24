@@ -34,9 +34,9 @@ Settings: the "taste" block of dashboard\config.json (example in docs/public/con
 (env SONO_TASTE_ENABLED=0/1 wins); every TasteConfig number in taste_layer\config.py can be set there by name.
 Never writes a music file, tag, playlist or Navidrome row.
 
-Run:  python taste.py                 nightly build (does nothing while the switch is off; --force builds anyway)
-      python taste.py --dry-run       build without saving, and compare tomorrow's lists with today's (digest\taste-dryrun.md)
-      python taste.py --show          print the saved profile
+Run:  python -m sonomill.listening.taste                 nightly build (does nothing while the switch is off; --force builds anyway)
+      python -m sonomill.listening.taste --dry-run       build without saving, and compare tomorrow's lists with today's (digest\taste-dryrun.md)
+      python -m sonomill.listening.taste --show          print the saved profile
 """
 import sonomill.listening  # noqa: F401,E402  (puts the app folder on the import path)
 import sonopaths as _sp

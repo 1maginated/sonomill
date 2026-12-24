@@ -15,7 +15,7 @@ The scheduler (scheduler.py, job "library-sync") runs it every 8 minutes, like t
   4. writes each playlist as its own list file in its own order (sources.write_mirror; refusing a list 20% and 25+ tracks
      shorter). All songs share one folder, so a song in two playlists is one file
 
-    python sync.py [--dry-run] [--budget SECONDS]
+    python -m sonomill.fetch.sync [--dry-run] [--budget SECONDS]
 
 Cookies: config "ytdlp_cookies" (sonopaths.ytdlp_cookie_args). Log: music/sync.log, like sync.ps1. Nothing here deletes a song.
 SONO_SYNC_WAIT=0 turns the pauses between downloads off (tests).

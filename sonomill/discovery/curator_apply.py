@@ -11,11 +11,11 @@ SAFETY MODEL
   * The cap of 30 playlists is checked against what Navidrome holds now; a create that would pass it is skipped.
   * A snapshot of every playlist is saved before any write (digest\playlist-snapshots, newest 14 kept). --restore puts the brain's lists back.
   * Refuses a slate older than 36 h, and does nothing while the brain is frozen (dashboard switch).
-Usage:  python curator_apply.py                dry run
-        python curator_apply.py --apply        write (nightly: --apply --if-login)
-        python curator_apply.py --limit 6      change the trial limit (applies with --apply)
-        python curator_apply.py --restore latest | <snapshot.json>      (dry run unless --apply)
-        python curator_apply.py --release      forget ownership (the playlists stay in Navidrome as ordinary playlists)"""
+Usage:  python -m sonomill.discovery.curator_apply                dry run
+        python -m sonomill.discovery.curator_apply --apply        write (nightly: --apply --if-login)
+        python -m sonomill.discovery.curator_apply --limit 6      change the trial limit (applies with --apply)
+        python -m sonomill.discovery.curator_apply --restore latest | <snapshot.json>      (dry run unless --apply)
+        python -m sonomill.discovery.curator_apply --release      forget ownership (the playlists stay in Navidrome as ordinary playlists)"""
 import sonomill.discovery  # noqa: F401,E402  (puts the app folder on the import path)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import argparse

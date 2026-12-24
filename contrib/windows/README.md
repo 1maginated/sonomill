@@ -106,7 +106,7 @@ powershell -ExecutionPolicy Bypass -File contrib\windows\Register-TempoTiersTask
 ```
 
 The nightly digest also writes Slowed / Sped Up / Nightcore and your activity tags into the Genre field, but only after you
-have written them once by hand (`python tempo_tags.py --apply`, then `python activity_tags.py --apply`). Until then each night
+have written them once by hand (`python -m sonomill.audio.tempo_tags --apply`, then `python -m sonomill.tags.activity_tags --apply`). Until then each night
 is a dry run that refreshes the previews in Library > Overview and Library > Activity tags. `Register-TempoTiersTask.ps1` adds the weekly speed
 measuring that gives slowed songs their tier ([TEMPO-TAGS.md](../../docs/TEMPO-TAGS.md)).
 

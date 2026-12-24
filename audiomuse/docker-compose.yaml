@@ -13,7 +13,7 @@
 x-audiomuse-env: &amenv
   TZ: "${TZ:-UTC}"
   POSTGRES_USER: "${POSTGRES_USER:-audiomuse}"
-  POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run audiomuse_setup.py first}"
+  POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run python -m sonomill.mixes.audiomuse_setup first}"
   POSTGRES_DB: "audiomusedb"
   POSTGRES_HOST: "postgres"
   POSTGRES_PORT: "5432"
@@ -41,7 +41,7 @@ services:
     environment:
       TZ: "${TZ:-UTC}"
       POSTGRES_USER: "${POSTGRES_USER:-audiomuse}"
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run audiomuse_setup.py first}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run python -m sonomill.mixes.audiomuse_setup first}"
       POSTGRES_DB: "audiomusedb"
     volumes:
       - postgres-data:/var/lib/postgresql/data

@@ -15,7 +15,7 @@ about 20 s at a time, and the player login of the one account they target. Playe
 Verified on a throwaway 0.64.2 container on 21 Nov 2026; see docs/PUBLIC_ACCESS_SAFETY.md.
 
 Prints counts only, never usernames, addresses or headers.
-  python funnelstat.py
+  python -m sonomill.ops.funnelstat
 """
 import json
 import re

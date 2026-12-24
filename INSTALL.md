@@ -294,7 +294,7 @@ Heavy features are off until you switch them on; models download only then.
 (`SONO_AI_BACKEND=lmstudio`, reached through `host.docker.internal`). For a bundled Ollama, set `COMPOSE_PROFILES=sonomill,ollama`
 (CPU) or `sonomill,gpu` (NVIDIA; needs the NVIDIA Container Toolkit, or Docker Desktop with WSL2 on Windows), plus
 `SONO_AI_BACKEND=ollama` and `SONO_AI_HOST=ollama`. Models download only for the extras you switch on in
-`sonomill-home/dashboard/config.json` (`"extras": {"tagger": true}`); see `python models.py list`.
+`sonomill-home/dashboard/config.json` (`"extras": {"tagger": true}`); see `sonomill script models.py list`.
 
 **Lyrics timing (optional, `"extras": {"lyrics_align": true}`).** Synced lyrics from LRCLIB are timed against someone
 else's copy of a song, so on a YouTube upload they can run a second early or late. With this extra on, the nightly

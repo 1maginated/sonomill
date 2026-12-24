@@ -30,11 +30,11 @@ class MovedWorkerTest(unittest.TestCase):
                 spec.loader.exec_module(importlib.util.module_from_spec(spec))
 
     def test_install_hint_still_runs_from_the_app_folder(self):
-        # worker/install.ps1 ends with "python worker_settings.py set profile=..."; --help proves the forwarder runs it
-        out = subprocess.run([sys.executable, str(REPO / "worker_settings.py"), "--help"], cwd=str(REPO / "tests"),
+        # worker/install.ps1 ends with "python -m sonomill.worker.settings set profile=..."
+        out = subprocess.run([sys.executable, "-m", "sonomill.worker.settings", "--help"], cwd=str(REPO),
                              capture_output=True, text=True, timeout=120)
         self.assertNotIn("Traceback", out.stderr, out.stderr[-800:])
-        self.assertIn("worker_settings.py", (REPO / "worker" / "install.ps1").read_text(encoding="utf-8"))
+        self.assertIn("python -m sonomill.worker.settings set", (REPO / "worker" / "install.ps1").read_text(encoding="utf-8"))
 
     def test_lookup(self):
         from sonomill import moved

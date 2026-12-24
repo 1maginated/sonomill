@@ -20,11 +20,12 @@ from pathlib import Path
 
 import sonomill.ops  # noqa: F401  (puts the app folder on the import path)
 import sonopaths  # noqa: E402
+from sonomill.moved import MOVED  # noqa: E402
 
 KEEP = "sonomill: keep this copy"                    # a comment in the copy: "I changed this on purpose"
 SMALL = 3                                            # changed lines that still look like the server's own setting
 OWN_ADDRESSES = {"sync.ps1", "playlist.ps1"}
-STARTS_THE_APP = re.compile(r"run_module\(.sonomill\.")
+STARTS_THE_APP = re.compile(r"run_module\((?:.sonomill\.|module_for\()")
 SCRIPT_PATH = re.compile(r"[A-Za-z]:[\\/][^:\"'<>|?*\r\n]+?\.(?:py|ps1)\b|(?<![\w.])/[^\"'\s]+?\.(?:py|ps1)\b", re.I)
 
 
@@ -46,9 +47,12 @@ def _changed_lines(copy, mine):
 
 
 def app_scripts(app=None):
-    """{file name in lower case: path} of the scripts in the app folder."""
+    """{file name in lower case: path} of the app's scripts. One whose code moved into the package is known by its old name."""
     app = Path(app or sonopaths.NAV)
-    return {p.name.lower(): p for pat in ("*.py", "*.ps1") for p in app.glob(pat)}
+    out = {old.lower(): app / (mod.replace(".", "/") + ".py") for old, mod in MOVED.items()}
+    out = {old: p for old, p in out.items() if p.is_file()}
+    out.update((p.name.lower(), p) for pat in ("*.py", "*.ps1") for p in app.glob(pat) if p.name.lower() not in out)
+    return out
 
 
 def paths_in(commands):

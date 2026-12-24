@@ -26,7 +26,7 @@ class MovedAccounts(unittest.TestCase):
                 spec.loader.exec_module(importlib.util.module_from_spec(spec))
 
     def test_old_scripts_run_the_module_from_any_folder(self):
-        for old in ("nd_admin.py", "listener_library.py", "shared_collections.py"):
+        for old in ("nd_admin.py", "listener_library.py"):
             out = subprocess.run([sys.executable, str(REPO / old), "--help"], cwd=str(REPO / "tests"), capture_output=True, text=True, timeout=120)
             self.assertEqual(out.returncode, 0, (old, out.stderr[-800:]))
             self.assertIn("usage:", out.stdout, old)

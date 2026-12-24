@@ -25,14 +25,16 @@ class MovedFetch(TempCase):
     def test_the_old_names_only_forward(self):
         from sonomill import moved
         for old, new in MOVED.items():
+            self.assertEqual(moved.module_for(old + ".py"), "sonomill.fetch." + new)
+            if old != "sources":                     # the others left the app folder on 24 Dec 2026
+                continue
             text = (REPO / (old + ".py")).read_text(encoding="utf-8")
             self.assertIn('runpy.run_module("sonomill.fetch.%s", run_name="__main__", alter_sys=True)' % new, text, old)
             self.assertLess(len(text.splitlines()), 35, old)
-            self.assertEqual(moved.module_for(old + ".py"), "sonomill.fetch." + new)
 
     def test_an_older_script_in_another_folder_still_imports_them(self):
         (Path(self.tmp) / "old.py").write_text("import importlib, sys\nsys.path.append(%r)\n" % str(REPO) + "".join(
-            "import %s as m\nassert m is importlib.import_module('sonomill.fetch.%s'), m\n" % (o, n) for o, n in MOVED.items() if "-" not in o)
+            "import %s as m\nassert m is importlib.import_module('sonomill.fetch.%s'), m\n" % (o, n) for o, n in MOVED.items() if o == "sources")
             + "from sources import refs, stale_sources, owner_sync_roles\nprint('ok')\n", encoding="utf-8")
         r = self.run_py(Path(self.tmp) / "old.py")
         self.assertEqual((r.returncode, r.stdout.strip()), (0, "ok"), r.stderr[-1500:])
@@ -45,14 +47,14 @@ class MovedFetch(TempCase):
         self.assertTrue(r.stdout.strip().splitlines()[-1].startswith("roles:"), r.stdout)
 
     def test_run_by_name_from_any_folder(self):
-        for old in ("sources", "extsources", "sync"):
+        for old in ("sources",):
             r = self.run_py(REPO / (old + ".py"), "--help")
             self.assertEqual((r.returncode, "usage:" in r.stdout), (0, True), (old, r.stderr[-800:]))
 
     def test_prune_removed_works_from_the_music_folder(self):
         music = Path(self.t("music"))
         music.mkdir()
-        shutil.copy(REPO / "prune-removed.py", music / "prune-removed.py")
+        shutil.copy(REPO / "contrib" / "windows" / "old-name.py", music / "prune-removed.py")
         (music / "sonomill-home.txt").write_text(str(REPO) + "\n", encoding="utf-8")
         r = self.run_py(music / "prune-removed.py", "--help")
         self.assertEqual((r.returncode, "--apply" in r.stdout), (0, True), r.stderr[-800:])
