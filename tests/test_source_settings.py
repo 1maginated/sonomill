@@ -125,6 +125,50 @@ class Saving(Case):
         self.assertEqual(self.read()["sources"]["bandcamp_format"], "ogg")
 
 
+class Bought(Case):
+    def setUp(self):
+        super().setUp()
+        for m in (mock.patch.dict(P._job, {"p": None, "t": 0.0}), mock.patch.object(P.c, "DIGEST", self.dir)):
+            m.start()
+            self.addCleanup(m.stop)
+
+    def ready(self, **more):
+        self.write({"sources": dict({"bandcamp_purchases": True, "bandcampsync": "bandcampsync", "bandcamp_cookies": "c.txt", "quarantine": str(self.dir / "wait")}, **more)})
+
+    def test_it_needs_the_switch_the_program_and_the_sign_in(self):
+        with mock.patch.object(P.subprocess, "Popen") as run:
+            for missing in ({"bandcamp_purchases": False}, {"bandcampsync": ""}, {"bandcamp_cookies": ""}):
+                self.ready(**missing)
+                self.assertEqual(P.act("purchases", {"confirmed": True}, Ctx())[0], 400, missing)
+            self.ready()
+            with self.assertRaises(Asked) as asked:
+                P.act("purchases", {}, Ctx())
+            self.assertIn(str(self.dir / "wait" / "bandcamp-purchases"), str(asked.exception))
+        run.assert_not_called()
+
+    def test_one_at_a_time_and_how_it_ended(self):
+        self.ready()
+        p = mock.Mock(returncode=None)
+        p.poll.side_effect = lambda: p.returncode
+        with mock.patch.object(P.subprocess, "Popen", return_value=p) as run:
+            code, got = P.act("purchases", {"confirmed": True}, Ctx())
+            self.assertEqual((code, got["data"]["purchases"]["running"]), (200, True))
+            self.assertEqual(run.call_args[0][0][1:], ["-m", "sonomill.fetch.extsources", "purchases"])
+            self.assertEqual(P.act("purchases", {"confirmed": True}, Ctx())[0], 409)
+        P.log_file().write_text("bandcampsync did not run: FileNotFoundError\n", encoding="utf-8")
+        p.returncode = 1
+        b = P.get()["data"]["purchases"]
+        self.assertEqual((b["running"], b["done"], b["last"]), (False, False, "bandcampsync did not run: FileNotFoundError"))
+
+    def test_the_real_command_runs(self):
+        """The program is missing here, so the download ends at once and the page says why."""
+        self.ready(bandcampsync=str(self.dir / "nothing-here"))
+        with mock.patch.dict(os.environ, {"SONO_CONFIG": str(self.file), "SONO_MUSIC": str(self.dir)}):
+            P._start(Ctx())
+            self.assertIn(P._job["p"].wait(60), (1, 2, 3))
+        self.assertTrue(P._bought(S.current())["last"])
+
+
 @unittest.skipUnless(shutil.which("node"), "Node is not installed")
 class Page(Case):
     def card(self, name, d):
@@ -137,7 +181,7 @@ class Page(Case):
         return json.loads(r.stdout)
 
     def test_every_setting_is_on_exactly_one_card(self):
-        html = "".join(self.card(["youtube", "soundcloud", "bandcamp", "new"], S.current()))
+        html = "".join(self.card(["youtube", "soundcloud", "bandcamp", "new"], P.get()["data"]))
         self.assertEqual(sorted(re.findall(r'data-k="(\w+)"', html)), sorted(S.KEYS))
         self.assertIn(str(self.dir / "wait"), html)
 
@@ -150,6 +194,19 @@ class Page(Case):
         self.assertIn('<option value="&lt;b&gt;" selected>', html)
         self.assertIn("the bandcampsync program", html)
         self.assertIn("a Bandcamp sign-in", html)
+
+    def test_the_download_button(self):
+        d = P.get()["data"]
+        d["values"]["bandcamp_purchases"] = True
+        self.assertNotIn("data-buy", self.card(["bandcamp"], d)[0])                       # no program yet
+        d["purchases"].update(program=True, sign_in=True)
+        self.assertRegex(self.card(["bandcamp"], d)[0], r"data-buy >Download my albums")
+        d["purchases"]["running"] = True
+        self.assertRegex(self.card(["bandcamp"], d)[0], r"data-buy disabled>Downloading")
+        d["purchases"].update(running=False, done=False, last="<x>")
+        self.assertIn("The download stopped: &lt;x&gt;.", self.card(["bandcamp"], d)[0])
+        d["values"]["bandcamp_purchases"] = False
+        self.assertNotIn("data-buy", self.card(["bandcamp"], d)[0])
 
     def test_the_sign_ins_have_one_home(self):
         keys, page = ((PAGES / f).read_text(encoding="utf-8") for f in ("keys.js", "sourcesettings.js"))

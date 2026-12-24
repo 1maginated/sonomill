@@ -69,7 +69,8 @@ def current():
     return {"values": values(), "locked": locked(), "choices": {k: list(v.items()) for k, v in CHOICES.items()},
             "folders": {"wait": str(extsources.quarantine(s)), "library": str(extsources.promote_root(s))},
             "waiting": len(extsources.waiting(s)),
-            "purchases": {"program": bool(s["bandcampsync"]), "sign_in": bool(s["bandcamp_cookies"])}}
+            "purchases": {"program": bool(s["bandcampsync"]), "sign_in": bool(s["bandcamp_cookies"]),
+                          "folder": str(extsources.quarantine(s) / "bandcamp-purchases")}}
 
 
 def clean(changes):
