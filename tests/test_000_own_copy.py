@@ -13,9 +13,11 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import _own_copy as OC  # noqa: E402  (before everything else)
+import _no_network as NN  # noqa: E402
 
 import re  # noqa: E402
 import shutil  # noqa: E402
+import socket  # noqa: E402
 import subprocess  # noqa: E402
 import tempfile  # noqa: E402
 
@@ -35,6 +37,23 @@ class T(unittest.TestCase):
 '''
 
 
+class NoInternet(unittest.TestCase):
+    def test_a_web_address_fails_the_test_even_where_the_app_catches_errors(self):
+        import urllib.request
+        with self.assertRaisesRegex(NN.ReachedTheInternet, "coverartarchive.org"):
+            try:
+                urllib.request.urlopen("https://coverartarchive.org/release/x/front", timeout=5)
+            except Exception:                        # what the app does
+                pass
+
+    def test_this_computer_is_fine(self):
+        for host in ("localhost", "127.0.0.1", "127.0.1.1", "::1", "0.0.0.0", None, "", b"localhost"):
+            self.assertTrue(NN.is_here(host), host)
+        for host in ("example.com", "8.8.8.8", "192.168.1.20", b"example.com"):
+            self.assertFalse(NN.is_here(host), host)
+        self.assertTrue(socket.getaddrinfo("127.0.0.1", 80))
+
+
 @unittest.skipUnless(shutil.which("git"), "needs git")
 class OnAServer(unittest.TestCase):
     def setUp(self):
@@ -43,7 +62,7 @@ class OnAServer(unittest.TestCase):
         self.app, self.temp = self.tmp / "server", self.tmp / "temp"
         (self.app / "tests").mkdir(parents=True)
         self.temp.mkdir()
-        for name in ("__init__.py", "_own_copy.py"):
+        for name in ("__init__.py", "_own_copy.py", "_no_network.py"):
             shutil.copy2(HERE / name, self.app / "tests" / name)
         (self.app / "tests" / "test_000_first.py").write_text("import _own_copy\n")
         (self.app / "tests" / "test_trace.py").write_text(TRACE)

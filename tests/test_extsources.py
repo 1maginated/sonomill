@@ -61,12 +61,16 @@ class Base(unittest.TestCase):
         self.calls = []
         self.answers = {}
         self.es._http_get = self.fake_http
+        self.es._http_bytes = self.no_picture
         self.lines = []
         self.log = self.lines.append
 
     def tearDown(self):
         self.env.stop()
         shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def no_picture(self, url, timeout=30):
+        raise OSError("404 " + url)
 
     def write(self, block):
         self.es.CONFIG.write_text(json.dumps({"sources": block}), encoding="utf-8")
