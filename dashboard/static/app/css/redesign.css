@@ -392,6 +392,10 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 }
 @media (prefers-reduced-motion: reduce) { .at-pv .spin { animation: none; } .at-fill { transition: none; } }
 
+/* ---------- Library with no songs yet (24 Dec 2026, roadmap 86) ---------- */
+.lb-empty p { margin: var(--s1) 0 var(--s3); max-width: 64ch; }
+@media (max-width: 767px) { .lb-empty .btn { flex: 1 1 auto; min-height: 44px; } }
+
 /* ---------- Settings on a wide screen (22 Dec 2026, roadmap 60): the counterpart of .sys-grid.duo above ---------- */
 @media (min-width: 1024px) {
   .sys-grid.duo { grid-template-columns: repeat(2, minmax(0, 1fr)); }

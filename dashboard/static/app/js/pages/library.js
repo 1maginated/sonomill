@@ -76,14 +76,28 @@ async function setOthers(value) {
   }
 }
 
+// 24 Dec 2026 (roadmap 86): a library with nothing in it says what to do next, in place of a row of zeros and "n/a". `setup` is
+// the setup panel's data: while a needed step is left that step is the next thing, after that it's the sync.
+export const libraryEmpty = d => !!d && !d.library && !d.others_songs;
+export function emptyHtml(setup) {
+  const left = ((setup && setup.steps) || []).filter(s => s.kind === 'required' && s.status !== 'done');
+  const next = left[0];
+  return `<div class="empty lb-empty">${icon('music', 'lg')}<div><b>No songs yet</b><p>${next
+    ? `Songs arrive from your playlists once setup is done. The next step is “${esc(next.title)}”. ${esc(next.text || '')}`
+    : 'Setup is done, so songs arrive with each sync. If one has run and nothing came, the jobs show how it went, and <a href="#/listeners">Listeners</a> says when YouTube is holding downloads back.'}</p>
+    <div class="acts">${next ? '<a class="btn pri" href="#/settings/setup">Open Get started</a>' : '<button type="button" class="btn pri" data-lb-sync>Sync now</button>'}
+      <a class="btn" href="#/system/jobs">See the jobs</a></div></div></div>`;
+}
+
 function tagging(root) {
-  root.innerHTML = `<section class="card full" aria-labelledby="lb-sum-t"><div class="chead"><span class="ico">${icon('disc-3')}</span>
+  root.innerHTML = `<section class="card full" id="lb-empty" aria-label="No songs yet" hidden></section>
+    <section class="card full" id="lb-glance" aria-labelledby="lb-sum-t"><div class="chead"><span class="ico">${icon('disc-3')}</span>
       <div class="ct"><h3 id="lb-sum-t">Library at a glance</h3><div class="sum" id="lb-sum-s">genres, artists and loudness across every song</div></div></div>
       <div id="lb-sum">${skeleton(2)}</div></section>
     <section class="card full" aria-labelledby="lb-o-t"><div class="chead"><span class="ico">${icon('folder-open')}</span>
       <div class="ct"><h3 id="lb-o-t">Songs Sonomill didn't add</h3><div class="sum">music you brought with you</div></div></div>
       <div id="lb-o">${skeleton(1)}</div></section>
-    <div class="grid lb-grid">
+    <div class="grid lb-grid" id="lb-charts">
       <section class="card" aria-labelledby="lb-g-t"><div class="chead"><span class="ico">${icon('music')}</span><div class="ct"><h3 id="lb-g-t">Top genres</h3><div class="sum">primary genre of each song</div></div></div><div id="lb-g">${skeleton(3)}</div></section>
       <section class="card wide" aria-labelledby="lb-a-t"><div class="chead"><span class="ico">${icon('shield')}</span><div class="ct"><h3 id="lb-a-t">Artist evidence</h3><div class="sum">how sure the tagger is about each song's real artist</div></div></div><div id="lb-a">${skeleton(2)}</div></section>
     </div>
@@ -103,10 +117,24 @@ function tagging(root) {
     finally { b.disabled = false; }
   });
 
+  const setupData = () => getJSON('/api/panel/setup').then(r => r && r.data).catch(() => null);
+  $('lb-empty').addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-lb-sync]');
+    if (!b || b.disabled) return;
+    b.disabled = true;
+    try { const r = await post('/api/action/tasks/run_now', { job: 'library-sync' }); toast(r.message || 'Asked for a sync.'); }
+    catch (e) { toast((e && e.message) || 'The sync could not be started.'); }
+    finally { b.disabled = false; }
+  });
+
   const w = watch(root, async () => {
     try {
       const p = await getJSON('/api/panel/pipeline'), d = p && p.data;
       if (!d) { put($('lb-sum'), `<div class="errstate"><div><b>Unavailable</b><br>${esc((p && p.summary) || 'The pipeline panel sent no data.')}</div></div>`); return; }
+      const none = libraryEmpty(d);
+      $('lb-empty').hidden = !none;
+      $('lb-glance').hidden = $('lb-charts').hidden = none;
+      if (none) put($('lb-empty'), emptyHtml(await setupData()));
       put($('lb-sum'), summaryHtml(d));
       put($('lb-o'), 'tag_others' in d ? othersHtml(d) : '<p class="muted">Not reported.</p>');
       put($('lb-g'), genresHtml(d.top_genres));
