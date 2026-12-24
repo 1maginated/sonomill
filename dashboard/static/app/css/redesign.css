@@ -453,6 +453,10 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 @media (pointer: coarse), (max-width: 767px) { .nv-address .btn, .nv-line .btn, .nv-open .btn { min-height: 44px; } }
 
 /* 24 Dec 2026, roadmap 78h: Settings > Library (pages/librarysettings.js) and Missing files on File check (pages/missingfiles.js) */
+.ls-list { margin-top: 0; }
+.ls-row { padding: var(--s4) 0; border-top: 1px solid var(--line); }
+.ls-row:first-child { border-top: 0; padding-top: 0; }
+.ls-row > * + * { margin-top: var(--s3); }
 .ls-top { display: flex; align-items: center; gap: var(--s3); }
 .ls-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3); }
 .ls-form .lx-num { flex: 1 1 240px; max-width: 420px; }

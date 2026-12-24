@@ -19,13 +19,13 @@ export function scanHtml(d) {
     <p class="sx-foot">Navidrome also looks by itself. Read every file again when tags look wrong, or after you moved a lot of files.${n ? ` ${num(n)} ${plural(n, 'song is', 'songs are')} missing: <a href="#/library/health">File check</a>.` : ''}</p>`;
 }
 
-const rowHtml = l => `<li class="kx-row" data-lib="${l.id}"><div class="ls-top"><div class="sm-n"><b>${esc(l.name)}</b><span class="muted">${l.own ? `<code>${esc(l.path)}</code>` : esc(KIND[l.kind])}</span></div><span class="sm-v">${num(l.songs)} ${plural(l.songs, 'song', 'songs')}</span></div>
+const rowHtml = l => `<li class="ls-row" data-lib="${l.id}"><div class="ls-top"><div class="sm-n"><b>${esc(l.name)}</b><span class="muted">${l.own ? `<code>${esc(l.path)}</code>` : esc(KIND[l.kind])}</span></div><span class="sm-v">${num(l.songs)} ${plural(l.songs, 'song', 'songs')}</span></div>
     ${l.own ? `<div class="switchrow"><div><b>New accounts get it</b><div class="muted">${l.kind === 'main' ? 'Off is safer: a new account then sees nothing until you give it something.' : 'On gives it to every account made from now on.'}</div></div>${toggle('New accounts get ' + l.name, 'data-default', l.default)}</div>
-    <form class="ls-form" data-rename><label class="lx-num" for="ls-n-${l.id}"><span><b>Name</b></span><input class="inp plain" id="ls-n-${l.id}" name="name" type="text" maxlength="60" autocomplete="off" value="${esc(l.name)}"></label><button class="btn">Rename</button></form>` : ''}</li>`;
+    <details class="lx-more"><summary>Rename</summary><form class="ls-form" data-rename><label class="lx-num" for="ls-n-${l.id}"><span><b>Name</b></span><input class="inp plain" id="ls-n-${l.id}" name="name" type="text" maxlength="60" autocomplete="off" value="${esc(l.name)}"></label><button class="btn">Rename</button></form></details>` : ''}</li>`;
 
 export function libsHtml(d) {
   if (!d.libraries.length) return `<p class="calm">${icon('triangle-alert')}<span>${esc(d.error || 'Navidrome has no library yet.')}</span></p>`;
-  return `<ul class="kx-list">${d.libraries.map(rowHtml).join('')}</ul>
+  return `<ul class="kx-list ls-list">${d.libraries.map(rowHtml).join('')}</ul>
     <details class="lx-more ls-add"><summary>Add a library</summary><form class="ls-form" data-add>
       <label class="lx-num" for="ls-add-name"><span><b>Name</b></span><input class="inp plain" id="ls-add-name" name="name" type="text" maxlength="60" autocomplete="off"></label>
       <label class="lx-num" for="ls-add-path"><span><b>Folder</b><small>As Navidrome sees it. In Docker, mount it into the navidrome container first.</small></span><input class="inp plain" id="ls-add-path" name="path" type="text" autocomplete="off" spellcheck="false"></label>
