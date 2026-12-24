@@ -158,8 +158,8 @@ def act(action, body, ctx):
                     return 404, {"error": "It isn't on the list any more."}
         except ValueError as e:
             return 400, {"error": str(e)}
-        ctx.log("health services: %s %s" % (at, "added" if action == "watch_add" else "taken out"))
-        return 200, {"ok": True, "message": "Added." if action == "watch_add" else "Taken out.", "data": get()["data"]}
+        ctx.log("health services: %s %s" % (at, "added" if action == "watch_add" else "removed"))
+        return 200, {"ok": True, "message": "Added." if action == "watch_add" else "Removed.", "data": get()["data"]}
     if action == "test":
         t = H.targets()
         if not (t.get("ntfy") or t.get("webhook")):
