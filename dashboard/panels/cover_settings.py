@@ -114,6 +114,17 @@ def _cloud(cov):
     return out
 
 
+def _lanes(cov, cfg):
+    """What each place that paints is doing (roadmap 77); {} when that can't be read."""
+    if cov is None:
+        return {}
+    try:
+        from sonomill.covers import lanes
+        return lanes.view(cov, cfg)
+    except Exception:
+        return {}
+
+
 def get():
     from sonomill.covers import settings as S
     cfg = S.load(True)
@@ -132,12 +143,14 @@ def get():
         "redo": _redo_state(cov),
         "ai": _ai_status(cov),
         "cloud": _cloud(cov),
+        "lanes": _lanes(cov, cfg),
     }
+    places = S.places(cfg)
     warn = summ["needs_ai"] and not summ["ai_on"]
     alerts = []
-    if (cfg["ai_where"] == "cloud" or (cfg["ai_cloud_fallback"] and cfg["ai_where"] != "off")) and not data["cloud"]["key_set"]:
+    if ("cloud" in places or (cfg["ai_cloud_fallback"] and places)) and not data["cloud"]["key_set"]:
         alerts.append({"level": "warn", "text": "AI outpaint can use the cloud service, but no Cloudflare account ID and token are set (Settings > Services & keys)"})
-    if cfg["ai_where"] == "remote" and not data["comfyui_url"]:
+    if "remote" in places and not data["comfyui_url"]:
         alerts.append({"level": "warn", "text": "AI outpaint is set to another computer, but no ComfyUI address is set (config.json \"comfyui_url\")"})
     return {"data": data, "status": "warn" if alerts else "ok",
             "summary": "%s preset%s; official art %s" % (S.PRESET_LABEL[cfg["preset"]],
