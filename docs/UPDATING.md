@@ -29,7 +29,8 @@ pre-release on Beta. A new major version is never installed this way; read its n
 Each install, in order:
 
 1. Checks that the folder is a clean checkout of this repository and that the release tag exists. Edited tracked files
-   stop the update before anything changes.
+   stop the update before anything changes. When it would install by itself and the version removes a file that one of your
+   own jobs on this computer uses, it waits and tells you ([HEALTH.md](HEALTH.md#a-job-that-needs-a-file-that-is-gone)).
 2. Backs up: `sonomill script backup.py run` when backups are set up, and always a copy of the settings files in
    `local/update-backups/<time>/`.
 3. Notes which of the dashboard and the listener page answer.

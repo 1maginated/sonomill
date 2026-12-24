@@ -20,7 +20,7 @@ START = datetime(2026, 12, 1, 12).timestamp()
 
 
 def play(at, song, outcome="completed"):
-    return {"t": START + at, "id": song, "outcome": outcome}
+    return {"t": START + at, "id": song, "outcome": outcome, "bin": 0}
 
 
 def library(n=60, groups=3, seed=1):

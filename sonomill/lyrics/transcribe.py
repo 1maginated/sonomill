@@ -59,6 +59,7 @@ AUDIO_EXTS = lyrics_marks.AUDIO_EXTS
 MAX_ERRORS_IN_A_ROW = 3     # errors on this many songs in a row = the engine or ffmpeg is broken, not the songs
 SR = 16000
 RETRY = ("rejected", "error", "too-short", "too-long")
+NO_SINGING = "no singing found"          # the note of a song whose sound holds no voice
 NEVER = ("instrumental", "removed")     # removed = an admin took the AI lyrics away; never transcribe again
 # Same list lyrics-second.py uses: kinds of track that almost never have words.
 NO_WORDS = re.compile(r"\b(phonk|montagem|hardstyle|jumpstyle|hardtekk|hard ?tekk|ost|soundtrack|ambien[ct]e|ambiance|"
@@ -99,6 +100,20 @@ def instrumentals():
     except OSError:
         pass
     return out
+
+
+def wordless():
+    """Song keys known to have no words: marked instrumental on LRCLIB, or no voice found when this looked for one."""
+    from sonomill.core import songkey
+    last = {}
+    try:
+        for line in Path(STATE_FILE).read_text(encoding="utf-8").splitlines()[1:]:
+            f = line.split("\t")
+            if len(f) >= 4:
+                last[f[1]] = f[3]
+    except OSError:
+        pass
+    return instrumentals() | {songkey.of(name) for name, note in last.items() if note == NO_SINGING}
 
 
 def title_of(path):
@@ -155,7 +170,7 @@ def transcribe_one(path, engine, settings, loader):
             print("  %s; transcribing the full mix" % e)
     segs = lyrics_asr.phrases(voice, SR)
     if not segs:
-        return "rejected", "no singing found", None
+        return "rejected", NO_SINGING, None
     texts, lang = engine.transcribe(voice, SR, segs)
     lines = lyrics_asr.to_lines(segs, texts)
     ok, why = lyrics_marks.judge([w for _t, w in lines], secs)

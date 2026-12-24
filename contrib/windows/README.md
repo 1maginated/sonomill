@@ -103,7 +103,11 @@ powershell -ExecutionPolicy Bypass -File contrib\windows\Register-BootCheckTask.
 powershell -ExecutionPolicy Bypass -File contrib\windows\Register-DigestTask.ps1
 powershell -ExecutionPolicy Bypass -File contrib\windows\Register-BackupTask.ps1
 powershell -ExecutionPolicy Bypass -File contrib\windows\Register-TempoTiersTask.ps1
+powershell -ExecutionPolicy Bypass -File contrib\windows\Register-HealthAlertsTask.ps1
 ```
+
+`Register-HealthAlertsTask.ps1` adds the job that sends alerts to your phone, every 10 minutes ([HEALTH.md](../../docs/HEALTH.md)). Without
+it, problems only show on the dashboard.
 
 The nightly digest also writes Slowed / Sped Up / Nightcore and your activity tags into the Genre field, but only after you
 have written them once by hand (`python -m sonomill.audio.tempo_tags --apply`, then `python -m sonomill.tags.activity_tags --apply`). Until then each night
