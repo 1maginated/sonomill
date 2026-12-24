@@ -668,7 +668,10 @@ with any check still to run on the server named.
       when one breaks Sonomill. (Should) **Built** (24 Dec): `sonomill/settings/ndserver.py` and `pages/navidromesettings.js`,
       with the plugin on the same page. Still to check against a real Navidrome **[PC]**: that `/api/config` answers in the
       shape we read, and that every link opens its page in Docker, on a sub-path and through Tailscale.
-    - 78h. Library: Navidrome's libraries, scan now, missing files. (Should)
+    - 78h. Library: Navidrome's libraries, scan now, missing files. (Should) **Built** (24 Dec): Settings > Library starts a scan,
+      renames libraries, sets what new accounts get and adds a folder; Library > File check lists missing files
+      (`sonomill/settings/ndlibrary.py`). Moving a library stays in Navidrome, because a wrong folder makes every song in it
+      look gone. Still to check against a real Navidrome **[PC]**.
     - 78i. People: name, email, admin, and each person's apps with their bitrate. (Should)
     - 78j. Listener page: my apps and their keys, Jellyfin code, sending plays to Last.fm or ListenBrainz **[PC]**. (Could)
     - 78k. Radio stations, and share links while sharing is on. (Could)

@@ -19,6 +19,7 @@ import { mount as updateSettings } from './updatesettings.js';
 import { mount as setupGuide } from './setupguide.js';
 import { mount as startupSettings } from './startupsettings.js';
 import { mount as navidromeSettings } from './navidromesettings.js';
+import { mount as librarySettings } from './librarysettings.js';
 import { mount as settingsMenu } from './settingsmenu.js';
 
 function modules(root) {
@@ -170,6 +171,7 @@ export function mount(root, ctx) {
   if (t === 'setup') return setupGuide(root);          // 15 Dec 2026: Settings > Get started (pages/setupguide.js, roadmap 44c)
   if (t === 'updates') return updateSettings(root);    // 14 Dec 2026: Settings > Updates (pages/updatesettings.js, roadmap 29)
   if (t === 'startup') return startupSettings(root);   // 20 Dec 2026: Settings > Startup (pages/startupsettings.js, roadmap 64)
+  if (t === 'library') return librarySettings(root);     // 24 Dec 2026 (roadmap 78h): Navidrome's scan and libraries
   if (t === 'navidrome') return navidromeSettings(root);     // 24 Dec 2026 (roadmap 78g): the plugin, links into Navidrome and its server settings
   if (t === 'server') {
     let dispose = null, gone = false;
