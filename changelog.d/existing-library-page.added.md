@@ -1,2 +1,0 @@
-- The guide for people who already have a music library is now a page on the website (Guides > Sonomill with an existing library), with a table of what works by file type, the two ways to set it up and how to undo the tags Sonomill writes. The home page's "Already have a music library?" buttons, its FAQ answer, the guides list, the README and llms.txt now point to it.
-- On phones, the guides' menu now wraps onto a second row instead of hiding links off the side.

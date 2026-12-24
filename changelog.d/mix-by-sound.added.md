@@ -1,1 +1,0 @@
-- Library > Recognise: "Songs inside your mixes" listens to the parts of a long YouTube mix that have no name, such as "Track 3" or a mix without chapters, and names the songs by their sound. They then count toward your taste and can come up in Discovery, like the chapters that have names. It needs fpcalc and your AcoustID keys, and changes no song. (roadmap 48i step 4)

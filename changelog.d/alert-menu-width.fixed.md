@@ -1,1 +1,0 @@
-- Settings > Alerts: the level menus are as wide as their longest choice, so "Usual (warnings and problems)" no longer gets cut off.

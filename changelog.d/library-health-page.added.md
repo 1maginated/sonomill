@@ -1,1 +1,0 @@
-- Library > File check: a new page with the library health counts and lists, Scan now, and Ignore or Show again per item. It only reads your music.

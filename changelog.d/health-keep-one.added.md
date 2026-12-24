@@ -1,1 +1,0 @@
-- Library > File check can now fix copies of the same audio: pick the copy to keep and, after a question, the others move out of the library to a duplicates quarantine next to it. Recent fixes on the same page puts them back with Undo. Sonomill's own songs never move, and each file is checked again before it does.

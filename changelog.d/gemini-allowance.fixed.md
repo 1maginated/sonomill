@@ -1,3 +1,0 @@
-- AI services: when a hosted service asks for a short break and refuses once more after it, genre tagging and the cover checks now wait a second time instead of giving the service up for that run.
-- AI services: a used-up free allowance now reads as "today's allowance is used up", with the service's own number when it gives one, not as "too many requests". Google's is asked again when its own day starts (midnight Pacific time) instead of staying stopped for most of the next day.
-- Settings > AI models: a Test that gets an answer now ends a "Stopped for today", for example after you entered a new key.

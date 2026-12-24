@@ -1,1 +1,0 @@
-- Settings > Storage & backups lets you choose the drive and folder your backups go to. It used to send you to Services & keys to type it.

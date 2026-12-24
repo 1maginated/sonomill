@@ -1,3 +1,0 @@
-- Listener page, light mode: headings that sit straight on a dark wallpaper, like "Made for you" and "Mixes", are easy to read now. They turn white, and the picture keeps its own colours instead of getting a grey wash. On a bright picture they stay dark. It works for the built-in wallpapers and your own picture, and a phone goes by the part of the picture it shows.
-- Dark mode: a bright wallpaper is dimmed a little more, so the light headings on it read too.
-- Small grey text on the cards is darker when a wallpaper is on.

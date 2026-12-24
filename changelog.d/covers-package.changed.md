@@ -1,1 +1,0 @@
-- The cover pipeline (AI covers, the router, vision checks and their helpers) moved from the app folder's root into `sonomill/covers/`. `cover_ai.py` still works by its old name; the scheduler and dashboard now run `python -m sonomill.covers.<name>`.

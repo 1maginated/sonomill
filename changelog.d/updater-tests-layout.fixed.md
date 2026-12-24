@@ -1,1 +1,0 @@
-- The updater tests now pin the install layout, so they pass inside the Docker test stack as well as on a PC.

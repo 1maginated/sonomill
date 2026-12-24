@@ -1,1 +1,0 @@
-- Get started now shows whether your second computer (the Worker) is connected, switched off or not reachable, next to its "Later" line, using the same check as Home.

@@ -1,1 +1,0 @@
-- Song vectors (used by similar songs and the mixes) now cover FLAC, Ogg, Opus and M4A songs and the rest of your library, not only Sonomill's own MP3s. Sonomill's own songs are done first.

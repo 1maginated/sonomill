@@ -1,1 +1,0 @@
-- Library > Recognise keeps working in 2027: from 1 January AcoustID answers only when your own user key is sent next to the application key. Settings > Services & keys has a new "AcoustID user key" row (free, one page to copy it from), the Recognise page says when it's missing, and a refused key now stops a scan at once with AcoustID's reason.

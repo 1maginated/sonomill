@@ -1,2 +1,0 @@
-- Discovery on the listener page: songs you said "Not for me" to are now listed on the card, each with Take back, until the weekly check, whose day it names. Before, Undo was there for a few seconds only.
-- Pressing Keep, Not for me or Undo on a Discovery pick no longer closes the "Show all" list or moves the page.
