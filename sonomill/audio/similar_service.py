@@ -32,6 +32,8 @@ import time
 
 import numpy as np
 
+from sonomill.audio import similar_parts
+
 KINDS = ("track", "album", "artist", "sonic_similar", "sonic_path")
 DEFAULT_COUNT = 20
 MAX_COUNT = 100
@@ -46,9 +48,10 @@ class Snapshot:
     bpm     {song key: tempo}
     songs   {navidrome id: (song key, library id, album id, artist id, title lower, artist lower)}
     by_key  {(library id, song key): navidrome id}
+    facts   what the extra parts of similar_parts.py know, by library; None while all of them are off
     """
 
-    def __init__(self, keys, mat, bpm=None, songs=None, note=""):
+    def __init__(self, keys, mat, bpm=None, songs=None, note="", facts=None):
         self.keys = list(keys)
         self.mat = np.asarray(mat, dtype=np.float32) if len(self.keys) else np.zeros((0, 1), dtype=np.float32)
         self.pos = {k: i for i, k in enumerate(self.keys)}
@@ -57,7 +60,7 @@ class Snapshot:
         self.by_key = {}
         for nid, row in self.songs.items():
             self.by_key.setdefault((row[1], row[0]), nid)
-        self.note = note
+        self.note, self.facts = note, facts
         self.loaded = time.time()
 
 
@@ -69,11 +72,10 @@ def blend(ids, mats, weights):
     return X / (np.linalg.norm(X, axis=1, keepdims=True) + 1e-9)
 
 
-def _tempo_ok(a, b):
-    if not a or not b:
-        return True
+def _tempo_fits(a, b):
+    """Which tempos in the array b go with the tempo a: the same, double or half, within 12%. 0 = not known, which goes with any."""
     r = b / a
-    return any(abs(r - t) / t <= 0.12 for t in (1.0, 2.0, 0.5))
+    return (b == 0) | np.any([np.abs(r - t) / t <= 0.12 for t in (1.0, 2.0, 0.5)], axis=0)
 
 
 def _count(req):
@@ -135,43 +137,51 @@ def _score(s):
     return round(float(min(1.0, max(0.01, s))), 4)
 
 
-def _order(snap, v, rows, skip, n, tempo=None):
+def _order(snap, v, rows, skip, n, tempo=None, use=None):
     """(sound score of every vector row, [rows nearest to v first]) among rows, leaving out skip. The songs with another tempo
-    are dropped when at least n have a matching one."""
+    are dropped when at least n have a matching one. use: the extra parts (similar_parts.Use), None = sound and tempo alone."""
     s = snap.mat @ v
-    order = [int(r) for r in np.argsort(-s) if int(r) in rows and rows[int(r)] not in skip]
+    keep = np.zeros(len(snap.keys), dtype=bool)
+    keep[list(rows)] = True
+    for nid in skip:
+        r = snap.pos.get(snap.songs[nid][0]) if nid in snap.songs else None
+        if r is not None and rows.get(r) == nid:
+            keep[r] = False
+    order = np.argsort(-(use.lift(s) if use else s))
+    order = order[keep[order]]
     if tempo:
-        ok = [r for r in order if _tempo_ok(tempo, snap.bpm.get(snap.keys[r]))]
+        ok = order[_tempo_fits(tempo, np.array([snap.bpm.get(k) or 0.0 for k in snap.keys]))[order]]
         if len(ok) >= n:
             order = ok
-    return s, order
+    return s, use.arrange(order, n) if use else order.tolist()
 
 
-def ranking(snap, nid, rows, n=DEFAULT_COUNT):
+def ranking(snap, nid, rows, n=DEFAULT_COUNT, use=None):
     """Every song of the library in the order Instant Mix would pick them for one song: [vector row]. Songs the tempo filter
     drops come last. [] when the song has no vector. For similar_score.py, which measures the order."""
     v = _vec(snap, [nid])
     if v is None:
         return []
-    _s, order = _order(snap, v, rows, {nid}, n, snap.bpm.get(snap.songs[nid][0]))
+    _s, order = _order(snap, v, rows, {nid}, n, snap.bpm.get(snap.songs[nid][0]), use)
     if len(order) < len(rows) - 1:
         have = set(order)
-        order += [r for r in _order(snap, v, rows, {nid}, n)[1] if r not in have]
+        order += [r for r in _order(snap, v, rows, {nid}, n, use=use)[1] if r not in have]
     return order
 
 
-def _nearest(snap, v, rows, skip, n, tempo=None, cap=None):
+def _nearest(snap, v, rows, skip, n, tempo=None, cap=None, use=None):
     """[(navidrome id, score)] nearest to v among rows, leaving out skip; tempo filter when enough songs pass it;
     cap = (set of ids, most of them) limits how many come from one set."""
-    s, order = _order(snap, v, rows, skip, n, tempo)
-    out, capped = [], 0
+    s, order = _order(snap, v, rows, skip, n, tempo, use)
+    out, capped, top = [], 0, 1.0
     for r in order:
         nid = rows[r]
         if cap and nid in cap[0]:
             if capped >= cap[1]:
                 continue
             capped += 1
-        out.append((nid, _score(s[r])))
+        top = min(top, _score(s[r])) if use else _score(s[r])       # a player may sort by it: never higher than the song before
+        out.append((nid, top))
         if len(out) >= n:
             break
     return out
@@ -207,6 +217,10 @@ def answer(req, snap):
     if v is None:
         return {"songs": []}
     rows = _in_library(snap, lib)
+    use = None
+    if snap.facts and similar_parts.ON:
+        starts = [snap.pos[snap.songs[i][0]] for i in seeds if snap.songs[i][0] in snap.pos]
+        use = similar_parts.Use(snap.facts(lib, rows), similar_parts.ON, starts, own=kind == "artist")
     tempo = snap.bpm.get(snap.songs[seeds[0]][0]) if kind in ("track", "sonic_similar") else None
     if kind == "sonic_path":
         ends, end_lib = _seeds(snap, "track", req.get("end"))
@@ -217,9 +231,9 @@ def answer(req, snap):
             return {"songs": []}
         found = _path(snap, v, w, rows, set(seeds) | set(ends), n)
     elif kind == "artist":
-        found = _nearest(snap, v, rows, set(), n, cap=(set(seeds), max(1, int(n * ARTIST_SHARE))))
+        found = _nearest(snap, v, rows, set(), n, cap=(set(seeds), max(1, int(n * ARTIST_SHARE))), use=use)
     else:
-        found = _nearest(snap, v, rows, set(seeds), n, tempo=tempo)
+        found = _nearest(snap, v, rows, set(seeds), n, tempo=tempo, use=use)
     return {"songs": [{"id": nid, "similarity": s} for nid, s in found]}
 
 
@@ -249,7 +263,10 @@ def load_snapshot():
     for nid, path, lib, alb, art, title, artist in rows:
         songs[str(nid)] = (songkey.of(path or ""), lib, str(alb or ""), str(art or ""), (title or "").strip().lower(),
                            (artist or "").strip().lower())
-    return Snapshot(ids, mat, bpm, songs, note)
+    snap = Snapshot(ids, mat, bpm, songs, note)
+    if similar_parts.ON:
+        snap.facts = similar_parts.load(snap)
+    return snap
 
 
 class Index:

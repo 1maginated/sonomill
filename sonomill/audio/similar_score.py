@@ -16,6 +16,11 @@ the comparison is sure of it (compare()).
 Left out: pairs that stood together in one of Sonomill's own mixes that day or the day before. Sonomill put those side by side,
 by sound, so they would praise the picks for the picks.
 
+Step 2 (24 Dec 2026) tries the extra parts of similar_parts.py (genre, slowed with slowed, fewer repeats of one artist, ...) one at
+a time beside today's order, and says how many points each gains and how sure that is. What a part knows of your habits always comes
+from the days before the one it is scored on. With this many tries one can look good by luck, so the parts worth having are also
+picked on half of the days and scored on the other half.
+
     python -m sonomill.audio.similar_score [--days 30] [--uid u2] [--json]
 """
 import sonomill.audio  # noqa: F401  (puts the app folder on the import path)
@@ -25,11 +30,12 @@ import json
 import sys
 import time
 from collections import Counter, defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import numpy as np
 
-from sonomill.audio import similar_service as service
+from sonomill.audio import similar_parts, similar_service as service
+from sonomill.listening import skipdata
 
 DAY = 86400
 SITTING = 30 * 60           # a longer pause than this ends a sitting
@@ -37,6 +43,8 @@ AFTER = 5                   # the next songs that count for a song
 TOP = 20                    # what a player asks for
 DRAWS = 2000
 ENOUGH = 200                # fewer pairs than this and the score is only a hint
+SURE, FAIR, LOSS = 99, 95, 10   # percent: a part is picked when a gain is this sure; all of them together may be FAIR; at LOSS it costs something
+TRIES = tuple((p, s) for p in similar_parts.LIFTS for s in (similar_parts.SOME, similar_parts.MORE)) + tuple((p, 1.0) for p in similar_parts.LISTS)
 
 
 def pairs(events, start, made=()):
@@ -70,13 +78,12 @@ def pairs(events, start, made=()):
 def places(found, order_of, size):
     """[(day, song, place of the next song, finished it)]: place 0 = top of the order, 1 = the end. order_of(song, day) -> {song:
     position} (or None), over `size` songs."""
-    out, orders = [], {}
+    out, after = [], defaultdict(list)
     for day, a, b, done in found:
-        if (a, day) not in orders:
-            orders[(a, day)] = order_of(a, day)
-        pos = orders[(a, day)]
-        if pos and b in pos:
-            out.append((day, a, pos[b] / max(1, size - 2), done))
+        after[(day, a)].append((b, done))
+    for (day, a), nexts in after.items():               # one order at a time: a whole library's order is big
+        pos = order_of(a, day) or {}
+        out += [(day, a, pos[b] / max(1, size - 2), done) for b, done in nexts if b in pos]
     return out
 
 
@@ -144,14 +151,81 @@ def home(snap, songs):
     return service._in_library(snap, libs.most_common(1)[0][0]) if libs else {}
 
 
-def picks(snap, rows):
-    """order_of for places(): the order Instant Mix uses today."""
+def picks(snap, rows, parts=(), facts=None, habits=None):
+    """order_of for places(): the order Instant Mix uses today, or with some of similar_parts.py's parts."""
     of = {snap.keys[r]: nid for r, nid in rows.items()}
 
-    def order_of(song, _day):
+    def order_of(song, day):
         nid = of.get(song)
-        return {snap.keys[r]: n for n, r in enumerate(service.ranking(snap, nid, rows))} if nid else None
+        if not nid:
+            return None
+        use = similar_parts.Use(facts, parts, [snap.pos[song]], habits and habits.before(song, day, parts)) if parts else None
+        return {snap.keys[r]: n for n, r in enumerate(service.ranking(snap, nid, rows, use=use))}
     return order_of
+
+
+class Habits:
+    """What one listener played and skipped together, and skips a lot, as known on the morning of a day."""
+
+    def __init__(self, events, made=()):
+        self.events, self.with_, self._skips = events, defaultdict(list), {}
+        for day, a, b, done in pairs(events, 0, made)[0]:
+            self.with_[a].append((day, b, 1 if done else -1))
+            if done:
+                self.with_[b].append((day, a, 1))
+
+    def before(self, song, day, parts):
+        out, names = {}, {p for p, _s in parts}
+        if "together" in names:
+            net = Counter()
+            for d, other, n in self.with_.get(song, ()):
+                if d < day:
+                    net[other] += n
+            out["together"] = {song: net}
+        if "skips" in names:
+            if day not in self._skips:
+                morning = datetime.fromordinal(day).timestamp()
+                self._skips[day] = skipdata.net_dislikes([e for e in self.events if e["t"] < morning], morning)
+            out["skips"] = self._skips[day]
+        return out
+
+
+def helps(gain, sure=SURE):
+    """Is a result of compare() worth having: a sure gain in at least one of the three scores, and no likely loss in any?"""
+    got = [g for g in gain.values() if g]
+    return any(points > 0 and chance >= sure for points, chance in got) and not any(chance <= LOSS for _p, chance in got)
+
+
+def choose(tried, today, size, days=None):
+    """The parts that help, each in the strength that gains most: ((part, strength), ...). days: look at these days only."""
+    only = lambda rows: rows if days is None else [r for r in rows if r[0] in days]  # noqa: E731
+    best, base = {}, only(today)
+    for (name, strength), rows in tried.items():
+        gain = compare(only(rows), base, size)
+        if helps(gain) and (name not in best or gain["next"][0] > best[name][0]):
+            best[name] = (gain["next"][0], strength)
+    return tuple((name, strength) for name, (_g, strength) in best.items())
+
+
+def try_parts(found, today, snap, rows, facts, habits, tell=lambda _s: None):
+    """Every part on its own beside today's order, and whether the best of them together hold up on days they weren't picked from."""
+    size, tried = len(rows), {}
+    run = lambda pairs_, parts: places(pairs_, picks(snap, rows, parts, facts, habits), size)  # noqa: E731
+    for part in TRIES:
+        tell("trying " + name_of(part))
+        tried[part] = run(found, (part,))
+    days, held_up = sorted({r[0] for r in today}), []
+    for half, other in ((days[::2], days[1::2]), (days[1::2], days[::2])):
+        half, parts = set(half), choose(tried, today, size, set(other))
+        held_up += run([p for p in found if p[0] in half], parts) if parts else [r for r in today if r[0] in half]
+    chosen, check = choose(tried, today, size), compare(held_up, today, size)
+    return {"tries": [dict(part=p, strength=s, **compare(r, today, size)) for (p, s), r in tried.items()],
+            "known": facts.known(), "chosen": chosen, "check": check, "worth_it": bool(chosen) and helps(check, FAIR)}
+
+
+def name_of(part):
+    name, strength = part
+    return name if name in similar_parts.LISTS else "%s, %s" % (name, "strong" if strength == similar_parts.MORE else "light")
 
 
 def most_played(events, snap, rows):
@@ -196,14 +270,20 @@ def own_mixes(uid=None):
     return out
 
 
-def measure(events, snap, days=30, now=None, made=()):
+def measure(events, snap, days=30, now=None, made=(), facts_of=None, tell=lambda _s: None):
+    """facts_of: similar_parts.load(snap), to try the extra parts too."""
     found, left = pairs(events, (now or time.time()) - days * DAY, made)
     rows = home(snap, {e["id"] for e in events})
     size = len(rows)
     today = places(found, picks(snap, rows), size)
     plays = places(found, most_played(events, snap, rows), size)
     known = min((d for d, _s in made), default=None)
-    return {"mixes_since": known and known.isoformat(), "days": days, "library": size, "vectors": snap.note, "left_out": left, "picks": score(today, size), "most_played": score(plays, size)}
+    parts = None
+    if facts_of and today:
+        tell("reading what is known about the songs")
+        parts = try_parts(found, today, snap, rows, facts_of(snap.songs[next(iter(rows.values()))][1], rows), Habits(events, made), tell)
+    return {"mixes_since": known and known.isoformat(), "days": days, "library": size, "vectors": snap.note, "left_out": left,
+            "picks": score(today, size), "most_played": score(plays, size), "parts": parts}
 
 
 def words(r):
@@ -222,17 +302,35 @@ def words(r):
            "%-34s %-20s %-20s %s" % ("finished over skipped", show(p["skips"]), show(m["skips"]), "50 (%d comparisons)" % p["comparisons"])]
     if min(p["pairs"], p["comparisons"]) < ENOUGH:
         out += ["", "Fewer than %d pairs or comparisons: take it as a hint." % ENOUGH]
-    return "\n".join(out)
+    return "\n".join(out + (words_of_parts(r["parts"]) if r["parts"] else []))
+
+
+def words_of_parts(t):
+    show = lambda g: "%-18s" % ("-" if g is None else "%+5.1f (%d%%)" % g)  # noqa: E731
+    line = lambda name, g: ("%-26s" % name + " ".join(show(g[k]) for k in ("next", "top", "skips"))).rstrip()  # noqa: E731
+    n = t["known"]
+    out = ["", "Known about the %d songs: a genre for %d, sung or instrumental for %d; %d are slowed or sped up." % (
+               n["songs"], n["genre"], n["voice"], n["slowed or sped up"]),
+           "One part at a time, beside Instant Mix today: points gained, and how likely it is a real gain (50% = no difference).",
+           "%-26s%-18s %-18s %s" % ("", "next songs", "in the first %d" % TOP, "finished over skipped")]
+    out += [line(name_of((x["part"], x["strength"])), x) for x in t["tries"]]
+    out += ["", line("picked on other days", t["check"]) + "   (the parts that helped on half of the days, scored on the other half)", ""]
+    chosen = "; ".join(name_of(p) for p in t["chosen"])
+    if t["worth_it"]:
+        return out + ["Worth switching on: %s." % chosen]
+    return out + ["Nothing to switch on yet." + (" These looked good, but didn't hold up on other days: %s." % chosen if chosen else "")]
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--days", type=int, default=30, help="how far back (default 30, as long as Sonomill remembers its own mixes)")
     ap.add_argument("--uid", default=None, help="a listener's id (default: the owner)")
+    ap.add_argument("--today-only", action="store_true", help="only the score of today's picks, without trying the extra parts")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
-    from sonomill.listening import skipdata
-    r = measure(skipdata.events(a.uid), service.load_snapshot(), a.days, made=own_mixes(a.uid))
+    snap = service.load_snapshot()
+    r = measure(skipdata.events(a.uid), snap, a.days, made=own_mixes(a.uid), facts_of=None if a.today_only else similar_parts.load(snap),
+                tell=lambda s: print("  " + s, file=sys.stderr, flush=True))
     print(json.dumps(r, indent=1) if a.json else words(r))
     return 0 if r["picks"]["pairs"] else 1
 
