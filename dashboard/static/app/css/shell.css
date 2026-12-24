@@ -35,7 +35,8 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events
 .brand .logo svg { display: block; }
 .brand b { display: flex; color: var(--ink); }
 .brand b svg { display: block; }
-.grp { font-size: var(--fs-caption); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-meta); padding: var(--s3) var(--s3) var(--s1); }
+/* headings read as they are written, never in capitals (owner, 24 Dec 2026); size, weight and colour set them apart */
+.grp { font-size: var(--fs-caption); font-weight: 700; color: var(--text-meta); padding: var(--s3) var(--s3) var(--s1); }
 .nav { display: flex; flex-direction: column; gap: var(--s1); }
 .nav a, .nav button.navrow {
   position: relative; display: flex; align-items: center; gap: var(--s3); width: 100%;

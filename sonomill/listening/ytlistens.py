@@ -222,6 +222,26 @@ def plays(now=None, data=DATA, uid=None):
         return []
 
 
+def unmatched_plays(now=None, data=DATA, uid=None):
+    """[(time, video id)] of one user's browser listens to songs that aren't in the library (24 Dec 2026, roadmap 79a: Discovery
+    may start from them). A song inside a longer video has no video of its own and is left out. [] on any problem."""
+    if not ENABLED:
+        return []
+    try:
+        now = now if now is not None else datetime.now(timezone.utc).timestamp()
+        from sonomill.core import users
+        rows = read_listens(data, uid=uid or users.current())
+        chapters = chapter_videos(rows)
+        out = set()
+        for r in match(rows, chapters=chapters)[1]:
+            m = VID.search(r.get("origin_url") or "")
+            if m and m.group(1) not in chapters and r["listened_at"] <= now:
+                out.add((r["listened_at"], m.group(1)))
+        return sorted(out)
+    except Exception:
+        return []
+
+
 def candidates(unmatched, chapters=None):
     """Discovery candidates from unmatched listens. chapters: {video id} of chaptered videos (chapter_videos() of all
     listens; None = worked out from `unmatched`). 30 Nov 2026: each chapter of such a video is its own candidate, with

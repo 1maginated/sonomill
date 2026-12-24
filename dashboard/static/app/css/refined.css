@@ -67,7 +67,8 @@
 .subnav a[aria-current="true"] { color: var(--text); background: var(--surface-2); font-weight: 700; }
 @media (pointer: coarse) { .subnav a { min-height: 44px; } }
 /* 24 Dec 2026 (roadmap 86): the count beside a section, and on the button that stands in for the tab row when the sections have
-   headings (secbtn). The headings are the sidebar's own .grp */
+   headings (secbtn). The headings are the sidebar's own .grp, in full ink here because the rows under them are grey */
+.subnav .grp { color: var(--text); }
 .subnav .end { margin-left: auto; }
 .seg .badge, .secbtn .badge { margin-left: var(--s2); }
 /* the full sidebar shows the sections, so the tab row under the title steps aside; the icon rail and the drawer keep it */
@@ -110,7 +111,7 @@
 
 /* ---------- Settings, All settings (9 Dec 2026): an index of every setting, wherever it lives ---------- */
 .sx-index { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; }
-.sx-gt { font-size: var(--fs-caption); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.sx-gt { font-size: var(--fs-small); font-weight: 700; color: var(--text-2); }
 .sx-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .sx-row {
   display: flex; align-items: center; gap: var(--s3); min-height: 44px; padding: var(--s2) var(--s3); margin: 0 calc(-1 * var(--s3));
