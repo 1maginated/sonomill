@@ -32,7 +32,7 @@ export const PAGES = {
     // to when it was opened some other way: SCREEN_ROW in sonomill/settings/menu.py, tests/test_settings_menu.py keeps them the same.
     menu: true,
     tabs: [{ id: 'menu', title: 'Settings' },
-      { id: 'setup', title: 'Get started', row: 'system' }, { id: 'config', title: 'Appearance', row: 'appearance' }, { id: 'server', title: 'Server config', row: 'system' },
+      { id: 'setup', title: 'Get started', row: 'system' }, { id: 'sources', title: 'Music sources', row: 'sources' }, { id: 'config', title: 'Appearance', row: 'appearance' }, { id: 'server', title: 'Server config', row: 'system' },
       { id: 'covers', title: 'Covers', row: 'covers' }, { id: 'worker', title: 'Worker', row: 'ai' }, { id: 'schedule', title: 'Schedule', row: 'system' },
       { id: 'storage', title: 'Storage and backups', row: 'storage' }, { id: 'lyrics', title: 'Lyrics', row: 'lyrics' }, { id: 'connect', title: 'Connections', row: 'connections' },
       { id: 'people', title: 'People', row: 'people' }, { id: 'security', title: 'Sign-in and security', row: 'security' },
@@ -119,6 +119,7 @@ const SHOWN = {
   bridge: ['#/settings/bridge', 'Settings, Navidrome plugin'],
   setup: ['#/settings/setup', 'Settings, Get started'],
   settings_menu: ['#/settings', 'Settings'],
+  music_sources: ['#/settings/sources', 'Settings, Music sources'],
   storage_settings: ['#/settings/storage', 'Settings, Storage and backups'],
   model_presets: ['#/settings/models', 'Settings, AI models'],
   sound_data: ['#/settings/models', 'Settings, AI models'],

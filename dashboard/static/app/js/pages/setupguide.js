@@ -79,7 +79,7 @@ function stepHtml(s, n, st, steps) {
   // 22 Dec 2026 (from the fresh-install test): first a topic, then a test, then "I got the test"
   if (s.id === 'alerts' && open && s.can_test) acts.push(`<button type="button" class="btn sm${s.tested ? '' : ' pri'}" data-test-alert>${s.tested ? 'Send it again' : 'Send a test'}</button>`);
   if (s.id === 'alerts' && open && s.tested && !st.alert_seen) acts.push('<button type="button" class="btn sm" data-do="alert_seen">I got the test</button>');
-  if (s.id === 'sync' && s.youtube) acts.push('<a class="btn sm" data-guide-open href="#/settings/keys">YouTube cookies</a>');
+  if (s.id === 'sync' && s.youtube) acts.push('<a class="btn sm" data-guide-open href="#/settings/sources">YouTube sign-in</a>');
   // 23 Dec 2026 (roadmap 81): the steps are on the listener page, the same card every listener has
   const own = s.id === 'browser' && open && s.page ? `<a class="btn pri sm" data-guide-open href="${esc(s.page)}" target="_blank" rel="noreferrer">${icon('external-link')}Set it up</a>` : '';
   if (own) acts.push(own);

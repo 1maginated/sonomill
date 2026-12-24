@@ -179,7 +179,7 @@ COOKIE_SETTINGS = {
                            "what": "Optional cookies.txt for SoundCloud (Go+ or private links you can play).",
                            "get_url": "https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp"},
     "bandcamp_cookies": {"label": "Bandcamp cookies", "path": ("sources", "bandcamp_cookies"),
-                         "what": "bandcampsync's cookies.txt, only for downloading albums you bought (sources.bandcamp_purchases).",
+                         "what": "bandcampsync's cookies.txt, only for downloading albums you bought.",
                          "get_url": "https://github.com/meeb/bandcampsync#usage"},
 }
 

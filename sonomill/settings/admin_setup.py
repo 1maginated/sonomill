@@ -375,7 +375,7 @@ def _check(sid, f, st):
     if sid == "sync":
         # 21 Dec 2026 (onboarding testing, 2): say why the sync stops, and when it had to read without the browser's cookies
         ck = ("%s's cookies couldn't be read, so Sonomill reads without them. Private playlists need a cookies setting in "
-              "Services and keys (YouTube cookies)." % str(f["cookie_note"]).capitalize()) if f.get("cookie_note") else ""
+              "Settings > Music sources." % str(f["cookie_note"]).capitalize()) if f.get("cookie_note") else ""
         now = f.get("sync") or {}
         mine = bool(f.get("songs") and f.get("playlist_link") and f.get("synced") is False)      # songs, but none from the sync
         if mine:

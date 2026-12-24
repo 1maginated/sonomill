@@ -33,7 +33,7 @@ function personCard(p, d) {
     <div class="kpi"><b>${p.sources.filter(s => s.has_link).length}/${p.sources.length}</b><span>sources linked</span><i>${p.owner ? 'read with your cookies' : 'no cookies'}</i></div></div>`;
   const health = p.health ? `<p class="calm-line lx-gap">${icon(p.health.level === 'warn' ? 'triangle-alert' : 'info')}${esc(p.health.text)}</p>` : '';
   // 22 Dec 2026 (from the fresh-install test): the playlist reads, but YouTube holds every download back
-  const yt = p.youtube ? `<p class="calm-line lx-gap">${icon('triangle-alert')}<span>${esc(p.youtube)} <a href="#/settings/keys">Open Services and keys</a></span></p>` : '';
+  const yt = p.youtube ? `<p class="calm-line lx-gap">${icon('triangle-alert')}<span>${esc(p.youtube)} <a href="#/settings/sources">Open Music sources</a></span></p>` : '';
   // 21 Nov 2026: a listener can have several YouTube playlists; each row has its own buttons, and the form below adds one
   // 3 Dec 2026: the owner can change main and Gym playlist links here; sync.ps1 still performs their scheduled reads.
   const srcBtns = s => `<td data-h="">

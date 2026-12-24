@@ -26,7 +26,7 @@ FILES = {"settings/covers": "coversettings", "settings/lyrics": "lyricssettings"
          "settings/schedule": "schedulesettings automations", "settings/storage": "storagesettings", "settings/connect": "exposuresettings exposureform",
          "settings/alerts": "alertsettings", "settings/keys": "keys", "settings/updates": "updatesettings", "settings/startup": "startupsettings",
          "settings/server": "serverconfig", "settings/bridge": "bridgesettings", "settings/models": "modelsettings", "settings/config": "settings",
-         "settings/setup": "setupguide", "listeners/people": "listeners", "listeners/add": "listeners", "settings/people": "peoplesettings",
+         "settings/setup": "setupguide", "settings/sources": "sourcesettings", "listeners/people": "listeners", "listeners/add": "listeners", "settings/people": "peoplesettings",
          "listeners/collections": "collections", "settings/security": "securitysettings exposureform", "library/tagging": "library tempotags",
          "library/names": "tidynames", "library/follow": "following", "library/tags": "activitytags", "library/playlist": "playlistbox",
          "library/health": "libraryhealth", "settings/access": "settings", "settings/modules": "settings",
@@ -132,7 +132,7 @@ class Values(unittest.TestCase):
 TYPED = {"Lidarr": "Lidarr address", "two-step": "Two-step sign-in for admins", "two step": "Two-step sign-in for admins", "2fa": "Two-step sign-in for admins",
          "time zone": "Time zone", "timezone": "Time zone", "wifi": "How people reach this server", "dark mode": "Theme",
          "reset password": "Reset somebody's password", "disk full": "Watch free space", "beta": "Update channel",
-         "bacup": None, "wallpaper": "Wallpaper", "audio format": "Audio format of downloads", "restart": "Restart Sonomill"}
+         "bacup": None, "wallpaper": "Wallpaper", "audio format": "Audio format from SoundCloud and Bandcamp", "restart": "Restart Sonomill"}
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")

@@ -44,10 +44,10 @@ class Rows(unittest.TestCase):
         at = {e["name"]: M.row_of(e) for e in C.entries()}
         self.assertEqual({n: at[n] for n in ("YouTube sign-in", "Two-step sign-in for admins", "Stay signed in for", "Backup location", "Lidarr address",
                                              "Phone alerts (ntfy) address", "Time zone", "Who can request songs", "Discovery looks on Bandcamp",
-                                             "Bandcamp downloads", "Pair a Worker", "Write tags into songs Sonomill didn't add")},
+                                             "Bandcamp", "Pair a Worker", "Write tags into songs Sonomill didn't add")},
                          {"YouTube sign-in": "sources", "Two-step sign-in for admins": "security", "Stay signed in for": "security", "Backup location": "storage",
                           "Lidarr address": "services", "Phone alerts (ntfy) address": "notifications", "Time zone": "system", "Who can request songs": "people",
-                          "Discovery looks on Bandcamp": "mixes", "Bandcamp downloads": "sources", "Pair a Worker": "ai",
+                          "Discovery looks on Bandcamp": "mixes", "Bandcamp": "sources", "Pair a Worker": "ai",
                           "Write tags into songs Sonomill didn't add": "library"})
 
     def test_no_rule_is_left_over(self):
@@ -110,7 +110,7 @@ process.exit(0);
         d = self.app(["#/settings", "#/settings/all", "#/setup"] + ["#/settings/" + t for t in OLD_TABS])
         self.assertEqual(d["at"][:3], [{"page": "settings", "tab": ""}, {"page": "settings", "tab": ""}, {"page": "settings", "tab": "setup"}])
         self.assertEqual(d["at"][3:], [{"page": "settings", "tab": t} for t in OLD_TABS])
-        self.assertEqual([t["id"] for t in d["tabs"] if t["id"] not in ("people", "security")], ["menu"] + OLD_TABS)     # 78d added two
+        self.assertEqual([t["id"] for t in d["tabs"] if t["id"] not in ("people", "security", "sources")], ["menu"] + OLD_TABS)     # 78d and 78e added three
         self.assertEqual(d["sub"], "ai")
 
     def test_each_screen_goes_back_to_its_row(self):
@@ -138,7 +138,7 @@ class Reach(unittest.TestCase):
         """The owner once found Covers only by searching (9 Dec 2026): two taps from the menu reach every screen."""
         at = {"%s/%s" % (e["page"], e["tab"]) for e in C.entries()}
         want = {"settings/" + t for t in OLD_TABS} | {"library/tagging", "library/names", "library/health", "library/follow", "library/tags", "library/playlist",
-                                                      "listeners/people", "listeners/add", "listeners/collections", "settings/people", "settings/security",
+                                                      "listeners/people", "listeners/add", "listeners/collections", "settings/people", "settings/security", "settings/sources",
                                                       "system/backups", "system/machines", "system/ask"}
         self.assertEqual(want - at, set())
 

@@ -132,7 +132,7 @@ class GuidePage(unittest.TestCase):
         self.assertIn("Send it again<", h1)
         self.assertIn('data-do="alert_seen"', h1)
         next(s for s in d["steps"] if s["id"] == "sync")["youtube"] = True
-        self.assertIn('href="#/settings/keys">YouTube cookies<', self.html(d))
+        self.assertIn('href="#/settings/sources">YouTube sign-in<', self.html(d))
         h2 = self.html(status(st={"kept_password": 1, "alert_seen": 1}))
         self.assertNotIn('data-do="kept_password"', h2)
         self.assertNotIn('data-do="alert_seen"', h2)

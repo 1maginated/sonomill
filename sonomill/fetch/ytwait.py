@@ -133,9 +133,9 @@ def words(now=None):
     rest = b.get("until", 0) - now
     again = "Sonomill tries again %s." % (_in(rest) if rest > 0 else "at the next sync")
     if b["cookies"] and _setting().lower() not in ("", "none"):
-        fix = "If this keeps happening, check the YouTube cookies in Services and keys: they may be missing or have expired."
+        fix = "If this keeps happening, check the YouTube cookies in Settings > Music sources: they may be missing or have expired."
     else:
-        fix = "If this keeps happening, you can add YouTube cookies in Services and keys."
+        fix = "If this keeps happening, you can add YouTube cookies in Settings > Music sources."
     return ("YouTube wants this connection to sign in before it lets songs download, so new songs are waiting. %s %s Cookies are a "
             "full login to that account, and YouTube may restrict an account used for downloading, so don't use your main one."
             % (again, fix))
