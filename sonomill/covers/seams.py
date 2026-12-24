@@ -21,7 +21,7 @@ of an older painter's) and checked against the 20 of the first trial: see tests/
 that stand in for them.
 """
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 SIDE = 1024
 PIECE = 16                  # px of edge measured together
@@ -150,31 +150,77 @@ def _step(s, c):
 
 
 REACH, SHIFT = 220, 36      # mend(): px the change fades out over, and the most grey levels it changes
+THIN = 5                    # px each side of the join that took on some of the grey the painter started from
+SAME = 28.0                 # two sides further apart than this many grey levels show different things, not another tone
+
+
+def _even(v, sigma):
+    """v (n, channels) smoothed along the edge."""
+    reach = int(3 * sigma)
+    bell = np.exp(-0.5 * (np.arange(-reach, reach + 1) / sigma) ** 2)
+    bell /= bell.sum()
+    return np.stack([np.convolve(np.pad(v[:, k], reach, mode="edge"), bell, "valid") for k in range(v.shape[1])], 1)
+
+
+def _tone(part, c):
+    """The painted side (above row c) shifted to the picture's tone at the edge, fading out over REACH px."""
+    row = lambda lo, hi: np.median(part[max(0, lo):hi], 0)
+    out, inn = row(c - THIN - 9, c - THIN), row(c + THIN, c + THIN + 9)
+    slope = np.abs(out - row(c - THIN - 18, c - THIN - 9)).mean(1) + np.abs(inn - row(c + THIN + 9, c + THIN + 18)).mean(1)
+    d = inn - out
+    # where the two sides show different things, or something runs along the edge, the difference says nothing about tone
+    weight = np.exp(-(np.abs(d).mean(1) / SAME) ** 2 - (slope / 16.0) ** 2)[:, None]
+    total = _even(weight, 28)
+    shift = (_even(d * weight, 28) / np.maximum(total, 1e-3) * np.minimum(1, 2 * total)).clip(-SHIFT, SHIFT)
+    n = min(c, REACH)
+    fade = 0.5 + 0.5 * np.cos(np.pi * np.arange(n - 1, -1, -1) / n)
+    like = np.exp(-(np.abs(part[c - n:c] - out[None]).mean(2) / 60.0) ** 2)              # and only what has the edge's colour
+    new = part.copy()
+    new[c - n:c] += shift[None] * (fade[:, None] * like)[..., None]
+    return new
+
+
+def _thin_line(part, c):
+    """The few rows at the join, a little greyer than both sides, brought back to the tone of the rows beyond them."""
+    out, inn = part[max(0, c - THIN - 6):c - THIN].mean(0), part[c + THIN:c + THIN + 6].mean(0)
+    for r in range(c - THIN, c + THIN):
+        t = (r - (c - THIN) + 0.5) / (2 * THIN)
+        off = (1 - t) * out + t * inn - part[r]
+        weight = np.exp(-(np.abs(off).mean(1) / 30.0) ** 2)[:, None]
+        part[r] += (_even(off * weight, 8) / np.maximum(_even(weight, 8), 1e-3)).clip(-30, 30)
+    return part
+
+
+def _plain(part, c):
+    """A plain sky or backdrop that runs across the join: the painted part changes evenly from the picture's tone to its own
+    at the far side, not in a dark or light band. Anything with detail, or that differs along the edge, is left alone."""
+    if c < 60:
+        return part
+    near = part[:c + 24]
+    soft = np.asarray(Image.fromarray(near.clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(10)), np.float32)
+    lap = _detail(near)
+    if max(lap[:c - 8].mean(), lap[c + 8:].mean()) > 2.5 or np.percentile(soft.std(1).mean(1), 90) > 9:
+        return part
+    edge, far = np.median(near[c + 2:c + 14], 0).mean(0), near[:12].mean((0, 1))
+    t = (np.arange(c - 1, -1, -1) / c)[:, None]
+    part[:c] += (edge + (far - edge) * t - soft[:c].mean(1))[:, None]
+    return part
 
 
 def mend(img, box):
-    """Take a difference in tone out of the join: beside each edge the painted part is shifted to the picture's own tone,
-    piece by piece, fading out over REACH px. The picture isn't touched. Where the two sides show different things the
-    difference says nothing about tone, so it hardly counts there. An edge it doesn't help stays as it was."""
+    """Take what is left of the join out of a painted cover: a difference in tone, the thin greyish line of the start picture,
+    and a band across a plain sky. Only the painted side changes, and the picture's outermost THIN px a little. An edge it
+    doesn't help stays as it was."""
     a = np.asarray(img.convert("RGB"), np.float32).copy()
-    x = np.arange(-84, 85) / 28.0
-    bell = np.exp(-0.5 * x * x)
-    even = lambda v: np.convolve(np.pad(v, 84, mode="edge"), bell, "valid")
     for _name, pos, lo, hi, axis, inward in _edges(box):
         v = a if axis == 0 else a.transpose(1, 0, 2)
         v = v if inward > 0 else v[::-1]
         c = pos if inward > 0 else v.shape[0] - pos
         part = v[:, lo:hi]
-        d = np.median(part[c + 1:c + 9], 0) - np.median(part[c - 9:c - 1], 0)
-        weight = np.exp(-(np.abs(d).mean(1) / 45.0) ** 2)
-        total = np.maximum(even(weight), 1e-3)
-        d = np.stack([even(d[:, k] * weight) / total for k in range(3)], 1).clip(-SHIFT, SHIFT)
-        n = min(c, REACH)
-        fade = 0.5 + 0.5 * np.cos(np.pi * np.arange(n - 1, -1, -1) / n)
-        new = part.copy()
-        new[c - n:c] = (new[c - n:c] + d[None] * fade[:, None, None]).clip(0, 255)
-        if _step(new, c) < _step(part, c):
-            part[c - n:c] = new[c - n:c]                        # part is a view: this changes a
+        new = _thin_line(_tone(part, c), c).clip(0, 255)
+        if _step(new, c) < _step(part, c) and _line(new, c) <= _line(part, c):
+            part[:c + THIN] = new[:c + THIN]                    # part is a view: this changes a
+        part[:] = _plain(part.copy(), c).clip(0, 255)
     return Image.fromarray(a.round().astype(np.uint8))
 
 

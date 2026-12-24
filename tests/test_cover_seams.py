@@ -24,6 +24,7 @@ from sonomill.worker import free as worker_free  # noqa: E402
 
 NIGHT = datetime(2026, 12, 23, 2, 0)
 BOX = (0, 224, 1024, 800)                      # a 16:9 picture on the square canvas
+KEPT = (0, 224 + Z.THIN, 1024, 800 - Z.THIN)   # all of it that mend() never touches
 ROW = {"method": "ai_outpaint", "shape": "wide_title"}
 SEES = {"1": {"class_type": "VAEEncode", "inputs": {"i": "%IMAGE%", "p": "%PROMPT%"}},      # a graph whose model sees the canvas
         "2": {"class_type": "SetLatentNoiseMask", "inputs": {"m": "%MASK%", "s": "%SEED%"}}}
@@ -87,8 +88,37 @@ class MeasureTest(unittest.TestCase):
         off = Image.fromarray(a.clip(0, 255).astype(np.uint8))
         out = Z.mend(off, BOX)
         self.assertLess(Z.measure(out, BOX)["score"], Z.measure(off, BOX)["score"])
-        self.assertEqual(out.crop(BOX).tobytes(), off.crop(BOX).tobytes())
+        self.assertEqual(out.crop(KEPT).tobytes(), off.crop(KEPT).tobytes())
         self.assertEqual(out.crop((0, 0, 1024, 2)).tobytes(), off.crop((0, 0, 1024, 2)).tobytes())      # it fades out
+
+    def test_mend_takes_the_thin_grey_line_out(self):
+        """What a grey start leaves behind: a few rows on both sides of the join a little nearer to grey."""
+        a = np.asarray(scene(), np.float32) * 0.4                           # a dark picture, so grey shows as a light line
+        off = a.copy()
+        for r in range(220, 228):
+            off[r] += (Z.GREY - off[r]) * 0.25
+        off = Image.fromarray(off.astype(np.uint8))
+        out = np.asarray(Z.mend(off, BOX), np.float32)
+        level = lambda v: abs(v[221:227].mean() - (v[205:215].mean() + v[233:243].mean()) / 2)
+        self.assertGreater(level(np.asarray(off, np.float32)), 12)
+        self.assertLess(level(out), 3)
+
+    def test_mend_evens_out_a_band_in_a_plain_sky(self):
+        sky = np.full((1024, 1024, 3), 60, np.float32) + np.random.default_rng(1).normal(0, 0.5, (1024, 1024, 1))
+        sky[800:] = scene(1024, 224)
+        sky[:224] -= 30 * (1 - np.clip((np.arange(224) - 150) / 74, 0, 1))[:, None, None]          # dark, then a short ramp
+        out = np.asarray(Z.mend(Image.fromarray(sky.clip(0, 255).astype(np.uint8)), BOX), np.float32)[:224].mean((1, 2))
+        steps = -np.diff(out[::16])
+        self.assertLess(np.abs(steps).max(), 4)                             # it was 6 and more on the ramp
+        self.assertLess(out[0], 35)                                         # the far side keeps its own tone
+
+    def test_mend_does_not_colour_what_is_something_else(self):
+        """A bright thing ends at the edge beside a dark one: no glow in the dark one."""
+        a = np.full((1024, 1024, 3), 20, np.uint8)
+        a[224:800, :500] = (240, 20, 60)
+        a[:224, :500] = (225, 15, 50)
+        out = np.asarray(Z.mend(Image.fromarray(a), BOX), np.int16)
+        self.assertLess(np.abs(out[:200, 540:] - 20).max(), 6)
 
     def test_mend_leaves_a_good_join_alone(self):
         d = np.abs(np.asarray(Z.mend(scene(), BOX), np.int16) - np.asarray(scene(), np.int16))
@@ -165,6 +195,9 @@ class Base(unittest.TestCase):
             self.addCleanup(p.stop)
         S._cache["v"] = None
         self.addCleanup(S._cache.update, v=None)
+        words = mock.patch.object(P, "words", lambda _img: [])      # no text detector, whatever this computer has
+        words.start()
+        self.addCleanup(words.stop)
         S.save({"preset": "best", "ai_where": "local"})
         self.whole = scene()
         b = io.BytesIO()
@@ -199,7 +232,7 @@ class PaintTest(Base):
         self.assertNotIn("finish", note)
         self.assertEqual(comfy.seen[0].getpixel((500, 20)), (Z.GREY,) * 3)          # not a blurred copy of the picture
         self.assertTrue(comfy.graphs[0]["1"]["inputs"]["p"].startswith(A.GREY_PROMPT))
-        self.assertEqual(out.crop(BOX).tobytes(), self.whole.crop(BOX).tobytes())
+        self.assertEqual(out.crop(KEPT).tobytes(), self.whole.crop(KEPT).tobytes())
         self.assertLess(np.abs(np.asarray(out, np.int16) - np.asarray(self.whole, np.int16)).mean(), 3)
 
     def test_a_model_that_keeps_what_it_is_shown_is_tried_twice_and_flagged(self):
@@ -331,10 +364,86 @@ class PanelTest(Base):
         self.assertIsNone(P.find(framed))
         self.assertIsNone(P.find(on_blur((60, 0, 500, 720))))               # not in the middle
 
+    def word(self, size, seed=4):
+        """Something like lettering: black strokes on white."""
+        return scene(*size, seed).point(lambda v: 255 if v > 128 else 0)
+
     def test_a_title_outside_the_panel_stays(self):
         img = on_blur((380, 90, 900, 640))
-        img.paste(scene(300, 60, 4).point(lambda v: 255 if v > 128 else 0), (40, 300))
+        img.paste(self.word((300, 60)), (40, 300))
         self.assertIsNone(P.find(img))
+
+    def test_a_title_across_the_panels_edge_stays(self):
+        img = on_blur((420, 0, 860, 720))
+        img.paste(self.word((560, 40)), (360, 300))                          # 60 px out on both sides
+        self.assertIsNone(P.find(img))
+
+    def test_a_faint_title_the_text_detector_sees_stays(self):
+        img = on_blur((380, 90, 900, 640))
+        strokes = np.asarray(self.word((260, 50)).convert("L"), np.float32)[..., None] / 255
+        a = np.asarray(img, np.float32).copy()
+        a[655:705, 510:770] += 40 * strokes - 20
+        img = Image.fromarray(a.clip(0, 255).astype(np.uint8))
+        with mock.patch.object(P, "words", lambda _img: [(510, 655, 260, 50)]):
+            self.assertIsNone(P.find(img))
+        with mock.patch.object(P, "words", lambda _img: [(560, 300, 160, 50)]):          # a word inside the panel is no reason
+            self.near(P.find(img), (380, 90, 900, 640))
+        with mock.patch.object(P, "words", lambda _img: [(40, 300, 260, 90)]):           # nor the blurred copy of one
+            self.near(P.find(on_blur((380, 90, 900, 640))), (380, 90, 900, 640))
+
+    def test_a_line_across_the_panel_is_not_its_top(self):
+        for y in (110, 200):                                                 # like the bottom of a title inside the panel
+            img = on_blur((420, 0, 860, 720))
+            top = img.crop((420, 0, 860, y)).point(lambda v: v // 3)
+            img.paste(top, (420, 0))
+            got = P.find(img)
+            self.assertIsNotNone(got)
+            self.assertEqual((got[1], got[3]), (0, 720))
+
+    def test_a_box_in_a_picture_that_is_as_sharp_beside_it_is_no_panel(self):
+        a = np.zeros((720, 1280, 3), np.float32) + np.linspace(40, 160, 720)[:, None, None]        # a plain sky
+        a[360:] = np.asarray(scene(1280, 360, 6), np.float32) * 0.5 + 20                              # over busy water
+        a[360:, 470:810] += 60                                               # with the light on it in the middle
+        a[450:500, 470:810] -= 60
+        self.assertIsNone(P.find(Image.fromarray(a.clip(0, 255).astype(np.uint8))))
+
+    def test_a_frame_is_no_panel(self):
+        img = scene(1280, 720, 3)
+        framed = Image.new("RGB", img.size, (250, 230, 0))
+        framed.paste(img.crop((40, 26, 1240, 694)), (40, 26))
+        self.assertIsNone(P.find(framed))
+
+    def test_a_sharp_enlarged_copy_is_still_only_a_backdrop(self):
+        pic = scene(440, 720, 7)
+        img = pic.resize((1280, 1280 * 720 // 440), Image.BICUBIC)
+        y = (img.size[1] - 720) // 2
+        img = img.crop((0, y, 1280, y + 720))
+        img.paste(pic, (420, 0))
+        self.near(P.find(img), (420, 0, 860, 720))
+
+    def test_the_older_inset_box_needs_edges_too(self):
+        dark = np.asarray(scene(1280, 720, 2), np.float32).copy()
+        dark[:, 1000:] = dark[:, 1000:].mean((0, 1)) * 0.2                   # half of the scene is dark: no panel
+        self.assertFalse(P.holds(Image.fromarray(dark.astype(np.uint8)), (200, 90, 1000, 460)))
+        self.assertTrue(P.holds(on_blur((420, 0, 860, 720)), (424, 0, 857, 720)))
+        info = {"content": (0, 0, 1280, 720), "inset": (200, 90, 1000, 460)}
+        pic, x, y = A.place(Image.fromarray(dark.astype(np.uint8)), "smart_outpaint", info)
+        self.assertEqual((pic.size[0], x), (1024, 0))
+        self.assertGreater(pic.size[1], 500)                                 # the whole picture, not the 800 x 370 box
+        self.assertLess(A.place(Image.fromarray(dark.astype(np.uint8)), "smart_outpaint", info, panels=False)[0].size[1], 480)
+
+    def test_lettering_near_the_edge_is_not_repainted(self):
+        img = scene(1280, 720)
+        info = {"content": (0, 0, 1280, 720), "inset": None}
+        with mock.patch.object(P, "words", lambda _img: [(300, 6, 200, 30), (600, 250, 200, 40)]):
+            mask = np.asarray(A.canvas(img, "ai_outpaint", info)[1])
+            old = np.asarray(A.canvas(img, "ai_outpaint", info, panels=False)[1])
+        plain = np.asarray(A.canvas(img, "ai_outpaint", info)[1])
+        self.assertEqual(old.tobytes(), plain.tobytes())
+        self.assertEqual(mask[230:260, 300:500].max(), 0)                    # the word
+        self.assertGreater(plain[230:236, 300:500].min(), 100)               # which was in the repainted strip
+        self.assertEqual(mask[:224].tobytes(), plain[:224].tobytes())        # outside the picture everything is painted
+        self.assertEqual(mask[:, 700:].tobytes(), plain[:, 700:].tobytes())
 
     def save(self, vid, img):
         b = io.BytesIO()

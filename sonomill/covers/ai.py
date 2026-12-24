@@ -295,6 +295,7 @@ def place(img, method, info, side=SIDE, panels=True):
     """The picture or panel scaled to fit the square, and its corner there. -> (picture, x, y)
     A sharp panel on a blurred copy of itself is cut out first (panel.py), whatever the method: with some of the uploader's
     blur still beside it, the model would carry on the blur. A panel that is almost square is cropped to the square.
+    The router's own inset box goes by sharpness alone and can be half of a dark scene, so its edges have to show too.
     panels=False: where covers painted before 24 Dec 2026 have their picture."""
     im = R._rgb(img)
     whole = im.crop(info["content"])
@@ -306,13 +307,35 @@ def place(img, method, info, side=SIDE, panels=True):
             m = min(w, h)
             pic = pic.crop(((w - m) // 2, (h - m) // 2, (w - m) // 2 + m, (h - m) // 2 + m))
     else:
-        pic = im.crop(info["inset"]) if method == "smart_outpaint" and info.get("inset") else whole
+        inset = info.get("inset") if method == "smart_outpaint" else None
+        l, t = info["content"][:2]
+        if inset and panels and not panel.holds(whole, (inset[0] - l, inset[1] - t, inset[2] - l, inset[3] - t)):
+            inset = None
+        pic = im.crop(inset) if inset else whole
     if method == "smart_outpaint":
         pic = trim_gutter(pic)
     w, h = pic.size
     k = side / max(w, h)
     pw, ph = max(1, round(w * k)), max(1, round(h * k))
     return pic.resize((pw, ph), Image.LANCZOS), (side - pw) // 2, (side - ph) // 2
+
+
+def keep_letters(mask, pic, x, y):
+    """The mask without the lettering near the picture's edge. The mask reaches about 40 px into the picture, and a model
+    asked to repaint half a word gives back other letters. Only where the text detector (text.py) is installed."""
+    reach, (pw, ph) = 2 * FEATHER, pic.size
+    keep = Image.new("L", mask.size, 0)
+    for l, t, w, h in panel.words(pic):
+        near = (x > 0 and (l < reach or l + w > pw - reach)) or (y > 0 and (t < reach or t + h > ph - reach))
+        if near and h <= 0.4 * ph:                              # a "word" taller than that is art the detector took for one
+            keep.paste(255, (x + max(0, l - 6), y + max(0, t - 6), x + min(pw, l + w + 6), y + min(ph, t + h + 6)))
+    if not keep.getbbox():
+        return mask
+    k = np.maximum(np.asarray(keep), np.asarray(keep.filter(ImageFilter.GaussianBlur(3)))).astype(np.uint16)
+    out = np.asarray(mask).copy()
+    inside = slice(y, y + ph), slice(x, x + pw)                 # what lies outside the picture still has to be painted
+    out[inside] = out[inside] * (255 - k[inside]) // 255
+    return Image.fromarray(out)
 
 
 def canvas(img, method, info, side=SIDE, panels=True):
@@ -329,6 +352,8 @@ def canvas(img, method, info, side=SIDE, panels=True):
     keep = Image.new("L", (max(1, pw - 2 * FEATHER), max(1, ph - 2 * FEATHER)), 0)
     mask.paste(keep, (x + FEATHER if pw > 2 * FEATHER else x, y + FEATHER if ph > 2 * FEATHER else y))
     mask = mask.filter(ImageFilter.GaussianBlur(FEATHER / 2))
+    if panels:
+        mask = keep_letters(mask, pic, x, y)
     if pw >= side - 2 and ph >= side - 2:                       # nothing to paint (already square)
         mask = Image.new("L", (side, side), 0)
     return base, mask
