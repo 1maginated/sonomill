@@ -159,8 +159,9 @@ with any check still to run on the server named.
     retire. (Must)
     *Done 14 Dec:* the live folder is now a checkout of `main` (PR #157) and Navidrome runs 0.65.0. Old files were moved
     aside, nothing was deleted; the steps are in [UPDATING.md](UPDATING.md). The first playlist sync on the new code
-    passed every step. Still open: the Docker test of Ollama 0.40 and ffmpeg 9.1, cleanup stage 4, a look at the
-    dashboard pages in a browser, and the list of server-only scripts.
+    passed every step. Cleanup stage 4 is merged (PR #116). *24 Dec:* the server's tasks run Sonomill's own modules, and the
+    scripts only it had are sorted: still used ones in its `local/scripts` folder, the rest moved aside. Still open: the
+    Docker test of Ollama 0.40 and ffmpeg 9.1.
 36. Server repairs found on 14 Dec **[PC]**, done in the same session as item 17 (owner, 14 Dec: "bring the server back to
     fully functional and working"):
     36a. A nightly Sonomill backup task (2:30 AM, to the backup drive). None exists; the last backup was 9 Dec. (Must)
@@ -375,10 +376,10 @@ with any check still to run on the server named.
     password on the same device; survives a closed tab; 7-day expiry, 24-hour reminder, 24 hours to finish after
     approval). The listener's other signed-in device only answers "Was it you?": No denies the request, Yes is shown to
     the admin, and it never approves on its own, because a stolen phone could then take the account over (spec
-    docs/designs/forgot-password-27.md, A1). Sonoweb never holds Navidrome admin rights. (Should; built 14 Dec, PR open)
+    docs/designs/forgot-password-27.md, A1). Sonoweb never holds Navidrome admin rights. (Should; built 14 Dec, PR #151)
 40. Find page: an "Add to" button on "On this server" results (owner, 14 Dec, with a screenshot): add the song to one of
     the listener's playlists, a new playlist, or their liked songs. Uses the listener's own Navidrome rights, like the
-    playlist box. Needs a browser check at phone and desktop size, light and dark. (Should; built 14 Dec, PR open:
+    playlist box. Needs a browser check at phone and desktop size, light and dark. (Should; built 14 Dec, PR #152:
     Sonomill's own made lists are left out of the picker, since their next run would overwrite a hand-added song)
 40b. Request any album or artist in Find (added 17 Dec): Find also searches MusicBrainz for music that isn't on the
      server. A listener asks for an album, an admin approves, and it arrives through the sources in 52 to 54. Done when
@@ -391,16 +392,16 @@ with any check still to run on the server named.
     (Should) **Built** (15 Dec, from the cloud queue): the receiver keeps each listener's latest "playing now" ping, and
     Now playing and Recently listened show it while the song plays. The [PC] receiver check is still the owner's.
 28. Mixes made useful on the listener page: tracklist, keep a copy, more or less like this, refresh, play in Navidrome.
-    Shares the playlist picker with item 40. (Should; 28a built 14 Dec, PR open: tap a mix to see its songs, "Add to"
+    Shares the playlist picker with item 40. (Should; 28a built 14 Dec, PR #172: tap a mix to see its songs, "Add to"
     per song, "Keep a copy" as a playlist of your own, "Open in Navidrome" where Navidrome shares the page's host name.
-    28b built 14 Dec, PR open: "More like this" / "Less like this" on Sonomill's own mixes, as fading taste-layer events.
+    28b built 14 Dec, PR #173: "More like this" / "Less like this" on Sonomill's own mixes, as fading taste-layer events.
     28c "Refresh now" built 15 Dec (cloud queue): on a Daily mix (genre, mood, Wild Card; not Radio or Discovery) the
     listener asks for a new draw; the request goes in their own mix-refresh.json, daily-mixes.py redraws that mix on
     its next run (every 8 minutes) with today's songs held back, 3 refreshes per listener per day (mixrefresh.py). Also
     fixed: "Daily - ..." lists now count as Daily mixes on the listener page, so More/Less and Refresh show on them.
     15 Dec bug, fixed: the songs sheet and "Add to" now close when you click or tap the dimmed space around them, not only with Esc)
 26. Wallpapers per account, opt-in, with a separate mobile picture and the wallpaper colours used as tokens (bug 2).
-    Owner said yes 14 Dec. (Could; built 14 Dec, PR open: "Keep my look on my account" under Look, off by default;
+    Owner said yes 14 Dec. (Could; built 14 Dec, PR #179: "Keep my look on my account" under Look, off by default;
     the server re-encodes every picture with no location or camera details, 4 MB per account; spec
     docs/designs/wallpapers-26.md, PRIVACY.md updated. Browser check at phone and desktop, light and dark **[PC]**)
 21, 22. **Built:** source song counts (PR #139) and labelled play counts (PR #140). Mix counts checked in 36e.
@@ -497,7 +498,7 @@ with any check still to run on the server named.
     sync.ps1 reads its own link. Plan: library-sync reads every playlist of the owner, each becomes its own list named
     after it, prune guards each one, and Discovery promotes into a playlist the owner picks (the first one by default).
     The songs keep one folder. sync.ps1 is retired first (Theme A). (Should)
-    **Built, waiting for the owner's merge** (22 Dec, PR #358): the sync reads every playlist, each has its own list and
+    **Built** (22 Dec, PR #358): the sync reads every playlist, each has its own list and
     its own read guard, and prune goes by all of them. Discovery needs no choice of playlist: "promoting" a song only
     moves its file into the one shared folder. The original server's sync.ps1 keeps the old split until it is retired
     (Theme A). A real install with two playlists **[PC]**.
@@ -513,7 +514,7 @@ with any check still to run on the server named.
          isn't running (a Windows install still on scheduled tasks), the page says so; those tasks keep their own times.
     41b. Settings > Worker: the idle-unload minutes from item 33 and the pairing from item 37. (Should)
          *Built 14 Dec:* pairing was already there (item 37); "Free its memory" now sets the idle-unload minutes
-         (0 = unload only on a pause). PR open; needs a browser check **[PC]**.
+         (0 = unload only on a pause), PR #174. Browser check **[PC]**.
     41c. Settings > Storage and backups: music, backup and cache folders, the storage guard limits (item 20) and the
          backup time and how many to keep. Folder moves are checked and never move files by themselves. (Should)
          Built 14 Dec 2026: folders shown read only with free space (moving the music folder stays in Server config
@@ -551,7 +552,8 @@ with any check still to run on the server named.
     admins. **Built** 15 Dec: 44a checks and state (PR #187), 44b "This is me" and the first sync request (PR #188),
     44d small first-run fixes (PR #189), 44c Settings > Get started, the Home card and the auto-open (PR #191). Still
     to do **[PC]**: look at Get started on a phone and a PC in light and dark (`node dashboard\_dev\ui_check.mjs`; the
-    cloud had no browser), then one real fresh install. (Should)
+    cloud had no browser). The real fresh installs passed on 23 and 24 Dec, in Windows Sandbox and in Docker; a song
+    downloading in Docker is still unseen, because YouTube blocked it **[PC]**. (Should)
 20, 23, 18, 19. **Built:** storage guard (PR #135), Admin footer link to Navidrome (PR #141), admins are owners
     (PR #131, cookie path PR #136), cover seam setting (PR #137).
 
@@ -591,9 +593,10 @@ with any check still to run on the server named.
     Sonomill starts here, and for a pipx install switches the start on or off after asking (the same steps as
     `sonomill service install|remove`); Docker and the original server's own scheduled tasks are only described. A
     "Start with this PC" step in Get started links it, and INSTALL.md opens with how Sonomill starts on each system.
-    A real switch on Windows and Linux and a reboot still to do **[PC]**.
     *Built 20 Dec:* step 1, **Restart Sonomill** in System > Machines, after asking (PR #303). Press it once on the
     server **[PC]**.
+    *24 Dec, tested for 0.4.0:* on Windows the switch, the desktop icon, Stop and a restart of the PC all work, the switch
+    works on an account that isn't an administrator, and Docker comes back after a restart. Linux is still to try **[PC]**.
 65. Onboarding review (owner's notes, 20 Dec: "evaluate the new current feature set and direction against the current
     user and admin onboarding"). Many switches arrived after the admin's Get started page (44) and the listener's
     first-login steps were written: existing libraries and the write-into-files switch (48c), Tidy names (48g), File
@@ -605,21 +608,22 @@ with any check still to run on the server named.
     *Built 21 Dec:* the review (PR #307, docs/designs/onboarding-review-65.md); first login's optional "Bring your
     listening history" step (L1, PR #308); an admin with their own music library can finish Get started (A1, PR
     #312); the AI extras line is up to date (A3, with 63 in PR #315). The Lidarr step (A2) is built too,
-    under Later. Still open: the fresh-install check **[PC]**.
+    under Later.
     *21 Dec, the fresh-install run:* the owner's PC testing session went through both flows on a second, empty copy
     (findings in the project files, sonomill-testing-2026-12-21). Built from it: a false two-step code prompt (#340),
     the playlist added right on Get started and any playlist counting (#342), the first sync without Firefox (#343),
     listener libraries without Docker (#344), Add someone without Tailscale and its wording (#345), and the welcome
     steps' polish (#346). The layout findings are built too: 21 and half of 20 with 60 (#389), then 19, 22, 23 and the
     rest of 20 (22 Dec, `tests/test_onboarding_leftovers.py`; browser check at 375 px **[PC]**). Home on a new
-    install no longer lists Docker as a problem (finding 16, #394). Still open: a real fresh install **[PC]**.
+    install no longer lists Docker as a problem (finding 16, #394). The real fresh installs passed on 23 and 24 Dec, in Windows
+    Sandbox and in Docker.
     **65b. Preview the onboarding** (owner, 21 Dec: a way to see the onboarding without a fresh install; the owner has
     never seen the listener's): a "Preview" button on Get started and on Listeners > People that opens the welcome
     steps and the admin's guide in a look-only mode. Every step draws with sample data, nothing is saved, no request or
     mix is made, and a banner says it is a preview with a Close. Listeners get the same from You > Redo my starting
     picks, which already works for real. Done when the owner can walk both flows from the live server without changing
     anything. Browser check **[PC]**. (Should)
-    **Built, waiting for the owner's merge** (22 Dec, PR #360): "Preview as a new admin" on Get started, and a listener's
+    **Built** (22 Dec, PR #360): "Preview as a new admin" on Get started, and a listener's
     first sign-in at the listener page's `?preview=welcome`, linked there and on Listeners > People. Both run the real
     pages with made-up data. Browser check **[PC]**.
 66. Dashboard audit (owner's notes, 20 Dec: settings that "no longer or don't make sense together", things that are
@@ -774,7 +778,8 @@ with any check still to run on the server named.
          *Hero line built 22 Dec* (PR #354): "The Navidrome companion." on two lines. The owner's pictures (22 Dec)
          show that the screenshots pointed at were the README's three, so with the banner above 31c is built. Browser
          check of the hero **[PC]**.
-11. Promo video, paused until about 19 Dec (PR #127). G4 launch waits for 31 and 11.
+11. Promo video, set aside by the owner on 23 Dec, to do later as a project of its own (PR #127). G4 launch waits for 31
+    and 11.
 48. Existing music libraries (owner, 16 Dec: "a section for users who already have music"). Today Mixes, genres and
     the tag jobs read MP3s only, cover and tag jobs touch only songs Sonomill added, and listeners can't share one
     library. Plan for approval, 17 Dec: [designs/existing-libraries-48.md](designs/existing-libraries-48.md) (one song
@@ -783,9 +788,9 @@ with any check still to run on the server named.
     Owner's answers, 17 Dec: key songs by path (yes); the switch for writing tags into the owner's own files is off by
     default and offered in Get started; shared collections are highly configurable (the admin picks people one by one
     and chooses whether a collection reaches their mixes). **Built:** 48b tag formats (PR #243); 48a step 1, one song key
-    (PR #245), and 48d step 1, Listeners > Collections (PR #246). Still to build: 48d step 2 mix choice per listener, 48d
-    step 3 optional playlist, 48a file lists, 48c. 18 Dec: 48d steps 2 and 3 (PRs #248, #249) and Daily Mixes for every
-    format (PR #250) are built too; 48c is next.
+    (PR #245) and every format in Daily Mixes, the tag jobs, ReplayGain and the sound data (PRs #250, #255, #256, #257); 48d
+    shared collections, with a mix choice per person and an optional playlist (PRs #246, #248, #249); and 48c, the switch
+    for writing into the owner's own files (PRs #252, #258).
     48e. Recognise songs by their sound (added 17 Dec): identify a song from its audio with AcoustID, as beets and
          Picard do, then fill its tags from MusicBrainz. Helps most with brought-in libraries whose tags are wrong or
          missing. Done when a song with no tags gets the right artist, title and album. (Should)
@@ -882,7 +887,8 @@ with any check still to run on the server named.
     and nightcore songs kept with their own kind; a limit per artist and per album; sung against instrumental; what this
     listener plays and skips together, inside the seed song's library. Radio uses the same scoring. (Should)
     **Step 1 built** (24 Dec, PR #452): `python -m sonomill.audio.similar_score`, which only reads. Its first run on real
-    listening is still to do **[PC]**.
+    listening is still to do **[PC]**. **Step 2 built** (24 Dec, PR #462): the score also tries nine ideas, each on its own.
+    All are off; the ones that raise the score on real listening get switched on after that run **[PC]**.
 
 **Theme J. Nightly jobs**
 
