@@ -140,7 +140,7 @@ export function mount(root) {
     if (!ok.length) { toast('None of them is without a flag, so nothing was used.'); load(true); return; }
     const kept = held ? `${num(held)} of the ${num(n)} show${held === 1 ? 's' : ''} a line or ${held === 1 ? 'has' : 'have'} a flag and stay${held === 1 ? 's' : ''} under Ready. ` : '';
     await decide(ok, 'approve', { title: `Use ${num(ok.length)} AI cover${ok.length === 1 ? '' : 's'}?`, confirmLabel: `Use ${num(ok.length)} cover${ok.length === 1 ? '' : 's'}`,
-      message: `${kept}The check misses a faint line now and then, so a few can still have one. Every cover is listed under In songs, where Undo puts the old one back.` });
+      message: `${kept}The check can miss a line, even a plain one, so some of these can still have one. Every cover is listed under In songs, where Undo puts the old one back.` });
     load(true);
   }
 
