@@ -362,7 +362,7 @@ only the songs MusicBrainz is sure of, or every song. A song waits 24 hours firs
 
 **Covers.** Admin > Settings > Covers picks how a YouTube thumbnail becomes a square cover: a preset (Light: CPU only,
 never AI, the default; Balanced; Best) or a method per shape (Custom), official album art from Cover Art Archive (off by
-default), and where AI outpaint runs (off, this computer, or ComfyUI on another computer at `"comfyui_url"`). Every
+default), and where AI outpaint runs (off, this computer, or ComfyUI on another computer, whose address goes in below it). Every
 original thumbnail is kept in `<covers>/orig`, so **Redo covers** can rebuild them all when the settings change
 (`python -m sonomill.covers.router redo` previews, `--apply` writes and keeps each old cover in `<covers>/backup`).
 AI outpaint (Balanced, Best or Custom, with "Where it runs" set) needs ComfyUI. The nightly `cover-ai` job paints the
@@ -386,7 +386,7 @@ profile and the "New in your rotation" mix. It runs in the nightly job, and it n
 
 **Playlist box.** Needs AudioMuse-AI (AGPL-3.0), which runs as its own Docker stack: `sonomill script audiomuse_setup.py --write`
 writes `audiomuse/.env` with fresh secrets, then `docker compose -f audiomuse/docker-compose.yaml up -d`. Its first scan
-of a large library takes hours. Then switch on `"playlist_box": {"enabled": true}`.
+of a large library takes hours. Then switch it on under **Library > Playlist box**.
 
 ## Keeping it private
 

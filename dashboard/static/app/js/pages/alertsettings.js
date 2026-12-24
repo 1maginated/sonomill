@@ -1,6 +1,6 @@
 // alertsettings.js - Settings > Alerts (14 Dec 2026, roadmap item 39). Which health checks reach the phone and from which
 // level, how often a problem is repeated, a test button, and a short guide to setting up ntfy on a phone.
-// Data and actions: panels/alert_settings.py (list, save, test). Choices are saved in config.json "alerts"; the addresses
+// Data and actions: panels/alert_settings.py (list, save, test, watch_add, watch_remove). Choices are saved in config.json "alerts"; the addresses
 // stay in Settings > Services & keys and never reach this page.
 import { esc } from '../util.js';
 import { post } from '../api.js';
@@ -66,12 +66,32 @@ function guide(t) {
       place. For a warning when the whole server is off, see <b>Check-in address</b> there.</p></details>`;
 }
 
+// 24 Dec 2026 (roadmap 78f): other services System, Health looks after; only config.json had the list. One row at a time.
+const STOPS = { bad: 'Problem when it stops', warn: 'Warning when it stops', '': 'Only shown' };
+export function watchHtml(list) {
+  const rows = (list || []).map((w, i) => `<li class="al-row"><div class="al-text"><b class="al-name">${esc(w.name)}</b>
+      <p class="sx-foot">Port ${esc(w.port)}${w.host === '127.0.0.1' ? ' on this computer' : ` on ${esc(w.host)}`}. ${STOPS[w.level]}.</p></div>
+    <button type="button" class="btn sm" data-unwatch="${i}" aria-label="Remove ${esc(w.name)}">Remove</button></li>`).join('');
+  return `${rows ? `<ul class="al-list">${rows}</ul>` : '<p class="sx-foot">Nothing yet. Navidrome, this dashboard and the AI server are always looked after.</p>'}
+    <form class="lx pp lx-gap" data-watch autocomplete="off"><div class="lx-nums">
+      <label class="lx-num" for="al-w-name"><span><b>Name</b></span><input class="inp plain" id="al-w-name" name="name" maxlength="40" placeholder="Lidarr"></label>
+      <label class="lx-num" for="al-w-port"><span><b>Port</b></span><input class="inp plain" id="al-w-port" name="port" inputmode="numeric" maxlength="5" placeholder="8686"></label>
+      <label class="lx-num" for="al-w-host"><span><b>Computer</b><small>Empty: this one.</small></span><input class="inp plain" id="al-w-host" name="host" maxlength="253" spellcheck="false" autocapitalize="off" placeholder="192.168.1.20"></label>
+      <label class="lx-num" for="al-w-level"><span><b>When it stops</b></span><select class="inp" id="al-w-level" name="level">${Object.entries(STOPS).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
+    </div><div class="lx-btns"><button type="submit" class="btn">Add</button></div></form>`;
+}
+
 export function mount(root) {
-  let alive = true;
-  root.innerHTML = `<section class="card" aria-labelledby="al-t"><div class="chead"><span class="ico">${icon('bell')}</span><div class="ct">
+  let alive = true, watched = [];
+  root.innerHTML = `<div class="kx"><section class="card" aria-labelledby="al-t"><div class="chead"><span class="ico">${icon('bell')}</span><div class="ct">
       <h3 id="al-t">Alerts</h3><div class="sum">Which problems reach your phone, and how often you're reminded.</div></div></div>
-    <div id="al-body"><p class="calm">Loading…</p></div></section>`;
+    <div id="al-body"><p class="calm">Loading…</p></div></section>
+    <section class="card" aria-labelledby="al-wt"><div class="chead"><span class="ico">${icon('gauge')}</span><div class="ct">
+      <h3 id="al-wt">Other services to watch</h3><div class="sum">Anything else with a port, shown on System, Health.</div></div></div>
+    <div id="al-watch"></div></section></div>`;
   const body = root.querySelector('#al-body');
+
+  const drawWatch = d => { watched = d.watch || []; root.querySelector('#al-watch').innerHTML = watchHtml(watched); };
 
   function draw(d) {
     const t = d.targets, dl = d.delivery || {};
@@ -121,7 +141,7 @@ export function mount(root) {
   async function load() {
     try {
       const d = await post(URL_ACT('list'), {});
-      if (alive) draw(d);
+      if (alive) { draw(d); drawWatch(d); }
     } catch (e) {
       if (alive) body.innerHTML = `<p class="calm">Unavailable: ${esc(e.message || e)}</p>`;
     }
@@ -131,10 +151,11 @@ export function mount(root) {
     try {
       const r = await post(URL_ACT(name), payload);
       toast(r.message || 'Done');
-      if (r.data && alive) draw(r.data);
+      if (r.data && alive) { if (name.startsWith('watch_')) drawWatch(r.data); else draw(r.data); }     // the other card keeps what isn't saved yet
     } catch (e) {
       if (e.status === 409 && e.data && e.data.needs_confirm) {
-        if (!await confirmDialog({ title: 'Change alerts?', message: e.data.needs_confirm, confirmLabel: 'Save' })) return;
+        if (!await confirmDialog({ title: name === 'watch_remove' ? 'Take it out?' : name === 'watch_add' ? 'Add it?' : 'Change alerts?', message: e.data.needs_confirm,
+          confirmLabel: name === 'watch_remove' ? 'Remove' : name === 'watch_add' ? 'Add' : 'Save' })) return;
         return act(name, Object.assign({}, payload, { confirmed: true }));
       }
       toast(e.message || 'Not saved');
@@ -148,9 +169,18 @@ export function mount(root) {
       const c = changes();
       if (!Object.keys(c).length) { toast('Nothing changed.'); return; }
       act('save', { changes: c });
+    } else {
+      const b = ev.target.closest('[data-unwatch]'), w = b && watched[b.dataset.unwatch];
+      if (w) act('watch_remove', { name: w.name, host: w.host, port: w.port });
     }
   };
+  const onSubmit = ev => {
+    const f = ev.target.closest('[data-watch]'); if (!f) return;
+    ev.preventDefault();
+    act('watch_add', Object.fromEntries(['name', 'port', 'host', 'level'].map(k => [k, f.querySelector(`[name=${k}]`).value.trim()])));
+  };
   root.addEventListener('click', onClick);
+  root.addEventListener('submit', onSubmit);
   load();
-  return () => { alive = false; root.removeEventListener('click', onClick); };
+  return () => { alive = false; root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit); };
 }

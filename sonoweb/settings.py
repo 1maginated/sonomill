@@ -239,7 +239,8 @@ def reset():
 # Admin-editable keys (the page's Limits tab). Anything else stays a file edit.
 EDITABLE = {
     "requests": ("enabled", "who", "per_day", "per_week", "bulk_per_day", "per_hour_server", "storage_cap_gb",
-                 "max_minutes", "youtube_music", "soundcloud", "albums", "grow_enabled", "grow_per_night", "trusted", "banned",
+                 "max_minutes", "youtube_music", "soundcloud", "albums", "grow_enabled", "grow_per_night", "grow_per_night_new", "grow_needs_approval",
+                 "trusted", "banned",
                  "blocked_terms"),
     "onboarding": ("enabled", "pool", "previews", "starter_size", "popular_row"),
     "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week", "password_change",

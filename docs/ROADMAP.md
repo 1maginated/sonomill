@@ -658,10 +658,12 @@ with any check still to run on the server named.
     - 78e. Music sources: settings that only `config.json` has get a screen. (Should) **Built** (24 Dec): Settings > Music
       sources (`pages/sourcesettings.js`, `sonomill/settings/sources.py`), with the YouTube, SoundCloud and Bandcamp sign-ins.
       Two folders and the bandcampsync program stay in the file on purpose. A look in a real browser **[PC]**.
-    - 78f. Mixes and Discovery, and the last `config.json`-only settings. (Should) **Part 1 built** (24 Dec): Settings > Mixes
+    - 78f. Mixes and Discovery, and the last `config.json`-only settings. (Should) **Built** (24 Dec), in two parts. Settings > Mixes
       and Discovery (`pages/mixsettings.js`, `sonomill/settings/mixes.py`): the Daily mixes, taste as one choice from Familiar
-      to Adventurous, where Discovery looks, and how plays are noticed. Three AmpSonic switches stay in the file. Part 2: song
-      requests, the Ask box and model addresses, and the other services to watch. A look in a real browser **[PC]**.
+      to Adventurous, where Discovery looks, and how plays are noticed. Three AmpSonic switches stay in the file. Then two song
+      request settings on People, the Ask box and the models of single jobs on AI models (`sonomill/settings/helpers.py`), the
+      ComfyUI address on Covers, and the other services to watch on Alerts (`sonomill/settings/watch.py`). What is left in the
+      file: folders, the bandcampsync program and tuning values. A look in a real browser **[PC]**.
     - 78g. The Navidrome page: its address, links that open the right page, its server settings as a list, and a warning
       when one breaks Sonomill **[PC]**. (Should)
     - 78h. Library: Navidrome's libraries, scan now, missing files. (Should)
