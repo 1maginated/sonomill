@@ -305,6 +305,8 @@ with any check still to run on the server named.
     a short guide to setting up ntfy on a phone. Uses what the separate server check of the ntfy alerts finds. (Should)
     *Built 14 Dec: Settings > Alerts (panels/alert_settings.py, config.json "alerts.checks"). Every check is on by
     default until the server check reports which ones are noisy; then those get "off" or "problems only" by default.*
+87. Phone alerts on a server run by Windows tasks (found 24 Dec 2026 on the owner's server: alerts were set up and no task sent
+    them). **Built** 24 Dec: `contrib/windows/Register-HealthAlertsTask.ps1`, and Health says when the job doesn't run. (Must)
 
 74. A warning for an old copy of a Sonomill script (22 Dec 2026). The owner's sync task ran its own copies of
     daily-mixes.py and task-wrapper.ps1 from the music folder, 11 days behind the app, and nothing said so: mixes missed

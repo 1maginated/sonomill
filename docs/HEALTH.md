@@ -70,7 +70,9 @@ What it can't see: tasks only an administrator may read, and a path your script 
 ## Getting alerts on your phone
 
 The `health-alerts` job runs every 10 minutes. It sends one message when a check turns bad, a reminder after 24 hours if it
-is still bad, and a "Fixed" message when it recovers. Set any of these under **Settings > Services & keys** (or in
+is still bad, and a "Fixed" message when it recovers. The built-in scheduler runs it. If you run Sonomill with Windows scheduled
+tasks instead, add its task once: `powershell -ExecutionPolicy Bypass -File contrib\windows\Register-HealthAlertsTask.ps1`. When
+alerts are set up and the job hasn't run for an hour, Health and Settings > Alerts say so. Set any of these under **Settings > Services & keys** (or in
 `.env`):
 
 **ntfy (recommended, free, no account).** On your phone:

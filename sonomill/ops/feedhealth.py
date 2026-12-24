@@ -292,6 +292,9 @@ def _alerts_row(d=None, t=None):
     if not any(t.get(k) for k in ("ntfy", "webhook", "heartbeat")):
         return None
     d = H.delivery() if d is None else d
+    idle = H.not_running(t)
+    if idle:                                          # 24 Dec 2026: first, because then nothing at all is sent
+        return {"key": "feed:alerts", "name": "phone alerts", "level": "warn", "sig": "not-running", "text": idle}
     bad = H.failing(d, t)
     if bad:
         names = {"ntfy": "ntfy", "webhook": "the alert webhook", "heartbeat": "the check-in address"}
