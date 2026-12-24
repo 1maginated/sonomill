@@ -21,6 +21,7 @@ import { mount as updateSettings } from './updatesettings.js';
 import { mount as setupGuide } from './setupguide.js';
 import { mount as startupSettings } from './startupsettings.js';
 import { mount as bridgeSettings } from './bridgesettings.js';
+import { mount as settingsMenu } from './settingsmenu.js';
 
 // 9 Dec 2026: All settings. One list of every setting in the dashboard, grouped the way an admin thinks about them, with the page
 // it lives on. Settings that belong beside their work (activity tags, request limits, backups) stay where they are and are linked
@@ -62,6 +63,7 @@ export const SETTINGS_INDEX = [
     { page: 'settings', tab: 'models', icon: 'cpu', name: 'AI models', desc: 'Standard or light models, and which suits this computer\'s memory and graphics card.' },
   ] },
   { title: 'This dashboard', items: [
+    { page: 'settings', tab: 'menu', icon: 'settings', name: 'New menu (preview)', desc: 'Fifteen rows instead of eighteen tabs. Have a look before anything moves.' },
     { page: 'settings', tab: 'setup', icon: 'circle-check', name: 'Get started', desc: 'The steps a new Sonomill needs: your account, the music folder, your playlist, the first sync, backups and alerts.' },
     { page: 'settings', tab: 'config', icon: 'sliders', name: 'Appearance', desc: 'Theme, wallpaper, glass, text size, start page and the Today sections. Saved in this browser.' },
     { page: 'settings', tab: 'access', icon: 'shield', name: 'About this dashboard', desc: 'Which device you are viewing from and the dashboard version.' },
@@ -230,6 +232,7 @@ function config(root) {
 export function mount(root, ctx) {
   const t = ctx.tab || 'all';
   if (t === 'all') return settingsIndex(root);
+  if (t === 'menu') return settingsMenu(root);         // 24 Dec 2026: the new menu as a preview (roadmap 78b)
   if (t === 'covers') return coverSettings(root);       // 2 Dec 2026: Settings > Covers (pages/coversettings.js)
   if (t === 'worker') return workerSettings(root);      // 7 Dec 2026: Settings > Worker (pages/workersettings.js)
   if (t === 'connect') return exposureSettings(root);  // 10 Dec 2026: Settings > Connections (pages/exposuresettings.js)

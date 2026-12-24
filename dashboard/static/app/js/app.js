@@ -240,6 +240,8 @@ function goToSetting() {
 }
 
 function onAct(e) {
+  const to = e.target.closest('a[data-find]');   // a link to one setting (Settings > New menu)
+  if (to) pendingFind = JSON.parse(to.dataset.find);
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'drawer') openDrawer();
