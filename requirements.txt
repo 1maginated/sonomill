@@ -6,6 +6,7 @@
 librosa==1.0.1
 mutagen==1.48.1
 numpy==2.5.5
+onnxruntime==1.32.0; python_version < "3.15" and (sys_platform != "darwin" or platform_machine == "arm64")   # 24 Dec 2026: sound data of songs on the processor (sonomill/audio/sound_data.py, MIT); no wheel for a Mac with an Intel processor
 opencv-python-headless==5.1.0.95
 pillow==13.0.0
 psutil==7.2.2

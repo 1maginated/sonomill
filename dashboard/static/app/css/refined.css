@@ -37,6 +37,12 @@
 }
 .cmd-row > span:first-of-type { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cmd-row .muted { font-size: var(--fs-caption); }
+.cmd-row small { margin-left: var(--s2); color: var(--text-2); font-size: var(--fs-caption); }
+@media (max-width: 767px) { .cmd-row.set { min-height: 56px; flex-wrap: wrap; align-content: center; column-gap: var(--s3); row-gap: 0; } .cmd-row.set > span:first-of-type { flex-basis: calc(100% - 48px); white-space: normal; } .cmd-row.set > .muted { flex-basis: 100%; padding-left: calc(20px + var(--s3)); } }
+/* 24 Dec 2026 (roadmap 78a): the setting a search result opened, marked for a moment */
+.found { border-radius: var(--r-row); outline: 2px solid var(--ink); outline-offset: 6px; }
+@media (prefers-reduced-motion: no-preference) { .found { animation: found 2.4s ease-out forwards; } }
+@keyframes found { 0%, 60% { outline-color: var(--ink); } 100% { outline-color: transparent; } }
 .cmd-row:hover, .cmd-row:focus-visible { background: var(--surface-2); text-decoration: none; outline: none; }
 .cmd-row:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
 

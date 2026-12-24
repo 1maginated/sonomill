@@ -16,11 +16,12 @@ const MARK = '<svg viewBox="1 5 93 83.5" width="33.4" height="30" aria-hidden="t
 const WORDMARK = '<svg viewBox="1.73 -42.5 221.95 45.06" width="78.8" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M13.27 0.56Q9.58 0.56 7.33 -0.8Q5.07 -2.17 4.24 -4.92Q3.42 -7.68 3.93 -11.91L11.11 -13.09Q10.79 -10.61 10.97 -8.95Q11.15 -7.29 11.87 -6.47Q12.6 -5.66 13.91 -5.66Q15.46 -5.66 16.18 -6.66Q16.91 -7.65 17.11 -8.95Q17.51 -11.47 16.58 -13.17Q15.66 -14.86 13.94 -16.58L10.36 -20.21Q8.45 -22.1 7.4 -24.46Q6.35 -26.82 6.9 -30.29Q7.68 -35.23 11.01 -37.87Q14.33 -40.5 19.34 -40.5Q22.37 -40.5 24.13 -39.51Q25.89 -38.53 26.69 -36.87Q27.48 -35.22 27.62 -33.27Q27.75 -31.32 27.53 -29.36L20.38 -28.35Q20.59 -30.17 20.58 -31.55Q20.57 -32.94 20.03 -33.72Q19.49 -34.49 18.15 -34.49Q16.74 -34.49 15.88 -33.44Q15.02 -32.39 14.82 -31.11Q14.48 -28.97 15.23 -27.61Q15.98 -26.25 17.4 -24.78L20.88 -21.23Q23.08 -19.06 24.43 -16.26Q25.77 -13.46 25.13 -9.4Q24.68 -6.55 23.04 -4.29Q21.41 -2.02 18.9 -0.73Q16.4 0.56 13.27 0.56ZM40.03 0.56Q35.63 0.56 33.3 -1.02Q30.98 -2.6 30.33 -5.56Q29.68 -8.51 30.33 -12.58L32.69 -27.51Q33.34 -31.62 34.92 -34.51Q36.5 -37.41 39.32 -38.96Q42.13 -40.5 46.53 -40.5Q50.97 -40.5 53.31 -38.95Q55.64 -37.4 56.31 -34.51Q56.97 -31.62 56.32 -27.51L53.95 -12.57Q53.31 -8.51 51.72 -5.56Q50.13 -2.61 47.3 -1.02Q44.46 0.56 40.03 0.56ZM40.96 -5.31Q42.52 -5.31 43.38 -6.05Q44.25 -6.79 44.68 -8Q45.11 -9.2 45.32 -10.57L48.32 -29.46Q48.54 -30.87 48.49 -32.04Q48.43 -33.22 47.8 -33.95Q47.17 -34.68 45.61 -34.68Q44.12 -34.68 43.26 -33.95Q42.39 -33.22 41.96 -32.04Q41.54 -30.87 41.31 -29.46L38.32 -10.57Q38.1 -9.2 38.13 -8Q38.16 -6.79 38.78 -6.05Q39.39 -5.31 40.96 -5.31ZM58.35 0 64.69 -40H70.39L75.97 -19.18L79.27 -40H86.01L79.67 0H74.21L68.82 -22.14L65.31 0ZM97.8 0.56Q93.4 0.56 91.08 -1.02Q88.75 -2.6 88.11 -5.56Q87.46 -8.51 88.11 -12.58L90.47 -27.51Q91.12 -31.62 92.7 -34.51Q94.28 -37.41 97.09 -38.96Q99.91 -40.5 104.31 -40.5Q108.75 -40.5 111.08 -38.95Q113.42 -37.4 114.08 -34.51Q114.75 -31.62 114.1 -27.51L111.73 -12.57Q111.09 -8.51 109.5 -5.56Q107.91 -2.61 105.08 -1.02Q102.24 0.56 97.8 0.56ZM98.73 -5.31Q100.29 -5.31 101.16 -6.05Q102.02 -6.79 102.45 -8Q102.88 -9.2 103.1 -10.57L106.09 -29.46Q106.32 -30.87 106.26 -32.04Q106.21 -33.22 105.58 -33.95Q104.95 -34.68 103.38 -34.68Q101.9 -34.68 101.03 -33.95Q100.17 -33.22 99.74 -32.04Q99.31 -30.87 99.09 -29.46L96.1 -10.57Q95.88 -9.2 95.91 -8Q95.94 -6.79 96.56 -6.05Q97.17 -5.31 98.73 -5.31ZM115.99 0 123.03 -40H131.66L132.63 -14.79L141.87 -40H150.22L144.58 0H138.69L142.31 -27.13L132.92 0H127.85L126.86 -27.29L121.97 0ZM151.54 0 157.88 -40H166L159.67 0ZM166.75 0 173.08 -40H181.23L175.77 -5.55H185.18L184.3 0ZM189.12 0 195.45 -40H203.6L198.14 -5.55H203.3L221.68 0Z"/></svg>';
 import { applyPrefs } from './prefs.js';
 import { updatedTo } from './newversion.js';
+import { search as searchItems, load as loadSettings, known as knownSettings, land } from './settingsearch.js';
 
 // Redesign (21 Nov 2026, review item 9): a number badge only where something waits for the owner (To do), and a dot only when a
 // page has a real problem (never for normal running work, never for the dashboard's own wiring, which the feed keeps apart).
 const host = document.getElementById('app');
-let el = {}, cur = { page: 'overview', tab: '' }, disposer = null, seq = 0, pendingScroll = '';
+let el = {}, cur = { page: 'overview', tab: '' }, disposer = null, seq = 0, pendingScroll = '', pendingFind = null;
 const scrolls = new Map();
 let feedControl = null;
 
@@ -120,7 +121,7 @@ function renderChrome() {
     : store.get('feedErr') && !f ? '<span class="pill warn">Status feed not answering</span>' : '';
   if (el.phealth.__h !== hh) { el.phealth.innerHTML = hh; el.phealth.__h = hh; }
   // 8 Dec 2026: one command bar does what Search and Quick actions did (Ctrl K or / opens it anywhere)
-  const t = `<button type="button" class="cmdbar" data-act="search" aria-label="Search pages and alerts, or run an action" aria-keyshortcuts="Control+K">${icon('search')}<span class="t">Search, or run an action like “sync now”</span><kbd>Ctrl K</kbd></button>
+  const t = `<button type="button" class="cmdbar" data-act="search" aria-label="Search pages, settings and alerts, or run an action" aria-keyshortcuts="Control+K">${icon('search')}<span class="t">Search, or run an action like “sync now”</span><kbd>Ctrl K</kbd></button>
     <a class="ib" href="#/system/health" aria-label="Alerts, ${n ? n + ' open' : 'none open'}">${icon('bell', 'lg')}${n ? `<span class="cnt">${n > 99 ? '99+' : n}</span>` : ''}</a>
     <button type="button" class="ib h-folder" data-act="folder-menu" aria-label="Global folders" aria-haspopup="menu" aria-expanded="false">${icon('folder')}</button>
     <span class="ctl h-viewer">${icon('monitor')}${esc(info.viewer || '')}</span>
@@ -191,6 +192,7 @@ function searchIndex() {
     out.push({ label: d.title, sub: 'Page', href: hrefFor(id, '') });
     tabsFor(id).slice(1).forEach(t => out.push({ label: d.title + ' / ' + t.title, sub: 'Tab', href: hrefFor(id, t.id) }));
   });
+  out.push(...knownSettings());   // 24 Dec 2026 (roadmap 78a): every single setting, by the words people use for it
   panels.forEach(p => { const w = shownAt(p); out.push({ label: p.title || p.id, sub: w.label, href: w.href, key: p.id }); });
   const f = feedOf() || {};
   (f.quick || []).forEach((a, i) => out.push({ label: a.label || a.id, sub: 'Action', act: i, key: a.id + ' ' + (a.panel || '') + ' run do' }));
@@ -199,24 +201,28 @@ function searchIndex() {
   return out;
 }
 function openSearch() {
-  const all = searchIndex(), quick = (feedOf() || {}).quick || [];
-  const m = openModal({ title: 'Go to or run', className: 'cmdk', body: `<div class="inp-wrap">${icon('search')}<input class="inp" id="sq" type="search" placeholder="A page, an alert, or an action like sync now" aria-label="Search pages and alerts, or run an action" autocomplete="off"></div><ul class="lst cmd-res" id="sres"></ul>` });
+  let all = searchIndex(); const quick = (feedOf() || {}).quick || [];
+  const m = openModal({ title: 'Go to or run', className: 'cmdk', body: `<div class="inp-wrap">${icon('search')}<input class="inp" id="sq" type="search" placeholder="A page, a setting, or an action like sync now" aria-label="Search pages, settings and alerts, or run an action" autocomplete="off"></div><ul class="lst cmd-res" id="sres"></ul>` });
   const q = m.el.querySelector('#sq'), res = m.el.querySelector('#sres');
   const row = x => x.act != null
     ? `<li><button type="button" class="cmd-row" data-run="${x.act}">${icon('zap')}<span>${esc(x.label)}</span><span class="muted">Run</span></button></li>`
-    : `<li><a class="cmd-row" href="${esc(x.href)}" data-panel="${esc(x.panel || '')}">${icon(x.sub === 'Alert' ? 'bell' : x.sub === 'Action' ? 'zap' : 'arrow-right')}<span>${esc(x.label)}</span><span class="muted">${esc(x.sub)}</span></a></li>`;
+    : `<li><a class="cmd-row${x.setting ? ' set' : ''}" href="${esc(x.href)}" data-panel="${esc(x.panel || '')}"${x.setting ? ` data-find="${esc(JSON.stringify(x.find))}"` : ''}>${icon(x.setting ? 'sliders' : x.sub === 'Alert' ? 'bell' : x.sub === 'Action' ? 'zap' : 'arrow-right')}<span>${esc(x.label)}${x.value ? ` <small>${esc(x.value)}</small>` : ''}</span><span class="muted">${esc(x.sub)}</span></a></li>`;
   const draw = () => {
-    const s = q.value.trim().toLowerCase();
+    const s = q.value.trim();
     // nothing typed: the actions first, then the pages; typed: everything that matches, actions included
-    const hits = (s ? all.filter(x => (x.label + ' ' + (x.key || '')).toLowerCase().includes(s))
-      : all.filter(x => x.sub === 'Action').slice(0, 4).concat(all.filter(x => x.sub === 'Page'))).slice(0, 10);
-    res.innerHTML = hits.length ? hits.map(row).join('') : '<li class="muted">Nothing matches. Try a page name, like Library, or an action, like sync.</li>';
+    const hits = s ? searchItems(all, s) : all.filter(x => x.sub === 'Action').slice(0, 4).concat(all.filter(x => x.sub === 'Page')).slice(0, 10);
+    res.innerHTML = hits.length ? hits.map(row).join('') : '<li class="muted">Nothing matches. Try another word for it, like password or wallpaper.</li>';
   };
   q.addEventListener('input', draw); draw();
+  // the values may have changed since the last look, so the list is read again each time the search opens
+  loadSettings().then(() => { if (!document.contains(q)) return; all = searchIndex(); if (q.value.trim() && !res.contains(document.activeElement)) draw(); }).catch(() => {});
   m.el.addEventListener('click', e => {
     const r = e.target.closest('[data-run]');
     if (r) { const a = quick[Number(r.dataset.run)]; m.close(); if (a) quickRun(a); return; }
-    const a = e.target.closest('a[data-panel]'); if (a) { pendingScroll = a.dataset.panel; m.close(); }
+    const a = e.target.closest('a[data-panel]'); if (!a) return;
+    pendingScroll = a.dataset.panel; m.close();
+    pendingFind = a.dataset.find ? JSON.parse(a.dataset.find) : null;
+    if (pendingFind && a.getAttribute('href') === (location.hash || '#/')) goToSetting();   // already on that page: nothing will route
   });
   m.el.addEventListener('keydown', e => {
     const links = Array.from(res.querySelectorAll('a, button')); if (!links.length) return;
@@ -225,6 +231,12 @@ function openSearch() {
     else if (e.key === 'ArrowDown') { e.preventDefault(); links[Math.min(links.length - 1, n + 1)].focus(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); if (n <= 0) q.focus(); else links[n - 1].focus(); }
   });
+}
+
+// scroll to the control a search result named, and mark it for a moment (settingsearch.js)
+function goToSetting() {
+  const find = pendingFind, my = seq; pendingFind = null;
+  if (find) land(el.page, find, () => my === seq);
 }
 
 function onAct(e) {
@@ -288,6 +300,7 @@ async function onRoute(r) {
   requestAnimationFrame(() => {
     if (pendingScroll) { const c = document.getElementById('card-' + pendingScroll); pendingScroll = ''; if (c) { c.scrollIntoView({ block: 'center' }); const h = c.querySelector('h3'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } return; } }
     window.scrollTo(0, scrolls.get(key) || 0);
+    goToSetting();
   });
 }
 

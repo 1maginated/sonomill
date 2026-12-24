@@ -219,8 +219,8 @@ def instant_mix(nav, docker, now=None, sound=None) -> dict:
                 "sentence": "Instant Mix uses Sonomill's picks. Navidrome last got some %s." % _ago(now - answered)}
     if not (has_sound_data() if sound is None else sound):
         return {"works": False, "how": "", "code": "",
-                "sentence": "Instant Mix uses Navidrome's other sources here. Sonomill's own picks need sound data of your songs, and a new "
-                            "install can't make that yet."}
+                "sentence": "Instant Mix uses Navidrome's other sources here. Sonomill's own picks need sound data of your songs: "
+                            "switch it on in Settings > AI models."}
     if asked and now - asked <= FRESH_S:
         return {"works": False, "how": "", "code": "",
                 "sentence": "Navidrome asks Sonomill for Instant Mix songs (last %s), but Sonomill had none to give. It can "

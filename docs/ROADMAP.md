@@ -637,7 +637,9 @@ with any check still to run on the server named.
     access the main" Navidrome dashboard, grouped by "what a user would reach for first", with iOS and Android settings
     as the model for structure and the look kept Sonomill's; after 0.4.0). Plan, every setting old place to new, and what
     of Navidrome comes over: docs/designs/settings-menu-78.md. One PR each, in this order:
-    - 78a. Search finds single settings, by the words people use for them. (Must)
+    - 78a. Search finds single settings, by the words people use for them. (Must) **Built** (24 Dec): the list is
+      `sonomill/settings/catalogue.py`, about 250 settings with their values; `tests/test_settings_catalogue.py` fails when a
+      stored setting has no entry. A look in a real browser at 375 px and desktop **[PC]**.
     - 78b. The new menu as a preview beside today's Settings; nothing moves until the owner says yes **[owner]**. (Must)
     - 78c. The switch: 15 rows in five groups replace the 18 tabs, and old addresses keep working. (Must)
     - 78d. People, and Sign-in and security: limits, access and two-step in one place each. (Should)
@@ -929,7 +931,8 @@ with any check still to run on the server named.
     with steps counted: docs/designs/easy-links-84.md. One PR each, in this order:
     - 84a. A card that makes one YouTube playlist the inbox: save a song in YouTube, or press Add Song in TikTok, and it
       arrives. Needs a short check on a phone first **[owner]**. (Must)
-    - 84b. Paste a YouTube, Spotify, Apple Music or Shazam link in Find and get the song. (Must)
+    - 84b. Paste a YouTube, Spotify, Apple Music or Shazam link in Find and get the song. **Built** 24 Dec; still to do: try
+      one real link of each kind on a server **[PC]**. (Must)
     - 84c. The listener page installs as an app on Android and shows in its Share menu; needs HTTPS. (Should)
     - 84d. An iPhone Shortcut that does the same; needs somebody with an iPhone. (Should)
     - 84e. The listener page takes browser listens at its own address, so the admin publishes one address.
@@ -945,6 +948,14 @@ with any check still to run on the server named.
     First compare two ways: (a) an optional extra that installs the model's own Python (torch and transformers, a few GB)
     and a nightly step for new songs; (b) the sound data AudioMuse-AI already makes for people who run it. Measure on a
     computer without a graphics card, then build one. Done when a new install with the extra on gets a Radio mix. (Must)
+    *Built 24 Dec 2026, a third way:* `sonomill/audio/sound_data.py` runs the audio half of the same CLAP model as an ONNX
+    file with onnxruntime. Measured on 4 processor cores without a graphics card, with a file of the same shape: 0.5 to
+    0.75 s a song, under 0.6 GB of memory, 66 MB installed plus the 118 MB model. Way (a) installed 5.9 GB on Linux; way (b)
+    needs AudioMuse-AI's own three containers. MERT stays out: it is for non-commercial use only and
+    needs PyTorch. A switch in Settings > AI models; hourly rounds; Discovery's sound check uses it too.
+    Next: **[PC]** try the real model file: `python -m sonomill.audio.sound_data compare` on the server should say about
+    1.00 against the vectors there. Then the talk check's fixed word vectors, made once and shipped, so it works without
+    PyTorch, and the two website guides at the next stable release.
 86. The admin and listener pages, laid out by need (owner, 24 Dec 2026: "place things intentionally in the ui where people
     need them most"; merges after 0.4.0). Settings has its own item, 78. The research, the pages one by one and before and
     after pictures: docs/designs/layout-by-need-86.md. One PR each:
