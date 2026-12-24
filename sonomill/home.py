@@ -49,24 +49,25 @@ def version():
 
 def build_version(root, env=None):
     """For setup.py: the release or Beta that is being built, or "". SONO_BUILD says it (the Docker build has no git folder), else
-    the newest version tag in this commit's history: its own or, between two Betas, the last one. pipx builds from a full clone."""
+    the newest version tag in this commit's history: its own or, between two Betas, the last one. pipx builds from a full clone.
+    A release tagged on this very commit always wins (24 Dec 2026): v0.4.1-beta.1 was made before v0.4.0, so it is in its history."""
     said = str((os.environ if env is None else env).get("SONO_BUILD") or "").strip().lstrip("v")
     if said:
         return said if _RELEASE.fullmatch(said) else ""
     if not (Path(root) / ".git").exists():
         return ""
 
-    try:
-        r = subprocess.run(["git", "-C", str(root), "tag", "--merged", "HEAD"], capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    if r.returncode:
-        return ""
-
     def order(v):                                # 0.3.1-beta.9 < 0.3.1-beta.10 < 0.3.1
         base, _, beta = v.partition("-beta.")
         return [int(n) for n in base.split(".")], not beta, int(beta or 0)
-    return max((t[1:] for t in r.stdout.split() if t.startswith("v") and _RELEASE.fullmatch(t[1:])), key=order, default="")
+
+    def tags(which):
+        try:
+            r = subprocess.run(["git", "-C", str(root), "tag", which, "HEAD"], capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            return []
+        return [t[1:] for t in r.stdout.split() if t.startswith("v") and _RELEASE.fullmatch(t[1:])] if r.returncode == 0 else []
+    return max((v for v in tags("--points-at") if "-" not in v), key=order, default="") or max(tags("--merged"), key=order, default="")
 
 
 def package_version(root, env=None):
