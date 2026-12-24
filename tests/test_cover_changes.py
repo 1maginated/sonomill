@@ -127,6 +127,13 @@ class WritersTest(Base):
         self.assertEqual(apic(mp3), self.old)
         self.assertTrue(self.list()["s1"]["undone"])
 
+    def test_a_song_that_cant_be_written_looks_unchanged(self):
+        mp3 = self.song("s1")
+        with mock.patch("sonomill.fetch.extsources.embed_cover", side_effect=PermissionError("in use")):
+            with self.assertRaises(PermissionError):
+                C.write("s1", mp3, b"x", "crop", "centre_crop", self.cov)
+        self.assertEqual((self.list(), (self.cov / "backup" / "s1.jpg").exists()), ({}, False))
+
     def test_the_list_stays_small_and_survives_a_torn_line(self):
         self.song("s1")
         with mock.patch.object(C, "MB", 2000):
@@ -380,11 +387,20 @@ class PageTest(Base):
         self.assertEqual(self.ask("crop", ids=["nope"])[0], 409)
         self.assertEqual(self.ask("undo")[0], 400)
 
+    def test_a_crop_on_a_song_whose_ai_cover_was_skipped(self):
+        self.painted("s1", status="rejected")
+        self.assertEqual(self.ask("undo", ids=["s1"], song=True)[1]["item"]["act"], "again")       # the crop comes out
+        self.assertEqual(apic(self.lib / "Main" / "s1.mp3"), self.old)
+        self.assertEqual(A.load_state(self.cov)["s1"]["status"], "rejected")
+        self.assertEqual(self.ask("undo", ids=["s1"])[0], 200)                                  # on the Skipped tab: back to Ready
+        self.assertEqual(A.load_state(self.cov)["s1"]["status"], "review")
+
     def test_names_from_the_file_without_navidrome(self):
         from sonomill.tags import formats
         formats.write_names(self.lib / "Main" / "s1.mp3", {"title": "From the file", "artist": "Someone"})
         C._names.update(stem={})
         self.assertEqual({i["id"]: i["title"] for i in self.ask()[1]["items"]}["s1"], "From the file")
+        self.assertEqual([i["id"] for i in self.ask(q="someone")[1]["items"]], ["s1"])
 
     def test_the_row_about_older_covers(self):
         self.song("w1")

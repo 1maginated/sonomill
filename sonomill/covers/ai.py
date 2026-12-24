@@ -835,7 +835,10 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
                 stat = "review"
                 # a cover that still shows a line waits for a look, also when covers normally go straight into the songs
                 if not cfg["hold_ai_for_review"] and note["seam"]["score"] < Z.SEAM:
-                    stat = "applied" if apply_one(vid, covers, lib) else "done"
+                    try:
+                        stat = "applied" if apply_one(vid, covers, lib) else "done"
+                    except Exception as e:                       # the song's file is in use: no reason to paint it again
+                        log("cover %s: painted, but not put into the song (%s): it waits for review" % (vid, type(e).__name__))
                 st[vid] = dict({"status": stat, "t": int(time.time()), "method": row.get("method")}, **note)
                 update_state(covers, {vid: st[vid]})
                 done += 1

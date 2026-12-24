@@ -306,6 +306,13 @@ class RunTest(Base):
         ap.assert_not_called()
         self.assertEqual(A.load_state(self.cov)["a1"]["status"], "review")
 
+    def test_without_the_hold_a_clean_one_goes_in_and_a_locked_song_waits(self):
+        S.save({"hold_ai_for_review": False})
+        with mock.patch.object(A, "apply_one", side_effect=[True, PermissionError("in use")]) as ap:
+            res = self.run_job(FakeComfy(self.good))
+        self.assertEqual((ap.call_count, res["done"], res["failed"]), (2, 2, 0))
+        self.assertEqual(sorted(s["status"] for s in A.load_state(self.cov).values()), ["applied", "review"])
+
     def test_a_busy_worker_between_tries_leaves_the_song_waiting(self):
         with mock.patch.object(A, "_again", side_effect=A.Paused("a game started")):
             res = self.run_job(FakeComfy(self.keeps))

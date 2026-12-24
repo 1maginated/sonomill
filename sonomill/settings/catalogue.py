@@ -93,7 +93,7 @@ _at("settings/covers",
     ("covers.ai_cloud_fallback", "Use the cloud when ComfyUI is down", ("#cs-cloudfb", "AI outpaint"), "cloudflare backup fallback ai covers"),
     ("covers.ai_quiet_hours", "Quiet hours for AI covers", ("#cs-hours", "AI outpaint"), "night time window when outpaint runs"),
     ("covers.ai_quiet_hours_only", "AI covers only in quiet hours", ("#cs-quiet", "AI outpaint"), "night daytime outpaint"),
-    ("covers.hold_ai_for_review", "Hold AI covers for review", ("#cs-hold", "AI outpaint"), "approve check before use outpaint"),
+    ("covers.hold_ai_for_review", "Hold AI covers for review", ("#cs-hold", "AI outpaint"), "approve check before use outpaint auto apply by themselves undo"),
     ("covers.ai_also", "More computers painting AI covers", ("[data-also]", "AI outpaint"), "several computers together laptop share outpaint"),
     ("covers.ai_hours", "Hours for each computer's AI covers", ("[data-hours]", "AI outpaint"), "time window laptop outpaint"),
     ("covers.ai_local_busy", "Wait while this computer is busy", ("#cs-busy", "AI outpaint"), "cpu gaming slow outpaint"))

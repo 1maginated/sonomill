@@ -129,8 +129,8 @@ export function mount(root) {
       const all = todo.length;
       while (todo.length && !S.gone) {
         S.looking = `Looking for lines: ${num(all - todo.length)} of ${num(all)}`; drawOlder();
-        const r = await post(ACT + 'measure', { ids: todo.slice(0, 25) });
-        todo = todo.slice(25);
+        const r = await post(ACT + 'measure', { ids: todo.slice(0, 12) });
+        todo = todo.slice(12);
         if (r.older) S.older = r.older; else break;
       }
     } catch (e) { toast((e.data && e.data.error) || e.message || 'That did not work'); return; }
@@ -207,7 +207,7 @@ export function mount(root) {
     if (S.busy) return;
     S.busy = true;
     try {
-      const r = await post(ACT + action, { ids: [id] });
+      const r = await post(ACT + action, { ids: [id], song: true });
       const i = S.items.findIndex(x => x.id === id);
       if (r.counts) S.counts = r.counts;
       if (i >= 0 && r.item) {

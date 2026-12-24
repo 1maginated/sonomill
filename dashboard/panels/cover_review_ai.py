@@ -9,7 +9,7 @@ Data and rules: sonomill/covers/ai_review.py, changes.py and vision.py. Shown on
 nothing here is owner-only. Decisions only ever touch covers that are waiting for review; the night job's queue is never
 changed. Pictures come from GET /api/cover-review/img (dashboard/server.py).
 Actions: list {status, kind, flag, vision, order, q, offset, limit} (status applied: {how, q, order}); decide {ids, action:
-approve|skip}; undo {ids}, again {ids}, crop {ids}: one cover each; measure {ids}: look for lines on covers painted before new
+approve|skip}; undo {ids, song}, again {ids}, crop {ids}: one cover each; measure {ids}: look for lines on covers painted before new
 ones went in by themselves; flag {ids, issue or null}; checks {ids?}.
 """
 import sys as _sys
@@ -96,7 +96,7 @@ def feed():
         return {}
     from sonomill.covers import ai as A
     st = A.load_state(cov)
-    return {"metrics": {"covers_to_review": sum(1 for s in st.values() if isinstance(s, dict) and s.get("status") == "review" and not s.get("undone"))}}
+    return {"metrics": {"covers_to_review": sum(1 for s in st.values() if isinstance(s, dict) and s.get("status") == "review")}}
 
 
 def _ids(body, limit=PAGE_MAX * 10):
@@ -123,13 +123,16 @@ def _spawn_checks(cov, ids):
     subprocess.Popen(args, **kw)
 
 
-def _one(action, vid, cov, ctx, brief=False):
+def _one(action, vid, cov, ctx, song=False, brief=False):
     """undo, again or crop for one cover. The answer holds the cover as it is now, so the page redraws one card.
+    song: undo what is in the song, whatever the AI queue says of it; without it, a skipped AI cover goes back to Ready.
     brief: only the words, for a page that takes back many in a row."""
     from sonomill.covers import ai_review as V
     from sonomill.covers import changes as C
     try:
-        if action == "undo":
+        if action == "undo" and song:
+            msg = C.undo(vid, cov)
+        elif action == "undo":
             ok, msg = V.undo(vid, cov)
             if not ok:
                 return 409, {"error": msg}
@@ -161,10 +164,12 @@ def act(action, body, ctx):
             ctx.log("cover review: covers in the out folder were not checked (%s)" % e)
         its, mine, night = V.items(cov), C.items(cov), _quiet()
         applied = body.get("status") == "applied"
-        sel = C.select(mine, str(body.get("how") or ""), str(body.get("order") or "new"),
-                       str(body.get("q") or "")[:64]) if applied else V.select(its, status=str(body.get("status", "review")), kind=str(body.get("kind") or ""),
-                       flag=str(body.get("flag") or ""), vision=str(body.get("vision") or ""),
-                       order=str(body.get("order") or "new"), q=str(body.get("q") or "")[:64])
+        order, q = str(body.get("order") or "new"), str(body.get("q") or "")[:64]
+        if applied:
+            sel = C.select(C.named(mine) if q else mine, str(body.get("how") or ""), order, q)
+        else:
+            sel = V.select(its, status=str(body.get("status", "review")), kind=str(body.get("kind") or ""),
+                           flag=str(body.get("flag") or ""), vision=str(body.get("vision") or ""), order=order, q=q)
         try:
             off = max(0, int(body.get("offset") or 0))
             lim = max(1, min(PAGE_MAX, int(body.get("limit") or 48)))
@@ -186,7 +191,7 @@ def act(action, body, ctx):
         ids = _ids(body, 1)
         if not ids:
             return 400, {"error": "give the id"}
-        return _one(action, ids[0], cov, ctx, bool(body.get("brief")))
+        return _one(action, ids[0], cov, ctx, bool(body.get("song")), bool(body.get("brief")))
     if action == "measure":
         ids = _ids(body, BATCH_MAX)
         if not ids:

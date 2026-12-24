@@ -41,6 +41,7 @@ GONE = "The song wasn't found in the library."
 _lock = threading.Lock()
 _read = {"key": None, "rows": {}}
 _names = {"t": 0.0, "rel": {}, "stem": {}}
+_tags = {}                                    # (path, time) -> (title, artist), for songs Navidrome's database doesn't name
 _writes = [0]
 
 
@@ -99,9 +100,16 @@ def write(vid, mp3, jpeg, how, method=None, covers=None):
     """Put a cover into its song. The old picture is kept first, so there is always a way back, and the line is written last,
     so the list never names a cover that isn't in the song."""
     covers = _covers(covers)
+    bak = covers / "backup" / (vid + ".jpg")
+    first = not bak.exists()
     had = R._backup_cover(vid, mp3, covers)
     from sonomill.fetch import extsources
-    extsources.embed_cover(mp3, jpeg)
+    try:
+        extsources.embed_cover(mp3, jpeg)
+    except Exception:
+        if first and bak.exists():                              # nothing changed, so nothing should look changed
+            bak.unlink()
+        raise
     row = {"id": vid, "how": how, "method": method, "t": int(time.time()), "sha": hashlib.sha1(jpeg).hexdigest()}
     if had is False:
         row["bare"] = True
@@ -196,9 +204,12 @@ def _load_names():
 
 def _own_tags(path):
     try:
-        from sonomill.tags import formats
-        t = formats.read_names(path)
-        return t["title"], t["artist"]
+        key = (str(path), os.stat(path).st_mtime_ns)
+        if key not in _tags:
+            from sonomill.tags import formats
+            t = formats.read_names(path)
+            _tags[key] = (t["title"], t["artist"])
+        return _tags[key]
     except Exception:
         return "", ""
 
@@ -301,12 +312,12 @@ def counts(all_items):
 
 
 def named(page, lib=None):
-    """The covers of one page, with the song file's own tags where Navidrome's database had no name."""
+    """These covers with the song file's own tags where Navidrome's database had no name. For one page, or before a search."""
     from sonomill.covers import ai_review as V
     lib, out = _lib(lib), []
     for it in page:
         it = dict(it)
-        rel = it.pop("rel", None)
+        rel = it.get("rel")
         if not it["title"]:
             path = lib / rel if rel else V.mp3_index(lib).get(it["id"])
             if path:

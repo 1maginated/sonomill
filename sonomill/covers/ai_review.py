@@ -109,7 +109,7 @@ def mp3_index(lib=None, fresh=False):
 
 def _mp3(vid, lib=None):
     p = mp3_index(lib).get(vid)
-    if p is not None and not p.exists():
+    if (p is None and time.time() - _MP3["t"] > 30) or (p is not None and not p.exists()):      # new since the last walk, or moved
         p = mp3_index(lib, fresh=True).get(vid)
     return p
 
