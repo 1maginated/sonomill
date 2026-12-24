@@ -23,7 +23,7 @@ library, and each of those sees your server's IP address and the song or artist 
 | YouTube Music search (SoundCloud's when YouTube is off) | When a listener searches in Find, or pastes a song's link there | The words, the song and artist a link stands for, or a YouTube link's video id. Pasted words around a link aren't sent anywhere, except the song and artist in "X by Y". |
 | Shazam, TikTok | Never | Nothing. A pasted link is read, not opened. |
 | Spotify | Never | Nothing. Sonomill doesn't contact Spotify. A listener who wants a Spotify playlist has a transfer service of their choice (Soundiiz, TuneMyMusic) copy it to YouTube Music, and Sonomill reads that copy like any YouTube playlist. The service sees the listener's Spotify and YouTube playlists under its own privacy policy; it learns nothing about your server. |
-| Deezer (`api.deezer.com`) | The weekly discovery, only when YouTube Mixes left the week short (since 22 Dec 2026) | The names of up to ten artists you have most songs of, and of artists like them, to find songs by similar artists. No key, no user name, nothing about plays. `similar_artists` under `discovery` in config.json switches it off. |
+| Deezer (`api.deezer.com`) | The weekly discovery, only when YouTube Mixes left the week short (since 22 Dec 2026) | The names of up to ten artists you have most songs of, and of artists like them, to find songs by similar artists. No key, no user name, nothing about plays. Settings > Mixes and Discovery > Similar artists switches it off. |
 | Wikipedia | The playlist box, when its knowledge setting is "wikipedia" (the default) | Artist or genre names from your request |
 
 Every request to MusicBrainz, Cover Art Archive, LRCLIB and Wikipedia carries a contact in its User-Agent, because those

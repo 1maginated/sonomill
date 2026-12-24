@@ -381,8 +381,8 @@ art, because an admin sees every AI cover first. Text-only lyric cards and big t
 (PP-OCRv3, Apache-2.0, 2.4 MB, fetched once with the face model; `SONOMILL_TEXTDET_MODEL` points at a local copy for offline
 installs). Without it those covers are treated as plain pictures. `python -m sonomill.covers.ai status | run --dry-run | approve all`.
 
-**Taste layer.** `"taste": {"enabled": true}` turns on the short- and long-term taste profile and the "New in your rotation"
-mix. It runs in the nightly job, and it needs **sound data** of your songs (see above).
+**Taste layer.** **Settings > Mixes and Discovery > Learn from what people play** turns on the short- and long-term taste
+profile and the "New in your rotation" mix. It runs in the nightly job, and it needs **sound data** of your songs (see above).
 
 **Playlist box.** Needs AudioMuse-AI (AGPL-3.0), which runs as its own Docker stack: `sonomill script audiomuse_setup.py --write`
 writes `audiomuse/.env` with fresh secrets, then `docker compose -f audiomuse/docker-compose.yaml up -d`. Its first scan
