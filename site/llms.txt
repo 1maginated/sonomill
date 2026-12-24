@@ -9,7 +9,7 @@ Sonomill runs on your own computer: Windows, Linux or a NAS, with Docker Compose
 - Playlist sync: new songs in a YouTube playlist are downloaded with yt-dlp on a schedule; songs removed from the playlist leave the library.
 - SoundCloud and Bandcamp links, held in quarantine until promoted.
 - MusicBrainz tags, synced lyrics and clean covers (original covers are kept so a crop can be redone).
-- Daily mixes built from what each listener actually plays, leaving out long mixes, loops and podcasts.
+- Daily mixes built from what each listener actually plays, leaving out long mixes and loops.
 - Several listeners: each Navidrome user gets their own library, playlists and a listener page; Navidrome admins get the Admin tab.
 - Nightly encrypted backups (restic) and health alerts.
 - Private by default: everything listens on 127.0.0.1, admin-created accounts only, share links off.
@@ -26,7 +26,8 @@ Sonomill runs on your own computer: Windows, Linux or a NAS, with Docker Compose
 - [Guide: yt-dlp for Navidrome](https://1maginated.github.io/sonomill/guides/yt-dlp-navidrome/): a yt-dlp command with tags, square covers and a download archive
 - [Guide: SoundCloud and Bandcamp to Navidrome](https://1maginated.github.io/sonomill/guides/soundcloud-bandcamp-to-navidrome/): purchases, free streams and Sonomill's quarantine inbox
 - [Website](https://1maginated.github.io/sonomill/): overview, screenshots, hardware table and FAQ
-- [README](https://github.com/1maginated/sonomill/blob/main/README.md): features and quick start
+- [README](https://github.com/1maginated/sonomill/blob/main/README.md): overview and quick start
+- [FEATURES.md](https://github.com/1maginated/sonomill/blob/main/docs/FEATURES.md): the full feature list
 - [INSTALL.md](https://github.com/1maginated/sonomill/blob/main/INSTALL.md): full install guide and hardware table
 - [EXPOSURE.md](https://github.com/1maginated/sonomill/blob/main/docs/EXPOSURE.md): reach it from your phone (home network, Tailscale, own domain)
 - [Releases](https://github.com/1maginated/sonomill/releases): versions and release notes (first release 0.1.0, December 2026)
