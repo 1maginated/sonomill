@@ -5,6 +5,7 @@
 import { esc, age } from '../util.js';
 import { getJSON, post } from '../api.js';
 import { icon } from '../ui/icon.js';
+import { isTyped, settle } from '../ui/typing.js';
 import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { section, bodyOf, subOf, seg, wireSeg, waiting, tickWaits, unavailable } from '../ui/sections.js';
@@ -194,8 +195,8 @@ export function mount(root) {
   };
 
   const change = e => {
-    if (!draft) return;
     const t = e.target;
+    if (!draft || (e.type === 'input' && !isTyped(t))) return;
     if (t.id === 'cs-enabled') draft.enabled = t.checked;
     else if (t.dataset.shape) draft.shapes[t.dataset.shape] = t.value;
     else if (t.id === 'cs-fill') draft.fill = t.value;
@@ -215,7 +216,7 @@ export function mount(root) {
     else if (t.id === 'cs-cloudfb') draft.ai_cloud_fallback = t.checked;
     else if (t.id === 'cs-cloudday') draft.ai_cloud_per_day = Math.max(0, Math.min(10000, parseInt(t.value, 10) || 0));
     else return;
-    draw();
+    if (isTyped(t)) settle(bodyOf(root, 'cs-style'), t, formHtml(d, draft), e.type === 'change'); else draw();
   };
   const click = async e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -237,8 +238,9 @@ export function mount(root) {
       }
     } catch (err) { toast((err.data && err.data.error) || err.message || 'That did not work'); b.disabled = false; }
   };
+  root.addEventListener('input', change);
   root.addEventListener('change', change);
   root.addEventListener('click', click);
   load();
-  return () => { gone = true; clearTimeout(timer); root.removeEventListener('change', change); root.removeEventListener('click', click); };
+  return () => { gone = true; clearTimeout(timer); root.removeEventListener('input', change); root.removeEventListener('change', change); root.removeEventListener('click', click); };
 }
