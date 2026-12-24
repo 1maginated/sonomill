@@ -9,7 +9,7 @@ conflicting; the files are folded in when a release is prepared. Write it for in
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-12-23
+## [0.4.0] - 2026-12-24
 
 **What's new, in short**
 
@@ -23,8 +23,11 @@ conflicting; the files are folded in when a release is prepared. Write it for in
 - **Better Daily mixes.** Refresh one on the spot, and use FLAC, Ogg, Opus and M4A songs as well as MP3s. Discovery picks have
   Play, Keep and Not for me on the listener page.
 - **Songs played on YouTube count.** Each listener finds the steps on their own page, for the free Web Scrobbler add-on.
-- **Easier to start and stop.** On Windows with pipx, Sonomill starts when you sign in, without a window, and has a Stop button
-  and a desktop icon. Each release now has a ready-made Docker image, and the two files a Docker install needs.
+- **Playlists from a file.** Listeners can upload Spotify's own data download, or a CSV, and get their playlists and Liked
+  Songs that way.
+- **Easier to start and stop.** On Windows with pipx, Sonomill starts when you sign in, without a window, and gets a desktop
+  icon. Restart and Stop are the first thing on System > Machines.
+- **A shorter Docker install.** Download two files, set your folders and start: no git and no build.
 - **Two-step sign-in** for any account, and admins can be required to use it.
 - **Choose your AI.** Put local and hosted services in the order you want, each with a test.
 - **Automations.** "When this artist's songs arrive, add them to this playlist", in Settings > Schedule.
@@ -46,8 +49,8 @@ conflicting; the files are folded in when a release is prepared. Write it for in
 
 - Radio, Brain playlists, Sonomill's own picks in Instant Mix, "More like this" and activity tags that find more songs need
   sound data of your songs. A new install can't make that yet, and the pages say so. Daily mixes and Discovery work without it.
-- New and not yet tried by us against the real service: Lidarr, covers painted by a cloud service, and Spotify playlists
-  that arrive through a copy on YouTube Music.
+- New and not yet tried by us against the real service: Lidarr, covers painted by a cloud service, Spotify playlists
+  that arrive through a copy on YouTube Music, and playlists from Spotify's own data download.
 
 **Everything that changed**
 
@@ -182,6 +185,9 @@ Lidarr" is on and the request queue otherwise, a few a night (roadmap 53 step 4a
 - Long YouTube mixes (one video with many songs in it) get a "YouTube mixes" playlist of their own. Each listener picks once on their Home page where these mixes go: in that list only (the default), in the list and in their Daily mixes, or nowhere. They can change it later in Preferences. The default for listeners who haven't picked is `video_mixes.default` in config.json.
 - Guides on the website: using Sonomill with a library you already have, backing up Navidrome, daily mixes, genre tags, synced
   lyrics and Navidrome for a family.
+- Listeners can add playlists from a file: Spotify's own data download (all the playlists you made and your Liked Songs at once)
+  or a CSV with title and artist columns. The browser reads the file and sends only the song names. A newer file updates the
+  playlists with the same names. Admins can switch it off under Settings, "Listeners can add playlists from a file".
 
 ### Changed
 
@@ -234,6 +240,16 @@ Lidarr" is on and the request queue otherwise, a few a night (roadmap 53 step 4a
 - Song vectors (used by similar songs and the mixes) now cover FLAC, Ogg, Opus and M4A songs and the rest of your library, not only Sonomill's own MP3s. Sonomill's own songs are done first.
 - Cleanup: Sonomill's code moved from loose scripts into the `sonomill/` package. The old script names keep working in your
   schedule and with `sonomill script`.
+- Installing with Docker now starts from two files you download from the newest release, with the ready-made image: no git
+  and no build. Building the image yourself is still there for ARM machines and for changing the code. INSTALL.md,
+  docs/UPDATING.md and the website show the new steps, and how to update and go back.
+- System > Machines: Restart Sonomill and Stop Sonomill are the first thing on the page, on a phone too.
+- System > Machines: a server without a Worker shows one line about it, with a link to set one up. Before, it showed two
+  cards, and one of them said the laptop was switched off.
+- Listener page, You: your playlists come first, then Preferences, Appearance, counting YouTube plays, Taste sources and
+  Password. Before, the wallpaper pickers filled the first screens on a phone and your playlists came after them.
+- Listener page, You: "Redo my starting picks" and "Reset my starting taste" are now "Pick again" and "Clear them" on a
+  card of their own, away from Sign out. Clearing them asks first.
 
 ### Removed
 
