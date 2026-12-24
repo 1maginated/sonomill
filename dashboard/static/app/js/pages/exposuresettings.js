@@ -6,6 +6,7 @@
 // (pages/securitysettings.js) since 24 Dec 2026 (roadmap 78d). Values an environment variable sets (Docker: .env) show as locked.
 import { esc } from '../util.js';
 import { getJSON, post } from '../api.js';
+import { isTyped, settle } from '../ui/typing.js';
 import { toast } from '../ui/toast.js';
 import { section, bodyOf, subOf, waiting, tickWaits, unavailable, checkRow as statusRow } from '../ui/sections.js';
 import { URL_ACT, same, field, textRow, checkRow, changesOf, readInto } from './exposureform.js';
@@ -203,11 +204,14 @@ export function mount(root) {
   const change = e => {
     if (!draft) return;
     const t = e.target;
-    if (t.name === 'cx-route') { draft['listener_web.setup'] = t.value; drawRoute(); drawForm(); return; }
+    if (t.name === 'cx-route') { if (e.type === 'input') return; draft['listener_web.setup'] = t.value; drawRoute(); drawForm(); return; }
     const k = t.dataset.k; if (!k) return;
+    if (!isTyped(t) && e.type === 'input') return;
     readInto(d, draft, t);
-    drawForm();
-    if (k === 'listener_web.public_url') drawRoute();
+    if (!isTyped(t)) { drawForm(); return; }
+    settle(bodyOf(root, 'cx-set'), t, formHtml(d, draft), e.type === 'change');
+    const test = root.querySelector('#cx-url');
+    if (test) test.disabled = !draft['listener_web.public_url'];
   };
   const say = (msg, ok) => { const o = root.querySelector('#cx-out'); if (o) { o.textContent = msg; o.classList.toggle('bad', ok === false); } };
   const click = async e => {
@@ -239,8 +243,9 @@ export function mount(root) {
       b.disabled = false;
     }
   };
+  root.addEventListener('input', change);
   root.addEventListener('change', change);
   root.addEventListener('click', click);
   load(); loadFast();
-  return () => { gone = true; stopW(); root.removeEventListener('change', change); root.removeEventListener('click', click); };
+  return () => { gone = true; stopW(); root.removeEventListener('input', change); root.removeEventListener('change', change); root.removeEventListener('click', click); };
 }
