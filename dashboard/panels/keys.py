@@ -18,7 +18,8 @@ Actions (the dashboard gate, this PC or the tailnet plus X-Dash, runs in server.
   list   {}                         -> {rows, cookies, owner}
   set    {id, value}                -> {row}            save a key or contact (validated)
   clear  {id, confirmed}            -> {row}            remove the value saved here (env vars and older key files stay)
-  cookie {id, value}                -> {cookie}         the cookies setting in config.json ("" = none)
+  cookie {id, value}                -> {cookie}         the cookies setting in config.json ("" = none); shown on Settings >
+                                                        Music sources since 24 Dec 2026 (roadmap 78e)
   test   {id}                       -> {row, test}      one small call to that row's service with the saved value
                                                         (19 Dec 2026, roadmap 61; sonomill/settings/keytest.py). The page
                                                         runs it right after Save for "auto" rows; ntfy and the webhook send a

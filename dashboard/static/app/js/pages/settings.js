@@ -181,6 +181,11 @@ export function mount(root, ctx) {
     (t === 'people' ? import('./peoplesettings.js') : import('./securitysettings.js')).then(m => { if (!gone) dispose = m.mount(root, ctx); });
     return () => { gone = true; if (dispose) dispose(); };
   }
+  if (t === 'sources') {                    // 24 Dec 2026 (roadmap 78e): SoundCloud, Bandcamp and the download sign-ins
+    let dispose = null, gone = false;
+    import('./sourcesettings.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
+    return () => { gone = true; if (dispose) dispose(); };
+  }
   if (t === 'storage') {                    // 14 Dec 2026: Settings > Storage and backups (pages/storagesettings.js, roadmap 41c)
     let dispose = null, gone = false;
     import('./storagesettings.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });

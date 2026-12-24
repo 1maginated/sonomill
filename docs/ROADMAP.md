@@ -651,7 +651,9 @@ with any check still to run on the server named.
     - 78d. People, and Sign-in and security: limits, access and two-step in one place each. (Should) **Built** (24 Dec):
       `pages/peoplesettings.js` and `pages/securitysettings.js`; Listeners > Requests is only the list, and Listeners > Access is gone.
       A look in a browser, phone and PC **[PC]**.
-    - 78e. Music sources: settings that only `config.json` has get a screen. (Should)
+    - 78e. Music sources: settings that only `config.json` has get a screen. (Should) **Built** (24 Dec): Settings > Music
+      sources (`pages/sourcesettings.js`, `sonomill/settings/sources.py`), with the YouTube, SoundCloud and Bandcamp sign-ins.
+      Two folders and the bandcampsync program stay in the file on purpose. A look in a real browser **[PC]**.
     - 78f. Mixes and Discovery, and the last `config.json`-only settings. (Should)
     - 78g. The Navidrome page: its address, links that open the right page, its server settings as a list, and a warning
       when one breaks Sonomill **[PC]**. (Should)

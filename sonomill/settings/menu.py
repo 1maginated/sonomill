@@ -33,7 +33,7 @@ SCREEN_ROW = {
     "settings/covers": "covers", "settings/lyrics": "lyrics", "settings/worker": "ai", "settings/schedule": "system", "settings/storage": "storage",
     "settings/connect": "connections", "settings/alerts": "notifications", "settings/keys": "services", "settings/updates": "system",
     "settings/startup": "system", "settings/server": "system", "settings/bridge": "navidrome", "settings/models": "ai", "settings/config": "appearance",
-    "settings/setup": "system", "settings/people": "people", "settings/security": "security", "listeners/people": "people", "listeners/add": "people",
+    "settings/setup": "system", "settings/sources": "sources", "settings/people": "people", "settings/security": "security", "listeners/people": "people", "listeners/add": "people",
     "listeners/collections": "people", "library/tagging": "mixes", "library/names": "library",
     "library/follow": "sources", "library/tags": "mixes", "library/playlist": "mixes", "system/machines": "system", "system/backups": "storage",
     "system/ask": "ai", "settings/access": "system", "settings/modules": "system", "library/health": "library",
@@ -41,7 +41,8 @@ SCREEN_ROW = {
 NAME_ROW = {"Laptop on or off": "ai"}
 # the heading a setting stands under on its row's page: by key, by name, else by the screen it is on today
 PART_OF = {"cookies.": "Sign-ins", "sources.soundcloud_discovery": "Discovery", "sources.bandcamp_discovery": "Discovery",
-           "sources.discovery_youtube_mix": "Discovery", "discovery.": "Discovery", "sources.": "Downloads", "config.clean_tags": "Downloads",
+           "sources.discovery_youtube_mix": "Discovery", "discovery.": "Discovery", "sources.soundcloud": "SoundCloud", "sources.bandcamp": "Bandcamp",
+           "sources.bandcamp_": "Bandcamp", "sources.soundcloud_": "SoundCloud", "sources.": "New songs", "config.clean_tags": "YouTube",
            "requests.": "Song requests", "onboarding.": "New people", "listener_dashboard.": "What people can do", "users.new_listener_ramp": "New people", "users.": "Everyone",
            "mixes.": "Daily mixes", "video_mixes.": "Daily mixes", "taste.": "Daily mixes", "players.": "Player apps", "playlistbox.": "Playlist box",
            "tempo_tags.": "Slowed and sped-up", "guard.": "Free space", "backup.": "Backups", "keys.backup_": "Backups",

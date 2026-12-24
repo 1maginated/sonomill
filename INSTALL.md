@@ -357,8 +357,8 @@ Every command is a dry run until you add `--apply`.
 
 **SoundCloud and Bandcamp.** `extsources.py fetch <link>` puts new songs in the quarantine folder (`<music>/incoming`).
 `extsources.py list` shows them, `promote <key|all> --apply` moves them into the library and `reject <key>` sets one aside
-for good. To let the nightly run promote them, set `"sources": {"auto_promote": "matched"}` (only confident MusicBrainz
-matches) or `"all"`, and `"auto_promote_hours"` for how long a song waits first (24 by default).
+for good. To let the nightly run promote them, pick it in **Settings > Music sources** under "Add new songs to the library":
+only the songs MusicBrainz is sure of, or every song. A song waits 24 hours first, unless you change that too.
 
 **Covers.** Admin > Settings > Covers picks how a YouTube thumbnail becomes a square cover: a preset (Light: CPU only,
 never AI, the default; Balanced; Best) or a method per shape (Custom), official album art from Cover Art Archive (off by
@@ -453,7 +453,7 @@ The scheduler picks the change up within a minute. Triggers: `every` ("30m"), `d
 |---|---|
 | A container is not "healthy" in `docker compose ps` | `docker compose logs --tail 100 <name>`. Most often a folder in `.env` is wrong or not shared with Docker Desktop. |
 | No songs appear | `docker compose exec scheduler python scheduler.py now library-sync` and read its output; job logs are in `digest/scheduler/` in the home folder. Check the playlist link in `users.secrets.json`. |
-| YouTube asks to "confirm you're not a bot" or a video is age-restricted | It often passes by itself: Sonomill waits, tries again less and less often, and no song is lost. If it keeps happening, or for an age-restricted video, set YouTube cookies: in **Settings > Services and keys > YouTube cookies** (a browser name such as `firefox`, or the path of a `cookies.txt`), or with Docker as in step 5. A cookie is a full login to that account, and YouTube may restrict an account used for downloading, so don't use your main one. |
+| YouTube asks to "confirm you're not a bot" or a video is age-restricted | It often passes by itself: Sonomill waits, tries again less and less often, and no song is lost. If it keeps happening, or for an age-restricted video, set YouTube cookies: in **Settings > Music sources** (a browser name such as `firefox`, or the path of a `cookies.txt`), or with Docker as in step 5. A cookie is a full login to that account, and YouTube may restrict an account used for downloading, so don't use your main one. |
 | The listener page says "admin dashboard is not running" | `docker compose restart dashboard`, then `docker compose logs dashboard`. |
 | Phone can't connect from outside | Follow one recipe in [docs/EXPOSURE.md](docs/EXPOSURE.md); `127.0.0.1` in `SONO_BIND_IP` means this computer only. |
 | Backups fail | `docker compose exec scheduler sonomill script backup.py status`, then [docs/BACKUPS.md](docs/BACKUPS.md). A "wrong password" means the saved password is not the one this backup was made with. |
