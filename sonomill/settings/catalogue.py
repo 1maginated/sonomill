@@ -43,6 +43,8 @@ NO_SCREEN = {
     "covers.shapes": "the Custom style's own table, reached through Style",
     "players.onboarding_player": "written by the welcome steps", "players.stream_start_users": _TUNING,
     "players.autoplay_client": _TUNING,
+    **{"players." + k: "for AmpSonic scripts and screenshots of one server; it stays in the configuration file" for k in ("ampsonic_features", "queue_refill", "gap_recovery")},
+    "taste.radio_weight": "saved together with taste.recommend_weight, as one choice",
     "playlistbox.per_artist": _TUNING, "playlistbox.pool_factor": _TUNING, "playlistbox.rerank": _TUNING,
     "playlistbox.model_timeout": _TUNING, "playlistbox.audiomuse_url": _FOLDER,
     "backup.timeout_s": _TUNING,
@@ -202,6 +204,19 @@ _at("settings/sources",
     ("sources.auto_promote_hours", "Hours a new song waits first", "#ms-auto_promote_hours", "promote quarantine soundcloud bandcamp", "hours"),
     ("sources.youtube_fallback", "Use YouTube when a song can't be played", "#ms-youtube_fallback", "fallback soundcloud bandcamp"),
     ("sources.musicbrainz_match", "Look songs up on MusicBrainz", "#ms-musicbrainz_match", "tags metadata album match"))
+_at("settings/mixes",
+    ("mixes.auto_genre_mixes", "Genre mixes for each person", "#mx-mixes-auto_genre_mixes", "daily mixes how many number playlists"),
+    ("video_mixes.default", "Long YouTube mixes", "#mx-video_mixes-default", "one video many songs dj set", {"never": "Nowhere", "list": "YouTube mixes list", "mixed": "List and Daily mixes"}),
+    ("taste.enabled", "Learn from what people play", "#mx-taste-enabled", "taste layer recommendations lately"),
+    ("taste.rotation_playlist", "New in your rotation", "#mx-taste-rotation_playlist", "taste recent playlist"),
+    ("taste.recommend_weight", "How close the picks stay", "#mx-taste-closeness", "familiar balanced adventurous taste weight recommendations radio variety", "taste"),
+    ("sources.soundcloud_discovery", "Discovery looks on SoundCloud", "#mx-sources-soundcloud_discovery", "new songs recommendations related"),
+    ("sources.bandcamp_discovery", "Discovery looks on Bandcamp", "#mx-sources-bandcamp_discovery", "new songs recommendations releases"),
+    ("sources.discovery_youtube_mix", "Discovery looks on YouTube for SoundCloud and Bandcamp songs", "#mx-sources-discovery_youtube_mix", "new songs recommendations mix"),
+    ("discovery.similar_artists", "Discovery asks for similar artists", "#mx-discovery-similar_artists", "new songs recommendations deezer"),
+    ("players.plugin_events", "Listen to the Navidrome plugin", "#mx-players-plugin_events", "count plays scrobble bridge skips"),
+    ("players.nowplaying_poll", "Ask Navidrome what is playing", "#mx-players-nowplaying_poll", "count plays now playing scrobble phone app player"),
+    ("players.player_label", "Name of the phone app", "#mx-players-player_label", "player label"))
 _at("settings/updates",
     ("updates.check", "Check for updates", "#up-on", "new version upgrade github"),
     ("updates.channel", "Update channel", "[aria-label=\"Update channel\"]", "beta stable version early", {"stable": "Stable", "beta": "Beta"}),
@@ -328,22 +343,6 @@ _file(("requests.grow_needs_approval", "Nightly new songs need approval", "reque
       ("sources.quarantine", "Folder where new songs wait", "quarantine incoming soundcloud bandcamp", "empty"),
       ("sources.promote_to", "Folder for songs added from SoundCloud and Bandcamp", "promote library", "empty"),
       ("sources.bandcampsync", "bandcampsync program", "bandcamp purchases tool", "empty"),
-      ("sources.soundcloud_discovery", "Discovery looks on SoundCloud", "new songs recommendations"),
-      ("sources.bandcamp_discovery", "Discovery looks on Bandcamp", "new songs recommendations"),
-      ("sources.discovery_youtube_mix", "Discovery uses YouTube mixes", "new songs recommendations"),
-      ("discovery.similar_artists", "Discovery uses similar artists", "new songs recommendations listenbrainz"),
-      ("mixes.auto_genre_mixes", "How many genre mixes", "daily mixes number playlists"),
-      ("video_mixes.default", "Long YouTube mixes", "one video many songs dj set", {"never": "Never", "list": "Mixes list only", "mixed": "Mixed in"}),
-      ("taste.enabled", "Learn from what is played lately", "taste layer recommendations"),
-      ("taste.rotation_playlist", "New in your rotation playlist", "taste recent"),
-      ("taste.recommend_weight", "Taste in recommendations", "familiar adventurous weight"),
-      ("taste.radio_weight", "Taste in Radio", "familiar adventurous weight"),
-      ("players.ampsonic_features", "AmpSonic features", "phone app player"),
-      ("players.queue_refill", "Refill the play queue", "autoplay phone app player ampsonic"),
-      ("players.nowplaying_poll", "Count plays from now playing", "scrobble phone app player"),
-      ("players.gap_recovery", "Recover missed plays", "gap scrobble phone app player"),
-      ("players.plugin_events", "Count plays from the plugin", "scrobble bridge skips"),
-      ("players.player_label", "Name of the phone app", "player label"),
       ("config.health_services", "Other services to watch", "health check url uptime monitor", "count"),
       ("assistant.enabled", "Ask box switch", "ai question chat assistant"),
       ("assistant.model", "Ask box model", "ai question chat assistant", "empty"),
@@ -506,6 +505,9 @@ def words_for(v, show, key=""):
         return show.get(v, "") if isinstance(v, (str, int)) else ""
     if show == "pause":
         return "Paused" if v else "Not paused"
+    if show == "taste":
+        from sonomill.settings import mixes
+        return {"own": "Your own numbers"}.get(mixes.closeness(), mixes.closeness().capitalize())
     if show == "any" and not v:
         return "Any time"
     if show == "zone" and not v:

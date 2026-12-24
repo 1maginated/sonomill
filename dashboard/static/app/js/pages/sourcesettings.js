@@ -8,6 +8,7 @@ import { statusPill } from '../ui/pill.js';
 import { toast } from '../ui/toast.js';
 import { section, bodyOf, waiting, tickWaits, unavailable, plural } from '../ui/sections.js';
 import { ask, whyNot } from './listenershared.js';
+import { fieldsHtml, readFields } from './settingfields.js';
 
 // setting: [name, help]
 const TEXT = {
@@ -32,16 +33,6 @@ const CARDS = [
   ['new', 'folder', 'New songs from SoundCloud and Bandcamp', 'their format, and how they join the library', ['youtube_fallback', 'musicbrainz_match', 'audio_format', 'auto_promote', 'auto_promote_hours'], ''],
 ];
 
-function field(k, d) {
-  const [name, help] = TEXT[k], v = d.values[k], env = d.locked[k], id = 'ms-' + k;
-  const at = `id="${id}" data-k="${k}"${env ? ' disabled' : ''}`, note = env ? `Set by the environment variable <code>${esc(env)}</code>.` : help;
-  if (typeof v === 'boolean') return `<label class="lx-feat${env ? ' lock' : ''}" for="${id}"><input ${at} type="checkbox" ${v ? 'checked' : ''}><span><b>${name}</b><small>${note}</small></span></label>`;
-  const list = d.choices[k], known = list && list.some(([o]) => o === v);
-  const input = list ? `<select class="inp" ${at}>${(known ? list : [[v, v], ...list]).map(([o, t]) => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`
-    : `<input class="inp plain" ${at} inputmode="numeric" autocomplete="off" value="${esc(v)}">`;
-  return `<label class="lx-num" for="${id}"><span><b>${name}</b><small>${note}</small></span>${input}</label>`;
-}
-
 // what the card says under its settings
 const FOOT = {
   youtube: () => 'Playlists are on each person\'s card under <a href="#/listeners">Listeners</a>.',
@@ -59,8 +50,8 @@ const FOOT = {
 };
 
 export function cardHtml(id, d) {
-  const keys = CARDS.find(c => c[0] === id)[4], sw = keys.filter(k => typeof d.values[k] === 'boolean'), rest = keys.filter(k => !sw.includes(k)), foot = FOOT[id](d);
-  return `<div class="lx-feats">${sw.map(k => field(k, d)).join('')}</div>${rest.length ? `<div class="lx-nums lx-gap">${rest.map(k => field(k, d)).join('')}</div>` : ''}
+  const foot = FOOT[id](d);
+  return `${fieldsHtml(CARDS.find(c => c[0] === id)[4], d, { text: TEXT, prefix: 'ms-' })}
     <div class="lx-btns"><button type="button" class="btn pri" data-save="${id}">Save settings</button></div><div class="sx-foot" data-foot>${foot}</div>`;
 }
 
@@ -103,8 +94,7 @@ export function mount(root) {
       return;
     }
     const b = e.target.closest('[data-save]'); if (!b || b.disabled) return;
-    const changes = {};
-    card(b.dataset.save).querySelectorAll('[data-k]:not(:disabled)').forEach(i => { changes[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value; });
+    const changes = readFields(card(b.dataset.save));
     b.disabled = true;
     try { const r = await ask('/api/action/music_sources/save', { changes }, 'Please confirm', 'Yes, save'); if (r) { toast(r.message); if (!gone) draw(r.data, b.dataset.save); } }
     catch (err) { toast(whyNot(err)); }
