@@ -1,1 +1,0 @@
-- Long YouTube mixes (one video with many songs in it) get a "YouTube mixes" playlist of their own. Each listener picks once on their Home page where these mixes go: in that list only (the default), in the list and in their Daily mixes, or nowhere. They can change it later in Preferences. The default for listeners who haven't picked is `video_mixes.default` in config.json.

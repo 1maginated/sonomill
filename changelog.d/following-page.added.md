@@ -1,1 +1,0 @@
-- Library > Following: follow artists by name (MusicBrainz lists namesakes to pick from), see their new albums, EPs and singles with Clear and Clear all, and Check now. The nightly run checks by itself and does nothing while no one is followed.

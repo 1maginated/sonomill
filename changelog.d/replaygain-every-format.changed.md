@@ -1,1 +1,0 @@
-- ReplayGain now evens out the loudness of FLAC, Ogg, Opus and M4A songs too, not only MP3s. A silent or unreadable song Sonomill can't download again is noted once and left alone.

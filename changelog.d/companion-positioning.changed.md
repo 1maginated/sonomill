@@ -1,1 +1,0 @@
-- Sonomill now presents itself as the all-in-one companion for Navidrome: the README, the website's home page and llms.txt lead with daily mixes, listener accounts, the dashboard, backups and updates, with playlist sync as one feature among them. The README's feature list now also names automatic updates and the Worker computer.

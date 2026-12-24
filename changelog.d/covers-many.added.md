@@ -1,1 +1,0 @@
-- Library > File check: "Find covers" looks up every song on the No cover list at once, with one cover per album, and "Use the covers found" adds them after you've looked through the pictures, with one Undo for all. Handy for a library you brought along with its art missing. (roadmap 48h)

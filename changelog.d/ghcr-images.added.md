@@ -1,1 +1,0 @@
-- Docker images on GHCR: every release and every Beta now gets a ready-made image at ghcr.io/1maginated/sonomill (tags: the version, latest, beta). Set SONO_IMAGE in .env to pull it instead of building (INSTALL.md).

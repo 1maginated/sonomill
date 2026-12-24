@@ -1,1 +1,0 @@
-- New guide for people who already have a music library (docs/EXISTING-LIBRARY.md): how people usually fill Navidrome, which parts of Sonomill reach songs it didn't add, and two ways to set it up. The FAQ answer on existing libraries now says what the nightly jobs write instead of only "yes".

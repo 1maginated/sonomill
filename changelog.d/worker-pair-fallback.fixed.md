@@ -1,1 +1,0 @@
-- Pairing a Worker with a bare server address such as `your-pc.your-tailnet.ts.net:4540` no longer just times out when the dashboard listens on the server PC only: the installer tries the Sonomill page's https address (`https://<host>/sonomill`) next, keeps it for the Worker window, and stops at once when Sonomill itself answers (a wrong or used code).

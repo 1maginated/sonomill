@@ -1,3 +1,0 @@
-- Settings > Updates: after an update of a plain git checkout, the page now says that the old version still runs and that Sonomill needs a restart. It said only "is installed".
-- The updater looks for the listener page on the port and address you set, not only on 4541, so a page that doesn't come back after an update is noticed there too.
-- The updater's own files (`update-run.json` and two more) no longer show up in `git status`.

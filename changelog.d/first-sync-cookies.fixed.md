@@ -1,2 +1,0 @@
-- A new install can read a public playlist without Firefox. When yt-dlp can't read the browser's cookies (no Firefox profile, or one it can't open), the read and the download try once more without cookies, and Get started's First sync step says so, with where to set cookies for private playlists.
-- Get started's First sync step now says why the last sync stopped, instead of only "No songs downloaded yet".

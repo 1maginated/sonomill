@@ -1,1 +1,0 @@
-- Library > Recognise: songs with a missing or placeholder title or artist, recognised by their sound, next to what the file says now. Tick the right ones and Write tags (it asks first) to set their title, artist and album; each write can be undone, and Dismiss keeps a wrong match off the list.

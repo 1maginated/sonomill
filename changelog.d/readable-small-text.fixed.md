@@ -1,2 +1,0 @@
-- Admin dashboard: small grey text such as "updated 4 s ago" is dark enough to read in light mode. Error text on the listener page and in Services & keys is lighter in dark mode.
-- Listeners > People on a phone: a source's name and its last read stay on one line of text instead of being squeezed into narrow columns. The settings list and the brain playlists table had the same problem.

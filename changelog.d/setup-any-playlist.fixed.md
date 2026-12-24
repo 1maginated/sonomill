@@ -1,3 +1,0 @@
-- Get started: add your first playlist right on the page instead of on Listeners > People, so adding it no longer takes you out of the steps. Screens opened from Get started show a Back to Get started button.
-- Any of your playlists now completes the playlist step. Your first playlist is synced by the regular sync whichever button added it, and further playlists download on a single-listener server too (they used to wait until multi-user was switched on).
-- First sync's Start it now shows once a playlist is saved, and saving a link for a playlist that has none no longer asks to replace it.

@@ -1,1 +1,0 @@
-- Genre tagging follows its order in Settings > AI models: it asks the first service, and when a hosted key is refused, used up or rate limited it stops that service until midnight UTC, sends one alert, and the next service (usually this PC) tags the same song, so the night doesn't fail. With nothing changed in the list it uses this PC's model exactly as before.

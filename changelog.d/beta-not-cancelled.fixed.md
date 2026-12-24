@@ -1,1 +1,0 @@
-- Merging several changes within a few minutes could leave the newest one without a Beta, because an older change's run cancelled it. Each change's run now stands on its own, so the newest always gets its Beta.

@@ -1,1 +1,0 @@
-- Listener page: Find says that you can get albums there, in its title, its search box and the button at the top, when album requests are on.

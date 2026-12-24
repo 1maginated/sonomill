@@ -1,1 +1,0 @@
-- Listener page: a Discovery pick you play there counts as a listen, once you heard half of it or 4 minutes. Navidrome was never told, so the weekly check could drop a song that you had only played on this page.
