@@ -680,7 +680,10 @@ with any check still to run on the server named.
     - 78k. Radio stations, and share links while sharing is on. (Could)
     - 78l. Navidrome's other plugins: on or off, who for, errors. (Could)
     - 78m. Change 15 of Navidrome's server settings from Sonomill, with a restart and an automatic way back **[PC]**. (Could)
-    - 78n. Get started, docs, screenshots and the website follow the new menu. (Should)
+    - 78n. Get started, docs, screenshots and the website follow the new menu. (Should) **Built** (24 Dec) for Get started,
+      the docs, the website's guides and the messages; `tests/test_menu_names.py` fails when one of them names a row or tab
+      that isn't there. Still open **[PC]**: a new picture of the dashboard for the website, which shows the old side menu, and
+      the check with two or three people finding eight things.
     Done when an admin can run the server for a month without opening Navidrome's settings, transcoding aside.
 
 **Theme G. Updates and releases**

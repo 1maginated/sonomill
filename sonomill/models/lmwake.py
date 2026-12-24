@@ -42,7 +42,7 @@ LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 MESSAGES = {
     "off": "AI is switched off in Settings, so here are the facts.",
     "unreachable": "The AI server isn't answering, so here are the facts.",
-    "no_model": "No model is chosen for the Ask box yet. Pick one in Settings > AI; until then, here are the facts.",
+    "no_model": "No model is chosen for the Ask box yet. Pick one in Settings > AI and Worker; until then, here are the facts.",
     "not_downloaded": "The model %(model)s isn't downloaded in LM Studio, so here are the facts.",
     "room_busy": "Discovery is using the AI model's memory right now, so here are the facts. Ask again when it's done.",
     "no_memory": "There isn't enough free memory to load %(model)s right now, so here are the facts.",

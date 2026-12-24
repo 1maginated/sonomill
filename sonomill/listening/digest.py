@@ -844,7 +844,7 @@ def render(D):
               "and a song skipped again and again without ever being finished is the strongest. Starts are only known from %s onward; log lines are "
               "lost if the Navidrome container is recreated before the nightly copy runs." % sk["first"], ""]
     L += ["---", "Data notes: plays outside the library (%d) were ignored; genres are the latest saved verdicts; artists are the evidence file's "
-          "primary artist where verified or likely, else the tag in Navidrome; times are in this server's time zone (Settings > Server). Source files are read, never written." % D["library"]["plays_outside_library"]]
+          "primary artist where verified or likely, else the tag in Navidrome; times are in this server's time zone (Settings > System > Time zone). Source files are read, never written." % D["library"]["plays_outside_library"]]
     return "\n".join(L) + "\n"
 
 

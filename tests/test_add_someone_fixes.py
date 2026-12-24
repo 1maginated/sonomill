@@ -109,7 +109,7 @@ class Messages(unittest.TestCase):
     def test_default_library_message_says_where(self):
         text = (ROOT / "sonomill/accounts/admin.py").read_text(encoding="utf-8")
         self.assertIn("Navidrome marks its first library that way by itself", text)
-        self.assertIn("switch off 'Default for new users'", text)
+        self.assertIn("switch off 'New accounts get it'", text)
 
 
 class FreshSnapshotForNewAccounts(unittest.TestCase):
