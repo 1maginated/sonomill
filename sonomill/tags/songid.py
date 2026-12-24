@@ -91,15 +91,32 @@ TALK_WORDS = re.compile(r"\bpodcasts?\b|\binterviews?\b|\bepisodes?\b|\bep\.?\s*
 VID = re.compile(r"(?:[?&]v=|youtu\.be/|/shorts/|/embed/)([A-Za-z0-9_-]{11})")
 
 
+# Letters drawn as small capitals ("ᴠɪꜱɪᴏɴ (ꜱʟᴏᴡᴇᴅ)"), which Unicode doesn't fold to plain ones the way it does "𝔤𝔢𝔞𝔰𝔰".
+_SMALL_CAPS = str.maketrans("ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘꞯǫʀꜱᴛᴜᴠᴡʏᴢ", "abcdefghijklmnopqqrstuvwyz")
+# Cyrillic letters that look like Latin ones: "HAIХ" with a Cyrillic last letter is HAIX. Only inside a word that has both.
+_LOOKALIKE = str.maketrans("авекмнорстухіјѕ", "abekmhopctyxijs")
+_TWO_ALPHABETS = re.compile(r"[a-z]+[\u0400-\u04ff]|[\u0400-\u04ff]+[a-z]")
+
+
 def fold(s):
     s = unicodedata.normalize("NFKD", s or "")
     s = "".join(ch for ch in s if not unicodedata.combining(ch)).casefold()
-    s = s.replace("_", " ").replace("×", " x ")
+    s = unicodedata.normalize("NFC", s)                    # Korean: the letters of a syllable back into one
+    s = s.replace("_", " ").replace("×", " x ").translate(_SMALL_CAPS)
+    if not s.isascii():
+        s = _WORD.sub(lambda m: m.group().translate(_LOOKALIKE) if _TWO_ALPHABETS.search(m.group()) else m.group(), s)
     return re.sub(r"\b(?:ultra|super|extra|very)\s+(slowed|sped)", r"\1", s)   # degree words are not a new version
 
 
+# 24 Dec 2026 (roadmap 90): letters and digits of any script. Until then only Latin, Japanese, Chinese and Korean counted, so
+# "geass - губам" had no title left and two uploads of it were two songs, while two different Russian songs by one artist
+# could be the same. The vowel signs that Hindi, Thai and others write as marks belong to the word they stand in.
+_MARKS = "".join(ch for ch in map(chr, range(0x0300, 0x1d00)) if unicodedata.category(ch)[0] == "M")
+_WORD = re.compile(r"(?:[^\W_]|[%s])+" % _MARKS)
+
+
 def words(s):
-    return re.findall(r"[a-z0-9\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]+", s)
+    return _WORD.findall(s)
 
 
 def version(text):
