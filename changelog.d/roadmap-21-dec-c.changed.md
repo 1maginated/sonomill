@@ -1,1 +1,0 @@
-- Roadmap: item 16 done (the lyrics share in recommendations measured on real plays), and marks for the Navidrome plugin's Connect (51), Get it on new releases (53) and the AI order for the playlist box, playlist names, the Ask box and cover checks (63).

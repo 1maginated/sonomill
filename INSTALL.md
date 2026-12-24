@@ -33,7 +33,7 @@ your first playlist takes to download.
 |---|---|---|
 | For | Linux, a NAS, Windows or macOS with Docker | Windows or Linux without Docker, or a spare laptop |
 | Installs | Navidrome and Sonomill together, with health checks and restic/rclone for backups | Sonomill only; you run Navidrome yourself |
-| Updates | `git pull && docker compose up -d --build` | `pipx upgrade sonomill && sonomill upgrade` |
+| Updates | `docker compose pull && docker compose up -d` | `pipx upgrade sonomill && sonomill upgrade` |
 
 (The original server's layout with about 19 Windows scheduled tasks is in [contrib/windows/README.md](contrib/windows/README.md).)
 
@@ -70,29 +70,29 @@ Notes:
 
 **1. Install Docker.** Windows and macOS: [Docker Desktop](https://www.docker.com/products/docker-desktop/), then in its
 settings turn on *Start Docker Desktop when you sign in*. Linux: [Docker Engine](https://docs.docker.com/engine/install/)
-and `sudo systemctl enable --now docker`. Also install [git](https://git-scm.com/downloads).
+and `sudo systemctl enable --now docker`.
 
-**2. Get Sonomill and set your folders.**
+**2. Get the two files and set your folders.** They come with the newest release, already set to use its ready-made image.
+On a Raspberry Pi or another ARM machine, use [Build the image yourself](#build-the-image-yourself) for this step: the
+ready-made image is for Intel and AMD computers.
 
 Windows PowerShell:
 
 ```powershell
-git clone https://github.com/1maginated/sonomill
-Set-Location .\sonomill
-Copy-Item .env.example .env
+mkdir sonomill
+cd sonomill
+curl.exe -fLO https://github.com/1maginated/sonomill/releases/latest/download/docker-compose.yml
+curl.exe -fL -o .env https://github.com/1maginated/sonomill/releases/latest/download/env.example
 ```
 
 macOS, Linux, or a POSIX shell:
 
 ```sh
-git clone https://github.com/1maginated/sonomill
+mkdir sonomill
 cd sonomill
-cp .env.example .env
+curl -fLO https://github.com/1maginated/sonomill/releases/latest/download/docker-compose.yml
+curl -fL -o .env https://github.com/1maginated/sonomill/releases/latest/download/env.example
 ```
-
-These commands get the newest code on `main`. To install a tested release instead, add its tag to the clone:
-`git clone --branch v0.1.0 https://github.com/1maginated/sonomill`. The [Releases page](https://github.com/1maginated/sonomill/releases)
-lists every release and what changed in it.
 
 Open `.env` in a text editor and set at least:
 
@@ -115,13 +115,15 @@ docker compose up -d
 docker compose ps        # wait until navidrome, scheduler, dashboard and receiver say "healthy" (a minute or two)
 ```
 
-The first start builds the image, which takes a few minutes. To skip the build, pull the ready-made image instead: put
-`SONO_IMAGE=ghcr.io/1maginated/sonomill:latest` in `.env` (or `:beta` for the Beta channel, or a version like `:0.3.1`),
-then run `docker compose pull` before `docker compose up -d`. Images are published from 16 Dec 2026 onwards.
+The first start downloads the images. `SONO_IMAGE` in `.env` says which Sonomill you get:
+`SONO_IMAGE=ghcr.io/1maginated/sonomill:latest` is the newest release, `:beta` the Beta channel, and a version like
+`:0.4.0` stays on that version. The [Releases page](https://github.com/1maginated/sonomill/releases) lists what changed in
+each one.
 
 **4. Create the Navidrome admin.** Open `http://localhost:4533` and create the first account; it is the server's admin.
 
-> **Easier from here:** open `http://localhost:4541/sonomill/`, sign in with that account and open the **Admin** tab.
+> **Easier from here:** open `http://localhost:4541/sonomill/admin/` and sign in with that account. (Up to version 0.4.0 you
+> land on your music pages first. Press **Admin** there.)
 > **Settings > Get started** opens by itself on a new install. It links your account and saves the scripts' login, takes
 > your playlist link, starts the first sync, and then checks backups and alerts, so steps 4 to 7 below can be done there.
 > The commands stay here for anyone who prefers them.
@@ -152,6 +154,23 @@ the sync runs every 8 minutes by itself (`python scheduler.py list` shows every 
 
 **7. Continue in the listener page.** As a Navidrome admin you get the **Admin** tab: that is the dashboard. Now do the
 [checklist](#after-installing-the-checklist).
+
+### Build the image yourself
+
+For ARM machines (a Raspberry Pi, some NAS models, Apple silicon Macs), for changing the code, and for the playlist box
+(`audiomuse/`), get the whole repository instead of the two files. You need [git](https://git-scm.com/downloads). ARM is
+[not tested yet](docs/FAQ.md).
+
+```sh
+git clone https://github.com/1maginated/sonomill
+cd sonomill
+cp .env.example .env     # Windows PowerShell: Copy-Item .env.example .env
+```
+
+Set your folders in `.env` as in step 2 and leave `SONO_IMAGE` empty. The first `docker compose up -d` then builds the image,
+which takes a few minutes. This gets the newest code on `main`; for a tested release add its tag to the clone:
+`git clone --branch v0.4.0 https://github.com/1maginated/sonomill`. The
+[updater](docs/UPDATING.md#the-updater-since-14-dec-2026) also needs this kind of install.
 
 ## B. pipx (no Docker)
 
@@ -186,7 +205,7 @@ sonomill setup
 MISSING. The home folder is `%USERPROFILE%\Sonomill` on Windows and `~/sonomill-home` on Linux and macOS (installs made before
 9 Dec 2026 keep `~/sonomill`), so it never clashes with a `git clone` of this repository. `sonomill home` prints it, and
 `SONO_HOME` changes it. For a tested release instead of the newest code, put its tag at the end:
-`pipx install git+https://github.com/1maginated/sonomill@v0.3.0`.
+`pipx install git+https://github.com/1maginated/sonomill@v0.4.0`.
 
 **3. Run Navidrome** with these two folders, and Sonomill finds everything by itself:
 
@@ -275,7 +294,7 @@ Heavy features are off until you switch them on; models download only then.
 (`SONO_AI_BACKEND=lmstudio`, reached through `host.docker.internal`). For a bundled Ollama, set `COMPOSE_PROFILES=sonomill,ollama`
 (CPU) or `sonomill,gpu` (NVIDIA; needs the NVIDIA Container Toolkit, or Docker Desktop with WSL2 on Windows), plus
 `SONO_AI_BACKEND=ollama` and `SONO_AI_HOST=ollama`. Models download only for the extras you switch on in
-`sonomill-home/dashboard/config.json` (`"extras": {"tagger": true}`); see `python models.py list`.
+`sonomill-home/dashboard/config.json` (`"extras": {"tagger": true}`); see `sonomill script models.py list`.
 
 **Lyrics timing (optional, `"extras": {"lyrics_align": true}`).** Synced lyrics from LRCLIB are timed against someone
 else's copy of a song, so on a YouTube upload they can run a second early or late. With this extra on, the nightly
@@ -304,7 +323,17 @@ Instant Mix uses Sonomill's picks when `sonomill` is first in Navidrome's agents
 (`SONO_ND_AGENTS` in `.env` changes it). Navidrome reads it when its container is made, so after an update that changes it, run
 `docker compose up -d --no-deps navidrome`; a restart isn't enough. Without Docker, put `Agents = "sonomill,deezer,lastfm,listenbrainz"`
 in `navidrome.toml` and restart Navidrome. The same page says whether Navidrome really asks Sonomill.
-Sonomill's picks need sound data of your songs, which a new install can't make yet; until then Navidrome's other sources answer.
+Sonomill's picks need sound data of your songs (below); until it is there Navidrome's other sources answer.
+
+**Sound data.** The Radio mix, "New in your rotation", the lists made from your taste, Sonomill's picks in Instant Mix and
+activity tags that find more songs need to know how your songs sound. Switch it on in Admin > Settings > AI models > **Sound
+data** (or `"extras": {"sound_data": true}` in `config.json`). It downloads a 118 MB model once (the audio half of
+[CLAP](https://huggingface.co/laion/clap-htsat-unfused), Apache-2.0) and then works for 15
+minutes of every hour until all songs are done, at about a second a song on a 4-core processor. No graphics card is needed, about 0.6 GB of
+memory is used while it runs, your music files are only read, and nothing is sent anywhere. Not available on a Mac with an
+Intel processor. On Windows it may ask for Microsoft's Visual C++ Redistributable. A server that runs its jobs as Windows
+scheduled tasks needs one that runs `python -m sonomill.audio.sound_data` every hour. For a computer without internet, set
+`SONOMILL_CLAP_MODEL` to your own copy of the file.
 
 **Listener page** (`http://localhost:4541/sonomill/`). Every listener signs in with their Navidrome login. Switch it off
 with `"listener_web": {"enabled": false}` in `dashboard/config.json`. Navidrome admins get the Admin tab (the dashboard);
@@ -339,8 +368,12 @@ original thumbnail is kept in `<covers>/orig`, so **Redo covers** can rebuild th
 AI outpaint (Balanced, Best or Custom, with "Where it runs" set) needs ComfyUI. The nightly `cover-ai` job paints the
 waiting covers in the quiet hours, up to the nightly limit; with "Hold AI covers for review" on they wait under **Review AI
 covers** until an admin picks Use it or Skip. The default graph (`cover_ai_workflow.json`) uses core nodes and an
-SDXL-style inpainting checkpoint (`"comfyui_checkpoint"`); point `"comfyui_workflow"` at your own API-format graph for
-FLUX.2 klein (Apache-2.0) or anything else, and use `"comfyui_workflow_by_shape"` (for example
+SDXL-style inpainting checkpoint (`"comfyui_checkpoint"`). More than one place can paint at the same time: tick the others
+under **Paint here too, at the same time**. This computer, another computer and the cloud service then share one queue, no
+cover is painted twice, each can have its own hours, and a place that is slow, busy or switched off doesn't hold up the
+others. "Most AI covers a night" counts them all together. **Redo covers** shows what each place is doing and how long a
+cover takes there (`python -m sonomill.covers.lanes` prints the same).
+To use another graph, point `"comfyui_workflow"` at your own API-format graph for FLUX.2 klein (Apache-2.0) or anything else, and use `"comfyui_workflow_by_shape"` (for example
 `{"inset_rect": "flux2-klein.json", "wide_title": "my-other-graph.json"}`) to give each cover shape its own graph. Check the
 licence of any model you plug in: Qwen-Image 2.1, for one, is under a research-only licence, so Sonomill never uses it by
 default. While "Hold AI covers for review" is on, pictures Sonomill cannot tell apart (art or live action) are treated as
@@ -353,7 +386,7 @@ that shows the model the whole canvas (Qwen-Image, FLUX.2 klein), painting start
 `python -m sonomill.covers.ai trial --out FOLDER` paints 20 covers into a folder only, to compare before and after.
 
 **Taste layer.** `"taste": {"enabled": true}` turns on the short- and long-term taste profile and the "New in your rotation"
-mix. It runs in the nightly job; nothing to download.
+mix. It runs in the nightly job, and it needs **sound data** of your songs (see above).
 
 **Playlist box.** Needs AudioMuse-AI (AGPL-3.0), which runs as its own Docker stack: `sonomill script audiomuse_setup.py --write`
 writes `audiomuse/.env` with fresh secrets, then `docker compose -f audiomuse/docker-compose.yaml up -d`. Its first scan
@@ -376,9 +409,12 @@ of a large library takes hours. Then switch on `"playlist_box": {"enabled": true
 ## Upgrading
 
 ```sh
-# Docker
+# Docker, installed from the two files (Windows PowerShell: curl.exe)
+curl -fLO https://github.com/1maginated/sonomill/releases/latest/download/docker-compose.yml
+docker compose pull && docker compose up -d
+# Docker, from a git clone that builds its own image
 git pull && docker compose up -d --build
-# Docker with a ready-made image (SONO_IMAGE in .env)
+# Docker, from a git clone with a ready-made image (SONO_IMAGE in .env)
 git pull && docker compose pull && docker compose up -d
 # pipx
 sonomill stop

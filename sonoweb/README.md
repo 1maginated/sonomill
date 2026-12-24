@@ -10,7 +10,7 @@ Design: `reports/New user onboarding and song search.md` in the project files.
   (the same Taste sources the You page has), then about 12 keep-or-skip
   30-second previews. Finishing writes a **Starter Mix** list (50 songs, at most 3 per artist) and files a few starter
   requests for outside artists. Picks become taste-layer events that fade with a 14-day half-life, so real listening takes
-  over within two to three weeks. "Reset my starting taste" deletes only those events.
+  over within two to three weeks. "Clear them" (You > Your starting picks) deletes only those events.
   Add `?preview=welcome` to the page's address to walk through it with sample data (`static/preview.js`): no sign-in, and
   nothing reaches the server.
 - **Search**: "On this server" first (Navidrome's own search as the listener, so only their library), then "Get it" from
@@ -55,7 +55,7 @@ library (a new listener then starts from YouTube Music picks).
 | Navidrome sign-in, Subsonic as the listener | `sonoweb/ndclient.py` |
 | What the server holds (snapshot + Sonomill genres) | `sonoweb/catalog.py` |
 | Onboarding, Starter Mix, taste events | `sonoweb/onboarding.py` (read by `taste.py onboarding_events`) |
-| Search | `sonoweb/songsearch.py` |
+| Search | `sonoweb/songsearch.py`; a pasted link: `sonoweb/songlink.py` |
 | Queue, quotas, worker, lists | `sonoweb/reqqueue.py` (SQLite `digest\requests\requests.db`) |
 | Nightly growth | `sonoweb/grow.py` |
 | HTTP server and page | `sonoweb/server.py`, `sonoweb/static/` |

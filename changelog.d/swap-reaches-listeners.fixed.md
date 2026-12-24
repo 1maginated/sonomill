@@ -1,1 +1,0 @@
-- A better copy put in place on Library > File check, a song renamed by Tidy names, and the Undo of either now reach listeners' own libraries and shared collections right away. Listeners kept the old file until the next library sync, up to 8 minutes later, and a song whose name changed stayed in their library under both names.

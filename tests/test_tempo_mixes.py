@@ -43,9 +43,9 @@ class DailyMixTempo(TempCase):
             prefs.unlink()
         env = dict(os.environ, SONO_CONFIG=str(self.cfg), SONO_NAV=str(self.nav), SONO_MUSIC=str(self.music),
                    SONO_LIB=str(self.lib), DISCOVERY="0", PYTHONPATH=str(ROOT))
-        r = subprocess.run([sys.executable, str(ROOT / "daily-mixes.py"), "--library", str(self.lib),
+        r = subprocess.run([sys.executable, "-m", "sonomill.mixes.daily", "--library", str(self.lib),
                             "--state", self.t("state.json"), "--cache", self.t("cache.json"), "--audio", self.t("none.jsonl"),
-                            "--no-nsp", "--today", "2026-12-10"], env=env, capture_output=True, text=True, timeout=120)
+                            "--no-nsp", "--today", "2026-12-10"], env=env, cwd=str(ROOT), capture_output=True, text=True, timeout=120)
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         m3u = self.lib / "Daily - Phonk.m3u8"
         lines = [l for l in m3u.read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]

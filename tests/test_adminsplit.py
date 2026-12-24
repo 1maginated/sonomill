@@ -76,7 +76,7 @@ class AdminProxyTest(HomeServerTest):
 
     def test_only_admins_get_through(self):
         st, _d, r = self.raw("GET", "/sonomill/admin/")
-        self.assertEqual((st, r.getheader("Location")), (303, "/sonomill/"))        # not signed in: to the sign-in page
+        self.assertEqual((st, r.getheader("Location")), (303, "/sonomill/?admin"))  # not signed in: to the sign-in page, and back
         self.assertEqual(self.raw("GET", "/sonomill/admin/api/feed")[0], 401)
         ck, me = self.login("lis")
         self.assertFalse(me["admin_dashboard"])

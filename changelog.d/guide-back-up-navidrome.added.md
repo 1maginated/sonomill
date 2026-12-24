@@ -1,1 +1,0 @@
-- New guide on the website: how to back up Navidrome automatically, with Navidrome's own nightly backup, an off-site copy with restic, restoring a backup, and what Sonomill's nightly backup adds. Every guide page now has a short menu (All guides, Features, Install, GitHub) instead of a list of every guide.

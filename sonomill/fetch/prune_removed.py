@@ -1,8 +1,8 @@
 r"""prune-removed.py - take songs out of the library that were removed from the YouTube playlist.
 
 Default is a DRY RUN: it only writes D:\Music\prune-plan.tsv and prints what it would do.
-  python D:\Music\prune-removed.py            dry run
-  python D:\Music\prune-removed.py --apply    move the songs (nothing is deleted)
+  python -m sonomill.fetch.prune_removed            dry run
+  python -m sonomill.fetch.prune_removed --apply    move the songs (nothing is deleted)
 
 What counts as "still wanted": every id in the main playlist (including [Private video] and
 [Deleted video] placeholders, because those were NOT removed by you) plus every id in the Gym playlist.

@@ -1,1 +1,0 @@
-- Roadmap: new items from 17 Dec (more sources, library health, ListenBrainz, Bridge plugin, two-step sign-in) and item 48 progress.

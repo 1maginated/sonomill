@@ -18,6 +18,10 @@ library, and each of those sees your server's IP address and the song or artist 
 | Deezer and iTunes search | The weekly speed-tier job | Title words of slowed, sped-up and nightcore songs, to find the original's length. Since 11 Dec 2026 it also downloads the original's 30-second preview clip, measures it on your server and deletes it right away. |
 | GitHub (`api.github.com`) | Once a week, or every hour on the Beta channel: the update check (since 14 Dec 2026) | Your server's IP address and that it asked for Sonomill's release list. Nothing about your library, listeners or settings is sent. |
 | Deezer (`api.deezer.com`) and YouTube Music search | When a listener added a Deezer playlist (since 18 Dec 2026), at each read | Deezer sees the playlist's id. YouTube Music sees "artist song" for each song not looked up before, to find it there. |
+| Apple's song lookup (`itunes.apple.com`) | When a listener pastes an Apple Music link, or a Shazam link with Apple's song number in it, in Find (since 24 Dec 2026) | The number of that one song and the link's country. Nothing about the listener. |
+| MusicBrainz | When a listener pastes a Spotify song link in Find (since 24 Dec 2026) | That one link, to look up which song it is |
+| YouTube Music search (SoundCloud's when YouTube is off) | When a listener searches in Find, or pastes a song's link there | The words, the song and artist a link stands for, or a YouTube link's video id. Pasted words around a link aren't sent anywhere, except the song and artist in "X by Y". |
+| Shazam, TikTok | Never | Nothing. A pasted link is read, not opened. |
 | Spotify | Never | Nothing. Sonomill doesn't contact Spotify. A listener who wants a Spotify playlist has a transfer service of their choice (Soundiiz, TuneMyMusic) copy it to YouTube Music, and Sonomill reads that copy like any YouTube playlist. The service sees the listener's Spotify and YouTube playlists under its own privacy policy; it learns nothing about your server. |
 | Deezer (`api.deezer.com`) | The weekly discovery, only when YouTube Mixes left the week short (since 22 Dec 2026) | The names of up to ten artists you have most songs of, and of artists like them, to find songs by similar artists. No key, no user name, nothing about plays. `similar_artists` under `discovery` in config.json switches it off. |
 | Wikipedia | The playlist box, when its knowledge setting is "wikipedia" (the default) | Artist or genre names from your request |
@@ -87,6 +91,11 @@ Listeners > Requests > My music (`listener_dashboard.taste_lastfm`, `listener_da
   browser reads the file and sends only the lines that look like music from the last 90 days (video title, channel, how
   often, when last). Searches, ads, other videos and anything older stay on their device. The server checks those lines
   again and keeps songs only. Nothing is sent to Google; a newer upload replaces the last one.
+- **Playlists from a file** (since 23 Dec 2026; Spotify's own data download, or a CSV): the listener's browser reads the file and
+  sends only the artist, title, album and length of the songs in the playlists they tick. Followers, collaborators, dates and
+  the rest stay on their device. The names are kept on your server until the playlist is removed, which deletes them at once.
+  Nothing is sent to Spotify; YouTube Music sees "artist song" for each song, to find it there. Admins can switch this off
+  (`listener_dashboard.playlist_files`).
 - **Spotify history** (since 18 Dec 2026; Spotify's own data download, "Account data" or "Extended streaming
   history"): the listener chooses the StreamingHistory files on the listener page. Their browser reads them and sends
   only artist, song title, how many times it played for 30 seconds or more, and when last, for songs of the last year.

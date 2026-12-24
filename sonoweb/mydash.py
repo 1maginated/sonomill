@@ -452,7 +452,8 @@ def sources(uid):
                     "name": s.get("name") or {"main": "Main playlist", "gym": "Gym"}.get(s.get("role"), sid),
                     "role": s.get("role"), "songs": songs, "downloaded": on_disk,
                     "state": state, "text": text, "removable": True, "main_sync": locked})
-    return out
+    from sonoweb import playlistfile
+    return playlistfile.label(uid, out, sm)
 
 
 PROBLEM_AFTER_S = 6 * 3600
@@ -613,6 +614,9 @@ def remove_source(uid, sid, dry=False):
     sec = A._load(u.SECRETS)
     if ((sec.get(uid) or {}).get("sources") or {}).pop(sid, None) is not None:
         A._save(u.SECRETS, sec, True, "drop source %s for %s (listener page)" % (sid, uid))
+    if src.get("platform") == "file":
+        from sonoweb import playlistfile
+        playlistfile.forget(uid, sid)                # the song names from the file go at once
     _fresh()
     if _by_role(uid, src):
         return "Removed your %s playlist. The main sync stops reading it from its next run." % (
@@ -834,7 +838,8 @@ def overview(user, sub=None, timing=None, wait=None):
     the whole is slow). wait: seconds to wait for the parts that can be slow (LATE above); None = until all are there."""
     uid = user["uid"]
     quick = {"stats": lambda: stats(uid), "taste": lambda: taste(uid), "discovery": lambda: discovery(uid), "prefs": lambda: prefs(uid)}
-    out = {"name": user.get("name") or user["username"]}
+    out = {"name": user.get("name") or user["username"],
+           "playlist_files": bool(S.dash()["playlist_files"] and S.dash()["self_sources"])}
     got, behind = _gather(user, _late_parts(user, sub), quick, timing, wait)
     out.update(got)
     if behind:

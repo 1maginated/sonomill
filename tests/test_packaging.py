@@ -110,6 +110,12 @@ class InstallTest(unittest.TestCase):
         git("tag", "v0.4.0")
         git("tag", "v0.3.1-beta.11")
         self.assertEqual(H.build_version(repo, {}), "0.4.0")
+        # 24 Dec 2026: a Beta of 0.5.1 came out before 0.5.0 itself
+        git("tag", "v0.5.1-beta.1")
+        git("commit", "-q", "--allow-empty", "-m", "three")
+        self.assertEqual(H.build_version(repo, {}), "0.5.1-beta.1")
+        git("tag", "v0.5.0")
+        self.assertEqual(H.build_version(repo, {}), "0.5.0")
         self.assertIn("SONO_BUILD=${TAG#v}", (REPO / ".github" / "workflows" / "images.yml").read_text(encoding="utf-8"))
         self.assertIn("ARG SONO_BUILD", (REPO / "Dockerfile").read_text(encoding="utf-8"))
 
@@ -261,10 +267,12 @@ class RepoFilesTest(unittest.TestCase):
     def test_pyproject_pins_match_requirements(self):
         req = {}
         for line in (REPO / "requirements.txt").read_text(encoding="utf-8").splitlines():
-            m = re.match(r"^([A-Za-z0-9_.\-]+)==(\S+)", line.strip())
+            m = re.match(r"^([A-Za-z0-9_.\-]+)==(.+)", line.split("#")[0].strip())
             if m:
                 req[m.group(1).lower()] = m.group(2)
-        py = dict((a.lower(), b) for a, b in re.findall(r'"([A-Za-z0-9_.\-]+)==([^"]+)"', (REPO / "pyproject.toml").read_text()))
+        text = (REPO / "pyproject.toml").read_text()        # 'single quotes' around a pin with a condition
+        py = dict((a.lower(), b) for a, b in re.findall(r'"([A-Za-z0-9_.\-]+)==([^"]+)"', text)
+                  + re.findall(r"'([A-Za-z0-9_.\-]+)==([^']+)'", text))
         self.assertEqual(req, py)
 
     def test_the_windows_steps_install_git_before_pipx_needs_it(self):

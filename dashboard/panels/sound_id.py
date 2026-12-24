@@ -188,7 +188,7 @@ def act(action, body, ctx):
             return 500, {"error": "Tags couldn't be written (%s). No undo was needed for the songs not reached." % type(e).__name__}
         bits = ["Wrote tags into %d %s." % (len(res["written"]), _plural(len(res["written"]), "song", "songs"))]
         if res["left_alone"]:
-            bits.append("%d left as %s: Sonomill didn't add %s, and Library > Tagging \"Write tags into songs Sonomill "
+            bits.append("%d left as %s: Sonomill didn't add %s, and Library > Overview \"Write tags into songs Sonomill "
                         "didn't add\" is off." % (len(res["left_alone"]), _plural(len(res["left_alone"]), "it is", "they are"),
                                                     _plural(len(res["left_alone"]), "it", "them")))
         if res["changed"]:

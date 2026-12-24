@@ -1,3 +1,0 @@
-- Adding someone on a new install: multi-user can be switched on without Tailscale, the welcome steps now open for a listener added with Add someone, and a listener the admin added reads that multi-user is off instead of "isn't set up as a Sonomill listener".
-- Messages that named set-nd-login.ps1, which isn't part of Sonomill, now say python set-nd-login.py --service. INSTALL.md says the service login is needed before adding listeners, and the "default for new users" refusal says it is Navidrome's own default and where to switch it off.
-- Listeners > People no longer says "No Navidrome account" for up to five minutes after an account is linked or made.

@@ -87,11 +87,25 @@ for at most five other people. The details are in [the design note](designs/play
 Any Subsonic app, because Navidrome serves the library: for example AmpSonic, Symfonium, play:Sub or Substreamer on a
 phone, and Feishin on a computer. Downloads for offline listening are done by the app.
 
+## Can I bring in playlists from a file?
+
+Yes. Under You > Your source playlists, "Add playlists from a file" takes Spotify's own data download or a CSV from a playlist
+exporter:
+
+1. On Spotify's account page, open Privacy and ask for "Account data". Spotify mails you when it's ready, usually after a few
+   days.
+2. Unzip it and choose `Playlist1.json`, and `YourLibrary.json` for your Liked Songs.
+3. Tick the playlists you want.
+
+It needs no Premium, no key and no other account, and has no limit of 200 songs. It is a copy from the day Spotify made the
+file: later changes on Spotify don't arrive by themselves, but adding a newer file updates the playlists with the same names.
+Each server allows 6 playlists per listener unless the admin raises it (Settings, "Most playlists per listener").
+
 ## Can I use it with an existing music library?
 
 Yes, with limits for now. Accounts, the dashboard, stats from plays, backups of Navidrome's database and updates work
-whatever the songs are. Lyrics, genres and mixes reach songs inside Sonomill's library folder (mixes only MP3 files), and
-the nightly jobs write tags into those MP3s. [docs/EXISTING-LIBRARY.md](EXISTING-LIBRARY.md) has the two ways to set it
+whatever the songs are. Lyrics and mixes reach songs inside Sonomill's library folder (MP3, FLAC, Ogg, Opus and M4A). Tags are
+written into songs Sonomill didn't add only if you switch that on. [docs/EXISTING-LIBRARY.md](EXISTING-LIBRARY.md) has the two ways to set it
 up and what each one does to your files.
 
 ## Can my family use it?

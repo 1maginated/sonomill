@@ -28,6 +28,7 @@ import sonopaths as _sp   # 27 Nov 2026 (REL-01): every location from sonopaths 
 BASE_DIR = _sp.NAV
 from sonomill.core import users as _users   # multi-user slice 3: per-user state and trial folder; the owner's paths are unchanged
 from sonomill.fetch import sources as _sources, ytwait as _ytwait
+from sonomill.discovery import newsongs as _new           # 24 Dec 2026 (roadmap 79a): how a new song is chosen
 from sonomill.discovery import choices as _choices   # 20 Dec 2026 (roadmap 68): Keep / Not for me from the listener page
 from sonomill.core.durable import read_text_retry, replace_retry  # noqa: E402
 DIGEST_DIR = _users.state_dir() / "discovery"
@@ -690,6 +691,7 @@ SEARCH_BAD_WORDS = ["1 hour", "mix", "playlist", "full album", "mashup", "nightc
 YT_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 AI_PY = _sp.AI / "venv" / "Scripts" / "python.exe"      # torch and transformers live here (embed-songs.py)
 EMBED_SONGS = "sonomill.audio.embed_songs"
+SOUND_DATA = "sonomill.audio.sound_data"                # the same for CLAP alone, in Sonomill's own Python (roadmap 85)
 PREVIEW_DIR = _sp.AI / "tmp" / "discovery-previews"  # 45 s clips, deleted after scoring
 TRIAL_VEC_DIR = _sp.AI / "embed-cache"           # discovery-<model>.npz: trial songs' vectors, kept apart from the
                                                                # library's so Radio and the mixes never pick a trial path by mistake
@@ -748,10 +750,41 @@ def _playlist_adds() -> List[str]:
     return out
 
 
+def taste_groups() -> Dict[str, str]:
+    """{song id: the taste group it is in} from the taste layer (listening/taste.py); {} while that is off or has nothing."""
+    try:
+        from sonomill.listening import taste
+        return {sid: str(row[0]) for sid, row in ((taste.profile() or {}).get("tracks") or {}).items()}
+    except Exception:
+        return {}
+
+
+def play_seeds(plays, browser, now_ts: float, n: int, groups: Dict[str, str]) -> List[Tuple[str, float, str]]:
+    """[(song id, weight, rung)]: the songs played in the last radio.WINDOW_DAYS, spread over the listener's tastes (24 Dec
+    2026, roadmap 79a). browser: (time, video id) of songs played on YouTube that aren't in the library; one played twice or
+    more can be a seed too, and together they count as a taste of their own."""
+    from sonomill.mixes import radio
+    top, _recent, _distinct = radio.pick_seeds(plays, now_ts, n=500)
+    extra, times = collections.defaultdict(float), collections.Counter()
+    for t, vid in browser:
+        age = max(0.0, (now_ts - t) / 86400.0)
+        if age <= radio.WINDOW_DAYS:
+            extra[vid] += 0.5 ** (age / radio.HALF_LIFE)
+            times[vid] += 1
+    extra = {v: w for v, w in extra.items() if times[v] >= 2 and v not in dict(top)}
+    group = dict(groups, **{v: "youtube" for v in extra})
+    return [(v, w, "youtube" if v in extra else "plays") for v, w in _new.spread_seeds(list(top) + list(extra.items()), group, n)]
+
+
+def _browser_songs() -> List[Tuple[float, str]]:
+    from sonomill.listening import ytlistens
+    return ytlistens.unmatched_plays()
+
+
 def seed_ladder(now_ts: float, n: int = MIX_SEEDS, sources_out: Optional[list] = None,
                 kept: Optional[List[str]] = None) -> List[Tuple[str, float, str]]:
     """[(video id, weight, rung)] for this run's listener (users.current()), at most n, heaviest first within each rung.
-    Rungs: plays (14 days, recency-weighted: radio.read_plays + radio.pick_seeds), then Discovery picks the listener kept
+    Rungs: plays (14 days, recency-weighted, from every taste: play_seeds), then Discovery picks the listener kept
     with Keep (20 Dec 2026, roadmap 68: `kept`, newest first), then stars, then newest playlist adds.
     A rung that cannot be read is skipped and named; ids that are not YouTube ids are skipped. 30 Nov 2026: SoundCloud /
     Bandcamp songs (sc-/bc- keys, extsources.py) go to sources_out instead (at most n), for plan_week's step 2a."""
@@ -769,9 +802,8 @@ def seed_ladder(now_ts: float, n: int = MIX_SEEDS, sources_out: Optional[list] =
 
     try:
         from sonomill.mixes import radio
-        top, _recent, _distinct = radio.pick_seeds(radio.read_plays(uid=None), now_ts)
-        for vid, w in top:
-            add(vid, w, "plays")
+        for vid, w, rung in play_seeds(radio.read_plays(uid=None), _browser_songs(), now_ts, n, taste_groups()):
+            add(vid, w, rung)
     except Exception as e:
         print(f"Seed ladder: plays unreadable ({e!r}); using the next rungs")
     for vid in kept or []:
@@ -839,21 +871,23 @@ def mix_rows(seed: str):
     return rows, ""
 
 
-def mix_candidates(seeds):
-    """({video id: {score, best_rank, by_seed {seed: weight}, dur, channel, title}}, [(seed, reason) whose read failed]).
-    A song's Mix score is the sum of the weights of the seeds whose Mix holds it."""
+def mix_candidates(seeds, read=None):
+    """({video id: {score, best_rank, by_seed {seed: points}, dur, channel, title}}, [(seed, reason) whose read failed]).
+    24 Dec 2026 (roadmap 79a): points come from a song's place in each Mix and add up over the seeds (newsongs.mix_points);
+    before, the place didn't count and one much played seed outvoted the rest."""
     cands, failed = {}, []
-    for seed, w, _rung in seeds:
-        rows, why = mix_rows(seed)
+    weights = {seed: w for seed, w, _rung in seeds}
+    for seed, _w, _rung in seeds:
+        rows, why = (read or mix_rows)(seed)
         if rows is None:
             failed.append((seed, why))
             continue
         for rank, (vid, dur, ch, title) in enumerate(rows):
-            c = cands.setdefault(vid, {"score": 0.0, "best_rank": rank, "by_seed": {}, "dur": dur, "channel": ch, "title": title})
-            if seed not in c["by_seed"]:
-                c["by_seed"][seed] = w
-                c["score"] += w
+            c = cands.setdefault(vid, {"places": {}, "best_rank": rank, "dur": dur, "channel": ch, "title": title})
+            c["places"].setdefault(seed, rank)
             c["best_rank"] = min(c["best_rank"], rank)
+    for c in cands.values():
+        c["by_seed"], c["score"] = _new.mix_points(c.pop("places"), weights)
     return cands, failed
 
 
@@ -875,16 +909,15 @@ def download_previews(cands, work: Path, deadline: float) -> Dict[str, Path]:
         return dict(r for r in ex.map(one, cands) if r)
 
 
-def listen_scores(cands, seeds):
+def listen_scores(cands, seeds, groups=None):
     """Step 2: ({video id: sound score}, note, {model: {video id: raw vector}}). Each candidate's preview is fingerprinted with
     the library's models and settings (embed-songs.py --clips, model Python) and compared with the listener's seed songs the way
-    radio.py compares library songs (CLAP/MERT blend, centred on the library mean, seed-weighted cosine). Any missing piece, a
+    radio.py compares library songs (CLAP/MERT blend, centred on the library mean, seed-weighted cosine), taste by taste: the
+    score is the one for the closest taste (groups: {seed: taste}; a seed without one stands alone). Any missing piece, a
     failed memory check or the time budget gives ({}, reason, {}): the Mix ranking stands and the run goes on."""
     t0 = time.time()
     if os.environ.get("DISCOVERY_LISTEN", "1") == "0":
         return {}, "sound check off (DISCOVERY_LISTEN=0)", {}
-    if not AI_PY.exists():
-        return {}, "sound check off: model Python not found", {}
     try:
         import numpy as np
         from sonomill.discovery import similar
@@ -892,6 +925,8 @@ def listen_scores(cands, seeds):
         raw = {m: similar.load_vecs(m) for m in weights}
     except Exception as e:
         return {}, f"sound check off: library vectors unreadable ({e!r})", {}
+    if not AI_PY.exists() and set(weights) != {"clap_general"}:     # roadmap 85: CLAP alone needs no model Python
+        return {}, "sound check off: model Python not found", {}
     seed_w = [(s, w) for s, w, _ in seeds if all(s in raw[m] for m in weights)]
     if not seed_w or not cands:
         return {}, "sound check off: no seed song has a vector yet", {}
@@ -919,6 +954,8 @@ def listen_scores(cands, seeds):
         try:
             from sonomill import audio
             cmd = audio.venv_command(AI_PY, EMBED_SONGS, ["--clips", listf, "--out", vecf, "--models", ",".join(weights)])
+            if not AI_PY.exists():
+                cmd = [sys.executable, "-m", SOUND_DATA, "clips", "--clips", str(listf), "--out", str(vecf)]
             r = subprocess.run(cmd, cwd=str(BASE_DIR), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=left)
         except subprocess.TimeoutExpired:
             return {}, f"sound check off: fingerprints ran past the {LISTEN_BUDGET_S} s budget{room}", {}
@@ -928,8 +965,9 @@ def listen_scores(cands, seeds):
         ids = [str(i) for i in z["ids"].tolist()]
         new = {m: {i: v for i, v in zip(ids, z[m]) if not np.isnan(v).any()} for m in weights if m in z.files}
         lib_ids = sorted(set.intersection(*[set(raw[m]) for m in weights]))
-        W = np.array([w for _, w in seed_w], dtype=np.float64)
-        W = W / W.sum()
+        taste = [(groups or {}).get(s) or s for s, _ in seed_w]
+        G = np.array([[w if t == g else 0.0 for (_s, w), t in zip(seed_w, taste)] for g in dict.fromkeys(taste)], dtype=np.float64)
+        G = G / G.sum(axis=1, keepdims=True)               # one row per taste: its seeds' share
         score = {}
         for m, wm in weights.items():
             mu = np.array([raw[m][i] for i in lib_ids], dtype=np.float32).mean(0)
@@ -940,9 +978,9 @@ def listen_scores(cands, seeds):
 
             S = np.array([unit(raw[m][s]) for s, _ in seed_w])
             for vid, v in new.get(m, {}).items():
-                score[vid] = score.get(vid, 0.0) + wm * float(W @ (S @ unit(v)))
+                score[vid] = score.get(vid, 0.0) + wm * (G @ (S @ unit(v)))
         full = [v for v in score if all(v in new.get(m, {}) for m in weights)]
-        score = {v: score[v] for v in full}
+        score = {v: float(np.max(score[v])) for v in full}
         return score, f"sound check on: {len(score)} of {len(cands)} candidates heard in {int(time.time() - t0)} s{room}", new
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -980,72 +1018,48 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
 
     lib = engine.get_library_tracks()
     if not lib: raise SystemExit("Library list came back empty (database copy missing?). Not planning, so songs you already own are not picked.")   # audit
-    lib_norm = { (normalize_string(r[0]), normalize_string(r[1])) for r in lib }
     library_ids = {Path(str(r[3]).replace("\\", "/")).stem for r in lib if r[3]}
     try:
         library_ids.update(p.stem for p in LIBRARY_DIR.rglob("*.mp3") if p.is_file())
     except OSError:
         pass
-    trial_norm = { (normalize_string(t["artist"]), normalize_string(t["title"])) for t in engine.state["tracks"].values() }
-    cd_norm = { (normalize_string(c["artist"]), normalize_string(c["title"])) for c in engine.state["cooldown"] if datetime.datetime.fromisoformat(c["until"]) > now }
-    exact_known = lib_norm | trial_norm | cd_norm
-    # 20 Nov 2026 (docs/BACKLOG.md LST-04): song identity from songid.py (versions kept apart). If songid.py cannot load, the
-    # old exact checks above still apply and every title is used as it comes.
-    ident = None
-    try:
-        from sonomill.tags import songid
-        _held = [(v, t.get("title", ""), t.get("artist", ""), v, 0, i) for i, (v, t) in enumerate(engine.state["tracks"].items())]
-        _held += [(c.get("video_id") or "cd%d" % i, c.get("title", ""), c.get("artist", ""), c.get("video_id") or "cd%d" % i, 0, 10_000 + i)
-                  for i, c in enumerate(engine.state["cooldown"]) if datetime.datetime.fromisoformat(c["until"]) > now]
-        ident = (songid, songid.Library(songid.load_library()), songid.Library(_held))
-    except Exception as _ex:
-        print(f"songid unavailable ({_ex}); using the exact-title library check only")
-
-    def known_song(artist, title):
-        """'library' / 'held' (trial or cooldown) when songid calls it the same song, else ''."""
-        if not ident:
-            return "library" if (normalize_string(artist), normalize_string(title)) in exact_known else ""
-        for name, idx in (("library", ident[1]), ("held", ident[2])):
-            if idx.match(title, artist)["how"] in ("same", "ambiguous", "id"):
-                return name
-        return ""
-
-    def split(title, channel):
-        if ident:
-            return ident[0].split_title(title, channel)
-        return channel, title
+    # 24 Dec 2026 (roadmap 79a): one filter says what isn't new (newsongs.Filter), here and in the listening test.
+    new = _new.Filter(engine.state, lib, library_ids, now, _new.heard_before(getattr(engine, "uid", None) or _users.current()))
+    ident, known_song, split, held = new.songid, new.known_song, new.split, new.known_video
 
     # 20 Dec 2026 (roadmap 68): what the listener kept or dropped from the card lately (choices.plan_signals)
     told = _choices.plan_signals(engine.state["tracks"], now)
     told_artists = {normalize_string(a) for a in told["artists"]}
     in_cohort = [t for t in engine.state["tracks"].values() if t.get("cohort") == cohort]
     cap_left = max(0, WEEKLY_CAP - len(in_cohort))
-    planned, planned_ids, skipped = [], set(), []
+    planned, skipped = [], []
     seen_artists = {normalize_string(t.get("artist") or "") for t in in_cohort if t.get("artist")}
     seen_channels = {normalize_string(t.get("channel") or "") for t in in_cohort if t.get("channel")}
 
     def skip(vid, art, tit, src, reason):
         skipped.append((vid or "", art or "", tit or "", src, reason))
 
-    def held(vid):
-        return (not YT_ID.fullmatch(vid or "") or vid in library_ids or vid in engine.state["tracks"] or vid in planned_ids)
-
     def take(vid, art, tit, src, slot, extra=None):
         p = {"video_id": vid, "artist": art, "title": tit, "cohort": cohort, "added": now.isoformat(),
              "slot": slot, "source": src, "status": "planned"}
         p.update(extra or {})
         planned.append(p)
-        planned_ids.add(vid)
+        new.pick(vid, art, tit)
         if art:
             seen_artists.add(normalize_string(art))
         if p.get("channel"):
             seen_channels.add(normalize_string(p["channel"]))
 
-    def resolve(art, tit, url, src, strict=None):
+    def resolve(art, tit, url, src, strict=None, heard=False):
         """A row from a TSV or a similar artist -> (video id, artist, title, channel) or None (reason recorded).
-        strict(video title, channel) -> bool, when given, must accept the result (platform picks: the same song only)."""
-        if known_song(art, tit):
-            skip("", art, tit, src, "same song as one you have, on trial or cooling down"); return None
+        strict(video title, channel) -> bool, when given, must accept the result (platform picks: the same song only).
+        heard: also turn down a song the listener has played before (for sources that promise something new)."""
+        known = known_song(art, tit, heard)
+        if known:
+            skip("", art, tit, src, "you have played it before" if known == "heard" else
+                 "same song as one you have, on trial or cooling down"); return None
+        if new.picked_already(art, tit):
+            skip("", art, tit, src, "a version of this song is already picked this week"); return None
         if art and normalize_string(art) in seen_artists:
             skip("", art, tit, src, "artist already picked this week"); return None
         if art and normalize_string(art) in told_artists:
@@ -1068,16 +1082,18 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
                 last = f"duration {int(dur)} s (90 to 600 s only)"; continue
             if not url and any(b in vtit.lower() for b in SEARCH_BAD_WORDS):
                 last = "search result looks like a mix, reaction or the like"; continue   # an exact video you replayed is trusted
-            if ident and ident[0].is_amv_edit(vtit):
+            if ident and ident.is_amv_edit(vtit):
                 last = "AMV edit (owner rule: not music)"; continue
             if held(vid):
                 last = "video already in your library, on trial or planned"; continue
             if known_song("", vtit):
                 last = "same song as one you have (another upload)"; continue
+            if heard and vid in new.heard_ids:
+                last = "you have played it before"; continue
             if strict and not strict(vtit, ch):
                 last = "no YouTube upload of this exact song"; continue
             a, t = art, tit
-            if not a or not (ident and ident[0].brackets_balanced(a) and ident[0].brackets_balanced(t)):
+            if not a or not (ident and ident.brackets_balanced(a) and ident.brackets_balanced(t)):
                 a, t = split(vtit, ch)                    # 23 Nov 2026 (R1/R5): names from the real video title and channel
             return vid, (a or ch), t, ch
         skip("", art, tit, src, last)
@@ -1088,27 +1104,34 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
         same = _same_song(artist, title)
         if not ident:
             return same
-        want = ident[0].version(ident[0].fold(title))[:2]
-        return lambda vtit, ch: same(vtit, ch) and ident[0].version(ident[0].fold(vtit))[:2] == want
+        want = ident.version(ident.fold(title))[:2]
+        return lambda vtit, ch: same(vtit, ch) and ident.version(ident.fold(vtit))[:2] == want
 
-    # 1. Songs you replayed in the browser lately go first (unchanged; the only source the owner liked on 23 Nov).
+    # 1. Songs you replayed in the browser lately go first (the only source the owner liked on 23 Nov).
     # 22 Dec 2026 (roadmap 48i step 3): a song heard inside a video mix you played (the "from" column says "mix") is offered on
     # its own, as an upload of that same song only (a search for a chapter's name can land on the mix itself), a few a week.
-    for d in _read_tsv(CANDIDATES_TSV):
-        if len(planned) >= cap_left:
-            break
-        if not d.get("title"):
-            continue
-        if d.get("from") == "mix":
-            if sum(1 for t in in_cohort + planned if t.get("source") == "video-mix") >= MIX_SONG_CAP:
+    # 24 Dec 2026 (roadmap 79a): they take at most newsongs.LISTEN_SHARE of the week, so there are always places for songs you
+    # don't know yet: they had filled every week since November. What is left of them fills a week that stays short (2d).
+    replays = iter([d for d in _read_tsv(CANDIDATES_TSV) if d.get("title")])
+
+    def take_replays(limit):
+        """Offer replayed songs until this week holds `limit` of them, it is full, or none is left."""
+        while len(planned) < cap_left and sum(1 for t in in_cohort + planned if t.get("slot") == "listen") < limit:
+            d = next(replays, None)
+            if d is None:
+                return
+            if d.get("from") == "mix":
+                if sum(1 for t in in_cohort + planned if t.get("source") == "video-mix") >= MIX_SONG_CAP:
+                    continue
+                r = resolve(d.get("artist", ""), d["title"], None, "video-mix", strict=same_version(d.get("artist", ""), d["title"]))
+                if r:
+                    take(r[0], r[1], r[2], "video-mix", "listen", {"channel": r[3]})
                 continue
-            r = resolve(d.get("artist", ""), d["title"], None, "video-mix", strict=same_version(d.get("artist", ""), d["title"]))
+            r = resolve(d.get("artist", ""), d["title"], d.get("url"), "youtube-live")
             if r:
-                take(r[0], r[1], r[2], "video-mix", "listen", {"channel": r[3]})
-            continue
-        r = resolve(d.get("artist", ""), d["title"], d.get("url"), "youtube-live")
-        if r:
-            take(r[0], r[1], r[2], "youtube-live", "listen", {"channel": r[3]})
+                take(r[0], r[1], r[2], "youtube-live", "listen", {"channel": r[3]})
+
+    take_replays(round(WEEKLY_CAP * _new.LISTEN_SHARE))
 
     # 2. YouTube Mix radios of your own seed songs.
     src_seeds: list = []
@@ -1133,7 +1156,7 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
         for c in rel:
             if got >= PER_SEED_CAP or len(planned) >= cap_left:
                 break
-            r = resolve(c["artist"], c["title"], None, c["label"], strict=_same_song(c["artist"], c["title"]))
+            r = resolve(c["artist"], c["title"], None, c["label"], strict=_same_song(c["artist"], c["title"]), heard=True)
             if r:
                 take(r[0], r[1], r[2], c["label"], "platform", {"channel": r[3], "seed": key, "platform_url": c["url"]})
                 got += 1
@@ -1154,7 +1177,7 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
         skip(seed, "", "", "mix", "Mix read failed for this seed: " + why)
     def names(credit):                                    # each credited name, normalised ("A • B" -> {"a", "b"})
         credit = re.sub(r"\s*-\s*Topic$|VEVO$", "", (credit or "").strip(), flags=re.I)
-        parts = ident[0].artist_names(credit) if ident else [credit]
+        parts = ident.artist_names(credit) if ident else [credit]
         return {normalize_string(p) for p in parts} | {normalize_string(credit or "")}
 
     lib_channels = set()
@@ -1173,35 +1196,26 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
     for vid, c in sorted(cands.items(), key=lambda kv: (-kv[1]["score"], kv[1]["best_rank"])):
         art, tit = split(c["title"], c["channel"])
         art = art or c["channel"]
-        if c["dur"] is None:
-            reason = "unknown duration (live or premiere)"
-        elif c["dur"] < 90 or c["dur"] > 600:
-            reason = f"duration {int(c['dur'])} s (90 to 600 s only)"
-        elif ident and ident[0].is_amv_edit(c["title"]):
-            reason = "AMV edit (owner rule: not music)"
-        elif held(vid):
-            reason = "video already in your library, on trial or planned"
-        elif known_song(art, tit) or known_song("", c["title"]):
-            reason = "same song as one you have, on trial or cooling down"
-        else:
-            reason = ""
+        reason = new.why_not(vid, art, tit, c["title"], c["dur"])
         if reason:                                            # R4: no title word list for Mix rows
             skip(vid, art, tit, "mix", reason)
             continue
-        version = bool(ident and ident[1].match(tit, art)["how"] == "version")
+        version = new.is_version(art, tit)
         fresh = not ((names(c["channel"]) | names(art)) - {""}) & lib_channels   # no credited name is in your library
         eligible.append({"vid": vid, "artist": art, "title": tit, "channel": c["channel"], "score": c["score"],
                          "by_seed": c["by_seed"], "version": version, "fresh": fresh, "dur": c["dur"]})
 
-    # 2b. Step 2: hear the best candidates and rank by sound when possible.
+    # 2b. Step 2: hear the best candidates when possible. 24 Dec 2026 (roadmap 79a): the Mixes' order stands, and sound moves a
+    # song a little or drops one that is like none of your tastes; before, sound alone decided the order.
     sound_note, new_vecs = "sound check off (--no-listen)", {}
     if listen and eligible and len(planned) < cap_left:
         # a YouTube-match seed is heard as the SoundCloud / Bandcamp song itself (that one has library vectors)
-        sound, sound_note, new_vecs = listen_scores(eligible[:LISTEN_TOP], [(via[s][0] if s in via else s, w, r) for s, w, r in seeds])
+        sound, sound_note, new_vecs = listen_scores(eligible[:LISTEN_TOP], [(via[s][0] if s in via else s, w, r) for s, w, r in seeds],
+                                                    taste_groups())
         if sound:
-            for e in eligible:
-                e["sound"] = sound.get(e["vid"])
-            eligible.sort(key=lambda e: (e.get("sound") is None, -(e.get("sound") or 0.0), -e["score"]))
+            eligible, unlike = _new.by_sound(eligible, sound)
+            for e in unlike:
+                skip(e["vid"], e["artist"], e["title"], "mix", "sounds like none of your tastes")
 
     # 2c. Slots by role: other versions of songs you have, fresh channels, then the best matches; at most 3 per seed.
     quota = {"version": round(WEEKLY_CAP * VERSION_SHARE), "fresh": round(WEEKLY_CAP * FRESH_SHARE)}
@@ -1227,6 +1241,8 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
             return "channel already picked this week"
         if e["artist"] and normalize_string(e["artist"]) in seen_artists:
             return "artist already picked this week"
+        if new.picked_already(e["artist"], e["title"]):
+            return "a version of this song is already picked this week"
         return ""
 
     def put(e, role):
@@ -1265,6 +1281,9 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
             continue
         put(e, "match")
 
+    # 2d. Still room: more of the songs you replayed (see 1).
+    take_replays(WEEKLY_CAP)
+
     # 3. Only if the week is still short: songs the listener plays elsewhere and doesn't have, from the taste sources they
     # connected themselves (15 Dec 2026, roadmap 42a, taste_sources.py), at most a quarter of the weekly trial songs; then
     # songs by similar artists (neighbours.py: Deezer, and Last.fm for a key with Pro).
@@ -1288,7 +1307,7 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
                 if len(planned) >= cap_left:
                     break
                 for title in titles:
-                    r = resolve(name, title, None, "similar")
+                    r = resolve(name, title, None, "similar", heard=True)
                     if r:
                         take(r[0], r[1], r[2], "similar", "fallback", {"channel": r[3], "why": "similar to %s" % artist})
                         break
@@ -1297,6 +1316,8 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
     rungs = collections.Counter(r for _, _, r in seeds)
     print(f"Seeds: {len(seeds)} ({', '.join(f'{k} {v}' for k, v in rungs.items()) or 'none'}); "
           f"Mix reads failed: {len(failed)}; Mix songs seen: {len(cands)}, usable: {len(eligible)}; {sound_note}")
+    replayed = sum(1 for p in planned if p["slot"] == "listen")
+    print(f"Songs you replayed: {replayed}; new ones: {len(planned) - replayed}")
     print("Picks per seed: " + (", ".join(f"{s} {n}" for s, n in per_seed.most_common()) or "none"))
     for p in planned:
         print(f"  {p['slot']:8} {p['source']:12} {p['video_id']}  {p['artist']} - {p['title']}")
@@ -1321,7 +1342,7 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
             f.write("\t".join(clean(x) for x in s) + "\n")
     if new_vecs:
         try:
-            save_trial_vectors(new_vecs, planned_ids)
+            save_trial_vectors(new_vecs, {p["video_id"] for p in planned})
         except Exception as e:
             print(f"Trial vectors not saved ({e!r}); the mixes place these songs the old way")
     engine.save()

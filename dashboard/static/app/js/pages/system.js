@@ -1,8 +1,9 @@
 // system.js - System (dashboard redesign, 21 Nov 2026). One page for the machine and its upkeep, in tabs:
 //   Health   open alerts grouped by consequence (data at risk, not answering, worth a look; dashboard notices last), and history
+//   Navidrome  the music server: is it up, how fast it answers, track starts and players (navidrome.js)
 //   Ask      read-only questions about all of the above, answered from the dashboard's own data (widgets/ask.js, askbox.py)
 //   Jobs     what is running, stuck or finished, with the time each one last reported, plus every scheduled task
-//   Machines the server (load, temperatures, power, disks, services, containers, Restart Sonomill) and the laptop
+//   Machines Restart and Stop Sonomill first, then the server (load, temperatures, power, disks, services, containers) and the Worker
 //   Backups  every safety check, passing ones included, and how to restore
 //   Logs     the log registry and viewer (unchanged from the Events page)
 // Replaces the Server, Tasks and Events pages. Figures come from /api/feed and the owning panels; the page computes nothing new.
@@ -14,6 +15,7 @@ import { lineHtml } from '../blocks/line.js';
 import { hydrate } from '../blocks/hydrate.js';
 import { tierList, TIER } from '../blocks/events.js';
 import { history, logs } from './events.js';
+import { navidrome } from './navidrome.js';
 import { section, bodyOf, subOf, put, text, num, plural, dur, ago, unavailable, pick, block, blockTitled, checkRow, statList, watchPanel, waiting, tickWaits, seg, wireSeg, freshness, metaOf } from '../ui/sections.js';
 
 const metric = (f, k) => { const m = f && f.metrics && f.metrics[k]; return m && m.value !== undefined ? m.value : null; };
@@ -99,14 +101,23 @@ function jobs(root) {
 }
 
 /* ---------------- Machines ---------------- */
+// the panel's sentences on the left, its Restart and Stop buttons on the right (under them on a phone)
+export function powerHtml(r) {
+  const bs = (r && r.blocks) || [], acts = bs.find(b => b.type === 'actions');
+  const words = bs.filter(b => b.type !== 'actions').map(blockTitled).join('');
+  return acts ? `<div class="set-split pw"><div>${words}</div>${block(acts)}</div>` : words;
+}
+// no Worker computer on this install: one line that says so, in place of two cards with nothing to show
+const NO_WORKER = `<p class="calm-line">${icon('info')}<span>No second computer is set up. It's optional: one with a graphics card can take over the heavy AI work. <a href="#/settings/worker">Set up a Worker</a></span></p>`;
 function machines(root) {
   const cpuSpec = { source: { history: ['cpu', 'ram_pct'], ranges: ['24h', '7d', '14d'] }, names: { cpu: 'CPU', ram_pct: 'RAM' }, unit: '%' };
+  // 24 Dec 2026 (roadmap 86, owner): Restart and Stop are what an admin opens this page to do, so they are its first card, at any width
   root.innerHTML = `<div class="sys-grid">
+    ${section({ id: 'rst', ic: 'power', title: 'Sonomill', sub: 'the dashboard, the listener page and the jobs', cls: 'full', panel: 'restart', body: waiting('Checking') })}
     ${section({ id: 'srv', ic: 'server', title: 'Server', sub: '', cls: 'wide', body: `<div id="m-stats">${waiting('Checking')}</div>${lineHtml(cpuSpec)}` })}
     ${section({ id: 'disks', ic: 'hard-drive', title: 'Disks', sub: 'free space against the warning floor', body: waiting('Checking') })}
     ${section({ id: 'svc', ic: 'container', title: 'Services and containers', sub: '', cls: 'wide', body: waiting('Checking') })}
     ${section({ id: 'pwr', ic: 'zap', title: 'Power and temperature', sub: '', body: waiting('Reading sensors') })}
-    ${section({ id: 'rst', ic: 'power', title: 'Restart Sonomill', sub: 'the dashboard and the listener page', panel: 'restart', body: waiting('Checking') })}
     ${section({ id: 'lap', ic: 'laptop', title: 'Laptop', sub: 'the GPU helper', cls: 'wide', panel: 'laptop', body: waiting('Checking the laptop') })}
     ${section({ id: 'lpw', ic: 'zap', title: 'Laptop power and clocks', sub: '', body: waiting('Checking the laptop') })}
     ${section({ id: 'hist', ic: 'activity', title: 'Longer history', sub: 'free disk space over time', cls: 'full', body: waiting('Loading') })}</div>`;
@@ -142,7 +153,11 @@ function machines(root) {
       put(bodyOf(root, 'pwr'), st + (note ? `<p class="sx-foot">${esc(note.text)}</p>` : ''));
     }, () => put(bodyOf(root, 'pwr'), unavailable('The power sensors did not answer.'))),
     watchPanel(bodyOf(root, 'lap'), 'laptop', 30, r => {
-      text(subOf(root, 'lap'), (r && r.summary) || '');
+      const none = !!(r && r.data && r.data.none);
+      root.querySelector('#sx-lpw').hidden = none;
+      root.querySelector('#sx-lap').classList.toggle('full', none);
+      text(subOf(root, 'lap'), none ? 'the GPU helper' : (r && r.summary) || '');
+      if (none) { text(metaOf(root, 'lap'), ''); put(bodyOf(root, 'lap'), NO_WORKER); return; }
       text(metaOf(root, 'lap'), freshness(r));
       put(bodyOf(root, 'lap'), (r.blocks || []).map(blockTitled).join('') || unavailable('The laptop sent nothing.'));
     }, e => put(bodyOf(root, 'lap'), unavailable('The laptop panel did not answer (' + (e.message || 'error') + '). If it says "failed to load", the dashboard needs a restart.'))),
@@ -159,7 +174,7 @@ function machines(root) {
     }),
     // 20 Dec 2026 (roadmap 64): Restart Sonomill through whatever started it (panels/restart.py), asked first
     watchPanel(bodyOf(root, 'rst'), 'restart', 30, r => {
-      put(bodyOf(root, 'rst'), (r.blocks || []).map(blockTitled).join('') || unavailable('No answer.'));
+      put(bodyOf(root, 'rst'), powerHtml(r) || unavailable('No answer.'));
     }, () => put(bodyOf(root, 'rst'), unavailable('The restart check did not answer.'))),
   ];
   const lap = root.querySelector('#sx-lap');
@@ -224,6 +239,6 @@ function ask(root) {
 }
 
 export function mount(root, { tab }) {
-  const views = { health, ask, jobs, machines, backups, logs };
+  const views = { health, machines, navidrome, jobs, backups, logs, ask };
   return (views[tab] || health)(root);
 }

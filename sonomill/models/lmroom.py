@@ -6,7 +6,7 @@ in RAM, so free RAM sat near 1 GiB and the sound check skipped every time (docs/
                           queued and were last used LAST_USE_MIN or more minutes ago; record how each was loaded. -> short note or None
   restore()               load every recorded model again with its identifier, context length, TTL, parallel slots and GPU setting,
                           unless something already loaded it (LM Studio also loads it by itself on the next API call). -> note
-  python lmroom.py status | free [GiB] | restore
+  python -m sonomill.models.lmroom status | free [GiB] | restore
 
 Never touches a model on the laptop (LM Link: deviceIdentifier set) or a busy one. Writes only digest\lm-room.json and appends to
 digest\lm-room.log. Never prints LM Studio's command lines (they carry its local API key)."""

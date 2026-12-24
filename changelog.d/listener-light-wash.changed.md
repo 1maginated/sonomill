@@ -1,1 +1,0 @@
-- Listener page, light mode: the white wash over your wallpaper is now only as strong as the picture needs, so a bright picture keeps its colours (a dark one still gets enough to keep the text readable), and the page titles have a tight halo instead of a wide pale glow. "Remove your picture" and "Remove the phone picture" now line up under their boxes.

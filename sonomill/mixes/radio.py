@@ -113,9 +113,10 @@ def read_plays(detail=None, uid=None):
     return out
 
 
-def pick_seeds(plays, now, uid=None):
+def pick_seeds(plays, now, uid=None, n=None):
     """-> ([(song id, weight)] heaviest first, ids played within EXCLUDE_DAYS, distinct songs in the window).
-    uid: whose taste profile weights the seeds (users.py; None = this run's user). Discovery uses these seeds too."""
+    uid: whose taste profile weights the seeds (users.py; None = this run's user). n: how many (None = N_SEEDS). Discovery
+    asks for more and spreads them over the tastes (newsongs.spread_seeds)."""
     weight = defaultdict(float)
     recent = set()
     for t, sid in plays:
@@ -135,7 +136,7 @@ def pick_seeds(plays, now, uid=None):
     if prof:
         weight = {s: w * taste.seed_factor(prof, s) for s, w in weight.items()}
         weight = {s: w for s, w in weight.items() if w > 0}
-    top = sorted(weight.items(), key=lambda kv: -kv[1])[:N_SEEDS]
+    top = sorted(weight.items(), key=lambda kv: -kv[1])[:n or N_SEEDS]
     # 20 Nov 2026 (song families): a song played recently also rests its other versions (slowed, sped up, remix ...).
     try:
         fam = __import__("sonomill.tags.songid", fromlist=["_"]).family_map(uid)

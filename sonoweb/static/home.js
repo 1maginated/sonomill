@@ -241,7 +241,7 @@
         <button class="primary" type="submit">Add playlist</button>
         <p class="small muted">YouTube playlists must be public or unlisted. Sonomill reads them every few minutes and downloads a few new songs each time.</p>
       </form>` : `<p class="small muted">Ask the admin to add or remove playlists for you.</p>`;
-    return card("hSrc", "Your source playlists", "where your music comes from", `<div class="srcgrid"><div id="srcBody">${sourcesBody(list)}</div>${form}</div>`, "wide");
+    return card("hSrc", "Your source playlists", "where your music comes from", `<div class="srcgrid"><div id="srcBody">${sourcesBody(list)}</div>${form}</div><div id="srcFile"></div>`, "wide");
   }
 
   const TEMPO_LABEL = { mixed: "Mixed in", fewer: "Fewer", none: "None" };
@@ -544,9 +544,12 @@
       <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${sourcesMini(d.sources)}</div>
       ${detailCards(d.stats)}`;
     mix.innerHTML = mixesPage(d.mixes, d.discovery, d.taste);
-    you.innerHTML = `<section class="glass thick panel rise" id="lookCard"></section>${prefsCard(d.prefs)}<section id="pwCard"></section>${sourcesCard(d.sources, d)}<section id="listensCard"></section><section id="tasteCard"></section>`;
+    // 24 Dec 2026 (roadmap 86): what a listener comes here for first, then the rest. Your playlists and preferences come before
+    // how the page looks and the once-only setup; the starting picks have their own card under this list (index.html), away from Sign out.
+    you.innerHTML = `${sourcesCard(d.sources, d)}${prefsCard(d.prefs)}<section class="glass thick panel rise" id="lookCard"></section><section id="listensCard"></section><section id="tasteCard"></section><section id="pwCard"></section>`;
     if (window.SonoLook) window.SonoLook.render(q("#lookCard"));
     if (window.SonoAccount && typeof ME !== "undefined") window.SonoAccount.render(q("#pwCard"), ME);   // 10 Dec 2026: Password card
+    if (d.playlist_files && window.SonoPlaylistFile) window.SonoPlaylistFile.render(q("#srcFile"), (r) => { d.sources = r.sources; render(d); });
     if (window.SonoTaste) window.SonoTaste.render(q("#tasteCard"));   // 15 Dec 2026 (item 42a): Taste sources card
     if (window.SonoListens) window.SonoListens.render(q("#listensCard"));   // 23 Dec 2026 (roadmap 81): count YouTube plays
     for (const root of [home, mix, you]) wire(root, d);

@@ -21,9 +21,9 @@ Safe by design:
 Settings: config.json "lyrics" block + "extras": {"lyrics_transcribe": true}; edit them in Admin > Settings > Lyrics.
 Needs:  pip install qwen-asr   (or stable-ts for Whisper). The model downloads on the first run with the switch on.
 
-  python lyrics-transcribe.py --limit 3 --dry-run   transcribe 3 songs and print the lines, write nothing
-  python lyrics-transcribe.py --budget 1800         nightly: as many songs as fit in 30 minutes
-  python lyrics-transcribe.py --undo                remove every unchanged transcription
+  python -m sonomill.lyrics.transcribe --limit 3 --dry-run   transcribe 3 songs and print the lines, write nothing
+  python -m sonomill.lyrics.transcribe --budget 1800         nightly: as many songs as fit in 30 minutes
+  python -m sonomill.lyrics.transcribe --undo                remove every unchanged transcription
 Exit 0 = fine (including "switched off", "busy" and "no engine installed").
 """
 import argparse

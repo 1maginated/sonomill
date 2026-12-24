@@ -1,4 +1,0 @@
-- Welcome steps: the last step mentions the Starter Mix only when one was made, Search for songs opens Find, and going back from Artists keeps the genres you picked.
-- Suggested artists on a small server leave out YouTube's automatic "Topic" channels, channels named after a genre, and near duplicates.
-- Get started: "This is me" says the account comes from Navidrome, Backups has a Back up now button, and "I've kept the password" shows only once a backup password exists.
-- Home no longer shows the setup card again after "Don't show this again": an action's result can't be replaced by a refresh that started before it.

@@ -1,2 +1,0 @@
-- pipx and Docker installs: Settings > Get started opens. It said "no such panel", because the file for this page was left out of the package.
-- pipx and Docker installs: an installed Beta now says which Beta it is. It called itself 0.3.0 and offered the update it already had.

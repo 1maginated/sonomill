@@ -6,10 +6,9 @@
 // digest\talk-overrides.json through panels\talk.py; everything else on this page stays read-only.
 import { esc } from '../util.js';
 import { getJSON, post, watch } from '../api.js';
-import { store } from '../store.js';
 import { icon } from '../ui/icon.js';
 import { toast } from '../ui/toast.js';
-import { pick, block, section, bodyOf, subOf, metaOf, put as sput, text as stext, unavailable, watchPanel, waiting, tickWaits, freshness, seg, wireSeg, plural } from '../ui/sections.js';
+import { pick, block, section, bodyOf, metaOf, put as sput, text as stext, unavailable, watchPanel, waiting, tickWaits, freshness, seg, wireSeg, plural } from '../ui/sections.js';
 import { skeleton } from '../ui/skeleton.js';
 import { toneMark } from '../blocks/shared.js';
 import { confirmDialog } from '../ui/confirm.js';
@@ -76,14 +75,28 @@ async function setOthers(value) {
   }
 }
 
+// 24 Dec 2026 (roadmap 86): a library with nothing in it says what to do next, in place of a row of zeros and "n/a". `setup` is
+// the setup panel's data: while a needed step is left that step is the next thing, after that it's the sync.
+export const libraryEmpty = d => !!d && !d.library && !d.others_songs;
+export function emptyHtml(setup) {
+  const left = ((setup && setup.steps) || []).filter(s => s.kind === 'required' && s.status !== 'done');
+  const next = left[0];
+  return `<div class="empty lb-empty">${icon('music', 'lg')}<div><b>No songs yet</b><p>${next
+    ? `Songs arrive from your playlists once setup is done. The next step is “${esc(next.title)}”. ${esc(next.text || '')}`
+    : 'Setup is done, so songs arrive with each sync. If one has run and nothing came, the jobs show how it went, and <a href="#/listeners">Listeners</a> says when YouTube is holding downloads back.'}</p>
+    <div class="acts">${next ? '<a class="btn pri" href="#/settings/setup">Open Get started</a>' : '<button type="button" class="btn pri" data-lb-sync>Sync now</button>'}
+      <a class="btn" href="#/system/jobs">See the jobs</a></div></div></div>`;
+}
+
 function tagging(root) {
-  root.innerHTML = `<section class="card full" aria-labelledby="lb-sum-t"><div class="chead"><span class="ico">${icon('disc-3')}</span>
+  root.innerHTML = `<section class="card full" id="lb-empty" aria-label="No songs yet" hidden></section>
+    <section class="card full" id="lb-glance" aria-labelledby="lb-sum-t"><div class="chead"><span class="ico">${icon('disc-3')}</span>
       <div class="ct"><h3 id="lb-sum-t">Library at a glance</h3><div class="sum" id="lb-sum-s">genres, artists and loudness across every song</div></div></div>
       <div id="lb-sum">${skeleton(2)}</div></section>
     <section class="card full" aria-labelledby="lb-o-t"><div class="chead"><span class="ico">${icon('folder-open')}</span>
       <div class="ct"><h3 id="lb-o-t">Songs Sonomill didn't add</h3><div class="sum">music you brought with you</div></div></div>
       <div id="lb-o">${skeleton(1)}</div></section>
-    <div class="grid lb-grid">
+    <div class="grid lb-grid" id="lb-charts">
       <section class="card" aria-labelledby="lb-g-t"><div class="chead"><span class="ico">${icon('music')}</span><div class="ct"><h3 id="lb-g-t">Top genres</h3><div class="sum">primary genre of each song</div></div></div><div id="lb-g">${skeleton(3)}</div></section>
       <section class="card wide" aria-labelledby="lb-a-t"><div class="chead"><span class="ico">${icon('shield')}</span><div class="ct"><h3 id="lb-a-t">Artist evidence</h3><div class="sum">how sure the tagger is about each song's real artist</div></div></div><div id="lb-a">${skeleton(2)}</div></section>
     </div>
@@ -103,10 +116,24 @@ function tagging(root) {
     finally { b.disabled = false; }
   });
 
+  const setupData = () => getJSON('/api/panel/setup').then(r => r && r.data).catch(() => null);
+  $('lb-empty').addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-lb-sync]');
+    if (!b || b.disabled) return;
+    b.disabled = true;
+    try { const r = await post('/api/action/tasks/run_now', { job: 'library-sync' }); toast(r.message || 'Asked for a sync.'); }
+    catch (e) { toast((e && e.message) || 'The sync could not be started.'); }
+    finally { b.disabled = false; }
+  });
+
   const w = watch(root, async () => {
     try {
       const p = await getJSON('/api/panel/pipeline'), d = p && p.data;
       if (!d) { put($('lb-sum'), `<div class="errstate"><div><b>Unavailable</b><br>${esc((p && p.summary) || 'The pipeline panel sent no data.')}</div></div>`); return; }
+      const none = libraryEmpty(d);
+      $('lb-empty').hidden = !none;
+      $('lb-glance').hidden = $('lb-charts').hidden = none;
+      if (none) put($('lb-empty'), emptyHtml(await setupData()));
       put($('lb-sum'), summaryHtml(d));
       put($('lb-o'), 'tag_others' in d ? othersHtml(d) : '<p class="muted">Not reported.</p>');
       put($('lb-g'), genresHtml(d.top_genres));
@@ -117,37 +144,6 @@ function tagging(root) {
     }
   }, 60);
   return () => { w.stop(); stopTempo(); stopW(); };
-}
-
-// Navidrome: the music server itself (redesign, 21 Nov 2026; replaces the assembled Navidrome page)
-function navidrome(root) {
-  root.innerHTML = `<div class="sys-grid">
-    ${section({ id: 'nd', ic: 'music', title: 'Navidrome', sub: '', cls: 'full', body: waiting('Checking Navidrome') })}
-    ${section({ id: 'starts', ic: 'activity', title: 'Track starts, last 24 hours', sub: '', cls: 'wide', body: waiting('Loading') })}
-    ${section({ id: 'players', ic: 'headphones', title: 'Players', sub: 'last 7 days', body: waiting('Loading') })}
-    ${section({ id: 'resp', ic: 'gauge', title: 'Response time', sub: '', cls: 'full', body: waiting('Loading') })}</div>`;
-  const metric = (f, k) => { const m = f && f.metrics && f.metrics[k]; return m && m.value !== undefined ? m.value : null; };
-  const num = n => (n == null ? 'n/a' : Number(n).toLocaleString());
-  const draw = () => {
-    const f = store.get('feed');
-    if (!f) return;
-    const up = metric(f, 'nav_up'), age = metric(f, 'backup_age_s');
-    stext(subOf(root, 'nd'), up === false ? 'not answering' : up ? 'up · ' + (metric(f, 'nav_container') || '') : 'status unknown');
-    sput(bodyOf(root, 'nd'), up === false ? `<div class="calm bad">${icon('triangle-alert')}<span><b>Navidrome does not answer.</b> No phone or browser can play music.</span></div>`
-      : `<div class="kpis"><div class="kpi"><b>${metric(f, 'nav_ms') == null ? 'n/a' : metric(f, 'nav_ms') + ' ms'}</b><span>answer time</span></div>
-        <div class="kpi"><b>${num(metric(f, 'mp3_count'))}</b><span>songs in the library</span></div>
-        <div class="kpi"><b>${num(metric(f, 'starts_24h'))}</b><span>track starts today</span><i>${num(metric(f, 'starts_7d'))} in 7 days</i></div>
-        <div class="kpi"><b>${metric(f, 'nav_db_mb') == null ? 'n/a' : metric(f, 'nav_db_mb') + ' MB'}</b><span>database</span><i>${age == null ? '' : 'newest backup ' + Math.round(age / 3600) + ' h old'}</i></div></div>`);
-  };
-  draw();
-  const off = store.on('feed', draw);
-  const stopW = tickWaits(root);
-  const w = watchPanel(root, 'navidrome', 60, r => {
-    sput(bodyOf(root, 'starts'), block(pick(r, 'spark')) || unavailable('No starts recorded.'));
-    sput(bodyOf(root, 'players'), block(pick(r, 'table')) || unavailable('No players seen.'));
-    sput(bodyOf(root, 'resp'), block(pick(r, 'line')) || unavailable('No response-time history yet.'));
-  }, () => sput(bodyOf(root, 'starts'), unavailable('The Navidrome panel did not answer.')));
-  return () => { off(); w.stop(); stopW(); };
 }
 
 // Talk: podcasts and essay videos kept out of mixes (26 Nov 2026, docs/designs/talk-vs-music.md "Dashboard Talk panel").
@@ -306,6 +302,5 @@ export function mount(root, ctx) {
   if (ctx.tab === 'tags') { let d = null, dead = false; import('./activitytags.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   if (ctx.tab === 'review') { let d = null, dead = false; import('./coverreview.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }   // 9 Dec 2026: cover review v2
   if (ctx.tab === 'covers') { let d = null, dead = false; import('./covers.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
-  if (ctx.tab === 'navidrome') return navidrome(root);
   return tagging(root);
 }

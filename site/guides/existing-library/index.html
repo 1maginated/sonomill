@@ -63,7 +63,7 @@
 <p>Sonomill can add one more source, the YouTube, SoundCloud and Bandcamp playlists you choose, but most of what it does is about the server and the people who listen on it.</p>
 
 <h2 id="works">What works with songs Sonomill didn't add</h2>
-<p>Sonomill was first built around songs it downloads itself, so not every part reaches the rest of a collection yet. This table was checked against the code in December 2026.</p>
+<p>Sonomill was first built around songs it downloads itself, so not every part reaches the rest of a collection yet. This table was checked against the code for version 0.4.0. Nothing is written into songs Sonomill didn't add until you switch it on, in Library &gt; Tagging.</p>
 <div class="scroll stack"><table>
   <thead><tr><th scope="col">Part of Sonomill</th><th scope="col">Your existing songs</th></tr></thead>
   <tbody>
@@ -72,9 +72,10 @@
     <tr><td>Nightly backup</td><td>Yes for Navidrome's database, play history and settings. Back up the music files themselves your own way</td></tr>
     <tr><td>Playlist box (AudioMuse-AI)</td><td>Yes, it analyses what Navidrome serves</td></tr>
     <tr><td>Synced lyrics</td><td>MP3, M4A, FLAC, Opus, Ogg and WAV in Sonomill's library folder, saved as a .lrc file beside the song</td></tr>
-    <tr><td>Genres</td><td>MP3 files in Sonomill's library folder that have no genre tag. A genre tag you set is left alone</td></tr>
-    <tr><td>Loudness (ReplayGain) and Slowed or Sped Up labels</td><td>MP3 files in Sonomill's library folder</td></tr>
-    <tr><td>Daily mixes and the taste layer</td><td>MP3 files in Sonomill's library folder. Plays are matched by file name, so two files with the same name in different album folders, such as 01 Intro.mp3, can be mixed up</td></tr>
+    <tr><td>Genres</td><td>With the switch on: MP3, FLAC, Ogg, Opus and M4A in Sonomill's library folder that have no genre tag. A genre tag you set is left alone</td></tr>
+    <tr><td>Loudness (ReplayGain) and Slowed or Sped Up labels</td><td>With the switch on: the same formats in Sonomill's library folder</td></tr>
+    <tr><td>Daily mixes and the taste layer</td><td>MP3, FLAC, Ogg, Opus and M4A in Sonomill's library folder, from the tags they already have</td></tr>
+    <tr><td>File check, Recognise and Tidy names</td><td>Yes: duplicates, broken files, missing covers and genres, songs with no title, and file names. Each change asks first</td></tr>
     <tr><td>Square covers</td><td>No, only songs Sonomill added</td></tr>
   </tbody>
 </table></div>
@@ -82,26 +83,27 @@
 <h2 id="inside">Way 1: your music inside Sonomill's folder</h2>
 <p>This gives you the most features. Use it when you're the only listener, or when everyone may see the whole collection.</p>
 <ol>
-  <li>Back up your music first. Sonomill's nightly jobs write into MP3 files in this folder: genres where there are none, loudness and Slowed or Sped Up labels.</li>
+  <li>Back up your music first. Sonomill leaves your files as they are until you switch tagging on, but a backup is the safest way back from anything.</li>
   <li>Copy or move your collection into its own subfolder of Sonomill's library folder, for example <code>library/Collection/</code>. With Docker this is the <code>SONO_LIBRARY</code> folder in <code>.env</code>.</li>
   <li>Keep it out of the folders playlist sync uses (<code>FULL PLAYLIST V2</code>, <code>_store</code>, <code>_playlists</code> and <code>Discovery Trial</code>). Only those are ever pruned.</li>
-  <li>Navidrome finds the songs on its next scan, and Sonomill's lyrics, tag and mix jobs pick them up on their next runs.</li>
+  <li>Navidrome finds the songs on its next scan, and Sonomill's lyrics and mix jobs pick them up on their next runs.</li>
 </ol>
-<p>Those tag jobs run as steps of the regular playlist and nightly jobs, so there is no single switch for them yet. If nothing should write into your files, use the second way.</p>
+<p>If you want genres, loudness and Slowed or Sped Up labels in your own files too, switch on "Write tags into songs Sonomill didn't add" in Library &gt; Tagging. It is off until you do.</p>
 
 <h2 id="separate">Way 2: a separate Navidrome library</h2>
 <p>Navidrome 0.58 and newer can serve several folders as separate libraries. Add your collection there as its own library and leave Sonomill's folder to Sonomill. Sonomill never reads or writes your folder, so you get accounts, stats from plays, the dashboard, backups of Navidrome's database and updates, but no lyrics, tags or mixes for those songs.</p>
-<p>With more than one listener this needs care for now. Sonomill gives each listener their own library, so its listener check reports the extra library as a problem, and adding a listener in Sonomill sets that person back to their own library only. Give them your collection again in Navidrome afterwards.</p>
+<p>To share a folder of your music with chosen listeners, use Listeners &gt; Collections. Sonomill makes the Navidrome library itself, and you choose who gets it and whether it reaches their mixes.</p>
+<p>A library you add in Navidrome by hand needs care when there is more than one listener. Sonomill gives each listener their own library, so its listener check reports the extra library as a problem, and adding a listener in Sonomill sets that person back to their own library only. Give them your collection again in Navidrome afterwards.</p>
 
 <h2 id="undo">Undo the tags Sonomill writes</h2>
 <p>Each tag job that writes into your files keeps a record and can put the old values back:</p>
 <pre><code>docker compose exec scheduler python genre-tagger.py --undo      <span class="c"># genres</span>
-docker compose exec scheduler python replaygain-scan.py --rollback <span class="c"># loudness</span>
-docker compose exec scheduler python tempo_tags.py --undo         <span class="c"># Slowed and Sped Up labels</span></code></pre>
+docker compose exec scheduler sonomill script replaygain-scan.py --rollback <span class="c"># loudness</span>
+docker compose exec scheduler sonomill script tempo_tags.py --undo         <span class="c"># Slowed and Sped Up labels</span></code></pre>
 <p>A backup of the music itself is still the safest way back.</p>
 
 <h2 id="later">Not supported yet</h2>
-<p>These are on the roadmap rather than promised here: mixes and tags for FLAC, M4A and Opus, matching songs by more than the file name, covers for songs Sonomill didn't add, and one shared library that every listener can see.</p>
+<p>The square cover treatment for songs Sonomill didn't add. Radio, "More like this" and the other lists that go by how songs sound need sound data, which a new install can't make yet.</p>
 
 <section class="cta glass" aria-labelledby="cta-h">
   <h2 id="cta-h">Try it next to your library</h2>

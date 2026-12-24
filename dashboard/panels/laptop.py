@@ -139,7 +139,8 @@ def get():
         if not LS.configured():     # 8 Dec 2026 (PRE-12): no Worker computer set up, so nothing to switch or probe
             return {"status": "info", "summary": "no Worker set up", "alerts": [],
                     "blocks": [{"type": "text", "text": "No Worker computer is set up (laptop_ip is empty). It is optional: "
-                                                        "docs/WORKER-SETUP.md explains how to add one."}]}
+                                                        "docs/WORKER-SETUP.md explains how to add one."}],
+                    "data": {"none": True}}     # 24 Dec 2026 (roadmap 86): System > Machines draws one line, not two empty cards
     except Exception:
         pass
     if not sw["enabled"]:

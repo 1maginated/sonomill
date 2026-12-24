@@ -75,7 +75,7 @@ export function mount(root) {
     ${section({ id: 'at', ic: 'activity', title: 'Activity tags', cls: 'full',
       sub: 'Labels for what people do while listening, like Gym, Study or Run. Each one learns from songs you pick and goes into the Genre field.', body: waiting('Loading') })}
     ${section({ id: 'ate', ic: 'sliders', title: 'Add a tag', cls: 'full', body: '' })}
-    <p class="sx-foot full">Slowed, Sped Up and Nightcore are tagged automatically from the song title. They are on <a href="#/library">Library > Tagging</a>.</p></div>`;
+    <p class="sx-foot full">Slowed, Sped Up and Nightcore are tagged automatically from the song title. They are on <a href="#/library">Library > Overview</a>.</p></div>`;
   const body = bodyOf(root, 'at'), meta = metaOf(root, 'at');
   const edSec = root.querySelector('#sx-ate'), ed = bodyOf(root, 'ate'), edTitle = root.querySelector('#sx-ate-t'), edSub = root.querySelector('#sx-ate-s');
   edSec.hidden = true;

@@ -39,7 +39,8 @@ is on `main` today". A release says "this exact code was tested together, here i
    - renames `## [Unreleased]` in `CHANGELOG.md` to `## [0.1.0] - YYYY-MM-DD` (today's date), and adds a new empty
      `## [Unreleased]` above it;
    - lists anything an upgrader must do (a new setting, a changed port) at the top of that section.
-2. **Merge** that PR when its tests pass.
+2. **Merge** that PR when its tests pass. Don't merge anything else until step 3 is done: a new file in `changelog.d/` stops
+   the release.
 3. **Run the release**: on GitHub open **Actions > Release > Run workflow**, keep the branch on `main`, type the version
    (`0.1.0`, no `v`), press **Run workflow**.
 4. The workflow checks the number matches `sonomill/__init__.py` and the changelog, that no file is left in
@@ -62,7 +63,7 @@ Nobody cuts a Beta by hand. After every merge to `main` whose Tests run passes, 
 ([`.github/workflows/beta.yml`](../.github/workflows/beta.yml)) publishes a pre-release numbered after the last release:
 `0.3.0` is followed by `v0.3.1-beta.1`, `v0.3.1-beta.2` and so on. Its notes are the `changelog.d/` files waiting for the
 next release. It makes no Beta when main has already moved on (the newer merge gets its own), for a release PR's commit
-(step 3 above tags that one) or for a commit that is tagged already. Servers on the Beta channel install it by
+(step 3 above tags that one), for a merge between that PR and step 3, or for a commit that is tagged already. Servers on the Beta channel install it by
 themselves when auto-install is on ([UPDATING.md](UPDATING.md), "The Beta channel"). Betas never get the pip package or
 a changelog section of their own, and the next release still collects every line.
 

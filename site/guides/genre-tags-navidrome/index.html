@@ -79,14 +79,14 @@
 <p>A library that grew from online playlists tends to hold slowed, sped-up and nightcore edits of songs. A value like <b>Slowed</b> or <b>Sped Up</b> in the Genre field, next to the real genres, lets every player filter them in or out. Read it from the song's title rather than guess it from the sound: plenty of slow songs aren't slowed edits.</p>
 
 <h2 id="sonomill">With Sonomill: genres for songs that have none</h2>
-<p><a href="../../">Sonomill</a>, a free companion for Navidrome, tags new songs every night. On a library you bring with you, it is careful about what it touches, and it works on <b>MP3 files only</b> for now.</p>
+<p><a href="../../">Sonomill</a>, a free companion for Navidrome, tags new songs every night. On a library you bring with you, it writes nothing into your songs until you switch that on in Library &gt; Tagging. It works on <b>MP3, FLAC, Ogg, Opus and M4A</b> files.</p>
 <ul>
   <li><b>Only empty genres:</b> it fills songs that have no genre tag and leaves a real genre tag alone.</li>
   <li><b>How it decides:</b> the song's title and upload details, keyword rules and how the audio sounds. An optional local AI model can help, and is told to say it doesn't recognise a song rather than guess.</li>
   <li><b>Slowed, Sped Up and Nightcore:</b> read from the title, with the speed measured. Each listener chooses how many of these edits land in their mixes.</li>
   <li><b>Undo:</b> every write records the old genres first. <code>genre-tagger.py --undo</code> and <code>tempo_tags.py --undo</code> put them back on files nobody has changed since.</li>
 </ul>
-<p>FLAC, M4A and Opus genres aren't written yet. The <a href="../existing-library/">existing library guide</a> lists what Sonomill does to each kind of file and the two ways to set it up.</p>
+<p>The <a href="../existing-library/">existing library guide</a> lists what Sonomill does to each kind of file and the two ways to set it up.</p>
 
 <section class="cta glass" aria-labelledby="cta-h">
   <h2 id="cta-h">Tags, covers and lyrics, every night</h2>

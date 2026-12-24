@@ -17,7 +17,7 @@ The pre-20-Nov matcher is kept as match_legacy() and is used automatically if so
   candidates()      unmatched songs played at least MIN_PLAYS times, or on at least MIN_DAYS different days; rank by
                     play count, distinct days, then most recent play to emphasize direct repeat signals.
 Switch off for the recommender: environment variable YT_PLAYS=0.
-  python ytlistens.py [--data FILE] [--no-write]
+  python -m sonomill.listening.ytlistens [--data FILE] [--no-write]
 """
 import sonomill.listening  # noqa: F401,E402  (puts the app folder on the import path)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
@@ -218,6 +218,26 @@ def plays(now=None, data=DATA, uid=None):
                 seen.add(key)
                 out.append((t, vid))
         return out
+    except Exception:
+        return []
+
+
+def unmatched_plays(now=None, data=DATA, uid=None):
+    """[(time, video id)] of one user's browser listens to songs that aren't in the library (24 Dec 2026, roadmap 79a: Discovery
+    may start from them). A song inside a longer video has no video of its own and is left out. [] on any problem."""
+    if not ENABLED:
+        return []
+    try:
+        now = now if now is not None else datetime.now(timezone.utc).timestamp()
+        from sonomill.core import users
+        rows = read_listens(data, uid=uid or users.current())
+        chapters = chapter_videos(rows)
+        out = set()
+        for r in match(rows, chapters=chapters)[1]:
+            m = VID.search(r.get("origin_url") or "")
+            if m and m.group(1) not in chapters and r["listened_at"] <= now:
+                out.add((r["listened_at"], m.group(1)))
+        return sorted(out)
     except Exception:
         return []
 

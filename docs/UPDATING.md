@@ -15,7 +15,8 @@ saved next to them as `<name>.new`.
   `python updater.py tick` every 15 minutes.
 - **Docker, on the host:** add a cron line in the folder that holds `docker-compose.yml`:
   `*/15 * * * * cd /path/to/sonomill && python3 updater.py tick` and set `"updates": {"layout": "docker"}` in
-  `dashboard/config.json`. The updater can't update the containers from inside one.
+  `dashboard/config.json`. The updater can't update the containers from inside one, and it needs a git clone: an install
+  made from the two files updates by hand, as in [section A](#a-docker-most-installs-3-steps).
 - **pipx:** not covered; use `pipx upgrade sonomill`.
 
 Then Admin > Settings > Updates has **Install now**. On Windows it starts the Sonomill Updater task at once (since
@@ -80,8 +81,9 @@ The updater needs a checkout of this repository. To turn an older, hand-copied f
 
 ## Restarting Sonomill (since 20 Dec 2026)
 
-System > Machines > **Restart Sonomill** restarts the dashboard and the listener page. It asks first, and a sync or
-nightly job that's running keeps going. The dashboard never stops anything itself; it asks whatever started them:
+**Restart Sonomill**, at the top of System > Machines, restarts the dashboard and the listener page. It asks first,
+and a sync or nightly job that's running keeps going. The dashboard never stops anything itself; it asks whatever
+started them:
 
 - **`sonomill run`** (pipx, `sonomill service install`, a plain checkout): Sonomill's scheduler restarts each of its
   services within a minute.
@@ -112,6 +114,24 @@ Then read the release notes in [CHANGELOG.md](../CHANGELOG.md) for anything mark
 
 ## A. Docker (most installs): 3 steps
 
+**Installed from the two files** (`docker-compose.yml` and `.env`, no git):
+
+```sh
+cd sonomill
+cp docker-compose.yml docker-compose.yml.bak           # keep the old one, in case you go back
+curl -fLO https://github.com/1maginated/sonomill/releases/latest/download/docker-compose.yml
+docker compose pull && docker compose up -d
+```
+
+In Windows PowerShell, type `curl.exe` instead of `curl` and run the last two commands on their own lines. Put your own
+changes to the compose file in `docker-compose.override.yml`, so the download doesn't replace them.
+
+To go back, put `docker-compose.yml.bak` back under its old name, set the version you had in `.env`, for example
+`SONO_IMAGE=ghcr.io/1maginated/sonomill:0.4.0`, and run the last line again. Set it back to `:latest` when you want updates
+again.
+
+**Installed from a git clone:**
+
 ```sh
 cd sonomill
 git rev-parse HEAD > ../sonomill-before-update.txt     # remember where you were
@@ -125,7 +145,7 @@ with `docker compose pull && docker compose up -d`. With a version tag like `:0.
 Check: Admin > System shows no new red rows, the listener page signs in, and `docker compose ps` shows every service
 running.
 
-Rolling back:
+Rolling back a git clone:
 
 ```sh
 git checkout "$(cat ../sonomill-before-update.txt)"
@@ -205,9 +225,10 @@ it was made. The health check "old script copies" names each one; `python -m son
 
 For each file it names, first save a copy of it somewhere else. Then:
 
-- **A `.py` script** (`daily-mixes.py`, `prune-removed.py`): replace it with the file of the same name from the app folder. That
-  file is a few lines that start the app's own code, so later updates reach it. It finds the app through `sonomill-home.txt`
-  beside it: one line with the app folder's path.
+- **A `.py` script** (`daily-mixes.py`, `prune-removed.py`): replace it with a copy of `contrib/windows/old-name.py` from the
+  app folder, under the old script's name. That file is a few lines that start the app's own code, so later updates reach it. It
+  finds the app through `sonomill-home.txt` beside it: one line with the app folder's path. A short copy you made before 24 Dec
+  2026 keeps working.
 - **`task-wrapper.ps1`**: compare the two files. If you never changed yours, replace it with the app folder's.
 - **A script that differs in one to three lines only** (a model name, a folder): Health mentions it without a warning, since
   that is most likely your own setting. When an update changes more of the app's file, the warning comes.

@@ -86,6 +86,17 @@ class BetaTag(Repo):
         self.assertIsNone(tag)
         self.assertIn("release", why)
 
+    def test_no_beta_until_the_release_is_published(self):
+        """24 Dec 2026: merges after the 0.4.0 release PR made v0.4.1-beta.1 before v0.4.0 existed."""
+        self.commit("0.4.0", "Release 0.4.0")
+        self.commit("0.4.0", "one more merge")
+        tag, why = B.next_tag(self.repo)
+        self.assertIsNone(tag)
+        self.assertIn("isn't published yet", why)
+        run(self.repo, "tag", "v0.4.0", "HEAD")
+        self.commit("0.4.0", "after the release")
+        self.assertEqual(B.next_tag(self.repo)[0], "v0.4.1-beta.1")
+
     def test_a_beta_sorts_between_releases(self):
         self.assertTrue(U.newer("0.3.1-beta.1", "0.3.0"))
         self.assertTrue(U.newer("0.3.1-beta.10", "0.3.1-beta.9"))

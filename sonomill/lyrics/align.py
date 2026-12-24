@@ -20,9 +20,9 @@ Safe by design:
   * Songs whose lines do not agree, or that would move by less than --min-shift or more than --max-shift seconds, are
     left alone.
 
-  python lyrics-align.py --limit 5 --dry-run    align 5 songs and print the offsets, change nothing
-  python lyrics-align.py --budget 900           nightly: as many songs as fit in 900 s
-  python lyrics-align.py --undo                 put every original back
+  python -m sonomill.lyrics.align --limit 5 --dry-run    align 5 songs and print the offsets, change nothing
+  python -m sonomill.lyrics.align --budget 900           nightly: as many songs as fit in 900 s
+  python -m sonomill.lyrics.align --undo                 put every original back
 Exit 0 = fine (including "switched off" and "stable-ts not installed").
 """
 import argparse

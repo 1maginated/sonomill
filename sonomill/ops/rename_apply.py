@@ -236,7 +236,7 @@ def main(argv=None) -> int:
         print("undo %s: %d songs back where they were, %d skipped" % (res["undo"] or "(nothing to undo)", res["moved"], len(res["skipped"])))
     else:
         if not ownership.write_others():
-            print("Renaming is off: turn on \"Songs you already have\" (Library > Tagging) first.")
+            print("Renaming is off: turn on \"Songs you already have\" (Library > Overview) first.")
             return 2
         try:
             preview = json.loads(Path(rename_plan.OUT_JSON).read_text(encoding="utf-8"))

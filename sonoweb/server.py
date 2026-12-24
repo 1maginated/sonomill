@@ -612,6 +612,15 @@ TWO_STEP_FIRST = ("This server asks admins for two-step sign-in. Turn it on unde
                   "opens again.")
 
 
+def setup_unfinished() -> bool:
+    try:
+        from sonomill.settings import admin_setup
+        return admin_setup.unfinished()
+    except Exception as e:                       # never in the way of a sign-in
+        log("could not read the setup guide's state: %s" % type(e).__name__)
+        return False
+
+
 def needs_two_step(user) -> bool:
     """22 Dec 2026 (roadmap 56): True for an admin without two-step sign-in while admin_web.require_two_step is on. They
     keep the listener page, where they turn it on; everything that needs an admin waits until then."""
@@ -775,8 +784,8 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(403, "The admin dashboard can't be opened from this address. Use the server's Tailscale address.")
         s = get_session(self._sid())
         if not s:
-            if page:
-                self.send_response(303); self.send_header("Location", header_value(self.prefix_used + "/"))
+            if page:                                   # ?admin: the page comes back here after the sign-in (app.js signedIn)
+                self.send_response(303); self.send_header("Location", header_value(self.prefix_used + "/?admin"))
                 self.send_header("Content-Length", "0"); self.end_headers(); return
             raise ApiError(401, "Please sign in.")
         if reqqueue.role(s["user"]) != "admin" or not still_admin(s):
@@ -947,6 +956,9 @@ class Handler(BaseHTTPRequestHandler):
             if path in ("/api/me/taste/youtube", "/api/me/taste/spotify"):   # items 42b and 42e: history uploads, own limits
                 from sonoweb import tasteweb
                 return self._send(200, tasteweb.upload(self, path.rsplit("/", 1)[1], S, ApiError, log))
+            if path == "/api/home/playlist-file":                     # 23 Dec 2026 (item 52): playlists from a file, own limit
+                from sonoweb import playlistfile
+                return self._send(200, playlistfile.upload(self, S, ApiError, log))
             body = self._body()
             if path == "/api/login":
                 return self._login(body)
@@ -1085,7 +1097,10 @@ class Handler(BaseHTTPRequestHandler):
         cookie = "%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Strict%s" % (
             COOKIE, sid, S.web()["session_hours"] * 3600, "; Secure" if self._secure() else "")
         sess = get_session(sid)
-        return self._send(200, self._me(sess), extra={"Set-Cookie": cookie})
+        me = self._me(sess)
+        # 24 Dec 2026 (roadmap 86): on a new install an admin starts in Admin > Get started, not on their own empty pages
+        me["setup_first"] = bool(me["admin_dashboard"] and self._admin_reach_ok() and setup_unfinished())
+        return self._send(200, me, extra={"Set-Cookie": cookie})
 
     def _password(self, body):
         """10 Dec 2026: POST /api/me/password {current, new, confirm?}: change your own Navidrome password.
@@ -1246,7 +1261,7 @@ class Handler(BaseHTTPRequestHandler):
         u = s["user"]
         st = onboarding.state(u) if u.get("uid") else {"done": True, "picks": {}}
         # 30 Nov 2026 fix: listeners who already have plays, sources or songs never get the setup on their own;
-        # they can still open it from Me > Redo my starting picks
+        # they can still open it from You > Your starting picks > Pick again
         done = st["done"] or (not st.get("started") and onboarding.has_history(u))
         req = S.requests()
         return {"user": public_user(u), "admin_dashboard": bool(S.admin()["enabled"] and reqqueue.role(u) == "admin"),
@@ -1560,6 +1575,22 @@ class Handler(BaseHTTPRequestHandler):
             item = dict(item, long=bool(body.get("long")))
             ok, res = reqqueue.submit(s["user"], item)
             return dict(res, ok=ok)
+        if path == "/api/search/link":                                # 24 Dec 2026 (roadmap 84b): a pasted link; POST keeps it out of proxy logs
+            s = self._session(listener=True)
+            from sonoweb import songlink
+            if not songsearch.allowed(s["user"]["id"]):
+                raise ApiError(429, "That's a lot of searches. Wait a minute and try again.")
+            try:
+                got = songlink.find(str(body.get("text") or ""))
+            except songlink.Ask as e:
+                return {"ask": str(e), "get": [], "here": []}
+            local, song = catalog.load(s["user"]["uid"], "own"), got["song"]
+            get, here = songsearch.fold(got["results"], local)
+            hit = song["artist"] and catalog.find_local(local, song["artist"], song["title"], song["duration"])
+            if hit and not any(r.get("best") for r in here):       # they have the song, from another upload than the one found
+                here = [dict(song, best=True)] + [r for r in here if r.get("nd_id") != hit["nd_id"]]
+                get = [dict(r, best=False) for r in get]
+            return {"song": song, "get": [offer(s, r) for r in get], "here": [dict(r, url=None) for r in here]}
         if path == "/api/request/album":                              # 21 Dec 2026 (roadmap 40b)
             s = self._session(listener=True)
             item = s["offers"].get(str(body.get("token") or ""))

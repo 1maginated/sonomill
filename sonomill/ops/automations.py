@@ -402,7 +402,7 @@ def tag_songs(name, keys):
         raise NotNow(tag_gone({"then": [{"type": "tag", "name": name}]}) or "that tag isn't there") from None
     n, alone = got["changed"], got["alone"]
     return "%d song%s tagged “%s”%s" % (n, "" if n == 1 else "s", name,
-                                       ". %d left alone: Sonomill didn't add them (Library > Tagging)" % alone if alone else "")
+                                       ". %d left alone: Sonomill didn't add them (Library > Overview)" % alone if alone else "")
 
 
 def last_tagged(st, rule):

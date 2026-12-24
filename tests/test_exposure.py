@@ -144,17 +144,17 @@ class ServedTest(Temp):
 
     def test_admin_redirect_keeps_prefix(self):
         # signed out, the Admin tab sends the browser back to the page, under the prefix the browser used
-        self.assertEqual(self.call("GET", "/sonomill/admin/")[:2], (303, "/sonomill/"))
+        self.assertEqual(self.call("GET", "/sonomill/admin/")[:2], (303, "/sonomill/?admin"))
         # Tailscale strips the prefix but the host is *.ts.net
-        self.assertEqual(self.call("GET", "/admin/", {"Host": "pc.tail1234.ts.net"})[:2], (303, "/sonomill/"))
+        self.assertEqual(self.call("GET", "/admin/", {"Host": "pc.tail1234.ts.net"})[:2], (303, "/sonomill/?admin"))
         # a stripping proxy that says where it mounted the page
-        self.assertEqual(self.call("GET", "/admin/", {"X-Forwarded-Prefix": "/apps/sono"})[:2], (303, "/apps/sono/"))
+        self.assertEqual(self.call("GET", "/admin/", {"X-Forwarded-Prefix": "/apps/sono"})[:2], (303, "/apps/sono/?admin"))
         # but not from an untrusted peer, and never a full URL
         self.set_cfg(listener_web={"trusted_proxies": ["192.0.2.1"]})
         self.s._NETS.update(key=None)
-        self.assertEqual(self.call("GET", "/admin/", {"X-Forwarded-Prefix": "/apps/sono"})[:2], (303, "/"))
+        self.assertEqual(self.call("GET", "/admin/", {"X-Forwarded-Prefix": "/apps/sono"})[:2], (303, "/?admin"))
         self.set_cfg(listener_web={"trusted_proxies": ["loopback"]})
-        self.assertEqual(self.call("GET", "/admin/", {"X-Forwarded-Prefix": "https://evil.example"})[:2], (303, "/"))
+        self.assertEqual(self.call("GET", "/admin/", {"X-Forwarded-Prefix": "https://evil.example"})[:2], (303, "/?admin"))
 
     def test_secure_cookie_only_from_trusted_proxy(self):
         ck = self.call("POST", "/api/login", {"X-Forwarded-Proto": "https"}, {"username": "boss", "password": "pw"})[2]

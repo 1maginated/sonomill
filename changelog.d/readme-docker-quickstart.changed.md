@@ -1,1 +1,0 @@
-- README Quick start now leads with the four Docker commands and the Get started page, instead of editing JSON files.

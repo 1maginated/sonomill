@@ -9,9 +9,9 @@ Saved as <ai>/embed-cache/full-lyrics.npz (ids, vecs, hashes): the same layout a
 (--model lyrics) and recommend.py read it the same way. Only songs whose words changed are embedded again; songs that lost
 their lyrics are dropped. Reads only; writes nothing but the cache file.
 
-  python lyrics-embed.py            update the cache (a few minutes the first time, seconds after)
-  python lyrics-embed.py --force    run even when the switch is off (for a test)
-  python lyrics-embed.py --budget 600   stop starting new songs after 10 minutes (default 780 s; 0 = no limit)
+  python -m sonomill.lyrics.embed            update the cache (a few minutes the first time, seconds after)
+  python -m sonomill.lyrics.embed --force    run even when the switch is off (for a test)
+  python -m sonomill.lyrics.embed --budget 600   stop starting new songs after 10 minutes (default 780 s; 0 = no limit)
 Exit 0 = fine (including "switched off" and "no embedding model reachable").
 """
 import argparse

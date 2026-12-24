@@ -28,7 +28,7 @@ async function act(action, body, title, label) {
   }
 }
 
-const RESULT = { done: 'Installed', rolled_back: 'Went back', stopped: 'Not installed', failed: 'Failed', running: 'Installing' };
+const RESULT = { done: 'Installed', rolled_back: 'Went back', stopped: 'Not installed', failed: 'Failed', held: 'Waits for you', running: 'Installing' };
 const LAYOUT_HELP = {
   container: 'This dashboard runs in a container, so the updater runs on the host instead: see docs/UPDATING.md, "The updater".',
   pipx: 'This is a pipx install. Update it with pipx upgrade sonomill.',
@@ -66,8 +66,15 @@ function updaterHtml(d) {
   else if (u.request) out.push(`<p class="up-how">Waiting for the updater to install ${esc(u.request.tag)}. It runs every 15 minutes. <button type="button" class="btn" id="up-cancel">Cancel</button></p>`);
   if (LAYOUT_HELP[u.layout]) out.push(`<p class="up-need">${esc(LAYOUT_HELP[u.layout])}</p>`);
   else if (!u.running) out.push(`<p class="up-need">The updater hasn't run in the last hour, so Install now waits until it does. On Windows, run <code>contrib\\windows\\Register-UpdaterTask.ps1</code> once; other setups are in docs/UPDATING.md.</p>`);
-  if (last && !(p.state === 'installing')) out.push(`<p class="faint">Last install: ${esc(RESULT[last.result] || last.result)}, ${esc(last.from_version)} to ${esc(last.to_version)}${last.ended_at ? ', ' + esc(ago(Date.now() / 1000 - last.ended_at)) : ''}. ${esc(last.message || '')}</p>`);
+  if (last && !(p.state === 'installing') && !(last.result === 'held' && u.held)) out.push(`<p class="faint">Last install: ${esc(RESULT[last.result] || last.result)}, ${esc(last.from_version)} to ${esc(last.to_version)}${last.ended_at ? ', ' + esc(ago(Date.now() / 1000 - last.ended_at)) : ''}. ${esc(last.message || '')}</p>`);
   return out.join('');
+}
+
+// 24 Dec 2026: the updater holds a release back when jobs on this computer use files it removes (sonomill/ops/lost_files.py)
+function heldHtml(d) {
+  const u = d.updater || {};
+  if (!u.held || (u.progress && u.progress.state)) return '';
+  return `<p class="up-need"><b>It removes files that jobs on this computer use.</b> ${esc(u.held)} Those jobs stop working until you change them, so Sonomill doesn't install this version by itself. docs/HEALTH.md says how to change a job.</p>`;
 }
 
 function nowHtml(d) {
@@ -87,8 +94,9 @@ function nowHtml(d) {
     ${again ? '<p class="up-how"><a class="btn pri" href="#/system/machines">Go to Restart Sonomill</a> If the card there can\'t restart it, close Sonomill and start it again.</p>' : ''}
     ${d.error && d.enabled ? `<p class="up-need">${esc(d.error)}. ${d.retry_at && d.retry_at > Date.now() / 1000 ? `Sonomill tries again by itself at about ${esc(hhmm(d.retry_at))}` : 'Sonomill tries again by itself shortly'}, or press Check now.</p>` : ''}
     ${d.newer && d.updater && !d.updater.can_install ? `<p class="up-how">${esc(d.updater.why_not)}.</p>` : ''}
+    ${heldHtml(d)}
     <div class="up-row">
-      ${d.newer && d.updater && d.updater.can_install && !d.updater.request && !(d.updater.progress && d.updater.progress.state) ? `<button type="button" class="btn pri" id="up-install">Install ${esc(l.version)}</button>` : ''}
+      ${d.newer && d.updater && d.updater.can_install && !d.updater.request && !(d.updater.progress && d.updater.progress.state) ? `<button type="button" class="btn pri" id="up-install">Install ${esc(l.version)}${d.updater.held ? ' anyway' : ''}</button>` : ''}
       ${d.newer ? `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">See what's new</a>` : ''}
       <button type="button" class="btn" id="up-check" ${d.enabled ? '' : 'disabled'}>Check now</button>
       <span class="faint">${esc(when)}</span>

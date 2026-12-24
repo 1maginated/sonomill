@@ -1,1 +1,0 @@
-- Repo cleanup, area 6: the Daily mixes, Radio and the brain moved from ten root scripts into `sonomill/mixes/`, and song identity into `sonomill/tags/`. Old names used by a Windows script or a schedule keep working, and `daily-mixes.py` can now also be run from a copy in another folder.

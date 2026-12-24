@@ -16,10 +16,10 @@ already loaded (never loaded by this job), then FreeLLMAPI only with --allow-clo
 21 Dec 2026 (roadmap 63): a cloud service in Settings > AI models' "Playlist names" row takes over from LLM_CHAIN and counts
 as the owner's opt-in; other listeners' lists still never leave this PC.
 
-Run:  python C:\navidrome\curator.py            (build and print a short summary)
-      python C:\navidrome\curator.py --debug    (also print every concept's metrics, kept or not)
-      python C:\navidrome\curator.py --no-llm   (rule names only, no model call)
-      python C:\navidrome\curator.py --local-only  (never send facts to FreeLLMAPI)
+Run:  python -m sonomill.discovery.curator            (build and print a short summary)
+      python -m sonomill.discovery.curator --debug    (also print every concept's metrics, kept or not)
+      python -m sonomill.discovery.curator --no-llm   (rule names only, no model call)
+      python -m sonomill.discovery.curator --local-only  (never send facts to FreeLLMAPI)
 """
 import argparse
 import re

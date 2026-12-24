@@ -350,8 +350,26 @@ class ServicePlaylist:
         return YouTubePlaylist("", cookies=self.cookies).download(vid, dest_dir, timeout=timeout)
 
 
+class FilePlaylist(ServicePlaylist):
+    """23 Dec 2026 (roadmap item 52): a playlist the listener brought in as a file (Spotify's data download or a CSV,
+    sonoweb/playlistfile.py). Its "link" is file:<uid>/<source id>; the song names are in tracks_file()."""
+    platform = "file"
+
+    def read(self, timeout=240):
+        from sonomill.ops import playlist_sync
+        m = re.match(r"^file:([a-z0-9]+)/([a-z0-9]+)$", self.url or "")
+        if not m:
+            return [], [], "no file"
+        ids, note = playlist_sync.read_file_list(tracks_file(*m.groups()), MATCH_CACHE or SOURCES_DIR / "service-matches.json")
+        return ids, list(ids), note
+
+
+def tracks_file(uid, sid):
+    return SOURCES_DIR / users.dir(uid).name / (sid + ".tracks.json")
+
+
 MATCH_CACHE = None   # default SOURCES_DIR\service-matches.json, shared by every listener: a song found once is never searched again
-PLATFORMS = {"youtube": YouTubePlaylist, "deezer": ServicePlaylist}   # a new platform adds a class with read() and download()
+PLATFORMS = {"youtube": YouTubePlaylist, "deezer": ServicePlaylist, "file": FilePlaylist}   # a new platform adds a class with read() and download()
 
 
 def source_obj(uid, src):

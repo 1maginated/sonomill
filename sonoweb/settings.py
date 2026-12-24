@@ -76,6 +76,7 @@ DASH_DEFAULTS = {                 # 30 Nov 2026 (#17): the listener's own Home t
     "wallpaper_mb": 4,            # 1..20
     # 15 Dec 2026 (roadmap 42a): listeners may connect their own Last.fm under You > Taste sources (taste_sources.py). Off hides
     # the row and stops reading; what was read stays until the listener disconnects or is removed.
+    "playlist_files": True,       # 23 Dec 2026 (roadmap 52): listeners may add playlists from a file (Spotify's data download, a CSV)
     "taste_lastfm": True,
     "taste_youtube": True,        # 42b: listeners may upload their YouTube history from a Google Takeout export
     "taste_mal": True,            # 42c: listeners may connect their public MyAnimeList list (needs the mal_client_id key)
@@ -244,7 +245,7 @@ EDITABLE = {
     "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week", "password_change",
                            "password_min_length", "password_tries_per_10min", "password_reset",
                            "wallpaper_account", "wallpaper_mb", "taste_lastfm", "taste_youtube", "taste_mal",
-                           "taste_spotify", "taste_listenbrainz"),
+                           "taste_spotify", "taste_listenbrainz", "playlist_files"),
 }
 _DEFAULTS_FOR = {"requests": REQ_DEFAULTS, "onboarding": ONB_DEFAULTS, "listener_dashboard": DASH_DEFAULTS}
 

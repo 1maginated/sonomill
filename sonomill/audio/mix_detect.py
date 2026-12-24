@@ -27,9 +27,9 @@ Classes (first rule that fits wins; the reasons column says which signals fired)
   (shorter tracks with mix words are listed as 'short_mix_word' for review only; remix/mashup alone never counts)
 The 'remix' family is excluded on purpose: "remix", "remixed", "mixed by" in a 3-minute song is one song.
 
-  python mix-detect.py                       DB-only pass (seconds)
-  python mix-detect.py --audio               also count silence gaps in tracks of 6 min or more (about 1 s per minute of audio)
-  python mix-detect.py --min-minutes 8       change the long-track threshold (default 10)
+  python -m sonomill.audio.mix_detect                       DB-only pass (seconds)
+  python -m sonomill.audio.mix_detect --audio               also count silence gaps in tracks of 6 min or more (about 1 s per minute of audio)
+  python -m sonomill.audio.mix_detect --min-minutes 8       change the long-track threshold (default 10)
 """
 import sonomill.audio  # noqa: F401,E402  (puts the app folder on the import path)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config

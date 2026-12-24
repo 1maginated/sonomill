@@ -1,1 +1,0 @@
-- Listeners > Collections: each shared collection has a Playlist switch (off by default) that adds one playlist of the whole collection to the library of everyone who has it, and you can turn it on or off for one person.

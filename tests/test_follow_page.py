@@ -221,7 +221,7 @@ class Wiring(unittest.TestCase):
     def test_page_and_tab(self):
         self.assertEqual((P.PAGE, P.TAB), ("library", "follow"))
         pages = (ROOT / "dashboard/static/app/js/pages.js").read_text(encoding="utf-8")
-        self.assertIn("{ id: 'follow', title: 'Following' }", pages)
+        self.assertIn("{ id: 'follow', title: 'Following'", pages)
         lib = (ROOT / "dashboard/static/app/js/pages/library.js").read_text(encoding="utf-8")
         self.assertIn("ctx.tab === 'follow'", lib)
         self.assertIn("import('./following.js')", lib)
@@ -239,7 +239,7 @@ class Wiring(unittest.TestCase):
         self.assertIsNone(scheduler._moved("../evil.py"))
         self.assertIsNone(scheduler._moved("sonomill.ops.follow; rm"))
         ps = (ROOT / "run-digest.ps1").read_text(encoding="utf-8")
-        self.assertIn("Push-Location $Nav; try { $null = Invoke-Extra 'follow' '-m' 180 'sonomill.ops.follow check' }", ps)
+        self.assertIn("$null = Invoke-Extra 'follow' '-m' 180 'sonomill.ops.follow check'", ps)
 
 
 if __name__ == "__main__":

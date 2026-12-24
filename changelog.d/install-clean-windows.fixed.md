@@ -1,1 +1,0 @@
-- The pipx install guide now works from a clean Windows: it installs Git, says when to open a new PowerShell, shows how to run Navidrome without Docker and with which folders, and hands over to Get started. The README, the website and what `sonomill setup` prints say the same.

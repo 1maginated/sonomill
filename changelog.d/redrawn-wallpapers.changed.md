@@ -1,1 +1,0 @@
-- The listener page's Dusk, Fern and Night city wallpapers are new drawings in the same colours, made to sit beside Orbit and Groove: the sun going down in steps over a lined sea, a great fern frond against the light, and a city's streets and river from a plane at night. If you had picked one of them, you get its new version.

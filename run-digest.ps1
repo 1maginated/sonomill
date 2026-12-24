@@ -7,6 +7,7 @@ $Nav = $PSScriptRoot
 $PyCmd = Get-Command python -ErrorAction SilentlyContinue
 $PyDir = if ($PyCmd) { Split-Path -Parent $PyCmd.Source } else { Write-Warning 'python.exe was not found on PATH'; '' }
 $py = Join-Path $PyDir 'python.exe'
+Set-Location -LiteralPath $Nav   # 24 Dec 2026: every step runs as a module (python -m sonomill...), which Python looks up from this folder
 $log  = ($Nav + '\digest\digest-run.log')
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 # 17 Dec 2026: the night's time. The "Library Digest" task stops this script after 60 minutes (Register-DigestTask.ps1). On 16 Dec
@@ -24,7 +25,7 @@ New-Item -ItemType Directory -Force ($Nav + '\digest') | Out-Null
 # Added 23 Oct: copy Navidrome's "Now Playing" log lines (one per track start, skipped tracks included) into digest\nowplaying.jsonl
 # BEFORE digest.py runs, because digest.py compares those starts with the scrobbles to count skips. A failure is logged and never stops the digest.
 try {
-  $npOut = & $py ($Nav + '\nowplaying-capture.py') 2>&1 | Out-String
+  $npOut = & $py -m sonomill.listening.nowplaying_capture 2>&1 | Out-String
   $npLine = (($npOut -split "`r?`n") | Where-Object { $_.Trim() } | Select-Object -Last 2) -join ' | '
   Log ("nowplaying-capture: exit {0}: {1}" -f $LASTEXITCODE, $npLine)
 } catch { Log ("nowplaying-capture: failed: " + $_.Exception.Message) }
@@ -32,7 +33,7 @@ if ((Test-Path $log) -and (Get-Item $log).Length -gt 200KB) { Move-Item $log ($N
 $code = 1
 for ($try = 1; $try -le 2; $try++) {
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
-  try { $out = & $py ($Nav + '\digest.py') 2>&1 | Out-String; $code = $LASTEXITCODE } catch { $out = $_.Exception.Message; $code = 1 }
+  try { $out = & $py -m sonomill.listening.digest 2>&1 | Out-String; $code = $LASTEXITCODE } catch { $out = $_.Exception.Message; $code = 1 }
   $line = (($out -split "`r?`n") | Where-Object { $_.Trim() } | Select-Object -Last 3) -join ' | '
   Log ("try {0}: exit {1} in {2:n0}s: {3}" -f $try, $code, $sw.Elapsed.TotalSeconds, $line)
   if ($code -eq 0) { break }
@@ -87,23 +88,23 @@ function Invoke-Lyrics([string]$name, [string]$script, [int]$ownSec, [int]$grace
 $extraFail = 0
 & {
   # Added 15 Nov: listening gap notice (read-only; writes digest\gap-notice.json and .md). Its result is NOT part of the digest's exit code.
-  $null = Invoke-Extra 'gap-notice' ($Nav + '\gap-notice.py') 60
+  $null = Invoke-Extra 'gap-notice' '-m' 60 'sonomill.ops.gap_notice'
   # 19 Dec 2026 (roadmap 53 step 2): new releases from followed artists (Library > Following). Reads MusicBrainz only, a
   # second per artist; does nothing while no one is followed. Run as a module from the app folder.
-  Push-Location $Nav; try { $null = Invoke-Extra 'follow' '-m' 180 'sonomill.ops.follow check' } finally { Pop-Location }
+  $null = Invoke-Extra 'follow' '-m' 180 'sonomill.ops.follow check'
   # Added 24 Oct: ReplayGain for songs that arrived since the last run (writes REPLAYGAIN tags into new mp3 files), plus the repair pass
   # for silent or unreadable songs (repair-bad-audio.py: fresh download, up to 3 tries on different nights; the old file is kept in
   # D:\Music\bad-audio-quarantine). A song that stays bad is marked gave_up in replaygain-bad.json and logged.
-  $c4 = Invoke-Extra 'replaygain' ($Nav + '\replaygain-scan.py') 600 '--nightly'
+  $c4 = Invoke-Extra 'replaygain' '-m' 600 'sonomill.audio.replaygain_scan --nightly'
   # Added 30 Nov (section B): the per-user taste layer (taste.py; short + long fading memories, New in your rotation). It runs
   # before the brain, which reads its profile. Does nothing while dashboard\config.json "taste" "enabled" is false; not part of the exit code.
-  $null = Invoke-Extra 'taste' ($Nav + '\taste.py') 180
+  $null = Invoke-Extra 'taste' '-m' 180 'sonomill.listening.taste'
   # 15 Dec 2026: Slowed / Sped Up / Nightcore (tempo_tags.py) and the admin's activity tags (activity_tags.py) in the Genre field.
   # The built-in scheduler runs both here (schedule.default.json); this Windows script never did, so the server's library kept
   # the old AI guesses. --nightly is a dry run (the preview in Admin > Library > Activity tags) until the owner makes the first
-  # write by hand once (python tempo_tags.py --apply); from then on each night writes. Not part of the digest's exit code.
-  $null = Invoke-Extra 'tempo-tags' ($Nav + '\tempo_tags.py') 300 '--nightly'
-  $null = Invoke-Extra 'activity-tags' ($Nav + '\activity_tags.py') 300 '--nightly'
+  # write by hand once (python -m sonomill.audio.tempo_tags --apply); from then on each night writes. Not part of the digest's exit code.
+  $null = Invoke-Extra 'tempo-tags' '-m' 300 'sonomill.audio.tempo_tags --nightly'
+  $null = Invoke-Extra 'activity-tags' '-m' 300 'sonomill.tags.activity_tags --nightly'
   # Added 30 Nov (listener page): nightly "growing your library": a few new songs per listener who finished onboarding, from their
   # top artists, as requests into their "New for you" playlist (sonoweb\grow.py). Quiet while requests.grow_enabled is false; not part of the exit code.
   $null = Invoke-Extra 'grow' ($Nav + '\sonoweb\grow.py') 300
@@ -111,39 +112,39 @@ $extraFail = 0
   # (extsources.py playlists; writes list files only, never a song). Not part of the digest's exit code.
   # 1 Dec 2026: the nightly promote step for SoundCloud / Bandcamp songs (extsources.py promote auto). Moves nothing while
   # "sources" "auto_promote" is "off" (the default); "matched" or "all" after auto_promote_hours. Before merged-lists so new songs show up.
-  $null = Invoke-Extra 'source-promote' ($Nav + '\extsources.py') 180 'promote auto --apply'
-  $null = Invoke-Extra 'merged-lists' ($Nav + '\extsources.py') 120 'playlists'
+  $null = Invoke-Extra 'source-promote' '-m' 180 'sonomill.fetch.extsources promote auto --apply'
+  $null = Invoke-Extra 'merged-lists' '-m' 120 'sonomill.fetch.extsources playlists'
   # 30 Nov 2026 (section A tuning): second look for SoundCloud / Bandcamp songs with a small, avatar or missing cover
   # (Cover Art Archive after a fresh MusicBrainz lookup; square art is never cropped). Quiet when every cover is fine.
-  $null = Invoke-Extra 'source-covers' ($Nav + '\extsources.py') 180 'covers all --apply'
+  $null = Invoke-Extra 'source-covers' '-m' 180 'sonomill.fetch.extsources covers all --apply'
   # Added 31 Oct: the library brain scores every song (brain.py --build) so the 4 AM Daily mixes can lean to what fits you now.
-  $c5 = Invoke-Extra 'brain' ($Nav + '\brain.py') 300 '--build'
+  $c5 = Invoke-Extra 'brain' '-m' 300 'sonomill.mixes.brain --build'
   # Added 20 Nov (PL-02): re-detect long video mixes and loops and rebuild digest\mix-exclude.json, which keeps them out of the brain's
   # lists, Radio and the 4 AM Daily mixes (mixlist.py). Read-only on the library; a failure leaves the previous list in place.
-  $c5b = Invoke-Extra 'mix-detect' ($Nav + '\mix-detect.py') 120
-  if ($c5b -eq 0) { $c5c = Invoke-Extra 'mixlist' ($Nav + '\mixlist.py') 120 '--build' } else { $c5c = 0 }
+  $c5b = Invoke-Extra 'mix-detect' '-m' 120 'sonomill.audio.mix_detect'
+  if ($c5b -eq 0) { $c5c = Invoke-Extra 'mixlist' '-m' 120 'sonomill.mixes.video_mixes --build' } else { $c5c = 0 }
   # Added 1 Dec 2026 (PL-03, docs/designs/talk-vs-music.md T4/T10): sort talk (podcasts, essay videos) from songs and write
   # digest\talk.json, which keeps talk out of the lists mixlist.stems() serves and fills the dashboard's Library > Talk tab.
   # numpy only, no model; writes nothing but talk.json and keeps the last good one on any read failure. Not counted as a digest failure.
-  $null = Invoke-Extra 'talk' ($Nav + '\talkclass.py') 300 '--build'
+  $null = Invoke-Extra 'talk' '-m' 300 'sonomill.audio.talkclass --build'
   # Added 20 Nov (lyrics-source): second lyrics source for songs LRCLIB did not find (lyrics.ovh, plain .txt sidecars only, never
   # an MP3). Time-boxed to 4 minutes a night; misses are retried after 30 days. Its exit code is not counted as a digest failure.
-  $null = Invoke-Extra 'lyrics-second' ($Nav + '\lyrics-second.py') 300 '--budget 240'
+  $null = Invoke-Extra 'lyrics-second' '-m' 300 'sonomill.lyrics.second --budget 240'
   # Added 9 Dec 2026 (roadmap item 4): moves synced lyrics to where the singing starts in our own file (stable-ts, CPU).
   # Does nothing unless config.json "extras": {"lyrics_align": true}; originals kept, --undo restores. Not counted as a digest failure.
-  $null = Invoke-Lyrics 'lyrics-align' ($Nav + '\lyrics-align.py') 900 300 '--budget {0}'
+  $null = Invoke-Lyrics 'lyrics-align' '-m' 900 300 'sonomill.lyrics.align --budget {0}'
   # Added 9 Dec 2026 (roadmap 16): a lyrics vector per song for the lyrics similarity signal. Does nothing unless switched on.
   # 17 Dec 2026: it saves as it goes and stops starting new songs at its budget (780 s unless the night has less left). It now
   # runs before lyrics writing, so a long writing night can't take all its time; new AI lyrics get their vector the next night.
-  $null = Invoke-Lyrics 'lyrics-embed' ($Nav + '\lyrics-embed.py') 780 120 '--budget {0}'
+  $null = Invoke-Lyrics 'lyrics-embed' '-m' 780 120 'sonomill.lyrics.embed --budget {0}'
   # Added 9 Dec 2026 (roadmap 16): lyrics for songs that have none, from the singing (Qwen3-ASR / Whisper), marked as AI, never over
   # real lyrics. Does nothing unless switched on in Admin > Settings > Lyrics; the time per night is a setting there (at most
   # 2100 s), and --cap lowers it to the night's time left.
-  $null = Invoke-Lyrics 'lyrics-transcribe' ($Nav + '\lyrics-transcribe.py') 2100 300 '--cap {0}'
+  $null = Invoke-Lyrics 'lyrics-transcribe' '-m' 2100 300 'sonomill.lyrics.transcribe --cap {0}'
   # Added 31 Oct (brain stage 3, phase 0): the shadow slate of playlists the brain would make today. READ-ONLY: writes only digest\brain-slate.* and digest\brain-slate-history\.
-  $c6 = Invoke-Extra 'curator' ($Nav + '\curator.py') 300
+  $c6 = Invoke-Extra 'curator' '-m' 300 'sonomill.discovery.curator'
 # Added 31 Oct (brain stage 3, phase 4): turns the slate into real Navidrome playlists. Exits quietly (nothing written) until set-nd-login.ps1 has been run; since 20 Nov it uses every brain slot the cap leaves.
-$c7 = Invoke-Extra 'curator-apply' ($Nav + '\curator_apply.py') 300 '--apply --if-login'
+$c7 = Invoke-Extra 'curator-apply' '-m' 300 'sonomill.discovery.curator_apply --apply --if-login'
   foreach ($x in @($c4, $c5, $c5b, $c5c, $c6, $c7)) { if ($x -ne 0 -and $extraFail -eq 0) { $extraFail = $x } }
 }
 if ($code -eq 0 -and $extraFail -ne 0) { $code = $extraFail }
@@ -152,17 +153,17 @@ if ($code -eq 0 -and $extraFail -ne 0) { $code = $extraFail }
 # after the owner's, with SONO_UID set, so each reads only that user's plays and writes only digest\users\<uid>\. Owner-only steps
 # (gap notice) and song-level steps (ReplayGain, mix detection, lyrics) are not repeated. The lists are empty
 # while users.json has "multiuser": false. Their results are logged but do not change the owner's exit code.
-foreach ($uid in @(& $py ($Nav + '\users.py') others digest 2>$null | Where-Object { $_ -match '^[a-z][a-z0-9]{0,15}$' })) {
+foreach ($uid in @(& $py -m sonomill.core.users others digest 2>$null | Where-Object { $_ -match '^[a-z][a-z0-9]{0,15}$' })) {
   $env:SONO_UID = $uid
-  try { $null = Invoke-Extra "digest[$uid]" ($Nav + '\digest.py') 300 } finally { Remove-Item Env:SONO_UID -ErrorAction SilentlyContinue }
+  try { $null = Invoke-Extra "digest[$uid]" '-m' 300 'sonomill.listening.digest' } finally { Remove-Item Env:SONO_UID -ErrorAction SilentlyContinue }
 }
-foreach ($uid in @(& $py ($Nav + '\users.py') others brain 2>$null | Where-Object { $_ -match '^[a-z][a-z0-9]{0,15}$' })) {
+foreach ($uid in @(& $py -m sonomill.core.users others brain 2>$null | Where-Object { $_ -match '^[a-z][a-z0-9]{0,15}$' })) {
   $env:SONO_UID = $uid
   try {
-    $null = Invoke-Extra "taste[$uid]" ($Nav + '\taste.py') 180
-    $null = Invoke-Extra "brain[$uid]" ($Nav + '\brain.py') 300 '--build'
-    $null = Invoke-Extra "curator[$uid]" ($Nav + '\curator.py') 300
-    $null = Invoke-Extra "curator-apply[$uid]" ($Nav + '\curator_apply.py') 300 '--apply --if-login'
+    $null = Invoke-Extra "taste[$uid]" '-m' 180 'sonomill.listening.taste'
+    $null = Invoke-Extra "brain[$uid]" '-m' 300 'sonomill.mixes.brain --build'
+    $null = Invoke-Extra "curator[$uid]" '-m' 300 'sonomill.discovery.curator'
+    $null = Invoke-Extra "curator-apply[$uid]" '-m' 300 'sonomill.discovery.curator_apply --apply --if-login'
   } finally { Remove-Item Env:SONO_UID -ErrorAction SilentlyContinue }
 }
 exit $code

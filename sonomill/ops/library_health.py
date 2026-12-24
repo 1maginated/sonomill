@@ -63,7 +63,7 @@ FIX = {
     "make_cover": "Find a cover on the Cover Art Archive, or let the cover step make one.",
     "find_cover": "Find a cover on the Cover Art Archive, or add a cover image to the file or its folder.",
     "tag_genre": "The genre tagger can fill it in.",
-    "tag_genre_off": "The genre tagger can fill it in once Library > Tagging lets Sonomill write into songs it didn't add.",
+    "tag_genre_off": "The genre tagger can fill it in once Library > Overview lets Sonomill write into songs it didn't add.",
 }
 
 

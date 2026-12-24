@@ -254,6 +254,12 @@ with any check still to run on the server named.
     computer and the cloud work on one queue together, each with its own switch, hours and busy check; a song is claimed
     by one lane, so none is painted twice; a slow lane never holds up the others; time left is worked out per lane. Done
     when that works on the server for a few nights and covers-run.py can go. (Should)
+    *Built 24 Dec 2026:* `sonomill/covers/lanes.py` runs one lane per place over one queue. A song is claimed in
+    `<covers>\ai-lanes.json` first, also between two runs; Settings > Covers has "Paint here too, at the same time", hours
+    per place and "Wait while this computer is busy", and shows what each place does and its time per cover. A place that
+    isn't free is looked at again every 5 minutes while it has hours left. Also fixed: a computer that went away during the
+    night used up a try of every song still waiting, and three such nights gave them up. Next **[PC]**: a few nights on the
+    server with the laptop, then remove covers-run.py and the old "Outpaint run" card (`dashboard/panels/covers.py`).
 63. AI services in the order you choose (owner's notes, 20 Dec: "Hosted api key has nothing to test against
     apparently, so is it even being used?"). Today the Hosted AI key is only used when Settings > AI models swaps every
     job over to one hosted service (ai_backend "openai" and ai_url), which is why its Test had nothing to call, and
@@ -629,7 +635,9 @@ with any check still to run on the server named.
     access the main" Navidrome dashboard, grouped by "what a user would reach for first", with iOS and Android settings
     as the model for structure and the look kept Sonomill's; after 0.4.0). Plan, every setting old place to new, and what
     of Navidrome comes over: docs/designs/settings-menu-78.md. One PR each, in this order:
-    - 78a. Search finds single settings, by the words people use for them. (Must)
+    - 78a. Search finds single settings, by the words people use for them. (Must) **Built** (24 Dec): the list is
+      `sonomill/settings/catalogue.py`, about 250 settings with their values; `tests/test_settings_catalogue.py` fails when a
+      stored setting has no entry. A look in a real browser at 375 px and desktop **[PC]**.
     - 78b. The new menu as a preview beside today's Settings; nothing moves until the owner says yes **[owner]**. (Must)
     - 78c. The switch: 15 rows in five groups replace the 18 tabs, and old addresses keep working. (Must)
     - 78d. People, and Sign-in and security: limits, access and two-step in one place each. (Should)
@@ -744,7 +752,9 @@ with any check still to run on the server named.
          safepath, songkey and sonokeys (#390), then users and ndread. That was the last one: the root holds only entry
          points, stand-ins, config examples and docs. *22 Dec, the owner's word:* the 45 stand-ins nothing starts any more go
          now; the 65 that a Windows script, a schedule, an older script copy, a guide or a server's own script uses by path
-         go after the next stable release (tests/test_root_files.py names each caller). sonopaths.py and setup.py stay in the root, and so do updater.py
+         go after the next stable release (tests/test_root_files.py names each caller). *24 Dec, after 0.4.0:* Sonomill's own
+         Windows scripts start the modules, so 38 of the 65 can go. That waits until the owner's own tasks and scripts name the
+         modules too. 27 have callers an update can't reach. sonopaths.py and setup.py stay in the root, and so do updater.py
          and updatecheck.py on purpose: the updater must be able to start and roll back whatever state the package is in.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
@@ -919,7 +929,8 @@ with any check still to run on the server named.
     with steps counted: docs/designs/easy-links-84.md. One PR each, in this order:
     - 84a. A card that makes one YouTube playlist the inbox: save a song in YouTube, or press Add Song in TikTok, and it
       arrives. Needs a short check on a phone first **[owner]**. (Must)
-    - 84b. Paste a YouTube, Spotify, Apple Music or Shazam link in Find and get the song. (Must)
+    - 84b. Paste a YouTube, Spotify, Apple Music or Shazam link in Find and get the song. **Built** 24 Dec; still to do: try
+      one real link of each kind on a server **[PC]**. (Must)
     - 84c. The listener page installs as an app on Android and shows in its Share menu; needs HTTPS. (Should)
     - 84d. An iPhone Shortcut that does the same; needs somebody with an iPhone. (Should)
     - 84e. The listener page takes browser listens at its own address, so the admin publishes one address.
@@ -935,6 +946,27 @@ with any check still to run on the server named.
     First compare two ways: (a) an optional extra that installs the model's own Python (torch and transformers, a few GB)
     and a nightly step for new songs; (b) the sound data AudioMuse-AI already makes for people who run it. Measure on a
     computer without a graphics card, then build one. Done when a new install with the extra on gets a Radio mix. (Must)
+    *Built 24 Dec 2026, a third way:* `sonomill/audio/sound_data.py` runs the audio half of the same CLAP model as an ONNX
+    file with onnxruntime. Measured on 4 processor cores without a graphics card, with a file of the same shape: 0.5 to
+    0.75 s a song, under 0.6 GB of memory, 66 MB installed plus the 118 MB model. Way (a) installed 5.9 GB on Linux; way (b)
+    needs AudioMuse-AI's own three containers. MERT stays out: it is for non-commercial use only and
+    needs PyTorch. A switch in Settings > AI models; hourly rounds; Discovery's sound check uses it too.
+    Next: **[PC]** try the real model file: `python -m sonomill.audio.sound_data compare` on the server should say about
+    1.00 against the vectors there. Then the talk check's fixed word vectors, made once and shipped, so it works without
+    PyTorch, and the two website guides at the next stable release.
+86. The admin and listener pages, laid out by need (owner, 24 Dec 2026: "place things intentionally in the ui where people
+    need them most"; merges after 0.4.0). Settings has its own item, 78. The research, the pages one by one and before and
+    after pictures: docs/designs/layout-by-need-86.md. One PR each:
+    - 86a. Restart and Stop first on System > Machines. **Built** 24 Dec (PR #442). (Must)
+    - 86b. Listener page > You: playlists first, and clearing the starting picks asks. **Built** 24 Dec (PR #443). (Should)
+    - 86c. A Library with no songs says what to do next. **Built** 24 Dec (PR #444). (Should)
+    - 86d. The Library, System and Listeners menus in groups. The owner picked them on 24 Dec, with fonts and theme unchanged.
+      **Built** 24 Dec (PR #446). (Should)
+    - 86e. The groups on a phone, and a count beside Requests and Cover review. **Built** 24 Dec (PR #446). (Could)
+    - 86g. A new admin lands on the setup guide after signing in, not on their own empty pages (owner's Docker test).
+      **Built** 24 Dec (PR #447). (Should)
+    - 86f. A look at all of it in a real browser **[PC]**. (Must)
+    Done when a new admin finds restart, a waiting request and the covers to review without searching.
 55. Quality upgrades: when a better copy of a song turns up (higher bitrate or lossless), swap it in and keep its play
     counts, likes and playlists. Done when an upgraded song keeps its history. (Could)
     **Step 1 built** (21 Dec, PR #336): Library > Health's "Same song in two files" lists each file's quality and names
@@ -976,7 +1008,8 @@ with any check still to run on the server named.
     listening test first, and no player code is written before it passes. Research, the test and its limits:
     docs/designs/browser-player-79.md. In this order:
     - 79a. Better new songs: places of their own, seeds from each taste, the Mixes' agreement before sound, one filter, and
-      a replay check. Worth having without a player. (Must)
+      a replay check. Worth having without a player. **Built** 24 Dec; the replay check still has to run on the owner's
+      server **[PC]**, and its answer decides which order is used in the test. (Must)
     - 79b. The blind test page, off by default. (Must)
     - 79c. **Gate:** the listening test, up to three sittings of about 40 minutes **[owner]**. Go, stop and in-between limits
       are fixed in the plan.

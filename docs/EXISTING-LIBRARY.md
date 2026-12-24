@@ -20,8 +20,9 @@ rest of Sonomill (accounts, mixes, the dashboard, backups and updates) is about 
 
 ## What works with songs Sonomill didn't add
 
-Checked against the code in December 2026. Sonomill was first built around songs it downloads itself, so not every part
-reaches the rest of a collection yet.
+Checked against the code for version 0.4.0 (December 2026). Sonomill was first built around songs it downloads itself, so
+not every part reaches the rest of a collection yet. Nothing is written into songs Sonomill didn't add until you switch it
+on: Library > Tagging, "Write tags into songs Sonomill didn't add".
 
 | Part of Sonomill | Your existing songs |
 |---|---|
@@ -30,11 +31,11 @@ reaches the rest of a collection yet.
 | Nightly backup | Yes for Navidrome's database, play history and settings. Back up the music files themselves your own way |
 | Playlist box (AudioMuse-AI) | Yes, it analyses what Navidrome serves |
 | Synced lyrics (LRCLIB) | Yes, for MP3, M4A, FLAC, Opus, Ogg and WAV inside Sonomill's library folder, read from the tags; saved as a `.lrc` file beside the song |
-| Genres | MP3 files inside Sonomill's library folder that have no genre tag. A real genre tag is left alone (undo: `genre-tagger.py --undo`) |
-| ReplayGain and Slowed/Sped Up labels | MP3 files inside Sonomill's library folder (each with a rollback: `replaygain-scan.py --rollback`, `tempo_tags.py --undo`) |
-| Daily mixes and the taste layer | MP3 files inside Sonomill's library folder. Plays are matched by file name, so two files with the same name in different album folders (`01 Intro.mp3`) can be mixed up |
+| Genres | With the switch on: MP3, FLAC, Ogg, Opus and M4A inside Sonomill's library folder that have no genre tag. A real genre tag is left alone (undo: `genre-tagger.py --undo`) |
+| ReplayGain and Slowed/Sped Up labels | With the switch on: the same formats, inside Sonomill's library folder (each with a rollback: `replaygain-scan.py --rollback`, `tempo_tags.py --undo`) |
+| Daily mixes and the taste layer | Yes, for MP3, FLAC, Ogg, Opus and M4A inside Sonomill's library folder, from the tags they already have. Each song is known by its place in the folder, so two files called `01 Intro.flac` stay two songs |
+| File check, Recognise and Tidy names (the Library page) | Yes: duplicates, broken files, missing covers and genres, songs with no title, and file names. Each change asks first |
 | Square covers | No: only songs Sonomill added get the cover treatment |
-| Other formats in mixes (FLAC, M4A, Opus) | Not yet |
 
 ## Setting it up
 
@@ -44,16 +45,14 @@ Pick one of these two ways.
 
 Use this when you're the only listener or everyone may see the whole collection.
 
-1. Make a backup of your music first. Sonomill's nightly jobs write into MP3 files in this folder (genres where there are
-   none, ReplayGain, Slowed/Sped Up labels).
+1. Make a backup of your music first. Sonomill leaves your files as they are until you switch tagging on, but a backup is
+   the safest way back from anything.
 2. Copy or move your collection into its own subfolder of Sonomill's library folder, for example `library/Collection/`
    (with Docker this is the `SONO_LIBRARY` folder in `.env`). Keep it out of the folders Sonomill's playlist sync uses
    (`FULL PLAYLIST V2`, `_store`, `_playlists`, `Discovery Trial`): only those are ever pruned.
-3. Navidrome picks the songs up on its next scan. Sonomill's lyrics, genre, ReplayGain and mix jobs find them on their
-   next runs.
-
-Those tag jobs run as steps of the regular playlist and nightly jobs, so there is no single switch for them yet. If
-nothing should write into your files, use the second way.
+3. Navidrome picks the songs up on its next scan. Sonomill's lyrics and mix jobs find them on their next runs.
+4. If you want genres, ReplayGain and Slowed/Sped Up labels in your files too, switch on Library > Tagging, "Write tags into songs Sonomill didn't add". It is
+   off until you do. Turning it off again stops new writes, and what was written can still be undone.
 
 ### 2. Your music in a separate Navidrome library (nothing written to your files)
 
@@ -62,11 +61,14 @@ and leave Sonomill's library folder to Sonomill. Sonomill never reads or writes 
 stats from plays, the dashboard, backups of Navidrome's database and updates, but no lyrics, genres or mixes for those
 songs.
 
-With more than one listener this needs care for now: Sonomill gives each listener only their own library, so its
+To share a folder of your music with chosen listeners, use Listeners > Collections: Sonomill makes the Navidrome library
+itself, and you choose who gets it and whether it reaches their mixes.
+
+A library you add in Navidrome by hand needs care when there is more than one listener: Sonomill gives each listener only their own library, so its
 listener check reports the extra library as a problem, and adding a listener in Sonomill sets that person back to
 their own library only. Give them your collection again in Navidrome afterwards.
 
 ## Not yet supported
 
-These are on the roadmap rather than claimed here: mixes and tags for FLAC, M4A and Opus, matching songs by more than
-the file name, covers for songs Sonomill didn't add, and a shared library that every listener can see.
+The square cover treatment for songs Sonomill didn't add. Radio, "More like this" and the other lists that go by how songs
+sound do work with them, once **Sound data** is on (Settings > AI models).
