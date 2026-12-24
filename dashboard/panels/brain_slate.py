@@ -36,8 +36,13 @@ def _outcome(e):
 
 
 def get():
+    from sonomill.core import sounddata
     path = c.DIGEST / "brain-slate.json"
     d = c.read_json(path, None)
+    if not d and sounddata.why():
+        return {"status": "info", "summary": "not on this install yet", "alerts": [],
+                "blocks": [{"type": "text", "tone": "info", "text": "Lists that Sonomill makes from your taste. " + sounddata.why() +
+                            " Your Daily mixes don't need it."}]}
     if not d:
         return {"status": "warn", "summary": "no slate yet", "alerts": [],
                 "blocks": [{"type": "text", "tone": "warn", "text": "digest\\brain-slate.json not found yet. The weekly curator writes it; to run it now: sonomill script curator.py"}]}

@@ -102,7 +102,7 @@ function personCard(p, d) {
       <button type="button" class="btn" data-do="preview">Preview playlist read</button>
       <button type="button" class="btn" data-do="welcome">Setup message</button>
       <button type="button" class="btn" data-do="password">New password</button>
-      <button type="button" class="btn" data-do="token">Show listen token</button>
+      <button type="button" class="btn" data-do="token">Count their YouTube plays</button>
       ${p.token_file ? '<button type="button" class="btn" data-do="forget">Delete token file</button>' : ''}
       <button type="button" class="btn" data-do="remove">Remove listener</button></div>`;
   return section({ id: 'p-' + p.uid, ic: p.owner ? 'shield' : 'users', title: p.display + (p.owner ? '' : ' (' + p.uid + ')'), cls: 'full lx-person',
@@ -214,8 +214,7 @@ function addTab(d, st) {
     : setupOf(d).tailscale
       ? `<p class="calm-line lx-gap">${icon('triangle-alert')}The public link is off, so they need Tailscale: first lock it down (Access tab, Tailscale grant), then share only this PC with them.</p>`
       : `<p class="calm-line lx-gap">${icon('info')}They reach Navidrome the way you set it up: your LAN address, or your own domain if you added one. <a href="https://github.com/1maginated/sonomill/blob/main/docs/EXPOSURE.md" target="_blank" rel="noopener">Ways to reach it</a>.</p>`;
-  const extras = `<p class="muted lx-gap"><b>Optional, later:</b> more YouTube playlists on their card; <b>Show listen token</b> for Web Scrobbler browser listens${setupOf(d).tailscale
-    ? ` (custom ListenBrainz URL <code>http://${esc(d.server_ip)}:8766/</code>, works only for someone on Tailscale)` : ' (the token card shows the address to use)'}.</p>`;
+  const extras = `<p class="muted lx-gap"><b>Optional, later:</b> more YouTube playlists on their card; and songs they play on YouTube in a browser. They can set that up themselves on their listener page, under <b>You</b>, or you can send the steps with <b>Count their YouTube plays</b>.</p>`;
   const modeSw = `<div class="switchrow"><div><b>Their Navidrome account</b><div class="muted">${create
       ? 'Sonomill makes it for you, signed in as the service admin.' : 'Pick an account you already made in Navidrome.'}</div></div>
     <div class="toggle" role="group" aria-label="Their Navidrome account"><button type="button" data-mode="create" aria-pressed="${create}">Make it for me</button><button type="button" data-mode="existing" aria-pressed="${!create}">They already have one</button></div></div>`;
@@ -553,7 +552,8 @@ export function mount(root, ctx) {
       if (r && r.token) {
         const box = card.querySelector('.lx-res');
         card.closest('.sx').classList.add('lx-dirty');          // keep it on screen until Hide
-        box.innerHTML = `<div class="lx-gap"><p><b>Connect Web Scrobbler.</b> Install <a href="https://github.com/web-scrobbler/web-scrobbler#installation" target="_blank" rel="noopener">Web Scrobbler</a> in that browser, then open its account settings and choose <b>ListenBrainz &gt; Use local instance</b>. Paste the API URL and token below. Check that the API URL works from where they listen (home Wi-Fi, tailnet or HTTPS <code>/listen/</code>): <a href="https://github.com/1maginated/sonomill/blob/main/docs/BROWSER-LISTENS.md#2-make-sure-their-browser-can-reach-the-server" target="_blank" rel="noopener">browser listens guide</a>. <b>Copy setup message</b> gives them plain steps with both filled in; send it privately.</p></div>
+        box.innerHTML = `<div class="lx-gap"><p><b>Count what they play on YouTube.</b> A free browser add-on, Web Scrobbler, tells Sonomill which songs they play, so those shape their mixes too. Easiest: they open their listener page, then <b>You</b>, and follow the steps there. Or press <b>Copy setup message</b> and send it privately: it holds the steps with their details filled in.</p>
+          <p class="muted">${esc(r.url_note || '')} <a href="https://github.com/1maginated/sonomill/blob/main/docs/BROWSER-LISTENS.md#2-make-sure-their-browser-can-reach-the-server" target="_blank" rel="noopener">More about addresses</a></p></div>
           <div class="kvgrid lx-gap"><span>API URL</span><b><code>${esc(r.url)}</code></b><span>Token</span><b><code>${esc(r.token)}</code></b></div>
           <div class="lx-btns"><button type="button" class="btn pri" data-copymsg="${esc(listenMessage(r))}">Copy setup message</button><button type="button" class="btn" data-copy="${esc(r.url)}" data-what="API URL">Copy API URL</button><button type="button" class="btn" data-copy="${esc(r.token)}">Copy token</button><button type="button" class="btn" data-hide>Hide</button></div>`;
       }

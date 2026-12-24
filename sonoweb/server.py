@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from sonoweb import catalog, ndclient, onboarding, reqqueue, settings as S, songsearch, twostep   # noqa: E402
+from sonoweb import catalog, listenweb, ndclient, onboarding, reqqueue, settings as S, songsearch, twostep   # noqa: E402
 from sonomill.core import safepath   # noqa: E402  (11 Dec 2026, code scanning: static files go through safepath.inside)
 from sonomill.core.durable import replace_retry  # noqa: E402
 
@@ -833,8 +833,28 @@ class Handler(BaseHTTPRequestHandler):
         if n < 0:
             raise ApiError(400, "Bad request.")
         if n > limit:
+            self._discard(n)
             raise ApiError(413, "Too much data.")
         return n
+
+    def _discard(self, n, cap=32_000_000, seconds=3):
+        """23 Dec 2026: take in a body that is refused for its size, and drop it. Left unread, it makes the computer reset the
+        connection, and the sender sees "connection aborted" in place of the answer (a test on Windows caught it). Bounded in
+        size and time, and the connection closes after the answer."""
+        self.close_connection = True
+        end, old = time.time() + seconds, self.connection.gettimeout()
+        try:
+            left = min(n, cap)
+            while left > 0 and time.time() < end:
+                self.connection.settimeout(max(0.1, end - time.time()))
+                got = len(self.rfile.read1(min(65536, left)))
+                if not got:
+                    break
+                left -= got
+        except OSError:
+            pass
+        finally:
+            self.connection.settimeout(old)
 
     def _body(self):
         n = self._content_length(65536)
@@ -880,6 +900,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/admin" or path.startswith("/admin/"):           # 30 Nov 2026 (admin split)
                 return self._admin_proxy("GET", path)
+            if path in listenweb.PATHS:
+                return self._send(200, {"message": "This address is for Web Scrobbler. Paste it there, under ListenBrainz."})
             if not path.startswith("/api/"):
                 return self._static(path)
             self.server_timing = None                     # one handler serves many requests on a kept-alive connection
@@ -900,6 +922,11 @@ class Handler(BaseHTTPRequestHandler):
             log("GET %s: %s\n%s" % (path, e, traceback.format_exc()))
             return self._send(500, {"error": "Something went wrong on the server."})
 
+    def do_OPTIONS(self):
+        """Only for Web Scrobbler's address: a browser may ask first whether the add-on may send its token there."""
+        ok = (self._path() or "") in listenweb.PATHS
+        self._send(200 if ok else 404, {} if ok else {"error": "Not found."}, extra=listenweb.CORS if ok else None)
+
     def do_POST(self):
         path = self._path() or ""
         try:
@@ -909,7 +936,11 @@ class Handler(BaseHTTPRequestHandler):
                 if len(data) != n:
                     raise ApiError(400, "Bad request.")
                 return self._admin_proxy("POST", path, data)
+            if path in listenweb.PATHS:                                   # 23 Dec 2026 (roadmap 81): Web Scrobbler, its own token
+                code, out = listenweb.take(self, limit_key(self._ip()), ApiError)
+                return self._send(code, out, extra=listenweb.CORS)
             if self.headers.get("X-Sonomill") != "1":
+                self._discard(self._content_length(8_000_000))        # 23 Dec 2026: same reason, see _discard
                 raise ApiError(403, "Missing header.")
             if path.startswith("/api/me/look/picture/") and not path.endswith("/remove"):
                 return self._send(200, self._look_upload(path))       # 14 Dec 2026 (item 26): raw picture bytes, not JSON
@@ -1270,6 +1301,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/me/taste":                                   # 15 Dec 2026 (item 42a): taste sources
             from sonoweb import tasteweb
             return tasteweb.get(self, S, ApiError)
+        if path == "/api/me/listens":                                 # 23 Dec 2026 (roadmap 81): count YouTube plays
+            s = self._session(listener=True)
+            return listenweb.view(self, s, S.web(), reqqueue.role(s["user"]) == "admin")
         if path == "/api/onboarding/genres":
             s = self._session(listener=True)
             return onboarding.genres(s["user"])
@@ -1410,6 +1444,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/me/taste":                                   # 15 Dec 2026 (item 42a): taste sources
             from sonoweb import tasteweb
             return tasteweb.post(self, body, S, ApiError, log)
+        if path == "/api/me/listens":                                 # 23 Dec 2026 (roadmap 81)
+            return listenweb.post(self._session(listener=True), body, ApiError, log)
         if path.startswith("/api/box/"):                              # describe-a-playlist box (sonoweb/boxweb.py)
             from sonoweb import boxweb
             return boxweb.route_post(self, path, body, ApiError)
