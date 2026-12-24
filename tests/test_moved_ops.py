@@ -18,7 +18,7 @@ class MovedOpsTest(unittest.TestCase):
         # so each old file stays as a few lines that run the module. The code itself lives only in sonomill/ops/.
         for old, mod in OPS.items():
             self.assertTrue((REPO / (mod.replace(".", "/") + ".py")).exists(), mod)
-            if not (REPO / old).is_file():           # gone since 24 Dec 2026 (tests/test_root_files.py)
+            if not (REPO / old).is_file():           # gone (tests/test_root_files.py)
                 continue
             text = (REPO / old).read_text(encoding="utf-8")
             self.assertIn('runpy.run_module("%s", run_name="__main__", alter_sys=True)' % mod, text, old)

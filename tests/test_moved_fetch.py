@@ -26,7 +26,7 @@ class MovedFetch(TempCase):
         from sonomill import moved
         for old, new in MOVED.items():
             self.assertEqual(moved.module_for(old + ".py"), "sonomill.fetch." + new)
-            if old != "sources":                     # the others left the app folder on 24 Dec 2026
+            if old != "sources":                     # the others are leaving the app folder (tests/test_root_files.py)
                 continue
             text = (REPO / (old + ".py")).read_text(encoding="utf-8")
             self.assertIn('runpy.run_module("sonomill.fetch.%s", run_name="__main__", alter_sys=True)' % new, text, old)

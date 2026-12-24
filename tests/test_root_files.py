@@ -1,5 +1,6 @@
 """22 and 24 Dec 2026, cleanup stage 4: the app folder keeps an old script file only while something an update can't reach starts
-or imports it by that name. The other 83 are gone; their names still work in a schedule and in `sonomill script`."""
+or imports it by that name (KEPT). 45 are gone and 38 more are about to go; every name still works in a schedule and in
+`sonomill script`."""
 import os
 import re
 import shutil
@@ -28,7 +29,16 @@ KEPT = {
     **dict.fromkeys(("brain_radio.py", "dbsnap.py", "deps-check.py", "feedhealth.py", "ndread.py", "nowplaying-capture.py",
                      "runlog.py", "sonokeys.py"), OWN),
 }
-GONE = sorted(n for n in moved.MOVED if n not in KEPT)
+# Nothing in the app needs these files any more. They go once the tasks and scripts of the owner's server name the modules.
+LEAVING = {"activity_tags.py", "brain.py", "curator.py", "curator_apply.py", "daily-mixes.py", "digest.py", "diskguard.py",
+           "embed-opening.py", "extsources.py", "flow.py", "freshness.py", "funnelstat.py", "gap-notice.py",
+           "gym-classify.py", "health_alerts.py", "lmroom.py", "lyrics-align.py", "lyrics-embed.py", "lyrics-second.py",
+           "lyrics-transcribe.py", "mix-detect.py", "mixlist.py", "mixplan.py", "mixrefresh.py", "model-compare.py",
+           "models.py", "prune-removed.py", "radio.py", "repair-bad-audio.py", "replaygain-scan.py",
+           "shared_collections.py", "songkey.py", "sync.py", "talkclass.py", "taste.py", "tempo_tags.py",
+           "worker_settings.py", "ytlistens.py"}
+GONE = sorted(n for n in moved.MOVED if n not in KEPT and not (REPO / n).is_file())
+UNUSED = sorted(n for n in moved.MOVED if n not in KEPT)
 HISTORY = ("CHANGELOG.md", "docs/ROADMAP.md", "docs/designs/", "changelog.d/", "tests/")
 
 
@@ -40,11 +50,11 @@ def tracked(*pats):
 class RootFiles(unittest.TestCase):
     def test_every_file_in_the_app_folder_has_a_reason(self):
         have = {f for f in tracked("*.py") if "/" not in f} or {p.name for p in REPO.glob("*.py")}
-        self.assertEqual(have, APP | set(KEPT))
+        self.assertEqual(have, APP | set(KEPT) | LEAVING)
 
-    def test_nothing_in_the_app_needs_a_file_that_is_gone(self):
+    def test_nothing_in_the_app_needs_an_unused_file(self):
         """Our own Windows scripts, tasks and Docker files start the modules (or a file that stays)."""
-        pat = re.compile(r"""(?:^|[\\/"' ])(%s)(?![\w.])""" % "|".join(map(re.escape, GONE)))
+        pat = re.compile(r"""(?:^|[\\/"' ])(%s)(?![\w.])""" % "|".join(map(re.escape, UNUSED)))
         bad = []
         for f in tracked("*.ps1", "*.vbs", "*.sh", "*.yml", "*.yaml", "Dockerfile"):
             for i, line in enumerate((REPO / f).read_text(encoding="utf-8-sig").split("\n"), 1):
@@ -90,8 +100,8 @@ class RootFiles(unittest.TestCase):
     def test_a_name_without_a_file_still_runs(self):
         from sonomill import cli
         from sonomill.ops import scheduler
-        self.assertEqual((len(GONE), len(KEPT)), (83, 27))
-        for old in GONE:
+        self.assertEqual((len(GONE), len(LEAVING), len(KEPT)), (45, 38, 27))
+        for old in UNUSED:
             mod = moved.module_for(old)
             self.assertTrue((REPO / (mod.replace(".", "/") + ".py")).is_file(), mod)
             self.assertEqual(scheduler.command({"name": "x", "run": old, "args": ["a"]}), [sys.executable, "-m", mod, "a"])
@@ -100,8 +110,8 @@ class RootFiles(unittest.TestCase):
                 cli._py(REPO, old, ["a"])
             self.assertEqual(call.call_args[0][0], [sys.executable, "-m", mod, "a"])
 
-    def test_nothing_says_to_run_a_file_that_is_gone(self):
-        pat = re.compile(r"python[\w.]* +(?:-\w+ +)*(?:[\w:.$%{}]*[\\/])*(" + "|".join(map(re.escape, GONE)) + r")\b")
+    def test_nothing_says_to_run_an_unused_file(self):
+        pat = re.compile(r"python[\w.]* +(?:-\w+ +)*(?:[\w:.$%{}]*[\\/])*(" + "|".join(map(re.escape, UNUSED)) + r")\b")
         bad = []
         for f in tracked():
             if f.startswith(HISTORY) or not f.endswith((".py", ".md", ".js", ".html", ".json", ".ps1", ".sh", ".txt", ".yml", ".yaml", ".toml")):
