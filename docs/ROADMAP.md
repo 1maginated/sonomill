@@ -941,8 +941,11 @@ with any check still to run on the server named.
     - 86a. Restart and Stop first on System > Machines. **Built** 24 Dec (PR #442). (Must)
     - 86b. Listener page > You: playlists first, and clearing the starting picks asks. **Built** 24 Dec (PR #443). (Should)
     - 86c. A Library with no songs says what to do next. **Built** 24 Dec (PR #444). (Should)
-    - 86d. The Library, System and Listeners menus in groups. Nothing moves before the owner has picked **[owner]**. (Should)
-    - 86e. The groups on a phone, and a count beside Requests and Cover review. (Could)
+    - 86d. The Library, System and Listeners menus in groups. The owner picked them on 24 Dec, with fonts and theme unchanged.
+      **Built** 24 Dec (PR #446). (Should)
+    - 86e. The groups on a phone, and a count beside Requests and Cover review. **Built** 24 Dec (PR #446). (Could)
+    - 86g. A new admin lands on the setup guide after signing in, not on their own empty pages (owner's Docker test).
+      **Built** 24 Dec (PR #447). (Should)
     - 86f. A look at all of it in a real browser **[PC]**. (Must)
     Done when a new admin finds restart, a waiting request and the covers to review without searching.
 55. Quality upgrades: when a better copy of a song turns up (higher bitrate or lossless), swap it in and keep its play

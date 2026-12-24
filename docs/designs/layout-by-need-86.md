@@ -74,7 +74,10 @@ end, and it asks.
 
 A new install showed zeros and "n/a". Now the page names the setup step that's left, or offers Sync now once setup is done.
 
-## Needs the owner's pick: the menus
+## Built, the owner's pick: the menus (#446)
+
+The owner picked the new menus on 24 Dec 2026, "but keep the theming font wise and stuff the same as it is now". So the
+headings are the sidebar's own, the phone list is the existing menu, and the count is the existing badge.
 
 ![Menus before and after](layout-by-need-86/menus.webp)
 
@@ -91,11 +94,19 @@ questions about the other pages, so people try those first.
 
 **Listeners:** People, Requests, Add someone, Collections, Access.
 
-**What it costs:** anyone used to today's order has to look once. Old addresses keep working. On a phone, the headings need
-a way to show in the row of tabs, which is part of step 86e.
+**What it costs:** anyone used to today's order has to look once. Old addresses keep working. On a phone, one
+button under the title opens the same list, in place of the row that scrolled sideways.
 
-**The other choice** is to keep the menus and change only their order. It's less to relearn, but Library stays one list of
+![The menus as built: light, dark, and the list on a phone](layout-by-need-86/menus-built.webp)
+
+**The other choice** was to keep the menus and change only their order. It's less to relearn, but Library stays one list of
 ten names with no hint of which ones wait for somebody.
+
+## Built: a new admin lands on the setup guide (#447)
+
+Found in the owner's Docker test: signing in on a new install opened the admin's own empty music pages, and they had to find
+**Admin** first. Now signing in opens Get started until Sonomill has added its first song or the guide is finished or
+postponed. Opening the admin address signed out brings them back to it after the sign-in.
 
 ## The steps
 
@@ -106,8 +117,7 @@ One pull request each, from `main`, after 0.4.0.
 | **86a** | Restart and Stop first on Machines. **Built**, #442 | An admin sees both without scrolling, on a phone too |
 | **86b** | You: playlists first, clearing the picks asks. **Built**, #443 | A phone shows the playlists right under the name |
 | **86c** | An empty Library names the next step. **Built**, #444 | A new install shows no "n/a" on Library |
-| **86d** | The Library, System and Listeners menus above **[owner picks first]** | Every old address opens the right page (tested) |
-| **86e** | The same headings on a phone, and a count beside Requests and Cover review when something waits | Nothing in Library needs sideways scrolling to be found |
-| **86f** | Look at 86a to 86d in a real browser, phone and desktop, light and dark **[PC]** | Nothing overlaps or runs off the side |
-
-86d is ready as a prototype on the branch `claude/menu-by-need`. Navidrome's page still has to be drawn by System there.
+| **86d** | The Library, System and Listeners menus above. **Built**, #446 | Every old address opens the right page (tested) |
+| **86e** | The same headings on a phone, and a count beside Requests and Cover review when something waits. **Built**, #446 | Nothing in Library needs sideways scrolling to be found |
+| **86g** | A new admin lands on the setup guide after signing in. **Built**, #447 | Get started is the first page after the first sign-in |
+| **86f** | Look at all of it in a real browser, phone and desktop, light and dark **[PC]** | Nothing overlaps or runs off the side |
