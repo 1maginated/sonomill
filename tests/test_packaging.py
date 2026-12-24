@@ -110,6 +110,12 @@ class InstallTest(unittest.TestCase):
         git("tag", "v0.4.0")
         git("tag", "v0.3.1-beta.11")
         self.assertEqual(H.build_version(repo, {}), "0.4.0")
+        # 24 Dec 2026: a Beta of 0.5.1 came out before 0.5.0 itself
+        git("tag", "v0.5.1-beta.1")
+        git("commit", "-q", "--allow-empty", "-m", "three")
+        self.assertEqual(H.build_version(repo, {}), "0.5.1-beta.1")
+        git("tag", "v0.5.0")
+        self.assertEqual(H.build_version(repo, {}), "0.5.0")
         self.assertIn("SONO_BUILD=${TAG#v}", (REPO / ".github" / "workflows" / "images.yml").read_text(encoding="utf-8"))
         self.assertIn("ARG SONO_BUILD", (REPO / "Dockerfile").read_text(encoding="utf-8"))
 
