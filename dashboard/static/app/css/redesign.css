@@ -392,12 +392,19 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 }
 @media (prefers-reduced-motion: reduce) { .at-pv .spin { animation: none; } .at-fill { transition: none; } }
 
+/* ---------- System > Machines: Restart and Stop, the first card (24 Dec 2026, roadmap 86). Stop stands apart from Restart, so one isn't hit for the other ---------- */
+.pw > div:first-child { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.pw > .acts { column-gap: var(--s5) !important; }
+@media (max-width: 1023px) { .pw > .acts { margin-top: var(--s3); } }
+@media (max-width: 767px) { .pw > .acts .btn { flex: 1 1 auto; min-height: 44px; } }
+
 /* ---------- Settings on a wide screen (22 Dec 2026, roadmap 60): the counterpart of .sys-grid.duo above ---------- */
 @media (min-width: 1024px) {
   .sys-grid.duo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cs-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s7); }
   .set-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s7); align-items: center; }
   .set-split > * { margin-block: 0; }
+  .set-split.pw { grid-template-columns: minmax(0, 1fr) auto; }
   .set-split > .cs-actions, .set-split > p:last-child:not(:first-child) { justify-self: end; }
   /* Schedule: the job, how often, the buttons */
   .sc-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: var(--s1) var(--s7); align-items: center; }

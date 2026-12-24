@@ -80,8 +80,9 @@ The updater needs a checkout of this repository. To turn an older, hand-copied f
 
 ## Restarting Sonomill (since 20 Dec 2026)
 
-System > Machines > **Restart Sonomill** restarts the dashboard and the listener page. It asks first, and a sync or
-nightly job that's running keeps going. The dashboard never stops anything itself; it asks whatever started them:
+**Restart Sonomill**, at the top of System > Machines, restarts the dashboard and the listener page. It asks first,
+and a sync or nightly job that's running keeps going. The dashboard never stops anything itself; it asks whatever
+started them:
 
 - **`sonomill run`** (pipx, `sonomill service install`, a plain checkout): Sonomill's scheduler restarts each of its
   services within a minute.
