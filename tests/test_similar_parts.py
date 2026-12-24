@@ -1,4 +1,4 @@
-"""Roadmap 76 step 2: extra reasons for a similar song, all off, and the score that says which ones help. Made-up songs, no server.
+"""Roadmap 76 step 2: extra reasons for a similar song, and the score that says which ones help. Made-up songs, no server.
     python -m unittest tests.test_similar_parts -v
 """
 import sys
@@ -106,13 +106,42 @@ class InstantMix(unittest.TestCase):
     def ask(self, snap, **kw):
         return service.answer(dict({"kind": "track", "count": 9, "seed": {"id": "nd-s0"}}, **kw), snap)["songs"]
 
-    def test_off_until_the_score_says_so(self):
-        self.assertEqual(P.ON, ())
+    def test_only_what_the_score_was_sure_of_is_on(self):
+        self.assertEqual(P.ON, (("genre", P.MORE),))                                  # the server's score of 24 Dec 2026
         self.assertFalse({p for p, _s in P.ON} & set(P.LISTENER))                     # Instant Mix can't tell who is asking
+
+    def test_shared_genres_come_first_and_unknown_ones_change_nothing(self):
         snap = snapshot()
         before = self.ask(snap)
-        snap.facts = P.load(snap)
-        self.assertEqual(self.ask(snap), before)
+        with mock.patch.object(P, "known_genres", return_value={}):
+            snap.facts = P.load(snap, P.ON)
+            self.assertEqual(self.ask(snap), before)                                  # a library without genres stays as it was
+        with mock.patch.object(P, "known_genres", return_value={"s0": ["Rock"], "s4": ["Rock"], "s1": ["Pop"], "s2": ["Pop"], "s3": ["Pop"]}):
+            snap.facts = P.load(snap, P.ON)
+            self.assertEqual(self.ask(snap)[0]["id"], "nd-s4")
+
+    def test_loading_reads_only_what_is_used(self):
+        with mock.patch.object(P, "known_genres", return_value={"s0": ["Rock"]}), mock.patch.object(P, "known_voices") as voices, \
+                mock.patch("sonomill.tags.songid.families") as versions:
+            snap = snapshot()
+            snap.facts = P.load(snap, P.ON)
+            self.assertTrue(self.ask(snap))
+        voices.assert_not_called()
+        versions.assert_not_called()                                                  # slow on a big library, and a request would wait for it
+
+    def test_genres_that_cannot_be_read_leave_the_sound(self):
+        from sonomill.core import ndread
+        from sonomill.discovery import similar
+        con = mock.Mock()
+        con.execute.return_value.fetchall.return_value = [("n%d" % i, "FULL PLAYLIST V2/aaaaaaaaaa%d.mp3" % i, 1, "al", "ar", "t%d" % i, "x") for i in range(3)]
+        with mock.patch.object(similar, "pick_models", return_value=({"clap_general": 1.0}, "vectors")), \
+                mock.patch.object(similar, "build", return_value=(["aaaaaaaaaa%d" % i for i in range(3)], {"clap_general": np.eye(3, dtype=np.float32)})), \
+                mock.patch.object(similar, "read_jsonl", return_value={}), mock.patch.object(ndread, "connect", return_value=con), \
+                mock.patch.object(P, "known_genres", side_effect=OSError("locked")):
+            snap = service.load_snapshot()
+        self.assertIsNone(snap.facts)
+        self.assertIn("without genres", snap.note)
+        self.assertEqual(len(service.answer({"kind": "track", "count": 5, "seed": {"id": "n0"}}, snap)["songs"]), 2)
 
     def test_a_part_that_is_on(self):
         snap = snapshot()
@@ -168,24 +197,37 @@ def listening(by_genre, days=24):
 
 
 class WhichPartsHelp(unittest.TestCase):
-    def tried(self, by_genre):
+    def tried(self, by_genre, on=()):
         snap, facts_of = library()
-        return S.measure(listening(by_genre), snap, days=60, now=START + 25 * S.DAY, facts_of=facts_of)
+        with mock.patch.object(P, "ON", on):
+            self.tries = S.tries()
+            return S.measure(listening(by_genre), snap, days=60, now=START + 25 * S.DAY, facts_of=facts_of)
 
     def test_a_part_that_helps_is_found(self):
         r = self.tried(True)["parts"]
         self.assertIn("genre", [p for p, _s in r["chosen"]])
         self.assertTrue(r["worth_it"])
         self.assertGreater(r["check"]["next"][0], 3)
-        self.assertEqual(len(r["tries"]), len(S.TRIES))
+        self.assertEqual(len(r["tries"]), len(self.tries))
         self.assertEqual(r["known"], {"songs": 60, "genre": 60, "voice": 0, "slowed or sped up": 0})
         said = "\n".join(S.words_of_parts(r))
-        self.assertIn("Worth switching on: genre", said)
+        self.assertIn("Worth changing: genre", said)
+
+    def test_a_part_that_is_on_is_scored_against_leaving_it_out(self):
+        r = self.tried(True, (("genre", P.MORE),))["parts"]
+        off = next(x for x in r["tries"] if (x["part"], x["strength"]) == ("genre", 0))
+        self.assertLess(off["next"][0], -3)
+        self.assertNotIn(("genre", P.MORE), self.tries)                               # that is today's order
+        self.assertNotIn("genre", dict(r["chosen"]))
+        self.assertIn("genre, off", "\n".join(S.words_of_parts(r)))
+        with mock.patch.object(P, "ON", (("genre", P.MORE),)):
+            self.assertEqual(S.beside((("genre", 0),)), ())
+            self.assertEqual(S.beside((("kind", P.SOME),)), (("genre", P.MORE), ("kind", P.SOME)))
 
     def test_listening_that_follows_nothing_switches_nothing_on(self):
         r = self.tried(False)["parts"]
         self.assertFalse(r["worth_it"])
-        self.assertIn("Nothing to switch on yet.", "\n".join(S.words_of_parts(r)))
+        self.assertIn("Nothing to change yet.", "\n".join(S.words_of_parts(r)))
 
     def test_habits_come_from_the_days_before(self):
         day = date.fromtimestamp(START).toordinal()

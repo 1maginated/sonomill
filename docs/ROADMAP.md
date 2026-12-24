@@ -911,9 +911,17 @@ with any check still to run on the server named.
     today's picks. Step 2: try one thing at a time and keep it only when the score rises: genre overlap; slowed, sped-up
     and nightcore songs kept with their own kind; a limit per artist and per album; sung against instrumental; what this
     listener plays and skips together, inside the seed song's library. Radio uses the same scoring. (Should)
-    **Step 1 built** (24 Dec, PR #452): `python -m sonomill.audio.similar_score`, which only reads. Its first run on real
-    listening is still to do **[PC]**. **Step 2 built** (24 Dec, PR #462): the score also tries nine ideas, each on its own.
-    All are off; the ones that raise the score on real listening get switched on after that run **[PC]**.
+    **Step 1 built** (24 Dec, PR #452): `python -m sonomill.audio.similar_score`, which only reads. **Step 2 built** (24 Dec,
+    PR #462): the score also tries nine ideas, each on its own. **Scored on the owner's listening** (24 Dec, 1,012 pairs of
+    songs, 50 is chance): Instant Mix 57.2, "most played first" 58.4, too close to call. Strong genre overlap gained 1.7 and
+    is **switched on**. What a listener plays together gained 0.2, but Instant Mix isn't told who is asking. Keeping slowed
+    songs together lost 1.1 and sung with sung 0.9, so they stay off. Next: a small lift for songs the listener finishes
+    often, tried by the score first, and the owner's ear on the same song as before **[PC]**.
+90. A song you turned down in Discovery stays away, whichever upload it is (found 24 Dec 2026 on the owner's server: one
+    song was removed on 21 December, a second upload of it is on trial, and a third was in the next week's preview). Songs
+    are told apart by name and artist already (`sonomill/tags/songid.py`), so find out why these uploads weren't seen as the
+    same song, then check a new pick against what was removed and what is on trial. Discovery's replay check has to score at
+    least as well afterwards. (Should)
 
 **Theme J. Nightly jobs**
 
@@ -972,14 +980,17 @@ with any check still to run on the server named.
     with steps counted: docs/designs/easy-links-84.md. One PR each, in this order:
     - 84a. A card that makes one YouTube playlist the inbox: save a song in YouTube, or press Add Song in TikTok, and it
       arrives. Needs a short check on a phone first **[owner]**. (Must)
-    - 84b. Paste a YouTube, Spotify, Apple Music or Shazam link in Find and get the song. **Built** 24 Dec; still to do: try
-      one real link of each kind on a server **[PC]**. (Must)
+    - 84b. Paste a YouTube, Spotify, Apple Music or Shazam link in Find and get the song. **Built** 24 Dec and tried
+      with real links: YouTube, Apple Music and Shazam work, Spotify half of the time (84h). (Must)
     - 84c. The listener page installs as an app on Android and shows in its Share menu; needs HTTPS. (Should)
     - 84d. An iPhone Shortcut that does the same; needs somebody with an iPhone. (Should)
     - 84e. The listener page takes browser listens at its own address, so the admin publishes one address.
       **Built** 23 Dec with item 81. (Should)
     - 84f. A Connect button in Web Scrobbler, so nobody pastes an address or a code: ask its makers first **[owner]**. (Should)
     - 84g. Listening in Android's YouTube app, through an existing app: try it, then a guide **[PC]**. (Could)
+    - 84h. More Spotify links found: 2 of 4 real ones worked on 24 Dec, because MusicBrainz doesn't list every link. Look for
+      another open source that may be used this way (Spotify's own terms rule its answers out, see `sonoweb/songlink.py`),
+      and until then let the "not found" answer lead straight to typing the song's name. (Should)
     Shazam needs no step of its own: a press through 84c or 84d, and by itself through 52's Spotify copy.
     Done when somebody new to all this adds a song from YouTube, TikTok and Spotify on their own phone without help.
 85. Sound data for every install (found 23 Dec 2026 while preparing 0.4.0). The Radio mix, the brain's lists, "New in your
