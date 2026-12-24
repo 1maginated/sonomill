@@ -53,6 +53,7 @@ PROMPTS = {
     "text_card": "plain background continued smoothly, same colour and texture, no new text, no letters, no border",
 }
 GUTTER_MAX = 0.12                # trim at most this share of a panel's width/height per side as a blank gutter
+MARK = 24                        # grey levels from the margin's own tone that make a pixel a mark on it, not dirt
 
 
 # ---------------------------------------------------------------------------------------------------------- the queue
@@ -209,35 +210,58 @@ def in_window(window, now=None):
 
 
 # --------------------------------------------------------------------------------------------------- the canvas
+def _margin(g, tol):
+    """(how many of the first rows of g are a blank margin with the real picture right behind it, how many to cut), or (0, 0).
+    A row with marks in it, like the first row of a line of lettering, isn't blank. And behind a margin the picture starts
+    along most of the edge. Lettering or a figure standing on plain white or black doesn't: that white is the art's own."""
+    h, w = g.shape
+    mid = np.median(g, axis=1)
+    off = np.abs(g - mid[:, None])
+    mean = g.mean(1)
+    marks = (off > MARK).sum(1)
+    blank = (g.std(1) < tol) & ((mean > 215) | (mean < 35)) & (marks <= max(2, w // 250))
+    blank &= np.abs(mid - mid[0]) < 2 * MARK                    # the panel's own black border isn't more of a white margin
+    n = h if blank.all() else int(np.argmin(blank))
+    if not n or n > h // 2:
+        return 0, 0
+    deep = max(6, h * 3 // 100)                                 # a scan can lie a little askew
+    behind = np.abs(g[n:n + deep] - np.median(mid[:n]))
+    ends = np.flatnonzero(np.diff(np.concatenate(([0], (behind > 16).any(0).astype(np.int8), [0]))))
+    picture = np.zeros(w, bool)
+    for lo, hi in zip(ends[::2], ends[1::2]):                   # only long stretches: a line of letters is many short ones
+        picture[lo:hi] = hi - lo >= w * 0.12
+    after = slice(n + 2, n + h // 4)                            # and a line of heavy lettering is soon over
+    if picture.mean() < 0.5 or (blank[after] & (marks[after] == 0)).any():
+        return 0, 0
+    # 2 px further in: anti-aliased panel lines would otherwise leave a thin light seam. Not when something else starts
+    # there too, like a caption under the panel.
+    return n, n if (behind[:2, ~picture] > MARK).any() else n + 2
+
+
 def trim_gutter(pic, tol=10):
-    """Cut blank bands (white paper, black bars) off a panel's edges, so the model grows the picture and not its margin.
-    A band is a row/column that is almost one flat colour and very light or very dark. Trims at most GUTTER_MAX a side."""
+    """Cut blank margins (white paper, black bars) off a panel's edges, so the model grows the picture and not its margin.
+    Trims at most GUTTER_MAX a side, and never a side whose margin has lettering in it."""
     a = np.asarray(pic.convert("L"), dtype=np.float32)
     h, w = a.shape
-
-    def blank(line):
-        m = line.mean()
-        return line.std() < tol and (m > 215 or m < 35)
-
     lim_x, lim_y = int(w * GUTTER_MAX), int(h * GUTTER_MAX)
-    t = 0
-    while t < lim_y and blank(a[t]):
-        t += 1
-    b = h
-    while h - b < lim_y and blank(a[b - 1]):
-        b -= 1
-    l = 0
-    while l < lim_x and blank(a[t:b, l]):
-        l += 1
-    r = w
-    while w - r < lim_x and blank(a[t:b, r - 1]):
-        r -= 1
-    if (l, t, r, b) == (0, 0, w, h):
+    top, bottom = _margin(a, tol), _margin(a[::-1], tol)
+    across = a[min(top[0], lim_y):h - min(bottom[0], lim_y)].T
+    left, right = _margin(across, tol), _margin(across[::-1], tol)
+    if not (left[0] or top[0] or right[0] or bottom[0]):
         return pic
-    # step 2 px further in: anti-aliased panel lines would otherwise leave a thin light seam
-    l, t = min(l + 2, w // 4) if l else 0, min(t + 2, h // 4) if t else 0
-    r, b = max(r - 2, w * 3 // 4) if r < w else w, max(b - 2, h * 3 // 4) if b < h else h
-    return pic.crop((l, t, r, b))
+    boxes = panel.words(pic)
+
+    def cut(margin, limit, words):
+        """px off one side. words: how far from that side each one starts, and how high it is."""
+        n, to = margin
+        if any(at < n - max(4, high // 4) for at, high in words):               # a word in the margin
+            return 0
+        return min(n if any(at < to for at, _ in words) else to, limit + 2)
+    l = cut(left, lim_x, [(x, bh) for x, y, bw, bh in boxes])
+    t = cut(top, lim_y, [(y, bh) for x, y, bw, bh in boxes])
+    r = cut(right, lim_x, [(w - x - bw, bh) for x, y, bw, bh in boxes])
+    b = cut(bottom, lim_y, [(h - y - bh, bh) for x, y, bw, bh in boxes])
+    return pic.crop((l, t, w - r, h - b))
 
 
 def edge_prefill(pic, side, x, y):
@@ -320,15 +344,27 @@ def place(img, method, info, side=SIDE, panels=True):
     return pic.resize((pw, ph), Image.LANCZOS), (side - pw) // 2, (side - ph) // 2
 
 
-def keep_letters(mask, pic, x, y):
-    """The mask without the lettering near the picture's edge. The mask reaches about 40 px into the picture, and a model
-    asked to repaint half a word gives back other letters. Only where the text detector (text.py) is installed."""
-    reach, (pw, ph) = 2 * FEATHER, pic.size
-    keep = Image.new("L", mask.size, 0)
+def near_letters(pic, x, y):
+    """The canvas boxes of the lettering near the picture's painted edges. [] without the text detector (text.py)."""
+    reach, (pw, ph), out = 2 * FEATHER, pic.size, []
     for l, t, w, h in panel.words(pic):
         near = (x > 0 and (l < reach or l + w > pw - reach)) or (y > 0 and (t < reach or t + h > ph - reach))
         if near and h <= 0.4 * ph:                              # a "word" taller than that is art the detector took for one
-            keep.paste(255, (x + max(0, l - 6), y + max(0, t - 6), x + min(pw, l + w + 6), y + min(ph, t + h + 6)))
+            out.append((x + max(0, l - 6), y + max(0, t - 6), x + min(pw, l + w + 6), y + min(ph, t + h + 6)))
+    return out
+
+
+def _letter_mask(size, boxes):
+    keep = Image.new("L", size, 0)
+    for box in boxes:
+        keep.paste(255, box)
+    return keep
+
+
+def keep_letters(mask, pic, x, y):
+    """The mask without the lettering near the picture's edge. The mask reaches about 40 px into the picture, and a model
+    asked to repaint half a word gives back other letters."""
+    keep, (pw, ph) = _letter_mask(mask.size, near_letters(pic, x, y)), pic.size
     if not keep.getbbox():
         return mask
     k = np.maximum(np.asarray(keep), np.asarray(keep.filter(ImageFilter.GaussianBlur(3)))).astype(np.uint16)
@@ -336,6 +372,25 @@ def keep_letters(mask, pic, x, y):
     inside = slice(y, y + ph), slice(x, x + pw)                 # what lies outside the picture still has to be painted
     out[inside] = out[inside] * (255 - k[inside]) // 255
     return Image.fromarray(out)
+
+
+def put_letters(out, pic, x, y):
+    """The painted cover with the lettering near the join as it is in the picture. Leaving it out of the mask isn't enough:
+    the model works in blocks of 8 px and more, so what it paints beside a letter runs into it (ragged letters on 3 of 20
+    covers, 24 Dec 2026)."""
+    a, (pw, ph) = np.asarray(out.convert("RGB")).copy(), pic.size
+    inside, own = a[y:y + ph, x:x + pw], np.asarray(pic.convert("RGB"), np.float32)      # inside is a view: this changes a
+    for l, t, r, b in near_letters(pic, x, y):
+        l, t, r, b = l - x, t - y, r - x, b - y
+        # soft where the box ends inside the picture, full where it ends at the picture's own edge
+        soft = Image.new("L", (pw + 40, ph + 40), 0)
+        soft.paste(255, (l + 23 if l else 0, t + 23 if t else 0, r + 17 if r < pw else pw + 40, b + 17 if b < ph else ph + 40))
+        soft = soft.filter(ImageFilter.GaussianBlur(1.5)).crop((l + 20, t + 20, r + 20, b + 20))
+        k = np.asarray(soft, np.float32)[..., None] / 255
+        now, was = inside[t:b, l:r].astype(np.float32), own[t:b, l:r]
+        tone = np.median(now - was, axis=(0, 1)).clip(-12, 12)                  # the model may shift the tone a little
+        inside[t:b, l:r] = (now + ((was + tone).clip(0, 255) - now) * k).round().astype(np.uint8)
+    return Image.fromarray(a)
 
 
 def canvas(img, method, info, side=SIDE, panels=True):
@@ -532,7 +587,7 @@ def paint_cloud(vid, row, cfg, service, covers, note=None):
     edge = cfg.get("ai_edge")
     out = finish(out, base, mask, "blend" if edge not in ("keep_original", "blend") else edge)
     box = (x, y, x + pic.size[0], y + pic.size[1])
-    out = Z.mend(out, box)
+    out = put_letters(Z.mend(out, box), pic, x, y)
     out, got = _best([("plain", out, Z.measure(out, box, own=soft_mirror(pic, SIDE, x, y)))], box)
     if note is not None:
         note.update(got)
@@ -576,7 +631,7 @@ def paint_tries(vid, row, cfg, comfy, covers, before=None, every=False):
             out = out.resize((SIDE, SIDE), Image.LANCZOS)
         under = base if start == "plain" else own                               # what a paste-back may blend with: never the grey
         blank = Z.measure(out, box, start)["blank"]
-        out = Z.mend(finish(out, under, mask, cfg.get("ai_edge")), box)
+        out = put_letters(Z.mend(finish(out, under, mask, cfg.get("ai_edge")), box), pic, x, y)
         m = Z.measure(out, box, start, own=own)
         if blank > m["blank"]:                                                  # a blend can hide grey that was left behind
             m["blank"], m["score"] = blank, max(m["score"], 1.0 if blank > 0.15 else 0.0)

@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -455,6 +455,27 @@ class PanelTest(Base):
         self.assertEqual(mask[:224].tobytes(), plain[:224].tobytes())        # outside the picture everything is painted
         self.assertEqual(mask[:, 700:].tobytes(), plain[:, 700:].tobytes())
 
+    def test_lettering_near_the_edge_comes_back_as_it_was(self):
+        # what the model paints beside a letter runs into it, although the mask leaves the word out
+        def bleeds(_start):
+            a = np.asarray(self.whole).copy()
+            a[224:262] = a[224:262][:, ::-1]
+            return Image.fromarray(a)
+        word = (300, 6, 200, 30)
+        with mock.patch.object(P, "words", lambda _img: [word]):
+            out = np.asarray(self.paint(FakeComfy(bleeds))[0], np.int16)
+        own = np.asarray(A.place(R._rgb(R.original_path("a1", self.cov)), "ai_outpaint",
+                                 {"content": (0, 0, 1280, 720), "inset": None})[0], np.int16)
+        inside = np.abs(out[230:260, 300:500] - own[6:36, 300:500])
+        self.assertLess(inside.mean(), 14)                                   # its own pixels, give or take the tone
+        self.assertGreater(np.corrcoef(out[230:260, 300:500].ravel(), own[6:36, 300:500].ravel())[0, 1], 0.97)
+        beside = np.corrcoef(out[232:258, 600:900].ravel(), own[8:34, 600:900].ravel())[0, 1]
+        self.assertLess(beside, 0.9)                                         # the rest stays what the model made of it
+
+    def test_without_lettering_a_cover_stays_as_painted(self):
+        pic = self.whole.crop(BOX)
+        self.assertEqual(A.put_letters(old_start(), pic, 0, 224).tobytes(), old_start().tobytes())
+
     def save(self, vid, img):
         b = io.BytesIO()
         img.save(b, "JPEG", quality=95)
@@ -481,6 +502,69 @@ class PanelTest(Base):
         old = dict(ROW, shape="wide")
         self.assertEqual(A.look("pan", old, self.cov, self.whole, {"status": "review"})[2], BOX)
         self.assertNotEqual(A.look("pan", old, self.cov, self.whole, {"box": [1, 2, 3, 4]})[2], BOX)
+
+
+def lettering(img, box, colour, stroke=5):
+    """Made-up lettering: upright and level strokes with gaps between them, as high as the box."""
+    d, (l, t, r, b) = ImageDraw.Draw(img), box
+    step = max(12, (b - t) * 3 // 4)
+    for n, x in enumerate(range(l, r - step, step)):
+        d.rectangle((x, t, x + stroke, b), fill=colour)
+        y = (t, (t + b) // 2, b - stroke)[n % 3]
+        d.rectangle((x, y, x + step - 7, y + stroke), fill=colour)
+    return img
+
+
+class GutterTest(Base):
+    """trim_gutter() cuts a blank margin off a panel. Until 24 Dec 2026 it took lettering on plain white or black with it."""
+    def page(self, tone=250):
+        """A panel in a margin: 70 px above and below it, 60 px left and right."""
+        img = Image.new("RGB", (900, 900), (tone,) * 3)
+        img.paste(scene(780, 760), (60, 70))
+        return img
+
+    def test_a_real_margin_still_goes(self):
+        for tone in (250, 5):
+            self.assertEqual(A.trim_gutter(self.page(tone)).size, (900 - 2 * 62, 900 - 2 * 72))
+        askew = self.page().rotate(0.5, Image.BICUBIC, fillcolor=(250,) * 3)             # a scan that lies a little askew
+        w, h = A.trim_gutter(askew).size
+        self.assertTrue(w < 800 and h < 780, (w, h))
+
+    def test_a_line_drawing_in_a_frame_loses_its_margin(self):
+        img = Image.new("RGB", (900, 900), (250,) * 3)
+        d = ImageDraw.Draw(img)
+        d.rectangle((60, 70, 840, 830), outline=(0, 0, 0), width=4)                      # white paper inside the frame too
+        d.ellipse((300, 300, 600, 650), outline=(0, 0, 0), width=6)
+        self.assertEqual(A.trim_gutter(img).size, (900 - 62 - 61, 900 - 72 - 71))
+
+    def test_a_title_on_plain_white_or_black_stays_whole(self):
+        for back, ink in (((255,) * 3, (0, 0, 0)), ((3,) * 3, (240,) * 3), ((255,) * 3, (205,) * 3)):
+            for box in ((200, 40, 640, 90), (20, 40, 880, 120), (300, 800, 600, 830)):
+                img = Image.new("RGB", (900, 900), back)
+                img.paste(scene(300, 420), (300, 250))
+                lettering(img, box, ink)
+                self.assertEqual(A.trim_gutter(img).size, (900, 900), (back, ink, box))
+
+    def test_a_line_of_heavy_lettering_is_not_the_picture(self):
+        img = Image.new("RGB", (900, 900), (255,) * 3)
+        ImageDraw.Draw(img).rectangle((40, 60, 860, 110), fill=(0, 0, 0))                # letters so thick that they touch
+        img.paste(scene(300, 420), (300, 250))
+        self.assertEqual(A.trim_gutter(img).size, (900, 900))
+
+    def test_a_caption_under_the_panel_stays(self):
+        img = lettering(self.page(), (60, 850, 500, 875), (150, 30, 30), 3)
+        w, h = A.trim_gutter(img).size
+        self.assertEqual(h, 900 - 72)                                                    # only the top went
+        self.assertEqual(w, 900 - 60 - 62)                                               # and nothing of its first letter
+
+    def test_lettering_only_the_detector_sees(self):
+        img = self.page()
+        lettering(img, (200, 20, 600, 50), (240,) * 3)                                   # white on white
+        self.assertEqual(A.trim_gutter(img).size[1], 900 - 2 * 72)
+        with mock.patch.object(P, "words", lambda _img: [(200, 18, 400, 34)]):
+            self.assertEqual(A.trim_gutter(img).size, (900 - 2 * 62, 900 - 72))          # that side stays, the others go
+        with mock.patch.object(P, "words", lambda _img: [(200, 69, 400, 60)]):           # a word at the panel's own edge
+            self.assertEqual(A.trim_gutter(self.page()).size, (900 - 2 * 62, 900 - 70 - 72))
 
 
 class TrialTest(Base):
