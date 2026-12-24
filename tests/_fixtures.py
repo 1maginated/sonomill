@@ -11,6 +11,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if os.path.join(REPO, "tests") not in sys.path:
     sys.path.append(os.path.join(REPO, "tests"))
 import _own_copy  # noqa: E402,F401  (on a server the tests run in a copy of the app)
+import _no_network  # noqa: E402,F401  (and none of them reaches the internet)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)          # sonomill/, sonopaths.py
 

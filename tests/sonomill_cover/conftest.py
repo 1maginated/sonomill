@@ -19,12 +19,12 @@ DATA = HERE / "data"
 
 @pytest.fixture(scope="session")
 def face_finder():
-    """Real YuNet if it is cached or downloadable, otherwise skip face tests."""
+    """The real YuNet when SONOMILL_YUNET_MODEL names its file, otherwise skip the face tests (tests/_no_network.py)."""
     if os.environ.get("SONOMILL_OFFLINE"):
         pytest.skip("offline run")
-    path = resolve_model(allow_download=True)
+    path = resolve_model(allow_download=False)
     if path is None:
-        pytest.skip("YuNet model not available (no network?)")
+        pytest.skip("set SONOMILL_YUNET_MODEL to the YuNet model file to run this")
     return FaceFinder(path)
 
 
