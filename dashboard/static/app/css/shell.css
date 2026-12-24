@@ -157,3 +157,6 @@ td.dim, td.dim * { color: var(--text-meta); }
   .chips .chip { min-height: 44px; display: inline-flex; align-items: center; }
   .tw td a, .tw td.click, .kv .click, span.click { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* headings inside a long section list (roadmap 86) */
+.subnav .subh { display: block; padding: var(--s3) var(--s3) var(--s1); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-heading); color: var(--text-meta); }

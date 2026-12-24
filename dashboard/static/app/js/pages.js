@@ -9,16 +9,19 @@ export const PAGES = {
   listening: { title: 'Listening', icon: 'headphones', load: () => import('./pages/listening.js') },
   library: {
     title: 'Library', icon: 'disc-3', load: () => import('./pages/library.js'),
-    tabs: [{ id: 'tagging', title: 'Tagging' }, { id: 'covers', title: 'Covers' }, { id: 'review', title: 'Cover review' }, { id: 'navidrome', title: 'Navidrome' }, { id: 'talk', title: 'Talk' }, { id: 'playlist', title: 'Playlist box' }, { id: 'tags', title: 'Activity tags' }, { id: 'health', title: 'File check' }, { id: 'names', title: 'Tidy names' }, { id: 'follow', title: 'Following' }, { id: 'recognise', title: 'Recognise' }],
+    tabs: [{ id: 'tagging', title: 'Overview' },
+      { id: 'review', title: 'Cover review', group: 'To check' }, { id: 'health', title: 'File check', group: 'To check' }, { id: 'recognise', title: 'Recognise', group: 'To check' }, { id: 'talk', title: 'Talk', group: 'To check' },
+      { id: 'follow', title: 'Following', group: 'Add and make' }, { id: 'playlist', title: 'Playlist box', group: 'Add and make' }, { id: 'tags', title: 'Activity tags', group: 'Add and make' },
+      { id: 'covers', title: 'Covers', group: 'Tidy up' }, { id: 'names', title: 'Tidy names', group: 'Tidy up' }],
   },
   system: {
     title: 'System', icon: 'server', load: () => import('./pages/system.js'),
-    tabs: [{ id: 'health', title: 'Health' }, { id: 'ask', title: 'Ask' }, { id: 'jobs', title: 'Jobs' }, { id: 'machines', title: 'Machines' }, { id: 'backups', title: 'Backups' },
-      { id: 'logs', title: 'Logs' }],
+    tabs: [{ id: 'health', title: 'Health' }, { id: 'machines', title: 'Machines' }, { id: 'navidrome', title: 'Navidrome' }, { id: 'jobs', title: 'Jobs' }, { id: 'backups', title: 'Backups' },
+      { id: 'logs', title: 'Logs' }, { id: 'ask', title: 'Ask' }],
   },
   listeners: {
     title: 'Listeners', icon: 'users', load: () => import('./pages/listeners.js'),
-    tabs: [{ id: 'people', title: 'People' }, { id: 'requests', title: 'Requests' }, { id: 'collections', title: 'Collections' }, { id: 'add', title: 'Add someone' }, { id: 'access', title: 'Access' }],
+    tabs: [{ id: 'people', title: 'People' }, { id: 'requests', title: 'Requests' }, { id: 'add', title: 'Add someone' }, { id: 'collections', title: 'Collections' }, { id: 'access', title: 'Access' }],
   },
   settings: {
     title: 'Settings', icon: 'settings', load: () => import('./pages/settings.js'),

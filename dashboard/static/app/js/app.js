@@ -89,7 +89,7 @@ function renderNav() {
     const tabs = active ? tabsFor(id) : [];
     // the current page's sections sit under it in the sidebar (wide screens hide the tab row under the title)
     const sub = tabs.length > 1 ? `<div class="subnav" aria-label="${esc(d.title)} sections">${tabs.map((t, i) =>
-      `<a href="${esc(hrefFor(id, i ? t.id : ''))}"${t.id === cur.tab ? ' aria-current="true"' : ''}>${esc(t.title)}</a>`).join('')}</div>` : '';
+      `${t.group && t.group !== (tabs[i - 1] || {}).group ? `<span class="subh">${esc(t.group)}</span>` : ''}<a href="${esc(hrefFor(id, i ? t.id : ''))}"${t.id === cur.tab ? ' aria-current="true"' : ''}>${esc(t.title)}</a>`).join('')}</div>` : '';
     return `<a href="${id === 'overview' ? '#/' : '#/' + esc(id)}"${active ? ' aria-current="page"' : ''} title="${esc(d.title)}">${icon(d.icon, 'lg')}<span class="nl">${esc(d.title)}</span><span class="end">${navEnd(id, f)}</span></a>${sub}`;
   };
   const html = navGroups().map(g => `${g.title ? `<div class="grp">${esc(g.title)}</div>` : ''}<nav class="nav" aria-label="${esc(g.title || 'Main')}">${g.pages.map(row).join('')}</nav>`).join('');
