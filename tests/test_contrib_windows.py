@@ -64,12 +64,12 @@ class ContribWindows(unittest.TestCase):
         """15 Dec 2026: run-digest.ps1 runs the Genre tag steps the built-in scheduler runs, with --nightly (a dry run until
         the owner writes once by hand), after taste and before the brain, like schedule.default.json."""
         src = (ROOT / "run-digest.ps1").read_text(encoding="utf-8")
-        tempo = src.index("Invoke-Extra 'tempo-tags' ($Nav + '\\tempo_tags.py') 300 '--nightly'")
-        activity = src.index("Invoke-Extra 'activity-tags' ($Nav + '\\activity_tags.py') 300 '--nightly'")
+        tempo = src.index("Invoke-Extra 'tempo-tags' '-m' 300 'sonomill.audio.tempo_tags --nightly'")
+        activity = src.index("Invoke-Extra 'activity-tags' '-m' 300 'sonomill.tags.activity_tags --nightly'")
         self.assertLess(src.index("Invoke-Extra 'taste'"), tempo)
         self.assertLess(tempo, activity)
         self.assertLess(activity, src.index("Invoke-Extra 'brain'"))
-        self.assertNotIn("tempo_tags.py') 300 '--apply'", src)
+        self.assertNotIn("'sonomill.audio.tempo_tags --apply", src)
 
     def test_hardware_monitor_hint_names_the_new_path(self):
         sys.path[:0] = [str(ROOT), str(ROOT / "dashboard")]

@@ -9,17 +9,17 @@ Every new song lands in a QUARANTINE folder first (default <music>\incoming), ou
 Nothing here writes to the library or touches an existing library file; `promote --apply` (owner only) moves a checked
 song into the library.
 
-    python extsources.py status                               switches, quarantine folder, songs waiting
-    python extsources.py fetch <url> [--dry-run] [--limit N] [--allow-streams]
+    python -m sonomill.fetch.extsources status                               switches, quarantine folder, songs waiting
+    python -m sonomill.fetch.extsources fetch <url> [--dry-run] [--limit N] [--allow-streams]
                                                               probe, guard, download, tag and match into the quarantine
-    python extsources.py purchases [--dry-run]                bandcampsync into <quarantine>\bandcamp-purchases, then tag
-    python extsources.py list                                 quarantined songs and their MusicBrainz status
-    python extsources.py promote <key|all> [--apply]          a dry run unless --apply; moves songs into the library
-    python extsources.py promote auto [--apply]               the nightly step: only what "auto_promote" lets through
-    python extsources.py reject <key>                         takes a waiting song out to <quarantine>\rejected
-    python extsources.py playlists [--dry-run]                per-platform lists and every user's "All my music" list
-    python extsources.py covers [key|all] [--apply]           second look for small, avatar or missing covers (CAA first)
-    python extsources.py related <key> [--limit N]            what Discovery would get from a song (platform, then YouTube)
+    python -m sonomill.fetch.extsources purchases [--dry-run]                bandcampsync into <quarantine>\bandcamp-purchases, then tag
+    python -m sonomill.fetch.extsources list                                 quarantined songs and their MusicBrainz status
+    python -m sonomill.fetch.extsources promote <key|all> [--apply]          a dry run unless --apply; moves songs into the library
+    python -m sonomill.fetch.extsources promote auto [--apply]               the nightly step: only what "auto_promote" lets through
+    python -m sonomill.fetch.extsources reject <key>                         takes a waiting song out to <quarantine>\rejected
+    python -m sonomill.fetch.extsources playlists [--dry-run]                per-platform lists and every user's "All my music" list
+    python -m sonomill.fetch.extsources covers [key|all] [--apply]           second look for small, avatar or missing covers (CAA first)
+    python -m sonomill.fetch.extsources related <key> [--limit N]            what Discovery would get from a song (platform, then YouTube)
 
 Guards. A SoundCloud Go+ 30-second preview is never downloaded (yt-dlp marks those formats "_preview"), and a file whose
 real length is far under the length its page states is moved to <quarantine>\rejected. The uploader's original file is
@@ -810,6 +810,8 @@ def mb_get(path, params, cfg, retries=3, max_age=None, waits=MB_WAITS):
             try:
                 body = _http_get(url, ua)
             except Exception as e:                    # 503 = slow down; anything else: try again a little later
+                if getattr(e, "code", None) == 404:   # an id or link MusicBrainz doesn't have: asking again changes nothing
+                    return {"_error": type(e).__name__, "_missing": True}
                 if attempt + 1 == retries:
                     return {"_error": type(e).__name__}
                 _sleep(waits[min(attempt, len(waits) - 1)])

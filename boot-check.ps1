@@ -81,7 +81,8 @@ if ($ts -and $ts -ne 'Running') { Start-Service Tailscale -ErrorAction SilentlyC
 #     Navidrome must answer on 127.0.0.1:4533 (step 1 checks that address). Read-only: turning Funnel on is the owner's call.
 $funnel = 'unknown'
 try {
-  $fj = (& $py "$Nav\funnelstat.py" --json 2>$null | Select-Object -Last 1) | ConvertFrom-Json
+  Set-Location -LiteralPath $Nav   # a module (python -m) is looked up from the app folder
+  $fj = (& $py -m sonomill.ops.funnelstat --json 2>$null | Select-Object -Last 1) | ConvertFrom-Json
   $funnel = if (-not $fj.funnel_on) { 'off' } elseif (-not $fj.only_navidrome) { 'MORE-THAN-NAVIDROME' } elseif (-not $fj.nd_local) { 'on-but-4533-down' } else { 'ok' }
 } catch { }
 

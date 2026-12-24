@@ -186,7 +186,8 @@ Listening to the video's sound to recognise it means downloading the video, so n
 ### Pick: do it, in three PRs
 
 1. **84b. Paste a link in Find.** Paste any of the links above, or words, and get the matching songs, each with Get it. It is
-   useful alone, on every phone and without HTTPS, and the next two only open it with the box filled in.
+   useful alone, on every phone and without HTTPS, and the next two only open it with the box filled in. **Built** 24 Dec;
+   see "84b as built" below.
 2. **84c. The listener page installs as an app on Android,** and takes shares.
 3. **84d. The iPhone Shortcut.** iPhone Shortcuts are already an idea on the roadmap (item 80); this is one more of them, so
    they are built together, once somebody can test it.
@@ -202,6 +203,26 @@ TikTok, 84a and 84b are enough, and 84c can wait.
 
 **What could break.** Spotify's or Apple's preview goes away, or its terms (to be read before building) don't allow this use:
 the box still takes words. The search finds the wrong version: that is why there is a press.
+
+### 84b as built (24 Dec 2026)
+
+`sonoweb/songlink.py` takes the song's id out of the link and never opens the address. What changed from the plan above:
+
+- **Spotify's link preview isn't used.** Its [developer terms](https://developer.spotify.com/terms) (IV.2.5) and
+  [policy](https://developer.spotify.com/policy) (III.5, III.9) don't let what Spotify answers be taken to another service,
+  and finding the song on YouTube is that. MusicBrainz is open data, Sonomill talks to it already, and it lists Spotify
+  links for many songs, with the artist and the length, which the preview doesn't give. When it doesn't have the link, the
+  page asks for the song and artist. **Not measured:** how often that happens. In
+  [one test](https://community.metabrainz.org/t/improving-spotify-export-coverage-via-musicbrainz-url-relationships/814649)
+  it had 10 of the 11 songs that a search by name had missed.
+- **Odesli (song.link), which turned any link into every other, is gone:** its public API was
+  [switched off in 2026](https://songport.link/blog/odesli-api-alternative).
+- **Shazam** shares "I used Shazam to discover X by Y" with the link, so those words are used where the link has no
+  Apple song number in it. The name in the link is the last resort, and then the listener picks from a list.
+- **Apple:** only the names and the length are used, never covers or previews, which Apple keeps for pages that sell the song.
+- **A YouTube link** gives that very video. A Short, a live stream, a playlist or an album says what to do instead.
+- **Not tried:** real answers from the four services. This was built without access to them, against their documentation, so
+  one link of each kind gets a try on a real server, with `python -m sonoweb.songlink "<link>"` **[PC]**.
 
 ## 3. Shazam
 

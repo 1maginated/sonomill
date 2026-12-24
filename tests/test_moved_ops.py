@@ -18,20 +18,22 @@ class MovedOpsTest(unittest.TestCase):
         # so each old file stays as a few lines that run the module. The code itself lives only in sonomill/ops/.
         for old, mod in OPS.items():
             self.assertTrue((REPO / (mod.replace(".", "/") + ".py")).exists(), mod)
+            if not (REPO / old).is_file():           # gone (tests/test_root_files.py)
+                continue
             text = (REPO / old).read_text(encoding="utf-8")
             self.assertIn('runpy.run_module("%s", run_name="__main__", alter_sys=True)' % mod, text, old)
             self.assertLess(len(text.splitlines()), 15, old)
 
     def test_old_file_cannot_be_imported(self):
         # An `import backup` would get the forwarding file, not the code, so it fails loudly instead.
-        for old, mod in OPS.items():
+        for old, mod in ((o, m) for o, m in OPS.items() if (REPO / o).is_file()):
             spec = importlib.util.spec_from_file_location("old_" + old[:-3].replace("-", "_"), REPO / old)
             with self.assertRaises(ImportError, msg=old):
                 spec.loader.exec_module(importlib.util.module_from_spec(spec))
 
     def test_old_file_runs_the_module(self):
         import subprocess
-        for old, mod in OPS.items():
+        for old, mod in ((o, m) for o, m in OPS.items() if (REPO / o).is_file()):
             out = subprocess.run([sys.executable, str(REPO / old), "--help"], cwd=str(REPO), capture_output=True,
                                  text=True, timeout=60)
             self.assertEqual(out.returncode, 0, (old, out.stderr))

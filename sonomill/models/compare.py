@@ -8,9 +8,9 @@ gym rating / artist+title / seconds per song. Results are appended to <nav>/mode
 stopped and resumed and models can be tested on different days. Needs genre-tagger.py's own files (genre-results.jsonl,
 genre-meta.jsonl, genre-audio.jsonl), so run the genre tagger first.
 
-  python model-compare.py --models meta-llama-3.1-8b-instruct --n 50   # first run creates the sample
-  python model-compare.py --models qwen/qwen3.8-27b --extra "{\"chat_template_kwargs\": {\"enable_thinking\": false}}"
-  python model-compare.py --report                                       # rebuild report.md + sidebyside.tsv
+  python -m sonomill.models.compare --models meta-llama-3.1-8b-instruct --n 50   # first run creates the sample
+  python -m sonomill.models.compare --models qwen/qwen3.8-27b --extra "{\"chat_template_kwargs\": {\"enable_thinking\": false}}"
+  python -m sonomill.models.compare --report                                       # rebuild report.md + sidebyside.tsv
 
 --first K runs only the first K sample songs (quick smoke test). --no-think asks reasoning models not to think.
 On Windows, run-model-compare.ps1 (where present) pauses the scheduled pipeline around a run.

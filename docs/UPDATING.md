@@ -225,9 +225,10 @@ it was made. The health check "old script copies" names each one; `python -m son
 
 For each file it names, first save a copy of it somewhere else. Then:
 
-- **A `.py` script** (`daily-mixes.py`, `prune-removed.py`): replace it with the file of the same name from the app folder. That
-  file is a few lines that start the app's own code, so later updates reach it. It finds the app through `sonomill-home.txt`
-  beside it: one line with the app folder's path.
+- **A `.py` script** (`daily-mixes.py`, `prune-removed.py`): replace it with a copy of `contrib/windows/old-name.py` from the
+  app folder, under the old script's name. That file is a few lines that start the app's own code, so later updates reach it. It
+  finds the app through `sonomill-home.txt` beside it: one line with the app folder's path. A short copy you made before 24 Dec
+  2026 keeps working.
 - **`task-wrapper.ps1`**: compare the two files. If you never changed yours, replace it with the app folder's.
 - **A script that differs in one to three lines only** (a model name, a folder): Health mentions it without a warning, since
   that is most likely your own setting. When an update changes more of the app's file, the warning comes.

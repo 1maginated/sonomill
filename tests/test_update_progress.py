@@ -167,6 +167,21 @@ class Page(unittest.TestCase):
         self.assertRegex(re.sub(r"<[^>]+>", "", plain), r"switching to the new version\. Since [^.]+\. The dashboard")
         self.assertNotIn("progressbar", plain)
 
+    @unittest.skipUnless(__import__("shutil").which("node"), "Node is not installed")
+    def test_a_version_that_waits_names_the_jobs(self):
+        import json
+        import subprocess
+        js = (ROOT / "dashboard/static/app/js/pages/updatesettings.js").read_text(encoding="utf-8")
+        part = js[js.index("function heldHtml"):js.index("function nowHtml")]
+        rows = [{"updater": {"held": "Lookup needs durable.py.", "progress": {"state": None}}}, {"updater": {"held": None}},
+                {"updater": {"held": "Lookup needs durable.py.", "progress": {"state": "installing"}}}]
+        out = subprocess.run(["node", "-e", "const esc = s => String(s).toUpperCase();\n%s\nconsole.log(JSON.stringify(%s.map(heldHtml)));" % (part, json.dumps(rows))],
+                             capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        waits, fine, busy = json.loads(out.stdout)
+        self.assertIn("LOOKUP NEEDS DURABLE.PY.", waits)                    # escaped
+        self.assertEqual((fine, busy), ("", ""))
+
     def test_popup(self):
         js = (ROOT / "dashboard/static/app/js/updatepopup.js").read_text(encoding="utf-8")
         self.assertIn("progress", js)

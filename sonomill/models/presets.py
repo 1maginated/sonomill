@@ -16,7 +16,7 @@ than that suggests light; an NVIDIA card with 8 GB or more of its own memory sug
 
 Applying light writes the model names into config.json (local_models small/tagger/big, playlist_box model, assistant model,
 cover_processing ai_where) and keeps what was there before under "model_preset_prev", so --apply standard puts it all back.
-The model itself still has to be in LM Studio (load qwen/qwen3.5-2b there); with Ollama, `python models.py sync` downloads
+The model itself still has to be in LM Studio (load qwen/qwen3.5-2b there); with Ollama, `python -m sonomill.models.extras sync` downloads
 it for the extras that are on. Each job picks up the change at its next run; the dashboard within a minute.
 Standard library only (nvidia-smi is used when it is there).
 """
@@ -212,7 +212,7 @@ def main(argv=None, out=print):
         out("Model preset is now %s." % a.apply)
         if a.apply == "light":
             m = LIGHT_MODEL[a.backend or backend()]
-            out("Load %s in your AI app (with Ollama: python models.py sync for the extras that are on)." % m)
+            out("Load %s in your AI app (with Ollama: python -m sonomill.models.extras sync for the extras that are on)." % m)
         return 0
     s = status(backend=a.backend)
     if a.json:

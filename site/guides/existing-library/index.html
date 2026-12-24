@@ -98,8 +98,8 @@
 <h2 id="undo">Undo the tags Sonomill writes</h2>
 <p>Each tag job that writes into your files keeps a record and can put the old values back:</p>
 <pre><code>docker compose exec scheduler python genre-tagger.py --undo      <span class="c"># genres</span>
-docker compose exec scheduler python replaygain-scan.py --rollback <span class="c"># loudness</span>
-docker compose exec scheduler python tempo_tags.py --undo         <span class="c"># Slowed and Sped Up labels</span></code></pre>
+docker compose exec scheduler sonomill script replaygain-scan.py --rollback <span class="c"># loudness</span>
+docker compose exec scheduler sonomill script tempo_tags.py --undo         <span class="c"># Slowed and Sped Up labels</span></code></pre>
 <p>A backup of the music itself is still the safest way back.</p>
 
 <h2 id="later">Not supported yet</h2>

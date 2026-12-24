@@ -690,6 +690,7 @@ SEARCH_BAD_WORDS = ["1 hour", "mix", "playlist", "full album", "mashup", "nightc
 YT_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 AI_PY = _sp.AI / "venv" / "Scripts" / "python.exe"      # torch and transformers live here (embed-songs.py)
 EMBED_SONGS = "sonomill.audio.embed_songs"
+SOUND_DATA = "sonomill.audio.sound_data"                # the same for CLAP alone, in Sonomill's own Python (roadmap 85)
 PREVIEW_DIR = _sp.AI / "tmp" / "discovery-previews"  # 45 s clips, deleted after scoring
 TRIAL_VEC_DIR = _sp.AI / "embed-cache"           # discovery-<model>.npz: trial songs' vectors, kept apart from the
                                                                # library's so Radio and the mixes never pick a trial path by mistake
@@ -883,8 +884,6 @@ def listen_scores(cands, seeds):
     t0 = time.time()
     if os.environ.get("DISCOVERY_LISTEN", "1") == "0":
         return {}, "sound check off (DISCOVERY_LISTEN=0)", {}
-    if not AI_PY.exists():
-        return {}, "sound check off: model Python not found", {}
     try:
         import numpy as np
         from sonomill.discovery import similar
@@ -892,6 +891,8 @@ def listen_scores(cands, seeds):
         raw = {m: similar.load_vecs(m) for m in weights}
     except Exception as e:
         return {}, f"sound check off: library vectors unreadable ({e!r})", {}
+    if not AI_PY.exists() and set(weights) != {"clap_general"}:     # roadmap 85: CLAP alone needs no model Python
+        return {}, "sound check off: model Python not found", {}
     seed_w = [(s, w) for s, w, _ in seeds if all(s in raw[m] for m in weights)]
     if not seed_w or not cands:
         return {}, "sound check off: no seed song has a vector yet", {}
@@ -919,6 +920,8 @@ def listen_scores(cands, seeds):
         try:
             from sonomill import audio
             cmd = audio.venv_command(AI_PY, EMBED_SONGS, ["--clips", listf, "--out", vecf, "--models", ",".join(weights)])
+            if not AI_PY.exists():
+                cmd = [sys.executable, "-m", SOUND_DATA, "clips", "--clips", str(listf), "--out", str(vecf)]
             r = subprocess.run(cmd, cwd=str(BASE_DIR), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=left)
         except subprocess.TimeoutExpired:
             return {}, f"sound check off: fingerprints ran past the {LISTEN_BUDGET_S} s budget{room}", {}

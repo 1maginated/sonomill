@@ -229,7 +229,8 @@ def check():
         out.append(_discovery_row())
     except Exception as e:
         out.append({"key": "feed:discovery", "name": "Discovery", "level": "info", "text": "check failed: %s" % type(e).__name__})
-    for key, name, fn in (("feed:youtube", "YouTube downloads", _youtube_row), ("feed:taste", "taste sources", _taste_row), ("feed:old-copies", "old script copies", _old_copies_row)):
+    for key, name, fn in (("feed:youtube", "YouTube downloads", _youtube_row), ("feed:taste", "taste sources", _taste_row), ("feed:old-copies", "old script copies", _old_copies_row),
+                          ("feed:lost-files", "missing job files", _lost_files_row)):
         try:                                 # 22 Dec 2026 (roadmap 42f, 74)
             r = fn()
             if r:
@@ -275,6 +276,12 @@ def _old_copies_row():
     """Copies of Sonomill's scripts in the music folder or behind a Windows task, which updates never reach."""
     from sonomill.ops import old_copies
     return old_copies.health_row(commands=_task_cache.get("commands") or ())
+
+
+def _lost_files_row():
+    """A scheduled job on this computer that needs a file an update removed, or that is gone for another reason."""
+    from sonomill.ops import lost_files
+    return lost_files.health_row(_task_cache.get("tasks") or [])
 
 
 def _alerts_row(d=None, t=None):
@@ -576,15 +583,10 @@ def _task_checks():
         _task_cache.update(t=time.time(), rows=rows)
         return rows
     try:
-        import subprocess
-        ps = ("Get-ScheduledTask | Where-Object { $_.State -ne 'Disabled' -and (($_.Actions | ForEach-Object { $_.Execute + ' ' + $_.Arguments }) -match 'navidrome|D:.Music') } | "
-              "ForEach-Object { $i = $_ | Get-ScheduledTaskInfo; [pscustomobject]@{n=$_.TaskName; r=$i.LastTaskResult; t=$i.LastRunTime.ToString('s'); "
-              "a=(($_.Actions | ForEach-Object { $_.Execute + ' ' + $_.Arguments }) -join ' ; ')} } | ConvertTo-Json -Compress")
-        res = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=60,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
-        data = json.loads(res) if res else []
-        data = data if isinstance(data, list) else [data]
-        _task_cache["commands"] = [d.get("a") or "" for d in data]       # for the old script copies row
+        from sonomill.ops import lost_files
+        tasks = lost_files.windows_tasks()
+        data = [d for d in tasks if d.get("old")]                        # judged by result, as before: the ones whose command names the app or D:/Music
+        _task_cache.update(tasks=tasks, commands=["%s %s" % (a.get("x") or "", a.get("g") or "") for d in tasks for a in d.get("a") or []])
         def _task_fine(d):
             r = int(d.get("r") or 0) & 0xFFFFFFFF
             return r in _TASK_OK or (r == _TASK_KILLED and d.get("n") in _TASK_LIVE_CHECKED)

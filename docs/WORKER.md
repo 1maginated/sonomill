@@ -84,10 +84,10 @@ rule stops it (Check now), Pause for 1 hour, 4 hours or until you resume, and a 
 The same from the command line on the server, from the Sonomill folder:
 
 ```
-python worker_settings.py status
-python worker_settings.py pause 120        # two hours; no number = until resume
-python worker_settings.py resume
-python worker_settings.py set profile=desktop cpu_max_pct=60 fallback=server,cloud
+sonomill script worker_settings.py status
+sonomill script worker_settings.py pause 120        # two hours; no number = until resume
+sonomill script worker_settings.py resume
+sonomill script worker_settings.py set profile=desktop cpu_max_pct=60 fallback=server,cloud
 ```
 
 Each change keeps a copy of the old `config.json` next to it (`config.json.bak-worker-<time>`).

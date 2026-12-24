@@ -74,6 +74,12 @@ DEFAULTS = {
     "official_art": "off",           # off | official_uploads | all_matches
     "fill": "blur",                  # the CPU fill "auto" and the AI fallbacks use: blur | mirror
     "ai_where": "off",               # off | local (this computer's GPU) | remote (ComfyUI on another computer) | cloud
+    # 24 Dec 2026 (roadmap 77): more places that paint at the same time (sonomill/covers/lanes.py), each with its own hours
+    # when it has any ("" or missing = the quiet hours below), and a busy check for this computer. The other computer keeps
+    # its Worker rules.
+    "ai_also": [],                   # any of local | remote | cloud, besides ai_where
+    "ai_hours": {},                  # {"remote": "02:00-05:00"}; only counts when more than one place paints
+    "ai_local_busy": False,          # don't start a cover on this computer while it is busy
     # 18 Dec 2026 (roadmap 58): a hosted image service with the owner's own key (sonomill/covers/cloud.py). "cloud" uses only
     # it; ai_cloud_fallback lets local/remote use it on a night ComfyUI doesn't answer. Off unless the owner picks it.
     "ai_cloud_fallback": False,
@@ -98,6 +104,8 @@ CHOICES = {
     "ai_edge": ("repaint", "keep_original", "blend"),
 }
 EDITABLE = tuple(DEFAULTS)
+PLACES = ("local", "remote", "cloud")
+_HOURS = re.compile(r"^\s*([01]\d|2[0-3]):[0-5]\d\s*-\s*([01]\d|2[0-3]):[0-5]\d\s*$")
 
 _cache = {"t": 0.0, "mt": None, "v": None}
 
@@ -125,8 +133,12 @@ def clean(blk):
         if k == "shapes":
             src = v if isinstance(v, dict) else {}
             v = {s: (src.get(s) if src.get(s) in METHODS[s] else PRESETS["light"][s]) for s in METHODS}
+        elif k == "ai_also":
+            v = [p for p in PLACES if p in v] if isinstance(v, (list, tuple)) else []
+        elif k == "ai_hours":
+            v = {p: v[p].strip() for p in PLACES if isinstance(v.get(p), str) and _HOURS.match(v[p])} if isinstance(v, dict) else {}
         elif k == "ai_quiet_hours":
-            v = v if isinstance(v, str) and re.match(r"^\s*([01]\d|2[0-3]):[0-5]\d\s*-\s*([01]\d|2[0-3]):[0-5]\d\s*$", v) else d
+            v = v if isinstance(v, str) and _HOURS.match(v) else d
         elif k in CHOICES:
             v = v if v in CHOICES[k] else d
         elif isinstance(d, bool):
@@ -149,7 +161,8 @@ def load(refresh=False):
     now = time.time()
     if refresh or _cache["v"] is None or mt != _cache["mt"] or now - _cache["t"] > 10:
         _cache.update(t=now, mt=mt, v=clean(_raw().get(BLOCK)))
-    return dict(_cache["v"], shapes=dict(_cache["v"]["shapes"]))
+    v = _cache["v"]
+    return dict(v, shapes=dict(v["shapes"]), ai_also=list(v["ai_also"]), ai_hours=dict(v["ai_hours"]))
 
 
 def comfyui_url(raw=None):
@@ -172,6 +185,25 @@ def shape_methods(cfg):
 def ai_on(cfg):
     """AI outpaint runs only when a place to run it is set, and never on the Light preset (CPU only)."""
     return cfg["enabled"] and cfg["ai_where"] != "off" and cfg["preset"] != "light"
+
+
+def places(cfg):
+    """Every place that paints AI covers, the main one first. [] when AI is set to off."""
+    if cfg["ai_where"] == "off":
+        return []
+    return [cfg["ai_where"]] + [p for p in cfg.get("ai_also") or [] if p != cfg["ai_where"]]
+
+
+def hours(cfg, place):
+    """When this place may paint: its own hours when several places paint and it has some, else the quiet hours. "" = any time."""
+    own = (cfg.get("ai_hours") or {}).get(place) if len(places(cfg)) > 1 else ""
+    return own or (cfg["ai_quiet_hours"] if cfg["ai_quiet_hours_only"] else "")
+
+
+def for_place(cfg, place):
+    """The settings as one of several places sees them. The cloud never stands in for one of them (lanes.run_all decides that)."""
+    h = hours(cfg, place)
+    return dict(cfg, ai_where=place, ai_cloud_fallback=False, ai_quiet_hours_only=bool(h), ai_quiet_hours=h or cfg["ai_quiet_hours"])
 
 
 def resolve(method, cfg, content="unknown"):

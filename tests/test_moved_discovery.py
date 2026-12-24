@@ -36,8 +36,8 @@ class MovedDiscoveryTest(unittest.TestCase):
                 spec.loader.exec_module(importlib.util.module_from_spec(spec))
 
     def test_old_script_runs_the_module_from_any_folder(self):
-        # run-digest.ps1 runs curator.py and curator_apply.py by full path, run-discovery.ps1 runs discovery.py
-        for old in ("curator_apply.py",):
+        # an old sync.ps1 in a music folder runs discovery.py by its full path
+        for old in ("discovery.py",):
             out = subprocess.run([sys.executable, str(REPO / old), "--help"], cwd=str(REPO / "tests"), capture_output=True,
                                  text=True, timeout=120)
             self.assertEqual(out.returncode, 0, (old, out.stderr[-800:]))

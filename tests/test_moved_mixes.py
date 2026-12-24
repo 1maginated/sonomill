@@ -49,20 +49,24 @@ class MovedMixes(TempCase):
         names = {o: n for o, n in old_files(IMPORTED).items() if have_numpy or o not in NEED_NUMPY}
         (music / "old.py").write_text("import importlib, sys\nsys.path.append(%r)\n" % str(REPO) + "".join(
             "import %s as m\nassert m is importlib.import_module(%r), m\nassert m.__name__ == %r\n" % (o, n, n) for o, n in names.items())
-            + "from mixplan import plan\nprint('ok')\n", encoding="utf-8")
+            + "print('ok')\n", encoding="utf-8")
         r = self.run_py(music / "old.py")
         self.assertEqual((r.returncode, r.stdout.strip()), (0, "ok"), r.stderr[-1500:])
 
     def test_the_stand_in_itself_works_from_the_music_folder(self):
         music = Path(self.t("music"))
         music.mkdir()
-        shutil.copy(REPO / "daily-mixes.py", music / "daily-mixes.py")
+        shutil.copy(REPO / "contrib" / "windows" / "old-name.py", music / "daily-mixes.py")
         (music / "sonomill-home.txt").write_text(str(REPO) + "\n", encoding="utf-8")
         r = self.run_py(music / "daily-mixes.py", "--help")
         self.assertEqual(r.returncode, 0, r.stderr[-1500:])
         self.assertIn("--day-start-hour", r.stdout)
-        r = self.run_py(REPO / "daily-mixes.py", "--help")                       # and from the app folder, as the schedule runs it
-        self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+        shutil.copy(music / "daily-mixes.py", music / "my-mixes.py")
+        r = self.run_py(music / "my-mixes.py")
+        self.assertEqual((r.returncode, "isn't an old Sonomill script name" in r.stderr), (1, True), r.stderr[-800:])
+        (music / "sonomill-home.txt").unlink()
+        r = self.run_py(music / "daily-mixes.py")
+        self.assertEqual((r.returncode, "Put a sonomill-home.txt beside daily-mixes.py" in r.stderr), (1, True), r.stderr[-800:])
 
     def test_the_other_scripts_run_by_name(self):
         for old in ("nsp-pool.py", "brain.py") + (("brain_radio.py",) if importlib.util.find_spec("numpy") else ()):

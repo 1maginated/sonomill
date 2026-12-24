@@ -4,8 +4,8 @@ Switches live in config.json "extras" (or SONO_EXTRAS_<NAME>=1), all off on a ne
 
     "extras": {"tagger": false, "chat": false}
 
-    python models.py list     every extra, whether it is on, and the model it needs
-    python models.py sync     download the models of the extras that are on (the scheduler runs this a minute after start)
+    python -m sonomill.models.extras list     every extra, whether it is on, and the model it needs
+    python -m sonomill.models.extras sync     download the models of the extras that are on (the scheduler runs this a minute after start)
 
 With the light model preset (model_presets.py --apply light) both extras use one 2 B model instead.
 

@@ -19,12 +19,13 @@ LOCAL_TOOLS = HERE / "tools" / "backup"
 def main():
     rows, bad = [], 0
     for line in (HERE / "requirements.txt").read_text(encoding="utf-8").splitlines():
-        m = re.match(r"^([A-Za-z0-9_.\-]+)==(\S+)", line.strip())
+        m = re.match(r"^([A-Za-z0-9_.\-]+)==([^\s;]+)", line.strip())
         if not m: continue
         name, want = m.groups()
         try: have = metadata.version(name)
         except metadata.PackageNotFoundError: have = None
-        ok = have == want
+        # a line with a condition ("; python_version < ...") may be left out by pip on this computer
+        ok = have == want or (have is None and ";" in line.split("#")[0])
         bad += not ok
         rows.append({"kind": "python", "name": name, "want": want, "have": have, "ok": ok})
     for t, args in TOOLS.items():

@@ -254,6 +254,12 @@ with any check still to run on the server named.
     computer and the cloud work on one queue together, each with its own switch, hours and busy check; a song is claimed
     by one lane, so none is painted twice; a slow lane never holds up the others; time left is worked out per lane. Done
     when that works on the server for a few nights and covers-run.py can go. (Should)
+    *Built 24 Dec 2026:* `sonomill/covers/lanes.py` runs one lane per place over one queue. A song is claimed in
+    `<covers>\ai-lanes.json` first, also between two runs; Settings > Covers has "Paint here too, at the same time", hours
+    per place and "Wait while this computer is busy", and shows what each place does and its time per cover. A place that
+    isn't free is looked at again every 5 minutes while it has hours left. Also fixed: a computer that went away during the
+    night used up a try of every song still waiting, and three such nights gave them up. Next **[PC]**: a few nights on the
+    server with the laptop, then remove covers-run.py and the old "Outpaint run" card (`dashboard/panels/covers.py`).
 63. AI services in the order you choose (owner's notes, 20 Dec: "Hosted api key has nothing to test against
     apparently, so is it even being used?"). Today the Hosted AI key is only used when Settings > AI models swaps every
     job over to one hosted service (ai_backend "openai" and ai_url), which is why its Test had nothing to call, and
@@ -748,7 +754,9 @@ with any check still to run on the server named.
          safepath, songkey and sonokeys (#390), then users and ndread. That was the last one: the root holds only entry
          points, stand-ins, config examples and docs. *22 Dec, the owner's word:* the 45 stand-ins nothing starts any more go
          now; the 65 that a Windows script, a schedule, an older script copy, a guide or a server's own script uses by path
-         go after the next stable release (tests/test_root_files.py names each caller). sonopaths.py and setup.py stay in the root, and so do updater.py
+         go after the next stable release (tests/test_root_files.py names each caller). *24 Dec, after 0.4.0:* Sonomill's own
+         Windows scripts start the modules, so 38 of the 65 can go. That waits until the owner's own tasks and scripts name the
+         modules too. 27 have callers an update can't reach. sonopaths.py and setup.py stay in the root, and so do updater.py
          and updatecheck.py on purpose: the updater must be able to start and roll back whatever state the package is in.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
@@ -923,7 +931,8 @@ with any check still to run on the server named.
     with steps counted: docs/designs/easy-links-84.md. One PR each, in this order:
     - 84a. A card that makes one YouTube playlist the inbox: save a song in YouTube, or press Add Song in TikTok, and it
       arrives. Needs a short check on a phone first **[owner]**. (Must)
-    - 84b. Paste a YouTube, Spotify, Apple Music or Shazam link in Find and get the song. (Must)
+    - 84b. Paste a YouTube, Spotify, Apple Music or Shazam link in Find and get the song. **Built** 24 Dec; still to do: try
+      one real link of each kind on a server **[PC]**. (Must)
     - 84c. The listener page installs as an app on Android and shows in its Share menu; needs HTTPS. (Should)
     - 84d. An iPhone Shortcut that does the same; needs somebody with an iPhone. (Should)
     - 84e. The listener page takes browser listens at its own address, so the admin publishes one address.
@@ -939,6 +948,14 @@ with any check still to run on the server named.
     First compare two ways: (a) an optional extra that installs the model's own Python (torch and transformers, a few GB)
     and a nightly step for new songs; (b) the sound data AudioMuse-AI already makes for people who run it. Measure on a
     computer without a graphics card, then build one. Done when a new install with the extra on gets a Radio mix. (Must)
+    *Built 24 Dec 2026, a third way:* `sonomill/audio/sound_data.py` runs the audio half of the same CLAP model as an ONNX
+    file with onnxruntime. Measured on 4 processor cores without a graphics card, with a file of the same shape: 0.5 to
+    0.75 s a song, under 0.6 GB of memory, 66 MB installed plus the 118 MB model. Way (a) installed 5.9 GB on Linux; way (b)
+    needs AudioMuse-AI's own three containers. MERT stays out: it is for non-commercial use only and
+    needs PyTorch. A switch in Settings > AI models; hourly rounds; Discovery's sound check uses it too.
+    Next: **[PC]** try the real model file: `python -m sonomill.audio.sound_data compare` on the server should say about
+    1.00 against the vectors there. Then the talk check's fixed word vectors, made once and shipped, so it works without
+    PyTorch, and the two website guides at the next stable release.
 86. The admin and listener pages, laid out by need (owner, 24 Dec 2026: "place things intentionally in the ui where people
     need them most"; merges after 0.4.0). Settings has its own item, 78. The research, the pages one by one and before and
     after pictures: docs/designs/layout-by-need-86.md. One PR each:

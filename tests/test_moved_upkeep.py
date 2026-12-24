@@ -39,9 +39,9 @@ class MovedUpkeep(TempCase):
         self.assertEqual((r.returncode, r.stdout.strip()), (0, "ok"), r.stderr[-1500:])
 
     def test_run_by_name_from_any_folder(self):
-        r = self.run_py(REPO / "gap-notice.py", "--help")
+        r = self.run_py(REPO / "runlog.py", "--help")
         self.assertEqual((r.returncode, "usage:" in r.stdout), (0, True), r.stderr[-800:])
-        r = self.run_py(REPO / "funnelstat.py", "--json")                           # how boot-check.ps1 reads it
+        r = self.run_py("-m", "sonomill.ops.funnelstat", "--json", cwd=REPO)   # how boot-check.ps1 reads it
         self.assertIsInstance(json.loads(r.stdout.strip().splitlines()[-1]), dict, r.stderr[-800:])
 
     def test_the_app_folder_is_found_through_the_import_path(self):

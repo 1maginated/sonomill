@@ -267,10 +267,12 @@ class RepoFilesTest(unittest.TestCase):
     def test_pyproject_pins_match_requirements(self):
         req = {}
         for line in (REPO / "requirements.txt").read_text(encoding="utf-8").splitlines():
-            m = re.match(r"^([A-Za-z0-9_.\-]+)==(\S+)", line.strip())
+            m = re.match(r"^([A-Za-z0-9_.\-]+)==(.+)", line.split("#")[0].strip())
             if m:
                 req[m.group(1).lower()] = m.group(2)
-        py = dict((a.lower(), b) for a, b in re.findall(r'"([A-Za-z0-9_.\-]+)==([^"]+)"', (REPO / "pyproject.toml").read_text()))
+        text = (REPO / "pyproject.toml").read_text()        # 'single quotes' around a pin with a condition
+        py = dict((a.lower(), b) for a, b in re.findall(r'"([A-Za-z0-9_.\-]+)==([^"]+)"', text)
+                  + re.findall(r"'([A-Za-z0-9_.\-]+)==([^']+)'", text))
         self.assertEqual(req, py)
 
     def test_the_windows_steps_install_git_before_pipx_needs_it(self):

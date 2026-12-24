@@ -10,6 +10,7 @@ Everything shows on the listener page's **Admin > System** tab. With alerts set 
 | Machine | CPU and RAM (alert after 5 minutes over 90%), free disk space, unexpected restarts | System > Health and Machines |
 | Docker | Every container has a health check (`docker compose ps` shows "healthy"). `restart: unless-stopped` restarts a container that crashes, and the dashboard flags any that is unhealthy or stopped. | System > Machines, `docker compose ps` |
 | Sonomill | The scheduler writes a heartbeat; every job's last result is checked; the listen receiver and Now Playing poll must be alive | System > Jobs, System > Backups (Safety checks) |
+| Your own jobs | A scheduled job on this computer needs a file that is gone, even when the job reports success ("missing job files", [below](#a-job-that-needs-a-file-that-is-gone)) | System > Health |
 | Navidrome and data | Navidrome answers; its nightly database backup is under 26 hours old; Sonomill's own backup ran and passed ([BACKUPS.md](BACKUPS.md)) | System > Backups |
 
 Run the same checks by hand at any time; nothing is changed:
@@ -42,6 +43,29 @@ Change the floors, or switch the guard off, in `users.json`:
 ```
 
 The older `"min_free_gb"` setting still works and sets the library's second floor.
+
+## A job that needs a file that is gone
+
+A server can have jobs of its own next to Sonomill's: a Windows scheduled task, or an entry in `extra_jobs` in
+`schedule.json`. When such a job starts or imports one of Sonomill's old script files and an update removes that file, the job
+stops working. Task Scheduler may still show success, because a script often ends normally after a step in it failed.
+
+The check "missing job files" (24 Dec 2026) reads the scripts your enabled jobs start and names each file that isn't there. It
+also says what to write instead. Two examples:
+
+| In your script | Write |
+|---|---|
+| the path of an old file, such as `C:\navidrome\digest.py`, after `python` | `-m sonomill.listening.digest` in its place, with the app folder as the working folder ("Start in" of the task) |
+| `import durable` | `from sonomill.core import durable`, with the app folder on Python's path |
+
+To see the full paths, run `python -m sonomill.ops.lost_files` in the app folder. If the job isn't needed any more, disable it:
+only enabled jobs are read.
+
+The updater looks at the same thing before it installs a version. When your jobs use files that the new version removes, it
+doesn't install by itself. You get one message, and Settings > Updates names the jobs. Change them, or press **Install anyway**.
+`python -m sonomill.ops.lost_files v0.4.1` shows the same for a release you name, once `git fetch --tags` has fetched it.
+
+What it can't see: tasks only an administrator may read, and a path your script puts together in a way it can't work out.
 
 ## Getting alerts on your phone
 

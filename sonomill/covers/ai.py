@@ -9,7 +9,7 @@ and marked in a mask. ComfyUI paints the masked part. The result goes to <covers
 
 Admin settings (cover_settings.py): ai_where off | local (ComfyUI on this computer, http://127.0.0.1:8188) | remote
 (config.json "comfyui_url", else the laptop's ComfyUI) | cloud (a hosted service with the owner's key, sonomill/covers/cloud.py;
-ai_cloud_fallback also uses it on a night ComfyUI doesn't answer); ai_per_night; ai_cloud_per_day; ai_quiet_hours_only with
+ai_cloud_fallback also uses it on a night ComfyUI doesn't answer); ai_also, more places at the same time (lanes.py); ai_per_night; ai_cloud_per_day; ai_quiet_hours_only with
 ai_quiet_hours "01:00-07:00".
 With AI off, or on the Light preset, `run` does nothing.
 
@@ -482,10 +482,14 @@ def _cloud(cloud):
     return cloud if cloud is not None else C.Cloudflare()
 
 
-def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=None, cloud=None):
+def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=None, cloud=None, place=None, night=None):
+    """The nightly job. place, night: set by lanes.run_all, which calls this once for every place that paints together."""
+    from sonomill.covers import lanes
     cfg = S.load(True)
+    if place:
+        cfg = S.for_place(cfg, place)
     covers = covers_dir(covers)
-    if not dry:
+    if not dry and not place:
         try:
             adopt_outside(covers, log)                  # 62: before anything is painted, so none is painted twice
         except Exception as e:
@@ -493,7 +497,10 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
     if not S.ai_on(cfg):
         log("AI outpaint is off (preset %s, where %s): nothing to do" % (cfg["preset"], cfg["ai_where"]))
         return {"done": 0, "skipped": "ai off"}
-    if cfg["ai_quiet_hours_only"] and not in_window(cfg.get("ai_quiet_hours", "01:00-07:00"), now):
+    together = not place and len(lanes.places(cfg)) > 1
+    if together and not dry and queue(covers):
+        return lanes.run_all(covers, cfg, min(limit or 10 ** 9, cfg["ai_per_night"] or 10 ** 9), log, now, comfy, lib, cloud)
+    if not together and cfg["ai_quiet_hours_only"] and not in_window(cfg.get("ai_quiet_hours", "01:00-07:00"), now):
         log("outside the quiet hours %s: nothing started" % cfg.get("ai_quiet_hours"))
         return {"done": 0, "skipped": "not quiet hours"}
     todo = queue(covers)
@@ -534,6 +541,11 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
         todo = todo[:left]
     st = load_state(covers)
     done = failed = 0
+    # every song is claimed first, so nothing else paints it meanwhile, here or in another run (lanes.py)
+    night = night or lanes.Night(covers, len(todo))
+    todo = night.songs(
+        "cloud" if service is not None else cfg["ai_where"], len(todo), None if service is not None else comfy.alive,
+        (lambda: lanes.busy_here(comfy)) if cfg["ai_where"] == "local" and cfg["ai_local_busy"] and service is None else None, log)
     try:
         for row in todo:
             if cfg["ai_quiet_hours_only"] and not in_window(cfg.get("ai_quiet_hours", "01:00-07:00"), now):
@@ -571,6 +583,9 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
                 failed += 1
                 log("cover %s: failed (%s)" % (vid, e))
     finally:
+        todo.close()
+        if not place:
+            night.end()
         if cfg["ai_where"] == "remote" and service is None:
             _unload(url, log)
     return {"done": done, "failed": failed}

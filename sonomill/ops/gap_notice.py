@@ -10,9 +10,9 @@ how the 20 Nov outage (Docker Desktop down 00:28 to 14:55) went unreported. Each
 READ-ONLY apart from its own outputs:  digest\gap-notice.json  and  digest\gap-notice.md
 Nothing is changed in Navidrome, music files or the other digest files. Safe to run every night.
 
-  python gap-notice.py                 look for gaps, write the notice files
-  python gap-notice.py --hours 6       change the threshold (default 4)
-  python gap-notice.py --handled 2026-11-20T00:00 2026-11-22T00:00 "screenshot matched"
+  python -m sonomill.ops.gap_notice                 look for gaps, write the notice files
+  python -m sonomill.ops.gap_notice --hours 6       change the threshold (default 4)
+  python -m sonomill.ops.gap_notice --handled 2026-11-20T00:00 2026-11-22T00:00 "screenshot matched"
                                        record a gap as dealt with so it stops being reported
 
 Gaps already handled: 3 to 14 Nov 2026 (listening-gap-ampsonic-2026-11.json, gapplays.py). They are pre-seeded below.
@@ -152,7 +152,7 @@ def main():
             recover = True
         lines += ["", "What to do: open AmpSonic's statistics screen and screenshot it, then ask for the gap match (listening-gap-match.py and gapplays.py)."
                   if recover else "What to do: plays made offline in these windows are lost unless the player app uploads them later; nothing to run.",
-                  "When done: python C:\\navidrome\\gap-notice.py --handled FROM TO \"note\""]
+                  "When done: python -m sonomill.ops.gap_notice --handled FROM TO \"note\""]
     else:
         lines.append("No new gaps. Nothing to do.")
     if res["gaps_handled"]:
