@@ -35,7 +35,7 @@ SCREEN_ROW = {
     "settings/covers": "covers", "settings/lyrics": "lyrics", "settings/worker": "ai", "settings/schedule": "system", "settings/storage": "storage",
     "settings/connect": "connections", "settings/alerts": "notifications", "settings/keys": "services", "settings/updates": "system",
     "settings/startup": "system", "settings/server": "system", "settings/navidrome": "navidrome", "settings/models": "ai", "settings/config": "appearance",
-    "settings/setup": "system", "settings/sources": "sources", "settings/mixes": "mixes", "settings/people": "people", "settings/security": "security", "listeners/people": "people", "listeners/add": "people",
+    "settings/setup": "system", "settings/library": "library", "settings/sources": "sources", "settings/mixes": "mixes", "settings/people": "people", "settings/security": "security", "listeners/people": "people", "listeners/add": "people",
     "listeners/collections": "people", "library/tagging": "mixes", "library/names": "library",
     "library/follow": "sources", "library/tags": "mixes", "library/playlist": "mixes", "system/machines": "system", "system/backups": "storage",
     "system/ask": "ai", "settings/access": "system", "settings/modules": "system", "library/health": "library",
@@ -60,7 +60,7 @@ SCREEN_PART = {"settings/covers": "New covers", "settings/lyrics": "Lyrics", "se
                "settings/setup": "Setup guide", "listeners/people": "People", "listeners/add": "People", "listeners/collections": "Shared collections",
                "settings/security": "Who gets in", "library/names": "Your own files", "library/tagging": "Your own files", "library/follow": "Following and Lidarr",
                "library/tags": "Activity tags", "system/machines": "Worker", "system/backups": "Backups", "system/ask": "Ask box",
-               "settings/access": "About", "settings/modules": "Data sources", "library/health": "Your own files"}
+               "settings/access": "About", "settings/modules": "Data sources", "library/health": "Your own files", "settings/library": "Navidrome's libraries"}
 
 # rarely used: folded away at the end of a row's page. A key, or the start of one ending in "."
 ADVANCED = (

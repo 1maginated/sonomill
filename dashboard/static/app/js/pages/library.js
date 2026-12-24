@@ -295,7 +295,7 @@ export function mount(root, ctx) {
   // 30 Nov 2026 (section B #18): the describe-a-playlist box lives in its own module (pages/playlistbox.js, panels\\playlistbox.py)
   if (ctx.tab === 'playlist') { let d = null, dead = false; import('./playlistbox.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   // 9 Dec 2026 (roadmap item 12): admin-made activity tags (pages/activitytags.js, panels\\activity.py)
-  if (ctx.tab === 'health') { let d = null, dead = false; import('./libraryhealth.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
+  if (ctx.tab === 'health') { let d = null, dead = false; Promise.all([import('./libraryhealth.js'), import('./missingfiles.js')]).then(([m, gone]) => { if (dead) return; root.innerHTML = '<div class="kx"><div></div><div></div></div>'; const [a, b] = root.firstChild.children, off = [m.mount(a, ctx), gone.mount(b)]; d = () => off.forEach(f => f && f()); }); return () => { dead = true; if (d) d(); }; }
   if (ctx.tab === 'names') { let d = null, dead = false; import('./tidynames.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   if (ctx.tab === 'follow') { let d = null, dead = false; import('./following.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }
   if (ctx.tab === 'recognise') { let d = null, dead = false; import('./recognise.js').then(m => { if (!dead) d = m.mount(root, ctx); }); return () => { dead = true; if (d) d(); }; }

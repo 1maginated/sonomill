@@ -14,7 +14,7 @@ Login: the same admin login the brain uses (ND_USER/ND_PASS or navidrome-login.k
 that holds a password or token. Writes only playlist ownership/visibility, and only with --apply.
 """
 import sonomill.accounts  # noqa: F401,E402  (puts the app folder on the import path)
-import argparse, json, os, sys, threading, time, urllib.error, urllib.request
+import argparse, json, os, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 import sonopaths
@@ -114,6 +114,27 @@ class NativeAPI:
     def config(self):
         """Navidrome's own settings (GET /api/config), read only. 404 when DevUIShowConfig is off. Admin only."""
         return self._raw("GET", "/api/config")
+
+    def libraries(self):
+        return self._raw("GET", "/api/library?_end=1000")
+
+    def save_library(self, lib_id, record):
+        """PUT the whole record: Navidrome checks the name and the path of what it is sent. Admin only."""
+        return self._raw("PUT", "/api/library/%d" % lib_id, record)
+
+    def add_library(self, record):
+        return self._raw("POST", "/api/library", record)
+
+    def forget_missing(self, ids):
+        """Take missing files out of Navidrome. Without any id Navidrome takes out all of them, so an empty list is refused."""
+        if not ids:
+            raise ValueError("no ids")
+        return self._raw("DELETE", "/api/missing?" + urllib.parse.urlencode([("id", i) for i in ids]))
+
+    def subsonic(self, endpoint, **params):
+        """A call the way apps make it, for what only they can do (startScan, getScanStatus)."""
+        from sonomill.discovery.recommend_apply import ND
+        return ND(self.url, *self._cred).call(endpoint, **params)
 
     def set_owner(self, pid, owner_id, public=False):
         """Give playlist `pid` to Navidrome user `owner_id` (and set its visibility). Admin only."""
