@@ -73,7 +73,7 @@ export function watchHtml(list) {
       <p class="sx-foot">Port ${esc(w.port)}${w.host === '127.0.0.1' ? ' on this computer' : ` on ${esc(w.host)}`}. ${STOPS[w.level]}.</p></div>
     <button type="button" class="btn sm" data-unwatch="${i}" aria-label="Take out ${esc(w.name)}">Take out</button></li>`).join('');
   return `${rows ? `<ul class="al-list">${rows}</ul>` : '<p class="sx-foot">Nothing yet. Navidrome, this dashboard and the AI server are always looked after.</p>'}
-    <form class="lx pp" data-watch autocomplete="off"><div class="lx-nums">
+    <form class="lx pp lx-gap" data-watch autocomplete="off"><div class="lx-nums">
       <label class="lx-num" for="al-w-name"><span><b>Name</b></span><input class="inp plain" id="al-w-name" name="name" maxlength="40" placeholder="Lidarr"></label>
       <label class="lx-num" for="al-w-port"><span><b>Port</b></span><input class="inp plain" id="al-w-port" name="port" inputmode="numeric" maxlength="5" placeholder="8686"></label>
       <label class="lx-num" for="al-w-host"><span><b>Computer</b><small>Empty: this one.</small></span><input class="inp plain" id="al-w-host" name="host" maxlength="253" spellcheck="false" autocapitalize="off" placeholder="192.168.1.20"></label>
@@ -83,12 +83,12 @@ export function watchHtml(list) {
 
 export function mount(root) {
   let alive = true, watched = [];
-  root.innerHTML = `<section class="card" aria-labelledby="al-t"><div class="chead"><span class="ico">${icon('bell')}</span><div class="ct">
+  root.innerHTML = `<div class="kx"><section class="card" aria-labelledby="al-t"><div class="chead"><span class="ico">${icon('bell')}</span><div class="ct">
       <h3 id="al-t">Alerts</h3><div class="sum">Which problems reach your phone, and how often you're reminded.</div></div></div>
     <div id="al-body"><p class="calm">Loading…</p></div></section>
     <section class="card" aria-labelledby="al-wt"><div class="chead"><span class="ico">${icon('gauge')}</span><div class="ct">
       <h3 id="al-wt">Other services to watch</h3><div class="sum">Anything else with a port, shown on System, Health.</div></div></div>
-    <div id="al-watch"></div></section>`;
+    <div id="al-watch"></div></section></div>`;
   const body = root.querySelector('#al-body');
 
   const drawWatch = d => { watched = d.watch || []; root.querySelector('#al-watch').innerHTML = watchHtml(watched); };
