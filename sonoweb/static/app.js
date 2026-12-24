@@ -503,7 +503,7 @@ function loadMe() {
   $("#meAvatar").textContent = String(ME.user.name || "?").trim().charAt(0).toUpperCase();
   $("#meRole").textContent = { admin: "Admin", trusted: "Trusted listener", user: "Listener" }[ME.user.role] +
     (ME.user.listener ? "" : ". " + (ME.listener_note || "Your login isn't set up as a Sonomill listener yet.") + " Search and requests are off until then.");
-  $("#redo").hidden = $("#reset").hidden = !ME.user.listener;
+  $("#startPicks").hidden = !ME.user.listener;
   if (!ME.user.listener && window.SonoLook) {      // PRE-08: no Home data to wait for; the Appearance card still works
     $("#youBody").innerHTML = '<section class="glass thick panel" id="lookCard"></section><section id="pwCard"></section>';
     window.SonoLook.render($("#lookCard"));
@@ -511,7 +511,11 @@ function loadMe() {
   }
 }
 $("#redo").onclick = () => onbStart();
-$("#reset").onclick = async () => { try { const r = await api("/api/onboarding/reset", {}); $("#meMsg").textContent = r.message; } catch (e) { $("#meMsg").textContent = e.message; } };
+// 24 Dec 2026: asks first (it deletes the picks at once and can't be undone), and answers where the button is
+$("#reset").onclick = async () => {
+  if (!window.confirm("Clear your starting picks? Your mixes stop using them. This can't be undone, but you can pick again.")) return;
+  try { const r = await api("/api/onboarding/reset", {}); toast(r.message); } catch (e) { toast(e.message); }
+};
 // 10 Dec 2026: signing out puts back the plain look and reloads, which drops everything kept in memory for this listener
 $("#logout").onclick = async () => { await api("/api/logout", {}).catch(() => {}); ME = null; if (window.SonoLook) window.SonoLook.use(""); location.reload(); };
 
