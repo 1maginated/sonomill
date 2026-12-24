@@ -192,7 +192,7 @@ Found by checking each key in `config.example.json` against the dashboard's pane
 - **Its admin pages** (users, libraries, players, radios, share links, missing files, plugins) work through the same
   interface its own website uses. Sonomill already signs in there with its service account (`sonomill/accounts`,
   `sonomill/ops/bridge.py`) to make accounts, set passwords and connect the plugin.
-- **Its server settings** can be read by an admin at `/api/config`. That answer depends on Navidrome's `DevUIShowConfig`,
+- **Its server settings** can be read by an admin at `/api/config/` (with the slash). That answer depends on Navidrome's `DevUIShowConfig`,
   which is on by default in 0.65.0 and 0.66.0. No address changes them: they come from environment variables or its
   settings file, and are read once, when it starts.
 - **A useful detail for Docker:** Navidrome's image also reads `navidrome.toml` in its data folder. So on a server where
