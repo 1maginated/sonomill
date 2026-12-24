@@ -106,9 +106,12 @@ def _grow(jx, ys, l, t, r, b):
 
 
 def words(img):
-    """Boxes of the lettering in the picture, or [] where the text detector isn't installed."""
+    """Boxes of the lettering in the picture, or [] where the text detector isn't there. Painting a cover never downloads it;
+    the router does that for new songs."""
     try:
         from sonomill.covers import text
+        if text._model is None and text.resolve_model(allow_download=False) is None:
+            return []
         return text.text_boxes(img) or []
     except Exception:
         return []

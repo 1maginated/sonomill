@@ -22,6 +22,7 @@ from sonomill.covers import settings as S  # noqa: E402
 from sonomill.covers import vision as CV  # noqa: E402
 from sonomill.worker import free as worker_free  # noqa: E402
 
+real_words = P.words                           # Base replaces it, so no test depends on the text detector
 NIGHT = datetime(2026, 12, 23, 2, 0)
 BOX = (0, 224, 1024, 800)                      # a 16:9 picture on the square canvas
 KEPT = (0, 224 + Z.THIN, 1024, 800 - Z.THIN)   # all of it that mend() never touches
@@ -390,6 +391,15 @@ class PanelTest(Base):
             self.near(P.find(img), (380, 90, 900, 640))
         with mock.patch.object(P, "words", lambda _img: [(40, 300, 260, 90)]):           # nor the blurred copy of one
             self.near(P.find(on_blur((380, 90, 900, 640))), (380, 90, 900, 640))
+
+    def test_looking_for_words_downloads_nothing(self):
+        from sonomill.covers import text as T
+        with mock.patch.object(T, "_model", None), mock.patch.object(T, "_tried", False), \
+                mock.patch.object(T, "cv2", object()), mock.patch.object(T, "resolve_model", return_value=None) as asked:
+            self.assertEqual(real_words(scene(320, 180)), [])
+            self.assertEqual([c.kwargs for c in asked.call_args_list], [{"allow_download": False}])
+        with mock.patch.object(T, "_model", object()), mock.patch.object(T, "text_boxes", return_value=[(1, 2, 3, 4)]):
+            self.assertEqual(real_words(scene(320, 180)), [(1, 2, 3, 4)])
 
     def test_a_line_across_the_panel_is_not_its_top(self):
         for y in (110, 200):                                                 # like the bottom of a title inside the panel
