@@ -50,7 +50,7 @@ NO_SCREEN = {
     "backup.timeout_s": _TUNING,
 }
 
-CONFIG_FILE = ("settings/server", ("#server-config-json",))      # settings only the configuration file has, until 78e and 78f
+CONFIG_FILE = ("settings/server", ("#server-config-json",))      # what stays in the configuration file on purpose: folders and a program
 STYLE = {"light": "Light", "balanced": "Balanced", "best": "Best", "custom": "Custom"}
 PLACES = {"off": "Off", "local": "This computer", "remote": "Another computer", "cloud": "Cloud", "server": "This computer"}
 
@@ -86,6 +86,7 @@ _at("settings/covers",
     ("covers.ai_model", "AI cover model", ("#cs-model", "AI outpaint"), "flux sdxl outpaint", {"flux2_klein_4b": "FLUX.2 klein", "sdxl_controlnet": "SDXL"}),
     ("covers.ai_edge", "Where the art meets the new edges", ("#cs-edge", "AI outpaint"), "seam line blend repaint ai covers",
      {"repaint": "Repaint", "keep_original": "Keep the original", "blend": "Blend"}),
+    ("config.comfyui_url", "ComfyUI address", ("#cs-comfy", "AI outpaint"), "ai covers outpaint url another computer laptop", "empty"),
     ("covers.ai_live_action", "AI covers for live action", ("#cs-live", "AI outpaint"), "people faces real photo"),
     ("covers.ai_per_night", "Most AI covers a night", ("#cs-night", "AI outpaint"), "limit cap outpaint how many"),
     ("covers.ai_cloud_per_day", "Most cloud covers a day", ("#cs-cloudday", "AI outpaint"), "cloudflare limit cap free allowance"),
@@ -170,6 +171,7 @@ _at("settings/alerts",
      {"warn": "Every problem", "bad": "Only serious ones"}),
     ("alerts.repeat_hours", "Remind me every", "#al-rep", "notifications alerts repeat again nag", "hours"),
     ("alerts.checks", "Alerts for one check", (".al-name", "#al-min"), "notifications mute silence stop one backup disk discovery youtube plugin off"),
+    ("config.health_services", "Other services to watch", "#al-w-name", "health check port monitor uptime lidarr add", "count"),
     ("", "Send a test alert", ("Send a test", "Phone alerts (ntfy)"), "notifications ntfy try phone"))
 _at("settings/keys",
     ("keys.lidarr_url", "Lidarr address", "#kx-lidarr_url", "lidarr url albums download arr"),
@@ -236,7 +238,16 @@ _at("settings/models",
     ("config.model_preset", "AI model preset", ("#sx-md-set", "Model preset"), "standard light models memory ram vram small", {"standard": "Standard", "light": "Light"}),
     ("", "AI services", "#sx-md-ai", "lm studio ollama hosted gemini openai openrouter freellm add key"),
     ("", "Which AI service goes first", "#sx-md-order", "order priority fallback hosted local per job"),
-    ("sound_data.on", "Listen to my songs", ("#md-sound-on", "#sx-md-sound"), "sound data analyse similar songs clap embedding sounds alike"))
+    ("sound_data.on", "Listen to my songs", ("#md-sound-on", "#sx-md-sound"), "sound data analyse similar songs clap embedding sounds alike"),
+    ("assistant.enabled", "Ask box answers questions", "#mo-assistant-enabled", "ai question chat assistant switch"),
+    ("assistant.wake", "Start the Ask box's model when needed", "#mo-assistant-wake", "ai question assistant lm studio open load"),
+    ("assistant.model", "Ask box model", "#mo-assistant-model", "ai question chat assistant", "empty"),
+    ("assistant.wake_idle_min", "Unload the Ask box's model after", "#mo-assistant-wake_idle_min", "ai assistant idle memory", "minutes"),
+    ("config.cover_vision_model", "Cover review model", "#mo-cover_vision_model", "vision ai covers look check", "empty"),
+    ("playlistbox.model", "Playlist box model", "#mo-playlist_box-model", "ai lm studio ollama"),
+    ("playlistbox.model_url", "Playlist box model address", "#mo-playlist_box-model_url", "ai url lm studio ollama"),
+    ("playlistbox.big_model", "Playlist box, bigger model", "#mo-playlist_box-big_model", "ai lm studio ollama worker laptop"),
+    ("playlistbox.big_model_url", "Playlist box, address of the bigger model", "#mo-playlist_box-big_model_url", "ai url lm studio ollama worker laptop"))
 # Appearance is saved in the browser (store.js prefs), so the page reads the value: "look.<name>"
 _at("settings/config",
     ("look.theme", "Theme", "#ui-theme", "dark mode light mode night colour color look", {"system": "System", "light": "Light", "dark": "Dark"}),
@@ -272,6 +283,8 @@ _at("settings/people",
     ("requests.albums", "Whole albums in requests", "#rq-requests-albums", _REQ + " musicbrainz"),
     ("requests.grow_enabled", "Nightly new songs", "#rq-requests-grow_enabled", _REQ + " grow library automatic"),
     ("requests.grow_per_night", "Nightly new songs per person", "#rq-requests-grow_per_night", _REQ + " grow library how many"),
+    ("requests.grow_per_night_new", "Nightly new songs in somebody's first days", "#rq-requests-grow_per_night_new", _REQ + " grow new person how many"),
+    ("requests.grow_needs_approval", "Nightly new songs wait for your OK", "#rq-requests-grow_needs_approval", _REQ + " grow approve approval"),
     ("requests.trusted", "People whose requests skip approval", "#rq-requests-trusted", _REQ + " trusted approve"),
     ("requests.banned", "People who can't request", "#rq-requests-banned", _REQ + " blocked users ban"),
     ("requests.blocked_terms", "Blocked words in requests", "#rq-requests-blocked_terms", _REQ + " filter ban explicit"),
@@ -338,22 +351,9 @@ _at("system/machines", ("", "Restart Sonomill", "#sx-rst", "reboot stop turn off
 _at("system/backups", ("", "See the last backup", "#sx-sono", "backup restore when size snapshots"),
     ("", "How to restore a backup", "#sx-restore", "recover disaster lost broken"))
 _at("system/ask", ("", "Ask box", "#sx-ask", "ask ai question chat assistant server"))
-_file(("requests.grow_needs_approval", "Nightly new songs need approval", "requests listeners grow approve"),
-      ("requests.grow_per_night_new", "Nightly new songs for a new person", "requests listeners grow how many first days"),
-      ("sources.quarantine", "Folder where new songs wait", "quarantine incoming soundcloud bandcamp", "empty"),
+_file(("sources.quarantine", "Folder where new songs wait", "quarantine incoming soundcloud bandcamp", "empty"),
       ("sources.promote_to", "Folder for songs added from SoundCloud and Bandcamp", "promote library", "empty"),
-      ("sources.bandcampsync", "bandcampsync program", "bandcamp purchases tool", "empty"),
-      ("config.health_services", "Other services to watch", "health check url uptime monitor", "count"),
-      ("assistant.enabled", "Ask box switch", "ai question chat assistant"),
-      ("assistant.model", "Ask box model", "ai question chat assistant", "empty"),
-      ("assistant.wake", "Ask box wakes the Worker", "laptop ai question assistant"),
-      ("assistant.wake_idle_min", "Ask box: let the Worker sleep after", "laptop ai assistant idle", "minutes"),
-      ("config.comfyui_url", "ComfyUI address", "ai covers outpaint url laptop", "empty"),
-      ("config.cover_vision_model", "Cover review model", "vision ai covers look", "empty"),
-      ("playlistbox.model_url", "Playlist box: model address", "ai url lm studio ollama", "empty"),
-      ("playlistbox.model", "Playlist box: model", "ai lm studio ollama", "empty"),
-      ("playlistbox.big_model_url", "Playlist box: big model address", "ai url lm studio ollama", "empty"),
-      ("playlistbox.big_model", "Playlist box: big model", "ai lm studio ollama", "empty"))
+      ("sources.bandcampsync", "bandcampsync program", "bandcamp purchases tool", "empty"))
 
 
 # ---- reading values ----------------------------------------------------------------------------------------------------

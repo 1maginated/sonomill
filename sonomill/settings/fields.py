@@ -20,6 +20,7 @@ class Field:
     lo: int = 0
     hi: int = 0
     longest: int = 200          # for text
+    check: object = None        # for text: a function that returns the value to keep, or raises ValueError with the reason
 
 
 def _put(raw, key, v):
@@ -81,7 +82,7 @@ class Fields:
         if f.kind == "text":
             if not isinstance(v, str) or len(v.strip()) > f.longest or any(ord(c) < 32 or c in "<>" for c in v.strip()):
                 raise ValueError("%s: at most %d ordinary characters." % (f.name[:1].upper() + f.name[1:], f.longest))
-            return v.strip()
+            return f.check(v.strip()) if f.check else v.strip()
         if not isinstance(v, str) or v not in f.kind:
             raise ValueError("Pick one of the choices for %s." % f.name)
         return v

@@ -13,7 +13,7 @@ Two rules came with it:
   ([design-system/DESIGN.md](../../design-system/DESIGN.md)), with the current admin theme. Nothing here recolours
   anything or copies an Apple or Google control.
 
-78a to 78e are built: the owner saw the menu on 24 Dec and said yes, and it is the Settings page now.
+78a to 78f are built: the owner saw the menu on 24 Dec and said yes, and it is the Settings page now.
 
 **Checked against:** Sonomill `main` at `57304c7`; Navidrome 0.65.0 (what our Docker file runs) and 0.66.0 (the newest
 tag), read from their source. Nothing was tried against a running Navidrome; each step says what still has to be.
@@ -335,7 +335,7 @@ One pull request each, in this order, from `main` after the one before it is mer
 | **78c** (built 24 Dec) | The switch: the new menu is Settings. Its rows replace the 18 tabs, and All settings goes | Every old address still opens the right place (tested), and nothing is more than two taps from the menu |
 | **78d** (built 24 Dec) | People, and Sign-in and security: limits, access and two-step gathered from Listeners and Connections | Listeners > Requests is only the waiting list, and each setting has one home |
 | **78e** (built 24 Dec) | Music sources: SoundCloud, Bandcamp, sound format and the sign-ins get a screen | No everyday source setting needs `config.json` |
-| **78f** | Mixes and Discovery, and the last `config.json`-only settings | Only paths and tuning values are left in the file |
+| **78f** (built 24 Dec) | Mixes and Discovery, and the last `config.json`-only settings | Only paths and tuning values are left in the file |
 | **78g** | The Navidrome page: address, links, server settings list, the Needed warnings | Every Link row opens the right page on Docker, on a sub-path and through Tailscale **[PC]** |
 | **78h** | Library: Navidrome's libraries, scan now, missing files | A scan can be started and followed, and listener folders are locked |
 | **78i** | People: name, email, admin, and each person's apps and devices | A phone's bitrate can be changed, and the last admin can't be removed |

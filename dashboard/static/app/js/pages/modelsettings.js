@@ -9,6 +9,8 @@ import { getJSON, post } from '../api.js';
 import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { section, bodyOf, subOf, waiting, tickWaits, unavailable } from '../ui/sections.js';
+import { ask, whyNot } from './listenershared.js';
+import { fieldsHtml, readFields } from './settingfields.js';
 
 const URL_ACT = '/api/action/model_presets/apply';
 const AI_ACT = a => `/api/action/ai_services/${a}`;
@@ -120,6 +122,23 @@ function soundHtml(s) {
       <small>Runs on this computer's processor, no graphics card needed. Downloads a 118 MB model once. Your music files are only read, and nothing is sent anywhere.</small></span></label>${now}${bad}`;
 }
 
+// 24 Dec 2026 (roadmap 78f): the Ask box and the models of single jobs, which only config.json had; panels\ai_helpers.py
+const HELP = {
+  'assistant.enabled': ['Answer questions', 'On <a href="#/system/ask">System, Ask</a>. It reads this dashboard and changes nothing.'],
+  'assistant.wake': ['Start its model when needed', "Opens LM Studio on this computer when it isn't running."],
+  'assistant.model': ['Model', 'Empty: the usual one.'],
+  'assistant.wake_idle_min': ['Unload it after', 'Minutes without a question, 5 to 1440.'],
+  'cover_vision_model': ['Cover review', 'Looks at AI covers. Empty: the usual big model.'],
+  'playlist_box.model': ['Playlist box', 'Turns what somebody types into a playlist.'],
+  'playlist_box.model_url': ['Playlist box, address', 'Where that model runs.'],
+  'playlist_box.big_model': ['Playlist box, bigger model', 'For names of games and shows, when that is picked on <a href="#/library/playlist">Playlist box</a>.'],
+  'playlist_box.big_model_url': ['Playlist box, address of the bigger model', 'Usually the Worker.'],
+};
+const HELPERS = { ask: ['assistant.enabled', 'assistant.wake', 'assistant.model', 'assistant.wake_idle_min'],
+  jobs: ['cover_vision_model', 'playlist_box.model', 'playlist_box.model_url', 'playlist_box.big_model', 'playlist_box.big_model_url'] };
+export const helperHtml = (id, d) => `<div class="lx pp">${fieldsHtml(HELPERS[id], d, { text: HELP, prefix: 'mo-' })}
+  <div class="lx-btns"><button type="button" class="btn pri" data-helper="${id}">Save settings</button></div></div>`;
+
 export function mount(root) {
   root.innerHTML = `<div class="cs up md sys-grid duo">
     ${section({ id: 'md-ai', ic: 'sparkles', title: 'AI services', sub: '', cls: 'full', body: waiting('Loading') })}
@@ -127,6 +146,8 @@ export function mount(root) {
     ${section({ id: 'md-sound', ic: 'music', title: 'Sound data', sub: '', cls: 'full', body: waiting('Loading') })}
     ${section({ id: 'md-pc', ic: 'cpu', title: 'This computer', sub: '', body: waiting('Checking this computer') })}
     ${section({ id: 'md-set', ic: 'sparkles', title: 'Model preset', sub: 'asks before it changes anything', body: waiting('Loading') })}
+    ${section({ id: 'md-ask', ic: 'bot', title: 'Ask box', sub: 'questions about this server, answered by a model', cls: 'full', body: waiting('Loading') })}
+    ${section({ id: 'md-jobs', ic: 'cpu', title: 'Models for single jobs', sub: 'only when a job should use another one than usual', cls: 'full', body: waiting('Loading') })}
   </div>`;
   tickWaits(root);
   let d = null, gone = false, busy = false, ai = null;
@@ -184,6 +205,18 @@ export function mount(root) {
       toast(r.message || 'Saved'); drawSound(r.data);
     } catch (e) { toast('Not changed: ' + ((e.data && e.data.error) || e.message || e)); loadSound(); }
   };
+  const loadHelpers = () => getJSON('/api/panel/ai_helpers?fresh=1').then(r => {
+    if (gone) return;
+    if (!r.data) throw new Error(r.summary || 'no data');
+    Object.keys(HELPERS).forEach(id => { bodyOf(root, 'md-' + id).innerHTML = helperHtml(id, r.data); });
+  }).catch(e => { if (!gone) Object.keys(HELPERS).forEach(id => { bodyOf(root, 'md-' + id).innerHTML = unavailable('these settings (' + (e.message || e) + ')'); }); });
+  const saveHelper = async b => {
+    const id = b.dataset.helper, box = bodyOf(root, 'md-' + id);
+    b.disabled = true;
+    try { const r = await ask('/api/action/ai_helpers/save', { changes: readFields(box) }, 'Please confirm', 'Yes, save'); if (r) { toast(r.message); if (!gone) box.innerHTML = helperHtml(id, r.data); } }
+    catch (e) { toast(whyNot(e)); }
+    b.disabled = false;
+  };
   const setOrder = async (job, kinds) => { const r = await aiPost('order', { job, kinds }); if (r) toast(r.message || 'Saved'); };
 
   const draw = () => {
@@ -238,6 +271,7 @@ export function mount(root) {
   };
   const click = async e => {
     const b = e.target.closest('button');
+    if (b && b.dataset.helper) { saveHelper(b); return; }
     if (!b || !ai || !root.contains(b)) return;
     if (b.dataset.test) {
       const k = b.dataset.test;
@@ -280,5 +314,6 @@ export function mount(root) {
   load();
   loadAi();
   loadSound();
+  loadHelpers();
   return () => { gone = true; root.removeEventListener('change', change); root.removeEventListener('click', click); };
 }

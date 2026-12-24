@@ -5,7 +5,8 @@ Choices live in config.json "alerts" (health_alerts.py reads them every run, so 
 addresses themselves (ntfy topic, webhook, check-in) stay in Settings > Services & keys; this panel only says whether each is
 set and never returns them. Security changes and password reset requests always reach the owner and are not listed here.
 Actions: list; save {changes: {"enabled", "min_level", "repeat_hours", "checks": {key: "off"|"warn"|"bad"|"default"}}};
-test: send one test message now.
+test: send one test message now; watch_add {name, host, port, level} and watch_remove {name, host, port}: the other services System,
+Health looks after (24 Dec 2026, roadmap 78f; sonomill/settings/watch.py).
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -72,6 +73,11 @@ def delivery_alerts(t=None, d=None):
     return out
 
 
+def _watch():
+    from sonomill.settings import watch
+    return watch.load()
+
+
 def get():
     from sonomill.ops import health_alerts as H
     cfg = H.settings()
@@ -94,7 +100,7 @@ def get():
                        "text": "No phone alerts are set up yet, so problems only show here. Settings > Notifications explains how."})
     data = {"enabled": bool(cfg.get("enabled", True)), "min_level": cfg.get("min_level") if cfg.get("min_level") in ("warn", "bad") else "warn",
             "repeat_hours": cfg.get("repeat_hours") or 24, "checks": rows, "targets": t,
-            "delivery": _delivery(t)}
+            "delivery": _delivery(t), "watch": _watch()}
     status = "warn" if any(a["level"] == "warn" for a in alerts) else ("ok" if (t["ntfy"] or t["webhook"]) else "info")
     return {"data": data, "status": status, "alerts": alerts}
 
@@ -137,6 +143,23 @@ def act(action, body, ctx):
             return 400, {"error": " ".join(errors)}
         ctx.log("alerts: %s" % "; ".join(lines))
         return 200, {"ok": True, "message": "Saved.", "data": get()["data"]}
+    if action in ("watch_add", "watch_remove"):
+        from sonomill.settings import watch
+        try:
+            row = watch.clean(dict(body, level=body.get("level") if action == "watch_add" else ""))
+            at = "%s, port %d%s" % (row["name"], row["port"], "" if row["host"] == watch.HOME else " on " + row["host"])
+            if action == "watch_add":
+                ctx.need_confirm(body, "Look after %s? System, Health tries that port every few seconds. When it doesn't answer: %s."
+                                 % (at, watch.LEVELS[row["level"]]))
+                watch.add(row)
+            else:
+                ctx.need_confirm(body, "Stop looking after %s? The service itself is left alone." % at)
+                if not watch.remove(row["name"], row["host"], row["port"]):
+                    return 404, {"error": "It isn't on the list any more."}
+        except ValueError as e:
+            return 400, {"error": str(e)}
+        ctx.log("health services: %s %s" % (at, "added" if action == "watch_add" else "taken out"))
+        return 200, {"ok": True, "message": "Added." if action == "watch_add" else "Taken out.", "data": get()["data"]}
     if action == "test":
         t = H.targets()
         if not (t.get("ntfy") or t.get("webhook")):

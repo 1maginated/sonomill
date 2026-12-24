@@ -121,7 +121,8 @@ function formHtml(d, draft) {
       ${draft.preset === 'light' ? '<p class="muted">The Light preset never uses AI. Pick Balanced, Best or Custom to use it.</p>' : ''}
       <div class="switchrow"><div><b>Where it runs</b><div class="muted">The model downloads only when this is on.</div></div>${seg('Where AI outpaint runs', WHERE, draft.ai_where, 'where')}</div>
       ${alsoHtml(draft)}
-      ${draft.ai_where === 'remote' || (ai && also(draft).includes('remote')) ? `<p class="muted cs-gap">ComfyUI address: <code>${esc(d.comfyui_url || 'not set')}</code>. Set it as "comfyui_url" in config.json.</p>` : ''}
+      ${draft.ai_where === 'remote' || (ai && also(draft).includes('remote')) ? `<div class="cs-grid cs-gap"><label for="cs-comfy">ComfyUI on another computer, address<input class="inp plain" id="cs-comfy" inputmode="url" autocomplete="off" spellcheck="false" maxlength="300" value="${esc(d.comfyui_own || '')}" placeholder="${esc(d.comfyui_url || 'http://192.168.1.20:8188')}"></label></div>
+        <div class="cs-actions"><button type="button" class="btn" id="cs-comfy-save">Save address</button><span class="muted">${d.comfyui_url ? `Used now: <code>${esc(d.comfyui_url)}</code>` : 'No address yet.'}</span></div>` : ''}
       ${cloudHtml(d, draft)}
       <div class="cs-grid" ${ai ? '' : 'hidden'}>
         <label for="cs-model" ${draft.ai_where === 'cloud' ? 'hidden' : ''}>Model<select class="inp plain" id="cs-model">${Object.entries(MODEL).map(([v, t]) => `<option value="${v}" ${draft.ai_model === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -224,6 +225,10 @@ export function mount(root) {
         b.disabled = true;
         const r = await act('save', { changes: draft });
         if (r) { toast(r.message || 'Saved'); draft = null; await load(); } else b.disabled = false;
+      } else if (b.id === 'cs-comfy-save') {        // its own button: the address isn't one of the cover settings above
+        b.disabled = true;
+        const r = await act('comfyui', { url: root.querySelector('#cs-comfy').value });
+        if (r) { toast(r.message || 'Saved'); await load(); } else b.disabled = false;
       } else if (b.id === 'cs-preview' || b.id === 'cs-redo') {
         b.disabled = true;
         const r = await act('redo', { apply: b.id === 'cs-redo' });
