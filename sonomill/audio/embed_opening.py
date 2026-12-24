@@ -15,7 +15,7 @@ Built to stay out of the way of the 8-minute pipeline (Qwen needs ~20 GB and Win
   * runs at below-normal priority, never touches the MP3s, verdicts or the scheduled pipeline.
 One instance at a time (embed-opening.lock holds the PID; a lock only counts while that process is alive).
 Status: D:\navidrome-ai\embed-opening-status.json, log: D:\navidrome-ai\embed-opening.log.
-Run:  D:\navidrome-ai\venv\Scripts\python.exe C:\navidrome\embed-songs.py [--force] [--limit N] [--models clap_general,mert95m]
+Run:  D:\navidrome-ai\venv\Scripts\python.exe -m sonomill.audio.embed_opening [--force] [--limit N] [--models clap_general,mert95m]
 """
 import sonomill.audio  # noqa: F401,E402  (puts the app folder, where sonopaths.py lives, on the import path)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config

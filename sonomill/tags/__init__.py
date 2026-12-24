@@ -2,7 +2,7 @@
 classifier the genre pass uses.
 
 These used to be genre-tagger.py, genre-api-apply.py, gym-classify.py, artist-evidence.py, artist-new.py, artist-tagger.py,
-artist_names.py, albums-apply.py and tagclean.py in the app folder. genre-tagger.py, gym-classify.py and artist-new.py
+artist_names.py, albums-apply.py and tagclean.py in the app folder. genre-tagger.py and artist-new.py
 stay there as a few lines that run the module, because the Windows scripts run them by full path; the scheduler and
 `sonomill script` run every old name's module (sonomill/moved.py). Run one from the app folder with
 `python -m sonomill.tags.genre_tagger --limit 20`. artist_names was only imported, so its old file is gone.

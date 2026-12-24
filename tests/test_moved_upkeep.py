@@ -1,6 +1,6 @@
 """22 Dec 2026, cleanup stage 4: feedhealth, funnelstat, publicpath, diskguard, sysstat, gap-notice and deps-check live in
-sonomill/ops/. all but sysstat keep an old file, run by a task (boot-check.ps1, run-digest.ps1, the direct path's task) or
-used by a server's own scripts; sysstat's name works in the schedule and `sonomill script`."""
+sonomill/ops/. feedhealth and publicpath keep an old file (tests/test_root_files.py says for whom); every name works in the
+schedule and `sonomill script`."""
 import json
 import os
 import subprocess
@@ -39,7 +39,7 @@ class MovedUpkeep(TempCase):
         self.assertEqual((r.returncode, r.stdout.strip()), (0, "ok"), r.stderr[-1500:])
 
     def test_run_by_name_from_any_folder(self):
-        r = self.run_py(REPO / "runlog.py", "--help")
+        r = self.run_py(REPO / "feedhealth.py", "--help")
         self.assertEqual((r.returncode, "usage:" in r.stdout), (0, True), r.stderr[-800:])
         r = self.run_py("-m", "sonomill.ops.funnelstat", "--json", cwd=REPO)   # how boot-check.ps1 reads it
         self.assertIsInstance(json.loads(r.stdout.strip().splitlines()[-1]), dict, r.stderr[-800:])

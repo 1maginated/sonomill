@@ -3,8 +3,8 @@ capture and poll, the browser listen receiver and its reader, skips, plays from 
 numbers both dashboards show, the per-listener taste layer glue and the taste sources a listener connects.
 
 These used to be taste.py, taste_dryrun.py, taste_sources.py, listenstats.py, skipdata.py, gapplays.py, nowplaying-capture.py,
-nowplaying_poll.py, ytlistens.py and listen_receiver.py in the app folder. The ones run-digest.ps1, task-wrapper.ps1
-or the Now Playing poll and receiver tasks run by full path stay there as a few lines that run the module; the scheduler and
+nowplaying_poll.py, ytlistens.py and listen_receiver.py in the app folder. taste_sources.py, nowplaying_poll.py and
+listen_receiver.py stay there as a few lines that run the module (tests/test_root_files.py says for whom); the scheduler and
 `sonomill script` run every old name's module (sonomill/moved.py). Run one from the app folder with
 `python -m sonomill.listening.taste --show`. Code that used `import skipdata` imports `from sonomill.listening import skipdata`.
 
