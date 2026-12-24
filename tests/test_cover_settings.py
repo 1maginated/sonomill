@@ -1,7 +1,7 @@
 r"""Cover settings and the cover router (2 Dec 2026). Temp config and temp covers folder; synthetic pictures; nothing online.
     python -m unittest tests.test_cover_settings -v
 """
-import io, json, os, sys, tempfile, unittest
+import io, json, os, sys, tempfile, time, unittest
 from pathlib import Path
 from unittest import mock
 
