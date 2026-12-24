@@ -111,7 +111,7 @@ process.exit(0);
         d = self.app(["#/settings", "#/settings/all", "#/setup"] + ["#/settings/" + t for t in OLD_TABS])
         self.assertEqual(d["at"][:3], [{"page": "settings", "tab": ""}, {"page": "settings", "tab": ""}, {"page": "settings", "tab": "setup"}])
         self.assertEqual(d["at"][3:], [{"page": "settings", "tab": t} for t in NOW])
-        self.assertEqual([t["id"] for t in d["tabs"] if t["id"] not in ("people", "security", "sources", "mixes")], ["menu"] + NOW)     # 78d to 78f added four
+        self.assertEqual([t["id"] for t in d["tabs"] if t["id"] not in ("people", "security", "sources", "mixes", "library")], ["menu"] + NOW)     # 78d to 78h added five
         self.assertEqual(d["sub"], "ai")
 
     def test_each_screen_goes_back_to_its_row(self):

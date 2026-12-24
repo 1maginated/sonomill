@@ -26,10 +26,10 @@ FILES = {"settings/covers": "coversettings", "settings/lyrics": "lyricssettings"
          "settings/schedule": "schedulesettings automations", "settings/storage": "storagesettings", "settings/connect": "exposuresettings exposureform",
          "settings/alerts": "alertsettings", "settings/keys": "keys", "settings/updates": "updatesettings", "settings/startup": "startupsettings",
          "settings/server": "serverconfig", "settings/navidrome": "bridgesettings navidromesettings", "settings/models": "modelsettings settingfields", "settings/config": "settings",
-         "settings/setup": "setupguide", "settings/sources": "sourcesettings settingfields", "settings/mixes": "mixsettings settingfields", "listeners/people": "listeners personaccount", "listeners/add": "listeners", "settings/people": "peoplesettings",
+         "settings/setup": "setupguide", "settings/sources": "sourcesettings settingfields", "settings/library": "librarysettings", "settings/mixes": "mixsettings settingfields", "listeners/people": "listeners personaccount", "listeners/add": "listeners", "settings/people": "peoplesettings",
          "listeners/collections": "collections", "settings/security": "securitysettings exposureform", "library/tagging": "library tempotags",
          "library/names": "tidynames", "library/follow": "following", "library/tags": "activitytags", "library/playlist": "playlistbox",
-         "library/health": "libraryhealth", "settings/access": "settings", "settings/modules": "settings",
+         "library/health": "libraryhealth missingfiles", "settings/access": "settings", "settings/modules": "settings",
          "system/machines": "system", "system/backups": "system", "system/ask": "system"}
 
 

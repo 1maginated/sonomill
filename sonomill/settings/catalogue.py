@@ -342,8 +342,14 @@ _at("library/tagging",
     ("tempo_tags.names", "Names of the slowed and sped-up tags", "#tt-n-slowed", _TAGS + " genre rename", "names"),
     ("tempo_tags.title_only", "Tag from the title alone", "[name=\"keep_unbacked\"]", _TAGS),
     ("tempo_tags.tiers", "Slower and faster groups", "[name=\"tiers\"]", _TAGS))
+_at("settings/library",
+    ("", "Look for new songs now", "#sx-ls-scan", "scan rescan refresh navidrome songs not showing update library"),
+    ("", "Libraries", "#sx-ls-libs", "navidrome folders rename default new accounts"),
+    ("", "Add a library", ("#ls-add-path", "#sx-ls-libs"), "navidrome folder second music another drive"))
 _at("library/names", ("", "Tidy file names", "#tn-tpl", "rename files folders layout organise sort artist album"))
-_at("library/health", ("", "File check", ".card", "broken untagged songs missing covers duplicates repair"))
+_at("library/health",
+    ("", "File check", ".card", "broken untagged songs missing covers duplicates repair"),
+    ("", "Missing files", "#sx-mf", "gone deleted songs navidrome remove greyed out unavailable"))
 _at("library/follow",
     ("", "Follow an artist", "#fw-name", "following new releases albums discography"),
     ("config.lidarr_albums", "Get albums with Lidarr", ("[data-lidarr-switch]", "#fw-name"), "lidarr download arr switch"))
