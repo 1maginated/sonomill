@@ -41,7 +41,7 @@ _TOPIC_RE = {k: re.compile(v[0], re.I) for k, v in TOPICS.items()}
 # where each card or section lives in the dashboard (pages.js SHOWN); answers link there
 HREF = {"serverhealth": "#/system/health", "server_storage": "#/system/machines", "server_power": "#/system/machines",
         "history": "#/system/machines", "laptop": "#/system/machines", "laptop_power": "#/system/machines", "tasks": "#/system/jobs",
-        "pipeline": "#/library", "navidrome": "#/library/navidrome", "covers": "#/library/covers",
+        "pipeline": "#/library", "navidrome": "#/system/navidrome", "covers": "#/library/covers",
         "talk": "#/library/talk", "playlistbox": "#/library/playlist", "listening": "#/listening", "listening_now": "#/listening",
         "brain_slate": "#/listening", "listeners": "#/listeners", "song_requests": "#/listeners/requests",
         "keys": "#/settings/keys", "cover_settings": "#/settings/covers", "server_config": "#/settings/server", "exposure": "#/settings/connect",

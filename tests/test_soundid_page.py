@@ -246,7 +246,7 @@ class Panel(Base):
 
     def test_wiring(self):
         self.assertEqual((P.PAGE, P.TAB), ("library", "recognise"))
-        self.assertIn("{ id: 'recognise', title: 'Recognise' }", (ROOT / "dashboard/static/app/js/pages.js").read_text(encoding="utf-8"))
+        self.assertIn("{ id: 'recognise', title: 'Recognise'", (ROOT / "dashboard/static/app/js/pages.js").read_text(encoding="utf-8"))
         self.assertIn("import('./recognise.js')", (ROOT / "dashboard/static/app/js/pages/library.js").read_text(encoding="utf-8"))
         self.assertIn('id="%s"' % P.ICON, (ROOT / "dashboard/static/app/icons.svg").read_text(encoding="utf-8"))
 

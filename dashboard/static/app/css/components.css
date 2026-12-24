@@ -134,6 +134,7 @@ textarea.inp.code-edit:focus-visible { outline: 2px solid var(--ink); outline-of
 }
 .menu .mi { display: flex; align-items: center; gap: var(--s3); min-height: 40px; padding: 0 var(--s3); border-radius: var(--r-row); font-size: var(--fs-small); font-weight: 600; text-align: left; width: 100%; color: inherit; }
 .menu .mi:hover, .menu .mi:focus-visible { background: var(--ink-raised); text-decoration: none; }
+.menu .mi[aria-current="page"] { background: var(--ink-raised); }
 .menu .mi[aria-disabled="true"] { color: var(--on-ink-2); pointer-events: none; }
 .menu .mi small { margin-left: auto; color: var(--on-ink-2); font-weight: 500; font-size: var(--fs-caption); }
 .menu .msep { height: 1px; background: var(--ink-raised); margin: var(--s1) var(--s2); }

@@ -64,6 +64,16 @@ def get():
     return {"data": data, "status": "ok", "summary": summ, "alerts": [], "blocks": []}
 
 
+def feed():
+    """The count beside Library > Cover review (24 Dec 2026, roadmap 86e). Reads one small file, not the whole list."""
+    cov = _covers()
+    if cov is None:
+        return {}
+    from sonomill.covers import ai as A
+    st = A.load_state(cov)
+    return {"metrics": {"covers_to_review": sum(1 for s in st.values() if isinstance(s, dict) and s.get("status") == "review")}}
+
+
 def _ids(body, limit=PAGE_MAX * 10):
     ids = body.get("ids")
     if isinstance(ids, str):

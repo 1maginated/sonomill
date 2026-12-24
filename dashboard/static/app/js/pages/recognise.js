@@ -91,7 +91,7 @@ export function mount(root) {
     if (dead || !res.data) return;
     const d = res.data;
     const at = d.at ? ` Last scan: ${esc(new Date(d.at * 1000).toLocaleString())}.` : '';
-    const sw = d.write_others ? '' : '<p class="muted">Only songs Sonomill added can get new tags while Library > Tagging "Write tags into songs Sonomill didn\u2019t add" is off. Turn it on there for a library you brought in.</p>';
+    const sw = d.write_others ? '' : '<p class="muted">Only songs Sonomill added can get new tags while Library > Overview "Write tags into songs Sonomill didn\u2019t add" is off. Turn it on there for a library you brought in.</p>';
     const job = d.running && d.job !== 'mixes' ? `<p class="calm-line">${icon('refresh-cw')}Listening to songs. This page updates by itself.</p>` : '';
     const log = d.log && d.log.length ? `<details class="lx-gap"><summary>Scan log</summary><pre class="logview lx-out">${esc(d.log.join('\n'))}</pre></details>` : '';
     const need = needsSection(d.needs);

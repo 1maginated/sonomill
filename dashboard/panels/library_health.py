@@ -162,7 +162,7 @@ def _genre(body, ctx):
         return 400, {"error": "That item has no song to try again."}
     from sonomill.tags import genre_redo, ownership
     if paths and not ownership.is_sonomills(paths[0]) and not ownership.write_others():
-        return 400, {"error": "Sonomill didn't add this song, and Library > Tagging's switch \"Write tags into songs "
+        return 400, {"error": "Sonomill didn't add this song, and Library > Overview's switch \"Write tags into songs "
                               "Sonomill didn't add\" is off, so the genre pass leaves it alone. Turn it on first."}
     ctx.need_confirm(body, "Have tonight's genre pass try %s again? If it can name a genre, it writes it into the file; "
                      "a genre write can be undone with the genre tagger's --undo." % (paths[0] if paths else keys[0]))
@@ -342,7 +342,7 @@ def _use_cover(body, ctx):
     cl = _cl()
     from sonomill.tags import ownership
     if not ownership.is_sonomills(rel) and not ownership.write_others():
-        return 400, {"error": "Sonomill didn't add this song, and Library > Tagging's switch \"Write tags into songs "
+        return 400, {"error": "Sonomill didn't add this song, and Library > Overview's switch \"Write tags into songs "
                               "Sonomill didn't add\" is off, so its file stays as it is. Turn it on first, or add a cover "
                               "image to its folder by hand."}
     if not cl.can_write(rel):
@@ -453,7 +453,7 @@ def _use_covers(body, ctx):
     ok = [s for s in found if cl.can_write(s[1]) and (others or ownership.is_sonomills(s[1]))]
     left = len(found) - len(ok)
     if not ok:
-        return 400, {"error": "Sonomill didn't add these songs, and Library > Tagging's switch \"Write tags into songs Sonomill "
+        return 400, {"error": "Sonomill didn't add these songs, and Library > Overview's switch \"Write tags into songs Sonomill "
                               "didn't add\" is off, so they stay as they are. Turn it on first."}
     ctx.need_confirm(body, "Put the covers found into %d song%s? Look through the pictures first and press Ignore on a wrong one. %s"
                      "Undo on this page takes them all out again." % (

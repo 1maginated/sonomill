@@ -134,7 +134,7 @@ def _sono_songs(root):
 
 
 def _tag_others():
-    """(chosen, on) for Library > Tagging's switch "Write tags into songs Sonomill didn't add"."""
+    """(chosen, on) for Library > Overview's switch "Write tags into songs Sonomill didn't add"."""
     from sonomill.tags import ownership
     return ownership.KEY in ownership._read(ownership._config_file()), ownership.write_others()
 

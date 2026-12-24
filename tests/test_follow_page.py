@@ -221,7 +221,7 @@ class Wiring(unittest.TestCase):
     def test_page_and_tab(self):
         self.assertEqual((P.PAGE, P.TAB), ("library", "follow"))
         pages = (ROOT / "dashboard/static/app/js/pages.js").read_text(encoding="utf-8")
-        self.assertIn("{ id: 'follow', title: 'Following' }", pages)
+        self.assertIn("{ id: 'follow', title: 'Following'", pages)
         lib = (ROOT / "dashboard/static/app/js/pages/library.js").read_text(encoding="utf-8")
         self.assertIn("ctx.tab === 'follow'", lib)
         self.assertIn("import('./following.js')", lib)

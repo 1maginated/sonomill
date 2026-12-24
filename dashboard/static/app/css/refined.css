@@ -60,8 +60,12 @@
 .subnav a:hover { color: var(--text); background: var(--surface-2); text-decoration: none; }
 .subnav a[aria-current="true"] { color: var(--text); background: var(--surface-2); font-weight: 700; }
 @media (pointer: coarse) { .subnav a { min-height: 44px; } }
+/* 24 Dec 2026 (roadmap 86): the count beside a section, and on the button that stands in for the tab row when the sections have
+   headings (secbtn). The headings are the sidebar's own .grp */
+.subnav .end { margin-left: auto; }
+.seg .badge, .secbtn .badge { margin-left: var(--s2); }
 /* the full sidebar shows the sections, so the tab row under the title steps aside; the icon rail and the drawer keep it */
-@media (min-width: 1280px) { #tabs:has(.seg) { display: none; } }
+@media (min-width: 1280px) { #tabs:has(.seg, .secbtn) { display: none; } }
 @media (min-width: 1024px) and (max-width: 1279px) { .subnav { display: none; } }
 
 /* ---------- status line on Home ---------- */

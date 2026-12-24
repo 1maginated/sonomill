@@ -6,8 +6,8 @@ import { start as startRouter, go, hrefFor } from './router.js';
 import { navGroups, pageDef, tabsFor, shownAt, resolve } from './pages.js';
 import { icon } from './ui/icon.js';
 import { dot, badge } from './ui/pill.js';
-import { tabsHtml, wireTabs } from './ui/tabs.js';
-import { openMenu } from './ui/menu.js';
+import { tabsHtml, wireTabs, sectionItems } from './ui/tabs.js';
+import { openMenu, menuOpen } from './ui/menu.js';
 import { openModal, trapTab } from './ui/modal.js';
 import { confirmDialog } from './ui/confirm.js';
 import { toast } from './ui/toast.js';
@@ -73,12 +73,15 @@ function moveInd() {
 /* ---------- chrome that follows the feed ---------- */
 function navEnd(id, f) {
   const b = (f && f.badges) || {}, h = (f && f.health) || {};
-  const m = f && f.metrics && f.metrics.next_counts && f.metrics.next_counts.value;
   const bad = s => s === 'bad' || s === 'warn';
-  if (id === 'overview') return badge(m && m.waiting_you);   // what waits for you lives on Home > To do
   if (id === 'system' && bad(h.state)) return dot(h.state, 'System: ' + (h.sentence || 'needs a look'));
-  if (id === 'library' && bad(b.navidrome)) return dot(b.navidrome, 'Navidrome needs a look');
+  if (id === 'system' && bad(b.navidrome)) return dot(b.navidrome, 'Navidrome needs a look');
   return '';
+}
+// how many things wait on a tab (24 Dec 2026, roadmap 86e): the figure its panel puts in the feed
+function waits(t) {
+  const m = t.count && ((feedOf() || {}).metrics || {})[t.count];
+  return (m && Number(m.value)) || 0;
 }
 
 function renderNav() {
@@ -89,7 +92,7 @@ function renderNav() {
     const tabs = active ? tabsFor(id) : [];
     // the current page's sections sit under it in the sidebar (wide screens hide the tab row under the title)
     const sub = tabs.length > 1 ? `<div class="subnav" aria-label="${esc(d.title)} sections">${tabs.map((t, i) =>
-      `<a href="${esc(hrefFor(id, i ? t.id : ''))}"${t.id === cur.tab ? ' aria-current="true"' : ''}>${esc(t.title)}</a>`).join('')}</div>` : '';
+      `${t.group && t.group !== (tabs[i - 1] || {}).group ? `<div class="grp">${esc(t.group)}</div>` : ''}<a href="${esc(hrefFor(id, i ? t.id : ''))}"${t.id === cur.tab ? ' aria-current="true"' : ''}>${esc(t.title)}${waits(t) ? `<span class="end">${badge(waits(t))}</span>` : ''}</a>`).join('')}</div>` : '';
     return `<a href="${id === 'overview' ? '#/' : '#/' + esc(id)}"${active ? ' aria-current="page"' : ''} title="${esc(d.title)}">${icon(d.icon, 'lg')}<span class="nl">${esc(d.title)}</span><span class="end">${navEnd(id, f)}</span></a>${sub}`;
   };
   const html = navGroups().map(g => `${g.title ? `<div class="grp">${esc(g.title)}</div>` : ''}<nav class="nav" aria-label="${esc(g.title || 'Main')}">${g.pages.map(row).join('')}</nav>`).join('');
@@ -124,6 +127,16 @@ function renderChrome() {
     <button type="button" class="ib h-more" data-act="pagemenu" aria-label="Page options" aria-haspopup="menu" aria-expanded="false">${icon('ellipsis')}</button>`;
   if (el.tools.__h !== t) { el.tools.innerHTML = t; el.tools.__h = t; }
   renderNav();
+  renderTabs();
+}
+
+// the row under the title. Drawn again when a count changes, but never under an open menu or the keyboard focus
+function renderTabs(fresh) {
+  const tabs = tabsFor(cur.page), href = t => hrefFor(cur.page, t.id === tabs[0].id ? '' : t.id);
+  const h = tabs.length > 1 ? tabsHtml(tabs, cur.tab, href, waits) : '';
+  if (!fresh && (el.tabs.__h === h || menuOpen() || el.tabs.contains(document.activeElement))) return;
+  el.tabs.innerHTML = h; el.tabs.__h = h;
+  wireTabs(el.tabs, () => sectionItems(tabs, cur.tab, href, waits));
 }
 
 /* ---------- drawer ---------- */
@@ -254,8 +267,7 @@ async function onRoute(r) {
   const tt = tabs.length > 1 ? (tabs.find(t => t.id === tab) || {}).title : '';
   document.title = (tt ? tt + ' · ' : '') + def.title + ' · Sonomill';
   el.ptitle.textContent = def.title;
-  el.tabs.innerHTML = tabs.length > 1 ? tabsHtml(tabs, tab, t => hrefFor(r.page, t.id === tabs[0].id ? '' : t.id)) : '';
-  wireTabs(el.tabs);
+  renderTabs(true);
   renderChrome();
   // 21 Dec 2026 (onboarding testing, A): a screen opened from Get started shows a way back to the steps for the next hour
   let back = 0;

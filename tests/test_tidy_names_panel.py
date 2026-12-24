@@ -116,7 +116,7 @@ class Panel(unittest.TestCase):
 
     def test_page_and_icon_exist(self):
         pages = (ROOT / "dashboard" / "static" / "app" / "js" / "pages.js").read_text(encoding="utf-8")
-        self.assertIn("{ id: 'names', title: 'Tidy names' }", pages)
+        self.assertIn("{ id: 'names', title: 'Tidy names'", pages)
         icons = (ROOT / "dashboard" / "static" / "app" / "icons.svg").read_text(encoding="utf-8")
         self.assertIn('id="%s"' % P.ICON, icons)
 

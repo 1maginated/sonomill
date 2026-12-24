@@ -281,7 +281,7 @@ class PanelTest(Base):
 class FrontEndTest(unittest.TestCase):
     def test_tab_route_and_settings_link(self):
         app = ROOT / "dashboard" / "static" / "app"
-        self.assertIn("{ id: 'review', title: 'Cover review' }", (app / "js" / "pages.js").read_text(encoding="utf-8"))
+        self.assertIn("{ id: 'review', title: 'Cover review'", (app / "js" / "pages.js").read_text(encoding="utf-8"))
         self.assertIn("import('./coverreview.js')", (app / "js" / "pages" / "library.js").read_text(encoding="utf-8"))
         self.assertIn("#/library/review", (app / "js" / "pages" / "coversettings.js").read_text(encoding="utf-8"))
         svg = (app / "icons.svg").read_text(encoding="utf-8")

@@ -115,7 +115,7 @@ def build_plan(lib):
         if not target: skips["empty target"] += 1; continue
         path = idx.get(r["vid"])
         if not path: skips["file not found"] += 1; continue
-        if not may_write(path): skips["song Sonomill didn't add (Library > Tagging switch is off)"] += 1; continue
+        if not may_write(path): skips["song Sonomill didn't add (Library > Overview switch is off)"] += 1; continue
         try: before = read_frames(path)
         except Exception as e: skips["unreadable tags"] += 1; continue
         if before["TALB"] == [target]: skips["already set"] += 1; continue

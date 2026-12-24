@@ -130,7 +130,7 @@ def act(action, body, ctx):
         return 200, {"ok": True, "running": True, "message": "Making the preview. Nothing moves."}
     if action == "rename":
         if not switch_on():
-            return 400, {"error": "Renaming touches songs Sonomill didn't add. Turn on \"Songs you already have\" on Library > Tagging first."}
+            return 400, {"error": "Renaming touches songs Sonomill didn't add. Turn on \"Songs you already have\" on Library > Overview first."}
         rep = c.read_json(preview_file(), None)
         moves = (rep or {}).get("counts", {}).get("move", 0) if isinstance(rep, dict) else 0
         if not moves:

@@ -909,7 +909,7 @@ def run(args):
     from sonomill.tags import formats
     files = {video_id(p): p for p in formats.audio_files(root)}
     log("%d songs found." % len(files))
-    # Roadmap 48c (18 Dec 2026): songs Sonomill didn't add are classified and written only when Library > Tagging's
+    # Roadmap 48c (18 Dec 2026): songs Sonomill didn't add are classified and written only when Library > Overview's
     # switch "Write tags into songs Sonomill didn't add" is on. --undo is not affected.
     from sonomill.tags import ownership
     may_write = ownership.writable_filter(root)

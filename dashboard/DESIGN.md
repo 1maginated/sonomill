@@ -91,12 +91,15 @@ Registered in `static/app/js/pages.js`. Each page module exports `mount(root, ct
 |---|---|---|
 | (no heading) | Home (`overview`) | Today, To do |
 | (no heading) | Listening | |
-| Music | Library | Tagging, Covers, Cover review, Navidrome, Talk, Playlist box, Activity tags |
+| Music | Library | Overview; To check: Cover review, File check, Recognise, Talk; Add and make: Following, Playlist box, Activity tags; Tidy up: Covers, Tidy names |
 | Music | Photos | |
-| People | Listeners | People, Requests, Add someone, Access |
-| Server | System | Health, Ask, Jobs, Machines, Backups, Logs |
+| People | Listeners | People, Requests, Add someone, Collections, Access |
+| Server | System | Health, Machines, Navidrome, Jobs, Backups, Logs, Ask |
 | Server | Project | Git, Lab, Map |
 | (own link under the groups) | Settings | Appearance, Server config, Covers, Worker, Lyrics, Services & keys, About this dashboard, Data sources |
+
+A tab with a `group` sits under that heading, in the sidebar and (below 1280 px) in the menu that one button under the title
+opens. A tab with a `count` shows that feed figure beside its name when it is above zero.
 
 Old addresses still work through `ALIASES` in `pages.js` (`#/todo` opens Home; the To do tab was removed on 14 Dec 2026).
 
