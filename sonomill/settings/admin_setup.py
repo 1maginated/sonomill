@@ -508,6 +508,22 @@ def is_new(f, st):
     return True
 
 
+def unfinished(st=None):
+    """After signing in on the listener page, does this admin belong in the guide first? (24 Dec 2026, roadmap 86: a new admin
+    landed on their own empty music pages and had to find Admin.) Yes while Sonomill has added no song yet and nobody finished,
+    postponed or hid the guide. Wider than is_new, which stops at the first playlist link; cheaper than status(), since
+    every admin sign-in asks. Anything it can't read counts as no, so a running install is never sent there."""
+    from sonomill.core import users
+    st = read_state() if st is None else st
+    if st.get("done_at") or st.get("later") or st.get("hidden"):
+        return False
+    lib = sonopaths.LIB
+    if _try(lib.is_dir, False):
+        return _try(lambda: not _sono_songs(lib), False)
+    owner = _try(users.owner)            # no music folder: only a new install when the admin isn't linked yet
+    return owner is not None and not _linked((owner or {}).get("nd_user_id"))
+
+
 # ---- the guide's own state -------------------------------------------------------------------------------------------
 def read_state(path=None):
     try:

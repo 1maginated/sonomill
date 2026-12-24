@@ -612,6 +612,15 @@ TWO_STEP_FIRST = ("This server asks admins for two-step sign-in. Turn it on unde
                   "opens again.")
 
 
+def setup_unfinished() -> bool:
+    try:
+        from sonomill.settings import admin_setup
+        return admin_setup.unfinished()
+    except Exception as e:                       # never in the way of a sign-in
+        log("could not read the setup guide's state: %s" % type(e).__name__)
+        return False
+
+
 def needs_two_step(user) -> bool:
     """22 Dec 2026 (roadmap 56): True for an admin without two-step sign-in while admin_web.require_two_step is on. They
     keep the listener page, where they turn it on; everything that needs an admin waits until then."""
@@ -775,8 +784,8 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(403, "The admin dashboard can't be opened from this address. Use the server's Tailscale address.")
         s = get_session(self._sid())
         if not s:
-            if page:
-                self.send_response(303); self.send_header("Location", header_value(self.prefix_used + "/"))
+            if page:                                   # ?admin: the page comes back here after the sign-in (app.js signedIn)
+                self.send_response(303); self.send_header("Location", header_value(self.prefix_used + "/?admin"))
                 self.send_header("Content-Length", "0"); self.end_headers(); return
             raise ApiError(401, "Please sign in.")
         if reqqueue.role(s["user"]) != "admin" or not still_admin(s):
@@ -1085,7 +1094,10 @@ class Handler(BaseHTTPRequestHandler):
         cookie = "%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Strict%s" % (
             COOKIE, sid, S.web()["session_hours"] * 3600, "; Secure" if self._secure() else "")
         sess = get_session(sid)
-        return self._send(200, self._me(sess), extra={"Set-Cookie": cookie})
+        me = self._me(sess)
+        # 24 Dec 2026 (roadmap 86): on a new install an admin starts in Admin > Get started, not on their own empty pages
+        me["setup_first"] = bool(me["admin_dashboard"] and self._admin_reach_ok() and setup_unfinished())
+        return self._send(200, me, extra={"Set-Cookie": cookie})
 
     def _password(self, body):
         """10 Dec 2026: POST /api/me/password {current, new, confirm?}: change your own Navidrome password.

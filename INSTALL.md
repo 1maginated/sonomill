@@ -121,7 +121,8 @@ then run `docker compose pull` before `docker compose up -d`. Images are publish
 
 **4. Create the Navidrome admin.** Open `http://localhost:4533` and create the first account; it is the server's admin.
 
-> **Easier from here:** open `http://localhost:4541/sonomill/`, sign in with that account and open the **Admin** tab.
+> **Easier from here:** open `http://localhost:4541/sonomill/admin/` and sign in with that account. (Up to version 0.4.0 you
+> land on your music pages first. Press **Admin** there.)
 > **Settings > Get started** opens by itself on a new install. It links your account and saves the scripts' login, takes
 > your playlist link, starts the first sync, and then checks backups and alerts, so steps 4 to 7 below can be done there.
 > The commands stay here for anyone who prefers them.
