@@ -935,6 +935,16 @@ with any check still to run on the server named.
     First compare two ways: (a) an optional extra that installs the model's own Python (torch and transformers, a few GB)
     and a nightly step for new songs; (b) the sound data AudioMuse-AI already makes for people who run it. Measure on a
     computer without a graphics card, then build one. Done when a new install with the extra on gets a Radio mix. (Must)
+86. The admin and listener pages, laid out by need (owner, 24 Dec 2026: "place things intentionally in the ui where people
+    need them most"; merges after 0.4.0). Settings has its own item, 78. The research, the pages one by one and before and
+    after pictures: docs/designs/layout-by-need-86.md. One PR each:
+    - 86a. Restart and Stop first on System > Machines. **Built** 24 Dec (PR #442). (Must)
+    - 86b. Listener page > You: playlists first, and clearing the starting picks asks. **Built** 24 Dec (PR #443). (Should)
+    - 86c. A Library with no songs says what to do next. **Built** 24 Dec (PR #444). (Should)
+    - 86d. The Library, System and Listeners menus in groups. Nothing moves before the owner has picked **[owner]**. (Should)
+    - 86e. The groups on a phone, and a count beside Requests and Cover review. (Could)
+    - 86f. A look at all of it in a real browser **[PC]**. (Must)
+    Done when a new admin finds restart, a waiting request and the covers to review without searching.
 55. Quality upgrades: when a better copy of a song turns up (higher bitrate or lossless), swap it in and keep its play
     counts, likes and playlists. Done when an upgraded song keeps its history. (Could)
     **Step 1 built** (21 Dec, PR #336): Library > Health's "Same song in two files" lists each file's quality and names
