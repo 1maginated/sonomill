@@ -2,7 +2,7 @@ r"""Saves wait for a file another program holds (22 Dec 2026: Windows refused on
 song was moved out and stayed "on trial"). One helper for all of them, and a check that stopped half way is put right.
     python -m unittest tests.test_saves_wait -v
 """
-import datetime as dt, json, os, re, shutil, sys, tempfile, unittest
+import datetime as dt, json, os, re, shutil, sys, tempfile, threading, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -30,13 +30,19 @@ class Folder(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="sono-saves-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.slept = []
-        p = mock.patch.object(durable.time, "sleep", self.slept.append)
+        self.slept, me, real = [], threading.get_ident(), durable.time.sleep
+        # only this test's own waits: a background thread of an earlier test (the Worker's reaper sleeps 120 s) shares time.sleep
+        p = mock.patch.object(durable.time, "sleep", lambda s: self.slept.append(s) if threading.get_ident() == me else real(s))
         p.start()
         self.addCleanup(p.stop)
 
 
 class Helper(Folder):
+    def test_another_threads_sleep_is_not_counted(self):
+        t = threading.Thread(target=lambda: durable.time.sleep(0.001))
+        t.start(); t.join()
+        self.assertEqual(self.slept, [])
+
     def test_a_held_file_is_waited_for(self):
         src, dst = self.tmp / "a.tmp", self.tmp / "a.json"
         src.write_text("new"); dst.write_text("old")
