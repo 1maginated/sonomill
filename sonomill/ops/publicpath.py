@@ -25,7 +25,7 @@ token or username: the row text can leave this PC as a phone alert.
   python publicpath.py --sync-flag         turn the redirect on/off now (task Direct Flag Sync every minute, and DuckDNS Update)
   python publicpath.py --sync-flag --dry-run   say what it would do, change nothing
   python publicpath.py --set-port 59917 [--dry-run] [--json]   after the ISP moves the port (the dashboard does the same:
-                                           Listeners, Access, Fast song path)
+                                           Settings, Connections, Fast song path)
 """
 import http.client
 import base64
@@ -121,7 +121,7 @@ _SYS32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
 SC = str(_SYS32 / "sc.exe")
 ICACLS = str(_SYS32 / "icacls.exe")
 CERT_MISMATCH = "not this server's certificate"
-SET_PORT_HOW = "dashboard Listeners > Access > Fast song path, or python publicpath.py --set-port <port>"
+SET_PORT_HOW = "dashboard Settings > Connections > Fast song path, or python publicpath.py --set-port <port>"
 
 
 def port():

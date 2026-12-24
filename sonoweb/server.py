@@ -96,7 +96,7 @@ def not_listener_note(nd_id):
         uid = users.by_nd_id(nd_id) if nd_id else None
         if uid and uid != users.OWNER_UID and not users.multiuser():
             return ("The admin has added you, but Sonomill is switched to one listener on this server, so it isn't working for "
-                    "you yet. Ask the admin to switch on multi-user (Listeners > Access).")
+                    "you yet. Ask the admin to switch on multi-user (Settings > People).")
         if uid and not users.get(uid).get("enabled", True):
             return "Sonomill is paused for your login. Ask the admin if that's a mistake."
     except Exception:

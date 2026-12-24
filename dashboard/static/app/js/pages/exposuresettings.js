@@ -1,15 +1,15 @@
 // exposuresettings.js - Settings > Connections (#/settings/connect), 10 Dec 2026. Data and actions: panels\exposure.py;
 // settings: sonomill/settings/exposure.py (config.json listener_web, admin_web, fast_path); guide: docs/EXPOSURE.md.
 // How people reach this server: pick a route (this computer, LAN, Tailscale, Funnel, your own domain), read its steps,
-// fill in the settings it needs, then edit every connection option: addresses, the Admin tab's reach, sign-in safety and the
-// fast song path. Values an environment variable sets (Docker: .env) show as locked. Shared pieces as Settings > Lyrics.
+// fill in the settings it needs, then edit the addresses and the fast song path, whose outside port and live check are here too
+// (panels\listeners.py). Who can open the Admin tab and the sign-in rules are in Settings > Sign-in and security
+// (pages/securitysettings.js) since 24 Dec 2026 (roadmap 78d). Values an environment variable sets (Docker: .env) show as locked.
 import { esc } from '../util.js';
 import { getJSON, post } from '../api.js';
 import { toast } from '../ui/toast.js';
-import { confirmDialog } from '../ui/confirm.js';
-import { section, bodyOf, subOf, seg, wireSeg, waiting, tickWaits, unavailable } from '../ui/sections.js';
-
-const URL_ACT = a => '/api/action/exposure/' + a;
+import { section, bodyOf, subOf, waiting, tickWaits, unavailable, checkRow as statusRow } from '../ui/sections.js';
+import { URL_ACT, same, field, textRow, checkRow, changesOf, readInto } from './exposureform.js';
+import { PID, ask, runIn } from './listenershared.js';
 
 // The routes, in the order a new installer should consider them. cgnat: does it work when the carrier shares one address?
 const ROUTES = [
@@ -45,7 +45,7 @@ function steps(r, d) {
       'Install Tailscale on this computer and allow Funnel for it in the tailnet policy.',
       `Run <code>tailscale funnel --bg 4533</code> and <code>tailscale funnel --bg --set-path /sonomill ${page}</code>.`,
       'Set the public address to the <code>.ts.net</code> link plus <code>/sonomill/</code>.',
-      'Set who can open the Admin tab to <b>Tailscale only</b>, so the public link never opens it.',
+      'Set <a href="#/settings/security">who can open the Admin tab</a> to <b>Tailscale only</b>, so the public link never opens it.',
     ],
     domain: [
       'Press <b>Check my connection</b>. If you are behind CGNAT, port forwarding cannot reach you: use Funnel instead.',
@@ -63,49 +63,6 @@ const SUGGEST = {
   funnel: { 'listener_web.host': '127.0.0.1', 'admin_web.access': 'tailnet' },
   domain: { 'listener_web.host': '127.0.0.1' },
 };
-const ACCESS = [['any', 'Wherever the page opens'], ['tailnet', 'Tailscale only'], ['local', 'This computer only']];
-const ACCESS_SUB = {
-  any: 'Navidrome admins can open the Admin tab from any address that reaches the listener page.',
-  tailnet: 'Only through Tailscale. Visitors on a public link (Funnel or your domain) are refused, even with the right password.',
-  local: 'Only on this computer. Use this when nobody needs to manage the server remotely.',
-};
-const LISTS = ['listener_web.trusted_proxies', 'listener_web.blocked_logins', 'admin_web.allow_ranges'];
-
-async function act(action, body, title, label) {
-  try { return await post(URL_ACT(action), body); }
-  catch (e) {
-    if (e.status === 409 && e.data && e.data.needs_confirm) {
-      if (!(await confirmDialog({ title, message: e.data.needs_confirm, confirmLabel: label }))) return null;
-      return post(URL_ACT(action), Object.assign({}, body, { confirmed: true }));
-    }
-    throw e;
-  }
-}
-
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const field = (d, k) => d.fields.find(f => f.key === k);
-const fid = k => 'cx-' + k.replace(/[._]/g, '-');
-
-function lockNote(d, k) {
-  return d.locked[k] ? `<small class="cx-lock">Set by <code>${esc(d.locked[k])}</code>${d.docker ? ' in .env' : ' in the environment'}. Change it there.</small>` : '';
-}
-
-function textRow(d, draft, k, opts = {}) {
-  const f = field(d, k), v = draft[k], lock = !!d.locked[k];
-  const val = Array.isArray(v) ? v.join(', ') : (v == null ? '' : String(v));
-  return `<label class="cx-field" for="${fid(k)}"><span><b>${esc(f.label)}</b>${f.restart ? ' <span class="cx-tag">after a restart</span>' : ''}</span>
-    <input class="inp plain" id="${fid(k)}" data-k="${esc(k)}" ${opts.num ? `type="number" inputmode="numeric" min="${f.min}" max="${f.max}" step="1"` : 'type="text"'}
-      value="${esc(val)}" ${opts.ph ? `placeholder="${esc(opts.ph)}"` : ''} spellcheck="false" autocapitalize="off" autocomplete="off" ${lock ? 'disabled' : ''}
-      ${f.help ? `aria-describedby="${fid(k)}-h"` : ''}>
-    ${f.help ? `<small id="${fid(k)}-h">${esc(f.help)}</small>` : ''}${lockNote(d, k)}</label>`;
-}
-
-function checkRow(d, draft, k, sub) {
-  const f = field(d, k), lock = !!d.locked[k];
-  return `<label class="cs-check"><input type="checkbox" id="${fid(k)}" data-k="${esc(k)}" ${draft[k] ? 'checked' : ''} ${lock ? 'disabled' : ''}>
-    <span><b>${esc(f.label)}</b><small>${esc(sub || f.help)}</small>${lockNote(d, k)}</span></label>`;
-}
-
 function routeHtml(d, draft) {
   const cur = draft['listener_web.setup'];
   const lock = !!d.locked['listener_web.setup'];
@@ -140,7 +97,6 @@ function fastLine(f) {
 
 function formHtml(d, draft) {
   const changed = !same(draft, d.settings);
-  const acc = draft['admin_web.access'];
   const fastOn = draft['fast_path.enabled'];
   return `
     <div class="cs-block"><h4>Addresses</h4>
@@ -151,20 +107,6 @@ function formHtml(d, draft) {
         ${d.docker ? '' : textRow(d, draft, 'listener_web.port', { num: true })}
       </div>
       ${d.docker ? '<p class="sx-foot">Docker install: the listen address and ports are <code>SONO_BIND_IP</code>, <code>SONO_PAGE_PORT</code> and <code>SONO_ND_PORT</code> in <code>.env</code>; run <code>docker compose up -d</code> after changing them.</p>' : ''}
-    </div>
-    <div class="cs-block"><h4>Admin tab</h4>
-      <div class="switchrow"><div><b>${esc(field(d, 'admin_web.access').label)}</b><div class="muted">${esc(ACCESS_SUB[acc] || '')}</div>${lockNote(d, 'admin_web.access')}</div>
-        ${d.locked['admin_web.access'] ? '' : seg('Who can open the Admin tab', ACCESS, acc, 'acc')}</div>
-      ${textRow(d, draft, 'admin_web.allow_ranges', { ph: 'e.g. 192.168.1.0/24' })}
-      <p class="sx-foot">The dashboard itself (port ${Number(d.dash_port) || 4540}) is never published. Admins always reach it through this Admin tab.</p>
-    </div>
-    <div class="cs-block"><h4>Sign-in safety</h4>
-      <div class="cx-grid">
-        ${textRow(d, draft, 'listener_web.trusted_proxies', {})}
-        ${textRow(d, draft, 'listener_web.session_hours', { num: true })}
-        ${textRow(d, draft, 'listener_web.login_fails_per_10min', { num: true })}
-      </div>
-      <p class="sx-foot">Logins that may never sign in here are on <a href="#/listeners/access">Listeners, Access</a>.</p>
     </div>
     <div class="cs-block"><h4>Fast song path</h4>
       <p class="muted cx-fast">${esc(fastLine(d.fast))}</p>
@@ -178,19 +120,41 @@ function formHtml(d, draft) {
           ${textRow(d, draft, 'fast_path.local_port', { num: true })}
         </div>
         ${checkRow(d, draft, 'listener_web.direct_page')}
-        <p class="sx-foot">The outside port the router or carrier gives you, and the live checks, are in <a href="#/listeners/access">Listeners, Access</a>. Not behind CGNAT? Your own domain is simpler: every song already goes direct.</p>
+        <p class="sx-foot">The outside port the router or carrier gives you, and the live check, are on the card below. Not behind CGNAT? Your own domain is simpler: every song already goes direct.</p>
       </div>
     </div>
     <div class="cs-actions"><button type="button" class="btn pri" id="cx-save" ${changed ? '' : 'disabled'}>Save</button>
-      <button type="button" class="btn" id="cx-reset" ${changed ? '' : 'disabled'}>Undo changes</button></div>`;
+      <button type="button" class="btn" id="cx-reset" ${changed ? '' : 'disabled'}>Undo changes</button></div>
+    <p class="sx-foot">Who can open the Admin tab, and how people sign in, is in <a href="#/settings/security">Sign-in and security</a>.</p>`;
+}
+
+// the fast song path's live state and its outside port. The ISP moves the port now and then; the owner types the router's new
+// External Port here instead of editing C:\caddy\public-port.txt (panels\listeners.py set_port).
+export function fastPath(d) {
+  const f = d.direct;
+  if (!f) return '';
+  const now = f.port == null ? { l: 'info', t: `Could not read the fast path state (${f.error || '?'}); the port can still be saved below.` }
+    : !f.service ? { l: 'bad', t: 'Caddy service stopped: the Funnel address is down for listeners too. Start it on the server (Start-Service Caddy, admin).' }
+    : !f.https_ok ? { l: 'warn', t: `Outside port ${f.port} does not answer from outside (${f.error || '?'}). The ISP has probably moved it: enter the new one below. Songs play through Funnel (slower) meanwhile.` }
+    : f.redirect && f.to_port === f.port ? { l: 'ok', t: `Songs go direct on outside port ${f.port}.` }
+    : { l: 'info', t: `Port ${f.port} answers; the redirect turns on at the next sync.` };
+  const sync = f.sync_age_min == null ? 'no sync reported yet' : `last sync ${f.sync_age_min < 1 ? 'under a minute' : Math.round(f.sync_age_min) + ' min'} ago`;
+  const steps = `<ol class="lx-steps lx-gap"><li>Open your router's port mapping page (its name differs per router, for example <b>Forward Rules &gt; PCP Configuration</b>), and read the outside or <b>External Port</b> on the row for this PC's LAN address and internal port ${esc(String(f.local_port || 8443))}.</li>
+    <li>Type it below and press <b>Save port</b>. It is checked from outside and songs switch to it at once; nothing to restart.</li>
+    <li>Listeners change nothing: they only ever use the Funnel address.</li></ol>`;
+  return section({ id: 'fast', ic: 'zap', title: 'Fast song path', sub: `outside port ${f.port}; ${sync}`, cls: 'full',
+    body: `<div class="cks">${statusRow({ id: 'fastnow', name: 'Now', level: now.l, text: now.t })}</div>${steps}
+      <div class="lx-form lx-gap"><label class="lx-num"><span><b>Outside port</b><small>External Port from the router's PCP row (1024 to 65535).</small></span>
+      <input class="inp plain" id="lx-port" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" value="${esc(String(f.port || ''))}" aria-label="Outside port"></label></div>
+      <div class="lx-btns"><button type="button" class="btn pri" data-do="setport">Save port</button></div><div class="lx-res" aria-live="polite"></div>` });
 }
 
 export function mount(root) {
-  root.innerHTML = `<div class="cs cx sys-grid">
+  root.innerHTML = `<div class="cs cx lx sys-grid">
     ${section({ id: 'cx-route', ic: 'network', title: 'How people reach this server', sub: 'pick a route, then follow its steps', cls: 'full', body: waiting('Loading') })}
     ${section({ id: 'cx-set', ic: 'sliders', title: 'Connection settings', sub: 'used within a minute unless marked', cls: 'full', body: waiting('Loading') })}
   </div>`;
-  tickWaits(root);
+  const stopW = tickWaits(root);
   let d = null, draft = null, gone = false;
 
   const keepFocus = (b, draw) => {
@@ -205,8 +169,6 @@ export function mount(root) {
     const b = bodyOf(root, 'cx-set');
     keepFocus(b, () => {
       b.innerHTML = formHtml(d, draft);
-      const a = b.querySelector('[aria-label="Who can open the Admin tab"]');
-      if (a) wireSeg(a, 'acc', v => { draft['admin_web.access'] = v; drawForm(); });
     });
   };
   const drawAll = () => {
@@ -228,22 +190,33 @@ export function mount(root) {
     }
   };
 
+  // the card is only drawn where a fast song path exists; the page works without it
+  const loadFast = () => getJSON('/api/panel/' + PID).then(r => {
+    if (gone || !r || !r.data) return;
+    const old = root.querySelector('#sx-fast'), said = old && old.querySelector('.lx-res');
+    if (old) old.remove();
+    root.firstElementChild.insertAdjacentHTML('beforeend', fastPath(r.data));
+    const now = root.querySelector('#sx-fast .lx-res');
+    if (said && now) now.replaceWith(said);     // what saving the port just said
+  }).catch(() => {});
+
   const change = e => {
     if (!draft) return;
     const t = e.target;
     if (t.name === 'cx-route') { draft['listener_web.setup'] = t.value; drawRoute(); drawForm(); return; }
     const k = t.dataset.k; if (!k) return;
-    const f = field(d, k);
-    if (t.type === 'checkbox') draft[k] = t.checked;
-    else if (f.kind === 'int') { const v = parseInt(t.value, 10); draft[k] = Number.isNaN(v) ? t.value : v; }
-    else if (LISTS.includes(k)) draft[k] = t.value.split(',').map(s => s.trim()).filter(Boolean);
-    else draft[k] = t.value.trim();
+    readInto(d, draft, t);
     drawForm();
     if (k === 'listener_web.public_url') drawRoute();
   };
   const say = (msg, ok) => { const o = root.querySelector('#cx-out'); if (o) { o.textContent = msg; o.classList.toggle('bad', ok === false); } };
   const click = async e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.do === 'setport') {
+      const inp = root.querySelector('#lx-port');
+      if (await runIn(b, 'set_port', { port: (inp && inp.value || '').trim() })) { await loadFast(); const again = root.querySelector('[data-do="setport"]'); if (again) again.focus(); }
+      return;
+    }
     try {
       if (b.id === 'cx-reset') { draft = JSON.parse(JSON.stringify(d.settings)); drawRoute(); drawForm(); }
       else if (b.id === 'cx-apply') {
@@ -257,9 +230,7 @@ export function mount(root) {
         say(r.message || '', r.ok); b.disabled = false;
       } else if (b.id === 'cx-save') {
         b.disabled = true;
-        const changes = {};
-        for (const k of Object.keys(draft)) if (!same(draft[k], d.settings[k])) changes[k] = draft[k];
-        const r = await act('save', { changes }, 'Save the connection settings?', 'Save');
+        const r = await ask(URL_ACT('save'), { changes: changesOf(d, draft) }, 'Save the connection settings?', 'Save');
         if (r) { toast(r.message || 'Saved'); draft = null; await load(); } else b.disabled = false;
       }
     } catch (err) {
@@ -270,6 +241,6 @@ export function mount(root) {
   };
   root.addEventListener('change', change);
   root.addEventListener('click', click);
-  load();
-  return () => { gone = true; root.removeEventListener('change', change); root.removeEventListener('click', click); };
+  load(); loadFast();
+  return () => { gone = true; stopW(); root.removeEventListener('change', change); root.removeEventListener('click', click); };
 }

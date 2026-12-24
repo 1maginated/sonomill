@@ -1,10 +1,8 @@
 """Song requests (30 Nov 2026): the owner's view of the listener page's request queue (sonoweb/reqqueue.py).
 
-30 Nov 2026 (admin split): approvals and limits moved here (Listeners > Requests, static/app/js/pages/requests.js), so the
-admin view is this dashboard, also when a Navidrome admin opens it through the listener page (/sonomill/admin/).
-Counts by state, downloads this hour, storage used against the cap, the requests waiting for an admin and the
-last log lines. Approving and limits live on the listener page itself (Requests tab, admins only), so there is one place
-that changes them.
+Two pages read it: Listeners > Requests (pages/requests.js) is the list, where an admin approves or denies; Settings > People
+(pages/peoplesettings.js, 24 Dec 2026, roadmap 78d) holds who can ask, how much, and what people can do. Both also open through
+the listener page's Admin tab (/sonomill/admin/).
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -36,13 +34,22 @@ def _data():
     return st, waiting, log, S.requests(), S.web(), recent
 
 
+def _settings():
+    """What Settings > People shows. It needs no request yet, so a new install can set its limits before anybody asks."""
+    from sonomill.settings import menu
+    from sonoweb import settings as S
+    keys = ["%s.%s" % (b, k) for b in S.EDITABLE for k in S.EDITABLE[b]]
+    return {"settings": {b: {k: getattr(S, BLOCK_FN[b])()[k] for k in S.EDITABLE[b]} for b in S.EDITABLE},
+            "advanced": [k for k in keys if menu.advanced({"key": k, "name": ""})]}
+
+
 def get():
     try:
         d = _data()
     except Exception as e:
         return {"status": "warn", "summary": "could not read the request queue: %s" % type(e).__name__, "blocks": []}
     if d is None:
-        return {"status": "info", "summary": "No requests yet. The listener page hasn't been used.", "blocks": []}
+        return {"status": "info", "summary": "No requests yet. The listener page hasn't been used.", "blocks": [], "data": _settings()}
     st, waiting, log, cfg, web, recent = d
     n = st["counts"]
     share = st["storage_share"]
@@ -54,12 +61,11 @@ def get():
         alerts.append({"level": "warn", "text": "Requested music uses %.0f%% of its %.0f GB cap" % (share * 100, cfg["storage_cap_gb"])})
     if web["enabled"] and not c.port_open(web["host"] if web["host"] not in ("0.0.0.0", "") else "127.0.0.1", web["port"]):
         alerts.append({"level": "warn", "text": "The listener page isn't running (port %d)" % web["port"]})
-    from sonoweb import settings as S
     keep = ("id", "artist", "title", "who", "source", "state", "reason", "created", "updated", "kind")
     data = {"counts": n, "last_hour": st["last_hour"], "per_hour_server": st["per_hour_server"],
             "storage_gb": round(st["storage_bytes"] / 1e9, 2), "storage_cap_gb": cfg["storage_cap_gb"],
             "waiting": [{k: r.get(k) for k in keep} for r in waiting], "recent": [{k: r.get(k) for k in keep} for r in recent],
-            "settings": {b: {k: getattr(S, BLOCK_FN[b])()[k] for k in S.EDITABLE[b]} for b in S.EDITABLE}}
+            **_settings()}
     return {
         "data": data,
         "status": status,

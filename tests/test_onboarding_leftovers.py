@@ -34,7 +34,7 @@ class Pages(unittest.TestCase):
         cls.tmp = Path(tempfile.mkdtemp(prefix="sono-pages-"))
         cls.addClassCleanup(shutil.rmtree, cls.tmp, True)
         shutil.copytree(APP / "js", cls.tmp / "js")
-        for f, names in (("pages/listeners.js", "addTab, fastPath, accessTab"), ("pages/exposuresettings.js", "steps")):
+        for f, names in (("pages/listeners.js", "addTab"), ("pages/exposuresettings.js", "steps")):
             with open(cls.tmp / "js" / f, "a", encoding="utf-8") as out:
                 out.write("\nexport { %s };\n" % names)
         (cls.tmp / "package.json").write_text('{"type": "module"}', encoding="utf-8")
@@ -63,11 +63,11 @@ class Pages(unittest.TestCase):
 
     def test_the_fast_path_names_no_single_router(self):
         f = {"port": 50123, "local_port": 9443, "service": True, "https_ok": True}
-        html = self.js("const { fastPath } = await import('./js/pages/listeners.js'); console.log(JSON.stringify(fastPath(%s)));"
+        html = self.js("const { fastPath } = await import('./js/pages/exposuresettings.js'); console.log(JSON.stringify(fastPath(%s)));"
                        % json.dumps({"direct": f}))
         self.assertIn("its name differs per router", html)
         self.assertIn("internal port 9443", html)
-        self.assertEqual(self.js("const { fastPath } = await import('./js/pages/listeners.js'); console.log(JSON.stringify(fastPath({})));"), "")
+        self.assertEqual(self.js("const { fastPath } = await import('./js/pages/exposuresettings.js'); console.log(JSON.stringify(fastPath({})));"), "")
 
     def test_connection_steps_use_the_ports_this_install_has(self):
         d = {"settings": {"listener_web.port": 4641}, "dash_port": 4640}

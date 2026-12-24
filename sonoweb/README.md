@@ -39,7 +39,7 @@ starter_size, half_life_days, weights, starter allowance) and `requests` (who: o
 per_week 150, bulk_per_day 1, per_hour_server 60, one_at_a_time, storage_cap_gb 50, max_minutes 15, searches_per_min 30,
 youtube_music, soundcloud, grow_*). Admins can change the common ones on the page (Requests > Limits).
 `listener_dashboard` also holds the password switches (10 Dec 2026): `password_change` (on), `password_min_length` (8)
-and `password_tries_per_10min` (5), editable in the Admin tab under Listeners > Requests > My music. The page calls
+and `password_tries_per_10min` (5), editable in the Admin tab under Settings > People > What people can do. The page calls
 Navidrome's own user API with the listener's current password, so Navidrome's `EnableUserEditing` must stay on (default). See
 `docs/public/config.example.json`.
 

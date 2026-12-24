@@ -643,7 +643,9 @@ with any check still to run on the server named.
     - 78c. The switch: 15 rows in five groups replace the 18 tabs, and old addresses keep working. (Must) **Built** (24 Dec):
       `sonomill/settings/menu.py` and `pages/settingsmenu.js`. The screens behind it are the same ones; 78d to 78f gather
       their settings. A look in a real browser at 375 px and desktop **[PC]**.
-    - 78d. People, and Sign-in and security: limits, access and two-step in one place each. (Should)
+    - 78d. People, and Sign-in and security: limits, access and two-step in one place each. (Should) **Built** (24 Dec):
+      `pages/peoplesettings.js` and `pages/securitysettings.js`; Listeners > Requests is only the list, and Listeners > Access is gone.
+      A look in a browser, phone and PC **[PC]**.
     - 78e. Music sources: settings that only `config.json` has get a screen. (Should)
     - 78f. Mixes and Discovery, and the last `config.json`-only settings. (Should)
     - 78g. The Navidrome page: its address, links that open the right page, its server settings as a list, and a warning

@@ -1,6 +1,5 @@
 // settings.js - Settings: the menu of 15 rows (pages/settingsmenu.js, 24 Dec 2026, roadmap 78c) and the screens it opens: Appearance, Covers, Worker, Schedule, Services and keys (pages/keys.js), Updates, About this dashboard, Data sources.
-// 21 Dec 2026 (roadmap 66, A5): "Access and devices" became "About this dashboard" (same #/settings/access address), so only
-// Listeners > Access is called Access.
+// 21 Dec 2026 (roadmap 66, A5): "Access and devices" became "About this dashboard" (same #/settings/access address).
 // Redesign (21 Nov 2026): panels are data sources now. Data sources lists each one, where the app shows it and how fresh it is;
 // it never draws panels as live cards; a panel that names no page is only listed here (18 Dec 2026).
 import { esc, age } from '../util.js';
@@ -54,7 +53,7 @@ function access(root) {
     <span>Listening on</span><b class="num">${esc((info.bound || []).join(', ') || 'unknown')}</b>
     <span>Dashboard version</span><b>${esc(info.version || 'unknown')}</b>
     <span>Prompt-box token in this browser</span><b>${token ? 'Saved' : 'Not saved'}</b>
-    <span>Who can use this dashboard</span><a class="btn sm" href="#/listeners/access">Listeners, Access</a>
+    <span>Who can use this dashboard</span><a class="btn sm" href="#/settings/security">Sign-in and security</a>
     <span>Cover review</span><a class="btn sm" href="#/library/review">Library, Cover review</a></div></section>`;
   return () => {};
 }
@@ -175,6 +174,11 @@ export function mount(root, ctx) {
   if (t === 'server') {
     let dispose = null, gone = false;
     import('./serverconfig.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
+    return () => { gone = true; if (dispose) dispose(); };
+  }
+  if (t === 'people' || t === 'security') {   // 24 Dec 2026 (roadmap 78d): what Listeners > Requests and Access held for everyone
+    let dispose = null, gone = false;
+    (t === 'people' ? import('./peoplesettings.js') : import('./securitysettings.js')).then(m => { if (!gone) dispose = m.mount(root, ctx); });
     return () => { gone = true; if (dispose) dispose(); };
   }
   if (t === 'storage') {                    // 14 Dec 2026: Settings > Storage and backups (pages/storagesettings.js, roadmap 41c)

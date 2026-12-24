@@ -1,4 +1,4 @@
-"""Two-step sign-in (22 Dec 2026, roadmap 56): Listeners > Access. Who has it on, the switch that asks every admin for it,
+"""Two-step sign-in (22 Dec 2026, roadmap 56): Settings > Sign-in and security. Who has it on, the switch that asks every admin for it,
 and turning it off for someone who lost their phone and their recovery codes.
 
 Reads the account list from Navidrome's database copy and sonoweb/twostep.py's store (never a key or a code). The switch
@@ -25,7 +25,7 @@ ID = "two_step"
 TITLE = "Two-step sign-in"
 ORDER = 61
 TTL = 20
-PAGE, TAB, SLOT, ICON = "listeners", "access", "main", "shield"
+PAGE, TAB, SLOT, ICON = "settings", "security", "main", "shield"
 KEY = "admin_web.require_two_step"
 
 

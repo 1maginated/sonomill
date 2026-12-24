@@ -23,7 +23,7 @@ export const PAGES = {
   },
   listeners: {
     title: 'Listeners', icon: 'users', load: () => import('./pages/listeners.js'),
-    tabs: [{ id: 'people', title: 'People' }, { id: 'requests', title: 'Requests', count: 'requests_waiting' }, { id: 'add', title: 'Add someone' }, { id: 'collections', title: 'Collections' }, { id: 'access', title: 'Access' }],
+    tabs: [{ id: 'people', title: 'People' }, { id: 'requests', title: 'Requests', count: 'requests_waiting' }, { id: 'add', title: 'Add someone' }, { id: 'collections', title: 'Collections' }],
   },
   settings: {
     title: 'Settings', icon: 'settings', load: () => import('./pages/settings.js'),
@@ -35,6 +35,7 @@ export const PAGES = {
       { id: 'setup', title: 'Get started', row: 'system' }, { id: 'config', title: 'Appearance', row: 'appearance' }, { id: 'server', title: 'Server config', row: 'system' },
       { id: 'covers', title: 'Covers', row: 'covers' }, { id: 'worker', title: 'Worker', row: 'ai' }, { id: 'schedule', title: 'Schedule', row: 'system' },
       { id: 'storage', title: 'Storage and backups', row: 'storage' }, { id: 'lyrics', title: 'Lyrics', row: 'lyrics' }, { id: 'connect', title: 'Connections', row: 'connections' },
+      { id: 'people', title: 'People', row: 'people' }, { id: 'security', title: 'Sign-in and security', row: 'security' },
       { id: 'alerts', title: 'Alerts', row: 'notifications' }, { id: 'keys', title: 'Services and keys', row: 'services' }, { id: 'updates', title: 'Updates', row: 'system' },
       { id: 'startup', title: 'Startup', row: 'system' }, { id: 'bridge', title: 'Navidrome plugin', row: 'navidrome' }, { id: 'models', title: 'AI models', row: 'ai' },
       { id: 'access', title: 'About this dashboard', row: 'system' }, { id: 'modules', title: 'Data sources', row: 'system' }],
@@ -62,6 +63,7 @@ const ALIASES = {
   photos: { '': ['overview', ''] },
   workbench: { '': ['overview', ''] },   // 18 Dec 2026: the Project page (Lab) was removed; old links open Home
   todo: { '': ['overview', ''] },
+  listeners: { access: ['settings', 'security'] },   // 24 Dec 2026 (roadmap 78d): Listeners > Access became two Settings screens
   settings: { all: ['settings', ''] },   // 24 Dec 2026 (roadmap 78c): All settings became the menu itself
   setup: { '': ['settings', 'setup'] },   // 15 Dec 2026 (roadmap 44c): the admin's first-run guide is Settings > Get started
   next: { '': ['overview', ''] },
@@ -103,7 +105,7 @@ export const isUnplaced = p => !!p && (!p.page || !KNOWN.has(p.page));
 // where a data source is shown, for Settings > Data sources and search
 const SHOWN = {
   covers: ['#/library/covers', 'Library, Covers'],
-  cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'], exposure: ['#/settings/connect', 'Settings, Connections'], two_step: ['#/listeners/access', 'Listeners, Access'],
+  cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'], exposure: ['#/settings/connect', 'Settings, Connections'], two_step: ['#/settings/security', 'Settings, Sign-in and security'],
   serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'],
   server_storage: ['#/system/machines', 'System, Machines'],
   navidrome: ['#/system/navidrome', 'System, Navidrome'], tasks: ['#/system/jobs', 'System, Jobs'],

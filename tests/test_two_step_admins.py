@@ -1,5 +1,5 @@
 r"""Two-step sign-in for admins (22 Dec 2026, roadmap 56): the admin_web.require_two_step switch on the listener page
-(sonoweb/server.py) and the Listeners > Access panel (dashboard/panels/two_step.py): who has it on, the switch, and
+(sonoweb/server.py) and the two-step panel (dashboard/panels/two_step.py): who has it on, the switch, and
 turning it off for a lost phone.
     python -m unittest tests.test_two_step_admins -v
 """

@@ -333,7 +333,7 @@ One pull request each, in this order, from `main` after the one before it is mer
 | **78a** (built 24 Dec) | Search finds single settings. One list of every setting: name, other words people use for it ("password", "wifi", "thumbnail"), where it is, how to read its value. The command bar uses it | "Lidarr", "two-step" and "time zone" each land on the control. A test fails when a setting has no entry |
 | **78b** (built 24 Dec, the owner said yes) | The new menu as a preview beside today's Settings, with live values. Nothing moves; rows open today's screens | **The owner has seen it and said yes**, and the eight-things check is done |
 | **78c** (built 24 Dec) | The switch: the new menu is Settings. Its rows replace the 18 tabs, and All settings goes | Every old address still opens the right place (tested), and nothing is more than two taps from the menu |
-| **78d** | People, and Sign-in and security: limits, access and two-step gathered from Listeners and Connections | Listeners > Requests is only the waiting list, and each setting has one home |
+| **78d** (built 24 Dec) | People, and Sign-in and security: limits, access and two-step gathered from Listeners and Connections | Listeners > Requests is only the waiting list, and each setting has one home |
 | **78e** | Music sources: SoundCloud, Bandcamp, sound format and the sign-ins get a screen | No everyday source setting needs `config.json` |
 | **78f** | Mixes and Discovery, and the last `config.json`-only settings | Only paths and tuning values are left in the file |
 | **78g** | The Navidrome page: address, links, server settings list, the Needed warnings | Every Link row opens the right page on Docker, on a sub-path and through Tailscale **[PC]** |

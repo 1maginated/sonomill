@@ -22,8 +22,6 @@ ROWS = [r[0] for _t, rows in GROUPS for r in rows]
 
 # a key, or the start of one ending in "." -> row
 ROW_OF = {
-    **{k: "security" for k in ("admin_web.", "listener_web.login_fails_per_10min", "listener_web.session_hours", "listener_web.trusted_proxies",
-                               "listener_web.blocked_logins")},
     "cookies.": "sources", "keys.ntfy_url": "notifications", "keys.alert_webhook_url": "notifications", "keys.heartbeat_url": "notifications",
     "keys.backup_repository": "storage", "keys.backup_password": "storage", "config.tag_others": "library",
     "sources.soundcloud_discovery": "mixes", "sources.bandcamp_discovery": "mixes", "sources.discovery_youtube_mix": "mixes",
@@ -35,17 +33,16 @@ SCREEN_ROW = {
     "settings/covers": "covers", "settings/lyrics": "lyrics", "settings/worker": "ai", "settings/schedule": "system", "settings/storage": "storage",
     "settings/connect": "connections", "settings/alerts": "notifications", "settings/keys": "services", "settings/updates": "system",
     "settings/startup": "system", "settings/server": "system", "settings/bridge": "navidrome", "settings/models": "ai", "settings/config": "appearance",
-    "settings/setup": "system", "listeners/people": "people", "listeners/add": "people", "listeners/requests": "people",
-    "listeners/collections": "people", "listeners/access": "people", "library/tagging": "mixes", "library/names": "library",
+    "settings/setup": "system", "settings/people": "people", "settings/security": "security", "listeners/people": "people", "listeners/add": "people",
+    "listeners/collections": "people", "library/tagging": "mixes", "library/names": "library",
     "library/follow": "sources", "library/tags": "mixes", "library/playlist": "mixes", "system/machines": "system", "system/backups": "storage",
     "system/ask": "ai", "settings/access": "system", "settings/modules": "system", "library/health": "library",
 }
-NAME_ROW = {"Turn off two-step for a lost phone": "security", "Devices that can open the dashboard": "security",
-            "Outside port of the fast song path": "connections", "Laptop on or off": "ai"}
+NAME_ROW = {"Laptop on or off": "ai"}
 # the heading a setting stands under on its row's page: by key, by name, else by the screen it is on today
 PART_OF = {"cookies.": "Sign-ins", "sources.soundcloud_discovery": "Discovery", "sources.bandcamp_discovery": "Discovery",
            "sources.discovery_youtube_mix": "Discovery", "discovery.": "Discovery", "sources.": "Downloads", "config.clean_tags": "Downloads",
-           "requests.": "Song requests", "onboarding.": "New people", "listener_dashboard.": "What people can do", "users.": "Everyone",
+           "requests.": "Song requests", "onboarding.": "New people", "listener_dashboard.": "What people can do", "users.new_listener_ramp": "New people", "users.": "Everyone",
            "mixes.": "Daily mixes", "video_mixes.": "Daily mixes", "taste.": "Daily mixes", "players.": "Player apps", "playlistbox.": "Playlist box",
            "tempo_tags.": "Slowed and sped-up", "guard.": "Free space", "backup.": "Backups", "keys.backup_": "Backups",
            "covers.ai_": "AI covers", "config.comfyui_url": "AI covers", "covers.hold_ai_for_review": "AI covers", "admin_web.require_two_step": "Two-step sign-in",
@@ -58,7 +55,7 @@ SCREEN_PART = {"settings/covers": "New covers", "settings/lyrics": "Lyrics", "se
                "settings/connect": "Getting in", "settings/alerts": "Alerts", "settings/keys": "Services", "settings/updates": "Updates",
                "settings/startup": "Start-up", "settings/bridge": "Plugin", "settings/models": "Models", "settings/config": "Look",
                "settings/setup": "Setup guide", "listeners/people": "People", "listeners/add": "People", "listeners/collections": "Shared collections",
-               "listeners/access": "Who gets in", "library/names": "Your own files", "library/tagging": "Your own files", "library/follow": "Following and Lidarr",
+               "settings/security": "Who gets in", "library/names": "Your own files", "library/tagging": "Your own files", "library/follow": "Following and Lidarr",
                "library/tags": "Activity tags", "system/machines": "Worker", "system/backups": "Backups", "system/ask": "Ask box",
                "settings/access": "About", "settings/modules": "Data sources", "library/health": "Your own files"}
 

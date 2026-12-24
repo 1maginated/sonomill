@@ -343,7 +343,7 @@ switch that off with `"admin_web": {"enabled": false}`. Its address, path and pr
 **More listeners.** First give Sonomill a Navidrome admin of its own that only its jobs use: make the account in
 Navidrome, then run `sonomill script set-nd-login.py --service` (from a copy of the repository: `python -m sonomill.accounts.set_login --service`).
 In Navidrome's Libraries page, switch off "Default for new users" on your music library, so a new account sees nothing
-until its own library is made. Then switch on multi-user in Admin > Listeners > Access and add them from Admin >
+until its own library is made. Then switch on multi-user in Admin > Settings > People and add them from Admin >
 Listeners > Add someone, or:
 
 ```sh

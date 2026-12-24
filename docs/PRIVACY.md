@@ -67,7 +67,7 @@ account to another browser or phone:
 - Every picture is re-encoded on the server as a new JPEG. Location (GPS), camera make and model, comments, the colour
   profile and every other piece of metadata are dropped; only the pixels are kept, shrunk to at most 2560 px wide
   (1440 x 3200 for the phone picture).
-- Each account has a cap for its pictures, 4 MB by default, set in the Admin tab under Listeners > Requests > My music (`listener_dashboard.wallpaper_mb`).
+- Each account has a cap for its pictures, 4 MB by default, set in the Admin tab under Settings > People > What people can do (`listener_dashboard.wallpaper_mb`).
 - Anyone who can open the server's files, such as the server's owner, can see these pictures. Listeners who don't want
   that can leave the switch off; their pictures then never leave their browser.
 - Switching it off copies the pictures back to that browser and deletes the server's copy and folder right away. The
@@ -78,7 +78,7 @@ account to another browser or phone:
 
 A listener can connect taste sources under You > Taste sources, and Sonomill leans their mixes toward what they play
 there. Each is off until that listener connects it, and the owner can switch each off for everyone in the Admin tab under
-Listeners > Requests > My music (`listener_dashboard.taste_lastfm`, `listener_dashboard.taste_youtube`, `listener_dashboard.taste_mal`,
+Settings > People > What people can do (`listener_dashboard.taste_lastfm`, `listener_dashboard.taste_youtube`, `listener_dashboard.taste_mal`,
 `listener_dashboard.taste_spotify`, `listener_dashboard.taste_listenbrainz`).
 
 - **Last.fm**: only public data is read, by the user name the listener typed: their top songs of the last six months,
