@@ -87,6 +87,11 @@ Listeners > Requests > My music (`listener_dashboard.taste_lastfm`, `listener_da
   browser reads the file and sends only the lines that look like music from the last 90 days (video title, channel, how
   often, when last). Searches, ads, other videos and anything older stay on their device. The server checks those lines
   again and keeps songs only. Nothing is sent to Google; a newer upload replaces the last one.
+- **Playlists from a file** (since 23 Dec 2026; Spotify's own data download, or a CSV): the listener's browser reads the file and
+  sends only the artist, title, album and length of the songs in the playlists they tick. Followers, collaborators, dates and
+  the rest stay on their device. The names are kept on your server until the playlist is removed, which deletes them at once.
+  Nothing is sent to Spotify; YouTube Music sees "artist song" for each song, to find it there. Admins can switch this off
+  (`listener_dashboard.playlist_files`).
 - **Spotify history** (since 18 Dec 2026; Spotify's own data download, "Account data" or "Extended streaming
   history"): the listener chooses the StreamingHistory files on the listener page. Their browser reads them and sends
   only artist, song title, how many times it played for 30 seconds or more, and when last, for songs of the last year.
