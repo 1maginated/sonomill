@@ -33,7 +33,7 @@ your first playlist takes to download.
 |---|---|---|
 | For | Linux, a NAS, Windows or macOS with Docker | Windows or Linux without Docker, or a spare laptop |
 | Installs | Navidrome and Sonomill together, with health checks and restic/rclone for backups | Sonomill only; you run Navidrome yourself |
-| Updates | `git pull && docker compose up -d --build` | `pipx upgrade sonomill && sonomill upgrade` |
+| Updates | `docker compose pull && docker compose up -d` | `pipx upgrade sonomill && sonomill upgrade` |
 
 (The original server's layout with about 19 Windows scheduled tasks is in [contrib/windows/README.md](contrib/windows/README.md).)
 
@@ -70,29 +70,29 @@ Notes:
 
 **1. Install Docker.** Windows and macOS: [Docker Desktop](https://www.docker.com/products/docker-desktop/), then in its
 settings turn on *Start Docker Desktop when you sign in*. Linux: [Docker Engine](https://docs.docker.com/engine/install/)
-and `sudo systemctl enable --now docker`. Also install [git](https://git-scm.com/downloads).
+and `sudo systemctl enable --now docker`.
 
-**2. Get Sonomill and set your folders.**
+**2. Get the two files and set your folders.** They come with the newest release, already set to use its ready-made image.
+On a Raspberry Pi or another ARM machine, use [Build the image yourself](#build-the-image-yourself) for this step: the
+ready-made image is for Intel and AMD computers.
 
 Windows PowerShell:
 
 ```powershell
-git clone https://github.com/1maginated/sonomill
-Set-Location .\sonomill
-Copy-Item .env.example .env
+mkdir sonomill
+cd sonomill
+curl.exe -fLO https://github.com/1maginated/sonomill/releases/latest/download/docker-compose.yml
+curl.exe -fL -o .env https://github.com/1maginated/sonomill/releases/latest/download/env.example
 ```
 
 macOS, Linux, or a POSIX shell:
 
 ```sh
-git clone https://github.com/1maginated/sonomill
+mkdir sonomill
 cd sonomill
-cp .env.example .env
+curl -fLO https://github.com/1maginated/sonomill/releases/latest/download/docker-compose.yml
+curl -fL -o .env https://github.com/1maginated/sonomill/releases/latest/download/env.example
 ```
-
-These commands get the newest code on `main`. To install a tested release instead, add its tag to the clone:
-`git clone --branch v0.1.0 https://github.com/1maginated/sonomill`. The [Releases page](https://github.com/1maginated/sonomill/releases)
-lists every release and what changed in it.
 
 Open `.env` in a text editor and set at least:
 
@@ -115,9 +115,10 @@ docker compose up -d
 docker compose ps        # wait until navidrome, scheduler, dashboard and receiver say "healthy" (a minute or two)
 ```
 
-The first start builds the image, which takes a few minutes. To skip the build, pull the ready-made image instead: put
-`SONO_IMAGE=ghcr.io/1maginated/sonomill:latest` in `.env` (or `:beta` for the Beta channel, or a version like `:0.3.1`),
-then run `docker compose pull` before `docker compose up -d`. Images are published from 16 Dec 2026 onwards.
+The first start downloads the images. `SONO_IMAGE` in `.env` says which Sonomill you get:
+`SONO_IMAGE=ghcr.io/1maginated/sonomill:latest` is the newest release, `:beta` the Beta channel, and a version like
+`:0.4.0` stays on that version. The [Releases page](https://github.com/1maginated/sonomill/releases) lists what changed in
+each one.
 
 **4. Create the Navidrome admin.** Open `http://localhost:4533` and create the first account; it is the server's admin.
 
@@ -153,6 +154,23 @@ the sync runs every 8 minutes by itself (`python scheduler.py list` shows every 
 **7. Continue in the listener page.** As a Navidrome admin you get the **Admin** tab: that is the dashboard. Now do the
 [checklist](#after-installing-the-checklist).
 
+### Build the image yourself
+
+For ARM machines (a Raspberry Pi, some NAS models, Apple silicon Macs), for changing the code, and for the playlist box
+(`audiomuse/`), get the whole repository instead of the two files. You need [git](https://git-scm.com/downloads). ARM is
+[not tested yet](docs/FAQ.md).
+
+```sh
+git clone https://github.com/1maginated/sonomill
+cd sonomill
+cp .env.example .env     # Windows PowerShell: Copy-Item .env.example .env
+```
+
+Set your folders in `.env` as in step 2 and leave `SONO_IMAGE` empty. The first `docker compose up -d` then builds the image,
+which takes a few minutes. This gets the newest code on `main`; for a tested release add its tag to the clone:
+`git clone --branch v0.4.0 https://github.com/1maginated/sonomill`. The
+[updater](docs/UPDATING.md#the-updater-since-14-dec-2026) also needs this kind of install.
+
 ## B. pipx (no Docker)
 
 **1. Install the tools.** Windows (PowerShell; `winget` comes with Windows 11 and current Windows 10):
@@ -186,7 +204,7 @@ sonomill setup
 MISSING. The home folder is `%USERPROFILE%\Sonomill` on Windows and `~/sonomill-home` on Linux and macOS (installs made before
 9 Dec 2026 keep `~/sonomill`), so it never clashes with a `git clone` of this repository. `sonomill home` prints it, and
 `SONO_HOME` changes it. For a tested release instead of the newest code, put its tag at the end:
-`pipx install git+https://github.com/1maginated/sonomill@v0.3.0`.
+`pipx install git+https://github.com/1maginated/sonomill@v0.4.0`.
 
 **3. Run Navidrome** with these two folders, and Sonomill finds everything by itself:
 
@@ -349,7 +367,7 @@ art, because an admin sees every AI cover first. Text-only lyric cards and big t
 installs). Without it those covers are treated as plain pictures. `python -m sonomill.covers.ai status | run --dry-run | approve all`.
 
 **Taste layer.** `"taste": {"enabled": true}` turns on the short- and long-term taste profile and the "New in your rotation"
-mix. It runs in the nightly job; nothing to download.
+mix. It runs in the nightly job, and it needs sound data of your songs, which a new install can't make yet.
 
 **Playlist box.** Needs AudioMuse-AI (AGPL-3.0), which runs as its own Docker stack: `sonomill script audiomuse_setup.py --write`
 writes `audiomuse/.env` with fresh secrets, then `docker compose -f audiomuse/docker-compose.yaml up -d`. Its first scan
@@ -372,9 +390,12 @@ of a large library takes hours. Then switch on `"playlist_box": {"enabled": true
 ## Upgrading
 
 ```sh
-# Docker
+# Docker, installed from the two files (Windows PowerShell: curl.exe)
+curl -fLO https://github.com/1maginated/sonomill/releases/latest/download/docker-compose.yml
+docker compose pull && docker compose up -d
+# Docker, from a git clone that builds its own image
 git pull && docker compose up -d --build
-# Docker with a ready-made image (SONO_IMAGE in .env)
+# Docker, from a git clone with a ready-made image (SONO_IMAGE in .env)
 git pull && docker compose pull && docker compose up -d
 # pipx
 sonomill stop
