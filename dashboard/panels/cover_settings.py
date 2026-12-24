@@ -140,6 +140,7 @@ def get():
         "originals": _count(cov / "orig") if cov else 0,
         "ai_queue": _lines(cov / "ai-queue.jsonl") if cov else 0,
         "comfyui_url": S.comfyui_url(),
+        "comfyui_own": str(S._raw().get("comfyui_url") or "").strip(),
         "redo": _redo_state(cov),
         "ai": _ai_status(cov),
         "cloud": _cloud(cov),
@@ -149,9 +150,9 @@ def get():
     warn = summ["needs_ai"] and not summ["ai_on"]
     alerts = []
     if ("cloud" in places or (cfg["ai_cloud_fallback"] and places)) and not data["cloud"]["key_set"]:
-        alerts.append({"level": "warn", "text": "AI outpaint can use the cloud service, but no Cloudflare account ID and token are set (Settings > Services & keys)"})
+        alerts.append({"level": "warn", "text": "AI outpaint can use the cloud service, but no Cloudflare account ID and token are set (Settings > Services and keys)"})
     if "remote" in places and not data["comfyui_url"]:
-        alerts.append({"level": "warn", "text": "AI outpaint is set to another computer, but no ComfyUI address is set (config.json \"comfyui_url\")"})
+        alerts.append({"level": "warn", "text": "AI outpaint is set to another computer, but no ComfyUI address is set (Settings > Covers)"})
     return {"data": data, "status": "warn" if alerts else "ok",
             "summary": "%s preset%s; official art %s" % (S.PRESET_LABEL[cfg["preset"]],
                                                        ", AI off so CPU fills stand in" if warn else "",
@@ -192,6 +193,25 @@ def act(action, body, ctx):
         _, diff = S.save(changes)
         ctx.log("cover settings: %s" % ", ".join(diff))
         return 200, {"ok": True, "message": "Saved."}
+    if action == "comfyui":                                     # 24 Dec 2026 (roadmap 78f): only the file had it before
+        from sonomill.models import services
+        from sonomill.settings import storage
+        try:
+            url = services.check_url(body.get("url"))
+        except ValueError as e:
+            return 400, {"error": str(e)}
+        if url == str(S._raw().get("comfyui_url") or "").strip().rstrip("/"):
+            return 200, {"ok": True, "message": "Nothing changed."}
+        ctx.need_confirm(body, "Paint AI covers at %s? The pictures of your covers are sent there." % url if url
+                         else "Take the ComfyUI address out? Sonomill then uses the Worker's own, if there is one.")
+        storage._write(S.CONFIG, lambda raw: raw.update(comfyui_url=url), "covers")
+        try:
+            import admin_alert                                  # dashboard/ is on the path, as for panels/keys.py
+            admin_alert.notify(ctx, "comfyui_url")
+        except Exception:
+            pass
+        ctx.log("cover settings: ComfyUI address %s" % ("set" if url else "taken out"))
+        return 200, {"ok": True, "message": "Saved." if url else "Taken out."}
     if action == "redo":
         cov = _covers()
         if cov is None:

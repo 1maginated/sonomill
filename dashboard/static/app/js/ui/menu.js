@@ -1,4 +1,4 @@
-// menu.js - small dark popover (plan 4.8). Items: {label, icon, href, onClick, small, disabled, current} | {sep:true} | {header:'text'}.
+// menu.js - small dark popover (plan 4.8). Items: {label, icon, href, onClick, small, disabled, current, inset} | {sep:true} | {header:'text'}.
 // Esc, outside click, scroll and resize close it; arrow keys move; focus goes back to the anchor unless opts.keepFocus.
 import { esc } from '../util.js';
 import { icon } from './icon.js';
@@ -25,7 +25,7 @@ export function openMenu(anchor, items, opts = {}) {
     if (it.header) return `<div class="mh" role="presentation">${esc(it.header)}</div>`;
     const tag = it.href ? 'a' : 'button';
     const attrs = it.href ? `href="${esc(it.href)}"` : 'type="button"';
-    return `<${tag} class="mi" role="menuitem" data-i="${i}" ${attrs}${it.disabled ? ' aria-disabled="true" tabindex="-1"' : ''}${it.current ? ' aria-current="page"' : ''}>${it.icon ? icon(it.icon) : ''}<span>${esc(it.label)}</span>${it.small ? `<small>${esc(it.small)}</small>` : ''}</${tag}>`;
+    return `<${tag} class="mi${it.inset ? ' in' : ''}" role="menuitem" data-i="${i}" ${attrs}${it.disabled ? ' aria-disabled="true" tabindex="-1"' : ''}${it.current ? ' aria-current="page"' : ''}>${it.icon ? icon(it.icon) : ''}<span>${esc(it.label)}</span>${it.small ? `<small>${esc(it.small)}</small>` : ''}</${tag}>`;
   }).join('');
   document.body.appendChild(el);
 

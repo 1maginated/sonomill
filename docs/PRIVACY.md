@@ -23,11 +23,11 @@ library, and each of those sees your server's IP address and the song or artist 
 | YouTube Music search (SoundCloud's when YouTube is off) | When a listener searches in Find, or pastes a song's link there | The words, the song and artist a link stands for, or a YouTube link's video id. Pasted words around a link aren't sent anywhere, except the song and artist in "X by Y". |
 | Shazam, TikTok | Never | Nothing. A pasted link is read, not opened. |
 | Spotify | Never | Nothing. Sonomill doesn't contact Spotify. A listener who wants a Spotify playlist has a transfer service of their choice (Soundiiz, TuneMyMusic) copy it to YouTube Music, and Sonomill reads that copy like any YouTube playlist. The service sees the listener's Spotify and YouTube playlists under its own privacy policy; it learns nothing about your server. |
-| Deezer (`api.deezer.com`) | The weekly discovery, only when YouTube Mixes left the week short (since 22 Dec 2026) | The names of up to ten artists you have most songs of, and of artists like them, to find songs by similar artists. No key, no user name, nothing about plays. `similar_artists` under `discovery` in config.json switches it off. |
+| Deezer (`api.deezer.com`) | The weekly discovery, only when YouTube Mixes left the week short (since 22 Dec 2026) | The names of up to ten artists you have most songs of, and of artists like them, to find songs by similar artists. No key, no user name, nothing about plays. Settings > Mixes and Discovery > Similar artists switches it off. |
 | Wikipedia | The playlist box, when its knowledge setting is "wikipedia" (the default) | Artist or genre names from your request |
 
 Every request to MusicBrainz, Cover Art Archive, LRCLIB and Wikipedia carries a contact in its User-Agent, because those
-services ask for one. It is the contact you set under Admin > Settings > Services & keys, or the project's GitHub page
+services ask for one. It is the contact you set under Admin > Settings > Services and keys, or the project's GitHub page
 when you set none ([KEYS.md](KEYS.md)).
 
 ## Only when you set it up
@@ -43,7 +43,7 @@ when you set none ([KEYS.md](KEYS.md)).
 | Your backup storage (restic: a folder, rclone, SFTP, S3, B2) | Your library and settings, encrypted with a password made on your server ([BACKUPS.md](BACKUPS.md)) |
 | ntfy, a Discord or Slack webhook, healthchecks.io or Uptime Kuma | The text of an alert (which job or check failed) or a bare check-in ping |
 | Cloudflare Workers AI (your token, since 18 Dec 2026) | Only when Settings > Covers sends cover AI to the cloud service: each cover's thumbnail, shrunk to 496 px, and a fixed prompt. No title, file name or path. Cloudflare lists the model as zero data retention. |
-| A hosted AI service (Settings > AI models, or `SONO_AI_URL`) | Only for the jobs whose order lists it: the prompts of those AI features, which can include song titles and your playlist box text. Settings > AI models shows what each job sends. Local LM Studio and Ollama keep this on your own machines. |
+| A hosted AI service (Settings > AI and Worker, or `SONO_AI_URL`) | Only for the jobs whose order lists it: the prompts of those AI features, which can include song titles and your playlist box text. Settings > AI and Worker shows what each job sends. Local LM Studio and Ollama keep this on your own machines. |
 | Hugging Face, Ollama's model library, GitHub | Model downloads for the AI extras you switch on, and the fpcalc program when you press Get it on Library > Recognise. The download says which file, nothing about your library. |
 | Your own Lidarr (since 18 Dec 2026) | The MusicBrainz ids of the artists and albums you hand to it, with your Lidarr API key. Lidarr then does its own searching and downloading under its own settings. |
 
@@ -67,7 +67,7 @@ account to another browser or phone:
 - Every picture is re-encoded on the server as a new JPEG. Location (GPS), camera make and model, comments, the colour
   profile and every other piece of metadata are dropped; only the pixels are kept, shrunk to at most 2560 px wide
   (1440 x 3200 for the phone picture).
-- Each account has a cap for its pictures, 4 MB by default, set in the Admin tab under Listeners > Requests > My music (`listener_dashboard.wallpaper_mb`).
+- Each account has a cap for its pictures, 4 MB by default, set in the Admin tab under Settings > People > What people can do (`listener_dashboard.wallpaper_mb`).
 - Anyone who can open the server's files, such as the server's owner, can see these pictures. Listeners who don't want
   that can leave the switch off; their pictures then never leave their browser.
 - Switching it off copies the pictures back to that browser and deletes the server's copy and folder right away. The
@@ -78,7 +78,7 @@ account to another browser or phone:
 
 A listener can connect taste sources under You > Taste sources, and Sonomill leans their mixes toward what they play
 there. Each is off until that listener connects it, and the owner can switch each off for everyone in the Admin tab under
-Listeners > Requests > My music (`listener_dashboard.taste_lastfm`, `listener_dashboard.taste_youtube`, `listener_dashboard.taste_mal`,
+Settings > People > What people can do (`listener_dashboard.taste_lastfm`, `listener_dashboard.taste_youtube`, `listener_dashboard.taste_mal`,
 `listener_dashboard.taste_spotify`, `listener_dashboard.taste_listenbrainz`).
 
 - **Last.fm**: only public data is read, by the user name the listener typed: their top songs of the last six months,
@@ -125,5 +125,5 @@ Each scheduled job can be switched off in `schedule.json` (see the note at the t
 AI extras are off until you switch them on. To stop the preview clips, remove `--previews` from the speed-tiers step;
 the tiers then come from song lengths only.
 
-To stop the update check, switch it off under Admin > Settings > Updates, which writes `"updates": {"check": false}` in
+To stop the update check, switch it off under Admin > Settings > System > Updates, which writes `"updates": {"check": false}` in
 `dashboard/config.json` (or set `SONO_UPDATE_CHECK=0`). Sonomill then never asks GitHub for new versions.

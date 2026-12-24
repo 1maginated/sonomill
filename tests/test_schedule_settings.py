@@ -270,9 +270,8 @@ class Panel(Base):
 class Wiring(unittest.TestCase):
     def test_tab_index_and_page_module(self):
         app = ROOT / "dashboard" / "static" / "app" / "js"
-        self.assertIn("{ id: 'schedule', title: 'Schedule' }", (app / "pages.js").read_text(encoding="utf-8"))
+        self.assertIn("{ id: 'schedule', title: 'Schedule',", (app / "pages.js").read_text(encoding="utf-8"))
         st = (app / "pages" / "settings.js").read_text(encoding="utf-8")
-        self.assertIn("tab: 'schedule'", st)
         self.assertIn("import('./schedulesettings.js')", st)
         js = (app / "pages" / "schedulesettings.js").read_text(encoding="utf-8")
         self.assertIn("'/api/action/schedule/'", js)

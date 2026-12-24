@@ -1,5 +1,5 @@
 // keys.js - Settings > Services and keys (2 Dec 2026). Each install brings its own keys and contact; nothing defaults to anyone else's.
-// Data and actions: panels/keys.py (list, set, clear, cookie, test). A saved key is never sent back to the browser: rows show
+// Data and actions: panels/keys.py (list, set, clear, test). A saved key is never sent back to the browser: rows show
 // where the value comes from and at most its last 4 characters. Paste fields are type=password with autocomplete off.
 // 19 Dec 2026 (roadmap 61, owner's notes): a row is green only when a test reached its service with the saved value ("Works");
 // "Saved, not tested" stays grey. Rows marked auto are tested right after Save; ntfy and the webhook send a real test alert,
@@ -61,27 +61,14 @@ function keyRow(r) {
     ${field}</li>`;
 }
 
-function cookieRow(r, owner) {
-  const state = r.set ? statusPill('ok', 'Set') : statusPill('idle', 'Off');
-  const body = owner && r.editable
-    ? `<form class="kx-cookie" data-id="${esc(r.id)}" autocomplete="off"><label class="kx-lab" for="kc-${esc(r.id)}">Browser name or cookies.txt path</label>
-        <div class="kx-inrow"><input class="inp plain" id="kc-${esc(r.id)}" name="value" type="text" spellcheck="false" maxlength="400" value="${esc(r.value || '')}" placeholder="empty = no cookies">
-        <button type="submit" class="btn pri sm">Save</button></div></form>`
-    : `<p class="sx-foot">${r.source === 'env' ? 'Set by an environment variable.' : 'Changed from the server PC, the owner’s devices or the Admin tab.'}</p>`;
-  return `<li class="kx-row"><div class="kx-info"><div class="kx-head"><b>${esc(r.label)}</b>${state}</div>
-    <p class="muted kx-what">${esc(r.what)} ${r.get_url ? `<a href="${esc(r.get_url)}" target="_blank" rel="noopener noreferrer">How to export cookies ${icon('external-link')}</a>` : ''}</p></div>${body}</li>`;
-}
-
 export function mount(root) {
   let alive = true;
   root.innerHTML = `<div class="kx">
     <section class="card" aria-labelledby="kx-t"><div class="chead"><span class="ico">${icon('lock')}</span><div class="ct"><h3 id="kx-t">Services and keys</h3>
       <div class="sum">Your own keys and contact for the outside services Sonomill talks to. Nothing here comes preset.</div></div></div>
-      <div id="kx-body"><p class="calm">Loading…</p></div></section>
-    <section class="card" aria-labelledby="kx-c"><div class="chead"><span class="ico">${icon('shield')}</span><div class="ct"><h3 id="kx-c">Download logins</h3>
-      <div class="sum">Cookies are full logins to your accounts. Keep cookie files private.</div></div></div>
-      <div id="kx-cookies"><p class="calm">Loading…</p></div></section></div>`;
-  const body = root.querySelector('#kx-body'), cbody = root.querySelector('#kx-cookies');
+      <div id="kx-body"><p class="calm">Loading…</p></div>
+      <p class="sx-foot">Sign-ins for YouTube, SoundCloud and Bandcamp are on <a href="#/settings/sources">Music sources</a>.</p></section></div>`;
+  const body = root.querySelector('#kx-body');
 
   async function load() {
     try {
@@ -90,11 +77,9 @@ export function mount(root) {
       body.innerHTML = `<ul class="kx-list">${d.rows.map(keyRow).join('')}</ul>
         <p class="sx-foot">Saved keys stay on this server in <code>${esc(d.store)}</code> and are never shown again in full. An environment variable
         <code>SONO_&lt;NAME&gt;</code> wins over a key saved here. Changes apply from each job’s next run.</p>`;
-      cbody.innerHTML = `<ul class="kx-list">${d.cookies.map(r => cookieRow(r, d.owner)).join('')}</ul>`;
     } catch (e) {
       if (!alive) return;
       body.innerHTML = `<p class="calm">Unavailable: ${esc(e.message || e)}</p>`;
-      cbody.innerHTML = '';
     }
   }
 
@@ -114,11 +99,10 @@ export function mount(root) {
   }
 
   const onSubmit = ev => {
-    const f = ev.target.closest('form.kx-form, form.kx-cookie');
+    const f = ev.target.closest('form.kx-form');
     if (!f) return;
     ev.preventDefault();
     const inp = f.querySelector('input[name=value]'), value = inp.value.trim();
-    if (f.classList.contains('kx-cookie')) { act('cookie', { id: f.dataset.id, value }); return; }
     if (!value) { toast('Paste a value first, or use Remove.'); inp.focus(); return; }
     inp.value = '';                                   // the key leaves the page as soon as it is sent
     act('set', { id: f.dataset.id, value });

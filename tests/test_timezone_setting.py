@@ -106,8 +106,8 @@ class AdminSettingTest(unittest.TestCase):
     def test_card_is_on_the_server_tab_and_indexed(self):
         js = (ROOT / "dashboard/static/app/js/pages/serverconfig.js").read_text(encoding="utf-8")
         self.assertIn("/api/action/server_config/timezone", js)
-        idx = (ROOT / "dashboard/static/app/js/pages/settings.js").read_text(encoding="utf-8")
-        self.assertIn("name: 'Time zone'", idx)
+        from sonomill.settings import catalogue
+        self.assertIn(("Time zone", "settings", "server"), [(e["name"], e["page"], e["tab"]) for e in catalogue.entries()])
 
 
 if __name__ == "__main__":

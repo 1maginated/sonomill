@@ -1,4 +1,4 @@
-// bridgesettings.js - Settings > Navidrome plugin (#/settings/bridge), 21 Dec 2026, roadmap 51 step 2. Data and actions:
+// bridgesettings.js - the Sonomill plugin's card on Settings > Navidrome (navidromesettings.js), 21 Dec 2026, roadmap 51 step 2. Data and actions:
 // panels\bridge.py, which reads sonomill/ops/bridge.py. Says whether the Sonomill Bridge is in Navidrome and connected,
 // and Connect puts it in, points it at the receiver and switches it on (after asking). The token never reaches the page.
 // Built from the shared pieces (section, confirmDialog, toast) like Settings > Startup.
@@ -38,7 +38,7 @@ export function bodyHtml(d) {
 }
 
 export function mount(root) {
-  root.innerHTML = `<div class="sys-grid lx">${section({ id: 'br', ic: 'puzzle', title: 'Sonomill Bridge', sub: '', cls: 'full', body: waiting('Checking Navidrome') })}</div>`;
+  root.innerHTML = `<div class="sys-grid lx">${section({ id: 'br', ic: 'puzzle', title: 'Sonomill plugin', sub: '', cls: 'full', body: waiting('Checking Navidrome') })}</div>`;
   let gone = false, busy = false;
   const load = async () => {
     try {

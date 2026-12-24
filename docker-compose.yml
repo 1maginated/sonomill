@@ -29,6 +29,7 @@ x-sonomill: &sonomill
     SONO_MUSIC: /music
     SONO_ND_DATA: /navidrome-data
     SONO_NAVIDROME_URL: http://navidrome:4533${SONO_ND_BASEURL:-}
+    SONO_ND_PORT: ${SONO_ND_PORT:-4533}      # the port people reach Navidrome on, for the links in Settings > Navidrome
     SONO_RECEIVER_URL: http://receiver:8766
     SONO_SCHEDULER: builtin
     SONO_AI_BACKEND: ${SONO_AI_BACKEND:-lmstudio}
@@ -37,11 +38,11 @@ x-sonomill: &sonomill
     SONO_AI_MODEL: ${SONO_AI_MODEL:-}
     SONO_YTDLP_COOKIES: ${SONO_YTDLP_COOKIES:-}
     SONO_YTDLP_UPDATE: ${SONO_YTDLP_UPDATE:-1}
-    # 2 Dec 2026: your own keys and contact (docs/KEYS.md). Empty = use what is saved in the dashboard, Settings > Services & keys.
+    # 2 Dec 2026: your own keys and contact (docs/KEYS.md). Empty = use what is saved in the dashboard, Settings > Services and keys.
     SONO_MUSICBRAINZ_CONTACT: ${SONO_MUSICBRAINZ_CONTACT:-}
     SONO_LASTFM_API_KEY: ${SONO_LASTFM_API_KEY:-}
     SONO_AI_API_KEY: ${SONO_AI_API_KEY:-}
-    # 2 Dec 2026: backups and alerts (docs/BACKUPS.md, docs/HEALTH.md). Empty = what is saved in Settings > Services & keys;
+    # 2 Dec 2026: backups and alerts (docs/BACKUPS.md, docs/HEALTH.md). Empty = what is saved in Settings > Services and keys;
     # with no backup location at all, backups go to the SONO_BACKUP_DIR folder below.
     SONO_BACKUP_DIR: /backups
     SONO_BACKUP_REPOSITORY: ${SONO_BACKUP_REPOSITORY:-}

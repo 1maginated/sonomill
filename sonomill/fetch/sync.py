@@ -330,7 +330,7 @@ def run(dry=False, budget_s=BUDGET_S, yt=None):
                 last_err = err
                 rest = ytwait.left(bool(sonopaths.ytdlp_cookie_args()))
                 log("YouTube wants this connection to sign in, so downloads stop here and no song loses a try.%s See Settings, "
-                    "Services and keys, YouTube cookies." % (" Next try after %s." % time.strftime("%H:%M", time.localtime(
+                    "Music sources, YouTube." % (" Next try after %s." % time.strftime("%H:%M", time.localtime(
                         time.time() + rest)) if rest else ""))
                 break
             else:

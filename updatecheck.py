@@ -380,7 +380,7 @@ def check(now=None, force=False, log=None, retry_s=None):
             elif _targets():
                 try:
                     told = _send("Sonomill %s is out" % v,
-                                 "Sonomill %s is out (you have %s). What's new: %s\nAdmin > Settings > Updates."
+                                 "Sonomill %s is out (you have %s). What's new: %s\nAdmin > Settings > System > Updates."
                                  % (v, s["installed"], s["latest"]["url"])) > 0
                 except Exception:
                     told = False

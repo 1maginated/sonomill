@@ -292,12 +292,15 @@ def _alerts_row(d=None, t=None):
     if not any(t.get(k) for k in ("ntfy", "webhook", "heartbeat")):
         return None
     d = H.delivery() if d is None else d
+    idle = H.not_running(t)
+    if idle:                                          # 24 Dec 2026: first, because then nothing at all is sent
+        return {"key": "feed:alerts", "name": "phone alerts", "level": "warn", "sig": "not-running", "text": idle}
     bad = H.failing(d, t)
     if bad:
         names = {"ntfy": "ntfy", "webhook": "the alert webhook", "heartbeat": "the check-in address"}
         return {"key": "feed:alerts", "name": "phone alerts", "level": "warn", "sig": ",".join(k for k, _a, _w in bad),
                 "text": "; ".join("the last message to %s failed (%s)" % (names[k], w) for k, _a, w in bad)
-                        + ". Check the address in Services & keys and send a test from Settings > Alerts."}
+                        + ". Check the address in Services & keys and send a test from Settings > Notifications."}
     seen = [r.get("ok_at") for k, r in d.items() if t.get(k) and isinstance(r, dict) and r.get("ok_at")]
     if not seen:
         return {"key": "feed:alerts", "name": "phone alerts", "level": "info", "text": "nothing has been sent yet"}

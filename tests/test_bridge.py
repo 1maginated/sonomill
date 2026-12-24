@@ -238,7 +238,7 @@ class GetStarted(unittest.TestCase):
     def test_later_step_links_the_page(self):
         step = {s[0]: s for s in A.STEPS}["bridge"]
         self.assertEqual(step[1], A.LATER)
-        self.assertEqual(step[4], "settings/bridge")
+        self.assertEqual(step[4], "settings/navidrome")
         out = {s["id"]: s for s in A.evaluate({}, {})}
         self.assertEqual(out["bridge"]["status"], "later")
 

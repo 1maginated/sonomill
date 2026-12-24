@@ -21,10 +21,10 @@ export function tabsHtml(tabs, active, hrefFor, waits = () => 0, label = 'Page s
     `<a role="tab" id="tab-${esc(t.id)}" href="${esc(hrefFor(t))}" aria-selected="${t.id === active}" tabindex="${t.id === active ? 0 : -1}">${esc(t.title)}${badge(waits(t))}</a>`).join('')}</div></div>`;
 }
 
-// the menu behind the button: the tabs in order, each heading once
+// the menu behind the button: the tabs in order, each group under a line and its heading, its pages stepped in
 export const sectionItems = (tabs, active, hrefFor, waits = () => 0) => tabs.flatMap((t, i) => [
-  ...(t.group && t.group !== (tabs[i - 1] || {}).group ? [{ header: t.group }] : []),
-  { label: t.title, href: hrefFor(t), current: t.id === active, small: waits(t) ? waits(t) + ' waiting' : '' }]);
+  ...(t.group && t.group !== (tabs[i - 1] || {}).group ? [...(i ? [{ sep: true }] : []), { header: t.group }] : []),
+  { label: t.title, href: hrefFor(t), current: t.id === active, inset: !!t.group, small: waits(t) ? waits(t) + ' waiting' : '' }]);
 
 export function wireTabs(root, items) {
   if (ro) { ro.disconnect(); ro = null; }

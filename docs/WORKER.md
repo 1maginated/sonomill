@@ -13,7 +13,7 @@ Setting up the helper program on the second computer is in [WORKER-SETUP.md](WOR
 3. **The Worker's own state**: power, fullscreen game, busy programs, your ComfyUI queue, CPU, GPU, free RAM and VRAM,
    GPU heat and link speed. The limits are below.
 4. If any rule fails, the job goes to the **fallback** list in order: `server` (this server's own model), then `cloud`
-   (a hosted model; needs a key in Settings > Services & keys). With an empty list the job waits up to `wait_sec` for the
+   (a hosted model; needs a key in Settings > Services and keys). With an empty list the job waits up to `wait_sec` for the
    Worker, or is refused.
 
 Every job notes where it ran and why, for example: "the Worker is not free (GPU busy (64%)); trying server, then cloud, so this server answered instead".
@@ -33,7 +33,7 @@ Sonomill unloads the models it loaded on the Worker (ComfyUI's cover models, LM 
 A model you loaded yourself is never touched, and while your own ComfyUI has a job queued, ComfyUI is left alone.
 Nothing has to be loaded by hand afterwards: ComfyUI loads its model again with the next cover, and LM Studio with the next
 request. The dashboard checks every 30 seconds, and only while Sonomill has something loaded there; a pause from
-Settings > Worker unloads at once. A cover run on the Worker computer follows the same rules: it does not start while the
+Settings > AI and Worker unloads at once. A cover run on the Worker computer follows the same rules: it does not start while the
 Worker is busy, and it pauses or stops like any other Worker job.
 
 From the command line on the server: `python -m sonomill.worker.free status` (what Sonomill has loaded there) and
@@ -78,7 +78,7 @@ A private install that never sends anything to the cloud and would rather wait 1
 
 ## Pause, resume and change settings
 
-In the dashboard (and the listener page's Admin tab): **Settings > Worker**. It shows whether the Worker is free and which
+In the dashboard (and the listener page's Admin tab): **Settings > AI and Worker**. It shows whether the Worker is free and which
 rule stops it (Check now), Pause for 1 hour, 4 hours or until you resume, and a form for every rule above.
 
 The same from the command line on the server, from the Sonomill folder:

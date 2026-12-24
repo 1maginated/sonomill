@@ -19,7 +19,7 @@ saved next to them as `<name>.new`.
   made from the two files updates by hand, as in [section A](#a-docker-most-installs-3-steps).
 - **pipx:** not covered; use `pipx upgrade sonomill`.
 
-Then Admin > Settings > Updates has **Install now**. On Windows it starts the Sonomill Updater task at once (since
+Then Admin > Settings > System > Updates has **Install now**. On Windows it starts the Sonomill Updater task at once (since
 15 Dec 2026); elsewhere the install waits for the next tick, at most 15 minutes. Until the run ends the page says
 "queued, starts by" a time and then "Installing", and checks again by itself while the dashboard restarts. With **Install by itself** on, the updater also installs inside the
 maintenance window you pick: patch updates (0.2.0 to 0.2.1) on Stable, minor ones too when you allow them, and every
@@ -29,7 +29,8 @@ pre-release on Beta. A new major version is never installed this way; read its n
 Each install, in order:
 
 1. Checks that the folder is a clean checkout of this repository and that the release tag exists. Edited tracked files
-   stop the update before anything changes.
+   stop the update before anything changes. When it would install by itself and the version removes a file that one of your
+   own jobs on this computer uses, it waits and tells you ([HEALTH.md](HEALTH.md#a-job-that-needs-a-file-that-is-gone)).
 2. Backs up: `sonomill script backup.py run` when backups are set up, and always a copy of the settings files in
    `local/update-backups/<time>/`.
 3. Notes which of the dashboard and the listener page answer.
@@ -38,7 +39,7 @@ Each install, in order:
 6. If step 4 or 5 fails, it goes back to the commit from before the same way.
 
 A plain checkout that you start yourself (layout `git`) has nothing that restarts it: the new files are there, and
-Settings > Updates says so until you restart Sonomill.
+Settings > System > Updates says so until you restart Sonomill.
 
 You get one ntfy (or webhook) message either way. A version that had to be rolled back isn't tried again by itself.
 `python updater.py status` shows the last run; `python updater.py rollback` goes back to the commit from before it.
@@ -49,7 +50,7 @@ After every merge to `main` whose tests pass on Ubuntu and Windows, GitHub publi
 `v0.3.1-beta.4` ([.github/workflows/beta.yml](../.github/workflows/beta.yml)). Its notes are the changelog lines waiting
 for the next release. Servers on Stable never see a Beta.
 
-To get each Beta installed by itself, set Admin > Settings > Updates to channel **Beta**, switch **Install by itself**
+To get each Beta installed by itself, set Admin > Settings > System > Updates to channel **Beta**, switch **Install by itself**
 on and pick the window. On Beta the server asks GitHub every hour instead of every week, and when the window opens it
 installs the newest Beta, so several merges in one day arrive together. Each install restarts the dashboard and the
 listener page for about a minute, so pick hours when nobody is listening; a wider window gets merges onto the server
@@ -60,7 +61,7 @@ back isn't tried again; the next one is. There is no popup or "is out" message f
 the "Sonomill updated to ..." message after it. A checkout sitting on a Beta tag reports that Beta as its version.
 
 Switching back to Stable never goes backwards by itself: the server stays where it is until a release newer than its
-Beta comes out (after `0.3.1-beta.4` that is `0.3.1` or `0.4.0`). Settings > Updates says so and names that release.
+Beta comes out (after `0.3.1-beta.4` that is `0.3.1` or `0.4.0`). Settings > System > Updates says so and names that release.
 Going back further is left out on purpose: an older version may not read settings or data a newer one already changed.
 `python updater.py rollback` goes back one install, to the version you had just before.
 

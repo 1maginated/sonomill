@@ -1,4 +1,4 @@
-"""Settings > Navidrome plugin (21 Dec 2026, roadmap 51 step 2): the Sonomill Bridge, put into Navidrome and connected.
+"""Settings > Navidrome, the Sonomill plugin (21 Dec 2026, roadmap 51 step 2): the Sonomill Bridge, put into Navidrome and connected.
 
 Reads sonomill/ops/bridge.py. Connect copies navidrome-plugin/dist/sonomill.ndp into Navidrome's plugins folder, asks
 Navidrome to look again, points the plugin at the receiver with its own token and switches it on, all through Navidrome's
@@ -17,7 +17,7 @@ ID = "bridge"
 TITLE = "Navidrome plugin"
 ORDER = 97
 TTL = 60
-PAGE, TAB, SLOT, ICON = "settings", "bridge", "main", "puzzle"
+PAGE, TAB, SLOT, ICON = "settings", "navidrome", "main", "puzzle"
 SAFE = ("state", "title", "sentence", "docker", "shipped", "copied", "listed", "enabled", "connected", "all_users",
         "events_on", "outdated", "plugins_folder", "instant_mix", "version", "event_url", "similar_url")
 
@@ -58,7 +58,7 @@ def act(action, body, ctx):
                             "address and switch it on? " if s.get("outdated") else
                             "Put the Sonomill plugin into Navidrome, save its address and switch it on? ") + "Navidrome then sends every player's "
                            "plays and skips to Sonomill, for every listener unless you already ticked some in Navidrome. "
-                           "You can switch it off any time in Navidrome's Settings > Plugins.")
+                           "You can switch it off any time on Navidrome's Plugins page.")
     ok, msg = br.connect(log=ctx.log)
     ctx.log("bridge: connect %s" % ("ok" if ok else "failed"))
     if not ok:

@@ -9,10 +9,12 @@
   "lm_link_device": "",
   "_main_playlist_note": "The name of the folder your downloaded songs share, and of your first playlist's list if you don't name that playlist (every other playlist is listed under its own name). Empty: an install that already has a 'FULL PLAYLIST V2' folder keeps that name, a new one uses 'Main Playlist'. Renaming later does not move songs: rename the folder and the .m3u8 file to match, then let Navidrome rescan.",
   "main_playlist": "",
-  "_ytdlp_cookies_note": "For private playlists, age-restricted videos, and when YouTube asks to confirm you're not a bot: a browser name (firefox, chrome, edge ...) or the path of a cookies.txt file. none: no cookies. A cookie is a full login to that account, and YouTube may restrict an account used for downloading. Admin > Settings > Services & keys.",
+  "_ytdlp_cookies_note": "For private playlists, age-restricted videos, and when YouTube asks to confirm you're not a bot: a browser name (firefox, chrome, edge ...) or the path of a cookies.txt file. none: no cookies. A cookie is a full login to that account, and YouTube may restrict an account used for downloading. Admin > Settings > Services and keys.",
   "ytdlp_cookies": "none",
   "_timezone_note": "The time zone days and hours are counted in (plays per day, streaks, 'today', listening hours, Discovery's trial days). An IANA name such as 'Europe/London' or 'America/Port_of_Spain'. Empty: this computer's own zone (Docker: the TZ variable). Admin > Settings > Server.",
   "timezone": "",
+  "_navidrome_address_note": "The address that opens Navidrome in a browser, for the links on Admin > Settings > Navidrome. Empty: Sonomill works it out. Not navidrome_url, which is Sonomill's own way to it.",
+  "navidrome_address": "",
   "_clean_tags_note": "New YouTube downloads get Artist and Title split from the video title ('Artist - Song (Official Video)' becomes Artist 'Artist', Title 'Song'); the full title and the channel stay in SONOMILL_ORIGINAL_TITLE and SONOMILL_UPLOADER. false keeps yt-dlp's raw tags (channel as Artist, whole video title as Title).",
   "clean_tags": true,
   "players": {
@@ -43,7 +45,7 @@
     "_note": "Daily mixes (daily-mixes.py, mixplan.py). By default one 'Daily - <genre>' mix per listener for each of their top genres (auto_genre_mixes of them). genre_mixes replaces that with a fixed list; themes adds Wild Card themes. Format: mixplan.py.",
     "auto_genre_mixes": 5
   },
-  "automations": {"_note": "Your own 'when this happens, do that' rules. Make them in Settings > Schedule > Automations; each rule is checked when it is read, and one that isn't valid is skipped (sonomill/ops/automations.py, roadmap 41f).",
+  "automations": {"_note": "Your own 'when this happens, do that' rules. Make them in Settings > System > Schedule > Automations; each rule is checked when it is read, and one that isn't valid is skipped (sonomill/ops/automations.py, roadmap 41f).",
     "rules": []},
   "video_mixes": {"_note": "Long YouTube mixes (one video, many songs; mix-detect.py class 'mix', never talk). Where they go for a listener who hasn't picked: list (a 'YouTube mixes' list of their own, kept out of the Daily mixes), mixed (the list, and in the Daily mixes too) or never. Each listener picks on their Home page (mixlist.py, roadmap 48i).",
                   "default": "list"},
@@ -69,7 +71,7 @@
     "bandcampsync": "",
     "bandcamp_cookies": "",
     "bandcamp_format": "flac",
-    "_keys": "Your MusicBrainz contact, Last.fm key and hosted-AI key go in the dashboard: Settings > Services & keys (or SONO_* env vars). docs/KEYS.md lists every service.",
+    "_keys": "Your MusicBrainz contact, Last.fm key and hosted-AI key go in the dashboard: Settings > Services and keys (or SONO_* env vars). docs/KEYS.md lists every service.",
     "musicbrainz_contact": "",
     "soundcloud_discovery": true,
     "bandcamp_discovery": true,
@@ -155,9 +157,9 @@
     "caddy_dir": "",
     "local_port": 8443
   },
-  "_model_preset_note": "standard or light. Set it in Settings > AI models or with python -m sonomill.models.presets --apply light, which also fills local_models, playlist_box model, assistant model and cover_processing ai_where, and keeps the old values in model_preset_prev for switching back.",
+  "_model_preset_note": "standard or light. Set it in Settings > AI and Worker or with python -m sonomill.models.presets --apply light, which also fills local_models, playlist_box model, assistant model and cover_processing ai_where, and keeps the old values in model_preset_prev for switching back.",
   "model_preset": "standard",
-  "_ai_services_note": "Optional (roadmap 63): ai_services {local, worker, hosted, freellm} each {enabled, ...; hosted: url, model, daily_limit} and ai_order {default: [...], genre|playlistbox|names|ask|covers: [...]}. Set them in Settings > AI models. Left out, the list is built from ai_backend / ai_url / ai_model.",
+  "_ai_services_note": "Optional (roadmap 63): ai_services {local, worker, hosted, freellm} each {enabled, ...; hosted: url, model, daily_limit} and ai_order {default: [...], genre|playlistbox|names|ask|covers: [...]}. Set them in Settings > AI and Worker. Left out, the list is built from ai_backend / ai_url / ai_model.",
   "local_models": {
     "_note": "Exact model ids for localmodels.py (python -m sonomill.models.local checks they are all on your AI server). Empty keeps the default: small is the Qwen3.5 4B, tagger follows small, big/artist/laptop_big are unused. A 32 GB CPU server might set big and tagger to a 35B-A3B MoE; laptop_big is a model on laptop_ip.",
     "big": "",

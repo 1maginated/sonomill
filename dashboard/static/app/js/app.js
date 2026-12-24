@@ -3,7 +3,7 @@ import { esc } from './util.js';
 import { store, ls } from './store.js';
 import { getJSON, startFeed, post } from './api.js';
 import { start as startRouter, go, hrefFor } from './router.js';
-import { navGroups, pageDef, tabsFor, shownAt, resolve } from './pages.js';
+import { navGroups, pageDef, tabsFor, shownAt, resolve, SETTINGS_ROWS } from './pages.js';
 import { icon } from './ui/icon.js';
 import { dot, badge } from './ui/pill.js';
 import { tabsHtml, wireTabs, sectionItems } from './ui/tabs.js';
@@ -45,7 +45,7 @@ function buildShell() {
         <header class="head"><button type="button" class="ib menubtn" data-act="drawer" aria-label="Open menu" aria-expanded="false" aria-controls="side">${icon('menu', 'lg')}</button>
           <div class="ttl"><h1 id="ptitle"></h1><span id="phealth"></span></div><div class="tools" id="tools"></div></header>
         <div id="tabs"></div>
-        <div id="guideback" class="guideback" hidden><a class="btn sm" href="#/settings/setup">${icon('chevron-left')}Back to Get started</a></div>
+        <div id="guideback" class="guideback" hidden></div>
         <main class="page" id="page" tabindex="-1" aria-labelledby="ptitle"></main>
       </div></div></div>`;
   ['shell', 'side', 'nav', 'navwrap', 'navind', 'tabs', 'guideback', 'page', 'tools', 'ptitle', 'phealth', 'viewer', 'scrim', 'skip'].forEach(i => { el[i] = document.getElementById(i); });
@@ -98,15 +98,11 @@ function renderNav() {
   };
   const html = navGroups().map(g => `${g.title ? `<div class="grp">${esc(g.title)}</div>` : ''}<nav class="nav" aria-label="${esc(g.title || 'Main')}">${g.pages.map(row).join('')}</nav>`).join('');
   if (el.nav.__h !== html) { el.nav.innerHTML = html; el.nav.__h = html; requestAnimationFrame(moveInd); }
-  // 9 Dec 2026: Settings sits at the foot of the sidebar, apart from the groups, and used to be drawn without its sections, so on
-  // wide screens (where the tab row under the title steps aside) Covers, Worker and the rest could only be found by searching.
-  // It now shows its sections like every other page.
+  // Settings sits at the foot of the sidebar, apart from the groups. Its sections aren't listed under it since 24 Dec 2026
+  // (roadmap 78c): the page itself is the menu, and every setting is on one of its rows.
   const sn = document.getElementById('setnav');
   if (sn) {
-    const on = cur.page === 'settings', tabs = on ? tabsFor('settings') : [];
-    const sub = tabs.length > 1 ? `<div class="subnav" aria-label="Settings sections">${tabs.map((t, i) =>
-      `<a href="${esc(hrefFor('settings', i ? t.id : ''))}"${t.id === cur.tab ? ' aria-current="true"' : ''}>${esc(t.title)}</a>`).join('')}</div>` : '';
-    const sh = `<a href="#/settings" id="setlink"${on ? ' aria-current="page"' : ''}>${icon('settings', 'lg')}<span class="nl">Settings</span></a>${sub}`;
+    const sh = `<a href="#/settings" id="setlink"${cur.page === 'settings' ? ' aria-current="page"' : ''}>${icon('settings', 'lg')}<span class="nl">Settings</span></a>`;
     if (sn.__h !== sh) { sn.innerHTML = sh; sn.__h = sh; }
   }
 }
@@ -133,7 +129,7 @@ function renderChrome() {
 
 // the row under the title. Drawn again when a count changes, but never under an open menu or the keyboard focus
 function renderTabs(fresh) {
-  const tabs = tabsFor(cur.page), href = t => hrefFor(cur.page, t.id === tabs[0].id ? '' : t.id);
+  const tabs = (pageDef(cur.page) || {}).menu ? [] : tabsFor(cur.page), href = t => hrefFor(cur.page, t.id === tabs[0].id ? '' : t.id);
   const h = tabs.length > 1 ? tabsHtml(tabs, cur.tab, href, waits) : '';
   if (!fresh && (el.tabs.__h === h || menuOpen() || el.tabs.contains(document.activeElement))) return;
   el.tabs.innerHTML = h; el.tabs.__h = h;
@@ -192,6 +188,8 @@ function searchIndex() {
     out.push({ label: d.title, sub: 'Page', href: hrefFor(id, '') });
     tabsFor(id).slice(1).forEach(t => out.push({ label: d.title + ' / ' + t.title, sub: 'Tab', href: hrefFor(id, t.id) }));
   });
+  const names = new Set(tabsFor('settings').map(t => t.title));
+  Object.entries(SETTINGS_ROWS).forEach(([id, t]) => { if (!names.has(t)) out.push({ label: 'Settings / ' + t, sub: 'Settings', href: '#/settings/menu/' + id }); });
   out.push(...knownSettings());   // 24 Dec 2026 (roadmap 78a): every single setting, by the words people use for it
   panels.forEach(p => { const w = shownAt(p); out.push({ label: p.title || p.id, sub: w.label, href: w.href, key: p.id }); });
   const f = feedOf() || {};
@@ -240,6 +238,8 @@ function goToSetting() {
 }
 
 function onAct(e) {
+  const to = e.target.closest('a[data-find]');   // a link to one setting, from a row of the Settings menu
+  if (to) { pendingFind = JSON.parse(to.dataset.find); if (to.dataset.row) from = { row: to.dataset.row, at: '' }; }
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'drawer') openDrawer();
@@ -264,6 +264,24 @@ function enter() {
   clearTimeout(enterT);
   enterT = setTimeout(() => { p.classList.remove('enter'); h.classList.remove('enter'); }, 1600);
 }
+// the way back above a screen: to the setup steps for an hour after Get started opened it (21 Dec 2026), else to the row of the
+// Settings menu it was opened from, else, on a settings screen, to the row it belongs to (24 Dec 2026, roadmap 78c)
+let from = null;
+function renderBack(def, tab, tabs) {
+  if (!el.guideback) return;
+  const at = def.id + '/' + tab, settings = def.id === 'settings';
+  if (from) { if (!from.at) from.at = at; else if (from.at !== at) from = null; }
+  let guide = 0;
+  try { guide = Number(sessionStorage.getItem('sono.guideBack')) || 0; } catch (x) { guide = 0; }
+  const row = (from && from.row) || (settings && (tabs.find(t => t.id === tab) || {}).row) || '';
+  const [href, label] = guide && Date.now() - guide < 3600e3 && !(settings && tab === 'setup') ? ['#/settings/setup', 'Back to Get started']
+    : row && SETTINGS_ROWS[row] ? ['#/settings/menu/' + row, 'Settings, ' + SETTINGS_ROWS[row]] : ['', ''];
+  el.guideback.hidden = !href;
+  el.guideback.innerHTML = href ? `<a class="btn sm" href="${href}">${icon('chevron-left')}${esc(label)}</a>` : '';
+}
+// where a page was scrolled to. On a phone the Settings menu and each of its rows are screens of their own
+const spotOf = c => c.page + '/' + c.tab + (c.sub && isNarrow() ? '/' + c.sub : '');
+
 async function onRoute(r) {
   const panels = store.get('panels') || [];
   const rr = resolve(r.page, r.tab);
@@ -272,21 +290,20 @@ async function onRoute(r) {
   if (!def) { go('overview', '', true); return; }
   const tabs = tabsFor(r.page);
   const tab = tabs.length ? (tabs.some(t => t.id === r.tab) ? r.tab : tabs[0].id) : '';
-  scrolls.set(cur.page + '/' + cur.tab, window.scrollY);
-  cur = { page: r.page, tab };
+  scrolls.set(spotOf(cur), window.scrollY);
+  const same = cur.page === r.page && cur.tab === tab && (cur.sub || '') !== (r.sub || '');   // another row of the same menu
+  cur = { page: r.page, tab, sub: r.sub || '' };
   closeDrawer();
   if (disposer) { try { disposer(); } catch (x) { console.error(x); } disposer = null; }
-  const tt = tabs.length > 1 ? (tabs.find(t => t.id === tab) || {}).title : '';
+  const top = def.menu && tab === tabs[0].id;
+  const tt = tabs.length > 1 && !top ? (tabs.find(t => t.id === tab) || {}).title : '';
   document.title = (tt ? tt + ' · ' : '') + def.title + ' · Sonomill';
-  el.ptitle.textContent = def.title;
+  el.ptitle.textContent = def.menu && tt ? tt : def.title;   // a settings screen has no tab row to say which one it is
   renderTabs(true);
   renderChrome();
-  // 21 Dec 2026 (onboarding testing, A): a screen opened from Get started shows a way back to the steps for the next hour
-  let back = 0;
-  try { back = Number(sessionStorage.getItem('sono.guideBack')) || 0; } catch (x) { back = 0; }
-  if (el.guideback) el.guideback.hidden = !(back && Date.now() - back < 3600e3 && !(r.page === 'settings' && tab === 'setup'));
+  renderBack(def, tab, tabs);
   el.page.innerHTML = '';
-  enter();
+  if (!same) enter();
   const my = ++seq;
   try {
     const mod = await def.load();
@@ -296,7 +313,7 @@ async function onRoute(r) {
     console.error(x);
     el.page.innerHTML = `<div class="errstate"><div><b>This page could not load.</b><br>${esc(x && x.message)}</div><a class="btn sm" href="#/">Open Home</a></div>`;
   }
-  const key = cur.page + '/' + cur.tab;
+  const key = spotOf(cur);
   requestAnimationFrame(() => {
     if (pendingScroll) { const c = document.getElementById('card-' + pendingScroll); pendingScroll = ''; if (c) { c.scrollIntoView({ block: 'center' }); const h = c.querySelector('h3'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } return; } }
     window.scrollTo(0, scrolls.get(key) || 0);

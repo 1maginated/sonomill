@@ -343,9 +343,7 @@ class Panel(Base):
 
     def test_settings_tab_and_index_exist(self):
         pages = (ROOT / "dashboard/static/app/js/pages.js").read_text(encoding="utf-8")
-        self.assertIn("{ id: 'updates', title: 'Updates' }", pages)
-        idx = (ROOT / "dashboard/static/app/js/pages/settings.js").read_text(encoding="utf-8")
-        self.assertIn("tab: 'updates'", idx)
+        self.assertIn("{ id: 'updates', title: 'Updates',", pages)
 
     def test_popup_is_shown_once_per_version(self):
         js = (ROOT / "dashboard/static/app/js/updatepopup.js").read_text(encoding="utf-8")

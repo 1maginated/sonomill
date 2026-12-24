@@ -11,7 +11,7 @@ from tests.repofiles import files, present  # noqa: E402  (live installs: only t
 REGISTER = ("Register-BootCheckTask.ps1", "Register-DigestTask.ps1", "Register-DiscoveryTask.ps1",
             "Register-MorningCheckTask.ps1", "Register-NowPlayingPollTask.ps1", "Register-SonowebTask.ps1",
             "Register-DashboardTask.ps1", "Register-HwMonitorTask.ps1", "Register-BackupTask.ps1",
-            "Register-TempoTiersTask.ps1")
+            "Register-TempoTiersTask.ps1", "Register-HealthAlertsTask.ps1")
 
 
 class ContribWindows(unittest.TestCase):
@@ -43,6 +43,18 @@ class ContribWindows(unittest.TestCase):
         self.assertNotRegex(src, r"(?i)c:\\(users|navidrome)")
         docs = (ROOT / "docs" / "BACKUPS.md").read_text(encoding="utf-8")
         self.assertIn(r"contrib\windows\Register-BackupTask.ps1", docs)
+
+    def test_health_alerts_task_runs_as_often_as_the_built_in_job(self):
+        """24 Dec 2026: no Windows task started this job, so an install on Windows tasks never sent a phone alert."""
+        import json
+        src = (CONTRIB / "Register-HealthAlertsTask.ps1").read_text(encoding="utf-8")
+        job = next(j for j in json.loads((ROOT / "schedule.default.json").read_text(encoding="utf-8"))["jobs"]
+                   if j["name"] == "health-alerts")
+        self.assertIn("New-TimeSpan -Minutes %s)" % job["every"].rstrip("m"), src)
+        self.assertIn("'-m sonomill.ops.health_alerts'", src)
+        self.assertIn("-WorkingDirectory $Nav", src)
+        self.assertNotRegex(src, r"(?i)c:\\(users|navidrome)")
+        self.assertIn("Register-HealthAlertsTask.ps1", (CONTRIB / "README.md").read_text(encoding="utf-8"))
 
     def test_tempo_tiers_task_runs_the_weekly_job(self):
         """15 Dec 2026: the built-in scheduler's weekly tempo-tiers job, as a Windows task (the server had none)."""

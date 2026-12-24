@@ -8,7 +8,7 @@
 .wb-tools { font-size: var(--fs-small); color: var(--text-2); font-family: var(--mono); }
 .wb-tools input[type="text"], .wb-tools select { height: 32px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: var(--surface-2); padding: 0 var(--s3); font-size: var(--fs-small); color: var(--text); font-family: var(--mono); transition: border-color var(--ease), box-shadow var(--ease); }
 .wb-tools input[type="text"]:focus, .wb-tools select:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 2px var(--surface-3); }
-.wb-tools label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; text-transform: uppercase; font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.05em; }
+.wb-tools label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: var(--fs-caption); font-weight: 700; }
 .wb-tools input[type="checkbox"] { accent-color: var(--ink); width: 14px; height: 14px; cursor: pointer; }
 .wb-path { flex: 1 1 220px; min-width: 0; font-family: var(--mono); font-size: var(--fs-small); word-break: break-all; color: var(--text-2); }
 .wb-body { flex: 1; overflow: auto; padding: var(--s3); -webkit-overflow-scrolling: touch; }

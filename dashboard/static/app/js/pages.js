@@ -23,13 +23,22 @@ export const PAGES = {
   },
   listeners: {
     title: 'Listeners', icon: 'users', load: () => import('./pages/listeners.js'),
-    tabs: [{ id: 'people', title: 'People' }, { id: 'requests', title: 'Requests', count: 'requests_waiting' }, { id: 'add', title: 'Add someone' }, { id: 'collections', title: 'Collections' }, { id: 'access', title: 'Access' }],
+    tabs: [{ id: 'people', title: 'People' }, { id: 'requests', title: 'Requests', count: 'requests_waiting' }, { id: 'add', title: 'Add someone' }, { id: 'collections', title: 'Collections' }],
   },
   settings: {
     title: 'Settings', icon: 'settings', load: () => import('./pages/settings.js'),
-    // 9 Dec 2026 (owner: "some settings are hidden, I had to search for covers"): the first tab is an index of every setting,
-    // wherever it lives, so nothing is reachable only through the command bar.
-    tabs: [{ id: 'all', title: 'All settings' }, { id: 'setup', title: 'Get started' }, { id: 'config', title: 'Appearance' }, { id: 'server', title: 'Server config' }, { id: 'covers', title: 'Covers' }, { id: 'worker', title: 'Worker' }, { id: 'schedule', title: 'Schedule' }, { id: 'storage', title: 'Storage & backups' }, { id: 'lyrics', title: 'Lyrics' }, { id: 'connect', title: 'Connections' }, { id: 'alerts', title: 'Alerts' }, { id: 'keys', title: 'Services & keys' }, { id: 'updates', title: 'Updates' }, { id: 'startup', title: 'Startup' }, { id: 'bridge', title: 'Navidrome plugin' }, { id: 'models', title: 'AI models' }, { id: 'access', title: 'About this dashboard' }, { id: 'modules', title: 'Data sources' }],
+    // 24 Dec 2026 (roadmap 78c, owner's yes): the menu of 15 rows in five groups (pages/settingsmenu.js) is the Settings page. The
+    // screens it opens keep their addresses, but no longer show as a row of tabs (`menu`). `row` is the menu row a screen goes back
+    // to when it was opened some other way: SCREEN_ROW in sonomill/settings/menu.py, tests/test_settings_menu.py keeps them the same.
+    menu: true,
+    tabs: [{ id: 'menu', title: 'Settings' },
+      { id: 'setup', title: 'Get started', row: 'system' }, { id: 'sources', title: 'Music sources', row: 'sources' }, { id: 'config', title: 'Appearance', row: 'appearance' }, { id: 'server', title: 'Server config', row: 'system' },
+      { id: 'covers', title: 'Covers', row: 'covers' }, { id: 'worker', title: 'Worker', row: 'ai' }, { id: 'schedule', title: 'Schedule', row: 'system' },
+      { id: 'storage', title: 'Storage and backups', row: 'storage' }, { id: 'lyrics', title: 'Lyrics', row: 'lyrics' }, { id: 'mixes', title: 'Mixes and Discovery', row: 'mixes' }, { id: 'connect', title: 'Connections', row: 'connections' },
+      { id: 'people', title: 'People', row: 'people' }, { id: 'security', title: 'Sign-in and security', row: 'security' },
+      { id: 'alerts', title: 'Alerts', row: 'notifications' }, { id: 'keys', title: 'Services and keys', row: 'services' }, { id: 'updates', title: 'Updates', row: 'system' },
+      { id: 'startup', title: 'Startup', row: 'system' }, { id: 'navidrome', title: 'Navidrome', row: 'navidrome' }, { id: 'models', title: 'AI models', row: 'ai' },
+      { id: 'access', title: 'About this dashboard', row: 'system' }, { id: 'modules', title: 'Data sources', row: 'system' }],
   },
 };
 
@@ -54,6 +63,8 @@ const ALIASES = {
   photos: { '': ['overview', ''] },
   workbench: { '': ['overview', ''] },   // 18 Dec 2026: the Project page (Lab) was removed; old links open Home
   todo: { '': ['overview', ''] },
+  listeners: { access: ['settings', 'security'] },   // 24 Dec 2026 (roadmap 78d): Listeners > Access became two Settings screens
+  settings: { all: ['settings', ''], bridge: ['settings', 'navidrome'] },   // 24 Dec 2026 (roadmap 78c): All settings became the menu itself; 78g: the plugin's page became Navidrome's
   setup: { '': ['settings', 'setup'] },   // 15 Dec 2026 (roadmap 44c): the admin's first-run guide is Settings > Get started
   next: { '': ['overview', ''] },
   project: { prompt: ['system', 'ask'], '': ['overview', ''] },   // 7 Dec 2026: the prompt box became System > Ask; 18 Dec 2026: the Project page was removed
@@ -82,6 +93,9 @@ if (SA) {
   for (const [p, t] of Object.entries(SA.hideTabs || {})) if (PAGES[p] && PAGES[p].tabs) PAGES[p].tabs = PAGES[p].tabs.filter(x => !t.includes(x.id));
 }
 export const navGroups = () => GROUPS.map(g => ({ ...g, pages: g.pages.filter(p => PAGES[p]) })).filter(g => g.pages.length);
+// the 15 rows' names, for the way back from a screen (sonomill/settings/menu.py GROUPS)
+export const SETTINGS_ROWS = { sources: 'Music sources', people: 'People', connections: 'Connections', library: 'Library', covers: 'Covers', lyrics: 'Lyrics', mixes: 'Mixes and Discovery',
+  notifications: 'Notifications', appearance: 'Appearance', security: 'Sign-in and security', storage: 'Storage and backups', ai: 'AI and Worker', system: 'System', navidrome: 'Navidrome', services: 'Services and keys' };
 export const tabsFor = id => ((PAGES[id] && PAGES[id].tabs) || []).slice();
 
 // unplaced panels: any panel that names no page this app knows (they show only in Settings > Data sources)
@@ -91,7 +105,7 @@ export const isUnplaced = p => !!p && (!p.page || !KNOWN.has(p.page));
 // where a data source is shown, for Settings > Data sources and search
 const SHOWN = {
   covers: ['#/library/covers', 'Library, Covers'],
-  cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'], exposure: ['#/settings/connect', 'Settings, Connections'], two_step: ['#/listeners/access', 'Listeners, Access'],
+  cover_review_ai: ['#/library/review', 'Library, Cover review'], cover_settings: ['#/settings/covers', 'Settings, Covers'], exposure: ['#/settings/connect', 'Settings, Connections'], two_step: ['#/settings/security', 'Settings, Sign-in and security'],
   serverhealth: ['#/', 'Today; System'], history: ['#/system/machines', 'System, Machines'],
   server_storage: ['#/system/machines', 'System, Machines'],
   navidrome: ['#/system/navidrome', 'System, Navidrome'], tasks: ['#/system/jobs', 'System, Jobs'],
@@ -102,8 +116,12 @@ const SHOWN = {
   alert_settings: ['#/settings/alerts', 'Settings, Alerts'],
   updates: ['#/settings/updates', 'Settings, Updates'],
   startup: ['#/settings/startup', 'Settings, Startup'],
-  bridge: ['#/settings/bridge', 'Settings, Navidrome plugin'],
+  bridge: ['#/settings/navidrome', 'Settings, Navidrome'],
+  navidrome_settings: ['#/settings/navidrome', 'Settings, Navidrome'],
   setup: ['#/settings/setup', 'Settings, Get started'],
+  settings_menu: ['#/settings', 'Settings'],
+  music_sources: ['#/settings/sources', 'Settings, Music sources'],
+  mix_settings: ['#/settings/mixes', 'Settings, Mixes and Discovery'],
   storage_settings: ['#/settings/storage', 'Settings, Storage and backups'],
   model_presets: ['#/settings/models', 'Settings, AI models'],
   sound_data: ['#/settings/models', 'Settings, AI models'],

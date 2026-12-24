@@ -31,7 +31,7 @@ NO_SCREEN = {
                                             "w_artist", "w_genre", "w_keep", "w_skip")},
     **{"requests." + k: _TUNING for k in ("one_at_a_time", "online_results", "search_cache_hours", "searches_per_min", "storage_warn",
                                           "trusted_factor", "worker_poll_s")},
-    **{"local_models." + k: "an exact model id; Settings > AI models picks it" for k in ("big", "small", "tagger", "artist", "laptop_big")},
+    **{"local_models." + k: "an exact model id; Settings > AI and Worker picks it" for k in ("big", "small", "tagger", "artist", "laptop_big")},
     "config.lm_link_device": "only for LM Studio's own link between two computers",
     "listener_web.enabled": "off would close the page the Admin tab is opened from",
     "admin_web.enabled": "off would close this dashboard for everyone away from the server",
@@ -43,12 +43,14 @@ NO_SCREEN = {
     "covers.shapes": "the Custom style's own table, reached through Style",
     "players.onboarding_player": "written by the welcome steps", "players.stream_start_users": _TUNING,
     "players.autoplay_client": _TUNING,
+    **{"players." + k: "for AmpSonic scripts and screenshots of one server; it stays in the configuration file" for k in ("ampsonic_features", "queue_refill", "gap_recovery")},
+    "taste.radio_weight": "saved together with taste.recommend_weight, as one choice",
     "playlistbox.per_artist": _TUNING, "playlistbox.pool_factor": _TUNING, "playlistbox.rerank": _TUNING,
     "playlistbox.model_timeout": _TUNING, "playlistbox.audiomuse_url": _FOLDER,
     "backup.timeout_s": _TUNING,
 }
 
-CONFIG_FILE = ("settings/server", ("#server-config-json",))      # settings only the configuration file has, until 78e and 78f
+CONFIG_FILE = ("settings/server", ("#server-config-json",))      # what stays in the configuration file on purpose: folders and a program
 STYLE = {"light": "Light", "balanced": "Balanced", "best": "Best", "custom": "Custom"}
 PLACES = {"off": "Off", "local": "This computer", "remote": "Another computer", "cloud": "Cloud", "server": "This computer"}
 
@@ -84,6 +86,7 @@ _at("settings/covers",
     ("covers.ai_model", "AI cover model", ("#cs-model", "AI outpaint"), "flux sdxl outpaint", {"flux2_klein_4b": "FLUX.2 klein", "sdxl_controlnet": "SDXL"}),
     ("covers.ai_edge", "Where the art meets the new edges", ("#cs-edge", "AI outpaint"), "seam line blend repaint ai covers",
      {"repaint": "Repaint", "keep_original": "Keep the original", "blend": "Blend"}),
+    ("config.comfyui_url", "ComfyUI address", ("#cs-comfy", "AI outpaint"), "ai covers outpaint url another computer laptop", "empty"),
     ("covers.ai_live_action", "AI covers for live action", ("#cs-live", "AI outpaint"), "people faces real photo"),
     ("covers.ai_per_night", "Most AI covers a night", ("#cs-night", "AI outpaint"), "limit cap outpaint how many"),
     ("covers.ai_cloud_per_day", "Most cloud covers a day", ("#cs-cloudday", "AI outpaint"), "cloudflare limit cap free allowance"),
@@ -156,23 +159,19 @@ _at("settings/connect",
     ("listener_web.base_path", "Path of the listener page", "#cx-listener-web-base-path", "url subfolder reverse proxy"),
     ("listener_web.host", "Listen on", "#cx-listener-web-host", "ip bind address network interface 0.0.0.0"),
     ("listener_web.port", "Port", "#cx-listener-web-port", "4541 number listener page firewall"),
-    ("admin_web.access", "Who can open the Admin tab", "[aria-label=\"Who can open the Admin tab\"]", "security admin outside block",
-     {"any": "Admins, from anywhere", "tailnet": "Admins on Tailscale", "local": "Only this computer"}),
-    ("admin_web.allow_ranges", "Always allowed addresses", "#cx-admin-web-allow-ranges", "ip range admin whitelist security"),
-    ("listener_web.login_fails_per_10min", "Wrong passwords allowed", "#cx-listener-web-login-fails-per-10min", "login attempts lock brute force security tries"),
-    ("listener_web.session_hours", "Stay signed in for", "#cx-listener-web-session-hours", "session logout login expires remember", "hours"),
-    ("listener_web.trusted_proxies", "Trusted proxies", "#cx-listener-web-trusted-proxies", "reverse proxy caddy nginx forwarded"),
     ("fast_path.enabled", "Fast song path", "#cx-fast-path-enabled", "caddy speed streaming slow direct funnel"),
     ("listener_web.direct_page", "Move visitors to the fast song path", "#cx-listener-web-direct-page", "redirect direct speed funnel"),
     ("fast_path.host", "Public host name of the fast song path", "#cx-fast-path-host", "duckdns dynamic dns domain", "empty"),
     ("fast_path.caddy_dir", "Caddy folder", "#cx-fast-path-caddy-dir", "fast song path certificates", "empty"),
-    ("fast_path.local_port", "Caddy's port", "#cx-fast-path-local-port", "fast song path router mapping number"))
+    ("fast_path.local_port", "Caddy's port", "#cx-fast-path-local-port", "fast song path router mapping number"),
+    ("", "Outside port of the fast song path", ("#lx-port", "#cx-fast-path-enabled"), "router forward 443 port mapping"))
 _at("settings/alerts",
     ("alerts.enabled", "Phone alerts", "[data-f=\"enabled\"]", "notifications ntfy push messages notify quiet stop"),
     ("alerts.min_level", "Which problems alert you", "#al-min", "notifications level usual serious warnings notify",
      {"warn": "Every problem", "bad": "Only serious ones"}),
     ("alerts.repeat_hours", "Remind me every", "#al-rep", "notifications alerts repeat again nag", "hours"),
     ("alerts.checks", "Alerts for one check", (".al-name", "#al-min"), "notifications mute silence stop one backup disk discovery youtube plugin off"),
+    ("config.health_services", "Other services to watch", "#al-w-name", "health check port monitor uptime lidarr add", "count"),
     ("", "Send a test alert", ("Send a test", "Phone alerts (ntfy)"), "notifications ntfy try phone"))
 _at("settings/keys",
     ("keys.lidarr_url", "Lidarr address", "#kx-lidarr_url", "lidarr url albums download arr"),
@@ -190,10 +189,36 @@ _at("settings/keys",
     ("keys.backup_password", "Backup password", "#kx-backup_password", "restic encryption restore"),
     ("keys.ntfy_url", "Phone alerts (ntfy) address", "#kx-ntfy_url", "notifications topic push"),
     ("keys.alert_webhook_url", "Alert webhook", "#kx-alert_webhook_url", "notifications discord slack url"),
-    ("keys.heartbeat_url", "Check-in address", "#kx-heartbeat_url", "healthchecks uptime dead man heartbeat ping"),
+    ("keys.heartbeat_url", "Check-in address", "#kx-heartbeat_url", "healthchecks uptime dead man heartbeat ping"))
+_at("settings/sources",
     ("cookies.ytdlp_cookies", "YouTube sign-in", "#kc-ytdlp_cookies", "cookies private playlist age restricted login browser", "secret"),
+    ("config.clean_tags", "Tidy the artist and title", "#ms-clean_tags", "clean tags youtube names official video"),
+    ("sources.soundcloud", "SoundCloud", "#ms-soundcloud", "downloads source on off"),
+    ("sources.soundcloud_allow_streams", "SoundCloud: take the stream", "#ms-soundcloud_allow_streams", "allow low quality streams download"),
     ("cookies.soundcloud_cookies", "SoundCloud sign-in", "#kc-soundcloud_cookies", "cookies login private go+", "secret"),
-    ("cookies.bandcamp_cookies", "Bandcamp sign-in", "#kc-bandcamp_cookies", "cookies login purchases bought", "secret"))
+    ("sources.bandcamp", "Bandcamp", "#ms-bandcamp", "downloads source on off"),
+    ("sources.bandcamp_allow_streams", "Bandcamp: take the stream", "#ms-bandcamp_allow_streams", "allow low quality streams 128"),
+    ("sources.bandcamp_purchases", "Albums you bought on Bandcamp", "#ms-bandcamp_purchases", "purchases bought collection source"),
+    ("sources.bandcamp_format", "Format of bought albums", "#ms-bandcamp_format", "bandcamp flac mp3 quality audio"),
+    ("cookies.bandcamp_cookies", "Bandcamp sign-in", "#kc-bandcamp_cookies", "cookies login purchases bought", "secret"),
+    ("sources.audio_format", "Audio format from SoundCloud and Bandcamp", "#ms-audio_format", "mp3 quality bitrate sound keep original", {"mp3": "MP3", "keep": "As the site has it"}),
+    ("sources.auto_promote", "Add new songs to the library", "#ms-auto_promote", "promote automatic soundcloud bandcamp quarantine", {"off": "By hand", "matched": "Sure matches", "all": "Every song"}),
+    ("sources.auto_promote_hours", "Hours a new song waits first", "#ms-auto_promote_hours", "promote quarantine soundcloud bandcamp", "hours"),
+    ("sources.youtube_fallback", "Use YouTube when a song can't be played", "#ms-youtube_fallback", "fallback soundcloud bandcamp"),
+    ("sources.musicbrainz_match", "Look songs up on MusicBrainz", "#ms-musicbrainz_match", "tags metadata album match"))
+_at("settings/mixes",
+    ("mixes.auto_genre_mixes", "Genre mixes for each person", "#mx-mixes-auto_genre_mixes", "daily mixes how many number playlists"),
+    ("video_mixes.default", "Long YouTube mixes", "#mx-video_mixes-default", "one video many songs dj set", {"never": "Nowhere", "list": "YouTube mixes list", "mixed": "List and Daily mixes"}),
+    ("taste.enabled", "Learn from what people play", "#mx-taste-enabled", "taste layer recommendations lately"),
+    ("taste.rotation_playlist", "New in your rotation", "#mx-taste-rotation_playlist", "taste recent playlist"),
+    ("taste.recommend_weight", "How close the picks stay", "#mx-taste-closeness", "familiar balanced adventurous taste weight recommendations radio variety", "taste"),
+    ("sources.soundcloud_discovery", "Discovery looks on SoundCloud", "#mx-sources-soundcloud_discovery", "new songs recommendations related"),
+    ("sources.bandcamp_discovery", "Discovery looks on Bandcamp", "#mx-sources-bandcamp_discovery", "new songs recommendations releases"),
+    ("sources.discovery_youtube_mix", "Discovery looks on YouTube for SoundCloud and Bandcamp songs", "#mx-sources-discovery_youtube_mix", "new songs recommendations mix"),
+    ("discovery.similar_artists", "Discovery asks for similar artists", "#mx-discovery-similar_artists", "new songs recommendations deezer"),
+    ("players.plugin_events", "Listen to the Navidrome plugin", "#mx-players-plugin_events", "count plays scrobble bridge skips"),
+    ("players.nowplaying_poll", "Ask Navidrome what is playing", "#mx-players-nowplaying_poll", "count plays now playing scrobble phone app player"),
+    ("players.player_label", "Name of the phone app", "#mx-players-player_label", "player label"))
 _at("settings/updates",
     ("updates.check", "Check for updates", "#up-on", "new version upgrade github"),
     ("updates.channel", "Update channel", "[aria-label=\"Update channel\"]", "beta stable version early", {"stable": "Stable", "beta": "Beta"}),
@@ -207,13 +232,25 @@ _at("settings/startup",
 _at("settings/server",
     ("config.timezone", "Time zone", "#tz-pick", "timezone clock hours day midnight region", "zone"),
     ("", "Configuration file", "#server-config-json", "config.json advanced json raw paths edit"))
-_at("settings/bridge",
-    ("", "Navidrome plugin", ("#br-connect", ".card"), "sonomill bridge connect instant mix plays skips"))
+_at("settings/navidrome",
+    ("", "Navidrome plugin", ("#br-connect", "#sx-br"), "sonomill bridge connect instant mix plays skips"),
+    ("", "Open Navidrome", "#sx-nv-links", "website dashboard link accounts libraries players radio share transcoding missing files"),
+    ("config.navidrome_address", "Navidrome's address", "#nv-address", "url link browser open wrong port", "empty"),
+    ("", "Navidrome's server settings", ("#nv-q", "#sx-nv-server"), "navidrome.toml configuration environment variables scan schedule"))
 _at("settings/models",
     ("config.model_preset", "AI model preset", ("#sx-md-set", "Model preset"), "standard light models memory ram vram small", {"standard": "Standard", "light": "Light"}),
     ("", "AI services", "#sx-md-ai", "lm studio ollama hosted gemini openai openrouter freellm add key"),
     ("", "Which AI service goes first", "#sx-md-order", "order priority fallback hosted local per job"),
-    ("sound_data.on", "Listen to my songs", ("#md-sound-on", "#sx-md-sound"), "sound data analyse similar songs clap embedding sounds alike"))
+    ("sound_data.on", "Listen to my songs", ("#md-sound-on", "#sx-md-sound"), "sound data analyse similar songs clap embedding sounds alike"),
+    ("assistant.enabled", "Ask box answers questions", "#mo-assistant-enabled", "ai question chat assistant switch"),
+    ("assistant.wake", "Start the Ask box's model when needed", "#mo-assistant-wake", "ai question assistant lm studio open load"),
+    ("assistant.model", "Ask box model", "#mo-assistant-model", "ai question chat assistant", "empty"),
+    ("assistant.wake_idle_min", "Unload the Ask box's model after", "#mo-assistant-wake_idle_min", "ai assistant idle memory", "minutes"),
+    ("config.cover_vision_model", "Cover review model", "#mo-cover_vision_model", "vision ai covers look check", "empty"),
+    ("playlistbox.model", "Playlist box model", "#mo-playlist_box-model", "ai lm studio ollama"),
+    ("playlistbox.model_url", "Playlist box model address", "#mo-playlist_box-model_url", "ai url lm studio ollama"),
+    ("playlistbox.big_model", "Playlist box, bigger model", "#mo-playlist_box-big_model", "ai lm studio ollama worker laptop"),
+    ("playlistbox.big_model_url", "Playlist box, address of the bigger model", "#mo-playlist_box-big_model_url", "ai url lm studio ollama worker laptop"))
 # Appearance is saved in the browser (store.js prefs), so the page reads the value: "look.<name>"
 _at("settings/config",
     ("look.theme", "Theme", "#ui-theme", "dark mode light mode night colour color look", {"system": "System", "light": "Light", "dark": "Dark"}),
@@ -231,8 +268,10 @@ _at("settings/config",
     ("look.glassReflection", "Reflection", "#glass-reflection", "glass highlight shine rim"))
 _at("settings/setup",
     ("", "Get started", "#sg-title", "setup guide first run steps welcome wizard"))
+_at("settings/access", ("", "About this dashboard", ".card", "version which device viewing from"))
+_at("settings/modules", ("", "Data sources", "#mt", "panels modules load errors status fresh"))
 _REQ = "song requests listeners"
-_at("listeners/requests",
+_at("settings/people",
     ("requests.enabled", "Song requests", "#rq-requests-enabled", "ask for songs listeners switch"),
     ("requests.who", "Who can request songs", "#rq-requests-who", "approval approve admin trusted listeners",
      {"off": "Admins only", "approval": "Everyone, admin approves", "trusted": "Trusted skip approval"}),
@@ -247,14 +286,11 @@ _at("listeners/requests",
     ("requests.albums", "Whole albums in requests", "#rq-requests-albums", _REQ + " musicbrainz"),
     ("requests.grow_enabled", "Nightly new songs", "#rq-requests-grow_enabled", _REQ + " grow library automatic"),
     ("requests.grow_per_night", "Nightly new songs per person", "#rq-requests-grow_per_night", _REQ + " grow library how many"),
+    ("requests.grow_per_night_new", "Nightly new songs in somebody's first days", "#rq-requests-grow_per_night_new", _REQ + " grow new person how many"),
+    ("requests.grow_needs_approval", "Nightly new songs wait for your OK", "#rq-requests-grow_needs_approval", _REQ + " grow approve approval"),
     ("requests.trusted", "People whose requests skip approval", "#rq-requests-trusted", _REQ + " trusted approve"),
     ("requests.banned", "People who can't request", "#rq-requests-banned", _REQ + " blocked users ban"),
     ("requests.blocked_terms", "Blocked words in requests", "#rq-requests-blocked_terms", _REQ + " filter ban explicit"),
-    ("onboarding.enabled", "Welcome steps for new listeners", "#rq-onboarding-enabled", "onboarding first sign in taste starter"),
-    ("onboarding.pool", "Starter Mix songs from", "#rq-onboarding-pool", "new listeners onboarding welcome", {"shared": "Whole server", "own": "Their own library"}),
-    ("onboarding.previews", "Keep-or-skip songs", "#rq-onboarding-previews", "new listeners onboarding welcome try how many"),
-    ("onboarding.starter_size", "Starter Mix size", "#rq-onboarding-starter_size", "new listeners onboarding welcome how many songs"),
-    ("onboarding.popular_row", "Popular on this server", "#rq-onboarding-popular_row", "new listeners onboarding row"),
     ("listener_dashboard.enabled", "My music page for listeners", "#rq-listener_dashboard-enabled", "home mixes you page listeners switch"),
     ("listener_dashboard.self_sources", "Listeners add their own playlists", "#rq-listener_dashboard-self_sources", "youtube playlist source"),
     ("listener_dashboard.max_sources", "Most playlists per listener", "#rq-listener_dashboard-max_sources", "limit how many"),
@@ -270,21 +306,29 @@ _at("listeners/requests",
     ("listener_dashboard.taste_listenbrainz", "Listeners connect ListenBrainz", "#rq-listener_dashboard-taste_listenbrainz", "taste import scrobble"),
     ("listener_dashboard.taste_youtube", "Listeners upload their YouTube history", "#rq-listener_dashboard-taste_youtube", "google takeout taste import"),
     ("listener_dashboard.taste_spotify", "Listeners upload their Spotify history", "#rq-listener_dashboard-taste_spotify", "taste import data download"),
-    ("listener_dashboard.taste_mal", "Listeners connect MyAnimeList", "#rq-listener_dashboard-taste_mal", "mal anime openings taste import"))
-for _e in _ENTRIES:
-    if _e["at"] == "listeners/requests":
-        _e["find"].append("#sx-rq")          # nobody has opened the listener page yet: the page says so instead of its settings
-_at("listeners/collections", ("", "Shared collections", ("New listeners get it", "#sc-name", "Collections"), "share music folder family people who gets"))
-_at("listeners/access",
+    ("listener_dashboard.taste_mal", "Listeners connect MyAnimeList", "#rq-listener_dashboard-taste_mal", "mal anime openings taste import"),
+    ("onboarding.enabled", "Welcome steps for new listeners", "#rq-onboarding-enabled", "onboarding first sign in taste starter"),
+    ("onboarding.pool", "Starter Mix songs from", "#rq-onboarding-pool", "new listeners onboarding welcome", {"shared": "Whole server", "own": "Their own library"}),
+    ("onboarding.previews", "Keep-or-skip songs", "#rq-onboarding-previews", "new listeners onboarding welcome try how many"),
+    ("onboarding.starter_size", "Starter Mix size", "#rq-onboarding-starter_size", "new listeners onboarding welcome how many songs"),
+    ("onboarding.popular_row", "Popular on this server", "#rq-onboarding-popular_row", "new listeners onboarding row"),
+    ("users.new_listener_ramp", "Gentle start for new listeners", "[data-ramp]", "slow downloads first days"),
     ("users.multiuser", "Multi-user", "[data-mu]", "other listeners people switch everyone"),
     ("users.owner_pool_rule", "Keep my music separate", "[data-pool]", "private mixes smart lists only mine"),
-    ("users.new_listener_ramp", "Gentle start for new listeners", "[data-ramp]", "slow downloads first days"),
-    ("users.hide_listener_titles", "Hide listeners' song titles from admins", "[data-hide]", "privacy private names see"),
+    ("users.hide_listener_titles", "Hide listeners' song titles from admins", "[data-hide]", "privacy private names see"))
+_at("listeners/collections", ("", "Shared collections", ("New listeners get it", "#sc-name", "Collections"), "share music folder family people who gets"))
+_at("settings/security",
     ("admin_web.require_two_step", "Two-step sign-in for admins", "[data-two]", "2fa mfa two factor authenticator code totp security two step"),
     ("", "Turn off two-step for a lost phone", ("[data-two-off]", "#sx-two"), "2fa mfa two factor recovery locked out code"),
-    ("listener_web.blocked_logins", "Logins that may never sign in", "#lx-blk", "block ban user account security"),
+    ("admin_web.access", "Who can open the Admin tab", "[aria-label=\"Who can open the Admin tab\"]", "security admin outside block",
+     {"any": "Admins, from anywhere", "tailnet": "Admins on Tailscale", "local": "Only this computer"}),
+    ("admin_web.allow_ranges", "Always allowed addresses", "#cx-admin-web-allow-ranges", "ip range admin whitelist security"),
+    ("listener_web.session_hours", "Stay signed in for", "#cx-listener-web-session-hours", "session logout login expires remember", "hours"),
+    ("listener_web.login_fails_per_10min", "Wrong passwords allowed", "#cx-listener-web-login-fails-per-10min", "login attempts lock brute force security tries"),
+    ("listener_web.blocked_logins", "Logins that may never sign in", "#cx-listener-web-blocked-logins", "block ban user account security"),
+    ("listener_web.trusted_proxies", "Trusted proxies", "#cx-listener-web-trusted-proxies", "reverse proxy caddy nginx forwarded"),
     ("", "Devices that can open the dashboard", ("[data-ip]", "#sx-dev", "#sx-chk"), "tailscale tailnet phone laptop allow security"),
-    ("", "Outside port of the fast song path", ("#lx-port", "#sx-chk"), "router forward 443 port mapping"))
+    ("", "Security checklist", "#sx-chk", "safe check before sharing guests tailscale grant"))
 _TAGS = "slowed sped up nightcore reverb tempo speed versions"
 _at("library/tagging",
     ("config.tag_others", "Write tags into songs Sonomill didn't add", "[data-others]", "own files music genres replaygain edit metadata"),
@@ -296,6 +340,7 @@ _at("library/tagging",
     ("tempo_tags.title_only", "Tag from the title alone", "[name=\"keep_unbacked\"]", _TAGS),
     ("tempo_tags.tiers", "Slower and faster groups", "[name=\"tiers\"]", _TAGS))
 _at("library/names", ("", "Tidy file names", "#tn-tpl", "rename files folders layout organise sort artist album"))
+_at("library/health", ("", "File check", ".card", "broken untagged songs missing covers duplicates repair"))
 _at("library/follow",
     ("", "Follow an artist", "#fw-name", "following new releases albums discography"),
     ("config.lidarr_albums", "Get albums with Lidarr", ("[data-lidarr-switch]", "#fw-name"), "lidarr download arr switch"))
@@ -309,50 +354,9 @@ _at("system/machines", ("", "Restart Sonomill", "#sx-rst", "reboot stop turn off
 _at("system/backups", ("", "See the last backup", "#sx-sono", "backup restore when size snapshots"),
     ("", "How to restore a backup", "#sx-restore", "recover disaster lost broken"))
 _at("system/ask", ("", "Ask box", "#sx-ask", "ask ai question chat assistant server"))
-_file(("requests.grow_needs_approval", "Nightly new songs need approval", "requests listeners grow approve"),
-      ("requests.grow_per_night_new", "Nightly new songs for a new person", "requests listeners grow how many first days"),
-      ("sources.soundcloud", "SoundCloud downloads", "source on off"),
-      ("sources.bandcamp", "Bandcamp downloads", "source on off"),
-      ("sources.bandcamp_purchases", "Get my Bandcamp purchases", "bought collection source"),
-      ("sources.bandcamp_format", "Bandcamp file format", "flac mp3 quality audio"),
-      ("sources.audio_format", "Audio format of downloads", "mp3 opus m4a quality bitrate sound youtube"),
-      ("sources.soundcloud_allow_streams", "SoundCloud stream quality", "allow low quality streams"),
-      ("sources.bandcamp_allow_streams", "Bandcamp stream quality", "allow low quality streams 128"),
-      ("sources.youtube_fallback", "Use YouTube when a source fails", "fallback soundcloud bandcamp"),
-      ("sources.musicbrainz_match", "Match songs with MusicBrainz", "tags metadata album"),
-      ("sources.auto_promote", "Keep Discovery songs by themselves", "trial promote automatic", {"off": "Off", "matched": "Matched songs", "all": "All songs"}),
-      ("sources.auto_promote_hours", "Hours before a song is kept", "trial promote discovery", "hours"),
-      ("sources.quarantine", "Folder for songs on trial", "quarantine discovery", "empty"),
-      ("sources.promote_to", "Folder for kept songs", "promote discovery", "empty"),
-      ("sources.bandcampsync", "bandcampsync program", "bandcamp purchases tool", "empty"),
-      ("sources.soundcloud_discovery", "Discovery looks on SoundCloud", "new songs recommendations"),
-      ("sources.bandcamp_discovery", "Discovery looks on Bandcamp", "new songs recommendations"),
-      ("sources.discovery_youtube_mix", "Discovery uses YouTube mixes", "new songs recommendations"),
-      ("discovery.similar_artists", "Discovery uses similar artists", "new songs recommendations listenbrainz"),
-      ("config.clean_tags", "Clean artist and title of downloads", "tags youtube names official video"),
-      ("mixes.auto_genre_mixes", "How many genre mixes", "daily mixes number playlists"),
-      ("video_mixes.default", "Long YouTube mixes", "one video many songs dj set", {"never": "Never", "list": "Mixes list only", "mixed": "Mixed in"}),
-      ("taste.enabled", "Learn from what is played lately", "taste layer recommendations"),
-      ("taste.rotation_playlist", "New in your rotation playlist", "taste recent"),
-      ("taste.recommend_weight", "Taste in recommendations", "familiar adventurous weight"),
-      ("taste.radio_weight", "Taste in Radio", "familiar adventurous weight"),
-      ("players.ampsonic_features", "AmpSonic features", "phone app player"),
-      ("players.queue_refill", "Refill the play queue", "autoplay phone app player ampsonic"),
-      ("players.nowplaying_poll", "Count plays from now playing", "scrobble phone app player"),
-      ("players.gap_recovery", "Recover missed plays", "gap scrobble phone app player"),
-      ("players.plugin_events", "Count plays from the plugin", "scrobble bridge skips"),
-      ("players.player_label", "Name of the phone app", "player label"),
-      ("config.health_services", "Other services to watch", "health check url uptime monitor", "count"),
-      ("assistant.enabled", "Ask box switch", "ai question chat assistant"),
-      ("assistant.model", "Ask box model", "ai question chat assistant", "empty"),
-      ("assistant.wake", "Ask box wakes the Worker", "laptop ai question assistant"),
-      ("assistant.wake_idle_min", "Ask box: let the Worker sleep after", "laptop ai assistant idle", "minutes"),
-      ("config.comfyui_url", "ComfyUI address", "ai covers outpaint url laptop", "empty"),
-      ("config.cover_vision_model", "Cover review model", "vision ai covers look", "empty"),
-      ("playlistbox.model_url", "Playlist box: model address", "ai url lm studio ollama", "empty"),
-      ("playlistbox.model", "Playlist box: model", "ai lm studio ollama", "empty"),
-      ("playlistbox.big_model_url", "Playlist box: big model address", "ai url lm studio ollama", "empty"),
-      ("playlistbox.big_model", "Playlist box: big model", "ai lm studio ollama", "empty"))
+_file(("sources.quarantine", "Folder where new songs wait", "quarantine incoming soundcloud bandcamp", "empty"),
+      ("sources.promote_to", "Folder for songs added from SoundCloud and Bandcamp", "promote library", "empty"),
+      ("sources.bandcampsync", "bandcampsync program", "bandcamp purchases tool", "empty"))
 
 
 # ---- reading values ----------------------------------------------------------------------------------------------------
@@ -504,6 +508,9 @@ def words_for(v, show, key=""):
         return show.get(v, "") if isinstance(v, (str, int)) else ""
     if show == "pause":
         return "Paused" if v else "Not paused"
+    if show == "taste":
+        from sonomill.settings import mixes
+        return {"own": "Your own numbers"}.get(mixes.closeness(), mixes.closeness().capitalize())
     if show == "any" and not v:
         return "Any time"
     if show == "zone" and not v:

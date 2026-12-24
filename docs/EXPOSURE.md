@@ -34,6 +34,10 @@ A value set by an environment variable (Docker: `.env`) shows as locked with the
 address and port apply after Sonomill restarts; everything else within a minute. On Docker the listen address and ports
 are `.env` settings (`SONO_BIND_IP`, `SONO_PAGE_PORT`, `SONO_ND_PORT`), so the page leaves them out.
 
+**Settings > Navidrome** has links into Navidrome. Sonomill works out the address they need from the ones above, or from the
+computer the page is open on. If a link doesn't open, type the address that does under **Wrong address?** (in
+`config.json`: `navidrome_address`).
+
 ## The settings
 
 | Docker (`.env`) | pipx (`dashboard/config.json` in the home folder) | Default | What it does |
@@ -238,12 +242,12 @@ running `python publicpath.py --sync-flag` every minute. Settings > Connections 
 | Caddy folder | `caddy_dir` | `C:\caddy` | where the Caddyfile, certificates and flag files live |
 | Caddy's port on this computer | `local_port` | 8443 | the internal port the router forwards to |
 
-The outside port (which the carrier may change) and the live checks are in **Listeners > Access > Fast song path**.
+The outside port (which the carrier may change) and the live checks are in **Settings > Connections > Fast song path**.
 Environment variables `SONO_FAST_ENABLED`, `SONO_FAST_HOST`, `SONO_FAST_CADDY_DIR` and `SONO_FAST_LOCAL_PORT` win over the file.
 
 ## Who can open the Admin tab
 
-The Admin tab follows `admin_web.access` in `dashboard/config.json` (7 Dec 2026), also in Settings > Connections:
+The Admin tab follows `admin_web.access` in `dashboard/config.json` (7 Dec 2026), also in Settings > Sign-in and security:
 
 | Value | Admin tab opens from |
 |---|---|
@@ -254,7 +258,7 @@ The Admin tab follows `admin_web.access` in `dashboard/config.json` (7 Dec 2026)
 `allow_ranges` adds addresses or ranges that may always open it, for example `["192.168.1.0/24"]` for a LAN, or a tagged
 Tailscale device (tagged devices carry no Tailscale identity headers). If the page is public (Funnel or
 your own domain), `tailnet` or `local` keeps the admin dashboard off the open internet. To keep the Admin tab reachable
-there, ask admins for two-step sign-in: Listeners > Access > **Require it for admins** (`admin_web.require_two_step`) opens
+there, ask admins for two-step sign-in: Settings > Sign-in and security > **Require it for admins** (`admin_web.require_two_step`) opens
 it only for admins who have it on. The listener
-page also never lets the scripts' service account sign in, and says so once its password is right (`listener_web.blocked_logins`, on Listeners > Access, adds more names).
+page also never lets the scripts' service account sign in, and says so once its password is right (`listener_web.blocked_logins`, in Settings > Sign-in and security, adds more names).
 

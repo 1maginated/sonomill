@@ -78,7 +78,7 @@ STEPS = [
     # 21 Dec 2026 (roadmap 51 step 2): the Sonomill Bridge plugin, put into Navidrome and connected with one button
     ("bridge", LATER, "Every player's plays",
      "Put the Sonomill plugin into Navidrome, so plays and skips from every app reach Sonomill, not only the phone app "
-     "that reports them.", "settings/bridge"),
+     "that reports them.", "settings/navidrome"),
 ]
 KINDS = {s[0]: s[1] for s in STEPS}
 # Required steps that _kind() makes optional on some installs (roadmap 65 A1): they can be skipped, and a skip only counts
@@ -375,7 +375,7 @@ def _check(sid, f, st):
     if sid == "sync":
         # 21 Dec 2026 (onboarding testing, 2): say why the sync stops, and when it had to read without the browser's cookies
         ck = ("%s's cookies couldn't be read, so Sonomill reads without them. Private playlists need a cookies setting in "
-              "Services and keys (YouTube cookies)." % str(f["cookie_note"]).capitalize()) if f.get("cookie_note") else ""
+              "Settings > Music sources." % str(f["cookie_note"]).capitalize()) if f.get("cookie_note") else ""
         now = f.get("sync") or {}
         mine = bool(f.get("songs") and f.get("playlist_link") and f.get("synced") is False)      # songs, but none from the sync
         if mine:

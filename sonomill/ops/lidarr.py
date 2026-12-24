@@ -111,7 +111,7 @@ class Lidarr:
             url, key = url if url is not None else u, key if key is not None else k
         url = (url or "").strip().rstrip("/")
         if not url or not key:
-            raise LidarrError("Lidarr isn't set up: add its address and API key under Settings > Services & keys.")
+            raise LidarrError("Lidarr isn't set up: add its address and API key under Settings > Services and keys.")
         if not URL.match(url):
             raise LidarrError("The Lidarr address should look like http://localhost:8686.")
         self.base, self.key, self.http = url, key, http or _http

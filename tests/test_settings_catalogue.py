@@ -21,16 +21,15 @@ import sonopaths  # noqa: E402
 from sonomill.settings import catalogue as C  # noqa: E402
 
 JS = ROOT / "dashboard" / "static" / "app" / "js"
-# 453 (several computers paint covers) and 454 (sound data) bring these; the entries wait for them
-COMING = {"covers.ai_also", "covers.ai_hours", "covers.ai_local_busy", "sound_data.on"}
 # page/tab -> the files that draw it
 FILES = {"settings/covers": "coversettings", "settings/lyrics": "lyricssettings", "settings/worker": "workersettings",
-         "settings/schedule": "schedulesettings automations", "settings/storage": "storagesettings", "settings/connect": "exposuresettings",
+         "settings/schedule": "schedulesettings automations", "settings/storage": "storagesettings", "settings/connect": "exposuresettings exposureform",
          "settings/alerts": "alertsettings", "settings/keys": "keys", "settings/updates": "updatesettings", "settings/startup": "startupsettings",
-         "settings/server": "serverconfig", "settings/bridge": "bridgesettings", "settings/models": "modelsettings", "settings/config": "settings",
-         "settings/setup": "setupguide", "listeners/people": "listeners", "listeners/add": "listeners", "listeners/requests": "requests",
-         "listeners/collections": "collections", "listeners/access": "listeners", "library/tagging": "library tempotags",
+         "settings/server": "serverconfig", "settings/navidrome": "bridgesettings navidromesettings", "settings/models": "modelsettings settingfields", "settings/config": "settings",
+         "settings/setup": "setupguide", "settings/sources": "sourcesettings settingfields", "settings/mixes": "mixsettings settingfields", "listeners/people": "listeners", "listeners/add": "listeners", "settings/people": "peoplesettings",
+         "listeners/collections": "collections", "settings/security": "securitysettings exposureform", "library/tagging": "library tempotags",
          "library/names": "tidynames", "library/follow": "following", "library/tags": "activitytags", "library/playlist": "playlistbox",
+         "library/health": "libraryhealth", "settings/access": "settings", "settings/modules": "settings",
          "system/machines": "system", "system/backups": "system", "system/ask": "system"}
 
 
@@ -72,7 +71,7 @@ class EveryStoredSetting(unittest.TestCase):
     def test_no_entry_and_no_exception_is_left_over(self):
         have = set(C.stored())
         gone = {e["key"] for e in C._ENTRIES if e["key"] and not e["key"].startswith("look.")} - have
-        self.assertLessEqual(gone, COMING)
+        self.assertEqual(sorted(gone), [])
         self.assertEqual(sorted(set(C.NO_SCREEN) - have), [])
         keys = [e["key"] for e in C._ENTRIES if e["key"]]
         self.assertEqual(sorted({k for k in keys if keys.count(k) > 1}), [])
@@ -85,10 +84,7 @@ class EveryStoredSetting(unittest.TestCase):
 
 class WhereTheyAre(unittest.TestCase):
     def test_each_entry_opens_a_control_the_page_draws(self):
-        have = set(C.stored())
         for e in C._ENTRIES:
-            if e["key"] in COMING - have:
-                continue
             for what in e["find"]:
                 with self.subTest(setting=e["name"], find=what):
                     self.assertTrue(drawn(FILES[e["at"]], what))
@@ -136,7 +132,7 @@ class Values(unittest.TestCase):
 TYPED = {"Lidarr": "Lidarr address", "two-step": "Two-step sign-in for admins", "two step": "Two-step sign-in for admins", "2fa": "Two-step sign-in for admins",
          "time zone": "Time zone", "timezone": "Time zone", "wifi": "How people reach this server", "dark mode": "Theme",
          "reset password": "Reset somebody's password", "disk full": "Watch free space", "beta": "Update channel",
-         "bacup": None, "wallpaper": "Wallpaper", "audio format": "Audio format of downloads", "restart": "Restart Sonomill"}
+         "bacup": None, "wallpaper": "Wallpaper", "audio format": "Audio format from SoundCloud and Bandcamp", "restart": "Restart Sonomill"}
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")

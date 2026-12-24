@@ -171,7 +171,7 @@ class Helpers(unittest.TestCase):
         known = {"library/tagging", "library/names", "listeners/people", "listeners/add", "settings/storage", "settings/schedule", "settings/alerts",
                  "settings/keys", "settings/connect", "settings/models", "settings/worker", "settings/updates",
                  "settings/startup", "library/follow",                     # library/follow: Lidarr (65 A2, 21 Dec)
-                 "settings/bridge"}                                        # the Navidrome plugin (51 step 2, 21 Dec)
+                 "settings/navidrome"}                                        # the Navidrome plugin (51 step 2, 21 Dec)
         for sid, _k, _t, _w, where in A.STEPS:
             self.assertIn(where, known, sid)
 

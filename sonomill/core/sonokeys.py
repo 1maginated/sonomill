@@ -93,7 +93,7 @@ SERVICES = {
         "placeholder": "10 letters and digits", "legacy": None},
     "ai_api_key": {
         "label": "Hosted AI key", "kind": "secret",
-        "what": "For the hosted service in Settings > AI models (Google AI Studio's OpenAI endpoint, OpenRouter, a paid OpenAI "
+        "what": "For the hosted service in Settings > AI and Worker (Google AI Studio's OpenAI endpoint, OpenRouter, a paid OpenAI "
                 "account ...). Sent only to that service's address. LM Studio and Ollama on your own machines need no key.",
         "used_by": "Genre tagging, playlist box, playlist names (curator.py)",
         "get_url": "", "get_hint": "From the provider's API keys page.", "placeholder": "sk-...", "legacy": None},
@@ -179,7 +179,7 @@ COOKIE_SETTINGS = {
                            "what": "Optional cookies.txt for SoundCloud (Go+ or private links you can play).",
                            "get_url": "https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp"},
     "bandcamp_cookies": {"label": "Bandcamp cookies", "path": ("sources", "bandcamp_cookies"),
-                         "what": "bandcampsync's cookies.txt, only for downloading albums you bought (sources.bandcamp_purchases).",
+                         "what": "bandcampsync's cookies.txt, only for downloading albums you bought.",
                          "get_url": "https://github.com/meeb/bandcampsync#usage"},
 }
 

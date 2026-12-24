@@ -220,7 +220,7 @@ def instant_mix(nav, docker, now=None, sound=None) -> dict:
     if not (has_sound_data() if sound is None else sound):
         return {"works": False, "how": "", "code": "",
                 "sentence": "Instant Mix uses Navidrome's other sources here. Sonomill's own picks need sound data of your songs: "
-                            "switch it on in Settings > AI models."}
+                            "switch it on in Settings > AI and Worker."}
     if asked and now - asked <= FRESH_S:
         return {"works": False, "how": "", "code": "",
                 "sentence": "Navidrome asks Sonomill for Instant Mix songs (last %s), but Sonomill had none to give. It can "
@@ -320,8 +320,8 @@ def status(api=None, nav=None, nd_data=None, env=None, version=None) -> dict:
                     "up.")
     if not out["events_on"]:
         return done("events_off", "Connected, but Sonomill ignores it",
-                    "The plugin is on, but the Navidrome plugin switch in Server config > players is off, so the receiver "
-                    "turns its plays away.")
+                    "The plugin is on, but \"Listen to the Navidrome plugin\" is off in Settings > Mixes and Discovery, so "
+                    "Sonomill turns its plays away.")
     return done("on", "Connected",
                 "Every player's plays and skips reach Sonomill, and Song Path and sonic matches use Sonomill's picks.")
 

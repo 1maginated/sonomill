@@ -84,7 +84,7 @@ def record(status, now=None, path=None):
         print("couldn't note the Worker's version: %s" % type(e).__name__, file=_sys.stderr)
 
 
-UPDATE_HOW = "Run install.ps1 again on the Worker computer (Settings > Worker explains how)."
+UPDATE_HOW = "Run install.ps1 again on the Worker computer (Settings > AI and Worker explains how)."
 
 
 def compare(seen=None, exp=None):

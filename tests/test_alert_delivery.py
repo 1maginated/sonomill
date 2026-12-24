@@ -34,9 +34,11 @@ class _Tmp(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
-        p = mock.patch.object(H, "DELIVERY", Path(self.dir.name) / "digest" / "alerts-delivery.json")
-        p.start()
-        self.addCleanup(p.stop)
+        for name, f in (("DELIVERY", "alerts-delivery.json"), ("STATE", "alerts-state.json")):
+            p = mock.patch.object(H, name, Path(self.dir.name) / "digest" / f)
+            p.start()
+            self.addCleanup(p.stop)
+        H._save_state({})                       # the job ran just now
 
 
 def http_error(code):
@@ -118,7 +120,7 @@ class FailingTest(unittest.TestCase):
 
 class PanelTest(_Tmp):
     def get(self, d):
-        H.DELIVERY.parent.mkdir(parents=True)
+        H.DELIVERY.parent.mkdir(parents=True, exist_ok=True)
         H.DELIVERY.write_text(json.dumps(d), encoding="utf-8")
         with mock.patch.object(H, "targets", return_value=TARGETS), mock.patch.object(H, "settings", return_value=dict(H.DEFAULTS)), \
                 mock.patch.object(H, "_load_state", return_value={}):
@@ -155,7 +157,55 @@ class PanelTest(_Tmp):
         self.assertTrue(body["data"]["delivery"]["ntfy"]["ok_at"])
 
 
-class HealthRowTest(unittest.TestCase):
+class JobRunsTest(_Tmp):
+    """24 Dec 2026: alerts were set up, but nothing started the job that sends them, and nothing said so."""
+
+    def said(self, **k):
+        with mock.patch.object(H, "settings", return_value=dict(H.DEFAULTS, enabled=k.pop("enabled", True))):
+            return H.not_running(k.pop("t", TARGETS), **k)
+
+    def test_says_so_when_the_job_does_not_run(self):
+        now = 1_800_000_000
+        self.assertEqual(self.said(ran=now - 700, now=now, windows=True), "")
+        text = self.said(ran=now - 9 * 86400 - 5, now=now, windows=True)
+        self.assertIn("hasn't run for 9 days", text)
+        self.assertIn("Register-HealthAlertsTask.ps1", text)
+        text = self.said(ran=now - 3 * 3600, now=now, windows=False)
+        self.assertIn("3 h", text)
+        self.assertIn("Settings > System > Schedule", text)
+
+    def test_never_ran(self):
+        H.STATE.unlink()
+        self.assertIn("has never run", self.said(windows=True))
+        self.assertEqual(self.said(windows=False), "")          # the built-in scheduler starts it within minutes
+
+    def test_nothing_to_say_without_alerts(self):
+        H.STATE.unlink()
+        self.assertEqual(self.said(windows=True, enabled=False), "")
+        self.assertEqual(self.said(windows=True, t={"ntfy": None, "webhook": None, "heartbeat": "x"}), "")
+
+    def test_health_and_the_settings_page_show_it(self):
+        with mock.patch.object(H, "not_running", return_value="It never ran."), mock.patch.object(H, "targets", return_value=TARGETS):
+            r = feedhealth._alerts_row({"ntfy": {"ok_at": 1}}, TARGETS)
+            self.assertEqual((r["level"], r["text"]), ("warn", "It never ran."))
+            g = P.get()
+        self.assertEqual((g["status"], g["alerts"][0]["text"]), ("warn", "It never ran."))
+
+    def test_a_run_after_a_long_sleep_does_not_report_itself(self):
+        import contextlib
+        import io
+        old = H.last_run() - 9 * 3600
+        os.utime(H.STATE, (old, old))
+        seen = []
+        with mock.patch.object(H, "targets", return_value=TARGETS), mock.patch.object(H, "settings", return_value=dict(H.DEFAULTS)), \
+                mock.patch.object(H, "checks", side_effect=lambda: seen.append(H.not_running()) or []), contextlib.redirect_stdout(io.StringIO()):
+            H.main(["--dry-run"])
+            H.main([])
+        self.assertTrue(seen[0])
+        self.assertEqual(seen[1], "")
+
+
+class HealthRowTest(_Tmp):
     def test_no_address_no_row(self):
         self.assertIsNone(feedhealth._alerts_row({}, {"ntfy": None, "webhook": None, "heartbeat": None}))
 

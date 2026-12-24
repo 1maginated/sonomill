@@ -292,7 +292,7 @@ def ensure_repo():
         restic(["init"], timeout=600, check=True)
         return True
     if re.search(r"wrong password|no key found", err, re.I):
-        raise RuntimeError("the backup password does not open this repository (Settings > Services & keys > Backup password)")
+        raise RuntimeError("the backup password does not open this repository (Settings > Services and keys > Backup password)")
     raise RuntimeError(_short(err) or "restic could not open the repository")
 
 
