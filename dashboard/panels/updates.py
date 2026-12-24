@@ -38,7 +38,13 @@ def _updater(s):
         ok, why = updatecheck.allowed(s["installed"], s["latest"]["version"], s["channel"], manual=True)
     return {"layout": lay, "seen_at": seen, "running": bool(seen and time.time() - seen < SEEN_S),
             "restart": _restart(), "last": st.get("last"), "request": updater.pending(), "progress": updater.progress(), "can_install": ok,
-            "why_not": why}
+            "why_not": why, "held": _held(s, st)}
+
+
+def _held(s, st):
+    """The updater's warning about the newest release (24 Dec 2026): jobs on this computer need files it removes. A sentence or None."""
+    h = st.get("held")
+    return h["text"] if s["newer"] and isinstance(h, dict) and h.get("text") and h.get("tag") == s["latest"]["tag"] else None
 
 
 def _restart():
@@ -77,6 +83,9 @@ def get():
         alerts.append({"key": "update-available", "level": "info", "tier": "attention", "link": "#/settings/updates",
                        "text": ("Installing Sonomill %s." if prog["state"] == "installing" else
                                 "Sonomill %s is queued to install.") % prog["version"]})
+    elif s["updater"]["held"]:
+        alerts.append({"key": "update-held", "level": "warn", "tier": "attention", "link": "#/settings/updates",
+                       "text": "Sonomill %s waits for you: it removes files that jobs on this computer use." % s["latest"]["version"]})
     elif s["newer"]:
         alerts.append({"key": "update-available", "level": "info", "tier": "attention", "link": "#/settings/updates",
                        "text": "Sonomill %s is out (you have %s)." % (s["latest"]["version"], s["installed"])})
@@ -90,7 +99,7 @@ def get():
     elif not s["enabled"]:
         summary = "update check off"
     elif s["newer"]:
-        summary = "%s is out" % s["latest"]["version"]
+        summary = "%s %s" % (s["latest"]["version"], "waits for you" if s["updater"]["held"] else "is out")
     elif s["error"]:
         summary = "couldn't check for updates"
     elif s["checked_at"]:
@@ -120,8 +129,10 @@ def act(action, body, ctx):
         ok, why = updatecheck.allowed(s["installed"], s["latest"]["version"], s["channel"], manual=True)
         if not ok:
             return 400, {"error": "Not installing %s: %s." % (tag, why)}
-        ctx.need_confirm(body, "Install Sonomill %s? The updater backs up first, then stops the dashboard and the listener "
-                               "page for a few minutes, and goes back by itself if they don't come back." % s["latest"]["version"])
+        held = _held(s, updater.load())
+        ctx.need_confirm(body, "%sInstall Sonomill %s%s? The updater backs up first, then stops the dashboard and the listener "
+                               "page for a few minutes, and goes back by itself if they don't come back." % (
+                                   "These jobs stop working until you change them. %s " % held if held else "", s["latest"]["version"], " anyway" if held else ""))
         err = updater.request(tag, by=getattr(ctx, "user", "") or "")
         if err:
             return 400, {"error": err}

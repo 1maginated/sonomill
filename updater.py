@@ -9,7 +9,9 @@ rules (updatecheck.allowed): Stable takes patch updates (0.2.0 -> 0.2.1), and mi
 Beta also takes pre-releases. A new major version is never installed this way.
 
 One install, in order. Any failure before the switch stops with nothing changed; any failure after it rolls back.
-  1. checks   this folder is a git checkout of 1maginated/sonomill with no edited tracked files; the release tag exists
+  1. checks   this folder is a git checkout of 1maginated/sonomill with no edited tracked files; the release tag exists; and no
+              job on this computer needs a file the release removes (sonomill/ops/lost_files.py). When one does, nothing is
+              installed until you press Install again, which goes ahead.
   2. backup   python -m sonomill.ops.backup run when backups are set up (restic installed and run once), and always a copy of the settings files in
               local/update-backups/<time>/ (local/ is git-ignored)
   3. probe    which of the dashboard (4540 /healthz) and the listener page (/api/ping on its own port) answer now
@@ -106,6 +108,21 @@ def _notify(title, text, level):
         health_alerts.send(health_alerts.targets(), title, text, level)
     except Exception:
         pass
+
+
+def _lost_after(tag):
+    """What jobs on this computer need and `tag` removes (24 Dec 2026). Never a reason for an update to fail."""
+    try:
+        from sonomill.ops import lost_files
+        return lost_files.after_update(tag, app=ROOT)
+    except Exception as e:
+        _log("could not check the jobs on this computer against %s (%s)" % (tag, type(e).__name__))
+        return []
+
+
+def _lost_words(rows):
+    from sonomill.ops import lost_files
+    return lost_files.words(rows), lost_files.sig(rows)
 
 
 def _backup_tool():
@@ -471,9 +488,11 @@ def _switch(lay, ref):
     return None
 
 
-def install(tag, lay=None, reason="", major=False, now=None):
-    """Install release `tag`. -> the run record (also saved to update-run.json)."""
+def install(tag, lay=None, reason="", major=False, now=None, by_itself=False):
+    """Install release `tag`. -> the run record (also saved to update-run.json). by_itself: nobody pressed anything, so it
+    never goes past a warning."""
     lay = layout(lay)
+    earlier = load().get("last")
     have = UC.installed()
     target = UC.norm(tag)
     rec = {"tag": tag, "from_version": have, "to_version": target, "layout": lay, "reason": reason,
@@ -495,9 +514,12 @@ def install(tag, lay=None, reason="", major=False, now=None):
     def finish(result, msg, level):
         rec.pop("now", None)
         rec["result"], rec["message"], rec["ended_at"] = result, msg, time.time()
-        _write(STATE, dict(load(), last=rec))
+        st = dict(load(), last=rec)
+        if result == "done":
+            st.pop("held", None)
+        _write(STATE, st)
         _notify({"done": "Sonomill updated to %s" % target, "rolled_back": "Sonomill update rolled back",
-                 "stopped": "Sonomill update stopped", "failed": "Sonomill update FAILED"}[result], msg, level)
+                 "stopped": "Sonomill update stopped", "held": "Sonomill update waits for you", "failed": "Sonomill update FAILED"}[result], msg, level)
         return rec
 
     if lay not in LAYOUTS:
@@ -518,6 +540,26 @@ def install(tag, lay=None, reason="", major=False, now=None):
             before, _sha = _checks(tag)
             rec["from_commit"] = before
             step("checks", detail="from %s" % before[:12])
+            lost = _lost_after(tag)
+            st = load()
+            held = st.get("held") if isinstance(st.get("held"), dict) else {}
+            if lost:
+                words, sig = _lost_words(lost)
+                told = held.get("sig") == sig
+                if by_itself or not told:
+                    held = {"tag": tag, "version": target, "sig": sig, "text": words, "at": held.get("at") if told else time.time()}
+                    _write(STATE, dict(st, held=held))
+                    msg = ("Sonomill %s isn't installed yet, because it removes files that jobs on this computer use. %s Change that first, "
+                           "or install it anyway on Settings > Updates." % (target, words))
+                    rec["from_commit"] = (earlier or {}).get("from_commit") or before      # `rollback` still means the last real install
+                    if not (by_itself and told):
+                        return finish("held", msg, "warn")
+                    rec.update(result="held", message=msg, ended_at=time.time())      # said before: no second message each 15 minutes
+                    _write(STATE, dict(load(), last=earlier))
+                    return rec
+            elif held:
+                st.pop("held")
+                _write(STATE, st)
             begin("backup")
             rec["backup"] = _backup(time.strftime("%Y%m%d-%H%M%S", time.localtime(rec["started_at"])))
             step("backup", detail=rec["backup"]["copy"])
@@ -535,8 +577,9 @@ def install(tag, lay=None, reason="", major=False, now=None):
             ok, down = _healthy(expected, lay=lay)
             step("health", ok, "" if ok else "not answering: " + ", ".join(down))
             if ok:
-                return finish("done", "Sonomill %s is installed (was %s).%s" % (
-                    target, have, " Restart Sonomill to start using it." if lay == "git" else ""), "ok")
+                return finish("done", "Sonomill %s is installed (was %s).%s%s" % (
+                    target, have, " Restart Sonomill to start using it." if lay == "git" else "",
+                    " " + words if lost else ""), "warn" if lost else "ok")
             err = "after the update the %s did not answer" % ", ".join(down)
         # roll back
         begin("rollback")
@@ -611,7 +654,7 @@ def tick(now=None):
     last = load().get("last") or {}
     if not target or (last.get("tag") == target["tag"] and last.get("result") in ("rolled_back", "failed")):
         return None                                   # a version that failed here is not retried by itself
-    return install(target["tag"], reason="automatic, in the %s window" % cfg["window"], now=now)
+    return install(target["tag"], reason="automatic, in the %s window" % cfg["window"], now=now, by_itself=True)
 
 
 def status():

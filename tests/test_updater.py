@@ -61,7 +61,7 @@ class Base(unittest.TestCase):
         d = Path(self.tmp.name)
         self.f = Fake()
         self.notes = []
-        self.old = {k: getattr(UP, k) for k in ("STATE", "REQUEST", "LOCK", "LOG", "ROOT", "_run", "_probe", "_sleep", "_notify")}
+        self.old = {k: getattr(UP, k) for k in ("STATE", "REQUEST", "LOCK", "LOG", "ROOT", "_run", "_probe", "_sleep", "_notify", "_lost_after")}
         self.old_uc = (UC.CONFIG, UC.STATE, UC.installed, UC._fetch, UC._targets)
         (d / "dashboard").mkdir()
         (d / "dashboard" / "config.json").write_text('{"a": 1}', encoding="utf-8")
@@ -71,6 +71,7 @@ class Base(unittest.TestCase):
         UP.ROOT = d
         UP._run, UP._probe, UP._sleep = self.f.run, self.f.probe, lambda s: None
         UP._notify = lambda t, x, lvl: self.notes.append((t, lvl))
+        UP._lost_after = lambda tag: []               # never this computer's own scheduled tasks
         UC.CONFIG, UC.STATE = str(d / "dashboard" / "config.json"), str(d / "check.json")
         UC.installed = lambda: "0.2.0"
         UC._fetch = lambda: [{"tag_name": "v0.2.1"}, {"tag_name": "v0.3.0"}]
@@ -328,6 +329,73 @@ class Tick(Base):
         self.f.cmds.clear()
         self.assertIsNone(UP.tick())
         self.assertEqual([c for c in self.cmd_text() if "checkout" in c], [])
+
+
+class HeldBack(Base):
+    """24 Dec 2026: a release that removes a file a job on this computer uses is not installed until somebody says so."""
+    LOST = [{"job": "Artist Lookup", "file": "durable.py", "in": "artist-web-run.py", "use": "sonomill.core.durable", "import": True, "path": "", "script": "C:/nav/artist-web-run.py"}]
+
+    def setUp(self):
+        super().setUp()
+        self.lost = list(self.LOST)
+        self.config = lambda **kw: Tick.config(self, **kw)
+        UP._lost_after = lambda tag: self.lost
+        self.config(auto=True, window=open_now(), allow_minor=True)
+
+    def test_an_automatic_update_waits_and_says_so_once(self):
+        rec = UP.tick()
+        self.assertEqual(rec["result"], "held")
+        self.assertIn('Artist Lookup needs durable.py (named in artist-web-run.py): use "from sonomill.core import durable" instead.', rec["message"])
+        self.assertFalse(self.f.switched)
+        self.assertEqual(self.notes, [("Sonomill update waits for you", "warn")])
+        self.assertEqual(UP.load()["last"]["result"], "held")
+        at = UP.load()["held"]["at"]
+        self.assertEqual(UP.tick()["result"], "held")                       # 15 minutes later: the same, without a message
+        self.assertEqual((len(self.notes), UP.load()["held"]["at"]), (1, at))
+        self.assertEqual(UP.load()["last"]["ended_at"], rec["ended_at"])
+        UP._write(UP.STATE, dict(UP.load(), held=None, last={"tag": "v0.2.0", "result": "done", "from_commit": "c" * 40}))
+        UP.tick()
+        self.assertEqual(UP.load()["last"]["from_commit"], "c" * 40)          # going back still means the last real install
+        self.notes.pop()
+        self.lost = self.LOST + [dict(self.LOST[0], job="Covers")]           # another job: that is news
+        UP.tick()
+        self.assertEqual(len(self.notes), 2)
+        self.assertFalse(self.f.switched)
+
+    def test_install_now_goes_ahead_once_it_was_said(self):
+        UP.request("v0.3.0")
+        self.assertEqual(UP.tick()["result"], "held")                        # nobody had seen the warning yet
+        self.assertFalse(self.f.switched)
+        UP.request("v0.3.0")
+        rec = UP.tick()
+        self.assertEqual(rec["result"], "done")
+        self.assertIn("Artist Lookup needs durable.py", rec["message"])
+        self.assertNotIn("held", UP.load())
+
+    def test_after_the_job_is_changed_it_installs_by_itself(self):
+        UP.tick()
+        self.lost = []
+        self.assertEqual(UP.tick()["result"], "done")
+        self.assertNotIn("held", UP.load())
+
+    def test_the_check_never_stops_an_update(self):
+        UP._lost_after = self.old["_lost_after"]
+        with mock.patch("sonomill.ops.lost_files.after_update", side_effect=RuntimeError):
+            self.assertEqual(UP.tick()["result"], "done")
+
+    def test_settings_updates_shows_it(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("updates_panel_held", ROOT / "dashboard" / "panels" / "updates.py")
+        P = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(P)
+        UP.tick()
+        got = P.get()
+        self.assertIn("Artist Lookup needs durable.py", got["data"]["updater"]["held"])
+        self.assertEqual((got["alerts"][0]["key"], got["summary"]), ("update-held", "0.3.0 waits for you"))
+        c = Ctx()
+        P.act("install", {"tag": "v0.3.0"}, c)
+        self.assertIn("These jobs stop working until you change them. Artist Lookup needs", c.asked[0])
+        self.assertIn("Install Sonomill 0.3.0 anyway?", c.asked[0])
 
 
 class WhereTheTestsRun(Base):
