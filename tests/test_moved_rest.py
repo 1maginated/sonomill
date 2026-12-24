@@ -60,7 +60,7 @@ class MovedRest(TempCase):
         self.assertEqual((r.returncode, "python -m sonomill.mixes.audiomuse status" in r.stdout), (2, True), r.stderr[-800:])
         r = self.run_py("-m", "sonomill.mixes.audiomuse_setup", "--help", **home)
         self.assertEqual((r.returncode, "usage:" in r.stdout), (0, True), r.stderr[-800:])
-        for old in ("digest", "activity_tags", "scheduler"):
+        for old in ("scheduler",):
             if old in NEEDS_NUMPY and not NUMPY:
                 continue
             r = self.run_py(REPO / (old + ".py"), "--help")

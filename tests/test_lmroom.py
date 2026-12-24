@@ -120,8 +120,8 @@ class DiscoveryHook(unittest.TestCase):
     def test_monday_script_keeps_room_and_restores_once_at_the_end(self):
         text = (ROOT / "run-discovery.ps1").read_text(encoding="utf-8")
         self.assertIn("$env:DISCOVERY_KEEP_ROOM = '1'", text)
-        self.assertEqual(text.count("lmroom.py\" restore"), 1)
-        self.assertGreater(text.index("lmroom.py\" restore"), text.rindex("Step 'status'"))
+        self.assertEqual(text.count("sonomill.models.lmroom restore"), 1)
+        self.assertGreater(text.index("sonomill.models.lmroom restore"), text.rindex("Step 'status'"))
 
 
 if __name__ == "__main__":

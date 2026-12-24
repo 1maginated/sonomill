@@ -330,7 +330,7 @@ else { Write-Output 'LM Studio was not found on PATH; configure its command in s
 if ($comfyFound) { Write-Output "ComfyUI was found in $comfyFound and added to services.json." }
 elseif ($services.comfy -and -not $services.comfy.start) { Write-Output 'ComfyUI was not found in its usual folders; Sonomill leaves it off. Add its commands to services.json to use it.' }
 if (-not $Server) { Write-Output "On the Sonomill server, set laptop_ip to $BindAddress (Settings > Server config)." }
-Write-Output "On the Sonomill server, open Settings > Worker and choose '$(if ($WorkerProfile -eq 'desktop') { 'Always-on desktop' } else { 'Laptop' })' (or run: python worker_settings.py set profile=$WorkerProfile)."
+Write-Output "On the Sonomill server, open Settings > Worker and choose '$(if ($WorkerProfile -eq 'desktop') { 'Always-on desktop' } else { 'Laptop' })' (or run: python -m sonomill.worker.settings set profile=$WorkerProfile)."
 if ($oldTask -and -not $oldIsOurs) { Write-Output "A task named '$oldTaskName' that is not this helper's was left unchanged." }
 if (-not $RegisterTask) {
     Write-Output "Start it with: `"$python`" `"$agentPath`" --config `"$configPath`""

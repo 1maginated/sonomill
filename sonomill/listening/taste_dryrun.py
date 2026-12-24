@@ -9,7 +9,7 @@ Builds tonight's taste profile in memory (nothing saved) and runs today's scorin
   * the taste layer's own mixes, and a what-if: a made-up binge of 30 plays yesterday, to show "New in your rotation" appears
 Writes only digest\taste-dryrun.md and digest\taste-dryrun.json (this user's state folder). Never a playlist, tag or file.
 
-Run:  python taste.py --dry-run      (or python -m sonomill.listening.taste_dryrun)
+Run:  python -m sonomill.listening.taste --dry-run      (or python -m sonomill.listening.taste_dryrun)
 """
 import sonomill.listening  # noqa: F401,E402  (puts the app folder on the import path)
 import json

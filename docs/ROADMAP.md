@@ -744,7 +744,9 @@ with any check still to run on the server named.
          safepath, songkey and sonokeys (#390), then users and ndread. That was the last one: the root holds only entry
          points, stand-ins, config examples and docs. *22 Dec, the owner's word:* the 45 stand-ins nothing starts any more go
          now; the 65 that a Windows script, a schedule, an older script copy, a guide or a server's own script uses by path
-         go after the next stable release (tests/test_root_files.py names each caller). sonopaths.py and setup.py stay in the root, and so do updater.py
+         go after the next stable release (tests/test_root_files.py names each caller). *24 Dec, after 0.4.0:* Sonomill's own
+         Windows scripts start the modules, so 38 of the 65 can go. That waits until the owner's own tasks and scripts name the
+         modules too. 27 have callers an update can't reach. sonopaths.py and setup.py stay in the root, and so do updater.py
          and updatecheck.py on purpose: the updater must be able to start and roll back whatever state the package is in.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.

@@ -30,13 +30,13 @@ While tagging is on, `genre-tagger.py` writes none of these values itself and ke
 
 Safety:
 
-- `python tempo_tags.py` is a dry run; the nightly step adds `--apply`.
+- `sonomill script tempo_tags.py` is a dry run; the nightly step adds `--apply`.
 - On a server that runs Windows scheduled tasks instead of the built-in scheduler, `run-digest.ps1` runs
   `tempo_tags.py --nightly`: a dry run (the preview in the Admin tab) until you write once by hand with
-  `python tempo_tags.py --apply`, then a normal write every night. The weekly speed measuring has its own task there,
+  `python -m sonomill.audio.tempo_tags --apply`, then a normal write every night. The weekly speed measuring has its own task there,
   `contrib\windows\Register-TempoTiersTask.ps1`.
 - Every change goes to `tempo/changes.jsonl` with the Genre list before and after.
-- `python tempo_tags.py --undo` (or "Put back the old values" in the Admin tab, which also turns tagging off) restores
+- `sonomill script tempo_tags.py --undo` (or "Put back the old values" in the Admin tab, which also turns tagging off) restores
   the "before" lists on files that still have what the tool wrote. A file changed by hand since is left alone.
 - Turning tagging off leaves every file as it is.
 

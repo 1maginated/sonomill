@@ -14,9 +14,9 @@ Tuned 25 Nov 2026 (top-20 item 12): first copies plain text from another version
 family); then asks LRCLIB's search with the cleaned title, and lyrics.ovh for the best candidate only; songs LRCLIB marks
 instrumental are never asked again; instrumental genres and video audio (phonk, montagem, hardstyle, OST...) are skipped.
 Measured on 48 songs (dry run): about 1 in 30 lookups finds words; the rest of this library mostly has none to find.
-  python lyrics-second.py --limit 50 --dry-run    look up 50, print what would be saved, write nothing
-  python lyrics-second.py --limit 50              look up and save
-  python lyrics-second.py --budget 240            stop after 240 s (for the nightly digest)
+  python -m sonomill.lyrics.second --limit 50 --dry-run    look up 50, print what would be saved, write nothing
+  python -m sonomill.lyrics.second --limit 50              look up and save
+  python -m sonomill.lyrics.second --budget 240            stop after 240 s (for the nightly digest)
 """
 import argparse
 import json

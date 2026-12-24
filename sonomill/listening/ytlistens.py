@@ -17,7 +17,7 @@ The pre-20-Nov matcher is kept as match_legacy() and is used automatically if so
   candidates()      unmatched songs played at least MIN_PLAYS times, or on at least MIN_DAYS different days; rank by
                     play count, distinct days, then most recent play to emphasize direct repeat signals.
 Switch off for the recommender: environment variable YT_PLAYS=0.
-  python ytlistens.py [--data FILE] [--no-write]
+  python -m sonomill.listening.ytlistens [--data FILE] [--no-write]
 """
 import sonomill.listening  # noqa: F401,E402  (puts the app folder on the import path)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config

@@ -77,9 +77,9 @@
 
 <h2 id="sonomill">With Sonomill: a checked inbox</h2>
 <p><a href="../../">Sonomill</a>, a free add-on for Navidrome, takes SoundCloud and Bandcamp links next to your YouTube playlists. New songs don't go straight into your library: they wait in a quarantine folder until you promote them, so a 2-hour mix or a mistagged bootleg never shows up in your daily mixes.</p>
-<pre><code>docker compose exec scheduler python extsources.py fetch "LINK"   <span class="c"># into quarantine</span>
-docker compose exec scheduler python extsources.py list           <span class="c"># see what is waiting</span>
-docker compose exec scheduler python extsources.py promote all --apply</code></pre>
+<pre><code>docker compose exec scheduler sonomill script extsources.py fetch "LINK"   <span class="c"># into quarantine</span>
+docker compose exec scheduler sonomill script extsources.py list           <span class="c"># see what is waiting</span>
+docker compose exec scheduler sonomill script extsources.py promote all --apply</code></pre>
 <p>To skip the manual step, set <code>"sources": {"auto_promote": "matched"}</code> and the nightly run promotes songs with a confident MusicBrainz match by itself (or <code>"all"</code> to promote everything after a waiting period). Each song is matched on MusicBrainz while it waits, and once promoted it goes through the same genre and cover jobs as the rest of the library. <a href="https://github.com/1maginated/sonomill/blob/main/INSTALL.md">INSTALL.md</a> has the full setup.</p>
 
 <h2 id="quality">Audio quality</h2>

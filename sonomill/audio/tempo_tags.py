@@ -21,10 +21,10 @@ Safety:
   * Reports for the Admin tab: tempo\preview.json (dry run) and tempo\last-run.json (--apply): counts and a few
     example titles, no file paths.
 
-Run:  python tempo_tags.py              (dry run)
-      python tempo_tags.py --apply      (scheduler: nightly, before the activity-tags step)
-      python tempo_tags.py --undo       (put back what --apply changed)
-      python tempo_tags.py --nightly    (Windows run-digest.ps1: --apply once tempo\last-run.json exists, else a dry run)
+Run:  python -m sonomill.audio.tempo_tags              (dry run)
+      python -m sonomill.audio.tempo_tags --apply      (scheduler: nightly, before the activity-tags step)
+      python -m sonomill.audio.tempo_tags --undo       (put back what --apply changed)
+      python -m sonomill.audio.tempo_tags --nightly    (Windows run-digest.ps1: --apply once tempo\last-run.json exists, else a dry run)
 """
 from __future__ import annotations
 
@@ -303,7 +303,7 @@ def run(apply=False, undo=False, as_json=False, log=print, nightly=False):
     from sonomill.mixes import plan as mixplan
     import sonopaths as sp
     if nightly:
-        apply = activity_tags.nightly_apply(sp.NAV / "tempo", "tempo tags", "python tempo_tags.py --apply", log)
+        apply = activity_tags.nightly_apply(sp.NAV / "tempo", "tempo tags", "python -m sonomill.audio.tempo_tags --apply", log)
     lock = sp.NAV / "genre-tagger.lock"
     writes = apply or undo
     if writes and not activity_tags.take_lock(lock, log=log):

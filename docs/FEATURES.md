@@ -21,7 +21,7 @@ The [README](../README.md) has the short version. This is the full list, with a 
   you can redo, and synced lyrics saved beside the track.
 - **Playlist sync.** Add a YouTube playlist, and new songs in it are downloaded as MP3s on a schedule. Songs you remove from the playlist leave your library.
 - **SoundCloud and Bandcamp.** Links from both work too. New songs wait in a quarantine folder until you promote them
-  (`python extsources.py promote <key|all> --apply`), or the nightly run promotes them for you when `sources.auto_promote`
+  (`sonomill script extsources.py promote <key|all> --apply`), or the nightly run promotes them for you when `sources.auto_promote`
   is `"matched"` (a confident MusicBrainz match) or `"all"`.
 - **Playlist box** (off by default). Describe a playlist in words and get one from your own library, using AudioMuse-AI's
   sound analysis as its own Docker service (`audiomuse/`).

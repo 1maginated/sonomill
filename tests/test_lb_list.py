@@ -156,10 +156,10 @@ class DailyMixes(unittest.TestCase):
                    SONO_LIB=str(self.lib), SONO_NDB=str(self.ndb), DISCOVERY="0", LOCALAPPDATA=str(self.tmp / "cache"),
                    PYTHONPATH=os.pathsep.join([str(ROOT)] + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else [])))
         env.pop("SONO_UID", None)
-        r = subprocess.run([sys.executable, str(ROOT / "daily-mixes.py"), "--library", str(self.lib),
+        r = subprocess.run([sys.executable, "-m", "sonomill.mixes.daily", "--library", str(self.lib),
                             "--state", str(self.tmp / "state.json"), "--cache", str(self.tmp / "cache.json"),
                             "--audio", str(self.tmp / "none.jsonl"), "--no-nsp", "--today", "2026-12-19"],
-                           env=env, capture_output=True, text=True, timeout=120)
+                           env=env, cwd=str(ROOT), capture_output=True, text=True, timeout=120)
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         return r.stdout
 

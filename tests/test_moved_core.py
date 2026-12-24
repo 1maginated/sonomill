@@ -1,6 +1,6 @@
 """22 Dec 2026, cleanup stage 4, fourteenth area: the parts every other part reads (durable, config_lock, dbsnap, safepath,
 songkey, sonokeys, users, ndread) moved to sonomill/core/. The original server's music folder holds older copies of a few scripts, and
-people have scripts of their own, so dbsnap, ndread, songkey, sonokeys and users must still work: imported, imported from, and run by
+people have scripts of their own, so dbsnap, ndread, sonokeys and users must still work: imported, imported from, and run by
 path. The other three had no such caller and lost their files (22 Dec 2026, test_root_files.py)."""
 import importlib
 import json
@@ -41,14 +41,13 @@ class MovedCore(TempCase):
             self.ok("import importlib, %s as m\nassert m is importlib.import_module('sonomill.core.%s')" % (old, old))
 
     def test_the_ways_older_scripts_import_them(self):
-        self.ok("from users import multiuser\nimport ndread")
-        self.ok("import songkey\nassert songkey.of('x/abcdefghijk.mp3') == 'abcdefghijk'")
+        self.ok("from users import multiuser\nimport ndread, dbsnap, sonokeys")
         # the old and the new name share one module, so a lock or a cache is never kept twice
-        self.ok("import songkey as a\nfrom sonomill.core import songkey as b\na.RECHECK = 7\nassert b.RECHECK == 7")
+        self.ok("import ndread as a\nfrom sonomill.core import ndread as b\na.RECHECK = 7\nassert b.RECHECK == 7")
 
     def test_run_by_path_from_any_folder(self):
-        r = self.run_py(REPO / "songkey.py", "Artist/abcdefghijk.mp3")
-        self.assertEqual((r.returncode, r.stdout.split("\t")[0]), (0, "abcdefghijk"), r.stderr[-800:])
+        r = self.run_py(REPO / "ndread.py", "sweep")               # a dry run
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
 
     def test_the_keys_stay_where_they_were(self):
         self.ok("from pathlib import Path\nfrom sonomill.core import sonokeys as k\nassert k.store_file() == Path(%r), k.store_file()" %

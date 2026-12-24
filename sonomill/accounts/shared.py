@@ -31,11 +31,11 @@ Saved in shared-collections.json next to users.json (SONO_COLLECTIONS points els
 "decided" names everyone whose switch already has a value. A listener added later is settled once, when their library is
 set up (listener_library.setup): on if the collection's "New listeners get it" switch is on, otherwise off.
 
-    python shared_collections.py list
-    python shared_collections.py sync [--apply]      mirror each collection's folder, make its Navidrome library, set grants
-    python shared_collections.py grant [--apply]     give every person exactly their own library plus their collections
-    python shared_collections.py lists [--apply]     write each person's collection playlists, drop the ones nobody should have
-    python shared_collections.py remove <id> [--apply]   stop sharing: grants, its Navidrome library and the mirror go
+    python -m sonomill.accounts.shared list
+    python -m sonomill.accounts.shared sync [--apply]      mirror each collection's folder, make its Navidrome library, set grants
+    python -m sonomill.accounts.shared grant [--apply]     give every person exactly their own library plus their collections
+    python -m sonomill.accounts.shared lists [--apply]     write each person's collection playlists, drop the ones nobody should have
+    python -m sonomill.accounts.shared remove <id> [--apply]   stop sharing: grants, its Navidrome library and the mirror go
 """
 import sonomill.accounts  # noqa: F401,E402  (puts the app folder on the import path)
 import argparse, json, os, re, sys, time

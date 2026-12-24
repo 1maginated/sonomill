@@ -6,8 +6,8 @@ Negatives: library songs that are not in it, except the oldest part of the Full 
 Features:  general CLAP + MERT vectors (the 50/50 blend used by similar.py).
 Output:    C:\\navidrome\\gym-clf.json  {"p": {song id: probability}, ...}. Songs used for training get their
            out-of-fold probability, so a song never scores itself.
-Run:       python gym-classify.py            (refits only when the playlist, library or vectors changed)
-           python gym-classify.py --force --report
+Run:       python -m sonomill.tags.gym_classify            (refits only when the playlist, library or vectors changed)
+           python -m sonomill.tags.gym_classify --force --report
 """
 import sonomill.tags  # noqa: F401,E402  (puts the app folder, where sonopaths lives, on the import path)
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
