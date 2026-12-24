@@ -6,6 +6,7 @@
 // pages.css "Lyrics".
 import { esc } from '../util.js';
 import { getJSON, post } from '../api.js';
+import { isTyped, settle } from '../ui/typing.js';
 import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { section, bodyOf, subOf, seg, wireSeg, waiting, tickWaits, unavailable } from '../ui/sections.js';
@@ -167,13 +168,13 @@ export function mount(root) {
   const TEXT = { 'ly-window': 'avoid_window', 'ly-qwen': 'qwen_model', 'ly-whisper': 'whisper_model', 'ly-embed': 'embed_model' };
   const CHECK = { 'ly-t-on': 'transcribe_on', 'ly-s-on': 'similarity_on', 'ly-note': 'visible_note', 'ly-sep': 'separate_vocals' };
   const change = e => {
-    if (!draft) return;
     const t = e.target;
+    if (!draft || (e.type === 'input' && !isTyped(t))) return;
     if (t.dataset.k) { const v = parseFloat(t.value); if (!Number.isNaN(v)) draft[t.dataset.k] = t.dataset.k === 'weight' ? Math.round(v * 100) / 100 : Math.round(v); }
     else if (TEXT[t.id]) draft[TEXT[t.id]] = t.value.trim();
     else if (CHECK[t.id]) draft[CHECK[t.id]] = t.checked;
     else return;
-    drawRules();
+    if (isTyped(t)) settle(bodyOf(root, 'ly-rules'), t, formHtml(d, draft), e.type === 'change'); else drawRules();
   };
   const click = async e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -206,8 +207,9 @@ export function mount(root) {
       toast((err.data && err.data.error) || err.message || 'That did not work'); b.disabled = false;
     }
   };
+  root.addEventListener('input', change);
   root.addEventListener('change', change);
   root.addEventListener('click', click);
   load();
-  return () => { gone = true; root.removeEventListener('change', change); root.removeEventListener('click', click); };
+  return () => { gone = true; root.removeEventListener('input', change); root.removeEventListener('change', change); root.removeEventListener('click', click); };
 }
