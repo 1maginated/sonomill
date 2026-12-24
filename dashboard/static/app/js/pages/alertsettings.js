@@ -71,7 +71,7 @@ const STOPS = { bad: 'Problem when it stops', warn: 'Warning when it stops', '':
 export function watchHtml(list) {
   const rows = (list || []).map((w, i) => `<li class="al-row"><div class="al-text"><b class="al-name">${esc(w.name)}</b>
       <p class="sx-foot">Port ${esc(w.port)}${w.host === '127.0.0.1' ? ' on this computer' : ` on ${esc(w.host)}`}. ${STOPS[w.level]}.</p></div>
-    <button type="button" class="btn sm" data-unwatch="${i}" aria-label="Take out ${esc(w.name)}">Take out</button></li>`).join('');
+    <button type="button" class="btn sm" data-unwatch="${i}" aria-label="Remove ${esc(w.name)}">Remove</button></li>`).join('');
   return `${rows ? `<ul class="al-list">${rows}</ul>` : '<p class="sx-foot">Nothing yet. Navidrome, this dashboard and the AI server are always looked after.</p>'}
     <form class="lx pp lx-gap" data-watch autocomplete="off"><div class="lx-nums">
       <label class="lx-num" for="al-w-name"><span><b>Name</b></span><input class="inp plain" id="al-w-name" name="name" maxlength="40" placeholder="Lidarr"></label>
@@ -155,7 +155,7 @@ export function mount(root) {
     } catch (e) {
       if (e.status === 409 && e.data && e.data.needs_confirm) {
         if (!await confirmDialog({ title: name === 'watch_remove' ? 'Take it out?' : name === 'watch_add' ? 'Add it?' : 'Change alerts?', message: e.data.needs_confirm,
-          confirmLabel: name === 'watch_remove' ? 'Take out' : name === 'watch_add' ? 'Add' : 'Save' })) return;
+          confirmLabel: name === 'watch_remove' ? 'Remove' : name === 'watch_add' ? 'Add' : 'Save' })) return;
         return act(name, Object.assign({}, payload, { confirmed: true }));
       }
       toast(e.message || 'Not saved');
