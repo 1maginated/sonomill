@@ -213,7 +213,7 @@ Found by checking each key in `config.example.json` against the dashboard's pane
 | Libraries: how songs and albums are told apart (PID) | **Link** | One wrong value makes every song look new |
 | Libraries: add or delete | **Bring over** add; **link** delete | Deleting drops that library's songs from everyone's app |
 | Missing files: list, remove one or all | **Bring over** | Library > File check, where broken songs already are |
-| Players: name, top bitrate, format, send plays to other services, last seen, remove | **Bring over** | People > the person > Apps and devices. A lower bitrate for one phone is the setting that saves mobile data |
+| Players: name, top bitrate, format, send plays to other services, last seen, remove | **Bring over**, without renaming | People > the person > Apps and devices. A lower bitrate for one phone is the setting that saves mobile data. Navidrome gives an app its own name back each time it is used, so a new name wouldn't stay |
 | Players: hide real file paths | **Leave out** | Technical, and off is right |
 | Players: API keys (a password for one app) | **Bring over** | Listener page > You. Navidrome only lets the owner of an account make one |
 | Radio stations: name, stream, home page | **Bring over** | Music sources > Radio stations |
@@ -338,7 +338,7 @@ One pull request each, in this order, from `main` after the one before it is mer
 | **78f** (built 24 Dec) | Mixes and Discovery, and the last `config.json`-only settings | Only paths and tuning values are left in the file |
 | **78g** (built 24 Dec; the links still need a look on a real server) | The Navidrome page: address, links, server settings list, the Needed warnings | Every Link row opens the right page on Docker, on a sub-path and through Tailscale **[PC]** |
 | **78h** | Library: Navidrome's libraries, scan now, missing files | A scan can be started and followed, and listener folders are locked |
-| **78i** | People: name, email, admin, and each person's apps and devices | A phone's bitrate can be changed, and the last admin can't be removed |
+| **78i** (built 24 Dec; still needs a look on a real server) | People: name, email, admin, and each person's apps and devices | A phone's bitrate can be changed, and the last admin can't be removed |
 | **78j** | Listener page > You: my apps and their keys, Jellyfin code, and for the few who use them, sending plays to Last.fm or ListenBrainz. Asks for the password again, as changing it does, since the page keeps no Navidrome session | Linking and unlinking work on a real account **[PC]** |
 | **78k** | Radio stations, and share links while sharing is on | Add, change and remove work, and sharing stays off by default |
 | **78l** | Navidrome's other plugins: on or off, who for, errors | A broken plugin shows its error in Sonomill |

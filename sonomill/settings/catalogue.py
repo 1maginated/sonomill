@@ -74,7 +74,10 @@ _at("listeners/people",
     ("", "What a person gets", ("[data-feat]", ".lx-person"), "daily mixes brain discovery radio digest features listener user"),
     ("", "A person's limits", ("[data-bud]", ".lx-person"), "budget song cap downloads per run trial listener user"),
     ("", "Pause or remove a person", ("[data-do=\"remove\"]", ".lx-person"), "delete listener user account active display name"),
-    ("", "A person's YouTube playlists", ("[data-do=\"srcadd\"]", ".lx-person"), "add source link listener user"))
+    ("", "A person's YouTube playlists", ("[data-do=\"srcadd\"]", ".lx-person"), "add source link listener user"),
+    ("", "Sound quality for one phone or app", ("[data-pa-set=\"bitrate\"]", ".lx-person"), "bitrate kbps limit mobile data saver player device format transcoding streaming"),
+    ("", "Make somebody an admin", ("[data-pa-admin]", ".lx-person"), "administrator rights role permission user account demote"),
+    ("", "A person's name and email", ("[data-pa-name]", ".lx-person"), "rename mail address user account navidrome"))
 _at("listeners/add", ("", "Add someone", ("#lx-login", "Add someone"), "new user listener account invite friend family person"))
 _at("settings/covers",
     ("covers.enabled", "Process covers for new songs", "#cs-enabled", "thumbnail artwork album art picture image square crop"),

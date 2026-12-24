@@ -111,7 +111,7 @@ const SHOWN = {
   navidrome: ['#/system/navidrome', 'System, Navidrome'], tasks: ['#/system/jobs', 'System, Jobs'],
   server_power: ['#/system/machines', 'System, Machines'], pipeline: ['#/library', 'Library, Overview'], listening_now: ['#/listening', 'Listening'], activity: ['#/library/tags', 'Library, Activity tags'],
   listening: ['#/listening', 'Listening'], brain_slate: ['#/listening', 'Listening'], laptop: ['#/system/machines', 'System, Machines'],
-  laptop_power: ['#/system/machines', 'System, Machines'], listeners: ['#/listeners', 'Listeners'],
+  laptop_power: ['#/system/machines', 'System, Machines'], listeners: ['#/listeners', 'Listeners'], nd_people: ['#/listeners', 'Listeners'],
   schedule: ['#/settings/schedule', 'Settings, Schedule'],
   alert_settings: ['#/settings/alerts', 'Settings, Alerts'],
   updates: ['#/settings/updates', 'Settings, Updates'],

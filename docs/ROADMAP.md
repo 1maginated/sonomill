@@ -669,7 +669,10 @@ with any check still to run on the server named.
       with the plugin on the same page. Still to check against a real Navidrome **[PC]**: that `/api/config` answers in the
       shape we read, and that every link opens its page in Docker, on a sub-path and through Tailscale.
     - 78h. Library: Navidrome's libraries, scan now, missing files. (Should)
-    - 78i. People: name, email, admin, and each person's apps with their bitrate. (Should)
+    - 78i. People: name, email, admin, and each person's apps with their bitrate. (Should) **Built** (24 Dec): on each person's
+      card on Listeners > People, and on a card for accounts that aren't set up in Sonomill (`sonomill/accounts/people.py`,
+      `pages/personaccount.js`). Taking the admin right away also closes other people's libraries, which Navidrome leaves open.
+      Not tried on a real Navidrome yet **[PC]**.
     - 78j. Listener page: my apps and their keys, Jellyfin code, sending plays to Last.fm or ListenBrainz **[PC]**. (Could)
     - 78k. Radio stations, and share links while sharing is on. (Could)
     - 78l. Navidrome's other plugins: on or off, who for, errors. (Could)

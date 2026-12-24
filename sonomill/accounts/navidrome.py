@@ -93,6 +93,27 @@ class NativeAPI:
     def users(self):
         return self._raw("GET", "/api/user?_end=1000")
 
+    # 24 Dec 2026 (roadmap 78i): one account, and the apps people play with ("players"). Admin only.
+    def user(self, uid):
+        return self._raw("GET", "/api/user/%s" % uid)
+
+    def save_user(self, uid, record):
+        """PUT /api/user/<id> writes the whole record: send what user() gave, with the changes in it."""
+        return self._raw("PUT", "/api/user/%s" % uid, record)
+
+    def players(self):
+        return self._raw("GET", "/api/player?_end=10000")
+
+    def save_player(self, pid, changes):
+        """PUT /api/player/<id> writes only the fields that are sent."""
+        return self._raw("PUT", "/api/player/%s" % pid, changes)
+
+    def forget_player(self, pid):
+        return self._raw("DELETE", "/api/player/%s" % pid)
+
+    def transcodings(self):
+        return self._raw("GET", "/api/transcoding?_end=1000")
+
     def playlists(self):
         return self._raw("GET", "/api/playlist?_end=10000")
 
