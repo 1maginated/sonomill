@@ -56,7 +56,7 @@ const FOOT = {
 export function cardHtml(id, d) {
   const keys = CARDS.find(c => c[0] === id)[4], sw = keys.filter(k => typeof d.values[k] === 'boolean'), rest = keys.filter(k => !sw.includes(k)), foot = FOOT[id](d);
   return `<div class="lx-feats">${sw.map(k => field(k, d)).join('')}</div>${rest.length ? `<div class="lx-nums lx-gap">${rest.map(k => field(k, d)).join('')}</div>` : ''}
-    <div class="lx-btns"><button type="button" class="btn pri" data-save="${id}">Save</button></div><p class="sx-foot" data-foot>${foot}</p>`;
+    <div class="lx-btns"><button type="button" class="btn pri" data-save="${id}">Save settings</button></div><p class="sx-foot" data-foot>${foot}</p>`;
 }
 
 export function signInRow(r, owner) {
@@ -64,7 +64,7 @@ export function signInRow(r, owner) {
   const body = owner && r.editable
     ? `<form class="kx-cookie" data-id="${esc(r.id)}" autocomplete="off"><label class="kx-lab" for="kc-${esc(r.id)}">Browser name or cookies.txt path</label>
         <div class="kx-inrow"><input class="inp plain" id="kc-${esc(r.id)}" name="value" type="text" spellcheck="false" maxlength="400" value="${esc(r.value || '')}" placeholder="empty = no cookies">
-        <button type="submit" class="btn pri sm">Save</button></div></form>`
+        <button type="submit" class="btn pri sm">Save sign-in</button></div></form>`
     : `<p class="sx-foot">${r.source === 'env' ? 'Set by an environment variable.' : 'Changed from the server PC, the owner’s devices or the Admin tab.'}</p>`;
   return `<li class="kx-row"><div class="kx-info"><div class="kx-head"><b>${esc(r.label)}</b>${state}</div>
     <p class="muted kx-what">${esc(r.what)} ${r.get_url ? `<a href="${esc(r.get_url)}" target="_blank" rel="noopener noreferrer">How to export cookies ${icon('external-link')}</a>` : ''}</p></div>${body}</li>`;

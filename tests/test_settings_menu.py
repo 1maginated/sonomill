@@ -44,10 +44,10 @@ class Rows(unittest.TestCase):
         at = {e["name"]: M.row_of(e) for e in C.entries()}
         self.assertEqual({n: at[n] for n in ("YouTube sign-in", "Two-step sign-in for admins", "Stay signed in for", "Backup location", "Lidarr address",
                                              "Phone alerts (ntfy) address", "Time zone", "Who can request songs", "Discovery looks on Bandcamp",
-                                             "Use Bandcamp", "Pair a Worker", "Write tags into songs Sonomill didn't add")},
+                                             "Bandcamp", "Pair a Worker", "Write tags into songs Sonomill didn't add")},
                          {"YouTube sign-in": "sources", "Two-step sign-in for admins": "security", "Stay signed in for": "security", "Backup location": "storage",
                           "Lidarr address": "services", "Phone alerts (ntfy) address": "notifications", "Time zone": "system", "Who can request songs": "people",
-                          "Discovery looks on Bandcamp": "mixes", "Use Bandcamp": "sources", "Pair a Worker": "ai",
+                          "Discovery looks on Bandcamp": "mixes", "Bandcamp": "sources", "Pair a Worker": "ai",
                           "Write tags into songs Sonomill didn't add": "library"})
 
     def test_no_rule_is_left_over(self):
