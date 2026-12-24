@@ -114,6 +114,13 @@ Yes. Each person gets their own Navidrome login, their own library and their own
 else's songs or plays. Sonomill warns before you add a second listener, because sharing music with other people is
 where copyright law starts to matter.
 
+## Do I still need Navidrome's own settings?
+
+Hardly. You make its first account there once. After that, Admin > Settings > Library starts a scan, renames libraries and
+sets what new accounts get, Library > File check lists missing files, and Settings > Navidrome shows its server settings in
+plain words. Two things stay in Navidrome, and Settings > Navidrome has a link to each: moving a music folder, because a
+wrong one makes every song look gone, and the transcoding formats, because each is a command that runs on your server.
+
 ## Can it count what we play on YouTube in a browser?
 
 Yes, with the free Web Scrobbler browser add-on. Each listener pastes an address and their own token into it once, and

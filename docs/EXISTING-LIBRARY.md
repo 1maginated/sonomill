@@ -22,7 +22,7 @@ rest of Sonomill (accounts, mixes, the dashboard, backups and updates) is about 
 
 Checked against the code for version 0.4.0 (December 2026). Sonomill was first built around songs it downloads itself, so
 not every part reaches the rest of a collection yet. Nothing is written into songs Sonomill didn't add until you switch it
-on: Library > Tagging, "Write tags into songs Sonomill didn't add".
+on: Library > Overview, "Write tags into songs Sonomill didn't add".
 
 | Part of Sonomill | Your existing songs |
 |---|---|
@@ -51,7 +51,7 @@ Use this when you're the only listener or everyone may see the whole collection.
    (with Docker this is the `SONO_LIBRARY` folder in `.env`). Keep it out of the folders Sonomill's playlist sync uses
    (`FULL PLAYLIST V2`, `_store`, `_playlists`, `Discovery Trial`): only those are ever pruned.
 3. Navidrome picks the songs up on its next scan. Sonomill's lyrics and mix jobs find them on their next runs.
-4. If you want genres, ReplayGain and Slowed/Sped Up labels in your files too, switch on Library > Tagging, "Write tags into songs Sonomill didn't add". It is
+4. If you want genres, ReplayGain and Slowed/Sped Up labels in your files too, switch on Library > Overview, "Write tags into songs Sonomill didn't add". It is
    off until you do. Turning it off again stops new writes, and what was written can still be undone.
 
 ### 2. Your music in a separate Navidrome library (nothing written to your files)

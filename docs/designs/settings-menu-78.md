@@ -343,7 +343,7 @@ One pull request each, in this order, from `main` after the one before it is mer
 | **78k** | Radio stations, and share links while sharing is on | Add, change and remove work, and sharing stays off by default |
 | **78l** | Navidrome's other plugins: on or off, who for, errors | A broken plugin shows its error in Sonomill |
 | **78m** | Change the 15 server settings from Sonomill, as in section 3 | A deliberately bad value is rolled back by itself **[PC]** |
-| **78n** | Get started, docs, screenshots and the website follow the new menu; the eight-things check again | A new admin finishes setup without opening Navidrome, apart from making its first account |
+| **78n** (names built 24 Dec; the website picture and the eight-things check are open) | Get started, docs, screenshots and the website follow the new menu; the eight-things check again | A new admin finishes setup without opening Navidrome, apart from making its first account |
 
 **Good places to stop:** after 78c the menu is fixed. After 78i, an admin hardly needs Navidrome's dashboard. 78j to 78m
 can each wait or be dropped without breaking anything.

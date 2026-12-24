@@ -244,7 +244,7 @@ sonomill run
 After a minute or two it says "Sonomill is running", or why it couldn't start. Open `http://127.0.0.1:4540` on the same
 computer. **Settings > Get started** opens by itself on a new install. Sign in there with the account from step 3, paste
 your playlist link and press **Start it now**: the first songs show in Navidrome a few minutes later. **Settings >
-Startup** (or `sonomill service install`) starts Sonomill when you sign in to the computer, without a window, so you can
+System > Start-up** (or `sonomill service install`) starts Sonomill when you sign in to the computer, without a window, so you can
 close this one then.
 
 `sonomill stop` stops Sonomill, and so does **System > Machines > Stop Sonomill**. `sonomill start` starts it without a window. On
@@ -269,7 +269,7 @@ With pipx, leave out `docker compose exec scheduler` in these docs: `python X` b
 Do these once. Each takes a few minutes and they are what keep a server safe for years. **Admin > Settings > Get started**
 checks the first three for you and shows which are still open.
 
-1. **Your contact and keys.** Admin > Settings > **Services & keys**: put your e-mail as the MusicBrainz contact (services
+1. **Your contact and keys.** **Admin > Settings > Services and keys**: put your e-mail as the MusicBrainz contact (services
    ask every app for one). No other key is needed to start: similar artists for discovery come from Deezer's public catalogue. Every service is explained in [docs/KEYS.md](docs/KEYS.md).
 2. **Backups off the machine.** Sonomill backs up its settings, play history, Navidrome's database and covers every night
    with restic, first to `SONO_BACKUP_DIR`. Add a second disk or a cloud drive and **write down the backup password**
@@ -343,8 +343,8 @@ switch that off with `"admin_web": {"enabled": false}`. Its address, path and pr
 
 **More listeners.** First give Sonomill a Navidrome admin of its own that only its jobs use: make the account in
 Navidrome, then run `sonomill script set-nd-login.py --service` (from a copy of the repository: `python -m sonomill.accounts.set_login --service`).
-In Navidrome's Libraries page, switch off "Default for new users" on your music library, so a new account sees nothing
-until its own library is made. Then switch on multi-user in Admin > Settings > People and add them from Admin >
+In Admin > Settings > Library, switch off "New accounts get it" on your music library, so a new account sees nothing until
+its own library is made. Then switch on multi-user in Admin > Settings > People and add them from Admin >
 Listeners > Add someone, or:
 
 ```sh

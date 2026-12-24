@@ -195,8 +195,8 @@ def account_preflight(login=None, api=None):
         dflt = sorted(str(l.get("name") or l.get("path")) for l in api._raw("GET", "/api/library") if l.get("defaultNewUsers"))
         say(not dflt, "NO_DEFAULT_LIBRARY", "no library is 'default for new users', so the new account sees nothing until its "
             "own library is set up" if not dflt else "library %s is marked 'default for new users', so a new account would see "
-            "it. Navidrome marks its first library that way by itself. Sign in to Navidrome as the service admin, open its "
-            "Libraries page, open %s and switch off 'Default for new users', then check again" % (", ".join(dflt), ", ".join(dflt)))
+            "it. Navidrome marks its first library that way by itself. Open Settings > Library, switch off 'New accounts get it' "
+            "for %s, then check again" % (", ".join(dflt), ", ".join(dflt)))
     except Exception as e:
         say(False, "NO_DEFAULT_LIBRARY", "could not read Navidrome's libraries (%s)" % type(e).__name__)
     admins = sum(1 for u in accounts if u.get("isAdmin"))

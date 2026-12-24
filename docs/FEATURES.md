@@ -14,6 +14,8 @@ The [README](../README.md) has the short version. This is the full list, with a 
 - **Listener page** (`:4541`). Everyone signs in with their Navidrome login: onboarding, song search and requests (admins
   approve them), and a Home tab with their own stats, mixes and Discovery. Navidrome admins also get the dashboard there.
 - **A dashboard.** It shows today's plays, the health of every scheduled job, backups, and the listeners. It works on a phone too.
+- **Settings in one menu.** Fifteen rows, with what you reach for first at the top and each row's value beside it. The search
+  finds a single setting by the words you would use for it. Navidrome's scan, libraries and server settings are there too.
 - **Backups and alerts.** A nightly encrypted backup (restic) of your settings, play history, Navidrome's database and covers, to
   another disk or a cloud drive ([docs/BACKUPS.md](BACKUPS.md)), and phone alerts plus an outside check-in when something
   breaks ([docs/HEALTH.md](HEALTH.md)).
