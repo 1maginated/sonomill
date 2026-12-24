@@ -90,9 +90,10 @@ def _note(covers, row):
     with lock_config(p):                                        # the night job, a Redo and the dashboard can write together
         was = p.stat().st_size if p.exists() else 0
         append_line(str(p), json.dumps(row))
-        if p.stat().st_size // MB > was // MB:
+        rows = load(covers) if p.stat().st_size // MB > was // MB else {}
+        if rows:                                                # none: it couldn't be read just now, so it stays as it is
             tmp = p.with_name(p.name + ".tmp")
-            tmp.write_text("".join(json.dumps(r) + "\n" for r in load(covers).values()), encoding="utf-8")
+            tmp.write_text("".join(json.dumps(r) + "\n" for r in rows.values()), encoding="utf-8")
             replace_retry(tmp, p)
 
 
