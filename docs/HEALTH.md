@@ -55,7 +55,7 @@ also says what to write instead. Two examples:
 
 | In your script | Write |
 |---|---|
-| `python C:\navidrome\digest.py --x` | `python -m sonomill.listening.digest --x`, with the app folder as the working folder ("Start in" of the task) |
+| the path of an old file, such as `C:\navidrome\digest.py`, after `python` | `-m sonomill.listening.digest` in its place, with the app folder as the working folder ("Start in" of the task) |
 | `import durable` | `from sonomill.core import durable`, with the app folder on Python's path |
 
 To see the full paths, run `python -m sonomill.ops.lost_files` in the app folder. If the job isn't needed any more, disable it:
