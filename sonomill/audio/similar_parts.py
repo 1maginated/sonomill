@@ -1,8 +1,12 @@
-r"""Extra reasons for a similar song, beside its sound (roadmap 76 step 2, 24 Dec 2026). All of them are off.
+r"""Extra reasons for a similar song, beside its sound (roadmap 76 step 2, 24 Dec 2026). Genre is on.
 
 Instant Mix orders the library by sound and tempo (similar_service.py). Each part here adds one more reason, and similar_score.py
 measures every part on its own against today's order, on what was really played. A part goes into ON only after that score
 says it helps.
+
+24 Dec 2026, the first score on real listening (one library, 1,012 pairs of songs on 18 days): genre in its strong form brought the
+songs really played next 1.7 points higher (57.2 before, 50 is chance), and the gain held on days it wasn't picked from. "kind" and
+"voice" lowered the score, "together" gained 0.2, the others nothing that is sure.
 
 Parts that lift songs, each in two strengths:
     genre     shares genres with the song you start from
@@ -20,14 +24,15 @@ A song about which nothing is known (no genre, no lyrics looked up) is neither l
 "together" and "skips" need to know whose list it is. The score knows; Instant Mix doesn't yet, so ON can't hold them.
 """
 import math
+from functools import cached_property
 
 import numpy as np
 
-ON = ()                         # what Instant Mix uses: (part, strength) pairs; () = sound and tempo alone, as always
 LIFTS = ("genre", "kind", "voice", "together", "skips")
 LISTS = ("versions", "no-mixes", "artist", "album")
 LISTENER = ("together", "skips")
 SOME, MORE = 0.5, 1.5           # a lift's strength, in units of how much the sound scores of a library differ (1 standard deviation)
+ON = (("genre", MORE),)         # what Instant Mix uses: (part, strength) pairs; () = sound and tempo alone
 MOST = {"artist": 0.15, "album": 0.10}
 NOT_AN_ALBUM = 40               # a folder or playlist name used as the album holds more songs than this
 
@@ -43,9 +48,9 @@ class Facts:
         n = len(snap.keys)
         self.keys, self.pos, self.rows = snap.keys, snap.pos, np.array(sorted(rows), dtype=int)
         self.kinds, self.voices = np.zeros(n, dtype=int), np.full(n, -1)
-        self.artists, self.albums, self.versions = np.full(n, -1), np.full(n, -1), np.full(n, -1)
+        self.artists, self.albums = np.full(n, -1), np.full(n, -1)
         self.mixes = np.zeros(n, dtype=bool)
-        labels, names, albums, songs = {}, {}, {}, []
+        labels, names, albums, self._songs = {}, {}, {}, []
         for r in self.rows.tolist():
             nid, key = rows[r], snap.keys[r]
             _key, _lib, album, artist, title, by = snap.songs[nid]
@@ -59,7 +64,7 @@ class Facts:
                 self.albums[r] = albums.setdefault(album, len(albums))
             self.mixes[r] = key in mixes
             labels[r] = calibrate.labels((genres or {}).get(key))
-            songs.append((nid, title, by, key, 0, r))
+            self._songs.append((nid, title, by, key, 0, r))
         for a, count in zip(*np.unique(self.albums, return_counts=True)):
             if count > NOT_AN_ALBUM:
                 self.albums[self.albums == a] = -1
@@ -68,8 +73,15 @@ class Facts:
         for r, gs in labels.items():
             self.genres[r, [every[g] for g in gs]] = 1
         self.how_many = self.genres.sum(1)
-        for key, (_words, _plays, members) in songid.families(songid.Library(songs)).items():
-            self.versions[snap.pos[key]] = snap.pos[min(members)]
+
+    @cached_property
+    def versions(self):
+        """Per vector row, one number for all versions of a song. Slow on a big library, so only worked out when a part asks."""
+        from sonomill.tags import songid
+        out = np.full(len(self.keys), -1)
+        for key, (_words, _plays, members) in songid.families(songid.Library(self._songs)).items():
+            out[self.pos[key]] = self.pos[min(members)]
+        return out
 
     def known(self):
         """How many songs a part can say something about."""
@@ -180,10 +192,13 @@ def known_voices():
     return out
 
 
-def load(snap):
-    """facts_of(library id, its rows) for a snapshot: the Facts of one library, from what this server knows about its songs."""
+def load(snap, parts=None):
+    """facts_of(library id, its rows) for a snapshot: the Facts of one library, from what this server knows about its songs.
+    parts: read only what these need, since Instant Mix loads again every 15 minutes; None = everything."""
     from sonomill.mixes import video_mixes
-    known, made = dict(genres=known_genres(snap.keys), voices=known_voices(), mixes=video_mixes.stems()), {}
+    want = lambda name: parts is None or name in {p for p, _s in parts}  # noqa: E731
+    known, made = dict(genres=known_genres(snap.keys) if want("genre") else None, voices=known_voices() if want("voice") else None,
+                       mixes=video_mixes.stems() if want("no-mixes") else ()), {}
 
     def facts_of(lib, rows):
         if lib not in made:

@@ -48,7 +48,7 @@ class Snapshot:
     bpm     {song key: tempo}
     songs   {navidrome id: (song key, library id, album id, artist id, title lower, artist lower)}
     by_key  {(library id, song key): navidrome id}
-    facts   what the extra parts of similar_parts.py know, by library; None while all of them are off
+    facts   what the extra parts of similar_parts.py know, by library; None when none is on, or when that can't be read
     """
 
     def __init__(self, keys, mat, bpm=None, songs=None, note="", facts=None):
@@ -265,7 +265,13 @@ def load_snapshot():
                            (artist or "").strip().lower())
     snap = Snapshot(ids, mat, bpm, songs, note)
     if similar_parts.ON:
-        snap.facts = similar_parts.load(snap)
+        try:
+            facts = similar_parts.load(snap, similar_parts.ON)
+            for lib in {lib for lib, _key in snap.by_key}:
+                facts(lib, _in_library(snap, lib))              # made here, in the background, so that no request waits for it
+            snap.facts = facts
+        except Exception as e:                                  # sound and tempo alone is still a good answer
+            snap.note += "; without genres (%s)" % type(e).__name__
     return snap
 
 
