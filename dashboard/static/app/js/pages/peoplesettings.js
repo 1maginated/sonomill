@@ -57,7 +57,7 @@ export const everyoneHtml = d => row('Multi-user', 'On: the 8-minute sync, the 3
   (d.env_override ? `<p class="calm-line">${icon('info')}SONO_MULTIUSER=${esc(d.env_override)} is set in this process's environment and wins over the file.</p>` : '') +
   row('Keep my music separate', "Your smart lists and Mood mixes include only files under your main playlist folder and Discovery Trial. Other listeners' songs download into library\\_store, which your Navidrome library skips (library\\.ndignore); each listener plays them from their own library.", 'data-pool', d.pool_rule) +
   row("Hide listeners' song titles from admins", "Off: admin pages such as Library, Talk list every song on the server, whoever's library it is in, and listeners are told that admins can see their titles. On: other listeners' songs show only as a count.", 'data-hide', d.hide_titles) +
-  '<div class="lx-res" aria-live="polite"></div><p class="sx-foot">One person\'s playlists, limits and password are on <a href="#/listeners">their card</a>.</p>';
+  '<div class="lx-res" aria-live="polite"></div><p class="sx-foot">One person\'s playlists, apps, limits, password and admin right are on <a href="#/listeners">their card</a>.</p>';
 const SWITCH = { mu: 'multiuser', pool: 'owner_pool_rule', ramp: 'new_listener_ramp', hide: 'hide_listener_titles' };
 
 export function mount(root) {

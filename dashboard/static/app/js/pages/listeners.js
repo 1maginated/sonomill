@@ -6,11 +6,12 @@
 import { esc, copyText } from '../util.js';
 import { addressOf } from '../ui/navidromelink.js';
 import { icon } from '../ui/icon.js';
-import { post } from '../api.js';
+import { getJSON, post } from '../api.js';
 import { toast } from '../ui/toast.js';
 import { previewLink } from '../ui/previewlink.js';
 import { section, metaOf, put, text, num, unavailable, watchPanel, waiting, tickWaits, freshness, ago, checkRow } from '../ui/sections.js';
 import { PID, setupOf, toggle, runIn } from './listenershared.js';
+import { PANEL as ACCOUNTS, personHtml, othersCard, wire as wireAccounts } from './personaccount.js';
 
 const when = t => (t ? ago(Date.now() / 1000 - t) : 'never');
 
@@ -20,13 +21,14 @@ const when = t => (t ? ago(Date.now() / 1000 - t) : 'never');
 // The page redraws every 30 s, so what you opened or closed is kept here, per uid, for as long as the dashboard tab is open.
 const FOLD_OVER = 3;
 const cardOpen = new Map();
+const partOpen = key => cardOpen.get(key) || false;              // a fold inside a card: closed until somebody opens it
 const isOpen = (uid, d) => (cardOpen.has(uid) ? cardOpen.get(uid) : d.people.length <= FOLD_OVER);
 
-function personCard(p, d) {
+function personCard(p, d, accounts) {
   const b = p.budgets || {}, a = p.account || {};
   const cap = b.max_songs;
   const tags = [p.owner ? '<span class="tag solid">You</span>' : '', !p.enabled ? '<span class="tag">Paused</span>' : '',
-    a.found === false ? '<span class="tag solid">No Navidrome account</span>' : '', !p.owner && a.admin ? '<span class="tag solid">Admin: make them a normal user</span>' : ''].join(' ');
+    a.found === false ? '<span class="tag solid">No Navidrome account</span>' : '', !p.owner && a.admin ? '<span class="tag solid">Admin</span>' : ''].join(' ');
   const kpis = `<div class="kpis">
     <div class="kpi"><b>${p.owner ? 'all' : p.songs_on_disk != null ? num(p.songs_on_disk) : num(p.songs)}</b><span>${p.owner || p.songs_on_disk == null ? 'songs held' : 'songs on disk'}</span><i>${p.owner ? 'your folders' : (p.songs_on_disk != null && p.songs > p.songs_on_disk ? num(p.songs - p.songs_on_disk) + ' waiting · ' : '') + (cap ? 'cap ' + num(cap) : 'no cap')}</i></div>
     <div class="kpi"><b>${num(a.plays14)}</b><span>Navidrome plays, last 14 × 24 h</span><i>${a.plays_all != null ? num(a.plays_all) + ' all time · ' : ''}last ${esc(when(a.last_play))}</i></div>
@@ -60,7 +62,7 @@ function personCard(p, d) {
     <div class="kpi"><b>${num(act.lists_n || 0)}</b><span>lists in Navidrome</span><i>${p.owner ? 'mixes, smart and brain lists' : 'mixes and brain lists'}</i></div></div>
     ${lists}
     <div class="kvgrid lx-gap"><span>Last Navidrome login</span><b>${esc(nd.last_login || 'never')}</b><span>Last seen</span><b>${esc(nd.last_access || 'never')}</b>
-      <span>Player apps</span><b>${players || 'none yet'}</b></div>
+      ${accounts && !accounts.error ? '' : `<span>Player apps</span><b>${players || 'none yet'}</b>`}</div>
     ${lastRows ? `<p class="muted lx-gap">Latest results from the logs</p><ul class="lx-last">${lastRows}</ul>` : `<p class="muted lx-gap">No sync or digest results for them yet.</p>`}
     <div class="lx-btns">${(act.logs || []).map(l => `<button type="button" class="btn" data-do="log" data-log="${esc(l.id)}" ${l.exists ? '' : 'disabled'}>${esc(l.label)}</button>`).join('')}</div>`;
   const feats = d.features.map(f => {
@@ -89,12 +91,12 @@ function personCard(p, d) {
     sub: (p.owner ? 'owner' : 'listener') + ' · state in ' + p.state_dir,
     body: `<div data-uid="${esc(p.uid)}">${tags ? `<p class="lx-tags">${tags}</p>` : ''}${kpis}${health}
       <details class="lx-more" data-more="${esc(p.uid)}" data-drawn="${isOpen(p.uid, d) ? 1 : 0}"${isOpen(p.uid, d) ? ' open' : ''}><summary>${p.owner ? 'Sources, activity and your record' : 'Playlists, activity, settings and actions'}</summary>
-      ${yt}${srcs}${activity}${edit}
+      ${yt}${srcs}${activity}${personHtml(p.uid, accounts, partOpen)}${edit}
       <h4 class="lx-h">What they get</h4><div class="lx-feats">${feats}</div>
       <h4 class="lx-h">Budgets</h4><div class="lx-nums">${buds}</div>${btns}</details><div class="lx-res" aria-live="polite"></div></div>` });
 }
 
-function people(root, d) {
+function people(root, d, accounts) {
   const on = d.multiuser, others = d.people.filter(p => !p.owner);
   const head = `<div class="kpis"><div class="kpi"${on ? '' : ' data-tone="warn"'}><b>${on ? 'On' : 'Off'}</b><span>multi-user</span><i>${on ? 'loops run for everyone enabled' : 'only you; nothing runs for others'}</i></div>
     <div class="kpi"><b>${others.length}</b><span>other listeners</span><i>${others.filter(p => p.enabled).length} active</i></div>
@@ -113,7 +115,7 @@ function people(root, d) {
     ${on ? `<div class="switchrow lx-gap"><div><b>Pause everyone</b><div class="muted">Stops every sync, mix, digest and Discovery run for other listeners at once (multi-user off). Your own runs carry on exactly as before. Their songs, lists and accounts stay; they can still log in and play. Turn it back on in <a href="#/settings/people">Settings, People</a>.</div></div>
       <button type="button" class="btn" data-do="pauseall">Pause everyone</button></div><div class="lx-res" aria-live="polite"></div>` : ''}`;
   return resetCard(d) + section({ id: 'sum', ic: 'users', title: 'Listeners', sub: on ? 'multi-user is on' : 'multi-user is off', cls: 'full', body: head }) +
-    d.people.map(p => personCard(p, d)).join('');
+    d.people.map(p => personCard(p, d, accounts)).join('') + othersCard(accounts, partOpen);
 }
 
 // 14 Dec 2026 (item 27): "Forgot password?" requests from the sign-in page. Approve only if you know it was them; that browser
@@ -144,7 +146,7 @@ function collect(card) {
 // _add_create), so the owner never visits Navidrome's Users page. "They already have an account" keeps the old path.
 const PRE_NAME = { SERVICE_KEY: 'Service admin key', SERVICE_LOGIN: 'Service admin signs in', SERVICE_ADMIN: 'Service admin is an admin',
   SERVICE_NOT_OWNER: 'Service admin is not your account', LOGIN_FORMAT: 'Login', LOGIN_FREE: 'Login is free',
-  NO_DEFAULT_LIBRARY: 'New accounts see no music', ONE_ADMIN: 'One Navidrome admin' };
+  NO_DEFAULT_LIBRARY: 'New accounts see no music', ONE_ADMIN: 'Admins' };
 const preRow = r => checkRow({ id: r.code, name: PRE_NAME[r.code] || r.code, level: r.ok ? 'ok' : r.block ? 'bad' : 'warn', text: r.text });
 const loginFrom = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9._-]+/g, '').replace(/^[._-]+/, '').slice(0, 32);
 
@@ -232,7 +234,7 @@ export function mount(root, ctx) {
   root.innerHTML = `<div class="sys-grid lx" id="lx">${section({ id: 'load', ic: 'users', title: 'Listeners', cls: 'full', body: waiting('Reading users.json') })}</div>`;
   const grid = root.querySelector('#lx');
   const stopW = tickWaits(root);
-  let last = null;
+  let last = null, accounts = null, gone = false;      // accounts: panels\nd_people.py, read from Navidrome itself, so it comes a moment later
   const st = { mode: 'create', pre: null };            // Add someone: account mode and the last safety-check rows
   const fillPre = () => { const box = grid.querySelector('#lx-pre'); if (box && last && last.data) box.innerHTML = preBox(last.data, st); };
   const precheck = async login => {                    // read-only, needs no confirmation
@@ -245,10 +247,17 @@ export function mount(root, ctx) {
     const d = res && res.data;
     if (!d) { put(grid, section({ id: 'load', ic: 'users', title: 'Listeners', cls: 'full', body: unavailable('The listeners source sent no data.') })); return; }
     if (grid.querySelector('.lx-dirty') || grid.__busy) return;          // never wipe a form you are editing
-    put(grid, tab === 'add' ? addTab(d, st) : people(grid, d));
+    put(grid, tab === 'add' ? addTab(d, st) : people(grid, d, accounts));
     const m = metaOf(grid, tab === 'add' ? 'steps' : 'sum'); if (m) text(m, freshness(res));
   };
-  const w = watchPanel(root, PID, 30, draw, () => { if (!last) put(grid, section({ id: 'load', ic: 'users', title: 'Listeners', cls: 'full', body: unavailable('The listeners source did not answer.') })); });
+  const readAccounts = () => getJSON('/api/panel/' + ACCOUNTS).then(r => r.data || { error: r.summary || 'No answer.' }).catch(e => ({ error: "The accounts can't be read now (" + (e.message || e) + ').' }))
+    .then(a => { if (gone) return; accounts = a; if (last) draw(last); });
+  const unwire = wireAccounts(grid, (data, el, action) => {
+    accounts = data;
+    if (action === 'person') el.closest('.sx').classList.remove('lx-dirty');
+    if (last) draw(last);
+  });
+  const w = watchPanel(root, PID, 30, res => { draw(res); if (tab === 'people') readAccounts(); }, () => { if (!last) put(grid, section({ id: 'load', ic: 'users', title: 'Listeners', cls: 'full', body: unavailable('The listeners source did not answer.') })); });
   const again = () => { grid.querySelectorAll('.lx-dirty').forEach(x => x.classList.remove('lx-dirty')); w.refresh(); };
   if (tab === 'add') precheck();
 
@@ -258,7 +267,7 @@ export function mount(root, ctx) {
   }
 
   const onInput = e => {
-    const card = e.target.closest('.sx'); if (card && e.target.matches('input, select')) card.classList.add('lx-dirty');
+    const card = e.target.closest('.sx'); if (card && e.target.matches('input, select') && !e.target.matches('[data-pa-set]')) card.classList.add('lx-dirty');
     // Add someone, "Make it for me": suggest a login from the display name until the owner types one
     if (e.target.id === 'lx-disp') { const lg = grid.querySelector('input#lx-login'); if (lg && !lg.dataset.typed) lg.value = loginFrom(e.target.value); }
     if (e.target.id === 'lx-login' && e.type === 'input') e.target.dataset.typed = '1';
@@ -403,6 +412,6 @@ export function mount(root, ctx) {
   grid.addEventListener('click', onCopy);
   grid.addEventListener('click', onJump);
   grid.addEventListener('toggle', onFold, true);
-  return () => { w.stop(); stopW(); grid.removeEventListener('input', onInput); grid.removeEventListener('change', onInput); grid.removeEventListener('click', onClick); grid.removeEventListener('click', onCopy);
+  return () => { gone = true; unwire(); w.stop(); stopW(); grid.removeEventListener('input', onInput); grid.removeEventListener('change', onInput); grid.removeEventListener('click', onClick); grid.removeEventListener('click', onCopy);
     grid.removeEventListener('click', onJump); grid.removeEventListener('toggle', onFold, true); };
 }
