@@ -268,16 +268,11 @@ def events(uid=None):
 
 
 # ----------------------------------------------------------------------------------------- weights
-def dislikes(now=None, uid=None):
-    """{song id: net dislike} for songs one user skipped lately and did not finish since (cached unless `now` is given)."""
-    if _cache["net"] is None:
-        _cache["net"] = {}
-    if now is None and uid in _cache["net"]:
-        return _cache["net"][uid]
-    t_now = now or time.time()
+def net_dislikes(judged, now):
+    """{song id: net dislike} from judged starts (events()), as of `now`. Pure."""
     skip_w, like_w = defaultdict(float), defaultdict(float)
-    for e in events(uid):
-        age = max(0.0, (t_now - e["t"]) / 86400.0)
+    for e in judged:
+        age = max(0.0, (now - e["t"]) / 86400.0)
         if age > WINDOW_DAYS:
             continue
         fade = 0.5 ** (age / HALF_LIFE)
@@ -290,6 +285,16 @@ def dislikes(now=None, uid=None):
         n = s - COMPLETE_OFFSET * like_w.get(sid, 0.0)
         if n > 0.01:
             net[sid] = n
+    return net
+
+
+def dislikes(now=None, uid=None):
+    """{song id: net dislike} for songs one user skipped lately and did not finish since (cached unless `now` is given)."""
+    if _cache["net"] is None:
+        _cache["net"] = {}
+    if now is None and uid in _cache["net"]:
+        return _cache["net"][uid]
+    net = net_dislikes(events(uid), now or time.time())
     if now is None:
         _cache["net"][uid] = net
     return net
