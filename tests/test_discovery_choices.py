@@ -110,10 +110,12 @@ class Judge(unittest.TestCase):
 
 class SeedLadder(unittest.TestCase):
     def test_kept_picks_seed_after_plays(self):
-        radio = types.SimpleNamespace(read_plays=lambda uid=None: [], pick_seeds=lambda plays, now: ([("pppppppppp1", 2.0)], [], 0))
+        radio = types.SimpleNamespace(read_plays=lambda uid=None: [], WINDOW_DAYS=14, HALF_LIFE=3.0,
+                                      pick_seeds=lambda plays, now, n=None: ([("pppppppppp1", 2.0)], [], 0))
         with mock.patch.object(sonomill.mixes, "radio", radio, create=True), \
              mock.patch.object(eng, "_starred_ids", return_value=["sssssssssss"]), \
-             mock.patch.object(eng, "_playlist_adds", return_value=[]):
+             mock.patch.object(eng, "_playlist_adds", return_value=[]), mock.patch.object(eng, "_browser_songs", return_value=[]), \
+             mock.patch.object(eng, "taste_groups", return_value={}):
             got = eng.seed_ladder(0, n=5, kept=[A, "not-an-id"])
         self.assertEqual([(v, r) for v, _w, r in got], [("pppppppppp1", "plays"), (A, "kept"), ("sssssssssss", "stars")])
 

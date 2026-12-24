@@ -989,7 +989,8 @@ with any check still to run on the server named.
     listening test first, and no player code is written before it passes. Research, the test and its limits:
     docs/designs/browser-player-79.md. In this order:
     - 79a. Better new songs: places of their own, seeds from each taste, the Mixes' agreement before sound, one filter, and
-      a replay check. Worth having without a player. (Must)
+      a replay check. Worth having without a player. **Built** 24 Dec; the replay check still has to run on the owner's
+      server **[PC]**, and its answer decides which order is used in the test. (Must)
     - 79b. The blind test page, off by default. (Must)
     - 79c. **Gate:** the listening test, up to three sittings of about 40 minutes **[owner]**. Go, stop and in-between limits
       are fixed in the plan.
