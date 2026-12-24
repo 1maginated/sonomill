@@ -21,8 +21,6 @@ import sonopaths  # noqa: E402
 from sonomill.settings import catalogue as C  # noqa: E402
 
 JS = ROOT / "dashboard" / "static" / "app" / "js"
-# 453 (several computers paint covers) and 454 (sound data) bring these; the entries wait for them
-COMING = {"covers.ai_also", "covers.ai_hours", "covers.ai_local_busy", "sound_data.on"}
 # page/tab -> the files that draw it
 FILES = {"settings/covers": "coversettings", "settings/lyrics": "lyricssettings", "settings/worker": "workersettings",
          "settings/schedule": "schedulesettings automations", "settings/storage": "storagesettings", "settings/connect": "exposuresettings exposureform",
@@ -73,7 +71,7 @@ class EveryStoredSetting(unittest.TestCase):
     def test_no_entry_and_no_exception_is_left_over(self):
         have = set(C.stored())
         gone = {e["key"] for e in C._ENTRIES if e["key"] and not e["key"].startswith("look.")} - have
-        self.assertLessEqual(gone, COMING)
+        self.assertEqual(sorted(gone), [])
         self.assertEqual(sorted(set(C.NO_SCREEN) - have), [])
         keys = [e["key"] for e in C._ENTRIES if e["key"]]
         self.assertEqual(sorted({k for k in keys if keys.count(k) > 1}), [])
@@ -86,10 +84,7 @@ class EveryStoredSetting(unittest.TestCase):
 
 class WhereTheyAre(unittest.TestCase):
     def test_each_entry_opens_a_control_the_page_draws(self):
-        have = set(C.stored())
         for e in C._ENTRIES:
-            if e["key"] in COMING - have:
-                continue
             for what in e["find"]:
                 with self.subTest(setting=e["name"], find=what):
                     self.assertTrue(drawn(FILES[e["at"]], what))

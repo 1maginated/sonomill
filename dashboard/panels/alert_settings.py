@@ -86,6 +86,9 @@ def get():
                      "last_sent": (alerted or {}).get("sent")})
     t = _targets()
     alerts = delivery_alerts()
+    idle = H.not_running()
+    if idle:
+        alerts.insert(0, {"key": "alerts-not-running", "level": "warn", "link": "#/settings/alerts", "text": idle})
     if not (t["ntfy"] or t["webhook"]):
         alerts.append({"key": "alerts-no-target", "level": "info", "link": "#/settings/alerts",
                        "text": "No phone alerts are set up yet, so problems only show here. Settings > Notifications explains how."})

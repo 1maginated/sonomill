@@ -55,7 +55,7 @@ CATALOG = [
     ("feed:receiver", "Browser listens", "The listen receiver doesn't answer, so YouTube listens are lost."),
     ("feed:poller", "Player starts", "The Now Playing poll stopped, so song starts aren't recorded."),
     ("feed:plugin", "Navidrome plugin", "No song start from the Navidrome plugin for a while."),
-    ("feed:alerts", "Alert delivery", "The last alert or check-in didn't go through. It's retried with the next reminder."),
+    ("feed:alerts", "Alert delivery", "The last alert or check-in didn't go through, or the job that sends alerts isn't running."),
     ("feed:discovery", "Discovery", "The weekly Discovery run failed or found nothing."),
     ("feed:youtube", "YouTube downloads", "YouTube asks this connection to sign in, so new songs wait."),
     ("feed:taste", "Taste sources", "Last.fm, ListenBrainz or MyAnimeList of a listener isn't being read."),
@@ -321,6 +321,36 @@ def _save_state(st):
     replace_retry(str(tmp), str(STATE))
 
 
+LATE_S = 3600           # the job runs every 10 minutes: nothing for this long means that it isn't running
+
+
+def last_run():
+    """When the alerts job last looked at the checks (every run writes STATE), or None when it never did."""
+    try:
+        return STATE.stat().st_mtime
+    except OSError:
+        return None
+
+
+def not_running(t=None, ran=None, now=None, windows=None):
+    """24 Dec 2026: "" while alerts work, else a sentence for the admin. Phone alerts were set up on a server run by Windows
+    tasks, where no task started this job, and nothing said so for nine days. ran and windows are for tests."""
+    t = targets() if t is None else t
+    if not (t.get("ntfy") or t.get("webhook")) or not settings()["enabled"]:
+        return ""
+    ran = last_run() if ran is None else ran
+    windows = sonopaths.SCHEDULER == "windows" if windows is None else windows
+    late = (time.time() if now is None else now) - ran if ran else None
+    if (late is None and not windows) or (late is not None and late < LATE_S):     # just set up: the scheduler gets to it
+        return ""
+    what = "The job that sends phone alerts has never run" if late is None else \
+        "The job that sends phone alerts hasn't run for %s" % ("%d days" % (late // 86400) if late >= 2 * 86400 else "%d h" % (late // 3600))
+    if windows:
+        return what + ', so problems only show here. To add its Windows task, run once: powershell -ExecutionPolicy Bypass -File "%s"' % (
+            HERE / "contrib" / "windows" / "Register-HealthAlertsTask.ps1")
+    return what + ", so problems only show here. Check that the scheduler runs (Settings > System > Schedule)."
+
+
 def _sig(lvl, r):
     """What makes a problem "the same problem". 14 Dec 2026: numbers are left out of the text, because a line such as
     "12 Drive changes still waiting to upload 13 h after the last backup" changes every run, which re-sent the same warning
@@ -393,11 +423,13 @@ def main(argv=None):
     if not (t["ntfy"] or t["webhook"]):
         print("no alert target set (Settings > Services and keys: Phone alerts or Alert webhook); check-in only")
         return 0
+    state = _load_state()
+    if not a.dry_run:
+        _save_state(state)                                        # notes that this ran, before the checks look at it
     try:
         rows = checks()
     except Exception as e:
         rows = [{"key": "alerts:checks", "name": "health checks", "level": "bad", "text": "the health checks crashed: %s" % str(e)[:200]}]
-    state = _load_state()
     msgs, new = plan(rows, state, cfg)
     for title, text, lvl in msgs:
         print("%-4s %s: %s" % (lvl, title, text))

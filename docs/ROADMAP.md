@@ -305,6 +305,8 @@ with any check still to run on the server named.
     a short guide to setting up ntfy on a phone. Uses what the separate server check of the ntfy alerts finds. (Should)
     *Built 14 Dec: Settings > Alerts (panels/alert_settings.py, config.json "alerts.checks"). Every check is on by
     default until the server check reports which ones are noisy; then those get "off" or "problems only" by default.*
+87. Phone alerts on a server run by Windows tasks (found 24 Dec 2026 on the owner's server: alerts were set up and no task sent
+    them). **Built** 24 Dec: `contrib/windows/Register-HealthAlertsTask.ps1`, and Health says when the job doesn't run. (Must)
 
 74. A warning for an old copy of a Sonomill script (22 Dec 2026). The owner's sync task ran its own copies of
     daily-mixes.py and task-wrapper.ps1 from the music folder, 11 days behind the app, and nothing said so: mixes missed
@@ -315,6 +317,9 @@ with any check still to run on the server named.
     **Built** (22 Dec): the health check "old script copies" (`sonomill/ops/old_copies.py`) compares by text, also for scripts
     a Windows task runs from another folder, and docs/UPDATING.md says what to do. A comment "sonomill: keep this copy"
     silences one that was changed on purpose. What it finds on the owner's server **[PC]**.
+88. A warning when a job needs a file that is gone (24 Dec 2026: the owner's artist lookup stopped for days after an update
+    removed an old script it started). **Built** 24 Dec (PR #451): the health check "missing job files"
+    (`sonomill/ops/lost_files.py`), and an update that would remove a file your own jobs use waits for you. (Must)
 
 **Theme D. Personal features out of the repo** (owner, 14 Dec: high priority)
 
@@ -876,6 +881,8 @@ with any check still to run on the server named.
     today's picks. Step 2: try one thing at a time and keep it only when the score rises: genre overlap; slowed, sped-up
     and nightcore songs kept with their own kind; a limit per artist and per album; sung against instrumental; what this
     listener plays and skips together, inside the seed song's library. Radio uses the same scoring. (Should)
+    **Step 1 built** (24 Dec, PR #452): `python -m sonomill.audio.similar_score`, which only reads. Its first run on real
+    listening is still to do **[PC]**.
 
 **Theme J. Nightly jobs**
 
