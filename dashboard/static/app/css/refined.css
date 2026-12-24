@@ -126,3 +126,35 @@
 .sx-go { flex: none; display: inline-flex; color: var(--text-3); transition: transform 200ms var(--spring); }
 .sx-row:hover .sx-go { transform: translateX(3px); }
 @media (prefers-reduced-motion: reduce) { .sx-go { transition: none; } }
+
+/* ---------- Settings, New menu (preview) (24 Dec 2026, roadmap 78b): the menu beside the open row; a phone shows one of them ---------- */
+.smenu { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.sm-note { margin-bottom: var(--s3); }
+.sm-menu { display: flex; flex-direction: column; gap: var(--s4); }
+.cmdbar.sm-find { width: 100%; }
+.cmdbar.sm-find .t { display: inline; }
+.sm-row, .sm-set {
+  display: flex; align-items: center; gap: var(--s3); min-height: 52px; padding: var(--s2) var(--s3); margin: 0 calc(-1 * var(--s3));
+  border-radius: var(--r-row); color: var(--text); text-decoration: none;
+}
+.sm-row .ico { color: var(--text-2); }
+.sm-row:hover, .sm-set:hover, .sm-row[aria-current] { background: var(--surface-2); text-decoration: none; }
+.sm-row:focus-visible, .sm-set:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink); }
+.sm-row:hover .sx-go { transform: translateX(3px); }
+.sm-about + .sm-about { margin-top: calc(-1 * var(--s3)); }
+.sm-page .sx-gt { margin: var(--s4) 0 var(--s1); }
+.sm-n { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sm-n b { font-weight: 600; }
+.sm-n .muted, .sm-v { font-size: var(--fs-small); }
+.sm-v { color: var(--text-2); text-align: right; max-width: 45%; overflow-wrap: anywhere; }
+.sm-set > svg { flex: none; color: var(--text-3); }
+.sm-adv { margin-top: var(--s4); border-top: 1px solid var(--line); padding-top: var(--s3); }
+.sm-adv summary { min-height: 44px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; }
+.sm-back { display: none; }
+.sm-h:focus { outline: none; }
+@media (max-width: 1023px) {
+  .smenu { grid-template-columns: minmax(0, 1fr); }
+  .smenu[data-open="0"] .sm-page, .smenu[data-open="1"] .sm-menu { display: none; }
+  .sm-back { display: inline-flex; margin-bottom: var(--s3); }
+  .sm-row[aria-current]:not(:hover) { background: transparent; }
+}
