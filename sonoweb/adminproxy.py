@@ -89,6 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
     background: 'rgba(20,20,20,.82)', color: '#fff', font: '600 14px system-ui, sans-serif', textDecoration: 'none',
     boxShadow: '0 2px 10px rgba(0,0,0,.35)' });
   document.body.appendChild(a);
+  document.documentElement.dataset.back = '1';   // shell.css keeps room for it
 });
 """).encode("utf-8")
 

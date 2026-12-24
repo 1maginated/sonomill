@@ -148,6 +148,10 @@ td.dim, td.dim * { color: var(--text-meta); }
   .main { padding: 0 0 var(--s4); }
 }
 
+/* opened through the listener page, a "My music" button floats over the bottom right corner (sonoweb/adminproxy.py): on phones and
+   narrow windows the page ends above it, so the last row can be read and pressed (24 Dec 2026) */
+@media (max-width: 1023px) { :root[data-back] .main { padding-bottom: calc(var(--s4) + var(--s6)); } }
+
 /* ---------- Phase 9: phone header, card titles and 44 px touch targets (plan 14.2, 14.3) ---------- */
 @media (max-width: 767px) {
   /* menu button, title and icons stay on one row; the health pill drops under the title inside .ttl */

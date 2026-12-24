@@ -123,7 +123,7 @@
 
 /* ---------- Settings, the menu (24 Dec 2026, roadmap 78c): the menu beside the open row; a phone shows one of them ---------- */
 .smenu { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: var(--s4); align-items: start; }
-.sm-menu { display: flex; flex-direction: column; gap: var(--s4); }
+.sm-menu, .sm-list { display: flex; flex-direction: column; gap: var(--s4); }
 .cmdbar.sm-find { width: 100%; }
 .cmdbar.sm-find .t { display: inline; }
 .sm-row, .sm-set {
@@ -139,7 +139,9 @@
 .sm-menu section { border-top: 1px solid var(--line-strong); padding-top: var(--s4); }
 .sm-menu section .sx-gt { color: var(--text); margin-bottom: var(--s1); }
 .sm-page .sx-gt { color: var(--text); margin: var(--s4) 0 var(--s1); }
-.sm-page .sx-list + .sx-gt { border-top: 1px solid var(--line-strong); padding-top: var(--s4); }
+.sm-page .sx-list + .sx-gt, .sm-page .sx-list + .sx-list { border-top: 1px solid var(--line-strong); padding-top: var(--s4); }
+.sm-page .sx-list + .sx-list { margin-top: var(--s4); padding-top: var(--s2); }
+.sm-page .sx-gt .muted { margin-left: var(--s2); font-weight: 400; }
 .sm-n { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sm-n b { font-weight: 600; }
 .sm-n .muted, .sm-v { font-size: var(--fs-small); }
@@ -149,6 +151,14 @@
 .sm-adv summary { min-height: 44px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; }
 .sm-back { display: none; }
 .sm-h:focus { outline: none; }
+/* beside the open row, the menu stays on screen like the sidebar and scrolls by itself (settingsmenu.js sets --sm-top). A window too
+   short for that, or one zoomed in that far, scrolls as one page, so no row is ever out of reach */
+@media (min-width: 1024px) and (min-height: 480px) {
+  .smenu { --sm-stick: calc(var(--shell-margin) + var(--s4)); }
+  /* what is left under it is what .main, .shell and .app keep free at the end of the page, so the end never pushes it up */
+  .sm-menu { position: sticky; top: var(--sm-stick); max-height: max(240px, calc(100dvh - max(var(--sm-top, 140px), var(--sm-stick)) - var(--shell-margin) - 2 * var(--s4) - 1px)); }
+  .sm-list { min-height: 0; margin: 0 calc(-1 * var(--s3)); padding: 0 var(--s3); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+}
 @media (max-width: 1023px) {
   .smenu { grid-template-columns: minmax(0, 1fr); }
   .smenu[data-open="0"] .sm-page, .smenu[data-open="1"] .sm-menu { display: none; }
