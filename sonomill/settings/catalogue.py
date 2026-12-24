@@ -23,6 +23,7 @@ import sonomill.settings  # noqa: F401  (puts the app folder on the import path)
 _TUNING = "a tuning value; it stays in the configuration file"
 _FOLDER = "a folder or address written at install; a wrong value breaks the server"
 NO_SCREEN = {
+    "covers.ai_unheld_since": "Sonomill writes it when \"Hold AI covers for review\" is switched off",
     **{"config." + k: _FOLDER for k in ("nav", "music", "nd_data", "ai", "tailscale_ip", "laptop_ip", "main_playlist")},
     **{"taste." + k: _TUNING for k in ("short_half_life_days", "long_half_life_days", "short_weight", "cluster_similarity",
                                        "new_track_similarity")},
