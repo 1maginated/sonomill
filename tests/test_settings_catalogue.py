@@ -31,6 +31,7 @@ FILES = {"settings/covers": "coversettings", "settings/lyrics": "lyricssettings"
          "settings/setup": "setupguide", "listeners/people": "listeners", "listeners/add": "listeners", "listeners/requests": "requests",
          "listeners/collections": "collections", "listeners/access": "listeners", "library/tagging": "library tempotags",
          "library/names": "tidynames", "library/follow": "following", "library/tags": "activitytags", "library/playlist": "playlistbox",
+         "library/health": "libraryhealth", "settings/access": "settings", "settings/modules": "settings",
          "system/machines": "system", "system/backups": "system", "system/ask": "system"}
 
 

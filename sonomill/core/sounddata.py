@@ -8,7 +8,7 @@ promising something that never comes. Standard library only: the dashboard reads
 from pathlib import Path
 
 FILES = ("full-clap_general.npz", "full-mert95m.npz")
-WHY = "Needs sound data of your songs. Switch it on in Settings > AI models."      # the one sentence every page adds
+WHY = "Needs sound data of your songs. Switch it on in Settings > AI and Worker."      # the one sentence every page adds
 SOON = "Needs sound data of your songs. It is switched on, and Sonomill is making it."
 
 

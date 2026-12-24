@@ -368,7 +368,7 @@ def send_alert(text, level):
     from sonomill.ops import health_alerts
     t = health_alerts.targets()
     if not (t.get("ntfy") or t.get("webhook")):
-        raise NotNow("no phone alert address is set (Settings > Alerts)")
+        raise NotNow("no phone alert address is set (Settings > Notifications)")
     if not health_alerts.send(t, "Sonomill", text, level):
         raise RuntimeError("the alert didn't go through")
 

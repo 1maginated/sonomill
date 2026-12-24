@@ -233,7 +233,7 @@ class PanelTest(unittest.TestCase):
         with mock.patch.object(H, "targets", lambda: {"ntfy": "", "webhook": "", "heartbeat": ""}):
             code, out = P.act("test", {}, Ctx())
         self.assertEqual(code, 400)
-        self.assertIn("Services & keys", out["error"])
+        self.assertIn("Services and keys", out["error"])
 
     def test_panel_shape(self):
         self.assertEqual((P.PAGE, P.TAB, P.ICON), ("settings", "alerts", "bell"))

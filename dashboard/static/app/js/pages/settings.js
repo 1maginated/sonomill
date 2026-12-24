@@ -1,4 +1,4 @@
-// settings.js - Settings: All settings (an index of every setting, 9 Dec 2026), Appearance, Covers, Worker, Schedule, Services & keys (pages/keys.js), Updates, About this dashboard, Data sources.
+// settings.js - Settings: the menu of 15 rows (pages/settingsmenu.js, 24 Dec 2026, roadmap 78c) and the screens it opens: Appearance, Covers, Worker, Schedule, Services and keys (pages/keys.js), Updates, About this dashboard, Data sources.
 // 21 Dec 2026 (roadmap 66, A5): "Access and devices" became "About this dashboard" (same #/settings/access address), so only
 // Listeners > Access is called Access.
 // Redesign (21 Nov 2026): panels are data sources now. Data sources lists each one, where the app shows it and how fresh it is;
@@ -7,8 +7,7 @@ import { esc, age } from '../util.js';
 import { store, ls, prefs } from '../store.js';
 import { icon } from '../ui/icon.js';
 import { statusPill } from '../ui/pill.js';
-import { shownAt, isUnplaced, pageDef, tabsFor } from '../pages.js';
-import { hrefFor } from '../router.js';
+import { shownAt, isUnplaced } from '../pages.js';
 import { applyPrefs } from '../prefs.js';
 import { refractSupported } from '../refract.js';
 import { toast } from '../ui/toast.js';
@@ -22,74 +21,6 @@ import { mount as setupGuide } from './setupguide.js';
 import { mount as startupSettings } from './startupsettings.js';
 import { mount as bridgeSettings } from './bridgesettings.js';
 import { mount as settingsMenu } from './settingsmenu.js';
-
-// 9 Dec 2026: All settings. One list of every setting in the dashboard, grouped the way an admin thinks about them, with the page
-// it lives on. Settings that belong beside their work (activity tags, request limits, backups) stay where they are and are linked
-// from here, so the Covers-only-by-search problem cannot come back for them either. An entry whose page or tab is hidden (the
-// /sonomill/admin proxy hides owner-only parts) is left out. tests/test_settings_index.py checks every Settings tab is listed.
-export const SETTINGS_INDEX = [
-  { title: 'Music and library', items: [
-    { page: 'settings', tab: 'covers', icon: 'image', name: 'Covers', desc: 'How new songs get their square cover: presets, crop and fill, official album art, AI outpaint.' },
-    { page: 'settings', tab: 'lyrics', icon: 'music', name: 'Lyrics', desc: 'AI lyrics for songs that have none, and lyrics as a signal in recommendations.' },
-    { page: 'library', tab: 'tags', icon: 'activity', name: 'Activity tags', desc: 'Tags such as Gym or Study that you make, and the playlists they learn from.' },
-    { page: 'library', tab: 'tagging', icon: 'gauge', name: 'Slowed and sped-up versions', desc: 'Slowed, Sped Up and Nightcore tags, and how many of these songs go into daily mixes.' },
-    { page: 'library', tab: 'playlist', icon: 'sparkles', name: 'Playlist box', desc: 'Describe-a-playlist service and its model.' },
-    // 20 Dec 2026 (roadmap 66, finding A6): the switches that came with December's library work
-    { page: 'library', tab: 'tagging', icon: 'file-text', name: 'Write tags into your own songs', desc: 'Whether Sonomill may write tags into songs it didn\'t add. Off by default.' },
-    { page: 'library', tab: 'names', icon: 'folder', name: 'Tidy file names', desc: 'Rename and sort the songs you brought from their tags, with a preview and Undo.' },
-    { page: 'library', tab: 'health', icon: 'scan-eye', name: 'File check', desc: 'Broken or untagged songs, songs without covers, and what to do about each.' },
-    { page: 'library', tab: 'follow', icon: 'users', name: 'Following and Lidarr', desc: 'Artists you follow, their new releases, and getting albums with Lidarr.' },
-  ] },
-  { title: 'People', items: [
-    { page: 'listeners', tab: 'requests', icon: 'list-checks', name: 'Song requests', desc: 'Approve requests and set how many each listener may ask for.' },
-    { page: 'listeners', tab: 'add', icon: 'plus', name: 'Add someone', desc: 'Give a new listener a library and playlists.' },
-    { page: 'listeners', tab: 'collections', icon: 'folder-open', name: 'Shared collections', desc: 'Music you share with chosen people, and whether it gets its own playlist.' },
-    { page: 'listeners', tab: 'access', icon: 'lock', name: 'Who can sign in', desc: 'Multi-user switch, the devices allowed in, and logins that may never sign in.' },
-  ] },
-  { title: 'Server', items: [
-    { page: 'settings', tab: 'connect', icon: 'network', name: 'Connections', desc: 'How listeners reach this server (home network, Tailscale, Funnel or your own domain), who can open the Admin tab, sign-in limits and the fast song path.' },
-    { page: 'settings', tab: 'worker', icon: 'bot', name: 'Worker', desc: 'The helper on another computer: when it may run, pause, freeing its memory, pairing, and what falls back to the server.' },
-    { page: 'settings', tab: 'schedule', icon: 'clock', name: 'Job times', desc: 'When the nightly digest, AI covers, backup and the other jobs run, or switch one off.' },
-    { page: 'settings', tab: 'schedule', icon: 'zap', name: 'Automations', desc: 'Your own rules: when new songs arrive or a job ends, add to a playlist, send a phone alert or start a job.' },
-    { page: 'settings', tab: 'storage', icon: 'hard-drive', name: 'Storage and backups', desc: 'Where music, data and backups live, the free space that stops jobs, and how many backups are kept.' },
-    { page: 'settings', tab: 'alerts', icon: 'bell', name: 'Alerts', desc: 'Which problems reach your phone, how often you are reminded, a test message and the ntfy setup.' },
-    { page: 'settings', tab: 'keys', icon: 'lock', name: 'Services and keys', desc: 'Your own API keys and contact details for MusicBrainz, Last.fm and AI services.' },
-    { page: 'settings', tab: 'server', icon: 'clock', name: 'Time zone', desc: 'When a day starts for plays per day, streaks and listening hours.' },
-    { page: 'settings', tab: 'server', icon: 'file-text', name: 'Server config', desc: 'Everything else in config.json: paths, sources, player switches, networking, AI, the Ask box.' },
-    { page: 'system', tab: 'backups', icon: 'hard-drive', name: 'Backups', desc: 'What is backed up, where to, and when.' },
-    { page: 'settings', tab: 'updates', icon: 'refresh-cw', name: 'Updates', desc: 'Whether Sonomill checks GitHub for a newer version each week, and the Stable or Beta channel.' },
-    { page: 'settings', tab: 'startup', icon: 'power', name: 'Start with this PC', desc: 'Whether Sonomill starts by itself when this computer starts, and how.' },
-    { page: 'settings', tab: 'bridge', icon: 'puzzle', name: 'Navidrome plugin', desc: 'The Sonomill Bridge: plays and skips from every player, and Sonomill\'s picks for Song Path and sonic matches.' },
-    { page: 'settings', tab: 'models', icon: 'cpu', name: 'AI models', desc: 'Standard or light models, and which suits this computer\'s memory and graphics card.' },
-  ] },
-  { title: 'This dashboard', items: [
-    { page: 'settings', tab: 'menu', icon: 'settings', name: 'New menu (preview)', desc: 'Fifteen rows instead of eighteen tabs. Have a look before anything moves.' },
-    { page: 'settings', tab: 'setup', icon: 'circle-check', name: 'Get started', desc: 'The steps a new Sonomill needs: your account, the music folder, your playlist, the first sync, backups and alerts.' },
-    { page: 'settings', tab: 'config', icon: 'sliders', name: 'Appearance', desc: 'Theme, wallpaper, glass, text size, start page and the Today sections. Saved in this browser.' },
-    { page: 'settings', tab: 'access', icon: 'shield', name: 'About this dashboard', desc: 'Which device you are viewing from and the dashboard version.' },
-    { page: 'settings', tab: 'modules', icon: 'puzzle', name: 'Data sources', desc: 'Every panel feeding the pages, where it shows and whether it loads.' },
-  ] },
-];
-
-function settingsIndex(root) {
-  const has = it => !!pageDef(it.page) && tabsFor(it.page).some(t => t.id === it.tab);
-  const where = it => {
-    if (it.page === 'settings') return '';
-    const d = pageDef(it.page), t = tabsFor(it.page).find(x => x.id === it.tab);
-    return `${d.title}, ${t.title}`;
-  };
-  const link = it => {
-    const tabs = tabsFor(it.page);
-    return hrefFor(it.page, tabs.length && tabs[0].id === it.tab ? '' : it.tab);
-  };
-  const groups = SETTINGS_INDEX.map(g => ({ ...g, items: g.items.filter(has) })).filter(g => g.items.length);
-  root.innerHTML = `<div class="sx-index">${groups.map((g, gi) => `<section class="card sx-group" aria-labelledby="sxg${gi}">
-      <h2 class="sx-gt" id="sxg${gi}">${esc(g.title)}</h2>
-      <ul class="sx-list">${g.items.map(it => `<li><a class="sx-row" href="${esc(link(it))}"><span class="ico">${icon(it.icon)}</span>
-        <span class="sx-t"><b>${esc(it.name)}</b><span class="muted">${esc(it.desc)}</span>${where(it) ? `<span class="sx-where">In ${esc(where(it))}</span>` : ''}</span>
-        <span class="sx-go">${icon('chevron-right')}</span></a></li>`).join('')}</ul></section>`).join('')}</div>`;
-  return () => {};
-}
 
 function modules(root) {
   const panels = store.get('panels') || [];
@@ -230,9 +161,8 @@ function config(root) {
 }
 
 export function mount(root, ctx) {
-  const t = ctx.tab || 'all';
-  if (t === 'all') return settingsIndex(root);
-  if (t === 'menu') return settingsMenu(root);         // 24 Dec 2026: the new menu as a preview (roadmap 78b)
+  const t = ctx.tab || 'menu';
+  if (t === 'menu') return settingsMenu(root);         // 24 Dec 2026: the 15 rows, and a row's settings (pages/settingsmenu.js, roadmap 78c)
   if (t === 'covers') return coverSettings(root);       // 2 Dec 2026: Settings > Covers (pages/coversettings.js)
   if (t === 'worker') return workerSettings(root);      // 7 Dec 2026: Settings > Worker (pages/workersettings.js)
   if (t === 'connect') return exposureSettings(root);  // 10 Dec 2026: Settings > Connections (pages/exposuresettings.js)

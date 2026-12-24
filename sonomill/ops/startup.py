@@ -75,7 +75,7 @@ def task_xml(home, argv=None, account=None):
     return """<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Starts Sonomill when you sign in. Settings &gt; Startup in Sonomill switches it on and off.</Description>
+    <Description>Starts Sonomill when you sign in. Settings &gt; System &gt; Start-up in Sonomill switches it on and off.</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>

@@ -1,5 +1,5 @@
 # Beta channel (15 Dec 2026): after every merge to main whose tests pass, publish a Beta pre-release like v0.3.1-beta.4.
-# Servers on the Beta channel with auto-install on (Admin > Settings > Updates) install it in their update window, with
+# Servers on the Beta channel with auto-install on (Admin > Settings > System > Updates) install it in their update window, with
 # the usual backup, health check and rollback (updater.py). Stable servers never see it.
 # One Beta per green merge, not a nightly batch: each tag is one tested commit, so a Beta that goes wrong points at one
 # merge. The server still batches by itself, because it installs only the newest Beta when its window opens.

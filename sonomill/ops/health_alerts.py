@@ -391,7 +391,7 @@ def main(argv=None):
     if not a.dry_run:
         heartbeat(t["heartbeat"])
     if not (t["ntfy"] or t["webhook"]):
-        print("no alert target set (Settings > Services & keys: Phone alerts or Alert webhook); check-in only")
+        print("no alert target set (Settings > Services and keys: Phone alerts or Alert webhook); check-in only")
         return 0
     try:
         rows = checks()

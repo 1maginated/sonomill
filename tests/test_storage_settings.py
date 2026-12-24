@@ -247,10 +247,9 @@ class Page(unittest.TestCase):
     def test_tab_route_and_index(self):
         pages = (JS / "pages.js").read_text(encoding="utf-8")
         settings = (JS / "pages" / "settings.js").read_text(encoding="utf-8")
-        self.assertIn("{ id: 'storage', title: 'Storage & backups' }", pages)
+        self.assertIn("{ id: 'storage', title: 'Storage and backups',", pages)
         self.assertIn("storage_settings: ['#/settings/storage'", pages)
         self.assertIn("import('./storagesettings.js')", settings)
-        self.assertRegex(settings, r"page: 'settings', tab: 'storage'")
 
     def test_page_uses_the_panel_and_no_inline_styles(self):
         js = (JS / "pages" / "storagesettings.js").read_text(encoding="utf-8")

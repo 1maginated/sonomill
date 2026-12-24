@@ -189,7 +189,7 @@ class Wiring(unittest.TestCase):
 
     def test_settings_tab_and_old_address(self):
         pages = self.read("pages.js")
-        self.assertIn("{ id: 'setup', title: 'Get started' }", pages)
+        self.assertIn("{ id: 'setup', title: 'Get started',", pages)
         self.assertRegex(pages, r"setup: \{ '': \['settings', 'setup'\] \}")
         settings = self.read("pages", "settings.js")
         self.assertIn("if (t === 'setup') return setupGuide(root);", settings)

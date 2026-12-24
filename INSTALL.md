@@ -8,8 +8,8 @@ your first playlist takes to download.
 | You installed with | It starts by itself | Start or restart it by hand |
 |---|---|---|
 | Docker | Yes: Docker starts the containers with the computer (`restart: unless-stopped`) | `docker compose up -d` / `docker compose restart` |
-| pipx on Windows | Once **Settings > Startup** (or `sonomill service install`) is on: when you sign in to Windows, without a window | `sonomill start`, or the Sonomill icon / `sonomill stop` then `sonomill start` |
-| pipx on Linux | Once **Settings > Startup** (or `sonomill service install`) is on: when you sign in; with the computer after `sudo loginctl enable-linger <you>` | `systemctl --user restart sonomill` |
+| pipx on Windows | Once **Settings > System > Start-up** (or `sonomill service install`) is on: when you sign in to Windows, without a window | `sonomill start`, or the Sonomill icon / `sonomill stop` then `sonomill start` |
+| pipx on Linux | Once **Settings > System > Start-up** (or `sonomill service install`) is on: when you sign in; with the computer after `sudo loginctl enable-linger <you>` | `systemctl --user restart sonomill` |
 
 **Contents:** [Before you start](#before-you-start) · [A. Docker](#a-docker-recommended) ·
 [B. pipx (no Docker)](#b-pipx-no-docker) · [After installing](#after-installing-the-checklist) ·
@@ -46,7 +46,7 @@ a 6-core Ryzen 5 PRO 4650G, 32 GB of DDR4 and no graphics card, and a laptop wit
 | Setup | CPU | RAM | Graphics card | What it gives you |
 |---|---|---|---|---|
 | **Core only** | 2 cores | 4 GB | none | Downloads, MusicBrainz tags, covers (Light preset), lyrics, daily mixes, the listener page, backups |
-| **AI on the CPU, light models** (light preset) | 4 cores | 8 GB | none | Genre tagging, the playlist box and the Ask box with Qwen3.5 2B. Answers are weaker than the 4B's; not measured on Sonomill's jobs yet. Switch in Settings > AI models or with `sonomill script model_presets.py --apply light`, which also suggests a preset for your computer |
+| **AI on the CPU, light models** (light preset) | 4 cores | 8 GB | none | Genre tagging, the playlist box and the Ask box with Qwen3.5 2B. Answers are weaker than the 4B's; not measured on Sonomill's jobs yet. Switch in Settings > AI and Worker or with `sonomill script model_presets.py --apply light`, which also suggests a preset for your computer |
 | **AI on the CPU, small models** (repo defaults) | 4 cores | 16 GB | none | Genre tagging with Qwen3.5 4B (4.7 GB loaded, about 17 s a song) and the Ask box with a 9B |
 | **AI on the CPU, large models** (the project's server) | 6 cores | 32 GB | none | Tagging with Qwen3.6 35B-A3B (19.2 GB, about 22 s a song), artist lookup with a 27B (18.9 GB, about 95 s an artist, at night), playlist box recipes with MiniCPM5 15B (9.2 GB, about 10 s). One large model is loaded at a time |
 | **Playlist box** (adds AudioMuse-AI) | x86 with AVX2 (Intel 4th gen, AMD Zen or newer) or ARM64 | 4 GB more | none | Describe-a-playlist and sound search. Uses up to 6 cores (`AUDIOMUSE_WORKER_CPUS`); the first scan of a large library takes hours |
@@ -228,7 +228,7 @@ MISSING. The home folder is `%USERPROFILE%\Sonomill` on Windows and `~/sonomill-
 - **Anything else:** [Navidrome's own guide](https://www.navidrome.org/docs/installation/), or
   `docker compose up -d navidrome` from a clone of this repository.
 
-If Navidrome already uses your library, keep its folders and set the same ones in Sonomill: **Settings > Server config**, `library`, `nd_data` and,
+If Navidrome already uses your library, keep its folders and set the same ones in Sonomill: **Settings > System > Configuration file**, `library`, `nd_data` and,
 if Navidrome is not at `http://127.0.0.1:4533`, `navidrome_url`. Turn on Navidrome's nightly database backup as well
 (`ND_BACKUP_PATH`, `ND_BACKUP_SCHEDULE`, `ND_BACKUP_COUNT`; the compose file has working values).
 
@@ -247,7 +247,7 @@ Startup** (or `sonomill service install`) starts Sonomill when you sign in to th
 close this one then.
 
 `sonomill stop` stops Sonomill, and so does **System > Machines > Stop Sonomill**. `sonomill start` starts it without a window. On
-Windows, `sonomill shortcuts install` (or **Settings > Startup**) puts a Sonomill icon on the desktop and in the Start menu: it opens the
+Windows, `sonomill shortcuts install` (or **Settings > System > Start-up**) puts a Sonomill icon on the desktop and in the Start menu: it opens the
 dashboard, and starts Sonomill first if it's off. Without a window, what Sonomill says goes to `digest/scheduler/sonomill.log` in its home folder.
 
 Listeners, and you on your phone, use `http://localhost:4541/sonomill/`. Now do the checklist below.
@@ -314,7 +314,7 @@ Tailscale address, restrict the agent port (8189 by default) to the Sonomill ser
 or bundled Ollama work without a second computer.
 
 **The Navidrome plugin** (Sonomill Bridge, `navidrome-plugin/dist/sonomill.ndp`) records exact plays and skips from
-every player. Open **Settings > Navidrome plugin** and press **Connect**: Sonomill copies the plugin into Navidrome's
+every player. Open **Settings > Navidrome** and press **Connect**: Sonomill copies the plugin into Navidrome's
 plugins folder, points it at the receiver with its own token and switches it on, through Navidrome's admin interface
 (Navidrome 0.64 or newer, no restart). The same from a shell, in the home folder: `python -m sonomill.ops.bridge connect`. With
 Docker, Navidrome's data folder is read-only to Sonomill, so first copy `sonomill.ndp` from `navidrome-plugin/dist` in
@@ -326,7 +326,7 @@ in `navidrome.toml` and restart Navidrome. The same page says whether Navidrome 
 Sonomill's picks need sound data of your songs (below); until it is there Navidrome's other sources answer.
 
 **Sound data.** The Radio mix, "New in your rotation", the lists made from your taste, Sonomill's picks in Instant Mix and
-activity tags that find more songs need to know how your songs sound. Switch it on in Admin > Settings > AI models > **Sound
+activity tags that find more songs need to know how your songs sound. Switch it on in Admin > Settings > AI and Worker > **Sound
 data** (or `"extras": {"sound_data": true}` in `config.json`). It downloads a 118 MB model once (the audio half of
 [CLAP](https://huggingface.co/laion/clap-htsat-unfused), Apache-2.0) and then works for 15
 minutes of every hour until all songs are done, at about a second a song on a 4-core processor. No graphics card is needed, about 0.6 GB of
@@ -453,7 +453,7 @@ The scheduler picks the change up within a minute. Triggers: `every` ("30m"), `d
 |---|---|
 | A container is not "healthy" in `docker compose ps` | `docker compose logs --tail 100 <name>`. Most often a folder in `.env` is wrong or not shared with Docker Desktop. |
 | No songs appear | `docker compose exec scheduler python scheduler.py now library-sync` and read its output; job logs are in `digest/scheduler/` in the home folder. Check the playlist link in `users.secrets.json`. |
-| YouTube asks to "confirm you're not a bot" or a video is age-restricted | It often passes by itself: Sonomill waits, tries again less and less often, and no song is lost. If it keeps happening, or for an age-restricted video, set YouTube cookies: in **Settings > Services & keys > YouTube cookies** (a browser name such as `firefox`, or the path of a `cookies.txt`), or with Docker as in step 5. A cookie is a full login to that account, and YouTube may restrict an account used for downloading, so don't use your main one. |
+| YouTube asks to "confirm you're not a bot" or a video is age-restricted | It often passes by itself: Sonomill waits, tries again less and less often, and no song is lost. If it keeps happening, or for an age-restricted video, set YouTube cookies: in **Settings > Services and keys > YouTube cookies** (a browser name such as `firefox`, or the path of a `cookies.txt`), or with Docker as in step 5. A cookie is a full login to that account, and YouTube may restrict an account used for downloading, so don't use your main one. |
 | The listener page says "admin dashboard is not running" | `docker compose restart dashboard`, then `docker compose logs dashboard`. |
 | Phone can't connect from outside | Follow one recipe in [docs/EXPOSURE.md](docs/EXPOSURE.md); `127.0.0.1` in `SONO_BIND_IP` means this computer only. |
 | Backups fail | `docker compose exec scheduler sonomill script backup.py status`, then [docs/BACKUPS.md](docs/BACKUPS.md). A "wrong password" means the saved password is not the one this backup was made with. |

@@ -67,7 +67,7 @@ def view(now=None):
     if held:
         return {"state": "outside", "paused": False, "text": "Outside its hours: " + held + "."}
     return {"state": "on", "paused": False,
-            "text": "The server may send jobs here whenever this computer is free enough (Settings > Worker has the rules)."}
+            "text": "The server may send jobs here whenever this computer is free enough (Settings > AI and Worker has the rules)."}
 
 
 def handle(body, auth, client_ip, log=lambda m: None, now=None):
@@ -78,7 +78,7 @@ def handle(body, auth, client_ip, log=lambda m: None, now=None):
     if not _rate_ok(time.time() if now is None else now):
         return 429, {"error": "Too many requests. Wait a minute."}
     if not _authorized(auth):
-        return 401, {"error": "This computer's Worker token doesn't match the server's. Pair it again from Settings > Worker."}
+        return 401, {"error": "This computer's Worker token doesn't match the server's. Pair it again from Settings > AI and Worker."}
     body = body if isinstance(body, dict) else {}
     op = body.get("op") or "status"
     from sonomill.worker import settings as WS

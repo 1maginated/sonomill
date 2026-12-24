@@ -27,7 +27,7 @@ library, and each of those sees your server's IP address and the song or artist 
 | Wikipedia | The playlist box, when its knowledge setting is "wikipedia" (the default) | Artist or genre names from your request |
 
 Every request to MusicBrainz, Cover Art Archive, LRCLIB and Wikipedia carries a contact in its User-Agent, because those
-services ask for one. It is the contact you set under Admin > Settings > Services & keys, or the project's GitHub page
+services ask for one. It is the contact you set under Admin > Settings > Services and keys, or the project's GitHub page
 when you set none ([KEYS.md](KEYS.md)).
 
 ## Only when you set it up
@@ -43,7 +43,7 @@ when you set none ([KEYS.md](KEYS.md)).
 | Your backup storage (restic: a folder, rclone, SFTP, S3, B2) | Your library and settings, encrypted with a password made on your server ([BACKUPS.md](BACKUPS.md)) |
 | ntfy, a Discord or Slack webhook, healthchecks.io or Uptime Kuma | The text of an alert (which job or check failed) or a bare check-in ping |
 | Cloudflare Workers AI (your token, since 18 Dec 2026) | Only when Settings > Covers sends cover AI to the cloud service: each cover's thumbnail, shrunk to 496 px, and a fixed prompt. No title, file name or path. Cloudflare lists the model as zero data retention. |
-| A hosted AI service (Settings > AI models, or `SONO_AI_URL`) | Only for the jobs whose order lists it: the prompts of those AI features, which can include song titles and your playlist box text. Settings > AI models shows what each job sends. Local LM Studio and Ollama keep this on your own machines. |
+| A hosted AI service (Settings > AI and Worker, or `SONO_AI_URL`) | Only for the jobs whose order lists it: the prompts of those AI features, which can include song titles and your playlist box text. Settings > AI and Worker shows what each job sends. Local LM Studio and Ollama keep this on your own machines. |
 | Hugging Face, Ollama's model library, GitHub | Model downloads for the AI extras you switch on, and the fpcalc program when you press Get it on Library > Recognise. The download says which file, nothing about your library. |
 | Your own Lidarr (since 18 Dec 2026) | The MusicBrainz ids of the artists and albums you hand to it, with your Lidarr API key. Lidarr then does its own searching and downloading under its own settings. |
 
@@ -125,5 +125,5 @@ Each scheduled job can be switched off in `schedule.json` (see the note at the t
 AI extras are off until you switch them on. To stop the preview clips, remove `--previews` from the speed-tiers step;
 the tiers then come from song lengths only.
 
-To stop the update check, switch it off under Admin > Settings > Updates, which writes `"updates": {"check": false}` in
+To stop the update check, switch it off under Admin > Settings > System > Updates, which writes `"updates": {"check": false}` in
 `dashboard/config.json` (or set `SONO_UPDATE_CHECK=0`). Sonomill then never asks GitHub for new versions.

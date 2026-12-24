@@ -17,7 +17,7 @@ def read(rel):
 
 class Names(unittest.TestCase):
     def test_settings_tab_renamed_same_address(self):
-        self.assertIn("{ id: 'access', title: 'About this dashboard' }", read("pages.js"))
+        self.assertIn("{ id: 'access', title: 'About this dashboard',", read("pages.js"))
         for rel in ("pages.js", "app.js", "pages/settings.js"):
             code = "\n".join(l for l in read(rel).splitlines() if not l.lstrip().startswith("//"))
             self.assertNotIn("Access & devices", code, rel)
@@ -34,10 +34,11 @@ class Names(unittest.TestCase):
         self.assertIn("/api/action/exposure/save", lx)            # same panel: confirm first, owner alert (admin_alert.GUARD)
         self.assertIn("needs_confirm", lx)
 
-    def test_index_says_where_it_is(self):
-        st = read("pages/settings.js")
-        row = re.search(r"\{ page: 'listeners', tab: 'access'[^}]*\}", st).group(0)
-        self.assertIn("never sign in", row)
+    def test_the_menu_says_where_it_is(self):
+        sys.path.insert(0, str(ROOT))
+        from sonomill.settings import catalogue, menu
+        e = next(x for x in catalogue.entries() if x["key"] == "listener_web.blocked_logins")
+        self.assertEqual((e["page"], e["tab"], menu.row_of(e)), ("listeners", "access", "security"))
 
     def test_still_guarded(self):
         sys.path.insert(0, str(ROOT / "dashboard"))

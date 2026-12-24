@@ -991,7 +991,7 @@ def run(args):
             log("AI for genre tagging: %s" % ", then ".join(
                 "%s%s" % (c["label"], (" (%s)" % c["model"]) if c.get("model") else "") for c in ai.left))
         else:
-            log("No AI service for genre tagging is on (Settings > AI models). Songs will be analysed but classified on a "
+            log("No AI service for genre tagging is on (Settings > AI and Worker). Songs will be analysed but classified on a "
                 "later run.")
 
     # ---- phase A: audio features (seeds + todo) and YouTube metadata (todo)

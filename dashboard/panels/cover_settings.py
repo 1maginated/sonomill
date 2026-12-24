@@ -149,7 +149,7 @@ def get():
     warn = summ["needs_ai"] and not summ["ai_on"]
     alerts = []
     if ("cloud" in places or (cfg["ai_cloud_fallback"] and places)) and not data["cloud"]["key_set"]:
-        alerts.append({"level": "warn", "text": "AI outpaint can use the cloud service, but no Cloudflare account ID and token are set (Settings > Services & keys)"})
+        alerts.append({"level": "warn", "text": "AI outpaint can use the cloud service, but no Cloudflare account ID and token are set (Settings > Services and keys)"})
     if "remote" in places and not data["comfyui_url"]:
         alerts.append({"level": "warn", "text": "AI outpaint is set to another computer, but no ComfyUI address is set (config.json \"comfyui_url\")"})
     return {"data": data, "status": "warn" if alerts else "ok",

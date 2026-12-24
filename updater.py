@@ -550,7 +550,7 @@ def install(tag, lay=None, reason="", major=False, now=None, by_itself=False):
                     held = {"tag": tag, "version": target, "sig": sig, "text": words, "at": held.get("at") if told else time.time()}
                     _write(STATE, dict(st, held=held))
                     msg = ("Sonomill %s isn't installed yet, because it removes files that jobs on this computer use. %s Change that first, "
-                           "or install it anyway on Settings > Updates." % (target, words))
+                           "or install it anyway on Settings > System > Updates." % (target, words))
                     rec["from_commit"] = (earlier or {}).get("from_commit") or before      # `rollback` still means the last real install
                     if not (by_itself and told):
                         return finish("held", msg, "warn")

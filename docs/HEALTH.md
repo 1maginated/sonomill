@@ -62,7 +62,7 @@ To see the full paths, run `python -m sonomill.ops.lost_files` in the app folder
 only enabled jobs are read.
 
 The updater looks at the same thing before it installs a version. When your jobs use files that the new version removes, it
-doesn't install by itself. You get one message, and Settings > Updates names the jobs. Change them, or press **Install anyway**.
+doesn't install by itself. You get one message, and Settings > System > Updates names the jobs. Change them, or press **Install anyway**.
 `python -m sonomill.ops.lost_files v0.4.1` shows the same for a release you name, once `git fetch --tags` has fetched it.
 
 What it can't see: tasks only an administrator may read, and a path your script puts together in a way it can't work out.
@@ -70,7 +70,7 @@ What it can't see: tasks only an administrator may read, and a path your script 
 ## Getting alerts on your phone
 
 The `health-alerts` job runs every 10 minutes. It sends one message when a check turns bad, a reminder after 24 hours if it
-is still bad, and a "Fixed" message when it recovers. Set any of these under **Settings > Services & keys** (or in
+is still bad, and a "Fixed" message when it recovers. Set any of these under **Settings > Services and keys** (or in
 `.env`):
 
 **ntfy (recommended, free, no account).** On your phone:
@@ -79,8 +79,8 @@ is still bad, and a "Fixed" message when it recovers. Set any of these under **S
    [iPhone](https://apps.apple.com/app/ntfy/id1625396347)).
 2. Tap **+** and subscribe to a topic with a long random name, for example `sonomill-` and twenty random letters. Anyone who
    knows the topic name can read the alerts, so make it hard to guess, or run your own ntfy server.
-3. Paste `https://ntfy.sh/<that name>` as **Phone alerts (ntfy)** in **Settings > Services & keys**.
-4. Open **Settings > Alerts** and press **Send a test**.
+3. Paste `https://ntfy.sh/<that name>` as **Phone alerts (ntfy)** in **Settings > Services and keys**.
+4. Open **Settings > Notifications** and press **Send a test**.
 
 **Discord, Slack or anything else:** paste an incoming webhook address as **Alert webhook**.
 
@@ -92,7 +92,7 @@ docker compose exec scheduler sonomill script health_alerts.py --test
 
 ### Choosing which alerts you get
 
-**Settings > Alerts** (14 Dec 2026) lists every check that can send a push. For each one pick **Warnings and problems**,
+**Settings > Notifications** (14 Dec 2026) lists every check that can send a push. For each one pick **Warnings and problems**,
 **Problems only**, **Off**, or **Usual**, which follows the usual level set at the top of the page. There you also switch
 alerts off altogether and set how often a lasting problem is repeated (24 hours unless you change it). The next run, within
 10 minutes, uses the new choices. The storage guard's "drive nearly full" message follows its own row. Security changes and

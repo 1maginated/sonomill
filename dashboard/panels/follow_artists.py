@@ -256,7 +256,7 @@ def act(action, body, ctx):
                 return 400, {"error": "Pick on or off."}
             L = _lid()
             if not L.configured():
-                return 400, {"error": "Add Lidarr's address and API key under Settings > Services & keys first."}
+                return 400, {"error": "Add Lidarr's address and API key under Settings > Services and keys first."}
             on = v in (True, "on")
             L.set_switch(on)
             ctx.log("following: get albums with Lidarr %s" % ("on" if on else "off"))

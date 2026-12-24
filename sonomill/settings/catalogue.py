@@ -31,7 +31,7 @@ NO_SCREEN = {
                                             "w_artist", "w_genre", "w_keep", "w_skip")},
     **{"requests." + k: _TUNING for k in ("one_at_a_time", "online_results", "search_cache_hours", "searches_per_min", "storage_warn",
                                           "trusted_factor", "worker_poll_s")},
-    **{"local_models." + k: "an exact model id; Settings > AI models picks it" for k in ("big", "small", "tagger", "artist", "laptop_big")},
+    **{"local_models." + k: "an exact model id; Settings > AI and Worker picks it" for k in ("big", "small", "tagger", "artist", "laptop_big")},
     "config.lm_link_device": "only for LM Studio's own link between two computers",
     "listener_web.enabled": "off would close the page the Admin tab is opened from",
     "admin_web.enabled": "off would close this dashboard for everyone away from the server",
@@ -231,6 +231,8 @@ _at("settings/config",
     ("look.glassReflection", "Reflection", "#glass-reflection", "glass highlight shine rim"))
 _at("settings/setup",
     ("", "Get started", "#sg-title", "setup guide first run steps welcome wizard"))
+_at("settings/access", ("", "About this dashboard", ".card", "version which device viewing from"))
+_at("settings/modules", ("", "Data sources", "#mt", "panels modules load errors status fresh"))
 _REQ = "song requests listeners"
 _at("listeners/requests",
     ("requests.enabled", "Song requests", "#rq-requests-enabled", "ask for songs listeners switch"),
@@ -296,6 +298,7 @@ _at("library/tagging",
     ("tempo_tags.title_only", "Tag from the title alone", "[name=\"keep_unbacked\"]", _TAGS),
     ("tempo_tags.tiers", "Slower and faster groups", "[name=\"tiers\"]", _TAGS))
 _at("library/names", ("", "Tidy file names", "#tn-tpl", "rename files folders layout organise sort artist album"))
+_at("library/health", ("", "File check", ".card", "broken untagged songs missing covers duplicates repair"))
 _at("library/follow",
     ("", "Follow an artist", "#fw-name", "following new releases albums discography"),
     ("config.lidarr_albums", "Get albums with Lidarr", ("[data-lidarr-switch]", "#fw-name"), "lidarr download arr switch"))

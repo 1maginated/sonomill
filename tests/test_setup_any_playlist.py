@@ -171,7 +171,7 @@ class GuidePage(unittest.TestCase):
         app = (js / "app.js").read_text(encoding="utf-8")
         self.assertIn('id="guideback"', app)
         self.assertIn("sono.guideBack", app)
-        self.assertIn('href="#/settings/setup"', app)
+        self.assertIn("['#/settings/setup', 'Back to Get started']", app)
 
 
 if __name__ == "__main__":

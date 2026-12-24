@@ -1,8 +1,8 @@
-"""The new settings menu as a preview (24 Dec 2026, roadmap 78b): 15 rows in five groups, each setting in exactly one of them.
+"""The Settings menu (24 Dec 2026, roadmap 78b and 78c): 15 rows in five groups, each setting in exactly one of them.
 
-Nothing moves until the owner has seen it: today's 18 tabs keep their addresses, and a setting opens on the screen it is on today."""
+The 18 screens that used to be tabs keep their addresses. Each is reached from a row, so nothing is more than two taps from the
+menu, and each says which row it goes back to."""
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -19,6 +19,8 @@ from sonomill.settings import menu as M  # noqa: E402
 
 APP = ROOT / "dashboard" / "static" / "app"
 JS = APP / "js"
+OLD_TABS = ["setup", "config", "server", "covers", "worker", "schedule", "storage", "lyrics", "connect", "alerts", "keys", "updates", "startup", "bridge",
+            "models", "access", "modules"]                 # and "all", which became the menu
 
 
 class Rows(unittest.TestCase):
@@ -91,10 +93,60 @@ process.exit(0);
         self.assertIn("1 step left", menu)
         self.assertIn('data-act="search"', menu)
 
-    def test_todays_tabs_all_stay(self):
-        src = (JS / "pages.js").read_text(encoding="utf-8")
-        tabs = re.search(r"^  settings: \{.*?tabs: \[(.*?)\],\n  \}", src, re.M | re.S).group(1)
-        self.assertEqual(len(re.findall(r"id: '", tabs)), 19)          # the 18 of before and the preview
+    def app(self, hashes):
+        """The page registry and the router, asked by node: where each address goes, the screens and the rows."""
+        script = """
+globalThis.localStorage = globalThis.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+const { resolve, tabsFor, SETTINGS_ROWS } = await import(%s);
+const { parse } = await import(%s);
+console.log(JSON.stringify({ at: %s.map(h => { const r = parse(h); return resolve(r.page, r.tab); }), sub: parse('#/settings/menu/ai').sub, tabs: tabsFor('settings'), rows: SETTINGS_ROWS }));
+process.exit(0);
+""" % (json.dumps((JS / "pages.js").as_uri()), json.dumps((JS / "router.js").as_uri()), json.dumps(hashes))
+        r = subprocess.run(["node", "--input-type=module", "-e", "globalThis.location = { hash: '' };" + script], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_every_old_address_opens_its_screen(self):
+        d = self.app(["#/settings", "#/settings/all", "#/setup"] + ["#/settings/" + t for t in OLD_TABS])
+        self.assertEqual(d["at"][:3], [{"page": "settings", "tab": ""}, {"page": "settings", "tab": ""}, {"page": "settings", "tab": "setup"}])
+        self.assertEqual(d["at"][3:], [{"page": "settings", "tab": t} for t in OLD_TABS])
+        self.assertEqual([t["id"] for t in d["tabs"]], ["menu"] + OLD_TABS)
+        self.assertEqual(d["sub"], "ai")
+
+    def test_each_screen_goes_back_to_its_row(self):
+        d = self.app([])
+        self.assertEqual(d["rows"], {r[0]: r[1] for _t, rows in M.GROUPS for r in rows})
+        self.assertEqual({"settings/" + t["id"]: t["row"] for t in d["tabs"][1:]}, {k: v for k, v in M.SCREEN_ROW.items() if k.startswith("settings/")})
+
+    def test_a_row_without_open_settings_is_left_out(self):
+        row = {"id": "covers", "title": "Covers", "icon": "image", "value": "", "items": [
+            {"key": "", "name": "X", "page": "gone", "tab": "x", "find": [], "words": "", "value": "", "part": "P", "advanced": False}]}
+        script = """
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }; globalThis.location = { hash: '#/settings' };
+const { menuHtml } = await import(%s);
+console.log(menuHtml({ setup_left: 0, groups: [{ title: 'G', rows: [%s, { id: 'system', title: 'System', icon: 'server', value: '1', items: [] }] }] }, 'system', null));
+process.exit(0);
+""" % (json.dumps((JS / "pages" / "settingsmenu.js").as_uri()), json.dumps(row))
+        r = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("menu/covers", r.stdout)
+        self.assertIn("menu/system", r.stdout)
+
+
+class Reach(unittest.TestCase):
+    def test_every_screen_with_a_setting_is_on_a_row(self):
+        """The owner once found Covers only by searching (9 Dec 2026): two taps from the menu reach every screen."""
+        at = {"%s/%s" % (e["page"], e["tab"]) for e in C.entries()}
+        want = {"settings/" + t for t in OLD_TABS} | {"library/tagging", "library/names", "library/health", "library/follow", "library/tags", "library/playlist",
+                                                      "listeners/people", "listeners/requests", "listeners/add", "listeners/collections", "listeners/access",
+                                                      "system/backups", "system/machines", "system/ask"}
+        self.assertEqual(want - at, set())
+
+    def test_settings_has_no_row_of_tabs(self):
+        app = (JS / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="setlink"', app)
+        self.assertNotIn("Settings sections", app)
+        self.assertRegex((JS / "pages.js").read_text(encoding="utf-8"), r"(?m)^    menu: true,$")
 
 
 if __name__ == "__main__":

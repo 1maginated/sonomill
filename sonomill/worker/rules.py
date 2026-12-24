@@ -71,7 +71,7 @@ def route(free, reasons, rules, have_cloud_key):
     targets, skipped = [], []
     for t in rules["fallback"]:
         if t == "cloud" and not have_cloud_key:
-            skipped.append("cloud skipped: no cloud key (Settings > Services & keys)")
+            skipped.append("cloud skipped: no cloud key (Settings > Services and keys)")
             continue
         targets.append(t)
     note = "the Worker is not free (%s)" % why

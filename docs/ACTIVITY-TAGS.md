@@ -43,14 +43,14 @@ tags work in the mixes once songs carry them, for example when an admin adds the
 1. **Config.** A tag row may have a `source`: `{"playlist": "<Navidrome playlist name>", "seeds": ["<song id>", ...]}`
    (either or both; the owner can also add `"ids_file"`, a text file of song ids on the server), plus `threshold`
    (default 0.50, the Gym value) and `max_share` (default 0.25 of the library).
-2. **Classifier.** (Needs sound data, a switch in Settings > AI models: until it is there only the examples get the tag. New installs have the CLAP vectors, not MERT's.) `activity_tags.py`: logistic regression (numpy, CPU) on the same CLAP + MERT vectors Radio uses,
+2. **Classifier.** (Needs sound data, a switch in Settings > AI and Worker: until it is there only the examples get the tag. New installs have the CLAP vectors, not MERT's.) `activity_tags.py`: logistic regression (numpy, CPU) on the same CLAP + MERT vectors Radio uses,
    the source songs as positives, out-of-fold probabilities. With fewer than 8 example songs only the examples get the
    tag. A tag never covers more than `max_share` of the library: the threshold rises until it fits, and the run says so.
 3. **Writer.** It adds or removes only its own tag value in the Genre field and removes only values it added itself
    (`activity/state.json`). Every change goes to `activity/changes.jsonl`. Deleting a tag takes its values off on the
    next run; tags typed by hand stay. It runs nightly (`schedule.default.json`, after the taste step) and shares
    `genre-tagger.lock` with the genre tagger.
-   An automation (Settings > Schedule) can give a tag to new songs as they arrive. Those songs always carry it (`by_rule`
+   An automation (Settings > System > Schedule) can give a tag to new songs as they arrive. Those songs always carry it (`by_rule`
    in `activity/state.json`), are not examples to learn from, and lose it with "Take the tag off" on the rule.
 4. **Admin UI.** Library > Activity tags (`dashboard/panels/activity.py`, `pages/activitytags.js`): each tag shows how
    much of the library carries it, with a tick at its limit, and what the last run and the last preview did. Admins add

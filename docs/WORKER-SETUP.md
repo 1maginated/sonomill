@@ -10,7 +10,7 @@ The Worker lets an existing Sonomill server check whether a Windows laptop is fr
 
 The quickest way, with no file to copy:
 
-1. On the Sonomill dashboard, open **Settings > Worker** and press **Pair a Worker**. You get a code such as `K7QM-3XRD`
+1. On the Sonomill dashboard, open **Settings > AI and Worker** and press **Pair a Worker**. You get a code such as `K7QM-3XRD`
    that works once, for 10 minutes.
 2. On the Worker computer, install Python 3.11 or newer, extract the repository's `worker` folder, and run PowerShell **as
    administrator** in that folder:
@@ -20,7 +20,7 @@ The quickest way, with no file to copy:
    ./install.ps1 -Server <the address you open the dashboard with, such as 100.x.y.z:4540> -RegisterTask
    ```
 
-   Settings > Worker shows this command with the server's address already filled in, so you can copy it as it is.
+   Settings > AI and Worker shows this command with the server's address already filled in, so you can copy it as it is.
    Opened through the Sonomill page's Admin tab, that is the address the page opens with, such as
    `https://your-pc.your-tailnet.ts.net/sonomill`: the installer then pairs through the Sonomill page, which works even
    when the dashboard only listens on the server PC, and the Worker window asks there too. Only when you opened the page on the server itself does it leave
@@ -54,7 +54,7 @@ For basic monitoring and LM Studio control, the minimum setup is:
 1. On the Sonomill server, run `python worker/create-token.py`.
 2. Copy `worker/worker.token` to the laptop over a private method.
 3. On the laptop, run `install.ps1` with its private bind address and the copied token file, then add the firewall rule below restricted to the Sonomill server's address.
-4. On the Sonomill server, open **Settings > Server config** from the server PC and set `laptop_ip` to the laptop's private address. The dashboard's laptop switch remains off until you turn it on.
+4. On the Sonomill server, open **Settings > System > Configuration file** from the server PC and set `laptop_ip` to the laptop's private address. The dashboard's laptop switch remains off until you turn it on.
 5. To allow laptop model jobs, add the `laptop` block shown below to `covers-gate.json`. The agent can monitor hardware without custom commands; LM Studio start/stop commands are filled in only when its `lms` CLI is on PATH. ComfyUI needs explicit commands in the laptop's `services.json`.
 
 The token transfer and restricted firewall rule are intentional: the dashboard cannot safely open a port or move a credential between computers for you. The detailed steps below show the exact commands and JSON blocks.
@@ -124,15 +124,15 @@ Replace example values with commands you have verified locally. A service with a
 When you paired with a code (`install.ps1 -Server ... -RegisterTask`), the Start menu gets **Sonomill Worker**. It opens a
 small window that says whether the server may send this computer jobs right now (ready, paused, outside its hours or
 switched off), with three buttons: **Pause for an hour**, **Pause until I resume** (it becomes **Resume** while paused) and
-**Open Settings**, which opens Settings > Worker on the server. A pause also frees the memory of the models Sonomill loaded
-here. The rules themselves stay in Settings > Worker on the server; the window only asks the server, using this Worker's
+**Open Settings**, which opens Settings > AI and Worker on the server. A pause also frees the memory of the models Sonomill loaded
+here. The rules themselves stay in Settings > AI and Worker on the server; the window only asks the server, using this Worker's
 token, and refreshes every 30 seconds. Installs that used a copied token have no server address saved, so re-run the
 installer with `-Server` to get the window.
 
 ## Keeping the Worker up to date (since 15 Dec 2026)
 
 The Worker's files only change when you run `install.ps1` on it again, so after the server updates it can fall behind.
-The Worker now tells the server which files it runs, and Settings > Worker and System > Machines show **Worker files: Up
+The Worker now tells the server which files it runs, and Settings > AI and Worker and System > Machines show **Worker files: Up
 to date** or **Update recommended**. To update, pull the new Sonomill on the Worker computer and run the installer again
 with the same switches you used before (for example `install.ps1 -Server <the server's address> -RegisterTask`). A Worker
 installed before 15 Dec can't report its files yet, so it shows **Update recommended** until you do this once; it keeps
@@ -189,7 +189,7 @@ This unregisters the Sonomill logon task and preserves the local files and token
 
 `-WorkerProfile laptop` or `-WorkerProfile desktop` records what kind of computer this is; without it the installer asks
 (a computer with a battery is offered "laptop"). The rules themselves live on the server: choose the same profile in
-**Settings > Worker** there, as the installer reminds you.
+**Settings > AI and Worker** there, as the installer reminds you.
 
 ## Moving from the laptop helper
 
