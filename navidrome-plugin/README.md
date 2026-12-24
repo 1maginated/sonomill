@@ -115,6 +115,8 @@ Answer:
 
 An empty list, 204 or 404 means "no opinion": Navidrome moves on to the next agent. Any other error is logged.
 
+How good are the picks for you? `python -m sonomill.audio.similar_score` in the app folder answers from your own listening: where the songs you finished next, and the ones you skipped, stand in Instant Mix's order, beside a "most played first" order and chance. It only reads.
+
 ## Test
 
 `testing/run_e2e.sh` downloads nothing. It makes five tagged sine-tone MP3s with ffmpeg, starts a real Navidrome with this plugin and `testing/mock_sonomill.py`, plays through start, pause, resume, skip, stop and scrobble, and calls the similarity endpoints:

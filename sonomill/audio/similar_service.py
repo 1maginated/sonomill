@@ -135,15 +135,35 @@ def _score(s):
     return round(float(min(1.0, max(0.01, s))), 4)
 
 
-def _nearest(snap, v, rows, skip, n, tempo=None, cap=None):
-    """[(navidrome id, score)] nearest to v among rows, leaving out skip; tempo filter when enough songs pass it;
-    cap = (set of ids, most of them) limits how many come from one set."""
+def _order(snap, v, rows, skip, n, tempo=None):
+    """(sound score of every vector row, [rows nearest to v first]) among rows, leaving out skip. The songs with another tempo
+    are dropped when at least n have a matching one."""
     s = snap.mat @ v
     order = [int(r) for r in np.argsort(-s) if int(r) in rows and rows[int(r)] not in skip]
     if tempo:
         ok = [r for r in order if _tempo_ok(tempo, snap.bpm.get(snap.keys[r]))]
         if len(ok) >= n:
             order = ok
+    return s, order
+
+
+def ranking(snap, nid, rows, n=DEFAULT_COUNT):
+    """Every song of the library in the order Instant Mix would pick them for one song: [vector row]. Songs the tempo filter
+    drops come last. [] when the song has no vector. For similar_score.py, which measures the order."""
+    v = _vec(snap, [nid])
+    if v is None:
+        return []
+    _s, order = _order(snap, v, rows, {nid}, n, snap.bpm.get(snap.songs[nid][0]))
+    if len(order) < len(rows) - 1:
+        have = set(order)
+        order += [r for r in _order(snap, v, rows, {nid}, n)[1] if r not in have]
+    return order
+
+
+def _nearest(snap, v, rows, skip, n, tempo=None, cap=None):
+    """[(navidrome id, score)] nearest to v among rows, leaving out skip; tempo filter when enough songs pass it;
+    cap = (set of ids, most of them) limits how many come from one set."""
+    s, order = _order(snap, v, rows, skip, n, tempo)
     out, capped = [], 0
     for r in order:
         nid = rows[r]
