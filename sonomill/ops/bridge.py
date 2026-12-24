@@ -320,8 +320,8 @@ def status(api=None, nav=None, nd_data=None, env=None, version=None) -> dict:
                     "up.")
     if not out["events_on"]:
         return done("events_off", "Connected, but Sonomill ignores it",
-                    "The plugin is on, but the Navidrome plugin switch in Server config > players is off, so the receiver "
-                    "turns its plays away.")
+                    "The plugin is on, but \"Listen to the Navidrome plugin\" is off in Settings > Mixes and Discovery, so "
+                    "Sonomill turns its plays away.")
     return done("on", "Connected",
                 "Every player's plays and skips reach Sonomill, and Song Path and sonic matches use Sonomill's picks.")
 

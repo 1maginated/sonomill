@@ -21,6 +21,7 @@ APP = ROOT / "dashboard" / "static" / "app"
 JS = APP / "js"
 OLD_TABS = ["setup", "config", "server", "covers", "worker", "schedule", "storage", "lyrics", "connect", "alerts", "keys", "updates", "startup", "bridge",
             "models", "access", "modules"]                 # and "all", which became the menu
+NOW = ["navidrome" if t == "bridge" else t for t in OLD_TABS]     # 78g: the plugin's screen became Navidrome's
 
 
 class Rows(unittest.TestCase):
@@ -109,8 +110,8 @@ process.exit(0);
     def test_every_old_address_opens_its_screen(self):
         d = self.app(["#/settings", "#/settings/all", "#/setup"] + ["#/settings/" + t for t in OLD_TABS])
         self.assertEqual(d["at"][:3], [{"page": "settings", "tab": ""}, {"page": "settings", "tab": ""}, {"page": "settings", "tab": "setup"}])
-        self.assertEqual(d["at"][3:], [{"page": "settings", "tab": t} for t in OLD_TABS])
-        self.assertEqual([t["id"] for t in d["tabs"] if t["id"] not in ("people", "security", "sources", "mixes")], ["menu"] + OLD_TABS)     # 78d to 78f added four
+        self.assertEqual(d["at"][3:], [{"page": "settings", "tab": t} for t in NOW])
+        self.assertEqual([t["id"] for t in d["tabs"] if t["id"] not in ("people", "security", "sources", "mixes")], ["menu"] + NOW)     # 78d to 78f added four
         self.assertEqual(d["sub"], "ai")
 
     def test_each_screen_goes_back_to_its_row(self):
@@ -137,7 +138,7 @@ class Reach(unittest.TestCase):
     def test_every_screen_with_a_setting_is_on_a_row(self):
         """The owner once found Covers only by searching (9 Dec 2026): two taps from the menu reach every screen."""
         at = {"%s/%s" % (e["page"], e["tab"]) for e in C.entries()}
-        want = {"settings/" + t for t in OLD_TABS} | {"library/tagging", "library/names", "library/health", "library/follow", "library/tags", "library/playlist",
+        want = {"settings/" + t for t in NOW} | {"library/tagging", "library/names", "library/health", "library/follow", "library/tags", "library/playlist",
                                                       "listeners/people", "listeners/add", "listeners/collections", "settings/people", "settings/security", "settings/sources", "settings/mixes",
                                                       "system/backups", "system/machines", "system/ask"}
         self.assertEqual(want - at, set())

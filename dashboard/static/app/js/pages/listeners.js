@@ -4,6 +4,7 @@
 // Tabs: People (each listener, their features and budgets), Requests and Collections (own modules), Add someone. What holds for
 // everyone is in Settings: People (pages/peoplesettings.js) and Sign-in and security (pages/securitysettings.js), 24 Dec 2026, 78d.
 import { esc, copyText } from '../util.js';
+import { addressOf } from '../ui/navidromelink.js';
 import { icon } from '../ui/icon.js';
 import { post } from '../api.js';
 import { toast } from '../ui/toast.js';
@@ -173,7 +174,7 @@ function ampTable(d) {
 function addTab(d, st) {
   const used = new Set(d.people.map(p => p.uid));
   let n = 2; while (used.has('u' + n)) n++;
-  const nd = `http://${d.server_ip}:4533/app/#/user`;
+  const nd = (d.navidrome ? addressOf(d.navidrome) : `http://${d.server_ip}:4533`) + '/app/#/user';
   const create = st.mode !== 'existing';
   const { app, rows } = playerOf(d);
   const report = (rows.filter(r => r.must)[1] || { setting: 'reporting plays to the server (scrobbling)' }).setting;   // row 1 is the server itself

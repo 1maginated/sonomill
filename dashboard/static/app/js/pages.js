@@ -37,7 +37,7 @@ export const PAGES = {
       { id: 'storage', title: 'Storage and backups', row: 'storage' }, { id: 'lyrics', title: 'Lyrics', row: 'lyrics' }, { id: 'mixes', title: 'Mixes and Discovery', row: 'mixes' }, { id: 'connect', title: 'Connections', row: 'connections' },
       { id: 'people', title: 'People', row: 'people' }, { id: 'security', title: 'Sign-in and security', row: 'security' },
       { id: 'alerts', title: 'Alerts', row: 'notifications' }, { id: 'keys', title: 'Services and keys', row: 'services' }, { id: 'updates', title: 'Updates', row: 'system' },
-      { id: 'startup', title: 'Startup', row: 'system' }, { id: 'bridge', title: 'Navidrome plugin', row: 'navidrome' }, { id: 'models', title: 'AI models', row: 'ai' },
+      { id: 'startup', title: 'Startup', row: 'system' }, { id: 'navidrome', title: 'Navidrome', row: 'navidrome' }, { id: 'models', title: 'AI models', row: 'ai' },
       { id: 'access', title: 'About this dashboard', row: 'system' }, { id: 'modules', title: 'Data sources', row: 'system' }],
   },
 };
@@ -64,7 +64,7 @@ const ALIASES = {
   workbench: { '': ['overview', ''] },   // 18 Dec 2026: the Project page (Lab) was removed; old links open Home
   todo: { '': ['overview', ''] },
   listeners: { access: ['settings', 'security'] },   // 24 Dec 2026 (roadmap 78d): Listeners > Access became two Settings screens
-  settings: { all: ['settings', ''] },   // 24 Dec 2026 (roadmap 78c): All settings became the menu itself
+  settings: { all: ['settings', ''], bridge: ['settings', 'navidrome'] },   // 24 Dec 2026 (roadmap 78c): All settings became the menu itself; 78g: the plugin's page became Navidrome's
   setup: { '': ['settings', 'setup'] },   // 15 Dec 2026 (roadmap 44c): the admin's first-run guide is Settings > Get started
   next: { '': ['overview', ''] },
   project: { prompt: ['system', 'ask'], '': ['overview', ''] },   // 7 Dec 2026: the prompt box became System > Ask; 18 Dec 2026: the Project page was removed
@@ -116,7 +116,8 @@ const SHOWN = {
   alert_settings: ['#/settings/alerts', 'Settings, Alerts'],
   updates: ['#/settings/updates', 'Settings, Updates'],
   startup: ['#/settings/startup', 'Settings, Startup'],
-  bridge: ['#/settings/bridge', 'Settings, Navidrome plugin'],
+  bridge: ['#/settings/navidrome', 'Settings, Navidrome'],
+  navidrome_settings: ['#/settings/navidrome', 'Settings, Navidrome'],
   setup: ['#/settings/setup', 'Settings, Get started'],
   settings_menu: ['#/settings', 'Settings'],
   music_sources: ['#/settings/sources', 'Settings, Music sources'],

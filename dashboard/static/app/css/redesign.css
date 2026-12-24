@@ -430,3 +430,21 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
   .sg-side > .sg-acts { margin-top: 0; justify-content: flex-end; }
   .sg-laters { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s7); }
 }
+
+/* 24 Dec 2026, roadmap 78g: Settings > Navidrome (pages/navidromesettings.js) */
+.nv-open { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin: 0 0 var(--s3); overflow-wrap: anywhere; }
+.nv-links { margin-bottom: var(--s3); }
+.nv-off { color: var(--text-2); }
+.nv-off:hover { background: transparent; }
+.nv-address { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3); border-top: 1px solid var(--line); margin-top: var(--s4); padding-top: var(--s4); }
+.nv-address .lx-num { flex: 1 1 280px; max-width: 520px; }
+.nv-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s1) 0 0; }
+.nv-line code { overflow-wrap: anywhere; }
+.nv-warn + .nv-warn { border-top: 1px solid var(--line); margin-top: var(--s4); padding-top: var(--s4); }
+.nv-group .sx-gt { color: var(--text); margin: var(--s5) 0 var(--s1); }
+.nv-set { border-top: 1px solid var(--line); }
+.nv-set summary { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: var(--s2) 0; cursor: pointer; }
+.nv-set summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: var(--r-row); }
+.nv-set > div { padding-bottom: var(--s4); }
+#nv-q { width: 100%; max-width: 520px; margin-top: var(--s3); }
+@media (pointer: coarse), (max-width: 767px) { .nv-address .btn, .nv-line .btn, .nv-open .btn { min-height: 44px; } }

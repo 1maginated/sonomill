@@ -232,8 +232,11 @@ _at("settings/startup",
 _at("settings/server",
     ("config.timezone", "Time zone", "#tz-pick", "timezone clock hours day midnight region", "zone"),
     ("", "Configuration file", "#server-config-json", "config.json advanced json raw paths edit"))
-_at("settings/bridge",
-    ("", "Navidrome plugin", ("#br-connect", ".card"), "sonomill bridge connect instant mix plays skips"))
+_at("settings/navidrome",
+    ("", "Navidrome plugin", ("#br-connect", "#sx-br"), "sonomill bridge connect instant mix plays skips"),
+    ("", "Open Navidrome", "#sx-nv-links", "website dashboard link accounts libraries players radio share transcoding missing files"),
+    ("config.navidrome_address", "Navidrome's address", "#nv-address", "url link browser open wrong port", "empty"),
+    ("", "Navidrome's server settings", ("#nv-q", "#sx-nv-server"), "navidrome.toml configuration environment variables scan schedule"))
 _at("settings/models",
     ("config.model_preset", "AI model preset", ("#sx-md-set", "Model preset"), "standard light models memory ram vram small", {"standard": "Standard", "light": "Light"}),
     ("", "AI services", "#sx-md-ai", "lm studio ollama hosted gemini openai openrouter freellm add key"),
