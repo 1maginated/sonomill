@@ -8,6 +8,7 @@ import { esc, age } from '../util.js';
 import { getJSON, post } from '../api.js';
 import { icon } from '../ui/icon.js';
 import { statusPill } from '../ui/pill.js';
+import { isTyped, settle } from '../ui/typing.js';
 import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { section, bodyOf, subOf, seg, wireSeg, waiting, tickWaits, unavailable } from '../ui/sections.js';
@@ -205,8 +206,8 @@ export function mount(root) {
   };
 
   const change = e => {
-    if (!draft) return;
     const t = e.target;
+    if (!draft || (e.type === 'input' && !isTyped(t))) return;
     if (t.dataset.k) { const v = parseFloat(t.value); if (!Number.isNaN(v)) draft[t.dataset.k] = Number.isInteger(d.settings[t.dataset.k]) ? Math.round(v) : v; }
     else if (t.id === 'wk-fallback') draft.fallback = t.value ? t.value.split(',') : [];
     else if (t.id === 'wk-wait') draft.wait_sec = Math.max(0, Math.min(1440, parseInt(t.value, 10) || 0)) * 60;
@@ -216,7 +217,7 @@ export function mount(root) {
     else if (t.id === 'wk-fs') draft.block_fullscreen = t.checked;
     else if (t.id === 'wk-progs') draft.blocked_programs = t.value.split('\n').map(x => x.trim()).filter(Boolean);
     else return;
-    drawRules();
+    if (isTyped(t)) settle(bodyOf(root, 'wk-rules'), t, formHtml(d, draft), e.type === 'change'); else drawRules();
   };
   const click = async e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -254,8 +255,9 @@ export function mount(root) {
       toast((err.data && err.data.error) || err.message || 'That did not work'); b.disabled = false;
     }
   };
+  root.addEventListener('input', change);
   root.addEventListener('change', change);
   root.addEventListener('click', click);
   load();
-  return () => { gone = true; root.removeEventListener('change', change); root.removeEventListener('click', click); };
+  return () => { gone = true; root.removeEventListener('input', change); root.removeEventListener('change', change); root.removeEventListener('click', click); };
 }
