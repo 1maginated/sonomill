@@ -104,10 +104,27 @@ function orderHtml(st) {
     <p class="faint">A hosted model can go first where it helps most, and this PC first where privacy or cost matters. A job keeps its own checks whichever service answers.</p>`;
 }
 
+// 24 Dec 2026 (roadmap 85): sound data, which "songs that sound alike" is built from; panels\sound_data.py
+function soundHtml(s) {
+  const l = s.last || {}, total = l.total || 0, have = Math.max(s.have || 0, l.have || 0), left = Math.max(0, total - (l.have || 0) - (l.failed || 0));
+  let now = '';
+  if (s.on && l.problem) now = `<p class="up-need">${esc(l.state)}.</p>`;
+  else if (s.on && s.windows_tasks) now = '<p class="up-need">This server runs its jobs as Windows scheduled tasks, so add one that runs <code>python -m sonomill.audio.sound_data</code> every hour.</p>';
+  else if (s.on && total && left) now = `<p class="up-how muted">${have} of ${total} songs have it.${l.per_song ? ` About ${esc(l.per_song)} s a song on this computer.` : ''} It works on the rest a while every hour${/^waiting/.test(l.state || '') ? ` (${esc(l.state)})` : ''}.</p>`;
+  else if (s.on && total) now = `<p class="up-how muted">All done: ${have} songs have it. New songs get it within the hour.</p>`;
+  else if (s.on) now = '<p class="up-how muted">It starts within a minute. The first round downloads the model.</p>';
+  else if (have) now = `<p class="up-how muted">${have} songs have it already, and it stays in use.</p>`;
+  const bad = l.failed ? `<p class="faint">${l.failed} song${l.failed === 1 ? '' : 's'} could not be read.</p>` : '';
+  return `<label class="cs-check"><input type="checkbox" id="md-sound-on" ${s.on ? 'checked' : ''}> <span><b>Listen to my songs</b>
+      <small>Sonomill works out how each song sounds, so it can find songs that sound alike. Radio, New in your rotation, the lists made from your taste and Sonomill's picks in Instant Mix need it.</small>
+      <small>Runs on this computer's processor, no graphics card needed. Downloads a 118 MB model once. Your music files are only read, and nothing is sent anywhere.</small></span></label>${now}${bad}`;
+}
+
 export function mount(root) {
   root.innerHTML = `<div class="cs up md sys-grid duo">
     ${section({ id: 'md-ai', ic: 'sparkles', title: 'AI services', sub: '', cls: 'full', body: waiting('Loading') })}
     ${section({ id: 'md-order', ic: 'layers', title: 'Which service goes first', sub: '', cls: 'full', body: waiting('Loading') })}
+    ${section({ id: 'md-sound', ic: 'music', title: 'Sound data', sub: '', cls: 'full', body: waiting('Loading') })}
     ${section({ id: 'md-pc', ic: 'cpu', title: 'This computer', sub: '', body: waiting('Checking this computer') })}
     ${section({ id: 'md-set', ic: 'sparkles', title: 'Model preset', sub: 'asks before it changes anything', body: waiting('Loading') })}
   </div>`;
@@ -148,6 +165,25 @@ export function mount(root) {
     } catch (e) { toast('Not changed: ' + ((e.data && e.data.error) || e.message || e)); return null; }
     finally { busy = false; if (!gone && ai) drawAi(); }
   };
+  const drawSound = s => {
+    if (gone) return;
+    bodyOf(root, 'md-sound').innerHTML = soundHtml(s);
+    subOf(root, 'md-sound').textContent = s.on ? 'on' : 'off';
+  };
+  const loadSound = async () => {
+    try {
+      const res = await getJSON('/api/panel/sound_data?fresh=1');
+      if (!res.data) throw new Error(res.summary || 'no data');
+      drawSound(res.data);
+    } catch (e) { if (!gone) bodyOf(root, 'md-sound').innerHTML = unavailable('sound data (' + (e.message || e) + ')'); }
+  };
+  const setSound = async box => {
+    box.disabled = true;
+    try {
+      const r = await post('/api/action/sound_data/switch', { on: box.checked });
+      toast(r.message || 'Saved'); drawSound(r.data);
+    } catch (e) { toast('Not changed: ' + ((e.data && e.data.error) || e.message || e)); loadSound(); }
+  };
   const setOrder = async (job, kinds) => { const r = await aiPost('order', { job, kinds }); if (r) toast(r.message || 'Saved'); };
 
   const draw = () => {
@@ -186,6 +222,7 @@ export function mount(root) {
   };
   const change = async e => {
     const t = e.target;
+    if (t.id === 'md-sound-on') { setSound(t); return; }
     if (t.name === 'md-preset' && t.checked && d && t.value !== d.current) apply(t.value);
     if (!ai) return;
     if (t.dataset.on) {
@@ -242,5 +279,6 @@ export function mount(root) {
   root.addEventListener('click', click);
   load();
   loadAi();
+  loadSound();
   return () => { gone = true; root.removeEventListener('change', change); root.removeEventListener('click', click); };
 }

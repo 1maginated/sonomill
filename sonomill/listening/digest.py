@@ -517,13 +517,17 @@ def spherical_kmeans(X, k, seed=0, iters=60, restarts=8):
 
 
 def sec_clusters(plays, S, k, now, cp):
-    from sonomill.discovery import similar  # vectors, centring (same blend as radio.py: 50/50 CLAP + MERT)
-    ids, mats = similar.build(MODELS)
+    from sonomill.discovery import similar  # vectors, centring (same blend as radio.py: 50/50 CLAP + MERT, or the one there is)
+    try:
+        weights = similar.pick_models("auto", 0.5)[0]
+    except OSError:                          # the music folder can't be listed right now
+        weights = {m: 0.5 for m in MODELS}
+    ids, mats = similar.build(list(weights))
     if not ids:
         return {"error": "no song has sound data yet"}, None
-    if len(ids) < 100 or any(m not in mats for m in MODELS):
+    if len(ids) < 100:
         return {"error": "vectors cover only %d songs" % len(ids)}, None
-    X = np.hstack([math.sqrt(0.5) * mats[m] for m in MODELS]).astype(np.float32)
+    X = np.hstack([math.sqrt(w) * mats[m] for m, w in weights.items()]).astype(np.float32)
     X /= np.linalg.norm(X, axis=1, keepdims=True) + 1e-9
     idx = {v: i for i, v in enumerate(ids)}
     lab, C = spherical_kmeans(X, k)

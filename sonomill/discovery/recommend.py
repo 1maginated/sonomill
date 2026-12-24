@@ -61,7 +61,7 @@ class NoHistoryYet(RuntimeError):
 
 
 class NoSoundData(NoHistoryYet):
-    """23 Dec 2026: no song has sound vectors (sonomill/core/sounddata.py), which nothing on a new install makes yet. The same
+    """23 Dec 2026: no song (or too few) has sound vectors (sonomill/core/sounddata.py), which a new install makes once asked. The same
     "not ready" as above: without it the nightly job failed every night from the first play on."""
 
 
@@ -136,7 +136,9 @@ def cluster_data(plays, songs, now):
     capped = digest.cap_plays(plays, digest.Z_CAP)
     summary, membership = digest.sec_clusters(plays, songs, 12, now, capped)
     if not membership:
-        raise RuntimeError(summary.get("error", "could not derive sound clusters"))
+        from sonomill.mixes import brain
+        # 24 Dec 2026 (roadmap 85): sound data that is still being made is "not ready"; losing it after a build is an error
+        raise (RuntimeError if brain._songs_before() else NoSoundData)(summary.get("error", "could not derive sound clusters"))
     ids, labels = membership
     by_song = {sid: "C%d" % (int(labels[i]) + 1) for i, sid in enumerate(ids)}
     details = {row["cluster"]: row for row in summary["clusters"]}

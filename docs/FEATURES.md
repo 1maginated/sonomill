@@ -7,7 +7,9 @@ The [README](../README.md) has the short version. This is the full list, with a 
 - **Daily mixes.** Playlists built every day from what you actually play, which leave out long mixes and loops.
 - **Taste layer** (switch `taste.enabled`). Weighs this week's listening against months of it, so a one-day binge gets its
   own "New in your rotation" mix the next morning without taking over your Daily Mixes. It needs sound data of your songs,
-  which a new install can't make yet.
+  which you switch on in Settings > AI models.
+- **Sound data** (switch in Settings > AI models). Works out how each song sounds, on the processor, with a 118 MB model.
+  Radio, "New in your rotation", the lists made from your taste and Sonomill's picks in Instant Mix are built from it.
 - **Several listeners.** Each person gets their own Navidrome account, their own library and their own playlists. Nobody sees anyone else's songs or plays.
 - **Listener page** (`:4541`). Everyone signs in with their Navidrome login: onboarding, song search and requests (admins
   approve them), and a Home tab with their own stats, mixes and Discovery. Navidrome admins also get the dashboard there.
