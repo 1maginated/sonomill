@@ -677,7 +677,10 @@ with any check still to run on the server named.
       renames libraries, sets what new accounts get and adds a folder; Library > File check lists missing files
       (`sonomill/settings/ndlibrary.py`). Moving a library stays in Navidrome, because a wrong folder makes every song in it
       look gone. Still to check against a real Navidrome **[PC]**.
-    - 78i. People: name, email, admin, and each person's apps with their bitrate. (Should)
+    - 78i. People: name, email, admin, and each person's apps with their bitrate. (Should) **Built** (24 Dec): on each person's
+      card on Listeners > People, and on a card for accounts that aren't set up in Sonomill (`sonomill/accounts/people.py`,
+      `pages/personaccount.js`). Taking the admin right away also closes other people's libraries, which Navidrome leaves open.
+      Not tried on a real Navidrome yet **[PC]**.
     - 78j. Listener page: my apps and their keys, Jellyfin code, sending plays to Last.fm or ListenBrainz **[PC]**. (Could)
     - 78k. Radio stations, and share links while sharing is on. (Could)
     - 78l. Navidrome's other plugins: on or off, who for, errors. (Could)
@@ -784,9 +787,11 @@ with any check still to run on the server named.
          points, stand-ins, config examples and docs. *22 Dec, the owner's word:* the 45 stand-ins nothing starts any more go
          now; the 65 that a Windows script, a schedule, an older script copy, a guide or a server's own script uses by path
          go after the next stable release (tests/test_root_files.py names each caller). *24 Dec, after 0.4.0:* Sonomill's own
-         Windows scripts start the modules, so 38 of the 65 can go. That waits until the owner's own tasks and scripts name the
-         modules too. 27 have callers an update can't reach. sonopaths.py and setup.py stay in the root, and so do updater.py
-         and updatecheck.py on purpose: the updater must be able to start and roll back whatever state the package is in.
+         Windows scripts start the modules, and the owner's own tasks and scripts were moved to them the same
+         day. **Built** (24 Dec): 44 of the 65 are gone. 21 stay, because something an update can't reach, or the app's own
+         start command, uses them by name (tests/test_root_files.py says which for each).
+         sonopaths.py and setup.py stay in the root, and so do updater.py and updatecheck.py on purpose: the updater must be
+         able to start and roll back whatever state the package is in.
     31c. Website review (owner's notes, 19 Dec): the hero line reads as a wall of text, so cut it to one short line
          with the rest below; replace the screenshots the owner pointed at with designed, lightly animated cards.
          Same site design and tokens, no new colours. (Should)

@@ -4,7 +4,7 @@ interface as the service account (`navidrome`), each listener's own library (`li
 (`shared`).
 
 These used to be users-admin.py, set-nd-login.py, ndlogin.py, nd_admin.py, listener_library.py and shared_collections.py in
-the app folder. listener_library.py, nd_admin.py and shared_collections.py stay there as a few lines that run the module, for
+the app folder. listener_library.py and nd_admin.py stay there as a few lines that run the module, for
 older scripts that name them; the scheduler and `sonomill script` run every old name's module (sonomill/moved.py).
 The registry every part reads is `sonomill.core.users`.
 

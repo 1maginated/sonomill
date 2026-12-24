@@ -2,9 +2,8 @@
 holds which song (`sources`), SoundCloud and Bandcamp (`extsources`), and taking out songs that left the playlists
 (`prune_removed`).
 
-These used to be sync.py, sources.py, extsources.py and prune-removed.py in the app folder. Each keeps its old file name as a few
-lines. Run by name, it runs the module; imported by its old name, it hands over the module, because the original server's own
-copies of sync.ps1, playlist.ps1, daily-mixes.py and prune-removed.py, in its music folder, still use them that way. The scheduler
+These used to be sync.py, sources.py, extsources.py and prune-removed.py in the app folder. sources.py stays there as a
+few lines that run or hand over the module, for copies of sync.ps1, playlist.ps1 and task-wrapper.ps1 in a music folder. The scheduler
 and `sonomill script` run the modules directly (sonomill/moved.py).
 
 They find the app folder (sonopaths.py) through the import path, and their data files stay where they were.

@@ -559,8 +559,8 @@ def get():
         _devices_check(devices, _enforcing(), has_tailscale=bool(ts)),
         {"id": "pool", "level": "ok" if raw.get("owner_pool_rule") is True else "info", "name": "Your smart lists keep to your songs",
          "text": "on" if raw.get("owner_pool_rule") is True else "off"},
-        {"id": "admins", "level": "ok" if sum(1 for v in nd.values() if v["admin"]) == 1 else "warn", "name": "One Navidrome admin",
-         "text": "%d admin account(s)" % sum(1 for v in nd.values() if v["admin"])},
+        {"id": "admins", "level": "ok" if sum(1 for v in nd.values() if v["admin"]) == 1 else "info", "name": "Admins",
+         "text": "%d admin account(s) in Navidrome" % sum(1 for v in nd.values() if v["admin"])},
     ]
     setup = _setup(ts, fun, direct)
     checks = _for_setup(checks, setup)

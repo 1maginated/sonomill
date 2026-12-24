@@ -5,9 +5,8 @@ talks to it (`switch`), its client and token (`client`), the hard rules that dec
 (`pairing`), the Worker window's calls (`window`) and whether it runs the same Worker files as this server (`version`).
 
 These used to be laptop_switch.py, laptop_ctl.py, laptop_llm.py, worker_settings.py, worker_rules.py, worker_free.py,
-worker_pairing.py, worker_self.py and worker_version.py in the app folder. worker_settings.py stays there as a few
-lines that run the module, because install.ps1's closing hint names it; the scheduler and `sonomill script` run every old
-name's module (sonomill/moved.py). Run one from the app folder with
+worker_pairing.py, worker_self.py and worker_version.py in the app folder. The scheduler and `sonomill script`
+run every old name's module (sonomill/moved.py). Run one from the app folder with
 `python -m sonomill.worker.settings`.
 
 The Worker computer's own files (worker-agent.py, worker-window.pyw, install.ps1, ...) stay in the top-level worker/

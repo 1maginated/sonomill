@@ -3,7 +3,7 @@ discovery engine (judge, plan, fetch, trial mix and promote), the evidence-led r
 playlists, the brain's curator and the lists it applies, and "songs that sound like this one" from the sound vectors.
 
 These used to be discovery.py, recommend.py, recommend_apply.py, curator.py, curator_apply.py and similar.py in the app
-folder. The ones run-digest.ps1 or run-discovery.ps1 runs by full path stay there as a few lines that run the module; the
+folder. discovery.py stays there as a few lines that run the module, for copies of sync.ps1 in a music folder; the
 scheduler and `sonomill script` run every old name's module (sonomill/moved.py). Run one from
 the app folder with `python -m sonomill.discovery.engine status`. Code that used `import similar` imports
 `from sonomill.discovery import similar`. discovery.py became `engine`, so the package is not sonomill.discovery.discovery.

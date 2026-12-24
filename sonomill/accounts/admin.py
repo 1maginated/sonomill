@@ -200,8 +200,8 @@ def account_preflight(login=None, api=None):
     except Exception as e:
         say(False, "NO_DEFAULT_LIBRARY", "could not read Navidrome's libraries (%s)" % type(e).__name__)
     admins = sum(1 for u in accounts if u.get("isAdmin"))
-    say(admins == 1, "ONE_ADMIN", "%d admin account(s) in Navidrome%s" % (admins, "" if admins == 1 else
-        ": only the service admin should be one"), block=False)
+    say(True, "ONE_ADMIN", "%d admin account(s) in Navidrome%s" % (admins, "" if admins == 1 else
+        ", and each sees everybody's music"), block=False)
     return rows, api
 
 

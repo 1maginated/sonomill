@@ -396,7 +396,8 @@ def check(api=None, con=None):
         if not acc:
             rows.append(Row("warn", "%s: no Navidrome account found" % uid, "LISTENER_NO_ACCOUNT")); continue
         if acc.get("isAdmin"):
-            rows.append(Row("bad", "%s is a Navidrome admin and sees every library" % uid, "LISTENER_IS_ADMIN")); continue
+            # 24 Dec 2026 (78i): an admin gives this right on their card, which says what it opens; so it is said here, not alarmed about
+            rows.append(Row("ok", "%s is an admin and sees every library" % uid, "LISTENER_IS_ADMIN")); continue
         granted = sorted(int(l["id"]) for l in (api._raw("GET", "/api/user/%s" % nd).get("libraries") or []))
         if lid is None:
             rows.append(Row("bad", "%s has no own library (run listener_library.py setup %s)" % (uid, uid), "LISTENER_NO_LIBRARY"))
