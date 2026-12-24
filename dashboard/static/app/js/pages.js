@@ -106,6 +106,7 @@ const SHOWN = {
   setup: ['#/settings/setup', 'Settings, Get started'],
   storage_settings: ['#/settings/storage', 'Settings, Storage and backups'],
   model_presets: ['#/settings/models', 'Settings, AI models'],
+  sound_data: ['#/settings/models', 'Settings, AI models'],
 };
 export function shownAt(p) {
   if (SHOWN[p.id]) return { href: SHOWN[p.id][0], label: SHOWN[p.id][1] };

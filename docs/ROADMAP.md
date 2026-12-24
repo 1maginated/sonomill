@@ -943,6 +943,14 @@ with any check still to run on the server named.
     First compare two ways: (a) an optional extra that installs the model's own Python (torch and transformers, a few GB)
     and a nightly step for new songs; (b) the sound data AudioMuse-AI already makes for people who run it. Measure on a
     computer without a graphics card, then build one. Done when a new install with the extra on gets a Radio mix. (Must)
+    *Built 24 Dec 2026, a third way:* `sonomill/audio/sound_data.py` runs the audio half of the same CLAP model as an ONNX
+    file with onnxruntime. Measured on 4 processor cores without a graphics card, with a file of the same shape: 0.5 to
+    0.75 s a song, under 0.6 GB of memory, 66 MB installed plus the 118 MB model. Way (a) installed 5.9 GB on Linux; way (b)
+    needs AudioMuse-AI's own three containers. MERT stays out: it is for non-commercial use only and
+    needs PyTorch. A switch in Settings > AI models; hourly rounds; Discovery's sound check uses it too.
+    Next: **[PC]** try the real model file: `python -m sonomill.audio.sound_data compare` on the server should say about
+    1.00 against the vectors there. Then the talk check's fixed word vectors, made once and shipped, so it works without
+    PyTorch, and the two website guides at the next stable release.
 86. The admin and listener pages, laid out by need (owner, 24 Dec 2026: "place things intentionally in the ui where people
     need them most"; merges after 0.4.0). Settings has its own item, 78. The research, the pages one by one and before and
     after pictures: docs/designs/layout-by-need-86.md. One PR each:

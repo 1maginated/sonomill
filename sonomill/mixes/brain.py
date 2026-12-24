@@ -89,6 +89,14 @@ def weight(song, mix=None):
     return float(w) ** STRENGTH.get(mix, DEFAULT_STRENGTH)
 
 
+def _songs_before():
+    """How many songs the last build scored; 0 when there was none."""
+    try:
+        return len(json.loads(SCORES.read_text(encoding="utf-8")).get("weights") or {})
+    except (OSError, ValueError, AttributeError):
+        return 0
+
+
 def build(now=None):
     from sonomill.discovery import recommend
     now = float(now or time.time())
@@ -97,7 +105,8 @@ def build(now=None):
     n = len(rows)
     # 21 Nov 2026 (listener isolation): a listener's own library is small (80 songs for u2), so 200 would never be reached;
     # the owner keeps the 200 guard against a broken scoring run.
-    floor = MIN_SCORED if _users.current() == _users.OWNER_UID else 20
+    # 24 Dec 2026 (roadmap 85): the guard only holds once a build had that many songs; a new install may own fewer than 200.
+    floor = MIN_SCORED if _users.current() == _users.OWNER_UID and _songs_before() >= MIN_SCORED else 20
     if n < floor:
         raise RuntimeError("only %d songs scored; the old weights were kept" % n)
     calibrated = False
@@ -213,7 +222,10 @@ def main():
             p = build()
         except RuntimeError as e:
             if _users.current() == _users.OWNER_UID:
-                raise
+                from sonomill.discovery import recommend
+                if _songs_before() or isinstance(e, recommend.NoHistoryYet):
+                    raise
+                raise recommend.NoHistoryYet(str(e)) from e          # never built yet: not ready, not broken
             print("brain [%s]: not built yet (%s)" % (_users.current(), e))   # a new listener: waits for plays and songs
             return
         print("brain: %d songs scored in %.0f s; weights %.2f to %.2f; saved %s" % (p["songs"], time.time() - t, LOW, LOW + SPAN, SCORES))

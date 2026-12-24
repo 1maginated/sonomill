@@ -71,4 +71,4 @@ their own library only. Give them your collection again in Navidrome afterwards.
 ## Not yet supported
 
 The square cover treatment for songs Sonomill didn't add. Radio, "More like this" and the other lists that go by how songs
-sound need sound data, which a new install can't make yet.
+sound do work with them, once **Sound data** is on (Settings > AI models).

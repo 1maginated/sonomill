@@ -323,7 +323,17 @@ Instant Mix uses Sonomill's picks when `sonomill` is first in Navidrome's agents
 (`SONO_ND_AGENTS` in `.env` changes it). Navidrome reads it when its container is made, so after an update that changes it, run
 `docker compose up -d --no-deps navidrome`; a restart isn't enough. Without Docker, put `Agents = "sonomill,deezer,lastfm,listenbrainz"`
 in `navidrome.toml` and restart Navidrome. The same page says whether Navidrome really asks Sonomill.
-Sonomill's picks need sound data of your songs, which a new install can't make yet; until then Navidrome's other sources answer.
+Sonomill's picks need sound data of your songs (below); until it is there Navidrome's other sources answer.
+
+**Sound data.** The Radio mix, "New in your rotation", the lists made from your taste, Sonomill's picks in Instant Mix and
+activity tags that find more songs need to know how your songs sound. Switch it on in Admin > Settings > AI models > **Sound
+data** (or `"extras": {"sound_data": true}` in `config.json`). It downloads a 118 MB model once (the audio half of
+[CLAP](https://huggingface.co/laion/clap-htsat-unfused), Apache-2.0) and then works for 15
+minutes of every hour until all songs are done, at about a second a song on a 4-core processor. No graphics card is needed, about 0.6 GB of
+memory is used while it runs, your music files are only read, and nothing is sent anywhere. Not available on a Mac with an
+Intel processor. On Windows it may ask for Microsoft's Visual C++ Redistributable. A server that runs its jobs as Windows
+scheduled tasks needs one that runs `python -m sonomill.audio.sound_data` every hour. For a computer without internet, set
+`SONOMILL_CLAP_MODEL` to your own copy of the file.
 
 **Listener page** (`http://localhost:4541/sonomill/`). Every listener signs in with their Navidrome login. Switch it off
 with `"listener_web": {"enabled": false}` in `dashboard/config.json`. Navidrome admins get the Admin tab (the dashboard);
@@ -372,7 +382,7 @@ art, because an admin sees every AI cover first. Text-only lyric cards and big t
 installs). Without it those covers are treated as plain pictures. `python -m sonomill.covers.ai status | run --dry-run | approve all`.
 
 **Taste layer.** `"taste": {"enabled": true}` turns on the short- and long-term taste profile and the "New in your rotation"
-mix. It runs in the nightly job, and it needs sound data of your songs, which a new install can't make yet.
+mix. It runs in the nightly job, and it needs **sound data** of your songs (see above).
 
 **Playlist box.** Needs AudioMuse-AI (AGPL-3.0), which runs as its own Docker stack: `sonomill script audiomuse_setup.py --write`
 writes `audiomuse/.env` with fresh secrets, then `docker compose -f audiomuse/docker-compose.yaml up -d`. Its first scan

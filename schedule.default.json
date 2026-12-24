@@ -69,6 +69,17 @@
       ]
     },
     {
+      "name": "sound-data",
+      "writes": ["data"],
+      "title": "Sound data of your songs",
+      "replaces": "",
+      "every": "1h",
+      "when": "extras.sound_data",
+      "steps": [
+        {"name": "sound-data", "run": "sonomill.audio.sound_data", "timeout": 2400, "soft": true}
+      ]
+    },
+    {
       "name": "discovery-weekly",
       "writes": ["library", "data"],
       "title": "Weekly discovery",
