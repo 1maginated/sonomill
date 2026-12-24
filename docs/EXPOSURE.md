@@ -34,6 +34,10 @@ A value set by an environment variable (Docker: `.env`) shows as locked with the
 address and port apply after Sonomill restarts; everything else within a minute. On Docker the listen address and ports
 are `.env` settings (`SONO_BIND_IP`, `SONO_PAGE_PORT`, `SONO_ND_PORT`), so the page leaves them out.
 
+**Settings > Navidrome** has links into Navidrome. Sonomill works out the address they need from the ones above, or from the
+computer the page is open on. If a link doesn't open, type the address that does under **Wrong address?** (in
+`config.json`: `navidrome_address`).
+
 ## The settings
 
 | Docker (`.env`) | pipx (`dashboard/config.json` in the home folder) | Default | What it does |

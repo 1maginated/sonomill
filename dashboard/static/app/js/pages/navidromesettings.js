@@ -39,24 +39,24 @@ export function serverHtml(s) {
   return `<p class="muted">Navidrome reads these once, when it starts, so they can't be changed from here yet. Open one to see the line that changes it.${s.docker ? '' : s.file ? ` Its file is <code>${esc(s.file)}</code>.` : ' It has no file yet: make <code>navidrome.toml</code> in the folder Navidrome starts from.'}</p>
     <input class="inp plain" id="nv-q" type="search" autocomplete="off" placeholder="Find a setting" aria-label="Find a setting of Navidrome">
     <p class="muted" id="nv-none" role="status" hidden>No setting with that name.</p>
-    ${s.groups.map(g => `<section class="nv-group"><h4 class="sx-gt">${esc(g.title)}</h4>${g.rows.map(r => rowHtml(r, s)).join('')}</section>`).join('')}`;
+    ${s.groups.map(g => `<details class="nv-group"><summary><b>${esc(g.title)}</b><span class="sm-v">${g.rows.length}</span></summary><div>${g.rows.map(r => rowHtml(r, s)).join('')}</div></details>`).join('')}`;
 }
 
-// what is typed hides the rest, a group with nothing left goes too
+// what is typed hides the rest and opens the groups that are left; an empty box folds them again
 export function filter(box, q) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   let any = false;
   box.querySelectorAll('.nv-group').forEach(g => {
     let left = 0;
     g.querySelectorAll('.nv-set').forEach(r => { const hit = words.every(w => r.dataset.t.includes(w)); r.hidden = !hit; if (hit) left++; });
-    g.hidden = !left; any = any || left > 0;
+    g.hidden = !left; g.open = words.length > 0 && left > 0; any = any || left > 0;
   });
   box.querySelector('#nv-none').hidden = any;
 }
 
 export function mount(root) {
   root.innerHTML = `<div class="kx"><div id="nv-warn" hidden></div><div id="nv-plugin"></div><div class="sys-grid lx">
-    ${section({ id: 'nv-links', ic: 'external-link', title: 'Open in Navidrome', sub: 'for the few things that are only there', cls: 'full', body: waiting('Loading') })}
+    ${section({ id: 'nv-links', ic: 'external-link', title: 'Open in Navidrome', sub: 'for what is only there', cls: 'full', body: waiting('Loading') })}
     ${section({ id: 'nv-server', ic: 'server', title: 'Server settings', sub: '', cls: 'full', body: waiting('Asking Navidrome') })}</div></div>`;
   const stop = bridge(root.querySelector('#nv-plugin'));
   let gone = false;
@@ -69,7 +69,7 @@ export function mount(root) {
     bodyOf(root, 'nv-server').innerHTML = serverHtml(s);
     subOf(root, 'nv-server').textContent = s.state === 'ok' ? 'how Navidrome itself is set up' : 'not readable now';
     w.hidden = !n;
-    if (n) w.innerHTML = section({ id: 'nv-fix', ic: 'triangle-alert', title: 'Set up differently in Navidrome', sub: n === 1 ? 'one setting stops something in Sonomill' : `${n} settings stop something in Sonomill`, cls: 'full lx', body: warnHtml(s) });
+    if (n) w.innerHTML = section({ id: 'nv-fix', ic: 'triangle-alert', title: 'Needs a change in Navidrome', sub: n === 1 ? 'one setting stops something in Sonomill' : `${n} settings stop something in Sonomill`, cls: 'full lx', body: warnHtml(s) });
   }).catch(e => { if (!gone) for (const id of ['nv-links', 'nv-server']) bodyOf(root, id).innerHTML = unavailable('Navidrome\'s settings (' + (e.message || e) + ')'); });
   const input = e => { if (e.target.id === 'nv-q') filter(bodyOf(root, 'nv-server'), e.target.value); };
   const click = async e => {

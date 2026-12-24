@@ -73,7 +73,7 @@ class Case(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.file = Path(d.name) / "config.json"
         self.file.write_text("{}", encoding="utf-8")
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("SONO_NAVIDROME", "SONO_WEB", "SONO_IN_DOCKER"))}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("SONO_NAVIDROME", "SONO_ND_PORT", "SONO_WEB", "SONO_IN_DOCKER"))}
         for m in (mock.patch.object(sonopaths, "CONFIG_FILE", self.file), mock.patch.object(sonopaths, "NAVIDROME_URL", self.url),
                   mock.patch.object(S, "_CACHE", {"t": -1e9, "v": None}), mock.patch.object(S, "_connect", lambda: Api()),
                   mock.patch("sonomill.ops.funnelstat.status", lambda: {"url": None}), mock.patch.object(S, "_on", lambda what: True),
@@ -95,6 +95,8 @@ class Address(Case):
             self.assertEqual(S.place(), {"own": "", "guess": "", "port": 4533, "path": "", "locked": ""})
             with self.at("http://navidrome:4533/music"):               # Docker's own name for it
                 self.assertEqual({k: S.place()[k] for k in ("guess", "port", "path")}, {"guess": "", "port": 4533, "path": "/music"})
+                with mock.patch.dict(os.environ, {"SONO_ND_PORT": "4633"}):     # published on another port
+                    self.assertEqual(S.place()["port"], 4633)
 
     def test_a_shared_host_name_is_navidromes_too(self):
         with self.at("http://navidrome:4533/nd"), self.web("https://music.example.com/sonomill/"):

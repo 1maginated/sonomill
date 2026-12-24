@@ -29,6 +29,7 @@ x-sonomill: &sonomill
     SONO_MUSIC: /music
     SONO_ND_DATA: /navidrome-data
     SONO_NAVIDROME_URL: http://navidrome:4533${SONO_ND_BASEURL:-}
+    SONO_ND_PORT: ${SONO_ND_PORT:-4533}      # the port people reach Navidrome on, for the links in Settings > Navidrome
     SONO_RECEIVER_URL: http://receiver:8766
     SONO_SCHEDULER: builtin
     SONO_AI_BACKEND: ${SONO_AI_BACKEND:-lmstudio}

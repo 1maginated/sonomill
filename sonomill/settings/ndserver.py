@@ -12,6 +12,7 @@ docs/designs/settings-menu-78.md, sections 3 and 4.
 A key, password or token is only ever "Set" or "Not set".
 """
 import json
+import os
 import re
 import threading
 import time
@@ -47,6 +48,14 @@ def clean_address(v):
 SETTINGS = Fields(Field(KEY, "Navidrome's address", "text", "", "SONO_NAVIDROME_ADDRESS", check=clean_address))
 
 
+def _port(inside):
+    """The port people reach Navidrome on. Docker's own network uses 4533 whatever port is published (SONO_ND_PORT)."""
+    out = os.environ.get("SONO_ND_PORT") or ""
+    if out.isdigit() and 0 < int(out) < 65536:
+        return int(out)
+    return inside.port or (443 if inside.scheme == "https" else DEFAULT_PORT if _only_here(inside.hostname) else 80)
+
+
 def _only_here(host):
     """A host name another device can't use: this computer itself, or a name that only Docker knows."""
     host = str(host or "").strip("[]").lower()
@@ -63,7 +72,7 @@ def _published(path):
     u = urlsplit(pub)
     if u.port == s["listener_web.port"]:                              # the page's own port, so no proxy joins the two
         host = "[%s]" % u.hostname if ":" in u.hostname else u.hostname
-        return "%s://%s:%d%s" % (u.scheme, host, DEFAULT_PORT, path)
+        return "%s://%s:%d%s" % (u.scheme, host, _port(urlsplit(sonopaths.NAVIDROME_URL)), path)
     return "%s://%s%s" % (u.scheme, u.netloc, path)
 
 
@@ -87,8 +96,7 @@ def place():
             break
     if not guess and not _only_here(inside.hostname):
         guess = sonopaths.NAVIDROME_URL.rstrip("/")
-    return {"own": SETTINGS.values()[KEY], "guess": guess, "port": inside.port or (443 if inside.scheme == "https" else DEFAULT_PORT if _only_here(inside.hostname) else 80),
-            "path": path, "locked": SETTINGS.locked().get(KEY, "")}
+    return {"own": SETTINGS.values()[KEY], "guess": guess, "port": _port(inside), "path": path, "locked": SETTINGS.locked().get(KEY, "")}
 
 
 # ---- the pages of Navidrome ----------------------------------------------------------------------------------------------

@@ -441,10 +441,13 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 .nv-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s1) 0 0; }
 .nv-line code { overflow-wrap: anywhere; }
 .nv-warn + .nv-warn { border-top: 1px solid var(--line); margin-top: var(--s4); padding-top: var(--s4); }
-.nv-group .sx-gt { color: var(--text); margin: var(--s5) 0 var(--s1); }
+.nv-group { border-top: 1px solid var(--line-strong); }
+#nv-none + .nv-group { margin-top: var(--s4); }
+.nv-group > div { padding: 0 0 var(--s3) var(--s4); }
+.nv-group > summary b { flex: 1; }
 .nv-set { border-top: 1px solid var(--line); }
-.nv-set summary { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: var(--s2) 0; cursor: pointer; }
-.nv-set summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: var(--r-row); }
+.nv-group summary { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: var(--s2) 0; cursor: pointer; }
+.nv-group summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: var(--r-row); }
 .nv-set > div { padding-bottom: var(--s4); }
 #nv-q { width: 100%; max-width: 520px; margin-top: var(--s3); }
 @media (pointer: coarse), (max-width: 767px) { .nv-address .btn, .nv-line .btn, .nv-open .btn { min-height: 44px; } }
