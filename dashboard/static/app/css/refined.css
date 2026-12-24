@@ -67,7 +67,11 @@
 .subnav a[aria-current="true"] { color: var(--text); background: var(--surface-2); font-weight: 700; }
 @media (pointer: coarse) { .subnav a { min-height: 44px; } }
 /* 24 Dec 2026 (roadmap 86): the count beside a section, and on the button that stands in for the tab row when the sections have
-   headings (secbtn). The headings are the sidebar's own .grp */
+   headings (secbtn). Each group is set apart inside its page (owner, 24 Dec: "couldn't even see any kind of visual separation"):
+   a line and room above it, its heading in full ink, and its pages stepped in under it. The sidebar's own headings (Music, People,
+   Server) are grey with no line, so the two levels don't look alike */
+.subnav .grp { color: var(--text); border-top: 1px solid var(--line-strong); margin: var(--s2) 0 0 var(--s3); padding: var(--s3) 0 var(--s1); }
+.subnav .grp ~ a { margin-left: var(--s3); width: auto; }
 .subnav .end { margin-left: auto; }
 .seg .badge, .secbtn .badge { margin-left: var(--s2); }
 /* the full sidebar shows the sections, so the tab row under the title steps aside; the icon rail and the drawer keep it */
@@ -110,7 +114,7 @@
 
 /* ---------- Settings, All settings (9 Dec 2026): an index of every setting, wherever it lives ---------- */
 .sx-index { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; }
-.sx-gt { font-size: var(--fs-caption); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.sx-gt { font-size: var(--fs-small); font-weight: 700; color: var(--text-2); }
 .sx-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .sx-row {
   display: flex; align-items: center; gap: var(--s3); min-height: 44px; padding: var(--s2) var(--s3); margin: 0 calc(-1 * var(--s3));

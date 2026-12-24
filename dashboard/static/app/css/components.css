@@ -137,8 +137,9 @@ textarea.inp.code-edit:focus-visible { outline: 2px solid var(--ink); outline-of
 .menu .mi[aria-current="page"] { background: var(--ink-raised); }
 .menu .mi[aria-disabled="true"] { color: var(--on-ink-2); pointer-events: none; }
 .menu .mi small { margin-left: auto; color: var(--on-ink-2); font-weight: 500; font-size: var(--fs-caption); }
-.menu .msep { height: 1px; background: var(--ink-raised); margin: var(--s1) var(--s2); }
-.menu .mh { padding: var(--s2) var(--s3); font-size: var(--fs-caption); color: var(--on-ink-2); font-weight: 600; text-transform: none; }
+.menu .msep { flex: none; height: 1px; background: var(--on-ink-2); opacity: .35; margin: var(--s1) var(--s2); }
+.menu .mh { padding: var(--s2) var(--s3); font-size: var(--fs-caption); color: var(--on-ink-2); font-weight: 700; }
+.menu .mi.in { padding-left: calc(var(--s3) + var(--s4)); }   /* a page of the group whose heading stands above it (ui/tabs.js) */
 
 /* ---------- modal, confirm, toast ---------- */
 .modal-wrap { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: var(--scrim); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); padding: var(--s4); }
