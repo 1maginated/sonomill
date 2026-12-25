@@ -319,11 +319,109 @@ class NightTest(RadarTemp):
         self.assertEqual(list(self.rows()), ["yt:" + vid("bright")])
         self.assertIn("1 of 2 artist(s) couldn't be read tonight", " ".join(out))
 
-    def test_a_dry_run_writes_nothing(self):
+    def test_a_dry_run_keeps_only_what_it_looked_up(self):
         out = []
         self.run_radar(dry=True, log=out.append)
-        self.assertEqual((self.rows(), radar.shared_file().exists(), radar.state_file("u7").exists()), ({}, False, False))
         self.assertTrue(any("would add Nova - Bright" in x for x in out))
+        self.assertEqual((self.rows(), self.playlist()), ({}, None))
+        self.assertEqual(set(json.loads(radar.state_file("u7").read_text(encoding="utf-8"))), {"who", "tried"})
+        self.assertFalse(radar.view("u7")["ready"])
+        self.yt.calls.clear()
+        self.run_radar(now=self.now + 60)                    # the real night goes on from there
+        self.assertEqual((self.yt.calls, list(self.rows())), ([], ["yt:" + vid("bright")]))
+
+    def test_a_dry_run_never_undoes_a_night_that_ran_meanwhile(self):
+        real, ran = self.yt.get_album, []
+
+        def album(rid):
+            if not ran:
+                ran.append(1)
+                self.run_radar(now=self.now + 1)
+            return real(rid)
+        self.yt.get_album = album
+        self.run_radar(dry=True)
+        self.assertIn(vid("bright"), json.loads(radar.state_file("u7").read_text(encoding="utf-8"))["songs"])
+
+
+class SlowTest(RadarTemp):
+    """25 Dec 2026, a real server: 420 seconds went on finding out who 12 artists are, and none of their releases was read."""
+    N = 30
+
+    def setUp(self):
+        super().setUp()
+        self.t = [0.0]
+        p = mock.patch.object(radar, "_clock", side_effect=lambda: self.t[0])
+        p.start()
+        self._p.append(p)
+        self.library, self.yt = [], FakeYT()
+        for i in range(self.N):
+            a, name = "a%02d" % i, "Artist %02d" % i
+            self.library += [song(vid(a + "x"), name, "One"), song(vid(a + "y"), name, "Two")]
+            self.yt.made[vid(a + "x")] = [{"name": name, "id": "UC" + a}]
+            self.yt.release("UC" + a, "MPRE_" + a, "New " + a, 3, [track(vid("new" + a), "New " + a, name)])
+        self.weights = {s["sid"]: 100.0 - n for n, s in enumerate(self.library)}
+        for call in ("get_watch_playlist", "get_artist", "get_album", "get_song", "search"):
+            setattr(self.yt, call, self.slow(getattr(self.yt, call), 9))
+        self.set_cfg(requests={"radar_enabled": True, "radar_per_night": 100, "radar_songs": 100})
+        mydash._save_radar("u7", {"radar_songs": 100})
+
+    def slow(self, call, secs):
+        def f(*a, **k):
+            self.t[0] += secs
+            return call(*a, **k)
+        return f
+
+    def test_the_first_night_already_brings_songs(self):
+        out = []
+        self.run_radar(log=out.append)
+        self.assertGreater(len(self.rows()), 8)
+        self.assertLessEqual(self.t[0], radar.BUDGET_S + 9)
+        self.assertRegex(" ".join(out), r"out of time, \d+ artist\(s\) wait for the next night")
+
+    def test_the_most_played_come_first_and_the_next_nights_do_the_rest(self):
+        self.run_radar()
+        first = set(self.rows())
+        self.assertIn("yt:" + vid("newa00"), first)
+        for n in range(1, 5):
+            self.run_radar(now=self.now + n * DAY)
+        self.assertEqual(len(self.rows()), self.N)
+
+    def test_a_dry_run_shows_songs_and_the_next_one_goes_on(self):
+        shown = []
+        for _run in range(3):
+            out = []
+            self.run_radar(dry=True, log=out.append)
+            shown.append(sum("would add Artist" in x for x in out))
+        self.assertGreater(shown[0], 20)
+        self.assertEqual(shown[-1], self.N)
+        self.assertEqual(self.rows(), {})
+
+    def test_everybody_gets_a_turn(self):
+        other = {"id": "nd-user2", "username": "lis2", "is_admin": False, "uid": "u8"}
+        mine, theirs = self.library[:40], self.library[40:]
+        with mock.patch.object(catalog, "load", side_effect=lambda uid, *a: theirs if uid == "u8" else mine):
+            self.run_radar(people=(USER, other))
+        who = [len(json.loads(radar.state_file(u).read_text(encoding="utf-8"))["who"]) for u in ("u7", "u8")]
+        self.assertGreater(min(who), 3)
+
+    def test_artists_nobody_can_look_up_do_not_hold_up_the_others(self):
+        """A MusicBrainz that doesn't answer takes a minute and a half per call; two calls are enough to know."""
+        for i in range(10):
+            del self.yt.made[vid("a%02dx" % i)]
+        asked = []
+
+        def mb(path, params, max_age=None):
+            asked.append(path)
+            self.t[0] += 60
+            return {"_error": "HTTPError"}
+        out = []
+        with mock.patch(__name__ + ".nobody_mb", mb):
+            self.run_radar(log=out.append)
+            self.assertEqual(len(asked), radar.MB_GIVE_UP)
+            self.run_radar(now=self.now + DAY)
+        self.assertRegex(" ".join(out), r"\d+ artist\(s\) couldn't be looked up")
+        self.assertGreater(len(self.rows()), 5)
+        self.assertEqual(radar.view("u7")["unknown"], [])       # no answer isn't "can't tell"
 
 
 class LeavingTest(RadarTemp):
@@ -498,7 +596,7 @@ class SettingsTest(RadarTemp):
     def test_the_nightly_runs_call_it(self):
         job = next(j for j in json.loads((ROOT / "schedule.default.json").read_text(encoding="utf-8"))["jobs"] if j["name"] == "nightly-digest")
         step = next(s for s in job["steps"] if s["name"] == "radar")
-        self.assertGreater(step["timeout"], radar.BUDGET_S)
+        self.assertGreaterEqual(step["timeout"], radar.BUDGET_S + 100)     # one slow MusicBrainz call may end after the budget
         self.assertIn("\\sonoweb\\radar.py", (ROOT / "run-digest.ps1").read_text(encoding="utf-8"))
 
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
