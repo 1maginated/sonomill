@@ -596,14 +596,18 @@ def still_admin(sess, now=None):
     try:
         info = ndclient.Subsonic(u).call("getUser.view", username=u["username"]).get("user") or {}
         ok = bool(info.get("adminRole"))
-    except Exception:
+    except ndclient.NDError as e:
+        if e.code not in (40, 41, 44, 401, 403):
+            return False
         ok = False
+    except Exception:                                     # 25 Dec 2026 (roadmap 78m): no answer, as while Navidrome restarts: refused now,
+        return False                                      # and asked again at the next request, so the admin isn't signed out by it
     with _SLOCK:
         sess["admin_checked"] = now
         if not ok:
             u["is_admin"] = False
     if not ok:
-        log("admin rights re-check: %s is no longer an admin (or Navidrome did not answer)" % u.get("username"))
+        log("admin rights re-check: %s is no longer an admin" % u.get("username"))
     return ok
 
 

@@ -1,6 +1,7 @@
 // navidromesettings.js - Settings > Navidrome (#/settings/navidrome), 24 Dec 2026 (roadmap 78g). First the settings of Navidrome that
 // stop something in Sonomill, if there are any, then the Sonomill plugin (bridgesettings.js), the other plugins (otherplugins.js), links to the pages that are still only in
-// Navidrome, and its server settings as a list to search. Data: panels/navidrome_settings.py. Only its address is saved here.
+// Navidrome, and its server settings as a list to search. Data: panels/navidrome_settings.py. Only its address is saved here; the card that changes
+// Navidrome's settings is navidromechange.js (roadmap 78m).
 import { esc } from '../util.js';
 import { getJSON } from '../api.js';
 import { icon } from '../ui/icon.js';
@@ -10,6 +11,7 @@ import { section, bodyOf, subOf, waiting, unavailable } from '../ui/sections.js'
 import { ask, whyNot } from './listenershared.js';
 import { mount as bridge } from './bridgesettings.js';
 import { mount as others } from './otherplugins.js';
+import { mount as change } from './navidromechange.js';
 
 const how = (where, code, then) => `<p class="sx-foot">In ${where}, then ${then}:</p>
   <p class="nv-line"><code>${esc(code)}</code><button type="button" class="btn sm" data-copy="${esc(code)}">Copy</button></p>`;
@@ -37,7 +39,7 @@ const rowHtml = (r, s) => `<details class="nv-set" data-t="${esc((r.what + ' ' +
 
 export function serverHtml(s) {
   if (s.state !== 'ok') return `<p>${esc(s.sentence)}</p>${s.lines ? line(s.lines, s.docker) : ''}`;
-  return `<p class="muted">Navidrome reads these once, when it starts, so they can't be changed from here yet. Open one to see the line that changes it.${s.docker ? '' : s.file ? ` Its file is <code>${esc(s.file)}</code>.` : ' It has no file yet: make <code>navidrome.toml</code> in the folder Navidrome starts from.'}</p>
+  return `<p class="muted">How Navidrome is set up now. The ones most people need are in the card above. Open another one to see the line that changes it.${s.docker ? '' : s.file ? ` Its file is <code>${esc(s.file)}</code>.` : ' It has no file yet: make <code>navidrome.toml</code> in the folder Navidrome starts from.'}</p>
     <input class="inp plain" id="nv-q" type="search" autocomplete="off" placeholder="Find a setting" aria-label="Find a setting of Navidrome">
     <p class="muted" id="nv-none" role="status" hidden>No setting with that name.</p>
     ${s.groups.map(g => `<details class="nv-group"><summary><b>${esc(g.title)}</b><span class="sm-v">${g.rows.length}</span></summary><div>${g.rows.map(r => rowHtml(r, s)).join('')}</div></details>`).join('')}`;
@@ -57,12 +59,14 @@ export function filter(box, q) {
 
 export function mount(root) {
   root.innerHTML = `<div class="kx"><div id="nv-warn" hidden></div><div id="nv-plugin"></div><div id="nv-others"></div><div class="sys-grid lx">
+    <div class="full" id="nv-change"></div>
     ${section({ id: 'nv-links', ic: 'external-link', title: 'Open in Navidrome', sub: 'for what is only there', cls: 'full', body: waiting('Loading') })}
     ${section({ id: 'nv-server', ic: 'server', title: 'Server settings', sub: '', cls: 'full', body: waiting('Asking Navidrome') })}</div></div>`;
   const stop = bridge(root.querySelector('#nv-plugin')), noOthers = others(root.querySelector('#nv-others'));
+  const noChange = change(root.querySelector('#nv-change'), () => load());
   let gone = false;
   const drawLinks = d => { bodyOf(root, 'nv-links').innerHTML = linksHtml(d, addressOf(d.place)); };
-  getJSON('/api/panel/navidrome_settings?fresh=1').then(r => {
+  const load = () => getJSON('/api/panel/navidrome_settings?fresh=1').then(r => {
     if (gone) return;
     if (!r.data) throw new Error(r.summary || 'no data');
     const s = r.data.server, n = s.warnings.length, w = root.querySelector('#nv-warn');
@@ -72,6 +76,7 @@ export function mount(root) {
     w.hidden = !n;
     if (n) w.innerHTML = section({ id: 'nv-fix', ic: 'triangle-alert', title: 'Needs a change in Navidrome', sub: n === 1 ? 'one setting stops something in Sonomill' : `${n} settings stop something in Sonomill`, cls: 'full lx', body: warnHtml(s) });
   }).catch(e => { if (!gone) for (const id of ['nv-links', 'nv-server']) bodyOf(root, id).innerHTML = unavailable('Navidrome\'s settings (' + (e.message || e) + ')'); });
+  load();
   const input = e => { if (e.target.id === 'nv-q') filter(bodyOf(root, 'nv-server'), e.target.value); };
   const click = async e => {
     const b = e.target.closest('[data-copy]'); if (!b) return;
@@ -87,5 +92,5 @@ export function mount(root) {
     b.disabled = false;
   };
   root.addEventListener('input', input); root.addEventListener('click', click); root.addEventListener('submit', submit);
-  return () => { gone = true; stop(); noOthers(); root.removeEventListener('input', input); root.removeEventListener('click', click); root.removeEventListener('submit', submit); };
+  return () => { gone = true; stop(); noOthers(); noChange(); root.removeEventListener('input', input); root.removeEventListener('click', click); root.removeEventListener('submit', submit); };
 }

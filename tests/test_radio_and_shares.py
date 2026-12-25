@@ -349,7 +349,7 @@ class Page(Case):
         some, off, end = self.js("sharelinks.js", "[P.linksHtml(D.d), P.linksHtml({on: false, links: []}), P.dayOf(P.endOf('2027-02-28'))]", d=d)
         self.assertIn("Blue &lt;Album&gt;", some)
         self.assertEqual((some.count("data-copy="), some.count('name="note"'), some.count('name="until"')), (1, 1, 2))
-        self.assertIn("EnableSharing", off)
+        self.assertIn("Change Navidrome's settings", off)               # the card that switches it on (78m)
         self.assertEqual(end, "2027-02-28")
 
 

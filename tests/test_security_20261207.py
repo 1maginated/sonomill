@@ -122,6 +122,13 @@ class StillAdmin(unittest.TestCase):                       # SEC-05
             self.assertFalse(SW.still_admin(s))
         self.assertFalse(s["user"]["is_admin"])
 
+    def test_no_answer_refuses_once_and_asks_again(self):
+        s = self.sess(time.time() - 3600)
+        with mock.patch.object(SW.ndclient, "Subsonic", self.fake(fail=True)):      # Navidrome is restarting
+            self.assertFalse(SW.still_admin(s))
+        with mock.patch.object(SW.ndclient, "Subsonic", self.fake(role=True)):
+            self.assertTrue(SW.still_admin(s))
+
     def test_still_admin_rechecked_later(self):
         s = self.sess(time.time() - 3600)
         with mock.patch.object(SW.ndclient, "Subsonic", self.fake(role=True)):

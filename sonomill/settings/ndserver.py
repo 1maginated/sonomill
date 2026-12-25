@@ -7,7 +7,7 @@ docs/designs/settings-menu-78.md, sections 3 and 4.
   LINKS       the pages of Navidrome that a few things still need
   server()    Navidrome's own settings, read from its admin interface (/api/config): in groups, each with the line that changes it,
               and a warning for each one that stops something in Sonomill. Read only: they are kept in navidrome.toml or in
-              environment variables, and Navidrome reads those once, when it starts.
+              environment variables, and Navidrome reads those once, when it starts. ndchange.py changes some of them.
 
 A key, password or token is only ever "Set" or "Not set".
 """
@@ -332,6 +332,12 @@ def _read(api=None, fresh=False):
         if fresh or _CACHE["v"] is None or time.monotonic() - _CACHE["t"] > (KEEP_S if _CACHE["v"]["state"] == "ok" else 30):
             _CACHE.update(v=_fetch(None), t=time.monotonic())
         return _CACHE["v"]
+
+
+def forget():
+    """The next look asks Navidrome again (its settings were just changed)."""
+    with _LOCK:
+        _CACHE.update(v=None, t=-1e9)
 
 
 def _in_docker(cfg):

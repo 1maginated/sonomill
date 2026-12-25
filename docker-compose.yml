@@ -123,7 +123,10 @@ services:
       # 21 Nov 2026: back to info. Debug (20 Nov, LST-07) wrote the Subsonic token and salt in plain text into Docker's log,
       # and LST-07 is pinned at low priority. Set "debug" again only while running autoplay-endpoints.py, then revert.
       ND_LOGLEVEL: "info"
-      ND_SCANNER_SCHEDULE: "@every 2m"
+      # 25 Dec 2026 (roadmap 78m): what stands here wins over navidrome.toml and Sonomill's Settings page. To change one of these
+      # three, set its line in .env (SONO_ND_SCANNER_SCHEDULE, SONO_ND_ENABLESHARING, SONO_ND_AGENTS) and make the container again:
+      # docker compose up -d --no-deps navidrome
+      ND_SCANNER_SCHEDULE: "${SONO_ND_SCANNER_SCHEDULE:-@every 2m}"
       ND_LYRICSPRIORITY: ".ttml,.yaml,.yml,.elrc,.lrc,.srt,.txt,embedded,nd-lyrics"
       ND_BACKUP_PATH: "/data/backup"
       ND_BACKUP_SCHEDULE: "0 6 * * *"
@@ -132,7 +135,7 @@ services:
       # "no data available" and the stream dies. 0 turns the transcode cache off: ffmpeg output goes straight to the player.
       ND_TRANSCODINGCACHESIZE: "0"
       # 21 Nov 2026 (docs/MULTI_USER_PLAN.md q10, owner-approved): no public share links once other listeners have accounts.
-      ND_ENABLESHARING: "false"
+      ND_ENABLESHARING: "${SONO_ND_ENABLESHARING:-false}"
       # 23 Dec 2026 (roadmap 51): where Navidrome looks for artist pictures, biographies and similar songs, in this order. Sonomill
       # first, so Instant Mix uses its picks; it answers nothing else. Navidrome skips a name whose plugin isn't there or that has
       # no key, and asks the next one. Your own list: SONO_ND_AGENTS in .env.

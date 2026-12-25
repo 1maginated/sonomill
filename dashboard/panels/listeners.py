@@ -458,8 +458,15 @@ def _health_lines():
 
 
 def _sharing_off():
+    try:                                                    # 25 Dec 2026 (roadmap 78m): it can be changed in Settings, so ask Navidrome
+        from sonomill.settings import ndserver
+        v = ((ndserver._read() or {}).get("cfg") or {}).get("EnableSharing")
+        if isinstance(v, bool):
+            return not v
+    except Exception:
+        pass
     try:
-        return bool(re.search(r'^\s*ND_ENABLESHARING:\s*"?false"?\s*$', (c.NAV / "docker-compose.yml").read_text(encoding="utf-8"), re.M))
+        return bool(re.search(r'^\s*ND_ENABLESHARING:\s*"?(false|\$\{SONO_ND_ENABLESHARING:-false\})"?\s*$', (c.NAV / "docker-compose.yml").read_text(encoding="utf-8"), re.M))
     except OSError:
         return None
 
@@ -556,7 +563,7 @@ def get():
          "text": "Done in the Tailscale admin console (this PC cannot see it). %s" % (
              "%d device(s) from other tailnets can reach this PC." % len(others) if others else "No devices from other tailnets reach this PC yet.")},
         {"id": "sharing", "level": "ok" if _sharing_off() else "warn", "name": "Navidrome share links",
-         "text": "off (ND_ENABLESHARING false)" if _sharing_off() else "on: anyone with a share link can play a song"},
+         "text": "off" if _sharing_off() else "on: anyone with a share link can play a song"},
         _devices_check(devices, _enforcing(), has_tailscale=bool(ts)),
         {"id": "pool", "level": "ok" if raw.get("owner_pool_rule") is True else "info", "name": "Your smart lists keep to your songs",
          "text": "on" if raw.get("owner_pool_rule") is True else "off"},
