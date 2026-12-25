@@ -43,13 +43,13 @@ class ListeningPanelLabel(unittest.TestCase):
 class PageLabels(unittest.TestCase):
     def test_listener_week_card_names_its_count(self):
         js = (ROOT / "sonoweb" / "static" / "home.js").read_text(encoding="utf-8")
-        self.assertIn("plays in your music apps, last 7 × 24 hours", js)
+        self.assertIn("plays in your music apps, last 7 days", js)
         self.assertNotIn("plays in the last 7 days,", js)
         self.assertIn("counted last night, browser plays included", js)
 
     def test_admin_listeners_names_navidrome(self):
         js = (ROOT / "dashboard" / "static" / "app" / "js" / "pages" / "listeners.js").read_text(encoding="utf-8")
-        self.assertIn("Navidrome plays, last 14 × 24 h", js)
+        self.assertIn("Navidrome plays, last 14 days", js)
 
 
 if __name__ == "__main__":

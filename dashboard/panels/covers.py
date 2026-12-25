@@ -216,7 +216,7 @@ def get():
         elif gate:
             blocks.append({"type": "text", "tone": "ok", "text": "Laptop gate open."})
     else:
-        blocks.append({"type": "text", "text": "No run-status.json found yet."})
+        blocks.append({"type": "text", "text": "No covers have been painted here yet."})
 
     # ---- whole-library coverage
     cls = Counter(r.get("cls") or "no thumbnail" for r in manifest)
@@ -234,21 +234,21 @@ def get():
     if est_lib and est_lib.get("label"):
         lib_sub = "if the working machines keep going; the runner queues 300 covers per start, so this needs more starts. " + (est_lib.get("sub") or "")
     blocks.append({"type": "stats", "title": "Library", "items": [
-        c.stat("Covers made", len(made), "in out\\ (not applied to MP3s yet)"),
-        c.stat("Still to outpaint", left, "wide + other, minus leave-as-is"),
+        c.stat("Covers made", len(made), "not written into the songs yet"),
+        c.stat("Still to outpaint", left, "every cover that isn't square, without the ones you leave as they are"),
         c.stat("Whole library finished about", est_lib["label"] if (est_lib and est_lib.get("label")) else "-", lib_sub or "no live runner"),
         c.stat("Already square", cls.get("square", 0), "kept as they are"),
-        c.stat("Leave-as-is list", len(leave), "skipped by the runner"),
+        c.stat("Left as they are", len(leave), "your choice, never painted"),
     ]})
     if cand or made:
         denom = len(cand | made)
         blocks.append({"type": "bars", "items": [{"label": "Outpainting coverage", "value": len(made & (cand | made)),
                                                   "max": denom or 1, "text": f"{len(made)} of {denom}"}]})
-    blocks.append({"type": "bars", "title": "Thumbnail shapes (after bar trimming)", "items": [
+    blocks.append({"type": "bars", "title": "Thumbnail shapes, black bars cut off", "items": [
         {"label": k, "value": v, "max": len(manifest) or 1, "text": str(v)} for k, v in cls.most_common()]})
-    blocks.append({"type": "kv", "items": [["Thumbnails with bars trimmed", trimmed],
-                                           ["Superseded covers", len(superseded)],
-                                           ["Manifest rows", len(manifest)]]})
+    blocks.append({"type": "kv", "items": [["Thumbnails with black bars cut off", trimmed],
+                                           ["Covers replaced by a newer one", len(superseded)],
+                                           ["Songs looked at", len(manifest)]]})
 
     # ---- recent events
     rows = []

@@ -47,11 +47,14 @@ export function mountLine(box) {
     if (data && data.series && !Array.isArray(data.series)) return Object.keys(data.series).map(k => ({ key: k, name: names[k] || k, values: data.series[k] }));
     return ((data && data.series) || []).map((s, n) => ({ key: s.name || String(n), name: s.name || String(n), values: s.values }));
   };
-  const yMax = ss => unit === '%' ? 100 : Math.max(1, ...ss.flatMap(s => s.values.filter(v => v != null)));
+  const got = ss => ss.flatMap(s => s.values.filter(v => v != null));
+  const yMax = ss => unit === '%' ? 100 : Math.max(1, ...got(ss));
+  const axis = v => String(v < 3 ? Math.round(v * 10) / 10 : Math.round(v));   // half of 1 is 0.5, not another 1
+  const none = () => { pa.innerHTML = '<div class="lnone">No data yet.</div>'; leg.innerHTML = lx.innerHTML = ''; plot.querySelectorAll('.yl').forEach(el => { el.textContent = ''; }); plot.setAttribute('aria-label', 'Line chart, no data yet'); };
 
   function draw() {
     const ss = series(), labels = (data && data.labels) || [];
-    if (!ss.length || !labels.length) { pa.innerHTML = '<div class="lnone">No data yet.</div>'; plot.setAttribute('aria-label', 'Line chart, no data yet'); return; }
+    if (!labels.length || !got(ss).length) return none();
     const W = 600, H = 150, n = labels.length, m = yMax(ss);
     const X = i => (n < 2 ? W / 2 : (i / (n - 1)) * W), Y = v => H - (Math.max(0, Math.min(m, v)) / m) * H;
     const lines = ss.map((s, si) => {
@@ -61,7 +64,7 @@ export function mountLine(box) {
       return runs.map(r => (r.length > 1 ? `<path class="ln s${si}" d="${path(r)}"/>` : '')).join('');
     }).join('');
     pa.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line class="gl" x1="0" x2="${W}" y1="0.5" y2="0.5"/><line class="gl" x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}"/><line class="gl" x1="0" x2="${W}" y1="${H - 0.5}" y2="${H - 0.5}"/>${lines}</svg><div class="lcur" hidden></div>${ss.map((s, si) => `<div class="ldot s${si}" hidden></div>`).join('')}<div class="ltip" hidden></div>`;
-    plot.querySelectorAll('.yl').forEach((el, k) => { el.textContent = k === 0 ? String(Math.round(m)) : k === 1 ? String(Math.round(m / 2)) : '0'; });
+    plot.querySelectorAll('.yl').forEach((el, k) => { el.textContent = k === 0 ? axis(m) : k === 1 ? axis(m / 2) : '0'; });
     const last = s => { for (let i = s.values.length - 1; i >= 0; i--) if (s.values[i] != null) return s.values[i]; return null; };
     leg.innerHTML = ss.map((s, si) => `<span><i></i>${esc(s.name)} <b>${last(s) == null ? 'n/a' : esc(Math.round(last(s) * 10) / 10 + unit)}</b></span>`).join('');
     lx.innerHTML = [0, Math.floor((n - 1) / 2), n - 1].map(i => `<span>${esc(fmtT(labels[i], data.range || range))}</span>`).join('');

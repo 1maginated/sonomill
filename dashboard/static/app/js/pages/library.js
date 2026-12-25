@@ -24,13 +24,16 @@ function tile(label, value, sub, src, tone = '') {
 
 export function summaryHtml(d) {
   const tiers = d.artist_tiers || {}, ver = tiers.verified || 0;
-  const bad = d.bad_audio || 0, all = d.everyone && d.everyone.libraries > 1 ? d.everyone : null;
+  const bad = d.bad_audio || 0, nd = d.everyone, all = nd && nd.libraries > 1 ? nd : null;
+  // 25 Dec 2026: "0 Songs in the library" to somebody whose own music sits outside Sonomill's folder and plays in Navidrome
+  const outside = !d.library && nd && nd.songs > 0;
   return `<div class="stats">
-    ${tile(all ? 'Songs in your own library' : 'Songs in the library', num(d.library), d.verdicts ? num(d.verdicts) + ' with a genre verdict' : '', 'data.library')}
-    ${tile('Genre verdicts current', pct(d.current, d.verdicts), `${num(d.current)} of ${num(d.verdicts)} at v${esc(d.verdict_version)} · ${num(d.gym)} Gym`, 'data.current')}
+    ${outside ? tile('Songs in Navidrome', num(nd.songs), 'none in Sonomill\'s own folder yet', 'data.everyone.songs')
+    : tile(all ? 'Songs in your own library' : 'Songs in the library', num(d.library), d.verdicts ? num(d.verdicts) + ' with a genre verdict' : '', 'data.library')}
+    ${tile('Genre verdicts up to date', pct(d.current, d.verdicts), `${d.verdicts ? `${num(d.current)} of ${num(d.verdicts)} from the newest version` : 'none yet'}${d.gym ? ` · ${num(d.gym)} tagged Gym` : ''}`, 'data.current')}
     ${tile('Artists verified', pct(ver, d.evidence_songs), `${num(ver)} of ${num(d.evidence_songs)} songs`, 'data.artist_tiers.verified')}
     ${tile('ReplayGain measured', pct(d.rg_measured, d.library), `${num(d.rg_measured)} songs`, 'data.rg_measured')}
-    ${tile('Bad audio', num(bad), d.gave_up ? d.gave_up + ' given up' : 'silent or unreadable files', 'data.bad_audio', d.gave_up ? 'warn' : '')}</div>${all ? `<p class="sx-foot">Navidrome has ${num(all.songs)} songs in ${num(all.libraries)} libraries. This page counts your own library only.</p>` : ''}`;
+    ${tile('Bad audio', num(bad), d.gave_up ? d.gave_up + ' given up' : 'silent or unreadable files', 'data.bad_audio', d.gave_up ? 'warn' : '')}</div>${outside ? `<p class="sx-foot">The other numbers on this page are about songs in Sonomill's own folder.</p>` : all ? `<p class="sx-foot">Navidrome has ${num(all.songs)} songs in ${num(all.libraries)} libraries. This page counts your own library only.</p>` : ''}`;
 }
 
 function genresHtml(top) {
@@ -77,7 +80,7 @@ async function setOthers(value) {
 
 // 24 Dec 2026 (roadmap 86): a library with nothing in it says what to do next, in place of a row of zeros and "n/a". `setup` is
 // the setup panel's data: while a needed step is left that step is the next thing, after that it's the sync.
-export const libraryEmpty = d => !!d && !d.library && !d.others_songs;
+export const libraryEmpty = d => !!d && !d.library && !d.others_songs && !(d.everyone && d.everyone.songs);
 export function emptyHtml(setup) {
   const left = ((setup && setup.steps) || []).filter(s => s.kind === 'required' && s.status !== 'done');
   const next = left[0];
