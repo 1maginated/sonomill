@@ -28,6 +28,7 @@ class Fake:
         self.up_after = {"dashboard", "listener page"}
         self.switched = False
         self.backup_json = {"restic": True, "password_set": True}
+        self.background = {}                          # what a restart of a background task says; "restarted" when not named
 
     def run(self, cmd, timeout=900):
         self.cmds.append(cmd)
@@ -35,6 +36,8 @@ class Fake:
         for f in self.fail:
             if f in s:
                 return 1, "boom"
+        if "$n='" in s:
+            return 0, self.background.get(s.split("$n='")[1].split("'")[0], "restarted") + "\n"
         if s.startswith("git remote"):
             return 0, self.remote
         if s.startswith("git status"):
@@ -61,13 +64,14 @@ class Base(unittest.TestCase):
         d = Path(self.tmp.name)
         self.f = Fake()
         self.notes = []
-        self.old = {k: getattr(UP, k) for k in ("STATE", "REQUEST", "LOCK", "LOG", "ROOT", "_run", "_probe", "_sleep", "_notify", "_lost_after")}
+        self.old = {k: getattr(UP, k) for k in ("STATE", "REQUEST", "LOCK", "LOG", "RECEIVER_STATUS", "ROOT", "_run", "_probe", "_sleep", "_notify", "_lost_after")}
         self.old_uc = (UC.CONFIG, UC.STATE, UC.installed, UC._fetch, UC._targets)
         (d / "dashboard").mkdir()
         (d / "dashboard" / "config.json").write_text('{"a": 1}', encoding="utf-8")
         (d / "users.json").write_text("{}", encoding="utf-8")
         (d / ".git").mkdir()
         UP.STATE, UP.REQUEST, UP.LOCK, UP.LOG = (str(d / n) for n in ("run.json", "req.json", "run.lock", "run.log"))
+        UP.RECEIVER_STATUS = str(d / "receiver.json")
         UP.ROOT = d
         UP._run, UP._probe, UP._sleep = self.f.run, self.f.probe, lambda s: None
         UP._notify = lambda t, x, lvl: self.notes.append((t, lvl))

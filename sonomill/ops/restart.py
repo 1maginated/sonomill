@@ -58,7 +58,7 @@ def route(now=None, sched_status=None, upd_state=None, upd_layout=None):
     us = upd_state if upd_state is not None else _updater().load()
     seen = us.get("seen_at")
     if lay in ("windows", "docker") and seen and 0 <= now - float(seen) <= UPDATER_SEEN_S:
-        return {"how": "updater", "why": ("The Sonomill Updater restarts the dashboard and listener page tasks."
+        return {"how": "updater", "why": ("The Sonomill Updater restarts the dashboard and listener page tasks, and the listen receiver."
                                           if lay == "windows" else
                                           "The Sonomill Updater on the host restarts the containers at its next run, "
                                           "within 15 minutes.")}

@@ -2,7 +2,8 @@
 # 15 minutes, hidden (pythonw). A tick installs what you asked for with Admin > Settings > Updates > Install now, or, with
 # "Install by itself" on, the newest allowed update inside your maintenance window. It takes a backup first, checks the
 # dashboard and listener page afterwards and goes back by itself when they stop answering. Details: docs\UPDATING.md.
-# The updater stops and starts the 'Navidrome Dashboard' and 'Sonomill Listener Page' tasks, so it runs as its own task,
+# The updater stops and starts the 'Navidrome Dashboard' and 'Sonomill Listener Page' tasks, and restarts the 'YouTube Listen
+# Receiver' and 'Navidrome Now Playing Poll' tasks when they run, so it runs as its own task,
 # as the same user, never inside the dashboard. One instance at a time; a run may take up to an hour.
 # Re-running this script replaces the task. Remove it with: Unregister-ScheduledTask -TaskName 'Sonomill Updater' -Confirm:$false
 $Nav = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # the app folder (this script lives in contrib\windows)
