@@ -650,6 +650,11 @@ class ServerTest(Temp):
         self.assertEqual(st, 200)
         self.assertIn(b"Sonomill", body)
         self.assertEqual(self.call("GET", "/static/../server.py")[0], 404)
+        self.assertEqual(self.call("GET", "/?share-text=https%3A%2F%2Fyoutu.be%2Fabc123DEF45")[0], 200)       # what the Share menu opens (84c)
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request("GET", "/static/app.webmanifest")
+        r = c.getresponse(); r.read(); c.close()
+        self.assertEqual((r.status, r.getheader("Content-Type")), (200, "application/manifest+json"))
 
 
 if __name__ == "__main__":

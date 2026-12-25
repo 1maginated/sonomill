@@ -140,6 +140,13 @@ function signedIn(me) {
   if (to) location.replace(U(to)); else start();
 }
 
+// 25 Dec 2026 (roadmap 84c): a song shared to Sonomill from another app waits in Find's box. Nothing is asked for by itself.
+function sharedSong() {
+  const t = window.SonoShare ? window.SonoShare.take() : "";
+  if (!t) return false;
+  show("find", { focus: false }); $("#q").value = t; runSearch(t, true);
+  return true;
+}
 let STARTED_AS = null;
 // 23 Dec 2026: Find says up front that it gets albums too, when the server allows it. Before, only a chip after a search did.
 function findWords() {
@@ -169,6 +176,7 @@ function start() {
   if (window.SonoTwoStep && window.SonoTwoStep.wanted(ME)) return show("you", { focus: false });   // 22 Dec 2026 (roadmap 56)
   if (ME.user.listener && ME.onboarding.enabled && !ME.onboarding.done) return onbStart();
   if (ME.user.listener && window.SonoListens && window.SonoListens.asked()) return window.SonoListens.open();   // ?youtube, from Get started
+  if (sharedSong()) return;
   show(ME.user.listener ? "home" : (ME.user.is_admin ? "admin" : "me"), { focus: false });
 }
 
@@ -289,7 +297,7 @@ function drawPreview() {
 // 30 Nov 2026 fix: Skip writes nothing (no Starter Mix, no picks in the taste profile) and goes straight to Home
 async function onbSkip() {
   $("#player").pause();
-  try { await api("/api/onboarding/finish", { skip: true }); ME.onboarding.done = true; toast("Setup skipped. Nothing was added."); show("home"); }
+  try { await api("/api/onboarding/finish", { skip: true }); ME.onboarding.done = true; toast("Setup skipped. Nothing was added."); sharedSong() || show("home"); }
   catch (e) { toast(e.message); }
 }
 
@@ -306,7 +314,7 @@ async function onbFinish() {
       : d.requests ? "Your songs arrive one at a time in <b>Requested</b> in your music app. Your Starter Mix fills up as they come."
       : "Search for songs you like and ask for them. Your mixes start from what you play.";
     $("#onbBody").innerHTML = `<h1>You're all set</h1><p>${esc(d.message)}</p><p class="muted">${next}</p>`;
-    navButtons([["Count what I play on YouTube", () => window.SonoListens.open()], ["Search for songs", () => show("find"), true]]);   // roadmap 81
+    navButtons([["Count what I play on YouTube", () => window.SonoListens.open()], ["Search for songs", () => sharedSong() || show("find"), true]]);   // roadmap 81
   } catch (e) { $("#onbBody").innerHTML = `<p class="err">${esc(e.message)}</p>`; navButtons([["Try again", onbFinish, true]]); }
 }
 
@@ -573,6 +581,7 @@ $("#logout").onclick = async () => { await api("/api/logout", {}).catch(() => {}
 // that is down simply fails the probe. Add ?funnel to the address to stay on Funnel for this tab.
 async function goDirect() {
   if (!location.hostname.endsWith(".ts.net") || /[?&]funnel\b/.test(location.search)) return false;
+  if (matchMedia("(display-mode: standalone)").matches) return false;      // the installed app stays at its own address (84c)
   try { if (sessionStorage.getItem("sono.funnel")) return false; } catch (e) { /* storage blocked */ }
   // 22 Dec 2026 (roadmap 69): where the direct path doesn't answer (some home routers), every load and refresh waited 2 s
   // for it. That is remembered for 10 minutes, so only the first load asks.

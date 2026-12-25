@@ -130,6 +130,16 @@ Yes, with the free Web Scrobbler browser add-on. Each listener pastes an address
 their YouTube plays then count toward their Home tab and mixes. The steps, for listeners and for the admin, are in
 [BROWSER-LISTENS.md](BROWSER-LISTENS.md).
 
+## Can I send a song to Sonomill from another app?
+
+Yes. Copy the song's link in YouTube, Spotify, Apple Music or Shazam and paste it in **Find** on the listener page.
+
+On an Android phone it can be in the Share menu too. Open the listener page in Chrome, Edge or Samsung Internet, go to
+**You** and press **Install** under "Sonomill on this phone". Then press Share in the other app and pick Sonomill: the song is
+ready in Find, and you press the button to get it. The page has to be open at an address that starts with `https://`, such as
+Tailscale's or your own domain; at a plain home address the Install button doesn't show. iPhones don't let a web page into
+their Share menu.
+
 ## Something broke. Where do I report it?
 
 [Open an issue](https://github.com/1maginated/sonomill/issues/new/choose) with the bug form. For security problems use
