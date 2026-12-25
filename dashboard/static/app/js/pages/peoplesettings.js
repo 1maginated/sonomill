@@ -16,7 +16,7 @@ const LABEL = {
   grow_enabled: 'Nightly new songs', grow_per_night: 'Nightly new songs per person', grow_per_night_new: 'Nightly new songs in their first days', grow_needs_approval: 'Nightly new songs and Release Radar songs wait for your OK', trusted: 'Trusted (skip approval)', banned: 'Blocked people', blocked_terms: 'Blocked words',
   'onboarding.enabled': 'Welcome steps at the first sign-in', pool: 'Starter Mix songs from', previews: 'Keep-or-skip songs', starter_size: 'Starter Mix size', popular_row: 'Popular on this server',
   'listener_dashboard.enabled': 'Home, Mixes and You on the listener page', self_sources: 'Add their own playlists', max_sources: 'Most playlists per person',
-  discovery_max_per_week: 'Most Discovery songs a week', playlist_files: 'Add playlists from a file (Spotify data download or CSV)',
+  discovery_max_per_week: 'Most Discovery songs a week', playlist_files: 'Add playlists from a file (Spotify data download or CSV)', lookback: 'Look back at their month and year',
   password_change: 'Change their own password', password_reset: 'Ask for a password reset when they forgot it', password_min_length: 'Shortest new password (6-64)',
   password_tries_per_10min: 'Wrong current passwords allowed per 10 min (1-20)', wallpaper_account: 'Keep their look on their account', wallpaper_mb: 'Wallpaper space per account (MB, 1-20)',
   taste_lastfm: 'Connect their Last.fm', taste_listenbrainz: 'Connect their ListenBrainz (loves, listens and weekly playlists)', taste_youtube: 'Upload their YouTube history (Google Takeout)',

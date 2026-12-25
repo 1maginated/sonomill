@@ -313,6 +313,8 @@
         <label>Starting picks come from <select name="onboarding_pool">${pools.map(([v, l]) => `<option value="${v}" ${p.onboarding_pool === v ? "selected" : ""}>${h(l)}</option>`).join("")}</select></label>
         ${p.tempo_on === false ? "" : `<label>Slowed and sped-up songs in mixes <select name="tempo_in_mixes">${tempoOpts(p).map(([v, l]) => `<option value="${v}" ${p.tempo_in_mixes === v ? "selected" : ""}>${h(l)}</option>`).join("")}</select></label>`}
         <label>Long YouTube mixes <select name="video_mixes">${VIDEO_OPTS.map(([v, l]) => `<option value="${v}" ${(p.video_mixes || p.video_default) === v ? "selected" : ""}>${h(l)}${v === p.video_default ? " (server default)" : ""}</option>`).join("")}</select></label>
+        ${p.lookback_on ? `<fieldset class="lbprefs"><legend>Look back at</legend>${[["year", "Your year"], ["half", "Every six months"], ["month", "Every month"]].map(([v, l]) =>
+          `<label><input class="check" type="checkbox" name="lookback" value="${v}" ${(p.lookback || []).includes(v) ? "checked" : ""}> ${l}</label>`).join("")}</fieldset>` : ""}
         ${p.discovery_locked ? `<p class="small muted">Your own Discovery settings are kept in the server's settings file.</p>` : ""}
         <p class="small muted">Notifications: none yet. Requests show their progress under Find, in On the way.</p>
         <div class="row end"><button class="primary" type="submit">Save preferences</button></div>
@@ -524,6 +526,7 @@
       if (pf.tempo_in_mixes) body.tempo_in_mixes = pf.tempo_in_mixes.value;
       if (pf.radar) { body.radar = pf.radar.checked; body.radar_songs = +pf.radar_songs.value; }
       if (pf.video_mixes) body.video_mixes = pf.video_mixes.value;
+      const lb = qa("[name=lookback]", pf); if (lb.length) body.lookback = lb.filter((x) => x.checked).map((x) => x.value);
       if (!d.prefs.discovery_locked) { body.discovery = pf.discovery.checked; body.discovery_per_week = +pf.discovery_per_week.value; }
       try { const r = await call("/api/home/prefs", body); say(r.message); d.prefs = r.prefs; }
       catch (err) { say(err.message); }
@@ -564,7 +567,23 @@
       ${list("New to you", r.new_top || [])}${list("Back in rotation", r.comeback_top || [])}`);
   }
 
-  function detailCards(s) {
+  // 25 Dec 2026 (roadmap 83): the look back at a month, half year or year that just ended, or the year so far in December (lookback.js)
+  // What a period is called: 2026, 2026-H2 or 2026-12, alone and in a sentence
+  function periodName(id) {
+    const y = id.slice(0, 4);
+    if (id.length === 4) return y;
+    return id[5] === "H" ? `${id[6] === "1" ? "January to June" : "July to December"} ${y}` : `${new Date(id + "-15T12:00").toLocaleDateString(undefined, { month: "long" })} ${y}`;
+  }
+  const periodTitle = (p) => (p.id[5] === "H" ? "" : "Your ") + periodName(p.id) + (p.done ? "" : " so far");
+  function lookCard(l) {
+    const c = l && l.card; if (!c) return "";
+    const name = periodTitle(c);
+    return `<section class="glass rise lbcard" id="hLook" data-period="${h(c.id)}" aria-labelledby="hLookT">
+      <div><h2 id="hLookT">${h(name)}${c.done ? " is ready" : ""}</h2><p class="muted">Your top songs and artists, what changed, and the days worth remembering, from ${nf(c.plays)} plays. Only you see it.</p></div>
+      <div class="acts"><button type="button" class="primary" data-lookback="${h(c.id)}">Look back</button><button type="button" data-lbaway="${h(c.id)}">Not now</button></div></section>`;
+  }
+
+  function detailCards(s, look) {
     if (!s || s.error || !s.ready) return "";
     const days = s.days || [];
     const dayLabels = days.map((d) => new Date(d[0] + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }));
@@ -578,15 +597,15 @@
       hbars(s.genres, (g) => g.genre, (g) => g.plays, (g) => `${nf(g.plays)}${g.lift ? "  ×" + g.lift : ""}`)) : "";
     const arts = (s.artists || []).length ? card("hArtists", "Top artists", "plays, all time",
       `<ol class="ranked">${s.artists.map((a) => `<li><span>${h(a.artist)}</span><span class="muted small">${nf(a.plays)} plays</span></li>`).join("")}</ol>`) : "";
-    return `<div class="sect rise"><h2>More about your listening</h2><span class="muted small">charts updated ${s.age_s != null ? ago(s.age_s) : "nightly"}</span></div>
+    return `<div class="sect rise"><h2>More about your listening</h2><span class="muted small">charts updated ${s.age_s != null ? ago(s.age_s) : "nightly"}</span>${look && look.any ? `<button type="button" class="linkbtn" data-lookback="">Look back ${ICON.arrow}</button>` : ""}</div>
       <div class="detail">${perDay}${monthCard(s.review)}${arts}${perHour}${genres}</div>`;
   }
 
   function render(d) {
     const home = q("#homeBody"), mix = q("#mixesBody"), you = q("#youBody");
-    home.innerHTML = `${videoAsk(d.prefs)}<div class="hero">${heroCard(d.now)}${weekCard(d.numbers, d.stats)}</div>${shelf(d.mixes)}
+    home.innerHTML = `${videoAsk(d.prefs)}<div class="hero">${heroCard(d.now)}${weekCard(d.numbers, d.stats)}</div>${lookCard(d.lookback)}${shelf(d.mixes)}
       <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${sourcesMini(d.sources)}</div>
-      ${detailCards(d.stats)}`;
+      ${detailCards(d.stats, d.lookback)}`;
     mix.innerHTML = mixesPage(d.mixes, d.discovery, d.taste, d.radar);
     // 24 Dec 2026 (roadmap 86): what a listener comes here for first, then the rest. Your playlists and preferences come before
     // how the page looks and the once-only setup; the starting picks have their own card under this list (index.html), away from Sign out.
@@ -633,6 +652,7 @@
     }));
   }
 
+  window.SonoHome = { q, qa, h, nf, pct, call, say, art, coverUrl, columns, hbars, heatmap, applySizes, wireTips, countUp, periodName, periodTitle };      // lookback.js draws with these
   let DATA = null, at = 0, busy = null;
   window.loadHome = async function (view) {
     const root = q("#homeBody"); if (!root) return;
