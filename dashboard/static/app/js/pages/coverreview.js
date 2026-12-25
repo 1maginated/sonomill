@@ -14,6 +14,7 @@ import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { openModal } from '../ui/modal.js';
 import { openMenu } from '../ui/menu.js';
+import { nudge } from '../spots.js';
 import { seg, wireSeg, waiting, tickWaits, unavailable } from '../ui/sections.js';
 
 const ACT = '/api/action/cover_review_ai/';
@@ -80,6 +81,15 @@ export function mount(root) {
   const live = t => { $('crv-live').textContent = t; };
 
   // ---------------------------------------------------------------- header, states and filters
+  // on a phone the states scroll sideways: a newly picked one is brought into view whole (25 Dec 2026: "In songs" stayed cut off)
+  let shown = '';
+  function showState() {
+    const box = $('crv-states'), on = box.querySelector('[aria-selected="true"]');
+    if (!on || S.status === shown) return;
+    shown = S.status;
+    const across = e => { const r = e.getBoundingClientRect(); return { top: r.left, bottom: r.right }; };
+    box.scrollLeft += nudge(across(box), across(on), 16);
+  }
   function drawHead() {
     const c = S.counts || { status: {}, kind: {}, vision: {} };
     $('crv-states').innerHTML = STATES.map(([k, t]) => {
@@ -88,6 +98,7 @@ export function mount(root) {
         : k === 'applied' && c.songs && c.songs.undone ? `<i>${num(c.songs.undone)} undone</i>` : '';
       return `<button type="button" role="tab" data-st="${k}" aria-selected="${S.status === k}" tabindex="${S.status === k ? 0 : -1}"><b class="fig">${num(n)}</b><span>${t}</span>${extra}</button>`;
     }).join('');
+    showState();
     $('crv-sub').textContent = STATE_SUB[S.status] || '';
     const songs = S.status === 'applied';
     $('crv-songs').hidden = !songs;

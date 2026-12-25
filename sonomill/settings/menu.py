@@ -126,12 +126,8 @@ def _connections(s):
 
 def _library(s):
     from sonomill.core import ndread
-    con = ndread.connect(row_factory=None)
-    try:
-        n = con.execute("select count(*) from media_file where missing = 0").fetchone()[0]
-    finally:
-        con.close()
-    return _n(n, "song")
+    n, libraries = ndread.song_count()
+    return _n(n, "song") + (" in %d libraries" % libraries if libraries > 1 else "")      # Library > Overview counts your own only
 
 
 def _covers(s):

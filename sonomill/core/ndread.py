@@ -392,6 +392,15 @@ def lib_sql(alias="", uid=None, con=None, own_only=False):
     return " " + sql + ") ", args
 
 
+def song_count():
+    """(songs, libraries they are in): everything Navidrome has and whose file is there, everyone's libraries together."""
+    con = connect(row_factory=None)
+    try:
+        return tuple(con.execute("select count(*), count(distinct library_id) from media_file where missing = 0").fetchone())
+    finally:
+        con.close()
+
+
 def collection_played_paths(uid=None, con=None):
     """{"/listeners/_shared/<slug>/<file>"} of the shared-collection songs this user played or liked, for Daily Mixes."""
     like, played = collection_libs(uid, con)
