@@ -411,6 +411,39 @@ def look(P, pid):
     return out
 
 
+def story(P, pid):
+    """What only the click-through needs (lookbackweb.view): the minutes of each day of the year, more about the most played song,
+    covers of the most played artist's songs, and three songs to guess from when one of them is clearly ahead. None for a period
+    without a look back."""
+    got = span(pid)
+    if not got or not P.rows:
+        return None
+    _, a, b = got
+    rows = P.between(a, b)
+    songs = [(d, v) for d, _, _, v in rows if P.kind(v) != "mix"]
+    if len(rows) < MIN_PLAYS or not songs:
+        return None
+    by = defaultdict(list)
+    for d, _, _, v in rows:
+        by[d].append(v)
+    top = _ranked(Counter(v for _, v in songs), 3)
+    v, days = top[0][0], sorted({d for d, x in songs if x == top[0][0]})
+    who = _best(Counter(filter(None, (P.artist(x) for _, x in songs))))
+    theirs = _ranked(Counter(x for _, x in songs if who and P.artist(x) == who[0]), 25)
+    return {"minutes": [P.minutes(by.get(a + timedelta(days=i)) or []) for i in range((b - a).days + 1)],
+            "song": P.song(v, plays=top[0][1], days=len(days), first=str(days[0])),
+            "artist_covers": [c["cover"] for c in (P.song(x) for x, _ in theirs) if "cover" in c][:5],
+            "guess": [P.song(x) for x, _ in top] if len(top) == 3 and top[0][1] > top[1][1] else None}
+
+
+def covers(P, pid, n=5):
+    """Navidrome's ids of the covers of the period's most played songs."""
+    got = span(pid)
+    c = Counter(r[3] for r in P.between(got[1], got[2]) if P.kind(r[3]) != "mix") if got else {}
+    out = [P.song(v).get("cover") for v, _ in _ranked(c, 4 * n)]
+    return [x for x in out if x][:n]
+
+
 def song_ids(P, pid, n=50):
     """Navidrome's ids of the period's most played songs that are still in the library, most played first."""
     got = span(pid)

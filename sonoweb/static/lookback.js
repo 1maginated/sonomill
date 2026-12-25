@@ -26,7 +26,7 @@
     const p = Math.round(100 * (d.minutes - b.minutes) / b.minutes), than = label(b.id) + (d.done ? "" : ` up to ${dayMonth(b.to)}`);
     return p === 0 ? `As much as ${than}.` : Math.abs(p) >= 200 ? `${than}: ${hours(b.minutes)}.` : `${Math.abs(p)}% ${p > 0 ? "more" : "less"} than ${than}.`;
   }
-  function hero(d) {
+  function hero(d, play) {
     const [n, unit] = time(d.minutes), covers = d.top_songs.filter((s) => s.cover).slice(0, 5);
     const from = d.since || d.from;
     return `<section class="glass rise lbhero" aria-label="${h(title(d))}">
@@ -34,7 +34,7 @@
         <p class="lbnum"><b data-count="${h(n.replace(/\D/g, ""))}">${h(n)}</b> <span>${h(unit)} of music</span></p>
         <p class="lblead">${plural(d.plays, "play")} of ${plural(d.songs, "song")} by ${plural(d.artists, "artist")}, on ${plural(d.days, "day")}. ${h(versus(d))}</p>
         ${d.since && at(d.since) - at(d.from) > 7 * 864e5 ? `<p class="small muted">Sonomill has your plays from ${h(dayMonth(d.since))}, so anything before that isn't in here.</p>` : ""}
-        <div class="acts"><button type="button" class="primary" data-lbsave>Save my top songs as a playlist</button><button type="button" data-lbpic>Save a picture</button></div></div>
+        <div class="acts"><button type="button" class="primary" data-lbsave>Save my top songs as a playlist</button>${play ? `<button type="button" data-story="${h(d.id)}">Play the story</button>` : ""}<button type="button" data-lbpic>Save a picture</button></div></div>
       ${covers.length > 2 ? `<div class="lbfan" aria-hidden="true">${covers.map((s) => art(s.cover, "lbart")).join("")}</div>` : ""}</section>`;
   }
 
@@ -126,7 +126,7 @@
   const row = (a, b) => (a && b ? a + b : (a || b).replace(/ lb-[ab]"/, ' lb-full"'));
   function page(v) {
     const d = v.look, ids = new Set(v.periods.map((p) => p.id));
-    return hero(d) + row(songs(d), artists(d)) + (d.months ? months(d, ids) : days(d)) + shifts(d) + row(fresh(d), genres(d)) + when(d) + moments(d) + foot(d);
+    return hero(d, v.story) + row(songs(d), artists(d)) + (d.months ? months(d, ids) : days(d)) + shifts(d) + row(fresh(d), genres(d)) + when(d) + moments(d) + foot(d);
   }
   function picker(v) {
     const kinds = Object.keys(KIND).filter((k) => v.periods.some((p) => p.kind === k)), same = v.periods.filter((p) => p.kind === v.look.kind);
@@ -181,17 +181,18 @@
     put("Sonomill", M, HT - 84, face(700, 32, "Manrope"), soft);
     return el;
   }
-  async function savePicture(b, d) {
+  // make: draws the canvas. A phone gets its share sheet (save it, send it), a computer a download. tell: where a line about it goes.
+  async function give(b, make, file, tell = say) {
     b.disabled = true;
     try {
-      const el = await picture(d), blob = await new Promise((ok) => el.toBlob(ok, "image/png"));
-      const file = `sonomill-${d.id}.png`, touch = matchMedia("(pointer: coarse)").matches;
+      const el = await make(), blob = await new Promise((ok) => el.toBlob(ok, "image/png"));
+      const touch = matchMedia("(pointer: coarse)").matches;
       const f = touch && typeof File === "function" ? new File([blob], file, { type: "image/png" }) : null;
       if (f && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }).catch(() => {}); return; }   // a phone: save or send it
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file; document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      say("Saved the picture. It's in your downloads.");
-    } catch (e) { say("The picture couldn't be made in this browser."); }
+      tell("Saved the picture. It's in your downloads.");
+    } catch (e) { tell("The picture couldn't be made in this browser."); }
     finally { b.disabled = false; }
   }
 
@@ -217,7 +218,7 @@
     });
     const pick = q("#lbPick", head);
     if (pick) pick.addEventListener("change", () => open(pick.value, "#lbPick"));
-    q("[data-lbpic]", root).addEventListener("click", (e) => savePicture(e.currentTarget, VIEW.look));
+    q("[data-lbpic]", root).addEventListener("click", (e) => give(e.currentTarget, () => picture(VIEW.look), `sonomill-${VIEW.look.id}.png`));
     q("[data-lbsave]", root).addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true;
       try { say((await call("/api/home/lookback/playlist", { period: VIEW.look.id })).message); }
@@ -249,5 +250,5 @@
     else if (b.hasAttribute("data-lbaway")) { put(b.dataset.lbaway); say("Put away. Look back is still there under More about your listening."); }
     else if (b.id === "lookbackBack") { const t = q("#homeTab"); if (t) { t.click(); t.focus({ preventScroll: true }); } }
   });
-  window.SonoLookback = { open, _page: page, _picker: picker, _picture: picture };
+  window.SonoLookback = { open, give, _page: page, _picker: picker, _picture: picture };
 })();

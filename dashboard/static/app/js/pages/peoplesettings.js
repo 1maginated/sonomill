@@ -17,6 +17,7 @@ const LABEL = {
   'onboarding.enabled': 'Welcome steps at the first sign-in', pool: 'Starter Mix songs from', previews: 'Keep-or-skip songs', starter_size: 'Starter Mix size', popular_row: 'Popular on this server',
   'listener_dashboard.enabled': 'Home, Mixes and You on the listener page', self_sources: 'Add their own playlists', max_sources: 'Most playlists per person',
   discovery_max_per_week: 'Most Discovery songs a week', playlist_files: 'Add playlists from a file (Spotify data download or CSV)', lookback: 'Look back at their month and year',
+  story: 'Play their year as a story, from a banner on top of Home', story_from: 'The story is on Home from', story_to: 'Until and including',
   password_change: 'Change their own password', password_reset: 'Ask for a password reset when they forgot it', password_min_length: 'Shortest new password (6-64)',
   password_tries_per_10min: 'Wrong current passwords allowed per 10 min (1-20)', wallpaper_account: 'Keep their look on their account', wallpaper_mb: 'Wallpaper space per account (MB, 1-20)',
   taste_lastfm: 'Connect their Last.fm', taste_listenbrainz: 'Connect their ListenBrainz (loves, listens and weekly playlists)', taste_youtube: 'Upload their YouTube history (Google Takeout)',
@@ -27,9 +28,22 @@ const CHOICES = { who: [['off', 'Admins only'], ['approval', 'Everyone, admin ap
 const CARDS = [['requests', 'music', 'Song requests', 'who can ask for songs, and how many'], ['listener_dashboard', 'headphones', 'What people can do', 'for themselves, on the listener page'],
   ['onboarding', 'sparkles', 'New people', 'their first sign-in and first days']];
 
+// a day of the year, kept as '12-01' in the hidden field that Save reads
+const DAYOF = ['story_from', 'story_to'];
+const monthName = m => new Date(2024, m - 1, 15).toLocaleDateString(undefined, { month: 'long' });
+export function dayOfYear(label, at, v) {
+  const [m, d] = String(v).split('-').map(Number), opts = (n, on, name) => Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${i + 1 === on ? 'selected' : ''}>${esc(name(i + 1))}</option>`).join('');
+  return `<div class="lx-num" role="group" aria-label="${label}"><span><b>${label}</b></span><span class="lx-day"><input type="hidden" ${at} value="${esc(v)}"><select class="inp plain" data-day="m" aria-label="Month">${opts(12, m, monthName)}</select><select class="inp plain" data-day="d" aria-label="Day">${opts(31, d, String)}</select></span></div>`;
+}
+export function readDay(box) {
+  const two = x => box.querySelector(`[data-day="${x}"]`).value.padStart(2, '0');
+  box.querySelector('input[type="hidden"]').value = two('m') + '-' + two('d');
+}
+
 function field(block, k, v) {
   const id = `rq-${block}-${k}`, label = esc(LABEL[block + '.' + k] || LABEL[k] || k), at = `id="${id}" data-b="${block}" data-k="${k}"`;
   if (typeof v === 'boolean') return `<label class="lx-feat" for="${id}"><input ${at} type="checkbox" ${v ? 'checked' : ''}><span><b>${label}</b></span></label>`;
+  if (DAYOF.includes(k)) return dayOfYear(label, at, v);
   const list = Array.isArray(v);
   const input = CHOICES[k] ? `<select class="inp" ${at}>${CHOICES[k].map(([o, t]) => `<option value="${o}" ${o === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`
     : `<input class="inp plain" ${at} ${typeof v === 'number' ? 'inputmode="numeric" ' : ''}autocomplete="off" value="${esc(list ? v.join(', ') : v)}"${list ? ' placeholder="none"' : ''}>`;
@@ -91,7 +105,8 @@ export function mount(root) {
     const k = Object.keys(SWITCH).find(x => b.dataset[x] !== undefined);
     if (k && b.getAttribute('aria-pressed') !== 'true' && await runIn(b, 'switch', { key: SWITCH[k], on: b.dataset[k] === '1' })) switches();
   };
-  root.addEventListener('click', click);
+  const pick = e => { const box = e.target.closest('.lx-day'); if (box) readDay(box); };
+  root.addEventListener('click', click); root.addEventListener('change', pick);
   blocks(); switches();
-  return () => { gone = true; stop(); root.removeEventListener('click', click); };
+  return () => { gone = true; stop(); root.removeEventListener('click', click); root.removeEventListener('change', pick); };
 }

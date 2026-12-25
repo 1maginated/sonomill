@@ -1368,7 +1368,7 @@ class Handler(BaseHTTPRequestHandler):
             cid = path.rsplit("/", 1)[1]
             if not re.match(r"^[A-Za-z0-9_-]{1,80}$", cid):
                 raise ApiError(400, "Bad id.")
-            self._proxy_cover(s, cid)
+            self._proxy_cover(s, cid, 800 if one("size") == "800" else 300)
             raise _Streamed()
         if path == "/api/search":
             s = self._session()
@@ -1544,6 +1544,10 @@ class Handler(BaseHTTPRequestHandler):
                 if path == "/api/home/lookback/seen":                # 25 Dec 2026 (roadmap 83)
                     from sonoweb import lookbackweb
                     lookbackweb.seen(uid, str(body.get("period") or "")[:10])
+                    return {"ok": True}
+                if path == "/api/home/lookback/story":               # 25 Dec 2026 (roadmap 83b): watched, or put away
+                    from sonoweb import lookbackweb
+                    lookbackweb.story_mark(uid, str(body.get("period") or "")[:10], str(body.get("state") or ""))
                     return {"ok": True}
                 if path == "/api/home/lookback/playlist":
                     from sonoweb import lookbackweb
@@ -1739,11 +1743,11 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(503, "The music server isn't answering. Try again in a minute.")
         return {"ok": True, "counted": True}
 
-    def _proxy_cover(self, s, cid):
+    def _proxy_cover(self, s, cid, size=300):
         import urllib.request
         sub = ndclient.Subsonic(s["user"])
         try:
-            with ndclient._open(urllib.request.Request(sub.url("getCoverArt.view", id=cid, size=300)), 15) as r:
+            with ndclient._open(urllib.request.Request(sub.url("getCoverArt.view", id=cid, size=size)), 15) as r:
                 data, ctype = r.read(), r.headers.get("Content-Type") or "image/jpeg"
         except Exception:
             raise ApiError(404, "No cover.")
