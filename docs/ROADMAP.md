@@ -686,7 +686,12 @@ with any check still to run on the server named.
       (25 Dec): You > Your music apps (`sonoweb/appsweb.py`, [designs/listener-apps-78j.md](designs/listener-apps-78j.md)).
       Checked on a real Navidrome 0.65.0 (25 Dec, made-up accounts). Still to try **[PC]**: Last.fm and ListenBrainz with a real
       account, and which music apps take an app password.
-    - 78k. Radio stations, and share links while sharing is on. (Could)
+    - 78k. Radio stations, and share links while sharing is on. (Could) **Built** (25 Dec): Settings > Music sources > Radio
+      stations finds one on radio-browser.info (a free public list) or takes an address, and listens to the stream before it saves it
+      (`sonomill/settings/ndradio.py`, `pages/radiostations.js`). Settings > People > Share links lists what people shared, with its
+      last day, note, download switch and Remove (`sonomill/settings/ndshare.py`, `pages/sharelinks.js`); sharing stays off by default
+      and nothing here switches it on. Checked on a real Navidrome 0.65.0 with made-up stations (25 Dec). Still to try **[PC]**: a
+      search on the real radio-browser.info, and one station in a music app.
     - 78l. Navidrome's other plugins: on or off, who for, errors. (Could)
     - 78m. Change 15 of Navidrome's server settings from Sonomill, with a restart and an automatic way back **[PC]**. (Could)
     - 78n. Get started, docs, screenshots and the website follow the new menu. (Should) **Built** (24 Dec) for Get started,

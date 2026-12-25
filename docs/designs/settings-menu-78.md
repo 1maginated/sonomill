@@ -218,7 +218,7 @@ Found by checking each key in `config.example.json` against the dashboard's pane
 | Players: hide real file paths | **Leave out** | Technical, and off is right |
 | Players: API keys (a password for one app) | **Bring over** | Listener page > You. Navidrome only lets the owner of an account make one |
 | Radio stations: name, stream, home page | **Bring over** | Music sources > Radio stations |
-| Share links: list, note, expiry, download allowed, remove | **Bring over** | People > Share links, only while sharing is on. Our Docker file switches it off on purpose, and that stays the default |
+| Share links: list, note, expiry, download allowed, remove | **Bring over** | People > Share links, only while sharing is on. Our Docker file switches it off on purpose, and that stays the default. While it is off the card says so, and where the line to change is |
 | Plugins: on or off, which people and libraries, errors, look for new ones | **Bring over** | Navidrome > Plugins |
 | Plugins: each plugin's own form, and 0.66's sign-in, network and storage permissions | **Link** | Every plugin brings its own form. The Sonomill plugin needs none, because Connect fills it in |
 | Transcoding formats | **Link** | Each format is a command that runs on the server. Navidrome ships the editor switched off for that reason, and Sonomill shouldn't open it. We read the list, so the player screen can offer the names |
@@ -341,7 +341,7 @@ One pull request each, in this order, from `main` after the one before it is mer
 | **78h** (built 24 Dec; still to be tried on a real Navidrome; moving a library stayed a link) | Library: Navidrome's libraries, scan now, missing files | A scan can be started and followed, and listener folders are locked |
 | **78i** (built 24 Dec; still needs a look on a real server) | People: name, email, admin, and each person's apps and devices | A phone's bitrate can be changed, and the last admin can't be removed |
 | **78j** (built 25 Dec, [listener-apps-78j.md](listener-apps-78j.md)) | Listener page > You: my apps and their keys, Jellyfin code, and for the few who use them, sending plays to Last.fm or ListenBrainz. Asks for the password again, as changing it does, since the page keeps no Navidrome session | Linking and unlinking work on a real account **[PC]** |
-| **78k** | Radio stations, and share links while sharing is on | Add, change and remove work, and sharing stays off by default |
+| **78k** (built 25 Dec; a real search still has to be tried) | Radio stations, and share links while sharing is on | Add, change and remove work, and sharing stays off by default |
 | **78l** | Navidrome's other plugins: on or off, who for, errors | A broken plugin shows its error in Sonomill |
 | **78m** | Change the 15 server settings from Sonomill, as in section 3 | A deliberately bad value is rolled back by itself **[PC]** |
 | **78n** (names built 24 Dec; the website picture and the eight-things check are open) | Get started, docs, screenshots and the website follow the new menu; the eight-things check again | A new admin finishes setup without opening Navidrome, apart from making its first account |

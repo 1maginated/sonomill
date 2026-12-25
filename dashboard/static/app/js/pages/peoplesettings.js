@@ -8,6 +8,7 @@ import { icon } from '../ui/icon.js';
 import { toast } from '../ui/toast.js';
 import { section, bodyOf, waiting, tickWaits, unavailable } from '../ui/sections.js';
 import { PID, ask, whyNot, toggle, runIn } from './listenershared.js';
+import { mount as shares } from './sharelinks.js';
 
 const LABEL = {
   'requests.enabled': 'People can request songs', who: 'Who can request', per_day: 'Songs a day per person', per_week: 'Songs a week per person',
@@ -63,8 +64,8 @@ const SWITCH = { mu: 'multiuser', pool: 'owner_pool_rule', ramp: 'new_listener_r
 export function mount(root) {
   root.innerHTML = `<div class="sys-grid lx pp">
     ${CARDS.map(([b, ic, title, sub]) => section({ id: 'pp-' + b, ic, title, sub, cls: 'full', body: `<div data-block>${waiting('Loading')}</div>${AFTER[b] || ''}` })).join('')}
-    ${section({ id: 'pp-all', ic: 'users', title: 'Everyone on this server', sub: 'each one asks before it changes anything', cls: 'full', body: waiting('Loading') })}</div>`;
-  const stop = tickWaits(root);
+    ${section({ id: 'pp-all', ic: 'users', title: 'Everyone on this server', sub: 'each one asks before it changes anything', cls: 'full', body: waiting('Loading') })}<div class="full" data-shares></div></div>`;
+  const stop = tickWaits(root), noShares = shares(root.querySelector('[data-shares]'));
   let gone = false;
   const blocks = only => getJSON('/api/panel/song_requests?fresh=1').then(r => {
     if (gone) return;
@@ -93,5 +94,5 @@ export function mount(root) {
   };
   root.addEventListener('click', click);
   blocks(); switches();
-  return () => { gone = true; stop(); root.removeEventListener('click', click); };
+  return () => { gone = true; stop(); noShares(); root.removeEventListener('click', click); };
 }

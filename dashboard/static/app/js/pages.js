@@ -121,6 +121,8 @@ const SHOWN = {
   setup: ['#/settings/setup', 'Settings, Get started'],
   settings_menu: ['#/settings', 'Settings'],
   music_sources: ['#/settings/sources', 'Settings, Music sources'],
+  nd_radio: ['#/settings/sources', 'Settings, Music sources'],
+  nd_shares: ['#/settings/people', 'Settings, People'],
   nd_library: ['#/settings/library', 'Settings, Library'],
   mix_settings: ['#/settings/mixes', 'Settings, Mixes and Discovery'],
   listening_test: ['#/settings/listeningtest', 'Settings, Blind listening test'],

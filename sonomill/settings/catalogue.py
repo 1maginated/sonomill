@@ -351,6 +351,8 @@ _at("library/tagging",
     ("tempo_tags.names", "Names of the slowed and sped-up tags", "#tt-n-slowed", _TAGS + " genre rename", "names"),
     ("tempo_tags.title_only", "Tag from the title alone", "[name=\"keep_unbacked\"]", _TAGS),
     ("tempo_tags.tiers", "Slower and faster groups", "[name=\"tiers\"]", _TAGS))
+_at("settings/sources", ("", "Radio stations", ("#rs-q", "#sx-rs"), "internet radio stream web live add find fm"))
+_at("settings/people", ("", "Share links", "#sx-sl", "sharing public link guest send song album expire"))
 _at("settings/library",
     ("", "Look for new songs now", "#sx-ls-scan", "scan rescan refresh navidrome songs not showing update library"),
     ("", "Libraries", "#sx-ls-libs", "navidrome folders rename default new accounts"),
