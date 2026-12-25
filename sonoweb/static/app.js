@@ -56,7 +56,7 @@ function skel(lines = 3, tag = "div") {
 function fmtTime(s) { s = Math.round(+s || 0); return s ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : ""; }
 
 // 8 Dec 2026 (Front room): four places. Old view names still work: search and onway open Find, me opens You, box opens Mixes.
-const VIEWS = ["login", "onb", "home", "find", "mixes", "admin", "you"];
+const VIEWS = ["login", "onb", "home", "lookback", "find", "mixes", "admin", "you"];
 const ALIAS = { search: "find", onway: "find", me: "you", box: "mixes" };
 let VIEW = "";
 const calm = () => document.documentElement.hasAttribute("data-calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -69,7 +69,7 @@ function show(view, opts = {}) {
     $("#app").dataset.view = view;
     $("#nav").hidden = !ME || view === "login" || view === "onb";
     $("#findPill").hidden = $("#nav").hidden || view === "find";
-    $$(".tab").forEach((b) => { const on = b.dataset.view === view; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+    $$(".tab").forEach((b) => { const on = b.dataset.view === (view === "lookback" ? "home" : view); b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     movePill();
     if (first) replay($("#" + view));
   };

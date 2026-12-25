@@ -1057,6 +1057,8 @@ with any check still to run on the server named.
     listener page's Home, which already counts plays, time, new songs, comebacks and the artist who climbed most. Needed:
     a finished month kept to look back at, the year's trends, and a page to go through them. Only the listener sees
     theirs. It needs no player of our own. Done when a listener can open last month and their year. (Should)
+    **Built** 25 Dec as "Look back" (docs/designs/look-back-83.md): year, half year and month, with a playlist of the top
+    songs and a picture to save. To check on the real server **[PC]**: that the first night keeps the plays, and the page itself.
 57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs
     it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
     (Navidrome's players already cover phones). The owner says keep out or plan it.

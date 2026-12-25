@@ -1309,6 +1309,15 @@ class Handler(BaseHTTPRequestHandler):
             out = dict(out, enabled=True)
             self.server_timing = home_timing(timing)
             return out
+        if path == "/api/home/lookback":                              # 25 Dec 2026 (roadmap 83): their own month and year
+            s = self._session(listener=True)
+            if not S.dash()["enabled"]:
+                raise ApiError(403, "The Home tab is switched off on this server.")
+            from sonoweb import lookbackweb
+            try:
+                return lookbackweb.view(s["user"]["uid"], one("period")[:10])
+            except ValueError as e:
+                raise ApiError(404, str(e))
         if path == "/api/me":
             return self._me(self._session())
         if path == "/api/me/look" or path.startswith("/api/me/look/picture/"):     # 14 Dec 2026 (item 26)
@@ -1485,7 +1494,7 @@ class Handler(BaseHTTPRequestHandler):
             uid = s["user"]["uid"]
             try:
                 if path == "/api/home/prefs":
-                    changes = {k: body[k] for k in ("discovery", "discovery_per_week", "onboarding_pool", "tempo_in_mixes", "video_mixes") if k in body}
+                    changes = {k: body[k] for k in ("discovery", "discovery_per_week", "onboarding_pool", "tempo_in_mixes", "video_mixes", "lookback") if k in body}
                     msg = mydash.save_prefs(uid, changes)
                     log("home prefs by %s: %s" % (s["user"]["username"], ", ".join(sorted(changes))))
                     return {"ok": True, "message": msg, "prefs": mydash.prefs(uid)}
@@ -1522,6 +1531,13 @@ class Handler(BaseHTTPRequestHandler):
                     return {"ok": True, "preview": key}
                 if path == "/api/home/discovery/played":             # 23 Dec 2026: a pick heard here counts as a listen
                     return self._pick_played(s, uid, str(body.get("preview") or ""))
+                if path == "/api/home/lookback/seen":                # 25 Dec 2026 (roadmap 83)
+                    from sonoweb import lookbackweb
+                    lookbackweb.seen(uid, str(body.get("period") or "")[:10])
+                    return {"ok": True}
+                if path == "/api/home/lookback/playlist":
+                    from sonoweb import lookbackweb
+                    return lookbackweb.playlist(s, str(body.get("period") or "")[:10], ApiError, log)
                 if path == "/api/home/source/remove":
                     if body.get("confirmed") is not True:
                         return {"ok": False, "confirm": mydash.remove_source(uid, str(body.get("id") or "")[:20], dry=True)}

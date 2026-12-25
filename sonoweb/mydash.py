@@ -647,7 +647,18 @@ def prefs(uid):
             "discovery_max": S.dash()["discovery_max_per_week"],
             "discovery_locked": owner,
             "onboarding_pool": user_pool(uid) or "default", "pool_default": S.onboarding()["pool"],
-            "notifications": None, **_tempo_prefs(uid), **_video_prefs(uid)}
+            "notifications": None, **_tempo_prefs(uid), **_video_prefs(uid), **_lookback_prefs(uid)}
+
+
+def _lookback_prefs(uid):
+    """The kinds of look back the listener wants (roadmap 83); lookback_on is False when the admin switched it off for everyone."""
+    from sonomill.listening import lookback
+    return {"lookback": lookback.wanted(_state(uid)), "lookback_on": S.dash()["lookback"]}
+
+
+def _lookback(uid):
+    from sonoweb import lookbackweb
+    return lookbackweb.home(uid)
 
 
 def _tempo_prefs(uid):
@@ -719,6 +730,14 @@ def save_prefs(uid, changes):
         tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
         replace_retry(tmp, f)
         msgs.append("YouTube mixes")
+    if "lookback" in changes:
+        from sonomill.listening import lookback
+        from sonoweb import lookbackweb
+        v = changes["lookback"]
+        if not isinstance(v, list) or any(k not in lookback.KINDS for k in v):
+            raise ValueError("Unknown choice.")
+        lookbackweb.put_pref(uid, "lookback", [k for k in lookback.KINDS if k in v])
+        msgs.append("look back")
     if "discovery" in changes or "discovery_per_week" in changes:
         if uid == u.OWNER_UID:
             raise ValueError("Your own Discovery settings stay in users.py.")
@@ -837,7 +856,8 @@ def overview(user, sub=None, timing=None, wait=None):
     gets each part's milliseconds and the whole's as "total" (21 Dec 2026, roadmap 69: sent as Server-Timing, logged when
     the whole is slow). wait: seconds to wait for the parts that can be slow (LATE above); None = until all are there."""
     uid = user["uid"]
-    quick = {"stats": lambda: stats(uid), "taste": lambda: taste(uid), "discovery": lambda: discovery(uid), "prefs": lambda: prefs(uid)}
+    quick = {"stats": lambda: stats(uid), "taste": lambda: taste(uid), "discovery": lambda: discovery(uid), "prefs": lambda: prefs(uid),
+             "lookback": lambda: _lookback(uid)}
     out = {"name": user.get("name") or user["username"],
            "playlist_files": bool(S.dash()["playlist_files"] and S.dash()["self_sources"])}
     got, behind = _gather(user, _late_parts(user, sub), quick, timing, wait)

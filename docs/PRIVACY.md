@@ -115,6 +115,17 @@ Settings > People > What people can do (`listener_dashboard.taste_lastfm`, `list
   `python taste_sources.py forget --uid <uid>` deletes it. It is in the nightly backup like the rest of `digest/`, and
   older backups age out with the usual keep count.
 
+### Look back (since 25 Dec 2026)
+
+So that a listener can look back at their month and year, the nightly digest keeps their plays with each song's title, artist,
+length and genres in their own state folder (`digest/users/<uid>/lookback/plays.json`, the owner's in `digest/lookback/`).
+Navidrome has the same plays, but forgets those of a song that is deleted.
+
+- Only that listener can open their look back. The picture they can save is drawn in their browser and isn't sent anywhere.
+- Anyone who can open the server's files, such as the server's owner, can read the file.
+- A listener who unticks every kind under You > Preferences > Look back at has no look back, and no new plays are kept for it.
+  The owner can switch it off for everyone (`listener_dashboard.lookback`). What was kept stays until the file is deleted by hand.
+
 ## The website
 
 The project site (1maginated.github.io/sonomill) sets no cookies and has no analytics or trackers. GitHub Pages hosts it

@@ -907,6 +907,11 @@ def main():
         else:
             D["clusters"], _ = sec_clusters(plays, S, a.k, now, cp)
         D["signals"] = collect_signals(D)
+    try:   # 25 Dec 2026 (roadmap 83): keep the plays for the listener's look back at their month and year
+        from sonomill.listening import lookback
+        kept = lookback.nightly(a.out, plays, S, nd2vid, now)
+    except Exception as e:        # it must never stop the digest
+        kept = "failed: %s" % e
     report = render(D)
     out = Path(a.out)
     atomic_write(out / "digest-report.md", report)
@@ -916,7 +921,7 @@ def main():
     snaps = sorted((out / "history").glob("digest-*.json"))
     for old in snaps[:-HISTORY_KEEP]:
         old.unlink()
-    print("digest: %d plays, %d songs played, %d in library; report %s" % (len(plays), D["history"].get("distinct_songs", 0), len(S), out / "digest-report.md"))
+    print("digest: %d plays, %d songs played, %d in library; look back: %s; report %s" % (len(plays), D["history"].get("distinct_songs", 0), len(S), kept, out / "digest-report.md"))
     if a.print:
         print(report)
     return 0
