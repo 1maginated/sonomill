@@ -282,7 +282,7 @@ def lastfm_ready():
 
 
 def _note_key(ok, why):
-    """What a listener's read just showed about the server's Last.fm key, kept as that key's test result (Services & keys),
+    """What a listener's read just showed about the server's Last.fm key, kept as that key's test result (Services and keys),
     so the page stops offering Last.fm, or offers it again, without anyone pressing Test. Written only when it is news."""
     try:
         from sonomill.core import sonokeys

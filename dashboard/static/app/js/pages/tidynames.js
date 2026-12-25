@@ -1,6 +1,6 @@
 // tidynames.js - Library > Tidy names (#/library/names), 18 Dec 2026 (roadmap item 48g step 3).
 // Data and actions: panels\tidy_names.py. Renames the songs the owner brought with them from their tags: a preview first
-// (read only), then "Rename N songs" (asks first, needs the "Songs you already have" switch), and "Undo last rename".
+// (read only), then "Rename N songs" (asks first, needs the "Write tags into songs Sonomill didn't add" switch), and "Undo last rename".
 // Every song keeps its key, so plays, tags and mixes stay; no tag is written.
 import { esc } from '../util.js';
 import { icon } from '../ui/icon.js';
@@ -64,7 +64,7 @@ export function mount(root) {
     const tpl = draft != null ? draft : (p && p.template) || d.default_template;
     const moves = p ? p.counts.move : 0;
     const job = d.running ? `<p class="calm-line">${icon('refresh-cw')}${esc(d.job)}. This page updates by itself.</p>` : '';
-    const off = d.switch ? '' : `<p class="calm-line">${icon('lock')}Renaming is off while "Songs you already have" is off on <a href="#/library">Library > Overview</a>. The preview still works.</p>`;
+    const off = d.switch ? '' : `<p class="calm-line">${icon('lock')}Renaming is off while "Write tags into songs Sonomill didn\'t add" is off on <a href="#/library">Library > Overview</a>. The preview still works.</p>`;
     const log = d.log && d.log.length ? `<details class="lx-gap"><summary>Last run</summary><pre class="logview lx-out">${esc(d.log.join('\n'))}</pre></details>` : '';
     const fields = d.fields.map(f => `{${f}}`).join(' ');
     const intro = `<p class="muted">Sorts the songs you brought with you into folders and file names from their tags. Sonomill's own downloads never move. Each song keeps its plays, tags and mixes, nothing is written into the files, and Undo puts every name back.</p>${off}${job}

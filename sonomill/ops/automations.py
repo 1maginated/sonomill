@@ -11,7 +11,7 @@ A rule has one "when" and one or more "then":
                   smart playlist, or one that a list file fills, is refused
         tag       give the new songs one of the admin's activity tags (activity_tags.tag_songs: the same writer, rules for songs
                   Sonomill didn't add, and way back as the nightly tag job). "Take the tag off" on the page undoes the last time
-        alert     a message to the phone alerts and webhook set in Settings > Services & keys. It names the songs or the job
+        alert     a message to the phone alerts and webhook set in Settings > Services and keys. It names the songs or the job
         job       start the library sync or the backup (scheduler.RUN_NOW), where the built-in scheduler runs the jobs. A rule starts
                   a job at most once an hour, so two rules can't chase each other
 

@@ -1,0 +1,4 @@
+- Dashboard on a phone: long page names such as "Sign-in and security" take two short lines instead of three tall ones.
+- System > Navidrome counts every song Navidrome has, in every format, not only the MP3 files in Sonomill's folder.
+- Listening on a new install says that it fills in once there are plays, instead of "Unavailable" on every card.
+- Messages and checks use the names you see on the pages, and say what to press or run on every kind of install.

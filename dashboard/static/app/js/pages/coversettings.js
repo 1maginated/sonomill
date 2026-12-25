@@ -95,7 +95,7 @@ function cloudHtml(d, draft) {
     ? `<label class="cs-check cs-gap"><input type="checkbox" id="cs-cloudfb" ${draft.ai_cloud_fallback ? 'checked' : ''}> <span><b>Use the cloud service when ComfyUI is down</b><small>ComfyUI stays first whenever it answers.</small></span></label>` : '';
   if (!uses) return fallback;
   return `${fallback}
-    <p class="muted cs-gap">${esc(c.label || 'The cloud service')} gets each cover's thumbnail and a fixed prompt, nothing else. ${c.key_set ? 'Your key is set.' : 'Add your Cloudflare account ID and token in <a href="#/settings/keys">Services &amp; keys</a> first.'} The free allowance resets each day at 00:00 UTC and can change without notice. Sent today: ${esc(c.sent_today || 0)}.${c.stopped ? ` Last stop: ${esc(c.stopped.why)}` : ''}</p>
+    <p class="muted cs-gap">${esc(c.label || 'The cloud service')} gets each cover's thumbnail and a fixed prompt, nothing else. ${c.key_set ? 'Your key is set.' : 'Add your Cloudflare account ID and token in <a href="#/settings/keys">Services and keys</a> first.'} The free allowance resets each day at 00:00 UTC and can change without notice. Sent today: ${esc(c.sent_today || 0)}.${c.stopped ? ` Last stop: ${esc(c.stopped.why)}` : ''}</p>
     <label class="cs-gap" for="cs-cloudday">Most cloud covers a day<input class="inp plain" id="cs-cloudday" type="number" min="0" max="10000" value="${esc(draft.ai_cloud_per_day)}"></label>`;
 }
 

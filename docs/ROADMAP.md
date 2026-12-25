@@ -1027,7 +1027,9 @@ with any check still to run on the server named.
     - 86e. The groups on a phone, and a count beside Requests and Cover review. **Built** 24 Dec (PR #446). (Could)
     - 86g. A new admin lands on the setup guide after signing in, not on their own empty pages (owner's Docker test).
       **Built** 24 Dec (PR #447). (Should)
-    - 86f. A look at all of it in a real browser **[PC]**. (Must)
+    - 86f. A look at all of it in a real browser **[PC]**. (Must) *25 Dec:* every admin page opened in a real browser in the cloud
+      (WebKit, 375 and 1280 px, a new install with three made-up people): no sideways scroll, and the wrong names and words
+      found on the way are fixed. Still to do: the listener page the same way, and the owner's own server with real data **[PC]**.
     Done when a new admin finds restart, a waiting request and the covers to review without searching.
 55. Quality upgrades: when a better copy of a song turns up (higher bitrate or lossless), swap it in and keep its play
     counts, likes and playlists. Done when an upgraded song keeps its history. (Could)

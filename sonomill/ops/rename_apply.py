@@ -8,7 +8,7 @@ Moves the songs that digest/rename-preview.json (sonomill/ops/rename_plan.py) ma
 Library > Tidy names (dashboard/panels/tidy_names.py) runs both, each after the owner says yes.
 
 How a rename runs:
-  * The 48c switch ("Songs you already have", ownership.write_others) must be on: renaming touches files Sonomill
+  * The 48c switch ("Write tags into songs Sonomill didn't add", ownership.write_others) must be on: renaming touches files Sonomill
     didn't add, the same as writing their tags.
   * Each song from the preview is checked again: it must still be where the preview saw it, and nothing may be at its
     new path unless that file moves away in the same run. A song that fails a check stays and is listed as skipped.
@@ -236,7 +236,7 @@ def main(argv=None) -> int:
         print("undo %s: %d songs back where they were, %d skipped" % (res["undo"] or "(nothing to undo)", res["moved"], len(res["skipped"])))
     else:
         if not ownership.write_others():
-            print("Renaming is off: turn on \"Songs you already have\" (Library > Overview) first.")
+            print("Renaming is off: turn on \"Write tags into songs Sonomill didn't add\" (Library > Overview) first.")
             return 2
         try:
             preview = json.loads(Path(rename_plan.OUT_JSON).read_text(encoding="utf-8"))

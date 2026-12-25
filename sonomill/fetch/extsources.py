@@ -39,7 +39,7 @@ link's token is kept out of the tags (only the local sidecar holds the full link
 
 MusicBrainz. 1 request per second per server IP, so every call goes through one limiter shared by every process on this
 machine (a row in an SQLite file, which also caches answers for 30 days). User-Agent "Sonomill/<ver> ( <contact> )" with
-this install's own contact (sonokeys: Settings > Services & keys, SONO_MUSICBRAINZ_CONTACT, or sources.musicbrainz_contact);
+this install's own contact (sonokeys: Settings > Services and keys, SONO_MUSICBRAINZ_CONTACT, or sources.musicbrainz_contact);
 without one, the project page.
 
 Rest of Sonomill. Songs are keyed sc-/bc-/bcp-<id> instead of a YouTube id; is_source_key(), library_rel() and

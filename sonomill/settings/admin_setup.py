@@ -447,7 +447,7 @@ def _check(sid, f, st):
                         else "Your topic is saved. Send a test to see that it reaches your phone.")
     if sid == "contact":
         if f.get("contact") is None:
-            return "unknown", "Can't read Services & keys."
+            return "unknown", "Can't read Services and keys."
         return ("done", "Contact saved.") if f["contact"] else ("todo", "No contact e-mail yet.")
     if sid == "phone":
         return ("done", "A phone app has played a song.") if f.get("phone") else ("todo", "No plays from a phone app yet.")

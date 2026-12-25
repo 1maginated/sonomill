@@ -2,7 +2,7 @@
 problem is repeated, and a button that sends a test message to every alert target.
 
 Choices live in config.json "alerts" (health_alerts.py reads them every run, so a change applies within 10 minutes). The
-addresses themselves (ntfy topic, webhook, check-in) stay in Settings > Services & keys; this panel only says whether each is
+addresses themselves (ntfy topic, webhook, check-in) stay in Settings > Services and keys; this panel only says whether each is
 set and never returns them. Security changes and password reset requests always reach the owner and are not listed here.
 Actions: list; save {changes: {"enabled", "min_level", "repeat_hours", "checks": {key: "off"|"warn"|"bad"|"default"}}};
 test: send one test message now; watch_add {name, host, port, level} and watch_remove {name, host, port}: the other services System,
@@ -167,7 +167,7 @@ def act(action, body, ctx):
         n = H.send(t, "Sonomill: test alert", "If you can read this, Sonomill's alerts reach you.", "ok")
         ctx.log("alerts: test sent to %d target(s)" % n)
         if not n:
-            return 502, {"error": "The test didn't go through. Check the ntfy topic or webhook address in Services & keys."}
+            return 502, {"error": "The test didn't go through. Check the ntfy topic or webhook address in Services and keys."}
         return 200, {"ok": True, "message": "Test sent to %d place%s. It should be on your phone in a few seconds." % (n, "" if n == 1 else "s"),
                      "data": get()["data"]}
     return 400, {"error": "unknown action"}

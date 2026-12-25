@@ -52,7 +52,7 @@ function access(root) {
   root.innerHTML = `<section class="card"><div class="chead"><span class="ico">${icon('shield')}</span><div class="ct"><h3>About this dashboard</h3><div class="sum">Read-only. Nothing secret is shown here.</div></div></div>
     <div class="kvgrid"><span>Viewing from</span><b>${esc(info.viewer || 'unknown')}</b>
     <span>Listening on</span><b class="num">${esc((info.bound || []).join(', ') || 'unknown')}</b>
-    <span>Dashboard version</span><b>${esc(info.version || 'unknown')}</b>
+    <span>Sonomill version</span><b>${esc(info.version || 'unknown')}</b>
     <span>Prompt-box token in this browser</span><b>${token ? 'Saved' : 'Not saved'}</b>
     <span>Who can use this dashboard</span><a class="btn sm" href="#/settings/security">Sign-in and security</a>
     <span>Cover review</span><a class="btn sm" href="#/library/review">Library, Cover review</a></div></section>`;

@@ -2,11 +2,11 @@ r"""sonomill/settings/storage.py, was storage_settings.py (14 Dec 2026, roadmap 
 
   folders  where music, Sonomill's own data and the backups live, with free space. Read only here: moving the music
            folder also means changing Navidrome's own mount, so the path stays in Server config and the guide (and
-           Sonomill never moves files by itself). The backup location itself is in Services & keys; an off-site one is
+           Sonomill never moves files by itself). The backup location itself is in Services and keys; an off-site one is
            shown masked (backup.mask_repo: its kind and last part, never a user name or key).
   guard    the storage guard's floors (diskguard.py, item 20), saved in users.json "storage_guard"
   where    22 Dec 2026 (from the fresh-install test): the backup folder can be picked here too, with this computer's drives to
-           choose from. It is the same setting as Services & keys > Backup location; an online location is still set there.
+           choose from. It is the same setting as Services and keys > Backup location; an online location is still set there.
   backup   what goes in and how many backups are kept (backup.py), saved in config.json "backup". The backup's time is
            the "backup" job in Settings > Schedule.
 

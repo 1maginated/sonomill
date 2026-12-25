@@ -25,7 +25,7 @@ import sonopaths as _sp
 
 def read_key(env=None):
     """Optional Bearer key for an OpenAI-compatible proxy, read from the file the LLM_KEY_FILE env var names (LM Studio needs
-    none; a hosted key set in Admin > Settings > Services & keys is already sent by genre-tagger.py's own http_json)."""
+    none; a hosted key set in Admin > Settings > Services and keys is already sent by genre-tagger.py's own http_json)."""
     kf = (os.environ if env is None else env).get("LLM_KEY_FILE")
     if kf and os.path.exists(kf):
         with open(kf, encoding="utf-8") as f:

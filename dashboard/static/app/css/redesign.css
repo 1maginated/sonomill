@@ -274,7 +274,7 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 .al-lab { font-size: var(--fs-caption); font-weight: 600; color: var(--text-2); }
 .al-short { width: 6em; border: 1px solid var(--line); }
 .al-guide { margin: 0 0 var(--s4); font-size: var(--fs-small); line-height: var(--lh-small); }
-.al-guide summary { cursor: pointer; font-weight: 600; }
+.al-guide > summary { border-top: 0; color: var(--text); }
 .al-steps { margin: var(--s2) 0; padding-left: var(--s5, 20px); display: grid; gap: var(--s2); }
 .al-guide code { overflow-wrap: anywhere; }
 .al-list { list-style: none; margin: 0; padding: 0; }

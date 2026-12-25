@@ -98,7 +98,7 @@ class Panel(unittest.TestCase):
         self.assertIn("more than a day old", P.act("rename", {"confirmed": True}, Ctx())[1]["error"])
         self.preview()
         with mock.patch.object(P, "switch_on", return_value=False):
-            self.assertIn("Songs you already have", P.act("rename", {"confirmed": True}, Ctx())[1]["error"])
+            self.assertIn("Write tags into songs Sonomill didn't add", P.act("rename", {"confirmed": True}, Ctx())[1]["error"])
         self.assertIsNone(P._job["p"])
 
     def test_undo_needs_a_rename_and_asks_first(self):

@@ -6,7 +6,7 @@ is the connection and a command line. Step 2 (19 Dec 2026) is the switch "Get al
 a followed artist has a "Get with Lidarr" button, and the list shows what Lidarr did with it (wanted, downloading, in
 your library). Sonomill's request queue asks for songs, not albums, so nothing there changes.
 
-Settings > Services & keys:
+Settings > Services and keys:
   * "Lidarr address": where Lidarr answers, for example http://localhost:8686 or http://192.168.1.20:8686
   * "Lidarr API key": Lidarr > Settings > General > Security > API Key
 Both stay on this server; the key goes only to that address, in the X-Api-Key header Lidarr asks for.
@@ -50,7 +50,7 @@ def _read_config(path):
 
 
 def configured(keys=None) -> bool:
-    """Both the address and the key are set in Settings > Services & keys."""
+    """Both the address and the key are set in Settings > Services and keys."""
     url, key = keys if keys is not None else settings()
     return bool(url and key)
 
