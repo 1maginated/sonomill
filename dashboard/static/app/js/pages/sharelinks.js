@@ -24,7 +24,7 @@ const rowHtml = (l, i) => `<li class="ls-row" data-ref="${esc(l.ref)}"><div clas
 
 export function linksHtml(d) {
   if (d.error) return `<p class="calm">${icon('triangle-alert')}<span>${esc(d.error)}</span></p>`;
-  if (!d.on) return '<p class="muted">Sharing is off in Navidrome, so nobody can make a link that plays without an account. To switch it on, look for <code>EnableSharing</code> on <a href="#/settings/navidrome">Navidrome</a>: it shows the line to change.</p>';
+  if (!d.on) return '<p class="muted">Sharing is off in Navidrome, so nobody can make a link that plays without an account. To switch it on, go to <a href="#/settings/navidrome">Navidrome</a>, Change Navidrome\'s settings.</p>';
   const foot = '<p class="sx-foot">People make a link in their music app, with Share. It plays without an account until the end of its last day.</p>';
   return (d.links.length ? `<ul class="kx-list ls-list">${d.links.map(rowHtml).join('')}</ul>` : '<p class="muted">Nobody has shared anything.</p>') + foot;
 }

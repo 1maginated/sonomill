@@ -1246,6 +1246,16 @@ if __name__ == "__main__":
             except Exception:
                 log("reset sweep failed: " + traceback.format_exc().splitlines()[-1])
     threading.Thread(target=_reset_sweep, daemon=True).start()
+
+    def _navidrome_way_back():                          # 25 Dec 2026 (roadmap 78m): a change of Navidrome's settings that was cut off
+        from sonomill.settings import ndchange
+        while True:
+            try:
+                ndchange.recover()
+            except Exception:
+                log("navidrome's way back failed: " + traceback.format_exc().splitlines()[-1])
+            time.sleep(600)
+    threading.Thread(target=_navidrome_way_back, daemon=True).start()
     bind = os.environ.get("DASH_HOST", "127.0.0.1")       # 30 Nov 2026: Docker sets 0.0.0.0 (the published port limits access)
     # 1 Dec 2026 (owner: no raw dashboard in public installs): the dashboard has no login of its own, so it no longer binds the
     # Tailscale address by itself. Admins use the listener page's Admin tab. The original server opts back in with

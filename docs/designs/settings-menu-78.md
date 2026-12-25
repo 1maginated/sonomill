@@ -13,7 +13,7 @@ Two rules came with it:
   ([design-system/DESIGN.md](../../design-system/DESIGN.md)), with the current admin theme. Nothing here recolours
   anything or copies an Apple or Google control.
 
-78a to 78i are built: the owner saw the menu on 24 Dec and said yes, and it is the Settings page now.
+78a to 78n are built: the owner saw the menu on 24 Dec and said yes, and it is the Settings page now.
 
 **Checked against:** Sonomill `main` at `57304c7`; Navidrome 0.65.0 (what our Docker file runs) and 0.66.0 (the newest
 tag), read from their source. Nothing was tried against a running Navidrome; each step says what still has to be.
@@ -288,6 +288,13 @@ add to change it by hand. **Needed** is Show plus a warning when the value break
 
 ### Changing a server setting from Sonomill (78m)
 
+Built on 25 Dec as below, with these differences from the plan. All 15 are on one card, Settings > Navidrome > Change Navidrome's
+settings, because each save restarts Navidrome and one card means one restart; the other pages link to it. Before anything is
+written, Sonomill checks that Navidrome answers and that its file holds nothing Navidrome hasn't read yet. A change that is cut
+off (no power, a restarted dashboard) is put back when the dashboard starts. The three that our `docker-compose.yml` sets stay
+there, since what stands there wins, and got a line each in `.env`; the page gives that line. Restarting a Windows or Linux
+service needs rights Sonomill doesn't have, so there the page gives the line as well.
+
 A bad settings file stops Navidrome from starting, and a restart stops everyone's music. So one change works like this:
 
 1. Show the old and new value, who is listening now, and that the music stops for a moment. Ask.
@@ -343,7 +350,7 @@ One pull request each, in this order, from `main` after the one before it is mer
 | **78j** (built 25 Dec, [listener-apps-78j.md](listener-apps-78j.md)) | Listener page > You: my apps and their keys, Jellyfin code, and for the few who use them, sending plays to Last.fm or ListenBrainz. Asks for the password again, as changing it does, since the page keeps no Navidrome session | Linking and unlinking work on a real account **[PC]** |
 | **78k** (built 25 Dec; a real search still has to be tried) | Radio stations, and share links while sharing is on | Add, change and remove work, and sharing stays off by default |
 | **78l** (built 25 Dec; a plugin somebody really uses still has to be tried) | Navidrome's other plugins: on or off, who for, errors | A broken plugin shows its error in Sonomill |
-| **78m** | Change the 15 server settings from Sonomill, as in section 3 | A deliberately bad value is rolled back by itself **[PC]** |
+| **78m** (built 25 Dec; one change on the owner's server is still to be tried) | Change the 15 server settings from Sonomill, as in section 3 | A deliberately bad value is rolled back by itself **[PC]** |
 | **78n** (names built 24 Dec, website pictures 25 Dec; the eight-things check is open) | Get started, docs, screenshots and the website follow the new menu; the eight-things check again | A new admin finishes setup without opening Navidrome, apart from making its first account |
 
 **Good places to stop:** after 78c the menu is fixed. After 78i, an admin hardly needs Navidrome's dashboard. 78j to 78m

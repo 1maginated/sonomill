@@ -1,0 +1,1 @@
+- An admin is no longer signed out of the Admin tab when Navidrome happens to restart while Sonomill checks their rights.
