@@ -35,6 +35,7 @@ on: Library > Overview, "Write tags into songs Sonomill didn't add".
 | ReplayGain and Slowed/Sped Up labels | With the switch on: the same formats, inside Sonomill's library folder (each with a rollback: `replaygain-scan.py --rollback`, `tempo_tags.py --undo`) |
 | Daily mixes and the taste layer | Yes, for MP3, FLAC, Ogg, Opus and M4A inside Sonomill's library folder, from the tags they already have. Each song is known by its place in the folder, so two files called `01 Intro.flac` stay two songs |
 | File check, Recognise and Tidy names (the Library page) | Yes: duplicates, broken files, missing covers and genres, songs with no title, and file names. Each change asks first |
+| Better copies by themselves (Library > File check, off by default) | Your files are only read: your album's version of a song is copied into the place of the YouTube copy Sonomill added before |
 | Square covers | No: only songs Sonomill added get the cover treatment |
 
 ## Setting it up

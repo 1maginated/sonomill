@@ -183,7 +183,7 @@ export function mount(root) {
     const job = d.running ? `<p class="calm-line">${icon('refresh-cw')}Scanning the library. This page updates by itself.</p>` : '';
     const log = d.log && d.log.length ? `<details class="lx-gap"><summary>Scan log</summary><pre class="logview lx-out">${esc(d.log.join('\n'))}</pre></details>` : '';
     const intro = `<p class="muted">Copies, broken files and songs missing a cover or a genre. Scan now only reads your music.${at} Ignore hides an item until you show it again. For copies, pick the one to keep; the page asks before anything moves.</p>
-      ${job}<div class="lx-btns"><button type="button" class="btn pri" data-scan ${d.running ? 'disabled' : ''}>Scan now</button></div>${log}`;
+      ${job}<div class="lx-btns"><button type="button" class="btn pri" data-scan ${d.running ? 'disabled' : ''}>Scan now</button><button type="button" class="btn" data-to-better>Better copies by themselves</button></div>${log}`;
     // 22 Dec 2026 (live test of beta 43): the last scan can be older than what this page can offer
     const old = d.scanned && d.old_scan && !d.running
       ? `<p class="calm-line lx-gap">${icon('info')}The last scan is from an older Sonomill. Press Scan now, and this page can also offer the better copy of a song you have twice.</p>` : '';
@@ -234,6 +234,8 @@ export function mount(root) {
   function wire() {
     const scan = root.querySelector('[data-scan]');
     if (scan) scan.addEventListener('click', () => run(scan, 'scan', {}));
+    const to = root.querySelector('[data-to-better]');      // its card is under the lists, which can be long (roadmap 55 step 3)
+    if (to) to.addEventListener('click', () => { const c = document.getElementById('sx-bc'); if (c) { c.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); c.querySelector('#bc-on')?.focus({ preventScroll: true }); } });
     root.querySelectorAll('[data-ignore]').forEach(b => b.addEventListener('click', () => run(b, 'ignore', { id: b.dataset.ignore })));
     root.querySelectorAll('[data-unignore]').forEach(b => b.addEventListener('click', () => run(b, 'unignore', { id: b.dataset.unignore })));
     root.querySelectorAll('[data-redl]').forEach(b => b.addEventListener('click', () => run(b, 'redownload', { id: b.dataset.redl })));

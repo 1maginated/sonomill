@@ -92,6 +92,9 @@ $extraFail = 0
   # 19 Dec 2026 (roadmap 53 step 2): new releases from followed artists (Library > Following). Reads MusicBrainz only, a
   # second per artist; does nothing while no one is followed. Run as a module from the app folder.
   $null = Invoke-Extra 'follow' '-m' 180 'sonomill.ops.follow check'
+  # 25 Dec 2026 (roadmap 55 step 3): better copies by themselves. Ends at once while its switch (Library > File check) is off. Before
+  # ReplayGain, so the new files' loudness is measured in the same night; not part of the exit code.
+  $null = Invoke-Extra 'better-copies' '-m' 900 'sonomill.ops.better_night'
   # Added 24 Oct: ReplayGain for songs that arrived since the last run (writes REPLAYGAIN tags into new mp3 files), plus the repair pass
   # for silent or unreadable songs (repair-bad-audio.py: fresh download, up to 3 tries on different nights; the old file is kept in
   # D:\Music\bad-audio-quarantine). A song that stays bad is marked gave_up in replaygain-bad.json and logged.

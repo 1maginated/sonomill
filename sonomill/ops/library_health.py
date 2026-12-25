@@ -334,22 +334,34 @@ def markdown(rep, limit=200) -> str:
     return "\n".join(out)
 
 
-def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--print", action="store_true", help="print the summary too")
-    a = ap.parse_args(argv)
-    lib, main_dir, digest, nav = _paths()
-    bad = _load_json(nav / "replaygain-bad.json", {})
-    ignore = _load_json(digest / "library-health-ignore.json", {}).get("ids", [])
-    from sonomill.ops import better_copy
-    rep = scan(lib, main_dir, bad=bad if isinstance(bad, dict) else {}, ignore=ignore,
-               swapped=better_copy.swapped_pairs(digest))
+def save(rep, digest) -> str:
+    """Write the report (library-health.json and .md). -> the .md text."""
+    digest = Path(digest)
     digest.mkdir(parents=True, exist_ok=True)
     tmp = digest / "library-health.json.tmp"
     tmp.write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
     replace_retry(tmp, digest / "library-health.json")
     md = markdown(rep)
     (digest / "library-health.md").write_text(md, encoding="utf-8")
+    return md
+
+
+def run() -> tuple:
+    """Scan this server's library and save the report. -> (report, .md text)"""
+    lib, main_dir, digest, nav = _paths()
+    bad = _load_json(nav / "replaygain-bad.json", {})
+    ignore = _load_json(digest / "library-health-ignore.json", {}).get("ids", [])
+    from sonomill.ops import better_copy
+    rep = scan(lib, main_dir, bad=bad if isinstance(bad, dict) else {}, ignore=ignore,
+               swapped=better_copy.swapped_pairs(digest))
+    return rep, save(rep, digest)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--print", action="store_true", help="print the summary too")
+    a = ap.parse_args(argv)
+    _rep, md = run()
     if a.print:
         print("\n".join(md.splitlines()[:3]))
     return 0
