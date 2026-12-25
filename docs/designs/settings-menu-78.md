@@ -177,6 +177,7 @@ Found by checking each key in `config.example.json` against the dashboard's pane
 | `sources.soundcloud_allow_streams`, `sources.bandcamp_allow_streams`, `sources.youtube_fallback`, `sources.musicbrainz_match`, `sources.auto_promote`, `sources.auto_promote_hours`, `sources.quarantine`, `sources.promote_to`, `sources.bandcampsync`, `clean_tags` | Music sources > Advanced |
 | `mixes.auto_genre_mixes`, `video_mixes.default`, `taste.enabled`, `taste.rotation_playlist` | Mixes and Discovery |
 | `discovery.similar_artists`, `sources.soundcloud_discovery`, `sources.bandcamp_discovery`, `sources.discovery_youtube_mix` | Mixes and Discovery > Where Discovery looks |
+| `discovery.listening_test` | Mixes and Discovery > Listening test |
 | `taste.recommend_weight`, `taste.radio_weight` | Mixes and Discovery, one choice: Familiar, Balanced or Adventurous |
 | `taste.short_half_life_days`, `taste.long_half_life_days`, `taste.short_weight`, `taste.cluster_similarity`, `taste.new_track_similarity` | No screen. Tuning values; they stay in the configuration file |
 | `players.*` (switches for particular player apps) | Mixes and Discovery > Advanced: only the ones that still matter with the plugin connected |

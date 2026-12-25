@@ -909,7 +909,7 @@ def download_previews(cands, work: Path, deadline: float) -> Dict[str, Path]:
         return dict(r for r in ex.map(one, cands) if r)
 
 
-def listen_scores(cands, seeds, groups=None):
+def listen_scores(cands, seeds, groups=None, budget_s=LISTEN_BUDGET_S):
     """Step 2: ({video id: sound score}, note, {model: {video id: raw vector}}). Each candidate's preview is fingerprinted with
     the library's models and settings (embed-songs.py --clips, model Python) and compared with the listener's seed songs the way
     radio.py compares library songs (CLAP/MERT blend, centred on the library mean, seed-weighted cosine), taste by taste: the
@@ -934,7 +934,7 @@ def listen_scores(cands, seeds, groups=None):
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True, exist_ok=True)
     try:
-        clips = download_previews(cands, work, t0 + LISTEN_BUDGET_S * 0.6)
+        clips = download_previews(cands, work, t0 + budget_s * 0.6)
         if len(clips) < max(3, len(cands) // 2):
             return {}, f"sound check off: only {len(clips)} of {len(cands)} previews downloaded", {}
         listf, vecf = work / "clips.json", work / "vectors.npz"
@@ -947,9 +947,9 @@ def listen_scores(cands, seeds, groups=None):
         except Exception as e:
             room = f"room check failed ({e!r})"
         room = f" ({room})" if room else ""
-        left = int(t0 + LISTEN_BUDGET_S - time.time())
+        left = int(t0 + budget_s - time.time())
         if left < 30:
-            return {}, f"sound check off: previews used the {LISTEN_BUDGET_S} s budget{room}", {}
+            return {}, f"sound check off: previews used the {budget_s} s budget{room}", {}
         import subprocess
         try:
             from sonomill import audio
@@ -958,7 +958,7 @@ def listen_scores(cands, seeds, groups=None):
                 cmd = [sys.executable, "-m", SOUND_DATA, "clips", "--clips", str(listf), "--out", str(vecf)]
             r = subprocess.run(cmd, cwd=str(BASE_DIR), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=left)
         except subprocess.TimeoutExpired:
-            return {}, f"sound check off: fingerprints ran past the {LISTEN_BUDGET_S} s budget{room}", {}
+            return {}, f"sound check off: fingerprints ran past the {budget_s} s budget{room}", {}
         if r.returncode != 0 or not vecf.exists():
             return {}, "sound check off: " + ytdlp_reason((r.stdout or "") + "\n" + (r.stderr or "")) + room, {}
         z = np.load(vecf, allow_pickle=False)

@@ -482,3 +482,40 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 .pa-more .lx-btns { margin-top: 0; }
 .pa-other > div { padding-bottom: var(--s4); }
 @media (max-width: 767px) { .pa-pick { flex: 1 1 100%; } }
+
+/* 25 Dec 2026, roadmap 79b: Settings > Blind listening test (pages/listeningtest.js) */
+.lt .sx-body > p { max-width: 68ch; }
+.lt-list, .lt-steps { max-width: 68ch; margin: var(--s3) 0; padding-left: var(--s5); list-style: disc outside; }
+.lt-steps { list-style-type: decimal; font-variant-numeric: tabular-nums; }
+.lt-list li, .lt-steps li { margin-top: var(--s2); }
+.lt-drop { position: relative; display: flex; align-items: center; justify-content: center; min-height: 88px; margin: var(--s4) 0 var(--s2); padding: var(--s4); border: 1px dashed var(--line-strong); border-radius: var(--r-tile); text-align: center; cursor: pointer; }
+.lt-drop:hover, .lt-drop.on { background: var(--surface-2); }
+.lt-drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.lt-drop:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.lt-drop .i { width: 16px; height: 16px; margin-right: var(--s2); vertical-align: -3px; }
+.lt-said { display: grid; gap: var(--s2); margin: var(--s3) 0; }
+.lt-seeds { list-style: none; margin: var(--s3) 0; padding: 0; }
+.lt-seeds li { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 44px; border-top: 1px solid var(--line); }
+.lt-seeds a { min-width: 0; padding: var(--s2) 0; overflow-wrap: anywhere; }
+.lt-st { display: flex; flex: none; align-items: center; gap: var(--s1); font-size: var(--fs-small); color: var(--text-2); }
+.lt-st .i { width: 16px; height: 16px; }
+.lt-job { max-width: 520px; }
+/* the player says nothing about the song: a clock, a place in it, and the question */
+.lt-play { display: flex; flex-direction: column; align-items: center; gap: var(--s5); max-width: 520px; margin: var(--s5) auto; text-align: center; }
+.lt-left { color: var(--text-2); font-size: var(--fs-small); }
+.lt-clock { display: block; font-family: var(--display); font-weight: 600; font-size: var(--fs-feature); line-height: var(--lh-feature); color: var(--text); font-variant-numeric: tabular-nums; }
+.lt-ctl { display: flex; align-items: center; gap: var(--s3); width: 100%; }
+.lt-ctl .btn { flex: none; min-width: 96px; min-height: var(--hit); }
+.lt-seek { flex: 1; min-width: 0; }
+.lt-seek input { width: 100%; height: var(--hit); margin: 0; accent-color: var(--ink); cursor: pointer; }
+.lt-at { flex: none; min-width: 4ch; font-size: var(--fs-small); color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; }
+.lt-q { width: 100%; }
+.lt-q:focus { outline: none; }
+.lt-q h4, .lt-verdict { margin: 0 0 var(--s3); font-size: var(--fs-section); line-height: var(--lh-section); font-weight: 700; }
+.lt-two { display: flex; gap: var(--s3); }
+.lt-two .btn { flex: 1 1 0; min-width: 0; justify-content: center; min-height: 52px; font-size: var(--fs-lead); }
+.lt-under { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s3); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.lt-bars { max-width: 620px; margin: var(--s4) 0; }
+.lt-bars .bar { grid-template-columns: 96px 1fr auto; }
+.lt-bars .v { white-space: nowrap; }
+@media (pointer: coarse), (max-width: 767px) { .lt .btn { min-height: 44px; } .lt-ctl { flex-wrap: wrap; justify-content: center; } .lt-seek { order: 3; flex: 1 1 100%; } }

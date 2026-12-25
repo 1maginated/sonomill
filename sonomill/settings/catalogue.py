@@ -220,6 +220,7 @@ _at("settings/mixes",
     ("sources.bandcamp_discovery", "Discovery looks on Bandcamp", "#mx-sources-bandcamp_discovery", "new songs recommendations releases"),
     ("sources.discovery_youtube_mix", "Discovery looks on YouTube for SoundCloud and Bandcamp songs", "#mx-sources-discovery_youtube_mix", "new songs recommendations mix"),
     ("discovery.similar_artists", "Discovery asks for similar artists", "#mx-discovery-similar_artists", "new songs recommendations deezer"),
+    ("discovery.listening_test", "Blind listening test", "#mx-discovery-listening_test", "youtube mix compare new songs experiment"),
     ("players.plugin_events", "Listen to the Navidrome plugin", "#mx-players-plugin_events", "count plays scrobble bridge skips"),
     ("players.nowplaying_poll", "Ask Navidrome what is playing", "#mx-players-nowplaying_poll", "count plays now playing scrobble phone app player"),
     ("players.player_label", "Name of the phone app", "#mx-players-player_label", "player label"))

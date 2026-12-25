@@ -35,7 +35,7 @@ SCREEN_ROW = {
     "settings/covers": "covers", "settings/lyrics": "lyrics", "settings/worker": "ai", "settings/schedule": "system", "settings/storage": "storage",
     "settings/connect": "connections", "settings/alerts": "notifications", "settings/keys": "services", "settings/updates": "system",
     "settings/startup": "system", "settings/server": "system", "settings/navidrome": "navidrome", "settings/models": "ai", "settings/config": "appearance",
-    "settings/setup": "system", "settings/library": "library", "settings/sources": "sources", "settings/mixes": "mixes", "settings/people": "people", "settings/security": "security", "listeners/people": "people", "listeners/add": "people",
+    "settings/setup": "system", "settings/library": "library", "settings/sources": "sources", "settings/mixes": "mixes", "settings/listeningtest": "mixes", "settings/people": "people", "settings/security": "security", "listeners/people": "people", "listeners/add": "people",
     "listeners/collections": "people", "library/tagging": "mixes", "library/names": "library",
     "library/follow": "sources", "library/tags": "mixes", "library/playlist": "mixes", "system/machines": "system", "system/backups": "storage",
     "system/ask": "ai", "settings/access": "system", "settings/modules": "system", "library/health": "library",

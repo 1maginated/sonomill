@@ -1115,6 +1115,12 @@ class Handler(BaseHTTPRequestHandler):
                     size = 512
                 data = CAR.thumb((q.get("id") or [""])[0], (q.get("v") or [""])[0], size)
                 return self._send(200, data, "image/jpeg") if data else self._send(404, {"error": "no such picture"})
+            if path == "/api/listening-test/song":        # 25 Dec 2026 (roadmap 79b): one song of the blind test, by its made-up name
+                if not (self._is_local() or self._is_tailnet()):
+                    return self._send(403, {"error": "The listening test only opens from this PC, your Tailscale devices or the Admin tab."})
+                from sonomill.discovery import listening_test as LT
+                song = LT.song_file((q.get("song") or [""])[0])
+                return self._send(200, song.read_bytes(), "audio/mpeg") if song else self._send(404, {"error": "no such song"})
             if path == "/cover-audit":
                 if not self._is_loopback():
                     return self._send(403, {"error": "The library cover audit is local to the server."})

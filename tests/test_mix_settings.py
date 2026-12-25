@@ -189,7 +189,7 @@ class PlainFields(Case):
 
 @unittest.skipUnless(shutil.which("node"), "Node is not installed")
 class Page(Case):
-    CARDS = ["daily", "taste", "discovery", "plays"]
+    CARDS = ["daily", "taste", "discovery", "test", "plays"]
 
     def cards(self, d):
         code = ("globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }; globalThis.location = { hash: '' };"
