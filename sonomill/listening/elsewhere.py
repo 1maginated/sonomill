@@ -23,7 +23,6 @@ times in a row on Spotify is still four plays. The same song means the same word
 Standard library only, no web request.
 """
 import sonomill.listening  # noqa: F401,E402  (puts the app folder on the import path)
-import json
 import re
 import threading
 import time

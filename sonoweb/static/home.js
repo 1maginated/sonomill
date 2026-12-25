@@ -676,6 +676,7 @@
     })();
     return busy;
   };
+  window.loadHome.stale = () => { at = 0; };             // the plays that count changed (taste.js): Home asks again when it is opened next
   // app.js may have opened Home before this file finished loading: draw it now in that case
   for (const id of ["#home", "#mixes", "#you"]) { const sec = q(id); if (sec && !sec.hidden) { window.loadHome(); break; } }
 })();

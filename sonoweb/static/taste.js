@@ -231,9 +231,10 @@
       <p class="small muted">Removing one deletes everything Sonomill has from it, here and in your look back.</p>`;
   }
 
+  const changed = () => { if (window.loadHome && window.loadHome.stale) window.loadHome.stale(); };
   async function act(el, body, btn) {
     if (btn) btn.disabled = true;
-    try { const d = await req(body); paint(el, d); return d; }
+    try { const d = await req(body); paint(el, d); changed(); return d; }
     catch (x) { say(x.message); if (x.status === 401 && typeof show === "function") show("login"); }
     finally { if (btn && btn.isConnected) btn.disabled = false; }
     return null;
@@ -281,7 +282,7 @@
           label.textContent = "Reading it on your device...";
           try {
             const d = await upload(inp.dataset.file, [...inp.files]), got = d.sources.find((x) => x.id === inp.dataset.file);
-            paint(el, d); say(`Added. ${plays(got && got.plays ? got.plays.plays : 0)} in total.`);
+            paint(el, d); changed(); say(`Added. ${plays(got && got.plays ? got.plays.plays : 0)} in total.`);
           }
           catch (x) { say(x.message); if (x.status === 401 && typeof show === "function") show("login"); }
           finally { if (inp.isConnected) { inp.disabled = false; inp.value = ""; label.textContent = was; } }
