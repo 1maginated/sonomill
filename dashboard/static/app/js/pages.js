@@ -117,7 +117,7 @@ const SHOWN = {
   updates: ['#/settings/updates', 'Settings, Updates'],
   startup: ['#/settings/startup', 'Settings, Startup'],
   bridge: ['#/settings/navidrome', 'Settings, Navidrome'],
-  navidrome_settings: ['#/settings/navidrome', 'Settings, Navidrome'],
+  navidrome_settings: ['#/settings/navidrome', 'Settings, Navidrome'], nd_plugins: ['#/settings/navidrome', 'Settings, Navidrome'],
   setup: ['#/settings/setup', 'Settings, Get started'],
   settings_menu: ['#/settings', 'Settings'],
   music_sources: ['#/settings/sources', 'Settings, Music sources'],

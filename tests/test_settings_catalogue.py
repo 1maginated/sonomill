@@ -25,7 +25,7 @@ JS = ROOT / "dashboard" / "static" / "app" / "js"
 FILES = {"settings/covers": "coversettings", "settings/lyrics": "lyricssettings", "settings/worker": "workersettings",
          "settings/schedule": "schedulesettings automations", "settings/storage": "storagesettings", "settings/connect": "exposuresettings exposureform",
          "settings/alerts": "alertsettings", "settings/keys": "keys", "settings/updates": "updatesettings", "settings/startup": "startupsettings",
-         "settings/server": "serverconfig", "settings/navidrome": "bridgesettings navidromesettings", "settings/models": "modelsettings settingfields", "settings/config": "settings",
+         "settings/server": "serverconfig", "settings/navidrome": "bridgesettings navidromesettings otherplugins", "settings/models": "modelsettings settingfields", "settings/config": "settings",
          "settings/setup": "setupguide", "settings/sources": "sourcesettings settingfields", "settings/library": "librarysettings", "settings/mixes": "mixsettings settingfields", "settings/listeningtest": "listeningtest", "listeners/people": "listeners personaccount", "listeners/add": "listeners", "settings/people": "peoplesettings",
          "listeners/collections": "collections", "settings/security": "securitysettings exposureform", "library/tagging": "library tempotags",
          "library/names": "tidynames", "library/follow": "following", "library/tags": "activitytags", "library/playlist": "playlistbox",
