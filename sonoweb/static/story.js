@@ -198,6 +198,25 @@
 
     const waffle = (B, X, Y, c, lit, from_, g) => { for (let i = 0; i < 100; i++) g[from_ + i] = { x: X + (i % 10 + .5) * c, y: Y + (9 - ((i / 10) | 0) + .5) * c, w: c * .8, h: c * .8, a: i < lit ? 1 : .15, k: i < lit ? 1 : 0 }; };
     const sh = d.shifts, up = sh && (sh.more.find((s) => s.what === "genre") || sh.more[0]), down = sh && up && (sh.less.find((s) => s.what === up.what) || sh.less[0]), one = d.genres[0];
+    // where it was played, once plays from elsewhere are in (roadmap 83c): one row a place, its marks out of a hundred
+    const pl = d.places && d.places[1].plays >= .03 * d.plays ? d.places.slice(0, 4).map((p) => ({ name: p.id === "sonomill" ? "My music apps" : p.place, share: p.plays / d.plays })) : null;
+    if (pl) add("places", "vivid", at(7), {
+      save: true,
+      words: (me) => {
+        const mine = me_(me, "your music apps", "my music apps"), nm = (p) => (p.name === "My music apps" ? mine : p.name === "Other apps" ? "other apps" : p.name), big = nm(pl[0]);
+        return { lead: `${me_(me, "You", "I")} played most ${/ apps$/.test(big) ? "in" : "on"}`, title: big[0].toUpperCase() + big.slice(1),
+          sub: `${pct(pl[0].share)} of the plays. ${and(pl.slice(1).map((p, i_) => { const t = i_ ? nm(p) : nm(p)[0].toUpperCase() + nm(p).slice(1); return `${t}${i_ ? "" : " had"} ${pct(p.share)}`; }))}.` };
+      },
+      scene: (B, R) => {
+        // rows of fifty marks, two deep; the biggest place fills its rows, the others keep the same scale
+        const m = pl.length, name = 26 * R.u, H_ = Math.min(B.h / m, 118 * R.u), Y = B.y + (B.h - H_ * m) / 2, w = { x: B.x + B.w * .88, y: B.y + B.h * .12, R: Math.min(B.w, B.h) * .42 }, g = gone(R, w);
+        const top_ = pl[0].share, cols = 25, cw = Math.min(B.w, 620 * R.u) / cols, X = B.x + (B.w - cw * cols) / 2, rowH = Math.min((H_ - name - 16 * R.u) / 2, cw * 1.5);
+        let k = 0;
+        pl.forEach((p, r) => { const lit = Math.max(1, Math.round(50 * p.share / top_)); for (let i = 0; i < lit && k < n; i++) g[k++] = { x: X + (Math.floor(i / 2) + .5) * cw, y: Y + r * H_ + name + (i % 2 + .5) * rowH, w: cw * .74, h: rowH * .78, a: r ? .5 : 1, k: r ? 0 : 1 }; });
+        return { wheel: w, grains: g, tiles: [], labels: pl.flatMap((p, r) => [{ t: p.name === "My music apps" ? "Music apps" : p.name, x: X, y: Y + r * H_ + 16 * R.u, size: 15 * R.u, w: cw * cols * .7 }, { t: pct(p.share), x: X + cw * cols, y: Y + r * H_ + 17 * R.u, size: 20 * R.u, face: "Oswald", align: "right" }]) };
+      },
+    });
+
     if (up) add("changed", "deep", at(6), {
       save: true,
       words: (me) => ({ lead: me_(me, "What changed in your music", "What changed in my music"), title: `More ${up.name}`, sub: down ? `${down.name} went the other way, from ${pct(down.before)} to ${pct(down.after)}.` : "" }),
@@ -259,7 +278,7 @@
         const gap = 10 * R.u, s = Math.min((B.h - gap * (five.length - 1)) / five.length, 92 * R.u), W = Math.min(B.w, 520 * R.u), X = B.x + (R.port ? 0 : (B.w - W) / 2), Y = B.y + (B.h - s * five.length - gap * (five.length - 1)) / 2, w = { x: B.x + B.w * .86, y: B.y + B.h * .16, R: Math.min(B.w, B.h) * .42 };
         const tx = X + s + 16 * R.u, room = W - s - 16 * R.u;
         return { wheel: w, grains: gone(R, w), tiles: five.map((t, i) => t.cover && { c: t.cover, s, x: X + s / 2, y: Y + i * (s + gap) + s / 2, r: 0 }).filter(Boolean),
-          labels: five.flatMap((t, i) => { const y = Y + i * (s + gap) + s / 2; return [{ t: t.title, x: tx, y: y - 1 * R.u, size: 21 * R.u, face: "Oswald", w: room }, { t: `${t.artist ? t.artist + ", " : ""}${plural(t.plays, "play")}`, x: tx, y: y + 19 * R.u, size: 13.5 * R.u, w: room, soft: true }]; }) };
+          labels: five.flatMap((t, i) => { const y = Y + i * (s + gap) + s / 2; return [...(t.cover ? [] : [{ t: String(i + 1), x: X + s / 2, y: y + s * .2, size: s * .56, face: "Oswald", align: "center", soft: true }]), { t: t.title, x: tx, y: y - 1 * R.u, size: 21 * R.u, face: "Oswald", w: room }, { t: `${t.artist ? t.artist + ", " : ""}${plural(t.plays, "play")}`, x: tx, y: y + 19 * R.u, size: 13.5 * R.u, w: room, soft: true }]; }) };
       },
     });
     return out;
