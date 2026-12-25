@@ -3,12 +3,12 @@
 The pictures in `site/img/` are the real dashboard and listener page drawn with demo data (no one's listening history or
 server details reach the website). The listener page shows real, freely licensed releases and their covers.
 
-1. `python covers.py` (makes `covers/`, needs Pillow)
-2. Dashboard: start `DASH_PORT=4599 python dashboard/server.py`, then `node dashboard.cjs light dashboard.png`
-3. Listener page (needs the covers from `real_covers.py`): `node listener.cjs home dark home.png` and `node listener.cjs find dark find.png`
-4. Convert to WebP (1600 px wide for the dashboard, 660 px for phones) into `site/img/`.
-
-Needs Node with Playwright. Owner-only areas (Photos, Project, To do) are hidden, as on a public install's Admin tab.
+1. From the repo root: `python design-system/scripts/site-screens/demo.py`. It serves both real pages with demo data and
+   needs nothing but Python, so any browser can take the pictures.
+2. `/dash/` in a window of 1440 by 900, light: `dashboard-today.webp`, 1600 by 1000.
+3. `/phone`, the top left 390 by 780, dark: `listener-home.webp`; then Find, a search for "dream": `listener-find.webp`. Both 660 by 1320.
+   Take them at double density, or the text is soft.
+4. `python design-system/scripts/readme-banner/banner.py` draws the README banner from the three.
 
 ## Mockup covers
 
