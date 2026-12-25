@@ -167,6 +167,13 @@ class Cards(unittest.TestCase):
             L.keep(d / k, sorted(plays), s, {} if k == "bare" else {v: "nd-" + v for v in s}, now=ts(date(y, 12, 31) + timedelta(days=1) if k == "leap" else date(y, 12, 25), 3, 30))
             P = L.Plays(L.read(d / k))
             views.append({"look": L.look(P, pid), "story": L.story(P, pid)})
+        # a year whose most played songs came from Spotify (roadmap 83c): no covers, no genres, and a card for the places
+        kept = L.read(d / "year")
+        kept["songs"].update({"~x": {"title": "Not Here", "artist": "Far", "seconds": 190, "genres": [], "away": True}})
+        more = [[int(t) + 9000, "~x"] for t, _ in year]
+        P = L.Plays(dict(kept, plays=sorted(kept["plays"] + more), where={(t, v): "spotify" for t, v in more}))
+        views.append({"look": L.look(P, "2026"), "story": L.story(P, "2026")})
+        cases["away"] = None
         cls.views = dict(zip(cases, views))
         r = subprocess.run(["node", "-e", cls.JS], capture_output=True, text=True, encoding="utf-8", timeout=90,
                            env=dict(os.environ, PAGE=str(ST / "story.js"), VIEWS=json.dumps(views), LC_ALL="en_US.UTF-8"))
@@ -210,6 +217,14 @@ class Cards(unittest.TestCase):
         self.assertEqual(w["open"][0]["title"], "Your 2026")
         self.assertEqual(w["song"][0]["title"], "Song a")
         self.assertIn("360 plays on 180 days", w["song"][0]["sub"])
+
+    def test_where_it_was_played(self):
+        self.assertNotIn("places", self.cards["year"]["keys"])                              # all in the music apps: nothing to tell
+        c = self.cards["away"]
+        self.assertIn("places", c["keys"])
+        self.assertIn("50% of the plays.", c["words"]["places"][0]["sub"])
+        self.assertEqual(c["lit"]["places"], 50)
+        self.assertNotIn("guess", c["keys"])                                                 # a song without a cover can't be guessed from one
 
     def test_words_can_be_read_on_every_ground(self):
         self.assertEqual(self.low, [])
