@@ -407,6 +407,7 @@ class Panel(Case):
 
     def test_the_song_route_is_not_for_other_devices(self):
         import server as dash
+        dash.LOG = dash.Path(dash.os.devnull)
         for who, code in ((("192.168.1.9", 5), 403), (("100.70.1.2", 5), 403)):
             h = dash.Handler.__new__(dash.Handler)
             h.path, h.headers, h.client_address, h.command = "/api/listening-test/song?song=" + "a" * 16, {"Host": "10.0.0.2:4640"}, who, "GET"
