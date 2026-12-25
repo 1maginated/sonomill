@@ -1055,6 +1055,8 @@ with any check still to run on the server named.
     artists by hand, lists their releases and gets them, but only on the admin side and with no playlist. Needed: the
     artists come from each listener's own plays, a limit on songs and storage, and a rule for when old ones leave. It
     needs no player of our own. Done when a new song by an artist a listener plays shows up there by itself. (Should)
+    **Built** 25 Dec (docs/designs/release-radar-82.md, `sonoweb/radar.py`). Left: one night on the real server **[PC]**, since
+    YouTube Music can't be reached from where it was built.
 83. Wrapped (owner, 23 Dec 2026: "our own version", with trends "even deeper"; after 0.4.0). Each listener's own look back
     at their year, maybe every six months too, and a smaller one each month. It builds on the "so far" month card on the
     listener page's Home, which already counts plays, time, new songs, comebacks and the artist who climbed most. Needed:

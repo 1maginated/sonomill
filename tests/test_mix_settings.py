@@ -97,7 +97,7 @@ class TheJobsAgree(Case):
         old, new = S.values(), {}
         for k, v in old.items():
             new[k] = (not v if isinstance(v, bool) else {"mixes.auto_genre_mixes": "3", "video_mixes.default": "never", S.CLOSENESS: "familiar",
-                                                         "players.player_label": "Symfonium"}[k])
+                                                         "players.player_label": "Symfonium"}.get(k, 7))       # 7: Release Radar's numbers
         code, got = self.save(new)
         self.assertEqual(code, 200)
         self.assertEqual(self.jobs(), {k: new[k] for k in self.jobs()})
@@ -168,7 +168,7 @@ class Saving(Case):
                                                                             "sonomill/discovery/neighbours.py"))
         for f in S.SETTINGS.all.values():
             if f.env:
-                self.assertTrue(f.env in src or f.env.startswith(("SONO_SOURCES_", "SONO_PLAYERS_")), f.env)
+                self.assertTrue(f.env in src or f.env.startswith(("SONO_SOURCES_", "SONO_PLAYERS_", "SONO_REQ_")), f.env)
 
     def test_search_says_the_choice_in_words(self):
         said = {e["key"]: e["value"] for e in C.entries()}
@@ -189,7 +189,7 @@ class PlainFields(Case):
 
 @unittest.skipUnless(shutil.which("node"), "Node is not installed")
 class Page(Case):
-    CARDS = ["daily", "taste", "discovery", "test", "plays"]
+    CARDS = ["daily", "taste", "discovery", "radar", "test", "plays"]
 
     def cards(self, d):
         code = ("globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }; globalThis.location = { hash: '' };"

@@ -1,0 +1,528 @@
+r"""Release Radar (roadmap 82, 25 Dec 2026): new songs by the artists each listener plays, sonoweb/radar.py.
+YouTube Music, MusicBrainz, Navidrome's database and the downloads are stand-ins; the request queue and the files are real.
+    python -m unittest tests.test_release_radar -v
+"""
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+import unittest
+from datetime import date, timedelta
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import sonopaths  # noqa: E402
+from sonomill.accounts import library as mirror  # noqa: E402
+from sonomill.core import ndread, users  # noqa: E402
+from sonomill.fetch import sources  # noqa: E402
+from sonomill.listening import taste  # noqa: E402
+from sonomill.settings import admin_setup, mixes  # noqa: E402
+from sonoweb import catalog, mydash, radar, reqqueue, settings as S  # noqa: E402
+from tests.test_sonoweb import USER, Temp  # noqa: E402
+
+DAY = 86400
+QUIET = lambda *a, **k: None  # noqa: E731
+
+
+def vid(s):
+    return (s + "00000000000")[:11]
+
+
+def song(sid, artist, title, dur=200.0):
+    return {"nd_id": "nd-" + sid, "sid": sid, "artist": artist, "title": title, "duration": dur, "genres": [], "plays": 1}
+
+
+def ago(days, now=None):
+    return (date.fromtimestamp(now or time.time()) - timedelta(days=days)).isoformat()
+
+
+def track(v, title, artist="Nova", secs=200):
+    return {"videoId": v, "title": title, "artists": [{"name": artist, "id": "UCnova"}], "duration_seconds": secs, "isAvailable": True}
+
+
+class FakeYT:
+    """YouTube Music as ytmusicapi answers: artist pages, albums, one song's publish day, and who made a song."""
+
+    def __init__(self):
+        self.made, self.pages, self.albums, self.days, self.found, self.calls = {}, {}, {}, {}, [], []
+
+    def get_watch_playlist(self, videoId, limit):
+        self.calls.append(("watch", videoId))
+        return {"tracks": [{"videoId": videoId, "artists": self.made[videoId]}]} if videoId in self.made else {"tracks": []}
+
+    def get_artist(self, cid):
+        self.calls.append(("artist", cid))
+        return self.pages[cid]
+
+    def get_album(self, rid):
+        self.calls.append(("album", rid))
+        return self.albums[rid]
+
+    def get_song(self, v):
+        d = self.days.get(v)
+        return {"microformat": {"microformatDataRenderer": {"publishDate": d + "T00:00:00-07:00"}}} if d else {}
+
+    def search(self, q, filter, limit):
+        self.calls.append(("search", q))
+        return self.found
+
+    def release(self, cid, rid, title, days_ago, tracks, kind="singles", year=None):
+        day = ago(days_ago)
+        page = self.pages.setdefault(cid, {"songs": {"results": []}, "singles": {"results": []}, "albums": {"results": []}})
+        page[kind]["results"].insert(0, {"browseId": rid, "title": title, "year": year or day[:4]})
+        self.albums[rid] = {"title": title, "type": "Single", "year": year or day[:4], "tracks": tracks}
+        for t in tracks:
+            self.days[t["videoId"]] = day
+
+
+def nobody_mb(path, params, max_age=None):
+    return {"artists": [], "release-groups": [], "release-group-count": 0}
+
+
+class RadarTemp(Temp):
+    def setUp(self):
+        super().setUp()
+        self.library = [song(vid("nova1"), "Nova", "First Light"), song(vid("nova2"), "Nova", "Second Light"),
+                        song(vid("once1"), "Heard Once", "Only")]
+        self.weights = {s["sid"]: 1.0 for s in self.library}
+        state = lambda uid=None: self.tmp / "state" / (uid or "u1")   # noqa: E731
+        extra = [mock.patch.object(sonopaths, "DIGEST", self.tmp / "digest"), mock.patch.object(sonopaths, "MUSIC", self.tmp),
+                 mock.patch.object(users, "state_dir", side_effect=state), mock.patch.object(catalog, "load", side_effect=lambda *a: self.library),
+                 mock.patch.object(radar, "_weights", side_effect=lambda *a: self.weights),
+                 mock.patch.object(mydash, "_tempo_prefs", return_value={"tempo_in_mixes": "default"}),
+                 mock.patch.object(reqqueue, "publish"), mock.patch.object(mirror, "LISTENERS", self.tmp / "listeners"),
+                 mock.patch.object(sources, "STORES", (self.lib / "FULL PLAYLIST V2", self.lib / "_store")),
+                 mock.patch.object(sources, "refs", side_effect=lambda: self.refs)]
+        self.refs = {}
+        for p in extra:
+            p.start()
+        self._p += extra
+        self.yt = FakeYT()
+        self.yt.made[vid("nova1")] = [{"name": "Nova", "id": "UCnova"}]
+        self.yt.release("UCnova", "MPRE_new", "Bright", 3, [track(vid("bright"), "Bright")])
+        self.now = time.time()
+        self.set_cfg(requests={"radar_enabled": True})
+
+    def run_radar(self, now=None, people=(USER,), log=QUIET, **kw):
+        return radar.run(now=now or self.now, yt=self.yt, mb=nobody_mb, search=lambda q, n: [], people=list(people), log=log, **kw)
+
+    def rows(self):
+        con = reqqueue.connect()
+        try:
+            return {r["key"]: dict(r) for r in con.execute("select r.key, r.state, r.file, r.reason, w.kind, w.starred, w.listed from requests r "
+                                                           "left join wants w on w.request_id = r.id")}
+        finally:
+            con.close()
+
+    def download_all(self):
+        def fetch(req, owner, log):
+            f = self.lib / "_store" / (req["ext_id"] + ".mp3")
+            f.write_bytes(b"x" * 1000)
+            f.with_suffix(".lrc").write_text("la")
+            return True, str(f), ""
+        while reqqueue.work_one(downloaders={"yt": fetch}, log=QUIET) == "ready":
+            pass
+
+    def playlist(self, uid="u7", name="Release Radar"):
+        f = self.lib / "_playlists" / uid / (name + ".m3u8")
+        return [Path(x).stem for x in f.read_text(encoding="utf-8").splitlines()[1:]] if f.exists() else None
+
+
+class WhoTest(RadarTemp):
+    def test_two_songs_heard_make_an_artist(self):
+        got = radar.artists(self.library, self.weights)
+        self.assertEqual([a["name"] for a in got], ["Nova"])
+        self.assertEqual(got[0]["titles"], {"firstlight", "secondlight"})
+
+    def test_the_song_they_have_says_who_the_artist_is(self):
+        a = radar.artists(self.library, self.weights)[0]
+        self.assertEqual(radar.identify(a, self.yt, nobody_mb), "yt:UCnova")
+        self.assertNotIn(("search", "Nova"), self.yt.calls)
+
+    def test_a_namesake_is_never_followed(self):
+        """Spotify's best-known complaint: another artist with the same name on your Release Radar."""
+        self.yt.made.clear()
+        self.yt.pages["UCother"] = {"songs": {"results": [{"title": "Somebody Else's Hit"}]}, "singles": {"results": [{"title": "Nope"}]}}
+        self.yt.found = [{"browseId": "UCother", "artist": "Nova"}]
+        a = radar.artists(self.library, self.weights)[0]
+        self.assertIsNone(radar.identify(a, self.yt, nobody_mb))
+        self.yt.pages["UCother"]["songs"]["results"].append({"title": "Second Light (Live)"})
+        self.assertEqual(radar.identify(a, self.yt, nobody_mb), "yt:UCother")
+
+    def test_an_uploaders_channel_is_not_the_artist(self):
+        self.yt.made[vid("nova1")] = [{"name": "Nova", "id": "UCfan"}]
+        self.yt.pages["UCfan"] = {"songs": {"results": []}}
+        self.assertIsNone(radar.identify(radar.artists(self.library, self.weights)[0], self.yt, nobody_mb))
+
+    def test_musicbrainz_when_youtube_music_breaks(self):
+        broken = mock.Mock()
+        broken.get_watch_playlist.side_effect = broken.search.side_effect = KeyError("page changed")
+        ids = ["%08d-0000-4000-8000-000000000000" % i for i in (1, 2)]
+
+        def mb(path, params, max_age=None):
+            if path == "artist":
+                return {"artists": [{"id": i, "name": "Nova", "score": 100} for i in ids]}
+            title = "Second Light" if params["artist"] == ids[1] else "Not Theirs"
+            return {"release-groups": [{"id": "x", "title": title}], "release-group-count": 1}
+        a = radar.artists(self.library, self.weights)[0]
+        self.assertEqual(radar.identify(a, broken, mb), "mb:" + ids[1])
+
+    def test_a_bad_night_is_not_not_found(self):
+        broken = mock.Mock()
+        broken.get_watch_playlist.side_effect = broken.search.side_effect = OSError("offline")
+        with self.assertRaises(RuntimeError):
+            radar.identify(radar.artists(self.library, self.weights)[0], broken, nobody_mb)
+
+
+class ReleasesTest(RadarTemp):
+    def read(self, known=None, weeks=4):
+        return radar.read_yt("UCnova", "Nova", known, self.yt, ago(0), ago(weeks * 7))
+
+    def test_only_the_last_weeks_count(self):
+        self.yt.release("UCnova", "MPRE_old", "Dim", 60, [track(vid("dim"), "Dim")])
+        new, seen = self.read()
+        self.assertEqual([r["title"] for r in new], ["Bright"])
+        self.assertEqual(seen, {"MPRE_new", "MPRE_old"})
+        self.assertEqual(self.read(seen), ([], set()))
+
+    def test_an_old_record_put_on_youtube_now_is_not_new(self):
+        self.yt.release("UCnova", "MPRE_re", "Classic", 2, [track(vid("classic"), "Classic")], year="1998")
+        self.assertEqual([r["title"] for r in self.read()[0]], ["Bright"])
+        self.yt.pages["UCnova"]["singles"]["results"][0].pop("year")            # the page doesn't always say
+        self.assertEqual([r["title"] for r in self.read()[0]], ["Bright"])
+
+    def test_a_song_due_next_week_waits(self):
+        self.yt.release("UCnova", "MPRE_soon", "Tomorrow", -3, [track(vid("soon"), "Tomorrow")])
+        new, seen = self.read()
+        self.assertEqual([r["title"] for r in new], ["Bright"])
+        self.assertNotIn("MPRE_soon", seen)
+
+    def test_a_long_page_the_first_time(self):
+        for i in range(8):
+            self.yt.release("UCnova", "MPRE_%d" % i, "S%d" % i, 1, [track(vid("s%d" % i), "S%d" % i)])
+        new, seen = self.read()
+        self.assertEqual(len(new), radar.READS_PER_ARTIST)
+        self.assertEqual(len(seen), 9)
+        new, seen = self.read(known={"MPRE_new"})                               # later on, what didn't fit waits a night
+        self.assertEqual((len(new), len(seen)), (4, 4))
+
+    def test_which_songs_of_a_release(self):
+        T = lambda t, d=200: {"title": t, "duration": d, "vid": vid(t[:4])}     # noqa: E731
+        got = lambda ts, per=3, tempo="mixed": [t["title"] for t in radar.pick(ts, per, tempo)]   # noqa: E731
+        self.assertEqual(got([T("Glow (Sped Up)"), T("Glow"), T("Glow (Slowed + Reverb)"), T("Glow (Instrumental)")]), ["Glow"])
+        self.assertEqual(got([T("Glow - Live at Home"), T("Live Forever"), T("Skit", 30), T("Demo Days")]), ["Live Forever", "Demo Days"])
+        self.assertEqual(got([T("Glow (Slowed)")]), ["Glow (Slowed)"])
+        self.assertEqual(got([T("Glow (Slowed)")], tempo="none"), [])
+        self.assertEqual(len(got([T("Aa"), T("Bb"), T("Cc"), T("Dd")])), 3)
+
+
+class NightTest(RadarTemp):
+    def test_a_new_song_arrives_by_itself(self):
+        """The roadmap's own test: a new song by an artist a listener plays shows up there by itself."""
+        self.run_radar()
+        row = self.rows()["yt:" + vid("bright")]
+        self.assertEqual((row["state"], row["kind"], row["starred"]), ("queued", "radar", 1))
+        self.download_all()
+        self.assertEqual(self.playlist(), [vid("bright")])
+        self.assertEqual(reqqueue.to_star(USER), [])                            # no heart: that is how they keep one
+        self.assertEqual(reqqueue.mine(USER), [])
+        self.assertIsNone(self.playlist(name="Requested"))
+        v = radar.view("u7")
+        self.assertEqual((v["songs"][0]["title"], v["artists"], v["unknown"]), ("Bright", 1, []))
+        self.run_radar(now=self.now + DAY)
+        self.assertEqual(len(self.rows()), 1)
+
+    def test_newest_release_first(self):
+        self.yt.release("UCnova", "MPRE_b", "Older", 9, [track(vid("older"), "Older")])
+        self.yt.release("UCnova", "MPRE_c", "Newest", 1, [track(vid("newest"), "Newest")])
+        self.run_radar()
+        self.download_all()
+        self.run_radar(now=self.now + DAY)
+        self.assertEqual(self.playlist(), [vid("newest"), vid("bright"), vid("older")])
+
+    def test_songs_they_have_are_left_out(self):
+        self.library.append(song(vid("upload"), "Nova", "Bright"))
+        self.run_radar()
+        self.assertEqual(self.rows(), {})
+
+    def test_one_artist_is_read_once_for_everybody(self):
+        other = {"id": "nd-user2", "username": "lis2", "is_admin": False, "uid": "u8"}
+        self.run_radar(people=(USER, other))
+        self.assertEqual(sum(1 for c in self.yt.calls if c == ("album", "MPRE_new")), 1)
+        self.download_all()
+        self.assertEqual((self.playlist("u7"), self.playlist("u8")), ([vid("bright")], [vid("bright")]))
+
+    def test_requests_left_stay_theirs(self):
+        self.set_cfg(requests={"per_day": 1, "per_week": 1})
+        self.run_radar()
+        con = reqqueue.connect()
+        try:
+            self.assertEqual(reqqueue.quota_left(con, USER)["day"], 1)
+        finally:
+            con.close()
+
+    def test_the_limits_hold(self):
+        for i in range(12):
+            self.yt.release("UCnova", "MPRE_%d" % i, "S%d" % i, 1, [track(vid("s%d" % i), "S%d" % i)])
+        self.set_cfg(requests={"radar_per_night": 2})
+        self.run_radar()
+        self.assertEqual(len(self.rows()), 2)
+        with mock.patch.object(radar, "storage", return_value=3 * 10**9):
+            self.run_radar(now=self.now + DAY)
+        self.assertEqual(len(self.rows()), 2)
+
+    def test_off_for_the_server_or_for_one_person(self):
+        mydash._save_radar("u7", {"radar": False})
+        self.run_radar()
+        self.assertEqual(self.rows(), {})
+        mydash._save_radar("u7", {"radar": True})
+        self.set_cfg(requests={"radar_enabled": False})
+        self.run_radar()
+        self.assertEqual(self.rows(), {})
+        self.assertFalse(radar.view("u7")["allowed"])
+
+    def test_a_new_or_updated_install_has_it_off(self):
+        """The owner, 25 Dec 2026: default off."""
+        self.cfg.write_text(json.dumps({"requests": {"grow_enabled": True}}), encoding="utf-8")
+        S.reset()
+        out = []
+        self.run_radar(log=out.append)
+        self.assertEqual((self.rows(), radar.state_file("u7").exists(), radar.view("u7")["allowed"]), ({}, False, False))
+        self.assertEqual((len(out), self.yt.calls), (1, []))
+        self.run_radar(dry=True, log=out.append)                                # a dry run shows what it would bring
+        self.assertTrue(any("would add Nova - Bright" in x for x in out))
+
+    def test_an_artist_left_out(self):
+        mydash._save_radar("u7", {"radar_mute": "nova"})
+        self.run_radar()
+        self.assertEqual((self.rows(), radar.view("u7")["muted"]), ({}, ["nova"]))
+        mydash._save_radar("u7", {"radar_unmute": "Nova"})
+        self.run_radar()
+        self.assertEqual(len(self.rows()), 1)
+
+    def test_one_broken_page_does_not_stop_the_night(self):
+        self.library += [song(vid("beta1"), "Beta", "A"), song(vid("beta2"), "Beta", "B")]
+        self.weights = {s["sid"]: 1.0 for s in self.library}
+        self.yt.made[vid("beta1")] = [{"name": "Beta", "id": "UCbeta"}]
+        self.yt.release("UCbeta", "MPRE_beta", "Gone", 1, [track(vid("gone"), "Gone", "Beta")])
+        real = self.yt.get_album
+        self.yt.get_album = lambda rid: (_ for _ in ()).throw(KeyError("changed")) if rid == "MPRE_beta" else real(rid)
+        out = []
+        self.run_radar(log=out.append)
+        self.assertEqual(list(self.rows()), ["yt:" + vid("bright")])
+        self.assertIn("1 of 2 artist(s) couldn't be read tonight", " ".join(out))
+
+    def test_a_dry_run_writes_nothing(self):
+        out = []
+        self.run_radar(dry=True, log=out.append)
+        self.assertEqual((self.rows(), radar.shared_file().exists(), radar.state_file("u7").exists()), ({}, False, False))
+        self.assertTrue(any("would add Nova - Bright" in x for x in out))
+
+
+class LeavingTest(RadarTemp):
+    LATER = 30 * DAY
+
+    def setUp(self):
+        super().setUp()
+        self.run_radar()
+        self.download_all()
+        self.run_radar(now=self.now + 60)                                       # the night that sees it is here
+        self.file = self.lib / "_store" / (vid("bright") + ".mp3")
+        self.link = self.tmp / "listeners" / "u7" / "songs" / "_store" / self.file.name
+        self.link.parent.mkdir(parents=True)
+        self.link.write_bytes(b"x")
+
+    def later(self, keep=(), days=30, **kw):
+        with mock.patch.object(radar, "held", **(kw or {"return_value": set(keep)})) as h:
+            with mock.patch.object(radar.settle, "__defaults__", (h,)):
+                self.run_radar(now=self.now + days * DAY)
+
+    def test_it_stays_its_weeks(self):
+        self.later(days=20)
+        self.assertEqual(self.playlist(), [vid("bright")])
+
+    def test_a_song_nobody_wanted_leaves_and_its_file_too(self):
+        self.later()
+        self.assertEqual(self.playlist(), [])
+        aside = self.tmp / "radar-removed" / self.file.name
+        self.assertEqual((self.file.exists(), self.link.exists(), aside.exists(), aside.with_suffix(".lrc").exists()), (False, False, True, True))
+        con = reqqueue.connect()
+        try:
+            self.assertEqual((radar.storage(con), reqqueue.storage_used(con), reqqueue.all_requests(con), reqqueue.status(con)["counts"]["denied"]),
+                             (0, 0, [], 0))
+        finally:
+            con.close()
+        os.utime(aside, (self.now, self.now))
+        radar.purge(self.now + 29 * DAY, QUIET)
+        self.assertTrue(aside.exists())
+        radar.purge(self.now + 31 * DAY, QUIET)
+        self.assertFalse(aside.exists())
+        self.yt.release("UCnova", "MPRE_new2", "Bright", 1, [track(vid("bright"), "Bright")])
+        self.run_radar(now=self.now + 31 * DAY)
+        self.assertEqual(self.playlist(), [])                                   # never offered twice
+
+    def test_asking_for_it_later_still_works(self):
+        self.later()
+        ok, res = reqqueue.submit(USER, {"source": "ytm", "ext_id": vid("bright"), "title": "Bright", "artist": "Nova", "duration": 200})
+        self.assertEqual((ok, res["state"]), (True, "waiting"))
+        self.assertEqual(len(reqqueue.all_requests()), 1)
+
+    def test_a_kept_song_moves_to_new_for_you(self):
+        self.later(keep=[vid("bright")])
+        self.assertEqual((self.playlist(), self.playlist(name="New for you"), self.file.exists()), ([], [vid("bright")], True))
+        self.assertEqual(self.rows()["yt:" + vid("bright")]["kind"], "grow")
+
+    def test_a_song_they_asked_for_meanwhile_is_theirs(self):
+        reqqueue.submit(USER, {"source": "ytm", "ext_id": vid("bright"), "title": "Bright", "artist": "Nova", "duration": 200})
+        reqqueue.deliver_late(log=QUIET)
+        self.later()
+        self.assertEqual((self.playlist(), self.playlist(name="Requested"), self.file.exists()), ([], [vid("bright")], True))
+
+    def test_a_file_somebody_else_needs_stays(self):
+        for how in ("a source", "a list", "another person"):
+            with self.subTest(how):
+                self.tearDown(); self.setUp()
+                if how == "a source":
+                    self.refs = {vid("bright"): {("u8", "p2")}}
+                elif how == "a list":
+                    f = self.lib / "Road trip.m3u8"
+                    f.write_text("#EXTM3U\n_store/%s\n" % self.file.name, encoding="utf-8")
+                else:
+                    reqqueue.submit({"id": "nd-user2", "username": "lis2", "is_admin": False, "uid": "u8"},
+                                    {"source": "ytm", "ext_id": vid("bright"), "title": "Bright", "artist": "Nova", "duration": 200})
+                self.later()
+                self.assertEqual((self.playlist(), self.file.exists()), ([], True))
+
+    def test_nothing_leaves_when_plays_cant_be_read(self):
+        self.later(side_effect=sqlite3.OperationalError("locked"))
+        self.assertEqual((self.playlist(), self.file.exists()), ([vid("bright")], True))
+
+    def test_unsure_counts_as_needed(self):
+        with mock.patch.object(sources, "refs", side_effect=OSError("away")):
+            self.assertTrue(radar.in_use(vid("bright")))
+
+    def test_switched_off_the_list_empties(self):
+        mydash._save_radar("u7", {"radar": False})
+        self.later(days=1)
+        self.assertEqual((self.playlist(), self.file.exists()), ([], False))
+
+    def test_switched_off_by_the_admin_too(self):
+        self.set_cfg(requests={"radar_enabled": False})
+        self.later(days=1, keep=[vid("bright")])
+        self.assertEqual((self.playlist(), self.playlist(name="New for you")), ([], [vid("bright")]))
+
+    def test_a_full_list_makes_room_after_a_week(self):
+        mydash._save_radar("u7", {"radar_songs": 5})
+        for i in range(3):
+            self.yt.release("UCnova", "MPRE_a%d" % i, "A%d" % i, 1, [track(vid("a%d" % i), "A%d" % i)])
+        with mock.patch.object(radar, "choices", return_value={"on": True, "songs": 2, "muted": []}):
+            self.later(days=1)                                                  # room for one, two wait
+            self.download_all()
+            self.later(days=2)
+            self.assertIn(vid("bright"), self.playlist())
+            self.later(days=10)
+            self.assertNotIn(vid("bright"), self.playlist())
+
+
+class HeldTest(unittest.TestCase):
+    def test_heart_plays_and_own_playlists(self):
+        con = sqlite3.connect(":memory:")
+        con.executescript("""
+            create table media_file (id text, path text, library_id int);
+            create table annotation (item_id text, item_type text, user_id text, play_count int, starred int, rating int);
+            create table playlist (id text, name text, owner_id text, path text);
+            create table playlist_tracks (playlist_id text, media_file_id text);""")
+        names = ["heart", "twice", "once", "mine", "daily", "brain", "theirs"]
+        for n in names:
+            con.execute("insert into media_file values (?,?,1)", (n, "songs/_store/%s.mp3" % vid(n)))
+        con.executemany("insert into annotation values (?,'media_file',?,?,?,0)",
+                        [("heart", "me", 0, 1), ("twice", "me", 2, 0), ("once", "me", 1, 0), ("theirs", "you", 9, 1)])
+        con.executemany("insert into playlist values (?,?,?,?)", [("p1", "Gym", "me", ""), ("p2", "Daily - Pop", "me", "/x/Daily - Pop.m3u8"),
+                                                                 ("p3", "Late night", "me", ""), ("p4", "Yours", "you", "")])
+        con.executemany("insert into playlist_tracks values (?,?)", [("p1", "mine"), ("p2", "daily"), ("p3", "brain"), ("p4", "theirs")])
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "brain-playlists.json").write_text(json.dumps({"owned": {"p3": {}}}), encoding="utf-8")
+            with mock.patch.object(ndread, "connect", return_value=con), mock.patch.object(ndread, "user_id", return_value="me"), \
+                    mock.patch.object(ndread, "lib_sql", return_value=(" m.library_id in (?) ", [1])), \
+                    mock.patch.object(users, "state_dir", return_value=Path(td)):
+                self.assertEqual(radar.held("u7", [vid(n) for n in names]), {vid("heart"), vid("twice"), vid("mine")})
+
+    def test_plays_when_there_is_no_taste_profile(self):
+        con = mock.Mock()
+        with mock.patch.object(taste, "profile", return_value=None), mock.patch.object(ndread, "connect", return_value=con), \
+                mock.patch.object(ndread, "plays", return_value=[(1, "nd-a"), (2, "nd-a"), (3, "gone")]):
+            self.assertEqual(radar._weights("u7", [song("a", "X", "Y")]), {"a": 2.0})
+
+
+class SettingsTest(RadarTemp):
+    def test_choices_are_checked(self):
+        for bad in (4, 101, True, "30", None):
+            with self.assertRaises(ValueError):
+                mydash._save_radar("u7", {"radar_songs": bad})
+        mydash._save_radar("u7", {"radar_songs": 50})
+        self.assertEqual(radar.choices("u7"), {"on": True, "songs": 50, "muted": []})
+
+    def test_the_switch_is_on_mixes_and_discovery(self):
+        with mock.patch.object(sonopaths, "CONFIG_FILE", self.cfg):
+            self.cfg.write_text("{}", encoding="utf-8")
+            v = mixes.SETTINGS.values()
+            S.reset()
+            for k, want in v.items():                                           # the page and the nightly run agree
+                if k.startswith("requests."):
+                    self.assertEqual(S.requests()[k.split(".")[1]], want, k)
+            self.assertIs(v["requests.radar_enabled"], False)
+            self.assertIs(admin_setup._radar_on(), False)
+            self.cfg.write_text(json.dumps({"requests": {"radar_enabled": True}}), encoding="utf-8")
+            self.assertIs(admin_setup._radar_on(), True)
+        js = (ROOT / "dashboard" / "static" / "app" / "js" / "pages" / "mixsettings.js").read_text(encoding="utf-8")
+        for k in v:
+            self.assertIn("'%s'" % k, js)
+        self.assertFalse(any(k.startswith("radar") for k in S.EDITABLE["requests"]))      # one place, not two
+
+    def test_get_started_offers_it(self):
+        s = lambda f, st=None: {x["id"]: x for x in admin_setup.evaluate(f, st or {})}["radar"]   # noqa: E731
+        off = s({"radar": False})
+        self.assertEqual((off["kind"], off["status"], off["where"]), ("recommended", "todo", "settings/mixes"))
+        for said in ("Optional", "3 GB", "deleted"):
+            self.assertIn(said, off["why"])
+        self.assertEqual((s({"radar": True})["status"], s({"radar": False}, {"skipped": ["radar"]})["status"]), ("done", "skipped"))
+
+    def test_the_nightly_runs_call_it(self):
+        job = next(j for j in json.loads((ROOT / "schedule.default.json").read_text(encoding="utf-8"))["jobs"] if j["name"] == "nightly-digest")
+        step = next(s for s in job["steps"] if s["name"] == "radar")
+        self.assertGreater(step["timeout"], radar.BUDGET_S)
+        self.assertIn("\\sonoweb\\radar.py", (ROOT / "run-digest.ps1").read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_the_card(self):
+        view = {"allowed": True, "on": True, "weeks": 4, "ready": True, "artists": 2, "muted": ["<Old>"], "unknown": ["Echo"], "songs": [
+            {"title": "Br<i>ght", "artist": "Nova", "by": "Nova", "album": "Bright EP", "date": "2026-12-18", "here": True},
+            {"title": "Hidden", "artist": "<Old>", "by": "<old>", "album": "", "date": "2026-12-17", "here": False}]}
+        js = """
+const fs=require('fs');const w={};const el=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':el,apply:()=>el});
+new Function('window','document',fs.readFileSync(process.argv[1],'utf8'))(w,el);
+const v=JSON.parse(process.argv[2]);const c=w.SonoRadar._card;
+console.log(JSON.stringify([c(v),c({...v,on:false}),c({...v,allowed:false}),c({...v,ready:false,songs:[]}),c({error:'x'})]));"""
+        r = subprocess.run(["node", "-e", js, str(ROOT / "sonoweb" / "static" / "home.js"), json.dumps(view)], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        full, off, none, first, _bad = json.loads(r.stdout)
+        self.assertIn("Br&lt;i&gt;ght", full)
+        self.assertNotIn("Hidden", full)
+        self.assertIn("Left out (1)", full)
+        self.assertIn("Not followed (1)", full)
+        self.assertIn("4 weeks", full)
+        self.assertIn("is off", off)
+        self.assertEqual(none, "")
+        self.assertIn("arrive overnight", first)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -392,6 +392,10 @@ that shows the model the whole canvas (Qwen-Image, FLUX.2 klein), painting start
 **Taste layer.** **Settings > Mixes and Discovery > Learn from what people play** turns on the short- and long-term taste
 profile and the "New in your rotation" mix. It runs in the nightly job, and it needs **sound data** of your songs (see above).
 
+**Release Radar.** **Settings > Mixes and Discovery > Release Radar** gives each listener a playlist of new songs by the artists
+they play. Off by default, because it downloads songs: up to 3 GB for everybody together, which you can change there. Songs
+nobody keeps leave after four weeks and are deleted 30 days later. `python -m sonoweb.radar --dry-run` lists what it would add.
+
 **Playlist box.** Needs AudioMuse-AI (AGPL-3.0), which runs as its own Docker stack: `sonomill script audiomuse_setup.py --write`
 writes `audiomuse/.env` with fresh secrets, then `docker compose -f audiomuse/docker-compose.yaml up -d`. Its first scan
 of a large library takes hours. Then switch it on under **Library > Playlist box**.
