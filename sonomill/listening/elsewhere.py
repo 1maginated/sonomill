@@ -295,6 +295,9 @@ def combine(uid, kept, now=None, cfg=None):
     heard = browser(uid, first)
     if not have and not heard:
         return kept
+    # 25 Dec 2026: before the first night nothing is kept, and the plays from elsewhere stood there alone. The owner's year began on the
+    # day their browser was connected, without a word about the music app. Until that night its plays are read from Navidrome.
+    own_app = [] if kept.get("saved") else _scrobbles(uid, first) or []
     by, of = library(uid, now)
     songs, plays, where = dict(kept["songs"]), [tuple(p) for p in kept["plays"]], {}
     names = {v: of.get(v) or ident(s.get("artist"), s.get("title")) or v for v, s in songs.items()}
@@ -308,7 +311,7 @@ def combine(uid, kept, now=None, cfg=None):
             where[(r[0], own[r[0]])] = r[4]
     mine = {names[v]: v for v in sorted(songs, key=lambda v: not songs[v].get("gone"))}      # one still in the library wins
     lengths, added, video = {}, [], videos(uid, first) if heard else {}
-    for new in [heard] + [rows(uid, s) for s in have]:
+    for new in [own_app, heard] + [rows(uid, s) for s in have]:
         added += pool.add(new)
     usual = _usual([s.get("seconds") for s in songs.values()] + [r[3] for r in added])
     for t, artist, title, seconds, place in added:

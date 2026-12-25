@@ -197,6 +197,18 @@ class LookBack(Base):
         self.assertEqual([p["id"] for p in L.periods(P)], ["2026", "2026-H2", "2026-12", "all"])
         self.assertEqual(L.song_ids(P, "2026"), [])                            # nothing to put in a playlist: none is in the library
 
+    def test_before_the_first_nightly_run_the_music_app_counts_too(self):
+        """25 Dec 2026, on the owner's phone: "2,709 plays from 15 November", the day the browser was connected, while the music app had
+        plays from 12 October on."""
+        first, browser = (datetime(2026, m, d, 12, tzinfo=sonopaths.TZ).timestamp() for m, d in ((10, 12), (11, 15)))
+        self.scrobbles = [(first + i * 900, "Tide", "Blue", 200, "sonomill") for i in range(30)] + [(browser + 60, "Far", "Song 0", 180, "sonomill")]
+        self.heard = [(int(browser + i * 900), "Far", "Song %d" % (i % 6), 180, "youtube") for i in range(30)]
+        d = L.look(L.Plays(E.combine("u2", L.empty(), NOW)), "2026")
+        self.assertEqual((d["since"], d["plays"]), ("2026-10-12", 60))           # the song both reported counts once
+        self.assertEqual({p["id"]: p["plays"] for p in d["places"]}, {"sonomill": 31, "youtube": 29})
+        night = kept([(first, "blue")])                                         # after that night only what is kept counts
+        self.assertEqual(L.look(L.Plays(E.combine("u2", night, NOW)), "2026")["plays"], 31)
+
 
 class Week(Base):
     def test_everything_together(self):
