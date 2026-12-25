@@ -23,6 +23,7 @@ SOUND_VETO = 0.0         # vectors are centred on the library, so 0 is "no more 
 RANK = os.environ.get("DISCOVERY_RANK", "agreement")
 
 YT_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+_BAR = re.compile(r"\s*[|\uff5c\u2502]+\s*|\s+//+\s+")
 
 
 # ------------------------------------------------------------------------------------------------- seeds
@@ -178,6 +179,33 @@ class Filter:
             return (norm(artist), norm(title)) in {(norm(a), norm(t)) for _v, a, t in self.picked}
         rows = [(v, t, a, v, 0, i) for i, (v, a, t) in enumerate(self.picked)]
         return self.songid.Library(rows).match(title, artist)["how"] in ("same", "ambiguous", "id", "version")
+
+    def _parts(self, *names):
+        """The parts of names with bars in them that can be a song's own name: at least two words that say something.
+        "Kiyotaka - Edit | MONTAGEM POLYCHROME (Super Slowed) | JUPITER 2011" -> three parts."""
+        out = []
+        for name in names:
+            parts = [x for x in _BAR.split(name or "") if x]
+            out += [x for x in parts if len(parts) > 1 and len(set(self.songid.core(self.songid.fold(x)))) > 1]
+        return list(dict.fromkeys(out))
+
+    def in_parts(self, artist, title, raw=""):
+        """25 Dec 2026: a second upload can carry the song's name between bars, among names of the edit or the series, and then the
+        whole title is nobody's match. Looks at each part on its own: "library" or "held" when it is the same song as one there,
+        "picked" when it is one chosen this week, in any version (or a part of that one's title is this song), else ""."""
+        if not self.songid:
+            return ""
+        parts, same = self._parts(artist, title, raw), ("same", "ambiguous", "id")
+        for name, idx in (("library", self.lib), ("held", self.held)):
+            if any(idx.match(x)["how"] in same for x in parts):
+                return name
+        if not self.picked:
+            return ""
+        row = lambda i, t, a: ("p%d" % i, t, a, "p%d" % i, 0, i)  # noqa: E731
+        whole = self.songid.Library([row(i, t, a) for i, (_v, a, t) in enumerate(self.picked)])
+        inside = self.songid.Library([row(i, x, "") for i, x in enumerate(x for _v, a, t in self.picked for x in self._parts(a, t))])
+        any_version = same + ("version",)
+        return "picked" if any(whole.match(x)["how"] in any_version for x in parts) or inside.match(title, artist)["how"] in any_version else ""
 
     def why_not(self, vid, artist, title, raw, dur):
         """Why a song from a YouTube Mix isn't a new song to offer, "" when it is. raw: the video's own title."""
