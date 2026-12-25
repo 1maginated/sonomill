@@ -1088,6 +1088,8 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
                 last = "video already in your library, on trial or planned"; continue
             if known_song("", vtit):
                 last = "same song as one you have (another upload)"; continue
+            if new.in_parts(art, tit, vtit):
+                last = "same song as one you have or one picked this week (another upload)"; continue
             if heard and vid in new.heard_ids:
                 last = "you have played it before"; continue
             if strict and not strict(vtit, ch):
@@ -1196,14 +1198,15 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
     for vid, c in sorted(cands.items(), key=lambda kv: (-kv[1]["score"], kv[1]["best_rank"])):
         art, tit = split(c["title"], c["channel"])
         art = art or c["channel"]
-        reason = new.why_not(vid, art, tit, c["title"], c["dur"])
+        reason = new.why_not(vid, art, tit, c["title"], c["dur"]) or (
+            "same song as one you have, on trial or cooling down" if new.in_parts(art, tit, c["title"]) in ("library", "held") else "")
         if reason:                                            # R4: no title word list for Mix rows
             skip(vid, art, tit, "mix", reason)
             continue
         version = new.is_version(art, tit)
         fresh = not ((names(c["channel"]) | names(art)) - {""}) & lib_channels   # no credited name is in your library
         eligible.append({"vid": vid, "artist": art, "title": tit, "channel": c["channel"], "score": c["score"],
-                         "by_seed": c["by_seed"], "version": version, "fresh": fresh, "dur": c["dur"]})
+                         "by_seed": c["by_seed"], "version": version, "fresh": fresh, "dur": c["dur"], "raw": c["title"]})
 
     # 2b. Step 2: hear the best candidates when possible. 24 Dec 2026 (roadmap 79a): the Mixes' order stands, and sound moves a
     # song a little or drops one that is like none of your tastes; before, sound alone decided the order.
@@ -1241,7 +1244,7 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
             return "channel already picked this week"
         if e["artist"] and normalize_string(e["artist"]) in seen_artists:
             return "artist already picked this week"
-        if new.picked_already(e["artist"], e["title"]):
+        if new.picked_already(e["artist"], e["title"]) or new.in_parts(e["artist"], e["title"], e["raw"]) == "picked":
             return "a version of this song is already picked this week"
         return ""
 

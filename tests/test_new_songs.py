@@ -113,6 +113,50 @@ class Plan(PlanCase):
         self.assertIn("a version of this song is already picked", said)
 
 
+    def test_a_song_named_between_bars_is_the_same_song(self):
+        """Dec 2026 on the owner's server: MONTAGEM POLYCHROME was in one week's plan twice, as two uploads."""
+        plain = (vid(510), 200, "Polar", "MONTAGEM POLYCHROME - Ultra Slowed")
+        bars = (vid(511), 200, "Kiyo", "Kiyotaka - Class of the Elite|MONTAGEM POLYCHROME (Super Slowed) | JUPITER 2011 INCIDENT")
+        others = [(vid(512), 200, "Series A", "MONTAGEM CORAL | JUPITER 2011 INCIDENT"), (vid(513), 200, "Series B", "FUNK DO SOL | JUPITER 2011 INCIDENT")]
+        for mix in ([plain, bars], [bars, plain]):
+            with self.subTest(mix[0][0]):
+                _rc, eng = self.run_plan(FakeYtdlp(mixes={vid(1): mix + others}), [(vid(1), 1.0, "plays"), (vid(2), 1.0, "plays")], apply=True)
+                got = set(eng.state["tracks"])
+                self.assertEqual(len(got & {vid(510), vid(511)}), 1)
+                self.assertEqual(got & {vid(512), vid(513)}, {vid(512), vid(513)})       # a series name between bars is not the song
+                said = (self.tmp / "digest" / f"plan-{COHORT}-skipped.tsv").read_text(encoding="utf-8")
+                self.assertIn("a version of this song is already picked", said)
+                self.setUp()
+
+
+class Bars(unittest.TestCase):
+    def filter(self, tracks=None):
+        from sonomill.tags import songid
+        with mock.patch.object(songid, "load_library", return_value=[("n1", "Neon Harbor", "Vela", "lib00000001", 3, 0), ("n2", "Night Vibes", "Oro", "lib00000002", 3, 1)]):
+            return N.Filter({"tracks": tracks or {}, "cooldown": []}, [], [], None)
+
+    def test_parts_against_what_is_there(self):
+        F = self.filter({vid(1): {"title": "Glass Garden", "artist": "Fenn"}})
+        for title, says in (("Anime Edit Four | Neon Harbor", "library"), ("Anime Edit Four \uff5c Glass Garden \uff5c 2026", "held"), ("Edit // Neon Harbor", "library"),
+                            ("Anime Edit Four | Neon Harbor (Slowed)", ""),              # another version of a song you have is welcome
+                            ("Neon Harbor", ""), ("Anime Edit Four | Neon", ""), ("Anime | Harbor", ""), ("AC/DC Neon | Slowed", ""), ("|", ""), ("", "")):
+            with self.subTest(title):
+                self.assertEqual(F.in_parts("Uploader", title), says)
+
+    def test_one_word_or_only_version_words_say_nothing(self):
+        F = self.filter()
+        F.pick(vid(3), "Rook", "Polychrome (Slowed)")
+        for title in ("Edit Name | Polychrome", "Edit Name | Slowed + Reverb", "Edit Name | Official Music Video"):
+            self.assertEqual(F.in_parts("Someone", title), "", title)
+
+    def test_either_way_round(self):
+        F = self.filter()
+        F.pick(vid(3), "Kiyotaka", "Elite|MONTAGEM POLYCHROME (Super Slowed) | JUPITER 2011 INCIDENT")
+        self.assertEqual(F.in_parts("Polar", "MONTAGEM POLYCHROME (Ultra Slowed)"), "picked")
+        self.assertEqual(F.in_parts("Polar", "MONTAGEM CORAL (Ultra Slowed)"), "")
+        self.assertEqual(F.in_parts("Series B", "FUNK DO SOL | JUPITER 2011 INCIDENT"), "")
+
+
 class Heard(unittest.TestCase):
     def test_browser_and_connected_services(self):
         now = 1_800_000_000
