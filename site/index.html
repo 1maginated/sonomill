@@ -516,15 +516,15 @@ footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
 .more>summary::-webkit-details-marker{display:none}
 .more>summary .c,.more[open]>summary .o{display:none}
 .more[open]>summary .c{display:inline}
-.smap{margin-top:clamp(28px,4vw,52px);columns:1;column-gap:clamp(14px,1.8vw,22px)}
-.sgroup{break-inside:avoid;margin-bottom:clamp(14px,1.8vw,22px);padding:clamp(18px,2vw,28px)}
+.smap{margin-top:clamp(28px,4vw,52px);display:grid;gap:clamp(14px,1.8vw,22px)}   /* a grid, not columns: Safari left every second glass card in CSS columns unpainted */
+.sgroup{padding:clamp(18px,2vw,28px)}
 .sgroup h3{margin-bottom:10px}
 .sgroup ul{list-style:none;margin:0;padding:0}
 .sgroup li{padding:11px 0;border-top:1px solid var(--hair);display:grid;gap:2px}
 .sgroup li:first-child{border-top:0}
 .sgroup li span{color:var(--mute);font-size:15px}
-@media(min-width:760px){.paths,.fmap{grid-template-columns:repeat(2,minmax(0,1fr))}.smap{columns:2}}
-@media(min-width:1200px){.smap{columns:3}}
+@media(min-width:760px){.paths,.fmap{grid-template-columns:repeat(2,minmax(0,1fr))}.smap{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1200px){.smap{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -806,7 +806,7 @@ footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
     </div>
     <div class="deck">
       <div class="tiltdeck" id="tiltdeck">
-        <figure class="shot desk glass"><img src="img/dashboard-today.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="The Sonomill admin dashboard Today page with demo data: music is up and everything is safe, a Needs you list, and recent jobs with their health"><figcaption><b>Dashboard.</b> What ran, what failed, what needs you.</figcaption></figure>
+        <figure class="shot desk glass"><img src="img/dashboard-today.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="The Sonomill admin dashboard Home page with demo data: music is up and everything is safe, no alerts, plays per day, and a list of safety checks that all pass"><figcaption><b>Dashboard.</b> What ran, what failed, what needs you.</figcaption></figure>
         <figure class="shot glass"><img src="img/listener-home.webp" width="660" height="1320" loading="lazy" decoding="async" alt="The Sonomill listener page Home on a phone in dark mode over the Dusk wallpaper: the song playing now with its cover, Love and Find more like this buttons, and a Your week card with plays per day"><figcaption><b>Home.</b> What's playing, your week and your mixes.</figcaption></figure>
         <figure class="shot glass"><img src="img/listener-find.webp" width="660" height="1320" loading="lazy" decoding="async" alt="The Sonomill listener page Find on a phone: a search for dream lists four songs on the server, each with its cover"><figcaption><b>Find.</b> Search the server or ask for a song.</figcaption></figure>
       </div>
@@ -818,52 +818,49 @@ footer .meta{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
   <div class="wrap">
     <div class="head">
       <h2 id="set-h"><span class="lean">Every setting in one place</span></h2>
-      <p class="lede">The Settings page in the Admin tab doubles as a map of what Sonomill does, in 23 sections.</p>
+      <p class="lede">The Settings page in the Admin tab doubles as a map of what Sonomill does, in 15 rows.</p>
     </div>
     <details class="more">
     <summary class="btn"><span class="o">Show the settings map</span><span class="c">Hide the settings map</span></summary>
     <div class="smap">
       <div class="sgroup glass">
-        <h3>Music and library</h3>
+        <h3>Get listening</h3>
         <ul>
+          <li><b>Music sources</b><span>YouTube, SoundCloud and Bandcamp: file format, sign-ins, whole albums, and internet radio stations.</span></li>
+          <li><b>People</b><span>What listeners may do and ask for, what a new person gets, who shares music with whom, and share links.</span></li>
+          <li><b>Connections</b><span>How listeners reach this server: home network, Tailscale, Funnel or your own domain.</span></li>
+        </ul>
+      </div>
+      <div class="sgroup glass">
+        <h3>Your music</h3>
+        <ul>
+          <li><b>Library</b><span>Navidrome&rsquo;s libraries, scan now, and tidy file names.</span></li>
           <li><b>Covers</b><span>How new songs get their square cover: presets, crop and fill, official album art, AI outpaint.</span></li>
           <li><b>Lyrics</b><span>AI lyrics for songs that have none, and lyrics as a signal in recommendations.</span></li>
-          <li><b>Activity tags</b><span>Tags such as Gym or Study that you make, and the playlists they learn from.</span></li>
-          <li><b>Slowed and sped-up versions</b><span>Slowed, Sped Up and Nightcore tags, and how many of these songs go into daily mixes.</span></li>
-          <li><b>Playlist box</b><span>Describe-a-playlist service and its model.</span></li>
+          <li><b>Mixes and Discovery</b><span>Which daily mixes there are, how adventurous they get, Discovery, Release Radar, activity tags and the playlist box.</span></li>
         </ul>
       </div>
       <div class="sgroup glass">
-        <h3>People</h3>
+        <h3>Every day</h3>
         <ul>
-          <li><b>Song requests</b><span>Approve requests and set how many each listener may ask for.</span></li>
-          <li><b>Add someone</b><span>Give a new listener a library and playlists.</span></li>
-          <li><b>Who can sign in</b><span>Multi-user switch and the devices allowed in.</span></li>
+          <li><b>Notifications</b><span>Which problems reach your phone, how often you are reminded, a test message and the ntfy setup.</span></li>
+          <li><b>Appearance</b><span>Theme, wallpaper, glass, text size and start page. Saved in this browser.</span></li>
+          <li><b>Sign-in and security</b><span>Two-step sign-in, who may open the Admin tab, and how long a sign-in lasts.</span></li>
         </ul>
       </div>
       <div class="sgroup glass">
-        <h3>Server</h3>
+        <h3>This server</h3>
         <ul>
-          <li><b>Connections</b><span>How listeners reach this server (home network, Tailscale, Funnel or your own domain), who can open the Admin tab, and the fast song path.</span></li>
-          <li><b>Worker</b><span>The helper on another computer: when it may run, pause, freeing its memory, pairing, and what falls back to the server.</span></li>
-          <li><b>Job times</b><span>When the nightly digest, AI covers, backup and the other jobs run, or switch one off.</span></li>
           <li><b>Storage and backups</b><span>Where music, data and backups live, the free space that stops jobs, and how many backups are kept.</span></li>
-          <li><b>Alerts</b><span>Which problems reach your phone, how often you are reminded, a test message and the ntfy setup.</span></li>
-          <li><b>Services and keys</b><span>Your own API keys and contact details for MusicBrainz, Last.fm and AI services.</span></li>
-          <li><b>Time zone</b><span>When a day starts for plays per day, streaks and listening hours.</span></li>
-          <li><b>Server config</b><span>Everything else in config.json: paths, sources, player switches, networking, AI, the Ask box.</span></li>
-          <li><b>Backups</b><span>What is backed up, where to, and when.</span></li>
-          <li><b>Updates</b><span>Whether Sonomill checks GitHub for a newer version each week, and the Stable or Beta channel.</span></li>
-          <li><b>AI models</b><span>Standard or light models, and which suits this computer&rsquo;s memory and graphics card.</span></li>
+          <li><b>AI and Worker</b><span>Which AI model does which job, a hosted service if you want one, the Ask box, and the helper on another computer.</span></li>
+          <li><b>System</b><span>Job times, updates on the Stable or Beta channel, starting with the PC, the time zone, and Get started.</span></li>
         </ul>
       </div>
       <div class="sgroup glass">
-        <h3>This dashboard</h3>
+        <h3>Connected</h3>
         <ul>
-          <li><b>Get started</b><span>The steps a new Sonomill needs: your account, the music folder, your playlist, the first sync, backups and alerts.</span></li>
-          <li><b>Appearance</b><span>Theme, wallpaper, glass, text size, start page and the Today sections. Saved in this browser.</span></li>
-          <li><b>Access and devices</b><span>Which device you are viewing from and the dashboard version.</span></li>
-          <li><b>Data sources</b><span>Every panel feeding the pages, where it shows and whether it loads.</span></li>
+          <li><b>Navidrome</b><span>Its address, its server settings, Sonomill&rsquo;s plugin and its other plugins.</span></li>
+          <li><b>Services and keys</b><span>Your own API keys and contact details for MusicBrainz, Last.fm and AI services, each with a test.</span></li>
         </ul>
       </div>
     </div>

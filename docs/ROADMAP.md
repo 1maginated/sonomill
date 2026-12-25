@@ -428,7 +428,7 @@ with any check still to run on the server named.
     `tools/wallpapers.py` (PR #316). *22 Dec, part 3 (owner: the old ones are "tacky"):* Dusk, Fern and Night city redrawn
     in the same style and their own colours, under the same names so saved choices carry over. Words on a dark
     wallpaper in light mode are white, with no wash over the picture (PR #411). Still to do: a look at the
-    drawn set in light and dark **[PC]**; new website screenshots, which still show the old Dusk.
+    drawn set in light and dark **[PC]**. The website's pictures show the new Dusk since 25 Dec.
 
 67. Admins see every song on the server (owner's notes, 20 Dec: "an admin should be able to see all of whats on the
     server irregardless of whether its theirs or not"). Library > Talk shows only the titles of songs the owner holds
@@ -692,27 +692,29 @@ with any check still to run on the server named.
       last day, note, download switch and Remove (`sonomill/settings/ndshare.py`, `pages/sharelinks.js`); sharing stays off by default
       and nothing here switches it on. Checked on a real Navidrome 0.65.0 with made-up stations (25 Dec). Still to try **[PC]**: a
       search on the real radio-browser.info, and one station in a music app.
-    - 78l. Navidrome's other plugins: on or off, who for, errors. (Could)
+    - 78l. Navidrome's other plugins: on or off, who for, errors. (Could) **Built** (25 Dec): Settings > Navidrome > Other plugins
+      (`sonomill/settings/ndplugins.py`, `pages/otherplugins.js`). Switching one on says first what it may do; its own form stays in
+      Navidrome, and what is saved in it is never read out. Checked on a real Navidrome 0.65.0 with two made-up plugins, one of them
+      broken. Still to try **[PC]**: a plugin somebody really uses.
     - 78m. Change 15 of Navidrome's server settings from Sonomill, with a restart and an automatic way back **[PC]**. (Could)
     - 78n. Get started, docs, screenshots and the website follow the new menu. (Should) **Built** (24 Dec) for Get started,
       the docs, the website's guides and the messages; `tests/test_menu_names.py` fails when one of them names a row or tab
-      that isn't there. Still open **[PC]**: a new picture of the dashboard for the website, which shows the old side menu, and
-      the check with two or three people finding eight things.
+      that isn't there. *25 Dec:* new pictures on the website and the README, and its settings map is the 15 rows
+      (`tests/test_website_pictures.py`). Still open: the check with two or three people finding eight things **[owner]**.
     Done when an admin can run the server for a month without opening Navidrome's settings, transcoding aside.
 
 **Theme G. Updates and releases**
 
 29. Update notifications (weekly GitHub Releases check, dashboard row and popup, ntfy) and versioned images on GHCR.
     (Should) **Notifications built** (14 Dec, `updatecheck.py`, Settings > Updates with the Stable or Beta channel).
-    Versioned images on GHCR wait for the owner's yes, because they publish images in public.
+    **Images built** (16 Dec, `.github/workflows/images.yml`): each release has its image at ghcr.io/1maginated/sonomill, in public.
 30. Auto-update in the admin dashboard (approved by the owner 13 Dec), now with **two channels** (owner, 14 Dec): Stable
     follows tagged releases (patch only by default); Beta follows pre-releases cut from `main` for people who want every
     change early. Both take a backup first, run in a maintenance window, check health afterwards and roll back by
     themselves, with an ntfy message either way. A separate updater does the work, never the web app. Moves the owner's
     server from `main` to a channel. Needs 29 and one patch release first. (Should, raised from Could)
-    **Built** (14 Dec, `updater.py`, `contrib/windows/Register-UpdaterTask.ps1`, Settings > Updates). Still to do: the
-    owner registers the updater task on the server [PC], cuts the first patch release, and moves the server's folder
-    from `main` onto a release tag; going back from Beta to Stable is a downgrade and stays a manual step for now.
+    **Built** (14 Dec, `updater.py`, `contrib/windows/Register-UpdaterTask.ps1`, Settings > Updates). Going
+    back from Beta to Stable is a downgrade and stays a manual step for now.
     15 Dec: switching to Stable keeps the Beta until the matching release comes out, and Settings > Updates now names that
     release; no automatic downgrade, since an older version may not read what a newer one changed.
     **Done 15 Dec:** v0.3.0 released (PR #195); Beta pre-releases cut from every green merge to `main` and installed by
@@ -1040,7 +1042,8 @@ with any check still to run on the server named.
       **Built** 24 Dec (PR #447). (Should)
     - 86f. A look at all of it in a real browser **[PC]**. (Must) *25 Dec:* every admin page opened in a real browser in the cloud
       (WebKit, 375 and 1280 px, a new install with three made-up people): no sideways scroll, and the wrong names and words
-      found on the way are fixed. Still to do: the listener page the same way, and the owner's own server with real data **[PC]**.
+      found on the way are fixed. The listener page the same way (PR #497), and the leftovers of both (PR #499). Still to do: a real
+      phone, and the owner's own server with real data **[PC]**.
     Done when a new admin finds restart, a waiting request and the covers to review without searching.
 55. Quality upgrades: when a better copy of a song turns up (higher bitrate or lossless), swap it in and keep its play
     counts, likes and playlists. Done when an upgraded song keeps its history. (Could)
