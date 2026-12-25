@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import urllib.request
@@ -114,29 +115,26 @@ class Background(Base):
 class ReceiverRestart(unittest.TestCase):
     def test_it_starts_again_at_once_on_the_same_port(self):
         """Linux kept the port for a minute after the last requests, and the new receiver gave up: "another copy is running"."""
-        import socket
-        with tempfile.TemporaryDirectory() as d, socket.socket() as s:
-            s.bind(("127.0.0.1", 0))
-            port = s.getsockname()[1]
-            s.close()
-            cmd = [sys.executable, "-m", "sonomill.listening.listen_receiver", "--port", str(port), "--data", d + "/l.jsonl",
-                   "--token-file", d + "/t", "--plugin-token-file", d + "/p"]
-            get = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
-            for _turn in range(2):
-                p = subprocess.Popen(cmd, cwd=str(ROOT), env=dict(os.environ, SONO_NAV=d), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                try:
-                    end, seen = time.time() + 30, None
-                    while seen is None and time.time() < end and p.poll() is None:
-                        try:
-                            with get("http://127.0.0.1:%d/health" % port, timeout=2) as r:
-                                seen = json.loads(r.read())
-                        except OSError:
-                            time.sleep(0.1)
-                    self.assertIsNotNone(seen, "the receiver ended with %s" % p.poll())
-                    self.assertLess(abs(time.time() - seen["started"]), 60)
-                finally:
-                    p.kill()
-                    p.wait()
+        from sonomill.listening import listen_receiver as R
+        get, port = urllib.request.build_opener(urllib.request.ProxyHandler({})).open, 0
+        for _turn in range(3):
+            srv = R.Server(("127.0.0.1", port), R.H)
+            port = srv.server_address[1]
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                for _ask in range(3):
+                    with get("http://127.0.0.1:%d/health" % port, timeout=10) as r:
+                        self.assertEqual(json.loads(r.read())["started"], R.STARTED)
+            finally:
+                srv.shutdown()
+                srv.server_close()
+                t.join(10)
+
+    def test_a_second_copy_still_cannot_take_the_port(self):
+        from sonomill.listening import listen_receiver as R
+        with R.Server(("127.0.0.1", 0), R.H) as srv, self.assertRaises(OSError):
+            R.Server(srv.server_address, R.H)
 
 
 @unittest.skipUnless(os.name == "nt" and os.environ.get("GITHUB_ACTIONS"), "makes real Windows tasks, so only on GitHub's throwaway computers")
