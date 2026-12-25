@@ -29,7 +29,7 @@ FILES = {"settings/covers": "coversettings", "settings/lyrics": "lyricssettings"
          "settings/setup": "setupguide", "settings/sources": "sourcesettings settingfields", "settings/library": "librarysettings", "settings/mixes": "mixsettings settingfields", "settings/listeningtest": "listeningtest", "listeners/people": "listeners personaccount", "listeners/add": "listeners", "settings/people": "peoplesettings",
          "listeners/collections": "collections", "settings/security": "securitysettings exposureform", "library/tagging": "library tempotags",
          "library/names": "tidynames", "library/follow": "following", "library/tags": "activitytags", "library/playlist": "playlistbox",
-         "library/health": "libraryhealth missingfiles", "settings/access": "settings", "settings/modules": "settings",
+         "library/health": "libraryhealth bettercopies missingfiles", "settings/access": "settings", "settings/modules": "settings",
          "system/machines": "system", "system/backups": "system", "system/ask": "system"}
 
 

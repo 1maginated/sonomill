@@ -364,6 +364,8 @@ _at("settings/library",
 _at("library/names", ("", "Tidy file names", "#tn-tpl", "rename files folders layout organise sort artist album"))
 _at("library/health",
     ("", "File check", ".card", "broken untagged songs missing covers duplicates repair"),
+    ("extras.better_copies", "Better copies by themselves", ("#bc-on", "#sx-bc"), "upgrade quality lossless flac replace youtube copy album lidarr swap bitrate"),
+    ("better_copies.per_night", "Better copies a night", ("#bc-n", "#sx-bc"), "upgrade quality limit"),
     ("", "Missing files", "#sx-mf", "gone deleted songs navidrome remove greyed out unavailable"))
 _at("library/follow",
     ("", "Follow an artist", "#fw-name", "following new releases albums discography"),
@@ -485,7 +487,7 @@ BLOCKS = {"covers": _covers, "lyrics": _lyrics, "worker": _worker, "alerts": _al
 # the configuration file's blocks that a module above reads under another name
 ALIAS = {"cover_processing": "covers"}
 # keys the file may hold that config.example.json doesn't show, with what counts when they are missing
-MORE = {"config.tag_others": False, "config.lidarr_albums": False}
+MORE = {"config.tag_others": False, "config.lidarr_albums": False, "extras.better_copies": False, "better_copies.per_night": 10}
 
 
 def _file_values():

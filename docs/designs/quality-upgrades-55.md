@@ -34,5 +34,46 @@ music an owner already had (roadmap 48). The library health report already finds
    they already hold is linked again, an old name goes once the new one is there, and what fails waits for the next
    library sync, which also carries on when a song moves while it runs.
    A later option, if wanted: keep Sonomill's own songs lossless too, once nothing goes by the `.mp3` name.
-3. Upgrades by themselves (off by default): when a followed artist's album arrives through Lidarr in a better format,
-   step 2 runs for its songs after a check, with the same undo.
+3. **Built** (25 Dec): better copies by themselves, off by default (`sonomill/ops/better_night.py`, the card on Library >
+   File check, a step of the nightly run before ReplayGain). Whatever brought the album, Lidarr or not, step 2 runs for a song
+   Sonomill added when the owner's album has a clearly better file of the same recording. The owner's own files are never
+   replaced. Nobody listens first, so the sound itself is compared (below), and everything unsure is only listed. At most 10
+   songs a night unless changed, held by the storage guard, and Undo for a song or a whole night. A song somebody put back is not
+   swapped again by itself. The switch goes on only from a list of what it would do, less than a week old.
+
+## Is it the same recording? (measured 25 Dec 2026)
+
+`sonomill/audio/same_recording.py` lays the old file's sound over the new one's and compares the waveform every quarter
+second. Measured with 22 pieces (8 rock songs from Frets on Fire whose guitar is a separate track, 8 from Endgame: Singularity, 6
+MIDI files) and 481 made-up versions of them, every one against its lossless original. The guitar stands in for a singer. "YouTube" is Opus 130 kbps
+turned into an MP3, as Sonomill's downloads are.
+
+| Version of the song | same | unsure | different |
+|---|---|---|---|
+| YouTube copy: plain, started later or earlier, louder, evened out, mono, wider, upside down (AAC too) | 182 | 16 | 0 |
+| YouTube copy at a very low 50 kbps | 8 | 14 | 0 |
+| YouTube copy of another mastering (more bass and treble, squeezed) | 16 | 6 | 0 |
+| half a second of the guitar gone, twice | 0 | 23 | 0 |
+| a third of a second of the guitar gone, twice | 4 | 20 | 0 |
+| no guitar at all | 0 | 24 | 0 |
+| a third of a second of silence, twice | 0 | 22 | 0 |
+| 2.3 seconds cut out | 0 | 0 | 22 |
+| the same notes played again (MIDI) | 0 | 0 | 6 |
+| 0.3 %, 0.5 % or 2 % faster | 0 | 6 | 60 |
+| echo added | 0 | 21 | 1 |
+| guitar 4 dB quieter | 8 | 0 | 0 |
+| two seconds of quiet noise on top, as in a music video | 19 | 3 | 0 |
+
+So no song that was cut, played again, sped up or missing its guitar passed. What did pass: another balance of the same
+recording, and a gap of a third of a second in a place where the guitar was quiet. The 16 unsure YouTube copies are two songs whose wide stereo Opus changes a lot.
+
+Chromaprint (fpcalc) was tried first: it rated the songs with half a second missing 98 to 99.9 % alike, the same as plain
+copies, and a new take (up to 92 %) above some other masterings (from 86 %). It can't decide this.
+
+A better file that is really a small one made bigger keeps the cliff its first compression left in the high tones. A drop of 30 dB
+within about 1 kHz, up to 20.4 kHz, sends a lossless file to the owner's list (up to 18.5 kHz for a bigger MP3). On six test
+songs it caught every FLAC-like copy from MP3 at 128 to 320 kbps, Opus, and AAC with the usual 16 kHz limit. It missed half of those from MP3 at
+its best variable bitrate and all from AAC without a limit, and a quiet, dark song shows nothing.
+
+Real songs with singers, and real pairs of a YouTube copy and an album, were not at hand: the first list on a real library is the
+test that counts.

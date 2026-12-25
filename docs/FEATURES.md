@@ -24,6 +24,8 @@ The [README](../README.md) has the short version. This is the full list, with a 
 - **Tags, covers and lyrics.** Clean title and artist, MusicBrainz IDs only when the match is certain, genres, a square cover
   you can redo, and synced lyrics saved beside the track.
 - **Playlist sync.** Add a YouTube playlist, and new songs in it are downloaded as MP3s on a schedule. Songs you remove from the playlist leave your library.
+- **Better copies by themselves** (off by default). When an album arrives in better quality, its version takes the place of the
+  YouTube copy, and plays, likes and playlists stay. Only when both sound the same from start to end, with an Undo.
 - **SoundCloud and Bandcamp.** Links from both work too. New songs wait in a quarantine folder until you promote them
   (`sonomill script extsources.py promote <key|all> --apply`), or the nightly run promotes them for you when `sources.auto_promote`
   is `"matched"` (a confident MusicBrainz match) or `"all"`.

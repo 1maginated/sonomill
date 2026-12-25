@@ -1060,6 +1060,9 @@ with any check still to run on the server named.
     swap by itself. The swap and its Undo were tried on beta 43 (22 Dec) and the main library was right at once.
     *Built 22 Dec* (PR #377): a swap, a rename and the Undo of either reach the listeners' own libraries and the shared
     collections right away. One swap and its Undo with a listener's app open **[PC]**.
+    **Step 3 built** (25 Dec): "Better copies by themselves" on Library > File check, off by default: at night an album's
+    version takes the place of the YouTube copy Sonomill added, when both sound the same from start to end. A list first, 10 a
+    night, Undo for a song or a night. The list on a real library, then one night and its Undo **[PC]**.
 81. Songs you play on YouTube, easy to find on a new install (owner, 23 Dec 2026: "how to set up the browser listens"
     made apparent to someone who just installed Sonomill). **Built** (23 Dec): every listener has the steps and their own
     details on their page, Get started has a step for it, and the listener page takes the plays itself, so no second

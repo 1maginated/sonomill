@@ -22,7 +22,8 @@ scanner treats as a move (checked on Navidrome 0.65 with MP3 to FLAC and back, 2
 
 Each swap writes the same kind of record as health_fix (digest\health-fixes\<run>.json, "kind": "better"), so Recent
 fixes lists it and Undo works: the new file goes to the quarantine and the old one comes back. The health scan leaves
-out a pair that was already swapped (swapped_pairs).
+out a pair that was already swapped (swapped_pairs). sonomill/ops/better_night.py does the same by itself at night, when the
+owner switched that on.
 """
 from __future__ import annotations
 
@@ -40,6 +41,7 @@ from sonomill.ops import list_paths
 from sonomill.tags import copytags, formats, ownership
 
 KIND = "better"
+UNDONE = "better-copies-undone.json"
 CONVERT_TIMEOUT_S = 900
 LENGTH_SLACK_S = 1.0          # the new file against the better copy it was made from
 NO_WIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -173,10 +175,11 @@ def _put(new_file, old_abs, old_to, new_abs, move) -> None:
         raise
 
 
-def swap(item, lib, music, digest, move=durable.move_into_place, converter=convert, clock=time.time, busy=_busy) -> dict:
+def swap(item, lib, music, digest, move=durable.move_into_place, converter=convert, clock=time.time, busy=_busy,
+         night=None) -> dict:
     """Put the better copy in the place of the item's other files. -> {"ok", "swapped", "run", "message"}. Every new file
     is made before the first one moves, and a move that fails puts back what already moved. Raises ValueError with a
-    sentence for the page."""
+    sentence for the page. night: the name of the nightly run that does this by itself (better_night.py), kept on the record."""
     lib, music, digest = Path(lib), Path(music), Path(digest)
     p = plan(item, lib)
     if busy():
@@ -197,6 +200,8 @@ def swap(item, lib, music, digest, move=durable.move_into_place, converter=conve
                 raise ValueError("The new copy couldn't be made (%s), so nothing was changed." % (getattr(e, "strerror", None) or type(e).__name__))
         record = {"run": run, "at": int(clock()), "kind": KIND, "item": item.get("id"), "kept": p["better"],
                   "status": "done", "swaps": [], "moves": []}
+        if night:
+            record.update(night=night, title=item.get("title") or "", artist=item.get("artist") or "")
         done, keys = [], []
         try:
             for s in p["swaps"]:
@@ -292,6 +297,10 @@ def undo(rec, record_file, lib, move=durable.move_into_place) -> dict:
         keys.append(songkey.of(old, str(lib)))
         moved[new] = old
         back += 1
+    try:
+        remember_undone(Path(record_file).parent.parent, [(o, rec.get("kept")) for o in moved.values()])
+    except OSError:
+        pass                            # the files are back; at worst the nightly run offers this pair once more
     rec["status"] = "done" if left else "undone"
     if left:
         rec["swaps"] = left
@@ -304,6 +313,22 @@ def undo(rec, record_file, lib, move=durable.move_into_place) -> dict:
     if skipped:
         msg += " Left as they are: " + "; ".join("%s (%s)" % (x["path"], x["why"]) for x in skipped) + "."
     return {"ok": back > 0, "moved": back, "skipped": skipped, "message": msg}
+
+
+def undone_pairs(digest) -> set:
+    """{(library path in lower case of a song, of the better copy)} somebody put back: the nightly run leaves those alone."""
+    import json
+    try:
+        d = json.loads((Path(digest) / UNDONE).read_text(encoding="utf-8"))
+        return {(str(a).lower(), str(b).lower()) for a, b in d["pairs"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+
+
+def remember_undone(digest, pairs) -> None:
+    """Kept in a file of its own, since health_fix drops old undone records."""
+    new = undone_pairs(digest) | {(str(a).lower(), str(b).lower()) for a, b in pairs if a and b}
+    HF._write(Path(digest) / UNDONE, {"pairs": sorted(new)})
 
 
 def swapped_pairs(digest) -> set:

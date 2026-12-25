@@ -171,7 +171,7 @@ def recent(digest, limit=10) -> list:
             d = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if not isinstance(d, dict):
+        if not isinstance(d, dict) or d.get("night"):       # a nightly run's swaps have their own list (better_night.py)
             continue
         if d.get("kind") == "better":           # roadmap 55 step 2: the better copy took these songs' places
             swaps = d.get("swaps") or []

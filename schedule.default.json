@@ -33,6 +33,7 @@
         {"name": "digest", "run": "digest.py", "timeout": 600, "retry": {"times": 1, "wait": 300}},
         {"name": "gap-notice", "run": "gap-notice.py", "timeout": 60, "when": "players.gap_recovery", "soft": true},
         {"name": "follow", "run": "sonomill.ops.follow", "args": ["check"], "timeout": 180, "soft": true},
+        {"name": "better-copies", "run": "sonomill.ops.better_night", "timeout": 900, "soft": true, "when": "extras.better_copies", "writes": ["library"]},
         {"name": "replaygain", "run": "replaygain-scan.py", "args": ["--nightly"], "timeout": 600},
         {"name": "taste", "run": "taste.py", "timeout": 180, "soft": true},
         {"name": "tempo-tags", "run": "tempo_tags.py", "args": ["--apply"], "timeout": 300, "soft": true, "locks": ["genre-tagger.lock"]},
