@@ -137,6 +137,8 @@
     "radar_enabled": true,
     "radar_songs": 30,
     "radar_weeks": 4,
+    "radar_per_night": 8,
+    "radar_per_release": 3,
     "radar_storage_gb": 3.0,
     "trusted": [],
     "banned": [],
