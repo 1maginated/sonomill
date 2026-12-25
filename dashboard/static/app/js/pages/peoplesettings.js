@@ -65,7 +65,7 @@ export function mount(root) {
   root.innerHTML = `<div class="sys-grid lx pp">
     ${CARDS.map(([b, ic, title, sub]) => section({ id: 'pp-' + b, ic, title, sub, cls: 'full', body: `<div data-block>${waiting('Loading')}</div>${AFTER[b] || ''}` })).join('')}
     ${section({ id: 'pp-all', ic: 'users', title: 'Everyone on this server', sub: 'each one asks before it changes anything', cls: 'full', body: waiting('Loading') })}<div class="full" data-shares></div></div>`;
-  const stop = tickWaits(root), noShares = shares(root.querySelector('[data-shares]'));
+  const ticks = tickWaits(root), noShares = shares(root.querySelector('[data-shares]')), stop = () => { ticks(); noShares(); };
   let gone = false;
   const blocks = only => getJSON('/api/panel/song_requests?fresh=1').then(r => {
     if (gone) return;
@@ -94,5 +94,5 @@ export function mount(root) {
   };
   root.addEventListener('click', click);
   blocks(); switches();
-  return () => { gone = true; stop(); noShares(); root.removeEventListener('click', click); };
+  return () => { gone = true; stop(); root.removeEventListener('click', click); };
 }
