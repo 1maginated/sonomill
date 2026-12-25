@@ -456,7 +456,7 @@ def _check(sid, f, st):
     if sid == "radar":
         if f.get("radar") is None:
             return "unknown", "Can't read the settings."
-        return ("done", "On. The first new songs arrive overnight.") if f["radar"] else ("todo", "Off. Switch it on there if you want it.")
+        return ("done", "On. The first new songs arrive overnight.") if f["radar"] else ("todo", "Off. You can switch it on in Mixes and Discovery.")
     if sid == "own_songs":
         if f.get("tag_others_chosen"):
             return "done", ("Sonomill writes tags into them too." if f.get("tag_others")

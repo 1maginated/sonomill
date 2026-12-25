@@ -20,7 +20,7 @@ const TEXT = {
   'sources.bandcamp_discovery': ['Bandcamp', d => (d.sources.bandcamp ? "The artist's other releases, for the songs you have from there." : off('Bandcamp'))],
   'sources.discovery_youtube_mix': ['YouTube, when those two have nothing', 'Finds the same song on YouTube and looks at the Mix there.'],
   'discovery.similar_artists': ['Similar artists', 'Only when a week is still short of songs. Asks Deezer, without an account.'],
-  'requests.radar_enabled': ['Release Radar', 'A playlist for each person of new songs by the artists they play, filled every night. Each person can switch theirs off.'],
+  'requests.radar_enabled': ['Release Radar', 'Fills every night while it is on. Each person can switch theirs off.'],
   'requests.radar_songs': ['Songs in the playlist', 'Until a person picks their own number. 5 to 100.'],
   'requests.radar_weeks': ['Weeks a song stays', 'A heart, two plays or a playlist of their own keeps it. 1 to 12.'],
   'requests.radar_storage_gb': ['Space for everybody together (GB)', 'Nothing new is added above this. 1 to 100.'],
