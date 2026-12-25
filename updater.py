@@ -15,14 +15,16 @@ One install, in order. Any failure before the switch stops with nothing changed;
   2. backup   python -m sonomill.ops.backup run when backups are set up (restic installed and run once), and always a copy of the settings files in
               local/update-backups/<time>/ (local/ is git-ignored)
   3. probe    which of the dashboard (4540 /healthz) and the listener page (/api/ping on its own port) answer now
-  4. switch   stop the services, git checkout <tag>, pip install -r requirements.txt, start the services
-  5. health   everything that answered in step 3 must answer again within 3 minutes
+  4. switch   stop the services, git checkout <tag>, pip install -r requirements.txt, start the services, and on Windows
+              restart the listen receiver and the Now Playing poll (BACKGROUND)
+  5. health   everything that answered in step 3 must answer again within 3 minutes, the listen receiver included
   6. back     when 4 or 5 fails: checkout the commit from before, pip install, start, check again
 ntfy (or the alert webhook) gets one message either way. Everything is written to <Sonomill folder>\update-run.json
 (the dashboard shows it) and update-run.log.
 
 Layouts ("updates": {"layout": ...} in config.json, or --layout; "auto" picks):
-  windows  scheduled tasks 'Navidrome Dashboard' and 'Sonomill Listener Page' are stopped and started
+  windows  scheduled tasks 'Navidrome Dashboard' and 'Sonomill Listener Page' are stopped and started, and the tasks in
+           BACKGROUND are restarted when they run
   docker   on the host, next to docker-compose.yml: after the checkout, docker compose up -d --build
   git      a plain checkout run some other way: the files and packages are switched, restart Sonomill yourself (Settings >
            Updates says so until you did)
@@ -35,13 +37,17 @@ import sys as _sys
 from pathlib import Path as _P
 if str(_P(__file__).resolve().parents[0]) not in _sys.path:
     _sys.path.append(str(_P(__file__).resolve().parents[0]))
-import argparse, json, os, shutil, subprocess, sys, time, urllib.request
+import argparse, json, os, re, shutil, subprocess, sys, time, urllib.request
 
 import updatecheck as UC
 
 ROOT = _P(__file__).resolve().parent
 REPO_SLUG = "1maginated/sonomill"
 TASKS = ("Navidrome Dashboard", "Sonomill Listener Page")
+# 25 Dec 2026: Sonomill's other long-running tasks -> the file that shows which process is theirs. An update left them on the
+# code from before it, so Instant Mix (the listen receiver answers it) kept its old answers for days. They keep running during
+# the checkout and pip, and are restarted right after, so the receiver misses a few seconds of plays instead of minutes.
+BACKGROUND = {"YouTube Listen Receiver": "listen_receiver", "Navidrome Now Playing Poll": "nowplaying_poll"}
 LOADED_AT = time.time()                       # when the program that runs this code started, for restart_needed()
 PROBES = {"dashboard": ["http://127.0.0.1:%s/healthz" % os.environ.get("DASH_PORT", "4540")],
           "listener page": ["http://127.0.0.1:4541/sonomill/api/ping", "http://127.0.0.1:4541/api/ping"]}
@@ -71,6 +77,7 @@ BACKUP_PROGRESS = str(_NAV / "digest" / "backup-progress.json")      # sonomill/
 # 20 Dec 2026 (roadmap 64): Restart Sonomill from Admin > System when the dashboard and listener page run as Windows
 # scheduled tasks or Docker containers (when Sonomill's own scheduler runs them, it restarts them instead: scheduler.py).
 RESTART_REQUEST = str(_NAV / "updater-restart.json")
+RECEIVER_STATUS = str(_NAV / "digest" / "listen-receiver-status.json")     # sonomill/listening/listen_receiver.py writes it
 RESTART_MAX_AGE_S = 3600
 RESTART_WAIT_S = 120
 
@@ -256,7 +263,7 @@ def kick():
 
 
 def restart(lay=None, by="", now=None):
-    """Stop and start the dashboard and the listener page, then check that what answered before answers again.
+    """Stop and start the dashboard, the listener page and (Windows) the background tasks, then check that what answered before answers again.
     -> the record, also saved as update-run.json "last_restart". ntfy hears only about a failure."""
     lay = layout(lay)
     rec = {"by": str(by)[:60], "layout": lay, "started_at": time.time() if now is None else now, "result": "running"}
@@ -278,6 +285,7 @@ def restart(lay=None, by="", now=None):
         if lay == "windows":
             _stop(lay)
             ok = _start(lay)
+            rec["background"] = _background(lay)
         else:
             ok = _run(["docker", "compose", "restart"], timeout=600)[0] == 0
         if not ok:
@@ -285,7 +293,8 @@ def restart(lay=None, by="", now=None):
         ok, down = _healthy(expected, RESTART_WAIT_S, lay)
         if not ok:
             return finish("failed", "After the restart the %s did not answer." % ", ".join(down))
-        return finish("done", "Restarted the %s." % (", ".join(expected) or "services"))
+        late = [n for n, res in (rec.get("background") or {}).items() if res == "failed"]
+        return finish("done", "Restarted the %s.%s" % (", ".join(expected) or "services", _late(late)))
     finally:
         _unlock()
 
@@ -358,6 +367,78 @@ def _start(lay):
     return True
 
 
+# One background task: stop it, end what it leaves behind, start it. The tasks run Python through a hidden-window script, and
+# stopping the task can end that script only: the old Python would keep the port, and the new one would give up. So the task's
+# processes are looked up first, by the task's own command line or this folder's, never by the file name alone: a second copy
+# of Sonomill on the computer is left alone. Prints one of: absent, off, restarted, failed.
+_RESTART_PS = r"""
+$ErrorActionPreference='SilentlyContinue'; $n='@TASK@'; $w='@FILE@'; $app='@APP@'.ToLower()
+$t=Get-ScheduledTask -TaskName $n
+if(-not $t){'absent';exit 0}
+if([string]$t.State -eq 'Disabled'){'off';exit 0}
+$own=@($t.Actions | ForEach-Object { $_.Arguments } | Where-Object { $_ })
+function Mine {
+  $all=@(Get-CimInstance Win32_Process)
+  $got=@($all | Where-Object { $c=[string]$_.CommandLine; $_.Name -match '^(py|wscript|cscript)' -and $c -match $w -and (
+    $c.Replace('/','\').ToLower().Contains($app) -or @($own | Where-Object { $c.TrimEnd().EndsWith($_.TrimEnd()) }).Count) })
+  for($i=0;$i -lt $got.Count;$i++){ $id=$got[$i].ProcessId; $got+=@($all | Where-Object { $_.ParentProcessId -eq $id -and $_.Name -match '^py' -and @($got.ProcessId) -notcontains $_.ProcessId }) }
+  $got }
+$old=@(Mine)
+if([string]$t.State -ne 'Running' -and -not $old.Count){'off';exit 0}
+Stop-ScheduledTask -TaskName $n
+foreach($p in $old){ $q=Get-CimInstance Win32_Process -Filter ('ProcessId='+$p.ProcessId); if($q -and $q.CreationDate -eq $p.CreationDate){ Stop-Process -Id $p.ProcessId -Force } }
+for($i=0;$i -lt 40 -and [string](Get-ScheduledTask -TaskName $n).State -eq 'Running';$i++){ Start-Sleep -Milliseconds 250 }
+Start-ScheduledTask -TaskName $n
+$ids=@($old | ForEach-Object { $_.ProcessId })
+for($i=0;$i -lt 30;$i++){ Start-Sleep -Milliseconds 500; if(@(Mine | Where-Object { $_.Name -match '^py' -and $ids -notcontains $_.ProcessId }).Count){'restarted';exit 0} }
+'failed'
+"""
+
+
+def _app_path():
+    return str(ROOT).rstrip("\\/")
+
+
+def _refresh(name):
+    """Restart one BACKGROUND task when it runs. -> "restarted", "off" (not running, or switched off), "absent" or "failed"."""
+    ps = _RESTART_PS
+    for key, value in (("@TASK@", name), ("@FILE@", BACKGROUND[name]), ("@APP@", _app_path())):
+        ps = ps.replace(key, value.replace("'", "''"))
+    code, out = _run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps.strip()], timeout=120)
+    word = (out.split() or [""])[-1] if code == 0 else ""
+    res = word if word in ("absent", "off", "restarted") else "failed"
+    _log("%s: %s" % (name, res if res != "failed" else "not restarted (%s)" % out.strip()[-200:]))
+    return res
+
+
+def _background(lay, only=None):
+    """After the switch, the other long-running tasks start again on the files that are here now. Docker makes every container
+    new, and Sonomill's own scheduler restarts all its services, so this is for Windows tasks. -> {task: _refresh()}."""
+    return {n: _refresh(n) for n in (BACKGROUND if only is None else only)} if lay == "windows" else {}
+
+
+def _late(res):
+    return " %s didn't start again, so it may still run the old version; restart the computer or start that task by hand." % (
+        " and ".join(res)) if res else ""
+
+
+def catch_up():
+    """The update to the first version that knows a BACKGROUND task is still done by the updater from before it, which leaves
+    that task alone. So the next tick restarts it, once. -> {task: _refresh()}."""
+    st = load()
+    last = st.get("last") if isinstance(st.get("last"), dict) else {}
+    done = last.get("background") if isinstance(last.get("background"), dict) else {}
+    left = [n for n in BACKGROUND if n not in done]
+    if last.get("result") != "done" or last.get("layout") != "windows" or not left or not _lock():
+        return {}
+    try:
+        res = _background("windows", left)
+        _write(STATE, dict(load(), last=dict(last, background=dict(done, **res))))
+        return res
+    finally:
+        _unlock()
+
+
 def _pip():
     return _run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "-q", "-r", "requirements.txt"],
                 timeout=1800)[0] == 0
@@ -385,8 +466,14 @@ def _page_urls(lay=None):
     return ["http://%s:%d%s/api/ping" % (h, port, path) for h in hosts for path in ("/sonomill", "")]
 
 
+def _receiver_urls(lay=None):
+    """Where the listen receiver answers, from its own status file: it listens on the one address its task gives it."""
+    bind = _read(RECEIVER_STATUS).get("bind") if layout(lay) == "windows" else None
+    return ["http://%s/health" % bind] if isinstance(bind, str) and re.match(r"^[\w.\[\]:-]+:\d+$", bind) else []
+
+
 def _answering(lay=None):
-    urls = dict(PROBES, **{"listener page": _page_urls(lay)})
+    urls = dict(PROBES, **{"listener page": _page_urls(lay), "listen receiver": _receiver_urls(lay)})
     return sorted(name for name, us in urls.items() if any(_probe(u) for u in us))
 
 
@@ -477,7 +564,8 @@ def _checkout(ref):
     return ok
 
 
-def _switch(lay, ref):
+def _switch(lay, ref, rec=None):
+    """-> what went wrong, or None. rec["background"] gets what became of the background tasks."""
     _stop(lay)
     if not _checkout(ref):
         return "git checkout failed"
@@ -485,6 +573,9 @@ def _switch(lay, ref):
         return "pip install failed"
     if not _start(lay):
         return "the services did not start"
+    res = _background(lay)
+    if rec is not None and res:
+        rec["background"] = res
     return None
 
 
@@ -570,20 +661,21 @@ def install(tag, lay=None, reason="", major=False, now=None, by_itself=False):
             step("checks", False, str(e))
             return finish("stopped", "Nothing changed: %s." % e, "warn")
         begin("switch")
-        err = _switch(lay, tag)
-        step("switch", err is None, err or "now on %s" % tag)
+        err = _switch(lay, tag, rec)
+        late = [n for n, res in (rec.get("background") or {}).items() if res == "failed"]
+        step("switch", err is None, err or "now on %s%s" % (tag, "; not restarted: " + ", ".join(late) if late else ""))
         if err is None:
             begin("health")
             ok, down = _healthy(expected, lay=lay)
             step("health", ok, "" if ok else "not answering: " + ", ".join(down))
             if ok:
-                return finish("done", "Sonomill %s is installed (was %s).%s%s" % (
-                    target, have, " Restart Sonomill to start using it." if lay == "git" else "",
-                    " " + words if lost else ""), "warn" if lost else "ok")
+                return finish("done", "Sonomill %s is installed (was %s).%s%s%s" % (
+                    target, have, " Restart Sonomill to start using it." if lay == "git" else "", _late(late),
+                    " " + words if lost else ""), "warn" if lost or late else "ok")
             err = "after the update the %s did not answer" % ", ".join(down)
         # roll back
         begin("rollback")
-        back = _switch(lay, before)
+        back = _switch(lay, before, rec)
         ok, down = (False, []) if back else _healthy(expected, lay=lay)
         step("rollback", back is None and ok, back or ("" if ok else "not answering: " + ", ".join(down)))
         if back is None and ok:
@@ -630,6 +722,7 @@ def tick(now=None):
     """Run by the scheduler every 15 minutes: a dashboard request first, else an automatic install in the window."""
     now = time.time() if now is None else now
     _write(STATE, dict(load(), seen_at=now, layout=layout()))
+    catch_up()
     rr = restart_pending()
     if rr:                                            # 20 Dec 2026 (roadmap 64): Restart Sonomill comes first
         try:

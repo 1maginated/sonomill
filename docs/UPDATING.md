@@ -33,9 +33,11 @@ Each install, in order:
    own jobs on this computer uses, it waits and tells you ([HEALTH.md](HEALTH.md#a-job-that-needs-a-file-that-is-gone)).
 2. Backs up: `sonomill script backup.py run` when backups are set up, and always a copy of the settings files in
    `local/update-backups/<time>/`.
-3. Notes which of the dashboard and the listener page answer.
-4. Stops the services, checks out the release, runs `pip install -r requirements.txt`, starts the services again.
-5. Waits up to 3 minutes for everything from step 3 to answer again.
+3. Notes which of the dashboard, the listener page and (with Windows scheduled tasks) the listen receiver answer.
+4. Stops the services, checks out the release, runs `pip install -r requirements.txt`, starts the services again. With
+   Windows scheduled tasks it then restarts the listen receiver (browser plays, Instant Mix) and the Now Playing poll, if they
+   run. They stay up until the new files and packages are there, so only plays sent in those few seconds can be missed.
+5. Waits up to 3 minutes for everything from step 3 to answer again, the listen receiver included.
 6. If step 4 or 5 fails, it goes back to the commit from before the same way.
 
 A plain checkout that you start yourself (layout `git`) has nothing that restarts it: the new files are there, and
@@ -88,8 +90,8 @@ started them:
 
 - **`sonomill run`** (pipx, `sonomill service install`, a plain checkout): Sonomill's scheduler restarts each of its
   services within a minute.
-- **Windows scheduled tasks**: the Sonomill Updater stops and starts the dashboard and listener page tasks at once,
-  then checks they answer again. ntfy hears about it only if one doesn't come back.
+- **Windows scheduled tasks**: the Sonomill Updater stops and starts the dashboard and listener page tasks at once, and the
+  listen receiver and Now Playing poll if they run, then checks they answer again. ntfy hears about it only if one doesn't come back.
 - **Docker**: the Sonomill Updater on the host runs `docker compose restart` at its next run, within 15 minutes.
 
 **Stop Sonomill** (since 23 Dec 2026) is on the same card where Sonomill's own scheduler runs everything. It stops the
@@ -201,6 +203,10 @@ python -m sonomill.ops.deps_check
 # 4. Start the tasks again
 Start-ScheduledTask 'Navidrome Dashboard'; Start-ScheduledTask 'Sonomill Listener Page'
 ```
+
+Then restart the `YouTube Listen Receiver` and `Navidrome Now Playing Poll` tasks too, if you have them: until then they run the
+old version, and Instant Mix with them. `python updater.py` does that by itself. If stopping a task leaves its `python.exe`
+behind in Task Manager, end that one as well, or the new one can't start.
 
 The nightly jobs pick up the new files on their next run. Services that run in Docker Desktop (Navidrome, Ollama,
 AudioMuse) update separately: change the image tag, then `docker compose up -d <service>` in the folder that holds their

@@ -33,7 +33,7 @@ In Web Scrobbler: choose ListenBrainz > Use local instance, set API URL to  http
 receiver token. Web Scrobbler posts to the exact URL entered; this receiver accepts both that root URL and the standard
 .../1/submit-listens endpoint.
 """
-import argparse, json, secrets, sys, threading, time
+import argparse, json, os, secrets, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -59,6 +59,7 @@ try:                                               # 23 Nov 2026 (multi-user cle
     from sonomill.core.users import OWNER_UID
 except Exception:                                  # the receiver still works without users.py (or a broken registry)
     OWNER_UID = "u1"
+STARTED = int(time.time())          # /health shows it, so a restart (an update does one) can be checked
 STATE = {"token": "", "tokens": {}, "tokens_t": 0.0, "data": DATA, "playing": PLAYING, "by_user": {}, "stats": {"single": 0, "import": 0, "playing_now": 0, "dupes": 0, "rejected": 0, "post_requests": 0, "options": 0, "not_found": 0},
          "plugin_token": "", "plugin_starts": PLUGIN_STARTS, "plugin_events": PLUGIN_EVENTS, "plugin_last": {},
          "plugin_stats": {"events": 0, "starts": 0, "skips": 0, "ignored": 0, "last": 0},
@@ -405,7 +406,7 @@ class H(BaseHTTPRequestHandler):
         path = self._route_path()
         if path in ("", "/health"):
             # no per-user numbers here: /health needs no token and other listeners can reach this port (slice 4)
-            return self._send(200, {"status": "ok", "service": "listen-receiver", "stats": dict(STATE["stats"]),
+            return self._send(200, {"status": "ok", "service": "listen-receiver", "started": STARTED, "stats": dict(STATE["stats"]),
                                     "plugin": {k: STATE["plugin_stats"][k] for k in ("events", "starts", "last")},
                                     "similar": dict(STATE["similar_stats"])})
         if path.endswith("/1/validate-token"):
@@ -494,7 +495,9 @@ def write_status(**kw):
 class Server(ThreadingHTTPServer):
     # On Windows SO_REUSEADDR lets a second copy bind a port that is already listening (checked 21 Nov 2026),
     # so two receivers could split the listens. Without it a second bind fails with WinError 10048.
-    allow_reuse_address = False
+    # 25 Dec 2026: on Linux it never allows a second copy, and without it a restart was refused for up to a minute while the
+    # last requests' connections ran out ("another copy is running"), so plays were lost.
+    allow_reuse_address = os.name != "nt"
 
 
 def bind_with_wait(host, port):
@@ -523,7 +526,6 @@ def bind_with_wait(host, port):
 
 def main():
     ap = argparse.ArgumentParser()
-    import os
     ap.add_argument("--port", type=int, default=int(os.environ.get("SONO_RECEIVER_PORT") or 8766))   # 1 Dec 2026: configurable
     ap.add_argument("--bind", default="127.0.0.1", help="address to listen on; default is this PC only")
     ap.add_argument("--data", default=str(DATA))
