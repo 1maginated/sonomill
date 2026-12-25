@@ -206,6 +206,7 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 .lx-nums, .lx-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s3) var(--s4); }
 .lx-num { display: flex; flex-direction: column; gap: var(--s2); }
 .lx-num .inp { width: 100%; }
+.lx-day { display: flex; gap: var(--s2); } .lx-day .inp:first-of-type { flex: 2; } .lx-day .inp:last-of-type { flex: 1; }
 .pp .lx-num { justify-content: space-between; }   /* long and short names in one row: the boxes line up */
 .pp .lx-more .lx-feats { margin-top: var(--s2); }
 .lx-btns { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s4); grid-column: 1 / -1; }

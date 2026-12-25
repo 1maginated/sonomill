@@ -5,7 +5,8 @@ They live in three blocks of dashboard\config.json (example: docs/public/config.
 An env var SONO_REQ_<NAME> / SONO_ONB_<NAME> / SONO_WEB_<NAME> wins over the file (tests and one-off runs).
 settings() re-reads the file at most every 30 s, so the running server notices a change without a restart.
 """
-import json, os, time
+import json, os, re, time
+from calendar import monthrange
 from pathlib import Path
 from sonomill.core.config_lock import lock_config, read_text_retry
 from sonomill.core.durable import replace_retry
@@ -78,6 +79,8 @@ DASH_DEFAULTS = {                 # 30 Nov 2026 (#17): the listener's own Home t
     # the row and stops reading; what was read stays until the listener disconnects or is removed.
     "playlist_files": True,       # 23 Dec 2026 (roadmap 52): listeners may add playlists from a file (Spotify's data download, a CSV)
     "lookback": True,             # 25 Dec 2026 (roadmap 83): each listener's look back at their month and year; off also stops keeping plays for it
+    # 25 Dec 2026 (roadmap 83b): the year as a click-through on top of Home, from the first to the last of these days (month-day)
+    "story": True, "story_from": "12-01", "story_to": "12-31",
     "taste_lastfm": True,
     "taste_youtube": True,        # 42b: listeners may upload their YouTube history from a Google Takeout export
     "taste_mal": True,            # 42c: listeners may connect their public MyAnimeList list (needs the mal_client_id key)
@@ -216,7 +219,18 @@ def dash(refresh=False):
         d["wallpaper_mb"] = min(20, max(1, float(d["wallpaper_mb"])))
     except (TypeError, ValueError):
         d["wallpaper_mb"] = 4
+    for k in ("story_from", "story_to"):
+        d[k] = month_day(d[k], DASH_DEFAULTS[k])
     return d
+
+
+def month_day(v, default):
+    """'12-01', '12-1' or '02-31' -> '12-01', '02-29'; anything that is no day of the year -> the default."""
+    m = re.fullmatch(r"\s*(\d{1,2})-(\d{1,2})\s*", str(v))
+    if not m or not 1 <= int(m.group(1)) <= 12 or int(m.group(2)) < 1:
+        return default
+    month = int(m.group(1))
+    return "%02d-%02d" % (month, min(int(m.group(2)), monthrange(2024, month)[1]))
 
 
 def admin(refresh=False):
@@ -247,7 +261,7 @@ EDITABLE = {
     "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week", "password_change",
                            "password_min_length", "password_tries_per_10min", "password_reset",
                            "wallpaper_account", "wallpaper_mb", "taste_lastfm", "taste_youtube", "taste_mal",
-                           "taste_spotify", "taste_listenbrainz", "playlist_files", "lookback"),
+                           "taste_spotify", "taste_listenbrainz", "playlist_files", "lookback", "story", "story_from", "story_to"),
 }
 _DEFAULTS_FOR = {"requests": REQ_DEFAULTS, "onboarding": ONB_DEFAULTS, "listener_dashboard": DASH_DEFAULTS}
 

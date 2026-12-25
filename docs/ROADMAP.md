@@ -1059,6 +1059,10 @@ with any check still to run on the server named.
     theirs. It needs no player of our own. Done when a listener can open last month and their year. (Should)
     **Built** 25 Dec as "Look back" (docs/designs/look-back-83.md): year, half year and month, with a playlist of the top
     songs and a picture to save. To check on the real server **[PC]**: that the first night keeps the plays, and the page itself.
+    83b. **Built** 25 Dec: the year as a click-through of moving cards, from a banner on top of Home in a season the admin
+    sets (docs/designs/look-back-story-83b.md). To check on the real server **[PC]**: real covers, and how smooth it is on a phone.
+    83c. Plays from elsewhere (Spotify through ListenBrainz or its data download) in one store that the look back, Home's
+    numbers and the mixes can all read, without counting one play twice.
 57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs
     it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
     (Navidrome's players already cover phones). The owner says keep out or plan it.

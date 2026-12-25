@@ -5,6 +5,8 @@ folder. The uid is always the signed-in session's, never the request's, so nobod
 
   GET  /api/home/lookback?period=2026    the periods there are, and one of them in numbers (none named: the one to open first)
   POST /api/home/lookback/seen {period}  opened or put away: its card leaves Home
+  POST /api/home/lookback/story {period, state}
+                                         the year's click-through was "watched", or its banner "hidden" (static/story.js)
   POST /api/home/lookback/playlist {period}
                                          the period's 50 most played songs as a playlist of their own, through their own login
 """
@@ -83,13 +85,52 @@ def put_pref(uid, key, value):
     atomic_write_text(str(f), json.dumps(cur, indent=2))
 
 
+def season(today, first, last):
+    """The year whose story is on Home today ('2026'), or None. first, last: 'MM-DD', both included; a season may run over New Year.
+    From July on it is this year's, before July last year's."""
+    now = "%02d-%02d" % (today.month, today.day)
+    on = first <= now <= last if first <= last else now >= first or now <= last
+    return str(today.year if today.month >= 7 else today.year - 1) if on else None
+
+
+def _story(uid, P, want):
+    """The banner on top of Home while the admin's season runs: the year to play, or how many plays are still missing. None: no banner."""
+    cfg, L = S.dash(), _mod()
+    pid = season(_today(), cfg["story_from"], cfg["story_to"]) if cfg["story"] and "year" in want else None
+    marks = _prefs(uid).get("story_seen")
+    state = marks.get(pid) if isinstance(marks, dict) else None
+    if not pid or state == "hidden":
+        return None
+    kind, a, b = L.span(pid)
+    n = len(P.between(a, b))
+    if n < L.MIN_PLAYS:
+        return {"id": pid, "plays": n, "needed": L.MIN_PLAYS} if n else None
+    return {"id": pid, "plays": n, "covers": L.covers(P, pid), "watched": state == "watched"}
+
+
 def home(uid):
-    """For Home: {"card": the look back worth a card now, or None, "any": there is one to open}. None when it is switched off."""
+    """For Home: {"story": the banner of the year's click-through, or None, "card": the look back worth a card now, or None, "any": there
+    is one to open}. None when it is switched off."""
     want = kinds(uid)
     if not want:
         return None
     P, L, seen = plays(uid), _mod(), _prefs(uid).get("lookback_seen")
-    return {"card": L.news(P, _today(), want, seen if isinstance(seen, list) else ()), "any": bool(L.periods(P, want))}
+    story, card = _story(uid, P, want), L.news(P, _today(), want, seen if isinstance(seen, list) else ())
+    if story and card and card["id"] == story["id"]:
+        card = None                                                 # the banner is about the same year
+    return {"story": story, "card": card, "any": bool(L.periods(P, want))}
+
+
+def story_mark(uid, pid, state):
+    """The listener watched the year's story, or put its banner away until next year."""
+    got = _mod().span(pid)
+    if not got or got[0] != "year" or state not in ("watched", "hidden"):
+        raise ValueError("There's no look back for that time.")
+    have = _prefs(uid).get("story_seen")
+    have = dict(have) if isinstance(have, dict) else {}
+    if have.get(pid) not in (state, "hidden"):
+        have[pid] = state
+        put_pref(uid, "story_seen", dict(sorted(have.items())[-5:]))
 
 
 def view(uid, pid=""):
@@ -102,8 +143,11 @@ def view(uid, pid=""):
         return {"periods": [], "look": None, "plays": len(P.rows), "needed": L.MIN_PLAYS}
     if pid and pid not in {p["id"] for p in have}:
         raise ValueError("There's no look back for that time.")
-    first = L.news(P, today, want) or have[0]
-    return {"periods": have, "look": L.look(P, pid or first["id"])}
+    pid = pid or (L.news(P, today, want) or have[0])["id"]
+    out = {"periods": have, "look": L.look(P, pid)}
+    if S.dash()["story"] and L.span(pid)[0] == "year":
+        out["story"] = L.story(P, pid)
+    return out
 
 
 def seen(uid, pid):

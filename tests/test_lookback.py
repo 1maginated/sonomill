@@ -203,7 +203,7 @@ class Web(Base):
     def setUp(self):
         super().setUp()
         W._CACHE.clear()
-        self.cfg = {"lookback": True}
+        self.cfg = {"lookback": True, "story": False}
         states = {u: self.dir / u for u in ("u1", "u2")}
         for p in (mock.patch.object(W, "_state", lambda uid: states[uid]), mock.patch.object(mydash, "_state", lambda uid: states[uid]),
                   mock.patch.object(settings, "dash", lambda *a: self.cfg), mock.patch.object(mydash, "_today", lambda: date(2027, 1, 2))):

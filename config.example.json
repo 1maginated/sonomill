@@ -105,7 +105,7 @@
     "half_life_days": 14.0
   },
   "listener_dashboard": {
-    "_note": "The listener's own Home, Mixes and You pages (sonoweb/mydash.py). password_* (10 Dec 2026): listeners change their own Navidrome password under You; Navidrome's EnableUserEditing must stay on (its default). wallpaper_* (14 Dec 2026): listeners may keep their look and wallpaper pictures on the server (opt-in, re-encoded, wallpaper_mb per account, 1-20). taste_lastfm (15 Dec 2026, roadmap 42a): listeners may connect their own public Last.fm under You > Taste sources; taste_youtube (42b): they may upload their YouTube history from a Google Takeout export; taste_mal (42c): they may connect their public MyAnimeList list (needs the MyAnimeList Client ID under Services and keys). taste_spotify (42e): they may upload their Spotify listening history from Spotify's own data download. lookback (25 Dec 2026, roadmap 83): each listener's look back at their month and year; off also stops keeping their plays for it. Editable in the Admin tab, Settings > People > What people can do.",
+    "_note": "The listener's own Home, Mixes and You pages (sonoweb/mydash.py). password_* (10 Dec 2026): listeners change their own Navidrome password under You; Navidrome's EnableUserEditing must stay on (its default). wallpaper_* (14 Dec 2026): listeners may keep their look and wallpaper pictures on the server (opt-in, re-encoded, wallpaper_mb per account, 1-20). taste_lastfm (15 Dec 2026, roadmap 42a): listeners may connect their own public Last.fm under You > Taste sources; taste_youtube (42b): they may upload their YouTube history from a Google Takeout export; taste_mal (42c): they may connect their public MyAnimeList list (needs the MyAnimeList Client ID under Services and keys). taste_spotify (42e): they may upload their Spotify listening history from Spotify's own data download. lookback (25 Dec 2026, roadmap 83): each listener's look back at their month and year; off also stops keeping their plays for it. story (25 Dec 2026, roadmap 83b): that year as a click-through, with a banner on top of Home from story_from to story_to (month-day, both included; it may run over New Year). Editable in the Admin tab, Settings > People > What people can do.",
     "enabled": true,
     "self_sources": true,
     "max_sources": 6,
@@ -116,6 +116,9 @@
     "wallpaper_account": true,
     "wallpaper_mb": 4,
     "lookback": true,
+    "story": true,
+    "story_from": "12-01",
+    "story_to": "12-31",
     "taste_lastfm": true,
     "taste_youtube": true,
     "taste_mal": true,
