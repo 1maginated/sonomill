@@ -1,4 +1,5 @@
-r"""lookbackweb.py - the look back page on the listener page (roadmap 83, 25 Dec 2026): a listener's year, half year and month.
+r"""lookbackweb.py - the look back page on the listener page (roadmap 83, 25 Dec 2026): a listener's year, half year and month,
+and everything together (period "all").
 
 The numbers come from sonomill/listening/lookback.py, which reads the plays the nightly digest keeps in the listener's own state
 folder. The uid is always the signed-in session's, never the request's, so nobody can open somebody else's.
@@ -6,7 +7,7 @@ folder. The uid is always the signed-in session's, never the request's, so nobod
   GET  /api/home/lookback?period=2026    the periods there are, and one of them in numbers (none named: the one to open first)
   POST /api/home/lookback/seen {period}  opened or put away: its card leaves Home
   POST /api/home/lookback/story {period, state}
-                                         the year's click-through was "watched", or its banner "hidden" (static/story.js)
+                                         the year's story was "watched", or its banner "hidden" (static/story.js)
   POST /api/home/lookback/playlist {period}
                                          the period's 50 most played songs as a playlist of their own, through their own login
 """
@@ -111,6 +112,12 @@ def _story(uid, P, want):
     return {"id": pid, "plays": n, "covers": L.covers(P, pid), "watched": state == "watched"}
 
 
+def tells(kind):
+    """Does this kind of look back play as a story? The admin has a switch for the story, and one under it for all but the year."""
+    cfg = S.dash()
+    return bool(cfg["story"] and (kind == "year" or cfg["story_more"]))
+
+
 def home(uid):
     """For Home: {"story": the banner of the year's click-through, or None, "card": the look back worth a card now, or None, "any": there
     is one to open}. None when it is switched off."""
@@ -121,6 +128,8 @@ def home(uid):
     story, card = _story(uid, P, want), L.news(P, _today(), want, seen if isinstance(seen, list) else ())
     if story and card and card["id"] == story["id"]:
         card = None                                                 # the banner is about the same year
+    if card and tells(L.span(card["id"])[0]):
+        card.update(story=True, covers=L.covers(P, card["id"]))
     return {"story": story, "card": card, "any": bool(L.periods(P, want))}
 
 
@@ -148,13 +157,15 @@ def view(uid, pid=""):
         raise ValueError("There's no look back for that time.")
     pid = pid or (L.news(P, today, want) or have[0])["id"]
     out = {"periods": have, "look": L.look(P, pid)}
-    if S.dash()["story"] and L.span(pid)[0] == "year":
+    if tells(P.span(pid)[0]):
         out["story"] = L.story(P, pid)
     return out
 
 
 def seen(uid, pid):
-    """Opened or put away. The year so far and the finished year are two cards, so putting one away leaves the other."""
+    """Opened or put away. The year so far and the finished year are two cards, so putting one away leaves the other. All time has none."""
+    if pid == _mod().ALL:
+        return
     got = _mod().span(pid)
     if not got:
         raise ValueError("There's no look back for that time.")
@@ -167,6 +178,8 @@ def seen(uid, pid):
 
 def list_name(pid, through):
     """'My top songs 2026', 'My top songs December 2026', and with the last day counted while the period still runs."""
+    if pid == _mod().ALL:
+        return "My top songs of all time, up to %d %s" % (through.day, through.strftime("%b %Y"))
     kind, a, b = _mod().span(pid)
     what = str(a.year) if kind == "year" else "%s to %s %d" % (a.strftime("%B"), b.strftime("%B"), a.year) if kind == "half" else a.strftime("%B %Y")
     return "My top songs %s%s" % (what, "" if b <= through else ", up to %d %s" % (through.day, through.strftime("%b")))
@@ -176,9 +189,9 @@ def playlist(s, pid, err, log=lambda m: None):
     from sonoweb import playlistweb
     user = s["user"]
     uid = user["uid"]
-    if not kinds(uid) or not _mod().span(pid):
+    P = plays(uid) if kinds(uid) else None
+    if not P or not P.span(pid):
         raise err(400, "There's no look back for that time.")
-    P = plays(uid)
     ids = _mod().song_ids(P, pid, SONGS)
     if not ids:
         raise err(400, "None of those songs are in your library any more.")

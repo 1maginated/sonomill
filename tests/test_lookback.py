@@ -115,8 +115,8 @@ class Periods(Base):
 
     def test_what_is_offered(self):
         P = self.keep(run(date(2026, 6, 20), 40, "a"), date(2026, 8, 1))
-        self.assertEqual([p["id"] for p in L.periods(P)], ["2026", "2026-H2", "2026-07"])      # 11 plays in June are too few
-        self.assertEqual([p["id"] for p in L.periods(P, ["month"])], ["2026-07"])
+        self.assertEqual([p["id"] for p in L.periods(P)], ["2026", "2026-H2", "2026-07", "all"])      # 11 plays in June are too few
+        self.assertEqual([p["id"] for p in L.periods(P, ["month"])], ["2026-07", "all"])
         self.assertIsNone(L.look(P, "2026-06"))
         self.assertIsNone(L.look(P, "nonsense"))
         self.assertEqual(L.periods(L.Plays(L.empty())), [])
@@ -193,6 +193,37 @@ class Numbers(Base):
         self.assertEqual(len(L.look(self.keep(plays, date(2026, 4, 1)), "2026-02")["by_day"]), 28)
 
 
+class AllTime(Base):
+    def test_everything_together(self):
+        plays = run(date(2025, 11, 3), 80, "a") + run(date(2026, 3, 1), 60, "b", 2) + run(date(2025, 11, 1), 1, "m")
+        P = self.keep(plays, date(2026, 12, 25))
+        d = L.look(P, "all")
+        self.assertEqual((d["kind"], d["from"], d["counted_to"], d["done"], d["since"], d["before"], d["new"], d["plays"]),
+                         ("all", "2025-11-01", "2026-12-24", False, None, None, None, 201))
+        self.assertEqual([(y["id"], y["plays"]) for y in d["years"]], [("2025", 60), ("2026", 141)])
+        self.assertNotIn("months", d)
+        s = L.story(P, "all")
+        self.assertEqual((s["first"]["title"], s["first"]["day"], s["first"]["plays"]), ("Song a", "2025-11-03", 80))      # a song, not the long mix before it
+        self.assertEqual((len(s["minutes"]), sum(s["minutes"])), (419, d["minutes"]))
+        self.assertEqual(L.song_ids(P, "all"), ["nd-b", "nd-a"])
+        self.assertEqual(L.covers(P, "all"), ["nd-b", "nd-a"])
+
+    def test_a_history_inside_one_year_goes_by_month(self):
+        d = L.look(self.keep(run(date(2026, 10, 19), 60, "a"), date(2026, 12, 25)), "all")
+        self.assertNotIn("years", d)
+        self.assertEqual([m["id"] for m in d["months"]], ["2026-10", "2026-11", "2026-12"])
+
+    def test_when_it_is_offered(self):
+        P = self.keep(run(date(2026, 10, 19), 19, "a"), date(2026, 12, 25))
+        self.assertEqual(L.periods(P), [])
+        P = self.keep(run(date(2026, 10, 25), 21, "a"), date(2026, 12, 25))
+        self.assertEqual([p["id"] for p in L.periods(P, ["month"])], ["all"])               # enough in all, in no month alone
+        self.assertEqual(L.periods(P, []), [])
+        self.assertIsNone(L.news(P, date(2026, 11, 20), ["month"]))                          # never a card on Home
+        self.assertIsNone(L.look(L.Plays(L.empty()), "all"))
+        self.assertIsNone(L.story(L.Plays(L.empty()), "all"))
+
+
 class ApiError(Exception):
     def __init__(self, code, msg):
         super().__init__(msg)
@@ -243,7 +274,8 @@ class Web(Base):
 
     def test_switched_off(self):
         mydash.save_prefs("u1", {"video_mixes": "list", "lookback": ["month"]})
-        self.assertEqual({p["kind"] for p in W.view("u1")["periods"]}, {"month"})
+        self.assertEqual({p["kind"] for p in W.view("u1")["periods"]}, {"month", "all"})
+        self.assertEqual(W.view("u1")["look"]["kind"], "month")                         # all time waits in the picker
         self.assertEqual(W._prefs("u1")["video_mixes"], "list")
         with self.assertRaises(ValueError):
             W.view("u1", "2026")
@@ -272,7 +304,8 @@ class Web(Base):
                 W.playlist(s, "2019", ApiError)
         self.assertEqual(W.list_name("2026-12", date(2026, 12, 24)), "My top songs December 2026, up to 24 Dec")
         self.assertEqual(W.list_name("2026-H1", date(2026, 12, 24)), "My top songs January to June 2026")
-        self.assertEqual(mydash._kind("My top songs 2026"), "other")                    # so Sonomill's nightly lists never touch it
+        self.assertEqual(W.list_name("all", date(2026, 12, 24)), "My top songs of all time, up to 24 Dec 2026")
+        self.assertEqual({mydash._kind(n) for n in ("My top songs 2026", "My top songs of all time, up to 24 Dec 2026")}, {"other"})                    # so Sonomill's nightly lists never touch it
 
 
 class Page(unittest.TestCase):

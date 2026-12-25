@@ -573,19 +573,21 @@
   }
 
   // 25 Dec 2026 (roadmap 83): the look back at a month, half year or year that just ended, or the year so far in December (lookback.js)
-  // What a period is called: 2026, 2026-H2 or 2026-12, alone and in a sentence
+  // What a period is called: 2026, 2026-H2, 2026-12 or all, alone and in a sentence
   function periodName(id) {
+    if (id === "all") return "All time";
     const y = id.slice(0, 4);
     if (id.length === 4) return y;
     return id[5] === "H" ? `${id[6] === "1" ? "January to June" : "July to December"} ${y}` : `${new Date(id + "-15T12:00").toLocaleDateString(undefined, { month: "long" })} ${y}`;
   }
-  const periodTitle = (p) => (p.id[5] === "H" ? "" : "Your ") + periodName(p.id) + (p.done ? "" : " so far");
+  const periodTitle = (p) => (p.id === "all" ? "All your music" : (p.id[5] === "H" ? "" : "Your ") + periodName(p.id) + (p.done ? "" : " so far"));
   function lookCard(l) {
     const c = l && l.card; if (!c) return "";
     const name = periodTitle(c);
     return `<section class="glass rise lbcard" id="hLook" data-period="${h(c.id)}" aria-labelledby="hLookT">
-      <div><h2 id="hLookT">${h(name)}${c.done ? " is ready" : ""}</h2><p class="muted">Your top songs and artists, what changed, and the days worth remembering, from ${nf(c.plays)} plays. Only you see it.</p></div>
-      <div class="acts"><button type="button" class="primary" data-lookback="${h(c.id)}">Look back</button><button type="button" data-lbaway="${h(c.id)}">Not now</button></div></section>`;
+      ${c.story && c.covers.length > 2 ? `<div class="stfan" aria-hidden="true">${c.covers.map((x) => art(x, "lbart")).join("")}</div>` : ""}
+      <div class="lbtext"><h2 id="hLookT">${h(name)}${c.done ? " is ready" : ""}</h2><p class="muted">Your top songs and artists, what changed, and the days worth remembering, from ${nf(c.plays)} plays. Only you see it.</p></div>
+      <div class="acts">${c.story ? `<button type="button" class="primary" data-story="${h(c.id)}">Play it</button>` : ""}<button type="button" ${c.story ? "" : 'class="primary" '}data-lookback="${h(c.id)}">Look back</button><button type="button" data-lbaway="${h(c.id)}">Not now</button></div></section>`;
   }
 
   function detailCards(s, look) {

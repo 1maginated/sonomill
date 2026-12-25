@@ -185,7 +185,7 @@ class LookBack(Base):
     def test_a_listener_without_a_nightly_run_yet_still_gets_one(self):
         self.give("spotify", [(NOW - 5 * DAY - i * 900, "Far", "Not Here", 190) for i in range(25)])
         P = L.Plays(E.combine("u2", L.empty(), NOW))
-        self.assertEqual([p["id"] for p in L.periods(P)], ["2026", "2026-H2", "2026-12"])
+        self.assertEqual([p["id"] for p in L.periods(P)], ["2026", "2026-H2", "2026-12", "all"])
         self.assertEqual(L.song_ids(P, "2026"), [])                            # nothing to put in a playlist: none is in the library
 
 

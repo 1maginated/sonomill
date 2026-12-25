@@ -20,7 +20,7 @@ What the numbers mean:
             that wasn't counted.
   new       a song's first play ever, counted only from NEW_AFTER_DAYS into the history: before that everything would be new
 No model, no web request, standard library only.
-  python -m sonomill.listening.lookback [2026 | 2026-H2 | 2026-12]     this run's user (SONO_UID; else the owner)
+  python -m sonomill.listening.lookback [2026 | 2026-H2 | 2026-12 | all]     this run's user (SONO_UID; else the owner)
 """
 import sonomill.listening  # noqa: F401,E402  (puts the app folder on the import path)
 import json
@@ -36,7 +36,8 @@ from pathlib import Path
 import sonopaths as _sp
 
 FOLDER, FILE = "lookback", "plays.json"
-KINDS = ("year", "half", "month")
+KINDS = ("year", "half", "month")      # what a listener can switch off; all time comes with any of them
+ALL = "all"                # everything kept, as one period: it has no end, so it is never "ready" and never a card on Home
 DUP_S = 10 * 60            # the digest's rule: a browser play this close to a scrobble of the same song is that play
 MIN_PLAYS = 20             # a period with fewer plays isn't offered: there is nothing to say about it
 NEW_AFTER_DAYS = 30
@@ -181,6 +182,12 @@ class Plays:
         self.days = [r[0] for r in self.rows]
         self.start = self.days[0] if self.days else None
 
+    def span(self, pid):
+        """span() of a period, and of all time: from the first day counted to the last one. None for anything else."""
+        if pid == ALL:
+            return (ALL, self.start, self.through) if self.start else None
+        return span(pid)
+
     def kind(self, v):
         return (self.songs.get(v) or {}).get("kind")
 
@@ -206,7 +213,7 @@ class Plays:
 
 
 def periods(P, kinds=KINDS):
-    """[{id, kind, done, plays}] of every period with enough plays, newest first; the year before its halves and months."""
+    """[{id, kind, done, plays}] of every period with enough plays, newest first; the year before its halves and months, all time last."""
     count, out = Counter(), []
     for d in P.days:
         for k in kinds:
@@ -216,6 +223,8 @@ def periods(P, kinds=KINDS):
         if n >= MIN_PLAYS:
             out.append({"id": pid, "kind": kind, "done": b <= P.through, "plays": n})
     out.sort(key=lambda p: (span(p["id"])[2], KINDS[::-1].index(p["kind"])), reverse=True)
+    if kinds and len(P.rows) >= MIN_PLAYS:
+        out.append({"id": ALL, "kind": ALL, "done": False, "plays": len(P.rows)})
     return out
 
 
@@ -321,21 +330,21 @@ def _moments(P, rows, a):
     return out
 
 
-def _parts(P, rows, a, b):
-    """Each month of a year or half year: how much was played, and the artist, song and genre that led it."""
+def _parts(P, rows, a, b, kind="month"):
+    """Each month of a year or half year, or each year of all time: how much was played, and the artist, song and genre that led it."""
     out, m = [], a
     by = defaultdict(list)
     for d, _, _, v in rows:
-        by[name("month", d)].append(v)
+        by[name(kind, d)].append(v)
     while m <= b:
-        keys = by.get(name("month", m)) or []
+        keys = by.get(name(kind, m)) or []
         songs = [v for v in keys if P.kind(v) != "mix"]
         art, song = _best(Counter(filter(None, map(P.artist, songs)))), _best(Counter(songs))
         genre = _best(_genres(P, keys))
-        out.append({"id": name("month", m), "plays": len(keys), "minutes": P.minutes(keys), "artist": art[0] if art else None,
+        out.append({"id": name(kind, m), "plays": len(keys), "minutes": P.minutes(keys), "artist": art[0] if art else None,
                     "song": P.song(song[0], plays=song[1]) if song else None,
                     "genre": {"name": genre[0], "share": round(genre[1] / len(P.tagged(keys)), 3)} if genre else None})
-        m = (m.replace(day=28) + timedelta(days=4)).replace(day=1)
+        m = span(name(kind, m))[2] + timedelta(days=1)
     return out
 
 
@@ -369,7 +378,7 @@ def _places(P, rows):
 
 def look(P, pid):
     """One period in numbers, or None when it isn't a period or has too few plays."""
-    got = span(pid)
+    got = P.span(pid)
     if not got or not P.rows:
         return None
     kind, a, b = got
@@ -377,7 +386,7 @@ def look(P, pid):
     if len(rows) < MIN_PLAYS:
         return None
     end = min(b, P.through)                                          # the last day that was counted
-    done = end == b
+    done = end == b and kind != ALL
     keys = [r[3] for r in rows]
     songs = [v for v in keys if P.kind(v) != "mix"]
     since = P.start if P.start > a else None
@@ -385,9 +394,11 @@ def look(P, pid):
            "plays": len(rows), "minutes": P.minutes(keys), "songs": len(set(songs)), "artists": len({P.artist(v) for v in songs} - {""}),
            "days": len({r[0] for r in rows})}
     # the period before, up to the same day when this one is still running
-    pa = span(name(kind, a - timedelta(days=1)))[1]
-    pb = a - timedelta(days=1) if done else min(a - timedelta(days=1), pa + (end - a))
-    before = P.between(pa, pb) if P.start <= pa else []
+    before = []
+    if kind != ALL:
+        pa = span(name(kind, a - timedelta(days=1)))[1]
+        pb = a - timedelta(days=1) if done else min(a - timedelta(days=1), pa + (end - a))
+        before = P.between(pa, pb) if P.start <= pa else []
     out["before"] = {"id": name(kind, pa), "to": str(pb), "plays": len(before), "minutes": P.minutes(r[3] for r in before)} if before else None
 
     c = Counter(songs)
@@ -413,7 +424,10 @@ def look(P, pid):
         out["by_day"] = [[str(a + timedelta(days=i)), by[a + timedelta(days=i)]] for i in range((b - a).days + 1)]
         out["shifts"] = _shifts(P, [r[3] for r in before], keys, (pa, pb), (a, end)) if before else None
     else:
-        out["months"] = _parts(P, rows, a, b)
+        if kind == ALL and b.year > a.year:
+            out["years"] = _parts(P, rows, a, b, "year")
+        else:
+            out["months"] = _parts(P, rows, a, b)
         f = since or a
         n, third = (end - f).days + 1, None
         if n >= SHIFT_DAYS:
@@ -426,7 +440,7 @@ def look(P, pid):
         grid[d.weekday()][h] += 1
     out["grid"] = grid
     out["night_share"] = round(sum(r[h] for r in grid for h in NIGHT) / len(rows), 3)
-    out["new"] = _new(P, rows, a, end)
+    out["new"] = _new(P, rows, a, end) if kind != ALL else None          # over all time every song was new once
     out["moments"] = _moments(P, rows, a)
     mix = Counter(v for v in keys if P.kind(v) == "mix")
     if mix:
@@ -437,13 +451,13 @@ def look(P, pid):
 
 
 def story(P, pid):
-    """What only the click-through needs (lookbackweb.view): the minutes of each day of the year, more about the most played song,
-    covers of the most played artist's songs, and three songs to guess from when one of them is clearly ahead. None for a period
-    without a look back."""
-    got = span(pid)
+    """What only the click-through needs (lookbackweb.view): the minutes of each day, more about the most played song, covers of the most
+    played artist's songs, and three songs to guess from when one of them is clearly ahead. For a month also a cover for each day, that of
+    the song played most, and for all time the song it began with. None for a period without a look back."""
+    got = P.span(pid)
     if not got or not P.rows:
         return None
-    _, a, b = got
+    kind, a, b = got
     rows = P.between(a, b)
     songs = [(d, v) for d, _, _, v in rows if P.kind(v) != "mix"]
     if len(rows) < MIN_PLAYS or not songs:
@@ -455,7 +469,18 @@ def story(P, pid):
     v, days = top[0][0], sorted({d for d, x in songs if x == top[0][0]})
     who = _best(Counter(filter(None, (P.artist(x) for _, x in songs))))
     theirs = _ranked(Counter(x for _, x in songs if who and P.artist(x) == who[0]), 25)
-    return {"minutes": [P.minutes(by.get(a + timedelta(days=i)) or []) for i in range((b - a).days + 1)],
+    more = {}
+    if kind == "month":
+        day = defaultdict(Counter)
+        for d, x in songs:
+            c = P.song(x).get("cover")
+            if c:
+                day[d][c] += 1
+        more["day_covers"] = [(_best(day[d]) or (None,))[0] for d in (a + timedelta(days=i) for i in range((b - a).days + 1))]
+    elif kind == ALL:
+        d, x = songs[0]
+        more["first"] = P.song(x, day=str(d), plays=sum(1 for _, y in songs if y == x))
+    return {**more, "minutes": [P.minutes(by.get(a + timedelta(days=i)) or []) for i in range((b - a).days + 1)],
             "song": P.song(v, plays=top[0][1], days=len(days), first=str(days[0])),
             "artist_covers": [c["cover"] for c in (P.song(x) for x, _ in theirs) if "cover" in c][:5],
             "guess": [P.song(x) for x, _ in top] if len(top) == 3 and top[0][1] > top[1][1] else None}
@@ -463,7 +488,7 @@ def story(P, pid):
 
 def covers(P, pid, n=5):
     """Navidrome's ids of the covers of the period's most played songs."""
-    got = span(pid)
+    got = P.span(pid)
     c = Counter(r[3] for r in P.between(got[1], got[2]) if P.kind(r[3]) != "mix") if got else {}
     out = [P.song(v).get("cover") for v, _ in _ranked(c, 4 * n)]
     return [x for x in out if x][:n]
@@ -471,7 +496,7 @@ def covers(P, pid, n=5):
 
 def song_ids(P, pid, n=50):
     """Navidrome's ids of the period's most played songs that are still in the library, most played first."""
-    got = span(pid)
+    got = P.span(pid)
     if not got or not P.rows:
         return []
     c = Counter(r[3] for r in P.between(got[1], got[2]) if P.kind(r[3]) != "mix")

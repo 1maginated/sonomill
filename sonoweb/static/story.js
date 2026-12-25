@@ -1,9 +1,10 @@
-// story.js - the year as a click-through (25 Dec 2026, roadmap 83b). The banner on Home and "Play it" on the look back page open it; the
-// last step lands on that page (lookback.js). Numbers: sonoweb/lookbackweb.py. Design and storyboard: docs/designs/look-back-story-83b.md.
+// story.js - a look back as a click-through (25 Dec 2026, roadmap 83b): the year, and since 83d a month, a half year and all time. The
+// banner and the card on Home and "Play the story" on the look back page open it; the last step lands on that page (lookback.js).
+// Numbers: sonoweb/lookbackweb.py. Design and storyboard: docs/designs/look-back-story-83b.md and look-back-more-83d.md.
 //
 // One picture that keeps changing, not a row of slides. Four actors stay on the stage from the first card to the last and only move:
 //   covers   the listener's own, 300 px, 800 px for the few that get big
-//   grains   one for every day of the year: they are the months' bars, then the calendar, then the clock, then a hundred squares
+//   grains   one for every day of the year (a month's days are cut into slices, a long history into weeks): they are the months' bars, then the calendar, then the clock, then a hundred squares
 //   the mill a disc that turns with every step: a wheel, a clock face, the record behind the most played song
 //   ground   one colour, taken from the covers
 // They are drawn on a canvas from each card's scene(); the words are ordinary HTML. scene() and words() also make the picture that
@@ -12,7 +13,7 @@
 (() => {
   const H = window.SonoHome;
   if (!H) return;
-  const { h, nf, pct, q, qa, call } = H;
+  const { h, nf, pct, q, qa, call, periodName, periodTitle } = H;
   const fmt = (iso, o) => new Date(iso + "T12:00").toLocaleDateString(undefined, o);
   const dayMonth = (iso) => fmt(iso, { day: "numeric", month: "long" });
   const plural = (n, one, many) => `${nf(n)} ${n === 1 ? one : many || one + "s"}`;
@@ -89,13 +90,24 @@
   // ---------------------------------------------------------------------------------------------- the cards
   // words(me): {lead, big: [number, unit], title, sub}; me = the saved picture speaks for the listener ("I"), the screen to them ("you").
   // scene(box, R): where every actor goes inside box. R.u scales things that shouldn't follow the box, R.port = taller than wide.
+  // A month is the small one: no clock, places or guess, and a calendar of covers instead of the months. A half year has all the year has.
+  // All time starts with the first song and has a bar a year; nothing is "new" in it.
+  const mine = (d) => (d.kind === "all" ? "All my music" : d.kind === "year" ? `My ${d.id}` : periodTitle(d).replace(/^Your /, "My "));
+  const WHOLE = { year: "See your whole year", half: "See all six months", month: "See your whole month", all: "See everything" };
+  const monthOnly = (id) => fmt(id + "-15", { month: "long" });
   function build(d, x) {
-    const id = d.id, from = d.since || d.from, tops = d.top_songs, covers = [...new Set(tops.map((s) => s.cover).filter(Boolean))], out = [];
-    const year = id, n = x.minutes.length, first = Math.round((utc(from) - utc(d.from)) / DAY), last = Math.round((utc(d.counted_to) - utc(d.from)) / DAY), counted = last - first + 1;
+    const small = d.kind === "month", all = d.kind === "all", full = (iso) => fmt(iso, { day: "numeric", month: "long", year: "numeric" }), dm = all ? full : dayMonth;
+    const from = d.since || d.from, tops = d.top_songs, covers = [...new Set(tops.map((s) => s.cover).filter(Boolean))], out = [];
+    const days = x.minutes.length, first = Math.round((utc(from) - utc(d.from)) / DAY), last = Math.round((utc(d.counted_to) - utc(d.from)) / DAY), counted = last - first + 1;
     const at = (i) => covers[i % Math.max(1, covers.length)], me_ = (me, y, m) => (me ? m : y);
     const add = (key, mode, cover, o) => out.push(Object.assign({ key, mode, tone: cover }, o));
+    // The marks: one a day, or a week or four of them when there are more days than marks can show, and several slices a day when there are
+    // so few that a hundred squares couldn't be made of them. unit = a day or a week, slice = one of its marks.
+    const step = days <= 500 ? 1 : days <= 3500 ? 7 : 28, units = Math.ceil(days / step), per = Math.ceil(200 / units), n = units * per;
+    const U = Array.from({ length: units }, (_, u) => x.minutes.slice(u * step, (u + 1) * step).reduce((s, v) => s + v, 0)), dateOf = Array.from({ length: units }, (_, u) => addDays(d.from, u * step));
+    const uFirst = Math.floor(first / step), uLast = Math.floor(last / step), slices = (f) => Array.from({ length: n }, (_, i) => f(Math.floor(i / per), i % per));
     const gone = (R, w) => Array.from({ length: n }, (_, i) => ({ x: w.x + Math.cos(i * 2.4) * w.R * .2, y: w.y + Math.sin(i * 2.4) * w.R * .2, w: 1, h: 1, a: 0 }));
-    const maxMin = Math.max(1, ...x.minutes);
+    const maxMin = Math.max(1, ...U);
 
     // the year's covers as a leaning wall
     const wall = (B, R) => {
@@ -108,8 +120,21 @@
       return covers.length ? t.slice(0, 26) : [];
     };
     add("open", "deep", at(2), {
-      words: () => ({ title: `Your ${year}`, sub: `${plural(d.plays, "play")} from ${dayMonth(from)} to ${dayMonth(d.counted_to)}.`, hint: true }),
+      words: () => ({ title: all ? "All your music" : small ? `Your ${monthOnly(d.id)}` : d.kind === "half" ? periodName(d.id).replace(/ \d+$/, "") : `Your ${d.id}`,
+        sub: `${plural(d.plays, "play")} from ${dm(from)} to ${(d.kind === "year" ? dayMonth : full)(d.counted_to)}.`, hint: true }),
       scene: (B, R) => { const w = { x: B.x + B.w * .5, y: B.y + B.h * .5, R: Math.max(B.w, B.h) * .62 }; return { wheel: w, tiles: wall(B, R), grains: gone(R, w) }; },
+    });
+
+    if (all && x.first) add("first", "vivid", x.first.cover || at(3), {
+      save: true,
+      words: (me) => ({ lead: "It began with", title: x.first.title,
+        sub: `${x.first.artist ? x.first.artist + ", " : ""}${full(x.first.day)}. ${x.first.plays > 1 ? `${me_(me, "You've", "I've")} played it ${plural(x.first.plays, "time")} by now.` : `${me_(me, "You", "I")} never played it again.`}` }),
+      scene: (B, R) => {
+        // everything since, as a skyline under the first cover
+        const H_ = Math.min(B.h * .3, 120 * R.u), cw = B.w / units, s = Math.min(B.w * .62, B.h - H_ - 26 * R.u), X = B.x + B.w / 2, Y = B.y + (B.h - H_ - 26 * R.u) / 2, hh = (u) => U[u] / maxMin * H_;
+        return { wheel: { x: X, y: Y, R: s * .72 }, tiles: x.first.cover ? [{ c: x.first.cover, s, x: X, y: Y, r: -.04, hi: true }] : [],
+          grains: slices((u, j) => ({ x: B.x + (u + .5) * cw, y: B.y + B.h - (j + .5) * hh(u) / per, w: cw * (cw > 3 ? .74 : .9), h: hh(u) / per, a: U[u] ? (u === uFirst ? 1 : .5) : 0, k: u === uFirst ? 1 : 0 })) };
+      },
     });
 
     const wheelAt = (B, k = 1) => ({ x: B.x + B.w / 2, y: B.y + B.h / 2, R: Math.min(B.w, B.h) / 2 * k });
@@ -117,67 +142,88 @@
     add("time", "vivid", at(1), {
       save: true,
       words: (me) => ({ big: time(d.minutes), unit: "of music", sub: [d.minutes >= 2880 ? `That's ${plural(Math.floor(d.minutes / 1440), "day")} and ${plural(Math.round(d.minutes % 1440 / 60), "hour")} from start to finish.` : "",
-        more && Math.abs(more) < 200 ? `${Math.abs(more)}% ${more > 0 ? "more" : "less"} than ${b.id}.` : ""].filter(Boolean).join(" ") || `${plural(d.songs, "song")} by ${plural(d.artists, "artist")}.` }),
+        more && Math.abs(more) < 200 ? `${Math.abs(more)}% ${more > 0 ? "more" : "less"} than ${d.done ? "" : "at the same point of "}${small ? monthOnly(b.id) : periodName(b.id)}.` : ""].filter(Boolean).join(" ") || `${plural(d.songs, "song")} by ${plural(d.artists, "artist")}.` }),
       scene: (B) => {
         const w = wheelAt(B, .74), l = covers.slice(0, 12), s = Math.min(w.R * .5, 2 * Math.PI * w.R / Math.max(6, l.length) * .84);
         return { wheel: w, grains: gone(0, w), tiles: l.map((c, i) => ({ c, s, orbit: { R: w.R * 1.02, a: i / l.length * 2 * Math.PI - Math.PI / 2 }, r: 0 })) };
       },
     });
 
-    const months = (d.months || []).map((m, i) => Object.assign({ i }, m)), active = months.filter((m) => m.plays), top = active.length ? active.reduce((a, m) => (m.minutes > a.minutes ? m : a)) : null;
-    const monthOf = Array.from({ length: n }, (_, i) => +addDays(d.from, i).slice(5, 7) - 1), dateOf = Array.from({ length: n }, (_, i) => +addDays(d.from, i).slice(8) - 1);
-    if (active.length >= 3) add("months", "pale", top.song && top.song.cover || at(3), {
+    // the fullest month, or the fullest year of a longer history
+    const byYear = !!d.years, parts = (d.years || d.months || []).map((m, i) => Object.assign({ i }, m)), active = parts.filter((m) => m.plays), top = active.length ? active.reduce((a, m) => (m.minutes > a.minutes ? m : a)) : null;
+    const y0 = +d.from.slice(0, 4), m0_ = +d.from.slice(5, 7), monthAt = dateOf.map((t) => (+t.slice(0, 4) - y0) * 12 + +t.slice(5, 7) - m0_), partAt = byYear ? dateOf.map((t) => +t.slice(0, 4) - y0) : monthAt;
+    if (active.length >= (byYear ? 2 : 3)) add("months", "pale", top.song && top.song.cover || at(3), {
       save: true,
-      words: (me) => ({ lead: me_(me, "Your fullest month", "My fullest month"), title: fmt(top.id + "-15", { month: "long" }), sub: `${hours(top.minutes)}${top.artist ? `, and most of all ${top.artist}` : ""}.` }),
+      words: (me) => ({ lead: `${me_(me, "Your", "My")} fullest ${byYear ? "year" : "month"}`, title: byYear ? top.id : monthOnly(top.id), sub: `${hours(top.minutes)}${top.artist ? `, and most of all ${top.artist}` : ""}.` }),
       scene: (B, R) => {
         // a history that starts in October gets three broad bars, not nine empty places
-        const m0 = monthOf[first], cnt = monthOf[last] - m0 + 1, gap = B.w / cnt * .2, bw = Math.min((B.w - gap * (cnt - 1)) / cnt, 64 * R.u), X0 = B.x + (B.w - bw * cnt - gap * (cnt - 1)) / 2, mid = (i) => X0 + (i - m0) * (bw + gap) + bw / 2, cap = Math.min(bw, 54 * R.u), big = clamp(B.w * .2, 60, 150), base = B.y + B.h - 24 * R.u, room = base - B.y - big - 6;
-        const sum = Array(12).fill(0), g = [], scale = room / Math.max(1, top.minutes);
-        for (let i = 0; i < n; i++) {
-          const m = monthOf[i], hh = x.minutes[i] * scale;
-          g.push({ x: mid(m), y: base - sum[m] - hh / 2, w: bw, h: Math.max(.2, hh - (hh > 2.4 ? .8 : 0)), a: x.minutes[i] ? (m === top.i ? 1 : .34) : 0, k: 0 });
+        const m0 = partAt[uFirst], cnt = partAt[uLast] - m0 + 1, gap = B.w / cnt * .2, bw = Math.min((B.w - gap * (cnt - 1)) / cnt, 64 * R.u), X0 = B.x + (B.w - bw * cnt - gap * (cnt - 1)) / 2, mid = (i) => X0 + (i - m0) * (bw + gap) + bw / 2, cap = Math.min(bw, 54 * R.u), big = clamp(B.w * .2, 60, 150), base = B.y + B.h - 24 * R.u, room = base - B.y - big - 6;
+        const total = Array(parts.length).fill(0); U.forEach((v, u) => { total[partAt[u]] += v; });        // a week that runs over New Year counts where it began
+        const sum = Array(parts.length).fill(0), scale = room / Math.max(1, ...total);
+        const g = slices((u, j) => {
+          const m = partAt[u], hh = U[u] / per * scale, y = base - sum[m] - hh / 2;
           sum[m] += hh;
-        }
-        const tiles = months.filter((m) => m.song && m.song.cover && m !== top).map((m) => ({ c: m.song.cover, s: cap, x: mid(m.i), y: base - sum[m.i] - cap / 2 - 5, r: 0 }));
+          return { x: mid(m), y, w: bw, h: Math.max(.2, hh - (hh > 2.4 && j === per - 1 ? .8 : 0)), a: U[u] ? (m === top.i ? 1 : .34) : 0, k: 0 };
+        });
+        const tiles = parts.filter((m) => m.song && m.song.cover && m !== top).map((m) => ({ c: m.song.cover, s: cap, x: mid(m.i), y: base - sum[m.i] - cap / 2 - 5, r: 0 }));
         if (top.song && top.song.cover) tiles.push({ c: top.song.cover, s: big, x: clamp(mid(top.i), B.x + big / 2, B.x + B.w - big / 2), y: base - sum[top.i] - big / 2 - 6, r: 0, hi: true });
         return { wheel: { x: B.x + B.w * (top.i - m0 >= cnt / 2 ? .16 : .84), y: B.y + B.h * .12, R: Math.min(B.w, B.h) * .42 }, grains: g, tiles,
-          labels: months.slice(m0, m0 + cnt).map((m) => ({ t: fmt(m.id + "-15", { month: cnt > 6 ? "narrow" : "short" }), x: mid(m.i), y: base + 17 * R.u, size: 12.5 * R.u, align: "center", bold: m === top })) };
+          labels: parts.slice(m0, m0 + cnt).map((m) => ({ t: byYear ? m.id : fmt(m.id + "-15", { month: cnt > 6 ? "narrow" : "short" }), x: mid(m.i), y: base + 17 * R.u, size: 12.5 * R.u, align: "center", bold: m === top })) };
+      },
+    });
+
+    // a month: one square a day with the cover of the song that was played most, the fullest day largest and ringed
+    const busy = d.moments && d.moments.busiest, dayName = (r) => new Date(2024, 0, 1 + r).toLocaleDateString(undefined, { weekday: "short" });
+    if (small && counted >= 7 && d.days >= 4) add("calendar", "deep", at(4), {
+      save: true,
+      words: (me) => ({ lead: me_(me, "You had music on", "I had music on"), big: [d.days, "days"], unit: `of ${nf(counted)}`,
+        sub: `The fullest was ${fmt(busy.day, { weekday: "long", day: "numeric", month: "long" })}, with ${plural(busy.plays, "play")} in ${hours(busy.minutes)}.` }),
+      scene: (B, R) => {
+        const wd0 = (new Date(utc(d.from)).getUTCDay() + 6) % 7, rows = Math.ceil((wd0 + days) / 7), head = 28 * R.u, c = Math.min(B.w / 7, (B.h - head) / rows), X = B.x + (B.w - c * 7) / 2, Y = B.y + (B.h - head - c * rows) / 2 + head, best = Math.round((utc(busy.day) - utc(d.from)) / DAY);
+        const mid = (i) => ({ x: X + ((wd0 + i) % 7 + .5) * c, y: Y + (Math.floor((wd0 + i) / 7) + .5) * c }), big = c * 1.04, tiles = [];
+        x.day_covers.forEach((id, i) => { if (id && i !== best) tiles.push(Object.assign({ c: id, s: c * .86, r: 0, still: true }, mid(i))); });
+        if (x.day_covers[best]) tiles.push(Object.assign({ c: x.day_covers[best], s: big, r: 0, still: true, hi: true }, mid(best)));
+        // the slices of a day lie on each other: only the first one is seen
+        const g = slices((i, j) => Object.assign(mid(i), { w: i === best ? big + 5 * R.u : c * .86, h: i === best ? big + 5 * R.u : c * .86, a: j || i < first || i > last ? 0 : i === best ? 1 : x.minutes[i] ? .45 : .1, k: i === best ? 1 : 0 }));
+        return { wheel: { x: B.x + B.w * (R.port ? .9 : .98), y: B.y + B.h * .1, R: Math.min(B.w, B.h) * .42 }, grains: g, tiles, labels: [0, 1, 2, 3, 4, 5, 6].map((r) => ({ t: dayName(r), x: X + (r + .5) * c, y: Y - 12 * R.u, size: 11.5 * R.u, align: "center" })) };
       },
     });
 
     const st = d.moments && d.moments.streak, s0 = st ? Math.round((utc(st.from) - utc(d.from)) / DAY) : -1, s1 = st ? s0 + st.days : -1;
-    const shade = (i) => { const lit = x.minutes[i], run = i >= s0 && i < s1; return { a: i < first || i > last ? 0 : run ? 1 : lit ? .3 + .5 * Math.sqrt(lit / maxMin) : .1, k: run ? 1 : 0 }; };
-    // under three months: weeks side by side with a row for each weekday; otherwise a row for each month
+    const shade = (u, j) => { const run = u * step < s1 && (u + 1) * step > s0; return { a: j || u < uFirst || u > uLast ? 0 : run ? 1 : U[u] ? .3 + .5 * Math.sqrt(U[u] / maxMin) : .1, k: run && !j ? 1 : 0 }; };
+    // under three months: weeks side by side with a row for each weekday; otherwise a row for each month, and of a long history one for each year
     const weeks = (B, R) => {
       const wd0 = (new Date(utc(d.from) + first * DAY).getUTCDay() + 6) % 7, cols = Math.ceil((wd0 + counted) / 7), names = 36 * R.u, c = Math.min((B.w - names) / cols, B.h / 7.4, 46 * R.u), X = B.x + (B.w - names - c * cols) / 2 + names, Y = B.y + (B.h - c * 7) / 2;
-      const g = Array.from({ length: n }, (_, i) => { const j = clamp(i, first, last) - first + wd0; return Object.assign({ x: X + (Math.floor(j / 7) + .5) * c, y: Y + (j % 7 + .5) * c, w: c * .84, h: c * .84 }, shade(i)); });
-      return { g, labels: [0, 2, 4, 6].map((r) => ({ t: new Date(2024, 0, 1 + r).toLocaleDateString(undefined, { weekday: "short" }), x: X - 9 * R.u, y: Y + (r + .5) * c + 4 * R.u, size: 11.5 * R.u, align: "right" })) };
+      const g = slices((i, s) => { const j = clamp(i, first, last) - first + wd0; return Object.assign({ x: X + (Math.floor(j / 7) + .5) * c, y: Y + (j % 7 + .5) * c, w: c * .84, h: c * .84 }, shade(i, s)); });
+      return { g, labels: [0, 2, 4, 6].map((r) => ({ t: dayName(r), x: X - 9 * R.u, y: Y + (r + .5) * c + 4 * R.u, size: 11.5 * R.u, align: "right" })) };
     };
     const calendar = (B, R) => {
-      if (monthOf[last] - monthOf[first] < 3) return weeks(B, R);
-      const names = 30 * R.u, rows = months.filter((m) => m.i >= monthOf[first] && m.i <= monthOf[last]), c = Math.min((B.w - names) / 31, (B.h - 8) / Math.max(7, rows.length)), p = Math.min(c * (R.port ? 2.1 : 1.35), B.h / Math.max(9, rows.length));
-      const H_ = rows.length * p, X = B.x + (B.w - names - c * 31) / 2 + names, Y = B.y + (B.h - H_) / 2, r0 = rows[0].i, g = [];
-      for (let i = 0; i < n; i++) g.push(Object.assign({ x: X + (dateOf[i] + .5) * c, y: Y + (monthOf[i] - r0 + .5) * p, w: c * .78, h: p - c * .24 }, shade(i)));
-      return { g, labels: rows.map((m) => ({ t: fmt(m.id + "-15", { month: "short" }), x: X - 9 * R.u, y: Y + (m.i - r0 + .5) * p + 4 * R.u, size: 11.5 * R.u, align: "right" })) };
+      if (step === 1 && monthAt[uLast] - monthAt[uFirst] < 3) return weeks(B, R);
+      const yearly = step > 1, dayOfYear = (t) => Math.round((utc(t) - utc(t.slice(0, 4) + "-01-01")) / DAY), rowAt = yearly ? dateOf.map((t) => +t.slice(0, 4) - y0) : monthAt, colAt = dateOf.map((t) => (yearly ? Math.floor(dayOfYear(t) / step) : +t.slice(8) - 1));
+      const r0 = rowAt[uFirst], count = rowAt[uLast] - r0 + 1, cols = yearly ? Math.ceil(366 / step) : 31, twoYears = !yearly && dateOf[uFirst].slice(0, 4) !== dateOf[uLast].slice(0, 4), names = (yearly || twoYears ? 58 : 30) * R.u;
+      const c = Math.min((B.w - names) / cols, (B.h - 8) / Math.max(7, count)), p = Math.min(c * (yearly ? (R.port ? 11 : 8) : R.port ? 2.1 : 1.35), B.h / (yearly ? Math.max(3, count) : Math.max(9, count))), X = B.x + (B.w - names - c * cols) / 2 + names, Y = B.y + (B.h - count * p) / 2;
+      const g = slices((u, j) => Object.assign({ x: X + (colAt[u] + .5) * c, y: Y + (rowAt[u] - r0 + .5) * p, w: c * .78, h: p - c * .24 - (yearly ? p * .12 : 0) }, shade(u, j)));
+      const label = (r) => { const t = dateOf[rowAt.indexOf(r + r0)]; return yearly ? t.slice(0, 4) : fmt(t.slice(0, 7) + "-15", Object.assign({ month: "short" }, twoYears && (!r || t.slice(5, 7) === "01") ? { year: "numeric" } : {})); };
+      return { g, labels: Array.from({ length: count }, (_, r) => ({ t: label(r), x: X - 9 * R.u, y: Y + (r + .5) * p + 4 * R.u, size: 11.5 * R.u, align: "right" })) };
     };
-    if (counted >= 14 && d.days >= 7) add("days", "deep", at(4), {
+    if (!small && counted >= 14 && d.days >= 7) add("days", "deep", at(4), {
       save: true,
       words: (me) => ({ lead: me_(me, "You had music on", "I had music on"), big: [d.days, d.days === 1 ? "day" : "days"], unit: `of ${nf(counted)}`,
-        sub: st && st.days > 2 ? `The longest run was ${plural(st.days, "day")} in a row, ${dayMonth(st.from)} to ${dayMonth(st.to)}.` : "" }),
+        sub: st && st.days > 2 ? `The longest run was ${plural(st.days, "day")} in a row, ${dm(st.from)} to ${dm(st.to)}.` : "" }),
       scene: (B, R) => { const c = calendar(B, R); return { wheel: { x: B.x + B.w * (R.port ? .9 : .98), y: B.y + B.h * .1, R: Math.min(B.w, B.h) * .42 }, grains: c.g, labels: c.labels, tiles: [] }; },
     });
 
     const byHour = Array.from({ length: 24 }, (_, hr) => d.grid.reduce((a, r) => a + r[hr], 0)), byDay = d.grid.map((r) => r.reduce((a, v) => a + v, 0)), peak = byHour.indexOf(Math.max(...byHour)), wd = byDay.indexOf(Math.max(...byDay));
     // as many grains for an hour as its share of the plays (largest remainders, so they add up)
-    const share = byHour.map((v) => v / d.plays * n), units = share.map(Math.floor);
-    share.map((v, i) => [v - units[i], i]).sort((a, b) => b[0] - a[0]).slice(0, n - units.reduce((a, v) => a + v, 0)).forEach(([, i]) => units[i]++);
-    if (d.plays >= 40) add("clock", "vivid", at(0), {
+    const share = byHour.map((v) => v / d.plays * n), dealt = share.map(Math.floor);
+    share.map((v, i) => [v - dealt[i], i]).sort((a, b) => b[0] - a[0]).slice(0, n - dealt.reduce((a, v) => a + v, 0)).forEach(([, i]) => dealt[i]++);
+    if (!small && d.plays >= 40) add("clock", "vivid", at(0), {
       save: true,
       words: (me) => ({ lead: me_(me, "You press play most around", "I press play most around"), title: clockName(peak),
         sub: `${new Date(2024, 0, 1 + wd).toLocaleDateString(undefined, { weekday: "long" })}s had the most plays of any day.${d.night_share >= .15 ? ` ${pct(d.night_share)} of ${me_(me, "your", "my")} plays came between midnight and 6 AM.` : ""}` }),
       scene: (B, R) => {
-        const full = Math.min(B.w, B.h) / 2, w = { x: B.x + B.w / 2, y: B.y + B.h / 2, R: full * .48 }, r0 = full * .42, len = full - r0, th = len / Math.max(...units), g = [];
-        units.forEach((u, hr) => { const a = hr / 24 * 2 * Math.PI - Math.PI / 2; for (let j = 0; j < u; j++) { const r = r0 + (j + .5) * th; g.push({ x: w.x + Math.cos(a) * r, y: w.y + Math.sin(a) * r, w: 2 * Math.PI * r / 24 * .74, h: th * .8, r: a + Math.PI / 2, a: hr === peak ? 1 : .55, k: hr === peak ? 1 : 0 }); } });
+        const full = Math.min(B.w, B.h) / 2, w = { x: B.x + B.w / 2, y: B.y + B.h / 2, R: full * .48 }, r0 = full * .42, len = full - r0, th = len / Math.max(...dealt), g = [];
+        dealt.forEach((u, hr) => { const a = hr / 24 * 2 * Math.PI - Math.PI / 2; for (let j = 0; j < u; j++) { const r = r0 + (j + .5) * th; g.push({ x: w.x + Math.cos(a) * r, y: w.y + Math.sin(a) * r, w: 2 * Math.PI * r / 24 * .74, h: th * .8, r: a + Math.PI / 2, a: hr === peak ? 1 : .55, k: hr === peak ? 1 : 0 }); } });
         return { wheel: w, grains: g, tiles: [], labels: [0, 6, 12, 18].map((hr) => { const a = hr / 24 * 2 * Math.PI - Math.PI / 2, r = r0 - 12 * R.u; return { t: clockName(hr), x: w.x + Math.cos(a) * r, y: w.y + Math.sin(a) * r + 4 * R.u, size: 11.5 * R.u, align: hr === 6 ? "right" : hr === 18 ? "left" : "center", nudge: hr === 6 ? 5 : hr === 18 ? -5 : 0 }; }) };
       },
     });
@@ -200,7 +246,7 @@
     const sh = d.shifts, up = sh && (sh.more.find((s) => s.what === "genre") || sh.more[0]), down = sh && up && (sh.less.find((s) => s.what === up.what) || sh.less[0]), one = d.genres[0];
     // where it was played, once plays from elsewhere are in (roadmap 83c): one row a place, its marks out of a hundred
     const pl = d.places && d.places[1].plays >= .03 * d.plays ? d.places.slice(0, 4).map((p) => ({ name: p.id === "sonomill" ? "My music apps" : p.place, share: p.plays / d.plays })) : null;
-    if (pl) add("places", "vivid", at(7), {
+    if (pl && !small) add("places", "vivid", at(7), {
       save: true,
       words: (me) => {
         const mine = me_(me, "your music apps", "my music apps"), nm = (p) => (p.name === "My music apps" ? mine : p.name === "Other apps" ? "other apps" : p.name), big = nm(pl[0]);
@@ -222,8 +268,8 @@
       words: (me) => ({ lead: me_(me, "What changed in your music", "What changed in my music"), title: `More ${up.name}`, sub: down ? `${down.name} went the other way, from ${pct(down.before)} to ${pct(down.after)}.` : "" }),
       scene: (B, R) => {
         const head = 46 * R.u, foot = 24 * R.u, gap = B.w * .1, c = Math.min((B.w - gap) / 20, (B.h - head - foot) / 10), W = c * 20 + gap, X = B.x + (B.w - W) / 2, Y = B.y + (B.h - head - foot - c * 10) / 2 + head, g = gone(R, { x: X + c * 5, y: Y + c * 5, R: c * 5 });
-        waffle(B, X, Y, c, Math.round(up.before * 100), 0, g); waffle(B, X + c * 10 + gap, Y, c, Math.round(up.after * 100), Math.min(100, n - 100), g);
-        const day = (s) => fmt(s, { day: "numeric", month: "short" }), span = (s) => `${day(s[0])} to ${day(s[1])}`, two = [[sh.early, up.before, X], [sh.late, up.after, X + c * 10 + gap]];
+        waffle(B, X, Y, c, Math.round(up.before * 100), 0, g); waffle(B, X + c * 10 + gap, Y, c, Math.round(up.after * 100), 100, g);
+        const day = (s) => fmt(s, { day: "numeric", month: "short" }), span = (s) => (all && days > 330 ? s.map((t) => fmt(t, { month: "short", year: "numeric" })) : s.map(day)).join(" to "), two = [[sh.early, up.before, X], [sh.late, up.after, X + c * 10 + gap]];
         return { wheel: { x: B.x + B.w / 2, y: Y + c * 5, R: Math.min(B.w, B.h) * .52 }, grains: g, tiles: [],
           labels: two.flatMap(([s, v, X_]) => [{ t: pct(v), x: X_, y: Y - 13 * R.u, size: 36 * R.u, face: "Oswald" }, { t: span(s), x: X_, y: Y + c * 10 + 19 * R.u, size: 12.5 * R.u }]) };
       },
@@ -252,7 +298,7 @@
     const answer = gs ? picks.indexOf(gs[0]) : -1;
     const spots = (B, R) => (R.port ? picks.map((_, i) => { const s = Math.min((B.h - 24) / 3, 124 * R.u), y = B.y + (B.h - s * 3 - 24) / 2 + i * (s + 12); return { x: B.x + s / 2, y: y + s / 2, s, box: { x: B.x - 8, y: y - 6, w: B.w + 16, h: s + 12, pad: s + 20 } }; })
       : picks.map((_, i) => { const s = Math.min((B.w - 48) / 3, B.h - 90), x_ = B.x + (B.w - s * 3 - 48) / 2 + i * (s + 24), y = B.y + (B.h - s - 70) / 2; return { x: x_ + s / 2, y: y + s / 2, s, box: { x: x_ - 8, y: y - 8, w: s + 16, h: s + 86, top: s + 14 } }; }));
-    if (gs && song.plays >= 5) add("guess", "deep", at(3), {
+    if (gs && song.plays >= 5 && !small) add("guess", "deep", at(3), {
       picks, answer, spots,
       words: () => ({ title: "Which one did you play most?", sub: "Take a guess, or go on to see." }),
       scene: (B, R) => { const w = { x: B.x + B.w * .5, y: B.y + B.h * .5, R: Math.max(B.w, B.h) * .5 }; return { wheel: w, grains: gone(R, w), tiles: spots(B, R).map((p, i) => ({ c: picks[i].cover, x: p.x, y: p.y, s: p.s, r: 0, still: true })) }; },
@@ -261,7 +307,7 @@
     if (song.plays >= 3) add("song", "vivid", song.cover || at(0), {
       save: true, burst: true,
       words: (me, S) => ({ lead: me ? "My most played song" : S.guess == null ? "Your most played song" : S.guess === answer ? "You knew it" : "It was this one", title: song.title,
-        sub: `${song.artist ? song.artist + ". " : ""}${plural(song.plays, "play")} on ${plural(song.days, "day")}${utc(song.first) - utc(from) > 7 * DAY ? `, the first on ${dayMonth(song.first)}` : ""}.` }),
+        sub: `${song.artist ? song.artist + ". " : ""}${plural(song.plays, "play")} on ${plural(song.days, "day")}${utc(song.first) - utc(from) > 7 * DAY ? `, the first on ${dm(song.first)}` : ""}.` }),
       scene: (B, R) => {
         // the mill is the record half out of its sleeve; under it one mark for every play, in tens
         const mark = 22 * R.u, s = Math.min(B.w * .74, (B.h - mark - 16) * .94), X = B.x + (B.w - s * 1.32) / 2 + s / 2, Y = B.y + (B.h - mark - 16) / 2, w = { x: song.cover ? X + s * .36 : B.x + B.w / 2, y: Y, R: s * .5, solid: true }, g = gone(R, w), p = Math.min(n, song.plays);
@@ -533,26 +579,26 @@
     el.width = Math.round(innerWidth * k); el.height = Math.round(innerHeight * k);
   }
 
-  // year: "2026". from: the element it grows out of (the banner, or the page's button).
-  async function open(year, from) {
+  // pid: "2026", "2026-H1", "2026-11" or "all". from: the element it grows out of (the banner, or the page's button).
+  async function open(pid, from) {
     if (S) return;
-    const el = document.createElement("dialog"); el.className = "story"; el.setAttribute("aria-label", `Your ${year}`); el.innerHTML = DLG;
+    const el = document.createElement("dialog"); el.className = "story"; el.setAttribute("aria-label", periodTitle({ id: pid, done: true })); el.innerHTML = DLG;
     const back = document.activeElement;
     let v;
-    try { v = await call("/api/home/lookback?period=" + encodeURIComponent(year)); } catch (e) { H.say(e.message); return; }
-    if (!v.look || !v.story) return window.SonoLookback.open(year);
-    const cards = build(v.look, v.story), ids = [...new Set(v.look.top_songs.map((s) => s.cover).concat(v.story.artist_covers, v.look.months.map((m) => m.song && m.song.cover), v.look.new ? v.look.new.top.map((s) => s.cover) : []).filter(Boolean))];
+    try { v = await call("/api/home/lookback?period=" + encodeURIComponent(pid)); } catch (e) { H.say(e.message); return; }
+    if (!v.look || !v.story) return window.SonoLookback.open(pid);
+    const cards = build(v.look, v.story), ids = [...new Set(v.look.top_songs.map((s) => s.cover).concat(v.story.artist_covers, v.story.day_covers || [], v.story.first ? v.story.first.cover : [], (v.look.years || v.look.months || []).map((m) => m.song && m.song.cover), v.look.new ? v.look.new.top.map((s) => s.cover) : []).filter(Boolean))];
     // the first ones have to be there; the rest may arrive while the first card is up
     const faces = [document.fonts.load("600 40px Oswald"), document.fonts.load("600 16px Manrope")].map((p) => p.catch(() => {}));
     await Promise.race([Promise.all(ids.map(cover).concat(faces)), new Promise((ok) => setTimeout(ok, 2500))]);
     if (S) return;
     paint(cards); mill("white"); mill("ink");
     const t = clock(), r = from ? from.getBoundingClientRect() : { x: innerWidth / 2, y: innerHeight / 2, width: 0, height: 0 }, x = r.x + r.width / 2, y = r.y + r.height / 2;
-    S = { el, cards, year, back, i: 0, n: 1, c: null, tiles: [], grains: [], labels: [], wipes: [], calm: calm(), guess: null, t0: t, t1: t, g0: t, under: cards[0].look, look: cards[0].look,
+    S = { el, cards, pid, mine: mine(v.look), back, i: 0, n: 1, c: null, tiles: [], grains: [], labels: [], wipes: [], calm: calm(), guess: null, t0: t, t1: t, g0: t, under: cards[0].look, look: cards[0].look,
       gate: { open: true, x, y, R: 0, t0: t, dur: 900 }, wheel: { t0: t, from: null, to: { x, y, R: 10, solid: 0, turn: 0 } } };
     S.wheel.from = S.wheel.to;
     q(".stdots", el).innerHTML = cards.map(() => "<li></li>").join("");
-    q(".stwords", el).remove();
+    q(".stwords", el).remove(); q(".stgo", el).textContent = WHOLE[v.look.kind];
     document.body.append(el); S.c = q("canvas", el).getContext("2d"); size();
     // the banner's own covers fly in; the others come out of the middle
     S.tiles = (from ? qa("img", from) : []).map((img) => ({ c: decodeURIComponent((img.getAttribute("src") || "").split("/").pop().split("?")[0]), img })).filter((a) => IMG.get(a.c)).map((a) => { const p = rectOf(a.img); return { c: a.c, n: S.n++, from: p, to: p, t0: -1e9, delay: 0 }; });
@@ -561,7 +607,7 @@
     go(0, { wait: 420 });
     S.wipes = [];
     q(".stnext", el).focus({ preventScroll: true });
-    call("/api/home/lookback/story", { period: year, state: "watched" }).then(() => { const b_ = q("#hStory"); if (b_) { b_.classList.add("watched"); q("[data-story]", b_).textContent = "Play it again"; } }).catch(() => {});
+    if (v.look.kind === "year") call("/api/home/lookback/story", { period: pid, state: "watched" }).then(() => { const b_ = q("#hStory"); if (b_ && q(`[data-story="${pid}"]`, b_)) { b_.classList.add("watched"); q("[data-story]", b_).textContent = "Play it again"; } }).catch(() => {});
     loop();
   }
 
@@ -577,7 +623,7 @@
     if (!S || S.ending) return;
     S.ending = true;
     const me = S;
-    await window.SonoLookback.open(S.year);
+    await window.SonoLookback.open(S.pid);
     if (S !== me) return;
     S.back = q("#lookbackTitle");
     const fan = qa("#lookbackBody .lbfan img"), ids = fan.map((i) => decodeURIComponent(i.getAttribute("src").split("/").pop().split("?")[0]));
@@ -616,12 +662,12 @@
     for (const p of sc.tiles) drawTile(c, pic(p.c), p.orbit ? { x: wh.x + Math.cos(p.orbit.a) * p.orbit.R, y: wh.y + Math.sin(p.orbit.a) * p.orbit.R, s: p.s, r: 0, a: 1 } : Object.assign({ a: 1, r: 0 }, p));
     for (const l of sc.labels || []) drawLabel(c, l, ink, 1);
     y = top; for (const l of lines) { y += l.up; c.font = l.font; c.globalAlpha = l.a; c.fillStyle = ink; c.fillText(l.l, M, y - 4); }
-    c.globalAlpha = .85; c.font = man(13); c.fillText(`My ${S.year}`, M, 46); c.textAlign = "right"; c.fillText("Sonomill", W - M, 46); c.textAlign = "left"; c.globalAlpha = 1;
+    c.globalAlpha = .85; c.font = man(13); c.fillText(S.mine, M, 46); c.textAlign = "right"; c.fillText("Sonomill", W - M, 46); c.textAlign = "left"; c.globalAlpha = 1;
     return el;
   }
   async function save(b) {
     const card = S.cards[S.i];
-    await window.SonoLookback.give(b, () => picture(card), `sonomill-${S.year}-${card.key}.png`, (m) => { const p = q(".stsaid", S && S.el) || document.createElement("p"); p.className = "stsaid"; p.setAttribute("role", "status"); p.textContent = m; if (S) { S.el.append(p); clearTimeout(save.t); save.t = setTimeout(() => p.remove(), 3500); } });
+    await window.SonoLookback.give(b, () => picture(card), `sonomill-${S.pid}-${card.key}.png`, (m) => { const p = q(".stsaid", S && S.el) || document.createElement("p"); p.className = "stsaid"; p.setAttribute("role", "status"); p.textContent = m; if (S) { S.el.append(p); clearTimeout(save.t); save.t = setTimeout(() => p.remove(), 3500); } });
   }
 
   // ---------------------------------------------------------------------------------------------- taps, keys, swipes
@@ -662,11 +708,11 @@
   }
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("button"); if (!b) return;
-    if (b.dataset.story) { if (b.disabled) return; b.disabled = true; open(b.dataset.story, b.closest("#hStory, .lbhero") || b).finally(() => { b.disabled = false; }); }
+    if (b.dataset.story) { if (b.disabled) return; b.disabled = true; open(b.dataset.story, b.closest("#hStory, #hLook, .lbhero") || b).finally(() => { b.disabled = false; }); }
     else if (b.dataset.storyhide) { const c = q("#hStory"); if (c) c.remove(); call("/api/home/lookback/story", { period: b.dataset.storyhide, state: "hidden" }).catch(() => {}); H.say("Hidden. Look back is still there under More about your listening."); }
   });
 
-  window.SonoStory = { open, banner, _build: build, _go: go, _picture: (i) => picture(S.cards[i]), _state: () => S, _tone: tone, _look: look,
+  window.SonoStory = { open, banner, _build: build, _mine: mine, _go: go, _picture: (i) => picture(S.cards[i]), _state: () => S, _tone: tone, _look: look,
     // for recordings and tests: stop the clock and draw single moments
     _clock: (ms) => { clock = () => ms; if (S) { S.manual = true; frame(); } } };
 })();

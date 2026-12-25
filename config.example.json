@@ -117,6 +117,7 @@
     "wallpaper_mb": 4,
     "lookback": true,
     "story": true,
+    "story_more": true,
     "story_from": "12-01",
     "story_to": "12-31",
     "taste_lastfm": true,
