@@ -52,7 +52,7 @@ PART_OF = {"cookies.": "Sign-ins", "sources.soundcloud_discovery": "Discovery", 
            "config.health_services": "What to watch", "keys.ntfy_url": "Where alerts go", "keys.alert_webhook_url": "Where alerts go",
            "keys.heartbeat_url": "Where alerts go", "assistant.": "Ask box", "config.model_preset": "Models", "config.cover_vision_model": "Models",
            "config.timezone": "Time zone", "updates.": "Updates"}
-NAME_PART = {"Turn off two-step for a lost phone": "Two-step sign-in", "Folders": "Folders", "Where backups go": "Backups",
+NAME_PART = {"Radio stations": "Radio stations", "Share links": "Share links", "Turn off two-step for a lost phone": "Two-step sign-in", "Folders": "Folders", "Where backups go": "Backups",
              "Restart Sonomill": "Restart", "Configuration file": "Configuration file"}
 SCREEN_PART = {"settings/covers": "New covers", "settings/lyrics": "Lyrics", "settings/worker": "Worker", "settings/schedule": "Schedule",
                "settings/connect": "Getting in", "settings/alerts": "Alerts", "settings/keys": "Services", "settings/updates": "Updates",

@@ -153,6 +153,29 @@ class NativeAPI:
             raise ValueError("no ids")
         return self._raw("DELETE", "/api/missing?" + urllib.parse.urlencode([("id", i) for i in ids]))
 
+    # 25 Dec 2026 (roadmap 78k): radio stations, and share links (404 while sharing is off). Changing a station is for admins only.
+    def radios(self):
+        return self._raw("GET", "/api/radio?_end=1000")
+
+    def add_radio(self, record):
+        return self._raw("POST", "/api/radio", record)
+
+    def save_radio(self, rid, record):
+        return self._raw("PUT", "/api/radio/%s" % rid, record)
+
+    def forget_radio(self, rid):
+        return self._raw("DELETE", "/api/radio/%s" % rid)
+
+    def shares(self):
+        return self._raw("GET", "/api/share?_end=1000")
+
+    def save_share(self, sid, record):
+        """Navidrome writes the note and the download switch every time, sent or not; the last day only when it is sent."""
+        return self._raw("PUT", "/api/share/%s" % sid, record)
+
+    def forget_share(self, sid):
+        return self._raw("DELETE", "/api/share/%s" % sid)
+
     def subsonic(self, endpoint, **params):
         """A call the way apps make it, for what only they can do (startScan, getScanStatus)."""
         from sonomill.discovery.recommend_apply import ND

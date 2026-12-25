@@ -470,6 +470,19 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 .mf-list .btn { flex: none; }
 @media (pointer: coarse), (max-width: 767px) { .ls-form .btn, .mf-list .btn { min-height: 44px; } }
 
+/* 25 Dec 2026, roadmap 78k: radio stations (pages/radiostations.js) and share links (pages/sharelinks.js) */
+.rs-at { display: flex; flex-wrap: wrap; gap: 0 var(--s3); overflow-wrap: anywhere; }
+.rs-at a { display: inline-flex; align-items: center; gap: var(--s1); }
+.rs-at a svg.i { width: 14px; height: 14px; }
+.rs-form { padding-bottom: var(--s3); }
+.rs-form > .lx-btns { flex-basis: 100%; margin-top: 0; }
+.rs-find { margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line-strong); }
+.ls-add > summary { border-top: 0; }
+.rs-found { margin: var(--s4) 0; max-height: 460px; overflow: auto; }
+.rs-found .ls-row { padding: var(--s3) 0; }
+.ls-row .ls-top .btn { flex: none; }
+@media (pointer: coarse), (max-width: 767px) { .ls-row .btn { min-height: 44px; } }
+
 /* 24 Dec 2026, roadmap 78i: apps and account on a person's card (pages/personaccount.js) */
 .pa-list { margin-top: 0; }
 .pa-app { padding: var(--s3) 0 0; border-top: 1px solid var(--line); }

@@ -9,6 +9,7 @@ import { toast } from '../ui/toast.js';
 import { section, bodyOf, waiting, tickWaits, unavailable, plural } from '../ui/sections.js';
 import { ask, whyNot } from './listenershared.js';
 import { fieldsHtml, readFields } from './settingfields.js';
+import { mount as radio } from './radiostations.js';
 
 // setting: [name, help]
 const TEXT = {
@@ -68,8 +69,8 @@ export function signInRow(r, owner) {
 
 export function mount(root) {
   root.innerHTML = `<div class="sys-grid lx pp">${CARDS.map(([id, ic, title, sub, , cookie]) => section({ id: 'ms-' + id, ic, title, sub, cls: 'full',
-    body: `<div data-card>${waiting('Loading')}</div>${cookie ? `<div class="kx" data-sign="${cookie}"></div>` : ''}` })).join('')}</div>`;
-  const stop = tickWaits(root), card = id => bodyOf(root, 'ms-' + id).querySelector('[data-card]');
+    body: `<div data-card>${waiting('Loading')}</div>${cookie ? `<div class="kx" data-sign="${cookie}"></div>` : ''}` })).join('')}<div class="full" data-radio></div></div>`;
+  const stop = tickWaits(root), noRadio = radio(root.querySelector('[data-radio]')), card = id => bodyOf(root, 'ms-' + id).querySelector('[data-card]');
   let gone = false, timer = 0;
   const watch = d => { clearTimeout(timer); if (!gone && d.purchases.running) timer = setTimeout(() => load(true), 5000); };
   const draw = (d, only) => CARDS.filter(c => !only || c[0] === only).forEach(([id]) => { card(id).innerHTML = cardHtml(id, d); });
@@ -116,5 +117,5 @@ export function mount(root) {
   root.addEventListener('click', click);
   root.addEventListener('submit', submit);
   load(); signIns();
-  return () => { gone = true; clearTimeout(timer); stop(); root.removeEventListener('click', click); root.removeEventListener('submit', submit); };
+  return () => { gone = true; clearTimeout(timer); stop(); noRadio(); root.removeEventListener('click', click); root.removeEventListener('submit', submit); };
 }
