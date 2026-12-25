@@ -23,7 +23,12 @@ radar_per_release, radar_storage_gb.
 Files: digest\release-radar.json (what each artist released; shared, no names of listeners) and listener-radar.json in each
 listener's own state folder. The page changes only listener-prefs.json, this job only its own two, so neither loses the other's.
 
-    python -m sonoweb.radar [--dry-run] [--uid u2]
+Time: a look-up takes seconds, and a night has 7 minutes for all of them (25 Dec 2026: the first try on a real server spent
+them all on finding out who 12 artists are, and read nothing). So an artist is read right after they are found, artists known
+from before come first, and what is left goes on the next night. A dry run takes longer, changes no songs or playlists, and
+keeps only what it looked up (who an artist is, their new releases), so the next run goes on from there.
+
+    python -m sonoweb.radar [--dry-run] [--uid u2] [--minutes 15]
 """
 import argparse, json, os, re, shutil, sys, time
 from collections import defaultdict
@@ -46,7 +51,10 @@ READS_PER_ARTIST = 4       # new releases opened per artist and night
 FULL_AGE = 7 * 86400       # with a full list, only a song that has been there this long makes room for a newer one
 KEEP_PLAYS = 2
 REMOVED_DAYS = 30
-BUDGET_S = 420             # no new artist is read after this; the rest come first the next night
+BUDGET_S = 420             # nothing is asked after this; the artists left come first the next night
+DRY_BUDGET_S = 900         # a dry run: somebody waits for it, and it should show real songs
+KNOWN_SHARE = 0.6          # of that time for artists known from before, while there are artists still to be found
+MB_GIVE_UP = 2             # MusicBrainz isn't asked any more tonight after this many calls in a row without an answer
 YT_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 NOT_ARTISTS = {"", "various artists", "unknown artist", "unknown", "va"}
 _TAIL = r"(?:[\(\[][^\)\]]*\b(?:%s)\b[^\)\]]*[\)\]]|\s[-\u2013]\s[^-\u2013]*\b(?:%s)\b[^-\u2013]*$)"
@@ -54,6 +62,9 @@ _SKIP = "live|karaoke|instrumental|a ?cappella|acapella|commentary|demo"
 _TEMPO = r"slowed|sped[ -]up|speed up|nightcore|super slowed|reverb"
 SKIP_RE = re.compile(_TAIL % (_SKIP, _SKIP), re.I)
 TEMPO_RE = re.compile(r"\b(?:%s)\b" % _TEMPO, re.I)
+
+
+_clock = time.time         # replaced in tests
 
 
 def _fold(s):
@@ -298,35 +309,143 @@ def pick(tracks, per, tempo="mixed"):
     return out
 
 
-def refresh(wanted, shared, yt, mb, search, cfg, now, log, deadline):
-    """Read the wanted artists ({id: name}) that weren't read tonight into shared["artists"]. -> how many couldn't be read."""
+class OutOfTime(RuntimeError):
+    """The night's time is over. Says nothing about the artist."""
+
+
+class _Net:
+    """YouTube Music and MusicBrainz for one run: nothing is asked once the time is over, an artist's page is fetched once,
+    and a MusicBrainz that doesn't answer stops being asked, since each of its calls waits up to a minute and a half."""
+
+    def __init__(self, yt, mb, deadline):
+        self._yt, self._mb, self.deadline, self._pages, self._silent = yt, mb, deadline, {}, 0
+
+    def _due(self):
+        if _clock() > self.deadline:
+            raise OutOfTime("out of time")
+
+    def in_time(self, call):
+        def ask(*a, **k):
+            self._due()
+            return call(*a, **k)
+        return ask
+
+    def __getattr__(self, name):                     # get_watch_playlist, search, get_album, get_song
+        def ask(*a, **k):
+            if self._yt is None:
+                self._yt = songsearch._ytmusic()
+            return getattr(self._yt, name)(*a, **k)
+        return self.in_time(ask)
+
+    def get_artist(self, cid):
+        if cid not in self._pages:
+            self._pages[cid] = self.__getattr__("get_artist")(cid)
+        return self._pages[cid]
+
+    def mb(self, path, params, **k):
+        self._due()
+        if self._silent >= MB_GIVE_UP:
+            return {"_error": "gave up tonight"}
+        ans = self._mb(path, params, **k)
+        lost = not isinstance(ans, dict) or (ans.get("_error") and not ans.get("_missing"))
+        self._silent = self._silent + 1 if lost else 0
+        return ans
+
+
+def read(aid, name, shared, net, search, cfg, now):
+    """Read one artist's new releases into shared["artists"]. -> how many are new. Raises when the page can't be read."""
     today = date.fromtimestamp(now).isoformat()
     keep_from = (date.fromtimestamp(now) - timedelta(weeks=cfg["radar_weeks"])).isoformat()
-    arts, bad = shared.setdefault("artists", {}), 0
-    due = [a for a in wanted if now - float((arts.get(a) or {}).get("at") or 0) >= CHECK_EVERY]
-    due.sort(key=lambda a: float((arts.get(a) or {}).get("at") or 0))
-    for n, aid in enumerate(due):
-        if time.time() > deadline:
-            log("radar: out of time, %d artist(s) wait for the next night" % (len(due) - n))
-            break
-        rec = arts.get(aid)
-        src, plain = aid.split(":", 1)
+    rec, (src, plain) = shared["artists"].get(aid), aid.split(":", 1)
+    if src == "yt":
+        new, seen = read_yt(plain, name, rec and rec.get("seen"), net, today, keep_from)
+    else:
+        new, seen = read_mb(plain, rec and rec.get("seen"), net.mb, search, today, keep_from, cfg["radar_per_release"])
+    rec = rec or {"seen": [], "releases": []}
+    rec.update(name=name, at=now, seen=(rec["seen"] + sorted(seen))[-600:],
+               releases=[r for r in rec["releases"] if r["date"] >= keep_from] + new)
+    shared["artists"][aid] = rec
+    return len(new)
+
+
+def look_up(wanted, new, shared, states, ids, net, search, cfg, now, log, dry=False):
+    """Read the releases of the artists known from before (wanted: {id: name}), find out who the new ones are ([(uid, artist)],
+    in the order to try them) and read those right away: an artist found and not read brings nobody a song."""
+    arts, start = shared.setdefault("artists", {}), _clock()
+    share = start + KNOWN_SHARE * (net.deadline - start)
+
+    def last(aid):
+        return float((arts.get(aid) or {}).get("at") or 0)
+
+    def ours(aid, name):                             # -> False when the page couldn't be read
+        t = _clock()
         try:
-            if src == "yt":
-                new, seen = read_yt(plain, wanted[aid], rec and rec.get("seen"), yt, today, keep_from)
-            else:
-                new, seen = read_mb(plain, rec and rec.get("seen"), mb, search, today, keep_from, cfg["radar_per_release"])
+            n = read(aid, name, shared, net, search, cfg, now)
         except Exception as e:                       # noqa: BLE001  this artist's turn comes again; the others go on
-            bad += 1
+            if _clock() > net.deadline:
+                return True
             log("radar: couldn't read an artist's page (%s)" % type(e).__name__)
+            return False
+        if dry:
+            log("  %s: %d new release(s) (%.0f s)" % (name, n, _clock() - t))
+        return True
+    due = sorted((a for a in wanted if now - last(a) >= CHECK_EVERY), key=last)
+    new, bad, lost, total = list(new), 0, 0, len(wanted)
+    while (due or new) and _clock() <= net.deadline:
+        if due and not (new and _clock() > share):
+            aid = due.pop(0)
+            bad += not ours(aid, wanted[aid])
             continue
-        rec = rec or {"seen": [], "releases": []}
-        rec.update(name=wanted[aid], at=now, seen=(rec["seen"] + sorted(seen))[-600:],
-                   releases=[r for r in rec["releases"] if r["date"] >= keep_from] + new)
-        arts[aid] = rec
+        (uid, a), t = new[0], _clock()
+        who, tried = states[uid]["who"], states[uid].setdefault("tried", {})
+        try:
+            aid = identify(a, net, net.mb)
+        except Exception:                            # noqa: BLE001  neither answered: asked again, behind the others
+            if _clock() > net.deadline:
+                break
+            new.pop(0)
+            tried[a["key"]], lost = now, lost + 1
+            continue
+        new.pop(0)
+        tried.pop(a["key"], None)
+        who[a["key"]] = {"id": aid, "at": now}
+        if dry:
+            log("  %s: %s (%.0f s)" % (a["name"], "found" if aid else "can't tell which artist this is", _clock() - t))
+        if aid:
+            ids[uid][a["key"]] = aid
+            if aid not in wanted:
+                wanted[aid], total = a["name"], total + 1
+                if now - last(aid) >= CHECK_EVERY:
+                    bad += not ours(aid, a["name"])
     for aid in [a for a, r in arts.items() if now - float(r.get("at") or 0) > 90 * 86400]:
         del arts[aid]
-    return bad
+    if lost:
+        log("radar: %d artist(s) couldn't be looked up; they are asked again later" % lost)
+    if bad:
+        log("radar: %d of %d artist(s) couldn't be read tonight" % (bad, total))
+    if due or new:
+        log("radar: out of time, %d artist(s) wait for the next %s" % (len(due) + len(new), "run" if dry else "night"))
+
+
+def _keep_lookups(states, shared, now):
+    """What a dry run looked up, put beside what the files hold now: a real run may have written them meanwhile."""
+    have = _read(shared_file())
+    arts = have.setdefault("artists", {})
+    for aid, rec in shared.get("artists", {}).items():
+        if float(rec.get("at") or 0) > float((arts.get(aid) or {}).get("at") or 0):
+            arts[aid] = rec
+    shared_file().parent.mkdir(parents=True, exist_ok=True)
+    durable.atomic_write_json(str(shared_file()), have)
+    for uid, st in states.items():
+        fresh = {k: w for k, w in (st.get("who") or {}).items() if w["at"] == now}
+        tried = {k: t for k, t in (st.get("tried") or {}).items() if t == now}
+        if fresh or tried:
+            f = state_file(uid)
+            old = _read(f)
+            old.setdefault("who", {}).update(fresh)
+            old["tried"] = {k: t for k, t in dict(old.get("tried") or {}, **tried).items() if k not in fresh}
+            f.parent.mkdir(parents=True, exist_ok=True)
+            durable.atomic_write_json(str(f), old)
 
 
 # ----------------------------------------------------------------------------------------------------- 4. the playlist
@@ -542,15 +661,15 @@ def _people(only=None):
             yield {"id": nd, "username": name, "uid": u["uid"], "is_admin": u["uid"] == users.OWNER_UID}
 
 
-def run(dry=False, only=None, log=print, now=None, yt=None, mb=None, search=None, people=None):
+def run(dry=False, only=None, log=print, now=None, yt=None, mb=None, search=None, people=None, budget=None):
     cfg = S.requests()
     if not (cfg["enabled"] and cfg["youtube_music"]):
         log("radar: song requests or YouTube Music are switched off, so nothing new is fetched")
         return 0
     from sonoweb import mydash
     from sonomill.ops import follow, playlist_sync
-    now, deadline = now or time.time(), time.time() + BUDGET_S
-    mb, search = mb or follow._mb_default, search or playlist_sync._ytm_search
+    now, search = now or time.time(), search or playlist_sync._ytm_search
+    net = _Net(yt, mb or follow._mb_default, _clock() + (budget or (DRY_BUDGET_S if dry else BUDGET_S)))
     people = list(_people(only)) if people is None else people
     shared, states, on = _read(shared_file()), {}, {}
     today = date.fromtimestamp(now).isoformat()
@@ -561,7 +680,7 @@ def run(dry=False, only=None, log=print, now=None, yt=None, mb=None, search=None
         if not cfg["radar_enabled"] and not dry and not any(_read(state_file(u["uid"])).get("songs") for u in people):
             log("radar: switched off (Settings > Mixes and Discovery)")
             return 0
-        wanted, ids = {}, {}
+        wanted, ids, theirs, new = {}, {}, {}, []
         for user in people:                                  # first who wants what, so one artist is read once for everybody
             uid = user["uid"]
             state = states[uid] = _read(state_file(uid))
@@ -580,34 +699,30 @@ def run(dry=False, only=None, log=print, now=None, yt=None, mb=None, search=None
             except Exception as e:                           # noqa: BLE001
                 log("radar %s: couldn't read what they play (%s)" % (uid, type(e).__name__))
                 continue
-            muted, who, unknown = {_fold(m) for m in c["muted"]}, state.setdefault("who", {}), []
-            ids[uid] = {}
+            muted, who = {_fold(m) for m in c["muted"]}, state.setdefault("who", {})
+            theirs[uid] = mine = [a for a in mine if a["key"] not in muted]
+            tried = state["tried"] = {k: t for k, t in (state.get("tried") or {}).items() if k in {a["key"] for a in mine}}
+            ids[uid], ask = {}, []
             for a in mine:
-                if a["key"] in muted:
-                    continue
                 w = who.get(a["key"])
                 if not w or (not w["id"] and now - w["at"] > RETRY_UNKNOWN):
-                    if time.time() > deadline:
-                        continue
-                    try:
-                        yt = yt or songsearch._ytmusic()
-                        w = who[a["key"]] = {"id": identify(a, yt, mb), "at": now}
-                    except Exception:                        # noqa: BLE001  asked again the next night
-                        continue
-                if w["id"]:
+                    ask.append(a)
+                elif w["id"]:
                     ids[uid][a["key"]] = w["id"]
                     wanted.setdefault(w["id"], a["name"])
-                else:
-                    unknown.append(a["name"])
-            state.update(unknown=unknown, artists=len(ids[uid]))
-        if wanted:
-            yt = yt or songsearch._ytmusic()
-            bad = refresh(wanted, shared, yt, mb, search, cfg, now, log, deadline)
-            if bad:
-                log("radar: %d of %d artist(s) couldn't be read tonight" % (bad, len(wanted)))
-            if not dry:
+            ask.sort(key=lambda a: tried.get(a["key"], 0))   # else the most played first, as they come
+            new += [(n, uid, a) for n, a in enumerate(ask)]
+        new.sort(key=lambda x: x[0])                         # everybody's first artist, then everybody's second
+        if wanted or new:
+            look_up(wanted, [x[1:] for x in new], shared, states, ids, net, net.in_time(search), cfg, now, log, dry)
+            if dry:
+                _keep_lookups(states, shared, now)
+            else:
                 shared_file().parent.mkdir(parents=True, exist_ok=True)
                 durable.atomic_write_json(str(shared_file()), shared)
+        for uid, mine in theirs.items():
+            who = states[uid]["who"]
+            states[uid].update(unknown=[a["name"] for a in mine if a["key"] in who and not who[a["key"]]["id"]], artists=len(ids[uid]))
         room = cfg["radar_storage_gb"] * 1e9 - storage(con)
         for user in people:
             uid = user["uid"]
@@ -664,8 +779,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m sonoweb.radar")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--uid")
+    ap.add_argument("--minutes", type=float, help="how long to look artists up (7, a dry run 15)")
     a = ap.parse_args(argv)
-    return run(dry=a.dry_run, only=a.uid)
+    return run(dry=a.dry_run, only=a.uid, budget=a.minutes * 60 if a.minutes else None)
 
 
 if __name__ == "__main__":

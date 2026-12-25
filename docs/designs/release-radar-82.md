@@ -43,8 +43,22 @@ songs nobody kept leave the next night.
 Songs (30), weeks (4), new songs a night per person (8), songs from one album (3), storage for everybody's
 Release Radar together (3 GB). At most 40 artists per listener, those they play most, with at least two songs heard.
 
+## Time
+
+A night has 7 minutes for look-ups, and one can take seconds. On the first real server (25 Dec 2026) all of it went on
+finding out who 12 artists are, so nothing was read and no song found. Real nights had the same fault: every artist not yet
+known was looked up before any release was read. Now:
+
+- An artist is read right after they are found, the most played first, one listener after the other.
+- Artists known from before come first, with at most 60 % of the time while others still have to be found.
+- What is left goes on the next night. An artist nobody could look up goes behind the others.
+- MusicBrainz isn't asked any more that night after two calls in a row without an answer: each of those waits for up to a minute
+  and a half.
+- A dry run has 15 minutes (`--minutes` changes it) and says how long each artist took. It keeps who the artists are and what
+  they released, nothing else, so the next dry run or the first real night goes on from there.
+
 ## Not checked yet
 
 YouTube Music isn't reachable from the computer this was built on, so its answers are stand-ins in the tests, written after
-ytmusicapi 1.12's own documentation. On a server: `python -m sonoweb.radar --dry-run` lists what it would add, and changes
-nothing.
+ytmusicapi 1.12's own documentation. On a server: `python -m sonoweb.radar --dry-run` lists what it would add, and
+changes no songs or playlists.
