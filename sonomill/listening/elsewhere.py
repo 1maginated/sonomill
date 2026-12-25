@@ -228,6 +228,20 @@ def browser(uid, after, before=None):
     return out
 
 
+def videos(uid, after):
+    """{ident: YouTube video id} of the songs in browser(), for their picture: the video each was played from most. A chapter of a long
+    mix is left out, since that video's picture is the mix's."""
+    from sonomill.listening import ytlistens
+    from sonomill.tags import songid
+    all_, seen = ytlistens.read_listens(ytlistens.DATA, uid), defaultdict(Counter)
+    chapters = ytlistens.chapter_videos(all_)
+    for r in all_:
+        vid = songid.video_id(r.get("origin_url")) if r["listened_at"] >= after else None
+        if vid and vid not in chapters:
+            seen[ident(r.get("artist"), r["title"])][vid] += 1
+    return {k: c.most_common(1)[0][0] for k, c in seen.items() if k}
+
+
 # ------------------------------------------------------------------------------------------------------------ the library's songs
 _LOCK = threading.Lock()
 _LIBRARY = {}                    # uid -> (when, {ident: song}, {song key: ident})
@@ -293,7 +307,7 @@ def combine(uid, kept, now=None, cfg=None):
         if r[0] in own:
             where[(r[0], own[r[0]])] = r[4]
     mine = {names[v]: v for v in sorted(songs, key=lambda v: not songs[v].get("gone"))}      # one still in the library wins
-    lengths, added = {}, []
+    lengths, added, video = {}, [], videos(uid, first) if heard else {}
     for new in [heard] + [rows(uid, s) for s in have]:
         added += pool.add(new)
     usual = _usual([s.get("seconds") for s in songs.values()] + [r[3] for r in added])
@@ -304,6 +318,8 @@ def combine(uid, kept, now=None, cfg=None):
         if v not in songs:
             songs[v] = {"title": lib[2], "artist": lib[3], "seconds": lib[4], "genres": [], "id": lib[1], "away": True} if lib else \
                 {"title": title, "artist": artist, "seconds": 0, "genres": [], "away": True}
+            if not lib and video.get(k):
+                songs[v]["video"] = video[k]
         if v[0] == "~":
             lengths[v] = max(lengths.get(v, 0), seconds)
         plays.append((t, v))

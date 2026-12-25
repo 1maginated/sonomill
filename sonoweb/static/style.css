@@ -649,11 +649,13 @@ dialog.story { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-widt
                touch-action: none; -webkit-user-select: none; user-select: none; --lift: max(20px, env(safe-area-inset-bottom)); }
 dialog.story::backdrop { background: transparent; }
 .story > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.story :focus-visible { outline-color: var(--stink); }
+:root .story :focus-visible { outline-color: var(--stink); }     /* over the wallpaper's own ring colour */
+.story :is(.stprev, .stnext):focus-visible { outline: 0; }     /* most of the screen: a ring only for somebody who moves with Tab (.keys, story.js) */
+.story.keys :is(.stprev, .stnext):focus { outline: 2px solid var(--stink); outline-offset: -8px; border-radius: 24px; }
 .stprev, .stnext { position: absolute; top: 0; bottom: 0; border: 0; border-radius: 0; background: transparent; -webkit-tap-highlight-color: transparent; }
 .stprev { left: 0; width: 30%; cursor: w-resize; } .stnext { right: 0; width: 70%; cursor: e-resize; }
 .story .stprev:hover:not(:disabled), .story .stnext:hover:not(:disabled), .story .stprev:active, .story .stnext:active { background: transparent; transform: none; }
-.stprev:disabled { opacity: 1; } .stprev:focus-visible, .stnext:focus-visible { outline-offset: -8px; border-radius: 24px; }
+.stprev:disabled { opacity: 1; }
 .stbar { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 20px; right: 12px; display: flex; align-items: center; gap: var(--s3); pointer-events: none; }
 .onopen .stbar::before { content: ""; position: absolute; inset: -20px -20px -34px; background: linear-gradient(var(--ground) 20%, transparent); opacity: .72; }
 .stbar > * { position: relative; }

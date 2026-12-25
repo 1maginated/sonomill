@@ -1368,6 +1368,17 @@ class Handler(BaseHTTPRequestHandler):
             cid = path.rsplit("/", 1)[1]
             if not re.match(r"^[A-Za-z0-9_-]{1,80}$", cid):
                 raise ApiError(400, "Bad id.")
+            if cid.startswith("yt-"):                                 # 25 Dec 2026 (roadmap 83b): a played song that isn't in the library
+                s = self._session(listener=True)
+                from sonoweb import lookbackweb
+                try:
+                    data = lookbackweb.cover(s["user"]["uid"], cid)
+                except ValueError:
+                    data = None
+                if not data:
+                    raise ApiError(404, "No cover.")
+                self._send(200, data, "image/jpeg", extra={"Cache-Control": "private, max-age=86400"})
+                raise _Streamed()
             self._proxy_cover(s, cid, 800 if one("size") == "800" else 300)
             raise _Streamed()
         if path == "/api/search":
