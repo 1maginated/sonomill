@@ -687,7 +687,10 @@ with any check still to run on the server named.
       Checked on a real Navidrome 0.65.0 (25 Dec, made-up accounts). Still to try **[PC]**: Last.fm and ListenBrainz with a real
       account, and which music apps take an app password.
     - 78k. Radio stations, and share links while sharing is on. (Could)
-    - 78l. Navidrome's other plugins: on or off, who for, errors. (Could)
+    - 78l. Navidrome's other plugins: on or off, who for, errors. (Could) **Built** (25 Dec): Settings > Navidrome > Other plugins
+      (`sonomill/settings/ndplugins.py`, `pages/otherplugins.js`). Switching one on says first what it may do; its own form stays in
+      Navidrome, and what is saved in it is never read out. Checked on a real Navidrome 0.65.0 with two made-up plugins, one of them
+      broken (25 Dec). Still to try **[PC]**: a plugin somebody really uses.
     - 78m. Change 15 of Navidrome's server settings from Sonomill, with a restart and an automatic way back **[PC]**. (Could)
     - 78n. Get started, docs, screenshots and the website follow the new menu. (Should) **Built** (24 Dec) for Get started,
       the docs, the website's guides and the messages; `tests/test_menu_names.py` fails when one of them names a row or tab

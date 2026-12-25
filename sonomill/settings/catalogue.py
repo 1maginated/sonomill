@@ -239,6 +239,7 @@ _at("settings/server",
     ("", "Configuration file", "#server-config-json", "config.json advanced json raw paths edit"))
 _at("settings/navidrome",
     ("", "Navidrome plugin", ("#br-connect", "#sx-br"), "sonomill bridge connect instant mix plays skips"),
+    ("", "Navidrome's other plugins", "#sx-op", "plugin add on extension ndp enable disable who for error permissions"),
     ("", "Open Navidrome", "#sx-nv-links", "website dashboard link accounts libraries players radio share transcoding missing files"),
     ("config.navidrome_address", "Navidrome's address", "#nv-address", "url link browser open wrong port", "empty"),
     ("", "Navidrome's server settings", ("#nv-q", "#sx-nv-server"), "navidrome.toml configuration environment variables scan schedule"))

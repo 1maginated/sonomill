@@ -1,5 +1,5 @@
 // navidromesettings.js - Settings > Navidrome (#/settings/navidrome), 24 Dec 2026 (roadmap 78g). First the settings of Navidrome that
-// stop something in Sonomill, if there are any, then the Sonomill plugin (bridgesettings.js), links to the pages that are still only in
+// stop something in Sonomill, if there are any, then the Sonomill plugin (bridgesettings.js), the other plugins (otherplugins.js), links to the pages that are still only in
 // Navidrome, and its server settings as a list to search. Data: panels/navidrome_settings.py. Only its address is saved here.
 import { esc } from '../util.js';
 import { getJSON } from '../api.js';
@@ -9,6 +9,7 @@ import { addressOf } from '../ui/navidromelink.js';
 import { section, bodyOf, subOf, waiting, unavailable } from '../ui/sections.js';
 import { ask, whyNot } from './listenershared.js';
 import { mount as bridge } from './bridgesettings.js';
+import { mount as others } from './otherplugins.js';
 
 const how = (where, code, then) => `<p class="sx-foot">In ${where}, then ${then}:</p>
   <p class="nv-line"><code>${esc(code)}</code><button type="button" class="btn sm" data-copy="${esc(code)}">Copy</button></p>`;
@@ -55,10 +56,10 @@ export function filter(box, q) {
 }
 
 export function mount(root) {
-  root.innerHTML = `<div class="kx"><div id="nv-warn" hidden></div><div id="nv-plugin"></div><div class="sys-grid lx">
+  root.innerHTML = `<div class="kx"><div id="nv-warn" hidden></div><div id="nv-plugin"></div><div id="nv-others"></div><div class="sys-grid lx">
     ${section({ id: 'nv-links', ic: 'external-link', title: 'Open in Navidrome', sub: 'for what is only there', cls: 'full', body: waiting('Loading') })}
     ${section({ id: 'nv-server', ic: 'server', title: 'Server settings', sub: '', cls: 'full', body: waiting('Asking Navidrome') })}</div></div>`;
-  const stop = bridge(root.querySelector('#nv-plugin'));
+  const stop = bridge(root.querySelector('#nv-plugin')), noOthers = others(root.querySelector('#nv-others'));
   let gone = false;
   const drawLinks = d => { bodyOf(root, 'nv-links').innerHTML = linksHtml(d, addressOf(d.place)); };
   getJSON('/api/panel/navidrome_settings?fresh=1').then(r => {
@@ -86,5 +87,5 @@ export function mount(root) {
     b.disabled = false;
   };
   root.addEventListener('input', input); root.addEventListener('click', click); root.addEventListener('submit', submit);
-  return () => { gone = true; stop(); root.removeEventListener('input', input); root.removeEventListener('click', click); root.removeEventListener('submit', submit); };
+  return () => { gone = true; stop(); noOthers(); root.removeEventListener('input', input); root.removeEventListener('click', click); root.removeEventListener('submit', submit); };
 }

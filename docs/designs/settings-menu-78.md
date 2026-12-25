@@ -342,7 +342,7 @@ One pull request each, in this order, from `main` after the one before it is mer
 | **78i** (built 24 Dec; still needs a look on a real server) | People: name, email, admin, and each person's apps and devices | A phone's bitrate can be changed, and the last admin can't be removed |
 | **78j** (built 25 Dec, [listener-apps-78j.md](listener-apps-78j.md)) | Listener page > You: my apps and their keys, Jellyfin code, and for the few who use them, sending plays to Last.fm or ListenBrainz. Asks for the password again, as changing it does, since the page keeps no Navidrome session | Linking and unlinking work on a real account **[PC]** |
 | **78k** | Radio stations, and share links while sharing is on | Add, change and remove work, and sharing stays off by default |
-| **78l** | Navidrome's other plugins: on or off, who for, errors | A broken plugin shows its error in Sonomill |
+| **78l** (built 25 Dec) | Navidrome's other plugins: on or off, who for, errors | A broken plugin shows its error in Sonomill |
 | **78m** | Change the 15 server settings from Sonomill, as in section 3 | A deliberately bad value is rolled back by itself **[PC]** |
 | **78n** (names built 24 Dec; the website picture and the eight-things check are open) | Get started, docs, screenshots and the website follow the new menu; the eight-things check again | A new admin finishes setup without opening Navidrome, apart from making its first account |
 
