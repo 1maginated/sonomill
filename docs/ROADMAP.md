@@ -682,7 +682,9 @@ with any check still to run on the server named.
       card on Listeners > People, and on a card for accounts that aren't set up in Sonomill (`sonomill/accounts/people.py`,
       `pages/personaccount.js`). Taking the admin right away also closes other people's libraries, which Navidrome leaves open.
       Not tried on a real Navidrome yet **[PC]**.
-    - 78j. Listener page: my apps and their keys, Jellyfin code, sending plays to Last.fm or ListenBrainz **[PC]**. (Could)
+    - 78j. Listener page: my apps and their keys, Jellyfin code, sending plays to Last.fm or ListenBrainz. (Could) **Built**
+      (25 Dec): You > Your music apps (`sonoweb/appsweb.py`, [designs/listener-apps-78j.md](designs/listener-apps-78j.md)).
+      Not tried on a real Navidrome, ListenBrainz or Last.fm yet **[PC]**.
     - 78k. Radio stations, and share links while sharing is on. (Could)
     - 78l. Navidrome's other plugins: on or off, who for, errors. (Could)
     - 78m. Change 15 of Navidrome's server settings from Sonomill, with a restart and an automatic way back **[PC]**. (Could)

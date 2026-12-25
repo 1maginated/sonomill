@@ -913,6 +913,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"message": "This address is for Web Scrobbler. Paste it there, under ListenBrainz."})
             if not path.startswith("/api/"):
                 return self._static(path)
+            if path == "/api/lastfm/done":                               # 25 Dec 2026 (roadmap 78j): back from Last.fm, no sign-in
+                from sonoweb import appsweb
+                code, page = appsweb.lastfm_done(self, sys.modules[__name__])
+                return self._send(code, page, "text/html; charset=utf-8")
             self.server_timing = None                     # one handler serves many requests on a kept-alive connection
             body = self.route_get(path)
             return self._send(200, body, extra={"Server-Timing": self.server_timing} if self.server_timing else None)
@@ -1319,6 +1323,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/me/listens":                                 # 23 Dec 2026 (roadmap 81): count YouTube plays
             s = self._session(listener=True)
             return listenweb.view(self, s, S.web(), reqqueue.role(s["user"]) == "admin")
+        if path == "/api/me/apps":                                    # 25 Dec 2026 (roadmap 78j): your music apps
+            from sonoweb import appsweb
+            return appsweb.get(self, sys.modules[__name__], ApiError)
         if path == "/api/onboarding/genres":
             s = self._session(listener=True)
             return onboarding.genres(s["user"])
@@ -1461,6 +1468,9 @@ class Handler(BaseHTTPRequestHandler):
             return tasteweb.post(self, body, S, ApiError, log)
         if path == "/api/me/listens":                                 # 23 Dec 2026 (roadmap 81)
             return listenweb.post(self._session(listener=True), body, ApiError, log)
+        if path == "/api/me/apps":                                    # 25 Dec 2026 (roadmap 78j)
+            from sonoweb import appsweb
+            return appsweb.post(self, sys.modules[__name__], body, ApiError)
         if path.startswith("/api/box/"):                              # describe-a-playlist box (sonoweb/boxweb.py)
             from sonoweb import boxweb
             return boxweb.route_post(self, path, body, ApiError)
