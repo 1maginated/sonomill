@@ -6,6 +6,7 @@ import { esc } from '../util.js';
 import { getJSON, post } from '../api.js';
 import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/confirm.js';
+import { resticNotice, getRestic } from '../ui/resticget.js';
 import { section, bodyOf, waiting, tickWaits, unavailable } from '../ui/sections.js';
 
 const URL_ACT = a => '/api/action/storage_settings/' + a;
@@ -57,8 +58,8 @@ function guardHtml(g) {
     <div class="cs-actions"><button type="button" class="btn pri" data-save="guard">Save the storage guard</button></div>`;
 }
 
-function backupHtml(b, place) {
-  return `${placeHtml(place)}<label class="cs-check"><input type="checkbox" id="st-bk-on" ${b.enabled ? 'checked' : ''}>
+export function backupHtml(b, place, restic) {
+  return `${restic && !restic.here ? resticNotice(restic) : ''}${placeHtml(place)}<label class="cs-check"><input type="checkbox" id="st-bk-on" ${b.enabled ? 'checked' : ''}>
       <span><b>Back up every night</b><small>Settings, logins, play history and taste. The time is the backup job in <a href="#/settings/schedule">Schedule</a>.</small></span></label>
     <label class="cs-check"><input type="checkbox" id="st-bk-covers" ${b.covers ? 'checked' : ''}>
       <span><b>Include covers</b><small>Your cover art, with the originals that Redo covers rebuilds from.</small></span></label>
@@ -85,7 +86,7 @@ export function mount(root) {
   const draw = d => {
     bodyOf(root, 'st-folders').innerHTML = foldersHtml(d.folders);
     bodyOf(root, 'st-guard').innerHTML = guardHtml(d.guard);
-    bodyOf(root, 'st-backup').innerHTML = backupHtml(d.backup, d.place);
+    bodyOf(root, 'st-backup').innerHTML = backupHtml(d.backup, d.place, d.restic);
   };
   const load = async () => {
     try {
@@ -125,7 +126,17 @@ export function mount(root) {
     }
   };
 
+  const fetchRestic = async btn => {
+    const p = root.querySelector('[data-restic-msg]');
+    if (!await getRestic(btn, msg => { p.textContent = msg; p.hidden = !msg; }) || gone) return;
+    toast('The backup program is ready. The next backup runs tonight.');
+    const n = btn.closest('.rg-need');       // only the notice goes: what was typed on the page stays
+    if (n) n.remove();
+  };
+
   const onClick = ev => {
+    const g = ev.target.closest('[data-get-restic]');
+    if (g) { if (!g.disabled) fetchRestic(g); return; }
     const b = ev.target.closest('[data-save]');
     if (!b || b.disabled) return;
     if (b.dataset.save === 'folder') save({ backup_folder: root.querySelector('#st-bk-folder').value }, 'Change where backups go?');

@@ -4,6 +4,9 @@ Shows where music, Sonomill's data and the backups live with their free space (r
 levels (users.json "storage_guard", diskguard.py) and what the backup keeps (config.json "backup", backup.py). The logic
 lives in sonomill/settings/storage.py. Every save asks first and logs what changed (names, never paths).
 Actions: save {guard: {...}}, {backup: {...}} or {backup_folder: "D:\\SonomillBackups"}.
+  get_restic {}  -> fetch the backup program restic from its official release, after asking (sonomill/ops/resticget.py;
+                    ui/resticget.js is the button, on three pages). Answers within seconds: {running, restic: {percent}}
+                    while the download goes on, and {follow: true} then asks how far it is and never starts one.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -62,8 +65,28 @@ def describe_backup(new, cur):
     return out
 
 
+def _get_restic(body, ctx):
+    from sonomill.ops import resticget as R
+    st = R.status()
+    if not st["here"] and not st["busy"] and not body.get("follow"):
+        if not st["can_get"]:
+            return 400, {"error": "restic has no ready-made download here for this kind of computer. Install it with your system's package manager."}
+        ctx.need_confirm(body, R.question())
+        R.start(ctx.log)
+    st = R.wait(2)
+    if st["here"]:
+        import feedkit
+        feedkit.expire("serverhealth.backup")            # System > Backups and Health look again
+        return 200, {"ok": True, "message": "The backup program is ready.", "restic": st}
+    if st["busy"]:
+        return 200, {"ok": True, "running": True, "message": "Getting restic.", "restic": st}
+    return 502, {"error": st.get("problem") or "The download stopped before it was done. Press Get it again."}
+
+
 def act(action, body, ctx):
     from sonomill.settings import storage as S
+    if action == "get_restic":
+        return _get_restic(body if isinstance(body, dict) else {}, ctx)
     if action != "save":
         return 400, {"error": "unknown action"}
     cur = S.current()

@@ -5,6 +5,12 @@ encrypts everything before it leaves the machine and only stores what changed si
 a few hundred MB takes seconds once the first one is done. Sonomill calls restic as a separate program (the `backup` job,
 `backup.py`). The Docker image already contains restic and rclone.
 
+Without Docker, restic may be missing. **Get it** (Admin > Settings > Get started, or System > Backups) then downloads the
+restic project's own release from GitHub (about 14 MB, 40 MB on disk) once you say yes. Sonomill checks the file against a
+checksum it carries and keeps the program in its `helpers` folder, so nothing is installed in the system. A restic you
+already have, from winget, apt or Homebrew, is used instead and never replaced. To go to the version a newer Sonomill
+names, delete the program from `helpers` and press Get it again.
+
 ## What is saved
 
 | What | Why it matters | Default |
@@ -14,7 +20,7 @@ a few hundred MB takes seconds once the first one is done. Sonomill calls restic
 | Covers (`<music>/covers`, including the original thumbnails) | Hours of cover work (AI covers especially) | on |
 | The music itself | Most songs can be downloaded again from the playlists | off |
 
-Logs, caches, `__pycache__` and the `ai/` model folder are left out.
+Logs, caches, `__pycache__`, the `ai/` model folder and the programs in `helpers/` are left out.
 
 Switch covers or music on or off in `dashboard/config.json`:
 

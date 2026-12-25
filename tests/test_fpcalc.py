@@ -85,7 +85,7 @@ class Fetch(unittest.TestCase):
     def test_no_answer(self):
         def down(url):
             raise OSError("no route")
-        with self.assertRaisesRegex(F.Failed, "Try again"):
+        with self.assertRaisesRegex(F.Failed, "is online"):
             F.install(download=down)
 
     def test_which_file_for_which_computer(self):

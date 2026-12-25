@@ -102,6 +102,12 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .cs-lanes { list-style: none; margin: var(--s2) 0; padding: 0; display: grid; gap: var(--s2); }
 .cs-lanes li { display: grid; }
 .cs-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+/* "Get it" for a program a page needs (ui/resticget.js, 25 Dec 2026) */
+.rg-need { display: grid; gap: var(--s3); padding: var(--s4); border-radius: var(--r-row); background: var(--surface-2); font-size: var(--fs-small); line-height: var(--lh-small); }
+.rg-need p { margin: 0; max-width: 68ch; }
+.rg-need a, .sg-now a { text-decoration: underline; }
+.rg-msg { font-weight: 600; }
+.rg-need + p { margin-top: var(--s3); }
 .cs .seg { flex-wrap: wrap; }
 @media (max-width: 767px) { .cs-shapes .cs-w { justify-items: start; text-align: left; } .cs-shapes select.inp, .cs .switchrow select.inp { min-width: 0; width: 100%; } }
 @media (pointer: coarse), (max-width: 767px) { .cs-ticks .cs-check { min-height: 44px; align-items: center; } .cs-actions .btn, .cs select.inp, .cs .seg [role="radio"] { min-height: 44px; } }

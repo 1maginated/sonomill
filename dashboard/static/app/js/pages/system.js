@@ -8,7 +8,9 @@
 //   Logs     the log registry and viewer (unchanged from the Events page)
 // Replaces the Server, Tasks and Events pages. Figures come from /api/feed and the owning panels; the page computes nothing new.
 import { esc } from '../util.js';
-import { getJSON } from '../api.js';
+import { getJSON, post } from '../api.js';
+import { toast } from '../ui/toast.js';
+import { resticNotice, getRestic } from '../ui/resticget.js';
 import { store, ls } from '../store.js';
 import { icon } from '../ui/icon.js';
 import { lineHtml } from '../blocks/line.js';
@@ -189,9 +191,9 @@ function sonoBackup(b) {
   if (!b) return waiting('Checking');
   if (b.error) return unavailable('The backup status could not be read: ' + b.error);
   const where = `<p class="muted">Saved to ${esc(b.repository || 'not set')}.${b.local_only ? ' That copy is on this computer only, so it does not survive a dead disk: add an off-site location under Settings, Services and keys, Backup location.' : ''}</p>`;
-  if (!b.restic) return `<div class="calm bad">${icon('triangle-alert', 'lg')}<span><b>restic is not installed.</b> Backups cannot run until it is (Windows: winget install restic.restic).</span></div>` + where;
-  if (!b.ran) return `<div class="calm">${icon('clock', 'lg')}<span><b>No backup yet.</b> The first one runs tonight at 05:15, or now with <code>sonomill script backup.py run</code>.</span></div>` + where;
   if (b.off) return `<div class="calm bad">${icon('triangle-alert', 'lg')}<span><b>Backups are switched off</b> in config.json (backup.enabled).</span></div>`;
+  if (!b.restic) return resticNotice(b.restic_get) + where;
+  if (!b.ran) return `<div class="calm">${icon('clock', 'lg')}<span><b>No backup yet.</b> The first one runs by itself tonight.</span></div>` + BACK_UP_NOW + where;
   const size = n => n == null ? 'n/a' : n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : (n / 1e6).toFixed(1) + ' MB';
   const items = [
     { label: 'Last run', value: b.ok ? 'OK' : 'Failed', sub: (b.ts || '').replace('T', ' ') + (b.ok ? '' : ': ' + (b.message || '')) },
@@ -200,8 +202,9 @@ function sonoBackup(b) {
     { label: 'What is saved', value: ['settings and logins', 'play history', 'Navidrome database'].concat(b.covers ? ['covers'] : [], b.music ? ['music'] : []).join(', ') },
   ];
   if (b.checked) items.push({ label: 'Weekly check', value: b.check_ok ? 'OK' : 'Problem found', sub: b.checked.replace('T', ' ') });
-  return statList({ items }) + where;
+  return statList({ items }) + (b.ok ? '' : BACK_UP_NOW) + where;
 }
+const BACK_UP_NOW = '<div class="cs-actions"><button type="button" class="btn" data-back-up>Back up now</button></div>';
 function backups(root) {
   root.innerHTML = `<div class="sys-grid">
     ${section({ id: 'checks', ic: 'shield', title: 'Safety checks', sub: 'every check, passing ones included', cls: 'wide', body: waiting('Checking') })}
@@ -228,7 +231,21 @@ function backups(root) {
     put(bodyOf(root, 'nd'), `<div class="kpis"><div class="kpi" data-tone="${age != null && age > 26 * 3600 ? 'warn' : ''}"><b>${age == null ? 'n/a' : esc(dur(age))}</b><span>since the newest copy</span><i>expected under 26 h</i></div>
       <div class="kpi"><b>${num(n)}</b><span>copies kept</span></div><div class="kpi"><b>${metric(f, 'nav_db_mb') == null ? 'n/a' : metric(f, 'nav_db_mb') + ' MB'}</b><span>database size</span></div></div>`);
   });
-  return () => { stop(); stopW(); };
+  const onClick = async ev => {
+    const get = ev.target.closest('[data-get-restic]'), now = ev.target.closest('[data-back-up]');
+    if (get && !get.disabled) {
+      const p = root.querySelector('[data-restic-msg]');
+      if (!await getRestic(get, msg => { p.textContent = msg; p.hidden = !msg; })) return;
+      const box = get.closest('.rg-need');              // the feed says so too, a little later
+      if (box) box.innerHTML = `<p><b>The backup program is ready.</b> The first backup runs by itself tonight.</p>${BACK_UP_NOW}`;
+    } else if (now && !now.disabled) {
+      now.disabled = true;
+      try { await post('/api/action/tasks/run_now', { job: 'backup' }); toast('The backup starts within a minute. The first one can take a while.'); }
+      catch (e) { toast(e.message || 'The backup did not start.'); now.disabled = false; }
+    }
+  };
+  root.addEventListener('click', onClick);
+  return () => { stop(); stopW(); root.removeEventListener('click', onClick); };
 }
 
 /* ---------------- Ask ---------------- */

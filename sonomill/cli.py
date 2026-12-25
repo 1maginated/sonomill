@@ -54,8 +54,11 @@ def doctor(home):
         ok = ok and bool(p)
     deno = shutil.which("deno", path=path)
     print("  %-8s %s" % ("deno", deno or "missing (yt-dlp runs YouTube's scripts with it; some playlists won't download: pipx reinstall sonomill)"))
+    from sonomill.ops import resticget
     restic = _which_tool("restic", path)
-    print("  %-8s %s" % ("restic", restic or "MISSING"))
+    if not restic and not os.environ.get("SONO_RESTIC"):
+        restic = resticget.find(home)                                     # a winget copy, or the one Get it fetched
+    print("  %-8s %s" % ("restic", restic or "MISSING (needed for backups: press Get it on Settings > Get started once Sonomill runs)"))
     ok = ok and bool(restic)
     rclone_required = _backup_uses_rclone(home)
     rclone = shutil.which("rclone", path=path)

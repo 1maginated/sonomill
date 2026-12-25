@@ -223,7 +223,7 @@ def _backup(restic=None):
     try:
         r = run(["cat", "config"], timeout=60)
     except FileNotFoundError:
-        return None, "restic isn't installed on this computer, so the backup can't be checked (Windows: winget install restic.restic)."
+        return None, "restic isn't installed on this computer, so the backup can't be checked. Press Get it on System > Backups, then test again."
     except Exception as e:
         return False, "restic couldn't open it: %s" % (str(e)[:200] or type(e).__name__)
     if r.returncode == 0:

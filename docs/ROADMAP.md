@@ -491,6 +491,9 @@ with any check still to run on the server named.
     page, and checks again after. (Should)
     **Built for fpcalc** (22 Dec, PR #352): a Get it button downloads the Chromaprint project's own release, checked
     against a pinned SHA-256. One real download on Windows **[PC]**. The other programs follow when one is missed.
+    **Built for restic** (25 Dec): the same button on Get started, System > Backups and Settings > Storage and backups
+    (`sonomill/ops/resticget.py`). A restic that is already there is used and never replaced. One real press on a
+    Windows computer without restic **[PC]**.
 72. Slowed and sped-up tags are not activity tags (owner's notes, 21 Dec: "more of a permanent tag by Sonomill than a
     custom tag you can seed"). The card sits on Library > Activity tags, whose other tags are seeded by hand. Move it to
     where Sonomill's automatic tags live (Library > Tagging), as a read-only line with the counts and a switch, and say

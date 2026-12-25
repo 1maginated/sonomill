@@ -17,6 +17,7 @@ import { statusPill } from '../ui/pill.js';
 import { pageDef, tabsFor } from '../pages.js';
 import { hrefFor, go } from '../router.js';
 import { previewLink, listenerUrl } from '../ui/previewlink.js';
+import { resticWords, resticButton, getRestic } from '../ui/resticget.js';
 
 const WORD = { done: 'Done', todo: 'Not yet', unknown: "Can't tell", skipped: 'Skipped', later: 'Later' };
 const OPEN = {   // the button that opens a step's own screen
@@ -90,6 +91,7 @@ function stepHtml(s, n, st, steps) {
   if (s.id === 'backups' && open) {   // 21 Dec 2026 (onboarding testing, 14): Back up now makes the first backup and its
     const keep = acts.filter(a => s.key_ready !== false || !a.includes('data-do="kept_password"'));   // password; the
     acts.splice(0, acts.length, ...keep);                                     // "kept it" button waits until one exists
+    if (s.restic) acts.unshift(resticButton(s.restic, ' sm'));          // 25 Dec 2026 (roadmap 71): first the program itself
     if (s.can_back_up) acts.unshift('<button type="button" class="btn pri sm" data-run-job="backup">Back up now</button>');
   }
   return `<li class="sg-step" data-s="${esc(s.status)}" id="sg-${esc(s.id)}">
@@ -97,7 +99,7 @@ function stepHtml(s, n, st, steps) {
       <div class="sg-main"><div class="sg-txt">
         <div class="sg-top"><h4 class="sg-t">${esc(s.title)}</h4><span class="sg-word">${esc(WORD[s.status] || s.status)}</span></div>
         ${open ? `<p class="sg-why">${esc(s.why)}</p>` : ''}
-        ${s.text ? `<p class="sg-now">${esc(s.text)}</p>` : ''}
+        ${s.restic && open ? `<p class="sg-now">${resticWords(s.restic)}</p>` : s.text ? `<p class="sg-now">${esc(s.text)}</p>` : ''}
         </div><div class="sg-side">
         ${s.id === 'me' && open ? meForm() : ''}
         ${s.id === 'playlist' && open ? playlistForm() : ''}
@@ -186,6 +188,12 @@ export function mount(root) {
     try { say('backups', (await post('/api/action/tasks/run_now', { job: 'backup' })).message || 'Started.'); }
     catch (e) { say('backups', e.message || 'The backup did not start.'); }
     finally { btn.disabled = false; }
+  };
+
+  const fetchRestic = async btn => {
+    if (!await getRestic(btn, msg => say('backups', msg)) || !alive) return;
+    await load();
+    say('backups', 'The backup program is ready. Press Back up now to make the first backup.');
   };
 
   const sendTest = async btn => {
@@ -293,6 +301,7 @@ export function mount(root) {
     else if (b.hasAttribute('data-run-sync')) runSync(b);
     else if (b.hasAttribute('data-test-alert')) sendTest(b);
     else if (b.dataset.runJob === 'backup') backUpNow(b);
+    else if (b.hasAttribute('data-get-restic')) fetchRestic(b);
   };
   const onSubmit = ev => {
     const f = ev.target.closest('form[data-me]'), pl = ev.target.closest('form[data-playlist]');
