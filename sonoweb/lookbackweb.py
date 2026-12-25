@@ -43,20 +43,23 @@ def kinds(uid):
 
 
 def plays(uid):
-    """The listener's kept plays, read again only when the file changed. Empty while there is no file yet."""
-    L = _mod()
+    """The listener's kept plays and what they play elsewhere (elsewhere.py), read again only when one of the files changed or the day
+    did. Empty while there is nothing yet."""
+    from sonomill.listening import elsewhere
+    L, cfg = _mod(), S.dash()
     f = L.path(_state(uid))
     try:
         st = f.stat()
+        stamp = (str(f), st.st_size, st.st_mtime_ns)
     except OSError:
-        return L.Plays(L.empty())
-    stamp = (str(f), st.st_size, st.st_mtime_ns)
+        stamp = (str(f), 0, 0)
+    stamp += (str(_today()), elsewhere.stamp(uid, cfg))
     with _LOCK:
         hit = _CACHE.get(uid)
     if hit and hit[0] == stamp:
         return hit[1]
     try:
-        P = L.Plays(L.read(_state(uid)))
+        P = L.Plays(elsewhere.combine(uid, L.read(_state(uid)), cfg=cfg))
     except (ValueError, KeyError, TypeError, IndexError):       # the digest's log says which file and why; a listener only needs to know it isn't them
         raise ValueError("Your plays can't be read right now. Ask the admin to look at last night's digest.") from None
     with _LOCK:

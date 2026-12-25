@@ -149,7 +149,11 @@ def numbers(uid):
     """30 Nov 2026: the headline numbers, from the same helper the admin Listeners page uses (C:\\navidrome\\listenstats.py),
     so both pages agree: Navidrome plays for 7 days, 14 days and all time, library songs, and source songs on disk."""
     from sonomill.listening import listenstats
-    return listenstats.numbers(uid, srcmod=_srcmod(), wait=False)   # 21 Dec 2026 (69): never wait on a database copy
+    out = listenstats.numbers(uid, srcmod=_srcmod(), wait=False)   # 21 Dec 2026 (69): never wait on a database copy
+    from sonomill.listening import elsewhere
+    from sonoweb import settings as S
+    week = elsewhere.week(uid, cfg=S.dash())        # 25 Dec 2026 (83c): only on this listener's own page, never on the admin's
+    return dict(out, elsewhere=week) if week else out
 
 
 # ------------------------------------------------------------------------------------------------------------ taste

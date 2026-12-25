@@ -13,6 +13,8 @@ Only the listener sees theirs: the file sits in their own state folder and the p
 What the numbers mean:
   plays     Navidrome's own scrobbles plus matched browser listens, as in the digest. Talk (podcasts, essay videos) is left out
             and named apart. A long video mix counts in the time and the plays, but isn't ranked as a song or an artist.
+  places    where the plays happened, once the listener added what they play outside Sonomill (elsewhere.py, roadmap 83c). Those plays
+            aren't kept here: they are put in when the page is opened, so disconnecting a source takes them out of every period.
   minutes   each play counts the song's whole length
   since     a listener's history starts somewhere. A period that began before it says so, and nothing is compared with time
             that wasn't counted.
@@ -165,6 +167,7 @@ class Plays:
         tz = tz or _sp.TZ
         self.songs, self.saved = kept["songs"], int(kept.get("saved") or 0)
         self.through = datetime.fromtimestamp(self.saved, tz).date() - timedelta(days=1)
+        self.where = kept.get("where") or {}                         # (time, song key) of a play that wasn't in a music app -> where
         self.rows, self.talk, self.first = [], [], {}
         for t, v in kept["plays"]:
             at = datetime.fromtimestamp(t, tz)
@@ -183,6 +186,10 @@ class Plays:
 
     def between(self, a, b):
         return self.rows[bisect_left(self.days, a):bisect_left(self.days, b + timedelta(days=1))]
+
+    def tagged(self, keys):
+        """The plays whose genre Sonomill can know: a song that isn't in the library has none, and mustn't make every share smaller."""
+        return [v for v in keys if not (self.songs.get(v) or {}).get("away")]
 
     def minutes(self, keys):
         return int(round(sum((self.songs.get(v) or {}).get("seconds") or 0 for v in keys) / 60.0))
@@ -259,8 +266,12 @@ def _shifts(P, early, late, ea, la):
     if min(ne, nl) < SHIFT_PLAYS:
         return None
     rows = []
-    for what, a, b in (("genre", _genres(P, early), _genres(P, late)),
-                       ("artist", Counter(filter(None, map(P.artist, early))), Counter(filter(None, map(P.artist, late))))):
+    te, tl = P.tagged(early), P.tagged(late)
+    for what, a, b, ne, nl in (
+            ("genre", _genres(P, te), _genres(P, tl), len(te), len(tl)),
+            ("artist", Counter(filter(None, map(P.artist, early))), Counter(filter(None, map(P.artist, late))), ne, nl)):
+        if min(ne, nl) < SHIFT_PLAYS:
+            continue
         for k in set(a) | set(b):
             d = _moved(a[k], ne, b[k], nl)
             if d:
@@ -323,7 +334,7 @@ def _parts(P, rows, a, b):
         genre = _best(_genres(P, keys))
         out.append({"id": name("month", m), "plays": len(keys), "minutes": P.minutes(keys), "artist": art[0] if art else None,
                     "song": P.song(song[0], plays=song[1]) if song else None,
-                    "genre": {"name": genre[0], "share": round(genre[1] / len(keys), 3)} if genre else None})
+                    "genre": {"name": genre[0], "share": round(genre[1] / len(P.tagged(keys)), 3)} if genre else None})
         m = (m.replace(day=28) + timedelta(days=4)).replace(day=1)
     return out
 
@@ -342,6 +353,18 @@ def _new(P, rows, a, b):
             "stuck": sum(1 for v, n in plays.items() if n >= STUCK_PLAYS and len(days[v]) > 1),
             "share": round(sum(plays.values()) / counted, 3) if counted else 0,
             "top": [P.song(v, plays=n, day=str(P.first[v])) for v, n in _ranked(plays, 5) if n > 1]}
+
+
+def _places(P, rows):
+    """[{place, plays, minutes}] of where the plays happened, most first; None when they were all in the listener's music apps."""
+    at = defaultdict(list)
+    for *_, t, v in rows:
+        at[P.where.get((t, v), "sonomill")].append(v)
+    if not at.keys() - {"sonomill"}:
+        return None
+    from sonomill.listening.elsewhere import PLACES
+    return [{"place": PLACES[p], "id": p, "plays": len(vs), "minutes": P.minutes(vs)}
+            for p, vs in sorted(at.items(), key=lambda x: (-len(x[1]), x[0]))]
 
 
 def look(P, pid):
@@ -381,7 +404,9 @@ def look(P, pid):
         x = min(who, key=lambda x: (-len(months[x]), -who[x], x))
         if len(months[x]) >= 3:
             out["loyal"] = {"artist": x, "months": len(months[x]), "of": active, "plays": who[x]}
-    out["genres"] = [{"genre": g, "share": round(n / len(keys), 3)} for g, n in _ranked(_genres(P, keys), 6)]
+    tagged = P.tagged(keys)
+    out["genres"] = [{"genre": g, "share": round(n / len(tagged), 3)} for g, n in _ranked(_genres(P, tagged), 6)]
+    out["places"] = _places(P, rows)
 
     if kind == "month":
         by = Counter(r[0] for r in rows)

@@ -89,6 +89,13 @@
       <div class="lbtwo">${part("You played more of", s.more)}${part("And less of", s.less)}</div>`);
   }
 
+  // 25 Dec 2026 (roadmap 83c): Spotify, YouTube and so on, once the listener added them (static/taste.js)
+  function places(d) {
+    if (!d.places) return "";
+    return card("lb-full", "Where you played", "plays; one that reached Sonomill two ways is counted once",
+      H.hbars(d.places, (p) => (p.id === "sonomill" ? "Your music apps" : p.place), (p) => p.plays, (p) => `${nf(p.plays)}, ${hours(p.minutes)}`));
+  }
+
   function when(d) {
     const night = d.night_share >= .15 ? `<p class="small muted">${pct(d.night_share)} of your plays were between midnight and 6 AM.</p>` : "";
     return card("lb-full", "When you listened", "plays by weekday and hour", H.heatmap(d.grid) + night);
@@ -115,18 +122,18 @@
   }
 
   function foot(d) {
-    const s = ["Counted from your plays in your music apps and your matched browser plays. A play counts the song's full length."];
+    const s = [`Counted from your plays in your music apps${d.places ? " and everything you added from elsewhere" : " and your matched browser plays"}. A play counts the song's full length.`];
     if (d.mix) s.push(`Long YouTube mixes count in the time (${hours(d.mix.all_minutes)}), not in the top songs. The one you played most was ${d.mix.title}.`);
     if (d.talk_minutes) s.push(`Another ${hours(d.talk_minutes)} of podcasts and talk isn't counted here.`);
     s.push("Only you can see this page.");
-    return `<section class="glass thick panel rise lb-full"><p class="small muted lbfoot">${s.map(h).join(" ")}</p></section>`;
+    return `<section class="glass thick panel rise lb-full"><p class="small muted lbfoot">${s.map(h).join(" ")}</p>${d.places ? "" : `<button type="button" class="linkbtn" data-elsewhere>Add what you play on Spotify or YouTube</button>`}</section>`;
   }
 
   // two cards share a row; when one of them has nothing to say the other gets the whole row
   const row = (a, b) => (a && b ? a + b : (a || b).replace(/ lb-[ab]"/, ' lb-full"'));
   function page(v) {
     const d = v.look, ids = new Set(v.periods.map((p) => p.id));
-    return hero(d) + row(songs(d), artists(d)) + (d.months ? months(d, ids) : days(d)) + shifts(d) + row(fresh(d), genres(d)) + when(d) + moments(d) + foot(d);
+    return hero(d) + row(songs(d), artists(d)) + (d.months ? months(d, ids) : days(d)) + shifts(d) + row(fresh(d), genres(d)) + places(d) + when(d) + moments(d) + foot(d);
   }
   function picker(v) {
     const kinds = Object.keys(KIND).filter((k) => v.periods.some((p) => p.kind === k)), same = v.periods.filter((p) => p.kind === v.look.kind);

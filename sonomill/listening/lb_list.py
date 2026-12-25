@@ -1,6 +1,6 @@
 """The "Daily - ListenBrainz" list (roadmap 42d step 2, 19 Dec 2026).
 
-A listener who connected ListenBrainz under You > Taste sources (42d step 1, taste_sources.py) gets one more list under
+A listener who connected ListenBrainz under You > Music you play elsewhere (42d step 1, taste_sources.py) gets one more list under
 Mixes: the songs of the playlists ListenBrainz made for them (Daily Jams, Weekly Jams, Weekly Exploration) that are in
 their library, in ListenBrainz's own order, Daily Jams first. daily-mixes.py writes it next to their other Daily lists.
 

@@ -15,7 +15,7 @@ class You(unittest.TestCase):
 
     def test_playlists_first_then_the_rest(self):
         line = next(x for x in self.home.splitlines() if "you.innerHTML" in x)
-        order = [line.index(k) for k in ("sourcesCard(", "prefsCard(", "lookCard", "listensCard", "tasteCard", "pwCard")]
+        order = [line.index(k) for k in ("sourcesCard(", "prefsCard(", "tasteCard", "listensCard", "lookCard", "pwCard")]
         self.assertEqual(order, sorted(order))
 
     def test_starting_picks_have_their_own_card(self):

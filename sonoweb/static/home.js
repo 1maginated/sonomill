@@ -392,9 +392,11 @@
   function weekCard(n, s) {
     const ok = n && !n.error && !loading(n), sr = s && !s.error && s.ready ? s : null;
     const p7 = ok ? +n.plays_7d || 0 : null, prev = ok && n.plays_14d != null ? Math.max(0, (+n.plays_14d || 0) - p7) : null;
-    const diff = p7 != null && prev != null ? p7 - prev : null;
+    const away = ok && n.elsewhere;     // 25 Dec 2026 (roadmap 83c): plays on Spotify, YouTube and so on, one listen counted once
+    const all = away ? away.last7 : p7, was = away ? away.prev7 : prev;
+    const diff = all != null && was != null ? all - was : null;
     const cmp = diff == null ? "in your music apps" : diff === 0 ? "the same as the week before" : `${nf(Math.abs(diff))} ${diff > 0 ? "more" : "fewer"} than the week before`;
-    const days = sr ? (sr.days || []).slice(-14) : [];
+    const days = away ? away.days : sr ? (sr.days || []).slice(-14) : [];
     const max = Math.max(1, ...days.map((d) => d[1]));
     const spark = days.length ? `<div class="spark" role="img" aria-label="Plays per day, last 14 days: ${days.map((d) => d[1]).join(", ")}">${days.map((d) =>
       `<i data-v="${d[1] / max}" class="${d[1] < max * .35 ? "lo" : ""}" data-tip="${h(new Date(d[0] + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }))}: ${nf(d[1])} plays"></i>`).join("")}</div>` : "";
@@ -413,9 +415,12 @@
     if (sr && (sr.artists || []).length) rows.push([sr.artists[0].artist, `your most played artist, ${nf(sr.artists[0].plays)} plays`]);
     return `<article class="weekcard glass rise" aria-labelledby="hWeekT">
       <div class="hhead"><h2 id="hWeekT">Your week</h2><span class="muted small">${counted}</span></div>
-      <div class="weekbig"><b class="big" data-count="${p7 ?? ""}">${p7 == null ? "–" : nf(p7)}</b><span class="muted">plays in your music apps, last 7 × 24 hours,<br>${h(cmp)}</span></div>${loading(n) ? `<span class="sr" aria-busy="true">Loading</span>` : ""}
-      ${spark}${spark ? `<p class="small muted">Bars: plays per day, counted last night, browser plays included.</p>` : ""}
+      <div class="weekbig"><b class="big" data-count="${all ?? ""}">${all == null ? "–" : nf(all)}</b><span class="muted">plays ${away ? "everywhere" : "in your music apps"}, last 7 × 24 hours,<br>${h(cmp)}</span></div>${loading(n) ? `<span class="sr" aria-busy="true">Loading</span>` : ""}
+      ${away && away.places.length ? `<p class="wkplaces">${away.places.map(([where, k]) => `<span><b>${nf(k)}</b> ${where === "Sonomill" ? "in your music apps" : where === "Other apps" ? "in other apps" : `on ${h(where)}`}</span>`).join("")}</p>` : ""}
+      ${away && away.quiet ? `<button type="button" class="linkbtn wkadd" data-elsewhere>No Spotify plays since ${h(day(new Date(away.quiet * 1000).toISOString().slice(0, 10)))}. See how to link it again ${ICON.arrow}</button>` : ""}
+      ${spark}${spark ? `<p class="small muted">Bars: plays per day${away ? "" : ", counted last night, browser plays included"}.</p>` : ""}
       ${rows.length ? `<dl class="facts">${rows.map(([k, v]) => `<dt>${h(k)}</dt><dd>${h(v)}</dd>`).join("")}</dl>` : ""}
+      ${ok && !away && window.SonoTaste ? `<button type="button" class="linkbtn wkadd" data-elsewhere>Play on Spotify or YouTube too? Count it here ${ICON.arrow}</button>` : ""}
     </article>`;
   }
 
@@ -609,11 +614,12 @@
     mix.innerHTML = mixesPage(d.mixes, d.discovery, d.taste, d.radar);
     // 24 Dec 2026 (roadmap 86): what a listener comes here for first, then the rest. Your playlists and preferences come before
     // how the page looks and the once-only setup; the starting picks have their own card under this list (index.html), away from Sign out.
-    you.innerHTML = `${sourcesCard(d.sources, d)}${prefsCard(d.prefs)}<section class="glass thick panel rise" id="lookCard"></section><section id="listensCard"></section><section id="tasteCard"></section><section id="pwCard"></section>`;
+    // 25 Dec 2026 (roadmap 83c): what you play elsewhere comes right after them, with counting YouTube in a browser beside it.
+    you.innerHTML = `${sourcesCard(d.sources, d)}${prefsCard(d.prefs)}<section id="tasteCard"></section><section id="listensCard"></section><section class="glass thick panel rise" id="lookCard"></section><section id="pwCard"></section>`;
     if (window.SonoLook) window.SonoLook.render(q("#lookCard"));
     if (window.SonoAccount && typeof ME !== "undefined") window.SonoAccount.render(q("#pwCard"), ME);   // 10 Dec 2026: Password card
     if (d.playlist_files && window.SonoPlaylistFile) window.SonoPlaylistFile.render(q("#srcFile"), (r) => { d.sources = r.sources; render(d); });
-    if (window.SonoTaste) window.SonoTaste.render(q("#tasteCard"));   // 15 Dec 2026 (item 42a): Taste sources card
+    if (window.SonoTaste) window.SonoTaste.render(q("#tasteCard"));   // 15 Dec 2026 (item 42a): Music you play elsewhere
     if (window.SonoListens) window.SonoListens.render(q("#listensCard"));   // 23 Dec 2026 (roadmap 81): count YouTube plays
     for (const root of [home, mix, you]) wire(root, d);
     wireCard(document);

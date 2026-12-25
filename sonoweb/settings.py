@@ -74,7 +74,7 @@ DASH_DEFAULTS = {                 # 30 Nov 2026 (#17): the listener's own Home t
     # and refuses uploads; pictures already kept stay until removed. wallpaper_mb caps one account's two pictures together.
     "wallpaper_account": True,
     "wallpaper_mb": 4,            # 1..20
-    # 15 Dec 2026 (roadmap 42a): listeners may connect their own Last.fm under You > Taste sources (taste_sources.py). Off hides
+    # 15 Dec 2026 (roadmap 42a): listeners may connect their own Last.fm under You > Music you play elsewhere (taste_sources.py). Off hides
     # the row and stops reading; what was read stays until the listener disconnects or is removed.
     "playlist_files": True,       # 23 Dec 2026 (roadmap 52): listeners may add playlists from a file (Spotify's data download, a CSV)
     "lookback": True,             # 25 Dec 2026 (roadmap 83): each listener's look back at their month and year; off also stops keeping plays for it

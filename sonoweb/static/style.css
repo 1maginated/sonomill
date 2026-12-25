@@ -485,6 +485,25 @@ dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
 .tastecard .what .err { color: var(--sig-bad-text); display: inline; }
 .tastecard .what .muted { display: inline; }
 .tastecard .lk { margin-top: 14px; }
+/* 25 Dec 2026 (roadmap 83c): each way to add plays opens its own three steps */
+.tastecard { scroll-margin-top: 90px; }
+.tastecard .taste-src { padding-block: 14px; }
+.tastecard .what > span { display: block; }
+.tastecard .what > p { margin: 8px 0 0; }
+.tsteps { margin-top: 4px; }
+.tsteps summary { cursor: pointer; font-weight: 600; color: var(--ink); min-height: var(--hit); display: flex; align-items: center; gap: 8px; }
+.tsteps summary::before { content: "+"; font-weight: 500; font-size: var(--fs-section); line-height: 1; width: 1ch; }
+.tsteps[open] summary::before { content: "\2212"; }
+.tsteps .lssteps { margin: 0 0 10px; padding-inline-start: 22px; display: grid; gap: 10px; color: var(--ink); }
+.tastecard .tsteps .lssteps li { display: list-item; padding: 0; border: 0; min-height: 0; }        /* they sit in a .list, whose rows are flex */
+.tastecard .what p.err { display: block; }
+.tastecard .what p b, .tastecard .tsteps .lssteps b { display: inline; white-space: normal; overflow: visible; }
+.tastecard .tsteps a, .tastecard .what p a { color: inherit; text-underline-offset: 3px; }
+.tsteps .drop, .tsteps .srcform { max-width: 460px; }
+.tastecard .row.end .drop { flex: 0 1 auto; margin: 0; padding: 8px 14px; border-radius: 999px; min-height: var(--hit); align-content: center; }
+.wkplaces { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 10px; color: var(--muted); }
+.wkplaces b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.wkadd { margin-top: 10px; text-align: start; }
 
 /* 18 Dec 2026 (roadmap 48i step 2): the one-time "Long YouTube mixes" question on Home */
 #hVideo { margin-bottom: var(--s5); }
