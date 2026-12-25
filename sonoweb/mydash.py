@@ -89,8 +89,9 @@ def stats(uid, today=None):
     today = today or _today()
     days = [(today - timedelta(days=i)).isoformat() for i in range(29, -1, -1)]
     plays, browser = int(h.get("plays") or 0), int(h.get("plays_browser") or 0)
-    gl = sorted((d.get("genres") or {}).get("genres") or [], key=lambda g: -(g.get("plays") or 0))[:8]
-    arts = ((d.get("artists") or {}).get("top") or [])[:8]
+    # songs without a genre or an artist have no row of their own ("(no genre)", "(unknown)": digest.py's names for them)
+    gl = sorted((g for g in (d.get("genres") or {}).get("genres") or [] if g.get("genre") != "(no genre)"), key=lambda g: -(g.get("plays") or 0))[:8]
+    arts = [a for a in (d.get("artists") or {}).get("top") or [] if a.get("artist") not in ("(unknown)", "[Unknown Artist]")][:8]
     by_hour = [int(x or 0) for x in (h.get("by_hour") or [])][:24]
     return {
         "ready": plays > 0,
@@ -336,6 +337,12 @@ def _iso_epoch(v):
         return None
 
 
+def _named(s):
+    """A name as a listener should read it: "" for "[Unknown Album]" and "[Unknown Artist]", Navidrome's names for a missing tag."""
+    s = str(s or "")
+    return "" if s in ("[Unknown Album]", "[Unknown Artist]") else s
+
+
 def now(user, sub, browser=None, at=None):
     """8 Dec 2026 (Front room): the Home hero. The song this listener is playing now (Navidrome's getNowPlaying lists every
     user's players, so only their own entry is kept), else the album they played last, else nothing.
@@ -354,8 +361,8 @@ def now(user, sub, browser=None, at=None):
     mine = [e for e in entries if str(e.get("username") or "") == user["username"] and on(e)]
     if mine:
         e = min(mine, key=lambda x: int(x.get("minutesAgo") or 0))
-        return {"playing": True, "id": e.get("id"), "title": e.get("title") or "", "artist": e.get("artist") or "",
-                "album": e.get("album") or "", "cover": e.get("coverArt") or None, "duration": int(e.get("duration") or 0),
+        return {"playing": True, "id": e.get("id"), "title": e.get("title") or "", "artist": _named(e.get("artist")),
+                "album": _named(e.get("album")), "cover": e.get("coverArt") or None, "duration": int(e.get("duration") or 0),
                 "player": e.get("playerName") or "", "minutes_ago": int(e.get("minutesAgo") or 0)}
     ping, last = browser if browser is not None else _browser(user.get("uid"))
     if isinstance(ping, dict) and ping.get("title"):
@@ -378,7 +385,12 @@ def now(user, sub, browser=None, at=None):
                     "where": "in the browser", "at": int(last["listened_at"])}
     if album:
         a = album
-        return {"playing": False, "album": a.get("name") or "", "artist": a.get("artist") or "", "cover": a.get("coverArt") or None,
+        if not _named(a.get("name")) and a.get("id"):       # 25 Dec 2026 (86f): loose files share one nameless album, so name the song
+            songs = ((sub.call("getAlbum.view", id=a["id"]) or {}).get("album") or {}).get("song") or []
+            s = max((x for x in songs if x.get("title") and _iso_epoch(x.get("played"))), key=lambda x: _iso_epoch(x["played"]), default=None)
+            if s:
+                return {"playing": False, "song": s["title"], "artist": _named(s.get("artist")), "cover": s.get("coverArt") or None}
+        return {"playing": False, "album": a.get("name") or "", "artist": _named(a.get("artist")), "cover": a.get("coverArt") or None,
                 "album_id": a.get("id")}
     return {"playing": False}
 

@@ -312,7 +312,7 @@
         <label>Songs in Release Radar <input type="number" name="radar_songs" min="5" max="100" value="${p.radar_songs}"></label>` : ""}
         <label>Starting picks come from <select name="onboarding_pool">${pools.map(([v, l]) => `<option value="${v}" ${p.onboarding_pool === v ? "selected" : ""}>${h(l)}</option>`).join("")}</select></label>
         ${p.tempo_on === false ? "" : `<label>Slowed and sped-up songs in mixes <select name="tempo_in_mixes">${tempoOpts(p).map(([v, l]) => `<option value="${v}" ${p.tempo_in_mixes === v ? "selected" : ""}>${h(l)}</option>`).join("")}</select></label>`}
-        <label>Long YouTube mixes <select name="video_mixes">${VIDEO_OPTS.map(([v, l]) => `<option value="${v}" ${(p.video_mixes || p.video_default) === v ? "selected" : ""}>${h(l)}${v === p.video_default ? " (server default)" : ""}</option>`).join("")}</select></label>
+        <label>Long YouTube mixes <select name="video_mixes">${VIDEO_OPTS.map(([v, l]) => `<option value="${v}" ${(p.video_mixes || p.video_default) === v ? "selected" : ""}>${h(l)}${v === p.video_default ? " (default)" : ""}</option>`).join("")}</select></label>
         ${p.lookback_on ? `<fieldset class="lbprefs"><legend>Look back at</legend>${[["year", "Your year"], ["half", "Every six months"], ["month", "Every month"]].map(([v, l]) =>
           `<label><input class="check" type="checkbox" name="lookback" value="${v}" ${(p.lookback || []).includes(v) ? "checked" : ""}> ${l}</label>`).join("")}</fieldset>` : ""}
         ${p.discovery_locked ? `<p class="small muted">Your own Discovery settings are kept in the server's settings file.</p>` : ""}
@@ -368,7 +368,7 @@
     }
     if (n.song) {
       return `<article class="nowcard glass rise" aria-label="Last played">
-        ${art(null, "nowart", "")}
+        ${art(n.cover, "nowart", "")}
         <div class="nowtxt"><span class="live">You played this last${n.where ? " " + h(n.where) : ""}</span>
           <h2 class="nowtitle">${h(n.song)}</h2><p class="nowwho">${h(n.artist)}</p>
           <div class="acts"><button class="primary" id="hMore" data-q="${h(n.artist || n.song)}">${ICON.search}<span>Find more like this</span></button></div>
@@ -379,7 +379,7 @@
         ${art(n.cover, "nowart", "Cover of " + n.album)}
         <div class="nowtxt"><span class="live">You played this last</span>
           <h2 class="nowtitle">${h(n.album)}</h2><p class="nowwho">${h(n.artist)}</p>
-          <div class="acts"><button class="primary" id="hMore" data-q="${h(n.artist)}">${ICON.search}<span>Find more like this</span></button></div>
+          <div class="acts"><button class="primary" id="hMore" data-q="${h(n.artist || n.album)}">${ICON.search}<span>Find more like this</span></button></div>
         </div></article>`;
     }
     return `<article class="nowcard glass rise" aria-label="Welcome">
@@ -437,7 +437,7 @@
     const pick = m.filter((p) => p.kind !== "other").concat(m.filter((p) => p.kind === "other")).slice(0, 10);
     return `<section class="shelfwrap rise" aria-labelledby="hShelfT">
       <div class="sect"><h2 id="hShelfT">Made for you</h2><span class="muted small">tap one to see its songs</span><button class="linkbtn" data-go="mixes">All mixes ${ICON.arrow}</button></div>
-      <div class="shelf" tabindex="0" aria-label="Your mixes">${pick.map((p) => mixCard(p, "mix glass", `${h(KIND[p.kind])} · ${nf(p.songs)} songs`)).join("")}</div>
+      <div class="shelf" tabindex="0" aria-label="Your mixes">${pick.map((p) => mixCard(p, "mix glass", `${nf(p.songs)} songs`)).join("")}</div>
     </section>`;
   }
 
@@ -549,7 +549,7 @@
     const peak = g[best[0]][best[1]] ? `Most plays on ${WEEKDAYS_LONG[best[0]]}s around ${hourName(best[1])}` : "No plays yet";
     const rows = g.map((r, d) => `<span class="hm-day" aria-hidden="true">${h(WEEKDAYS[d])}</span>${r.map((v, hr) =>
       `<i class="hm-c${v ? "" : " zero"}" data-a="${(0.12 + 0.88 * v / max).toFixed(2)}" data-tip="${h(WEEKDAYS[d])} ${h(hourName(hr))}: ${nf(v)} plays"></i>`).join("")}`).join("");
-    const table = `<details class="tableview"><summary>Show as a table</summary><div class="hm-tw"><table><tr><th>Day</th>${[0, 6, 12, 18].map((hr) => `<th>${h(hourName(hr))}–</th>`).join("")}</tr>
+    const table = `<details class="tableview"><summary>Show as a table</summary><div class="hm-tw"><table><tr><th>Day</th>${[0, 6, 12, 18].map((hr) => `<th>${h(hourName(hr))} to ${h(hourName((hr + 6) % 24))}</th>`).join("")}</tr>
       ${g.map((r, d) => `<tr><td>${h(WEEKDAYS[d])}</td>${[0, 6, 12, 18].map((a) => `<td class="num">${nf(r.slice(a, a + 6).reduce((x, y) => x + y, 0))}</td>`).join("")}</tr>`).join("")}</table></div></details>`;
     return `<p class="hm-peak">${h(peak)}</p>
       <div class="hm" role="img" aria-label="${h(peak)}">${rows}</div>
@@ -599,7 +599,7 @@
       : hrs.length ? card("hHours", "When you listen", "plays by hour of day · all time",
         columns("cHours", hrs.map((_, i) => String(i).padStart(2, "0") + ":00"), hrs, "plays", ["0h", "6h", "12h", "18h", "23h"])) : "";
     const genres = (s.genres || []).length ? card("hGenres", "Top genres", "plays, all time; × = compared with your library",
-      hbars(s.genres, (g) => g.genre, (g) => g.plays, (g) => `${nf(g.plays)}${g.lift ? "  ×" + g.lift : ""}`)) : "";
+      hbars(s.genres, (g) => g.genre, (g) => g.plays, (g) => `${nf(g.plays)}${g.lift ? "  ×" + g.lift : ""}`), !!s.review === !!(s.artists || []).length ? "wide" : "") : "";    // alone in its row it takes all of it
     const arts = (s.artists || []).length ? card("hArtists", "Top artists", "plays, all time",
       `<ol class="ranked">${s.artists.map((a) => `<li><span>${h(a.artist)}</span><span class="muted small">${nf(a.plays)} plays</span></li>`).join("")}</ol>`) : "";
     return `<div class="sect rise"><h2>More about your listening</h2><span class="muted small">charts updated ${s.age_s != null ? ago(s.age_s) : "nightly"}</span>${look && look.any ? `<button type="button" class="linkbtn" data-lookback="">Look back ${ICON.arrow}</button>` : ""}</div>

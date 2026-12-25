@@ -239,7 +239,7 @@ select { min-height: 44px; border-radius: var(--r-pill); border: 1px solid var(-
 .youhead { padding: var(--s6); display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 18px; align-items: center; border-radius: 32px; }
 .youhead .row { margin: 0; }
 .avatar { width: 64px; height: 64px; border-radius: 50%; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; font-size: var(--fs-figure); line-height: 1; font-family: var(--display); font-weight: var(--fw-press); letter-spacing: 0; }
-#youBody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+#youBody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: start; grid-auto-flow: dense; }
 #youBody .wide { grid-column: 1 / -1; }
 .look { display: grid; gap: 18px; }
 .lbl { display: flex; justify-content: space-between; gap: 10px; font-weight: 700; font-size: var(--fs-body); margin: 0 0 8px; }
@@ -257,7 +257,7 @@ select { min-height: 44px; border-radius: var(--r-pill); border: 1px solid var(-
 .drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; min-height: 0; }
 .drop:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* 20 Dec 2026 (owner's notes): Remove your picture / Remove the phone picture sit under their box, flush with its right edge */
-.srcfile { margin-top: 12px; } .srcfile ol { padding-inline-start: 1.4em; display: grid; gap: 6px; }
+.srcfile { margin-top: 12px; } .srcfile a { color: inherit; text-underline-offset: 3px; } .srcfile ol { padding-inline-start: 1.4em; display: grid; gap: 6px; }
 .srcfile fieldset { border: 0; margin: 10px 0 0; padding: 0; min-width: 0; } .srcfile input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; margin: 0 8px 0 0; padding: 0; vertical-align: middle; accent-color: var(--ink); }
 .drop-rm { display: block; margin: 8px 0 0 auto; }
 .swatches { display: flex; gap: 8px; min-height: 36px; }
@@ -319,6 +319,7 @@ input[type="range"] { padding: 0; border: 0; background: transparent; accent-col
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); } td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
 .kv label { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 500; flex-wrap: wrap; }
+.kv label:has(> .check) { flex-wrap: nowrap; } .kv .check { flex: none; }
 .kv input, .kv select { width: 160px; margin: 0; }
 .kv input.check { width: 24px; min-height: 24px; accent-color: var(--ink); }
 .callout { background: var(--chip); border-radius: var(--r-row); padding: 10px 12px; margin: 4px 0 10px; }
@@ -351,8 +352,8 @@ table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); } td,
 .hv { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 .trend { font-size: var(--fs-caption); color: var(--muted); white-space: nowrap; }
 .trend.rising { color: var(--text); font-weight: 600; }
-.ranked { margin: 4px 0; padding-left: 22px; } .ranked li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-.ranked li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranked { margin: 4px 0; padding-left: 0; list-style: none; } .ranked li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.ranked li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ranked li span:last-child { flex: none; max-width: 45%; }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); display: inline-block; }
 .dot.ok { background: var(--ok); } .dot.warn, .dot.waiting { background: var(--warn); } .dot.bad { background: var(--bad); }
 .small-btn { min-height: 40px; padding: 6px 14px; font-size: var(--fs-body); }
@@ -509,7 +510,7 @@ dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
 #hVideo { margin-bottom: var(--s5); }
 .vchoice { display: flex; flex-wrap: wrap; gap: var(--s3); margin: var(--s3) 0; }
 .vchoice button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; flex: 1 1 14rem; }
-.vchoice button .small { font-weight: 400; }
+.vchoice button .small { font-weight: 400; } .vchoice .primary .small { color: inherit; opacity: .8; }
 /* 20 Dec 2026 (roadmap 68): room between Your mixes and the cards under it, and Play / Keep / Not for me on each
    Discovery pick. On a phone the two choice buttons go on their own line under the song. */
 /* 22 Dec 2026 (owner's picture): one column, so Discovery is as wide as the card above it instead of half with a gap beside it */
