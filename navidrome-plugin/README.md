@@ -96,7 +96,7 @@ Answer with any 2xx code. The body is ListenBrainz `submit-listens` plus extra f
 
 ### `POST similar_url`
 
-Sonomill's receiver answers this on `/similar` (since 18 Dec 2026, `sonomill/audio/similar_service.py`). It picks by sound, with the same vectors and tempo filter as Sonomill's Radio, and only from the Navidrome library the seed song is in, so one listener's songs never reach another's Instant Mix. Until the vectors are loaded (a few seconds after the first request), and for a song that has no vector yet, it answers with an empty list, so Navidrome asks its next agent.
+Sonomill's receiver answers this on `/similar` (since 18 Dec 2026, `sonomill/audio/similar_service.py`). It picks by sound, with the same vectors and tempo filter as Sonomill's Radio, and only from the Navidrome library the seed song is in, so one listener's songs never reach another's Instant Mix. A song that has no vector yet gets the songs like its artist's others, like another version of it, or like the songs that share its genres. Until the vectors are loaded (a few seconds after the first request), and for a song nothing is known about, it answers with an empty list, so Navidrome asks its next agent. Navidrome also does that when an answer holds fewer songs than the player asked for, and then the player waits for seconds.
 
 ```json
 { "kind": "track", "count": 10, "user_hint": "admin",

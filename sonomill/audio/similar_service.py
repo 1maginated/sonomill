@@ -18,6 +18,10 @@ Who gets what. A request names no listener for sure (Navidrome gives agents no u
 so every answer stays inside the Navidrome library the seed song is in. Each listener has their own library, so a song
 from one listener's library never reaches another's Instant Mix through Sonomill.
 
+A full answer matters (25 Dec 2026): when fewer songs come back than the player asked for, Navidrome asks Deezer or Last.fm for
+similar artists and the top songs of each, which takes seconds and can put the song into its own mix. So songs whose file is gone
+are never offered, and a song without sound data gets the songs like its artist's others, another version of it, or its genres.
+
 Reads only: the vector cache, genre-audio.jsonl (tempo) and a read-only snapshot of Navidrome's database.
 
     python -m sonomill.audio.similar_service <navidrome song id> [-n 10]     print what Instant Mix would get
@@ -26,6 +30,7 @@ from __future__ import annotations
 
 import sonomill.audio  # noqa: F401  (puts the app folder on the import path)
 import argparse
+import sqlite3
 import sys
 import threading
 import time
@@ -36,7 +41,9 @@ from sonomill.audio import similar_parts
 
 KINDS = ("track", "album", "artist", "sonic_similar", "sonic_path")
 DEFAULT_COUNT = 20
-MAX_COUNT = 100
+MAX_COUNT = 500             # as many as Navidrome ever asks for; a path has at most 100
+MAX_PATH = 100
+MAX_LIKE = 40               # songs that stand in for one without sound data
 RELOAD_SEC = 900
 ARTIST_SHARE = 0.5          # an artist mix: at most half the songs are by that artist, the rest sound like them
 
@@ -49,9 +56,10 @@ class Snapshot:
     songs   {navidrome id: (song key, library id, album id, artist id, title lower, artist lower)}
     by_key  {(library id, song key): navidrome id}
     facts   what the extra parts of similar_parts.py know, by library; None when none is on, or when that can't be read
+    genres  {song key: [genre]}, also of songs without a vector
     """
 
-    def __init__(self, keys, mat, bpm=None, songs=None, note="", facts=None):
+    def __init__(self, keys, mat, bpm=None, songs=None, note="", facts=None, genres=None):
         self.keys = list(keys)
         self.mat = np.asarray(mat, dtype=np.float32) if len(self.keys) else np.zeros((0, 1), dtype=np.float32)
         self.pos = {k: i for i, k in enumerate(self.keys)}
@@ -60,7 +68,7 @@ class Snapshot:
         self.by_key = {}
         for nid, row in self.songs.items():
             self.by_key.setdefault((row[1], row[0]), nid)
-        self.note, self.facts = note, facts
+        self.note, self.facts, self.genres = note, facts, dict(genres or {})
         self.loaded = time.time()
 
 
@@ -121,6 +129,33 @@ def _vec(snap, nids):
         return None
     v = snap.mat[rows].mean(0)
     return v / (np.linalg.norm(v) + 1e-9)
+
+
+def _stand_in(snap, nids, rows):
+    """For songs without sound data: songs of the same library that have it and are closest to them by what is known. The artist's
+    other songs, else other versions of the song, else the songs that share most of its genres. [navidrome ids], [] = nothing."""
+    there, mine = sorted(rows.values()), [snap.songs[i] for i in nids]
+    artists = {r[3] for r in mine if r[3]}
+    found = [i for i in there if snap.songs[i][3] in artists]
+    if found:
+        return found[:MAX_LIKE]
+    from sonomill.mixes import calibrate
+    from sonomill.tags import songid
+    core = lambda r: tuple(songid.core(songid.fold(r[4])))  # noqa: E731
+    names = {c for c in map(core, mine) if len(c) > 1}
+    found = [i for i in there if core(snap.songs[i]) in names] if names else []
+    if found:
+        return found[:MAX_LIKE]
+    want = set().union(*(calibrate.labels(snap.genres.get(r[0])) for r in mine))
+    best, found = 0.0, []
+    for i in there if want else ():
+        has = set(calibrate.labels(snap.genres.get(snap.songs[i][0])))
+        both = len(has & want) / len(has | want)
+        if both > best:
+            best, found = both, []
+        if both and both == best:
+            found.append(i)
+    return found[:MAX_LIKE]
 
 
 def _in_library(snap, lib):
@@ -213,13 +248,15 @@ def answer(req, snap):
     seeds, lib = _seeds(snap, kind, req.get("seed"))
     if not seeds:
         return {"songs": []}
-    v = _vec(snap, seeds)
+    v, rows, like = _vec(snap, seeds), _in_library(snap, lib), seeds
+    if v is None:
+        like = _stand_in(snap, seeds, rows)
+        v = _vec(snap, like)
     if v is None:
         return {"songs": []}
-    rows = _in_library(snap, lib)
     use = None
     if snap.facts and similar_parts.ON:
-        starts = [snap.pos[snap.songs[i][0]] for i in seeds if snap.songs[i][0] in snap.pos]
+        starts = [snap.pos[snap.songs[i][0]] for i in like if snap.songs[i][0] in snap.pos]
         use = similar_parts.Use(snap.facts(lib, rows), similar_parts.ON, starts, own=kind == "artist")
     tempo = snap.bpm.get(snap.songs[seeds[0]][0]) if kind in ("track", "sonic_similar") else None
     if kind == "sonic_path":
@@ -229,7 +266,7 @@ def answer(req, snap):
         w = _vec(snap, ends)
         if w is None:
             return {"songs": []}
-        found = _path(snap, v, w, rows, set(seeds) | set(ends), n)
+        found = _path(snap, v, w, rows, set(seeds) | set(ends), min(n, MAX_PATH))
     elif kind == "artist":
         found = _nearest(snap, v, rows, set(), n, cap=(set(seeds), max(1, int(n * ARTIST_SHARE))), use=use)
     else:
@@ -256,7 +293,13 @@ def load_snapshot():
     con = ndread.connect(row_factory=None)
     try:
         # all-libraries: song identity only; answer() keeps every reply inside the seed song's own library_id
-        rows = con.execute("select id, path, library_id, album_id, artist_id, title, artist from media_file").fetchall()
+        # A song whose file is gone keeps its row, marked missing. Navidrome drops it from an answer, which is then too short.
+        try:
+            con.execute("select missing from media_file limit 1")
+            there = " where coalesce(missing, 0) = 0"
+        except sqlite3.OperationalError:                        # a Navidrome from before 0.55
+            there = ""
+        rows = con.execute("select id, path, library_id, album_id, artist_id, title, artist from media_file" + there).fetchall()
     finally:
         con.close()
     songs = {}
@@ -264,6 +307,10 @@ def load_snapshot():
         songs[str(nid)] = (songkey.of(path or ""), lib, str(alb or ""), str(art or ""), (title or "").strip().lower(),
                            (artist or "").strip().lower())
     snap = Snapshot(ids, mat, bpm, songs, note)
+    try:
+        snap.genres = similar_parts.known_genres({r[0] for r in songs.values()})
+    except Exception:                                           # only for songs without sound data
+        pass
     if similar_parts.ON:
         try:
             facts = similar_parts.load(snap, similar_parts.ON)

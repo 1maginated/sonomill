@@ -42,6 +42,7 @@ def snapshot():
         "nd2-a2": ("a2", 2, "alb2-A", "art2-X", "song a2", "x"),
         "nd2-c1": ("c1", 2, "alb2-C", "art2-Z", "song c1", "z"),
         "nd-novec": ("zz", 1, "alb-B", "art-Y", "no vector", "y"),
+        "nd-alone": ("zy", 1, "alb-Z", "art-Z", "alone", "z"),
     }
     return ss.Snapshot(keys, mat, {}, songs)
 
@@ -105,9 +106,25 @@ class AnswerTest(unittest.TestCase):
         out = ss.answer({"kind": "sonic_similar", "count": 1, "seed": {"name": "Song A1", "artist": "X"}}, self.snap)
         self.assertEqual(ids(out), ["nd-a2"])
 
+    def test_a_song_without_sound_data_still_gets_a_full_mix(self):
+        """A short answer sends Navidrome to Deezer and Last.fm: seconds of waiting, and the song in its own mix (25 Dec 2026)."""
+        self.snap.songs.update({"nd-amv": ("zx", 1, "alb-Z", "art-Q", "can you feel it - amv", "q"), "nd-genre": ("zw", 1, "alb-Z", "art-W", "thing", "w"),
+                                "nd2-genre": ("zv", 2, "alb2-Z", "art2-W", "thing", "w")})
+        self.snap.songs["nd-b2"] = ("b2", 1, "alb-B", "art-Y", "can you feel it", "y")
+        self.snap.genres = {"zw": ["Rock"], "zv": ["Rock"], "b3": ["Rock"], "a1": ["Rock", "Pop"], "c1": ["Jazz"], "zy": ["Polka"]}
+        for seed, first in (("nd-novec", "nd-b2"),                      # like the other songs of its artist, b1, b2 and b3
+                            ("nd-amv", "nd-b2"),                        # like the other version of the song
+                            ("nd-genre", "nd-b3")):                     # like the song with the same genres
+            with self.subTest(seed):
+                got = ids(ss.answer({"kind": "track", "count": 6, "seed": {"id": seed}}, self.snap))
+                self.assertEqual((got[0], len(got), len(set(got))), (first, 6, 6))
+                self.assertNotIn(seed, got)
+                self.assertFalse([i for i in got if i.startswith("nd2")])       # never another listener's library
+        self.assertEqual(ids(ss.answer({"kind": "track", "count": 6, "seed": {"id": "nd2-genre"}}, self.snap)), [])
+
     def test_no_opinion_cases(self):
         for req in ({"kind": "track", "seed": {"id": "unknown"}},
-                    {"kind": "track", "seed": {"id": "nd-novec"}},          # no vector yet
+                    {"kind": "track", "seed": {"id": "nd-alone"}},          # no vector yet, and nothing else is known about it
                     {"kind": "mood", "seed": {"id": "nd-a1"}},
                     {"kind": "album", "seed": {}},
                     "not a dict"):
@@ -276,6 +293,24 @@ class LoadTest(unittest.TestCase):
         self.assertEqual(snap.by_key[(1, "abcdefghijk")], "n2")
         out = ss.answer({"kind": "track", "count": 5, "seed": {"id": "n1"}}, snap)
         self.assertEqual(ids(out), ["n2"])                    # n3 has no vector
+
+    def test_a_song_whose_file_is_gone_is_not_offered(self):
+        """Navidrome keeps its row, marked missing, and drops it from an answer. The answer is then too short, and it asks elsewhere."""
+        import sqlite3
+        from unittest import mock
+        from sonomill.core import ndread
+        from sonomill.discovery import similar
+        con = sqlite3.connect(":memory:")
+        con.execute("create table media_file (id, path, library_id, album_id, artist_id, title, artist, missing)")
+        con.executemany("insert into media_file values (?,?,1,'al','ar',?,'Someone',?)", [
+            ("old", "Old folder/dQw4w9WgXcQ.mp3", "One", 1), ("n1", "New folder/dQw4w9WgXcQ.mp3", "One", 0), ("n2", "New folder/abcdefghijk.mp3", "Two", 0),
+            ("gone", "New folder/ABCDEFGHIJK.mp3", "Three", True)])
+        with mock.patch.object(similar, "pick_models", return_value=({"m": 1.0}, "")), mock.patch.object(similar, "read_jsonl", return_value={}), \
+                mock.patch.object(similar, "build", return_value=(["ABCDEFGHIJK", "abcdefghijk", "dQw4w9WgXcQ"], {"m": np.eye(3, dtype=np.float32)})), \
+                mock.patch.object(ndread, "connect", return_value=con):
+            snap = ss.load_snapshot()
+        self.assertEqual(set(snap.songs), {"n1", "n2"})
+        self.assertEqual(ids(ss.answer({"kind": "track", "count": 5, "seed": {"id": "n2"}}, snap)), ["n1"])       # not its old row
 
 
 if __name__ == "__main__":
