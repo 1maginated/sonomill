@@ -681,10 +681,11 @@ with any check still to run on the server named.
     - 78i. People: name, email, admin, and each person's apps with their bitrate. (Should) **Built** (24 Dec): on each person's
       card on Listeners > People, and on a card for accounts that aren't set up in Sonomill (`sonomill/accounts/people.py`,
       `pages/personaccount.js`). Taking the admin right away also closes other people's libraries, which Navidrome leaves open.
-      Not tried on a real Navidrome yet **[PC]**.
+      Checked on a real Navidrome 0.65.0 (25 Dec, made-up accounts): names, email, admin on and off, and an app's settings.
     - 78j. Listener page: my apps and their keys, Jellyfin code, sending plays to Last.fm or ListenBrainz. (Could) **Built**
       (25 Dec): You > Your music apps (`sonoweb/appsweb.py`, [designs/listener-apps-78j.md](designs/listener-apps-78j.md)).
-      Not tried on a real Navidrome, ListenBrainz or Last.fm yet **[PC]**.
+      Checked on a real Navidrome 0.65.0 (25 Dec, made-up accounts). Still to try **[PC]**: Last.fm and ListenBrainz with a real
+      account, and which music apps take an app password.
     - 78k. Radio stations, and share links while sharing is on. (Could)
     - 78l. Navidrome's other plugins: on or off, who for, errors. (Could)
     - 78m. Change 15 of Navidrome's server settings from Sonomill, with a restart and an automatic way back **[PC]**. (Could)

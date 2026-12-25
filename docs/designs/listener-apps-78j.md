@@ -46,8 +46,16 @@ link: made for the person who pressed Connect, good for five minutes, and checke
 Navidrome keeps only a hash of the key. It works as an API key, or in the password field of an app that sends the password as it
 is. An app that sends a salted hash of the password (the usual Subsonic way) can't use it, and the card says what to look for.
 
-## Not checked yet
+## Checked on a real Navidrome
 
-Nothing here has run against a real Navidrome, ListenBrainz or Last.fm **[PC]**. The tests use a stand-in that follows Navidrome's
-source. Check on the server: the list of apps, one app password in one real app, one Quick Connect code, and connecting and
-disconnecting ListenBrainz and Last.fm.
+On 25 Dec 2026 with the official 0.65.0 release and made-up accounts, through the listener page's own server:
+
+- Each person sees only their own apps, an admin too, and an admin's request for somebody else's app is refused.
+- A limit of 64 kbps took a 40-second song from 1.6 MB to 0.45 MB.
+- An app password works as an API key and as a plain password for its own username, and stops at once when it is removed. A
+  salted hash of it is refused, as described above.
+- A Quick Connect code let the waiting app in once. After a password change that app was signed out, so the card's advice holds.
+- A play reached a stand-in for ListenBrainz after connecting. The Last.fm link was accepted by Navidrome.
+- With Jellyfin apps off and no Last.fm key, both parts are gone from the card.
+
+Still to try **[PC]**: Last.fm and ListenBrainz with a real account, and which music apps take an app password.
