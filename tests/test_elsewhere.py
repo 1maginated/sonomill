@@ -392,7 +392,7 @@ class Upload(Base):
                    {"header": "YouTube", "title": "Watched something private", "time": iso(now - 2 * DAY), "subtitles": [{"name": "Someone"}]}]
         script = "const window = {};\n%s\nconst T = window.SonoTaste; console.log(JSON.stringify([T._reduceSpotify(%s), T._reduce(%s)]));" % (
             js, json.dumps([account, extended]), json.dumps(watched))
-        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
         sp, yt = json.loads(out.stdout)
         self.assertEqual(sp["songs"], [["Tide", "Blue Hour"]])                                  # no podcast, no private session
@@ -423,7 +423,7 @@ class Upload(Base):
             "for (const k of ['packed', 'plain']) o.push(await T._open('spotify', [f(Z[k], 'my.zip')]), await T._open('youtube', [f(Z[k], 'my.ZIP')]));\n" \
             "for (const x of [f('eA==', 'x.zip'), f('eA==', 'x.json'), f('eA==', 'x.txt')]) o.push(await T._open('spotify', [x]).catch((e) => e.message));\n" \
             "console.log(JSON.stringify(o)); })();" % (js, json.dumps(zips))
-        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
         *found, broken, wrong, other = json.loads(out.stdout)
         self.assertEqual(found, [[[{"trackName": "Blue \u6d77"}], []], [[3]]] * 2)
@@ -439,7 +439,7 @@ class Upload(Base):
         rows["listenbrainz"]["user"] = "<ana>"
         rows["listenbrainz"]["late_since"] = None
         script = "const window = {};\n%s\nconst r = %s;\nconsole.log(JSON.stringify(Object.fromEntries(Object.entries(r).map(([k, s]) => [k, window.SonoTaste._row(s)]))));"
-        out = subprocess.run(["node", "-e", script % (js, json.dumps(rows))], capture_output=True, text=True, timeout=30)
+        out = subprocess.run(["node", "-e", script % (js, json.dumps(rows))], capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
         got = json.loads(out.stdout)
         self.assertIn("Spotify: what you played before", got["spotify"])
