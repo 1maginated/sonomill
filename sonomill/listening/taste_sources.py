@@ -1174,6 +1174,9 @@ def update(uid, source, now=None, fetch=None, key=None):
         if key is None:
             key = {"mal": _mal_key, "listenbrainz": lambda: ""}.get(source, _lfm_key)()
         data = fetch(s["user"], now, key)
+        still = load(uid)["sources"].get(source) or {}      # a read takes a while: removed or renamed meanwhile, nothing of it is kept
+        if still.get("user") != s["user"]:
+            return None
         if "plays" in data:                             # dated plays have a file of their own, which only grows
             _elsewhere().add(uid, source, data.pop("plays"), now, data.get("back"))
             s["more"] = data.pop("back", None) is not None
@@ -1203,7 +1206,7 @@ def update_due(now=None, uids=None):
     for uid in uids if uids is not None else [u["uid"] for u in _users.all()]:
         for source, entry in load(uid)["sources"].items():
             if due(entry, now, source) and allowed(source):
-                r = update(uid, source, now)
+                r = update(uid, source, now) or {"error": "removed while it was read"}
                 done += 1
                 print("%s %s: %s" % (uid, source, r.get("error") or "ok, %d rows" % r.get("matched", 0)))
     return done

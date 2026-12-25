@@ -320,6 +320,15 @@ class ReadingOn(Base):
                                   sleep=lambda s: None)
         self.assertEqual(d["plays"], [[int(NOW - 90), "Far", "Song %d" % (NOW - 90), 0, "youtube"]])
 
+    def test_removed_while_it_was_being_read(self):
+        def fetch(name, at, key):
+            TS.disconnect("u2", "listenbrainz")
+            return TS.fetch_listenbrainz(name, at, key, get=self.fake([self.listen(NOW - 60)], []), sleep=lambda s: None)
+        TS.connect("u2", "listenbrainz", "ana", now=NOW - 10)
+        self.assertIsNone(TS.update("u2", "listenbrainz", now=NOW, fetch=fetch))
+        self.assertFalse(E.path("u2", "listenbrainz").exists())
+        self.assertFalse(TS.data_path("u2", "listenbrainz").exists())
+
     def test_busy_halfway_keeps_what_came(self):
         listens, n = [self.listen(NOW - i * 3600) for i in range(1, 41)], []
 
