@@ -46,6 +46,16 @@ class Empty(unittest.TestCase):
             self.assertIn("data-lb-sync", h)
             self.assertIn("#/system/jobs", h)
 
+    def test_says_when_it_counts_your_own_library_only(self):
+        """25 Dec 2026: Settings said 2,914 songs and this page 2,745, and nothing said that they count different things."""
+        f = "(m, a) => a.map(e => m.summaryHtml({ library: 2745, verdicts: 0, evidence_songs: 0, everyone: e }))"
+        two, one, none = self.run_js(f, [{"songs": 2914, "libraries": 2}, {"songs": 2745, "libraries": 1}, None])
+        self.assertIn("Songs in your own library", two)
+        self.assertRegex(two, "Navidrome has 2,?914 songs in 2 libraries. This page counts your own library only.")
+        for h in (one, none):
+            self.assertIn("Songs in the library", h)
+            self.assertNotIn("Navidrome has", h)
+
 
 if __name__ == "__main__":
     unittest.main()

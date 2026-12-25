@@ -101,6 +101,16 @@ class Case(unittest.TestCase):
         return [c[1:] for c in self.nd.calls if c[0] == what]
 
 
+class Counts(Case):
+    def test_settings_says_when_the_songs_are_in_more_than_one_library(self):
+        """25 Dec 2026: 2,914 in Settings and 2,745 in Library, and nothing said that Settings counts the listeners' songs too."""
+        from sonomill.settings import menu
+        self.songs([("a%d" % i, "a/%d.mp3" % i, 1, 0) for i in range(5)] + [("b", "b.mp3", 2, 0), ("gone", "c.mp3", 3, 1)])
+        self.assertEqual((ndread.song_count(), menu._library({})), ((6, 2), "6 songs in 2 libraries"))
+        self.songs([("a", "a.mp3", 1, 0), ("gone", "c.mp3", 2, 1)])
+        self.assertEqual((ndread.song_count(), menu._library({})), ((1, 1), "1 song"))
+
+
 class Libraries(Case):
     def test_the_list_puts_the_main_one_first_and_knows_which_are_sonomills(self):
         d = P.get()["data"]

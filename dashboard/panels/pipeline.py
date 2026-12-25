@@ -124,6 +124,12 @@ def get():
             "artist_tiers": dict(tiers), "evidence_songs": len(ev), "web_answers": len(web), "search_used": used, "search_budget": SEARCH_BUDGET,
             "rg_measured": measured, "bad_audio": len(bad) if hasattr(bad, "__len__") else None, "gave_up": gave}
     data.update(others())
+    try:                                             # 25 Dec 2026: Settings shows Navidrome's count, which has the listeners' songs too
+        from sonomill.core import ndread
+        songs, libraries = ndread.song_count()
+        data["everyone"] = {"songs": songs, "libraries": libraries}
+    except Exception:
+        data["everyone"] = None
     return {"status": status, "summary": f"{cur}/{total} genre verdicts current, {tiers.get('verified', 0)} artists verified",
             "blocks": blocks, "alerts": alerts, "data": data}
 

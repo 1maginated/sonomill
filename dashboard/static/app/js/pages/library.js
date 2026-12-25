@@ -22,15 +22,15 @@ function tile(label, value, sub, src, tone = '') {
   return `<div class="stat"><b class="fig" data-src="${esc(src)}" title="Source: pipeline panel (${esc(src)})">${value}</b><span>${toneMark(tone)}${esc(label)}</span>${sub ? `<i>${esc(sub)}</i>` : ''}</div>`;
 }
 
-function summaryHtml(d) {
+export function summaryHtml(d) {
   const tiers = d.artist_tiers || {}, ver = tiers.verified || 0;
-  const bad = d.bad_audio || 0;
+  const bad = d.bad_audio || 0, all = d.everyone && d.everyone.libraries > 1 ? d.everyone : null;
   return `<div class="stats">
-    ${tile('Songs in the library', num(d.library), d.verdicts ? num(d.verdicts) + ' with a genre verdict' : '', 'data.library')}
+    ${tile(all ? 'Songs in your own library' : 'Songs in the library', num(d.library), d.verdicts ? num(d.verdicts) + ' with a genre verdict' : '', 'data.library')}
     ${tile('Genre verdicts current', pct(d.current, d.verdicts), `${num(d.current)} of ${num(d.verdicts)} at v${esc(d.verdict_version)} · ${num(d.gym)} Gym`, 'data.current')}
     ${tile('Artists verified', pct(ver, d.evidence_songs), `${num(ver)} of ${num(d.evidence_songs)} songs`, 'data.artist_tiers.verified')}
     ${tile('ReplayGain measured', pct(d.rg_measured, d.library), `${num(d.rg_measured)} songs`, 'data.rg_measured')}
-    ${tile('Bad audio', num(bad), d.gave_up ? d.gave_up + ' given up' : 'silent or unreadable files', 'data.bad_audio', d.gave_up ? 'warn' : '')}</div>`;
+    ${tile('Bad audio', num(bad), d.gave_up ? d.gave_up + ' given up' : 'silent or unreadable files', 'data.bad_audio', d.gave_up ? 'warn' : '')}</div>${all ? `<p class="sx-foot">Navidrome has ${num(all.songs)} songs in ${num(all.libraries)} libraries. This page counts your own library only.</p>` : ''}`;
 }
 
 function genresHtml(top) {

@@ -5,6 +5,7 @@
 /* ---------- sections ---------- */
 .sx { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
 .sx .chead .sx-meta { font-size: var(--fs-caption); color: var(--text-meta); white-space: nowrap; font-variant-numeric: tabular-nums; max-width: 40%; overflow: hidden; text-overflow: ellipsis; flex: none; }
+@media (max-width: 767px) { .sx .chead .sx-meta { white-space: normal; text-align: right; } }   /* takes a second line instead of being cut off */
 .sx-body { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
 .sx-foot { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-2); margin: 0; }
 .sx .more { align-self: flex-start; }
@@ -397,11 +398,13 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 }
 @media (prefers-reduced-motion: reduce) { .at-pv .spin { animation: none; } .at-fill { transition: none; } }
 
+#lb-sum .sx-foot { margin-top: var(--s3); }
+
 /* ---------- System > Machines: Restart and Stop, the first card (24 Dec 2026, roadmap 86). Stop stands apart from Restart, so one isn't hit for the other ---------- */
 .pw > div:first-child { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
-.pw > .acts { column-gap: var(--s5) !important; }
-@media (max-width: 1023px) { .pw > .acts { margin-top: var(--s3); } }
-@media (max-width: 767px) { .pw > .acts .btn { flex: 1 1 auto; min-height: 44px; } }
+.pw .acts { column-gap: var(--s5) !important; }
+@media (max-width: 1023px) { .pw .acts { margin-top: var(--s4); } }
+@media (max-width: 767px) { .pw .acts .btn { flex: 1 1 auto; min-height: 44px; } }
 
 /* ---------- Settings on a wide screen (22 Dec 2026, roadmap 60): the counterpart of .sys-grid.duo above ---------- */
 @media (min-width: 1024px) {
@@ -492,7 +495,7 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 .lt-drop:hover, .lt-drop.on { background: var(--surface-2); }
 .lt-drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .lt-drop:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
-.lt-drop .i { width: 16px; height: 16px; margin-right: var(--s2); vertical-align: -3px; }
+.lt-drop .i { display: inline-block; width: 16px; height: 16px; margin-right: var(--s2); vertical-align: -3px; }
 .lt-said { display: grid; gap: var(--s2); margin: var(--s3) 0; }
 .lt-seeds { list-style: none; margin: var(--s3) 0; padding: 0; }
 .lt-seeds li { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 44px; border-top: 1px solid var(--line); }
