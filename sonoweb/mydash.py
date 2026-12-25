@@ -150,9 +150,13 @@ def numbers(uid):
     so both pages agree: Navidrome plays for 7 days, 14 days and all time, library songs, and source songs on disk."""
     from sonomill.listening import listenstats
     out = listenstats.numbers(uid, srcmod=_srcmod(), wait=False)   # 21 Dec 2026 (69): never wait on a database copy
-    from sonomill.listening import elsewhere
-    from sonoweb import settings as S
-    week = elsewhere.week(uid, cfg=S.dash())        # 25 Dec 2026 (83c): only on this listener's own page, never on the admin's
+    try:                                                # 25 Dec 2026 (83c): only on this listener's own page, never on the admin's
+        from sonomill.listening import elsewhere
+        from sonoweb import settings as S
+        week = elsewhere.week(uid, cfg=S.dash())
+    except Exception as e:                              # the count from their music apps stands on its own
+        print("plays from elsewhere not counted for %s (%s: %s)" % (uid, type(e).__name__, e))
+        week = None
     return dict(out, elsewhere=week) if week else out
 
 

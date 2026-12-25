@@ -1233,7 +1233,7 @@ def view(uid, cfg=None, now=None):
                      "matched": (song_count(uid, source) if KIND[source] == "name" else s.get("matched", 0)) if s else 0,
                      "error": (s or {}).get("error", ""), "plays": _elsewhere().about(uid, source, now) if s else None})
     from sonomill.core import sounddata        # 23 Dec 2026: without it only Discovery uses these sources (recommend.py needs it)
-    return {"stats": d["stats"], "level": d["level"], "levels": [{"id": k, "share": v} for k, v in LEVELS.items()], "sources": rows,
+    return {"stats": d.get("stats", True), "level": d["level"], "levels": [{"id": k, "share": v} for k, v in LEVELS.items()], "sources": rows,
             "steers_mixes": sounddata.have()}
 
 

@@ -189,7 +189,7 @@ class Pool:
 # ------------------------------------------------------------------------------------------------------------ the listener's choices
 def on(uid):
     """False when the listener doesn't want these plays in their week and look back (the taste has its own setting, the level)."""
-    return TS.load(uid)["stats"]
+    return TS.load(uid).get("stats", True)
 
 
 def sources(uid, cfg=None):
