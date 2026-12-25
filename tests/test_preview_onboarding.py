@@ -144,7 +144,7 @@ const el = s => els[s] || (els[s] = { innerHTML: '', style: {}, dataset: {}, pau
 const ctx = { console, setTimeout: f => 0, clearTimeout() {}, encodeURIComponent, URLSearchParams,
   $: s => (s === '#onbNav' ? { set innerHTML(v) { nav = []; }, append: b => nav.push(b) } : el(s)), $$: () => [],
   document: { createElement: () => ({ style: {}, setAttribute() {}, append() {} }) }, fetch: () => { fetched++; throw new Error('fetched'); },
-  esc: s => String(s), U: p => p, toast() {}, ALIAS: {}, VIEW: '', BASE: '/', location: { replace() {} } };
+  esc: s => String(s), U: p => p, toast() {}, sharedSong: () => false, ALIAS: {}, VIEW: '', BASE: '/', location: { replace() {} } };
 ctx.window = ctx; ctx.close = () => { ctx.closed = true; };
 vm.createContext(ctx);
 vm.runInContext(`let ME = null;

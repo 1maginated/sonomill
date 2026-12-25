@@ -9,6 +9,7 @@
 <title>Sonomill</title>
 <link rel="icon" href="static/favicon.svg">
 <link rel="apple-touch-icon" href="static/apple-touch-icon.png">
+<link rel="manifest" href="static/app.webmanifest" crossorigin="use-credentials">
 <link rel="stylesheet" href="static/tokens.css">
 <link rel="stylesheet" href="static/glass.css">
 <link rel="stylesheet" href="static/style.css">
@@ -118,6 +119,12 @@
       <div class="row end"><a class="as-btn" id="adminSettings" href="admin/#/settings" hidden>Server settings</a><button id="logout">Sign out</button></div>
     </div>
     <p class="msg onwall" id="meMsg" role="status"></p>
+    <!-- shown by share.js on an Android phone that can install this page -->
+    <div class="glass thick panel rise" id="appCard" hidden>
+      <div class="hhead"><h2>Sonomill on this phone</h2></div>
+      <p class="muted">Sonomill gets its own icon and shows up in the Share menu. In YouTube, Spotify, Apple Music or Shazam, press Share, then Sonomill, and the song is ready in Find.</p>
+      <div class="row"><button class="primary" type="button" id="appInstall">Install</button></div>
+    </div>
     <div id="youBody"></div>
     <div class="glass thick panel rise" id="startPicks" hidden>
       <div class="hhead"><h2>Your starting picks</h2><span class="muted small">the songs you chose when you joined</span></div>
@@ -128,6 +135,7 @@
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 <audio id="player" preload="none"></audio>
+<script src="static/share.js"></script>
 <script src="static/app.js"></script>
 <script src="static/box.js"></script>
 <script src="static/account.js"></script>

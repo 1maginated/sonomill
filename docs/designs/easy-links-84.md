@@ -188,7 +188,7 @@ Listening to the video's sound to recognise it means downloading the video, so n
 1. **84b. Paste a link in Find.** Paste any of the links above, or words, and get the matching songs, each with Get it. It is
    useful alone, on every phone and without HTTPS, and the next two only open it with the box filled in. **Built** 24 Dec;
    see "84b as built" below.
-2. **84c. The listener page installs as an app on Android,** and takes shares.
+2. **84c. The listener page installs as an app on Android,** and takes shares. **Built** 25 Dec; see "84c as built" below.
 3. **84d. The iPhone Shortcut.** iPhone Shortcuts are already an idea on the roadmap (item 80); this is one more of them, so
    they are built together, once somebody can test it.
 
@@ -203,6 +203,25 @@ TikTok, 84a and 84b are enough, and 84c can wait.
 
 **What could break.** Spotify's or Apple's preview goes away, or its terms (to be read before building) don't allow this use:
 the box still takes words. The search finds the wrong version: that is why there is a press.
+
+### 84c as built (25 Dec 2026)
+
+`sonoweb/static/app.webmanifest` makes the page installable and names it as a share target; `static/share.js` reads what was
+shared. No service worker: Chrome doesn't ask for one, and an offline copy of the page would be of no use.
+
+- **Where it is offered.** On You, "Sonomill on this phone" with an Install button. It shows only when the phone's browser says
+  that it can install the page: Android, over HTTPS, in Chrome, Edge or Samsung Internet, and not installed yet.
+- **What a share does.** Android opens the page with the words in its address (`?share-text=...`). They go into Find's box, the
+  same search as for a pasted link runs, and the address is cleaned. Nothing is requested until the listener presses it.
+  Somebody signed out signs in first, and a new listener finishes the welcome steps first; the song waits.
+- **One request to the server holds the shared words**, the one that opens the page. Sonomill keeps no log of requests; a
+  proxy in front of it may. Avoiding that would take a service worker.
+- **The installed app stays at the address it was installed from.** In the browser, a page opened at the Funnel address moves
+  to the direct one when that answers, so the app is usually installed from the direct address, and then doesn't open while
+  that is down. The page in the browser still does, at the usual link. To install from the Funnel address, open the link with
+  `?funnel` at the end first.
+
+Not tried on a phone yet: installing it, the look of the icon, and what each app really shares (Shazam's text above all).
 
 ### 84b as built (24 Dec 2026)
 

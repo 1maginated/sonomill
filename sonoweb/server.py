@@ -1010,7 +1010,7 @@ class Handler(BaseHTTPRequestHandler):
         p = Path(ps)
         if not p.is_file() or not static_name_ok(p.name):
             return self._send(404, {"error": "Not found."})
-        ctype = mimetypes.guess_type(str(p))[0] or "application/octet-stream"
+        ctype = "application/manifest+json" if p.suffix == ".webmanifest" else mimetypes.guess_type(str(p))[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype.endswith("javascript"):
             ctype += "; charset=utf-8"
         # 30 Nov 2026: was no-store, so every visit fetched every file again over Funnel. Now the browser keeps them and

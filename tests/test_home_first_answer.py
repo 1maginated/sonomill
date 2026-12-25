@@ -256,7 +256,7 @@ const src = readFileSync(process.env.PAGE, 'utf8'), kept = {}, calls = [];
 const go = src.slice(src.indexOf('async function goDirect()'), src.indexOf('function onbPreview()'));
 const box = m => ({ getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; } });
 const ctx = { location: { hostname: 'pc.tail1.ts.net', search: '', hash: '', replace() {} }, sessionStorage: box({}), localStorage: box(kept), U: p => p,
-  AbortController, setTimeout, clearTimeout, Date, String, console,
+  AbortController, setTimeout, clearTimeout, Date, String, console, matchMedia: () => ({ matches: !!process.env.APP }),
   fetch: async u => { calls.push(u); if (u === '/api/route') return { json: async () => ({ direct: process.env.DIRECT || null }) }; throw new Error('no way through'); } };
 vm.runInNewContext(go + '\nglobalThis.go = goDirect;', ctx);
 const r = [await ctx.go(), await ctx.go()];
@@ -282,6 +282,10 @@ class Direct(Tmp):
 
     def test_no_direct_path_is_not_remembered(self):
         self.assertEqual(self.go()["calls"], ["/api/route", "/api/route"])
+
+    def test_the_installed_app_stays_at_its_own_address(self):
+        """84c: another address would open outside the app, with the browser's bar over it."""
+        self.assertEqual(self.go(DIRECT="https://pc.example:8443/", APP="1"), {"r": [False, False], "calls": []})
 
 
 if __name__ == "__main__":

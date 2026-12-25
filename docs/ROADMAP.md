@@ -993,7 +993,8 @@ with any check still to run on the server named.
       arrives. Needs a short check on a phone first **[owner]**. (Must)
     - 84b. Paste a YouTube, Spotify, Apple Music or Shazam link in Find and get the song. **Built** 24 Dec and tried
       with real links: YouTube, Apple Music and Shazam work, Spotify half of the time (84h). (Must)
-    - 84c. The listener page installs as an app on Android and shows in its Share menu; needs HTTPS. (Should)
+    - 84c. The listener page installs as an app on Android and shows in its Share menu; needs HTTPS. **Built** 25 Dec.
+      Still to do **[owner]**: install it on an Android phone and share one song from YouTube, Spotify and Shazam. (Should)
     - 84d. An iPhone Shortcut that does the same; needs somebody with an iPhone. (Should)
     - 84e. The listener page takes browser listens at its own address, so the admin publishes one address.
       **Built** 23 Dec with item 81. (Should)
