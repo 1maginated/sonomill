@@ -13,7 +13,7 @@ const LABEL = {
   'requests.enabled': 'People can request songs', who: 'Who can request', per_day: 'Songs a day per person', per_week: 'Songs a week per person',
   bulk_per_day: 'Album or top 10 requests a day', per_hour_server: 'Downloads an hour (whole server)', storage_cap_gb: 'Storage cap (GB)',
   max_minutes: 'Longest song (minutes)', youtube_music: 'YouTube Music results', soundcloud: 'SoundCloud results', albums: 'Whole albums (from MusicBrainz)',
-  grow_enabled: 'Nightly new songs', grow_per_night: 'Nightly new songs per person', grow_per_night_new: 'Nightly new songs in their first days', grow_needs_approval: 'Nightly new songs wait for your OK', trusted: 'Trusted (skip approval)', banned: 'Blocked people', blocked_terms: 'Blocked words',
+  grow_enabled: 'Nightly new songs', grow_per_night: 'Nightly new songs per person', grow_per_night_new: 'Nightly new songs in their first days', grow_needs_approval: 'Nightly new songs and Release Radar songs wait for your OK', trusted: 'Trusted (skip approval)', banned: 'Blocked people', blocked_terms: 'Blocked words',
   'onboarding.enabled': 'Welcome steps at the first sign-in', pool: 'Starter Mix songs from', previews: 'Keep-or-skip songs', starter_size: 'Starter Mix size', popular_row: 'Popular on this server',
   'listener_dashboard.enabled': 'Home, Mixes and You on the listener page', self_sources: 'Add their own playlists', max_sources: 'Most playlists per person',
   discovery_max_per_week: 'Most Discovery songs a week', playlist_files: 'Add playlists from a file (Spotify data download or CSV)', lookback: 'Look back at their month and year',

@@ -515,6 +515,29 @@ dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
 #codeForm label { margin: 10px 0; }
 @media (max-width: 420px) { .tscard .tscodes { columns: 1; } .tscard .row.end button { min-height: 44px; } }
 
+/* 25 Dec 2026 (roadmap 78j): Your music apps (apps.js) */
+.appscard h3 { margin: 0 0 var(--s1); }
+.appscard > section + section { margin-top: var(--s6); }
+.appscard .list li { flex-wrap: wrap; row-gap: var(--s2); }
+.appscard .list .what { flex: 1 1 220px; }
+.appscard .maacts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.appscard .maacts select { max-width: 100%; }
+.appscard .mabox { flex: 1 1 100%; background: var(--chip); border-radius: var(--r-row); padding: var(--s4); margin: var(--s2) 0; }
+.appscard .mabox .row { flex-wrap: nowrap; margin: var(--s1) 0 var(--s3); }
+.appscard .mabox .row.end { margin: var(--s3) 0 0; }
+.appscard .mabox input { flex: 1; min-width: 0; }
+.appscard .mabox .row input { margin: 0; }
+.appscard #maKey { user-select: all; }
+.appscard .maline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2); }
+.appscard .maline label { flex: 1 1 200px; max-width: 360px; margin-bottom: 0; }
+.appscard .maline button { margin-bottom: 3px; }
+.appscard .mabox > :first-child { margin-top: 0; }
+.appscard .maline .err { flex: 1 1 100%; margin: 0; }
+.appscard .err:empty { display: none; }
+.appscard input[aria-invalid="true"] { border-color: var(--bad); }
+.appscard summary { cursor: pointer; font-weight: 500; min-height: var(--hit); display: flex; align-items: center; }
+@media (max-width: 520px) { .appscard .maacts, .appscard .maacts select { flex: 1 1 100%; } }
+
 /* 23 Dec 2026 (roadmap 81): Count what you play on YouTube (listens.js) */
 .listenscard { scroll-margin-top: 90px; }
 .listenscard .lssteps { margin: 10px 0; padding-inline-start: 22px; display: grid; gap: 12px; }

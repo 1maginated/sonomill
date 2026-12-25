@@ -862,7 +862,7 @@ class ListenBrainz(Base):
         root = Path(__file__).resolve().parents[1]
         js = (root / "sonoweb" / "static" / "taste.js").read_text(encoding="utf-8")
         self.assertIn("listenbrainz:", js)
-        self.assertIn("Personal settings", js)
+        self.assertIn("Your music apps", js)
         from sonoweb import settings as S
         self.assertTrue(S.DASH_DEFAULTS["taste_listenbrainz"])
         self.assertIn("taste_listenbrainz", (root / "dashboard" / "static" / "app" / "js" / "pages" / "peoplesettings.js")

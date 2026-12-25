@@ -18,6 +18,7 @@ library, and each of those sees your server's IP address and the song or artist 
 | Deezer and iTunes search | The weekly speed-tier job | Title words of slowed, sped-up and nightcore songs, to find the original's length. Since 11 Dec 2026 it also downloads the original's 30-second preview clip, measures it on your server and deletes it right away. |
 | GitHub (`api.github.com`) | Once a week, or every hour on the Beta channel: the update check (since 14 Dec 2026) | Your server's IP address and that it asked for Sonomill's release list. Nothing about your library, listeners or settings is sent. |
 | Deezer (`api.deezer.com`) and YouTube Music search | When a listener added a Deezer playlist (since 18 Dec 2026), at each read | Deezer sees the playlist's id. YouTube Music sees "artist song" for each song not looked up before, to find it there. |
+| YouTube Music, and MusicBrainz for artists it does not show | Release Radar (since 25 Dec 2026), at night, while it is on | The names of the artists listeners play most, the video ids of up to three songs by each, and the pages of their new releases. Not who plays them. |
 | Apple's song lookup (`itunes.apple.com`) | When a listener pastes an Apple Music link, or a Shazam link with Apple's song number in it, in Find (since 24 Dec 2026) | The number of that one song and the link's country. Nothing about the listener. |
 | MusicBrainz | When a listener pastes a Spotify song link in Find (since 24 Dec 2026) | That one link, to look up which song it is |
 | Wikidata (`www.wikidata.org`) | When MusicBrainz doesn't know that pasted Spotify link (since 25 Dec 2026) | The id of that one song in the link, then the numbers of the Wikidata entries it finds, to read the song's name. Nothing about the listener. |
@@ -75,6 +76,12 @@ account to another browser or phone:
   owner can switch the feature off for everyone (`listener_dashboard.wallpaper_account`); listeners can still switch
   their own copy off and have it deleted.
 
+### Your music apps (since 25 Dec 2026)
+
+Under You > Your music apps a listener can send their own plays to **ListenBrainz** or **Last.fm**. Both are off until they
+connect them. Navidrome sends the plays, not Sonomill: the artist, title, album and time of each song they play from then on.
+Navidrome keeps the ListenBrainz token or the Last.fm permission until they press Disconnect; Sonomill keeps neither.
+
 ### Taste sources (since 15 Dec 2026)
 
 A listener can connect taste sources under You > Taste sources, and Sonomill leans their mixes toward what they play
@@ -87,7 +94,7 @@ Settings > People > What people can do (`listener_dashboard.taste_lastfm`, `list
 - **ListenBrainz** (since 19 Dec 2026): only public data is read, by the user name the listener typed: their loved
   songs, the last 90 days of listens, and the songs in the newest Weekly Jams, Weekly Exploration and Daily Jams that
   ListenBrainz made for them. No ListenBrainz token is asked for or kept, and nothing is posted to ListenBrainz. A
-  listener who wants their plays on ListenBrainz adds their token in Navidrome's own Personal settings.
+  listener who wants their plays on ListenBrainz connects it under You > Your music apps; Navidrome keeps the token and sends the plays.
 - **YouTube history** (a Google Takeout export): the listener chooses `watch-history.json` on the listener page. Their
   browser reads the file and sends only the lines that look like music from the last 90 days (video title, channel, how
   often, when last). Searches, ads, other videos and anything older stay on their device. The server checks those lines

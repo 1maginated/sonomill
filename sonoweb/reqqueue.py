@@ -23,7 +23,8 @@ from sonomill.core.durable import replace_retry
 
 STATES = ("waiting", "queued", "downloading", "ready", "failed", "denied")
 OPEN = ("waiting", "queued", "downloading")
-LIST_NAME = {"song": "Requested", "bulk": "Requested", "starter": "Requested", "grow": "New for you", "album": "Requested"}
+LIST_NAME = {"song": "Requested", "bulk": "Requested", "starter": "Requested", "grow": "New for you", "album": "Requested",
+             "radar": "Release Radar"}                # 25 Dec 2026 (roadmap 82): sonoweb/radar.py
 # 21 Dec 2026 (roadmap 40b): a whole album is one row (source "mb", the MusicBrainz release group) that a listener asks for
 # with kind "albumreq"; once approved, the worker files its songs as kind "album" requests, which need no second OK and
 # don't count against the daily song limit (the album took the day's "album or top 10" request).
@@ -92,7 +93,7 @@ def needs_approval(user, kind, cfg=None):
     cfg = cfg or S.requests()
     if kind == "album":                              # the songs of an album that was already approved as a whole
         return False
-    if kind == "grow":
+    if kind in ("grow", "radar"):                    # Sonomill's own picks, not something the person asked for
         return bool(cfg["grow_needs_approval"]) and role(user, cfg) != "admin"
     r = role(user, cfg)
     if r == "admin":
@@ -183,7 +184,7 @@ def submit(user, item, kind="song", now=None, con=None, cfg=None):
             if kind == "starter":
                 if q["starter"] is not None and q["starter"] <= 0:
                     return False, {"message": "Your starter requests are used up. Search for more songs any time."}
-            elif kind != "album" and q["day"] is not None and (q["day"] <= 0 or q["week"] <= 0):
+            elif kind not in ("album", "radar") and q["day"] is not None and (q["day"] <= 0 or q["week"] <= 0):
                 return False, {"message": "You've reached today's request limit (%d a day, %d a week). Try again tomorrow."
                                % (cfg["per_day"], cfg["per_week"])}
             key = item_key(item)
@@ -200,11 +201,14 @@ def submit(user, item, kind="song", now=None, con=None, cfg=None):
                 rid, state = row["id"], row["state"]
                 if state in ("failed", "denied") or (state == "waiting" and not hold):
                     state = new_state
-                    con.execute("update requests set state = ?, reason = '', updated = ? where id = ?", (state, now, rid))
-            have = con.execute("select 1 from wants where request_id = ? and nd_user = ?", (rid, user["id"])).fetchone()
-            if not have:
-                con.execute("insert into wants (request_id, nd_user, username, uid, kind, created) values (?,?,?,?,?,?)",
-                            (rid, user["id"], user["username"], user["uid"], kind, now))
+                    con.execute("update requests set state = ?, reason = '', decided_by = '', updated = ? where id = ?", (state, now, rid))
+            have = con.execute("select kind from wants where request_id = ? and nd_user = ?", (rid, user["id"])).fetchone()
+            if not have:                             # a Release Radar song gets no heart: a heart is how the listener keeps one
+                con.execute("insert into wants (request_id, nd_user, username, uid, kind, created, starred) values (?,?,?,?,?,?,?)",
+                            (rid, user["id"], user["username"], user["uid"], kind, now, int(kind == "radar")))
+            elif have["kind"] == "radar" and kind != "radar":      # asked for by name now: theirs for good, in its own list
+                con.execute("update wants set kind = ?, created = ?, listed = 0, starred = 0 where request_id = ? and nd_user = ?",
+                            (kind, now, rid, user["id"]))
             _log(con, user["username"], "request" if kind != "grow" else "grow",
                  "%s - %s (%s) -> %s" % (item.get("artist"), item.get("title"), key, state))
             con.commit()
@@ -298,7 +302,7 @@ def mine(user, con=None, limit=60):
     con = con or connect()
     try:
         rows = con.execute("select r.id, r.artist, r.title, r.state, r.reason, r.source, w.kind, w.created, r.updated from "
-                           "wants w join requests r on r.id = w.request_id where w.nd_user = ? order by w.created desc "
+                           "wants w join requests r on r.id = w.request_id where w.nd_user = ? and w.kind != 'radar' order by w.created desc "
                            "limit ?", (user["id"], limit)).fetchall()
         return [dict(r) for r in rows]
     finally:
@@ -311,10 +315,10 @@ def all_requests(con=None, states=None, limit=200):
     con = con or connect()
     try:
         q = ("select r.*, group_concat(w.username, ', ') as who, min(w.kind) as kind from requests r left join wants w on "
-             "w.request_id = r.id")
+             "w.request_id = r.id where r.decided_by != 'radar'")      # songs that left Release Radar aren't denied requests
         args = []
         if states:
-            q += " where r.state in (%s)" % ",".join("?" * len(states))
+            q += " and r.state in (%s)" % ",".join("?" * len(states))
             args += list(states)
         q += " group by r.id order by r.created desc limit ?"
         return [dict(r) for r in con.execute(q, args + [limit]).fetchall()]
@@ -365,7 +369,7 @@ def status(con=None):
     try:
         cfg = S.requests()
         counts = {s: 0 for s in STATES}
-        for st, n in con.execute("select state, count(*) from requests group by state"):
+        for st, n in con.execute("select state, count(*) from requests where decided_by != 'radar' group by state"):
             counts[st] = n
         used = storage_used(con)
         cap = cfg["storage_cap_gb"] * 1e9
@@ -476,9 +480,13 @@ def add_to_list(uid, kind, path):
     lines = [_moved(f, entry, x) for x in lines]
     if e in lines:
         return False
+    if kind == "radar":                              # newest on top until the nightly run puts the list in order
+        lines[1:1] = [e]
+    else:
+        lines.append(e)
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_name(f.name + ".tmp")
-    tmp.write_text("\n".join(lines + [e]) + "\n", encoding="utf-8")
+    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
     replace_retry(tmp, f)
     return True
 
@@ -584,6 +592,8 @@ def work_one(now=None, con=None, downloaders=None, publisher=None, log=print):
                     log("list for %s: %s" % (w["uid"], e))
             _log(con, "", "ready", "%s - %s" % (row["artist"], row["title"]))
             con.commit()
+        if any(w["kind"] == "radar" for w in wants):
+            want_claim()                             # its list may be new, and these songs wait for no heart
         publisher(uids, log=log)
         return "ready"
     finally:

@@ -15,6 +15,7 @@ follow. It's free and self-hosted, and you keep listening in any Subsonic app (A
 and others).
 
 - **Mixes made from your own plays.** New ones every day for each person, without the loops and hour-long mixes.
+- **New songs by the artists they play.** An optional Release Radar playlist for each listener. Off until you switch it on.
 - **A page for each listener.** They sign in with their Navidrome login to see their week, open their mixes, find a song or
   ask you for one.
 - **A server you don't have to watch.** Nightly backups to another disk or a cloud drive, and an alert on your phone when

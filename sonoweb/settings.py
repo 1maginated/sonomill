@@ -128,6 +128,14 @@ REQ_DEFAULTS = {
     "grow_per_night": 5,
     "grow_per_night_new": 8,      # during the first new_user_days
     "grow_needs_approval": False, # growth picks are the admin's own feature, so they skip approval by default
+    # 25 Dec 2026 (roadmap 82): Release Radar, a playlist per listener of new songs by the artists they play (sonoweb/radar.py)
+    "radar_enabled": False,       # off until the admin switches it on (Settings > Mixes and Discovery); then each listener can
+                                  # still switch their own off
+    "radar_songs": 30,            # songs in somebody's list until they pick a number themselves
+    "radar_weeks": 4,             # how far back "new" goes, and how long a song stays unless they keep it
+    "radar_per_night": 8,         # new songs per person and night
+    "radar_per_release": 3,       # songs from one album
+    "radar_storage_gb": 3,        # everybody's Release Radar songs together; nothing new is added above it
     "worker_poll_s": 10,
 }
 
@@ -244,6 +252,8 @@ def requests(refresh=False):
     d = _block("requests", REQ_DEFAULTS, "SONO_REQ_", refresh)
     if d["who"] not in ("off", "approval", "trusted"):
         d["who"] = "approval"
+    for k, lo, hi in (("radar_songs", 5, 100), ("radar_weeks", 1, 12), ("radar_per_night", 0, 30), ("radar_per_release", 1, 30), ("radar_storage_gb", 1, 100)):
+        d[k] = min(hi, max(lo, d[k]))
     return d
 
 

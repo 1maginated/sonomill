@@ -681,8 +681,11 @@ with any check still to run on the server named.
     - 78i. People: name, email, admin, and each person's apps with their bitrate. (Should) **Built** (24 Dec): on each person's
       card on Listeners > People, and on a card for accounts that aren't set up in Sonomill (`sonomill/accounts/people.py`,
       `pages/personaccount.js`). Taking the admin right away also closes other people's libraries, which Navidrome leaves open.
-      Not tried on a real Navidrome yet **[PC]**.
-    - 78j. Listener page: my apps and their keys, Jellyfin code, sending plays to Last.fm or ListenBrainz **[PC]**. (Could)
+      Checked on a real Navidrome 0.65.0 (25 Dec, made-up accounts): names, email, admin on and off, and an app's settings.
+    - 78j. Listener page: my apps and their keys, Jellyfin code, sending plays to Last.fm or ListenBrainz. (Could) **Built**
+      (25 Dec): You > Your music apps (`sonoweb/appsweb.py`, [designs/listener-apps-78j.md](designs/listener-apps-78j.md)).
+      Checked on a real Navidrome 0.65.0 (25 Dec, made-up accounts). Still to try **[PC]**: Last.fm and ListenBrainz with a real
+      account, and which music apps take an app password.
     - 78k. Radio stations, and share links while sharing is on. (Could)
     - 78l. Navidrome's other plugins: on or off, who for, errors. (Could)
     - 78m. Change 15 of Navidrome's server settings from Sonomill, with a restart and an automatic way back **[PC]**. (Could)
@@ -1052,6 +1055,8 @@ with any check still to run on the server named.
     artists by hand, lists their releases and gets them, but only on the admin side and with no playlist. Needed: the
     artists come from each listener's own plays, a limit on songs and storage, and a rule for when old ones leave. It
     needs no player of our own. Done when a new song by an artist a listener plays shows up there by itself. (Should)
+    **Built** 25 Dec (docs/designs/release-radar-82.md, `sonoweb/radar.py`). Left: one night on the real server **[PC]**, since
+    YouTube Music can't be reached from where it was built.
 83. Wrapped (owner, 23 Dec 2026: "our own version", with trends "even deeper"; after 0.4.0). Each listener's own look back
     at their year, maybe every six months too, and a smaller one each month. It builds on the "so far" month card on the
     listener page's Home, which already counts plays, time, new songs, comebacks and the artist who climbed most. Needed:

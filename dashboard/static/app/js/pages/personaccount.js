@@ -22,7 +22,7 @@ function appRow(a, d, open, login) {
       <label class="pa-pick"><span>At most</span><select class="inp" data-pa-set="bitrate" aria-label="Highest sound quality for ${esc(a.name)}">${opts(rates(a.bitrate), a.bitrate)}</select></label></div>
     <details class="lx-more" data-more="${esc(key)}" data-drawn="${on ? 1 : 0}"${on ? ' open' : ''}><summary>More for this app</summary><div class="pa-more">
       ${d.formats.length ? `<label class="lx-num"><span><b>Sound format</b><small>One format for every song, for an app that can't play some.</small></span><select class="inp" data-pa-set="format">${opts([['', 'As the app asks'], ...d.formats.map(f => [f.id, 'Always ' + f.name])], a.format)}</select></label>` : ''}
-      <label class="lx-feat"><input type="checkbox" data-pa-set="plays"${a.plays ? ' checked' : ''}><span><b>Pass plays on</b><small>To their Last.fm or ListenBrainz, if they linked one in Navidrome. Sonomill counts the plays either way.</small></span></label>
+      <label class="lx-feat"><input type="checkbox" data-pa-set="plays"${a.plays ? ' checked' : ''}><span><b>Pass plays on</b><small>To their Last.fm or ListenBrainz, if they connected one under You > Your music apps. Sonomill counts the plays either way.</small></span></label>
       <div class="lx-btns"><button type="button" class="btn" data-pa="forget">Take off the list</button></div></div></details></li>`;
 }
 

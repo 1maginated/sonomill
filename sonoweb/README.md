@@ -58,6 +58,7 @@ library (a new listener then starts from YouTube Music picks).
 | Search | `sonoweb/songsearch.py`; a pasted link: `sonoweb/songlink.py` |
 | Queue, quotas, worker, lists | `sonoweb/reqqueue.py` (SQLite `digest\requests\requests.db`) |
 | Nightly growth | `sonoweb/grow.py` |
+| Release Radar (new songs by the artists each listener plays) | `sonoweb/radar.py`, docs/designs/release-radar-82.md |
 | HTTP server and page | `sonoweb/server.py`, `sonoweb/static/` |
 | Owner dashboard card (Lab) | `dashboard/panels/song_requests.py` |
 | Tests | `tests/test_sonoweb.py` |
