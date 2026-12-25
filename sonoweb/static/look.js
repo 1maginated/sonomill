@@ -289,8 +289,8 @@
           <div class="lk"><span class="lbl">Colours from your wallpaper <span class="muted small">used for the glass edges, the focus ring and a light card tint</span></span><div class="swatches" data-swatches></div></div>
           <div class="lk"><span class="lbl">Theme</span>${seg("theme", [["light", "Light"], ["dark", "Dark"], ["auto", "Follow device"]], L.theme)}</div>
           <div class="lk"><label class="lbl" for="lookGlass">Glass <span class="muted small">clear to frosted</span></label><input id="lookGlass" type="range" min="0" max="100" value="${L.glass}"></div>
-          <label class="opt"><span><b>Larger text</b><span class="muted small">reading text at 17 px</span></span><input type="checkbox" class="switch" id="lookLarge" ${L.large ? "checked" : ""}></label>
-          <label class="opt"><span><b>Calm motion</b><span class="muted small">no entrance animation or moving sheen</span></span><input type="checkbox" class="switch" id="lookCalm" ${L.calm ? "checked" : ""}></label>
+          <label class="opt"><span><b>Larger text</b><span class="muted small">makes reading text bigger</span></span><input type="checkbox" class="switch" id="lookLarge" ${L.large ? "checked" : ""}></label>
+          <label class="opt"><span><b>Calm motion</b><span class="muted small">less movement on the page</span></span><input type="checkbox" class="switch" id="lookCalm" ${L.calm ? "checked" : ""}></label>
         </div>`;
       const set = (k, v) => { L[k] = v; save(); const go = () => apply(); document.startViewTransition && !L.calm ? document.startViewTransition(go) : go(); };
       const again = () => window.SonoLook.render(el);

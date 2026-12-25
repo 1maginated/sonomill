@@ -160,6 +160,7 @@ def load_db(uid=None):
         db["songs"] = con.execute(
             "select id, path, title, artist, duration, coalesce(lyrics,'') from media_file where missing = 0 and" + lib,
             lib_args).fetchall()
+        db["genres"] = _file_genres(con, lib, lib_args)
         db["plays"] = con.execute(
             "select s.submission_time, m.path from scrobbles s join media_file m on m.id = s.media_file_id "
             "where s.user_id = ? order by s.submission_time", (me,)).fetchall()
@@ -173,6 +174,25 @@ def load_db(uid=None):
     finally:
         con.close()
     return db
+
+
+def _file_genres(con, lib, lib_args):
+    """{Navidrome id: [genre]} as the files themselves say, for songs Sonomill hasn't named a genre for (25 Dec 2026, roadmap
+    86f: somebody who brought their own music saw one bar, "(no genre)"). YouTube's categories ("Music") are no genre."""
+    from sonomill.tags.genre_tagger import JUNK_GENRES
+    out = {}
+    try:
+        for i, tags in con.execute("select id, tags from media_file where missing = 0 and" + lib, lib_args):
+            try:
+                found = [str(g.get("value") or "").strip() for g in (json.loads(tags or "{}").get("genre") or [])]
+            except (ValueError, AttributeError, TypeError):
+                continue
+            found = [g for g in dict.fromkeys(found) if g.casefold() not in JUNK_GENRES]
+            if found:
+                out[i] = found
+    except Exception as e:                 # a Navidrome without this column: the genres Sonomill gave still count
+        print("digest: the files' own genres could not be read (%s: %s)" % (type(e).__name__, e))
+    return out
 
 
 def full_positions():
@@ -199,8 +219,11 @@ def build_songs(db):
     res, audio, meta, ev = read_last(RESULTS), read_last(AUDIO), read_last(META), read_last(EVIDENCE)
     pos = full_positions()
     S, nd2vid = {}, {}
+    of_file = db.get("genres") or {}
+    spelled = {g.casefold(): g for r in res.values() for g in (r.get("genres") or [])}     # "Phonk" in a file is Sonomill's "phonk"
     for nd_id, path, title, artist, dur, lyr in db["songs"]:
         v = vid_of(path)
+        artist = "" if artist == "[Unknown Artist]" else artist           # Navidrome's name for a file with no artist tag
         nd2vid[nd_id] = v
         r, a, m, e = res.get(v, {}), audio.get(v, {}), meta.get(v, {}), ev.get(v, {})
         resolved = bool(e.get("tier") in ("verified", "likely2") and e.get("primary"))
@@ -209,7 +232,7 @@ def build_songs(db):
             "artist": e["primary"] if resolved else (artist or ""),
             "resolved": resolved,
             "tag": (artist or "", title or ""),      # as Navidrome shows it: what other services call the song
-            "genres": list(r.get("genres") or []),
+            "genres": list(r.get("genres") or [spelled.get(g.casefold(), g) for g in of_file.get(nd_id, [])]),
             "gym": bool(r.get("gym")),
             "bpm": a.get("bpm") if a.get("ok", True) else None,
             "rms": a.get("rms_db") if a.get("ok", True) else None,
