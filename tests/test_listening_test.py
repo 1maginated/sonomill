@@ -387,6 +387,35 @@ class Panel(Case):
             with self.subTest(bad), self.assertRaises(urllib.error.HTTPError) as e:
                 urllib.request.urlopen(url + bad, timeout=10)
             self.assertEqual(e.exception.code, 404)
+        # files that are there, asked for in every way that could lead out of the folder or to something that isn't a song of the test
+        folder, name = T.songs_folder(), "a" * 16
+        for f in (folder.parent / "private.mp3", folder.parent / (name + ".mp3"), folder / "in" / (name + ".mp3"), folder / "cover.mp3", folder / (name + ".src.mp3")):
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(b"private")
+        (folder / ("b" * 16 + ".mp3")).mkdir()
+        outside = str(folder.parent / "private")
+        for bad in ("../private", "..\\private", "%2e%2e%2fprivate", "%252e%252e%252fprivate", "..%5cprivate", "../" + name, "../listening-test/" + k, "./" + k,
+                    "in/" + name, "in%5c" + name, outside, outside + ".mp3", "file://" + outside, "../private.mp3%00", k + "%00", k + "%0a", k + ".mp3", k.upper() + "x",
+                    k[:-1], k + "0", "cover", name + ".src", "b" * 16, "*", "?" * 16):
+            with self.subTest(bad), self.assertRaises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(url + bad, timeout=10)
+            self.assertEqual(e.exception.code, 404)
+        self.config.write_text("{}", encoding="utf-8")                      # and with the test switched off, not even its own songs
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(url + k, timeout=10)
+        self.assertEqual(e.exception.code, 404)
+
+    def test_the_song_route_is_not_for_other_devices(self):
+        import server as dash
+        dash.LOG = dash.Path(dash.os.devnull)
+        for who, code in ((("192.168.1.9", 5), 403), (("100.70.1.2", 5), 403)):
+            h = dash.Handler.__new__(dash.Handler)
+            h.path, h.headers, h.client_address, h.command = "/api/listening-test/song?song=" + "a" * 16, {"Host": "10.0.0.2:4640"}, who, "GET"
+            got = []
+            with mock.patch.object(h, "_send", lambda *a, **k: got.append(a)), mock.patch.object(dash, "_owner_device_ips", return_value=["100.70.1.1"]), \
+                    mock.patch.object(T, "song_file", side_effect=AssertionError("asked")):
+                h.do_GET()
+            self.assertEqual(got[0][0], code)
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")

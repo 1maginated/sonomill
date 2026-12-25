@@ -20,6 +20,7 @@ The songs lie in <ai>\tmp\listening-test, outside the library, and are deleted w
 """
 import json
 import math
+import os
 import re
 import secrets
 import shutil
@@ -170,9 +171,15 @@ def ready(key):
 
 
 def song_file(key):
-    """The song to play, while the test is on; None for anything else."""
-    f = songs_folder() / ("%s.mp3" % key)
-    return f if KEY.fullmatch(key or "") and on() and f.is_file() else None
+    """The song to play, while the test is on; None for anything else. The key comes from the page, so it is only ever compared
+    with the names in the folder: the path that is opened is the folder's own."""
+    if not on() or not KEY.fullmatch(key or ""):
+        return None
+    try:
+        with os.scandir(songs_folder()) as files:
+            return next((Path(f.path) for f in files if f.name == key + ".mp3" and f.is_file(follow_symlinks=False)), None)
+    except OSError:
+        return None
 
 
 def progress(test, given, n):
