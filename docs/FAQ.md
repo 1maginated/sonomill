@@ -87,6 +87,9 @@ for at most five other people. The details are in [the design note](designs/play
 Any Subsonic app, because Navidrome serves the library: for example AmpSonic, Symfonium, play:Sub or Substreamer on a
 phone, and Feishin on a computer. Downloads for offline listening are done by the app.
 
+On the listener page, **You > Your music apps** shows which apps play as you. There you can limit an app's sound quality to save
+mobile data, or give one app its own password.
+
 ## Can I bring in playlists from a file?
 
 Yes. Under You > Your source playlists, "Add playlists from a file" takes Spotify's own data download or a CSV from a playlist

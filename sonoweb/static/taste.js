@@ -26,7 +26,7 @@
   const HOWTO_SP = `In Spotify, open your account page, then Privacy, and ask for "Account data" (about five days) or "Extended streaming history" (up to 30). Unzip what Spotify emails you and choose every StreamingHistory_music or Streaming_History_Audio file.`;
   const HOWTO = HOWTO_YT;
   // 42d (19 Dec 2026): sending plays to ListenBrainz is Navidrome's own feature, so Sonomill keeps no ListenBrainz token
-  const SEND = { listenbrainz: "To send your plays to ListenBrainz too, open Navidrome, then your Personal settings, and add your ListenBrainz user token there." };
+  const SEND = { listenbrainz: "To send your plays to ListenBrainz too, use Your music apps, further down this page." };
   const MAXLEN = { mal: 16, listenbrainz: 64 };
   const PICK = { youtube: ["Choose watch-history.json", HOWTO_YT, false], spotify: ["Choose your StreamingHistory files", HOWTO_SP, true] };
   const DAY = 86400, KEEP_DAYS = 90, MAX_ROWS = 4000, SP_KEEP_DAYS = 365, SP_MAX_ROWS = 6000, SP_MIN_MS = 30000;

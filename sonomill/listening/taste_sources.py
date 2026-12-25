@@ -6,7 +6,7 @@ history from a Google Takeout export (uploaded, see "YouTube history" below). 42
 endings (from AnimeThemes) count. 42e: Spotify listening history from Spotify's own data download (uploaded, like 42b).
 42d step 1 (19 Dec): ListenBrainz by public user name, like Last.fm: loved songs, the last 90 days of listens, and the
 songs in the newest playlists ListenBrainz made for them (Weekly Jams, Weekly Exploration, Daily Jams). Sending plays TO
-ListenBrainz is Navidrome's own job (the listener adds their ListenBrainz token in Navidrome's Personal settings), so
+ListenBrainz is Navidrome's own job (the listener adds their ListenBrainz token under You > Your music apps, sonoweb/appsweb.py), so
 nothing here posts anything or keeps a token.
 
 What it does
